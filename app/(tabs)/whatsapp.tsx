@@ -41,6 +41,7 @@ import { ConexaoCard } from "@/components/whatsapp/ConexaoCard";
 import { UsoCard } from "@/components/whatsapp/UsoCard";
 import { FilaCard, filtrarCrediario } from "@/components/whatsapp/FilaCard";
 import { TemplatesCard } from "@/components/whatsapp/TemplatesCard";
+import { MensagensConfig } from "@/components/whatsapp/MensagensConfig";
 // Fases 7/8: marketing (aniversário e reativação) é outra categoria na
 // Meta, custa mais e exige consentimento declarado. A declaração mora na
 // aba Conexão porque é uma propriedade do NÚMERO, não de uma rotina.
@@ -376,41 +377,30 @@ export default function WhatsAppScreen() {
                 companyId={companyId}
                 status={wa.status}
                 onChanged={wa.reloadStatus}
+                novo={novas}
               />
-              <Pressable
-                onPress={() => router.push("/crediario/settings")}
-                accessibilityRole="button"
-                style={s.linkCard}
-                testID="wa-varejo-ir-para-regua"
-              >
-                <Icon name="arrow_right" size={14} color={Colors.violet3} />
-                <Text style={s.linkTxt}>
-                  O envio automático das cobranças liga na régua, em Configurações do Crediário.
-                </Text>
-              </Pressable>
+              {/* Na tela nova o link para a régua do Crediário sai (Nina, QA 27/11); lojas reais seguem como estão até a virada. */}
+              {!novas && (
+                <Pressable
+                  onPress={() => router.push("/crediario/settings")}
+                  accessibilityRole="button"
+                  style={s.linkCard}
+                  testID="wa-varejo-ir-para-regua"
+                >
+                  <Icon name="arrow_right" size={14} color={Colors.violet3} />
+                  <Text style={s.linkTxt}>
+                    O envio automático das cobranças liga na régua, em Configurações do Crediário.
+                  </Text>
+                </Pressable>
+              )}
             </View>
           )}
 
           {secao === "mensagens" && (
-            <View style={{ gap: 24 }} testID="wa-varejo-bloco-mensagens">
-              <TemplatesCard
-                companyId={companyId}
-                templates={wa.templates}
-                status={wa.status}
-                loading={wa.templatesLoading}
-                notConnected={wa.templatesNotConnected}
-                error={wa.templatesError}
-                onReload={() => { wa.reloadTemplates(); wa.reloadStatus(); }}
-                nomeNovo
-              />
-              <FilaCard
-                items={filtrarCrediario(wa.outbox)}
-                loading={wa.outboxLoading}
-                notConnected={wa.outboxNotConnected}
-                error={wa.outboxError}
-                onReload={wa.reloadOutbox}
-              />
-            </View>
+            <MensagensConfig
+              companyId={companyId} lojaNome={lojaNome} outbox={wa.outbox} outboxLoading={wa.outboxLoading}
+              outboxNotConnected={wa.outboxNotConnected} outboxError={wa.outboxError} reloadOutbox={wa.reloadOutbox}
+            />
           )}
 
           {secao === "cobrancas" && (

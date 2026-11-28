@@ -24,19 +24,25 @@ import { estiloSuperficie } from "./waVisual";
 import { Icon } from "@/components/Icon";
 import { WaStatus } from "@/services/waApi";
 import { birthdayApi } from "@/services/birthdayApi";
-import { fmtWhenBR, mapWaError, waMarketingConsentAt, waMarketingQualityOk } from "./waGuards";
+import { V, t } from "./waVidro";
+import { fmtDayMonthBR, fmtWhenBR, mapWaError, waMarketingConsentAt, waMarketingQualityOk } from "./waGuards";
 
 interface Props {
   companyId: string;
   status: WaStatus | null;
   /** Consentimento mudou — o pai recarrega o /status. */
   onChanged: () => void;
+  /** Tela nova (Configurações > Conexão): "Autorização das clientes", com o texto do artboard. */
+  novo?: boolean;
 }
 
 const TEXTO_CONSENTIMENTO =
   "Meus clientes autorizaram receber mensagens da loja pelo WhatsApp (cupons, aniversário, reativação).";
 
-export function ConsentimentoMarketingCard({ companyId, status, onChanged }: Props) {
+const TEXTO_CONSENTIMENTO_NOVO =
+  "Minhas clientes aceitaram receber novidades da loja pelo WhatsApp (aniversário, Venda+ e ofertas).";
+
+export function ConsentimentoMarketingCard({ companyId, status, onChanged, novo }: Props) {
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -60,6 +66,57 @@ export function ConsentimentoMarketingCard({ companyId, status, onChanged }: Pro
       setSaving(false);
     }
   }, [companyId, marcado, onChanged, saving]);
+
+  if (novo) {
+    return (
+      <View style={s.card} testID="wa-marketing-consentimento">
+        <Text style={t(22, V.ink, "800", { letterSpacing: -0.4, lineHeight: 28 })} testID="wa-marketing-consentimento-titulo">Autorização das clientes</Text>
+
+        <Pressable
+          onPress={alternar}
+          disabled={saving}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: marcado, disabled: saving }}
+          accessibilityLabel={TEXTO_CONSENTIMENTO_NOVO}
+          style={[s.checkRow, saving && s.disabled]}
+          testID={marcado ? "wa-marketing-consentimento-marcado" : "wa-marketing-consentimento-desmarcado"}
+        >
+          <View style={[s.box, marcado && s.boxOn]}>
+            {saving
+              ? <ActivityIndicator size="small" color={marcado ? "#fff" : Colors.violet3} />
+              : marcado
+                ? <Icon name="check" size={13} color="#fff" />
+                : null}
+          </View>
+          <Text style={t(15, V.ink, "600", { flex: 1, lineHeight: 22 })}>{TEXTO_CONSENTIMENTO_NOVO}</Text>
+        </Pressable>
+
+        {marcado && (
+          <Text style={t(13, V.ink3, "400", { marginTop: 4 })} testID="wa-marketing-consentimento-desde">
+            {`Confirmado em ${fmtDayMonthBR(consentAt) || fmtWhenBR(consentAt)}. Desmarcar para todas as novidades na hora.`}
+          </Text>
+        )}
+
+        {!marcado && (
+          <Text style={t(13, V.warn, "600", { marginTop: 4 })} testID="wa-marketing-consentimento-sem">
+            Sem esta confirmação, nenhuma novidade sai.
+          </Text>
+        )}
+
+        {!qualidadeOk && (
+          <Text style={t(13, V.warn, "600")} testID="wa-marketing-qualidade">
+            O WhatsApp pediu cuidado com o número da loja: as novidades ficam pausadas até a qualidade voltar. As cobranças continuam saindo.
+          </Text>
+        )}
+
+        {!!erro && <Text style={t(13, V.bad)} testID="wa-marketing-consentimento-erro">{erro}</Text>}
+
+        <Text style={t(13, V.ink3, "400", { marginTop: 4 })} testID="wa-marketing-consentimento-legal">
+          Quem responder SAIR deixa de receber. Cada cliente recebe no máximo uma novidade a cada 7 dias.
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View style={s.card} testID="wa-marketing-consentimento">

@@ -14,7 +14,15 @@ import { Lnk, Selo, Superficie, V, t } from "./waVidro";
 import { renderizar } from "./waMensagem";
 import type { WaModeloRaw } from "@/services/waConfigApi";
 
-export function rotuloEstadoModelo(estado: string | null | undefined): { texto: string; tom: "ok" | "warn" | "danger" } {
+export function rotuloEstadoModelo(estado: string | null | undefined, doEditor?: boolean): { texto: string; tom: "ok" | "warn" | "danger" } {
+  // Configurações > Mensagens (artboard Editor): só dois estados para a lojista, "Aprovado" ou "Em análise pelo WhatsApp".
+  if (doEditor) {
+    switch (estado) {
+      case "PRONTA": return { texto: "Aprovado", tom: "ok" };
+      case "NAO_APROVADA": return { texto: "Não aprovado", tom: "danger" };
+      default: return { texto: "Em análise pelo WhatsApp", tom: "warn" };
+    }
+  }
   switch (estado) {
     case "EM_APROVACAO": return { texto: "Texto novo em aprovação", tom: "warn" };
     case "NAO_APROVADA": return { texto: "Não aprovado", tom: "danger" };
@@ -35,9 +43,11 @@ interface Props {
   onRestaurar?: (m: WaModeloRaw) => void;
   /** Só estes modelos (chaves). Sem ela, todos da automática. */
   chaves?: string[];
+  /** Estados como no artboard Editor ("Aprovado" / "Em análise pelo WhatsApp"). */
+  rotulosDoEditor?: boolean;
 }
 
-export function ModelosLista({ automatica, modelos, carregando, onEditar, onRestaurar, chaves }: Props) {
+export function ModelosLista({ automatica, modelos, carregando, onEditar, onRestaurar, chaves, rotulosDoEditor }: Props) {
   if (!modelos) {
     return (
       <Text style={s.aviso} testID={`wa-modelos-${automatica}-indisponivel`}>
@@ -49,7 +59,7 @@ export function ModelosLista({ automatica, modelos, carregando, onEditar, onRest
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }} testID={`wa-modelos-${automatica}`}>
       {lista.map((m) => {
-        const est = rotuloEstadoModelo(m.estado);
+        const est = rotuloEstadoModelo(m.estado, rotulosDoEditor);
         const emAprovacao = m.estado === "EM_APROVACAO";
         return (
           <Superficie key={m.key || m.titulo} variante="dry" raio={22} padding={{ h: 18, v: 16 }} gap={8} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 300 }}>

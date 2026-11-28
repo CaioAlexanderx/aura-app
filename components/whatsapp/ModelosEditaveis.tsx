@@ -20,11 +20,13 @@ interface Props {
   /** Abre direto o Editor do primeiro modelo de `chaves` (o link "Escrever a minha"). */
   editorDireto?: boolean;
   onFecharEditor?: () => void;
+  /** Estados como no artboard Editor (Configurações > Mensagens). */
+  rotulosDoEditor?: boolean;
   /** Lista já carregada pelo pai (evita ler duas vezes). Sem ela, lê aqui. */
   modelosDoPai?: { modelos: WaModeloRaw[] | null; carregando: boolean; recarregar: () => void };
 }
 
-export function ModelosEditaveis({ companyId, automatica, lojaNome, chaves, modelosDoPai, editorDireto, onFecharEditor }: Props) {
+export function ModelosEditaveis({ companyId, automatica, lojaNome, chaves, modelosDoPai, editorDireto, onFecharEditor, rotulosDoEditor }: Props) {
   const proprio = useWaModelos(companyId, automatica, !modelosDoPai);
   const m = modelosDoPai || proprio;
   const [editando, setEditando] = useState<WaModeloRaw | null>(null);
@@ -66,7 +68,7 @@ export function ModelosEditaveis({ companyId, automatica, lojaNome, chaves, mode
   return (
     <>
       <ModelosLista
-        automatica={automatica} modelos={m.modelos} carregando={m.carregando} chaves={chaves}
+        automatica={automatica} modelos={m.modelos} carregando={m.carregando} chaves={chaves} rotulosDoEditor={rotulosDoEditor}
         onEditar={setEditando} onRestaurar={restaurar}
       />
       {!!erro && <Text style={{ fontSize: 12, fontWeight: "600", color: V.bad }} testID="wa-modelos-erro">{erro}</Text>}
