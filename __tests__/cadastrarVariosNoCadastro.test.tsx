@@ -264,6 +264,15 @@ describe("com algo digitado, pergunta antes", () => {
     expect(campoDoNome(tree).props.value).toBe("Esmalte Nude");
   });
 
+  test("'Continuar' e 'Sair sem salvar' são botões para o leitor de tela (accessibilityRole=button)", async () => {
+    const tree = await montar(<ItemFormModal visible onClose={jest.fn()} cadastrarVarios={acoes()} />);
+    await act(async () => { campoDoNome(tree).props.onChangeText("Esmalte Nude"); });
+    await act(async () => { porId(tree, "faixa-cadastrar-varios-botao")[0].props.onPress(); });
+    expect(texto(tree)).toContain("Sair sem salvar?");
+    expect(porId(tree, "confirmar-saida-ficar")[0].props.accessibilityRole).toBe("button");
+    expect(porId(tree, "confirmar-saida-sair")[0].props.accessibilityRole).toBe("button");
+  });
+
   test("Sair sem salvar vai para a escolha e o formulário volta limpo", async () => {
     const onClose = jest.fn();
     const tree = await montar(<ItemFormModal visible onClose={onClose} cadastrarVarios={acoes()} />);
