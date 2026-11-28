@@ -196,6 +196,11 @@ export interface WaStatus {
   token_expired?: boolean;
   /** ISO de quando o token venceu; null/ausente quando não dá pra saber. */
   token_expired_at?: string | null;
+  /**
+   * true = a conexão do número caiu (precisa reconectar). O backend ainda define o nome final do campo; até lá é este.
+   * Opcional: backend antigo não devolve.
+   */
+  precisa_reconectar?: boolean;
 
   // ── Fase 1f: guardas de custo (todos opcionais) ──────────
   /** Adicional "WhatsApp automático" ativo para a company. */
