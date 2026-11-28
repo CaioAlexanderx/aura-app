@@ -169,12 +169,12 @@ describe("aba WhatsApp do varejo", () => {
   const NOVAS = ["wa-saldo-medidor", "wa-saldo-indisponivel", "wa-saldo-carregando", "wa-varejo-secao-automaticas",
     "wa-varejo-secao-aniversario", "wa-varejo-secao-venda_mais", "wa-varejo-secao-crediario"];
 
-  it("loja real conectada, sem ser equipe nem sandbox, não vê nenhuma seção nova", async () => {
+  it("loja real conectada, sem ser equipe nem sandbox, vê a tela nova e nada do bastidor (virada de 27/11)", async () => {
     let tree: any;
     await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
     await flush();
-    NOVAS.forEach((id) => expect(temTestId(tree, id)).toBe(false));
-    ["conexao", "cobrancas", "templates"].forEach((k) => expect(temTestId(tree, `wa-varejo-secao-${k}`)).toBe(true));
+    ["wa-varejo-aba-automaticas", "wa-varejo-aba-venda_mais", "wa-varejo-aba-config"].forEach((id) => expect(temTestId(tree, id)).toBe(true));
+    ["cobrancas", "templates", "mensagens"].forEach((k) => expect(temTestId(tree, `wa-varejo-secao-${k}`)).toBe(false));
     tree.unmount();
   });
 
@@ -232,16 +232,16 @@ describe("aba WhatsApp do varejo", () => {
     tree.unmount();
   });
 
-  it("sem hub_social: só Configurações, sem fileira de abas nem caixa de conversas", async () => {
+  it("sem hub_social: abre em Configurações, sem a aba Conversas nem a caixa de conversas", async () => {
     let tree: any;
     await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
     await flush();
 
     expect(temTestId(tree, "hub-view")).toBe(false);
     expect(temTestId(tree, "wa-varejo-aba-conversas")).toBe(false);
-    expect(temTestId(tree, "wa-varejo-aba-config")).toBe(false);
+    expect(temTestId(tree, "wa-varejo-aba-config")).toBe(true);
     expect(temTestId(tree, "wa-varejo-real")).toBe(true);
-    expect(temTestId(tree, "wa-varejo-config-secoes")).toBe(true);
+    expect(temTestId(tree, "wa-varejo-bloco-conexao")).toBe(true);
     tree.unmount();
   });
 

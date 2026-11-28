@@ -14,7 +14,7 @@ import renderer, { act } from "react-test-renderer";
 jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn(), isLoaded: () => true }));
 jest.mock("@/components/karate/FpktLogo", () => ({ FpktLogo: () => null, default: () => null }));
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
-jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() }, Redirect: () => null }));
+jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() }, useLocalSearchParams: () => ({}), Redirect: () => null }));
 jest.mock("@/components/screens/whatsapp/TabConversas", () => ({ TabConversas: () => null }));
 jest.mock("@/components/screens/whatsapp/TabAutomacoes", () => ({ TabAutomacoes: () => null }));
 jest.mock("@/components/screens/whatsapp/TabCampanhas", () => ({ TabCampanhas: () => null }));
@@ -102,17 +102,13 @@ describe("navegação da tela do WhatsApp", () => {
     t.unmount();
   });
 
-  it("Configurações tem só Conexão e Mensagens; a palavra Templates não aparece", async () => {
+  it("Configurações é só a Conexão: sem templates, fila nem Mensagens (virada de 27/11)", async () => {
     const t = await montar();
     await toque(t, "wa-varejo-aba-config");
-    expect(tem(t, "wa-varejo-secao-conexao")).toBe(true);
-    expect(tem(t, "wa-varejo-secao-mensagens")).toBe(true);
-    for (const velho of ["aniversario", "crediario", "venda_mais", "cobrancas", "templates"]) expect(tem(t, `wa-varejo-secao-${velho}`)).toBe(false);
-    await toque(t, "wa-varejo-secao-mensagens");
-    expect(tem(t, "wa-varejo-bloco-mensagens")).toBe(true);
-    expect(tem(t, "wa-varejo-templates")).toBe(true); // o cartão existe (testID histórico)...
-    expect(lido(t)).not.toMatch(/template/i); // ...mas a palavra não aparece na tela
-    expect(lido(t)).toContain("Mensagens da loja");
+    expect(tem(t, "wa-varejo-bloco-conexao")).toBe(true);
+    for (const velho of ["conexao", "mensagens", "aniversario", "crediario", "venda_mais", "cobrancas", "templates"]) expect(tem(t, `wa-varejo-secao-${velho}`)).toBe(false);
+    for (const bastidor of ["wa-varejo-bloco-mensagens", "wa-varejo-templates", "wa-varejo-fila"]) expect(tem(t, bastidor)).toBe(false);
+    expect(lido(t)).not.toMatch(/template/i);
     t.unmount();
   });
 

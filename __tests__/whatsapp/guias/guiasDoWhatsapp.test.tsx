@@ -126,8 +126,8 @@ describe("quem vê o anúncio", () => {
     expect(podeVerAnuncio({ ...base, modulos: new Set(["clientes"]) })).toBe(false);
     expect(podeVerAnuncio({ ...base, modulos: new Set(["whatsapp"]) })).toBe(false);
   });
-  it("trava: loja comum não vê; sandbox vê", () => {
-    expect(podeVerAnuncio({ ...base, user: { is_staff: false } })).toBe(false);
+  it("virada (trava ligada): a loja comum também vê", () => {
+    expect(podeVerAnuncio({ ...base, user: { is_staff: false } })).toBe(true);
     expect(podeVerAnuncio({ ...base, user: { is_staff: false }, company: { is_sandbox: true } })).toBe(true);
   });
   it("uma vez só, e nunca no demo nem no consolidado", () => {

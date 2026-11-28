@@ -82,16 +82,16 @@ describe("virada: trava ligada, loja comum", () => {
     tree.unmount();
   });
 
-  it("Configurações tem Aniversário e Crediário, e nenhum cartão antigo", async () => {
+  it("Configurações é só a Conexão, sem cartão antigo nem bastidor (templates, fila)", async () => {
     let tree: any;
     await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
     await flush();
     const aba = tree.root.findAllByProps({ testID: "wa-varejo-aba-config" })[0];
     await act(async () => { aba.props.onPress(); });
     await flush();
-    expect(temTestId(tree, "wa-varejo-secao-aniversario")).toBe(true);
-    expect(temTestId(tree, "wa-varejo-secao-crediario")).toBe(true);
-    for (const id of ["wa-varejo-uso", "wa-varejo-cota", "wa-marketing-consentimento", "wa-marketing-qualidade", "wa-varejo-ir-para-regua"]) {
+    expect(temTestId(tree, "wa-varejo-bloco-conexao")).toBe(true);
+    for (const id of ["wa-varejo-uso", "wa-varejo-cota", "wa-marketing-consentimento", "wa-marketing-qualidade", "wa-varejo-ir-para-regua",
+      "wa-varejo-secao-mensagens", "wa-varejo-secao-cobrancas", "wa-varejo-secao-templates", "wa-varejo-bloco-mensagens", "wa-varejo-templates", "wa-varejo-fila"]) {
       expect(temTestId(tree, id)).toBe(false);
     }
     tree.unmount();
