@@ -8,7 +8,7 @@
 //   - conferência ao vivo, com a correção em um toque: termina em campo,
 //     campos colados, oferta num aviso, 1.024 letras (a mesma função do
 //     servidor, em waMensagem.ts — o servidor confere de novo ao salvar);
-//   - "Mandar para aprovação": só abre com tudo certo. Texto novo só vale
+//   - "Mandar minha versão": só abre com tudo certo. Texto novo só vale
 //     depois do WhatsApp aprovar; até lá vai o anterior. Limite de edição
 //     (1 a cada 24 h, 10 a cada 30 dias) vem como EDICAO_LIMITE_24H/30D.
 // Overlay não: o editor abre no lugar da lista (dentro do shell).
@@ -47,6 +47,11 @@ export function limiteDeEdicao(modelo: WaModeloRaw): string | null {
   const q = quando(e.proxima_em);
   if (e.restam_30_dias === 0) return `Você usou as 10 edições dos últimos 30 dias deste texto.${q ? ` Poderá editar de novo em ${q}.` : ""}`;
   return `Este texto já foi editado hoje.${q ? ` Poderá editar de novo em ${q}.` : ""}`;
+}
+
+/** Nome da automática para o aviso do sino ("Sua mensagem do Aniversário já está valendo."). */
+export function nomeDaAutomatica(a: string | null | undefined): string {
+  return a === "aniversario" ? "Aniversário" : a === "crediario" ? "Crediário" : a === "venda_mais" ? "Venda+" : "WhatsApp";
 }
 
 export function EditorMensagem({ companyId, modelo, clientes, onFechar, onMudou }: Props) {
@@ -244,14 +249,14 @@ export function EditorMensagem({ companyId, modelo, clientes, onFechar, onMudou 
           {enviado ? (
             <Superficie variante="dry" raio={24} padding={{ h: 18, v: 16 }} gap={6}>
               <View testID="wa-editor-enviado" style={{ gap: 6 }}>
-                <Text style={t(17, V.ink, "700")}>Enviado para aprovação.</Text>
-                <Text style={t(14, V.ink2)}>Até a resposta, {aviso} saem com o texto atual. A Aura avisa no sino quando o seu passar a valer.</Text>
+                <Text style={t(17, V.ink, "700")}>A sua versão começa a valer em algumas horas.</Text>
+                <Text style={t(14, V.ink2)}>Até lá, {aviso} saem com o texto atual. A Aura avisa no sino quando o seu passar a valer.</Text>
               </View>
             </Superficie>
           ) : (
             <View style={{ gap: 10, alignItems: "flex-start" }}>
               {pode ? (
-                <BtnPrimario onPress={enviar} disabled={false} carregando={enviando} testID="wa-editor-enviar">Mandar para aprovação</BtnPrimario>
+                <BtnPrimario onPress={enviar} disabled={false} carregando={enviando} testID="wa-editor-enviar">Mandar minha versão</BtnPrimario>
               ) : (
                 <BtnTracejado testID="wa-editor-enviar" disabled onPress={() => {}}>
                   {limite ? "Edição indisponível agora" : "Ajuste o item amarelo para mandar"}
@@ -260,9 +265,9 @@ export function EditorMensagem({ companyId, modelo, clientes, onFechar, onMudou 
               {!!limite ? (
                 <Text style={s.aviso} testID="wa-editor-limite">{limite}</Text>
               ) : !v.ok ? (
-                <Text style={t(13, V.ink3)} testID="wa-editor-ajuste">O WhatsApp confere todo texto novo. Costuma levar algumas horas; até lá vai o texto atual.</Text>
+                <Text style={t(13, V.ink3)} testID="wa-editor-ajuste">A sua versão começa a valer em algumas horas. Até lá, vai o texto atual.</Text>
               ) : (
-                <Text style={t(13, V.ink3)}>O WhatsApp confere todo texto novo. Costuma levar algumas horas; até lá vai o texto atual.</Text>
+                <Text style={t(13, V.ink3)}>A sua versão começa a valer em algumas horas. Até lá, vai o texto atual.</Text>
               )}
             </View>
           )}
@@ -274,16 +279,16 @@ export function EditorMensagem({ companyId, modelo, clientes, onFechar, onMudou 
         <Meta>Depois de mandar</Meta>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
           <Superficie variante="solid" raio={24} padding={{ h: 20, v: 18 }} gap={6} style={{ flexGrow: 1, flexBasis: 300 }}>
-            <Selo texto="Em aprovação" tom="warn" />
-            <Text style={t(14, V.ink2)}>Na lista de mensagens, com o texto novo apagado e o atual valendo.</Text>
+            <Selo texto="Começa a valer em algumas horas" tom="warn" />
+            <Text style={t(14, V.ink2)}>Na lista de mensagens, o texto novo aparece e o de hoje continua valendo até lá.</Text>
           </Superficie>
           <Superficie variante="solid" raio={24} padding={{ h: 20, v: 18 }} gap={6} style={{ flexGrow: 1, flexBasis: 300 }}>
-            <Selo texto="Aprovado" tom="ok" />
-            <Text style={t(14, V.ink2)}>{'No sino: "Seu texto de \'' + modelo.titulo + '\' já está valendo."'}</Text>
+            <Selo texto="Já está valendo" tom="ok" />
+            <Text style={t(14, V.ink2)}>{`No sino: "Sua mensagem do ${nomeDaAutomatica(modelo.automatica)} já está valendo."`}</Text>
           </Superficie>
           <Superficie variante="solid" raio={24} padding={{ h: 20, v: 18 }} gap={8} style={{ flexGrow: 1, flexBasis: 300 }}>
-            <Selo texto="Não aprovado" tom="danger" />
-            <Text style={t(14, V.ink2)}>"O WhatsApp achou que o texto parece propaganda. O texto atual continua valendo."</Text>
+            <Selo texto="Precisa de um ajuste" tom="danger" />
+            <Text style={t(14, V.ink2)}>"O texto parece propaganda. O texto atual continua valendo."</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               <Pilula peq ligada><Text style={t(13, V.onTxt, "600")}>Ajustar para mim</Text></Pilula>
               <Pilula peq><Text style={t(13, V.ink, "600")}>Ficar com o da Aura</Text></Pilula>

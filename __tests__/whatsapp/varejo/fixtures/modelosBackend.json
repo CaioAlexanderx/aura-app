@@ -1,0 +1,238 @@
+[
+  {
+    "key": "aniv_carinhoso_com",
+    "automatica": "aniversario",
+    "titulo": "Carinhoso, com presente",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja",
+      "Presente",
+      "Validade",
+      "Código"
+    ],
+    "texto_padrao": "Feliz aniversário, {Nome}. Para comemorar, a {Nome da loja} te dá {Presente} em qualquer peça até {Validade}. No site, use o código {Código}; na loja, é só dizer seu nome no caixa.",
+    "botoes": []
+  },
+  {
+    "key": "aniv_carinhoso_sem",
+    "automatica": "aniversario",
+    "titulo": "Carinhoso, sem presente",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja"
+    ],
+    "texto_padrao": "Feliz aniversário, {Nome}. Obrigada por comprar com a gente na {Nome da loja}. Um ótimo dia para você.",
+    "botoes": []
+  },
+  {
+    "key": "aniv_direto_com",
+    "automatica": "aniversario",
+    "titulo": "Direto, com presente",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja",
+      "Presente",
+      "Validade",
+      "Código"
+    ],
+    "texto_padrao": "Parabéns pelo seu dia, {Nome}. Seu presente: {Presente} em qualquer peça da {Nome da loja} até {Validade}. Código {Código} no site, ou seu nome no caixa da loja.",
+    "botoes": []
+  },
+  {
+    "key": "aniv_direto_sem",
+    "automatica": "aniversario",
+    "titulo": "Direto, sem presente",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja"
+    ],
+    "texto_padrao": "Parabéns pelo seu dia, {Nome}. Um abraço da equipe da {Nome da loja}.",
+    "botoes": []
+  },
+  {
+    "key": "aniv_animado_com",
+    "automatica": "aniversario",
+    "titulo": "Animado, com presente",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja",
+      "Presente",
+      "Validade",
+      "Código"
+    ],
+    "texto_padrao": "Parabéns, {Nome}! Aniversário pede roupa nova: {Presente} em qualquer peça da {Nome da loja} até {Validade}. Código {Código} no site, ou seu nome no caixa.",
+    "botoes": []
+  },
+  {
+    "key": "aniv_animado_sem",
+    "automatica": "aniversario",
+    "titulo": "Animado, sem presente",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja"
+    ],
+    "texto_padrao": "Parabéns, {Nome}! Um abraço de toda a equipe da {Nome da loja}, e até a próxima visita.",
+    "botoes": []
+  },
+  {
+    "key": "aniv_antes",
+    "automatica": "aniversario",
+    "titulo": "Antes do aniversário",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja",
+      "Presente",
+      "Validade",
+      "Código"
+    ],
+    "texto_padrao": "Oi, {Nome}. Seu aniversário está chegando, e a {Nome da loja} já separou um presente para você: {Presente} em qualquer peça até {Validade}. Código {Código} no site, ou seu nome no caixa.",
+    "botoes": []
+  },
+  {
+    "key": "venda_sumindo_com",
+    "automatica": "venda_mais",
+    "titulo": "Sumindo (31 a 60 dias), com presente",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja",
+      "Última compra",
+      "Presente",
+      "Validade"
+    ],
+    "texto_padrao": "Oi, {Nome}. Faz pouco mais de um mês da sua última compra na {Nome da loja}: {Última compra}. Chegou novidade por aqui, e separei {Presente} para você usar até {Validade}.",
+    "botoes": []
+  },
+  {
+    "key": "venda_sumindo_sem",
+    "automatica": "venda_mais",
+    "titulo": "Sumindo (31 a 60 dias), sem presente",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja",
+      "Última compra"
+    ],
+    "texto_padrao": "Oi, {Nome}. Faz pouco mais de um mês da sua última compra na {Nome da loja}: {Última compra}. Chegou novidade por aqui. Quer que eu mande fotos?",
+    "botoes": []
+  },
+  {
+    "key": "venda_sumiu_com",
+    "automatica": "venda_mais",
+    "titulo": "Sumiu (mais de 60 dias), com presente",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja",
+      "Última compra",
+      "Mês da última compra",
+      "Presente",
+      "Validade"
+    ],
+    "texto_padrao": "Oi, {Nome}. Sua última compra na {Nome da loja} foi em {Mês da última compra}: {Última compra}. Muita coisa chegou desde então, e eu queria te dar {Presente} para voltar, até {Validade}.",
+    "botoes": []
+  },
+  {
+    "key": "venda_sumiu_sem",
+    "automatica": "venda_mais",
+    "titulo": "Sumiu (mais de 60 dias), sem presente",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja",
+      "Última compra",
+      "Mês da última compra"
+    ],
+    "texto_padrao": "Oi, {Nome}. Sua última compra na {Nome da loja} foi em {Mês da última compra}: {Última compra}. Muita coisa chegou desde então. Quer que eu mande fotos?",
+    "botoes": []
+  },
+  {
+    "key": "cred_antes",
+    "automatica": "crediario",
+    "titulo": "Antes do vencimento",
+    "categoria": "UTILITY",
+    "campos": [
+      "Nome",
+      "Parcela",
+      "Vencimento",
+      "Valor",
+      "Nome da loja",
+      "Pix da loja",
+      "Link da loja",
+      "Total de parcelas"
+    ],
+    "texto_padrao": "Oi, {Nome}. A parcela {Parcela} do seu crediário na {Nome da loja} vence {Vencimento}: {Valor}. Toque em 'Quero o Pix' que eu te mando o código. Se preferir, dá para pagar na loja.",
+    "botoes": [
+      {
+        "tipo": "QUICK_REPLY",
+        "texto": "Quero o Pix"
+      }
+    ]
+  },
+  {
+    "key": "cred_dia",
+    "automatica": "crediario",
+    "titulo": "No dia",
+    "categoria": "UTILITY",
+    "campos": [
+      "Nome",
+      "Parcela",
+      "Vencimento",
+      "Valor",
+      "Nome da loja",
+      "Pix da loja",
+      "Link da loja",
+      "Total de parcelas"
+    ],
+    "texto_padrao": "Oi, {Nome}. Hoje vence a parcela {Parcela} do crediário na {Nome da loja}, {Valor}. Toque em 'Quero o Pix' que eu te mando o código. Se já pagou, me manda o comprovante que eu dou baixa.",
+    "botoes": [
+      {
+        "tipo": "QUICK_REPLY",
+        "texto": "Quero o Pix"
+      }
+    ]
+  },
+  {
+    "key": "cred_atraso",
+    "automatica": "crediario",
+    "titulo": "Em atraso",
+    "categoria": "UTILITY",
+    "campos": [
+      "Nome",
+      "Parcela",
+      "Vencimento",
+      "Valor",
+      "Nome da loja",
+      "Pix da loja",
+      "Link da loja",
+      "Total de parcelas"
+    ],
+    "texto_padrao": "Oi, {Nome}. A parcela {Parcela} do seu crediário, de {Valor}, venceu {Vencimento} e ainda está em aberto aqui. Toque em 'Quero o Pix' que eu te mando o código. Se precisar de uns dias, me fala por aqui que a gente combina.",
+    "botoes": [
+      {
+        "tipo": "QUICK_REPLY",
+        "texto": "Quero o Pix"
+      }
+    ]
+  },
+  {
+    "key": "cred_oferta",
+    "automatica": "crediario",
+    "titulo": "Oferta para quem tem limite",
+    "categoria": "MARKETING",
+    "campos": [
+      "Nome",
+      "Nome da loja",
+      "Limite livre"
+    ],
+    "texto_padrao": "Oi, {Nome}. Chegou novidade aqui na {Nome da loja}, e você tem {Limite livre} livres no crediário. Quer que eu mande fotos do que chegou?",
+    "botoes": []
+  }
+]

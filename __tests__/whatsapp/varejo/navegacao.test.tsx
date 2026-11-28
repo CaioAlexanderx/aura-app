@@ -110,9 +110,15 @@ describe("navegação da tela do WhatsApp", () => {
     for (const velho of ["aniversario", "crediario", "venda_mais", "cobrancas", "templates"]) expect(tem(t, `wa-varejo-secao-${velho}`)).toBe(false);
     await toque(t, "wa-varejo-secao-mensagens");
     expect(tem(t, "wa-varejo-bloco-mensagens")).toBe(true);
-    expect(tem(t, "wa-varejo-templates")).toBe(true); // o cartão existe (testID histórico)...
-    expect(lido(t)).not.toMatch(/template/i); // ...mas a palavra não aparece na tela
-    expect(lido(t)).toContain("Mensagens da loja");
+    // Artboard Editor: Modelos das três automáticas + Enviadas; nada da tela velha (QA 27/11).
+    for (const g of ["aniversario", "crediario_cobrar", "crediario_vender", "venda_mais"]) expect(tem(t, `wa-mensagens-grupo-${g}`)).toBe(true);
+    expect(tem(t, "wa-mensagens-enviadas")).toBe(true);
+    expect(tem(t, "wa-varejo-templates")).toBe(false);
+    expect(tem(t, "wa-varejo-fila")).toBe(false);
+    expect(tem(t, "wa-varejo-fila-atualizar")).toBe(false);
+    expect(lido(t)).not.toMatch(/template|cloud api|fila|sincronizar|atualizar|parcela_lembrete|reativa/i);
+    expect(lido(t)).toContain("As mensagens da loja");
+    expect(lido(t)).toContain("O que já saiu");
     t.unmount();
   });
 
@@ -154,6 +160,17 @@ describe("navegação da tela do WhatsApp", () => {
     expect(tem(t, "wa-varejo-conexao")).toBe(true);
     expect(tem(t, "wa-varejo-uso")).toBe(false);
     expect(lido(t)).not.toContain("Uso do mês");
+    t.unmount();
+  });
+
+  it("com a trava, a Conexão traz Autorização das clientes (sem marketing, sem reativação, sem o link do Crediário)", async () => {
+    const t = await montar();
+    await toque(t, "wa-varejo-aba-config");
+    expect(lido(t)).toContain("Autorização das clientes");
+    expect(lido(t)).toContain("Minhas clientes aceitaram receber novidades da loja pelo WhatsApp (aniversário, Venda+ e ofertas).");
+    expect(lido(t)).toContain("Quem responder SAIR deixa de receber. Cada cliente recebe no máximo uma novidade a cada 7 dias.");
+    expect(lido(t)).not.toMatch(/Mensagens de marketing|reativa|custam mais|Configurações do Crediário/i);
+    expect(tem(t, "wa-varejo-ir-para-regua")).toBe(false);
     t.unmount();
   });
 
