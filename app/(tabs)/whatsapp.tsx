@@ -354,7 +354,8 @@ export default function WhatsAppScreen() {
         <View style={{ gap: novas ? 24 : 14, zIndex: 1 }} testID="wa-varejo-real" {...({ role: "tabpanel", "aria-labelledby": `wa-tab-${abaDestaque}` } as any)}>
           {/* Seções de Configurações: uma de cada vez, cada uma num bloco
               próprio (SECOES_CONFIG). */}
-          <View style={s.secoes}>
+          {/* Tela nova: 14 px entre o título "Configurações." e as pílulas, como nas outras telas. */}
+          <View style={[s.secoes, novas && { marginTop: 14 }]}>
             <ListaAbas
               rotulo="Configurações" testIDLista="wa-varejo-config-secoes" ativa={secao}
               onSelect={(k) => setSecao(k as SecaoKey)}
