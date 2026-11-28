@@ -70,8 +70,8 @@ export function Secao({ meta, titulo, sub, children, variante = "solid", direita
 export interface Opcao<T extends string> { valor: T; rotulo: string }
 
 export function Pilulas<T extends string>({
-  opcoes, valor, onPick, desabilitado, idBase, comCheck, rotulo,
-}: { opcoes: Opcao<T>[]; valor: T | null | undefined; onPick: (v: T) => void; desabilitado?: boolean; idBase: string; comCheck?: boolean; rotulo?: string }) {
+  opcoes, valor, onPick, desabilitado, idBase, rotulo,
+}: { opcoes: Opcao<T>[]; valor: T | null | undefined; onPick: (v: T) => void; desabilitado?: boolean; idBase: string; rotulo?: string }) {
   // Escolha única (radiogroup): uma só parada de Tab; as setas movem e escolhem.
   const atual = opcoes.findIndex((o) => o.valor === valor);
   const { propsDoItem } = useSetas({
@@ -88,7 +88,6 @@ export function Pilulas<T extends string>({
             estado={{ checked: on, selected: on, disabled: !!desabilitado }} nav={propsDoItem(i)}
             testID={`${idBase}-${o.valor}`}
           >
-            {comCheck && <Caixa marcada={on} />}
             <Text style={t(14, on ? V.onTxt : V.ink, "600")}>{o.rotulo}</Text>
           </Pilula>
         );
@@ -96,7 +95,7 @@ export function Pilulas<T extends string>({
     </View>
   );
 }
-/** O quadradinho .chk das pílulas de "Quando sai". */
+/** O quadradinho .chk das pílulas de marcar (várias escolhas). */
 function Caixa({ marcada }: { marcada: boolean }) {
   return (
     <View
@@ -154,7 +153,7 @@ export function BolhaExemplo({ titulo, mensagem, rodape, loja, presente }: {
           } as any, WEB ? ({ backgroundImage: "linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.04))" } as any) : null]}
           testID="wa-config-bolha-presente"
         >
-          <Meta style={{ color: "#e9e3ff" }}>Presente da {presente.de}</Meta>
+          <Meta style={{ color: "#e9e3ff" }}>Presente para {presente.de}</Meta>
           <Text style={t(22, V.ink, "800", { letterSpacing: -0.4 })}>{presente.rotulo}</Text>
           {!!presente.codigo && <Text style={{ fontFamily: MONO, fontSize: 13, color: V.acc } as any}>{presente.codigo}</Text>}
           <Text style={t(12, V.ink3)}>{presente.validade ? `vale até ${presente.validade}` : "vale 15 dias"} · na loja e no site</Text>

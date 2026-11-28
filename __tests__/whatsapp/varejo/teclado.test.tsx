@@ -248,3 +248,38 @@ describe("fila de abas do celular", () => {
     expect(q('[role="tablist"]').contains(q('[data-testid="wa-varejo-guias"]'))).toBe(false);
   });
 });
+describe("foco das abas quando a tela remonta ao trocar de aba", () => {
+  // Como a tela real: cada aba tem o seu painel, com a sua própria lista de abas (remonta a cada troca).
+  function Tela() {
+    const [aba, setAba] = React.useState("conversas");
+    return <div key={aba} data-painel={aba}><AbasWa tabs={TABS} ativa={aba} onSelect={setAba} /></div>;
+  }
+  const ativoId = () => (document.activeElement as HTMLElement | null)?.id;
+
+  it("Conversas → → → → End → Home: o foco acompanha a aba ativa em cada passo", async () => {
+    await montar(<Tela />);
+    qa('[role="tab"]')[0].focus();
+    expect(ativoId()).toBe("wa-tab-conversas");
+    tecla(document.activeElement as Element, "ArrowRight");
+    expect(q("[data-painel]").getAttribute("data-painel")).toBe("automaticas");
+    expect(ativoId()).toBe("wa-tab-automaticas");
+    tecla(document.activeElement as Element, "ArrowRight");
+    expect(ativoId()).toBe("wa-tab-venda_mais");
+    tecla(document.activeElement as Element, "ArrowRight");
+    expect(ativoId()).toBe("wa-tab-config");
+    tecla(document.activeElement as Element, "Home");
+    expect(ativoId()).toBe("wa-tab-conversas");
+    tecla(document.activeElement as Element, "End");
+    expect(ativoId()).toBe("wa-tab-config");
+    expect(qa('[role="tab"]').map((a) => a.getAttribute("tabindex"))).toEqual(["-1", "-1", "-1", "0"]);
+  });
+
+  it("clicar numa aba não rouba o foco de quem não usou o teclado", async () => {
+    await montar(<Tela />);
+    const outro = document.createElement("input"); document.body.appendChild(outro); outro.focus();
+    await act(async () => { qa('[role="tab"]')[2].click(); });
+    expect(q("[data-painel]").getAttribute("data-painel")).toBe("venda_mais");
+    expect(document.activeElement).toBe(outro);
+    outro.remove();
+  });
+});
