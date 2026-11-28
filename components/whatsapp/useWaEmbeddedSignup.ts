@@ -40,6 +40,7 @@ import { waApi, WaSignupMode, WaStatus } from "@/services/waApi";
 import { mapWaError, waConnectMode, WaConnectMode } from "./waGuards";
 import { companiesApi } from "@/services/companiesApi";
 import { buildWaSetup, WaSetup } from "./waPrefill";
+import { causaDoErroDaConexao, codigoDaConexao, WaConexaoCausa } from "./waConexaoErros";
 
 // ── Tipagem local do SDK do Facebook ────────────────────────
 // Sem pacote novo: o SDK é injetado por <script> e só existe em runtime
@@ -88,7 +89,7 @@ export function loadFbSdk(appId: string, version: string): Promise<FbSdk> {
     const finish = () => {
       const FB = window.FB;
       if (!FB) {
-        reject(new Error("Não foi possível carregar o login do Facebook. Verifique bloqueadores de anúncio."));
+        reject(new Error("A janela do Facebook não abriu. Se você usa bloqueador de anúncios, desligue nesta página e tente de novo."));
         return;
       }
       FB.init({ appId, autoLogAppEvents: true, xfbml: true, version });
@@ -102,7 +103,7 @@ export function loadFbSdk(appId: string, version: string): Promise<FbSdk> {
     const el = existing || document.createElement("script");
     el.addEventListener("load", finish);
     el.addEventListener("error", () =>
-      reject(new Error("Não foi possível carregar o login do Facebook. Verifique bloqueadores de anúncio."))
+      reject(new Error("A janela do Facebook não abriu. Se você usa bloqueador de anúncios, desligue nesta página e tente de novo."))
     );
     if (!existing) {
       el.id = FB_SDK_ID;
@@ -140,6 +141,31 @@ export interface UseWaEmbeddedSignup {
   btnDisabled: boolean;
   startSignup: () => void;
   disconnect: () => Promise<void>;
+  // ── Conexão nova (tela vidro). Quem não usa pode ignorar. ──
+  /** inicio → janela (Facebook aberto) → terminando (o servidor arruma o resto). */
+  fase: "inicio" | "janela" | "terminando";
+  /** A janela devolveu o FINISH: os três passos dela acabaram. */
+  janelaConcluida: boolean;
+  /** O servidor respondeu ao connect: daqui em diante o progresso por item já é desta conexão. */
+  conectou: boolean;
+  /** Causa do último erro (quadro certo da tela) e o código curto para o "Chamar a Aura". */
+  causa: WaConexaoCausa | null;
+  codigo: string | null;
+  /** Volta ao começo, limpando erro e fase. */
+  recomecar: () => void;
+}
+
+export interface WaSignupOpcoes {
+  /** Informa ao servidor os passos do funil (abriu, entrou na janela, terminou, erro). */
+  funil?: boolean;
+}
+
+/** Funil: nunca quebra a conexão, nunca espera. */
+function marcarPasso(companyId: string, passo: any, causa?: string | null) {
+  try {
+    const r: any = causa ? (waApi as any).conexaoFunil?.(companyId, passo, causa) : (waApi as any).conexaoFunil?.(companyId, passo);
+    if (r && typeof r.catch === "function") r.catch(() => {});
+  } catch { /* funil é medição, não requisito */ }
 }
 
 /**
@@ -154,7 +180,8 @@ export function useWaEmbeddedSignup(
   companyId: string,
   status: WaStatus | null,
   onChanged: () => void,
-  signupMode: WaSignupMode = "padrao"
+  signupMode: WaSignupMode = "padrao",
+  opcoes: WaSignupOpcoes = {}
 ): UseWaEmbeddedSignup {
   const isWeb = Platform.OS === "web";
   const es = status?.embedded_signup || null;
@@ -168,6 +195,12 @@ export function useWaEmbeddedSignup(
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [fase, setFase] = useState<"inicio" | "janela" | "terminando">("inicio");
+  const [janelaConcluida, setJanelaConcluida] = useState(false);
+  const [conectou, setConectou] = useState(false);
+  const [causa, setCausa] = useState<WaConexaoCausa | null>(null);
+  const [codigo, setCodigo] = useState<string | null>(null);
+  const funil = !!opcoes.funil;
 
   // O evento do popup chega por `message`, fora do ciclo do React — ref,
   // não state: o handler do FB.login lê o valor no instante do callback.
@@ -218,6 +251,8 @@ export function useWaEmbeddedSignup(
           phone_number_id: d.phone_number_id != null ? String(d.phone_number_id) : null,
         };
         cancelStepRef.current = null;
+        setJanelaConcluida(true);
+        if (funil) marcarPasso(companyId, "terminou_janela");
       } else if (payload.event === "CANCEL") {
         signupRef.current = null;
         const step = payload.data && payload.data.current_step;
@@ -226,16 +261,42 @@ export function useWaEmbeddedSignup(
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [canSignup]);
+  }, [canSignup, funil, companyId]);
+
+  const falhar = useCallback((c: WaConexaoCausa, e?: any, extra?: string | null) => {
+    setCausa(c);
+    setCodigo(codigoDaConexao(c, e, extra));
+    setFase("inicio");
+    if (funil) marcarPasso(companyId, "erro", c);
+  }, [companyId, funil]);
+
+  const recomecar = useCallback(() => {
+    setError(null);
+    setWarnings([]);
+    setCausa(null);
+    setCodigo(null);
+    setFase("inicio");
+    setJanelaConcluida(false);
+    setConectou(false);
+  }, []);
 
   const startSignup = useCallback(() => {
     const FB = typeof window !== "undefined" ? window.FB : undefined;
-    if (!FB || !configId) return;
+    if (!FB || !configId) {
+      if (sdkError) falhar("janela_nao_abriu", null);
+      return;
+    }
     signupRef.current = null;
     cancelStepRef.current = null;
     setError(null);
     setWarnings([]);
+    setCausa(null);
+    setCodigo(null);
+    setJanelaConcluida(false);
+    setConectou(false);
+    setFase("janela");
     setBusy(true);
+    if (funil) marcarPasso(companyId, "entrou_janela");
     FB.login(
       (response: FbLoginResponse) => {
         const code = response && response.authResponse && response.authResponse.code;
@@ -247,9 +308,11 @@ export function useWaEmbeddedSignup(
               ? `A conexão foi interrompida na etapa "${step}". Você pode recomeçar quando quiser — nada foi cobrado.`
               : "A janela do Facebook foi fechada antes de concluir. Nenhum número foi conectado."
           );
+          falhar(causaDoErroDaConexao(null, { janelaFechada: true, etapaCancelada: step }), null, step);
           return;
         }
         const info = signupRef.current;
+        setFase("terminando");
         waApi
           .connect(companyId, {
             code,
@@ -260,15 +323,19 @@ export function useWaEmbeddedSignup(
           .then((res) => {
             const list = Array.isArray(res?.warnings) ? res.warnings.slice() : [];
             if (res && res.subscribed === false) {
-              list.push("O aviso de entrega (webhook) não pôde ser assinado agora — os status das mensagens podem demorar a aparecer.");
+              list.push("Os avisos de entrega das mensagens podem demorar a aparecer.");
             }
             if (res && res.registered === false) {
-              list.push("O número ainda não terminou o registro na Meta. Tente reconectar em alguns minutos antes de ligar o envio automático.");
+              list.push("O número ainda está terminando de conectar. Espere alguns minutos antes de ligar as automáticas.");
             }
             setWarnings(list);
+            setConectou(true);
             onChanged();
           })
-          .catch((e: any) => setError(mapWaError(e).message))
+          .catch((e: any) => {
+            setError(mapWaError(e).message);
+            falhar(causaDoErroDaConexao(e), e);
+          })
           .finally(() => setBusy(false));
       },
       {
@@ -281,7 +348,7 @@ export function useWaEmbeddedSignup(
             : { setup: setupRef.current, featureType: "", sessionInfoVersion: "3" },
       }
     );
-  }, [companyId, configId, onChanged, signupMode]);
+  }, [companyId, configId, onChanged, signupMode, funil, falhar, sdkError]);
 
   const disconnect = useCallback(async () => {
     setBusy(true);
@@ -309,5 +376,11 @@ export function useWaEmbeddedSignup(
     btnDisabled: busy || (!sdkReady && !sdkError),
     startSignup,
     disconnect,
+    fase,
+    janelaConcluida,
+    conectou,
+    causa,
+    codigo,
+    recomecar,
   };
 }

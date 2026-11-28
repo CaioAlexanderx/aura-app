@@ -66,6 +66,17 @@ describe("buildWaSetup", () => {
     expect(Object.keys(s.business!)).not.toContain("website");
   });
 
+  it("endereço estruturado: rua + cidade viram o address da Meta (país Brasil); meia morada não vai", () => {
+    const s = buildWaSetup({
+      trade_name: "Loja Teste", address_street: "Rua Augusta", address_number: "1200", address_district: "Consolação",
+      address_city: "São Paulo", address_state: "sp", address_zip: "01304-001",
+    });
+    expect(s.business!.address).toEqual({
+      streetAddress1: "Rua Augusta, 1200", streetAddress2: "Consolação", city: "São Paulo", state: "SP", zipPostal: "01304001", country: "BR",
+    });
+    expect(buildWaSetup({ trade_name: "L", address_city: "São Paulo" }).business!.address).toBeUndefined();
+  });
+
   it("telefone: aceita 55 na frente, recusa o que não dá para confiar", () => {
     expect(telefoneParaMeta("+55 (21) 98888-7777")).toEqual({ code: 55, number: "21988887777" });
     expect(telefoneParaMeta("12345")).toBeNull();

@@ -342,6 +342,23 @@ export interface WaConnectResult {
   is_on_biz_app?: boolean;
 }
 
+// ── Conexão nova: progresso por item e funil ───
+export type WaConexaoItem = "numero" | "eventos" | "perfil" | "modelos";
+export interface WaConexaoItemEstado {
+  item: WaConexaoItem;
+  /** pendente = ainda não começou. */
+  estado: "pendente" | "rodando" | "ok" | "erro";
+  causa?: string;
+  /** Código curto, só para o "Chamar a Aura". Nunca vai para a tela. */
+  codigo?: string;
+}
+export interface WaConexaoProgresso {
+  itens: WaConexaoItemEstado[];
+  concluido: boolean;
+  pronto: boolean;
+}
+export type WaConexaoPasso = "abriu" | "entrou_janela" | "terminou_janela" | "erro" | "celular_link_pedido" | "chamou_a_aura";
+
 // ── Prévia do disparo automático (sem enfileirar) ─
 /**
  * Contagem por motivo de pulo. Chaves conhecidas: OPT_OUT, JA_ENVIADO,
@@ -419,6 +436,18 @@ export const waApi = {
       body: payload,
       timeout: 30000,
     }),
+
+  /** Cada item do "Quase lá" (consulta simples, não chama a Meta). */
+  conexaoProgresso: (companyId: string): Promise<WaConexaoProgresso> =>
+    request<WaConexaoProgresso>(`${base(companyId)}/connect/progresso`),
+
+  /** Funil da conexão: passo que só o app enxerga. Nunca deve quebrar a tela. */
+  conexaoFunil: (companyId: string, passo: WaConexaoPasso, causa?: string | null): Promise<unknown> =>
+    request<unknown>(`${base(companyId)}/connect/funil`, { method: "POST", body: { passo, causa: causa || undefined } }),
+
+  /** Celular: manda o link da tela para o e-mail de quem está logado. */
+  conexaoLinkPorEmail: (companyId: string): Promise<{ ok: boolean; enviado: boolean }> =>
+    request<{ ok: boolean; enviado: boolean }>(`${base(companyId)}/connect/link-por-email`, { method: "POST" }),
 
   disconnect: (companyId: string): Promise<void> =>
     request<void>(`${base(companyId)}/disconnect`, { method: "POST", timeout: 20000 }),

@@ -112,6 +112,8 @@ export default function WhatsAppScreen() {
   const [abaReal, setAbaReal] = useState<AbaReal>("conversas");
   const [secaoSel, setSecao] = useState<SecaoKey>("conexao");
   const [subAuto, setSubAuto] = useState<SubAuto | null>(null);
+  // Conexão nova: no meio do caminho ela ocupa a largura toda (artboard "Conexao").
+  const [conexaoEmFluxo, setConexaoEmFluxo] = useState(false);
   const scrollRef = useRef<any>(null);
   const { company, isDemo, user, consolidatedView } = useAuthStore();
   // Rota direta (endereço, sino, e-mail): a tela abre com o que o JWT/último
@@ -366,8 +368,15 @@ export default function WhatsAppScreen() {
                 // GuiaExecucao, guia 1: a conexão e os saldos lado a lado.
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 18, alignItems: "flex-start" }}>
                   {/* Duas colunas que quebram para uma só no celular: flexShrink 1 + minWidth 0 (nada passa da tela; 390 e 375 sem rolagem lateral). */}
-                  <View testID="wa-varejo-conexao-col" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0, maxWidth: "100%" }}>
-                    <ConexaoCard companyId={companyId} status={wa.status} onChanged={wa.reloadAll} vidro />
+                  <View testID="wa-varejo-conexao-col" style={{ flexGrow: 1, flexShrink: 1, flexBasis: conexaoEmFluxo ? 1400 : 480, minWidth: 0, maxWidth: "100%" }}>
+                    <ConexaoCard
+                      companyId={companyId} status={wa.status} onChanged={wa.reloadAll} vidro lojaNome={lojaNome}
+                      onFluxo={setConexaoEmFluxo}
+                      onProximo={(alvo) => {
+                        if (alvo === "conversas") irPara(hubVisible ? "conversas" : "config");
+                        else { irPara("automaticas"); setSubAuto(alvo); }
+                      }}
+                    />
                   </View>
                   <View testID="wa-varejo-saldos-col" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0, maxWidth: "100%" }}>{wa.status?.connected === true ? medidor : <SaldosApagados comAurinha={comAurinha} />}</View>
                 </View>
