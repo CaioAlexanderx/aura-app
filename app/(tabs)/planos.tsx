@@ -155,34 +155,79 @@ const PLANS = [
 const PLANOS_OCULTOS = ["expansao"];
 const PLANOS_VISIVEIS = PLANS.filter((p) => !PLANOS_OCULTOS.includes(p.key));
 
-// 18/11/2026 — trava do WhatsApp oficial (utils/whatsappOficialLiberado):
-// até a Meta aprovar o app, nenhuma loja conecta o número oficial. As
-// linhas que prometem o envio automático/oficial saem da vitrine (e o
-// pacote de promocionais, que só existe com ele). A cobrança manual pelo
-// wa.me do Essencial fica. Ligar a trava devolve tudo como era.
+// Trava do WhatsApp (utils/whatsappOficialLiberado). A página tem dois estados e o texto muda inteiro entre eles:
+//   - trava FECHADA ("antes"): a vitrine de hoje. Fica a cobrança manual do Essencial e o cupom de aniversário do
+//     Negócio, que existem hoje; as linhas do envio automático e os pacotes ficam de fora;
+//   - trava ABERTA ("depois", texto final aprovado pelo Caio em 28/11): as linhas que descrevem o antes saem e entram
+//     as do WhatsApp da loja na Aura, com saldo de avisos e de novidades.
+// Cada troca é uma entrada de TROCAS_WHATSAPP: `saem` só some com a trava aberta; `entram` só aparece com ela aberta,
+// na posição da primeira linha que saiu.
 const FEATURES_WHATSAPP_OFICIAL = new Set<string>([
   "Reativação automática de clientes inativos pelo WhatsApp oficial",
   "Cobranças automáticas pelo WhatsApp oficial da sua loja: inclusas",
   "100 mensagens promocionais por mês inclusas (pacotes extras de 100 por R$ 49)",
 ]);
-const ADDON_WHATSAPP_OFICIAL = "Mensagens promocionais extras";
 
-function featuresDaVitrine(features: string[], liberado: boolean): string[] {
-  return liberado ? features : features.filter((f) => !FEATURES_WHATSAPP_OFICIAL.has(f));
+const TROCAS_WHATSAPP: Record<string, { saem: string[]; entram: string[] }> = {
+  essencial: {
+    saem: ["Cobrança pelo WhatsApp: manual (wa.me)"],
+    entram: ["Chamar a cliente no WhatsApp do celular, com um toque"],
+  },
+  negocio: {
+    saem: [
+      "Reativação automática de clientes inativos pelo WhatsApp oficial",
+      "Aniversariantes com cupom automático",
+      "Cobranças automáticas pelo WhatsApp oficial da sua loja: inclusas",
+      "100 mensagens promocionais por mês inclusas (pacotes extras de 100 por R$ 49)",
+    ],
+    entram: [
+      "WhatsApp da loja na Aura, todo mês: 100 avisos e cobranças e 10 novidades. Responder quem te chamou não gasta do seu saldo.",
+      "Aniversário com cupom e lembrete de parcela saindo sozinhos, dentro do saldo do mês.",
+      "Venda+: chama de volta quem parou de comprar, com cupom (usa as novidades do mês).",
+    ],
+  },
+};
+
+const NOTA_SALDOS_WHATSAPP =
+  "Avisos e cobranças: lembrete de parcela e convite para conversar. Novidades: aniversário, Venda+ e ofertas.";
+
+function featuresDaVitrine(features: string[], liberado: boolean, planKey: string = ""): string[] {
+  if (!liberado) return features.filter((f) => !FEATURES_WHATSAPP_OFICIAL.has(f));
+  const troca = TROCAS_WHATSAPP[planKey];
+  if (!troca) return features;
+  const out: string[] = [];
+  let entrou = false;
+  for (const f of features) {
+    if (troca.saem.includes(f)) {
+      if (!entrou) { out.push(...troca.entram); entrou = true; }
+      continue;
+    }
+    out.push(f);
+  }
+  return out;
 }
 
-const ADDONS_TODOS = [
+const ADDONS_WHATSAPP = [
   {
-    name: "Mensagens promocionais extras",
-    price: "R$ 49",
-    desc: "Pacote de 100 mensagens promocionais pelo WhatsApp oficial, para quando a cota do mês do plano Negócio acabar. Compra direto na aba WhatsApp",
+    name: "Mais novidades",
+    price: "R$ 69",
+    desc: "100 novidades para o plano Negócio, só quando as do mês acabarem. Nada é cobrado sem você pedir. Compra na tela do WhatsApp.",
   },
+  {
+    name: "Mais avisos e cobranças",
+    price: "R$ 19",
+    desc: "200 avisos e cobranças para o plano Negócio, só quando os do mês acabarem. Nada é cobrado sem você pedir. Compra na tela do WhatsApp.",
+  },
+];
+
+const ADDONS_BASE = [
   { name: "Acesso de funcionário adicional", price: "R$ 19/mês", desc: "Cada acesso de funcionário adicional custa R$ 19 por mês, em qualquer plano" },
   { name: "Módulo vertical extra", price: "R$ 39/mês", desc: "A partir do Negócio. Adicione um setor especializado (Odonto, Beauty, Food, Pet, etc.) além do incluso no seu plano" },
   { name: "Consultoria sob medida", price: "Sob consulta", desc: "Configuração, treinamento, automações e integrações personalizadas para o seu negócio", cta: true },
 ];
+/** Trava fechada: só os adicionais de hoje. Aberta: "Mais novidades" e "Mais avisos e cobranças" vêm primeiro. */
 function addonsDaVitrine(liberado: boolean) {
-  return liberado ? ADDONS_TODOS : ADDONS_TODOS.filter((a) => a.name !== ADDON_WHATSAPP_OFICIAL);
+  return liberado ? [...ADDONS_WHATSAPP, ...ADDONS_BASE] : ADDONS_BASE;
 }
 
 const fmtR = (n: number) => "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
@@ -269,7 +314,7 @@ export default function PlanosScreen() {
               {annual && <Text style={s.yearlyTotal}>Total anual: {fmtR(yr)}</Text>}
               {annual && <Text style={s.yearlySave}>Economia de {fmtR(savings(plan.monthly))}/ano</Text>}
               <View style={s.featuresList}>
-                {featuresDaVitrine(plan.features, waOficial).map((f, idx) => {
+                {featuresDaVitrine(plan.features, waOficial, plan.key).map((f, idx) => {
                   // "Tudo do X, e mais:" vira heading destacado.
                   const isHeading = f.startsWith("Tudo do");
                   return (
@@ -293,6 +338,8 @@ export default function PlanosScreen() {
           );
         })}
       </View>
+
+      {waOficial && <Text style={s.notaSaldos} testID="planos-nota-saldos">{NOTA_SALDOS_WHATSAPP}</Text>}
 
       <Text style={s.sectionTitle}>Add-ons</Text>
       <View style={s.addonsRow}>
@@ -327,6 +374,7 @@ const s = StyleSheet.create({
   toggleTextActive: { color: "#fff" },
   discountBadge: { backgroundColor: Colors.green, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   discountText: { fontSize: 9, color: "#fff", fontWeight: "700" },
+  notaSaldos: { fontSize: 13, color: Colors.ink3, textAlign: "center", marginBottom: 24 },
   savingsHint: { fontSize: 12, color: Colors.green, textAlign: "center", marginBottom: 20, fontWeight: "500" },
   plansRow: { flexDirection: IS ? "row" : "column", gap: 12, marginBottom: 32, alignItems: "flex-start" },
   planCard: { flex: 1, backgroundColor: Colors.bg3, borderRadius: 20, padding: 24, borderWidth: 1.5, borderColor: Colors.border },
