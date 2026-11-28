@@ -111,7 +111,7 @@ import { pedidoNoCaixa } from "@/utils/pedido";
 import { pedidoLiberado } from "@/utils/pedidoLiberado";
 import { reservadoDoProduto, vendaInvadeReserva, camposDaReserva } from "@/utils/reservaDoPedido";
 import { comClientesDoProduto, vendaInvadeComClientes, camposDeComClientes } from "@/utils/comClientes";
-import { condicionalLiberada } from "@/utils/condicionalLiberada";
+import { useCondicionalLiberada } from "@/hooks/useCondicionalLiberada";
 // C12: o Caixa aberto pela condicional (só com a trava; sem ela, nada disto roda).
 import { useCondicionalNoCaixa } from "@/hooks/useCondicionalNoCaixa";
 import { condicionalDaUrl, TEXTOS_DO_CAIXA_CONDICIONAL as TCOND } from "@/utils/condicionalNoCaixa";
@@ -287,7 +287,7 @@ export function usePdvState() {
   // C13 (Venda condicional): selo "N com clientes" e o aviso ao bipar peça que
   // consta com cliente. Trava CONDICIONAL_LIBERADA (ou equipe Aura) e os campos
   // out_qty do servidor; sem eles, o toque e o bipe são os de sempre.
-  const comClientesLiberado = condicionalLiberada(user);
+  const comClientesLiberado = useCondicionalLiberada();
   const [avisoComClientes, setAvisoComClientes] = useState<(AvisoDeCondicionalDados & { vender: () => void }) | null>(null);
   useEffect(() => { if (!pedidoAtivo && showPedido) setShowPedido(false); }, [pedidoAtivo, showPedido]);
 

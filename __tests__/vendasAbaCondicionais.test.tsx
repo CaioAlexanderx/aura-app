@@ -25,7 +25,7 @@ jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn
 jest.mock("@/components/karate/FpktLogo", () => ({ FpktLogo: () => null, default: () => null }));
 jest.mock("@/utils/condicionalLiberada", () => {
   const real = jest.requireActual("@/utils/condicionalLiberada");
-  return { ...real, condicionalLiberada: (user: any) => real.condicionalLiberada(user, mockCondicionalLiberada) };
+  return { ...real, condicionalLiberada: (user: any, _l?: any, sandbox?: boolean) => real.condicionalLiberada(user, mockCondicionalLiberada, sandbox) };
 });
 jest.mock("@/utils/pedidoLiberado", () => {
   const real = jest.requireActual("@/utils/pedidoLiberado");
