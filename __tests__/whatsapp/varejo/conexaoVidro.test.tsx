@@ -38,6 +38,7 @@ jest.mock("@/services/waApi", () => {
 
 import { ConexaoCard } from "@/components/whatsapp/ConexaoCard";
 import { QUADROS } from "@/components/whatsapp/waConexaoErros";
+import { fraseDoPerfil } from "@/components/whatsapp/ConexaoVidro";
 
 const STATUS: any = {
   connected: false, phone_display: null, waba_id: null, queue: {}, schema_pending: false,
@@ -171,30 +172,117 @@ describe("conexão nova", () => {
     expect(tem(tree, "wa-varejo-conectar")).toBe(true);
     tree.unmount();
   });
-});
 
-import { FaixaReconectar, precisaReconectar } from "@/components/whatsapp/FaixaReconectar";
+  it("celular: título novo, link sem quebrar em e-/mail e a linha 'Mandamos o link'", async () => {
+    larguraDaJanela(390);
+    Object.defineProperty(window.navigator, "maxTouchPoints", { value: 5, configurable: true });
+    const tree = await montar();
+    const antes = JSON.stringify(tree.toJSON());
+    expect(antes).toContain("No computador, em 3 minutos");
+    expect(antes).toContain("e-⁠mail");
+    await toca(tree, "wa-conexao-link-email");
+    expect(JSON.stringify(tree.toJSON())).toContain("Mandamos o link para o seu e-⁠mail. Abra no computador e siga de lá.");
+    tree.unmount();
+    Object.defineProperty(window.navigator, "maxTouchPoints", { value: 0, configurable: true });
+  });
 
-describe("faixa 'A conexão do número caiu'", () => {
-  it("só aparece quando precisa reconectar, com o texto aprovado e sem termo técnico", async () => {
-    const caiu: any = { ...STATUS, connected: true, precisa_reconectar: true };
-    expect(precisaReconectar(STATUS)).toBe(false);
-    expect(precisaReconectar({ ...STATUS, token_expired: true })).toBe(true);
-    let tree: any;
-    await act(async () => { tree = renderer.create(<FaixaReconectar companyId="loja-1" status={caiu} onChanged={() => {}} />); });
-    await flush();
+  it("Na janela: cartão de até 560 px e os três passos numerados no mesmo estilo neutro", async () => {
+    const tree = await montar();
+    await toca(tree, "wa-varejo-conectar");
+    const caixa = tree.root.findAllByProps({ testID: "wa-conexao-janela-passos" })[0];
+    expect(caixa.props.style.maxWidth).toBe(560);
     const txt = JSON.stringify(tree.toJSON());
-    expect(txt).toContain("A conexão do número caiu.");
-    expect(txt).toContain("Reconectar leva um minuto, com o mesmo número; nada se perde.");
-    expect(txt).not.toMatch(/token|autoriza|expirou|Meta/i);
-    await toca(tree, "wa-faixa-reconectar-botao");
-    expect(login).not.toBeNull();
+    expect(txt).not.toContain("✓");
     tree.unmount();
   });
-  it("conexão em dia: nada", async () => {
-    let tree: any;
-    await act(async () => { tree = renderer.create(<FaixaReconectar companyId="loja-1" status={{ ...STATUS, connected: true }} onChanged={() => {}} />); });
-    expect(tem(tree, "wa-faixa-reconectar")).toBe(false);
+
+  it("Quase lá: o primeiro item não tem linha de cima", async () => {
+    const tree = await montar();
+    await toca(tree, "wa-varejo-conectar");
+    await act(async () => { finish(); });
+    await act(async () => { login!.cb({ authResponse: { code: "c" } }); });
+    await flush();
+    const primeiro = tree.root.findAllByProps({ testID: "wa-conexao-item-numero" })[0];
+    const segundo = tree.root.findAllByProps({ testID: "wa-conexao-item-perfil" })[0];
+    expect(primeiro.props.style.borderTopWidth).toBe(0);
+    expect(segundo.props.style.borderTopWidth).toBe(1);
+    tree.unmount();
+  });
+
+  it("causa 'outro': texto novo e botão 'Chamar a Aura'", () => {
+    expect(QUADROS.outro.titulo).toBe("Não deu para ligar agora");
+    expect(QUADROS.outro.texto).toBe("Tente de novo em alguns minutos; se continuar, chame a Aura.");
+    expect(QUADROS.outro.rotulo).toBe("Chamar a Aura");
+  });
+});
+
+describe("só o que existe", () => {
+  it("'A Aura já preenche': site e endereço só aparecem se a loja os tem", async () => {
+    const tree = await montar();
+    const txt = JSON.stringify(tree.toJSON());
+    expect(txt).toContain("lumemoda.com.br");
+    expect(txt).toContain("Rua Augusta, 1200, São Paulo");
+    tree.unmount();
+  });
+
+  it("fraseDoPerfil lista só o posto de fato", () => {
+    const base: any = { item: "perfil", estado: "ok" };
+    expect(fraseDoPerfil({ ...base, campos: ["foto", "nome", "endereco"] })).toBe("Foto, nome e endereço vieram do cadastro da Aura.");
+    expect(fraseDoPerfil({ ...base, campos: ["nome"] })).toBe("Nome veio do cadastro da Aura.");
+    expect(fraseDoPerfil({ ...base, campos: ["nome", "site"] })).toBe("Nome e site vieram do cadastro da Aura.");
+    expect(fraseDoPerfil({ ...base, campos: [] })).toBe("");
+    expect(fraseDoPerfil({ ...base })).toBe("");
+    expect(fraseDoPerfil({ item: "perfil", estado: "indisponivel", campos: ["foto"] } as any)).toBe("");
+  });
+
+  it("Pronto: a frase vem do que foi posto; perfil sem site e sem foto não os cita", async () => {
+    mockProgresso = { concluido: true, pronto: true, itens: [
+      { item: "numero", estado: "ok" }, { item: "eventos", estado: "ok" }, { item: "modelos", estado: "ok" },
+      { item: "perfil", estado: "ok", campos: ["nome", "endereco"] },
+    ] };
+    const tree = await montar();
+    await toca(tree, "wa-varejo-conectar");
+    await act(async () => { finish(); });
+    await act(async () => { login!.cb({ authResponse: { code: "c" } }); });
+    await flush();
+    const frase = JSON.stringify(tree.root.findAllByProps({ testID: "wa-conexao-pronto-frase" })[0].props.children);
+    expect(frase).toContain("Nome e endereço vieram do cadastro da Aura.");
+    expect(frase).not.toMatch(/foto|site/i);
+    tree.unmount();
+  });
+});
+
+describe("perfil recusado na coexistência", () => {
+  it("Quase lá: '–' neutro, sem vermelho e a linha do celular; o Pronto não diz que a foto veio", async () => {
+    mockProgresso = { concluido: true, pronto: true, itens: [
+      { item: "numero", estado: "ok" }, { item: "eventos", estado: "ok" }, { item: "modelos", estado: "ok" },
+      { item: "perfil", estado: "indisponivel" },
+    ] };
+    const tree = await montar();
+    await toca(tree, "wa-varejo-conectar");
+    await act(async () => { finish(); });
+    await act(async () => { login!.cb({ authResponse: { code: "c" } }); });
+    await flush();
+    // Concluído: cai no Pronto, sem painel de "Como a cliente vê a loja" e sem aviso de erro.
+    expect(tem(tree, "wa-conexao-pronto")).toBe(true);
+    expect(tem(tree, "wa-conexao-pronto-frase")).toBe(false);
+    expect(tem(tree, "wa-conexao-pronto-atencao")).toBe(false);
+    tree.unmount();
+  });
+
+  it("durante o Quase lá o item mostra '–' e a orientação do celular", async () => {
+    mockProgresso = { concluido: false, pronto: false, itens: [
+      { item: "numero", estado: "ok" }, { item: "eventos", estado: "ok" }, { item: "modelos", estado: "rodando" },
+      { item: "perfil", estado: "indisponivel" },
+    ] };
+    const tree = await montar();
+    await toca(tree, "wa-varejo-conectar");
+    await act(async () => { finish(); });
+    await act(async () => { login!.cb({ authResponse: { code: "c" } }); });
+    await flush();
+    expect(tem(tree, "wa-conexao-item-perfil-neutro")).toBe(true);
+    expect(JSON.stringify(tree.toJSON())).toContain("WhatsApp Business › Configurações › Perfil comercial");
+    expect(tem(tree, "wa-conexao-item-perfil-chamar")).toBe(false);
     tree.unmount();
   });
 });

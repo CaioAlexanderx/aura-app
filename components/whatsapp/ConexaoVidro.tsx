@@ -26,6 +26,9 @@ import { tourTarget } from "@/utils/tourTarget";
 import { BtnPrimario, Lnk, Meta, Superficie, Titulo, V, t } from "./waVidro";
 import { WEB } from "./waVisual";
 
+/** Junta o hífen a "mail": o texto não quebra em "e-" e "mail". */
+const WJ = "\u2060";
+
 export type WaConexaoProximo = "conversas" | "aniversario" | "crediario";
 
 interface Props {
@@ -109,6 +112,18 @@ export function ehCelular(largura: number): boolean {
   return (navigator.maxTouchPoints || 0) > 0 || /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
 }
 
+const ROTULO_CAMPO: Record<string, string> = { foto: "foto", nome: "nome", endereco: "endereço", site: "site" };
+
+/** "Foto, nome e endereço vieram do cadastro da Aura." só com o que o servidor diz que pôs. Nada posto: sem frase. */
+export function fraseDoPerfil(item: WaConexaoItemEstado | undefined): string {
+  if (!item || item.estado !== "ok" || !Array.isArray(item.campos)) return "";
+  const nomes = ["foto", "nome", "endereco", "site"].filter((c) => item.campos!.includes(c)).map((c) => ROTULO_CAMPO[c]);
+  if (nomes.length === 0) return "";
+  const lista = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
+  const primeira = lista.charAt(0).toUpperCase() + lista.slice(1);
+  return `${primeira} ${nomes.length === 1 ? "veio" : "vieram"} do cadastro da Aura.`;
+}
+
 function abrirAura(passo: WaConexaoPassoTela, codigo: string, companyId: string) {
   try { (waApi as any).conexaoFunil?.(companyId, "chamou_a_aura")?.catch?.(() => {}); } catch { /* medição */ }
   Linking.openURL(linkChamarAura(passo, codigo)).catch(() => {});
@@ -126,7 +141,7 @@ function dadosDoCadastro(p: any): string[] {
     s(p.email),
     fone,
     s(p.website).replace(/^https?:\/\//i, ""),
-    [rua, cidade].filter(Boolean).join(", "),
+    rua && cidade ? `${rua}, ${cidade}` : "",
   ].filter(Boolean);
 }
 
@@ -151,22 +166,25 @@ const TEXTO_ITEM: Record<WaConexaoItem, { feito: string; fazendo: string; sub: s
   },
 };
 
-function ItemFeito({ it, fone, coexistence, onChamar }: { it: WaConexaoItemEstado; fone: string; coexistence: boolean; onChamar: (codigo: string) => void }) {
+const SUB_INDISPONIVEL = "O WhatsApp não deixou mudar a foto e o endereço daqui. Dá para fazer no celular: WhatsApp Business › Configurações › Perfil comercial.";
+
+function ItemFeito({ it, fone, coexistence, onChamar, primeiro }: { it: WaConexaoItemEstado; fone: string; coexistence: boolean; onChamar: (codigo: string) => void; primeiro?: boolean }) {
   const x = TEXTO_ITEM[it.item];
   const ok = it.estado === "ok";
   const erro = it.estado === "erro";
+  const neutro = it.estado === "indisponivel";
   const rodando = it.estado === "rodando";
-  const titulo = erro ? x.erro : ok ? x.feito : x.fazendo;
-  let sub = erro ? x.subErro : ok && x.subOk ? x.subOk : x.sub;
+  const titulo = erro ? x.erro : ok || neutro ? x.feito : x.fazendo;
+  let sub = erro ? x.subErro : neutro ? SUB_INDISPONIVEL : ok && x.subOk ? x.subOk : x.sub;
   if (it.item === "numero" && ok && fone !== "—") sub = coexistence ? `${fone}, que continua no celular` : fone;
   return (
     <View
       testID={`wa-conexao-item-${it.item}`}
-      accessibilityLabel={`${titulo}. ${ok ? "Pronto" : erro ? "Com problema" : "Em andamento"}`}
-      style={{ flexDirection: "row", gap: 14, alignItems: "center", paddingVertical: 14, borderTopWidth: 1, borderTopColor: V.rule, opacity: it.estado === "pendente" ? 0.6 : 1 }}
+      accessibilityLabel={`${titulo}. ${ok ? "Pronto" : neutro ? "Não dá para fazer daqui" : erro ? "Com problema" : "Em andamento"}`}
+      style={{ flexDirection: "row", gap: 14, alignItems: "center", paddingVertical: 14, borderTopWidth: primeiro ? 0 : 1, borderTopColor: V.rule, opacity: it.estado === "pendente" ? 0.6 : 1 }}
     >
-      <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: ok ? V.okBg : erro ? V.badBg : "transparent", borderWidth: ok || erro ? 0 : 2, borderColor: V.chkLine }}>
-        {ok ? <Text style={t(13, V.ok, "800")}>✓</Text> : erro ? <Text style={t(13, V.bad, "800")}>!</Text> : rodando ? <ActivityIndicator size="small" color={V.acc} /> : null}
+      <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: ok ? V.okBg : erro ? V.badBg : "transparent", borderWidth: ok || erro || neutro ? 0 : 2, borderColor: V.chkLine }}>
+        {ok ? <Text style={t(13, V.ok, "800")}>✓</Text> : neutro ? <Text style={t(15, V.ink3, "700")} testID={`wa-conexao-item-${it.item}-neutro`}>–</Text> : erro ? <Text style={t(13, V.bad, "800")}>!</Text> : rodando ? <ActivityIndicator size="small" color={V.acc} /> : null}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={t(15, V.ink, "700")}>{titulo}</Text>
@@ -183,7 +201,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
   // Número de hoje (coexistência) é o padrão; "usar um número novo" é um link pequeno.
   const [signupMode, setSignupMode] = useState<WaSignupMode>("coexistence");
   const sig = useWaEmbeddedSignup(companyId, status, onChanged, signupMode, { funil: true });
-  const { mode, fase, causa, codigo, janelaConcluida, conectou, busy, btnDisabled, startSignup, disconnect, recomecar } = sig;
+  const { mode, fase, causa, codigo, conectou, busy, btnDisabled, startSignup, disconnect, recomecar } = sig;
   const prog = useWaConexaoProgresso(companyId, fase === "terminando" && conectou);
   const [confirmOff, setConfirmOff] = useState(false);
   const [perfil, setPerfil] = useState<any>(null);
@@ -310,14 +328,14 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
     if (etapa === "celular") {
       return (
         <View style={{ gap: 18 }} testID="wa-conexao-celular">
-          <Titulo tamanho={34}>Ligue pelo computador</Titulo>
+          <Titulo tamanho={34}>No computador, em 3 minutos</Titulo>
           <Text style={t(16, V.ink2)}>A janela do Facebook não abre no celular. No computador leva uns 3 minutos, e o celular só confirma um aviso no meio do caminho.</Text>
           <Superficie padding={20} gap={12} raio={24}>
-            <Linha icone="mail" titulo="Mandar o link para o meu e-mail" sub="Abra no computador e siga de lá." />
+            <Linha icone="mail" titulo={`Link para o seu e-${WJ}mail`} sub="Abra no computador e siga de lá." />
             <BtnPrimario onPress={mandarLink} desabilitado={emailEstado === "enviando" || emailEstado === "ok"} carregando={emailEstado === "enviando"} semSeta testID="wa-conexao-link-email">
-              {emailEstado === "ok" ? "Link enviado" : "Mandar o link para o meu e-mail"}
+              {emailEstado === "ok" ? "Link enviado" : `Mandar o link para o meu e-${WJ}mail`}
             </BtnPrimario>
-            {emailEstado === "ok" && <Text style={t(13.5, V.ok, "600")} testID="wa-conexao-link-ok">Pronto. O link está no seu e-mail.</Text>}
+            {emailEstado === "ok" && <Text style={t(13.5, V.ok, "600")} testID="wa-conexao-link-ok">{`Mandamos o link para o seu e-${WJ}mail. Abra no computador e siga de lá.`}</Text>}
             {emailEstado === "erro" && <Text style={t(13.5, V.bad, "600")} testID="wa-conexao-link-erro">Não deu para mandar agora. Tente de novo.</Text>}
           </Superficie>
         </View>
@@ -334,14 +352,14 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
         <View style={{ gap: 18 }} testID="wa-conexao-janela">
           <Titulo tamanho={tituloTam - 6}>Siga na janela que abriu</Titulo>
           <Text style={t(16, V.ink2)}>O WhatsApp pede que você entre com o Facebook da loja. São três toques, e esta tela acompanha com você.</Text>
+          <View style={{ maxWidth: 560, width: "100%", alignSelf: "flex-start" }} testID="wa-conexao-janela-passos">
           <Superficie padding={{ h: 24, v: 8 }} gap={0} raio={28}>
             {passos.map((p, i) => {
-              const feito = janelaConcluida;
-              const agora = !janelaConcluida && p.n === 1;
+              // Os três passos têm o mesmo estilo neutro: não sabemos em qual deles a pessoa está.
               return (
                 <View key={p.n} style={{ flexDirection: "row", gap: 14, alignItems: "flex-start", paddingVertical: 14, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: V.rule }}>
-                  <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: feito ? V.ok : agora ? V.acc : V.chkLine, backgroundColor: feito ? V.okBg : agora ? V.on : "transparent" }}>
-                    <Text style={t(13, feito ? V.ok : agora ? V.ink : V.ink2, "700")}>{feito ? "✓" : String(p.n)}</Text>
+                  <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: V.chkLine }}>
+                    <Text style={t(13, V.ink2, "700")}>{String(p.n)}</Text>
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={t(15, V.ink, "700")}>{p.t}</Text>
@@ -351,6 +369,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
               );
             })}
           </Superficie>
+          </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 18 }}>
             <Lnk onPress={startSignup} testID="wa-conexao-abrir-de-novo">A janela sumiu? Abrir de novo</Lnk>
             <Lnk onPress={() => chamar("travou/janela")} testID="wa-conexao-travou">Travou em algum passo?</Lnk>
@@ -360,7 +379,6 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
     }
 
     if (etapa === "terminando" || etapa === "pronto") {
-      const feitos = prog.itens.filter((i) => i.estado === "ok").length;
       if (etapa === "terminando") {
         return (
           <View style={largo ? duasColunas : { gap: 20 }} testID="wa-conexao-terminando">
@@ -370,14 +388,16 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
             </View>
             <View style={direita}>
               <Superficie padding={{ h: 28, v: 10 }} gap={0} raio={28}>
-                {prog.itens.map((it) => <ItemFeito key={it.item} it={it} fone={fone} coexistence={coexistence} onChamar={chamar} />)}
+                {prog.itens.map((it, i) => <ItemFeito key={it.item} it={it} primeiro={i === 0} fone={fone} coexistence={coexistence} onChamar={chamar} />)}
               </Superficie>
             </View>
           </View>
         );
       }
       const algumErro = prog.itens.some((i) => i.estado === "erro");
-      const perfilOk = prog.itens.find((i) => i.item === "perfil")?.estado === "ok";
+      const itemPerfil = prog.itens.find((i) => i.item === "perfil");
+      const perfilOk = itemPerfil?.estado === "ok";
+      const frase = fraseDoPerfil(itemPerfil);
       const endereco = perfil ? [[perfil.address_street, perfil.address_number].filter(Boolean).join(", "), perfil.address_city].filter(Boolean).join(", ") : "";
       const nome = (perfil && (perfil.trade_name || perfil.name)) || lojaNome || "";
       return (
@@ -391,12 +411,12 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
               <Text style={t(17, V.ink2)}>Responder as clientes já funciona agora. As mensagens que saem sozinhas ficam prontas em algumas horas; a Aura avisa no sino.</Text>
               {algumErro && (
                 <View style={{ padding: 12, borderRadius: 14, backgroundColor: V.warnBg }} testID="wa-conexao-pronto-atencao">
-                  <Text style={t(13.5, V.warn, "600")}>{`${prog.itens.length - feitos === 1 ? "Um item não terminou" : "Alguns itens não terminaram"}. O resto já funciona.`}</Text>
+                  <Text style={t(13.5, V.warn, "600")}>{`${prog.itens.filter((i) => i.estado === "erro").length === 1 ? "Um item não terminou" : "Alguns itens não terminaram"}. O resto já funciona.`}</Text>
                   <Lnk onPress={() => chamar(prog.itens.filter((i) => i.estado === "erro").map((i) => `${i.item}/${i.causa || "outro"}${i.codigo ? "/" + i.codigo : ""}`).join(","))} testID="wa-conexao-pronto-chamar">Chamar a Aura</Lnk>
                 </View>
               )}
             </View>
-            {perfilOk && !!nome && (
+            {perfilOk && !!nome && !!frase && (
               <View style={direita}>
                 <Superficie padding={{ h: 24, v: 22 }} gap={12} raio={28}>
                   <Meta>Como a cliente vê a loja</Meta>
@@ -409,7 +429,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
                       {!!endereco && <Text style={t(13, V.ink2)}>{endereco}</Text>}
                     </View>
                   </View>
-                  <Text style={t(13.5, V.ink2)}>Foto, nome, endereço e site vieram do cadastro da Aura. Para mudar, mude no cadastro da loja.</Text>
+                  <Text style={t(13.5, V.ink2)} testID="wa-conexao-pronto-frase">{`${frase} Para mudar, mude no cadastro da loja.`}</Text>
                 </Superficie>
               </View>
             )}

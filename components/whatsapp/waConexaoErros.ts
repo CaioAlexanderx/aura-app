@@ -73,9 +73,9 @@ export const QUADROS: Record<WaConexaoCausa, WaConexaoQuadro> = {
   // reconhecemos. Mesmo tom, e a saída é tentar ou chamar.
   outro: {
     causa: "outro",
-    titulo: "Não deu para terminar agora",
-    texto: "Nada mudou no seu WhatsApp. Tente de novo; se acontecer outra vez, chame a Aura.",
-    saida: "tentar_de_novo", rotulo: "Tentar de novo", tambemChamar: true,
+    titulo: "Não deu para ligar agora",
+    texto: "Tente de novo em alguns minutos; se continuar, chame a Aura.",
+    saida: "chamar", rotulo: "Chamar a Aura", tambemChamar: false,
   },
 };
 

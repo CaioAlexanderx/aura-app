@@ -194,8 +194,6 @@ export interface WaStatus {
    * não devolve o campo.
    */
   token_expired?: boolean;
-  /** Estado novo do servidor: o número precisa ser ligado de novo (nome pode mudar; ver FaixaReconectar). */
-  precisa_reconectar?: boolean;
   /** ISO de quando o token venceu; null/ausente quando não dá pra saber. */
   token_expired_at?: string | null;
 
@@ -349,8 +347,10 @@ export type WaConexaoItem = "numero" | "eventos" | "perfil" | "modelos";
 export interface WaConexaoItemEstado {
   item: WaConexaoItem;
   /** pendente = ainda não começou. */
-  estado: "pendente" | "rodando" | "ok" | "erro";
+  estado: "pendente" | "rodando" | "ok" | "erro" | "indisponivel";
   causa?: string;
+  /** Só no perfil: o que foi posto de fato (foto, nome, endereco, site). */
+  campos?: string[];
   /** Código curto, só para o "Chamar a Aura". Nunca vai para a tela. */
   codigo?: string;
 }
