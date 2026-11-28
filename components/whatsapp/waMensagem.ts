@@ -151,10 +151,23 @@ export function validar(modelo: ModeloParaValidar, texto: string | null | undefi
   return { ok: checks.every((c) => c.ok), checks, previa };
 }
 
-/** Aplica a correção de um toque de um check (devolve o texto novo). */
-export function aplicarCorrecao(texto: string, check: Pick<Check, "correcao" | "trecho">): string {
+/**
+ * Fecho que o "Terminar com palavras suas" acrescenta, por automática. Um ponto depois do campo não resolve mais: o texto
+ * precisa terminar em palavras da lojista, e cada automática fecha do seu jeito.
+ */
+export const FECHO_POR_AUTOMATICA: Record<string, string> = {
+  aniversario: " Um abraço.",
+  venda_mais: " Quer que eu mande fotos?",
+  crediario: " Qualquer dúvida, me chama.",
+};
+
+/** Aplica a correção de um toque de um check (devolve o texto novo). `automatica` escolhe o fecho do "Terminar com palavras suas". */
+export function aplicarCorrecao(texto: string, check: Pick<Check, "correcao" | "trecho">, automatica?: string | null): string {
   const t = String(texto || "");
-  if (check.correcao === "PONTO_FINAL") return t.replace(/\s+$/, "") + ".";
+  if (check.correcao === "PONTO_FINAL") {
+    const fecho = automatica ? FECHO_POR_AUTOMATICA[automatica] : undefined;
+    return t.replace(/\s+$/, "") + (fecho ?? ".");
+  }
   if (check.correcao === "SEPARAR") return t.replace(/\}\{/g, "}, {");
   if (check.correcao === "TIRAR_OFERTA" && check.trecho) {
     return t.replace(check.trecho, "").replace(/[ \t]{2,}/g, " ").trim();

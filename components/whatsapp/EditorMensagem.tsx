@@ -218,9 +218,9 @@ export function EditorMensagem({ companyId, modelo, clientes, onFechar, onMudou 
                   <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 4 }}>
                     <Text style={t(14, c.ok ? V.ink2 : V.ink)}>{c.texto}</Text>
                     {!c.ok && !!c.correcao && !travado && (
-                      <Pilula peq ligada onPress={() => setTexto(aplicarCorrecao(texto, c))} testID={`wa-editor-corrigir-${c.id}`}>
+                      <Pilula peq ligada onPress={() => setTexto(aplicarCorrecao(texto, c, modelo.automatica))} testID={`wa-editor-corrigir-${c.id}`}>
                         <Text style={t(13, V.onTxt, "600")}>
-                          {c.correcao === "PONTO_FINAL" ? "Pôr um ponto final" : c.correcao === "SEPARAR" ? "Separar" : "Tirar o trecho amarelo"}
+                          {c.correcao === "PONTO_FINAL" ? "Terminar com palavras suas" : c.correcao === "SEPARAR" ? "Separar" : "Tirar o trecho amarelo"}
                         </Text>
                       </Pilula>
                     )}
