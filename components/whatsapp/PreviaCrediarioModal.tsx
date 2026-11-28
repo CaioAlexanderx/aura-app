@@ -121,8 +121,8 @@ export function PreviaCrediarioModal({ visible, companyId, status, saving, onCan
               <Icon name="alert" size={13} color={Colors.amber} />
               <Text style={s.warnTxt}>
                 A prévia ainda não está disponível nesta conta — não dá para dizer agora quantas
-                cobranças sairiam hoje. Se ligar mesmo assim, acompanhe a aba WhatsApp: a fila
-                mostra cada mensagem que sair e o motivo das que não saírem.
+                cobranças sairiam hoje. Se ligar mesmo assim, acompanhe a aba WhatsApp: ela
+                mostra o que vai sair e o motivo do que não saiu.
               </Text>
             </View>
           )}
@@ -157,7 +157,7 @@ export function PreviaCrediarioModal({ visible, companyId, status, saving, onCan
                   <Icon name="alert" size={13} color={Colors.amber} />
                   <Text style={s.warnTxt}>
                     São mais mensagens do que o teto diário da loja ({cap}). O excedente não se
-                    perde: fica na fila e sai no dia seguinte.
+                    perde: vai sair no dia seguinte.
                   </Text>
                 </View>
               )}
@@ -191,7 +191,7 @@ export function PreviaCrediarioModal({ visible, companyId, status, saving, onCan
               )}
 
               <Text style={s.hint}>
-                A Meta cobra por conversa iniciada. Quem pediu para não receber nunca recebe, mesmo
+                Cada cobrança usa 1 aviso do seu saldo do mês. Quem pediu para não receber nunca recebe, mesmo
                 com isto ligado.
               </Text>
             </>
