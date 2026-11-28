@@ -50,7 +50,26 @@ describe("validar (igual ao servidor)", () => {
     expect(ids(v, false)).toEqual(["termina"]);
     const c = v.checks.find((x) => x.id === "termina")!;
     expect(c).toMatchObject({ correcao: "PONTO_FINAL", texto: "O texto não pode terminar num campo roxo." });
+    // Sem automática, o fecho é só o ponto (comportamento antigo).
     expect(aplicarCorrecao("Oi {Nome}. Vale {Valor}", c)).toBe("Oi {Nome}. Vale {Valor}.");
+  });
+
+  it("'Terminar com palavras suas' acrescenta o fecho da automática, e o texto passa a terminar em palavras", () => {
+    const casos: [string, string, string][] = [
+      ["aniversario", "Parabéns, {Nome}! Seu presente: {Presente}", "Parabéns, {Nome}! Seu presente: {Presente} Um abraço."],
+      ["venda_mais", "Oi, {Nome}. Chegou {Última compra}", "Oi, {Nome}. Chegou {Última compra} Quer que eu mande fotos?"],
+      ["crediario", "Oi, {Nome}. A parcela vence {Vencimento}: {Valor}", "Oi, {Nome}. A parcela vence {Vencimento}: {Valor} Qualquer dúvida, me chama."],
+    ];
+    for (const [automatica, antes, depois] of casos) {
+      const c = validar(AVISO, antes).checks.find((x) => x.id === "termina")!;
+      expect(c.correcao).toBe("PONTO_FINAL");
+      expect(aplicarCorrecao(antes, c, automatica)).toBe(depois);
+      expect(aplicarCorrecao(antes + "  ", c, automatica)).toBe(depois); // espaço sobrando no fim não duplica
+      expect(validar(AVISO, depois).checks.find((x) => x.id === "termina")!.ok).toBe(true);
+    }
+    // automática desconhecida: cai no ponto
+    const c = validar(AVISO, "Vale {Valor}").checks.find((x) => x.id === "termina")!;
+    expect(aplicarCorrecao("Vale {Valor}", c, "outra")).toBe("Vale {Valor}.");
   });
 
   it("começa em campo", () => {
@@ -187,8 +206,11 @@ describe("EditorMensagem", () => {
     await digitar(t, "Oi, {Nome}. Sua parcela é {Valor}");
     expect(achar(t, "wa-editor-enviar").props.disabled).toBe(true);
     expect(tem(t, "wa-editor-ajuste")).toBe(true);
+    expect(textos(t)).toContain("Terminar com palavras suas");
+    expect(textos(t)).not.toContain("Pôr um ponto final");
     await act(async () => { achar(t, "wa-editor-corrigir-termina").props.onPress(); });
-    expect(achar(t, "wa-editor-texto").props.value).toBe("Oi, {Nome}. Sua parcela é {Valor}.");
+    // O fecho é o do Crediário (o modelo do teste é um aviso de parcela).
+    expect(achar(t, "wa-editor-texto").props.value).toBe("Oi, {Nome}. Sua parcela é {Valor} Qualquer dúvida, me chama.");
     expect(achar(t, "wa-editor-enviar").props.disabled).toBe(false);
   });
 
