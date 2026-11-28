@@ -12,7 +12,7 @@ export interface UseWaSaldo {
   recarregar: () => void;
 }
 
-export function useWaSaldo(companyId: string | null | undefined, enabled: boolean = true): UseWaSaldo {
+export function useWaSaldo(companyId: string | null | undefined, enabled: boolean = true, comAurinha: boolean = true): UseWaSaldo {
   const [saldo, setSaldo] = useState<SaldoInfo | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [falhou, setFalhou] = useState(false);
@@ -22,7 +22,7 @@ export function useWaSaldo(companyId: string | null | undefined, enabled: boolea
     if (!ativo) { setCarregando(false); return; }
     setCarregando(true);
     try {
-      const info = waSaldoInfo(await waConfigApi.getSaldo(companyId as string));
+      const info = waSaldoInfo(await waConfigApi.getSaldo(companyId as string), new Date(), comAurinha);
       setSaldo(info);
       setFalhou(info == null);
     } catch {
@@ -31,7 +31,7 @@ export function useWaSaldo(companyId: string | null | undefined, enabled: boolea
     } finally {
       setCarregando(false);
     }
-  }, [ativo, companyId]);
+  }, [ativo, companyId, comAurinha]);
 
   useEffect(() => { recarregar(); }, [recarregar]);
 

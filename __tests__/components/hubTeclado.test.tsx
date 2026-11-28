@@ -49,7 +49,7 @@ let tree: renderer.ReactTestRenderer | null = null;
 
 beforeEach(() => {
   Object.values(mockHub).forEach((f) => f.mockReset());
-  mockAuth = { company: { id: COMPANY, member_role: "owner" }, isStaff: false };
+  mockAuth = { company: { id: COMPANY, member_role: "owner", is_sandbox: true }, isStaff: false };
   mockHub.settings.mockResolvedValue({ enabled: false, approval_mode: true, model: null, extra_instructions: null });
   mockHub.saveSettings.mockResolvedValue({ ok: true });
   mockHub.conversations.mockResolvedValue({ conversations: LISTA, counts: [] });
@@ -253,7 +253,7 @@ describe("Aurinha responde por você", () => {
   });
 
   it("membro vê só o estado, sem interruptor", async () => {
-    mockAuth = { company: { id: COMPANY, member_role: "member" }, isStaff: false };
+    mockAuth = { company: { id: COMPANY, member_role: "member", is_sandbox: true }, isStaff: false };
     const r = await montar();
     expect(porId(r, "hub-aurinha-situacao")).toHaveLength(1);
     expect(porId(r, "hub-ativar-aurinha")).toHaveLength(0);

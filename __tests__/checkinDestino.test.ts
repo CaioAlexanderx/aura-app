@@ -145,7 +145,8 @@ describe("plano: tela que o plano não libera nunca é destino", () => {
     expect(destinoDoCheckin({ comeco: "fiado" }, ctx({ modulos: ESSENCIAL })).rota).toBe(ROTA_PAINEL);
     expect(destinoDoCheckin({ comeco: "loja_online" }, ctx({ modulos: ESSENCIAL })).rota).toBe(ROTA_PAINEL);
     expect(destinoDoCheckin({ comeco: "nota_fiscal" }, ctx({ modulos: ESSENCIAL })).rota).toBe(ROTA_CERTIFICADO);
-    expect(destinoDoCheckin({ comeco: "sumidos" }, ctx({ modulos: ESSENCIAL })).rota).toBe(ROTA_REATIVACAO);
+    // 28/11/2026: "sumidos" vai ao Venda+ do WhatsApp; o Essencial (sem o módulo) cai no Painel.
+    expect(destinoDoCheckin({ comeco: "sumidos" }, ctx({ modulos: ESSENCIAL })).rota).toBe(ROTA_PAINEL);
     expect(destinoDoCheckin({ comeco: "caixa" }, ctx({ modulos: ESSENCIAL })).rota).toBe(ROTA_NOVO_PRODUTO_E_CAIXA);
   });
 

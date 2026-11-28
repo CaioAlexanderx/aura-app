@@ -174,7 +174,8 @@ describe("aba WhatsApp do varejo", () => {
     await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
     await flush();
     ["wa-varejo-aba-automaticas", "wa-varejo-aba-venda_mais", "wa-varejo-aba-config"].forEach((id) => expect(temTestId(tree, id)).toBe(true));
-    ["cobrancas", "templates", "mensagens"].forEach((k) => expect(temTestId(tree, `wa-varejo-secao-${k}`)).toBe(false));
+    ["cobrancas", "templates"].forEach((k) => expect(temTestId(tree, `wa-varejo-secao-${k}`)).toBe(false));
+    expect(temTestId(tree, "wa-varejo-secao-mensagens")).toBe(true);
     tree.unmount();
   });
 

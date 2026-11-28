@@ -80,6 +80,12 @@ var mockStatus: any = {
 var mockConnect = jest.fn((..._a: any[]) =>
   Promise.resolve({ connected: true, subscribed: true, registered: true, warnings: [] as string[] })
 );
+jest.mock("@/services/companiesApi", () => ({
+  companiesApi: { getProfile: () => Promise.resolve({ trade_name: "Loja Teste", email: "loja@exemplo.com", phone: "(11) 91234-5678" }) },
+}));
+const SETUP_LOJA = {
+  business: { name: "Loja Teste", email: "loja@exemplo.com", phone: { code: 55, number: "11912345678" }, timezone: "UTC-03:00" },
+};
 jest.mock("@/services/waApi", () => {
   const actual = jest.requireActual("@/services/waApi");
   return {
@@ -175,7 +181,7 @@ describe("tela do WhatsApp oficial depois da virada (trava ligada)", () => {
     expect(ultimoLogin).not.toBeNull();
     expect(ultimoLogin!.opts.config_id).toBe("cfg-1");
     expect(ultimoLogin!.opts.extras).toEqual({
-      setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3",
+      setup: SETUP_LOJA, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3",
     });
 
     await act(async () => {

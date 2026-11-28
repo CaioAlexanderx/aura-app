@@ -74,7 +74,7 @@ export interface Guia {
 const cobrancaLigada = (c: GuiaCtx) => c.auto.info?.autos.crediario_cobrar?.ligada === true;
 const aniversarioLigado = (c: GuiaCtx) => c.auto.info?.autos.aniversario?.ligada === true;
 
-export function guia1(celular: boolean): Guia {
+export function guia1(celular: boolean, comAurinha: boolean = true): Guia {
   if (celular) {
     return {
       n: 1, meta: "Guia 1 · conectar", titulo: "Conectar o número da loja",
@@ -106,21 +106,25 @@ export function guia1(celular: boolean): Guia {
       {
         id: "g1-saldos", alvo: "wa.saldos", exec: "conectado", espera: 6000, aba: { aba: "config", secao: "conexao" },
         titulo: "Número conectado",
-        corpo: "Aqui ficam os saldos do mês: avisos, novidades e conversas da Aurinha. Responder clientes numa conversa aberta não gasta nada.",
+        corpo: comAurinha
+          ? "Aqui ficam os saldos do mês: avisos, novidades e conversas da Aurinha. Responder clientes numa conversa aberta não gasta nada."
+          : "Aqui ficam os saldos do mês: avisos e novidades. Responder clientes numa conversa aberta não gasta nada.",
         cta: "Ligar as automáticas",
       },
     ],
   };
 }
 
-export function guia2(): Guia {
+export function guia2(comAurinha: boolean = true): Guia {
   return {
     n: 2, meta: "Guia 2 · automáticas", titulo: "Ligar as mensagens automáticas",
     passos: [
       {
         id: "g2-saldos", alvo: "wa.saldos", aba: { aba: "automaticas", sub: null }, espera: 4000,
-        titulo: "Três saldos, cada um no seu limite",
-        corpo: "Avisos cobram e lembram. Novidades vendem. Conversas da Aurinha respondem sozinhas. Quando um acaba, só ele para.",
+        titulo: comAurinha ? "Três saldos, cada um no seu limite" : "Dois saldos, cada um no seu limite",
+        corpo: comAurinha
+          ? "Avisos cobram e lembram. Novidades vendem. Conversas da Aurinha respondem sozinhas. Quando um acaba, só ele para."
+          : "Avisos cobram e lembram. Novidades vendem. Quando um acaba, só ele para.",
       },
       {
         id: "g2-divisao", alvo: "wa.divisao",
@@ -199,8 +203,8 @@ export function guia3(): Guia {
   };
 }
 
-export function guiaDe(n: 1 | 2 | 3, celular: boolean): Guia {
-  return n === 1 ? guia1(celular) : n === 2 ? guia2() : guia3();
+export function guiaDe(n: 1 | 2 | 3, celular: boolean, comAurinha: boolean = true): Guia {
+  return n === 1 ? guia1(celular, comAurinha) : n === 2 ? guia2(comAurinha) : guia3();
 }
 
 /** O que o menu mostra de cada guia (texto do artboard GuiaCentral). */

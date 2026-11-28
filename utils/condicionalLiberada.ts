@@ -9,6 +9,11 @@
 // a equipe Aura (is_staff que o backend devolve no usuário) vê, para QA em
 // produção.
 //
+// 28/11/2026 — a empresa de teste (companies.is_sandbox, a loja "Aura" da QA
+// da Nina) também vê, no mesmo desenho do WhatsApp (#1400): `sandbox` vem de
+// empresaSandbox(company, consolidado) e nunca vale no consolidado. Os
+// componentes leem pelo hook useCondicionalLiberada.
+//
 // Além da trava, a aba confere o próprio módulo (vendas.condicionais, regra
 // 3 do CLAUDE.md) em useVisibleModules: no plano ou na permissão sem a
 // chave, a condicional some (sem aba, botão, selo nem cadeado).
@@ -18,8 +23,13 @@ import { ehEquipeAura } from "@/utils/equipeAura";
 export const CONDICIONAL_LIBERADA = false;
 
 /** A trava lida por função: os testes ligam pelo segundo argumento. */
-export function condicionalLiberada(user: unknown, liberada: boolean = CONDICIONAL_LIBERADA): boolean {
+export function condicionalLiberada(
+  user: unknown,
+  liberada: boolean = CONDICIONAL_LIBERADA,
+  sandbox: boolean = false,
+): boolean {
   if (liberada === true) return true;
+  if (sandbox === true) return true;
   return ehEquipeAura(user);
 }
 

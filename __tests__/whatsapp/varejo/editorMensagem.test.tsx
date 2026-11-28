@@ -41,7 +41,7 @@ describe("validar (igual ao servidor)", () => {
   it("vazio", () => {
     const v = validar(AVISO, "   ");
     expect(v.ok).toBe(false);
-    expect(v.checks[0]).toMatchObject({ id: "vazio", ok: false, texto: "Escreva a mensagem antes de mandar para aprovação." });
+    expect(v.checks[0]).toMatchObject({ id: "vazio", ok: false, texto: "Escreva a mensagem antes de mandar." });
   });
 
   it("termina em campo: correção PONTO_FINAL", () => {
@@ -207,7 +207,7 @@ describe("EditorMensagem", () => {
     expect(achar(t, "wa-editor-texto").props.value).toBe("Oi, {Nome}");
   });
 
-  it("manda para aprovação; depois fica 'Enviado' e travado", async () => {
+  it("manda a versão; depois fica 'Enviado' e travado", async () => {
     mockEnviar.mockResolvedValue({ modelo: { estado: "EM_APROVACAO" }, versao: 2 });
     const onMudou = jest.fn();
     const t = montar(modelo, { onMudou });
@@ -215,7 +215,7 @@ describe("EditorMensagem", () => {
     await act(async () => { achar(t, "wa-editor-enviar").props.onPress(); });
     expect(mockEnviar).toHaveBeenCalledWith("c", "cred_antes", "Oi, {Nome}. Sua parcela {Parcela} vence {Vencimento}: {Valor}. Qualquer coisa me chama.");
     expect(onMudou).toHaveBeenCalled();
-    expect(textos(t)).toContain("Enviado para aprovação.");
+    expect(textos(t)).toContain("A sua versão começa a valer em algumas horas.");
     expect(textos(t)).toContain("A Aura avisa no sino");
     expect(tem(t, "wa-editor-enviar")).toBe(false);
   });

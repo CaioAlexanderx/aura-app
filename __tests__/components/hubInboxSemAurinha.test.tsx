@@ -57,7 +57,7 @@ let tree: renderer.ReactTestRenderer | null = null;
 
 beforeEach(() => {
   Object.values(mockHub).forEach((f) => f.mockReset());
-  mockAuth = { company: { id: COMPANY, member_role: "owner" }, isStaff: false };
+  mockAuth = { company: { id: COMPANY, member_role: "owner", is_sandbox: true }, isStaff: false };
   mockHub.settings.mockResolvedValue({ enabled: false, approval_mode: true, model: null, extra_instructions: null });
   mockHub.conversations.mockResolvedValue({ conversations: [CONV], counts: [{ channel: "whatsapp", status: "ia", n: 1 }] });
   mockHub.messages.mockResolvedValue({ conversation: CONV, messages: MSGS, pending_approvals: [] });
@@ -128,7 +128,7 @@ describe("HubView com a Aurinha desligada", () => {
   });
 
   it("membro comum não vê o convite (o servidor recusaria)", async () => {
-    mockAuth = { company: { id: COMPANY, member_role: "employee" }, isStaff: false };
+    mockAuth = { company: { id: COMPANY, member_role: "employee", is_sandbox: true }, isStaff: false };
     const r = await montar();
     expect(porId(r, "hub-conv-conv-1")).toHaveLength(1);
     expect(porId(r, "hub-ativar-aurinha")).toHaveLength(0);
@@ -173,3 +173,36 @@ describe("autor de cada fala", () => {
     expect(rotuloDoAutor({ direction: "outbound", source_type: "aurinha" }, ig)).toBe("AURINHA");
   });
 });
+
+describe("Trava da Aurinha (loja comum, 28/11/2026)", () => {
+  beforeEach(() => {
+    mockAuth = { company: { id: COMPANY, member_role: "owner" }, user: { is_staff: false } };
+    mockHub.settings.mockResolvedValue({ enabled: true, approval_mode: true, model: null, extra_instructions: null });
+  });
+
+  it("loja comum, mesmo com o interruptor ligado antes, não vê interruptor, convite, filtro nem chip", async () => {
+    const r = await montar();
+    expect(porId(r, "hub-conv-conv-1")).toHaveLength(1);
+    expect(porId(r, "hub-aurinha-estado")).toHaveLength(0);
+    expect(porId(r, "hub-ativar-aurinha")).toHaveLength(0);
+    expect(porId(r, "hub-desativar-aurinha")).toHaveLength(0);
+    expect(porId(r, "hub-convite-aurinha")).toHaveLength(0);
+    expect(temTexto(r, "Com a Aurinha")).toBe(false);
+    expect(temTexto(r, "Aurinha atendendo")).toBe(false);
+    expect(temTexto(r, "Aurinha responde")).toBe(false);
+  });
+
+  it("empresa sandbox vê o interruptor e o filtro", async () => {
+    mockAuth = { company: { id: COMPANY, member_role: "owner", is_sandbox: true }, user: { is_staff: false } };
+    const r = await montar();
+    expect(porId(r, "hub-aurinha-estado")).toHaveLength(1);
+    expect(temTexto(r, "Com a Aurinha")).toBe(true);
+  });
+
+  it("equipe Aura vê o interruptor", async () => {
+    mockAuth = { company: { id: COMPANY, member_role: "owner" }, user: { is_staff: true } };
+    const r = await montar();
+    expect(porId(r, "hub-aurinha-estado")).toHaveLength(1);
+  });
+});
+

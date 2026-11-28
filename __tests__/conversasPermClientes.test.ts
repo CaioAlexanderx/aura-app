@@ -18,8 +18,8 @@ describe("hub_social por permissão", () => {
     expect(computeVisibleModules("negocio", { hub_social: true }, membro({ clientes: true })).has("hub_social")).toBe(true);
   });
   test("empresa sem hub_social: Clientes sozinho não mostra", () => {
-    // 27/11/2026: hub_social vale desde o Essencial; só o override desliga.
-    expect(computeVisibleModules("essencial", null, membro({ clientes: true })).has("hub_social")).toBe(true);
+    // 28/11/2026: Conversas acompanha o WhatsApp (Negócio); abaixo disso não aparece.
+    expect(computeVisibleModules("essencial", null, membro({ clientes: true })).has("hub_social")).toBe(false);
     expect(computeVisibleModules("negocio", { hub_social: false }, membro({ clientes: true })).has("hub_social")).toBe(false);
     expect(computeVisibleModules("expansao", { hub_social: false }, membro({ clientes: true })).has("hub_social")).toBe(false);
   });

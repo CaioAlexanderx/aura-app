@@ -13,11 +13,12 @@ import { request } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
 import { computeVisibleModules } from "@/hooks/useVisibleModules";
 import { permissionsQueryKey } from "@/utils/permissionsQueryKey";
-import { condicionalLiberada, MODULO_CONDICIONAIS } from "@/utils/condicionalLiberada";
+import { MODULO_CONDICIONAIS } from "@/utils/condicionalLiberada";
+import { useCondicionalLiberada } from "@/hooks/useCondicionalLiberada";
 
 export function useAbaCondicionais(): { visivel: boolean } {
-  const { user, company, token, consolidatedView, isHydrated, refreshMe } = useAuthStore() as any;
-  const liberada = condicionalLiberada(user);
+  const { company, token, consolidatedView, isHydrated, refreshMe } = useAuthStore() as any;
+  const liberada = useCondicionalLiberada();
 
   // A mesma consulta (e a mesma chave) de useVisibleModules, só LIGADA com a
   // trava liberada.

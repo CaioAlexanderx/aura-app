@@ -82,18 +82,30 @@ describe("virada: trava ligada, loja comum", () => {
     tree.unmount();
   });
 
-  it("Configurações é só a Conexão, sem cartão antigo nem bastidor (templates, fila)", async () => {
+  it("Configurações tem Conexão e Mensagens novas, sem cartão antigo nem bastidor (templates, fila)", async () => {
     let tree: any;
     await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
     await flush();
     const aba = tree.root.findAllByProps({ testID: "wa-varejo-aba-config" })[0];
     await act(async () => { aba.props.onPress(); });
     await flush();
+    expect(temTestId(tree, "wa-varejo-secao-conexao")).toBe(true);
+    expect(temTestId(tree, "wa-varejo-secao-mensagens")).toBe(true);
     expect(temTestId(tree, "wa-varejo-bloco-conexao")).toBe(true);
-    for (const id of ["wa-varejo-uso", "wa-varejo-cota", "wa-marketing-consentimento", "wa-marketing-qualidade", "wa-varejo-ir-para-regua",
-      "wa-varejo-secao-mensagens", "wa-varejo-secao-cobrancas", "wa-varejo-secao-templates", "wa-varejo-bloco-mensagens", "wa-varejo-templates", "wa-varejo-fila"]) {
+    // Conexão: a Autorização das clientes (novo), sem "Uso do mês", "Mensagens de marketing" nem o link da régua.
+    expect(JSON.stringify(tree.toJSON())).toContain("Autorização das clientes");
+    for (const id of ["wa-varejo-uso", "wa-varejo-cota", "wa-varejo-ir-para-regua", "wa-varejo-secao-cobrancas", "wa-varejo-secao-templates", "wa-varejo-templates", "wa-varejo-fila"]) {
       expect(temTestId(tree, id)).toBe(false);
     }
+    expect(JSON.stringify(tree.toJSON())).not.toContain("Mensagens de marketing");
+    expect(JSON.stringify(tree.toJSON())).not.toContain("Uso do mês");
+    // Mensagens: a tela nova (MensagensConfig), nada da tela velha.
+    const msg = tree.root.findAllByProps({ testID: "wa-varejo-secao-mensagens" })[0];
+    await act(async () => { msg.props.onPress(); });
+    await flush();
+    expect(temTestId(tree, "wa-varejo-bloco-mensagens")).toBe(true);
+    for (const id of ["wa-varejo-templates", "wa-varejo-fila", "wa-varejo-fila-atualizar"]) expect(temTestId(tree, id)).toBe(false);
+    expect(JSON.stringify(tree.toJSON())).not.toMatch(/template|cloud api|sincronizar/i);
     tree.unmount();
   });
 });

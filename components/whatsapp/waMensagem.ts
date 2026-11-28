@@ -105,7 +105,7 @@ export function validar(modelo: ModeloParaValidar, texto: string | null | undefi
   const limpo = t.trim();
 
   if (!limpo) {
-    add("vazio", false, "", "Escreva a mensagem antes de mandar para aprovação.");
+    add("vazio", false, "", "Escreva a mensagem antes de mandar.");
     return { ok: false, checks, previa: "" };
   }
 
