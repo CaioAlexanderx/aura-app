@@ -72,6 +72,13 @@ export const TEXTOS_DA_NOVA = {
   semEstoqueLivre: "sem estoque livre",
   // Peça personalizável: barrada no passo 2 (QA 28/11), com a frase que o servidor também usa.
   sobEncomenda: "Feita sob encomenda: não sai em condicional",
+  // Loja que controla estoque: peça sem unidade livre é barrada no passo 2 (QA rodada 2, item 14).
+  semLivreBarrada: "Sem unidade livre: não sai em condicional",
+  // X da Nova com cliente ou peça já escolhidas (QA rodada 2).
+  descartarTitulo: "Descartar esta condicional?",
+  descartarTexto: "A cliente e as peças que você escolheu vão ser perdidas. Nada foi guardado nem cobrado.",
+  descartarContinuar: "Continuar",
+  descartar: "Descartar",
   nComClientes: (n: number) => (n === 1 ? "1 com cliente" : `${n} com clientes`),
   escolhaCorETamanho: (preco: string) => `${preco} · escolha a cor e o tamanho`,
   colocar: "Colocar na condicional",
