@@ -116,7 +116,9 @@ function ConversationRow({ conv, selected, tabbable, onPress, onAbrirTeclado, au
     </Pressable>
   );
 }
-export function HubView({ onConversaAberta, numeroConectado, statusCarregando, aoConectarNumero }: {
+export function HubView({ onConversaAberta, numeroConectado, statusCarregando, aoConectarNumero, precisaReconectar }: {
+  /** A conexão do número caiu: o campo de escrever da conversa fica desabilitado, com o aviso. */
+  precisaReconectar?: boolean;
   /** Avisa a tela quando há conversa aberta (no celular o cabeçalho da tela some). */
   onConversaAberta?: (aberta: boolean) => void;
   /** false = o número do WhatsApp da loja ainda não está conectado (undefined = não se sabe: texto de sempre). */
@@ -314,7 +316,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
         {list}
         <View style={{ flexGrow: 999, flexShrink: 1, flexBasis: 560, minWidth: 0, minHeight: 560 }}>
           {selectedId
-            ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} />
+            ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} precisaReconectar={precisaReconectar} />
             : (
               <View style={[superficie.vidro(30), { flex: 1, minHeight: 560, justifyContent: "center" }]}>
                 <EmptyState icon="users" iconColor={Colors.violet3} title="Selecione uma conversa" subtitle="Escolha uma conversa na lista para abrir." />
@@ -332,6 +334,6 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
 
   // Mobile: lista OU thread
   return selectedId
-    ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} onBack={() => setSelectedId(null)} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} />
+    ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} onBack={() => setSelectedId(null)} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} precisaReconectar={precisaReconectar} />
     : list;
 }
