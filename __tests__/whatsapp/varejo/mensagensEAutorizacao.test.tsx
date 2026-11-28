@@ -18,33 +18,23 @@ import { MensagensConfig } from "@/components/whatsapp/MensagensConfig";
 import { ConsentimentoMarketingCard } from "@/components/whatsapp/ConsentimentoMarketingCard";
 import { chaveDoTemplate, ehEnviadaDoVarejo, linhasEnviadas } from "@/components/whatsapp/waEnviadas";
 import { rotuloEstadoModelo } from "@/components/whatsapp/ModelosLista";
+import { renderizar } from "@/components/whatsapp/waMensagem";
 
 const textos = (t: any) => JSON.stringify(t.toJSON()).replace(/"data-testid":"[^"]*"/g, "").replace(/","/g, "");
 const tem = (t: any, id: string) => t.root.findAllByProps({ testID: id }).length > 0;
 
-// Os 15 modelos do backend (Aura-backend, src/services/waAutomaticas/modelos.js): chave, grupo, título e texto padrão.
-const A = "Feliz aniversário, {Nome}. Para comemorar, a {Nome da loja} te dá {Presente} em qualquer peça até {Validade}. No site, use o código {Código}; na loja, é só dizer seu nome no caixa.";
-const SEM = "Feliz aniversário, {Nome}. Obrigada por comprar com a gente na {Nome da loja}. Um ótimo dia para você.";
-const CRED = "Oi, {Nome}. A parcela {Parcela} do seu crediário na {Nome da loja} vence {Vencimento}: {Valor}. O Pix vai logo abaixo; se preferir, dá para pagar na loja.";
-const PIX = [{ tipo: "QUICK_REPLY", texto: "Quero o Pix" }];
-const QUINZE: any[] = [
-  ["aniv_carinhoso_com", "aniversario", "Carinhoso, com presente", A], ["aniv_carinhoso_sem", "aniversario", "Carinhoso, sem presente", SEM],
-  ["aniv_direto_com", "aniversario", "Direto, com presente", A], ["aniv_direto_sem", "aniversario", "Direto, sem presente", SEM],
-  ["aniv_animado_com", "aniversario", "Animado, com presente", A], ["aniv_animado_sem", "aniversario", "Animado, sem presente", SEM],
-  ["aniv_antes", "aniversario", "Antes do aniversário", A],
-  ["cred_antes", "crediario", "Antes do vencimento", CRED, PIX], ["cred_dia", "crediario", "No dia", CRED, PIX], ["cred_atraso", "crediario", "Em atraso", CRED, PIX],
-  ["cred_oferta", "crediario", "Oferta para quem tem limite", "Oi, {Nome}. Chegou novidade aqui na {Nome da loja}, e você tem {Limite livre} livres no crediário. Quer que eu mande fotos do que chegou?"],
-  ["venda_sumindo_com", "venda_mais", "Sumindo (31 a 60 dias), com presente", "Oi, {Nome}. Faz pouco mais de um mês da sua última compra na {Nome da loja}: {Última compra}. Chegou novidade por aqui, e separei {Presente} para você usar até {Validade}."],
-  ["venda_sumindo_sem", "venda_mais", "Sumindo (31 a 60 dias), sem presente", "Oi, {Nome}. Faz pouco mais de um mês da sua última compra na {Nome da loja}: {Última compra}. Chegou novidade por aqui. Quer que eu mande fotos?"],
-  ["venda_sumiu_com", "venda_mais", "Sumiu (mais de 60 dias), com presente", "Oi, {Nome}. Sua última compra na {Nome da loja} foi em {Mês da última compra}: {Última compra}. Muita coisa chegou desde então, e eu queria te dar {Presente} para voltar, até {Validade}."],
-  ["venda_sumiu_sem", "venda_mais", "Sumiu (mais de 60 dias), sem presente", "Oi, {Nome}. Sua última compra na {Nome da loja} foi em {Mês da última compra}: {Última compra}. Muita coisa chegou desde então. Quer que eu mande fotos?"],
-];
-const modeloDe = ([key, automatica, titulo, texto, botoes]: any[], over: any = {}) => ({ key, automatica, titulo, estado: "PRONTA", texto_em_uso: texto, botoes: botoes || null, ...over });
+// Os 15 modelos do backend, gerados de Aura-backend src/services/waAutomaticas/modelos.js (listar()): chave, grupo, título,
+// texto padrão e botões. Nenhum texto de modelo é escrito à mão aqui nem no app.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const CATALOGO: any[] = require("./fixtures/modelosBackend.json");
+const QUINZE = CATALOGO.map((m) => [m.key, m.automatica, m.titulo, m.texto_padrao, m.botoes]);
+const modeloDe = (m: any, over: any = {}) => ({ key: m.key, automatica: m.automatica, titulo: m.titulo, estado: "PRONTA", texto_em_uso: m.texto_padrao, texto_padrao: m.texto_padrao, botoes: m.botoes, ...over });
 const MOD: any = {
-  aniversario: QUINZE.filter((x) => x[1] === "aniversario").map((x) => modeloDe(x)),
-  crediario: QUINZE.filter((x) => x[1] === "crediario").map((x) => modeloDe(x, x[0] === "cred_atraso" ? { estado: "AGUARDANDO_PADRAO" } : {})),
-  venda_mais: QUINZE.filter((x) => x[1] === "venda_mais").map((x) => modeloDe(x, x[0] === "venda_sumindo_com" ? { estado: "EM_APROVACAO", texto_novo: "Oi, {Nome}! Chegou novidade por aqui." } : {})),
-};const item = (over: any) => ({ id: "1", to_phone: "5511987654321", kind: "template", template_name: "aura_aniv_carinhoso_com", status: "delivered", skip_reason: null, attempts: 1, last_error: null, source_type: "aniversario", created_at: "2026-11-27T13:00:00Z", ...over });
+  aniversario: CATALOGO.filter((x) => x.automatica === "aniversario").map((x) => modeloDe(x)),
+  crediario: CATALOGO.filter((x) => x.automatica === "crediario").map((x) => modeloDe(x, x.key === "cred_atraso" ? { estado: "AGUARDANDO_PADRAO" } : {})),
+  venda_mais: CATALOGO.filter((x) => x.automatica === "venda_mais").map((x) => modeloDe(x, x.key === "venda_sumindo_com" ? { estado: "EM_APROVACAO", texto_novo: "Oi, {Nome}! Chegou novidade por aqui." } : {})),
+};
+const item = (over: any) => ({ id: "1", to_phone: "5511987654321", kind: "template", template_name: "aura_aniv_carinhoso_com", status: "delivered", skip_reason: null, attempts: 1, last_error: null, source_type: "aniversario", created_at: "2026-11-27T13:00:00Z", ...over });
 
 describe("waEnviadas", () => {
   it("volta o nome do template para a chave do modelo", () => {
@@ -196,6 +186,24 @@ describe("MensagensConfig: todos os modelos, texto inteiro e os dois rótulos", 
     expect(chavesNo(t, "crediario_vender")).toEqual(["cred_oferta"]);
     expect(chavesNo(t, "venda_mais")).toEqual(por("venda_mais"));
     expect(por("venda_mais").length).toBe(4);
+    t.unmount();
+  });
+
+  it("cada uma das 15 keys mostra o texto do SEU modelo (o do servidor), 15 textos diferentes", () => {
+    const t = montar();
+    const vistos = new Set<string>();
+    for (const m of CATALOGO) {
+      const esperado = renderizar(m.texto_padrao);
+      const no = t.root.findAllByProps({ testID: `wa-modelo-${m.key}-texto` }).find((n: any) => typeof n.props.children !== "undefined");
+      const lido = [].concat(no.props.children).join("");
+      expect(lido).toBe(esperado);
+      vistos.add(lido);
+    }
+    expect(vistos.size).toBe(15);
+    // as três cobranças do Crediário são diferentes entre si e citam o botão do servidor
+    const cred = ["cred_antes", "cred_dia", "cred_atraso"].map((k) => CATALOGO.find((m) => m.key === k).texto_padrao);
+    expect(new Set(cred).size).toBe(3);
+    expect(cred.every((x) => /Quero o Pix/.test(x))).toBe(true);
     t.unmount();
   });
 
