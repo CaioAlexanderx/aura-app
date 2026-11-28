@@ -38,6 +38,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { waApi, WaSignupMode, WaStatus } from "@/services/waApi";
 import { mapWaError, waConnectMode, WaConnectMode } from "./waGuards";
+import { companiesApi } from "@/services/companiesApi";
+import { buildWaSetup, WaSetup } from "./waPrefill";
 
 // ── Tipagem local do SDK do Facebook ────────────────────────
 // Sem pacote novo: o SDK é injetado por <script> e só existe em runtime
@@ -171,6 +173,10 @@ export function useWaEmbeddedSignup(
   // não state: o handler do FB.login lê o valor no instante do callback.
   const signupRef = useRef<SignupInfo | null>(null);
   const cancelStepRef = useRef<string | null>(null);
+  // Cadastro da loja para pré-preencher a janela. Carregado no mount: o
+  // FB.login precisa sair do clique, sem esperar rede. Falhou ou não veio a
+  // tempo = janela sem pré-preenchimento (o comportamento de antes).
+  const setupRef = useRef<WaSetup>({});
 
   const canSignup = isWeb && !!appId && !!configId;
 
@@ -182,6 +188,16 @@ export function useWaEmbeddedSignup(
       .catch((e: any) => { if (alive) setSdkError(e?.message || "Não foi possível carregar o login do Facebook."); });
     return () => { alive = false; };
   }, [canSignup, appId, graphVersion]);
+
+  useEffect(() => {
+    if (!canSignup || !companyId) return;
+    let alive = true;
+    setupRef.current = {};
+    Promise.resolve(companiesApi.getProfile(companyId))
+      .then((p) => { if (alive) setupRef.current = buildWaSetup(p); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [canSignup, companyId]);
 
   useEffect(() => {
     if (!canSignup || typeof window === "undefined") return;
@@ -261,8 +277,8 @@ export function useWaEmbeddedSignup(
         override_default_response_type: true,
         extras:
           signupMode === "coexistence"
-            ? { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" }
-            : { setup: {}, featureType: "", sessionInfoVersion: "3" },
+            ? { setup: setupRef.current, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" }
+            : { setup: setupRef.current, featureType: "", sessionInfoVersion: "3" },
       }
     );
   }, [companyId, configId, onChanged, signupMode]);
