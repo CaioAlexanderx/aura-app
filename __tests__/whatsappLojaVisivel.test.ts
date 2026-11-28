@@ -44,3 +44,13 @@ describe("computeVisibleModules + whatsapp_loja", () => {
     expect(computeVisibleModules("negocio", null, perm, teste("teste", true)).has("whatsapp")).toBe(false);
   });
 });
+
+describe("fases dos 14 dias do Essencial", () => {
+  it("bonus abre o item e as Conversas; encerrado e fechado fazem o item sumir", () => {
+    const aberto = computeVisibleModules("essencial", null, null, { liberado: true, fase: "bonus" });
+    expect(aberto.has("whatsapp")).toBe(true);
+    expect(aberto.has("hub_social")).toBe(true);
+    expect(computeVisibleModules("negocio", null, null, { liberado: false, fase: "encerrado" }).has("whatsapp")).toBe(false);
+    expect(computeVisibleModules("essencial", null, null, { liberado: false, fase: "encerrado" }).has("whatsapp")).toBe(false);
+  });
+});

@@ -52,6 +52,10 @@ export interface SaldoInfo {
   teste: boolean;
   /** Fim do teste (ISO), quando o servidor mandou. */
   testeAte: string | null;
+  /** Os 14 dias do Essencial que usou no teste (fase "bonus"). */
+  bonus: boolean;
+  /** Fim dos 14 dias (ISO). */
+  bonusAte: string | null;
   /** Frase do saldo do teste ("No teste: 20 avisos e 5 novidades..."); null fora do teste. */
   textoPresente: string | null;
   /** Saldo que não renova e algum esgotado. A oferta "+ R$ 29" saiu (28/11): quem decide o texto é a tela. */
@@ -175,7 +179,7 @@ export function waSaldoInfo(raw: WaSaldoRaw | null | undefined, hoje: Date = new
   if (!s || typeof s !== "object") return null;
   const origem = String(raw.plano?.origem || "");
   const teste = origem === "teste";
-  const semCobrancas = teste || origem === "essencial";
+  const semCobrancas = teste || origem === "essencial" || origem === "bonus";
   const novidades = lerBalde("novidades", s.novidades, mes, semCobrancas);
   const avisos = lerBalde("avisos", s.avisos, mes, semCobrancas);
   // Aurinha oculta (utils/aurinhaLiberada): o balde dela nem é lido; ficam só os dois.
@@ -203,6 +207,8 @@ export function waSaldoInfo(raw: WaSaldoRaw | null | undefined, hoje: Date = new
     presente,
     teste,
     testeAte: typeof raw.liberacao?.teste_ate === "string" ? raw.liberacao.teste_ate : null,
+    bonus: raw.liberacao?.fase === "bonus",
+    bonusAte: raw.liberacao?.fase === "bonus" && typeof raw.liberacao?.bonus_ate === "string" ? raw.liberacao.bonus_ate : null,
     textoPresente,
     mostrarOferta,
     numeroEmAtencao,
@@ -230,3 +236,39 @@ export const TEXTO_NUMERO_EM_ATENCAO =
 /** Mesmo aviso para teste e Essencial: o plano não tem crediário, então sem "cobranças". */
 export const TEXTO_NUMERO_EM_ATENCAO_SEM_COBRANCAS =
   "O WhatsApp pediu uma pausa nas novidades. Os avisos continuam.";
+
+/** "12/12" de um ISO, no fuso de São Paulo (UTC-3, sem horário de verão). */
+function diaMes(iso: string): string {
+  const d = new Date(new Date(iso).getTime() - 3 * 3600000);
+  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export interface FaixaDos14Dias {
+  titulo: string;
+  saldo: string;
+  faltam: string;
+  depoisTitulo: string;
+  depoisTexto: string;
+}
+
+/**
+ * A faixa dos 14 dias, dentro da tela do WhatsApp (artboard EssencialTeste):
+ * data, saldo e o que acontece no fim. Só informativa, sem botão de oferta.
+ * Sem "cobranças" (o Essencial não tem crediário). Null fora da fase dos 14 dias
+ * ou sem a data (na dúvida, não afirma nada).
+ */
+export function faixaDos14Dias(info: SaldoInfo | null | undefined, hoje: Date = new Date()): FaixaDos14Dias | null {
+  if (!info || !info.bonus || !info.bonusAte) return null;
+  const fim = new Date(info.bonusAte);
+  if (!Number.isFinite(fim.getTime())) return null;
+  const dias = Math.max(0, Math.ceil((fim.getTime() - hoje.getTime()) / 86400000));
+  const dia = diaMes(info.bonusAte);
+  const faltam = dias === 0 ? "Termina hoje" : dias === 1 ? "Falta 1 dia" : `Faltam ${dias} dias`;
+  return {
+    titulo: `WhatsApp da loja na Aura até ${dia}`,
+    saldo: `Restam ${info.avisos.restante} de ${info.avisos.total} avisos e ${info.novidades.restante} de ${info.novidades.total} novidades nesses 14 dias.`,
+    faltam,
+    depoisTitulo: `E depois de ${dia}?`,
+    depoisTexto: "O WhatsApp da loja continua no seu celular, como sempre, com todas as conversas. Só deixa de aparecer aqui na Aura.",
+  };
+}

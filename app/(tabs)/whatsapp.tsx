@@ -53,6 +53,7 @@ import { HubView } from "@/components/screens/hub/HubView";
 import { MedidorHub } from "@/components/screens/hub/MedidorHub";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { useWaSaldo } from "@/hooks/useWaSaldo";
+import { FaixaDos14Dias } from "@/components/whatsapp/FaixaDos14Dias";
 import { useWaAutomaticas } from "@/hooks/useWaAutomaticas";
 import { AutomaticasCard } from "@/components/whatsapp/AutomaticasCard";
 import { AniversarioConfig } from "@/components/whatsapp/AniversarioConfig";
@@ -233,6 +234,8 @@ export default function WhatsAppScreen() {
       onGuias={() => useWaGuias.getState().abrirMenu()}
       extra={abaAtiva === "conversas" && !consolidatedView ? <MedidorHub saldo={saldo.saldo} /> : undefined}
     />
+    {/* 28/11/2026: faixa dos 14 dias do Essencial (só na fase "bonus"; sem botão de oferta) */}
+    <FaixaDos14Dias saldo={saldo.saldo} />
     </>
   );
 
