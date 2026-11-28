@@ -138,7 +138,6 @@ jest.mock("@/services/waConfigApi", () => {
 });
 
 import WhatsAppScreen from "@/app/(tabs)/whatsapp";
-import { filtrarCrediario } from "@/components/whatsapp/FilaCard";
 
 async function flush() {
   await act(async () => {
@@ -278,61 +277,5 @@ describe("aba WhatsApp do varejo", () => {
     expect(temTestId(tree, "wa-varejo-real")).toBe(false);
     expect(JSON.stringify(tree.toJSON())).toContain("Modo demonstrativo");
     tree.unmount();
-  });
-
-  it("a aba Cobranças mostra a fila com o motivo traduzido", async () => {
-    mockOutbox = {
-      data: [
-        {
-          id: "o1", to_phone: "5511912345678", kind: "template", template_name: "parcela_lembrete",
-          status: "skipped", skip_reason: "LIMITE_DIARIO", attempts: 0, last_error: null,
-          source_type: "crediario", created_at: new Date().toISOString(),
-        },
-      ],
-    };
-    let tree: any;
-    await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
-    await flush();
-
-    await act(async () => { acharPorTestId(tree, "wa-varejo-secao-cobrancas").props.onPress(); });
-    await flush();
-
-    expect(temTestId(tree, "wa-varejo-fila")).toBe(true);
-    expect(temTestId(tree, "wa-varejo-fila-motivo")).toBe(true);
-    const txt = JSON.stringify(tree.toJSON());
-    expect(txt).toContain("Limite diário de mensagens atingido");
-    expect(txt).not.toContain("LIMITE_DIARIO");
-    tree.unmount();
-  });
-
-  it("a aba Templates oferece criar os dois presets do crediário", async () => {
-    let tree: any;
-    await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
-    await flush();
-
-    await act(async () => { acharPorTestId(tree, "wa-varejo-secao-templates").props.onPress(); });
-    await flush();
-
-    expect(temTestId(tree, "wa-varejo-preset-parcela_lembrete")).toBe(true);
-    expect(temTestId(tree, "wa-varejo-preset-parcela_atraso")).toBe(true);
-    tree.unmount();
-  });
-});
-
-describe("filtrarCrediario — a fila da loja não é a do dojô", () => {
-  it("deixa passar só as cobranças do crediário e os testes", () => {
-    const itens: any[] = [
-      { id: "1", source_type: "crediario" },
-      { id: "2", source_type: "crediario_manual" },
-      { id: "3", source_type: "teste" },
-      { id: "4", source_type: "mensalidade" },
-      { id: "5", source_type: null },
-    ];
-    expect(filtrarCrediario(itens).map((i) => i.id)).toEqual(["1", "2", "3"]);
-  });
-
-  it("lista ausente não quebra", () => {
-    expect(filtrarCrediario(null)).toEqual([]);
-    expect(filtrarCrediario(undefined)).toEqual([]);
   });
 });

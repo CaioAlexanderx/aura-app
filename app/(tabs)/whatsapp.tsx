@@ -11,22 +11,16 @@
 //   Conversas      — a caixa de atendimento (HubView), que morava em
 //                    Agentes → Atendimento. Só aparece com o módulo
 //                    hub_social visível; sem ele a tela é só Configurações.
-//   Configurações  — tudo o que o WhatsApp da loja precisa, em seções
-//                    separadas (SECOES_CONFIG). Para crescer (mensagens
-//                    automáticas, régua, aniversários, venda+), acrescente
-//                    uma entrada em SECOES_CONFIG e o bloco correspondente.
-//     Conexão   — conectar o número (Embedded Signup) + uso do mês
-//     Cobranças — a fila do crediário, com o motivo de cada não-envio
-//     Templates — criar/acompanhar parcela_lembrete e parcela_atraso
+//   Automáticas · Venda+ — as mensagens que trabalham sozinhas (Aniversário e
+//                    Crediário abrem pelo "Ajustar" das Automáticas)
+//   Configurações  — Conexão: conectar o número (Embedded Signup) e os saldos
 //
-// Onde se LIGA o envio automático é a régua, em Configurações do
-// Crediário — não aqui. Aqui é onde se prepara e se audita. Um único
-// lugar de ligar evita a tela dizer "ligado" e a régua dizer "desligado".
-// ============================================================
+// 27/11/2026 (virada): a tela nova vale para todas as lojas. Sumiram do
+// visível os templates, a fila de cobranças e o resto do bastidor (Cloud API).
 import { useState, useRef, useEffect } from "react";
-import { View, Text, ScrollView, StyleSheet, Pressable, Dimensions, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, StyleSheet, Pressable, Dimensions, ActivityIndicator, Platform } from "react-native";
 import { router, Redirect, useLocalSearchParams } from "expo-router";
-import { empresaSandbox, whatsappOficialLiberadoPara, whatsappOficialVisivel } from "@/utils/whatsappOficialLiberado";
+import { empresaSandbox, whatsappOficialVisivel } from "@/utils/whatsappOficialLiberado";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { useAuthStore } from "@/stores/auth";
@@ -38,8 +32,6 @@ import { TabCampanhas } from "@/components/screens/whatsapp/TabCampanhas";
 import { TabConfig } from "@/components/screens/whatsapp/TabConfig";
 import { TABS } from "@/components/screens/whatsapp/types";
 import { ConexaoCard } from "@/components/whatsapp/ConexaoCard";
-import { FilaCard, filtrarCrediario } from "@/components/whatsapp/FilaCard";
-import { TemplatesCard } from "@/components/whatsapp/TemplatesCard";
 import { fmtPhoneBR } from "@/components/whatsapp/waGuards";
 import { ScreenHero, ScreenTabs, type ScreenTabItem } from "@/components/ScreenHero";
 import { HubView } from "@/components/screens/hub/HubView";
@@ -53,30 +45,20 @@ import { VendaMaisConfig } from "@/components/whatsapp/VendaMaisConfig";
 import { CrediarioConfig } from "@/components/whatsapp/CrediarioConfig";
 import type { WaAutoKey } from "@/services/waConfigApi";
 import { MedidorSaldoCard, SaldosApagados } from "@/components/whatsapp/MedidorSaldoCard";
-import { Pilula, Spots, V, t, useWaFontes, useWaKeyframes, useWaQuedas } from "@/components/whatsapp/waVidro";
+import { ESCURO, Pilula, Spots, V, t, useWaFontes, useWaKeyframes, useWaQuedas } from "@/components/whatsapp/waVidro";
 import { CabecalhoWa } from "@/components/whatsapp/CabecalhoWa";
+import { WaGuiasHost } from "@/components/whatsapp/guias/WaGuiasHost";
+import { useWaGuias } from "@/stores/waGuias";
+import type { DestinoAba } from "@/components/whatsapp/guias/guiasConteudo";
 
 const IS_WIDE = (typeof window !== "undefined" ? window.innerWidth : Dimensions.get("window").width) > 768;
 
 type AbaReal = "conversas" | "automaticas" | "venda_mais" | "config";
 
-// Seções da aba Configurações, na ordem em que aparecem. Cada uma é um bloco
-// próprio: acrescentar uma é acrescentar uma linha aqui + o bloco abaixo.
-//
-// `nova: true` = seção da tela nova de 26/11/2026 (Aniversário, Crediário e o
-// Editor). Até a liberação elas só aparecem para a equipe Aura e para a
-// empresa sandbox (whatsappOficialLiberadoPara): a loja real conectada
-// continua vendo Conexão, Cobranças e Templates.
-// Automáticas e Venda+ são abas do topo (artboard GuiaCentral), não seções.
-const SECOES_CONFIG = [
-  { key: "conexao", label: "Conexão", nova: false },
-  { key: "aniversario", label: "Aniversário", nova: true },
-  { key: "crediario", label: "Crediário", nova: true },
-  { key: "cobrancas", label: "Cobranças", nova: false },
-  { key: "templates", label: "Templates", nova: false },
-] as const;
-type SecaoKey = (typeof SECOES_CONFIG)[number]["key"];
-
+// Configurações tem uma seção só (Conexão). Aniversário e Crediário NÃO são seções: só se abrem
+// pelas Automáticas ("Ajustar"), com o voltar "← Automáticas". O Venda+ é aba do topo.
+/** Páginas que só abrem de dentro das Automáticas ("Ajustar"). O Venda+ é uma aba própria (artboard Main). */
+type SubAuto = "aniversario" | "crediario";
 // Cabeçalho de cada tela nova (textos literais dos artboards aprovados).
 const CABECALHO: Record<string, { titulo: string; sub: string; voltar?: boolean }> = {
   automaticas: { titulo: "Mensagens que trabalham sozinhas", sub: "Mensagem, presente e dia já vêm prontos. Um toque liga." },
@@ -95,7 +77,7 @@ export default function WhatsAppScreen() {
   const { aba: abaParam } = useLocalSearchParams<{ aba?: string | string[] }>();
   const abaInicial = (Array.isArray(abaParam) ? abaParam[0] : abaParam) === "venda_mais" ? "venda_mais" : "conversas";
   const [abaReal, setAbaReal] = useState<AbaReal>(abaInicial);
-  const [secaoSel, setSecao] = useState<SecaoKey>("conexao");
+  const [subAuto, setSubAuto] = useState<SubAuto | null>(null);
   const scrollRef = useRef<any>(null);
   const { company, isDemo, user, consolidatedView } = useAuthStore();
   // Rota direta (endereço, sino, e-mail): a tela abre com o que o JWT/último
@@ -116,22 +98,19 @@ export default function WhatsAppScreen() {
   const demo = isDemo === true;
 
   const wa = useWaVarejo(companyId, !demo);
-  // Telas novas: só equipe Aura ou empresa sandbox, até a liberação.
-  const novas = whatsappOficialLiberadoPara(user, undefined, empresaSandbox(company, consolidatedView === true));
-  const secao: SecaoKey = SECOES_CONFIG.some((sc) => sc.key === secaoSel && (!sc.nova || novas)) ? secaoSel : "conexao";
+  // Guias do WhatsApp (27/11/2026): o guia 2 precisa das automáticas lidas mesmo fora da aba delas.
+  const guiaAberto = useWaGuias((s) => s.aberto);
 
   // Atendimento (hub social) — módulo próprio vendável como add-on. Sem ele
   // não existe a aba Conversas.
   const hubVisible = useVisibleModules().has("hub_social");
-  // Sem as telas novas só existem Conversas e Configurações.
-  const abaPedida: AbaReal = !novas && (abaReal === "automaticas" || abaReal === "venda_mais") ? "config" : abaReal;
-  const abaAtiva: AbaReal = hubVisible ? abaPedida : abaPedida === "conversas" ? "config" : abaPedida;
+  const abaAtiva: AbaReal = hubVisible ? abaReal : abaReal === "conversas" ? "config" : abaReal;
 
   // O saldo é por loja: no consolidado multi-CNPJ não se lê (a tela pede para escolher a loja).
-  const saldo = useWaSaldo(companyId, !demo && !consolidatedView && novas);
+  const saldo = useWaSaldo(companyId, !demo && !consolidatedView);
   // As automáticas (divisão, liga/desliga, escolhas) alimentam as telas Automáticas, Venda+, Aniversário e Crediário.
-  const autoAtiva = !demo && !consolidatedView && novas
-    && (abaAtiva === "automaticas" || abaAtiva === "venda_mais" || (abaAtiva === "config" && (secao === "aniversario" || secao === "crediario")));
+  const autoAtiva = !demo && !consolidatedView
+    && (guiaAberto === 2 || abaAtiva === "automaticas" || abaAtiva === "venda_mais");
   const lojaNome = String((company as any)?.trade_name || (company as any)?.name || "");
   const auto = useWaAutomaticas(companyId, autoAtiva);
 
@@ -147,10 +126,8 @@ export default function WhatsAppScreen() {
     ? abas.map((t2, i) => ({ key: String(i), label: t2, testID: `wa-varejo-aba-${i}` }))
     : [
         ...(hubVisible ? [{ key: "conversas", label: "Conversas", testID: "wa-varejo-aba-conversas" }] : []),
-        ...(novas ? [
-          { key: "automaticas", label: "Automáticas", testID: "wa-varejo-aba-automaticas" },
-          { key: "venda_mais", label: "Venda+", testID: "wa-varejo-aba-venda_mais" },
-        ] : []),
+        { key: "automaticas", label: "Automáticas", testID: "wa-varejo-aba-automaticas" },
+        { key: "venda_mais", label: "Venda+", testID: "wa-varejo-aba-venda_mais" },
         { key: "config", label: "Configurações", testID: "wa-varejo-aba-config" },
       ];
 
@@ -183,13 +160,13 @@ export default function WhatsAppScreen() {
 
   const hero = <ScreenHero eyebrow="Canal oficial da loja" title="WhatsApp" subtitle={heroSub} />;
 
-  const irPara = (k: AbaReal) => { setAbaReal(k); scrollRef.current?.scrollTo?.({ y: 0, animated: true }); };
+  const irPara = (k: AbaReal) => { setAbaReal(k); setSubAuto(null); scrollRef.current?.scrollTo?.({ y: 0, animated: true }); };
+  // Ponto de troca do "Conectar WhatsApp" das Conversas: hoje leva a Configurações → Conexão; o Guia 1 troca por aqui.
+  const abrirConexao = () => irPara("config");
 
-  // Aba destacada: Aniversário e Crediário moram sob "Automáticas" (o voltar diz "← Automáticas").
-  const abaDestaque: AbaReal = abaAtiva === "config" && (secao === "aniversario" || secao === "crediario") ? "automaticas" : abaAtiva;
-  const chaveCab = abaAtiva === "automaticas" ? "automaticas" : abaAtiva === "venda_mais" ? "venda_mais"
-    : abaAtiva === "config" && (secao === "aniversario" || secao === "crediario") ? secao : null;
-
+  // A aba destacada é sempre a aberta; Aniversário e Crediário são páginas de dentro de "Automáticas".
+  const abaDestaque: AbaReal = abaAtiva;
+  const chaveCab = abaAtiva === "automaticas" ? (subAuto || "automaticas") : abaAtiva === "venda_mais" ? "venda_mais" : null;
   // Cabeçalho das telas novas (artboards Main e GuiaCentral): título à esquerda; abas
   // (pílulas translúcidas) e o botão "Guias" à direita, na mesma linha. No celular, uma
   // linha só, rolável, com o Guias só em ícone.
@@ -199,28 +176,48 @@ export default function WhatsAppScreen() {
       titulo={chaveCab ? CABECALHO[chaveCab].titulo : abaAtiva === "conversas" ? "Conversas" : "Configurações"}
       sub={chaveCab ? CABECALHO[chaveCab].sub : undefined}
       voltar={chaveCab ? !!CABECALHO[chaveCab].voltar : false}
-      onSelect={(k) => irPara(k as AbaReal)} onVoltar={() => irPara("automaticas")}
+      onSelect={(k) => irPara(k as AbaReal)} onVoltar={() => setSubAuto(null)}
+      onGuias={() => useWaGuias.getState().abrirMenu()}
       extra={abaAtiva === "conversas" && !consolidatedView ? <MedidorHub saldo={saldo.saldo} /> : undefined}
     />
   );
+
+  // Guias (27/11/2026): só a tela nova (equipe Aura e sandbox). O guia troca a aba antes de procurar o alvo.
+  // Mesmo caminho do uso normal: Automáticas → Ajustar abre Aniversário/Crediário (subAuto); a subaba antiga de Configurações não existe mais.
+  const guiaIrPara = (d: DestinoAba) => {
+    setAbaReal(d.aba);
+    setSubAuto(d.aba === "automaticas" ? (d.sub || null) : null);
+    if (d.sub) scrollRef.current?.scrollTo?.({ y: 0, animated: true });
+  };
+  const guias = !demo ? (
+    <WaGuiasHost
+      userId={(user as any)?.id}
+      ctx={{
+        companyId, lojaNome, status: wa.status ?? null, conectado: wa.status?.connected === true,
+        telefone: fmtPhoneBR(wa.status?.phone_display), auto, saldo: saldo.saldo, hubVisible, celular: !IS_WIDE,
+        irPara: guiaIrPara,
+      }}
+    />
+  ) : null;
 
   // Conversas: container próprio — o HubView tem os seus ScrollViews
   // internos (lista + thread) e não pode ficar dentro de outro ScrollView.
   // No consolidado multi-CNPJ o próprio HubView mostra "Escolha uma loja".
   if (!demo && abaAtiva === "conversas") {
     return (
-      <View style={s.screen} testID="wa-varejo-conversas">
+      <View style={[s.screen, fundoTela]} testID="wa-varejo-conversas" {...({ dataSet: { waRoot: "1" } } as any)}>
         {/* Celular, dentro de uma conversa: sem título e abas; a conversa ocupa a tela, só com o cabeçalho de vidro (artboard Celular). */}
-        <View style={[s.content, { flex: 1 }, novas && { maxWidth: 1360 }, !IS_WIDE && emConversa && { padding: 0 }]}>
-          {novas && <Spots />}
-          {!(IS_WIDE === false && emConversa) && (novas ? cabecalhoNovo() : (<>{hero}<ScreenTabs tabs={tabsHero} active="conversas" onSelect={(k) => setAbaReal(k as AbaReal)} /></>))}
-          <HubView onConversaAberta={setEmConversa} />
+        <View style={[s.content, { flex: 1 }, { maxWidth: 1360 }, !IS_WIDE && emConversa && { padding: 0 }]}>
+          <Spots />
+          {!(IS_WIDE === false && emConversa) && cabecalhoNovo()}
+          <HubView onConversaAberta={setEmConversa} numeroConectado={wa.status ? !!wa.status.connected : undefined} statusCarregando={wa.statusLoading} aoConectarNumero={abrirConexao} />
         </View>
+        {guias}
       </View>
     );
   }
 
-  const medidor = !novas ? null : consolidatedView ? (
+  const medidor = consolidatedView ? (
     <View style={s.linkCard} testID="wa-varejo-escolha-loja">
       <Icon name="alert" size={14} color={Colors.violet3} />
       <Text style={s.linkTxt}>
@@ -239,9 +236,9 @@ export default function WhatsAppScreen() {
   );
 
   return (
-    <ScrollView ref={scrollRef} style={s.screen} contentContainerStyle={[s.content, novas && !demo && { maxWidth: 1360 }]}>
-      {novas && !demo && <Spots />}
-      {novas && !demo ? cabecalhoNovo() : (
+    <ScrollView ref={scrollRef} style={[s.screen, !demo && fundoTela]} {...({ dataSet: { waRoot: "1" } } as any)} contentContainerStyle={[s.content, !demo && { maxWidth: 1360 }]}>
+      {!demo && <Spots />}
+      {!demo ? cabecalhoNovo() : (
         <>
           {hero}
           {demo ? (
@@ -265,24 +262,34 @@ export default function WhatsAppScreen() {
           <View style={s.demoBanner}><Text style={s.demoText}>Modo demonstrativo</Text></View>
         </View>
       ) : abaAtiva === "automaticas" ? (
-        <View style={{ gap: 24, zIndex: 1 }} testID="wa-varejo-real">
-          {medidor}
-          {!consolidatedView && (
+        <View style={{ gap: 24, zIndex: 1 }} testID="wa-varejo-real" {...({ role: "tabpanel", "aria-labelledby": `wa-tab-${abaDestaque}` } as any)}>
+          {!subAuto && medidor}
+          {!consolidatedView && !subAuto && (
             <View testID="wa-varejo-bloco-automaticas">
               <AutomaticasCard
                 auto={auto}
                 companyId={companyId}
                 onAjustar={(k: WaAutoKey) => {
+                  // O Venda+ é aba própria; Aniversário e Crediário abrem aqui dentro.
                   if (k === "venda_mais") { irPara("venda_mais"); return; }
-                  setSecao(k === "aniversario" ? "aniversario" : "crediario");
-                  irPara("config");
+                  setSubAuto(k === "aniversario" ? "aniversario" : "crediario");
+                  scrollRef.current?.scrollTo?.({ y: 0, animated: true });
                 }}
               />
             </View>
           )}
-        </View>
-      ) : abaAtiva === "venda_mais" ? (
-        <View style={{ gap: 24, zIndex: 1 }} testID="wa-varejo-real">
+          {!consolidatedView && subAuto === "aniversario" && (
+            <View testID="wa-varejo-bloco-aniversario">
+              <AniversarioConfig companyId={companyId} auto={auto} lojaNome={lojaNome} />
+            </View>
+          )}
+          {!consolidatedView && subAuto === "crediario" && (
+            <View testID="wa-varejo-bloco-crediario">
+              <CrediarioConfig companyId={companyId} auto={auto} saldo={saldo.saldo} status={wa.status} lojaNome={lojaNome} />
+            </View>
+          )}
+        </View>      ) : abaAtiva === "venda_mais" ? (
+        <View style={{ gap: 24, zIndex: 1 }} testID="wa-varejo-real" {...({ role: "tabpanel", "aria-labelledby": `wa-tab-${abaDestaque}` } as any)}>
           {!consolidatedView && (
             <View testID="wa-varejo-bloco-venda-mais">
               <VendaMaisConfig companyId={companyId} auto={auto} saldo={saldo.saldo} status={wa.status} lojaNome={lojaNome} />
@@ -290,87 +297,38 @@ export default function WhatsAppScreen() {
           )}
         </View>
       ) : (
-        <View style={{ gap: novas ? 24 : 14, zIndex: 1 }} testID="wa-varejo-real">
-          {/* Seções de Configurações: uma de cada vez, cada uma num bloco
-              próprio (SECOES_CONFIG). */}
-          <View style={s.secoes} testID="wa-varejo-config-secoes">
-            {SECOES_CONFIG.filter((sc) => !sc.nova || novas).map((sc) => (
-              <Pilula
-                key={sc.key}
-                onPress={() => setSecao(sc.key)}
-                ligada={secao === sc.key}
-                estado={{ selected: secao === sc.key }}
-                testID={`wa-varejo-secao-${sc.key}`}
-              >
-                <Text style={t(14, secao === sc.key ? V.onTxt : V.ink, "600")}>{sc.label}</Text>
-              </Pilula>
-            ))}
-          </View>
-
+        <View style={{ gap: 24, zIndex: 1 }} testID="wa-varejo-real" {...({ role: "tabpanel", "aria-labelledby": `wa-tab-${abaDestaque}` } as any)}>
           {wa.statusLoading && !wa.status && (
             <View style={s.loadingBox} testID="wa-varejo-carregando">
               <ActivityIndicator size="small" color={Colors.violet3} />
             </View>
           )}
 
-          {secao === "conexao" && (
-            <View style={{ gap: 14 }} testID="wa-varejo-bloco-conexao">
-              {novas ? (
-                // GuiaExecucao, guia 1: a conexão e os saldos lado a lado.
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 18, alignItems: "flex-start" }}>
-                  <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0 }}>
-                    <ConexaoCard companyId={companyId} status={wa.status} onChanged={wa.reloadAll} vidro />
-                  </View>
-                  <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0 }}>{wa.status?.connected === true ? medidor : <SaldosApagados />}</View>
-                </View>
-              ) : (
-                <ConexaoCard companyId={companyId} status={wa.status} onChanged={wa.reloadAll} />
-              )}
+          <View style={{ gap: 14 }} testID="wa-varejo-bloco-conexao">
+            {/* GuiaExecucao, guia 1: a conexão e os saldos lado a lado. */}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 18, alignItems: "flex-start" }}>
+              {/* Duas colunas que quebram para uma só no celular: flexShrink 1 + minWidth 0 (nada passa da tela; 390 e 375 sem rolagem lateral). */}
+              <View testID="wa-varejo-conexao-col" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0, maxWidth: "100%" }}>
+                <ConexaoCard companyId={companyId} status={wa.status} onChanged={wa.reloadAll} vidro />
+              </View>
+              <View testID="wa-varejo-saldos-col" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0, maxWidth: "100%" }}>{wa.status?.connected === true ? medidor : <SaldosApagados />}</View>
             </View>
-          )}
-
-          {secao === "aniversario" && !consolidatedView && (
-            <View testID="wa-varejo-bloco-aniversario">
-              <AniversarioConfig companyId={companyId} auto={auto} lojaNome={lojaNome} />
-            </View>
-          )}
-
-          {secao === "crediario" && !consolidatedView && (
-            <View testID="wa-varejo-bloco-crediario">
-              <CrediarioConfig companyId={companyId} auto={auto} saldo={saldo.saldo} status={wa.status} lojaNome={lojaNome} />
-            </View>
-          )}
-
-          {secao === "cobrancas" && (
-            <FilaCard
-              items={filtrarCrediario(wa.outbox)}
-              loading={wa.outboxLoading}
-              notConnected={wa.outboxNotConnected}
-              error={wa.outboxError}
-              onReload={wa.reloadOutbox}
-            />
-          )}
-
-          {secao === "templates" && (
-            <TemplatesCard
-              companyId={companyId}
-              templates={wa.templates}
-              status={wa.status}
-              loading={wa.templatesLoading}
-              notConnected={wa.templatesNotConnected}
-              error={wa.templatesError}
-              onReload={() => { wa.reloadTemplates(); wa.reloadStatus(); }}
-            />
-          )}
+          </View>
         </View>
       )}
+      {guias}
     </ScrollView>
   );
 }
+// Fundo da tela (linguagem de vidro): no escuro, o --bg do artboard (#04020f), sem o fundo do shell; no claro, #e6e4f0.
+const fundoTela: any = {
+  backgroundColor: V.bgTela,
+  ...(Platform.OS === "web" && !ESCURO ? { backgroundImage: "linear-gradient(180deg,#f4f2fc,#ded9ef)" } : {}),
+};
+
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "transparent" },
   content: { padding: IS_WIDE ? 32 : 20, paddingBottom: 48, maxWidth: 960, alignSelf: "center", width: "100%" },
-  secoes: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   abasLinha: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 },
   secaoPill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: Colors.bg3, borderWidth: 1, borderColor: Colors.border },
   secaoPillOn: { backgroundColor: Colors.violetD, borderColor: Colors.border2 },

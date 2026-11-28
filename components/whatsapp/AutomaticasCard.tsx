@@ -20,6 +20,7 @@ import { animCai, Lnk, Meta, Passo44, Superficie, Sw, V, t } from "./waVidro";
 import { LinkPacote } from "./configUi";
 import { nomeDoMes } from "./waAutomaticaConfig";
 import { Icon } from "@/components/Icon";
+import { tourTarget } from "@/utils/tourTarget";
 import type { WaAutoKey } from "@/services/waConfigApi";
 import type { UseWaAutomaticas } from "@/hooks/useWaAutomaticas";
 import { AceiteNovidadesPergunta, useAlternarAutomatica } from "@/hooks/useAlternarAutomatica";
@@ -122,7 +123,7 @@ export function AutomaticasCard({ auto, companyId, onAjustar }: Props) {
             </Text>
           </View>
           <Text style={t(15, V.ink2)} testID="wa-auto-livres">
-            <Text style={t(22, V.ink, "800")}>{livresTotal}</Text> livres de {total}
+            <Text style={t(22, V.ink, "800")}>{livresTotal}</Text> {livresTotal === 1 ? "livre" : "livres"} de {total}
           </Text>
         </View>
 
@@ -156,9 +157,23 @@ export function AutomaticasCard({ auto, companyId, onAjustar }: Props) {
                       simbolo="−" rotulo={`Tirar 1 de ${ROTULO_AUTO[k]}`} disabled={!menos}
                       onPress={() => { setUltimo("divisao"); auto.ajustar(k, -1); }} testID={`wa-auto-menos-${k}`}
                     />
-                    <View style={{ alignItems: "center" }}>
+                    <View
+                      testID={`wa-auto-valor-${k}`}
+                      style={{ alignItems: "center" }}
+                      {...({
+                        role: "spinbutton", tabIndex: travado ? -1 : 0,
+                        "aria-label": `Novidades de ${ROTULO_AUTO[k]}`, "aria-valuenow": info.divisao[k],
+                        "aria-valuemin": info.usadas[k], "aria-valuemax": info.divisao[k] + Math.max(0, livres),
+                        "aria-valuetext": `${info.divisao[k]} novidades, ${info.usadas[k]} já usadas`,
+                        // ↑ ↓ mudam o valor (as mesmas travas do + e do −)
+                        onKeyDown: (e: any) => {
+                          if (e?.key === "ArrowUp" && mais) { e.preventDefault?.(); setUltimo("divisao"); auto.ajustar(k, 1); }
+                          else if (e?.key === "ArrowDown" && menos) { e.preventDefault?.(); setUltimo("divisao"); auto.ajustar(k, -1); }
+                        },
+                      } as any)}
+                    >
                       <Text style={t(24, V.ink, "800", { lineHeight: 26 })} testID={`wa-auto-n-${k}`}>{info.divisao[k]}</Text>
-                      <Text style={t(12, V.ink3)}>{info.usadas[k]} usadas</Text>
+                      <Text style={t(12, V.ink3)}>{info.usadas[k] === 1 ? "1 usada" : `${info.usadas[k]} usadas`}</Text>
                     </View>
                     <Passo44
                       simbolo="+" rotulo={`Dar mais 1 para ${ROTULO_AUTO[k]}`} disabled={!mais}
@@ -181,7 +196,7 @@ export function AutomaticasCard({ auto, companyId, onAjustar }: Props) {
         {!!auto.erro && ultimo === "divisao" && <Text style={s.erro} testID="wa-auto-erro">{auto.erro}</Text>}
       </Superficie>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 18 }}>
+      <View {...tourTarget("wa.auto.cartoes")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 18 }}>
         {cartoes.map((k) => <CartaoAuto key={k} k={k} />)}
       </View>
 
@@ -203,7 +218,7 @@ export function AutomaticasCard({ auto, companyId, onAjustar }: Props) {
     const sw = (
       <Sw
         ligado={ligada} desabilitado={travado || !lida}
-        rotulo={(ligada ? "Desligar " : "Ligar ") + d.titulo} testID={`wa-auto-liga-${k}`} tour={k === "aniversario" ? "wa.auto.aniversario" : undefined}
+        rotulo={(ligada ? "Desligar " : "Ligar ") + d.titulo} testID={`wa-auto-liga-${k}`} tour={k === "aniversario" ? "wa.auto.aniversario" : k === "venda_mais" ? "wa.auto.venda_mais" : undefined}
         onPress={() => { setUltimo(k); alt.alternar(k); }}
       />
     );

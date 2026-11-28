@@ -10,7 +10,9 @@
 import React from "react";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import type { Corte } from "./waCorte";
+import { useSetas } from "./waTeclado";
 import { useWaPacotes } from "@/hooks/useWaPacotes";
+import { singularDe } from "./waRotulos";
 import {
   Avatar, Celular, Lnk, Meta, Pilula, Selo, Sw, Superficie, Titulo, V, WEB, estiloBolha, t, MONO, SANS,
 } from "./waVidro";
@@ -68,18 +70,24 @@ export function Secao({ meta, titulo, sub, children, variante = "solid", direita
 export interface Opcao<T extends string> { valor: T; rotulo: string }
 
 export function Pilulas<T extends string>({
-  opcoes, valor, onPick, desabilitado, idBase, comCheck,
-}: { opcoes: Opcao<T>[]; valor: T | null | undefined; onPick: (v: T) => void; desabilitado?: boolean; idBase: string; comCheck?: boolean }) {
+  opcoes, valor, onPick, desabilitado, idBase, rotulo,
+}: { opcoes: Opcao<T>[]; valor: T | null | undefined; onPick: (v: T) => void; desabilitado?: boolean; idBase: string; rotulo?: string }) {
+  // Escolha única (radiogroup): uma só parada de Tab; as setas movem e escolhem.
+  const atual = opcoes.findIndex((o) => o.valor === valor);
+  const { propsDoItem } = useSetas({
+    qtd: opcoes.length, ativo: atual, ativarAoMover: true, desabilitados: desabilitado ? opcoes.map(() => true) : undefined,
+    aoMover: (i) => { if (!desabilitado) onPick(opcoes[i].valor); },
+  });
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      {opcoes.map((o) => {
+    <View accessibilityRole="radiogroup" aria-label={rotulo || idBase} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {opcoes.map((o, i) => {
         const on = o.valor === valor;
         return (
           <Pilula
-            key={o.valor} ligada={on} desabilitado={desabilitado} onPress={() => onPick(o.valor)}
+            key={o.valor} role="radio" ligada={on} desabilitado={desabilitado} onPress={() => onPick(o.valor)}
+            estado={{ checked: on, selected: on, disabled: !!desabilitado }} nav={propsDoItem(i)}
             testID={`${idBase}-${o.valor}`}
           >
-            {comCheck && <Caixa marcada={on} />}
             <Text style={t(14, on ? V.onTxt : V.ink, "600")}>{o.rotulo}</Text>
           </Pilula>
         );
@@ -87,8 +95,7 @@ export function Pilulas<T extends string>({
     </View>
   );
 }
-
-/** O quadradinho .chk das pílulas de "Quando sai". */
+/** O quadradinho .chk das pílulas de marcar (várias escolhas). */
 function Caixa({ marcada }: { marcada: boolean }) {
   return (
     <View
@@ -146,7 +153,7 @@ export function BolhaExemplo({ titulo, mensagem, rodape, loja, presente }: {
           } as any, WEB ? ({ backgroundImage: "linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.04))" } as any) : null]}
           testID="wa-config-bolha-presente"
         >
-          <Meta style={{ color: "#e9e3ff" }}>Presente da {presente.de}</Meta>
+          <Meta style={{ color: "#e9e3ff" }}>Presente para {presente.de}</Meta>
           <Text style={t(22, V.ink, "800", { letterSpacing: -0.4 })}>{presente.rotulo}</Text>
           {!!presente.codigo && <Text style={{ fontFamily: MONO, fontSize: 13, color: V.acc } as any}>{presente.codigo}</Text>}
           <Text style={t(12, V.ink3)}>{presente.validade ? `vale até ${presente.validade}` : "vale 15 dias"} · na loja e no site</Text>
@@ -207,12 +214,12 @@ export function PreviaCorteView({ corte, substantivo, dono, reserva, trazer, onT
   return (
     <View style={{ gap: 12 }} testID={`${idBase}-previa`}>
       <Text style={t(15, corte.cabeTodos ? V.ok : V.warn, "700")} testID={`${idBase}-cabem`}>
-        {corte.cabeTodos ? "Cabe todo mundo." : `Cabem ${corte.cabem} de ${corte.total}.`}
+        {corte.cabeTodos ? "Cabe todo mundo." : `${corte.cabem === 1 ? "Cabe" : "Cabem"} ${corte.cabem} de ${corte.total}.`}
       </Text>
       <Text style={t(15, V.ink2)}>
         {corte.cabeTodos
-          ? `Usa ${corte.precisa} das ${reserva ?? 0} novidades guardadas para ${dono}.`
-          : `${fica} ${substantivo} ficam sem a mensagem${corte.ordem ? ` (${corte.ordem})` : ""}. Ninguém recebe além do que cabe.`}
+          ? `Usa ${corte.precisa} ${(reserva ?? 0) === 1 ? "da" : "das"} ${(reserva ?? 0) === 1 ? "1 novidade guardada" : `${reserva ?? 0} novidades guardadas`} para ${dono}.`
+          : `${fica === 1 ? `1 ${singularDe(substantivo)} fica` : `${fica} ${substantivo} ficam`} sem a mensagem${corte.ordem ? ` (${corte.ordem})` : ""}. Ninguém recebe além do que cabe.`}
       </Text>
 
       {estilo === "avatares" ? (
@@ -263,7 +270,7 @@ export function PreviaCorteView({ corte, substantivo, dono, reserva, trazer, onT
           ))}
         </View>
       )}
-      {corte.alemDaLista > 0 && <Text style={t(14, V.ink2)}>e mais {corte.alemDaLista} {substantivo}</Text>}
+      {corte.alemDaLista > 0 && <Text style={t(14, V.ink2)}>e mais {corte.alemDaLista === 1 ? `1 ${singularDe(substantivo)}` : `${corte.alemDaLista} ${substantivo}`}</Text>}
 
       {!corte.cabeTodos && !!companyId && <LinkPacote companyId={companyId} />}
 
