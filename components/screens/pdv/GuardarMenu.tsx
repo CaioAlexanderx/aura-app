@@ -1,24 +1,21 @@
 // ============================================================
-// AURA. — Caixa · botão "Opções" com o menu Orçamento / Condicional / Pedido
-// (A1, p-63a; renomeado em 29/11/2026)
+// AURA. — Caixa · botão "Guardar" (Pedido / Orçamento) e, com a Condicional,
+// "Opções" (Orçamento / Condicional / Pedido). A1, p-63a; 29/11/2026
 //
 // Mockup "Pedido separado de venda", parte 1 (aprovado pelo Caio em 17/11).
 // O botão do meio do rodapé do carrinho deixa de ser "Orçamento" e vira um
-// menu. 29/11/2026 (decisão do Caio): "Guardar não faz muito sentido", o botão
-// passa a se chamar "Opções" (no menu e para leitores de tela, "Opções de
-// venda"). O texto vale para todas as lojas, sem trava. Tocar abre:
+// menu. Hoje (Pedido ligado, equipe Aura) é "Guardar", com Pedido e Orçamento.
+//
+// 29/11/2026 (pedido do Caio; item 18 da Nina): com o interruptor "Venda
+// condicional" da loja ligado (e a trava e o módulo), o "Orçamento" do rodapé
+// vira "Opções" (no menu e para leitores de tela, "Opções de venda"), com:
 //   • Orçamento: faz exatamente o que o botão "Orçamento" fazia (imprime; na
 //     loja com Matcon, salva na esteira). Quem decide é o CartPanel, que
 //     passa o mesmo onGenerateQuote/onSaveQuote de antes. Sempre;
-//   • Condicional: a "Nova condicional" com a cliente e as peças do carrinho.
-//     Só com o interruptor da loja ligado, a trava liberada e o módulo
-//     (utils/condicionalDoCaixa.ts);
-//   • Pedido: as peças ficam reservadas para a cliente (abre o Novo pedido).
-//     Só com o Pedido ligado (utils/pedido.ts).
-//
-// Só existe com Condicional ou Pedido disponível. Sem nenhum dos dois o
-// CartPanel nem importa este botão para a tela: o rodapé é o de sempre, com o
-// "Orçamento" direto.
+//   • Condicional: a "Nova condicional" com a cliente e as peças do carrinho;
+//   • Pedido: só com o Pedido ligado (utils/pedido.ts).
+// Com o interruptor DESLIGADO o rodapé fica exatamente como está hoje, sem
+// renomear nada ("Limpar · Orçamento · Finalizar venda").
 //
 // Teclado (web): o botão abre o menu, as setas andam, Enter escolhe, Esc fecha.
 //
@@ -38,8 +35,8 @@ import { Icon } from "@/components/Icon";
 import { WebPortal } from "@/components/WebPortal";
 
 export const TEXTOS_DO_GUARDAR = {
-  botao: "Opções",
-  titulo: "Opções de venda",
+  botao: "Guardar",
+  titulo: "Guardar esta venda como",
   condicional: "Condicional",
   condicionalSub: "A cliente leva para experimentar e decide depois. Nada é cobrado agora.",
   pedido: "Pedido",
@@ -65,6 +62,12 @@ type Props = {
   textStyle?: any;
 };
 
+/** Com a Condicional no menu (interruptor da loja ligado), o botão vira "Opções" (29/11/2026, item 18 da Nina). */
+export const TEXTOS_DAS_OPCOES = {
+  botao: "Opções",
+  titulo: "Opções de venda",
+} as const;
+
 const LARGURA_MENU = 352;
 
 export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamento, style, textStyle }: Props) {
@@ -76,11 +79,20 @@ export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamen
   const { width: larguraTela, height: alturaTela } = useWindowDimensions();
   const folha = Platform.OS !== "web" || larguraTela < 640;
 
-  // As opções que existem, na ordem do menu: Orçamento, Condicional, Pedido.
+  // Com a Condicional no menu: "Opções", na ordem Orçamento, Condicional, Pedido. Sem ela, o menu de
+  // sempre ("Guardar": Pedido e Orçamento), com o texto e a ordem de antes.
+  const comOpcoes = !!onCondicional;
+  const rotuloDoBotao = comOpcoes ? TEXTOS_DAS_OPCOES.botao : TEXTOS_DO_GUARDAR.botao;
+  const tituloDoMenu = comOpcoes ? TEXTOS_DAS_OPCOES.titulo : TEXTOS_DO_GUARDAR.titulo;
   const itens: Array<{ key: string; acao: () => void }> = [];
-  if (onOrcamento) itens.push({ key: "orcamento", acao: onOrcamento });
-  if (onCondicional) itens.push({ key: "condicional", acao: onCondicional });
-  if (onPedido) itens.push({ key: "pedido", acao: onPedido });
+  if (comOpcoes) {
+    if (onOrcamento) itens.push({ key: "orcamento", acao: onOrcamento });
+    if (onCondicional) itens.push({ key: "condicional", acao: onCondicional });
+    if (onPedido) itens.push({ key: "pedido", acao: onPedido });
+  } else {
+    if (onPedido) itens.push({ key: "pedido", acao: onPedido });
+    if (onOrcamento) itens.push({ key: "orcamento", acao: onOrcamento });
+  }
 
   function abrir() {
     if (disabled || busy) return;
@@ -135,8 +147,8 @@ export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamen
   };
 
   const opcoes = (
-    <View accessibilityRole={"menu" as any} accessibilityLabel={TEXTOS_DO_GUARDAR.titulo}>
-      <Text style={s.titulo}>{TEXTOS_DO_GUARDAR.titulo}</Text>
+    <View accessibilityRole={"menu" as any} accessibilityLabel={tituloDoMenu}>
+      <Text style={s.titulo}>{tituloDoMenu}</Text>
       {itens.map((it, i) => {
         const d = DADOS[it.key];
         const focado = i === foco;
@@ -162,7 +174,7 @@ export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamen
     </View>
   );
 
-  const dialogo = { role: "dialog", "aria-modal": true, "aria-label": TEXTOS_DO_GUARDAR.titulo } as any;
+  const dialogo = { role: "dialog", "aria-modal": true, "aria-label": tituloDoMenu } as any;
 
   const menuFolha = (
     <View style={s.fundo} testID="guardar-menu">
@@ -197,6 +209,7 @@ export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamen
         onPress={abrir}
         disabled={!!disabled || !!busy}
         accessibilityRole="button"
+        accessibilityLabel={comOpcoes ? tituloDoMenu : undefined}
         accessibilityState={{ expanded: aberto, disabled: !!disabled }}
         aria-expanded={aberto}
         aria-haspopup="menu"
@@ -207,7 +220,7 @@ export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamen
         ) : (
           <>
             <Icon name="bag" size={15} color={Colors.violet3} />
-            <Text style={textStyle} numberOfLines={1}>{TEXTOS_DO_GUARDAR.botao}</Text>
+            <Text style={textStyle} numberOfLines={1}>{rotuloDoBotao}</Text>
             <Icon name={aberto ? "chevron_down" : "chevron_up"} size={13} color={Colors.violet3} />
           </>
         )}
