@@ -158,7 +158,7 @@ function ItemFeito({ it, fone, coexistence, onChamar }: { it: WaConexaoItemEstad
   const rodando = it.estado === "rodando";
   const titulo = erro ? x.erro : ok ? x.feito : x.fazendo;
   let sub = erro ? x.subErro : ok && x.subOk ? x.subOk : x.sub;
-  if (it.item === "numero" && ok) sub = coexistence ? `${fone}, que continua no celular` : fone;
+  if (it.item === "numero" && ok && fone !== "—") sub = coexistence ? `${fone}, que continua no celular` : fone;
   return (
     <View
       testID={`wa-conexao-item-${it.item}`}

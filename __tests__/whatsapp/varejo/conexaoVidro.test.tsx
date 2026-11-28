@@ -172,3 +172,29 @@ describe("conexão nova", () => {
     tree.unmount();
   });
 });
+
+import { FaixaReconectar, precisaReconectar } from "@/components/whatsapp/FaixaReconectar";
+
+describe("faixa 'A conexão do número caiu'", () => {
+  it("só aparece quando precisa reconectar, com o texto aprovado e sem termo técnico", async () => {
+    const caiu: any = { ...STATUS, connected: true, precisa_reconectar: true };
+    expect(precisaReconectar(STATUS)).toBe(false);
+    expect(precisaReconectar({ ...STATUS, token_expired: true })).toBe(true);
+    let tree: any;
+    await act(async () => { tree = renderer.create(<FaixaReconectar companyId="loja-1" status={caiu} onChanged={() => {}} />); });
+    await flush();
+    const txt = JSON.stringify(tree.toJSON());
+    expect(txt).toContain("A conexão do número caiu.");
+    expect(txt).toContain("Reconectar leva um minuto, com o mesmo número; nada se perde.");
+    expect(txt).not.toMatch(/token|autoriza|expirou|Meta/i);
+    await toca(tree, "wa-faixa-reconectar-botao");
+    expect(login).not.toBeNull();
+    tree.unmount();
+  });
+  it("conexão em dia: nada", async () => {
+    let tree: any;
+    await act(async () => { tree = renderer.create(<FaixaReconectar companyId="loja-1" status={{ ...STATUS, connected: true }} onChanged={() => {}} />); });
+    expect(tem(tree, "wa-faixa-reconectar")).toBe(false);
+    tree.unmount();
+  });
+});

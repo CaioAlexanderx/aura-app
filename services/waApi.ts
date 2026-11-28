@@ -194,6 +194,8 @@ export interface WaStatus {
    * não devolve o campo.
    */
   token_expired?: boolean;
+  /** Estado novo do servidor: o número precisa ser ligado de novo (nome pode mudar; ver FaixaReconectar). */
+  precisa_reconectar?: boolean;
   /** ISO de quando o token venceu; null/ausente quando não dá pra saber. */
   token_expired_at?: string | null;
 
