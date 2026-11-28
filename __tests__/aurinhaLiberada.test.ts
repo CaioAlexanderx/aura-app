@@ -1,7 +1,7 @@
 // A Aurinha fica atrás da trava até a decisão do Caio (28/11/2026): lojista comum
 // não vê nada; equipe Aura e empresa sandbox continuam vendo para testar.
 import { AURINHA_WA_LIBERADA, aurinhaVisivel } from "@/utils/aurinhaLiberada";
-import { waSaldoInfo, TEXTO_OFERTA_ESSENCIAL_SEM_AURINHA } from "@/components/whatsapp/waSaldo";
+import { waSaldoInfo } from "@/components/whatsapp/waSaldo";
 import { guia1, guia2, guiaDe } from "@/components/whatsapp/guias/guiasConteudo";
 
 describe("aurinhaVisivel", () => {
@@ -27,7 +27,7 @@ describe("aurinhaVisivel", () => {
 const bal = (total: number, usado: number) => ({ total, usado, restante: total - usado, baixo: false, esgotado: false });
 const raw: any = {
   ativo: true, mes: "2026-11",
-  plano: { renova: false },
+  plano: { renova: false, origem: "teste" },
   saldos: { novidades: bal(10, 0), avisos: bal(50, 0), aurinha: bal(30, 0) },
 };
 
@@ -36,7 +36,6 @@ describe("saldos sem a Aurinha", () => {
     const i = waSaldoInfo(raw, new Date(2026, 10, 28), false)!;
     expect(i.baldes.map((b) => b.key)).toEqual(["novidades", "avisos"]);
     expect(i.textoPresente).not.toMatch(/Aurinha/);
-    expect(TEXTO_OFERTA_ESSENCIAL_SEM_AURINHA).not.toMatch(/Aurinha/);
   });
   it("oculta, o balde da Aurinha torto não derruba a leitura", () => {
     const torto = { ...raw, saldos: { ...raw.saldos, aurinha: null } };

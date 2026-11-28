@@ -5,9 +5,9 @@
 // resta do total. Quem decide é o servidor; aqui só se LÊ e se explica:
 //   - "Faltam N" quando restam 20% ou menos (uma vez por saldo, sem alarde);
 //   - o texto de esgotado, com "Voltam em 1º de <mês>" nas novidades;
-//   - Essencial no presente de boas-vindas: "não renova"; a oferta de
-//     R$ 29/mês só aparece quando o presente acaba, numa linha ao lado do
-//     "WhatsApp do celular";
+//   - teste (28/11): "Saldo do teste", 20 avisos e 5 novidades, sem renovar,
+//     sem oferta de pacote e sem a palavra "cobranças" (o Essencial não tem
+//     crediário);
 //   - número em atenção: as novidades param, avisos e cobranças seguem.
 // Saldo que não deu para ler = aviso de bloqueio, nunca número inventado.
 // ============================================================
@@ -20,7 +20,7 @@ import type { WaStatus } from "@/services/waApi";
 import { useWaPacotes } from "@/hooks/useWaPacotes";
 import type { WaBucket } from "@/services/waConfigApi";
 import {
-  TEXTO_NUMERO_EM_ATENCAO, TEXTO_OFERTA_ESSENCIAL, TEXTO_OFERTA_ESSENCIAL_SEM_AURINHA, waNumeroEmAtencao,
+  TEXTO_NUMERO_EM_ATENCAO, TEXTO_NUMERO_EM_ATENCAO_SEM_COBRANCAS, waNumeroEmAtencao,
   type Balde, type SaldoInfo,
 } from "./waSaldo";
 
@@ -112,7 +112,7 @@ export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status,
 
   return (
     <View style={{ gap: 12 }} testID="wa-saldo-medidor" {...tourTarget("wa.saldos")}>
-      <Meta>Mensagens de {saldo.mesNome}</Meta>
+      <Meta>{saldo.teste ? "Saldo do teste" : `Mensagens de ${saldo.mesNome}`}</Meta>
       {!!saldo.textoPresente && (
         <Text style={t(14, V.acc, "600")} testID="wa-saldo-presente">{saldo.textoPresente}</Text>
       )}
@@ -126,12 +126,12 @@ export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status,
           <Icon name="alert" size={13} color={V.bad} />
           <Text style={[s.avisoTxt, { color: V.bad }]}>
             {b.textoEsgotado}
-            {b.key === "avisos" ? ' As cobranças viram "Cobrar pelo meu WhatsApp".' : ""}
+            {b.key === "avisos" && !saldo.teste && !saldo.presente ? ' As cobranças viram "Cobrar pelo meu WhatsApp".' : ""}
           </Text>
         </View>
       ))}
 
-      {esgotados.some((b) => !!b.pacote) && !!companyId && (
+      {esgotados.some((b) => !!b.pacote) && !!companyId && !saldo.presente && (
         <View style={{ gap: 4 }} testID="wa-saldo-pacotes">
           {esgotados.filter((b) => !!b.pacote).map((b) => (
             <View key={b.key} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -174,14 +174,10 @@ export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status,
         </View>
       )}
 
-      {saldo.mostrarOferta && (
-        <Text style={t(14, V.ink2, "600")} testID="wa-saldo-oferta">{comAurinha ? TEXTO_OFERTA_ESSENCIAL : TEXTO_OFERTA_ESSENCIAL_SEM_AURINHA}</Text>
-      )}
-
       {atencao && (
         <View style={s.linhaAviso} testID="wa-saldo-numero-em-atencao">
           <Icon name="alert" size={13} color={V.warn} />
-          <Text style={s.avisoTxt}>{TEXTO_NUMERO_EM_ATENCAO}</Text>
+          <Text style={s.avisoTxt}>{saldo.presente ? TEXTO_NUMERO_EM_ATENCAO_SEM_COBRANCAS : TEXTO_NUMERO_EM_ATENCAO}</Text>
         </View>
       )}
     </View>

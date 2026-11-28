@@ -61,7 +61,9 @@ export interface WaSaldoRaw {
   /** "AAAA-MM" (America/Sao_Paulo). */
   mes?: string | null;
   renova_em?: string | null;
-  plano?: { renova?: boolean | null; origem?: "plano" | "addon" | "vertical" | "essencial" | (string & {}) | null } | null;
+  plano?: { renova?: boolean | null; origem?: "plano" | "addon" | "vertical" | "essencial" | "teste" | (string & {}) | null } | null;
+  /** Liberação por loja (backend#1162). */
+  liberacao?: { liberado?: boolean | null; fase?: string | null; teste_ate?: string | null } | null;
   numero?: { em_atencao?: boolean | null; motivo?: "QUALIDADE" | "PAUSA" | (string & {}) | null } | null;
   saldos?: { novidades?: WaSaldoBaldeRaw | null; avisos?: WaSaldoBaldeRaw | null; aurinha?: WaSaldoBaldeRaw | null } | null;
 }

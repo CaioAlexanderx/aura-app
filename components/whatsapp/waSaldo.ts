@@ -46,10 +46,15 @@ export interface SaldoInfo {
   aurinha: Balde;
   mesNome: string;
   proximoMesNome: string;
-  /** Essencial no presente de boas-vindas: o saldo não renova. */
+  /** Saldo que não renova (teste, ou Essencial sem franquia). */
   presente: boolean;
+  /** Loja no teste (trial): saldo de 20 avisos e 5 novidades, uma vez só. */
+  teste: boolean;
+  /** Fim do teste (ISO), quando o servidor mandou. */
+  testeAte: string | null;
+  /** Frase do saldo do teste ("No teste: 20 avisos e 5 novidades..."); null fora do teste. */
   textoPresente: string | null;
-  /** A oferta "+ R$ 29/mês" só existe com o presente acabado (regra 11 do plano). */
+  /** Saldo que não renova e algum esgotado. A oferta "+ R$ 29" saiu (28/11): quem decide o texto é a tela. */
   mostrarOferta: boolean;
   /** O número está em atenção (qualidade/pausa): pausa as novidades. */
   numeroEmAtencao: boolean;
@@ -104,7 +109,7 @@ function mesDoIso(iso: string | null | undefined): string | null {
   return i >= 0 && i <= 11 ? MESES[i] : null;
 }
 
-function lerBalde(key: BaldeKey, raw: WaSaldoBaldeRaw | null | undefined, mes: { nome: string; proximo: string }): Balde | null {
+function lerBalde(key: BaldeKey, raw: WaSaldoBaldeRaw | null | undefined, mes: { nome: string; proximo: string }, semCobrancas: boolean = false): Balde | null {
   if (!raw || typeof raw !== "object") return null;
   const total = inteiro(raw.total);
   if (total == null) return null;
@@ -141,7 +146,8 @@ function lerBalde(key: BaldeKey, raw: WaSaldoBaldeRaw | null | undefined, mes: {
 
   return {
     key,
-    rotulo: ROTULOS[key],
+    // Teste e Essencial: o plano não tem crediário, então nunca "cobranças".
+    rotulo: semCobrancas && key === "avisos" ? "Avisos" : ROTULOS[key],
     total,
     usado: gastoN,
     restante,
@@ -167,24 +173,24 @@ export function waSaldoInfo(raw: WaSaldoRaw | null | undefined, hoje: Date = new
   const mes = waMesDoSaldo(raw.mes, hoje);
   const s = raw.saldos;
   if (!s || typeof s !== "object") return null;
-  const novidades = lerBalde("novidades", s.novidades, mes);
-  const avisos = lerBalde("avisos", s.avisos, mes);
+  const origem = String(raw.plano?.origem || "");
+  const teste = origem === "teste";
+  const semCobrancas = teste || origem === "essencial";
+  const novidades = lerBalde("novidades", s.novidades, mes, semCobrancas);
+  const avisos = lerBalde("avisos", s.avisos, mes, semCobrancas);
   // Aurinha oculta (utils/aurinhaLiberada): o balde dela nem é lido; ficam só os dois.
-  const aurinha = lerBalde("aurinha", s.aurinha, mes);
+  const aurinha = lerBalde("aurinha", s.aurinha, mes, semCobrancas);
   if (!novidades || !avisos || (comAurinha && !aurinha)) return null;
 
   // Sem a informação do plano, não afirma que o saldo "não renova".
   const renova = raw.plano?.renova;
   const presente = renova === false;
   const baldes = comAurinha && aurinha ? [novidades, avisos, aurinha] : [novidades, avisos];
-  const textoPresente = presente
-    ? (comAurinha && aurinha
-      ? `Presente de boas-vindas: ${avisos.total} avisos, ${novidades.total} novidades, ${aurinha.total} conversas da Aurinha · não renova`
-      : `Presente de boas-vindas: ${avisos.total} avisos, ${novidades.total} novidades · não renova`)
+  const textoPresente = teste
+    ? `No teste: ${avisos.total} avisos e ${novidades.total} novidades para o teste inteiro. Responder quem te chamou não gasta do saldo. Acabou, parou: nada sai além disso, e nada é cobrado.`
     : null;
 
-  // Regra 11: a oferta dos R$ 29 só aparece quando o presente acaba
-  // (plano que não renova e algum saldo esgotado).
+  // Plano que não renova e algum saldo esgotado (a oferta dos R$ 29 saiu em 28/11).
   const mostrarOferta = presente && baldes.some((b) => b.esgotado);
 
   const numeroEmAtencao = raw.numero?.em_atencao === true;
@@ -195,19 +201,14 @@ export function waSaldoInfo(raw: WaSaldoRaw | null | undefined, hoje: Date = new
     mesNome: mes.nome,
     proximoMesNome: mes.proximo,
     presente,
+    teste,
+    testeAte: typeof raw.liberacao?.teste_ate === "string" ? raw.liberacao.teste_ate : null,
     textoPresente,
     mostrarOferta,
     numeroEmAtencao,
     ativo: raw.ativo === true,
   };
 }
-
-/** Texto da oferta do Essencial (franquia mensal do plano de R$ 29). */
-export const TEXTO_OFERTA_ESSENCIAL =
-  "Ou assine + R$ 29/mês: 100 avisos, 10 novidades e 80 conversas da Aurinha, todo mês.";
-/** Mesma oferta com a Aurinha oculta (utils/aurinhaLiberada). */
-export const TEXTO_OFERTA_ESSENCIAL_SEM_AURINHA =
-  "Ou assine + R$ 29/mês: 100 avisos e 10 novidades, todo mês.";
 
 /**
  * Número em atenção: a Meta rebaixou a qualidade (amarelo ou vermelho) ou
@@ -225,3 +226,7 @@ export function waNumeroEmAtencao(status: WaStatus | null | undefined): boolean 
 
 export const TEXTO_NUMERO_EM_ATENCAO =
   "O WhatsApp pediu uma pausa nas novidades. Avisos e cobranças continuam.";
+
+/** Mesmo aviso para teste e Essencial: o plano não tem crediário, então sem "cobranças". */
+export const TEXTO_NUMERO_EM_ATENCAO_SEM_COBRANCAS =
+  "O WhatsApp pediu uma pausa nas novidades. Os avisos continuam.";
