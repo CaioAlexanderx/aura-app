@@ -62,6 +62,7 @@ import type { WaAutoKey } from "@/services/waConfigApi";
 import { MedidorSaldoCard, SaldosApagados } from "@/components/whatsapp/MedidorSaldoCard";
 import { ESCURO, Pilula, Spots, V, t, useWaFontes, useWaKeyframes, useWaQuedas } from "@/components/whatsapp/waVidro";
 import { CabecalhoWa, ListaAbas } from "@/components/whatsapp/CabecalhoWa";
+import { FaixaReconectar, precisaReconectar } from "@/components/whatsapp/FaixaReconectar";
 import { WaGuiasHost } from "@/components/whatsapp/guias/WaGuiasHost";
 import { useWaGuias } from "@/stores/waGuias";
 import type { DestinoAba } from "@/components/whatsapp/guias/guiasConteudo";
@@ -216,6 +217,8 @@ export default function WhatsAppScreen() {
   // (pílulas translúcidas) e o botão "Guias" à direita, na mesma linha. No celular, uma
   // linha só, rolável, com o Guias só em ícone.
   const cabecalhoNovo = () => (
+    <>
+    {!demo && !consolidatedView && precisaReconectar(wa.status) && <FaixaReconectar companyId={companyId} status={wa.status ?? null} onChanged={wa.reloadAll} />}
     <CabecalhoWa
       largo={IS_WIDE} lojaNome={lojaNome} tabs={tabsHero} ativa={abaDestaque}
       titulo={chaveCab ? CABECALHO[chaveCab].titulo : abaAtiva === "conversas" ? "Conversas" : "Configurações"}
@@ -225,6 +228,7 @@ export default function WhatsAppScreen() {
       onGuias={() => useWaGuias.getState().abrirMenu()}
       extra={abaAtiva === "conversas" && !consolidatedView ? <MedidorHub saldo={saldo.saldo} /> : undefined}
     />
+    </>
   );
 
   // Guias (27/11/2026): só a tela nova (equipe Aura e sandbox). O guia troca a aba antes de procurar o alvo.
