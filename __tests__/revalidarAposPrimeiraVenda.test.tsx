@@ -29,6 +29,7 @@ describe("revalida o /auth/me depois da 1ª venda", () => {
     mockCompany = { whatsapp_loja: { fase: "teste_aguardando_venda", liberado: false } };
     const t = await montar({ id: "v1" });
     expect(mockRefresh).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).toHaveBeenCalledWith({ forcar: true });
     await act(async () => { t.update(<Probe sale={{ id: "v1" }} />); });
     expect(mockRefresh).toHaveBeenCalledTimes(1);
   });

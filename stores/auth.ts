@@ -97,7 +97,8 @@ type AuthState = {
   // Refaz /auth/me e atualiza company.plan / module_overrides / vertical sem
   // perder token nem outras claims. Toda tela com gate condicional (ex:
   // FoodShell) deve chamar refreshMe no mount.
-  refreshMe: () => Promise<void>;
+  // forcar: ignora a janela de 3 s do /me (ex.: logo depois da 1a venda, que muda o flag do WhatsApp).
+  refreshMe: (opts?: { forcar?: boolean }) => Promise<void>;
   // Multi-CNPJ actions (M1-05)
   loadCompanies: () => Promise<void>;
   switchCompany: (companyId: string | "all") => Promise<void>;
@@ -550,12 +551,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
     // company com claims atuais (plan, module_overrides, vertical_active,
     // billing_status). Best-effort: erro nao desloga; apenas loga e segue
     // com state atual.
-    refreshMe: async () => {
+    refreshMe: async (opts?: { forcar?: boolean }) => {
       const tk = get().token;
       if (!tk) return;
       // Acabou de voltar um /me com este token (o do hydrate, na abertura):
       // o estado já está fresco. Se houver um em voo, espera o mesmo.
-      if (!_meEmVoo && meAcabouDeVoltar(tk)) return;
+      // `forcar` pula a janela (um /me de antes da venda não traz o que a venda mudou).
+      if (!opts?.forcar && !_meEmVoo && meAcabouDeVoltar(tk)) return;
       try {
         let meRes: any;
         try {

@@ -22,6 +22,7 @@ export function useRevalidarAposPrimeiraVenda(lastSale: { id?: string | null } |
   useEffect(() => {
     if (!id || !aguarda || feito.current === id) return;
     feito.current = id;
-    if (typeof refreshMe === "function") Promise.resolve(refreshMe()).catch(() => {});
+    if (typeof refreshMe === "function") // forcar: um /me que terminou nos 3 s antes da venda não traz o flag novo.
+    Promise.resolve(refreshMe({ forcar: true })).catch(() => {});
   }, [id, aguarda, refreshMe]);
 }
