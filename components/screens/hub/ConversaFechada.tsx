@@ -87,7 +87,7 @@ export function ConversaFechada({ companyId, convId, nome, podeConfigurar, onSen
   const mPreparar = useMutation({
     mutationFn: () => hubApi.prepararConvites(companyId),
     onSuccess: () => {
-      setAviso("Pedi os convites ao WhatsApp. Quando ele aprovar, eles aparecem aqui.");
+      setAviso("Os convites ficam prontos em algumas horas. A Aura avisa no sino.");
       refetch();
     },
     onError: (e: any) => onError(e?.message || "Não foi possível pedir os convites."),
@@ -181,8 +181,8 @@ export function ConversaFechada({ companyId, convId, nome, podeConfigurar, onSen
           {!data.conectado
             ? "Conecte o WhatsApp da loja para mandar convites."
             : nenhumCriado
-              ? "Para falar primeiro, a loja usa convites prontos que o WhatsApp precisa aprovar antes."
-              : "Os convites estão em aprovação no WhatsApp. Quando ele aprovar, eles aparecem aqui."}
+              ? "Para falar primeiro, a loja usa um convite pronto."
+              : "Os convites ficam prontos em algumas horas. A Aura avisa no sino."}
         </Tx>
         {data.conectado && nenhumCriado && podeConfigurar && (
           <BotaoPrincipal testID="hub-fechada-preparar" disabled={mPreparar.isPending} onPress={() => mPreparar.mutate()} style={{ alignSelf: "flex-start" }}>
@@ -214,7 +214,7 @@ export function ConversaFechada({ companyId, convId, nome, podeConfigurar, onSen
           <Pilula key={c.key} testID={`hub-convite-${c.key}`} role="radio" semTab={!(escolhido === c.key && c.pronto)} disabled={!c.pronto} on={escolhido === c.key && c.pronto}
             onPress={() => { setEscolhido(c.key); setAviso(null); }}
             style={!c.pronto ? { opacity: 0.45 } : undefined}>
-            {`${c.titulo}${!c.pronto ? " · em aprovação" : ""}`}
+            {`${c.titulo}${!c.pronto ? " · fica pronto em algumas horas" : ""}`}
           </Pilula>
         ))}
       </View>

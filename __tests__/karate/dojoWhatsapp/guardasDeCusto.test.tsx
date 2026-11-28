@@ -173,16 +173,17 @@ describe("mapWaError — nenhum código cru na tela", () => {
     expect(m.message).not.toMatch(/ADDON_REQUIRED/);
   });
 
-  it("traduz TEMPLATE_NAO_APROVADO e prefere a frase do backend quando vem", () => {
+  it("TEMPLATE_NAO_APROVADO vira 'fica pronta em algumas horas'; o texto cru do backend vai só para o detail", () => {
     expect(mapWaError({ status: 409, data: { code: "TEMPLATE_NAO_APROVADO" } }).message)
-      .toMatch(/aprovado pela Meta/i);
-    expect(mapWaError({ status: 409, data: { code: "TEMPLATE_NAO_APROVADO", error: "Texto do backend." } }).message)
-      .toBe("Texto do backend.");
+      .toBe("Esta mensagem fica pronta em algumas horas.");
+    const m = mapWaError({ status: 409, data: { code: "TEMPLATE_NAO_APROVADO", error: "Texto do backend." } });
+    expect(m.message).toBe("Esta mensagem fica pronta em algumas horas.");
+    expect(m.detail).toBe("Texto do backend.");
   });
 
   it("mantém NAO_CONECTADO e TOKEN_EXPIRADO em pt-BR", () => {
     expect(mapWaError({ data: { code: "NAO_CONECTADO" } }).message).toMatch(/não está conectado/i);
-    expect(mapWaError({ data: { code: "TOKEN_EXPIRADO" } }).message).toMatch(/expirou/i);
+    expect(mapWaError({ data: { code: "TOKEN_EXPIRADO" } }).message).toBe("A conexão do número caiu. Toque em Reconectar; leva um minuto.");
   });
 });
 
@@ -190,8 +191,8 @@ describe("skip_reason das guardas → pt-BR", () => {
   it("traduz os motivos novos da fila", () => {
     expect(waSkipReasonLabel("LIMITE_DIARIO")).toMatch(/Limite diário/);
     expect(waSkipReasonLabel("ADDON_INATIVO")).toMatch(/não está liberado nesta conta/i);
-    expect(waSkipReasonLabel("TEMPLATE_NAO_APROVADO")).toMatch(/aprovado pela Meta/i);
-    expect(waSkipReasonLabel("TELEFONE_INVALIDO_META")).toMatch(/não recebe mensagens/i);
+    expect(waSkipReasonLabel("TEMPLATE_NAO_APROVADO")).toBe("Esta mensagem fica pronta em algumas horas.");
+    expect(waSkipReasonLabel("TELEFONE_INVALIDO_META")).toMatch(/não recebe WhatsApp/i);
     expect(waSkipReasonLabel("LIMITE_POR_CONTATO")).toMatch(/máximo de mensagens do dia/i);
   });
 

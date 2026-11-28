@@ -46,7 +46,7 @@ export function PainelCliente({ companyId, convId, embutido = false }: { company
           const on = conv.category === cat;
           return (
             <Pilula key={cat} testID={`hub-categoria-${cat}`} pequena on={on}
-              onPress={() => { void hubApi.setCategory(companyId, convId, on ? null : cat).then(mudou).catch((e: any) => setErro(e?.message || "Não foi possível mudar a categoria.")); }}>
+              onPress={() => { void hubApi.setCategory(companyId, convId, on ? null : cat).then(mudou).catch((e: any) => setErro(e?.message || "Não deu para mudar a etiqueta. Tente de novo.")); }}>
               <Ponto cor={meta.color} />
               <Tx style={{ fontSize: 13, fontWeight: "600", lineHeight: 18, color: on ? K.pillOnInk : K.ink }}>{meta.label}</Tx>
             </Pilula>

@@ -80,7 +80,7 @@ describe("qualidade do número: YELLOW barra marketing, não barra cobrança", (
   it("marketing para", () => {
     const b = waMarketingBlockers(amarelo, ANIVERSARIO);
     expect(b.map((x) => x.code)).toEqual(["QUALIDADE_MARKETING"]);
-    expect(b[0].label).toMatch(/cobrança continua/i);
+    expect(b[0].label).toMatch(/cobranças continuam saindo/i);
   });
 
   it("a cobrança do crediário segue liberada no MESMO status", () => {

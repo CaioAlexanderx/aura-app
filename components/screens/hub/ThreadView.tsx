@@ -102,7 +102,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
     onError: (e: any) => {
       const code = e?.data?.code;
       setFeedback(code === "JANELA_FECHADA"
-        ? "Janela de 24h fechada — a Meta só aceita resposta até 24h após a última mensagem do cliente."
+        ? `${nomeCurto === "o cliente" ? "O cliente" : `A ${nomeCurto}`} não escreve há mais de um dia. Para chamar, use um convite.`
         : (e?.message || "Não foi possível enviar."));
     },
   });
@@ -305,10 +305,10 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
         })}
       </View>
 
-      {/* Sugestões aguardando aprovação */}
+      {/* Sugestões da Aurinha esperando o toque da lojista */}
       {(comAurinha ? data.pending_approvals : []).map((p) => (
         <View key={p.id} style={[superficie.seca(20), { alignSelf: "flex-end", maxWidth: "84%", padding: 12, gap: 8, borderStyle: "dashed", borderWidth: 1.5, borderColor: "rgba(196,181,253,.55)" }]}>
-          <Tx style={{ fontSize: 12, fontWeight: "700", color: K.acc, lineHeight: 16 }}>✦ Resposta sugerida pela Aurinha — aguardando aprovação</Tx>
+          <Tx style={{ fontSize: 12, fontWeight: "700", color: K.acc, lineHeight: 16 }}>✦ A Aurinha sugeriu esta resposta. Mande ou ajuste.</Tx>
           {editingId === p.id ? (
             <TextInput style={{ borderWidth: 1, borderColor: K.dryBorda, borderRadius: 14, padding: 10, fontSize: 15, color: K.ink, minHeight: 70, textAlignVertical: "top", fontFamily: SANS }}
               value={editText} onChangeText={setEditText} multiline placeholderTextColor={K.ink3} />
@@ -323,7 +323,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
               </>
             ) : (
               <>
-                <Pilula pequena on onPress={() => mAction.mutate(() => hubApi.approve(companyId, p.id))}>Aprovar e enviar</Pilula>
+                <Pilula pequena on onPress={() => mAction.mutate(() => hubApi.approve(companyId, p.id))}>Enviar</Pilula>
                 <Pilula pequena onPress={() => { setEditingId(p.id); setEditText(p.text_body); }}>Editar</Pilula>
                 <Pilula pequena onPress={() => mAction.mutate(() => hubApi.reject(companyId, p.id))} textoStyle={{ color: K.red }}>Rejeitar</Pilula>
               </>
@@ -395,8 +395,8 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
       {!abertaAte && !fechada && (
         <Tx style={{ fontSize: 12, color: K.ink3, lineHeight: 16 }}>
           {hoursLeft != null
-            ? `Janela de resposta: ${Math.floor(hoursLeft)} h restantes`
-            : "Janela de 24h fechada — aguarde o cliente escrever de novo"}
+            ? (hoursLeft < 1 ? `Aberta por mais ${Math.max(1, Math.ceil(hoursLeft * 60))} min · responder não gasta` : `Aberta por mais ${Math.floor(hoursLeft)} h · responder não gasta`)
+            : `Para chamar ${nomeCurto === "o cliente" ? "o cliente" : `a ${nomeCurto}`} agora, use um convite.`}
         </Tx>
       )}
     </View>

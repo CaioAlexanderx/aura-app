@@ -4,6 +4,7 @@
 // testada caso a caso, junto com o fluxo de aprovação e os limites de edição.
 // ============================================================
 import React from "react";
+import { expectSemBastidor } from "../../helpers/semBastidor";
 import renderer, { act } from "react-test-renderer";
 
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
@@ -215,27 +216,31 @@ describe("EditorMensagem", () => {
     await act(async () => { achar(t, "wa-editor-enviar").props.onPress(); });
     expect(mockEnviar).toHaveBeenCalledWith("c", "cred_antes", "Oi, {Nome}. Sua parcela {Parcela} vence {Vencimento}: {Valor}. Qualquer coisa me chama.");
     expect(onMudou).toHaveBeenCalled();
-    expect(textos(t)).toContain("A sua versão começa a valer em algumas horas.");
+    expect(textos(t)).toContain("Pronto. Sua versão começa a valer em algumas horas.");
+    expectSemBastidor(textos(t));
     expect(textos(t)).toContain("A Aura avisa no sino");
     expect(tem(t, "wa-editor-enviar")).toBe(false);
   });
 
-  it("EDICAO_LIMITE_24H e 30D: mostra a frase do servidor e quando poderá editar", async () => {
+  it("EDICAO_LIMITE_24H e 30D: frases da lojista (hoje/amanhã e DD/MM), nunca a do servidor", async () => {
+    const esperado: Record<string, string> = {
+      EDICAO_LIMITE_24H: "Este texto já mudou hoje. Dá para mudar de novo amanhã.",
+      EDICAO_LIMITE_30D: "Este texto já mudou muitas vezes neste mês. Dá para mudar de novo em 27/11.",
+    };
     for (const code of ["EDICAO_LIMITE_24H", "EDICAO_LIMITE_30D"]) {
-      mockEnviar.mockRejectedValue({ status: 429, data: { code, error: "Você já editou este texto hoje.", proxima_em: "2026-11-27T13:00:00" } });
+      mockEnviar.mockRejectedValue({ status: 429, data: { code, error: "O WhatsApp só deixa mudar o texto de uma mensagem uma vez por dia.", proxima_em: "2026-11-27T13:00:00" } });
       const t = montar();
       await digitar(t, "Oi, {Nome}. Sua parcela {Parcela} vence {Vencimento}: {Valor}. Beijos.");
       await act(async () => { achar(t, "wa-editor-enviar").props.onPress(); });
-      expect(achar(t, "wa-editor-erro").props.children).toContain("Você já editou este texto hoje.");
-      expect(achar(t, "wa-editor-erro").props.children).toContain("27/11 às 13:00");
+      expect(achar(t, "wa-editor-erro").props.children).toBe(esperado[code]);
       expect(tem(t, "wa-editor-enviado")).toBe(false);
     }
   });
 
   it("limite lido do modelo trava antes de tentar", () => {
     const m = { ...modelo, edicao: { pode: false, proxima_em: "2026-11-27T13:00:00", restam_30_dias: 9 } };
-    expect(limiteDeEdicao(m)).toContain("27/11 às 13:00");
-    expect(limiteDeEdicao({ ...m, edicao: { pode: false, restam_30_dias: 0 } })).toContain("10 edições dos últimos 30 dias");
+    expect(limiteDeEdicao(m)).toBe("Este texto já mudou hoje. Dá para mudar de novo amanhã.");
+    expect(limiteDeEdicao({ ...m, edicao: { pode: false, proxima_em: "2026-12-05T13:00:00", restam_30_dias: 0 } })).toBe("Este texto já mudou muitas vezes neste mês. Dá para mudar de novo em 05/12.");
     expect(limiteDeEdicao(modelo)).toBeNull();
     const t = montar(m);
     expect(tem(t, "wa-editor-limite")).toBe(true);

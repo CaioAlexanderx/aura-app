@@ -9,6 +9,7 @@
 //     voltar "← Automáticas", e a aba destacada continua "Automáticas".
 // ============================================================
 import React from "react";
+import { expectSemBastidor } from "../../helpers/semBastidor";
 import renderer, { act } from "react-test-renderer";
 
 jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn(), isLoaded: () => true }));
@@ -119,6 +120,24 @@ describe("navegação da tela do WhatsApp", () => {
     expect(lido(t)).not.toMatch(/template|cloud api|fila|sincronizar|atualizar|parcela_lembrete|reativa/i);
     expect(lido(t)).toContain("As mensagens da loja");
     expect(lido(t)).toContain("O que já saiu");
+    t.unmount();
+  });
+
+  it("nenhuma tela da lojista fala dos bastidores (Meta, template, janela de 24h, fila, aprovação, registro, token...)", async () => {
+    // A tela da Conexão (ConexaoCard, com a janela de login do Facebook) é da frente da conexão e fica de fora daqui.
+    const t = await montar();
+    await toque(t, "wa-varejo-aba-automaticas");
+    expectSemBastidor(lido(t));
+    await toque(t, "wa-auto-ajustar-aniversario");
+    expectSemBastidor(lido(t));
+    await toque(t, "wa-varejo-aba-automaticas");
+    await toque(t, "wa-auto-ajustar-crediario_vender");
+    expectSemBastidor(lido(t));
+    await toque(t, "wa-varejo-aba-venda_mais");
+    expectSemBastidor(lido(t));
+    await toque(t, "wa-varejo-aba-config");
+    await toque(t, "wa-varejo-secao-mensagens");
+    expectSemBastidor(lido(t));
     t.unmount();
   });
 

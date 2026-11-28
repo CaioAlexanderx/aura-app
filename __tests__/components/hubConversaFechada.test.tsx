@@ -12,6 +12,7 @@
 //   "Mandar para a Ana · tudo grátis agora".
 // ============================================================
 import React from "react";
+import { expectSemBastidor } from "../helpers/semBastidor";
 import { Linking } from "react-native";
 import renderer, { act } from "react-test-renderer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -118,7 +119,8 @@ describe("estado 1 · ainda há avisos", () => {
     expect(porId(r, "hub-fechada")).toHaveLength(1);
     expect(tudo(r)).toContain("Para falar com Bia, escolha o convite:");
     expect(tudo(r)).toContain("Chegou o que pediu");
-    expect(tudo(r)).toContain("Orçamento pronto · em aprovação");
+    expect(tudo(r)).toContain("Orçamento pronto · fica pronto em algumas horas");
+    expectSemBastidor(tudo(r));
     expect(porId(r, "hub-convite-orcamento")[0].props.disabled).toBe(true);
     const previa = textoDe(porId(r, "hub-convite-previa")[0]);
     expect(previa).toContain("Oi, Bia. Chegou [Produto] que você perguntou na Lume Moda.");
@@ -199,7 +201,8 @@ describe("sem convite pronto", () => {
     expect(porId(r, "hub-fechada-sem-convite")).toHaveLength(1);
     await tocar(r, "hub-fechada-preparar");
     expect(mockHub.prepararConvites).toHaveBeenCalledWith(COMPANY);
-    expect(tudo(r)).toContain("Quando ele aprovar, eles aparecem aqui");
+    expect(tudo(r)).toContain("Os convites ficam prontos em algumas horas. A Aura avisa no sino.");
+    expectSemBastidor(tudo(r));
   });
 
   it("membro comum não pede; é orientado a falar com o dono", async () => {
@@ -210,11 +213,12 @@ describe("sem convite pronto", () => {
     expect(tudo(r)).toContain("Peça ao dono ou a um admin");
   });
 
-  it("em aprovação: só espera", async () => {
+  it("convites ainda não prontos: só espera", async () => {
     mockHub.convites.mockResolvedValue(nenhum("PENDING"));
     const r = await abrirThread();
     expect(porId(r, "hub-fechada-preparar")).toHaveLength(0);
-    expect(tudo(r)).toContain("em aprovação no WhatsApp");
+    expect(tudo(r)).toContain("Os convites ficam prontos em algumas horas. A Aura avisa no sino.");
+    expectSemBastidor(tudo(r));
   });
 
   it("WhatsApp desconectado", async () => {

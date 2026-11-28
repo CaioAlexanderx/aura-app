@@ -17,6 +17,7 @@ jest.mock("@/hooks/useWaAutomatica", () => ({
 import { MensagensConfig } from "@/components/whatsapp/MensagensConfig";
 import { ConsentimentoMarketingCard } from "@/components/whatsapp/ConsentimentoMarketingCard";
 import { chaveDoTemplate, ehEnviadaDoVarejo, linhasEnviadas } from "@/components/whatsapp/waEnviadas";
+import { expectSemBastidor, achadosDeBastidor } from "../../helpers/semBastidor";
 import { rotuloEstadoModelo } from "@/components/whatsapp/ModelosLista";
 import { renderizar } from "@/components/whatsapp/waMensagem";
 
@@ -85,7 +86,7 @@ describe("waEnviadas", () => {
 
   it("estados do modelo: pronto sem selo, em análise e não aprovado só pelo efeito", () => {
     expect(rotuloEstadoModelo("PRONTA")).toBeNull();
-    expect(rotuloEstadoModelo("AGUARDANDO_PADRAO")!.texto).toBe("Começa a valer em algumas horas");
+    expect(rotuloEstadoModelo("AGUARDANDO_PADRAO")!.texto).toBe("Fica pronta em algumas horas");
     expect(rotuloEstadoModelo("EM_APROVACAO")!.texto).toBe("Começa a valer em algumas horas");
     expect(rotuloEstadoModelo("NAO_APROVADA")!.texto).toBe("Precisa de um ajuste");
   });
@@ -215,6 +216,12 @@ describe("MensagensConfig: todos os modelos, texto inteiro e os dois rótulos", 
     // aviso do Crediário leva o botão
     expect(JSON.stringify(t.root.findByProps({ testID: "wa-modelo-cred_dia-botoes" }).props.children)).toContain("Quero o Pix");
     expect(tem(t, "wa-modelo-aniv_carinhoso_com-botoes")).toBe(false);
+    t.unmount();
+  });
+
+  it("a lista inteira, com todos os estados, não fala dos bastidores", () => {
+    const t = montar();
+    expectSemBastidor(textos(t));
     t.unmount();
   });
 

@@ -108,7 +108,7 @@ function ConversationRow({ conv, selected, tabbable, onPress, onAbrirTeclado, au
             <View key={l.id} style={tag}><Ponto cor={l.color} /><Tx style={tagTx}>{l.name}</Tx></View>
           ))}
           {conv.pending_approvals > 0 && (
-            <View style={[tag, { backgroundColor: K.tagOn }]}><Tx style={[tagTx, { color: K.pillOnInk }]}>{`${conv.pending_approvals} p/ aprovar`}</Tx></View>
+            <View style={[tag, { backgroundColor: K.tagOn }]}><Tx style={[tagTx, { color: K.pillOnInk }]}>{`${conv.pending_approvals} para revisar`}</Tx></View>
           )}
           {fechada && <View style={tag}><Tx style={[tagTx, { color: K.ink3 }]}>Conversa fechada</Tx></View>}
         </View>
@@ -201,13 +201,13 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
           24 horas por dia. Reclamações, trocas e pedidos de desconto ela passa para você, com o contexto pronto.
         </Tx>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <Tx style={{ fontSize: 14, fontWeight: "600", flex: 1 }}>Modo aprovação (recomendado no começo)</Tx>
+          <Tx style={{ fontSize: 14, fontWeight: "600", flex: 1 }}>Ver a resposta da Aurinha antes de sair (recomendado no começo)</Tx>
           <Switch value={settings.approval_mode}
             onValueChange={(v) => mSettings.mutate({ approval_mode: v })}
             trackColor={{ true: "#7c3aed", false: K.trilho }} />
         </View>
         <Tx style={{ fontSize: 13, color: K.ink3, lineHeight: 18 }}>
-          Com o modo aprovação ligado, a Aurinha só sugere — cada resposta espera o seu toque antes de ir para o cliente.
+          Com isso ligado, a Aurinha só sugere — cada resposta espera o seu toque antes de ir para o cliente.
         </Tx>
         <Pilula on disabled={mSettings.isPending} onPress={() => mSettings.mutate({ enabled: true })} style={{ alignSelf: "flex-start" }}>
           {mSettings.isPending ? "Ativando…" : "Ativar a Aurinha"}

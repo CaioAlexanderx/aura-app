@@ -83,7 +83,7 @@ function Antes({ proximo, pular, ctx }: ExecProps) {
   const [cel, setCel] = useState(false);
   const [fb, setFb] = useState(false);
   const [falhou, setFalhou] = useState(false);
-  const bloqueio = ctx.status?.token_expired === true ? "A autorização da Meta expirou: use Reconectar na tela." : null;
+  const bloqueio = ctx.status?.token_expired === true ? "A conexão do número caiu. Toque em Reconectar na tela." : null;
   return (
     <>
       <div>
