@@ -103,7 +103,7 @@ export function AniversarioConfig({ companyId, auto, lojaNome }: Props) {
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4 }}>
             <Text style={t(13, V.ink3)}>Quer escrever do seu jeito?</Text>
             <Lnk onPress={() => setEscrevendo(true)} testID="wa-aniv-escrever" style={{ minHeight: 32 }}>Escrever a minha</Lnk>
-            <Text style={[t(13, V.ink3), { flexBasis: "100%" }]}>A mensagem nova passa pela aprovação do WhatsApp, que costuma levar algumas horas. Até lá vai a escolhida aqui.</Text>
+            <Text style={[t(13, V.ink3), { flexBasis: "100%" }]}>A sua versão começa a valer em algumas horas. Até lá, vai a escolhida aqui.</Text>
           </View>
         </Passo>
 

@@ -111,7 +111,7 @@ describe("navegação da tela do WhatsApp", () => {
     await toque(t, "wa-varejo-secao-mensagens");
     expect(tem(t, "wa-varejo-bloco-mensagens")).toBe(true);
     // Artboard Editor: Modelos das três automáticas + Enviadas; nada da tela velha (QA 27/11).
-    for (const g of ["aniversario", "crediario", "venda_mais"]) expect(tem(t, `wa-mensagens-grupo-${g}`)).toBe(true);
+    for (const g of ["aniversario", "crediario_cobrar", "crediario_vender", "venda_mais"]) expect(tem(t, `wa-mensagens-grupo-${g}`)).toBe(true);
     expect(tem(t, "wa-mensagens-enviadas")).toBe(true);
     expect(tem(t, "wa-varejo-templates")).toBe(false);
     expect(tem(t, "wa-varejo-fila")).toBe(false);

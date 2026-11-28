@@ -2,7 +2,7 @@
 // MensagensConfig — Configurações > Mensagens (artboard Editor)
 //
 // Modelos: as mensagens das três automáticas (Aniversário, Crediário, Venda+), cada uma com o
-// texto e o estado ("Aprovado" ou "Em análise pelo WhatsApp"); Editar abre o Editor no lugar
+// texto e, quando há versão nova, o efeito ("Começa a valer em algumas horas"); Editar abre o Editor no lugar
 // do grupo. Enviadas: o que já saiu, em português simples; recarrega sozinha ao abrir.
 // ============================================================
 import React, { useEffect, useMemo } from "react";
@@ -24,11 +24,22 @@ interface Props {
   reloadOutbox: () => void;
 }
 
-const GRUPOS: { automatica: "aniversario" | "crediario" | "venda_mais"; titulo: string; sub: string }[] = [
-  { automatica: "aniversario", titulo: "Aniversário", sub: "Sai para quem faz aniversário, com o presente da loja." },
-  { automatica: "crediario", titulo: "Crediário", sub: "Cobrar a parcela e chamar quem tem limite para comprar de novo." },
-  { automatica: "venda_mais", titulo: "Venda+", sub: "Chama de volta quem parou de comprar, com a peça da última compra." },
+/** O modelo do Crediário que vende (os outros cobram). */
+export const CHAVE_CREDIARIO_VENDER = "cred_oferta";
+
+type Auto = "aniversario" | "crediario" | "venda_mais";
+const GRUPOS: { id: string; automatica: Auto; titulo: string; sub: string; so?: "cobrar" | "vender" }[] = [
+  { id: "aniversario", automatica: "aniversario", titulo: "Aniversário", sub: "Sai para quem faz aniversário, com o presente da loja." },
+  { id: "crediario_cobrar", automatica: "crediario", so: "cobrar", titulo: "Crediário · cobrar", sub: "Avisa antes do vencimento, no dia e quando a parcela atrasa." },
+  { id: "crediario_vender", automatica: "crediario", so: "vender", titulo: "Crediário · vender", sub: "Chama para comprar quem tem limite livre." },
+  { id: "venda_mais", automatica: "venda_mais", titulo: "Venda+", sub: "Chama de volta quem parou de comprar, com a peça da última compra." },
 ];
+
+/** Chaves de cada grupo, a partir da lista que o servidor mandou (nenhum modelo some por falta de um filtro fixo). */
+export function chavesDoGrupo(so: "cobrar" | "vender" | undefined, modelos: { key?: string | null }[] | null | undefined): string[] | undefined {
+  if (!so) return undefined;
+  return (modelos || []).map((m) => String(m.key)).filter((k) => (so === "vender") === (k === CHAVE_CREDIARIO_VENDER));
+}
 
 export function MensagensConfig({ companyId, lojaNome, outbox, outboxLoading, outboxNotConnected, outboxError, reloadOutbox }: Props) {
   // Ao abrir, a lista busca de novo: ninguém precisa de botão de atualizar.
@@ -45,16 +56,16 @@ export function MensagensConfig({ companyId, lojaNome, outbox, outboxLoading, ou
     <View style={{ gap: 24 }} testID="wa-varejo-bloco-mensagens">
       <Secao
         meta="Modelos" titulo="As mensagens da loja"
-        sub="Cada uma já vem pronta e aprovada. Se quiser, escreva do seu jeito: o WhatsApp aprova em algumas horas e até lá vai o texto de hoje."
+        sub="Cada uma já vem pronta. Se quiser, escreva do seu jeito."
         variante="glass" testID="wa-mensagens-modelos"
       >
         {GRUPOS.map((g, k) => (
-          <View key={g.automatica} style={{ gap: 12, paddingTop: k === 0 ? 0 : 6 }} testID={`wa-mensagens-grupo-${g.automatica}`}>
+          <View key={g.id} style={{ gap: 12, paddingTop: k === 0 ? 0 : 6 }} testID={`wa-mensagens-grupo-${g.id}`}>
             <View style={{ gap: 2 }}>
               <Text style={t(20, V.ink, "800", { letterSpacing: -0.4 })}>{g.titulo}</Text>
               <Text style={t(14, V.ink3)}>{g.sub}</Text>
             </View>
-            <ModelosEditaveis companyId={companyId} automatica={g.automatica} lojaNome={lojaNome} modelosDoPai={porGrupo[g.automatica]} rotulosDoEditor />
+            <ModelosEditaveis companyId={companyId} automatica={g.automatica} lojaNome={lojaNome} modelosDoPai={porGrupo[g.automatica]} chaves={chavesDoGrupo(g.so, porGrupo[g.automatica].modelos)} rotulosDoEditor />
           </View>
         ))}
       </Secao>

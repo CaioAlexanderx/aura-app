@@ -344,8 +344,8 @@ describe("CrediarioConfig", () => {
     expect(x).toContain("Cabem 2 de 11.");
     expect(x).toContain("Mandar para as 2 agora");
     expect(x).toContain("72 de 100 livres");
-    expect(x).toContain("Texto novo em aprovação");
-    expect(x).toContain("Costuma sair em algumas horas");
+    expect(x).toContain("Começa a valer em algumas horas");
+    expect(x).toContain("Até lá, vai este:");
     expect(x).toContain("O texto parece propaganda. O texto atual continua valendo.");
   });
 
