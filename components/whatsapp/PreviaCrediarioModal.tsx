@@ -22,6 +22,8 @@ import { View, Text, ScrollView, ActivityIndicator, Pressable, StyleSheet } from
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { ResponsiveSheet } from "@/components/ResponsiveSheet";
+import { useAuthStore } from "@/stores/auth";
+import { whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
 import { waApi, WaPreview, WaStatus } from "@/services/waApi";
 import {
   fmtAmountBR, fmtDueDateBR, mapWaError, waPreviewSkippedSummary,
@@ -41,6 +43,8 @@ interface Props {
 const MAX_ITENS_VISIVEIS = 8;
 
 export function PreviaCrediarioModal({ visible, companyId, status, saving, onCancel, onConfirm }: Props) {
+  // Trava do WhatsApp (utils/whatsappOficialLiberado): ligada ou equipe Aura.
+  const waOficial = whatsappOficialLiberadoPara((useAuthStore() as any)?.user);
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<WaPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,8 +125,8 @@ export function PreviaCrediarioModal({ visible, companyId, status, saving, onCan
               <Icon name="alert" size={13} color={Colors.amber} />
               <Text style={s.warnTxt}>
                 A prévia ainda não está disponível nesta conta — não dá para dizer agora quantas
-                cobranças sairiam hoje. Se ligar mesmo assim, acompanhe a aba WhatsApp: a fila
-                mostra cada mensagem que sair e o motivo das que não saírem.
+                cobranças sairiam hoje. Se ligar mesmo assim, acompanhe a aba WhatsApp: ela
+                mostra o que vai sair e o motivo do que não saiu.
               </Text>
             </View>
           )}
@@ -157,7 +161,7 @@ export function PreviaCrediarioModal({ visible, companyId, status, saving, onCan
                   <Icon name="alert" size={13} color={Colors.amber} />
                   <Text style={s.warnTxt}>
                     São mais mensagens do que o teto diário da loja ({cap}). O excedente não se
-                    perde: fica na fila e sai no dia seguinte.
+                    perde: vai sair no dia seguinte.
                   </Text>
                 </View>
               )}
@@ -190,9 +194,11 @@ export function PreviaCrediarioModal({ visible, companyId, status, saving, onCan
                 </View>
               )}
 
-              <Text style={s.hint}>
-                A Meta cobra por conversa iniciada. Quem pediu para não receber nunca recebe, mesmo
-                com isto ligado.
+              {/* Consentimento: a lojista lê hoje, nos dois estados da trava. */}
+              <Text style={s.hint} testID="crediario-wa-previa-optout">
+                Quem pediu para não receber nunca recebe, mesmo com isto ligado.
+                {/* O saldo de avisos é do WhatsApp novo: só com a trava aberta. */}
+                {waOficial ? " Cada cobrança usa 1 aviso do seu saldo do mês." : ""}
               </Text>
             </>
           )}
