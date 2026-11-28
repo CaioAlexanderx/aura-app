@@ -268,7 +268,8 @@ export function faixaDos14Dias(info: SaldoInfo | null | undefined, hoje: Date = 
     titulo: `WhatsApp da loja na Aura até ${dia}`,
     saldo: `Restam ${info.avisos.restante} de ${info.avisos.total} avisos e ${info.novidades.restante} de ${info.novidades.total} novidades nesses 14 dias.`,
     faltam,
-    depoisTitulo: `E depois de ${dia}?`,
-    depoisTexto: "O WhatsApp da loja continua no seu celular, como sempre, com todas as conversas. Só deixa de aparecer aqui na Aura.",
+    depoisTitulo: `Depois de ${dia}`,
+    // Sem "com todas as conversas" até a prova ao vivo do adormecimento (Nina, 28/11).
+    depoisTexto: `Depois de ${dia}, o WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.`,
   };
 }

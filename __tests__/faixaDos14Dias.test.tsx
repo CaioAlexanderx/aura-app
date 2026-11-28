@@ -24,9 +24,8 @@ describe("faixaDos14Dias (pura)", () => {
     expect(f.titulo).toBe("WhatsApp da loja na Aura até 12/12");
     expect(f.saldo).toBe("Restam 42 de 50 avisos e 3 de 5 novidades nesses 14 dias.");
     expect(f.faltam).toBe("Faltam 9 dias");
-    expect(f.depoisTitulo).toBe("E depois de 12/12?");
-    expect(f.depoisTexto).toContain("continua no seu celular");
-    expect(f.depoisTexto).toContain("deixa de aparecer aqui na Aura");
+    expect(f.depoisTexto).toBe("Depois de 12/12, o WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.");
+    expect(f.depoisTexto).not.toMatch(/todas as conversas/);
   });
   it("perto do fim: 1 dia, hoje", () => {
     expect(faixaDos14Dias(info(), new Date("2026-12-11T15:00:00.000Z"))!.faltam).toBe("Falta 1 dia");
