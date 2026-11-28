@@ -22,6 +22,8 @@ import { View, Text, ScrollView, ActivityIndicator, Pressable, StyleSheet } from
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { ResponsiveSheet } from "@/components/ResponsiveSheet";
+import { useAuthStore } from "@/stores/auth";
+import { whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
 import { waApi, WaPreview, WaStatus } from "@/services/waApi";
 import {
   fmtAmountBR, fmtDueDateBR, mapWaError, waPreviewSkippedSummary,
@@ -41,6 +43,8 @@ interface Props {
 const MAX_ITENS_VISIVEIS = 8;
 
 export function PreviaCrediarioModal({ visible, companyId, status, saving, onCancel, onConfirm }: Props) {
+  // Trava do WhatsApp (utils/whatsappOficialLiberado): ligada ou equipe Aura.
+  const waOficial = whatsappOficialLiberadoPara((useAuthStore() as any)?.user);
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<WaPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -190,10 +194,10 @@ export function PreviaCrediarioModal({ visible, companyId, status, saving, onCan
                 </View>
               )}
 
-              <Text style={s.hint}>
-                Cada cobrança usa 1 aviso do seu saldo do mês. Quem pediu para não receber nunca recebe, mesmo
-                com isto ligado.
-              </Text>
+              {/* O saldo de avisos é do WhatsApp novo: com a trava fechada (hoje) não há rodapé nenhum. */}
+              {waOficial && (
+                <Text style={s.hint} testID="crediario-wa-previa-saldo">Cada cobrança usa 1 aviso do seu saldo do mês.</Text>
+              )}
             </>
           )}
         </ScrollView>

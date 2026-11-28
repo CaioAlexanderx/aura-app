@@ -6,6 +6,12 @@ import { expectSemBastidor } from "../../helpers/semBastidor";
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 jest.mock("@/components/ResponsiveSheet", () => ({ ResponsiveSheet: ({ children }: any) => children }));
 const mockPreview: any = { current: null };
+const mockLiberada: any = { current: false };
+jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: null }) }));
+jest.mock("@/utils/whatsappOficialLiberado", () => {
+  const real = jest.requireActual("@/utils/whatsappOficialLiberado");
+  return { ...real, whatsappOficialLiberadoPara: () => mockLiberada.current === true };
+});
 jest.mock("@/services/waApi", () => {
   const actual = jest.requireActual("@/services/waApi");
   return { ...actual, waApi: { ...actual.waApi, getPreview: () => (mockPreview.current instanceof Error ? Promise.reject(mockPreview.current) : Promise.resolve(mockPreview.current)) } };
@@ -22,6 +28,8 @@ async function abrir(status: any = { usage: { daily_cap: 1 } }) {
 }
 
 describe("PreviaCrediarioModal sem bastidor", () => {
+  beforeEach(() => { mockLiberada.current = false; });
+
   it("prévia cheia: pulados com todos os motivos, acima do teto e o rodapé", async () => {
     mockPreview.current = {
       would_send: 2,
@@ -38,9 +46,22 @@ describe("PreviaCrediarioModal sem bastidor", () => {
     const t = await abrir();
     const x = textos(t);
     expect(x).toContain("vai sair no dia seguinte");
-    expect(x).toContain("Cada cobrança usa 1 aviso do seu saldo do mês.");
+    // Trava fechada (hoje): sem rodapé nenhum.
+    expect(x).not.toContain("saldo do mês");
+    expect(x).not.toContain("Quem pediu para não receber");
+    expect(t.root.findAllByProps({ testID: "crediario-wa-previa-saldo" })).toHaveLength(0);
     expect(x).toContain("Esta mensagem fica pronta em algumas horas.");
     expect(x).toContain("Esse número não recebe WhatsApp.");
+    expectSemBastidor(x);
+    t.unmount();
+  });
+
+  it("trava aberta: o rodapé 'Cada cobrança usa 1 aviso do seu saldo do mês.' aparece", async () => {
+    mockLiberada.current = true;
+    mockPreview.current = { would_send: 1, skipped: {}, items: [{ customer_name: "Ana", amount: 120, due_date: "2026-12-05" }] };
+    const t = await abrir({ usage: { daily_cap: 100 } });
+    const x = textos(t);
+    expect(x).toContain("Cada cobrança usa 1 aviso do seu saldo do mês.");
     expectSemBastidor(x);
     t.unmount();
   });
