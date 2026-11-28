@@ -30,7 +30,9 @@ import { tourTarget } from "@/utils/tourTarget";
 import { K, Tx, Meta, Ico, Avatar, EtiquetaChip, Pilula, Ponto, BotaoPrincipal, BotaoRedondo, Barra, Fio, superficie, web, WEB, SANS } from "./conversasUi";
 import { ConversaFechada } from "./ConversaFechada";
 
-export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, podeConfigurar = false }: {
+export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, podeConfigurar = false, precisaReconectar = false }: {
+  /** A conexão do número caiu: o campo de escrever fica desabilitado, com o aviso. */
+  precisaReconectar?: boolean;
   companyId: string; convId: string; onBack?: () => void;
   /** Dono ou admin: pode pedir à Meta os modelos de convite que faltam. */
   podeConfigurar?: boolean;
@@ -338,9 +340,9 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
     : whatsapp && (conv.customer_name || ligado) ? `Escreva para ${nomeCurto === "o cliente" ? "o cliente" : `a ${nomeCurto}`}…` : "Escreva uma mensagem…";
   // Celular: o campo é estreito e o placeholder não reticencia; cabe só "Mensagem…".
   const placeholderCampo = compacto ? "Mensagem…" : placeholder;
-  const podeEnviar = !!draft.trim() && !mReply.isPending;
+  const podeEnviar = !!draft.trim() && !mReply.isPending && !precisaReconectar;
   // Celular: "+" redondo à esquerda do campo reabre a gaveta (como o de anexar do WhatsApp).
-  const linhaEscrever = (abrirGaveta?: () => void) => (
+  const linhaCampo = (abrirGaveta?: () => void) => (
     <View style={{ flexDirection: "row", gap: compacto ? 8 : 10, alignItems: "center" }}>
       {compacto && abrirGaveta && (
         <BotaoRedondo testID="hub-envio-barra" dataSet={tourTarget("wa.acoes").dataSet} size={44} acessLabel={`Mandar para ${nomeCurto}`} onPress={abrirGaveta}>
@@ -349,13 +351,20 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
       )}
       <View style={[superficie.seca(999), { flex: 1, minWidth: 0, minHeight: compacto ? 46 : 52, paddingHorizontal: 18, justifyContent: "center" }]}>
         <TextInput accessibilityLabel="Mensagem" value={draft} onChangeText={setDraft} placeholder={placeholderCampo} placeholderTextColor={K.ink3}
-          onSubmitEditing={() => draft.trim() && mReply.mutate(draft.trim())}
+          editable={!precisaReconectar} testID="hub-campo-mensagem"
+          onSubmitEditing={() => podeEnviar && mReply.mutate(draft.trim())}
           style={[{ fontSize: 15, color: K.ink, fontFamily: SANS, minWidth: 0 }, web({ outlineStyle: "none" })]} />
       </View>
       {!compacto && abertaAte && midia.audio("redondo")}
       <BotaoPrincipal disabled={!podeEnviar} onPress={() => mReply.mutate(draft.trim())}>{mReply.isPending ? "..." : "Enviar"}</BotaoPrincipal>
     </View>
   );
+  const linhaEscrever = (abrirGaveta?: () => void) => precisaReconectar ? (
+    <View style={{ gap: 8 }}>
+      {linhaCampo(abrirGaveta)}
+      <Tx testID="hub-reconectar-aviso" style={{ fontSize: 13, color: K.ink3, lineHeight: 18 }}>Reconecte o número para responder por aqui. No celular, tudo segue normal.</Tx>
+    </View>
+  ) : linhaCampo(abrirGaveta);
 
   const folhaEtiquetas = !compacto && folhaEtiqueta ? (
     <EtiquetasConversa variante="folha" companyId={companyId} convId={convId} aplicadas={conv.labels || []} onFechar={() => setFolhaEtiqueta(false)}

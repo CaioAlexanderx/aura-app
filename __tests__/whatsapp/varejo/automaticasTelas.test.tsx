@@ -159,6 +159,7 @@ jest.mock("@/hooks/useWaAutomatica", () => ({
 }));
 
 import { AniversarioConfig } from "@/components/whatsapp/AniversarioConfig";
+import { AutomaticasCard } from "@/components/whatsapp/AutomaticasCard";
 import { VendaMaisConfig } from "@/components/whatsapp/VendaMaisConfig";
 import { CrediarioConfig } from "@/components/whatsapp/CrediarioConfig";
 
@@ -516,6 +517,17 @@ describe("QA real: Crediário", () => {
     expect(on).toContain("Amanhã, às 9h, sai 1 aviso");
     expect(on).not.toContain("Se ligar");
   });
+  it("conexão caída: cada automática ligada fica 'Pausada até reconectar'; as desligadas seguem 'Desligado'", () => {
+    const ligadas = auto(respostaAuto({ automaticas: respostaAuto().automaticas.map((x: any) => (x.key === "aniversario" || x.key === "crediario_cobrar" ? { ...x, ligada: true } : x)) }));
+    const pausadas = renderer.create(<AutomaticasCard auto={ligadas} companyId="c" pausada />);
+    expect(achar(pausadas, "wa-auto-estado-aniversario").props.children).toBe("Pausada até reconectar");
+    expect(achar(pausadas, "wa-auto-estado-crediario_cobrar").props.children).toBe("Pausada até reconectar");
+    expect(achar(pausadas, "wa-auto-estado-venda_mais").props.children).toContain("Desligado");
+    const normais = renderer.create(<AutomaticasCard auto={ligadas} companyId="c" />);
+    expect(String(achar(normais, "wa-auto-estado-aniversario").props.children)).toContain("Ligado");
+    expect(JSON.stringify(normais.toJSON())).not.toContain("Pausada até reconectar");
+  });
+
   it("Vender com 0 aptos: sem botão, sem 'Cabe todo mundo', exemplo marcado como exemplo", () => {
     mockPub.current = pub0();
     const t = renderer.create(<CrediarioConfig companyId="c" auto={auto()} saldo={saldo} status={statusOk} lojaNome="Lume" />);

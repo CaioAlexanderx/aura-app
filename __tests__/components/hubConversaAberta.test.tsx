@@ -95,9 +95,9 @@ afterEach(() => {
 const flush = async (n = 4) => {
   for (let i = 0; i < n; i++) await act(async () => { await new Promise((x) => setTimeout(x, 0)); });
 };
-async function abrirThread() {
+async function abrirThread(props: { precisaReconectar?: boolean } = {}) {
   await act(async () => {
-    tree = renderer.create(<QueryClientProvider client={qc}><HubView /></QueryClientProvider>);
+    tree = renderer.create(<QueryClientProvider client={qc}><HubView {...props} /></QueryClientProvider>);
   });
   await flush();
   await act(async () => { tree!.root.findAllByProps({ testID: "hub-conv-conv-1" }, { deep: false })[0].props.onPress(); });
@@ -107,6 +107,23 @@ async function abrirThread() {
 const porId = (r: renderer.ReactTestRenderer, id: string) => r.root.findAllByProps({ testID: id }, { deep: false });
 const textoDe = (n: any): string => (typeof n === "string" ? n : Array.isArray(n.children) ? n.children.map(textoDe).join("") : n.children ? textoDe(n.children) : "");
 const tudo = (r: renderer.ReactTestRenderer) => textoDe(r.toJSON());
+
+describe("conexão do número caída (precisa_reconectar)", () => {
+  it("o campo de escrever fica desabilitado e o aviso diz o que fazer e que o celular segue normal", async () => {
+    preparar(horasAtras(2));
+    const r = await abrirThread({ precisaReconectar: true });
+    const campo = r.root.findAllByProps({ testID: "hub-campo-mensagem" })[0];
+    expect(campo.props.editable).toBe(false);
+    expect(textoDe(porId(r, "hub-reconectar-aviso")[0])).toBe("Reconecte o número para responder por aqui. No celular, tudo segue normal.");
+  });
+
+  it("com a conexão de pé, o campo escreve e não há aviso", async () => {
+    preparar(horasAtras(2));
+    const r = await abrirThread();
+    expect(r.root.findAllByProps({ testID: "hub-campo-mensagem" })[0].props.editable).toBe(true);
+    expect(porId(r, "hub-reconectar-aviso")).toHaveLength(0);
+  });
+});
 
 describe("conversa aberta", () => {
   it("mostra até quando fica aberta e que responder não gasta mensagens", async () => {

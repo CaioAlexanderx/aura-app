@@ -34,6 +34,8 @@ interface Props {
   companyId?: string | null;
   /** Abre a configuração da automática (Aniversário, Venda+, Crediário). */
   onAjustar?: (key: WaAutoKey) => void;
+  /** A conexão do número caiu: cada automática ligada fica "Pausada até reconectar". */
+  pausada?: boolean;
 }
 
 const DESC: Record<WaAutoKey, { titulo: string; desc: string; linhas: string[]; cor: string }> = {
@@ -61,7 +63,7 @@ const DESC: Record<WaAutoKey, { titulo: string; desc: string; linhas: string[]; 
 
 const ORDEM: WaAutoKey[] = ["aniversario", "venda_mais", "crediario_vender", "crediario_cobrar"];
 
-export function AutomaticasCard({ auto, companyId, onAjustar }: Props) {
+export function AutomaticasCard({ auto, companyId, onAjustar, pausada }: Props) {
   const info = auto.info;
   const alt = useAlternarAutomatica(auto);
   // Onde foi o último toque: a frase de erro do servidor aparece NESSE cartão
@@ -212,6 +214,8 @@ export function AutomaticasCard({ auto, companyId, onAjustar }: Props) {
     const usaNovidades = k !== "crediario_cobrar";
     const estado = !lida
       ? "Indisponível"
+      : ligada && pausada
+        ? "Pausada até reconectar"
       : ligada
         ? (usaNovidades ? `Ligado · ${lida.livres ?? 0} de ${info!.divisao[parteDe(k)]} livres este mês` : "Ligado")
         : "Desligado · nada sai";
