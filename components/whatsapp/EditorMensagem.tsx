@@ -8,7 +8,7 @@
 //   - conferência ao vivo, com a correção em um toque: termina em campo,
 //     campos colados, oferta num aviso, 1.024 letras (a mesma função do
 //     servidor, em waMensagem.ts — o servidor confere de novo ao salvar);
-//   - "Mandar minha versão": só abre com tudo certo. Texto novo só vale
+//   - "Usar este texto": só abre com tudo certo. Texto novo só vale
 //     depois do WhatsApp aprovar; até lá vai o anterior. Limite de edição
 //     (1 a cada 24 h, 10 a cada 30 dias) vem como EDICAO_LIMITE_24H/30D.
 // Overlay não: o editor abre no lugar da lista (dentro do shell).
@@ -40,13 +40,25 @@ function quando(iso: string | null | undefined): string {
   return `${dd}/${mm} às ${hh}:${mi}`;
 }
 
+/** DD/MM de um instante ISO, ou "" se não der para ler. */
+function diaMes(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d.getTime())) return "";
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Frases do limite de edição: o dia (24 horas) e o mês (10 mudanças em 30 dias). */
+export function fraseDoLimite(codigo30dias: boolean, proximaEm: string | null | undefined): string {
+  if (!codigo30dias) return "Este texto já mudou hoje. Dá para mudar de novo amanhã.";
+  const dm = diaMes(proximaEm);
+  return `Este texto já mudou muitas vezes neste mês. Dá para mudar de novo${dm ? ` em ${dm}` : " mais para a frente"}.`;
+}
+
 /** Frase do limite de edição lida do modelo (antes de tentar enviar). */
 export function limiteDeEdicao(modelo: WaModeloRaw): string | null {
   const e = modelo.edicao;
   if (!e || e.pode !== false) return null;
-  const q = quando(e.proxima_em);
-  if (e.restam_30_dias === 0) return `Você usou as 10 edições dos últimos 30 dias deste texto.${q ? ` Poderá editar de novo em ${q}.` : ""}`;
-  return `Este texto já foi editado hoje.${q ? ` Poderá editar de novo em ${q}.` : ""}`;
+  return fraseDoLimite(e.restam_30_dias === 0, e.proxima_em);
 }
 
 /** Nome da automática para o aviso do sino ("Sua mensagem do Aniversário já está valendo."). */
@@ -94,8 +106,7 @@ export function EditorMensagem({ companyId, modelo, clientes, onFechar, onMudou 
     } catch (e: any) {
       const er = erroConfig(e);
       if (er.code === "EDICAO_LIMITE_24H" || er.code === "EDICAO_LIMITE_30D") {
-        const q = quando(er.data?.proxima_em);
-        setErro(`${er.message}${q ? ` Poderá editar de novo em ${q}.` : ""}`);
+        setErro(fraseDoLimite(er.code === "EDICAO_LIMITE_30D", er.data?.proxima_em));
       } else {
         setErro(er.message);
       }
@@ -249,14 +260,14 @@ export function EditorMensagem({ companyId, modelo, clientes, onFechar, onMudou 
           {enviado ? (
             <Superficie variante="dry" raio={24} padding={{ h: 18, v: 16 }} gap={6}>
               <View testID="wa-editor-enviado" style={{ gap: 6 }}>
-                <Text style={t(17, V.ink, "700")}>A sua versão começa a valer em algumas horas.</Text>
+                <Text style={t(17, V.ink, "700")}>Pronto. Sua versão começa a valer em algumas horas.</Text>
                 <Text style={t(14, V.ink2)}>Até lá, {aviso} saem com o texto atual. A Aura avisa no sino quando o seu passar a valer.</Text>
               </View>
             </Superficie>
           ) : (
             <View style={{ gap: 10, alignItems: "flex-start" }}>
               {pode ? (
-                <BtnPrimario onPress={enviar} disabled={false} carregando={enviando} testID="wa-editor-enviar">Mandar minha versão</BtnPrimario>
+                <BtnPrimario onPress={enviar} disabled={false} carregando={enviando} testID="wa-editor-enviar">Usar este texto</BtnPrimario>
               ) : (
                 <BtnTracejado testID="wa-editor-enviar" disabled onPress={() => {}}>
                   {limite ? "Edição indisponível agora" : "Ajuste o item amarelo para mandar"}
@@ -283,7 +294,7 @@ export function EditorMensagem({ companyId, modelo, clientes, onFechar, onMudou 
             <Text style={t(14, V.ink2)}>Na lista de mensagens, o texto novo aparece e o de hoje continua valendo até lá.</Text>
           </Superficie>
           <Superficie variante="solid" raio={24} padding={{ h: 20, v: 18 }} gap={6} style={{ flexGrow: 1, flexBasis: 300 }}>
-            <Selo texto="Já está valendo" tom="ok" />
+            <Selo texto="Valendo" tom="ok" />
             <Text style={t(14, V.ink2)}>{`No sino: "Sua mensagem do ${nomeDaAutomatica(modelo.automatica)} já está valendo."`}</Text>
           </Superficie>
           <Superficie variante="solid" raio={24} padding={{ h: 20, v: 18 }} gap={8} style={{ flexGrow: 1, flexBasis: 300 }}>

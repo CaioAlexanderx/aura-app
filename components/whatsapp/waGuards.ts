@@ -48,7 +48,7 @@ export function waTemplateStatusSpec(status: WaTemplateStatus | null | undefined
   if (up === "DISABLED") return { label: "Desativado", icon: "alert", tone: "warn" };
   if (up === "IN_APPEAL") return { label: "Em recurso", icon: "clock", tone: "neutral" };
   if (up === "PENDING" || up === "PENDING_DELETION" || up === "") {
-    return { label: "Em análise", icon: "clock", tone: "neutral" };
+    return { label: "Fica pronta em algumas horas", icon: "clock", tone: "neutral" };
   }
   return { label: humanize(up), icon: "clock", tone: "neutral" };
 }
@@ -61,7 +61,7 @@ export function waOutboxStatusSpec(status: WaOutboxStatus | null | undefined): W
     case "sent": return { label: "Enviada", icon: "send", tone: "primary" };
     case "failed": return { label: "Falhou", icon: "alert", tone: "danger" };
     case "skipped": return { label: "Não enviada", icon: "x_circle", tone: "warn" };
-    case "pending": return { label: "Na fila", icon: "clock", tone: "neutral" };
+    case "pending": return { label: "Vai sair", icon: "clock", tone: "neutral" };
     default: return { label: humanize(String(status || "—")) || "—", icon: "clock", tone: "neutral" };
   }
 }
@@ -88,7 +88,7 @@ export function waCategoryLabel(category: string | null | undefined): string {
 
 /** Rótulo curto por status, usado nos chips do card de status. */
 export const WA_QUEUE_CHIP_ORDER: { key: keyof WaQueueCounts; label: string }[] = [
-  { key: "pending", label: "Na fila" },
+  { key: "pending", label: "Vai sair" },
   { key: "sent", label: "Enviadas" },
   { key: "delivered", label: "Entregues" },
   { key: "read", label: "Lidas" },
@@ -114,15 +114,15 @@ const SKIP_REASON_PT: Record<string, string> = {
   no_opt_in: "O destinatário ainda não autorizou receber mensagens.",
   no_phone: "Sem telefone cadastrado.",
   invalid_phone: "Telefone inválido.",
-  no_template: "Nenhum template aprovado para esta mensagem.",
-  template_not_approved: "O template ainda não foi aprovado pela Meta.",
+  no_template: "Esta mensagem fica pronta em algumas horas.",
+  template_not_approved: "Esta mensagem fica pronta em algumas horas.",
   not_connected: "WhatsApp não conectado.",
   nao_conectado: "WhatsApp não conectado.",
   disabled: "Envio automático por WhatsApp desligado.",
   duplicate: "Mensagem repetida — já havia sido enviada.",
   already_sent: "Mensagem repetida — já havia sido enviada.",
-  rate_limited: "Limite de envios da Meta atingido. Tente mais tarde.",
-  window_closed: "Fora da janela de 24h — só é possível enviar template aprovado.",
+  rate_limited: "Muitas mensagens de uma vez. A Aura tenta de novo sozinha em alguns minutos.",
+  window_closed: "A cliente não escreve há mais de um dia. Use um convite.",
   quiet_hours: "Fora do horário permitido para envio.",
   no_recipient: "Sem destinatário elegível.",
 

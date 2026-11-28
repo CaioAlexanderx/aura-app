@@ -18,8 +18,8 @@ import type { WaModeloRaw } from "@/services/waConfigApi";
 export function rotuloEstadoModelo(estado: string | null | undefined): { texto: string; tom: "ok" | "warn" | "danger" } | null {
   switch (estado) {
     case "PRONTA": return null;
-    case "EM_APROVACAO":
-    case "AGUARDANDO_PADRAO": return { texto: "Começa a valer em algumas horas", tom: "warn" };
+    case "EM_APROVACAO": return { texto: "Começa a valer em algumas horas", tom: "warn" };
+    case "AGUARDANDO_PADRAO": return { texto: "Fica pronta em algumas horas", tom: "warn" };
     case "NAO_APROVADA": return { texto: "Precisa de um ajuste", tom: "danger" };
     // Estado desconhecido: não afirma que está pronta.
     default: return { texto: "Conferindo", tom: "warn" };

@@ -240,7 +240,7 @@ export function CrediarioConfig({ companyId, auto, saldo, status, lojaNome }: Pr
 
       <Secao
         meta="03 · Mensagens" titulo="O que o cliente lê"
-        sub="Todas vêm prontas. Se você mudar um texto, a sua versão começa a valer em algumas horas. Até lá, continua indo o anterior."
+        sub="Todas vêm prontas. Se você mudar um texto, ele começa a valer em algumas horas; até lá, vai o anterior."
       >
         <ModelosEditaveis companyId={companyId} automatica="crediario" lojaNome={lojaNome} modelosDoPai={modelos} />
       </Secao>
