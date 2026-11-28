@@ -144,6 +144,13 @@ export type PdvSettings = {
   // 30/10/2026 (Frete no Caixa): liga o atalho "Frete" no carrinho — a loja
   // cobra a entrega na própria venda. Leitura só por utils/frete.lerFreteEnabled.
   frete_enabled?: boolean;
+  // 29/11/2026 (Condicional no Caixa, Aura-backend feat/condicional-enabled): interruptor
+  // "Venda condicional" das Políticas do Caixa. Desligado por padrão; ligado, o Caixa ganha
+  // Opções › Condicional. condicional_termos é o texto da loja no comprovante (já existia).
+  // Leitura só por utils/condicionalDoCaixa.lerCondicionalEnabled.
+  condicional_enabled?: boolean;
+  condicional_termos?: string | null;
+  condicional_prazo_padrao?: number;
   // 13/10/2026 (Aura-backend#813): vale-troca (QR) no cupom — desde 12/11/2026
   // em qualquer venda, o ano todo. Default false (08/11/2026). Leitura só por utils/valeTroca.lerValeTrocaLigado.
   vale_troca_enabled?: boolean;

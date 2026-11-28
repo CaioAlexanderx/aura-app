@@ -1,16 +1,26 @@
 // ============================================================
-// AURA. — Caixa · botão "Guardar" com o menu Pedido / Orçamento (A1, p-63a)
+// AURA. — Caixa · botão "Opções" com o menu Orçamento / Condicional / Pedido
+// (A1, p-63a; renomeado em 29/11/2026)
 //
 // Mockup "Pedido separado de venda", parte 1 (aprovado pelo Caio em 17/11).
-// O botão do meio do rodapé do carrinho deixa de ser "Orçamento" e vira
-// "Guardar". Tocar abre o menu "Guardar esta venda como":
-//   • Pedido: as peças ficam reservadas para a cliente (abre o Novo pedido);
+// O botão do meio do rodapé do carrinho deixa de ser "Orçamento" e vira um
+// menu. 29/11/2026 (decisão do Caio): "Guardar não faz muito sentido", o botão
+// passa a se chamar "Opções" (no menu e para leitores de tela, "Opções de
+// venda"). O texto vale para todas as lojas, sem trava. Tocar abre:
 //   • Orçamento: faz exatamente o que o botão "Orçamento" fazia (imprime; na
 //     loja com Matcon, salva na esteira). Quem decide é o CartPanel, que
-//     passa o mesmo onGenerateQuote/onSaveQuote de antes.
+//     passa o mesmo onGenerateQuote/onSaveQuote de antes. Sempre;
+//   • Condicional: a "Nova condicional" com a cliente e as peças do carrinho.
+//     Só com o interruptor da loja ligado, a trava liberada e o módulo
+//     (utils/condicionalDoCaixa.ts);
+//   • Pedido: as peças ficam reservadas para a cliente (abre o Novo pedido).
+//     Só com o Pedido ligado (utils/pedido.ts).
 //
-// Só existe com o Pedido ligado (utils/pedido.ts). Sem ele o CartPanel nem
-// importa este botão para a tela: o rodapé é o de sempre.
+// Só existe com Condicional ou Pedido disponível. Sem nenhum dos dois o
+// CartPanel nem importa este botão para a tela: o rodapé é o de sempre, com o
+// "Orçamento" direto.
+//
+// Teclado (web): o botão abre o menu, as setas andam, Enter escolhe, Esc fecha.
 //
 // Onde o menu abre:
 //   • web largo: cartão logo acima do botão, por WebPortal (o z-index do
@@ -28,8 +38,10 @@ import { Icon } from "@/components/Icon";
 import { WebPortal } from "@/components/WebPortal";
 
 export const TEXTOS_DO_GUARDAR = {
-  botao: "Guardar",
-  titulo: "Guardar esta venda como",
+  botao: "Opções",
+  titulo: "Opções de venda",
+  condicional: "Condicional",
+  condicionalSub: "A cliente leva para experimentar e decide depois. Nada é cobrado agora.",
   pedido: "Pedido",
   pedidoSub: "As peças ficam reservadas para a cliente. Dá para receber um sinal agora.",
   orcamento: "Orçamento",
@@ -42,7 +54,10 @@ type Props = {
   disabled?: boolean;
   /** Salvando o orçamento do Matcon: spinner no botão, como antes. */
   busy?: boolean;
-  onPedido: () => void;
+  /** null = a loja não tem o Pedido (o item some). */
+  onPedido: (() => void) | null;
+  /** null = a loja não tem a Condicional no Caixa (o item some). */
+  onCondicional?: (() => void) | null;
   /** null = a loja não tem Orçamento neste carrinho (o item some). */
   onOrcamento: (() => void) | null;
   /** Estilo do botão do meio do rodapé (o mesmo do "Orçamento"). */
@@ -52,15 +67,24 @@ type Props = {
 
 const LARGURA_MENU = 352;
 
-export function GuardarMenu({ disabled, busy, onPedido, onOrcamento, style, textStyle }: Props) {
+export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamento, style, textStyle }: Props) {
   const [aberto, setAberto] = useState(false);
+  // Item com o foco do teclado (setas); -1 = nenhum ainda.
+  const [foco, setFoco] = useState(0);
   const [ancora, setAncora] = useState<{ left: number; bottom: number; width: number } | null>(null);
   const botaoRef = useRef<any>(null);
   const { width: larguraTela, height: alturaTela } = useWindowDimensions();
   const folha = Platform.OS !== "web" || larguraTela < 640;
 
+  // As opções que existem, na ordem do menu: Orçamento, Condicional, Pedido.
+  const itens: Array<{ key: string; acao: () => void }> = [];
+  if (onOrcamento) itens.push({ key: "orcamento", acao: onOrcamento });
+  if (onCondicional) itens.push({ key: "condicional", acao: onCondicional });
+  if (onPedido) itens.push({ key: "pedido", acao: onPedido });
+
   function abrir() {
     if (disabled || busy) return;
+    setFoco(0);
     if (!folha) {
       const r = botaoRef.current?.getBoundingClientRect?.();
       if (r) {
@@ -73,46 +97,68 @@ export function GuardarMenu({ disabled, busy, onPedido, onOrcamento, style, text
   function fechar() { setAberto(false); }
   function escolher(acao: () => void) { setAberto(false); acao(); }
 
+  // O listener lê o estado de agora sem se reinscrever a cada seta.
+  const itensRef = useRef(itens);
+  itensRef.current = itens;
+  const focoRef = useRef(foco);
+  focoRef.current = foco;
+
   useEffect(() => {
     if (!aberto || Platform.OS !== "web" || typeof window === "undefined") return;
     function aoTecla(e: KeyboardEvent) {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      setAberto(false);
+      if (e.key === "Escape") { e.preventDefault(); setAberto(false); return; }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setFoco((f) => {
+          const n = itensRef.current.length;
+          if (!n) return 0;
+          return e.key === "ArrowDown" ? (f + 1) % n : (f - 1 + n) % n;
+        });
+        return;
+      }
+      if (e.key === "Enter") {
+        const it = itensRef.current[focoRef.current];
+        if (!it) return;
+        e.preventDefault();
+        setAberto(false);
+        it.acao();
+      }
     }
     window.addEventListener("keydown", aoTecla);
     return () => window.removeEventListener("keydown", aoTecla);
   }, [aberto]);
 
+  const DADOS: Record<string, { icone: string; corIco?: string; nome: string; sub: string; testID: string }> = {
+    orcamento: { icone: "file_text", nome: TEXTOS_DO_GUARDAR.orcamento, sub: TEXTOS_DO_GUARDAR.orcamentoSub, testID: "guardar-opcao-orcamento" },
+    condicional: { icone: "hanger", corIco: "#67e8f9", nome: TEXTOS_DO_GUARDAR.condicional, sub: TEXTOS_DO_GUARDAR.condicionalSub, testID: "guardar-opcao-condicional" },
+    pedido: { icone: "bag", nome: TEXTOS_DO_GUARDAR.pedido, sub: TEXTOS_DO_GUARDAR.pedidoSub, testID: "guardar-opcao-pedido" },
+  };
+
   const opcoes = (
     <View accessibilityRole={"menu" as any} accessibilityLabel={TEXTOS_DO_GUARDAR.titulo}>
       <Text style={s.titulo}>{TEXTOS_DO_GUARDAR.titulo}</Text>
-      <Pressable
-        testID="guardar-opcao-pedido"
-        accessibilityRole={"menuitem" as any}
-        onPress={() => escolher(onPedido)}
-        style={({ pressed }: any) => [s.opcao, pressed && s.opcaoFoco]}
-      >
-        <View style={s.opcaoIco}><Icon name="bag" size={18} color={Colors.violet3} /></View>
-        <View style={s.opcaoTxt}>
-          <Text style={s.opcaoNome}>{TEXTOS_DO_GUARDAR.pedido}</Text>
-          <Text style={s.opcaoSub}>{TEXTOS_DO_GUARDAR.pedidoSub}</Text>
-        </View>
-      </Pressable>
-      {onOrcamento && (
-        <Pressable
-          testID="guardar-opcao-orcamento"
-          accessibilityRole={"menuitem" as any}
-          onPress={() => escolher(onOrcamento)}
-          style={({ pressed }: any) => [s.opcao, s.opcaoSep, pressed && s.opcaoFoco]}
-        >
-          <View style={s.opcaoIco}><Icon name="file_text" size={18} color={Colors.violet3} /></View>
-          <View style={s.opcaoTxt}>
-            <Text style={s.opcaoNome}>{TEXTOS_DO_GUARDAR.orcamento}</Text>
-            <Text style={s.opcaoSub}>{TEXTOS_DO_GUARDAR.orcamentoSub}</Text>
-          </View>
-        </Pressable>
-      )}
+      {itens.map((it, i) => {
+        const d = DADOS[it.key];
+        const focado = i === foco;
+        return (
+          <Pressable
+            key={it.key}
+            testID={d.testID}
+            accessibilityRole={"menuitem" as any}
+            onPress={() => escolher(it.acao)}
+            onHoverIn={() => setFoco(i)}
+            style={({ pressed }: any) => [s.opcao, i > 0 && s.opcaoSep, (pressed || focado) && s.opcaoFoco]}
+          >
+            <View style={[s.opcaoIco, it.key === "condicional" && s.opcaoIcoCond]}>
+              <Icon name={d.icone} size={18} color={d.corIco || Colors.violet3} />
+            </View>
+            <View style={s.opcaoTxt}>
+              <Text style={s.opcaoNome}>{d.nome}</Text>
+              <Text style={s.opcaoSub}>{d.sub}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 
@@ -196,6 +242,7 @@ const s = StyleSheet.create({
   opcaoSep: { borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   opcaoFoco: { backgroundColor: "rgba(124,58,237,0.16)" },
   opcaoIco: { width: 36, height: 36, borderRadius: 10, backgroundColor: "rgba(124,58,237,0.16)", alignItems: "center", justifyContent: "center" },
+  opcaoIcoCond: { backgroundColor: "rgba(14,116,144,0.25)" },
   opcaoTxt: { flex: 1, minWidth: 0 },
   opcaoNome: { fontSize: 14, fontWeight: "700", color: Colors.ink },
   opcaoSub: { fontSize: 12, color: Colors.ink2, lineHeight: 17, marginTop: 2 },
