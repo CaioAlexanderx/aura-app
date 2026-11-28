@@ -239,10 +239,11 @@ describe("Vendas › Condicionais: lista", () => {
     expect(t).toContain("R$ 579,60");
     expect(textoDe(um(tree, "prazo-k28"))).toBe("era sáb., 21/11atrasada 4 dias");
     expect(textoDe(um(tree, "selo-atrasada"))).toBe("Atrasada");
-    // Só a atrasada tem Lembrar.
+    // Lembrar: atrasada e vence hoje (com telefone). A com a cliente e a falta cobrar não têm.
     expect(tem(tree, "lembrar-k28")).toBe(true);
+    expect(tem(tree, "lembrar-k30")).toBe(true);
     expect(tem(tree, "lembrar-k1")).toBe(false);
-    expect(tem(tree, "lembrar-k30")).toBe(false);
+    expect(tem(tree, "lembrar-k32")).toBe(false);
 
     await act(async () => { um(tree, "lembrar-k28").props.onPress(); });
     expect(textos(tree)).toContain("Lembrar a Bianca");
@@ -279,11 +280,17 @@ describe("Vendas › Condicionais: lista", () => {
     expect(textoDe(um(tree, "prazo-k1"))).toBe("sáb., 28/11");
     expect(tem(tree, "parcial-k29")).toBe(true);
     expect(textoDe(um(tree, "condicional-k29"))).toContain("1 peça com ela · 2 já voltaram");
-    // O botão de criar existe (C6/C7); decidir e cobrar seguem fora desta lista.
-    const t = textos(tree);
+    // O botão de criar existe e é sólido, com "+" (QA 28/11).
     expect(tem(tree, "condicionais-nova")).toBe(true);
-    expect(t).not.toContain("Decidir");
-    expect(t).not.toContain("Cobrar no Caixa");
+    // Ações da linha (QA 28/11): Decidir em toda aberta; Ver e Cobrar no Caixa só na falta cobrar.
+    for (const id of ["k1", "k28", "k29", "k30"]) expect(tem(tree, "decidir-" + id)).toBe(true);
+    expect(tem(tree, "decidir-k32")).toBe(false);
+    expect(tem(tree, "ver-k32")).toBe(true);
+    expect(tem(tree, "cobrar-k32")).toBe(true);
+    for (const id of ["k1", "k28", "k29", "k30"]) {
+      expect(tem(tree, "ver-" + id)).toBe(false);
+      expect(tem(tree, "cobrar-" + id)).toBe(false);
+    }
   });
 
   it("C18: dois nomes e 'e mais N'; parcial com a peça que segue com ela; concluída com venda; fallback sem os campos novos", () => {

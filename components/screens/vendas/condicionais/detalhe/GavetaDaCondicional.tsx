@@ -200,7 +200,7 @@ export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobra
   const nResolver = vivo ? vivo.items.filter((i) => i.situacao === "voltou_defeito" && !i.resolved_at).length : 0;
 
   return (
-    <ResponsiveSheet visible={!!linha} onClose={onClose} maxWidth={520}>
+    <ResponsiveSheet visible={!!linha} onClose={onClose} maxWidth={520} lado="direita">
       <View style={s.cab}>
         <View style={s.cabIcone}><Icon name="hanger" size={16} color={CD.cdInk} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -213,7 +213,7 @@ export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobra
         </Pressable>
       </View>
 
-      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={s.corpo} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flexGrow: 1, flexShrink: 1 }} contentContainerStyle={s.corpo} keyboardShouldPersistTaps="handled">
         {isLoading && !vivo ? (
           <View style={s.carregando} testID="cond-carregando">
             <ActivityIndicator color={Colors.violet3} />
@@ -229,13 +229,19 @@ export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobra
             <View style={s.meta}>
               <SeloDaSituacao situacao={situacao} />
               {vivo.parcial && aberta && <View style={s.parcial}><Text style={s.parcialTxt}>Parcial</Text></View>}
-              <Text style={s.metaTxt}>Saiu {saiuEm(vivo.created_at)}{vivo.seller_name ? " · " + vivo.seller_name : ""}</Text>
+              <View style={s.metaItem} testID="cond-meta-saiu">
+                <Icon name="clock" size={14} color={Colors.ink3} />
+                <Text style={s.metaTxt}>Saiu {saiuEm(vivo.created_at)}{vivo.seller_name ? " · " + vivo.seller_name : ""}</Text>
+              </View>
               {!aberta ? (
                 <Text style={s.metaTxt}>{status === "cancelada" ? F.cancelada : "Concluída"}{(vivo.closed_at || vivo.cancelled_at) ? " em " + dataCurtaComPonto(String(vivo.closed_at || vivo.cancelled_at).slice(0, 10)).split(", ").pop() : ""}</Text>
               ) : faltaCobrar ? (
                 <Text style={s.metaTxt}>Nada mais com ela desde <Text style={s.forte}>{nadaMaisDesde(vivo)}</Text></Text>
               ) : (
-                <Text style={s.metaTxt}>Volta até <Text style={s.forte}>{atrasada ? "era " : ""}{dataCurtaComPonto(vivo.due_date)}</Text></Text>
+                <View style={s.metaItem} testID="cond-meta-volta">
+                  <Icon name="calendar" size={14} color={Colors.ink3} />
+                  <Text style={s.metaTxt}>Volta até <Text style={s.forte}>{atrasada ? "era " : ""}{dataCurtaComPonto(vivo.due_date)}</Text></Text>
+                </View>
               )}
               {aberta && !faltaCobrar && (
                 <Pressable onPress={() => setNovaData(true)} style={s.link} accessibilityRole="button" testID="cond-nova-data-abrir">
@@ -321,10 +327,12 @@ export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobra
             <View style={s.links}>
               {aberta && !acrescentando && (
                 <Pressable onPress={() => setAcrescentando(true)} style={s.link} accessibilityRole="button" testID="cond-acrescentar-abrir">
+                  <Icon name="plus" size={15} color={Colors.violet3} />
                   <Text style={s.linkTxt}>{T.acrescentar}</Text>
                 </Pressable>
               )}
               <Pressable onPress={() => setEscolhendoFormato((v) => !v)} style={s.link} accessibilityRole="button" testID="cond-reimprimir">
+                <Icon name="printer" size={15} color={Colors.violet3} />
                 <Text style={s.linkTxt}>{T.reimprimir}</Text>
               </Pressable>
               {escolhendoFormato && (
@@ -335,6 +343,7 @@ export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobra
               )}
               {temFone && (
                 <Pressable onPress={whatsapp} style={s.link} accessibilityRole="button" testID="cond-whatsapp">
+                  <Icon name="whatsapp" size={15} color={Colors.violet3} />
                   <Text style={s.linkTxt}>{T.whatsapp}</Text>
                 </Pressable>
               )}
@@ -364,7 +373,9 @@ export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobra
               {!!resumo.sub && <Text style={s.infoSub} testID="cond-resumo-sub">{resumo.sub}</Text>}
             </View>
             {resumo.acao === "cobrar" && COBRAR_NO_CAIXA_PRONTO && !!onCobrar && (
-              <Button title={T.cobrarNoCaixa} icon="cart" variant="primary" disabled={resumo.desligado} loading={acoes.salvando} onPress={cobrarNoCaixa} style={s.botao44} testID="cond-cobrar" />
+              // Sem peça em "Ficou": apagado e neutro (não violeta esmaecido, que parecia ativo). QA 28/11.
+              <Button title={T.cobrarNoCaixa} icon="cart" variant={resumo.desligado ? "ghost" : "primary"} disabled={resumo.desligado} loading={acoes.salvando}
+                onPress={cobrarNoCaixa} style={resumo.desligado ? s.cobrarApagado : s.botao44} testID="cond-cobrar" accessibilityLabel={resumo.desligado ? T.cobrarNoCaixa + ". Marque uma peça como Ficou para liberar." : undefined} />
             )}
             {resumo.acao === "salvar" && (
               <Button title={T.salvarDevolucao} icon="check" variant="success" loading={acoes.salvando} onPress={salvarDevolucao} style={s.botao44} testID="cond-salvar" />
@@ -428,8 +439,8 @@ function Peca({ peca: i, aberta, marca, hoje, onMarcar }: PecaProps) {
 
       {viva ? (
         <View style={s.seg} accessibilityRole="radiogroup" accessibilityLabel={i.product_name}>
-          <Opcao on={marca.st === "ficou"} tom="f" label={T.ficou} onPress={() => onMarcar({ st: "ficou" })} testID={"cond-ficou-" + i.id} />
-          <Opcao on={marca.st === "voltou"} tom="v" label={T.voltou} onPress={() => onMarcar({ ...marca, st: "voltou" })} testID={"cond-voltou-" + i.id} />
+          <Opcao on={marca.st === "ficou"} tom="f" icone="bag" label={T.ficou} onPress={() => onMarcar({ st: "ficou" })} testID={"cond-ficou-" + i.id} />
+          <Opcao on={marca.st === "voltou"} tom="v" icone="rotate_ccw" label={T.voltou} onPress={() => onMarcar({ ...marca, st: "voltou" })} testID={"cond-voltou-" + i.id} />
           <Opcao on={marca.st === "com"} tom="c" label={T.aindaComEla} onPress={() => onMarcar({ st: "com" })} testID={"cond-com-" + i.id} />
         </View>
       ) : (
@@ -482,8 +493,11 @@ function Peca({ peca: i, aberta, marca, hoje, onMarcar }: PecaProps) {
   );
 }
 
-function Opcao({ on, tom, label, onPress, testID }: { on: boolean; tom: "f" | "v" | "c"; label: string; onPress: () => void; testID: string }) {
-  const cor = tom === "f" ? Colors.violet : tom === "v" ? CD.okInk : CD.cd;
+/** "Ainda com ela" ligado: petróleo #0e7490 com texto claro (QA 28/11; antes era ciano vivo). */
+export const PETROLEO = "#0e7490";
+
+function Opcao({ on, tom, icone, label, onPress, testID }: { on: boolean; tom: "f" | "v" | "c"; icone?: string; label: string; onPress: () => void; testID: string }) {
+  const cor = tom === "f" ? Colors.violet : tom === "v" ? CD.okInk : PETROLEO;
   return (
     <Pressable
       onPress={onPress}
@@ -492,6 +506,7 @@ function Opcao({ on, tom, label, onPress, testID }: { on: boolean; tom: "f" | "v
       style={[s.opcao, on && { backgroundColor: cor, borderColor: cor }]}
       testID={testID}
     >
+      {!!icone && <Icon name={icone} size={14} color={on ? "#fff" : Colors.ink2} />}
       <Text style={[s.opcaoTxt, on && { color: "#fff" }]}>{label}</Text>
     </Pressable>
   );
@@ -511,7 +526,8 @@ const s = StyleSheet.create({
   metaTxt: { fontSize: 12.5, color: Colors.ink2 },
   parcial: { minHeight: 22, paddingHorizontal: 9, justifyContent: "center", borderRadius: 99, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg4 },
   parcialTxt: { fontSize: 12, fontWeight: "700", color: Colors.ink2 },
-  link: { minHeight: 44, paddingHorizontal: 6, justifyContent: "center" },
+  link: { minHeight: 44, paddingHorizontal: 6, flexDirection: "row", alignItems: "center", gap: 6 },
+  metaItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   linkTxt: { fontSize: 13, fontWeight: "700", color: Colors.violet3 },
   links: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, marginTop: 2 },
   nota: { flexDirection: "row", alignItems: "flex-start", gap: 9, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg4 },
@@ -531,7 +547,7 @@ const s = StyleSheet.create({
   itemNome: { fontSize: 14, fontWeight: "700", color: Colors.ink },
   preco: { fontSize: 13.5, fontWeight: "700", color: Colors.ink, fontFamily: "monospace" as any },
   seg: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  opcao: { flexGrow: 1, flexBasis: 90, minHeight: 44, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg4, alignItems: "center", justifyContent: "center" },
+  opcao: { flexGrow: 1, flexBasis: 90, minHeight: 44, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg4, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center" },
   opcaoTxt: { fontSize: 13, fontWeight: "700", color: Colors.ink2, textAlign: "center" },
   travada: { flexDirection: "row", alignItems: "center", gap: 8, padding: 9, borderRadius: 9, backgroundColor: Colors.bg4 },
   travadaTxt: { flex: 1, fontSize: 13, color: Colors.ink2 },
@@ -549,4 +565,5 @@ const s = StyleSheet.create({
   infoTitulo: { fontSize: 14, fontWeight: "700", color: Colors.ink },
   infoSub: { fontSize: 12.5, color: Colors.ink3, marginTop: 1 },
   botao44: { minHeight: 44 },
+  cobrarApagado: { minHeight: 44, opacity: 1, backgroundColor: Colors.bg4, borderColor: Colors.border },
 });

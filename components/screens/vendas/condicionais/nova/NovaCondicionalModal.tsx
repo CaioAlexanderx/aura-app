@@ -17,7 +17,7 @@
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
-import { Colors } from "@/constants/colors";
+import { Colors, CondicionalCores as CC } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { useAuthStore } from "@/stores/auth";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
@@ -97,6 +97,8 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
   if (!visible) return null;
 
   const total = totalDasPecas(pecas);
+  // Já há dado preenchido (cliente, peças ou cadastro aberto): clique fora NÃO fecha (QA 28/11).
+  const temDado = !!cliente || pecas.length > 0 || !!novoCliente;
   const telefoneOk = !!cliente && (!!cliente.phone || telefoneDaCondicionalValido(telefoneAvulso));
 
   // ── Passo 0: loja (consolidado) ─────────────────────────────────────
@@ -175,7 +177,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
       <View style={e.rLinha}><Text style={e.rRot}>{T.rPecas}</Text><Text style={e.rVal}>{pecas.length ? T.pecas(pecas.length) : T.rNenhuma}</Text></View>
       <PassosDoFim.LinhasDoResumo estado={estado} guardar={guardar} />
       <View style={[e.rLinha, e.rTot]}><Text style={e.rRot}>{T.rTotal}</Text><Text style={e.rTotVal} testID="nova-resumo-total">{fmtBRL(total)}</Text></View>
-      <View style={e.rNota}><Icon name="hanger" size={14} color="#ddd6fe" /><Text style={e.rNotaTxt}>{T.notaNadaCobrado}</Text></View>
+      <View style={e.rNota}><Icon name="hanger" size={14} color={CC.cdInk} /><Text style={e.rNotaTxt}>{T.notaNadaCobrado}</Text></View>
     </View>
   );
 
@@ -192,6 +194,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
     <Casca
       titulo={T.titulo}
       passo={passo}
+      fechaPeloFundo={!temDado}
       miolo={miolo}
       trilho={trilho}
       rodape={miolo ? undefined : rodape}
@@ -213,8 +216,8 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
             variantesDe={variantesDe}
             acharNoServidor={acharNoServidor}
             pecas={pecas}
-            onAdicionar={(p) => { setPecas((l) => [...l, p]); setFaltas(null); }}
-            onTirar={(chave) => { setPecas((l) => l.filter((x) => x.chave !== chave)); setFaltas(null); }}
+            onAdicionar={(p) => { setPecas((l) => [...l, p]); setFaltas(null); guardar.limparErro(); }}
+            onTirar={(chave) => { setPecas((l) => l.filter((x) => x.chave !== chave)); setFaltas(null); guardar.limparErro(); }}
             vendeSemEstoque={vendeSemEstoque}
             faltas={faltas}
             onVerCondicional={onVerCondicional ? (id) => onVerCondicional(id, lojaAtiva) : undefined}

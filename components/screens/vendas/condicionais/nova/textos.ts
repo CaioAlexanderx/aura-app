@@ -70,6 +70,8 @@ export const TEXTOS_DA_NOVA = {
   // FORA DO MOCKUP: variante zerada que nenhuma cliente segura.
   semEstoque: "sem estoque",
   semEstoqueLivre: "sem estoque livre",
+  // Peça personalizável: barrada no passo 2 (QA 28/11), com a frase que o servidor também usa.
+  sobEncomenda: "Feita sob encomenda: não sai em condicional",
   nComClientes: (n: number) => (n === 1 ? "1 com cliente" : `${n} com clientes`),
   escolhaCorETamanho: (preco: string) => `${preco} · escolha a cor e o tamanho`,
   colocar: "Colocar na condicional",

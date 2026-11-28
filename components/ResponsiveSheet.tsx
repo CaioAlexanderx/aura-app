@@ -47,9 +47,12 @@ type Props = {
   sheetStyle?: StyleProp<ViewStyle>;
   /** Atributos data-* do cartão (web), p.ex. o anel de foco da ficha. */
   dataSet?: Record<string, string>;
+  /** "direita": em tela larga vira gaveta lateral à direita, de altura total, com o fundo à esquerda
+   *  (Condicional, QA 28/11). No celular segue a folha de baixo. Sem ela, o diálogo central de sempre. */
+  lado?: "direita";
 };
 
-export function ResponsiveSheet({ visible, onClose, onBackdropPress, maxWidth = 480, children, sheetStyle, dataSet }: Props) {
+export function ResponsiveSheet({ visible, onClose, onBackdropPress, maxWidth = 480, children, sheetStyle, dataSet, lado }: Props) {
   const { width, height } = useWindowDimensions();
   const isNarrow = width < SHEET_NARROW_BP;
 
@@ -68,6 +71,23 @@ export function ResponsiveSheet({ visible, onClose, onBackdropPress, maxWidth = 
     }
   }, [visible, isNarrow, slide, menos]);
   const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [menos ? 0 : 56, 0] });
+
+  if (lado === "direita" && !isNarrow) {
+    return (
+      <Modal visible={visible} transparent animationType={menos ? "none" : "fade"} onRequestClose={onClose}>
+        <Pressable style={[s.backdrop, s.backdropDireita]} onPress={onBackdropPress ?? onClose} accessibilityLabel="Fechar" testID="gaveta-fundo">
+          <Pressable
+            style={[s.sheet, s.gaveta, { width: Math.min(maxWidth, width), height }, sheetStyle]}
+            onPress={() => {}}
+            testID="gaveta-lateral"
+            {...(dataSet ? ({ dataSet } as any) : null)}
+          >
+            {children}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    );
+  }
 
   return (
     <Modal visible={visible} transparent animationType={menos ? "none" : "fade"} onRequestClose={onClose}>
@@ -113,6 +133,9 @@ const s = StyleSheet.create({
   // Token único de backdrop (spec §2.1).
   backdrop: { flex: 1, backgroundColor: "rgba(3,5,14,0.72)" },
   backdropWide: { justifyContent: "center", alignItems: "center", padding: 16 },
+  // Gaveta lateral: encostada à direita, sem folga.
+  backdropDireita: { flexDirection: "row", justifyContent: "flex-end", alignItems: "stretch", padding: 0 },
+  gaveta: { borderRadius: 0, borderTopWidth: 0, borderRightWidth: 0, borderBottomWidth: 0, borderLeftWidth: 1 },
   // Bottom sheet: sem padding lateral — cada px de largura importa em 360px.
   backdropNarrow: { justifyContent: "flex-end", padding: 0 },
 

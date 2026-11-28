@@ -34,6 +34,15 @@ function subtitulo(p: ProdutoDaBusca): string {
   return (cores > 1 ? T.cores(cores) + " · " : "") + fmtBRL(p.preco);
 }
 
+/** Livres e "com clientes" da sugestão (C6): livres já descontam o que está na lista. */
+export function disponibilidade(p: ProdutoDaBusca, naLista: number): { livres: number; comClientes: number; semLivre: boolean; texto: string } {
+  const livres = Math.max(0, livresDoProduto(p) - naLista);
+  const comClientes = p.reserva.comClienteTotal || 0;
+  const partes = [livres === 1 ? "1 livre" : `${livres} livres`];
+  if (comClientes > 0) partes.push(T.nComClientes(comClientes));
+  return { livres, comClientes, semLivre: livres <= 0, texto: partes.join(" · ") };
+}
+
 type Props = {
   produtos: ProdutoDaBusca[];
   carregando: boolean;
@@ -106,6 +115,7 @@ export function PassoPecas({
   }
 
   function tocarSugestao(p: ProdutoDaBusca) {
+    if (p.sobEncomenda) { setAviso(T.sobEncomenda); return; }
     if (p.temVariantes) abrirVariantes(p);
     else addSimples(p);
   }
@@ -120,6 +130,7 @@ export function PassoPecas({
     }
     if (!achou) { setAviso(T.naoAchouCodigo(codigo)); return; }
     const { produto, codigoDeVariante } = achou;
+    if (produto.sobEncomenda) { setAviso(T.sobEncomenda); return; }
     if (produto.temVariantes) abrirVariantes(produto, codigoDeVariante ? codigo : undefined, varianteId);
     else addSimples(produto);
   }
@@ -235,16 +246,35 @@ export function PassoPecas({
             <Text style={s.sub}>{T.carregandoPecas}</Text>
           ) : sugestoes.length === 0 ? (
             <Text style={s.sub} testID="nova-sem-resultado">{T.semResultadoPeca}</Text>
-          ) : sugestoes.map((p) => (
-            <Pressable key={p.id} testID={"nova-sugestao-" + p.id} onPress={() => tocarSugestao(p)} style={s.pick} accessibilityRole="button">
-              <View style={[s.thumb, { backgroundColor: accentForProduct(p.id) }]}><Text style={s.thumbTxt}>{productLetter(p.name)}</Text></View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.nome} numberOfLines={1}>{p.name}</Text>
-                <Text style={s.sub}>{subtitulo(p)}</Text>
-              </View>
-              <Icon name={p.temVariantes ? "chevron_right" : "plus"} size={16} color={Colors.violet3} />
-            </Pressable>
-          ))}
+          ) : sugestoes.map((p) => {
+            const disp = disponibilidade(p, pecas.filter((x) => x.productId === p.id).length);
+            if (p.sobEncomenda) {
+              // Barrada no passo 2: apagada, com a frase, sem ação (o servidor também recusa).
+              return (
+                <View key={p.id} testID={"nova-sugestao-" + p.id} style={[s.pick, s.pickApagado]} accessibilityState={{ disabled: true }}>
+                  <View style={[s.thumb, { backgroundColor: accentForProduct(p.id), opacity: 0.5 }]}><Text style={s.thumbTxt}>{productLetter(p.name)}</Text></View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[s.nome, { color: Colors.ink3 }]} numberOfLines={1}>{p.name}</Text>
+                    <Text style={s.sub} testID={"nova-sugestao-sob-encomenda-" + p.id}>{T.sobEncomenda}</Text>
+                  </View>
+                </View>
+              );
+            }
+            return (
+              <Pressable key={p.id} testID={"nova-sugestao-" + p.id} onPress={() => tocarSugestao(p)} style={s.pick} accessibilityRole="button">
+                <View style={[s.thumb, { backgroundColor: accentForProduct(p.id) }]}><Text style={s.thumbTxt}>{productLetter(p.name)}</Text></View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.nome} numberOfLines={1}>{p.name}</Text>
+                  <Text style={s.sub}>{subtitulo(p)}</Text>
+                  <Text style={s.sub} testID={"nova-sugestao-disp-" + p.id}>{disp.texto}</Text>
+                  {disp.semLivre && (
+                    <Text style={s.semLivreSug} testID={"nova-sugestao-sem-livre-" + p.id}>{T.semEstoqueLivre}</Text>
+                  )}
+                </View>
+                <Icon name={p.temVariantes ? "chevron_right" : "plus"} size={16} color={Colors.violet3} />
+              </Pressable>
+            );
+          })}
         </View>
       )}
 
@@ -330,6 +360,8 @@ const s = StyleSheet.create({
     flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 6,
     borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.04)",
   },
+  pickApagado: { opacity: 0.6 },
+  semLivreSug: { fontSize: 12, fontWeight: "600", color: CC.warnInk },
   varPicker: {
     gap: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "rgba(120,100,240,0.28)",
     backgroundColor: "rgba(255,255,255,0.04)", marginBottom: 8,

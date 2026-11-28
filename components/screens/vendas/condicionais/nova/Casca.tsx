@@ -119,7 +119,8 @@ export const s = StyleSheet.create({
     zIndex: 100, padding: 16,
   },
   backdrop: { position: "absolute" as any, top: 0, left: 0, right: 0, bottom: 0 },
-  panel: { width: "100%", maxWidth: 900, maxHeight: "94%", borderRadius: 18, overflow: "hidden", flexDirection: "column" },
+  // Altura fixa entre os passos (sem salto de layout, QA 28/11): a janela não encolhe nem pula quando o passo muda.
+  panel: { width: "100%", maxWidth: 900, height: "88%", maxHeight: 760, borderRadius: 18, overflow: "hidden", flexDirection: "column" },
   header: {
     flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10,
     paddingHorizontal: 22, paddingTop: 16, paddingBottom: 14,
@@ -147,12 +148,13 @@ export const s = StyleSheet.create({
   stepDotTxt: { color: Colors.ink3, fontSize: 12, fontWeight: "700" },
   stepLabel: { color: Colors.ink3, fontSize: 12.5, fontWeight: "500", flexShrink: 1 },
   stepSep: { width: 28, height: 1.5, backgroundColor: "rgba(255,255,255,0.1)", marginHorizontal: 4 },
-  body: { flexGrow: 0, flexShrink: 1 },
+  body: { flexGrow: 1, flexShrink: 1 },
   escondido: { display: "none" },
   bodyContent: { padding: 20, paddingBottom: 12 },
   grade: { flexDirection: "row", gap: 18, alignItems: "flex-start" },
   gradeEstreita: { flexDirection: "column", alignItems: "stretch" },
-  trilhoBox: { width: 270, flexShrink: 0, backgroundColor: "#251347", borderWidth: 1, borderColor: "rgba(167,139,250,0.38)", borderRadius: 14, padding: 16 },
+  // Resumo neutro (QA 28/11): fundo do painel, não violeta; só o aviso é petróleo tracejado.
+  trilhoBox: { width: 270, flexShrink: 0, backgroundColor: Colors.bg4, borderWidth: 1, borderColor: Colors.border, borderRadius: 14, padding: 16 },
   trilhoEstreito: { width: "100%" as any, marginTop: 4 },
   footer: {
     paddingHorizontal: 22, paddingVertical: 14, borderTopWidth: 1, borderTopColor: "rgba(124,58,237,0.15)",
@@ -194,12 +196,12 @@ export const e = StyleSheet.create({
   voltar: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 44, paddingRight: 10 },
   voltarTxt: { color: Colors.violet3, fontSize: 13, fontWeight: "600" },
   // Trilho (resumo roxo)
-  credRot: { fontSize: 12, fontWeight: "700", letterSpacing: 0.8, color: "#ddd6fe", textTransform: "uppercase" },
+  credRot: { fontSize: 12, fontWeight: "700", letterSpacing: 0.8, color: Colors.violet3, textTransform: "uppercase" },
   rLinha: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8, paddingVertical: 4 },
-  rRot: { fontSize: 12.5, color: "#ddd6fe" },
-  rVal: { fontSize: 13, fontWeight: "700", color: "#fff", flexShrink: 1, textAlign: "right" },
-  rTot: { borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.22)", marginTop: 6, paddingTop: 8 },
-  rTotVal: { fontSize: 20, fontWeight: "800", color: "#fff" },
-  rNota: { flexDirection: "row", gap: 6, marginTop: 12, alignItems: "flex-start" },
-  rNotaTxt: { flex: 1, fontSize: 12, color: "#ddd6fe", lineHeight: 17 },
+  rRot: { fontSize: 12.5, color: Colors.ink2 },
+  rVal: { fontSize: 13, fontWeight: "700", color: Colors.ink, flexShrink: 1, textAlign: "right" },
+  rTot: { borderTopWidth: 1, borderTopColor: Colors.border, marginTop: 6, paddingTop: 8 },
+  rTotVal: { fontSize: 20, fontWeight: "800", color: Colors.ink },
+  rNota: { flexDirection: "row", gap: 8, marginTop: 12, alignItems: "flex-start", padding: 10, borderRadius: 10, borderWidth: 1, borderStyle: "dashed", borderColor: CC.cdLine, backgroundColor: CC.cdBg },
+  rNotaTxt: { flex: 1, fontSize: 12, color: Colors.ink2, lineHeight: 17 },
 });
