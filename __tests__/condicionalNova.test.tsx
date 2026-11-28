@@ -186,8 +186,8 @@ describe("Passo 2 · Peças", () => {
     expect(texto(tree)).toContain("Tamanho");
     expect(texto(tree)).toContain("1 livre");
     expect(texto(tree)).toContain(T.comCliente);
-    // Sem livre não bloqueia: mostra "sem estoque livre" e quantas estão com clientes.
-    expect(um(tree, "nova-tamanho-v-ol-g").props.disabled).toBeFalsy();
+    // Loja que controla estoque: sem livre fica apagado (rodada 2, item 14), com "sem estoque livre" e quantas estão com clientes.
+    expect(um(tree, "nova-tamanho-v-ol-g").props.disabled).toBe(true);
     expect(flat(um(tree, "nova-tamanho-sub-v-ol-g"))).toBe(T.semEstoqueLivre);
     expect(texto(tree)).toContain(T.nComClientes(1));
     await tocar(tree, "nova-tamanho-v-ol-m");
@@ -239,12 +239,13 @@ describe("Passo 2 · Peças", () => {
     expect(texto(tree)).toContain(T.naoAchouCodigo("000"));
   });
 
-  it("loja que controla estoque: a peça sem livre entra sem o aviso de venda sem estoque (quem recusa é o servidor)", async () => {
+  it("loja que controla estoque: a peça sem livre é barrada no passo 2 (rodada 2, item 14), sem o aviso de venda sem estoque", async () => {
     const { tree } = montar();
     await ateOPasso2(tree);
     await buscar(tree, "blusa");
-    await tocar(tree, "nova-sugestao-p-blusa");
-    expect(tem(tree, "nova-lista-pecas")).toBe(true);
+    expect(flat(um(tree, "nova-sugestao-sem-livre-p-blusa"))).toBe(T.semLivreBarrada);
+    expect(um(tree, "nova-sugestao-p-blusa").props.onPress).toBeUndefined();
+    expect(tem(tree, "nova-lista-pecas")).toBe(false);
     expect(texto(tree)).not.toContain(T.semUnidadeLivre);
   });
 

@@ -34,6 +34,16 @@ function subtitulo(p: ProdutoDaBusca): string {
   return (cores > 1 ? T.cores(cores) + " · " : "") + fmtBRL(p.preco);
 }
 
+/**
+ * A loja controla estoque (não vende sem estoque) e não sobra unidade livre:
+ * a peça é barrada no passo 2, na sugestão e no bipe, e não só no "Guardar"
+ * (QA rodada 2, item 14). Loja que vende sem estoque segue como antes: entra
+ * com o aviso âmbar na linha.
+ */
+export function barradaPorFaltaDeLivre(livres: number, vendeSemEstoque: boolean): boolean {
+  return !vendeSemEstoque && livres <= 0;
+}
+
 /** Livres e "com clientes" da sugestão (C6): livres já descontam o que está na lista. */
 export function disponibilidade(p: ProdutoDaBusca, naLista: number): { livres: number; comClientes: number; semLivre: boolean; texto: string } {
   const livres = Math.max(0, livresDoProduto(p) - naLista);
@@ -78,6 +88,7 @@ export function PassoPecas({
 
   function entrar(p: ProdutoDaBusca, v: VarianteDaBusca | null, livreAgora: number) {
     if (pecas.length >= MAX_PECAS) { setAviso(T.noLimite); return; }
+    if (barradaPorFaltaDeLivre(livreAgora, vendeSemEstoque)) { setAberto(null); setAviso(T.semLivreBarrada); return; }
     onAdicionar({
       chave: novaChave(),
       productId: p.id,
@@ -116,6 +127,7 @@ export function PassoPecas({
 
   function tocarSugestao(p: ProdutoDaBusca) {
     if (p.sobEncomenda) { setAviso(T.sobEncomenda); return; }
+    if (barradaPorFaltaDeLivre(disponibilidade(p, pecas.filter((x) => x.productId === p.id).length).livres, vendeSemEstoque)) { setAviso(T.semLivreBarrada); return; }
     if (p.temVariantes) abrirVariantes(p);
     else addSimples(p);
   }
@@ -131,6 +143,11 @@ export function PassoPecas({
     if (!achou) { setAviso(T.naoAchouCodigo(codigo)); return; }
     const { produto, codigoDeVariante } = achou;
     if (produto.sobEncomenda) { setAviso(T.sobEncomenda); return; }
+    // Sem nenhuma unidade livre no produto (grade ou não): barrada na loja que controla estoque.
+    if (barradaPorFaltaDeLivre(disponibilidade(produto, pecas.filter((x) => x.productId === produto.id).length).livres, vendeSemEstoque)) {
+      setAviso(T.semLivreBarrada);
+      return;
+    }
     if (produto.temVariantes) abrirVariantes(produto, codigoDeVariante ? codigo : undefined, varianteId);
     else addSimples(produto);
   }
@@ -183,10 +200,12 @@ export function PassoPecas({
                     const on = aberto.varianteId === v.id;
                     // Sem livre não bloqueia: quem recusa é o servidor (a loja controla ou não o estoque).
                     const sub = livre > 0 ? T.nLivres(livre) : T.semEstoqueLivre;
+                    const barrada = barradaPorFaltaDeLivre(livre, vendeSemEstoque);
                     return (
                       <Pressable key={v.id} testID={"nova-tamanho-" + v.id}
-                        onPress={() => setAberto({ ...aberto, varianteId: v.id })}
-                        style={[s.opt, on && s.optOn]}
+                        onPress={barrada ? undefined : () => setAberto({ ...aberto, varianteId: v.id })}
+                        disabled={barrada}
+                        style={[s.opt, on && s.optOn, barrada && s.optOff]}
                         accessibilityRole="radio" accessibilityState={{ selected: on }}>
                         <Text style={[s.optTxt, on && s.optTxtOn]}>{v.tamanho || v.rotulo}</Text>
                         <Text style={[s.optSub, on && s.optTxtOn]} testID={"nova-tamanho-sub-" + v.id}>{sub}</Text>
@@ -248,14 +267,20 @@ export function PassoPecas({
             <Text style={s.sub} testID="nova-sem-resultado">{T.semResultadoPeca}</Text>
           ) : sugestoes.map((p) => {
             const disp = disponibilidade(p, pecas.filter((x) => x.productId === p.id).length);
-            if (p.sobEncomenda) {
+            const semLivreBarrada = !p.sobEncomenda && barradaPorFaltaDeLivre(disp.livres, vendeSemEstoque);
+            if (p.sobEncomenda || semLivreBarrada) {
               // Barrada no passo 2: apagada, com a frase, sem ação (o servidor também recusa).
               return (
                 <View key={p.id} testID={"nova-sugestao-" + p.id} style={[s.pick, s.pickApagado]} accessibilityState={{ disabled: true }}>
                   <View style={[s.thumb, { backgroundColor: accentForProduct(p.id), opacity: 0.5 }]}><Text style={s.thumbTxt}>{productLetter(p.name)}</Text></View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={[s.nome, { color: Colors.ink3 }]} numberOfLines={1}>{p.name}</Text>
-                    <Text style={s.sub} testID={"nova-sugestao-sob-encomenda-" + p.id}>{T.sobEncomenda}</Text>
+                    {p.sobEncomenda
+                      ? <Text style={s.sub} testID={"nova-sugestao-sob-encomenda-" + p.id}>{T.sobEncomenda}</Text>
+                      : <>
+                          <Text style={s.sub} testID={"nova-sugestao-disp-" + p.id}>{disp.texto}</Text>
+                          <Text style={s.semLivreSug} testID={"nova-sugestao-sem-livre-" + p.id}>{T.semLivreBarrada}</Text>
+                        </>}
                   </View>
                 </View>
               );
