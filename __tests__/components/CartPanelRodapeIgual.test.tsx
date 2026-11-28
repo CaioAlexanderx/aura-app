@@ -117,6 +117,11 @@ if (process.env.GERAR_FIXTURE === "1") {
       test(`${nome}: com pedido={null} (trava desligada ou sem o módulo)`, () => {
         expect(impressao(c, { pedido: null })).toBe(gravado[nome]);
       });
+      // 29/11/2026 (item 18 da Nina): interruptor "Venda condicional" desligado = rodapé de hoje, sem renomear nada.
+      test(`${nome}: com condicionalMenu={null} (interruptor da loja desligado)`, () => {
+        expect(impressao(c, { condicionalMenu: null })).toBe(gravado[nome]);
+        expect(impressao(c, { pedido: null, condicionalMenu: null })).toBe(gravado[nome]);
+      });
     }
   });
 }

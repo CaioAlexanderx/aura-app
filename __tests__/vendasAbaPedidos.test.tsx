@@ -26,7 +26,10 @@ jest.mock("@/utils/pedidoLiberado", () => {
     pedidoLiberado: (user: any) => real.pedidoLiberado(user, mockLiberado),
   };
 });
-jest.mock("@/services/api", () => ({ request: (...a: any[]) => mockRequest(...a) }));
+jest.mock("@/services/api", () => ({
+  request: (...a: any[]) => mockRequest(...a),
+  pdvSettingsApi: { get: (id: string) => mockRequest("/companies/" + id + "/pdv-settings") },
+}));
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 jest.mock("@/components/WebPortal", () => ({ WebPortal: ({ active, children }: any) => (active ? children : null) }));
 jest.mock("@/components/Toast", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
@@ -102,6 +105,7 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockRequest.mockImplementation((path: string) => {
     if (path === "/auth/my-permissions") return Promise.resolve({ is_owner: true });
+    if (path.indexOf("/pdv-settings") >= 0) return Promise.resolve({ settings: { condicional_enabled: true } });
     if (path.indexOf("/pedidos") >= 0) return Promise.resolve(respostaDosPedidos(7));
     return Promise.resolve({});
   });

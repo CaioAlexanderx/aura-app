@@ -15,7 +15,7 @@ import { computeVisibleModules } from "@/hooks/useVisibleModules";
 import { permissionsQueryKey } from "@/utils/permissionsQueryKey";
 import { MODULO_CONDICIONAIS } from "@/utils/condicionalLiberada";
 import { useCondicionalLiberada } from "@/hooks/useCondicionalLiberada";
-import { usePdvSettings } from "@/hooks/usePdvSettings";
+import { pdvSettingsApi } from "@/services/api";
 import { useCondicionais } from "@/hooks/useCondicionais";
 import { lerCondicionalEnabled } from "@/utils/condicionalDoCaixa";
 
@@ -56,12 +56,21 @@ export function useCondicionalAcesso(): { visivel: boolean } {
  * nenhuma aberta, a aba some. Enquanto a contagem não chega, não aparece.
  */
 export function useAbaCondicionais(): { visivel: boolean } {
+  const { company, token } = useAuthStore() as any;
   const acesso = useCondicionalAcesso();
-  const { settings } = usePdvSettings();
-  const ligadoPelaLoja = lerCondicionalEnabled(settings as any);
+  // A mesma consulta (e a mesma chave) de usePdvSettings, só LIGADA para quem pode usar a
+  // condicional: com a trava desligada nenhuma ida a mais sai daqui.
+  const config = useQuery({
+    queryKey: ["pdv-settings", company?.id],
+    queryFn: function() { return pdvSettingsApi.get(company!.id); },
+    enabled: acesso.visivel && !!token && !!company?.id,
+    staleTime: Infinity,
+    retry: 1,
+  });
+  const ligadoPelaLoja = lerCondicionalEnabled(config.data?.settings as any);
   // Só pergunta quantas estão abertas quando precisa: pode usar e a loja não ligou.
-  const abertas = useCondicionais("em_aberto", "", { enabled: acesso.visivel && !ligadoPelaLoja });
-  if (!acesso.visivel) return { visivel: false };
+  const abertas = useCondicionais("em_aberto", "", { enabled: acesso.visivel && config.isSuccess && !ligadoPelaLoja });
+  if (!acesso.visivel || config.isPending) return { visivel: false };
   if (ligadoPelaLoja) return { visivel: true };
   const n = abertas.contagem?.em_aberto ?? 0;
   return { visivel: abertas.carregou && n > 0 };

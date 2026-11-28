@@ -183,6 +183,7 @@ export const e = StyleSheet.create({
   desligado: { opacity: 0.45 },
   nota: { flexDirection: "row", gap: 8, alignItems: "flex-start", padding: 10, borderRadius: 10, backgroundColor: "rgba(37,99,235,0.16)", marginTop: 12 },
   notaTxt: { flex: 1, fontSize: 12.5, color: Colors.ink2, lineHeight: 18 },
+  notaCaixa: { backgroundColor: CC.cdBg, borderWidth: 1, borderStyle: "dashed", borderColor: CC.cdLine },
   notaAmbar: { backgroundColor: CC.warnBg, borderWidth: 1, borderColor: CC.warnLine },
   notaVm: { backgroundColor: "rgba(248,113,113,0.12)", borderWidth: 1, borderColor: Colors.red },
   campo: { marginBottom: 12 },

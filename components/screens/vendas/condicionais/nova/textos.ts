@@ -74,6 +74,9 @@ export const TEXTOS_DA_NOVA = {
   sobEncomenda: "Feita sob encomenda: não sai em condicional",
   // Loja que controla estoque: peça sem unidade livre é barrada no passo 2 (QA rodada 2, item 14).
   semLivreBarrada: "Sem unidade livre: não sai em condicional",
+  // Vindo do Caixa (Opções › Condicional).
+  veioDoCaixa: "Veio do Caixa:",
+  veioDoCaixaMudar: "Para mudar, use \"Voltar\".",
   // X da Nova com cliente ou peça já escolhidas (QA rodada 2).
   descartarTitulo: "Descartar esta condicional?",
   descartarTexto: "A cliente e as peças que você escolheu vão ser perdidas. Nada foi guardado nem cobrado.",
