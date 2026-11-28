@@ -27,6 +27,12 @@ jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 
 var mockConnect = jest.fn(() => Promise.resolve({ connected: true, subscribed: true, registered: true, warnings: [] as string[] }));
 var mockDisconnect = jest.fn(() => Promise.resolve());
+jest.mock("@/services/companiesApi", () => ({
+  companiesApi: { getProfile: () => Promise.resolve({ trade_name: "Loja Teste", email: "loja@exemplo.com", phone: "(11) 91234-5678" }) },
+}));
+const SETUP_LOJA = {
+  business: { name: "Loja Teste", email: "loja@exemplo.com", phone: { code: 55, number: "11912345678" }, timezone: "UTC-03:00" },
+};
 jest.mock("@/services/waApi", () => ({
   waApi: {
     connect: (...a: any[]) => mockConnect.apply(null, a as any),
@@ -212,7 +218,7 @@ describe("WaConnectCard na tela", () => {
       config_id: "cfg-1",
       response_type: "code",
       override_default_response_type: true,
-      extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
+      extras: { setup: SETUP_LOJA, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
     });
 
     // A Meta posta o FINISH antes de o popup fechar.
@@ -244,7 +250,7 @@ describe("WaConnectCard na tela", () => {
       config_id: "cfg-1",
       response_type: "code",
       override_default_response_type: true,
-      extras: { setup: {}, featureType: "", sessionInfoVersion: "3" },
+      extras: { setup: SETUP_LOJA, featureType: "", sessionInfoVersion: "3" },
     });
 
     await act(async () => {

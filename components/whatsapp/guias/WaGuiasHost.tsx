@@ -9,6 +9,8 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { findTourTarget } from "@/components/onboarding/SpotlightTour";
 import { tourSelector } from "@/utils/tourTarget";
+import { useAuthStore } from "@/stores/auth";
+import { aurinhaVisivel } from "@/utils/aurinhaLiberada";
 import { useWaGuias } from "@/stores/waGuias";
 import { WEB } from "./guiaVisual";
 import { guiaDe, type GuiaCtx } from "./guiasConteudo";
@@ -21,6 +23,8 @@ interface Props {
 }
 
 export function WaGuiasHost({ ctx, userId }: Props) {
+  const auth = useAuthStore() as any;
+  const comAurinha = aurinhaVisivel(auth?.user, auth?.company, auth?.consolidatedView === true);
   const aberto = useWaGuias((s) => s.aberto);
   const vistos = useWaGuias((s) => s.vistos);
   const produtosEnviados = useWaGuias((s) => s.produtosEnviados);
@@ -90,7 +94,7 @@ export function WaGuiasHost({ ctx, userId }: Props) {
   }
   if (aberto === 1 || aberto === 2 || aberto === 3) {
     const n = aberto;
-    return <GuiaTour key={n + ":" + (retomarEm || "")} guia={guiaDe(n, ctx.celular)} ctx={full} inicioId={retomarEm} onFim={(f) => aoTerminar(n, f)} />;
+    return <GuiaTour key={n + ":" + (retomarEm || "")} guia={guiaDe(n, ctx.celular, comAurinha)} ctx={full} inicioId={retomarEm} onFim={(f) => aoTerminar(n, f)} />;
   }
   return null;
 }

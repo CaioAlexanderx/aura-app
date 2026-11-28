@@ -24,6 +24,7 @@ import { PainelCliente } from "./PainelCliente";
 import { CartaoOrcamento, CartaoPix, CartaoLinkLoja, CARTAO_TIPOS } from "./CartoesDaThread";
 import { CartaoProdutoGrade, PerguntaDeTamanho, RespostaDeBotao, SugestaoDeReserva, TIPO_PERGUNTA } from "./CartoesDaGrade";
 import { hubProdutoGradeApi, mensagemDaReserva, ehReservaNaoLiberada, sugestaoReserva, type SugestaoReserva } from "@/services/hubProdutoGradeApi";
+import { aurinhaVisivel } from "@/utils/aurinhaLiberada";
 import { pedidoLiberado } from "@/utils/pedidoLiberado";
 import { tourTarget } from "@/utils/tourTarget";
 import { K, Tx, Meta, Ico, Avatar, EtiquetaChip, Pilula, Ponto, BotaoPrincipal, BotaoRedondo, Barra, Fio, superficie, web, WEB, SANS } from "./conversasUi";
@@ -61,6 +62,9 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
 
   // A reserva usa o Pedido do balcão (trava PEDIDO_LIBERADO). Sem ela: "Mandar o Pix" com o preço do tamanho.
   const reservaLiberada = pedidoLiberado((useAuthStore() as any)?.user);
+  // Aurinha fora da primeira versão (28/11/2026): sem ela, nenhuma sugestão dela aparece.
+  const authAur = useAuthStore() as any;
+  const comAurinha = aurinhaVisivel(authAur?.user, authAur?.company, authAur?.consolidatedView === true);
   const [semReserva, setSemReserva] = useState(false);
   const mandarSoPix = (sg: SugestaoReserva) => {
     hubApi.send(companyId, convId, { type: "pix", amount: Number(sg.preco) })
@@ -300,7 +304,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
       </View>
 
       {/* Sugestões aguardando aprovação */}
-      {data.pending_approvals.map((p) => (
+      {(comAurinha ? data.pending_approvals : []).map((p) => (
         <View key={p.id} style={[superficie.seca(20), { alignSelf: "flex-end", maxWidth: "84%", padding: 12, gap: 8, borderStyle: "dashed", borderWidth: 1.5, borderColor: "rgba(196,181,253,.55)" }]}>
           <Tx style={{ fontSize: 12, fontWeight: "700", color: K.acc, lineHeight: 16 }}>✦ Resposta sugerida pela Aurinha — aguardando aprovação</Tx>
           {editingId === p.id ? (
