@@ -159,10 +159,10 @@ describe("tela do WhatsApp oficial com a trava desligada", () => {
     expect(temTestId(tree, "wa-varejo-real")).toBe(true);
     expect(temTestId(tree, "wa-varejo-conexao-disponivel")).toBe(true);
     expect(temTestId(tree, "wa-varejo-conectar")).toBe(true);
-    const radio = (id: string) => tree.root.findAllByProps({ testID: id, accessibilityRole: "radio" })[0];
-    expect(radio("wa-varejo-modo-coexistence").props.accessibilityState.checked).toBe(true);
-    expect(radio("wa-varejo-modo-padrao").props.accessibilityState.checked).toBe(false);
-    expect(temTestId(tree, "wa-varejo-modo-hint")).toBe(true);
+    // Número de hoje é o padrão; "Usar um número novo" é só um link pequeno.
+    expect(temTestId(tree, "wa-varejo-modo-padrao")).toBe(true);
+    expect(temTestId(tree, "wa-varejo-modo-coexistence")).toBe(false);
+    expect(temTestId(tree, "wa-varejo-modo-hint")).toBe(false);
     tree.unmount();
   });
 
@@ -170,11 +170,11 @@ describe("tela do WhatsApp oficial com a trava desligada", () => {
     mockUser = { id: "u-2", is_staff: true };
     const tree = await montar();
 
-    // Vai para "número novo" e volta: a escolha do modo responde.
+    // Vai para "número novo" e volta: o link responde nos dois sentidos.
     await act(async () => { tree.root.findAllByProps({ testID: "wa-varejo-modo-padrao" })[0].props.onPress(); });
-    expect(temTestId(tree, "wa-varejo-modo-hint")).toBe(false);
-    await act(async () => { tree.root.findAllByProps({ testID: "wa-varejo-modo-coexistence" })[0].props.onPress(); });
     expect(temTestId(tree, "wa-varejo-modo-hint")).toBe(true);
+    await act(async () => { tree.root.findAllByProps({ testID: "wa-varejo-modo-coexistence" })[0].props.onPress(); });
+    expect(temTestId(tree, "wa-varejo-modo-hint")).toBe(false);
 
     await act(async () => { tree.root.findAllByProps({ testID: "wa-varejo-conectar" })[0].props.onPress(); });
     expect(ultimoLogin).not.toBeNull();

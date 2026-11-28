@@ -20,6 +20,7 @@ import { fmtPhoneBR } from "./waGuards";
 import { tourTarget } from "@/utils/tourTarget";
 import { BtnPrimario, Meta, V, t } from "./waVidro";
 import { estiloSuperficie } from "./waVisual";
+import { ConexaoVidro, WaConexaoProximo } from "./ConexaoVidro";
 
 interface Props {
   /** Visual do artboard GuiaExecucao (só equipe/sandbox até a liberação). */
@@ -28,6 +29,10 @@ interface Props {
   status: WaStatus | null;
   /** Conectou/desconectou — o pai recarrega status, templates e fila. */
   onChanged: () => void;
+  /** Só na tela nova: nome da loja, se a conexão está no meio do caminho e os próximos passos do Pronto. */
+  lojaNome?: string;
+  onFluxo?: (emFluxo: boolean) => void;
+  onProximo?: (alvo: WaConexaoProximo) => void;
 }
 
 /** Escolha de número antes de conectar — radio compacto (mesmo desenho do SecaoEstoque). */
@@ -51,7 +56,20 @@ function ModeOption({
   );
 }
 
-export function ConexaoCard({ companyId, status, onChanged, vidro }: Props) {
+/** Tela nova (vidro): a conexão do artboard "Conexao". Lojas reais seguem no cartão de sempre até a virada. */
+export function ConexaoCard(props: Props) {
+  if (props.vidro) {
+    return (
+      <ConexaoVidro
+        companyId={props.companyId} status={props.status} onChanged={props.onChanged}
+        lojaNome={props.lojaNome} onFluxo={props.onFluxo} onProximo={props.onProximo}
+      />
+    );
+  }
+  return <ConexaoCardPadrao {...props} />;
+}
+
+function ConexaoCardPadrao({ companyId, status, onChanged, vidro }: Props) {
   // Coexistence é o default: a maioria das lojas já usa o número no app
   // do celular, e trocar de número para conectar seria o pior caminho.
   const [signupMode, setSignupMode] = useState<WaSignupMode>("coexistence");

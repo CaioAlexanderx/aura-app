@@ -7,9 +7,10 @@
 // janela volta ao fluxo padrão para aquele passo — por isso mandamos só o
 // que existe, sem placeholder.
 //
-// O cadastro (GET /companies/:id/profile) hoje tem nome, e-mail, telefone
-// e `address` em texto livre. Endereço estruturado e site ainda não
-// existem nele: ficam de fora até o backend expor.
+// O cadastro (GET /companies/:id/profile) expõe nome, e-mail, telefone,
+// site e o endereço estruturado (rua, número, cidade, UF, CEP). O endereço
+// só vai quando há ao menos rua e cidade: meia morada confunde mais que
+// ajuda. País é sempre Brasil.
 // ============================================================
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 
@@ -20,6 +21,7 @@ export type WaSetup = {
     website?: string;
     phone?: { code: number; number: string };
     timezone?: string;
+    address?: { streetAddress1: string; streetAddress2?: string; city?: string; state?: string; zipPostal?: string; country: string };
   };
 };
 
@@ -46,6 +48,27 @@ function fusoDaUf(uf: unknown): string {
   return "UTC-03:00";
 }
 
+function enderecoParaMeta(profile: any): NonNullable<NonNullable<WaSetup["business"]>["address"]> | null {
+  const rua = str(profile.address_street);
+  const cidade = str(profile.address_city);
+  if (!rua || !cidade) return null;
+  const numero = str(profile.address_number);
+  const bairro = str(profile.address_district);
+  const compl = str(profile.address_complement);
+  const uf = str(profile.address_state).toUpperCase();
+  const cep = str(profile.address_zip).replace(/\D/g, "");
+  const a: NonNullable<NonNullable<WaSetup["business"]>["address"]> = {
+    streetAddress1: [rua, numero].filter(Boolean).join(", ").slice(0, 100),
+    city: cidade,
+    country: "BR",
+  };
+  const l2 = [compl, bairro].filter(Boolean).join(" - ");
+  if (l2) a.streetAddress2 = l2.slice(0, 100);
+  if (uf.length === 2) a.state = uf;
+  if (cep.length === 8) a.zipPostal = cep;
+  return a;
+}
+
 export function buildWaSetup(profile: any): WaSetup {
   if (!profile || typeof profile !== "object") return {};
   const business: NonNullable<WaSetup["business"]> = {};
@@ -57,7 +80,9 @@ export function buildWaSetup(profile: any): WaSetup {
   if (website) business.website = website;
   const phone = telefoneParaMeta(profile.phone);
   if (phone) business.phone = phone;
+  const address = enderecoParaMeta(profile);
+  if (address) business.address = address;
   if (Object.keys(business).length === 0) return {};
-  business.timezone = fusoDaUf(profile.state ?? profile.uf);
+  business.timezone = fusoDaUf(profile.address_state || profile.state || profile.uf);
   return { business };
 }
