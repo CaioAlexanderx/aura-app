@@ -107,34 +107,61 @@ describe("planos na vitrine", () => {
     expect(temTestId(tree, "plano-card-negocio")).toBe(true);
   });
 
-  it("trava ligada: o Negócio anuncia a cobrança inclusa e a cota de 100 promocionais", async () => {
+  it("trava aberta: o Negócio anuncia o WhatsApp da loja com saldo de avisos e de novidades (texto final de 28/11)", async () => {
     mockLiberado = true;
     const tree = await montar();
     const txt = textoDe(tree.root.findAllByProps({ testID: "plano-card-negocio" })[0]);
-    expect(txt).toContain("Cobranças automáticas pelo WhatsApp oficial da sua loja: inclusas");
-    expect(txt).toContain("100 mensagens promocionais por mês inclusas");
-    expect(txt).toContain("R$ 49");
-    // A promessa antiga saiu: era vaga e virou outra coisa.
+    expect(txt).toContain("WhatsApp da loja na Aura, todo mês: 100 avisos e cobranças e 10 novidades. Responder quem te chamou não gasta do seu saldo.");
+    expect(txt).toContain("Aniversário com cupom e lembrete de parcela saindo sozinhos, dentro do saldo do mês.");
+    expect(txt).toContain("Venda+: chama de volta quem parou de comprar, com cupom (usa as novidades do mês).");
+    // As linhas do antes saem todas, inclusive o cupom de aniversário de hoje.
+    for (const velho of ["Reativação automática", "Aniversariantes com cupom automático", "Cobranças automáticas pelo WhatsApp oficial", "100 mensagens promocionais", "R$ 49"]) {
+      expect(txt).not.toContain(velho);
+    }
     expect(txt).not.toContain("WhatsApp Business com templates");
+    // O resto do Negócio fica.
+    expect(txt).toContain("Crediário (fiado) por cliente");
   });
 
-  it("trava ligada: a reativação aparece no Negócio, que é onde o gate a libera", async () => {
+  it("trava aberta: o Essencial troca a linha manual por 'Chamar a cliente no WhatsApp do celular, com um toque' e não ganha linha da loja", async () => {
     mockLiberado = true;
     const tree = await montar();
-    const negocio = textoDe(tree.root.findAllByProps({ testID: "plano-card-negocio" })[0]);
-    expect(negocio).toContain("Reativação automática de clientes inativos");
     const essencial = textoDe(tree.root.findAllByProps({ testID: "plano-card-essencial" })[0]);
+    expect(essencial).toContain("Chamar a cliente no WhatsApp do celular, com um toque");
+    expect(essencial).not.toContain("Cobrança pelo WhatsApp: manual (wa.me)");
+    expect(essencial).not.toContain("WhatsApp da loja na Aura");
     expect(essencial).not.toContain("Reativação");
   });
 
-  it("trava desligada: nada de WhatsApp oficial no Negócio nem nos adicionais", async () => {
+  it("trava aberta: adicionais 'Mais novidades' R$ 69 e 'Mais avisos e cobranças' R$ 19, a nota dos saldos, e o pacote antigo some", async () => {
+    mockLiberado = true;
+    const tree = await montar();
+    const tudo = textoDe(tree.toJSON());
+    expect(tudo).toContain("Mais novidades");
+    expect(tudo).toContain("R$ 69");
+    expect(tudo).toContain("100 novidades para o plano Negócio, só quando as do mês acabarem. Nada é cobrado sem você pedir. Compra na tela do WhatsApp.");
+    expect(tudo).toContain("Mais avisos e cobranças");
+    expect(tudo).toContain("R$ 19");
+    expect(tudo).toContain("200 avisos e cobranças para o plano Negócio, só quando os do mês acabarem. Nada é cobrado sem você pedir. Compra na tela do WhatsApp.");
+    expect(tudo).toContain("Avisos e cobranças: lembrete de parcela e convite para conversar. Novidades: aniversário, Venda+ e ofertas.");
+    expect(tudo).not.toContain("Mensagens promocionais extras");
+  });
+
+  it("trava fechada: a vitrine de hoje (cupom de aniversário fica; nada do WhatsApp da loja, dos saldos nem dos adicionais novos)", async () => {
     const tree = await montar();
     const negocio = textoDe(tree.root.findAllByProps({ testID: "plano-card-negocio" })[0]);
     expect(negocio).not.toContain("WhatsApp oficial");
     expect(negocio).not.toContain("Reativação automática");
     expect(negocio).not.toContain("mensagens promocionais");
+    // Existe hoje: não some com a trava fechada.
+    expect(negocio).toContain("Aniversariantes com cupom automático");
+    for (const novo of ["WhatsApp da loja na Aura", "Aniversário com cupom e lembrete de parcela", "Venda+: chama de volta"]) expect(negocio).not.toContain(novo);
+    const essencial = textoDe(tree.root.findAllByProps({ testID: "plano-card-essencial" })[0]);
+    expect(essencial).toContain("Cobrança pelo WhatsApp: manual (wa.me)");
+    expect(essencial).not.toContain("Chamar a cliente no WhatsApp do celular");
     const tudo = textoDe(tree.toJSON());
     expect(tudo).not.toContain("Mensagens promocionais extras");
+    for (const novo of ["Mais novidades", "Mais avisos e cobranças", "Avisos e cobranças: lembrete de parcela"]) expect(tudo).not.toContain(novo);
     expect(tudo).toContain("Acesso de funcionário adicional");
     // O resto do Negócio fica.
     expect(negocio).toContain("Crediário (fiado) por cliente");
