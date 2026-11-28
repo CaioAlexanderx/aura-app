@@ -34,6 +34,8 @@ interface Props {
   onRetry: () => void;
   /** Aurinha visível (utils/aurinhaLiberada); false = o texto da oferta não a cita. */
   comAurinha?: boolean;
+  /** A loja não tem o Crediário ligado (módulo `crediario` fora): legendas sem parcelas. */
+  semCrediario?: boolean;
 }
 
 const DESC_BALDE: Record<Balde["key"], string> = {
@@ -42,17 +44,16 @@ const DESC_BALDE: Record<Balde["key"], string> = {
   aurinha: "Quando acabam, a Aurinha para de responder e a conversa fica com você.",
 };
 
-// Legendas do teste e do Essencial (sem crediário). TEXTO PENDENTE DA NINA: enquanto
-// for null, vale a legenda de sempre. Para trocar, é só preencher as duas linhas
-// (a troca vale só no teste, nos 14 dias e no Essencial; o Negócio não muda).
-export const DESC_BALDE_ESSENCIAL: Partial<Record<Balde["key"], string | null>> = {
-  novidades: null,
-  avisos: null,
+// Legendas de quem NAO tem crediário ligado (decisão da Nina, 28/11): a regra vale
+// pelo crediário, não pela fase do teste (uma loja em teste no Negócio pode ter).
+export const DESC_BALDE_SEM_CREDIARIO: Partial<Record<Balde["key"], string>> = {
+  novidades: "Aniversário e Venda+.",
+  avisos: "Convites para chamar uma cliente que não escreve há mais de um dia.",
 };
 
-/** Legenda de um saldo: a do Essencial (se já definida) quando a loja não tem crediário. */
+/** Legenda de um saldo: com crediário ligado, a de sempre; sem, a do Essencial. */
 export function descDoBalde(key: Balde["key"], semCrediario: boolean): string {
-  return (semCrediario && DESC_BALDE_ESSENCIAL[key]) || DESC_BALDE[key];
+  return (semCrediario && DESC_BALDE_SEM_CREDIARIO[key]) || DESC_BALDE[key];
 }
 
 function BaldeView({ b, semCrediario = false }: { b: Balde; semCrediario?: boolean }) {
@@ -80,7 +81,7 @@ function BaldeView({ b, semCrediario = false }: { b: Balde; semCrediario?: boole
   );
 }
 
-export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status, onRetry, comAurinha = true }: Props) {
+export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status, onRetry, comAurinha = true, semCrediario = false }: Props) {
   const algumEsgotado = !!saldo && saldo.baldes.some((b) => b.esgotado);
   const pac = useWaPacotes(companyId, algumEsgotado);
   if (carregando && !saldo) {
@@ -131,7 +132,7 @@ export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status,
       )}
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-        {saldo.baldes.map((b) => <BaldeView key={b.key} b={b} semCrediario={saldo.presente || saldo.teste} />)}
+        {saldo.baldes.map((b) => <BaldeView key={b.key} b={b} semCrediario={semCrediario} />)}
       </View>
 
       {esgotados.map((b) => (

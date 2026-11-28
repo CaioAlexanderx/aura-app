@@ -238,14 +238,23 @@ describe("MedidorSaldoCard", () => {
   });
 });
 
-describe("legendas do teste e do Essencial (texto pendente da Nina)", () => {
-  it("sem texto definido vale a de sempre; com texto, só vale para quem não tem crediário", () => {
-    const { descDoBalde, DESC_BALDE_ESSENCIAL } = require("@/components/whatsapp/MedidorSaldoCard");
-    const antes = { ...DESC_BALDE_ESSENCIAL };
-    expect(descDoBalde("avisos", true)).toBe(descDoBalde("avisos", false));
-    DESC_BALDE_ESSENCIAL.avisos = "texto do Essencial";
-    expect(descDoBalde("avisos", true)).toBe("texto do Essencial");
-    expect(descDoBalde("avisos", false)).not.toBe("texto do Essencial");
-    Object.assign(DESC_BALDE_ESSENCIAL, antes);
+describe("legendas do medidor: pelo crediário, não pela fase do teste", () => {
+  const { descDoBalde } = require("@/components/whatsapp/MedidorSaldoCard");
+  it("com crediário ligado: como sempre (inclusive loja em teste no Negócio)", () => {
+    expect(descDoBalde("avisos", false)).toBe("Parcelas do crediário e convites para conversa fechada.");
+    expect(descDoBalde("novidades", false)).toContain("oferta do Crediário");
+  });
+  it("sem crediário: os textos da Nina, sem parcelas nem crediário", () => {
+    expect(descDoBalde("avisos", true)).toBe("Convites para chamar uma cliente que não escreve há mais de um dia.");
+    expect(descDoBalde("novidades", true)).toBe("Aniversário e Venda+.");
+    expect(descDoBalde("avisos", true) + descDoBalde("novidades", true)).not.toMatch(/rediário|parcela/i);
+  });
+  it("o medidor mostra a legenda certa pelo prop semCrediario, em teste ou não", () => {
+    const teste = { renova: false, origem: "teste" };
+    const sem = medidor(raw({ plano: teste, novidades: b(5, 2, "novidades", null), avisos: b(20, 6, "avisos", null), aurinha: b(0, 0, "aurinha", null) }), { semCrediario: true });
+    expect(textos(sem)).toContain("Convites para chamar uma cliente que não escreve há mais de um dia.");
+    expect(textos(sem)).not.toMatch(/rediário/);
+    const com = medidor(raw({ plano: teste, novidades: b(5, 2, "novidades", null), avisos: b(20, 6, "avisos", null), aurinha: b(0, 0, "aurinha", null) }), { semCrediario: false });
+    expect(textos(com)).toContain("Parcelas do crediário");
   });
 });
