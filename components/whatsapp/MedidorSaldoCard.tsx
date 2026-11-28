@@ -42,7 +42,20 @@ const DESC_BALDE: Record<Balde["key"], string> = {
   aurinha: "Quando acabam, a Aurinha para de responder e a conversa fica com você.",
 };
 
-function BaldeView({ b }: { b: Balde }) {
+// Legendas do teste e do Essencial (sem crediário). TEXTO PENDENTE DA NINA: enquanto
+// for null, vale a legenda de sempre. Para trocar, é só preencher as duas linhas
+// (a troca vale só no teste, nos 14 dias e no Essencial; o Negócio não muda).
+export const DESC_BALDE_ESSENCIAL: Partial<Record<Balde["key"], string | null>> = {
+  novidades: null,
+  avisos: null,
+};
+
+/** Legenda de um saldo: a do Essencial (se já definida) quando a loja não tem crediário. */
+export function descDoBalde(key: Balde["key"], semCrediario: boolean): string {
+  return (semCrediario && DESC_BALDE_ESSENCIAL[key]) || DESC_BALDE[key];
+}
+
+function BaldeView({ b, semCrediario = false }: { b: Balde; semCrediario?: boolean }) {
   const fundo = b.esgotado
     ? "linear-gradient(90deg,#f87171,#fca5a5)"
     : b.acabando ? "linear-gradient(90deg,#f59e0b,#fcd34d)" : "linear-gradient(90deg,#a78bfa,#f3efff)";
@@ -61,7 +74,7 @@ function BaldeView({ b }: { b: Balde }) {
           />
         </View>
         {!!b.faltam && <Text style={t(13, V.warn, "700")} testID={`wa-saldo-${b.key}-faltam`}>{b.faltam}</Text>}
-        <Text style={t(13, V.ink2)}>{DESC_BALDE[b.key]}</Text>
+        <Text style={t(13, V.ink2)}>{descDoBalde(b.key, semCrediario)}</Text>
       </View>
     </Superficie>
   );
@@ -118,7 +131,7 @@ export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status,
       )}
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-        {saldo.baldes.map((b) => <BaldeView key={b.key} b={b} />)}
+        {saldo.baldes.map((b) => <BaldeView key={b.key} b={b} semCrediario={saldo.presente || saldo.teste} />)}
       </View>
 
       {esgotados.map((b) => (

@@ -237,3 +237,15 @@ describe("MedidorSaldoCard", () => {
     expect(achar(t, "wa-saldo-pacote-erro").props.children).toBe("O servidor está sendo atualizado.");
   });
 });
+
+describe("legendas do teste e do Essencial (texto pendente da Nina)", () => {
+  it("sem texto definido vale a de sempre; com texto, só vale para quem não tem crediário", () => {
+    const { descDoBalde, DESC_BALDE_ESSENCIAL } = require("@/components/whatsapp/MedidorSaldoCard");
+    const antes = { ...DESC_BALDE_ESSENCIAL };
+    expect(descDoBalde("avisos", true)).toBe(descDoBalde("avisos", false));
+    DESC_BALDE_ESSENCIAL.avisos = "texto do Essencial";
+    expect(descDoBalde("avisos", true)).toBe("texto do Essencial");
+    expect(descDoBalde("avisos", false)).not.toBe("texto do Essencial");
+    Object.assign(DESC_BALDE_ESSENCIAL, antes);
+  });
+});
