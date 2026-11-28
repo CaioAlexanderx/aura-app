@@ -34,6 +34,8 @@ export type ProdutoDaBusca = {
   estoque: number;
   temVariantes: boolean;
   reserva: ReservaDoProduto;
+  /** Peça personalizável feita sob encomenda: não sai em condicional (o servidor recusa). */
+  sobEncomenda: boolean;
 };
 
 export type VarianteDaBusca = {
@@ -90,6 +92,7 @@ export function produtosDaResposta(resposta: any): ProdutoDaBusca[] {
         estoque: p.stock,
         temVariantes: p.has_variants === true,
         reserva: reservaDoProdutoCru(cru),
+        sobEncomenda: cru?.sob_encomenda === true || (cru?.is_personalizable === true && !!cru?.customization_config),
       } as ProdutoDaBusca;
     });
 }

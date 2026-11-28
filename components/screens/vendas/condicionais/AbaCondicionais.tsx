@@ -33,6 +33,8 @@ import { router } from "expo-router";
 import { rotaDoCaixaDaCondicional } from "@/utils/condicionalNoCaixa";
 import { View, Text, TextInput, Pressable, StyleSheet, Platform, useWindowDimensions } from "react-native";
 import { Colors, CondicionalCores as CD } from "@/constants/colors";
+import { condicionalApi } from "@/hooks/useCondicional";
+import { idsParaCobrar } from "@/utils/condicionalNoCaixa";
 import { Fonts } from "@/constants/fonts";
 import { Icon } from "@/components/Icon";
 import { Button } from "@/components/Button";
@@ -43,7 +45,7 @@ import { hojeEmSaoPaulo } from "@/components/screens/vendas/pedidos/regrasDosPed
 import { normalizeBrPhone } from "@/utils/whatsapp";
 import { useCondicionais, type FiltroDasCondicionais, type LinhaDaCondicional } from "@/hooks/useCondicionais";
 import {
-  TEXTOS_DA_LISTA as L, TEXTOS_FORA_DO_MOCKUP as F, chipsDasCondicionais, mostraParcial, prazoNaTabela,
+  TEXTOS_DA_LISTA as L, TEXTOS_FORA_DO_MOCKUP as F, acoesDaLinha, chipsDasCondicionais, mostraParcial, prazoNaTabela,
   prazoNoCartao, seloDaSituacao, totalDoCartao, subDaLinha, subDoTotalizador, valorDaLinha,
   type Prazo, type TomDaSituacao,
 } from "./regrasDasCondicionais";
@@ -112,6 +114,19 @@ export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
     onVerCondicional: (id, lojaId) => abrirPeloId(id, lojaId),
   });
 
+  // "Cobrar no Caixa" na linha de Falta cobrar: busca as peças que ficaram e abre o Caixa (o mesmo caminho do detalhe).
+  const cobrarDaLinha = async (c: LinhaDaCondicional) => {
+    try {
+      const r = await condicionalApi.detalhe(c.company_id, c.id);
+      const det = r.condicional;
+      const ids = idsParaCobrar(det, det.items.filter((i) => i.situacao === "ficou" && !i.sale_id).map((i) => i.id));
+      if (!ids.length) { toast.info(F.semPecaParaCobrar); return; }
+      router.push(rotaDoCaixaDaCondicional(det, ids) as any);
+    } catch {
+      toast.error(F.erroGenerico);
+    }
+  };
+
   // A busca sai 300 ms depois da última tecla (uma ida ao servidor, não uma por letra).
   useEffect(() => {
     const t = setTimeout(() => setBusca(texto.trim()), 300);
@@ -170,7 +185,7 @@ export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
           <View style={s.vazioIcone}><Icon name="hanger" size={26} color={CD.cdInk} /></View>
           <Text style={s.vazioTitulo}>{TEXTOS_DAS_CONDICIONAIS.vazioTitulo}</Text>
           <Text style={s.vazioTexto}>{TEXTOS_DAS_CONDICIONAIS.vazioTexto}</Text>
-          <Button title={L.nova} onPress={nova.abrir} style={s.botaoNova} testID="condicionais-nova-vazio" />
+          <Button title={L.nova} icon="plus" variant="primary" size="lg" onPress={nova.abrir} style={s.botaoNova} testID="condicionais-nova-vazio" />
         </View>
         {nova.modal}
       </View>
@@ -187,7 +202,7 @@ export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
   return (
     <View testID="aba-condicionais">
       <View style={s.topo}>
-        <Button title={L.nova} onPress={nova.abrir} style={s.botaoNova} testID="condicionais-nova" />
+        <Button title={L.nova} icon="plus" variant="primary" size="lg" onPress={nova.abrir} style={s.botaoNova} testID="condicionais-nova" />
       </View>
       {nova.modal}
       <View style={s.kpis}>
@@ -274,13 +289,13 @@ export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
             <View style={s.colAcoes} />
           </View>
           {lista.condicionais.map((c) => (
-            <Linha key={c.id} c={c} hoje={hoje} mostrarLoja={mostrarLoja} onAbrir={onAbrir} onLembrar={setLembrar} />
+            <Linha key={c.id} c={c} hoje={hoje} mostrarLoja={mostrarLoja} onAbrir={onAbrir} onLembrar={setLembrar} onCobrar={cobrarDaLinha} />
           ))}
         </View>
       ) : (
         <View style={s.cartoes} testID="condicionais-cartoes">
           {lista.condicionais.map((c) => (
-            <Cartao key={c.id} c={c} hoje={hoje} mostrarLoja={mostrarLoja} onAbrir={onAbrir} onLembrar={setLembrar} />
+            <Cartao key={c.id} c={c} hoje={hoje} mostrarLoja={mostrarLoja} onAbrir={onAbrir} onLembrar={setLembrar} onCobrar={cobrarDaLinha} />
           ))}
         </View>
       )}
@@ -380,9 +395,9 @@ function corDoPrazo(p: Prazo): any {
   return null;
 }
 
-/** "Lembrar" só na atrasada com telefone que dê para usar. */
-function podeLembrar(c: LinhaDaCondicional): boolean {
-  return c.situacao === "atrasada" && !!normalizeBrPhone(c.customer_phone);
+/** As ações da linha (Decidir, Lembrar, Ver, Cobrar no Caixa), pela situação e pelo telefone. */
+function acoesDe(c: LinhaDaCondicional) {
+  return acoesDaLinha(String(c.situacao), !!normalizeBrPhone(c.customer_phone));
 }
 
 type LinhaProps = {
@@ -391,7 +406,21 @@ type LinhaProps = {
   mostrarLoja: boolean;
   onAbrir?: (c: LinhaDaCondicional) => void;
   onLembrar: (c: LinhaDaCondicional) => void;
+  onCobrar: (c: LinhaDaCondicional) => void;
 };
+
+/** Os botões da linha (mockup): Lembrar, Decidir, Ver e Cobrar no Caixa. Sempre visíveis (nada só no hover). */
+function AcoesDaLinha({ c, onAbrir, onLembrar, onCobrar, estilo }: { c: LinhaDaCondicional; onAbrir?: (c: LinhaDaCondicional) => void; onLembrar: (c: LinhaDaCondicional) => void; onCobrar: (c: LinhaDaCondicional) => void; estilo?: any }) {
+  const a = acoesDe(c);
+  return (
+    <>
+      {a.lembrar && <Button title={L.lembrar} icon="whatsapp" size="sm" variant="ghost" onPress={() => onLembrar(c)} style={[s.botao, estilo]} testID={"lembrar-" + c.id} />}
+      {a.decidir && !!onAbrir && <Button title={L.decidir} size="sm" variant="ghost" onPress={() => onAbrir(c)} style={[s.botao, estilo]} testID={"decidir-" + c.id} />}
+      {a.ver && !!onAbrir && <Button title={L.ver} size="sm" variant="ghost" onPress={() => onAbrir(c)} style={[s.botao, estilo]} testID={"ver-" + c.id} />}
+      {a.cobrar && <Button title={L.cobrarNoCaixa} icon="cart" size="sm" variant="primary" onPress={() => onCobrar(c)} style={[s.botao, estilo]} testID={"cobrar-" + c.id} />}
+    </>
+  );
+}
 
 function Tocavel({ onAbrir, c, style, testID, children }: { onAbrir?: (c: LinhaDaCondicional) => void; c: LinhaDaCondicional; style: any; testID: string; children: React.ReactNode }) {
   if (!onAbrir) return <View style={style} testID={testID}>{children}</View>;
@@ -402,7 +431,7 @@ function Tocavel({ onAbrir, c, style, testID, children }: { onAbrir?: (c: LinhaD
   );
 }
 
-function Linha({ c, hoje, mostrarLoja, onAbrir, onLembrar }: LinhaProps) {
+function Linha({ c, hoje, mostrarLoja, onAbrir, onLembrar, onCobrar }: LinhaProps) {
   const prazo = prazoNaTabela(c, hoje);
   const valor = valorDaLinha(c);
   return (
@@ -425,15 +454,13 @@ function Linha({ c, hoje, mostrarLoja, onAbrir, onLembrar }: LinhaProps) {
         {mostraParcial(c) && <SeloMudo testID={"parcial-" + c.id}>{L.parcial}</SeloMudo>}
       </View>
       <View style={[s.colAcoes, s.acoes]}>
-        {podeLembrar(c) && (
-          <Button title={L.lembrar} icon="whatsapp" size="sm" variant="ghost" onPress={() => onLembrar(c)} style={s.botao} testID={"lembrar-" + c.id} />
-        )}
+        <AcoesDaLinha c={c} onAbrir={onAbrir} onLembrar={onLembrar} onCobrar={onCobrar} />
       </View>
     </Tocavel>
   );
 }
 
-function Cartao({ c, hoje, mostrarLoja, onAbrir, onLembrar }: LinhaProps) {
+function Cartao({ c, hoje, mostrarLoja, onAbrir, onLembrar, onCobrar }: LinhaProps) {
   const prazo = prazoNoCartao(c, hoje);
   const valor = valorDaLinha(c);
   return (
@@ -457,9 +484,9 @@ function Cartao({ c, hoje, mostrarLoja, onAbrir, onLembrar }: LinhaProps) {
           {prazo.sub ? " · " + prazo.sub : ""}
         </Text>
       </View>
-      {podeLembrar(c) && (
+      {(() => { const a = acoesDe(c); return a.lembrar || a.decidir || a.ver || a.cobrar; })() && (
         <View style={s.acoesCartao}>
-          <Button title={L.lembrar} icon="whatsapp" size="sm" variant="ghost" onPress={() => onLembrar(c)} style={[s.botao, { flex: 1 }]} testID={"lembrar-" + c.id} />
+          <AcoesDaLinha c={c} onAbrir={onAbrir} onLembrar={onLembrar} onCobrar={onCobrar} estilo={{ flexGrow: 1 }} />
         </View>
       )}
     </Tocavel>
@@ -497,7 +524,7 @@ const s = StyleSheet.create({
   colValor: { width: 100 },
   colPrazo: { width: 150 },
   colSit: { width: 134 },
-  colAcoes: { width: 120 },
+  colAcoes: { width: 270 },
   cod: { fontSize: 12.5, color: Colors.ink2, fontFamily: Fonts.mono as any },
   nomeLinha: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "nowrap", minWidth: 0 },
   nome: { fontSize: 14, fontWeight: "700", color: Colors.ink, flexShrink: 1, minWidth: 0 },
@@ -510,7 +537,7 @@ const s = StyleSheet.create({
   seloLoja: { flexShrink: 1, minWidth: 0, maxWidth: "60%" as any },
   seloLojaTexto: { flexShrink: 1, minWidth: 0 },
   seloTexto: { fontSize: 12, fontWeight: "700" },
-  acoes: { flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap", gap: 6 },
+  acoes: { flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap", gap: 8 },
   botao: { minHeight: 44 },
   // Cartões (celular)
   cartoes: { gap: 10 },
@@ -529,7 +556,7 @@ const s = StyleSheet.create({
   erroTexto: { fontSize: 13, lineHeight: 19, color: Colors.ink },
   erroAcoes: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
   topo: { flexDirection: "row", justifyContent: "flex-end", marginBottom: 12 },
-  botaoNova: { minHeight: 44 },
+  botaoNova: { minHeight: 48, paddingHorizontal: 22 },
   vazio: { alignItems: "center", gap: 10, paddingVertical: 44, paddingHorizontal: 24, borderWidth: 1, borderColor: Colors.border, borderRadius: 14, backgroundColor: Colors.bg3 },
   vazioIcone: { width: 56, height: 56, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: CD.cdBg, borderWidth: 1, borderStyle: "dashed", borderColor: CD.cdLine },
   vazioTitulo: { fontSize: 18, fontWeight: "700", color: Colors.ink, textAlign: "center" },

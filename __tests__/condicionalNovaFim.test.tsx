@@ -211,6 +211,24 @@ describe("Passo 3 · Prazo e conferência", () => {
     expect(tem(tree, "nova-passo-3")).toBe(true);
   });
 
+  it("QA 28/11: o aviso vermelho do Guardar some quando a lista de peças muda", async () => {
+    mockGuardarApi.mockRejectedValue({ status: 422, data: { code: "COND_ITEM_NAO_PECA", error: '"Xícara" é feita sob encomenda e não sai da loja em condicional.' } });
+    const { tree } = montar();
+    await ateOPasso3(tree);
+    await tocar(tree, "nova-guardar");
+    expect(tem(tree, "nova-erro")).toBe(true);
+    await tocar(tree, "nova-voltar");
+    expect(tem(tree, "nova-passo-2")).toBe(true);
+    // Tira a peça e põe outra: o erro da peça tirada não pode continuar.
+    const tirar = tree.root.findAll((n) => typeof n.props?.testID === "string" && n.props.testID.startsWith("nova-tirar-"), { deep: false })[0];
+    await act(async () => { tirar.props.onPress(); });
+    await act(async () => { um(tree, "nova-busca-peca").props.onChangeText("brinco"); });
+    await tocar(tree, "nova-sugestao-p-brinco");
+    await tocar(tree, "nova-continuar");
+    expect(tem(tree, "nova-passo-3")).toBe(true);
+    expect(tem(tree, "nova-erro")).toBe(false);
+  });
+
   it("409 COND_SEM_SALDO: volta às peças com a condicional que segura a peça", async () => {
     mockGuardarApi.mockRejectedValue({
       status: 409,

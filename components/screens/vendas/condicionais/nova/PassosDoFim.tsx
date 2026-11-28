@@ -71,6 +71,8 @@ export type Guardar = {
   guardada: CondicionalGuardada | null;
   guardar: () => Promise<ResultadoDoGuardar>;
   recomecar: () => void;
+  /** O aviso vermelho do "Guardar" some quando a lista de peças muda (QA 28/11). */
+  limparErro: () => void;
 };
 
 /** Tudo do passo 3 e o POST. A chave de idempotência é a mesma em toda nova tentativa do mesmo corpo. */
@@ -219,6 +221,7 @@ export function useGuardarCondicional(estado: EstadoDaNova, opts: { onCriada: (c
     rascunhoDosTermos: rascunho, setRascunhoDosTermos: setRascunho,
     salvarTermos, salvandoTermos, erroDosTermos,
     enviando, erro, guardada, guardar, recomecar,
+    limparErro: () => setErro(null),
   };
 }
 

@@ -53,6 +53,24 @@ export function clienteEfetivo(escolha: EscolhaDoCliente, sales: SelectedSaleRow
 
 type ClienteDaLista = { id: string; name: string; phone?: string | null };
 
+/** O mesmo cadastro uma vez só (QA 28/11, "Recentes"): mesmo id, ou mesmo nome e mesmo telefone. A primeira (a mais recente) fica. */
+function semRepetidos<T extends ClienteDaLista>(lista: T[]): T[] {
+  const ids = new Set<string>();
+  const nomes = new Set<string>();
+  const out: T[] = [];
+  for (const c of lista) {
+    if (!c) continue;
+    const id = String(c.id ?? "");
+    const tel = soDigitos(c.phone || "");
+    const chave = tel ? normalizarTexto(c.name) + "|" + tel : "";
+    if ((id && ids.has(id)) || (chave && nomes.has(chave))) continue;
+    if (id) ids.add(id);
+    if (chave) nomes.add(chave);
+    out.push(c);
+  }
+  return out;
+}
+
 /** Busca do "Crédito para": nome sem acento/maiúscula ou pedaço do telefone
  *  (3 dígitos ou mais). Sem busca, os primeiros da lista (que já vem por
  *  recência, useCustomers({ sort: "recent" })). */
@@ -61,7 +79,7 @@ export function filtrarClientes<T extends ClienteDaLista>(
   busca: string,
   limites: { recentes?: number; resultados?: number } = {},
 ): T[] {
-  const arr = Array.isArray(lista) ? lista : [];
+  const arr = semRepetidos(Array.isArray(lista) ? lista : []);
   const q = normalizarTexto(busca);
   if (!q) return arr.slice(0, limites.recentes ?? 5);
   const dig = soDigitos(busca);

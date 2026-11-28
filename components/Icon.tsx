@@ -14,6 +14,8 @@ const PATHS: Record<string, string> = {
   zap:            "M13 2L3 14h9l-1 8 10-12h-9l1-8z",
   play_circle:    "M12 22a10 10 0 100-20 10 10 0 000 20z M10 8l6 4-6 4V8z",
   rotate_ccw:     "M1 4v6h6 M3.51 15a9 9 0 102.13-9.36L1 10",
+  // Condicional (QA 28/11): impressora do "Reimprimir comprovante" (Feather).
+  printer:        "M6 9V2h12v7 M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2 M6 14h12v8H6z",
   share_2:        "M18 8a3 3 0 100-6 3 3 0 000 6z M6 15a3 3 0 100-6 3 3 0 000 6z M18 22a3 3 0 100-6 3 3 0 000 6z M8.59 13.51l6.83 3.98 M15.41 6.51l-6.82 3.98",
   circle:         "M12 22a10 10 0 100-20 10 10 0 000 20z",
   mail:           "M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z M22 6l-10 7L2 6",

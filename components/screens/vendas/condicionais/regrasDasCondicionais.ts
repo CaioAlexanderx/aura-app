@@ -53,6 +53,9 @@ export const TEXTOS_DA_LISTA = {
   erroTexto: "A internet pode ter caído. Nada foi perdido: as peças continuam marcadas com as clientes.",
   tentarDeNovo: "Tentar de novo",
   nova: "Nova condicional",
+  decidir: "Decidir",
+  ver: "Ver",
+  cobrarNoCaixa: "Cobrar no Caixa",
 } as const;
 
 // ── Fora do mockup (para a Nina decidir) ─────────────────────────────
@@ -63,6 +66,9 @@ export const TEXTOS_FORA_DO_MOCKUP = {
   semResultadoNoChip: "Nenhuma condicional nesta situação.",
   /** Situação da cancelada (as notas dizem "Cancelada"; o mockup não tem a linha). */
   cancelada: "Cancelada",
+  /** "Cobrar no Caixa" na linha, mas nada ficou para cobrar (outra pessoa já cobrou). */
+  semPecaParaCobrar: "Nenhuma peça desta condicional está esperando cobrança.",
+  erroGenerico: "Não deu para abrir o Caixa agora. Tente de novo.",
 } as const;
 
 const T = TEXTOS_DA_LISTA;
@@ -117,6 +123,22 @@ export function seloDaSituacao(situacao: string): { label: string; tom: TomDaSit
     case "concluida": return { label: T.concluida, tom: "ok" };
     default: return { label: TEXTOS_FORA_DO_MOCKUP.cancelada, tom: "mut" };
   }
+}
+
+/**
+ * As ações de cada linha da lista (mockup pc-vendas-padrao, QA 28/11):
+ *   · aberta (com a cliente, vence hoje, atrasada): "Decidir";
+ *   · atrasada e vence hoje, com telefone: também "Lembrar" (WhatsApp);
+ *   · falta cobrar: "Ver" e "Cobrar no Caixa" (sem "Decidir": ela já decidiu);
+ *   · concluída e cancelada: nenhuma.
+ */
+export type AcoesDaLinha = { decidir: boolean; lembrar: boolean; ver: boolean; cobrar: boolean };
+
+export function acoesDaLinha(situacao: string, telefoneUtil: boolean): AcoesDaLinha {
+  if (situacao === "a_cobrar") return { decidir: false, lembrar: false, ver: true, cobrar: true };
+  if (situacao === "atrasada" || situacao === "vence_hoje") return { decidir: true, lembrar: telefoneUtil, ver: false, cobrar: false };
+  if (situacao === "com_cliente") return { decidir: true, lembrar: false, ver: false, cobrar: false };
+  return { decidir: false, lembrar: false, ver: false, cobrar: false };
 }
 
 /** Com peça ainda com a cliente (com a cliente, vence hoje, atrasada). */
