@@ -122,6 +122,7 @@ function estado(extra: Record<string, any> = {}) {
     requiredHints: [], products: produtos, customers: [], lastSale: null,
     matconEnabled: false, cardPriceOn: false, gridCardPrice: () => null, productCols: 4, cartWidth: 380,
     openTroca: jest.fn(), vendaRecuperada: null, comandas: {},
+    condicionalDoCaixa: { ativo: false, visible: false, guardada: null },
     ...extra,
   };
 }
