@@ -321,7 +321,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
               </>
             ) : (
               <>
-                <Pilula pequena on onPress={() => mAction.mutate(() => hubApi.approve(companyId, p.id))}>Aprovar e enviar</Pilula>
+                <Pilula pequena on onPress={() => mAction.mutate(() => hubApi.approve(companyId, p.id))}>Enviar</Pilula>
                 <Pilula pequena onPress={() => { setEditingId(p.id); setEditText(p.text_body); }}>Editar</Pilula>
                 <Pilula pequena onPress={() => mAction.mutate(() => hubApi.reject(companyId, p.id))} textoStyle={{ color: K.red }}>Rejeitar</Pilula>
               </>
@@ -386,7 +386,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
       {!abertaAte && !fechada && (
         <Tx style={{ fontSize: 12, color: K.ink3, lineHeight: 16 }}>
           {hoursLeft != null
-            ? `Janela de resposta: ${Math.floor(hoursLeft)} h restantes`
+            ? (hoursLeft < 1 ? `Aberta por mais ${Math.max(1, Math.ceil(hoursLeft * 60))} min · responder não gasta` : `Aberta por mais ${Math.floor(hoursLeft)} h · responder não gasta`)
             : `Para chamar ${nomeCurto === "o cliente" ? "o cliente" : `a ${nomeCurto}`} agora, use um convite.`}
         </Tx>
       )}

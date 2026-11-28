@@ -108,7 +108,7 @@ function ConversationRow({ conv, selected, tabbable, onPress, onAbrirTeclado, au
             <View key={l.id} style={tag}><Ponto cor={l.color} /><Tx style={tagTx}>{l.name}</Tx></View>
           ))}
           {conv.pending_approvals > 0 && (
-            <View style={[tag, { backgroundColor: K.tagOn }]}><Tx style={[tagTx, { color: K.pillOnInk }]}>{`${conv.pending_approvals} p/ aprovar`}</Tx></View>
+            <View style={[tag, { backgroundColor: K.tagOn }]}><Tx style={[tagTx, { color: K.pillOnInk }]}>{`${conv.pending_approvals} para revisar`}</Tx></View>
           )}
           {fechada && <View style={tag}><Tx style={[tagTx, { color: K.ink3 }]}>Conversa fechada</Tx></View>}
         </View>

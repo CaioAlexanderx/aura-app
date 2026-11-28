@@ -129,15 +129,15 @@ const SKIP_REASON_PT: Record<string, string> = {
   // ── Guardas de custo (Fase 2) ──────────────────────────
   // Cada uma destas impediu uma mensagem PAGA de sair. Quem lê precisa
   // do motivo em português e do que fazer a respeito.
-  template_nao_aprovado: "O template de cobrança ainda não foi aprovado pela Meta.",
+  template_nao_aprovado: "Esta mensagem fica pronta em algumas horas.",
   addon_inativo: "O WhatsApp oficial não está liberado nesta conta — ele faz parte do plano Negócio e do Aura Dojô.",
   limite_diario: "Limite diário de mensagens atingido — o restante sai amanhã.",
   // Fase 8b — uso justo das mensagens de cobrança. É teto de mês, não de
   // dia: dizer "sai amanhã" aqui seria mentira.
   limite_mensal: "Limite mensal de mensagens de cobrança atingido — fale com a Aura.",
   limite_por_contato: "Este contato já recebeu o máximo de mensagens do dia.",
-  qualidade_baixa: "Envios pausados: a Meta rebaixou a qualidade do número.",
-  telefone_invalido_meta: "A Meta informou que este número não recebe mensagens.",
+  qualidade_baixa: "Envios pausados: o WhatsApp pediu cuidado com a qualidade do número.",
+  telefone_invalido_meta: "Esse número não recebe WhatsApp.",
   pausado: "Envios pausados para esta conta.",
   // Motivos que só aparecem na prévia (nunca chegam a virar linha na fila).
   ja_enviado: "Já recebeu o aviso deste vencimento.",
@@ -158,8 +158,8 @@ const SKIP_REASON_PT: Record<string, string> = {
   opt_out_marketing: "Este cliente pediu para não receber mensagens de marketing.",
   sem_cupom: "Não foi possível gerar o cupom deste cliente.",
   cliente_nao_encontrado: "Cliente não encontrado nesta loja.",
-  nao_enfileirado: "A mensagem não entrou na fila de envio.",
-  token_expirado: "A autorização da Meta expirou — reconecte o número da loja.",
+  nao_enfileirado: "A mensagem não ficou pronta para sair. Tente de novo.",
+  token_expirado: "A conexão do número caiu. Toque em Reconectar; leva um minuto.",
 
   // ── Saldo do WhatsApp (26/11/2026, contrato do agente A) ─
   saldo_esgotado: "O saldo de mensagens deste mês acabou. Compre um pacote ou espere o saldo voltar.",
@@ -175,8 +175,8 @@ const SKIP_REASON_PT: Record<string, string> = {
   sem_regra_whatsapp: "Nenhuma etapa da régua está marcada para WhatsApp.",
   sem_saldo: "A parcela já está quitada.",
   sem_vencimento_hoje: "Nenhuma parcela vence nos dias da régua hoje.",
-  template_nao_mapeado: "Esta etapa da régua não tem template de WhatsApp equivalente.",
-  ja_na_fila: "Esta parcela já foi enfileirada com este aviso.",
+  template_nao_mapeado: "Esta etapa da régua ainda não tem mensagem pronta.",
+  ja_na_fila: "Esta parcela já tem este aviso para sair.",
 };
 
 /** skip_reason → frase pt-BR. Código desconhecido vira texto humanizado. */
@@ -201,14 +201,14 @@ const SKIP_REASON_SHORT_PT: Record<string, string> = {
   sem_telefone: "sem telefone",
   invalid_phone: "telefone inválido",
   telefone_invalido: "telefone inválido",
-  telefone_invalido_meta: "número recusado pela Meta",
+  telefone_invalido_meta: "número não recebe WhatsApp",
   ja_enviado: "já enviados",
   already_sent: "já enviados",
   duplicate: "já enviados",
-  ja_na_fila: "já na fila",
-  template_nao_aprovado: "template não aprovado",
-  template_not_approved: "template não aprovado",
-  template_nao_mapeado: "etapa sem template",
+  ja_na_fila: "já vai sair",
+  template_nao_aprovado: "mensagem ainda não pronta",
+  template_not_approved: "mensagem ainda não pronta",
+  template_nao_mapeado: "etapa sem mensagem",
   addon_inativo: "fora do plano",
   limite_diario: "acima do limite do dia",
   limite_mensal: "acima do limite do mês",
@@ -294,59 +294,46 @@ export interface WaMappedError {
 
 export function mapWaError(e: any): WaMappedError {
   const code = e?.data?.code ?? e?.code ?? null;
-  if (code === "TOKEN_EXPIRADO") {
+  // O texto cru do servidor (às vezes em inglês, às vezes com nome de bastidor) fica em `detail`, para log e suporte.
+  // A tela só mostra a causa e a saída em palavras da lojista.
+  const detail: string | null = e?.data?.detail ?? e?.data?.error ?? e?.message ?? null;
+  const c = String(code || "").toUpperCase();
+  if (c === "TOKEN_EXPIRADO" || c.startsWith("TOKEN") || c.startsWith("REGISTRO")) {
+    return { code, message: "A conexão do número caiu. Toque em Reconectar; leva um minuto.", detail };
+  }
+  if (c === "NAO_CONECTADO") {
+    return { code, message: "O WhatsApp da loja ainda não está conectado. Conecte o número na tela do WhatsApp.", detail };
+  }
+  if (c === "ADDON_REQUIRED") {
     return {
       code,
-      // O backend já manda esta frase em pt-BR; o fallback é só rede de proteção.
-      message:
-        e?.data?.error ||
-        "A conexão com o WhatsApp expirou. Reconecte o número para voltar a enviar.",
-      detail: e?.data?.detail ?? null,
+      // Fase 8b: o WhatsApp oficial deixou de ser adicional — vem no Negócio e no Aura Dojô.
+      message: e?.data?.error || "O WhatsApp oficial faz parte do plano Negócio e do Aura Dojô. Fale com a Aura para migrar.",
+      detail,
     };
   }
-  if (code === "NAO_CONECTADO") {
-    return {
-      code,
-      message:
-        e?.data?.error ||
-        "O WhatsApp ainda não está conectado — falta o número e o token da Cloud API.",
-    };
+  if (c === "TEMPLATE_NAO_APROVADO" || c.startsWith("TEMPLATE") || c.includes("APROVA")) {
+    return { code, message: "Esta mensagem fica pronta em algumas horas.", detail };
   }
-  if (code === "ADDON_REQUIRED") {
-    return {
-      code,
-      // O backend manda a frase comercial certa; o fallback é rede de
-      // proteção. Fase 8b: o WhatsApp oficial deixou de ser adicional —
-      // vem no Negócio e no Aura Dojô, e quem está no Essencial migra.
-      message:
-        e?.data?.error ||
-        "O WhatsApp oficial faz parte do plano Negócio e do Aura Dojô. Fale com a Aura para migrar.",
-    };
-  }
-  if (code === "TEMPLATE_NAO_APROVADO") {
-    return {
-      code,
-      message:
-        e?.data?.error ||
-        "O template de cobrança ainda não foi aprovado pela Meta — sem ele não é possível iniciar conversa.",
-    };
-  }
-  if (code === "SEM_CONSENTIMENTO") {
+  if (c === "SEM_CONSENTIMENTO") {
     return {
       code,
       message:
         e?.data?.error ||
         "Confirme que os seus clientes autorizaram receber mensagens da loja pelo WhatsApp antes de ligar o envio automático.",
+      detail,
     };
   }
-  if (code === "SCHEMA_PENDING") {
-    return { code, message: "O WhatsApp ainda não está disponível neste ambiente (atualização pendente no servidor)." };
+  if (c === "SCHEMA_PENDING") {
+    return { code, message: "O WhatsApp ainda não está disponível neste ambiente (atualização pendente no servidor).", detail };
   }
-  if (code === "VALIDATION_ERROR") {
+  if (c === "VALIDATION_ERROR") {
     const errs: string[] = Array.isArray(e?.data?.errors) ? e.data.errors : [];
-    return { code, message: errs[0] || "Dados inválidos — confira o telefone e o template." };
+    return { code, message: errs[0] || "Dados inválidos. Confira o telefone.", detail };
   }
-  return { code, message: e?.data?.error || e?.message || "Não foi possível concluir. Tente de novo." };
+  if (c === "JANELA_FECHADA" || c === "WINDOW_CLOSED") return { code, message: "A cliente não escreve há mais de um dia. Use um convite.", detail };
+  if (c.startsWith("LIMITE") || c === "RATE_LIMITED") return { code, message: "Muitas mensagens de uma vez. A Aura tenta de novo sozinha em alguns minutos.", detail };
+  return { code, message: "Não deu para mandar agora. Tente de novo em alguns minutos.", detail };
 }
 
 /**
@@ -563,7 +550,7 @@ export function waAutoBlockers(
     });
   }
   if (status.token_expired === true) {
-    out.push({ code: "TOKEN", label: txt("TOKEN", "A autorização da Meta expirou — reconecte o número.") });
+    out.push({ code: "TOKEN", label: txt("TOKEN", "A conexão do número caiu. Toque em Reconectar; leva um minuto.") });
   } else if (!status.connected) {
     out.push({ code: "CONEXAO", label: txt("CONEXAO", "Conecte o número na aba WhatsApp.") });
   }
@@ -571,10 +558,10 @@ export function waAutoBlockers(
   const keys = Array.isArray(opts?.templateKeys) ? opts!.templateKeys! : null;
   if (keys && keys.length) {
     if (!waTemplatesReadyFor(status, keys)) {
-      out.push({ code: "TEMPLATE", label: txt("TEMPLATE", "Templates de cobrança ainda não aprovados pela Meta.") });
+      out.push({ code: "TEMPLATE", label: txt("TEMPLATE", "Esta mensagem fica pronta em algumas horas.") });
     }
   } else if (status.template_ready !== true) {
-    out.push({ code: "TEMPLATE", label: txt("TEMPLATE", "Template de cobrança ainda não aprovado pela Meta.") });
+    out.push({ code: "TEMPLATE", label: txt("TEMPLATE", "Esta mensagem fica pronta em algumas horas.") });
   }
 
   if (status.paused_reason) {
@@ -597,7 +584,7 @@ export function waAutoBlockers(
         code: "QUALIDADE_MARKETING",
         label: txt(
           "QUALIDADE_MARKETING",
-          "A Meta colocou o número em atenção: as mensagens de marketing ficam pausadas até a qualidade voltar. A cobrança continua saindo."
+          "O WhatsApp pediu cuidado com o número da loja: as novidades ficam pausadas até a qualidade voltar. As cobranças continuam saindo."
         ),
       });
     }
@@ -663,9 +650,9 @@ export function waMarketingBlockers(
 /** wa_paused_reason → frase pt-BR (minúscula, entra no meio da frase). */
 export function waPausedReasonLabel(reason: string | null | undefined): string {
   const up = String(reason || "").toUpperCase();
-  if (up === "QUALIDADE_BAIXA") return "a Meta rebaixou a qualidade do número.";
-  if (up === "CONTA_RESTRITA") return "a conta do WhatsApp está restrita na Meta.";
-  if (up === "MANUAL") return "a fila foi pausada manualmente pela Aura.";
+  if (up === "QUALIDADE_BAIXA") return "o WhatsApp pediu cuidado com a qualidade do número.";
+  if (up === "CONTA_RESTRITA") return "a conta do WhatsApp está restrita.";
+  if (up === "MANUAL") return "a Aura pausou os envios por enquanto.";
   if (!up) return "motivo não informado.";
   return `${humanize(up).toLowerCase()}.`;
 }

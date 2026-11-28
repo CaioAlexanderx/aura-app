@@ -115,8 +115,8 @@ describe("motivos do crediário → pt-BR", () => {
     expect(waSkipReasonLabel("REGUA_DESLIGADA")).toMatch(/régua de cobrança do crediário/i);
     expect(waSkipReasonLabel("WHATSAPP_AUTO_DESLIGADO")).toMatch(/desligado/i);
     expect(waSkipReasonLabel("SEM_SALDO")).toMatch(/quitada/i);
-    expect(waSkipReasonLabel("JA_NA_FILA")).toMatch(/já foi enfileirada/i);
-    expect(waSkipReasonLabel("TEMPLATE_NAO_MAPEADO")).toMatch(/template de WhatsApp/i);
+    expect(waSkipReasonLabel("JA_NA_FILA")).toMatch(/já tem este aviso para sair/i);
+    expect(waSkipReasonLabel("TEMPLATE_NAO_MAPEADO")).toMatch(/ainda não tem mensagem pronta/i);
   });
 
   it("motivo desconhecido do backend vira texto legível, nunca o código", () => {
@@ -128,6 +128,6 @@ describe("motivos do crediário → pt-BR", () => {
     expect(mapWaError({ status: 409, data: { code: "NAO_CONECTADO" } }).message).toMatch(/não está conectado/i);
     expect(
       mapWaError({ status: 409, data: { code: "TEMPLATE_NAO_APROVADO", error: "Os templates de cobrança ainda não foram aprovados pela Meta." } }).message
-    ).toBe("Os templates de cobrança ainda não foram aprovados pela Meta.");
+    ).toBe("Esta mensagem fica pronta em algumas horas.");
   });
 });
