@@ -46,21 +46,21 @@ describe("PreviaCrediarioModal sem bastidor", () => {
     const t = await abrir();
     const x = textos(t);
     expect(x).toContain("vai sair no dia seguinte");
-    // Trava fechada (hoje): sem rodapé nenhum.
+    // Trava fechada (hoje): só a frase do consentimento; nada do saldo.
+    expect(x).toContain("Quem pediu para não receber nunca recebe, mesmo com isto ligado.");
     expect(x).not.toContain("saldo do mês");
-    expect(x).not.toContain("Quem pediu para não receber");
-    expect(t.root.findAllByProps({ testID: "crediario-wa-previa-saldo" })).toHaveLength(0);
     expect(x).toContain("Esta mensagem fica pronta em algumas horas.");
     expect(x).toContain("Esse número não recebe WhatsApp.");
     expectSemBastidor(x);
     t.unmount();
   });
 
-  it("trava aberta: o rodapé 'Cada cobrança usa 1 aviso do seu saldo do mês.' aparece", async () => {
+  it("trava aberta: o consentimento continua e entra 'Cada cobrança usa 1 aviso do seu saldo do mês.'", async () => {
     mockLiberada.current = true;
     mockPreview.current = { would_send: 1, skipped: {}, items: [{ customer_name: "Ana", amount: 120, due_date: "2026-12-05" }] };
     const t = await abrir({ usage: { daily_cap: 100 } });
     const x = textos(t);
+    expect(x).toContain("Quem pediu para não receber nunca recebe, mesmo com isto ligado.");
     expect(x).toContain("Cada cobrança usa 1 aviso do seu saldo do mês.");
     expectSemBastidor(x);
     t.unmount();

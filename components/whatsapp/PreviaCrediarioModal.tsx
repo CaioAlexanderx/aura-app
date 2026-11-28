@@ -194,10 +194,12 @@ export function PreviaCrediarioModal({ visible, companyId, status, saving, onCan
                 </View>
               )}
 
-              {/* O saldo de avisos é do WhatsApp novo: com a trava fechada (hoje) não há rodapé nenhum. */}
-              {waOficial && (
-                <Text style={s.hint} testID="crediario-wa-previa-saldo">Cada cobrança usa 1 aviso do seu saldo do mês.</Text>
-              )}
+              {/* Consentimento: a lojista lê hoje, nos dois estados da trava. */}
+              <Text style={s.hint} testID="crediario-wa-previa-optout">
+                Quem pediu para não receber nunca recebe, mesmo com isto ligado.
+                {/* O saldo de avisos é do WhatsApp novo: só com a trava aberta. */}
+                {waOficial ? " Cada cobrança usa 1 aviso do seu saldo do mês." : ""}
+              </Text>
             </>
           )}
         </ScrollView>
