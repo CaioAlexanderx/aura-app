@@ -218,6 +218,8 @@ describe("AniversarioConfig", () => {
     expect(t.root.findAllByProps({ testID: "wa-aniv-fora" }).length).toBe(2);
     expect(achar(t, "wa-aniv-trazer")).toBeTruthy();
     expect(textos(t)).toContain("Trazer 3 do Venda+");
+    expect(textos(t)).toContain("Presente para Ana"); // concordancia: nao "Presente da Ana"
+    expect(textos(t)).not.toContain("Presente da");
     expect(textos(t)).toContain("Feliz aniversário, Ana. A Lume Moda te dá 10% de desconto.");
   });
 
@@ -682,5 +684,22 @@ describe("Venda+ caminho grátis", () => {
     const t = renderer.create(<VendaMaisConfig companyId="c" auto={auto()} saldo={sd(true, 10)} status={statusOk} lojaNome="Lume" />);
     expect(tem(t, "wa-venda-gratis")).toBe(false);
     expect(textos(t)).not.toContain(TEXTO_OFERTA_UMA_LINHA);
+  });
+});
+describe("Aniversário: Quando sai é escolha única, sem caixas de marcar", () => {
+  it("é um radiogroup de pílulas e nenhuma desenha a caixa", () => {
+    const t = renderer.create(<AniversarioConfig companyId="c" auto={auto()} lojaNome="Lume Moda" />);
+    const achaGrupo = (n: any): any => {
+      if (!n || typeof n !== "object") return null;
+      if (n.props && n.props["aria-label"] === "Quando sai") return n;
+      for (const c of n.children || []) { const r = achaGrupo(c); if (r) return r; }
+      return null;
+    };
+    const grupo = achaGrupo(t.toJSON());
+    expect(grupo).toBeTruthy();
+    const json = JSON.stringify(grupo);
+    expect(json).toContain('"role":"radio"');
+    expect(json).not.toContain('"role":"checkbox"');
+    expect(json).not.toContain('"borderWidth":1.5'); // a caixa .chk tem borda de 1,5
   });
 });

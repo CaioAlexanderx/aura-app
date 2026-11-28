@@ -33,7 +33,7 @@ export function ListaAbas({ abas, ativa, onSelect, rotulo, testIDLista, antes, d
 }) {
   const i = abas.findIndex((x) => x.key === ativa);
   const { propsDoItem } = useSetas({
-    qtd: abas.length, ativo: i, ativarAoMover: true, ativarComEnterEEspaco: true, vertical: false,
+    qtd: abas.length, ativo: i, ativarAoMover: true, ativarComEnterEEspaco: true, vertical: false, grupo: rotulo,
     aoMover: (k) => onSelect(abas[k].key),
   });
   return (

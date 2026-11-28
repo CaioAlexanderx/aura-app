@@ -116,7 +116,7 @@ export function AniversarioConfig({ companyId, auto, lojaNome }: Props) {
 
         <Passo n="03" titulo="Quando sai" sub="Uma mensagem só por aniversário, sempre às 10h. Quem pediu para não receber fica de fora sozinho. Sem presente, só sai no dia.">
           <Pilulas<QuandoAniversario>
-            rotulo="Quando sai" idBase="wa-aniv-quando" opcoes={OPCOES_QUANDO} valor={quando} comCheck
+            rotulo="Quando sai" idBase="wa-aniv-quando" opcoes={OPCOES_QUANDO} valor={quando}
             desabilitado={travado || !quando}
             onPick={(v) => { if (quandoPermitido(v, comPresente)) salvar({ quando: v }); }}
           />
