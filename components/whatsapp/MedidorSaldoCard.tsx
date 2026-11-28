@@ -20,7 +20,7 @@ import type { WaStatus } from "@/services/waApi";
 import { useWaPacotes } from "@/hooks/useWaPacotes";
 import type { WaBucket } from "@/services/waConfigApi";
 import {
-  TEXTO_NUMERO_EM_ATENCAO, TEXTO_OFERTA_ESSENCIAL, waNumeroEmAtencao,
+  TEXTO_NUMERO_EM_ATENCAO, TEXTO_OFERTA_ESSENCIAL, TEXTO_OFERTA_ESSENCIAL_SEM_AURINHA, waNumeroEmAtencao,
   type Balde, type SaldoInfo,
 } from "./waSaldo";
 
@@ -32,6 +32,8 @@ interface Props {
   falhou: boolean;
   status: WaStatus | null;
   onRetry: () => void;
+  /** Aurinha visível (utils/aurinhaLiberada); false = o texto da oferta não a cita. */
+  comAurinha?: boolean;
 }
 
 const DESC_BALDE: Record<Balde["key"], string> = {
@@ -65,7 +67,7 @@ function BaldeView({ b }: { b: Balde }) {
   );
 }
 
-export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status, onRetry }: Props) {
+export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status, onRetry, comAurinha = true }: Props) {
   const algumEsgotado = !!saldo && saldo.baldes.some((b) => b.esgotado);
   const pac = useWaPacotes(companyId, algumEsgotado);
   if (carregando && !saldo) {
@@ -173,7 +175,7 @@ export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status,
       )}
 
       {saldo.mostrarOferta && (
-        <Text style={t(14, V.ink2, "600")} testID="wa-saldo-oferta">{TEXTO_OFERTA_ESSENCIAL}</Text>
+        <Text style={t(14, V.ink2, "600")} testID="wa-saldo-oferta">{comAurinha ? TEXTO_OFERTA_ESSENCIAL : TEXTO_OFERTA_ESSENCIAL_SEM_AURINHA}</Text>
       )}
 
       {atencao && (
@@ -192,11 +194,11 @@ const s = StyleSheet.create({
   erro: { fontSize: 13, fontWeight: "600", color: V.bad, lineHeight: 18 },
 } as any);
 /** Número ainda não conectado: os saldos aparecem apagados (artboard GuiaExecucao, guia 1). */
-export function SaldosApagados() {
+export function SaldosApagados({ comAurinha = true }: { comAurinha?: boolean } = {}) {
   return (
     <Superficie variante="dry" raio={22} padding={{ h: 20, v: 18 }} gap={8} style={{ opacity: 0.6 }} testID="wa-saldo-apagado">
       <Meta>Saldos do mês</Meta>
-      <Text style={t(15, V.ink)}>Avisos · Novidades · Conversas da Aurinha</Text>
+      <Text style={t(15, V.ink)}>{comAurinha ? "Avisos · Novidades · Conversas da Aurinha" : "Avisos · Novidades"}</Text>
       <Text style={t(13, V.ink3)}>Aparecem quando o número estiver ligado.</Text>
     </Superficie>
   );

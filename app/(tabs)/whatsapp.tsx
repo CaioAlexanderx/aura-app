@@ -26,6 +26,7 @@
 import { useState, useRef, useEffect } from "react";
 import { View, Text, ScrollView, StyleSheet, Pressable, Dimensions, ActivityIndicator, Platform } from "react-native";
 import { router, Redirect } from "expo-router";
+import { aurinhaVisivel } from "@/utils/aurinhaLiberada";
 import { empresaSandbox, whatsappOficialLiberadoPara, whatsappOficialVisivel } from "@/utils/whatsappOficialLiberado";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -146,7 +147,9 @@ export default function WhatsAppScreen() {
   const abaAtiva: AbaReal = hubVisible ? abaPedida : abaPedida === "conversas" ? "config" : abaPedida;
 
   // O saldo é por loja: no consolidado multi-CNPJ não se lê (a tela pede para escolher a loja).
-  const saldo = useWaSaldo(companyId, !demo && !consolidatedView && novas);
+  // Aurinha fora da primeira versão (28/11/2026): sem ela os saldos são só Novidades e Avisos.
+  const comAurinha = aurinhaVisivel(user, company, consolidatedView === true);
+  const saldo = useWaSaldo(companyId, !demo && !consolidatedView && novas, comAurinha);
   // As automáticas (divisão, liga/desliga, escolhas) alimentam as telas Automáticas, Venda+, Aniversário e Crediário.
   const autoAtiva = !demo && !consolidatedView && novas
     && (guiaAberto === 2 || abaAtiva === "automaticas" || abaAtiva === "venda_mais");
@@ -274,6 +277,7 @@ export default function WhatsAppScreen() {
       falhou={saldo.falhou}
       status={wa.status}
       onRetry={saldo.recarregar}
+      comAurinha={comAurinha}
     />
   );
 
@@ -365,7 +369,7 @@ export default function WhatsAppScreen() {
                   <View testID="wa-varejo-conexao-col" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0, maxWidth: "100%" }}>
                     <ConexaoCard companyId={companyId} status={wa.status} onChanged={wa.reloadAll} vidro />
                   </View>
-                  <View testID="wa-varejo-saldos-col" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0, maxWidth: "100%" }}>{wa.status?.connected === true ? medidor : <SaldosApagados />}</View>
+                  <View testID="wa-varejo-saldos-col" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0, maxWidth: "100%" }}>{wa.status?.connected === true ? medidor : <SaldosApagados comAurinha={comAurinha} />}</View>
                 </View>
               ) : (
                 <ConexaoCard companyId={companyId} status={wa.status} onChanged={wa.reloadAll} />

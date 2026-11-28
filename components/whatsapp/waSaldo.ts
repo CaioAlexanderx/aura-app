@@ -162,22 +162,25 @@ function lerBalde(key: BaldeKey, raw: WaSaldoBaldeRaw | null | undefined, mes: {
  * leitura inteira (null): metade do saldo é pior que nenhum, porque a
  * tela poderia liberar um botão com base no balde que sobrou.
  */
-export function waSaldoInfo(raw: WaSaldoRaw | null | undefined, hoje: Date = new Date()): SaldoInfo | null {
+export function waSaldoInfo(raw: WaSaldoRaw | null | undefined, hoje: Date = new Date(), comAurinha: boolean = true): SaldoInfo | null {
   if (!raw || typeof raw !== "object") return null;
   const mes = waMesDoSaldo(raw.mes, hoje);
   const s = raw.saldos;
   if (!s || typeof s !== "object") return null;
   const novidades = lerBalde("novidades", s.novidades, mes);
   const avisos = lerBalde("avisos", s.avisos, mes);
+  // Aurinha oculta (utils/aurinhaLiberada): o balde dela nem é lido; ficam só os dois.
   const aurinha = lerBalde("aurinha", s.aurinha, mes);
-  if (!novidades || !avisos || !aurinha) return null;
+  if (!novidades || !avisos || (comAurinha && !aurinha)) return null;
 
   // Sem a informação do plano, não afirma que o saldo "não renova".
   const renova = raw.plano?.renova;
   const presente = renova === false;
-  const baldes = [novidades, avisos, aurinha];
+  const baldes = comAurinha && aurinha ? [novidades, avisos, aurinha] : [novidades, avisos];
   const textoPresente = presente
-    ? `Presente de boas-vindas: ${avisos.total} avisos, ${novidades.total} novidades, ${aurinha.total} conversas da Aurinha · não renova`
+    ? (comAurinha && aurinha
+      ? `Presente de boas-vindas: ${avisos.total} avisos, ${novidades.total} novidades, ${aurinha.total} conversas da Aurinha · não renova`
+      : `Presente de boas-vindas: ${avisos.total} avisos, ${novidades.total} novidades · não renova`)
     : null;
 
   // Regra 11: a oferta dos R$ 29 só aparece quando o presente acaba
@@ -188,7 +191,7 @@ export function waSaldoInfo(raw: WaSaldoRaw | null | undefined, hoje: Date = new
 
   return {
     baldes,
-    novidades, avisos, aurinha,
+    novidades, avisos, aurinha: aurinha as Balde,
     mesNome: mes.nome,
     proximoMesNome: mes.proximo,
     presente,
@@ -202,6 +205,9 @@ export function waSaldoInfo(raw: WaSaldoRaw | null | undefined, hoje: Date = new
 /** Texto da oferta do Essencial (franquia mensal do plano de R$ 29). */
 export const TEXTO_OFERTA_ESSENCIAL =
   "Ou assine + R$ 29/mês: 100 avisos, 10 novidades e 80 conversas da Aurinha, todo mês.";
+/** Mesma oferta com a Aurinha oculta (utils/aurinhaLiberada). */
+export const TEXTO_OFERTA_ESSENCIAL_SEM_AURINHA =
+  "Ou assine + R$ 29/mês: 100 avisos e 10 novidades, todo mês.";
 
 /**
  * Número em atenção: a Meta rebaixou a qualidade (amarelo ou vermelho) ou

@@ -16,6 +16,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Colors } from "@/constants/colors";
 import { IS_WIDE } from "@/constants/helpers";
 import { useAuthStore } from "@/stores/auth";
+import { aurinhaVisivel } from "@/utils/aurinhaLiberada";
 import { EmptyState } from "@/components/EmptyState";
 import { hubApi, type HubConversation, type HubStatus } from "@/services/hubApi";
 import { CHANNEL_META, CATEGORY_META, shortTime, nomeDoContato, conversaAbertaAte, quemAtende } from "./types";
@@ -125,7 +126,9 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
   /** "Conectar WhatsApp": leva a Configurações → Conexão (a tela decide; os guias trocam por aqui). */
   aoConectarNumero?: () => void;
 } = {}) {
-  const { company } = useAuthStore();
+  const { company, user, consolidatedView } = useAuthStore() as any;
+  // Aurinha fora da primeira versão (28/11/2026): lojista comum não vê nada dela.
+  const comAurinha = aurinhaVisivel(user, company, consolidatedView === true);
   const papel: string = (company as any)?.member_role || "owner";
   const podeConfigurar = papel === "owner" || papel === "admin";
   const companyId = company?.id as string | undefined;
@@ -145,7 +148,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
     staleTime: 30000,
   });
 
-  const enabled = !!settings?.enabled;
+  const enabled = comAurinha && !!settings?.enabled;
 
   const { data, isLoading } = useQuery({
     queryKey: ["hub-conversations", companyId, statusFilter, etiquetaFiltro],
@@ -188,7 +191,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
   }
 
   // Convite para ligar a Aurinha (secundário, nunca no lugar do inbox).
-  const convite = settings && !enabled && podeConfigurar && conviteAberto ? (
+  const convite = comAurinha && settings && !enabled && podeConfigurar && conviteAberto ? (
       <View testID="hub-convite-aurinha" style={[superficie.seca(24), { gap: 12, padding: 18 }]}>
         <Tx style={{ fontSize: 18, fontWeight: "800", lineHeight: 24 }}>Conheça a Aurinha 💜</Tx>
         <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 21 }}>
@@ -242,7 +245,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
           placeholder="Buscar nome, telefone ou produto" placeholderTextColor={K.ink3} autoCapitalize="none"
           style={[{ flex: 1, minWidth: 0, fontSize: 14, color: K.ink, fontFamily: SANS }, web({ outlineStyle: "none" })]} />
       </View>
-      {settings && (
+      {comAurinha && settings && (
         <AurinhaResponde ligada={enabled} podeConfigurar={podeConfigurar} ocupado={mSettings.isPending}
           onLigar={() => setConviteAberto((v) => !v)} onDesligar={() => mSettings.mutate({ enabled: false })} />
       )}
