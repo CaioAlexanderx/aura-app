@@ -1996,11 +1996,12 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
                   : "Você começou a cadastrar um " + nomeDoTipo(type) + ". Se sair agora, o que preencheu será perdido."}
             </Text>
             <View style={s.exitActions}>
-              <Pressable testID="confirmar-saida-ficar" style={s.exitStay} onPress={() => { setConfirmarSaida(false); setDupPendente(null); setSaidaParaVarios(false); }}>
+              <Pressable testID="confirmar-saida-ficar" accessibilityRole="button" style={s.exitStay} onPress={() => { setConfirmarSaida(false); setDupPendente(null); setSaidaParaVarios(false); }}>
                 <Text style={s.exitStayTxt}>{dupPendente ? "Continuar aqui" : "Continuar"}</Text>
               </Pressable>
               <Pressable
                 testID="confirmar-saida-sair"
+                accessibilityRole="button"
                 style={s.exitLeave}
                 onPress={() => {
                   if (dupPendente) { const d = dupPendente; setDupPendente(null); executarDuplicata(d); return; }
