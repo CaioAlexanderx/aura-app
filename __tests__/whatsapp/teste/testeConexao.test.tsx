@@ -25,7 +25,8 @@ jest.mock("@/services/waConfigApi", () => {
     enviarModelo: (...a: any[]) => mockEnviarModelo(...a) } };
 });
 
-import { testeSoConexao, emTesteWhatsapp, envioPagoBloqueado, TEXTO_AVISO_PLANO_NEGOCIO } from "@/utils/waTeste";
+import { emTesteWhatsapp } from "@/components/whatsapp/waFaseTeste";
+import { testeSoConexao, envioPagoBloqueado, TEXTO_AVISO_PLANO_NEGOCIO } from "@/utils/waTeste";
 import { bloqueiaEnvioPago, useAvisoPlano } from "@/stores/waPlanoNegocio";
 import { computeVisibleModules } from "@/hooks/useVisibleModules";
 import { useWaAutomaticas } from "@/hooks/useWaAutomaticas";

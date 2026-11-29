@@ -18,8 +18,8 @@ import { WaSignupMode, WaStatus } from "@/services/waApi";
 import { useWaEmbeddedSignup } from "./useWaEmbeddedSignup";
 import { fmtPhoneBR } from "./waGuards";
 import { tourTarget } from "@/utils/tourTarget";
-import { useCompanyAtual } from "@/utils/companyAtual";
-import { emTesteWhatsapp } from "@/utils/waTeste";
+import { useAuthStore } from "@/stores/auth";
+import { emTesteWhatsapp } from "./waFaseTeste";
 import { BtnPrimario, Meta, V, t } from "./waVidro";
 import { estiloSuperficie } from "./waVisual";
 import { ConexaoVidro, WaConexaoProximo } from "./ConexaoVidro";
@@ -76,7 +76,7 @@ function ConexaoCardPadrao({ companyId, status, onChanged, vidro }: Props) {
   // do celular, e trocar de número para conectar seria o pior caminho.
   const [signupMode, setSignupMode] = useState<WaSignupMode>("coexistence");
   // No teste só vale o número de hoje: a opção "número novo" não aparece.
-  const soNumeroDeHoje = emTesteWhatsapp(useCompanyAtual());
+  const soNumeroDeHoje = useAuthStore((st: any) => emTesteWhatsapp(st.company));
   const {
     mode, sdkError, busy, error, erroNumeroNovo, warnings, btnDisabled, startSignup, disconnect,
   } = useWaEmbeddedSignup(companyId, status, onChanged, signupMode);

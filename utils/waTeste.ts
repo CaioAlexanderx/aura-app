@@ -29,13 +29,6 @@ export function testeSoConexao(company: unknown): boolean {
   return w.fase === "teste_conexao" || (w.fase === "teste" && w.envio_pago === false);
 }
 
-/** Qualquer teste com o WhatsApp aberto (só conexão ou liberado pela equipe). */
-export function emTesteWhatsapp(company: unknown): boolean {
-  const w = loja(company);
-  if (!w || w.liberado !== true) return false;
-  return w.fase === "teste_conexao" || w.fase === "teste";
-}
-
 /** O envio pago/automático está bloqueado agora? Só o dado do servidor decide. */
 export function envioPagoBloqueado(company: unknown): boolean {
   return testeSoConexao(company);

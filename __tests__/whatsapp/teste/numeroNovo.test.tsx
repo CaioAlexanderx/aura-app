@@ -5,7 +5,7 @@ import renderer, { act } from "react-test-renderer";
 
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 let mockCompany: any = null;
-jest.mock("@/utils/companyAtual", () => ({ useCompanyAtual: () => mockCompany, companyAtual: () => mockCompany }));
+jest.mock("@/stores/auth", () => ({ useAuthStore: (sel?: any) => (sel ? sel({ company: mockCompany }) : { company: mockCompany }) }));
 jest.mock("@/services/companiesApi", () => ({ companiesApi: { getProfile: () => Promise.resolve({ trade_name: "Lume Moda" }) } }));
 
 var mockConnect = jest.fn((..._a: any[]) => Promise.resolve({ connected: true }));
