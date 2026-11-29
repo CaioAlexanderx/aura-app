@@ -22,6 +22,9 @@ import { ChamarPeloCelular } from "../ChamarPeloCelular";
 import { caracteristicasDaJanela, ehCelular, FRASE_BLOQUEADO, urlCelular, urlWeb } from "./envio";
 import { JanelaQr } from "./FilaDoDia";
 
+/** Pílulas pequenas (36 px de desenho) com 44 px de área de toque. */
+const SLOP = { top: 4, bottom: 4, left: 2, right: 2 };
+
 /** Junta as partes do texto com os valores de agora (campos sem valor ficam vazios). */
 export function montarTexto(tx: TextoDaConversa, valores: Record<string, string>): string {
   return tx.partes.map((p) => {
@@ -92,7 +95,7 @@ export function ConversaFechadaNova({ companyId, convId, nome, telefone }: {
   };
 
   return (
-    <View testID="hub-fechada-nova" {...tourTarget("wa.convite")} style={[{ gap: 14 }, !celular && web({ maxHeight: "50vh", overflowY: "auto", paddingBottom: 2 })]}>
+    <View testID="hub-fechada-nova" {...tourTarget("wa.convite")} style={{ gap: 12 }}>
       <Tx style={{ fontSize: 15, fontWeight: "600" }}>{`Para chamar ${nomeCurto}, escolha o texto:`}</Tx>
       <View accessibilityRole="radiogroup" accessibilityLabel="Texto pronto" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
         {...({ dataSet: { waFoco: "1" }, onKeyDown: (e: any) => tratarSetas(e, { selector: '[role="radio"]', seleciona: true, circular: true, horizontal: true }) } as any)}>
@@ -153,10 +156,10 @@ export function ConversaFechadaNova({ companyId, convId, nome, telefone }: {
         </View>
       )}
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {!celular && <Pilula pequena={false} disabled={faltando} onPress={abrirQr} testID="hub-texto-qr">Mandar pelo celular (QR)</Pilula>}
-        <Pilula disabled={faltando} onPress={copiar} testID="hub-texto-copiar">{copiado ? "Texto copiado" : "Copiar o texto"}</Pilula>
-        <Pilula disabled={faltando || naFila} onPress={porNaFila} testID="hub-texto-fila">{naFila ? "Pondo na fila…" : "Pôr na fila do dia"}</Pilula>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        {!celular && <Pilula pequena hitSlop={SLOP} disabled={faltando} onPress={abrirQr} testID="hub-texto-qr">Mandar pelo celular (QR)</Pilula>}
+        <Pilula pequena hitSlop={SLOP} disabled={faltando} onPress={copiar} testID="hub-texto-copiar">{copiado ? "Texto copiado" : "Copiar o texto"}</Pilula>
+        <Pilula pequena hitSlop={SLOP} disabled={faltando || naFila} onPress={porNaFila} testID="hub-texto-fila">{naFila ? "Pondo na fila…" : "Pôr na fila do dia"}</Pilula>
       </View>
 
       {!!aviso && <Tx testID="hub-texto-aviso" accessibilityRole="alert" style={{ fontSize: 14, lineHeight: 20, color: aviso.ok ? K.ok : K.warn }}>{aviso.texto}</Tx>}

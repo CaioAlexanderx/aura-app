@@ -186,3 +186,35 @@ describe("a aba Fila do dia", () => {
     await waitFor(() => expect(tem("wa-varejo-bloco-conexao")).toBe(true));
   });
 });
+
+describe("abas no celular e selo", () => {
+  const { CabecalhoWa } = require("@/components/whatsapp/CabecalhoWa");
+  const abas = (n: number) => [
+    { key: "conversas", label: "Conversas", testID: "wa-varejo-aba-conversas" },
+    { key: "fila", label: "Fila do dia", testID: "wa-varejo-aba-fila", contagem: n },
+    { key: "config", label: "Configurações", testID: "wa-varejo-aba-config" },
+  ];
+  const mont = (largo: boolean, n: number) => render(<CabecalhoWa largo={largo} lojaNome="Lume Moda" tabs={abas(n)} ativa="conversas" titulo="Conversas" onSelect={() => {}} onVoltar={() => {}} />);
+
+  it("celular: Configurações vira engrenagem com aria-label; sem rolagem; Conversas e Fila do dia com texto", () => {
+    mont(false, 9);
+    expect(ids("wa-varejo-aba-config").some((e: any) => (e.props.accessibilityLabel ?? e.props["aria-label"]) === "Configurações")).toBe(true);
+    expect(tudo().includes('"children":["Configurações"]')).toBe(false);
+    expect(tudo().includes('"children":["Conversas"]')).toBe(true);
+    expect(tem("wa-varejo-abas-fila")).toBe(true);
+    expect(tudo().includes("overflowX")).toBe(false);
+  });
+
+  it("computador: Configurações com texto", () => {
+    mont(true, 9);
+    expect(tudo().includes('"children":["Configurações"]')).toBe(true);
+  });
+
+  it("selo com zero: sem selo; com N, o número", () => {
+    const a = mont(true, 0);
+    expect(tem("wa-varejo-aba-fila-contagem")).toBe(false);
+    a.unmount();
+    mont(true, 3);
+    expect(tem("wa-varejo-aba-fila-contagem")).toBe(true);
+  });
+});

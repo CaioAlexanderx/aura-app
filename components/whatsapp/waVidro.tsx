@@ -181,7 +181,9 @@ export function BtnTracejado({ children, testID, disabled = true, onPress }: { c
   );
 }
 /** Pílula (.pill): `ligada` pinta a escolhida; `peq` é a .pill.sm. */
-export function Pilula({ children, ligada, onPress, desabilitado, disabled, peq, testID, role = "button", estado, style, tour, label, nav, nativeID, semTab, dados }: {
+export function Pilula({ children, ligada, onPress, desabilitado, disabled, peq, testID, role = "button", estado, style, tour, label, nav, nativeID, semTab, dados, hitSlop }: {
+  /** Área de toque maior que o desenho (pílula pequena com 44 px de alvo). */
+  hitSlop?: { top?: number; bottom?: number; left?: number; right?: number };
   children?: React.ReactNode; ligada?: boolean; onPress?: () => void; desabilitado?: boolean; disabled?: boolean; peq?: boolean; testID?: string;
   role?: "button" | "checkbox" | "radio" | "tab"; estado?: any; style?: any; tour?: string; label?: string;
   /** Teclado no computador: tabIndex móvel, setas, foco (veja waTeclado). */
@@ -202,6 +204,7 @@ export function Pilula({ children, ligada, onPress, desabilitado, disabled, peq,
       disabled={desabilitado || disabled}
       accessibilityRole={role as any}
       accessibilityLabel={label}
+      hitSlop={hitSlop}
       {...(tour ? tourTarget(tour) : {})}
       {...(dados ? ({ dataSet: { ...(tour ? { tour } : {}), ...dados } } as any) : {})}
       {...(semTab ? ({ focusable: false, tabIndex: -1 } as any) : {})}
@@ -345,5 +348,17 @@ export function IconeAjuda({ tamanho = 17, cor }: { tamanho?: number; cor?: stri
     { width: tamanho, height: tamanho, viewBox: "0 0 24 24", fill: "none", stroke: c, strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true },
     React.createElement("circle", { cx: 12, cy: 12, r: 9 }),
     React.createElement("path", { d: "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.4M12 17h.01" }),
+  );
+}
+
+/** A engrenagem (Configurações) das abas do celular: SVG inline no web. */
+export function IconeEngrenagem({ tamanho = 18, cor }: { tamanho?: number; cor?: string }) {
+  const c = cor || V.ink;
+  if (!WEB) return <Text style={t(tamanho, c, "700", { lineHeight: tamanho + 2 })}>*</Text>;
+  return React.createElement(
+    "svg",
+    { width: tamanho, height: tamanho, viewBox: "0 0 24 24", fill: "none", stroke: c, strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true },
+    React.createElement("circle", { cx: 12, cy: 12, r: 3 }),
+    React.createElement("path", { d: "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" }),
   );
 }

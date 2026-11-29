@@ -31,7 +31,7 @@ const SECOES: { tipo: FilaTipo; titulo: string }[] = [
   { tipo: "parcela", titulo: "Parcelas do crediário" },
   { tipo: "aniversario", titulo: "Aniversários" },
   { tipo: "faz_tempo", titulo: "Faz tempo que não compra" },
-  { tipo: "avulso", titulo: "Que você pôs na fila" },
+  { tipo: "avulso", titulo: "Você pôs na fila" },
 ];
 const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
@@ -138,15 +138,19 @@ function Linha({ item, daVez, largo, onEnviar, onJaEnviei }: {
       ]}
     >
       <Avatar nome={item.nome} size={44} />
-      <View style={{ flex: 1, flexBasis: 220, minWidth: 0, gap: 3 }}>
+      <View style={{ flex: 1, flexBasis: 200, minWidth: 0, gap: 3 }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
           <Text style={t(16, V.ink, "700", { lineHeight: 22 })}>{item.nome}</Text>
           {!!item.selo && <Selo texto={item.selo} />}
         </View>
         {!!item.detalhe && <Text style={t(13.5, V.ink2, "400", { lineHeight: 20 })}>{item.detalhe}</Text>}
-        {!!item.texto && <Text numberOfLines={2} style={t(13.5, V.ink3, "400", { lineHeight: 20, maxWidth: 560 })}>{item.texto}</Text>}
+        {!largo && !!item.texto && <Text numberOfLines={2} style={t(13.5, V.ink3, "400", { lineHeight: 20 })}>{item.texto}</Text>}
       </View>
       <View style={{ minWidth: largo ? 230 : 0, gap: 8, alignItems: largo ? "flex-end" : "flex-start", ...(largo ? {} : { width: "100%", paddingLeft: 58 }) }}>{lado}</View>
+      {/* Computador: o texto usa a largura toda da linha (abaixo do nome), em duas linhas, como no quadro. */}
+      {largo && !!item.texto && (
+        <Text testID={`fila-texto-${item.id}`} numberOfLines={2} style={[t(13.5, V.ink3, "400", { lineHeight: 20 }), { flexBasis: "100%", marginLeft: 58, marginTop: -6, paddingRight: 8 }]}>{item.texto}</Text>
+      )}
     </View>
   );
 }
@@ -301,7 +305,7 @@ export function FilaDoDia({ companyId, largo, onConectar }: { companyId: string;
     { key: "parcela", label: `Parcelas · ${c.parcela}`, testID: "fila-filtro-parcela" },
     { key: "aniversario", label: `Aniversários · ${c.aniversario}`, testID: "fila-filtro-aniversario" },
     { key: "faz_tempo", label: `Faz tempo que não compra · ${c.faz_tempo}`, testID: "fila-filtro-faz_tempo" },
-    ...(c.avulso > 0 ? [{ key: "avulso", label: `Que você pôs na fila · ${c.avulso}`, testID: "fila-filtro-avulso" }] : []),
+    ...(c.avulso > 0 ? [{ key: "avulso", label: `Você pôs na fila · ${c.avulso}`, testID: "fila-filtro-avulso" }] : []),
   ];
 
   const vez = proxima;
