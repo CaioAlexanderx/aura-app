@@ -57,6 +57,9 @@ import {
   resumoAoVivo, saiuEm, textoDaPecaTravada, textoDoEvento, type Marca, type Marcas,
 } from "./regrasDoDetalhe";
 
+/** Quanto a gaveta precisa seguir montada, com o detalhe na mão, para o pedido de abertura do Caixa ser gasto. */
+export const PRAZO_DO_CARREGOU_MS = 1500;
+
 type Props = {
   /** A linha da lista que foi aberta (null = gaveta fechada). */
   linha: LinhaDaCondicional | null;
@@ -89,11 +92,16 @@ export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobra
   const [acrescentando, setAcrescentando] = useState(false);
 
   const vivo = useMemo(() => c || null, [c]);
-  const jaAvisou = useRef(false);
+  // "Carregou" só vale se a gaveta continua montada depois de um instante: com o detalhe já em cache (Voltar à
+  // condicional) ele vem preenchido na 1ª montagem, e a tela ainda pode remontar logo em seguida (PageTransition).
+  const onCarregouRef = useRef(onCarregou);
+  onCarregouRef.current = onCarregou;
+  const temDetalhe = !!c;
   useEffect(() => {
-    if (c && !jaAvisou.current) { jaAvisou.current = true; if (onCarregou) onCarregou(); }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c]);
+    if (!temDetalhe) return;
+    const t = setTimeout(() => { if (onCarregouRef.current) onCarregouRef.current(); }, PRAZO_DO_CARREGOU_MS);
+    return () => clearTimeout(t);
+  }, [temDetalhe]);
   const resumo = useMemo(() => (vivo ? resumoAoVivo(vivo, marcas) : null), [vivo, marcas]);
   if (!linha) return null;
 
