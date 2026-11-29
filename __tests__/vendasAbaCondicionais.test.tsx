@@ -65,6 +65,7 @@ jest.mock("@/hooks/useSales", () => ({
 }));
 
 import VendasScreen from "@/app/(tabs)/vendas";
+import { AbaCondicionais } from "@/components/screens/vendas/condicionais/AbaCondicionais";
 import { MODULE_PLAN_MAP, PERM_TO_MODULES } from "@/hooks/useVisibleModules";
 import { CONDICIONAL_LIBERADA, MODULO_CONDICIONAIS } from "@/utils/condicionalLiberada";
 
@@ -151,6 +152,22 @@ describe("Vendas › aba Condicionais", () => {
     });
     const tree = await montar();
     expect(chaves(tree)).toEqual(["vendas", "ranking", "fechamentos"]);
+  });
+
+  it("5a. 'Ver a condicional' do Caixa com Vendas JÁ montada: troca para a aba e abre o detalhe pelo id (não fica na lista)", async () => {
+    mockCondicionalLiberada = true;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const arvore = () => <QueryClientProvider client={qc}><VendasScreen /></QueryClientProvider>;
+    let tree: any;
+    await act(async () => { tree = renderer.create(arvore()); });
+    for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(tree.root.findByType("ScreenTabs").props.active).toBe("vendas");
+    // O Caixa empurra /vendas?tab=condicionais&condicional=<id>&loja=<id>: só os parâmetros mudam.
+    mockParams = { tab: "condicionais", condicional: "cond-33", loja: "comp-1" };
+    await act(async () => { tree.update(arvore()); });
+    for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(tree.root.findByType("ScreenTabs").props.active).toBe("condicionais");
+    expect(tree.root.findByType(AbaCondicionais).props.abrirId).toEqual({ id: "cond-33", loja: "comp-1" });
   });
 
   it("5b. interruptor da loja desligado e nenhuma condicional aberta: a aba some", async () => {

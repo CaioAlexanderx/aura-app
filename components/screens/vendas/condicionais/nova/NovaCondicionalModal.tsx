@@ -33,7 +33,7 @@ import { NovoClienteCondicional, telefoneDaCondicionalValido } from "./NovoClien
 import { usePecasDaLoja } from "./usePecasDaLoja";
 import { totalDasPecas, livresDoProduto, type ClienteDaCondicional, type PecaDaCondicional } from "./busca";
 import { ehIdDeCatalogo } from "@/utils/comanda";
-import { pecasDoCarrinho, primeiroPassoDoCaixa, frasePecasDoCaixa, type LinhaDoCaixa } from "@/utils/condicionalDoCaixa";
+import { pecasDoCarrinho, primeiroPassoDoCaixa, passoDepoisDaCliente, frasePecasDoCaixa, type LinhaDoCaixa } from "@/utils/condicionalDoCaixa";
 import { type CondicionalGuardada, type FaltaDaCondicional } from "./api";
 import { PassosDoFim, useGuardarCondicional, type EstadoDaNova } from "./PassosDoFim";
 import { Descartar } from "./Descartar";
@@ -199,7 +199,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
         <View style={e.footerActions}>
           <Pressable style={e.btnSec} onPress={fechar} testID="nova-cancelar" accessibilityRole="button"><Text style={e.btnSecTxt}>{T.cancelar}</Text></Pressable>
           <Pressable style={[e.btnPri, !podeSeguir && e.desligado]} disabled={!podeSeguir} testID="nova-continuar" accessibilityRole="button"
-            onPress={() => { if (!telefoneOk) { setTentouContinuar(true); return; } setPasso(2); }}>
+            onPress={() => { if (!telefoneOk) { setTentouContinuar(true); return; } setPasso(passoDepoisDaCliente(!!doCaixa, temBloqueio)); }}>
             <Text style={e.btnPriTxt}>{T.continuar}</Text><Icon name="arrow_right" size={14} color="#fff" />
           </Pressable>
         </View>
@@ -291,7 +291,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
   return (
     <>
       {casca}
-      {confirmaDescartar && <Descartar onContinuar={() => setConfirmaDescartar(false)} onDescartar={descartar} />}
+      {confirmaDescartar && <Descartar daCaixa={!!doCaixa} onContinuar={() => setConfirmaDescartar(false)} onDescartar={descartar} />}
     </>
   );
 }

@@ -6,7 +6,7 @@
 // ============================================================
 import {
   lerCondicionalEnabled, condicionalNoMenuDoCaixa, pecasDoCarrinho, primeiroPassoDoCaixa, frasePecasDoCaixa,
-  linhaEhPecaDaCondicional,
+  linhaEhPecaDaCondicional, passoDepoisDaCliente,
 } from "@/utils/condicionalDoCaixa";
 
 const UUID_A = "11111111-2222-3333-4444-555555555555";
@@ -93,6 +93,15 @@ describe("primeiroPassoDoCaixa", () => {
   it("sem cliente e com peça barrada: ainda Cliente primeiro", () => { expect(primeiroPassoDoCaixa(null, true)).toBe(1); });
   it("com cliente: Prazo e conferência", () => { expect(primeiroPassoDoCaixa(cliente, false)).toBe(3); });
   it("com cliente e peça que não pode sair: Peças", () => { expect(primeiroPassoDoCaixa(cliente, true)).toBe(2); });
+});
+
+describe("passoDepoisDaCliente (achado 1 da Nina, 29/11)", () => {
+  it("vinda do Caixa, com as peças já preenchidas: Prazo (3), não Peças", () => { expect(passoDepoisDaCliente(true, false)).toBe(3); });
+  it("vinda do Caixa, com peça que não pode sair: Peças (2)", () => { expect(passoDepoisDaCliente(true, true)).toBe(2); });
+  it("na Nova de Vendas (sem Caixa): sempre Peças (2)", () => {
+    expect(passoDepoisDaCliente(false, false)).toBe(2);
+    expect(passoDepoisDaCliente(false, true)).toBe(2);
+  });
 });
 
 describe("frasePecasDoCaixa", () => {

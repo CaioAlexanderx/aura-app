@@ -113,6 +113,16 @@ export function primeiroPassoDoCaixa(cliente: ClienteDaCondicional | null | unde
   return algumaPecaNaoPodeSair ? 2 : 3;
 }
 
+/**
+ * Depois de escolher a cliente (passo 1): vinda do Caixa as peças JÁ vieram preenchidas, então o
+ * primeiro passo que falta é o Prazo (3), ou Peças (2) se alguma não puder sair. Na Nova de
+ * Vendas (sem Caixa), o passo seguinte é sempre Peças (2).
+ */
+export function passoDepoisDaCliente(veioDoCaixa: boolean, algumaPecaNaoPodeSair: boolean): PassoDaNova {
+  if (!veioDoCaixa) return 2;
+  return algumaPecaNaoPodeSair ? 2 : 3;
+}
+
 /** "Veio do Caixa: Marina Duarte e 2 peças (R$ 319,80)". */
 export function frasePecasDoCaixa(n: number): string {
   return `${n} ${n === 1 ? "peça" : "peças"}`;

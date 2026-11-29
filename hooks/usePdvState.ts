@@ -109,6 +109,7 @@ import { podeCadastrarVendedora } from "@/utils/vendedoraNoCaixa";
 import { permissionsQueryKey } from "@/utils/permissionsQueryKey";
 import { pedidoNoCaixa } from "@/utils/pedido";
 import { condicionalNoMenuDoCaixa, linhaEhPecaDaCondicional } from "@/utils/condicionalDoCaixa";
+import { semRepetidos } from "@/components/screens/pdv/troca/clienteDoCredito";
 import { useCondicionalAcesso } from "@/hooks/useAbaCondicionais";
 import { pedidoLiberado } from "@/utils/pedidoLiberado";
 import { reservadoDoProduto, vendaInvadeReserva, camposDaReserva } from "@/utils/reservaDoPedido";
@@ -578,7 +579,7 @@ export function usePdvState() {
     comandaNoCarrinho: !!comandaNoCarrinho,
   });
   const [showCondicional, setShowCondicional] = useState(false);
-  const [condicionalGuardada, setCondicionalGuardada] = useState<{ id: string; numero: string; cliente: string | null; companyId: string } | null>(null);
+  const [condicionalGuardada, setCondicionalGuardada] = useState<{ id: string; numero: string; cliente: string | null; companyId: string; pecas: number; due: string | null } | null>(null);
   useEffect(() => { if (!condicionalNoMenu && showCondicional) setShowCondicional(false); }, [condicionalNoMenu, showCondicional]);
   const [freteAberto, setFreteAberto] = useState(false);
   useEffect(function() { if (cart.length === 0) setFreteAberto(false); }, [cart.length]);
@@ -1467,17 +1468,20 @@ export function usePdvState() {
   // os primeiros que já compraram, até o teto do bloco. Busca digitada não
   // passa por aqui (o ActPerson filtra a lista inteira).
   const { customerOptions, customerRecentCount } = useMemo(() => {
+    // 29/11/2026 (Nina): o mesmo cadastro (mesmo id, ou mesmo nome e telefone) aparece uma vez só, como
+    // na janela da condicional ("Teste QA Aura" duplicado nos recentes). A primeira, a mais recente, fica.
+    const clientes = semRepetidos(customers as any[]) as typeof customers;
     let recentCount = 0;
     while (
-      recentCount < customers.length &&
+      recentCount < clientes.length &&
       recentCount < MAX_RECENT_CUSTOMERS &&
-      jaComprou(customers[recentCount])
+      jaComprou(clientes[recentCount])
     ) recentCount++;
 
     return {
       // 09/11/2026: o bairro (e a rua) entram na linha e o selo diz se o
       // cliente tem endereço para entrega (mockup "Entrega no Caixa", B).
-      customerOptions: customers.map(c => ({
+      customerOptions: clientes.map(c => ({
         id: c.id, name: c.name,
         subtitle: [c.phone || c.email, resumoDoEndereco(c.endereco)].filter(Boolean).join(" · ") || undefined,
         semEndereco: !c.hasAddress,
@@ -1712,7 +1716,10 @@ export function usePdvState() {
       // Guardou: o carrinho esvazia e aparece o aviso (nada foi cobrado). Só aqui.
       onCriada: (c: any) => {
         setShowCondicional(false);
-        setCondicionalGuardada({ id: c?.id, numero: c?.numero_exibicao || "", cliente: c?.customer_name || selectedCustomerName || null, companyId: company?.id || "" });
+        setCondicionalGuardada({
+          id: c?.id, numero: c?.numero_exibicao || "", cliente: c?.customer_name || selectedCustomerName || null, companyId: company?.id || "",
+          pecas: Array.isArray(c?.items) ? c.items.length : 0, due: c?.due_date || null,
+        });
         // Esvazia o carrinho; se houver linha que ficou fora (por peso, avulsa), só as peças saem dele.
         const foram = cart.filter((i: any) => linhaEhPecaDaCondicional(i, ehIdDeCatalogo));
         if (foram.length === cart.length) newSale();

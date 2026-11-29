@@ -153,6 +153,39 @@ describe("abre no primeiro passo que falta", () => {
     expect(aviso).toContain("2 itens vendidos por peso ou avulsos não entram e ficam no carrinho.");
   });
 
+  it("aberta pelo Caixa sem cliente: depois de escolher a cliente vai ao Prazo (as peças já vieram), não às Peças", async () => {
+    const { tree } = await montar({ cliente: null, linhas: LINHAS });
+    expect(tem(tree, "nova-passo-1")).toBe(true);
+    await tocar(tree, "nova-cliente-opcao-c-1");
+    await tocar(tree, "nova-continuar");
+    expect(tem(tree, "nova-passo-3")).toBe(true);
+    expect(tem(tree, "nova-passo-2")).toBe(false);
+  });
+
+  it("aberta pelo Caixa sem cliente e com peça sob encomenda: depois da cliente, Peças", async () => {
+    const { tree } = await montar({ cliente: null, linhas: [...LINHAS, { productId: P_XICARA, name: "Xícara Personalizada", price: 29.9, qty: 1 }] });
+    await tocar(tree, "nova-cliente-opcao-c-1");
+    await tocar(tree, "nova-continuar");
+    expect(tem(tree, "nova-passo-2")).toBe(true);
+  });
+
+  it("'Descartar esta condicional?' vindo do Caixa: o carrinho do Caixa segue como está", async () => {
+    const { tree, onClose } = await montar({ cliente: MARINA, linhas: LINHAS });
+    await tocar(tree, "nova-fechar");
+    expect(flat(um(tree, "nova-descartar-texto"))).toBe("As peças e a cliente continuam no carrinho do Caixa. Nada foi guardado nem cobrado.");
+    await tocar(tree, "nova-descartar-sim");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("'Descartar' vindo de Vendas: o texto de hoje", async () => {
+    const { tree } = await montar(undefined);
+    await tocar(tree, "nova-cliente-opcao-c-1");
+    await tocar(tree, "nova-continuar");
+    expect(tem(tree, "nova-passo-2")).toBe(true);
+    await tocar(tree, "nova-fechar");
+    expect(flat(um(tree, "nova-descartar-texto"))).toBe(T.descartarTexto);
+  });
+
   it("a Nova de Vendas (sem Caixa) segue igual: abre em Cliente, sem o aviso", async () => {
     const { tree } = await montar(undefined);
     expect(tem(tree, "nova-passo-1")).toBe(true);

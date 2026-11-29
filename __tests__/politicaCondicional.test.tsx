@@ -104,7 +104,7 @@ describe("o interruptor", () => {
 });
 
 describe("aviso 'Condicional guardada' no Caixa", () => {
-  const G = { id: "cond-33", numero: "C-0033", cliente: "Marina Duarte", companyId: "loja-1" };
+  const G = { id: "cond-33", numero: "C-0033", cliente: "Marina Duarte", companyId: "loja-1", pecas: 2, due: "2026-12-02" };
   function montarAviso(onFechar = jest.fn()) {
     let tree!: renderer.ReactTestRenderer;
     act(() => { tree = renderer.create(<CondicionalGuardadaAviso guardada={G} onFechar={onFechar} fechaEmMs={0} />); });
@@ -115,6 +115,17 @@ describe("aviso 'Condicional guardada' no Caixa", () => {
     const { tree } = montarAviso();
     expect(flat(um(tree, "condicional-guardada-titulo").children)).toBe("Condicional C-0033 guardada para Marina.");
     expect(flat(tree.toJSON())).toContain("Nada foi cobrado");
+  });
+
+  it("a segunda linha traz a contagem e a data reais: 'As 2 peças estão com ela até qua., 02/12.'", () => {
+    const { tree } = montarAviso();
+    expect(flat(um(tree, "condicional-guardada-sub").children)).toBe("Nada foi cobrado. As 2 peças estão com ela até qua., 02/12.");
+  });
+
+  it("com uma peça só, no singular", () => {
+    let tree!: renderer.ReactTestRenderer;
+    act(() => { tree = renderer.create(<CondicionalGuardadaAviso guardada={{ ...G, pecas: 1 }} onFechar={jest.fn()} fechaEmMs={0} />); });
+    expect(flat(um(tree, "condicional-guardada-sub").children)).toBe("Nada foi cobrado. A peça está com ela até qua., 02/12.");
   });
 
   it("Imprimir comprovante chama a impressão da condicional", () => {
