@@ -33,6 +33,7 @@ import { TEXTOS_DOS_PEDIDOS } from "@/components/screens/vendas/pedidos/regrasDo
 // CONDICIONAL_LIBERADA e do modulo vendas.condicionais. Sem os dois, a tela e
 // a de antes: nenhuma aba, botao, selo ou cadeado.
 import { useAbaCondicionais } from "@/hooks/useAbaCondicionais";
+import { espiarCondicionalParaAbrir, consumirCondicionalParaAbrir } from "@/utils/condicionalParaAbrir";
 import { useCondicionais } from "@/hooks/useCondicionais";
 import { AbaCondicionais, TEXTOS_DAS_CONDICIONAIS } from "@/components/screens/vendas/condicionais/AbaCondicionais";
 
@@ -163,6 +164,8 @@ export default function VendasScreen() {
   // C12: "Voltar à condicional" do Caixa (?tab=condicionais&condicional=<id>&loja=<id>).
   const idDaVolta = typeof params.condicional === "string" && params.condicional && params.condicional !== "undefined" ? params.condicional : null;
   const lojaDaVolta = typeof params.loja === "string" && params.loja && params.loja !== "undefined" ? params.loja : null;
+  // "Ver a condicional" do Caixa também deixa um recado em memória (utils/condicionalParaAbrir): vale quando a URL já veio limpa.
+  const recadoDoCaixa = useRef(espiarCondicionalParaAbrir()).current;
   const [voltaDoCaixa, setVoltaDoCaixa] = useState<{ id: string; loja: string | null } | null>(idDaVolta ? { id: idDaVolta, loja: lojaDaVolta } : null);
   useEffect(() => {
     if (!idDaVolta) return;
@@ -170,10 +173,14 @@ export default function VendasScreen() {
     // Sem isto a tela ficava na lista em vez de abrir a gaveta da condicional recém-guardada (Nina, 29/11).
     setVoltaDoCaixa({ id: idDaVolta, loja: lojaDaVolta });
     setActiveTab("condicionais");
+    // Vendas já montada: o parâmetro basta, e o recado em memória não pode ficar velho para a próxima vez.
+    const pedido = espiarCondicionalParaAbrir();
+    if (pedido && pedido.id === idDaVolta) consumirCondicionalParaAbrir();
     try { router.setParams({ condicional: undefined, loja: undefined } as any); } catch {}
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idDaVolta]);
   const [activeTab, setActiveTab] = useState<AbaDeVendas>(
+    recadoDoCaixa ? "condicionais" :
     paramTab === "ranking" || paramTab === "fechamentos" || paramTab === "pedidos" || paramTab === "condicionais" ? paramTab : "vendas"
   );
   // 17/11/2026 (A5a): a aba Pedidos so existe com a trava e o modulo. O numero

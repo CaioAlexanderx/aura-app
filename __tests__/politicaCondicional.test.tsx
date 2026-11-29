@@ -135,6 +135,18 @@ describe("aviso 'Condicional guardada' no Caixa", () => {
     expect(mockImprimir).toHaveBeenCalledWith("loja-1", "cond-33", "bobina");
   });
 
+  it("o link monta a URL COM o id da condicional guardada e deixa o recado para a aba (nunca 'undefined')", () => {
+    const { __zerarCondicionalParaAbrir, espiarCondicionalParaAbrir } = require("@/utils/condicionalParaAbrir");
+    __zerarCondicionalParaAbrir();
+    const { tree } = montarAviso();
+    act(() => { um(tree, "condicional-guardada-ver").props.onPress(); });
+    const url = String(mockPush.mock.calls[0][0]);
+    expect(url).toContain("condicional=cond-33");
+    expect(url).not.toContain("undefined");
+    expect(espiarCondicionalParaAbrir()).toEqual({ id: "cond-33", loja: "loja-1" });
+    __zerarCondicionalParaAbrir();
+  });
+
   it("Ver a condicional leva ao detalhe em Vendas e fecha o aviso", () => {
     const { tree, onFechar } = montarAviso();
     act(() => { um(tree, "condicional-guardada-ver").props.onPress(); });

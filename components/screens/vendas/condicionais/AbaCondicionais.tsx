@@ -31,6 +31,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { rotaDoCaixaDaCondicional } from "@/utils/condicionalNoCaixa";
+import { consumirCondicionalParaAbrir } from "@/utils/condicionalParaAbrir";
 import { View, Text, TextInput, Pressable, StyleSheet, Platform, useWindowDimensions } from "react-native";
 import { Colors, CondicionalCores as CD } from "@/constants/colors";
 import { condicionalApi } from "@/hooks/useCondicional";
@@ -105,6 +106,13 @@ export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
     abrirPeloId(voltouId, voltouLoja);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voltouId]);
+  // "Ver a condicional" do aviso do Caixa deixou um recado em memória (utils/condicionalParaAbrir): a aba monta,
+  // consome e abre a gaveta, com ou sem o parâmetro da URL (Vendas ainda não montada, URL já limpa).
+  useEffect(() => {
+    const p = consumirCondicionalParaAbrir();
+    if (p) abrirPeloId(p.id, p.loja);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // "Nova condicional" (C6/C7): ao guardar, a lista, o totalizador e o número da aba recarregam.
   const qc = useQueryClient();
   const companyDoAuth = (useAuthStore() as any).company?.id as string | undefined;

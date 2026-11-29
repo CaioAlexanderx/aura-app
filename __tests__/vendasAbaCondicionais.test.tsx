@@ -44,8 +44,19 @@ jest.mock("@/components/screens/vendas/FechamentosTab", () => ({ FechamentosTab:
 jest.mock("@/components/screens/vendas/SalesRanking", () => ({ SalesRanking: "SalesRanking" }));
 jest.mock("@/components/screens/vendas/VendasFiltros", () => ({ VendasFiltros: "VendasFiltros" }));
 jest.mock("@/components/screens/vendas/pedidos/AbaPedidos", () => ({ AbaPedidos: "AbaPedidos" }));
+// A gaveta de verdade usa Modal (portal); aqui ela vira um marcador que diz qual condicional abriu.
+jest.mock("@/components/screens/vendas/condicionais/detalhe/GavetaDaCondicional", () => ({
+  GavetaDaCondicional: ({ linha }: any) => require("react").createElement("GavetaMarcador", { testID: "gaveta-condicional", condicionalId: linha && linha.id, lojaId: linha && linha.company_id }),
+}));
 jest.mock("@/components/ScreenHero", () => ({ ScreenHero: "ScreenHero", ScreenTabs: "ScreenTabs" }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams, router: { push: jest.fn() } }));
+// setParams de verdade: tira o que foi para `undefined` (o expo-router limpa ?condicional= e ?loja= da URL).
+jest.mock("expo-router", () => ({
+  useLocalSearchParams: () => mockParams,
+  router: {
+    push: jest.fn(),
+    setParams: (p: any) => { const n: any = { ...mockParams }; Object.keys(p || {}).forEach((k) => { if (p[k] === undefined) delete n[k]; else n[k] = p[k]; }); mockParams = n; },
+  },
+}));
 jest.mock("@/stores/auth", () => ({
   useAuthStore: (sel?: any) => {
     const st = {
@@ -65,6 +76,7 @@ jest.mock("@/hooks/useSales", () => ({
 }));
 
 import VendasScreen from "@/app/(tabs)/vendas";
+import { pedirParaAbrirCondicional, __zerarCondicionalParaAbrir } from "@/utils/condicionalParaAbrir";
 import { AbaCondicionais } from "@/components/screens/vendas/condicionais/AbaCondicionais";
 import { MODULE_PLAN_MAP, PERM_TO_MODULES } from "@/hooks/useVisibleModules";
 import { CONDICIONAL_LIBERADA, MODULO_CONDICIONAIS } from "@/utils/condicionalLiberada";
@@ -78,6 +90,7 @@ async function montar() {
   await act(async () => {
     tree = renderer.create(<QueryClientProvider client={qc}><VendasScreen /></QueryClientProvider>);
   });
+  tree.rerender = async () => { await act(async () => { tree.update(<QueryClientProvider client={qc}><VendasScreen /></QueryClientProvider>); }); };
   // Mais uma rodada: a aba espera também o pdv-settings (interruptor da loja) antes de aparecer.
   for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   return tree;
@@ -96,6 +109,7 @@ beforeEach(() => {
   mockUser = { id: "u1", is_staff: false };
   mockCompany = { id: "comp-1", plan: "essencial", module_overrides: {} };
   mockParams = {};
+  __zerarCondicionalParaAbrir();
   mockRefreshMe.mockClear();
   mockRequest.mockReset();
   mockRequest.mockImplementation((path: string) => {
@@ -168,6 +182,50 @@ describe("Vendas › aba Condicionais", () => {
     for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(tree.root.findByType("ScreenTabs").props.active).toBe("condicionais");
     expect(tree.root.findByType(AbaCondicionais).props.abrirId).toEqual({ id: "cond-33", loja: "comp-1" });
+  });
+
+  it("5d. Vendas MONTANDO já com o parâmetro (Caixa recarregado, Vendas ainda não montada): abre a gaveta da condicional guardada", async () => {
+    mockCondicionalLiberada = true;
+    mockParams = { tab: "condicionais", condicional: "cond-33", loja: "comp-1" };
+    // Uma loja de verdade: com condicionais em aberto (a lista não é o estado vazio).
+    mockRequest.mockImplementation((path: string) => {
+      if (path === "/auth/my-permissions") return Promise.resolve({ is_owner: true });
+      if (path.indexOf("/pdv-settings") >= 0) return Promise.resolve({ settings: { condicional_enabled: true } });
+      return Promise.resolve({
+        condicionais: [{ id: "cond-33", company_id: "comp-1", numero: 33, numero_exibicao: "C-0033", status: "aberta", situacao: "com_cliente", customer_name: "Marina", pecas: 2, valor_total: 100 }],
+        counts: { em_aberto: 1, todas: 1 }, pagination: {},
+      });
+    });
+    const tree = await montar();
+    // O expo-router tira ?condicional= e ?loja= da URL depois de ler: a gaveta não pode fechar por isso.
+    await tree.rerender();
+    for (let i = 0; i < 3; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(mockParams.condicional).toBeUndefined();
+    expect(tree.root.findByType("ScreenTabs").props.active).toBe("condicionais");
+    const gaveta = tree.root.findAllByProps({ testID: "gaveta-condicional" });
+    expect(gaveta.length).toBeGreaterThan(0);
+    expect(gaveta[0].props.condicionalId).toBe("cond-33");
+    expect(gaveta[0].props.lojaId).toBe("comp-1");
+  });
+
+  it("5e. Vendas montando com a URL JÁ limpa (sem parâmetro), mas com o recado do aviso: abre a gaveta da condicional guardada", async () => {
+    mockCondicionalLiberada = true;
+    mockParams = {};
+    pedirParaAbrirCondicional("cond-33", "comp-1");
+    mockRequest.mockImplementation((path: string) => {
+      if (path === "/auth/my-permissions") return Promise.resolve({ is_owner: true });
+      if (path.indexOf("/pdv-settings") >= 0) return Promise.resolve({ settings: { condicional_enabled: true } });
+      return Promise.resolve({
+        condicionais: [{ id: "cond-33", company_id: "comp-1", numero: 33, numero_exibicao: "C-0033", status: "aberta", situacao: "com_cliente", customer_name: "Marina", pecas: 2, valor_total: 100 }],
+        counts: { em_aberto: 1, todas: 1 }, pagination: {},
+      });
+    });
+    const tree = await montar();
+    expect(tree.root.findByType("ScreenTabs").props.active).toBe("condicionais");
+    const gaveta = tree.root.findAllByProps({ testID: "gaveta-condicional" });
+    expect(gaveta.length).toBeGreaterThan(0);
+    expect(gaveta[0].props.condicionalId).toBe("cond-33");
+    expect(gaveta[0].props.lojaId).toBe("comp-1");
   });
 
   it("5b. interruptor da loja desligado e nenhuma condicional aberta: a aba some", async () => {
