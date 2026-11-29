@@ -84,10 +84,11 @@ const porId = (r: renderer.ReactTestRenderer, id: string) => r.root.findAllByPro
 const textoDe = (n: any): string => (n == null ? "" : typeof n === "string" ? n : Array.isArray(n) ? n.map(textoDe).join("") : n.children ? textoDe(n.children) : "");
 const tudo = (r: renderer.ReactTestRenderer) => textoDe(r.toJSON());
 const rotulo = (n: any): string | undefined => n.props.accessibilityLabel ?? n.props.acessLabel;
+const abrirDoc = async (r: renderer.ReactTestRenderer, aba: string) => { await tocar(r, "hub-envio-documentos"); if (aba !== "comprovante") await tocar(r, `hub-doc-aba-${aba}`); };
 const tocar = async (r: renderer.ReactTestRenderer, id: string) => { await act(async () => { porId(r, id)[0].props.onPress(); }); await flush(); };
 const ordem = (r: renderer.ReactTestRenderer) => {
   const vistos: string[] = [];
-  r.root.findAll((n: any) => typeof n.props?.testID === "string" && /^hub-envio-(audio|produto|orcamento|pix|link_loja|comprovante|carne|vale_troca|foto|etiqueta)$/.test(n.props.testID)).forEach((n: any) => {
+  r.root.findAll((n: any) => typeof n.props?.testID === "string" && /^hub-envio-(audio|produto|orcamento|pix|link_loja|documentos|comprovante|carne|vale_troca|foto|etiqueta)$/.test(n.props.testID)).forEach((n: any) => {
     const k = n.props.testID.replace("hub-envio-", "");
     if (!vistos.includes(k)) vistos.push(k);
   });
@@ -95,9 +96,9 @@ const ordem = (r: renderer.ReactTestRenderer) => {
 };
 
 describe("as pílulas", () => {
-  it("aparecem depois de Link da loja e antes de Foto e Etiqueta", async () => {
+  it("uma pílula só, Documentos, depois de Link da loja e antes de Foto e Etiqueta", async () => {
     const r = await abrirThread();
-    expect(ordem(r)).toEqual(["produto", "orcamento", "pix", "link_loja", "comprovante", "carne", "vale_troca", "foto", "etiqueta"]);
+    expect(ordem(r)).toEqual(["produto", "orcamento", "pix", "link_loja", "documentos", "foto", "etiqueta"]);
     expect(mockHub.documentos).toHaveBeenCalledWith(COMPANY, "conv-1");
   });
 
@@ -111,7 +112,7 @@ describe("as pílulas", () => {
   it("resposta fora do contrato também esconde", async () => {
     mockHub.documentos.mockResolvedValue({ ok: true });
     const r = await abrirThread();
-    expect(ordem(r)).not.toContain("comprovante");
+    expect(ordem(r)).not.toContain("documentos");
   });
 
   it("tela antiga (a tela nova não montada): nem pergunta ao servidor", async () => {
@@ -133,20 +134,20 @@ describe("as pílulas", () => {
 describe("Comprovante", () => {
   it("lista as compras com data, resumo e total; um toque manda o sale_id e fecha o painel", async () => {
     const r = await abrirThread();
-    await tocar(r, "hub-envio-comprovante");
-    const painel = textoDe(porId(r, "hub-envio-painel-comprovante")[0]);
+    await abrirDoc(r, "comprovante");
+    const painel = textoDe(porId(r, "hub-envio-painel-documentos")[0]);
     expect(painel).toContain("29/11 · Saia midi plissada + ajuste");
     expect(painel).toContain("189,90");
     expect(painel).toContain("12/10 · Blusa de linho");
     await tocar(r, "hub-doc-venda-s1");
     expect(mockHub.send).toHaveBeenCalledWith(COMPANY, "conv-1", { type: "comprovante", sale_id: "s1" });
-    expect(porId(r, "hub-envio-painel-comprovante")).toHaveLength(0);
+    expect(porId(r, "hub-envio-painel-documentos")).toHaveLength(0);
   });
 
   it("depois de mandar, a conversa é relida (a bolha aparece)", async () => {
     const r = await abrirThread();
     const antes = mockHub.messages.mock.calls.length;
-    await tocar(r, "hub-envio-comprovante");
+    await abrirDoc(r, "comprovante");
     await tocar(r, "hub-doc-venda-s1");
     expect(mockHub.messages.mock.calls.length).toBeGreaterThan(antes);
   });
@@ -154,7 +155,7 @@ describe("Comprovante", () => {
   it("o servidor recusa: a frase dele aparece", async () => {
     mockHub.send.mockRejectedValue({ status: 409, message: "Esta venda foi cancelada." });
     const r = await abrirThread();
-    await tocar(r, "hub-envio-comprovante");
+    await abrirDoc(r, "comprovante");
     await tocar(r, "hub-doc-venda-s1");
     expect(tudo(r)).toContain("Esta venda foi cancelada.");
   });
@@ -162,7 +163,7 @@ describe("Comprovante", () => {
   it("sem compras nos 180 dias: diz isso", async () => {
     mockHub.documentos.mockResolvedValue({ ...DOCS_OK, vendas: [] });
     const r = await abrirThread();
-    await tocar(r, "hub-envio-comprovante");
+    await abrirDoc(r, "comprovante");
     expect(textoDe(porId(r, "hub-doc-sem-compras")[0])).toBe("Nenhuma compra nos últimos 180 dias.");
   });
 });
@@ -170,8 +171,8 @@ describe("Comprovante", () => {
 describe("Carnê", () => {
   it("um toque manda o carnê (sem sale_id); o painel diz quantas parcelas e o total", async () => {
     const r = await abrirThread();
-    await tocar(r, "hub-envio-carne");
-    const painel = textoDe(porId(r, "hub-envio-painel-carne")[0]);
+    await abrirDoc(r, "carne");
+    const painel = textoDe(porId(r, "hub-envio-painel-documentos")[0]);
     expect(painel).toContain("3 parcelas em aberto");
     expect(painel).toContain("450,00");
     await tocar(r, "hub-doc-carne-mandar");
@@ -181,8 +182,9 @@ describe("Carnê", () => {
   it("sem parcela: pílula desligada, com 'Nenhuma parcela em aberto', e nada é mandado", async () => {
     mockHub.documentos.mockResolvedValue({ ...DOCS_OK, carne: { disponivel: false, abertas: 0, total: 0 } });
     const r = await abrirThread();
-    expect(rotulo(porId(r, "hub-envio-carne")[0])).toBe("Carnê, indisponível: Nenhuma parcela em aberto");
-    await tocar(r, "hub-envio-carne");
+    await tocar(r, "hub-envio-documentos");
+    expect(rotulo(porId(r, "hub-doc-aba-carne")[0])).toBe("Carnê, indisponível: Nenhuma parcela em aberto");
+    await tocar(r, "hub-doc-aba-carne");
     expect(textoDe(porId(r, "hub-doc-carne-indisponivel")[0])).toBe("Nenhuma parcela em aberto");
     expect(porId(r, "hub-doc-carne-mandar")).toHaveLength(0);
     expect(mockHub.send).not.toHaveBeenCalled();
@@ -192,8 +194,8 @@ describe("Carnê", () => {
 describe("Vale-troca", () => {
   it("manda o vale da compra que pode; a vencida diz 'O prazo de troca acabou em 31/01' e não manda", async () => {
     const r = await abrirThread();
-    await tocar(r, "hub-envio-vale_troca");
-    const painel = textoDe(porId(r, "hub-envio-painel-vale_troca")[0]);
+    await abrirDoc(r, "vale_troca");
+    const painel = textoDe(porId(r, "hub-envio-painel-documentos")[0]);
     expect(painel).toContain("Troca até 31/01");
     expect(painel).toContain("O prazo de troca acabou em 31/01");
     expect(porId(r, "hub-doc-venda-s2")[0].props.onPress).toBeUndefined();
@@ -205,9 +207,10 @@ describe("Vale-troca", () => {
   it("vale desligado na loja: o porquê aparece", async () => {
     mockHub.documentos.mockResolvedValue({ ...DOCS_OK, vendas: [{ id: "s1", quando: "2026-11-29T15:10:00-03:00", total: 50, resumo: "Cinto", vale: { disponivel: false, motivo: "desligado" } }] });
     const r = await abrirThread();
-    expect(rotulo(porId(r, "hub-envio-vale_troca")[0])).toContain("indisponível");
-    await tocar(r, "hub-envio-vale_troca");
-    expect(textoDe(porId(r, "hub-envio-painel-vale_troca")[0])).toContain("O vale-troca está desligado nesta loja");
+    await tocar(r, "hub-envio-documentos");
+    expect(rotulo(porId(r, "hub-doc-aba-vale_troca")[0])).toContain("indisponível");
+    await tocar(r, "hub-doc-aba-vale_troca");
+    expect(textoDe(porId(r, "hub-envio-painel-documentos")[0])).toContain("O vale-troca está desligado nesta loja");
   });
 });
 
@@ -217,8 +220,9 @@ describe("sem cadastro", () => {
     mockHub.buscarClientes.mockResolvedValue({ clientes: [{ id: "cl-9", name: "Ana Paula Ribeiro", phone: "11984221093", email: null }] });
     mockHub.ligarCliente.mockResolvedValue({ ok: true, customer_id: "cl-9" });
     const r = await abrirThread();
-    for (const id of ["hub-envio-comprovante", "hub-envio-carne", "hub-envio-vale_troca"]) {
-      await tocar(r, id);
+    await tocar(r, "hub-envio-documentos");
+    for (const aba of ["comprovante", "carne", "vale_troca"]) {
+      await tocar(r, `hub-doc-aba-${aba}`);
       expect(textoDe(porId(r, "hub-doc-sem-cadastro")[0])).toContain("Ligue a conversa a uma cliente para mandar comprovante, carnê ou vale-troca.");
     }
     await tocar(r, "hub-doc-ligar");

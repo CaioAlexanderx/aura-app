@@ -80,17 +80,19 @@ function AurinhaResponde({ ligada, podeConfigurar, ocupado, onLigar, onDesligar 
   );
 }
 
-function ConversationRow({ conv, selected, tabbable, onPress, onAbrirTeclado, aurinhaLigada, comAtendentes }: {
+function ConversationRow({ conv, selected, tabbable, onPress, onAbrirTeclado, aurinhaLigada, comAtendentes, donoOculto }: {
   conv: HubConversation; selected: boolean; tabbable: boolean; onPress: () => void; onAbrirTeclado: () => void; aurinhaLigada: boolean;
   /** Mais de uma pessoa atendendo (E6): a linha diz de quem é a conversa. */
   comAtendentes?: boolean;
+  /** O servidor informou menos de duas pessoas: nenhuma marca de dono, mesmo que a conversa tenha um dono antigo. */
+  donoOculto?: boolean;
 }) {
   const ch = CHANNEL_META[conv.channel];
   const meuId = (useAuthStore() as any)?.user?.id as string | undefined;
   // Com atendentes a linha do dono ("com você", "com Júlia", "sem ninguém · 12 min") toma o lugar do "Com <nome>" de antes.
   const comDono = !!comAtendentes && conv.channel === "whatsapp";
   const dono = comDono ? linhaDoDono(conv, meuId, aurinhaLigada) : null;
-  const comando = comDono ? (conv.status === "ia" ? quemAtende(conv, meuId, aurinhaLigada, true) : null) : quemAtende(conv, meuId, aurinhaLigada, true);
+  const comando = comDono || donoOculto ? (conv.status === "ia" ? quemAtende(conv, meuId, aurinhaLigada, true) : null) : quemAtende(conv, meuId, aurinhaLigada, true);
   const cat = conv.category ? CATEGORY_META[conv.category] : null;
   const name = nomeDoContato(conv);
   const fechada = conv.channel === "whatsapp" && !conversaAbertaAte(conv.last_inbound_at);
@@ -163,6 +165,8 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
   const [atendentesN, setAtendentesN] = useState<number | undefined>(undefined);
   const [donosVistos, setDonosVistos] = useState<HubDonos | undefined>(undefined);
   const comAtendentes = telaNova && temAtendentes(atendentesN);
+  // Informado e menor que 2: sem "Com você" nos filtros e sem marca de dono. Campo ausente (backend antigo) = como hoje.
+  const donoOculto = telaNova && typeof atendentesN === "number" && !temAtendentes(atendentesN);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [conviteAberto, setConviteAberto] = useState(false);
   const [etiquetaFiltro, setEtiquetaFiltro] = useState<string | null>(null);
@@ -201,7 +205,8 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
   // Perdeu os atendentes (alguém saiu da loja, servidor antigo): o filtro de dono não existe mais.
   useEffect(() => {
     if (!comAtendentes && (statusFilter === "minhas" || statusFilter === "sem_ninguem")) setStatusFilter("todas");
-  }, [comAtendentes, statusFilter]);
+    if (donoOculto && statusFilter === "humano") setStatusFilter("todas");
+  }, [comAtendentes, donoOculto, statusFilter]);
 
   const { data: etiquetas } = useQuery({
     queryKey: ["hub-etiquetas", companyId],
@@ -278,7 +283,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
     { key: "todas", label: "Todas" },
     { key: "precisa_humano", label: needsHuman > 0 ? `Precisa de você · ${needsHuman}` : "Precisa de você" },
     ...(enabled ? [{ key: "ia" as StatusFilter, label: "Com a Aurinha" }] : []),
-    { key: "humano", label: "Com você" },
+    ...(donoOculto ? [] : [{ key: "humano" as StatusFilter, label: "Com você" }]),
     { key: "resolvida", label: "Resolvidas" },
   ];
 
@@ -350,7 +355,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
           {conversations.map((c, i) => (
             <ConversationRow key={c.id} conv={c} selected={c.id === selectedId}
               tabbable={c.id === selectedId || (!conversations.some((x) => x.id === selectedId) && i === 0)}
-              onPress={() => setSelectedId(c.id)} onAbrirTeclado={() => abrirPorTeclado(c.id)} aurinhaLigada={enabled} comAtendentes={comAtendentes} />
+              onPress={() => setSelectedId(c.id)} onAbrirTeclado={() => abrirPorTeclado(c.id)} aurinhaLigada={enabled} comAtendentes={comAtendentes} donoOculto={donoOculto} />
           ))}
         </View>
       </ScrollView>
@@ -365,7 +370,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
         {list}
         <View style={{ flexGrow: 999, flexShrink: 1, flexBasis: 560, minWidth: 0, minHeight: 560 }}>
           {selectedId
-            ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} precisaReconectar={precisaReconectar} comAtendentes={comAtendentes} />
+            ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} precisaReconectar={precisaReconectar} comAtendentes={comAtendentes} donoOculto={donoOculto} />
             : (
               <View style={[superficie.vidro(30), { flex: 1, minHeight: 560, justifyContent: "center" }]}>
                 {telaNova && todas.length === 0
@@ -385,6 +390,6 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
 
   // Mobile: lista OU thread
   return selectedId
-    ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} onBack={() => setSelectedId(null)} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} precisaReconectar={precisaReconectar} comAtendentes={comAtendentes} />
+    ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} onBack={() => setSelectedId(null)} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} precisaReconectar={precisaReconectar} comAtendentes={comAtendentes} donoOculto={donoOculto} />
     : list;
 }

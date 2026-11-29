@@ -33,7 +33,7 @@ function Bolha({ lado, aura, largura, hora, children, testID }: {
   );
 }
 
-export function ExemploDaConversa({ largo }: { largo: boolean }) {
+export function ExemploDaConversa({ largo, loja }: { largo: boolean; loja?: string }) {
   const corpo = t(15, V.ink, "400", { lineHeight: 22 });
   return (
     <Superficie variante="glass" raio={30} padding={0} gap={0} testID="respostas-exemplo" style={largo ? { flex: 1, minWidth: 0 } : { width: "100%" }}>
@@ -50,7 +50,7 @@ export function ExemploDaConversa({ largo }: { largo: boolean }) {
         <View style={{ flex: largo ? 1 : undefined, gap: 10, paddingVertical: 18, paddingHorizontal: largo ? 22 : 14 }}>
           <Bolha lado="in" hora="14:02"><Text style={corpo}>boa tarde, quanto falta do meu crediário?</Text></Bolha>
           <Bolha lado="out" aura hora="14:02" testID="respostas-exemplo-parcelas">
-            <Text style={corpo}>{"Oi, João. No seu crediário da Lume Moda estão em aberto:\n· Parcela 3 de 5, R$ 89,90, venceu em 29/11\n· Parcela 4 de 5, R$ 89,90, vence em 29/12\nQuer o Pix da parcela 3?"}</Text>
+            <Text style={corpo}>{`Oi, João. No seu crediário da ${(loja || "").trim() || "sua loja"} estão em aberto:\n· Parcela 3 de 5, R$ 89,90, venceu em 29/11\n· Parcela 4 de 5, R$ 89,90, vence em 29/12\nQuer o Pix da parcela 3?`}</Text>
           </Bolha>
           <Bolha lado="in" hora="14:03"><Text style={corpo}>quero</Text></Bolha>
           <Bolha lado="out" aura largura={largo ? 330 : undefined} hora="14:03" testID="respostas-exemplo-pix">

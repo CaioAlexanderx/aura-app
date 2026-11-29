@@ -16,6 +16,7 @@ import { formatarTelefone } from "@/utils/telefone";
 import { hubApi, type HubCategory } from "@/services/hubApi";
 import { CHANNEL_META, STATUS_META, CATEGORY_META, CATEGORIES, windowHoursLeft, conversaAbertaAte, shortTime, nomeDoContato, rotuloDoAutor, quemAtende } from "./types";
 import { EnvioRapido } from "./EnvioRapido";
+import { useColaNoFim } from "./colaNoFim";
 import { BolhaDeDocumento, tipoDeDocumento } from "./documentos/BolhaDeDocumento";
 import { donoDaConversa, cabecalhoDoDono, textoDaFaixa, autorDaMensagem, primeiroNome } from "./atendentes";
 import { useMidiaConversa } from "./MidiaConversa";
@@ -37,7 +38,9 @@ import { ConversaFechadaNova } from "./fila/ConversaFechadaNova";
 import { ContadorCompacto } from "./ContadorRespostas";
 import { useTelaNovaDoHub, useWaRespostasDaLoja, useWaRespostasStore } from "@/stores/waRespostas";
 
-export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, podeConfigurar = false, precisaReconectar = false, comAtendentes = false }: {
+export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, podeConfigurar = false, precisaReconectar = false, comAtendentes = false, donoOculto = false }: {
+  /** O servidor informou menos de duas pessoas: sem "Com <nome>" no cabeçalho. */
+  donoOculto?: boolean;
   /** Mais de uma pessoa atendendo (E6, só na tela nova): dono no cabeçalho, faixa, "Passar para mim" e o nome em cada mensagem. */
   comAtendentes?: boolean;
   /** A conexão do número caiu: o campo de escrever fica desabilitado, com o aviso. */
@@ -168,6 +171,8 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   // URL da mídia estável por mensagem: o servidor reassina de tempos em tempos e a
   // thread relê a cada 10 s; trocar o src no meio faria o áudio parar e a foto piscar.
   // Mantém a primeira URL vista por até 25 min (a assinatura vale pelo menos 30).
+  // A conversa fica na última mensagem (colaNoFim.ts).
+  const { ref: rolagem, aoRolar, descer } = useColaNoFim();
   const urlsDeMidia = useRef(new Map<string, { url: string; em: number }>());
   const urlEstavel = (id: string, url: string) => {
     const guardada = urlsDeMidia.current.get(id);
@@ -189,7 +194,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   const ch = CHANNEL_META[conv.channel];
   // Com atendentes quem está com a conversa vai no cabeçalho ("Com Júlia desde 09:58"); o "Com <nome>" de antes sai.
   const dono = comAtendentes && conv.channel === "whatsapp" ? donoDaConversa(conv, meuId) : null;
-  const comando = dono && conv.status !== "ia" ? null : quemAtende(conv, meuId, aurinhaLigada);
+  const comando = (dono || donoOculto) && conv.status !== "ia" ? null : quemAtende(conv, meuId, aurinhaLigada);
   const subDono = dono ? cabecalhoDoDono(dono, conv.assigned_em) : null;
   const deOutra = dono?.tipo === "outro" && conv.status !== "resolvida";
   const hoursLeft = windowHoursLeft(conv.last_inbound_at);
@@ -311,7 +316,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   ) : null;
   // ── Mensagens ──
   const mensagens = (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: compacto ? 9 : 10, paddingVertical: compacto ? 16 : 20, paddingHorizontal: compacto ? 14 : 22, minHeight: compacto ? 0 : 360 }}>
+    <ScrollView ref={rolagem} testID="hub-mensagens" onScroll={aoRolar} scrollEventThrottle={64} onContentSizeChange={descer} onLayout={descer} style={{ flex: 1 }} contentContainerStyle={{ gap: compacto ? 9 : 10, paddingVertical: compacto ? 16 : 20, paddingHorizontal: compacto ? 14 : 22, minHeight: compacto ? 0 : 360 }}>
       {whatsapp && <FaixaEhEla companyId={companyId} convId={convId} onChanged={invalidate} onError={(m) => setFeedback(m)} />}
       <View style={{ gap: compacto ? 9 : 10, opacity: fechada ? 0.55 : 1 }}>
         {data.messages.map((m) => {

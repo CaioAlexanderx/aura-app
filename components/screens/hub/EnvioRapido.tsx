@@ -23,10 +23,11 @@ import { hubApi, type HubEnvioTipo } from "@/services/hubApi";
 import { WebPortal } from "@/components/WebPortal";
 import { tourTarget } from "@/utils/tourTarget";
 import { useWaGuias } from "@/stores/waGuias";
+import { ESCURO } from "@/components/whatsapp/waVisual";
 import { K, Tx, Meta, fundoGaveta, Ico, Pilula, superficie, web, anima, EM_TESTE, ICONES, SANS } from "./conversasUi";
 import { useOrcamentoNovo } from "./useOrcamentoNovo";
 import { ProdutoGradePainel } from "./ProdutoGradePainel";
-import { aoTeclarNoPainel, focarPrimeiro } from "./teclado";
+import { aoTeclarNoPainel, focarPrimeiro, tratarSetas } from "./teclado";
 import { useTelaNovaDoHub } from "@/stores/waRespostas";
 import { useDocumentos, carneDisponivel, valeDisponivel, TEXTO_SEM_PARCELA } from "./documentos/useDocumentos";
 import { ConteudoDoDocumento } from "./documentos/ConteudoDoDocumento";
@@ -47,7 +48,7 @@ export function parseValorBR(bruto: string): number {
   return Number(t.replace(/\./g, ""));
 }
 
-type Painel = null | "produto" | "orcamento" | "pix" | TipoDeDocumento;
+type Painel = null | "produto" | "orcamento" | "pix" | "documentos" | TipoDeDocumento;
 
 const ATALHOS: { key: HubEnvioTipo; label: string; icone: keyof typeof ICONES }[] = [
   { key: "produto", label: "Produto", icone: "produto" },
@@ -88,7 +89,9 @@ export function AtalhoAcao({ icone, label, onPress, testID, on, destaque, disabl
 }
 
 /** Folha de vidro sólido do mockup: flutua acima da barra no desktop; no celular fica no fluxo. */
-export function Folha({ label, testID, flutua, children, gap = 6, padding = 14, onFechar, gatilho, largura = 420, raio = 24 }: {
+export function Folha({ label, testID, flutua, children, gap = 6, padding = 14, onFechar, gatilho, largura = 420, raio = 24, opaca = false }: {
+  /** Fundo sem transparência (o texto da conversa não aparece por trás). */
+  opaca?: boolean;
   label: string; testID?: string; flutua: boolean; children: ReactNode; gap?: number; padding?: number;
   /** Esc fecha o painel. */
   onFechar?: () => void;
@@ -115,7 +118,7 @@ export function Folha({ label, testID, flutua, children, gap = 6, padding = 14, 
   });
   return (
     <View ref={ref} testID={testID} accessibilityLabel={label} {...({ role: "dialog", onKeyDown: (e: any) => aoTeclarNoPainel(e, onFechar, gatilho) } as any)} {...({ dataSet: { ...an.dataSet, waFoco: "1" } } as any)}
-      style={[superficie.solida(raio), { padding, gap },
+      style={[superficie.solida(raio), opaca ? { backgroundColor: ESCURO ? "#161324" : "#faf9ff" } : null, { padding, gap },
         flutua ? { position: "absolute", left: 18, bottom: "100%" as any, marginBottom: 10, width: "100%", maxWidth: largura, zIndex: 3, transformOrigin: "bottom left" } : null, an.style]}>
       {children}
     </View>
@@ -142,6 +145,8 @@ export function EnvioRapido({ companyId, convId, onSent, onError, midia, compact
   // Celular: como no artboard, a gaveta "Mandar na conversa" já nasce aberta; toque no fundo ou na alça fecha.
   const [folhaAberta, setFolhaAberta] = useState(compacto);
   const [outroValor, setOutroValor] = useState(false);
+  /** Computador: a pílula "Documentos" abre um painel só, com a aba escolhida aqui. */
+  const [abaDoc, setAbaDoc] = useState<TipoDeDocumento>("comprovante");
   const orcamentoNovo = useOrcamentoNovo();
   const [busca, setBusca] = useState("");
   /** Produto escolhido na busca: abre o painel de fotos e tamanhos. */
@@ -192,6 +197,12 @@ export function EnvioRapido({ companyId, convId, onSent, onError, midia, compact
     setEscolhido(null);
     if (key === "link_loja") { mSend.mutate({ type: "link_loja" }); return; }
     setPainel((p) => (p === key ? null : (key as Painel)));
+  };
+
+  const abrirDocumentos = () => {
+    if (mSend.isPending) return;
+    setEscolhido(null);
+    setPainel((p) => (p === "documentos" ? null : "documentos"));
   };
 
   const valorNum = parseValorBR(valor);
@@ -314,8 +325,28 @@ export function EnvioRapido({ companyId, convId, onSent, onError, midia, compact
         );
       })()}
 
-      {docs && ATALHOS_DOCUMENTOS.map((a) => painel === a.key && (
-        <Folha key={a.key} label={a.titulo} testID={`hub-envio-painel-${a.key}`} flutua={!compacto} gap={8} padding={16}
+      {docs && !compacto && painel === "documentos" && (
+        <Folha label="Documentos" testID="hub-envio-painel-documentos" flutua gap={10} padding={16} opaca
+          onFechar={() => setPainel(null)} gatilho="hub-envio-documentos">
+          <View accessibilityRole="radiogroup" {...({ role: "radiogroup", "aria-label": "Documento", onKeyDown: (e: any) => tratarSetas(e, { selector: '[role="radio"]', seleciona: true, circular: true, horizontal: true }) } as any)}
+            style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {ATALHOS_DOCUMENTOS.map((a) => {
+              const sem = semEfeito(a.key);
+              return (
+                <Pilula key={a.key} testID={`hub-doc-aba-${a.key}`} pequena role="radio" semTab={abaDoc !== a.key} on={abaDoc === a.key} style={sem ? { opacity: 0.55 } : undefined}
+                  acessLabel={sem ? `${a.label}, indisponível: ${motivoSemEfeito(a.key)}` : a.label} onPress={() => setAbaDoc(a.key)}>
+                  {a.label}
+                </Pilula>
+              );
+            })}
+          </View>
+          <ConteudoDoDocumento tipo={abaDoc} docs={docs} nome={primeiro} companyId={companyId} convId={convId} pendente={mSend.isPending}
+            onEnviar={(b) => mSend.mutate(b)} />
+        </Folha>
+      )}
+
+      {docs && compacto && ATALHOS_DOCUMENTOS.map((a) => painel === a.key && (
+        <Folha key={a.key} opaca label={a.titulo} testID={`hub-envio-painel-${a.key}`} flutua={!compacto} gap={8} padding={16}
           onFechar={() => setPainel(null)} gatilho={compacto ? "hub-envio-barra" : `hub-envio-${a.key}`}>
           <ConteudoDoDocumento tipo={a.key} docs={docs} nome={primeiro} companyId={companyId} convId={convId} pendente={mSend.isPending}
             onEnviar={(b) => mSend.mutate(b)} />
@@ -403,16 +434,12 @@ export function EnvioRapido({ companyId, convId, onSent, onError, midia, compact
     <View testID="hub-envio-rapido" style={{ gap: 12, position: "relative" }}>
       {paineis}
       <View accessibilityRole="toolbar" accessibilityLabel="Mandar na conversa" {...tourTarget("wa.acoes")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {[...ATALHOS, ...(docs ? ATALHOS_DOCUMENTOS : [])].map((a) => {
-          const sem = (a.key === "comprovante" || a.key === "carne" || a.key === "vale_troca") && semEfeito(a.key);
-          return (
-            <Pilula key={a.key} testID={`hub-envio-${a.key}`} on={painel === a.key} disabled={mSend.isPending} style={sem ? { opacity: 0.55 } : undefined}
-              acessLabel={sem ? `${a.label}, indisponível: ${motivoSemEfeito(a.key as TipoDeDocumento)}` : undefined} onPress={() => escolher(a.key as HubEnvioTipo)}>
-              <Ico nome={a.icone} cor={painel === a.key ? K.pillOnInk : K.ink} />
-              <Tx style={{ fontSize: 14, fontWeight: "600", lineHeight: 18, color: painel === a.key ? K.pillOnInk : K.ink }}>{a.label}</Tx>
-            </Pilula>
-          );
-        })}
+        {[...ATALHOS, ...(docs ? [{ key: "documentos", label: "Documentos", icone: "comprovante" as keyof typeof ICONES }] : [])].map((a) => (
+          <Pilula key={a.key} testID={`hub-envio-${a.key}`} on={painel === a.key} disabled={mSend.isPending} onPress={() => (a.key === "documentos" ? abrirDocumentos() : escolher(a.key as HubEnvioTipo))}>
+            <Ico nome={a.icone} cor={painel === a.key ? K.pillOnInk : K.ink} />
+            <Tx style={{ fontSize: 14, fontWeight: "600", lineHeight: 18, color: painel === a.key ? K.pillOnInk : K.ink }}>{a.label}</Tx>
+          </Pilula>
+        ))}
         {midia.foto("pilula")}
         <Pilula testID="hub-envio-etiqueta" on={etiquetaOn} onPress={onEtiqueta}>
           <Ico nome="etiqueta" cor={etiquetaOn ? K.pillOnInk : K.ink} />

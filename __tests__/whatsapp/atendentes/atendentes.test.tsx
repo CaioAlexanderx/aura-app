@@ -169,22 +169,33 @@ describe("a lista com atendentes", () => {
   });
 });
 
-describe("loja com uma pessoa (ou servidor sem o campo): como hoje", () => {
-  it.each([[{ atendentes: 1 }], [{ atendentes: undefined, donos: undefined }]])("%j", async (extra) => {
-    preparar(extra);
+describe("loja com uma pessoa (informado < 2): sem nada de atendentes", () => {
+  it("sem 'Com você' nos filtros, sem marca de dono na lista nem 'Com Júlia' na conversa, mesmo com dono antigo", async () => {
+    preparar({ atendentes: 1, donos: undefined });
     const r = await montar();
-    expect(pilulas(r)).toEqual(["Todas", "Precisa de você · 1", "Com você", "Resolvidas"]);
+    expect(pilulas(r)).toEqual(["Todas", "Precisa de você · 1", "Resolvidas"]);
     expect(porId(r, "hub-conv-dono-c-marta")).toHaveLength(0);
     expect(porId(r, "hub-conv-dono-c-renata")).toHaveLength(0);
+    expect(tudo(r)).not.toContain("Com Júlia");
     await abrir(r, "c-marta");
     expect(porId(r, "hub-passar-para-mim")).toHaveLength(0);
     expect(porId(r, "hub-faixa-dono")).toHaveLength(0);
     expect(porId(r, "hub-thread-dono")).toHaveLength(0);
-    // sem atendentes o nome na mensagem é o de sempre, não o novo
+    expect(porId(r, "hub-thread-status")).toHaveLength(0);
     const t = tudo(r);
-    expect(t).not.toContain("Júlia ·");
+    expect(t).not.toContain("Júlia");
     expect(t).not.toContain("Celular da loja");
-    expect(t).toContain("Com Júlia"); // o "Com <nome>" de antes, na pílula de estado
+  });
+
+  it("campo ausente (backend antigo): como hoje, com 'Com você' e 'Com <nome>'", async () => {
+    preparar({ atendentes: undefined, donos: undefined });
+    const r = await montar();
+    expect(pilulas(r)).toEqual(["Todas", "Precisa de você · 1", "Com você", "Resolvidas"]);
+    expect(porId(r, "hub-conv-dono-c-marta")).toHaveLength(0);
+    await abrir(r, "c-marta");
+    expect(porId(r, "hub-passar-para-mim")).toHaveLength(0);
+    expect(tudo(r)).toContain("Com Júlia");
+    expect(tudo(r)).not.toContain("Celular da loja");
   });
 
   it("a tela antiga (tela nova não montada) ignora `atendentes`", async () => {
@@ -301,5 +312,32 @@ describe("depois de responder, o dono atualiza na hora", () => {
     expect(mockHub.reply).toHaveBeenCalledWith(COMPANY, "c-marta", "Tem M sim!");
     expect(porId(r, "hub-faixa-dono")).toHaveLength(0);
     expect(textoDe(porId(r, "hub-conv-dono-c-marta")[0])).toBe("com você");
+  });
+});
+
+describe("a conversa fica na última mensagem", () => {
+  it("a lista da conversa acompanha o conteúdo e a altura", async () => {
+    preparar();
+    const r = await montar();
+    await abrir(r, "c-marta");
+    const sv = r.root.findAll((n: any) => n.props?.testID === "hub-mensagens" && typeof n.props.onContentSizeChange === "function")[0];
+    expect(typeof sv.props.onLayout).toBe("function");
+    expect(typeof sv.props.onScroll).toBe("function");
+  });
+
+  it("rola até o fim ao abrir e quando algo muda; quem rolou para cima não é puxado", () => {
+    const { useColaNoFim } = require("@/components/screens/hub/colaNoFim");
+    const fim = jest.fn();
+    let h: any;
+    const C = () => { h = useColaNoFim(); h.ref.current = { scrollToEnd: fim }; return null; };
+    act(() => { renderer.create(<C />); });
+    h.descer();
+    expect(fim).toHaveBeenCalledTimes(1);
+    h.aoRolar({ nativeEvent: { contentOffset: { y: 100 }, contentSize: { height: 900 }, layoutMeasurement: { height: 300 } } });
+    h.descer();
+    expect(fim).toHaveBeenCalledTimes(1);
+    h.aoRolar({ nativeEvent: { contentOffset: { y: 700 }, contentSize: { height: 1000 }, layoutMeasurement: { height: 300 } } });
+    h.descer();
+    expect(fim).toHaveBeenCalledTimes(2);
   });
 });
