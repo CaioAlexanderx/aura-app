@@ -35,6 +35,8 @@ interface Props {
   onProximo?: (alvo: WaConexaoProximo) => void;
   /** A fila do dia existe nesta loja: o Pronto promete a fila de amanhã às 8h. */
   filaDoDia?: boolean;
+  /** A aba "Respostas da Aura" existe nesta loja: o Pronto oferece ligá-las. */
+  respostasDaAura?: boolean;
 }
 
 /** Escolha de número antes de conectar — radio compacto (mesmo desenho do SecaoEstoque). */
@@ -64,7 +66,7 @@ export function ConexaoCard(props: Props) {
     return (
       <ConexaoVidro
         companyId={props.companyId} status={props.status} onChanged={props.onChanged}
-        lojaNome={props.lojaNome} onFluxo={props.onFluxo} onProximo={props.onProximo} filaDoDia={props.filaDoDia}
+        lojaNome={props.lojaNome} onFluxo={props.onFluxo} onProximo={props.onProximo} filaDoDia={props.filaDoDia} respostasDaAura={props.respostasDaAura}
       />
     );
   }

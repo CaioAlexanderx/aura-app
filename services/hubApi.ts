@@ -74,6 +74,8 @@ export interface HubConversation {
   last_message_at: string | null;
   last_message_preview: string | null;
   pending_approvals: number;
+  /** Aguardando a loja e não resolvida (E4): a Aura não respondeu, a conversa fica marcada. Campo ausente = sem marca. */
+  para_responder?: boolean;
 }
 
 export interface HubCount { channel: HubChannel; status: HubStatus; n: number }
@@ -114,7 +116,7 @@ export interface HubMessage {
   author?: HubAuthor | null;
   /** Mensagem rica enviada pela tela: produto | orcamento | pix | link_loja. */
   tipo?: string | null;
-  /** metadata crua da mensagem: `sugestao` e `produto_grade` (resposta da cliente), `opcoes` e `formato` (pergunta_tamanho). */
+  /** metadata crua da mensagem: `sugestao` e `produto_grade` (resposta da cliente), `opcoes` e `formato` (pergunta_tamanho); `resposta_aura: true` = resposta automática da Aura (E4). */
   metadata?: Record<string, any> | null;
   /** Foto do produto mandada (cartão de produto na thread). */
   image_url?: string | null;

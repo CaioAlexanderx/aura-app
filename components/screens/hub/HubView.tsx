@@ -107,6 +107,9 @@ function ConversationRow({ conv, selected, tabbable, onPress, onAbrirTeclado, au
         </View>
         <Tx numberOfLines={1} style={{ fontSize: 13, color: K.ink2, lineHeight: 18 }}>{conv.last_message_preview || "—"}</Tx>
         <View style={{ flexDirection: "row", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
+          {conv.para_responder === true && (
+            <View testID={`hub-conv-para-responder-${conv.id}`} style={tag}><Ponto cor={K.warn} /><Tx style={[tagTx, { color: K.ink }]}>Para responder</Tx></View>
+          )}
           {comando && <View style={tag}><Ponto cor={comando.cor} /><Tx style={tagTx}>{comando.rotulo}</Tx></View>}
           {cat && <View style={tag}><Ponto cor={cat.color} /><Tx style={tagTx}>{cat.label}</Tx></View>}
           {(conv.labels || []).map((l) => (
