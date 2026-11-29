@@ -246,7 +246,7 @@ describe("Vendas › Condicionais: lista", () => {
     expect(tem(tree, "lembrar-k32")).toBe(false);
 
     await act(async () => { um(tree, "lembrar-k28").props.onPress(); });
-    expect(textos(tree)).toContain("Lembrar a Bianca");
+    expect(textos(tree)).toContain("Lembrar Bianca");
     expect(textos(tree)).toContain("Abre o WhatsApp com o texto pronto. Você confere e envia.");
     const esperado = "Oi, Bianca! Tudo bem? Aqui é a Paula, da Loja Centro.\n" +
       "Passando para lembrar das 4 peças em condicional que estão com você desde 18/11. O combinado era até sábado, 21/11.\n\n" +

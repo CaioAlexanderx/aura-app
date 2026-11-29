@@ -113,7 +113,7 @@ describe("aviso 'Condicional guardada' no Caixa", () => {
 
   it("diz que foi guardada para a cliente e que nada foi cobrado", () => {
     const { tree } = montarAviso();
-    expect(flat(um(tree, "condicional-guardada-titulo").children)).toBe("Condicional C-0033 guardada para a Marina.");
+    expect(flat(um(tree, "condicional-guardada-titulo").children)).toBe("Condicional C-0033 guardada para Marina.");
     expect(flat(tree.toJSON())).toContain("Nada foi cobrado");
   });
 

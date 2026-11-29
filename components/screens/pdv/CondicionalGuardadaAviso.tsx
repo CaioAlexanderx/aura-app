@@ -3,7 +3,7 @@
 //
 // Canvas "Condicional no Caixa" (Nina), momento 3: depois de guardar pelo
 // Opções › Condicional o carrinho esvazia e aparece, no alto, "Condicional
-// C-0033 guardada para a Marina. Nada foi cobrado.", com "Imprimir
+// C-0033 guardada para Marina. Nada foi cobrado.", com "Imprimir
 // comprovante" e "Ver a condicional" (leva ao detalhe em Vendas ›
 // Condicionais). Fecha no X ou sozinho depois de um tempo.
 // ============================================================
@@ -20,7 +20,7 @@ import { primeiroNome } from "./pedido/corpoDoPedido";
 
 export const TEXTOS_DA_CONDICIONAL_GUARDADA = {
   titulo: (numero: string, cliente: string | null) =>
-    `Condicional ${numero} guardada${cliente ? " para a " + (primeiroNome(cliente) || cliente) : ""}.`,
+    `Condicional ${numero} guardada${cliente ? " para " + (primeiroNome(cliente) || cliente) : ""}.`,
   sub: "Nada foi cobrado. As peças continuam no estoque, marcadas como \"com cliente\".",
   imprimir: "Imprimir comprovante",
   ver: "Ver a condicional",

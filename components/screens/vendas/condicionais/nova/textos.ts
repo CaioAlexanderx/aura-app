@@ -103,7 +103,7 @@ export const TEXTOS_DA_NOVA = {
   // 409 COND_SEM_SALDO: a condicional que segura a peça.
   faltaTitulo: (nome: string) => `${nome} não tem unidade livre.`,
   faltaComCondicional: (num: string, cliente: string) =>
-    ` A única do estoque consta com a ${cliente} (${num}). Se a peça está na sua mão, a ${cliente} já devolveu: registre a devolução dela primeiro.`,
+    ` A única do estoque consta com ${cliente} (${num}). Se a peça está na sua mão, ${cliente} já devolveu: registre a devolução dela primeiro.`,
   faltaSemCondicional: " Não há unidade livre no estoque.",
 
   // Passo 3 · Prazo e conferência (C7)
@@ -134,7 +134,8 @@ export const TEXTOS_DA_NOVA = {
   // Pronto (C7)
   guardadaTitulo: (numero: string) => `Condicional ${numero} guardada`,
   guardadaTexto: (n: number) => (n === 1 ? "A peça está" : `As ${n} peças estão`),
-  comAte: " com a ",
+  // Sem artigo antes do nome da cliente (decisão da Nina, 29/11): "estão com Marina até ter., 01/12".
+  comAte: " com ",
   ate2: " até ",
   nadaCobradoLonga: ". Nada foi cobrado: elas continuam no estoque, marcadas como \"com cliente\".",
   nadaCobradoLongaUma: ". Nada foi cobrado: ela continua no estoque, marcada como \"com cliente\".",
