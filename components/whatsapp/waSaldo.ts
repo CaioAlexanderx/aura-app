@@ -240,6 +240,11 @@ export const TEXTO_NUMERO_EM_ATENCAO =
 export const TEXTO_NUMERO_EM_ATENCAO_SEM_COBRANCAS =
   "O WhatsApp pediu uma pausa nas novidades. Os avisos continuam.";
 
+/** Número do dia de calendário em São Paulo (UTC-3, sem horário de verão) de um instante. */
+function diaSP(ms: number): number {
+  return Math.floor((ms - 3 * 3600000) / 86400000);
+}
+
 /** "12/12" de um ISO, no fuso de São Paulo (UTC-3, sem horário de verão). */
 function diaMes(iso: string): string {
   const d = new Date(new Date(iso).getTime() - 3 * 3600000);
@@ -270,7 +275,9 @@ export function faixaDos14Dias(info: SaldoInfo | null | undefined, hoje: Date = 
   if (!bonusAte) return null;
   const fim = new Date(bonusAte);
   if (!Number.isFinite(fim.getTime())) return null;
-  const dias = Math.max(0, Math.ceil((fim.getTime() - hoje.getTime()) / 86400000));
+  // Dias de calendário em America/Sao_Paulo (UTC-3), não milissegundos: o fim é 23:59:59 do dia D+15
+  // e o fuso do navegador não conta.
+  const dias = Math.max(0, diaSP(fim.getTime()) - diaSP(hoje.getTime()));
   const dia = diaMes(bonusAte);
   const faltam = dias === 0 ? "Termina hoje" : dias === 1 ? "Falta 1 dia" : `Faltam ${dias} dias`;
   return {

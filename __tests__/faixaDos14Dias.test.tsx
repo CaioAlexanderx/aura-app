@@ -164,3 +164,30 @@ describe("faixa: texto do fim sem número, com saldo do servidor (contrato novo 
     }
   });
 });
+
+describe("Faltam N dias: dia de calendário em São Paulo", () => {
+  // concessão no dia D (02/12 em SP), fim em D+15 (17/12) às 23:59:59 de SP = 18/12 02:59:59Z
+  const FIM = "2026-12-18T02:59:59.000Z";
+  const faltam = (agoraISO: string) => faixaDos14Dias(null, new Date(agoraISO), FIM)!.faltam;
+  it("no dia da concessão: Faltam 15 dias às 00:01, 12:00 e 23:59 de SP", () => {
+    expect(faltam("2026-12-02T03:01:00.000Z")).toBe("Faltam 15 dias"); // 00:01 SP
+    expect(faltam("2026-12-02T15:00:00.000Z")).toBe("Faltam 15 dias"); // 12:00 SP
+    expect(faltam("2026-12-03T02:59:00.000Z")).toBe("Faltam 15 dias"); // 23:59 SP
+  });
+  it("virada da meia-noite de SP: cai um dia", () => {
+    expect(faltam("2026-12-03T03:00:00.000Z")).toBe("Faltam 14 dias"); // 00:00 do dia seguinte
+  });
+  it("véspera: Falta 1 dia; último dia: Termina hoje (inclusive 23:59 SP)", () => {
+    expect(faltam("2026-12-16T15:00:00.000Z")).toBe("Falta 1 dia");
+    expect(faltam("2026-12-17T02:59:00.000Z")).toBe("Falta 1 dia"); // 23:59 SP do D+14
+    expect(faltam("2026-12-17T03:00:00.000Z")).toBe("Termina hoje"); // 00:00 SP do D+15
+    expect(faltam("2026-12-17T15:00:00.000Z")).toBe("Termina hoje"); // 12:00 SP
+    expect(faltam("2026-12-18T02:00:00.000Z")).toBe("Termina hoje"); // 23:00 SP, ainda antes do fim
+  });
+  it("o fuso do navegador não muda o número (jest roda em SP; confere com o cálculo UTC puro)", () => {
+    // Mesmos instantes, nenhum uso de getDate/getHours local: só aritmética sobre UTC-3.
+    const src = require("fs").readFileSync(require("path").join(__dirname, "../components/whatsapp/waSaldo.ts"), "utf8");
+    const corpo = src.slice(src.indexOf("export function faixaDos14Dias"));
+    expect(corpo).not.toMatch(/getDate\(|getHours\(|getMonth\(|toLocale/);
+  });
+});
