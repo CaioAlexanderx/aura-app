@@ -34,6 +34,7 @@ import { usePecasDaLoja } from "./usePecasDaLoja";
 import { totalDasPecas, type ClienteDaCondicional, type PecaDaCondicional } from "./busca";
 import { type CondicionalGuardada, type FaltaDaCondicional } from "./api";
 import { PassosDoFim, useGuardarCondicional, type EstadoDaNova } from "./PassosDoFim";
+import { Descartar } from "./Descartar";
 
 export type NovaCondicionalProps = {
   visible: boolean;
@@ -59,6 +60,8 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
   const [novoCliente, setNovoCliente] = useState<{ busca: string } | null>(null);
   const [pecas, setPecas] = useState<PecaDaCondicional[]>([]);
   const [faltas, setFaltas] = useState<FaltaDaCondicional[] | null>(null);
+  // X ou Cancelar com dado já escolhido: pergunta "Descartar esta condicional?" (QA rodada 2).
+  const [confirmaDescartar, setConfirmaDescartar] = useState(false);
 
   const lojaAtiva = consolidado ? lojaId : (auth.company?.id as string | undefined) || null;
   const { settings } = usePdvSettings(lojaAtiva);
@@ -83,6 +86,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
       setNovoCliente(null);
       setPecas([]);
       setFaltas(null);
+      setConfirmaDescartar(false);
       guardar.recomecar();
     }
     abertoAntes.current = visible;
@@ -91,6 +95,12 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
 
   function fechar() {
     if (ocupado) return;
+    // Cliente, peça ou cadastro em andamento: confirma antes de perder (o estado vale já nesta renderização).
+    if (!!cliente || pecas.length > 0 || !!novoCliente) { setConfirmaDescartar(true); return; }
+    onClose();
+  }
+  function descartar() {
+    setConfirmaDescartar(false);
     onClose();
   }
 
@@ -190,7 +200,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
     />
   ) : undefined;
 
-  return (
+  const casca = (
     <Casca
       titulo={T.titulo}
       passo={passo}
@@ -227,6 +237,12 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
         )
       }
     />
+  );
+  return (
+    <>
+      {casca}
+      {confirmaDescartar && <Descartar onContinuar={() => setConfirmaDescartar(false)} onDescartar={descartar} />}
+    </>
   );
 }
 
