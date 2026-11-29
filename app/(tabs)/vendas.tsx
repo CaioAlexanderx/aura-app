@@ -33,7 +33,7 @@ import { TEXTOS_DOS_PEDIDOS } from "@/components/screens/vendas/pedidos/regrasDo
 // CONDICIONAL_LIBERADA e do modulo vendas.condicionais. Sem os dois, a tela e
 // a de antes: nenhuma aba, botao, selo ou cadeado.
 import { useAbaCondicionais } from "@/hooks/useAbaCondicionais";
-import { espiarCondicionalParaAbrir, consumirCondicionalParaAbrir } from "@/utils/condicionalParaAbrir";
+import { espiarCondicionalParaAbrir, pedirParaAbrirCondicional } from "@/utils/condicionalParaAbrir";
 import { useCondicionais } from "@/hooks/useCondicionais";
 import { AbaCondicionais, TEXTOS_DAS_CONDICIONAIS } from "@/components/screens/vendas/condicionais/AbaCondicionais";
 
@@ -173,9 +173,11 @@ export default function VendasScreen() {
     // Sem isto a tela ficava na lista em vez de abrir a gaveta da condicional recém-guardada (Nina, 29/11).
     setVoltaDoCaixa({ id: idDaVolta, loja: lojaDaVolta });
     setActiveTab("condicionais");
-    // Vendas já montada: o parâmetro basta, e o recado em memória não pode ficar velho para a próxima vez.
+    // O pedido vai para a memória (não só para o estado): esta tela pode montar duas vezes na navegação (chave
+    // velha do PageTransition) e a 2ª montagem já nasce com a URL limpa. Só é gasto quando a gaveta abre ou a
+    // pessoa a fecha (onGastouPedido); expira em 30 s.
     const pedido = espiarCondicionalParaAbrir();
-    if (pedido && pedido.id === idDaVolta) consumirCondicionalParaAbrir();
+    if (!pedido || pedido.id !== idDaVolta) pedirParaAbrirCondicional(idDaVolta, lojaDaVolta);
     try { router.setParams({ condicional: undefined, loja: undefined } as any); } catch {}
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idDaVolta]);
@@ -339,7 +341,7 @@ export default function VendasScreen() {
         quebraNoCelular={comCondicionais}
       />
 
-      {abaAtiva === "condicionais" && <AbaCondicionais abrirId={voltaDoCaixa} />}
+      {abaAtiva === "condicionais" && <AbaCondicionais abrirId={voltaDoCaixa} onGastouPedido={() => setVoltaDoCaixa(null)} />}
       {abaAtiva === "pedidos" && <AbaPedidos />}
 
       {/* Ranking depende de um CNPJ especifico (o endpoint e

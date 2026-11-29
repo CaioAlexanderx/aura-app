@@ -26,7 +26,7 @@
 //   · "Ver a lista" de Peças para resolver (C16): só aparece com
 //     `onVerPecasParaResolver`.
 // ============================================================
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, ActivityIndicator } from "react-native";
 import { Colors, CondicionalCores as CD } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -57,6 +57,9 @@ import {
   resumoAoVivo, saiuEm, textoDaPecaTravada, textoDoEvento, type Marca, type Marcas,
 } from "./regrasDoDetalhe";
 
+/** Quanto a gaveta precisa seguir montada, com o detalhe na mão, para o pedido de abertura do Caixa ser gasto. */
+export const PRAZO_DO_CARREGOU_MS = 1500;
+
 type Props = {
   /** A linha da lista que foi aberta (null = gaveta fechada). */
   linha: LinhaDaCondicional | null;
@@ -69,9 +72,11 @@ type Props = {
   onVerPecasParaResolver?: () => void;
   /** "Ver a C-0029" no aviso de peça sem unidade livre dentro de "Acrescentar peça". */
   onVerCondicional?: (condicionalId: string, companyId?: string | null) => void;
+  /** O detalhe chegou: a gaveta de fato abriu (o pedido de abertura do Caixa pode ser dado como gasto). */
+  onCarregou?: () => void;
 };
 
-export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobrar, onVerPecasParaResolver, onVerCondicional }: Props) {
+export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobrar, onVerPecasParaResolver, onVerCondicional, onCarregou }: Props) {
   const companyId = linha?.company_id;
   const { condicional: c, isLoading, error, refetch } = useCondicionalDetalhe(companyId, linha?.id);
   const acoes = useDecidirCondicional(companyId, linha?.id);
@@ -87,6 +92,16 @@ export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobra
   const [acrescentando, setAcrescentando] = useState(false);
 
   const vivo = useMemo(() => c || null, [c]);
+  // "Carregou" só vale se a gaveta continua montada depois de um instante: com o detalhe já em cache (Voltar à
+  // condicional) ele vem preenchido na 1ª montagem, e a tela ainda pode remontar logo em seguida (PageTransition).
+  const onCarregouRef = useRef(onCarregou);
+  onCarregouRef.current = onCarregou;
+  const temDetalhe = !!c;
+  useEffect(() => {
+    if (!temDetalhe) return;
+    const t = setTimeout(() => { if (onCarregouRef.current) onCarregouRef.current(); }, PRAZO_DO_CARREGOU_MS);
+    return () => clearTimeout(t);
+  }, [temDetalhe]);
   const resumo = useMemo(() => (vivo ? resumoAoVivo(vivo, marcas) : null), [vivo, marcas]);
   if (!linha) return null;
 
