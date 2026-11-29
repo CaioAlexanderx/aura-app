@@ -17,7 +17,7 @@ import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { usePendingTour, normalizarPath } from "@/stores/pendingTour";
 import { useWaGuias } from "@/stores/waGuias";
 import { chaveBonusDe, chaveConexaoDe, chaveVendaDe, type ChaveVisto, type Vistos } from "@/utils/waGuiasVistos";
-import { testeSoConexao } from "@/utils/waTeste";
+import { testeSoConexao, envioEmBreve, TEXTO_ANUNCIO_CONEXAO_EM_BREVE } from "@/utils/waTeste";
 import { empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
 import { tourSelector } from "@/utils/tourTarget";
 import { useWaFontes } from "../waVisual";
@@ -48,7 +48,7 @@ export type VarianteAnuncio = "geral" | "bonus" | "liberado" | "conexao";
 export function anuncioDe(company: unknown): VarianteAnuncio {
   const w = (company as any)?.whatsapp_loja;
   if (!w || w.liberado !== true) return "geral";
-  if (testeSoConexao(company)) return "conexao"; // teste padrão: conecta e conversa, sem envio pago
+  if (testeSoConexao(company) || envioEmBreve(company)) return "conexao"; // teste padrão: conecta e conversa, sem envio pago
   if (w.fase === "bonus") return "bonus";
   if (w.fase === "teste") return "liberado";
   return "geral";
@@ -129,7 +129,7 @@ export function GuiaAnuncio() {
   useEffect(() => { if (visivel && !noPainel) setVisivel(false); }, [visivel, noPainel]);
 
   if (!visivel) return null;
-  return <AnuncioBalao onFechar={fecha} variante={variante} />;
+  return <AnuncioBalao onFechar={fecha} variante={variante} emBreve={envioEmBreve(company)} />;
 }
 
 const TEXTOS: Record<VarianteAnuncio, { etiqueta: string; titulo: string; texto: string }> = {
@@ -155,7 +155,7 @@ const TEXTOS: Record<VarianteAnuncio, { etiqueta: string; titulo: string; texto:
   },
 };
 
-function AnuncioBalao({ onFechar, variante }: { onFechar: () => void; variante: VarianteAnuncio }) {
+function AnuncioBalao({ onFechar, variante, emBreve }: { onFechar: () => void; variante: VarianteAnuncio; emBreve?: boolean }) {
   const router = useRouter();
   const abrirMenu = useWaGuias((s) => s.abrirMenu);
   useGuiaCss();
@@ -253,7 +253,7 @@ function AnuncioBalao({ onFechar, variante }: { onFechar: () => void; variante: 
         <span className="wag-meta acc" data-testid="anuncio-etiqueta">{TEXTOS[variante].etiqueta}</span>
         <h2 id="wag-anuncio-titulo" className="wag-h" style={{ fontSize: 24, margin: "8px 0 6px" }} data-testid="anuncio-titulo">{TEXTOS[variante].titulo}<em>.</em></h2>
         <p className="wag-p" style={{ fontSize: 15 }} data-testid="anuncio-texto">
-          {TEXTOS[variante].texto}
+          {emBreve && variante === "conexao" ? TEXTO_ANUNCIO_CONEXAO_EM_BREVE : TEXTOS[variante].texto}
         </p>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 16 }}>
           <button type="button" className="wag-lnk" style={{ paddingLeft: 0 }} onClick={onFechar} data-testid="anuncio-agora-nao">Agora não</button>

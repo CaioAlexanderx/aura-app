@@ -53,7 +53,7 @@ import { HubView } from "@/components/screens/hub/HubView";
 import { MedidorHub } from "@/components/screens/hub/MedidorHub";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { useWaSaldo } from "@/hooks/useWaSaldo";
-import { envioPagoBloqueado } from "@/utils/waTeste";
+import { envioPagoBloqueado, envioEmBreve } from "@/utils/waTeste";
 import { FaixaDos14Dias } from "@/components/whatsapp/FaixaDos14Dias";
 import { useWaAutomaticas } from "@/hooks/useWaAutomaticas";
 import { AutomaticasCard } from "@/components/whatsapp/AutomaticasCard";
@@ -240,7 +240,7 @@ export default function WhatsAppScreen() {
       extra={abaAtiva === "conversas" && !consolidatedView && !envioPagoBloqueado(company) ? <MedidorHub saldo={saldo.saldo} /> : undefined}
     />
     {/* 28/11/2026: faixa dos 15 dias do Essencial (só na fase "bonus"; sem botão de oferta; a data vem do servidor, com ou sem número conectado) */}
-    {!demo && !consolidatedView && (
+    {!demo && !consolidatedView && !envioEmBreve(company) && (
       <FaixaDos14Dias
         saldo={saldo.saldo} bonusAteLoja={bonusAteDaLoja}
         // Só um dado real de conexão (status lido e sem número) pede para conectar; carregando ou erro não afirmam nada.

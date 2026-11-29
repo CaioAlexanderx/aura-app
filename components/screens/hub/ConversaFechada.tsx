@@ -19,6 +19,8 @@ import { useEffect, useMemo, useState } from "react";
 import { View, Pressable, TextInput, Linking, ActivityIndicator } from "react-native";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { K, Tx, Meta, MONO, Ico, Pilula, BotaoPrincipal, superficie, web, SANS } from "./conversasUi";
+import { envioPagoBloqueado } from "@/utils/waTeste";
+import { companyAtual } from "@/utils/companyAtual";
 import { bloqueiaEnvioPago } from "@/stores/waPlanoNegocio";
 import { hubApi, type HubConvite, type HubConvites } from "@/services/hubApi";
 import { tourTarget } from "@/utils/tourTarget";
@@ -107,7 +109,9 @@ export function ConversaFechada({ companyId, convId, nome, podeConfigurar, onSen
 
   // Saldo com a trava desligada (ativo:false): não há contagem a mostrar nem limite a anunciar.
   const saldo = data.saldo && data.saldo.ativo === false ? null : data.saldo;
-  const esgotado = esgotadoAgora || !!saldo?.esgotado;
+  // Sem envio pago (teste/em breve) o saldo vem com totais 0: não é "avisos esgotados" nem oferta de pacote.
+  const semEnvio = envioPagoBloqueado(companyAtual());
+  const esgotado = !semEnvio && (esgotadoAgora || !!saldo?.esgotado);
   const Nome = `${nome[0].toUpperCase()}${nome.slice(1)}`;
 
   const avisoFim = aviso ? (

@@ -9,7 +9,7 @@ import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "expo-router";
 import { useAvisoPlano } from "@/stores/waPlanoNegocio";
-import { TEXTO_AVISO_PLANO_NEGOCIO } from "@/utils/waTeste";
+import { TEXTO_AVISO_PLANO_NEGOCIO, TEXTO_AVISO_EM_BREVE, TITULO_AVISO_EM_BREVE } from "@/utils/waTeste";
 import { useWaFontes } from "./waVisual";
 import { BotaoPrincipal } from "./guias/GuiaExec";
 import { WEB, Z, useGuiaCss } from "./guias/guiaVisual";
@@ -17,6 +17,7 @@ import { WEB, Z, useGuiaCss } from "./guias/guiaVisual";
 export function AvisoPlanoNegocio() {
   const aberto = useAvisoPlano((s) => s.aberto);
   const fechar = useAvisoPlano((s) => s.fechar);
+  const emBreve = useAvisoPlano((s) => s.variante) === "em_breve";
   const router = useRouter();
   const caixa = useRef<HTMLDivElement | null>(null);
   useGuiaCss(aberto);
@@ -37,11 +38,13 @@ export function AvisoPlanoNegocio() {
       onClick={(e) => { if (e.target === e.currentTarget) fechar(); }}>
       <div ref={caixa} className="wag-tip" role="dialog" aria-modal="true" aria-labelledby="wag-plano-titulo" tabIndex={-1} data-pos="centro"
         style={{ position: "relative", width: "100%", maxWidth: 420, padding: "22px 22px 18px", gap: 0 }}>
-        <h2 id="wag-plano-titulo" className="wag-h" style={{ fontSize: 24, margin: "0 0 8px" }} data-testid="aviso-plano-titulo">Disponível no plano Negócio<em>.</em></h2>
-        <p className="wag-p" style={{ fontSize: 15 }} data-testid="aviso-plano-texto">{TEXTO_AVISO_PLANO_NEGOCIO}</p>
+        <h2 id="wag-plano-titulo" className="wag-h" style={{ fontSize: 24, margin: "0 0 8px" }} data-testid="aviso-plano-titulo">{emBreve ? TITULO_AVISO_EM_BREVE : "Disponível no plano Negócio"}<em>.</em></h2>
+        <p className="wag-p" style={{ fontSize: 15 }} data-testid="aviso-plano-texto">{emBreve ? TEXTO_AVISO_EM_BREVE : TEXTO_AVISO_PLANO_NEGOCIO}</p>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 16 }}>
           <button type="button" className="wag-lnk" style={{ paddingLeft: 0 }} onClick={fechar} data-testid="aviso-plano-entendi">Entendi</button>
-          <BotaoPrincipal seta onClick={verPlanos} testID="aviso-plano-planos">Ver os planos</BotaoPrincipal>
+          {emBreve
+            ? <BotaoPrincipal onClick={fechar} testID="aviso-plano-entendi-principal">Entendi</BotaoPrincipal>
+            : <BotaoPrincipal seta onClick={verPlanos} testID="aviso-plano-planos">Ver os planos</BotaoPrincipal>}
         </div>
       </div>
     </div>,

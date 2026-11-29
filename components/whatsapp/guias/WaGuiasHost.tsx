@@ -14,7 +14,7 @@ import { aurinhaVisivel } from "@/utils/aurinhaLiberada";
 import { useWaGuias } from "@/stores/waGuias";
 import { WEB } from "./guiaVisual";
 import { guiaDe, type GuiaCtx } from "./guiasConteudo";
-import { testeSoConexao } from "@/utils/waTeste";
+import { envioPagoBloqueado } from "@/utils/waTeste";
 import { GuiaMenu, devolveFocoAoBotao } from "./GuiaMenu";
 import { GuiaTour, type FimDoGuia } from "./GuiaTour";
 
@@ -26,7 +26,7 @@ interface Props {
 export function WaGuiasHost({ ctx, userId }: Props) {
   const auth = useAuthStore() as any;
   // Teste só com conexão: a central mostra só o guia de conectar (2 e 3 ficam escondidos).
-  const soConexao = testeSoConexao(auth?.company);
+  const soConexao = envioPagoBloqueado(auth?.company);
   const comAurinha = aurinhaVisivel(auth?.user, auth?.company, auth?.consolidatedView === true);
   const aberto = useWaGuias((s) => s.aberto);
   const vistos = useWaGuias((s) => s.vistos);

@@ -24,6 +24,8 @@ import { useSetas } from "./waTeclado";
 import { nomeDoPonto } from "./waRotulos";
 import { pluralize } from "@/utils/plural";
 import { type SaldoInfo } from "./waSaldo";
+import { useCompanyAtual } from "@/utils/companyAtual";
+import { envioPagoBloqueado, envioEmBreve, TEXTO_CRED_AVISOS_PLANO_NEGOCIO, TEXTO_CRED_AVISOS_EM_BREVE } from "@/utils/waTeste";
 import type { WaStatus } from "@/services/waApi";
 
 interface Props {
@@ -36,6 +38,8 @@ interface Props {
 
 export function CrediarioConfig({ companyId, auto, saldo, status, lojaNome }: Props) {
   const info = auto.info;
+  const company = useCompanyAtual();
+  const semEnvio = envioPagoBloqueado(company);
   const cobrar = info?.autos.crediario_cobrar;
   const vender = info?.autos.crediario_vender;
   const pontos = lerPontos(cobrar?.config?.pontos);
@@ -73,7 +77,9 @@ export function CrediarioConfig({ companyId, auto, saldo, status, lojaNome }: Pr
       }, !primeira)
     : null;
 
-  const avisosTxt = saldo
+  const avisosTxt = semEnvio
+    ? (envioEmBreve(company) ? TEXTO_CRED_AVISOS_EM_BREVE : TEXTO_CRED_AVISOS_PLANO_NEGOCIO)
+    : saldo
     ? `Usam os avisos do mês: ${saldo.avisos.livres}. Se acabarem, cada aviso vira um botão "Cobrar pelo meu WhatsApp", de graça.`
     : 'Usam os avisos do mês. Se acabarem, cada aviso vira um botão "Cobrar pelo meu WhatsApp", de graça.';
 
@@ -216,14 +222,14 @@ export function CrediarioConfig({ companyId, auto, saldo, status, lojaNome }: Pr
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
               <BtnPrimario
                 onPress={() => { pubVender.enviarAgora(); }}
-                disabled={!pode.pode || pubVender.enviando || travado}
+                disabled={(!semEnvio && !pode.pode) || pubVender.enviando || travado}
                 carregando={pubVender.enviando}
                 testID="wa-cred-enviar"
               >
                 {corte ? (corte.cabem === 1 && primeira ? `Mandar para ${primeira} agora` : `Mandar para as ${corte.cabem} agora`) : "Mandar agora"}
               </BtnPrimario>
               <Text style={t(13, V.ink3, "400", { flexShrink: 1 })} testID="wa-cred-enviar-nota">
-                {pode.pode
+                {semEnvio ? "" : pode.pode
                   ? `Usa ${pluralize(corte!.cabem, "novidade")} · ${Math.max(0, (vender.livres ?? 0) - corte!.cabem) === 1 ? "fica" : "ficam"} ${Math.max(0, (vender.livres ?? 0) - corte!.cabem)} do Crediário.`
                   : pode.motivo}
               </Text>

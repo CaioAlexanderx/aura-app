@@ -31,6 +31,9 @@ export function setTokenGetter(fn: () => string | null) { _getToken = fn; }
 // Quem quiser reagir (o aviso "Disponivel no plano Negocio") se registra aqui, sem import circular.
 var _onPlanoNegocio: (() => void) | null = null;
 export function setOnPlanoNegocio(fn: () => void) { _onPlanoNegocio = fn; }
+// O servidor recusa envio pago com ENVIO_EM_BREVE (trava WA_ENVIO_PAGO_LIBERADO desligada): aviso "Em breve".
+var _onEnvioEmBreve: (() => void) | null = null;
+export function setOnEnvioEmBreve(fn: () => void) { _onEnvioEmBreve = fn; }
 var _onUnauthorized: (() => void) | null = null;
 export function setOnUnauthorized(fn: () => void) { _onUnauthorized = fn; }
 // 09/11/2026: o store de auth se registra aqui (como o setTokenGetter). Sem
@@ -291,6 +294,10 @@ export async function request<T>(path: string, opts: RequestOpts = {}): Promise<
       if (res.status === 403 && (data as any)?.code === "PLANO_NEGOCIO") {
         try { if (_onPlanoNegocio) _onPlanoNegocio(); } catch { /* o aviso nunca derruba a chamada */ }
         throw new ApiError((data as any).error || MSG_ERRO_SEM_EXPLICACAO, 403, data, false, "PLANO_NEGOCIO");
+      }
+      if ((res.status === 403 || res.status === 409) && (data as any)?.code === "ENVIO_EM_BREVE") {
+        try { if (_onEnvioEmBreve) _onEnvioEmBreve(); } catch { /* o aviso nunca derruba a chamada */ }
+        throw new ApiError((data as any).error || MSG_ERRO_SEM_EXPLICACAO, res.status, data, false, "ENVIO_EM_BREVE");
       }
       if (!res.ok) {
         // O código HTTP não vai para a lojista: fica em ApiError.status e no console.

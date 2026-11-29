@@ -23,6 +23,8 @@ import { renderizar } from "./waMensagem";
 import { useSetas } from "./waTeclado";
 import { mesPorExtenso } from "./waRotulos";
 import { TEXTO_OFERTA_UMA_LINHA, linkWaMe } from "./waGratis";
+import { useCompanyAtual } from "@/utils/companyAtual";
+import { envioPagoBloqueado, TEXTO_VENDA_CHAMAR_SEM_ENVIO } from "@/utils/waTeste";
 import { pluralize } from "@/utils/plural";
 import { waMesDoSaldo, type SaldoInfo } from "./waSaldo";
 import type { WaStatus } from "@/services/waApi";
@@ -111,11 +113,13 @@ export function VendaMaisConfig({ companyId, auto, saldo, status, lojaNome }: Pr
     }, false);
   // Caminho grátis: as novidades acabaram e a loja não tem o adicional (o saldo não renova; o medidor lê o plano assim).
   const novidadesEsgotadas = !!saldo?.baldes.find((b) => b.key === "novidades")?.esgotado;
+  // Sem envio pago (teste/em breve) os totais vêm 0: não é "acabou"; o caminho grátis (wa.me) segue, sem oferta de adicional.
+  const semEnvio = envioPagoBloqueado(useCompanyAtual());
   const gratis = !!saldo && saldo.mostrarOferta === true && novidadesEsgotadas;
   const chamar = corte ? [...corte.recebem, ...corte.ficam] : [];
   // Sem novidade neste mês (Negócio ou Essencial): o painel "As novidades acabaram" ou o link do pacote respondem pelo corte;
   // o cartão só diz quantos poderão receber quando houver novidade.
-  const semNovidade = novidadesEsgotadas || (!!corte && corte.cabem <= 0 && lida.livres === 0);  const mensagem = modelo?.texto_em_uso
+  const semNovidade = !semEnvio && (novidadesEsgotadas || (!!corte && corte.cabem <= 0 && lida.livres === 0));  const mensagem = modelo?.texto_em_uso
     ? renderizar(textoDoModelo, {
         "Nome": primeira, "Nome da loja": lojaNome || undefined, "Presente": rotuloDoPresente(cfg.presente) || undefined,
         "Validade": validade,
@@ -125,7 +129,7 @@ export function VendaMaisConfig({ companyId, auto, saldo, status, lojaNome }: Pr
     : null;
 
   const proximoMes = waMesDoSaldo(undefined).proximo;
-  const acabou = !!corte && corte.cabem <= 0 && lida.livres === 0;
+  const acabou = !semEnvio && !!corte && corte.cabem <= 0 && lida.livres === 0;
   const ligadaAuto = cfg.automatico === true;
 
   const totalVenda = info.divisao.venda_mais ?? 0;
@@ -271,8 +275,8 @@ export function VendaMaisConfig({ companyId, auto, saldo, status, lojaNome }: Pr
         ) : null}
         {gratis && !!corte ? (
           <Superficie variante="dry" raio={24} padding={{ h: 18, v: 16 }} gap={10} testID="wa-venda-gratis">
-            <Text style={t(17, V.ink, "700")}>As novidades acabaram.</Text>
-            <Text style={t(14, V.ink2)}>Você pode chamar pelo seu WhatsApp, de graça: um toque por cliente, com o texto pronto.</Text>
+            <Text style={t(17, V.ink, "700")}>{semEnvio ? TEXTO_VENDA_CHAMAR_SEM_ENVIO : "As novidades acabaram."}</Text>
+            {!semEnvio && <Text style={t(14, V.ink2)}>Você pode chamar pelo seu WhatsApp, de graça: um toque por cliente, com o texto pronto.</Text>}
             {chamar.length === 0 && <Text style={t(14, V.ink2)} testID="wa-venda-gratis-ninguem">Nenhum cliente para chamar agora.</Text>}
             {chamar.slice(0, 10).map((p, i) => {
               const link = linkWaMe(p.telefone, textoPara(p));
@@ -295,7 +299,7 @@ export function VendaMaisConfig({ companyId, auto, saldo, status, lojaNome }: Pr
               );
             })}
             {chamar.length > 10 && <Text style={t(13, V.ink3)}>e mais {chamar.length - 10} {chamar.length - 10 === 1 ? "cliente" : "clientes"}</Text>}
-            <Text style={t(13, V.ink2)} testID="wa-venda-oferta">{TEXTO_OFERTA_UMA_LINHA}</Text>
+            {!semEnvio && <Text style={t(13, V.ink2)} testID="wa-venda-oferta">{TEXTO_OFERTA_UMA_LINHA}</Text>}
           </Superficie>
         ) : acabou ? (
           <Superficie variante="dry" raio={24} padding={{ h: 18, v: 16 }} gap={6}>

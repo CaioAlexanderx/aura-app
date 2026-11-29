@@ -19,7 +19,7 @@ import { animCai, Lnk, Meta, Passo44, Superficie, Sw, V, t } from "./waVidro";
 
 import { LinkPacote } from "./configUi";
 import { useCompanyAtual } from "@/utils/companyAtual";
-import { envioPagoBloqueado, TEXTO_COBRANCAS_NO_TESTE } from "@/utils/waTeste";
+import { envioPagoBloqueado, envioEmBreve, TEXTO_COBRANCAS_NO_TESTE, TEXTO_COBRANCAS_EM_BREVE } from "@/utils/waTeste";
 import { nomeDoMes } from "./waAutomaticaConfig";
 import { Icon } from "@/components/Icon";
 import { tourTarget } from "@/utils/tourTarget";
@@ -68,7 +68,9 @@ const ORDEM: WaAutoKey[] = ["aniversario", "venda_mais", "crediario_vender", "cr
 export function AutomaticasCard({ auto, companyId, onAjustar, pausada }: Props) {
   const info = auto.info;
   const alt = useAlternarAutomatica(auto);
-  const semEnvio = envioPagoBloqueado(useCompanyAtual());
+  const companyAtual = useCompanyAtual();
+  const semEnvio = envioPagoBloqueado(companyAtual);
+  const emBreve = envioEmBreve(companyAtual);
   // Onde foi o último toque: a frase de erro do servidor aparece NESSE cartão
   // (ao lado do interruptor ou do + e −), nunca num rodapé distante.
   const [ultimo, setUltimo] = useState<string | null>(null);
@@ -247,7 +249,7 @@ export function AutomaticasCard({ auto, companyId, onAjustar, pausada }: Props) 
               <Text style={t(16, V.ok, "800")}>✓</Text>
               <Text style={t(15, V.ink, "700")}>Cobranças do crediário</Text>
             </View>
-            <Text style={[t(14, V.ink2), { flexShrink: 1, flexGrow: 1, flexBasis: 260 }]}>{semEnvio ? TEXTO_COBRANCAS_NO_TESTE : `${d.desc} ${d.linhas[0]}.`}</Text>
+            <Text style={[t(14, V.ink2), { flexShrink: 1, flexGrow: 1, flexBasis: 260 }]}>{semEnvio ? (emBreve ? TEXTO_COBRANCAS_EM_BREVE : TEXTO_COBRANCAS_NO_TESTE) : `${d.desc} ${d.linhas[0]}.`}</Text>
             <Text style={t(13, ligada ? V.ok : V.ink3, "600")} testID={`wa-auto-estado-${k}`}>{estado}</Text>
             {sw}
             {!!onAjustar && <Lnk onPress={() => onAjustar(k)} testID={`wa-auto-ajustar-${k}`}>Ajustar</Lnk>}
