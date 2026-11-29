@@ -82,6 +82,8 @@ export const TEXTOS_DA_NOVA = {
   // X da Nova com cliente ou peça já escolhidas (QA rodada 2).
   descartarTitulo: "Descartar esta condicional?",
   descartarTexto: "A cliente e as peças que você escolheu vão ser perdidas. Nada foi guardado nem cobrado.",
+  // Vindo do Caixa: nada se perde, o carrinho do Caixa segue como está.
+  descartarTextoCaixa: "As peças e a cliente continuam no carrinho do Caixa. Nada foi guardado nem cobrado.",
   descartarContinuar: "Continuar",
   descartar: "Descartar",
   nComClientes: (n: number) => (n === 1 ? "1 com cliente" : `${n} com clientes`),

@@ -17,11 +17,14 @@ import { toast } from "@/components/Toast";
 import { imprimirComprovanteDaCondicional } from "@/services/imprimirCondicional";
 import { rotaDeVoltaDaCondicional } from "@/utils/condicionalNoCaixa";
 import { primeiroNome } from "./pedido/corpoDoPedido";
+import { dataCurtaComPonto } from "@/components/screens/vendas/condicionais/regrasDasCondicionais";
 
 export const TEXTOS_DA_CONDICIONAL_GUARDADA = {
   titulo: (numero: string, cliente: string | null) =>
     `Condicional ${numero} guardada${cliente ? " para " + (primeiroNome(cliente) || cliente) : ""}.`,
-  sub: "Nada foi cobrado. As peças continuam no estoque, marcadas como \"com cliente\".",
+  /** "Nada foi cobrado. As 2 peças estão com ela até qua., 02/12." (contagem e data reais). */
+  sub: (pecas: number, ate: string | null) =>
+    "Nada foi cobrado. " + (pecas === 1 ? "A peça está" : `As ${pecas} peças estão`) + " com ela" + (ate ? " até " + ate : "") + ".",
   imprimir: "Imprimir comprovante",
   ver: "Ver a condicional",
   fechar: "Fechar",
@@ -30,7 +33,7 @@ export const TEXTOS_DA_CONDICIONAL_GUARDADA = {
 const T = TEXTOS_DA_CONDICIONAL_GUARDADA;
 
 type Props = {
-  guardada: { id: string; numero: string; cliente: string | null; companyId: string };
+  guardada: { id: string; numero: string; cliente: string | null; companyId: string; pecas: number; due: string | null };
   onFechar: () => void;
   /** Para os testes: quanto tempo até fechar sozinho (ms). 0 = não fecha sozinho. */
   fechaEmMs?: number;
@@ -63,7 +66,7 @@ export function CondicionalGuardadaAviso({ guardada, onFechar, fechaEmMs = 15000
             <Icon name="x" size={14} color={Colors.ink3} />
           </Pressable>
         </View>
-        <Text style={s.sub}>{T.sub}</Text>
+        <Text style={s.sub} testID="condicional-guardada-sub">{T.sub(guardada.pecas, guardada.due ? dataCurtaComPonto(guardada.due) : null)}</Text>
         <View style={s.acoes}>
           <Pressable onPress={imprimir} style={s.link} accessibilityRole="button" testID="condicional-guardada-imprimir">
             <Icon name="printer" size={14} color={Colors.violet3} />

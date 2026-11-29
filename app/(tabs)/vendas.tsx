@@ -163,9 +163,13 @@ export default function VendasScreen() {
   // C12: "Voltar à condicional" do Caixa (?tab=condicionais&condicional=<id>&loja=<id>).
   const idDaVolta = typeof params.condicional === "string" && params.condicional && params.condicional !== "undefined" ? params.condicional : null;
   const lojaDaVolta = typeof params.loja === "string" && params.loja && params.loja !== "undefined" ? params.loja : null;
-  const [voltaDoCaixa] = useState<{ id: string; loja: string | null } | null>(idDaVolta ? { id: idDaVolta, loja: lojaDaVolta } : null);
+  const [voltaDoCaixa, setVoltaDoCaixa] = useState<{ id: string; loja: string | null } | null>(idDaVolta ? { id: idDaVolta, loja: lojaDaVolta } : null);
   useEffect(() => {
     if (!idDaVolta) return;
+    // Vendas já montada (as abas ficam montadas): o link "Ver a condicional" do Caixa chega só como parâmetro novo.
+    // Sem isto a tela ficava na lista em vez de abrir a gaveta da condicional recém-guardada (Nina, 29/11).
+    setVoltaDoCaixa({ id: idDaVolta, loja: lojaDaVolta });
+    setActiveTab("condicionais");
     try { router.setParams({ condicional: undefined, loja: undefined } as any); } catch {}
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idDaVolta]);

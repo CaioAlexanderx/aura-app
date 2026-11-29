@@ -54,7 +54,7 @@ export function clienteEfetivo(escolha: EscolhaDoCliente, sales: SelectedSaleRow
 type ClienteDaLista = { id: string; name: string; phone?: string | null };
 
 /** O mesmo cadastro uma vez só (QA 28/11, "Recentes"): mesmo id, ou mesmo nome e mesmo telefone. A primeira (a mais recente) fica. */
-function semRepetidos<T extends ClienteDaLista>(lista: T[]): T[] {
+export function semRepetidos<T extends ClienteDaLista>(lista: T[]): T[] {
   const ids = new Set<string>();
   const nomes = new Set<string>();
   const out: T[] = [];

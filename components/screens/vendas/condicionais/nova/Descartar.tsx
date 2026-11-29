@@ -14,15 +14,15 @@ import { e } from "./Casca";
 
 const IS_WEB = Platform.OS === "web";
 
-type Props = { onContinuar: () => void; onDescartar: () => void };
+type Props = { onContinuar: () => void; onDescartar: () => void; /** Veio do Caixa: o texto diz que o carrinho segue como está. */ daCaixa?: boolean };
 
-export function Descartar({ onContinuar, onDescartar }: Props) {
+export function Descartar({ onContinuar, onDescartar, daCaixa }: Props) {
   const conteudo = (
     <View style={s.overlay} testID="nova-descartar">
       <Pressable style={s.fundo} onPress={onContinuar} accessibilityLabel={T.descartarContinuar} />
       <View style={s.cartao} {...(IS_WEB ? ({ role: "alertdialog", "aria-modal": true, "aria-label": T.descartarTitulo } as any) : {})}>
         <Text style={s.titulo}>{T.descartarTitulo}</Text>
-        <Text style={s.texto}>{T.descartarTexto}</Text>
+        <Text style={s.texto} testID="nova-descartar-texto">{daCaixa ? T.descartarTextoCaixa : T.descartarTexto}</Text>
         <View style={s.acoes}>
           <Pressable style={e.btnPri} onPress={onContinuar} accessibilityRole="button" testID="nova-descartar-continuar">
             <Text style={e.btnPriTxt}>{T.descartarContinuar}</Text>
