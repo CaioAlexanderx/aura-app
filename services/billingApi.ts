@@ -36,6 +36,23 @@ export type SubscribeResponse = {
   custom?: boolean;
   extra_seats_ignored?: boolean;
   extra_seats_pending?: boolean;     // os acessos liberam quando o pagamento confirmar
+  // E3 (Aura-backend, 29/11/2026): Pix a pagar ou cartão em análise não muda o
+  // plano; a troca fica pendente até o pagamento. Ausente em backend anterior.
+  pending?: boolean;
+  confirmed?: boolean;
+  // A troca pendente anterior já estava paga: nada foi cobrado agora.
+  already_paid?: boolean;
+  pending_change?: PendingChange | null;
+};
+
+// Troca de plano aguardando o pagamento (GET /status e resposta do /subscribe).
+export type PendingChange = {
+  plan: string;
+  cycle: string;
+  billing_type?: string | null;
+  payment_id: string | null;
+  subscription_id?: string | null;
+  expires_at: string | null;
 };
 
 // 13/07/2026 — POST /companies/:id/billing/validate-coupon
@@ -86,6 +103,9 @@ export type BillingStatusResponse = {
   // 11/09/2026 — desconto de varios meses ainda valendo nesta assinatura.
   // Mensalidades que vencem ANTES de first_full_due_date levam o desconto.
   discount?: BillingDiscount | null;
+  // E3: troca de plano aguardando o pagamento. null = nenhuma; ausente =
+  // backend anterior (o app segue a regra de sempre, billing_status).
+  pending_change?: PendingChange | null;
 };
 export type BillingDiscount = {
   code: string;
