@@ -51,7 +51,7 @@ export type NovaCondicionalProps = {
    * Veio do Caixa (Opções › Condicional, 29/11/2026): a cliente e as peças do carrinho já vêm
    * preenchidas e a janela abre direto no primeiro passo que falta (Cliente, Peças ou Prazo).
    */
-  doCaixa?: { cliente: ClienteDaCondicional | null; linhas: LinhaDoCaixa[] } | null;
+  doCaixa?: { cliente: ClienteDaCondicional | null; linhas: LinhaDoCaixa[]; foraDaCondicional?: number } | null;
 };
 
 export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicional, hoje, doCaixa }: NovaCondicionalProps) {
@@ -257,7 +257,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
       onFechar={fechar}
       corpo={
         <>
-        {!!doCaixa && <VeioDoCaixa cliente={cliente} pecas={pecas} total={total} />}
+        {!!doCaixa && <VeioDoCaixa cliente={cliente} pecas={pecas} total={total} fora={doCaixa.foraDaCondicional || 0} />}
         {passo === 1 ? (
           <PassoCliente
             cliente={cliente}
@@ -297,7 +297,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
 }
 
 /** O aviso tracejado petróleo no topo: "Veio do Caixa: Marina Duarte e 2 peças (R$ 319,80)". */
-function VeioDoCaixa({ cliente, pecas, total }: { cliente: ClienteDaCondicional | null; pecas: PecaDaCondicional[]; total: number }) {
+function VeioDoCaixa({ cliente, pecas, total, fora }: { cliente: ClienteDaCondicional | null; pecas: PecaDaCondicional[]; total: number; fora: number }) {
   return (
     <View style={[e.nota, e.notaCaixa, { marginTop: 0, marginBottom: 14 }]} testID="nova-veio-do-caixa">
       <Icon name="hanger" size={14} color={CC.cdInk} />
@@ -308,6 +308,7 @@ function VeioDoCaixa({ cliente, pecas, total }: { cliente: ClienteDaCondicional 
         <Text style={{ fontWeight: "700", color: Colors.ink }}>{frasePecasDoCaixa(pecas.length)}</Text>
         {" (" + fmtBRL(total) + ")."}
         {" " + T.veioDoCaixaMudar}
+        {fora > 0 ? " " + T.veioDoCaixaFora(fora) : ""}
       </Text>
     </View>
   );

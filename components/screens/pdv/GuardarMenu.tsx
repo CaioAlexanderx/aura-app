@@ -70,12 +70,29 @@ export const TEXTOS_DAS_OPCOES = {
 
 const LARGURA_MENU = 352;
 
+/**
+ * Janela em que um Enter logo depois de teclas de texto é do leitor de código de
+ * barras (o bipe termina em Enter), não de quem escolhe no menu.
+ */
+export const JANELA_DO_LEITOR_MS = 150;
+
+/**
+ * O Enter escolhe a opção do menu só quando o foco está DENTRO do menu e o Enter
+ * não veio colado em teclas de texto (bipe do leitor). Senão o bipe com o menu aberto
+ * escolheria Orçamento, Condicional ou Pedido sem ninguém querer.
+ */
+export function enterEscolhe(focoNoMenu: boolean, msDesdeTeclaDeTexto: number): boolean {
+  return focoNoMenu && msDesdeTeclaDeTexto > JANELA_DO_LEITOR_MS;
+}
+
 export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamento, style, textStyle }: Props) {
   const [aberto, setAberto] = useState(false);
   // Item com o foco do teclado (setas); -1 = nenhum ainda.
   const [foco, setFoco] = useState(0);
   const [ancora, setAncora] = useState<{ left: number; bottom: number; width: number } | null>(null);
   const botaoRef = useRef<any>(null);
+  const menuRef = useRef<any>(null);
+  const ultimaTeclaDeTexto = useRef(0);
   const { width: larguraTela, height: alturaTela } = useWindowDimensions();
   const folha = Platform.OS !== "web" || larguraTela < 640;
 
@@ -118,6 +135,8 @@ export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamen
   useEffect(() => {
     if (!aberto || Platform.OS !== "web" || typeof window === "undefined") return;
     function aoTecla(e: KeyboardEvent) {
+      // Tecla de texto (dígito do leitor, letra): marca a hora, para o Enter do bipe não escolher nada.
+      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) ultimaTeclaDeTexto.current = Date.now();
       if (e.key === "Escape") { e.preventDefault(); setAberto(false); return; }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -129,6 +148,10 @@ export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamen
         return;
       }
       if (e.key === "Enter") {
+        const el = menuRef.current;
+        const ativo = typeof document !== "undefined" ? document.activeElement : null;
+        const focoNoMenu = !!el && typeof el.contains === "function" && !!ativo && el.contains(ativo);
+        if (!enterEscolhe(focoNoMenu, Date.now() - ultimaTeclaDeTexto.current)) return;
         const it = itensRef.current[focoRef.current];
         if (!it) return;
         e.preventDefault();
@@ -137,7 +160,9 @@ export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamen
       }
     }
     window.addEventListener("keydown", aoTecla);
-    return () => window.removeEventListener("keydown", aoTecla);
+    // O foco vai para dentro do menu ao abrir: é daí que o Enter escolhe.
+    const t = setTimeout(() => { try { menuRef.current?.focus?.(); } catch { /* sem foco */ } }, 0);
+    return () => { clearTimeout(t); window.removeEventListener("keydown", aoTecla); };
   }, [aberto]);
 
   const DADOS: Record<string, { icone: string; corIco?: string; nome: string; sub: string; testID: string }> = {
@@ -147,7 +172,7 @@ export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamen
   };
 
   const opcoes = (
-    <View accessibilityRole={"menu" as any} accessibilityLabel={tituloDoMenu}>
+    <View ref={menuRef} accessibilityRole={"menu" as any} accessibilityLabel={tituloDoMenu} {...({ tabIndex: -1 } as any)}>
       <Text style={s.titulo}>{tituloDoMenu}</Text>
       {itens.map((it, i) => {
         const d = DADOS[it.key];

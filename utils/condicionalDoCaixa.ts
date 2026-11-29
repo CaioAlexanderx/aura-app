@@ -25,6 +25,8 @@ type Contexto = {
   companyId: string | null | undefined;
   consolidado?: boolean;
   isDemo?: boolean;
+  /** O carrinho é uma comanda sendo cobrada: a comanda segue aberta com as mesmas peças, então "Condicional" não vale. */
+  comandaNoCarrinho?: boolean;
 };
 
 /**
@@ -32,14 +34,36 @@ type Contexto = {
  * liberada, módulo no plano e permissão, uma loja escolhida e fora da
  * demonstração. Qualquer um faltando = a opção some (sem cadeado nem aviso).
  */
-export function condicionalNoMenuDoCaixa({ liberadaComModulo, settings, companyId, consolidado, isDemo }: Contexto): boolean {
+export function condicionalNoMenuDoCaixa({ liberadaComModulo, settings, companyId, consolidado, isDemo, comandaNoCarrinho }: Contexto): boolean {
   if (!liberadaComModulo) return false;
+  // Comanda virando condicional deixaria a comanda aberta com as mesmas peças (e depois venderia o que está com a cliente).
+  if (comandaNoCarrinho) return false;
   if (!companyId || consolidado || isDemo) return false;
   return lerCondicionalEnabled(settings);
 }
 
 /** A linha do carrinho do Caixa, na parte que a condicional lê. */
-export type LinhaDoCaixa = { productId: string; name: string; price: number; qty: number; cashPrice?: number };
+export type LinhaDoCaixa = { productId: string; name: string; price: number; qty: number; cashPrice?: number; unit?: string | null };
+
+/** Unidades que se vendem por medida (peso, volume, comprimento, área): não são "peça" da condicional. */
+const UNIDADES_FRACIONADAS = new Set(["kg", "g", "mg", "t", "ton", "l", "lt", "ml", "m", "mt", "cm", "m2", "m²", "m3", "m³", "mlh"]);
+
+function ehUnidadeFracionada(unit: string | null | undefined): boolean {
+  return UNIDADES_FRACIONADAS.has(String(unit || "").trim().toLowerCase());
+}
+
+/**
+ * A linha do carrinho pode virar peça da condicional? Só peça de cadastro, em unidades inteiras:
+ * produto vendido por peso/medida (kg, m², litro, ou quantidade quebrada como 0,350) fica FORA, e
+ * linha avulsa (frete, taxa) também. As que ficam fora seguem no carrinho depois de guardar.
+ */
+export function linhaEhPecaDaCondicional(l: LinhaDoCaixa, ehIdDeCatalogo: (id: string) => boolean): boolean {
+  const { pid } = separar(String(l.productId || ""));
+  if (!ehIdDeCatalogo(pid)) return false;
+  const q = Number(l.qty);
+  if (!(q >= 1) || !Number.isInteger(q)) return false;
+  return !ehUnidadeFracionada(l.unit);
+}
 
 function separar(chave: string): { pid: string; vid: string | null } {
   const i = chave.indexOf("__");
@@ -56,8 +80,8 @@ let contador = 0;
 export function pecasDoCarrinho(linhas: LinhaDoCaixa[], ehIdDeCatalogo: (id: string) => boolean): PecaDaCondicional[] {
   const out: PecaDaCondicional[] = [];
   for (const l of linhas || []) {
+    if (!linhaEhPecaDaCondicional(l, ehIdDeCatalogo)) continue;
     const { pid, vid } = separar(String(l.productId || ""));
-    if (!ehIdDeCatalogo(pid)) continue;
     const n = Math.max(1, Math.round(Number(l.qty) || 1));
     for (let k = 0; k < n; k++) {
       out.push({

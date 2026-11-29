@@ -27,7 +27,7 @@ jest.mock("@/components/screens/pdv/MerchantLogo", () => ({
 }));
 
 import { CartPanel } from "@/components/screens/pdv/CartPanel";
-import { TEXTOS_DAS_OPCOES, TEXTOS_DO_GUARDAR } from "@/components/screens/pdv/GuardarMenu";
+import { TEXTOS_DAS_OPCOES, TEXTOS_DO_GUARDAR, enterEscolhe, JANELA_DO_LEITOR_MS } from "@/components/screens/pdv/GuardarMenu";
 
 function texto(node: any): string {
   if (node == null || node === false) return "";
@@ -42,6 +42,13 @@ const textos = (t: renderer.ReactTestRenderer) => texto(t.toJSON() as any);
 const METODOS = [{ key: "pix", label: "PIX", icon: "dollar" }];
 const ITEM = { productId: "p-1", productBaseId: "p-1", name: "Vestido Midi Linho", price: 189.9, qty: 1, listPrice: 189.9, unit: "un", purchaseUnit: null, purchaseFactor: null };
 
+// O foco do teclado (document.activeElement) está dentro do menu? O teste decide por aqui.
+let focoNoMenu = true;
+// Só o contêiner do menu ganha um nó de mentira (os demais seguem como são).
+const nosFalsos = (el: any) => (el && el.props && (el.props.role === "menu" || el.props.accessibilityRole === "menu")
+  ? { contains: () => focoNoMenu, focus: jest.fn() }
+  : null);
+
 function montar(extra: Record<string, any> = {}, items: any[] = [ITEM]) {
   const onFinalize = jest.fn();
   let tree!: renderer.ReactTestRenderer;
@@ -52,7 +59,8 @@ function montar(extra: Record<string, any> = {}, items: any[] = [ITEM]) {
         payMethods={METODOS as any} activePay="pix"
         onPay={jest.fn()} onInc={jest.fn()} onDec={jest.fn()} onRemove={jest.fn()} onClear={jest.fn()} onFinalize={onFinalize}
         {...extra}
-      />
+      />,
+      { createNodeMock: nosFalsos }
     );
   });
   return { tree, onFinalize };
@@ -61,7 +69,7 @@ function tecla(key: string) {
   act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key })); });
 }
 
-afterEach(() => { mockPdvSettings = {}; });
+afterEach(() => { mockPdvSettings = {}; focoNoMenu = true; jest.restoreAllMocks(); });
 
 describe("interruptor desligado: o rodapé de hoje", () => {
   it("Limpar · Orçamento · Finalizar venda, sem Opções nem Guardar", () => {
@@ -164,6 +172,45 @@ describe("interruptor ligado: Orçamento vira Opções", () => {
     tecla("Escape");
     expect(porId(tree, "guardar-menu")).toHaveLength(0);
     tree.unmount();
+  });
+
+  it("Enter só escolhe com o foco DENTRO do menu: o bipe do leitor (que termina em Enter) com o foco fora não escolhe nada", () => {
+    const onAbrir = jest.fn();
+    const onGenerateQuote = jest.fn();
+    const { tree } = montar({ showOrcamento: true, onGenerateQuote, condicionalMenu: { onAbrir }, pedido: { onNovoPedido: jest.fn() } });
+    abrir(tree);
+    focoNoMenu = false;
+    tecla("Enter");
+    expect(onAbrir).not.toHaveBeenCalled();
+    expect(onGenerateQuote).not.toHaveBeenCalled();
+    expect(porId(tree, "guardar-menu")).toHaveLength(1);
+    focoNoMenu = true;
+    tecla("Enter");
+    expect(onGenerateQuote).toHaveBeenCalledTimes(1);
+  });
+
+  it("o Enter colado em dígitos (bipe com o foco no menu) também é do leitor e não escolhe", () => {
+    const agora = 1_000_000;
+    const spy = jest.spyOn(Date, "now").mockReturnValue(agora);
+    const onGenerateQuote = jest.fn();
+    const { tree } = montar({ showOrcamento: true, onGenerateQuote, condicionalMenu: { onAbrir: jest.fn() } });
+    abrir(tree);
+    // O leitor manda "7891000100103" e Enter, tudo em poucos milissegundos.
+    for (const d of "789100010") tecla(d);
+    spy.mockReturnValue(agora + 20);
+    tecla("Enter");
+    expect(onGenerateQuote).not.toHaveBeenCalled();
+    expect(porId(tree, "guardar-menu")).toHaveLength(1);
+    // Quem digita e depois aperta Enter com calma escolhe normalmente.
+    spy.mockReturnValue(agora + 20 + JANELA_DO_LEITOR_MS + 50);
+    tecla("Enter");
+    expect(onGenerateQuote).toHaveBeenCalledTimes(1);
+  });
+
+  it("a regra pura: foco no menu e sem tecla de texto recente", () => {
+    expect(enterEscolhe(true, 5000)).toBe(true);
+    expect(enterEscolhe(false, 5000)).toBe(false);
+    expect(enterEscolhe(true, 10)).toBe(false);
   });
 
   it("Comandas ligada: com Opções ela sobe para o atalho, como com o Guardar", () => {

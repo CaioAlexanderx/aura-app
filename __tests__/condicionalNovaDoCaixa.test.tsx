@@ -139,6 +139,20 @@ describe("abre no primeiro passo que falta", () => {
     expect(tem(tree, "nova-passo-3")).toBe(true);
   });
 
+  it("linha por peso ou avulsa não entra: só as peças vão, e o aviso diz que o item fica no carrinho", async () => {
+    const linhas = [
+      ...LINHAS,
+      { productId: P_CAMISA, name: "Tecido a granel", price: 20, qty: 1.5, unit: "m" },
+      { productId: "frete-1", name: "Frete", price: 10, qty: 1 },
+    ];
+    mockVendeSemEstoque = true;
+    const { tree } = await montar({ cliente: MARINA, linhas, foraDaCondicional: 2 });
+    const aviso = flat(um(tree, "nova-veio-do-caixa"));
+    expect(aviso).toContain("2 peças");
+    expect(aviso).toContain(T.veioDoCaixaFora(2));
+    expect(aviso).toContain("2 itens vendidos por peso ou avulsos não entram e ficam no carrinho.");
+  });
+
   it("a Nova de Vendas (sem Caixa) segue igual: abre em Cliente, sem o aviso", async () => {
     const { tree } = await montar(undefined);
     expect(tem(tree, "nova-passo-1")).toBe(true);

@@ -6,6 +6,7 @@
 // ============================================================
 import {
   lerCondicionalEnabled, condicionalNoMenuDoCaixa, pecasDoCarrinho, primeiroPassoDoCaixa, frasePecasDoCaixa,
+  linhaEhPecaDaCondicional,
 } from "@/utils/condicionalDoCaixa";
 
 const UUID_A = "11111111-2222-3333-4444-555555555555";
@@ -33,6 +34,10 @@ describe("condicionalNoMenuDoCaixa", () => {
   it("trava ou módulo faltando: some, mesmo com o interruptor ligado", () => {
     expect(condicionalNoMenuDoCaixa({ ...ok, liberadaComModulo: false })).toBe(false);
   });
+  it("comanda sendo cobrada no carrinho: some (a comanda ficaria aberta com as mesmas peças)", () => {
+    expect(condicionalNoMenuDoCaixa({ ...ok, comandaNoCarrinho: true })).toBe(false);
+    expect(condicionalNoMenuDoCaixa({ ...ok, comandaNoCarrinho: false })).toBe(true);
+  });
   it("consolidado, sem loja ou demonstração: some", () => {
     expect(condicionalNoMenuDoCaixa({ ...ok, consolidado: true })).toBe(false);
     expect(condicionalNoMenuDoCaixa({ ...ok, companyId: null })).toBe(false);
@@ -55,6 +60,30 @@ describe("pecasDoCarrinho", () => {
 
   it("linha avulsa sem cadastro (frete, taxa) não é peça", () => {
     expect(pecasDoCarrinho([{ productId: "frete-1", name: "Frete", price: 10, qty: 1 }], ehCatalogo)).toEqual([]);
+  });
+});
+
+describe("produto por peso ou medida fica fora da condicional", () => {
+  it("kg, litro, metro, m², e quantidade quebrada: não são peça", () => {
+    for (const unit of ["kg", "KG", "g", "l", "ml", "m", "m²", "m3", "ton", "mlh"]) {
+      expect(linhaEhPecaDaCondicional({ productId: UUID_A, name: "Granel", price: 10, qty: 2, unit }, ehCatalogo)).toBe(false);
+    }
+    expect(linhaEhPecaDaCondicional({ productId: UUID_A, name: "Queijo", price: 10, qty: 0.35, unit: "un" }, ehCatalogo)).toBe(false);
+    expect(linhaEhPecaDaCondicional({ productId: UUID_A, name: "Queijo", price: 10, qty: 1.5 }, ehCatalogo)).toBe(false);
+  });
+  it("peça inteira (un, pç, par, sem unidade) continua peça", () => {
+    for (const unit of ["un", "pç", "par", "cx", null, undefined, ""]) {
+      expect(linhaEhPecaDaCondicional({ productId: UUID_A, name: "Blusa", price: 10, qty: 3, unit: unit as any }, ehCatalogo)).toBe(true);
+    }
+  });
+  it("pecasDoCarrinho deixa a linha por peso de fora e leva as peças", () => {
+    const pecas = pecasDoCarrinho([
+      { productId: UUID_A, name: "Blusa", price: 100, qty: 2, unit: "un" },
+      { productId: UUID_B, name: "Tecido a granel", price: 20, qty: 1.5, unit: "m" },
+      { productId: "frete-1", name: "Frete", price: 10, qty: 1 },
+    ], ehCatalogo);
+    expect(pecas).toHaveLength(2);
+    expect(pecas.every((p) => p.productId === UUID_A)).toBe(true);
   });
 });
 

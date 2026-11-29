@@ -90,7 +90,7 @@ import { useOrcamentoNoCaixa, chaveDoOrcamento } from "@/hooks/useOrcamentoNoCai
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useComandaNoCaixa } from "@/hooks/useComandaNoCaixa";
 import { useComandasAbertas } from "@/components/screens/pdv/ComandasAbertasPanel";
-import { lerComandaEnabled } from "@/utils/comanda";
+import { lerComandaEnabled, ehIdDeCatalogo } from "@/utils/comanda";
 import { lerFreteEnabled } from "@/utils/frete";
 import {
   precisaPedirEntrega, entregaValeParaACliente,
@@ -108,7 +108,7 @@ import { IS_WEB } from "@/components/screens/pdv/types";
 import { podeCadastrarVendedora } from "@/utils/vendedoraNoCaixa";
 import { permissionsQueryKey } from "@/utils/permissionsQueryKey";
 import { pedidoNoCaixa } from "@/utils/pedido";
-import { condicionalNoMenuDoCaixa } from "@/utils/condicionalDoCaixa";
+import { condicionalNoMenuDoCaixa, linhaEhPecaDaCondicional } from "@/utils/condicionalDoCaixa";
 import { useCondicionalAcesso } from "@/hooks/useAbaCondicionais";
 import { pedidoLiberado } from "@/utils/pedidoLiberado";
 import { reservadoDoProduto, vendaInvadeReserva, camposDaReserva } from "@/utils/reservaDoPedido";
@@ -570,6 +570,8 @@ export function usePdvState() {
   const { visivel: condicionalAcesso } = useCondicionalAcesso();
   const condicionalNoMenu = condicionalNoMenuDoCaixa({
     liberadaComModulo: condicionalAcesso, settings: pdvSettings as any, companyId: company?.id, consolidado: !!consolidatedView, isDemo,
+    // Comanda sendo cobrada: a opção some (a comanda ficaria aberta com as mesmas peças).
+    comandaNoCarrinho: !!comandaNoCarrinho,
   });
   const [showCondicional, setShowCondicional] = useState(false);
   const [condicionalGuardada, setCondicionalGuardada] = useState<{ id: string; numero: string; cliente: string | null; companyId: string } | null>(null);
@@ -1540,7 +1542,7 @@ export function usePdvState() {
     // Pedido (A1): null com a trava desligada ou sem o módulo = rodapé de sempre.
     pedido: pedidoAtivo && !cond.ativa ? { onNovoPedido: () => setShowPedido(true) } : null,
     // Condicional (Opções): null com o interruptor desligado = rodapé de sempre.
-    condicionalMenu: condicionalNoMenu && !cond.ativa ? { onAbrir: () => setShowCondicional(true) } : null,
+    condicionalMenu: condicionalNoMenu && !cond.ativa && !comandaNoCarrinho ? { onAbrir: () => setShowCondicional(true) } : null,
     // C12: a condicional no Caixa (null = Caixa de sempre).
     condicional: cond.ativa
       ? { numero: cond.numero, cliente: cond.cliente, travada: condTravada, onSair: cond.sair, textoDoBotao: TCOND.concluir, textoSair: TCOND.sair }
@@ -1694,18 +1696,23 @@ export function usePdvState() {
     // Condicional no Caixa (Opções): a "Nova condicional" com a cliente e as peças do carrinho.
     // visible=false (ou ativo=false) = nada montado.
     condicionalDoCaixa: {
-      ativo: condicionalNoMenu && !cond.ativa,
+      ativo: condicionalNoMenu && !cond.ativa && !comandaNoCarrinho,
       visible: showCondicional,
       doCaixa: {
         cliente: selectedCustomerId ? { id: selectedCustomerId, name: selectedCustomerName || "", phone: selectedCustomerPhone || null } : null,
-        linhas: cart.map((i: any) => ({ productId: i.productId, name: i.name, price: i.price, qty: i.qty, cashPrice: i.cashPrice })),
+        linhas: cart.map((i: any) => ({ productId: i.productId, name: i.name, price: i.price, qty: i.qty, cashPrice: i.cashPrice, unit: i.unit })),
+        // Por peso/medida e avulsas ficam FORA da condicional e seguem no carrinho.
+        foraDaCondicional: cart.filter((i: any) => !linhaEhPecaDaCondicional(i, ehIdDeCatalogo)).length,
       },
       onClose: () => setShowCondicional(false),
       // Guardou: o carrinho esvazia e aparece o aviso (nada foi cobrado). Só aqui.
       onCriada: (c: any) => {
         setShowCondicional(false);
         setCondicionalGuardada({ id: c?.id, numero: c?.numero_exibicao || "", cliente: c?.customer_name || selectedCustomerName || null, companyId: company?.id || "" });
-        newSale();
+        // Esvazia o carrinho; se houver linha que ficou fora (por peso, avulsa), só as peças saem dele.
+        const foram = cart.filter((i: any) => linhaEhPecaDaCondicional(i, ehIdDeCatalogo));
+        if (foram.length === cart.length) newSale();
+        else foram.forEach((i: any) => removeItem(i.productId));
         if (company?.id) {
           qc.invalidateQueries({ queryKey: ["products", company.id] });
           qc.invalidateQueries({ queryKey: ["condicionais"] });

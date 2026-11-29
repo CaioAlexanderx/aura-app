@@ -77,6 +77,8 @@ export const TEXTOS_DA_NOVA = {
   // Vindo do Caixa (Opções › Condicional).
   veioDoCaixa: "Veio do Caixa:",
   veioDoCaixaMudar: "Para mudar, use \"Voltar\".",
+  // Linhas por peso/medida ou avulsas não entram na condicional e seguem no carrinho.
+  veioDoCaixaFora: (n: number) => n === 1 ? "1 item vendido por peso ou avulso não entra e fica no carrinho." : `${n} itens vendidos por peso ou avulsos não entram e ficam no carrinho.`,
   // X da Nova com cliente ou peça já escolhidas (QA rodada 2).
   descartarTitulo: "Descartar esta condicional?",
   descartarTexto: "A cliente e as peças que você escolheu vão ser perdidas. Nada foi guardado nem cobrado.",
