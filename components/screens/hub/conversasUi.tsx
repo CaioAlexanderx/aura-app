@@ -88,7 +88,8 @@ export function Tx({ style, ...rest }: TextProps) {
 }
 
 // ── Pílula: o `Pilula` compartilhado, com os nomes de prop da aba ─────
-export function Pilula({ on, pequena, onPress, children, testID, disabled, style, textoStyle, acessLabel, dataSet, role, semTab, dados }: {
+export function Pilula({ on, pequena, onPress, children, testID, disabled, style, textoStyle, acessLabel, dataSet, role, semTab, dados, hitSlop }: {
+  hitSlop?: { top?: number; bottom?: number; left?: number; right?: number };
   on?: boolean; pequena?: boolean; onPress?: () => void; children: ReactNode; testID?: string; disabled?: boolean;
   style?: StyleProp<ViewStyle>; textoStyle?: any; acessLabel?: string; dataSet?: any;
   /** radio = opção de um radiogroup (aria-checked); fora do grupo, botão. */
@@ -99,7 +100,7 @@ export function Pilula({ on, pequena, onPress, children, testID, disabled, style
     : children;
   return (
     <PilulaWa testID={testID} ligada={on} peq={pequena} onPress={onPress} disabled={disabled} label={acessLabel} style={style} tour={dataSet?.tour}
-      role={role} semTab={semTab} dados={dados}
+      role={role} semTab={semTab} dados={dados} hitSlop={hitSlop}
       estado={role === "radio" ? { checked: !!on, selected: !!on, disabled: !!disabled } : undefined}>
       {filho}
     </PilulaWa>

@@ -30,6 +30,7 @@ import { tourTarget } from "@/utils/tourTarget";
 import { K, Tx, Meta, Ico, Avatar, EtiquetaChip, Pilula, Ponto, BotaoPrincipal, BotaoRedondo, Barra, Fio, superficie, web, WEB, SANS } from "./conversasUi";
 import { ConversaFechada } from "./ConversaFechada";
 import { ChamarPeloCelular } from "./ChamarPeloCelular";
+import { ConversaFechadaNova } from "./fila/ConversaFechadaNova";
 import { ContadorCompacto } from "./ContadorRespostas";
 import { useTelaNovaDoHub, useWaRespostasDaLoja, useWaRespostasStore } from "@/stores/waRespostas";
 
@@ -401,7 +402,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
         <ChamarPeloCelular variante="limite" mesNome={respostas?.mes_nome} telefone={conv.external_id} texto={draft} nome={nomeCurto === "o cliente" ? undefined : nomeCurto} />
       )}
       {fechada && telaNova && !bloqueado && (
-        <ChamarPeloCelular variante="fechada" telefone={conv.external_id} nome={nomeCurto === "o cliente" ? undefined : nomeCurto} />
+        <ConversaFechadaNova companyId={companyId} convId={convId} nome={nomeCurto} telefone={conv.external_id} />
       )}
       {fechada && !telaNova && (
         <ConversaFechada companyId={companyId} convId={convId} nome={nomeCurto} podeConfigurar={podeConfigurar}

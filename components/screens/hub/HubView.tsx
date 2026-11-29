@@ -286,7 +286,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
       {!isLoading && todas.length === 0 && numeroConectado === false && (
         <View testID="hub-sem-numero" style={[superficie.seca(24), { padding: 20, gap: 12 }]}>
           <Tx style={{ fontSize: 18, fontWeight: "800", lineHeight: 24 }}>Conecte o número da loja para começar</Tx>
-          <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 20 }}>Quando o número estiver conectado, as conversas dos clientes aparecem aqui.</Tx>
+          <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 20 }}>Quando o número estiver conectado, as conversas das clientes aparecem aqui.</Tx>
           <BtnPrimario testID="hub-conectar-whatsapp" onPress={aoConectarNumero}>Conectar WhatsApp</BtnPrimario>
         </View>
       )}
@@ -325,7 +325,9 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
             ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} precisaReconectar={precisaReconectar} />
             : (
               <View style={[superficie.vidro(30), { flex: 1, minHeight: 560, justifyContent: "center" }]}>
-                <EmptyState icon="users" iconColor={Colors.violet3} title="Selecione uma conversa" subtitle="Escolha uma conversa na lista para abrir." />
+                {telaNova && todas.length === 0
+                  ? <Tx testID="hub-painel-vazio" style={{ fontSize: 15, color: K.ink2, textAlign: "center", paddingHorizontal: 24, lineHeight: 22 }}>As conversas das clientes aparecem aqui.</Tx>
+                  : <EmptyState icon="users" iconColor={Colors.violet3} title="Selecione uma conversa" subtitle="Escolha uma conversa na lista para abrir." />}
               </View>
             )}
         </View>

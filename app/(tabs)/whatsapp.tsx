@@ -48,6 +48,10 @@ import { HubView } from "@/components/screens/hub/HubView";
 import { ContadorRespostas, chaveDaFaixa, textoPertoDoLimite } from "@/components/screens/hub/ContadorRespostas";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { FaixaDos14Dias } from "@/components/whatsapp/FaixaDos14Dias";
+import { FilaDoDia, rotuloDoDia } from "@/components/screens/hub/fila/FilaDoDia";
+import { abaDaFilaExiste, useWaFila } from "@/stores/waFila";
+import { guardarEscolha, lerEscolha } from "@/components/whatsapp/waAbaGuardada";
+import { contagens } from "@/components/screens/hub/fila/envio";
 import { ESCURO, Pilula, Spots, V, t, useWaFontes, useWaKeyframes, useWaQuedas, Meta, Titulo } from "@/components/whatsapp/waVidro";
 import { CabecalhoWa, ListaAbas } from "@/components/whatsapp/CabecalhoWa";
 import { FaixaReconectar, precisaReconectar } from "@/components/whatsapp/FaixaReconectar";
@@ -59,7 +63,8 @@ import type { DestinoAba } from "@/components/whatsapp/guias/guiasConteudo";
 
 const IS_WIDE = (typeof window !== "undefined" ? window.innerWidth : Dimensions.get("window").width) > 768;
 
-type AbaReal = "conversas" | "config";
+type AbaReal = "conversas" | "fila" | "config";
+const ABAS_REAIS: readonly AbaReal[] = ["conversas", "fila", "config"];
 
 // Seções da aba Configurações, na ordem em que aparecem.
 // Tela nova: só a Conexão (uma seção, sem lista de abas). Lojas reais, até a liberação: Conexão, Cobranças e Templates.
@@ -115,7 +120,9 @@ export default function WhatsAppScreen() {
   useWaQuedas();
   const [tab, setTab] = useState(0);
   const [emConversa, setEmConversa] = useState(false);
-  const [abaReal, setAbaReal] = useState<AbaReal>("conversas");
+  // A aba escolhida sobrevive ao remonte (a PageTransition monta a tela duas vezes) e à troca de tema (recarrega a página).
+  const [abaReal, setAbaRealEstado] = useState<AbaReal>(() => lerEscolha<AbaReal>("wa-aba", ABAS_REAIS, "conversas"));
+  const setAbaReal = (k: AbaReal) => { guardarEscolha("wa-aba", k); setAbaRealEstado(k); };
   const [secaoSel, setSecao] = useState<SecaoKey>("conexao");
   const scrollRef = useRef<any>(null);
   const { company, isDemo, user, consolidatedView } = useAuthStore();
@@ -145,7 +152,14 @@ export default function WhatsAppScreen() {
   // Atendimento (hub social): sem o módulo não existe a aba Conversas.
   const modulosVisiveis = useVisibleModules();
   const hubVisible = modulosVisiveis.has("hub_social");
-  const abaAtiva: AbaReal = hubVisible ? abaReal : "config";
+  // A fila do dia (E2b): só na tela nova, por loja (no consolidado nada é lido). 404 = a aba não aparece.
+  const filaLigada = !demo && !consolidatedView && novas && hubVisible;
+  const fila = useWaFila(companyId, filaLigada);
+  const filaVisivel = filaLigada && abaDaFilaExiste(fila.estado);
+  const abaAtiva: AbaReal = !hubVisible ? "config" : abaReal === "fila" && !filaVisivel
+    // Enquanto a fila ainda não respondeu, a escolha guardada espera; se ela não existe, cai nas Conversas.
+    ? (filaLigada && (fila.estado === "carregando" || fila.estado === "nada") ? "fila" : "conversas")
+    : abaReal;
 
   // O contador das respostas do mês pela Aura é por loja: no consolidado não se lê (e nada é chamado).
   const respostas = useWaRespostas(companyId, !demo && !consolidatedView && novas && hubVisible);
@@ -162,10 +176,11 @@ export default function WhatsAppScreen() {
   const ativa = Math.min(tab, Math.max(abas.length - 1, 0));
 
   // Abas do topo: Conversas · Configurações. A fila do dia (E2b) e as respostas da Aura (E4) entram entre as duas.
-  const tabsHero: ScreenTabItem[] = demo
+  const tabsHero: (ScreenTabItem & { contagem?: number })[] = demo
     ? abas.map((t2, i) => ({ key: String(i), label: t2, testID: `wa-varejo-aba-${i}` }))
     : [
         ...(hubVisible ? [{ key: "conversas", label: "Conversas", testID: "wa-varejo-aba-conversas" }] : []),
+        ...(filaVisivel ? [{ key: "fila", label: "Fila do dia", testID: "wa-varejo-aba-fila", contagem: contagens(fila.fila?.itens || []).tudo }] : []),
         { key: "config", label: "Configurações", testID: "wa-varejo-aba-config" },
       ];
 
@@ -228,7 +243,9 @@ export default function WhatsAppScreen() {
     <CabecalhoWa
       largo={IS_WIDE} lojaNome={lojaNome} tabs={tabsHero} ativa={abaAtiva}
       // Em Configurações o título é o do momento da Conexão (a aba já diz "Configurações"): sem título empilhado.
-      titulo={abaAtiva === "conversas" ? "Conversas" : ""}
+      titulo={abaAtiva === "conversas" ? "Conversas" : abaAtiva === "fila" ? "Fila do dia" : ""}
+      sub={abaAtiva === "fila" ? "A Aura separa quem chamar hoje e deixa o texto pronto. Você toca, o seu WhatsApp abre na conversa e você envia. O envio e a resposta aparecem aqui sozinhos." : undefined}
+      metaExtra={abaAtiva === "fila" ? rotuloDoDia(fila.fila?.dia) : undefined}
       voltar={false}
       onSelect={(k) => irPara(k as AbaReal)} onVoltar={() => {}}
       onGuias={() => useWaGuias.getState().abrirMenu()}
@@ -311,8 +328,10 @@ export default function WhatsAppScreen() {
         </View>
       ) : (
         <View style={{ gap: novas ? 24 : 14, zIndex: 1 }} testID="wa-varejo-real" {...({ role: "tabpanel", "aria-labelledby": `wa-tab-${abaAtiva}` } as any)}>
+          {abaAtiva === "fila" && <FilaDoDia companyId={companyId} largo={IS_WIDE} onConectar={abrirConexao} />}
+
           {/* Seções de Configurações: uma de cada vez, cada uma num bloco próprio. Na tela nova há só a Conexão: sem lista. */}
-          {secoes.length > 1 && (
+          {secoes.length > 1 && abaAtiva !== "fila" && (
             <View style={s.secoes}>
               <ListaAbas
                 rotulo="Configurações" testIDLista="wa-varejo-config-secoes" ativa={secao}
@@ -322,18 +341,19 @@ export default function WhatsAppScreen() {
             </View>
           )}
 
-          {wa.statusLoading && !wa.status && (
+          {wa.statusLoading && !wa.status && abaAtiva !== "fila" && (
             <View style={s.loadingBox} testID="wa-varejo-carregando">
               <ActivityIndicator size="small" color={Colors.violet3} />
             </View>
           )}
 
-          {secao === "conexao" && (
+          {abaAtiva !== "fila" && secao === "conexao" && (
             <View style={{ gap: 14 }} testID="wa-varejo-bloco-conexao">
               {novas ? (
                 <View testID="wa-varejo-conexao-col" style={{ minWidth: 0, maxWidth: "100%" }}>
                   <ConexaoCard
                     companyId={companyId} status={wa.status} onChanged={wa.reloadAll} vidro lojaNome={lojaNome}
+                    filaDoDia={filaVisivel}
                     onProximo={(alvo) => { if (alvo === "conversas") irPara(hubVisible ? "conversas" : "config"); }}
                   />
                 </View>
@@ -366,7 +386,7 @@ export default function WhatsAppScreen() {
             </View>
           )}
 
-          {secao === "cobrancas" && (
+          {abaAtiva !== "fila" && secao === "cobrancas" && (
             <FilaCard
               items={filtrarCrediario(wa.outbox)}
               loading={wa.outboxLoading}
@@ -376,7 +396,7 @@ export default function WhatsAppScreen() {
             />
           )}
 
-          {secao === "templates" && (
+          {abaAtiva !== "fila" && secao === "templates" && (
             <TemplatesCard
               companyId={companyId}
               templates={wa.templates}

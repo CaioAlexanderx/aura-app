@@ -66,6 +66,9 @@ const lido = (t: any) => JSON.stringify(t.toJSON()).replace(/"data-testid":"[^"]
 async function montar() { let t: any; await act(async () => { t = renderer.create(<WhatsAppScreen />); }); await flush(); return t; }
 
 describe("navegação da tela do WhatsApp", () => {
+  // A aba escolhida fica guardada na janela (sobrevive à troca de tema): cada teste começa nas Conversas.
+  beforeEach(() => { try { sessionStorage.clear(); } catch { /* ok */ } });
+
   it("abas do topo: Conversas e Configurações (nesta ordem, com o Guias); sem Automáticas nem Venda+", async () => {
     const t = await montar();
     const ordem = ["conversas", "config"].map((k) => { expect(tem(t, `wa-varejo-aba-${k}`)).toBe(true); return JSON.stringify(t.toJSON()).indexOf(`wa-varejo-aba-${k}`); });
@@ -90,7 +93,8 @@ describe("navegação da tela do WhatsApp", () => {
   it("nenhuma tela da lojista fala dos bastidores (Meta, template, janela de 24h, fila, aprovação, registro, token...)", async () => {
     // A janela de login do Facebook (ConexaoCard) é da frente da conexão e fica de fora daqui.
     const t = await montar();
-    expectSemBastidor(lido(t));
+    // "fila" é a aba "Fila do dia" (o nome da tela da lojista, E2b), não o bastidor da fila de envio.
+    expectSemBastidor(lido(t), { permitir: ["fila"] });
     await toque(t, "wa-varejo-aba-config");
     // "Facebook" é da janela de login; "fila" é "A fila do dia pronta" (a vantagem do quadro Conexao), a fila de verdade para a lojista.
     expectSemBastidor(lido(t), { permitir: ["facebook", "fila"] });

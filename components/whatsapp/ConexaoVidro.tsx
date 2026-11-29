@@ -47,6 +47,8 @@ interface Props {
   onFluxo?: (emFluxo: boolean) => void;
   /** Os três próximos passos do Pronto. */
   onProximo?: (alvo: WaConexaoProximo) => void;
+  /** A fila do dia existe nesta loja: o Pronto promete a fila de amanhã às 8h. */
+  filaDoDia?: boolean;
 }
 
 const sombraBtnWa = "0 0 0 1.5px rgba(220,255,240,.8), inset 0 1px 0 rgba(255,255,255,.45), 0 12px 28px rgba(5,80,60,.5)";
@@ -222,7 +224,7 @@ function ItemFeito({ it, fone, coexistence, onChamar, primeiro }: { it: WaConexa
   );
 }
 
-export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, onProximo }: Props) {
+export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, onProximo, filaDoDia }: Props) {
   // Todas as lojas ligam o número que já usam (coexistência): não há "usar um número novo".
   const sig = useWaEmbeddedSignup(companyId, status, onChanged, "coexistence", { funil: true });
   const { mode, fase, causa, codigo, conectou, busy, btnDisabled, startSignup, disconnect, recomecar, erroDaLoja } = sig;
@@ -433,7 +435,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
                 <Text style={t(30, V.ok, "800", { lineHeight: 36 })}>✓</Text>
               </View>
               <Titulo tamanho={largo ? 52 : 32}>{`O WhatsApp ${lojaNome ? "da " + lojaNome : "da loja"} está na Aura`}</Titulo>
-              <Text style={t(17, V.ink2)} testID="wa-conexao-pronto-texto">Responder as clientes já funciona agora.</Text>
+              <Text style={t(17, V.ink2)} testID="wa-conexao-pronto-texto">{filaDoDia ? "Responder as clientes já funciona agora. A fila do dia chega amanhã às 8h, com quem chamar e o texto pronto." : "Responder as clientes já funciona agora."}</Text>
               {algumErro && (
                 <View style={{ padding: 12, borderRadius: 14, backgroundColor: V.warnBg }} testID="wa-conexao-pronto-atencao">
                   <Text style={t(13.5, V.warn, "600")}>{`${prog.itens.filter((i) => i.estado === "erro").length === 1 ? "Um item não terminou" : "Alguns itens não terminaram"}. O resto já funciona.`}</Text>
