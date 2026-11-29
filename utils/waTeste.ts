@@ -13,6 +13,9 @@
 export const TEXTO_AVISO_PLANO_NEGOCIO =
   "As mensagens automáticas e os avisos saem pela Aura depois da assinatura do plano Negócio. Durante o teste, você conecta o número e conversa com as clientes daqui.";
 
+/** Linha das Cobranças do crediário no teste só com conexão (Nina, 29/11). */
+export const TEXTO_COBRANCAS_NO_TESTE = "Avisa as parcelas que vencem. Sai pela Aura depois da assinatura do plano Negócio.";
+
 /** Codes que o servidor devolve no teste do WhatsApp. */
 export const CODE_PLANO_NEGOCIO = "PLANO_NEGOCIO";
 export const CODE_NUMERO_NOVO_NO_TESTE = "NUMERO_NOVO_NO_TESTE";

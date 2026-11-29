@@ -12,6 +12,7 @@ import React, { useCallback, useState } from "react";
 import { View, Text, ActivityIndicator, StyleSheet } from "react-native";
 import { Pilula, Superficie, V, t } from "@/components/whatsapp/waVidro";
 import type { WaAutoKey } from "@/services/waConfigApi";
+import { bloqueiaEnvioPago } from "@/stores/waPlanoNegocio";
 import type { UseWaAutomaticas } from "@/hooks/useWaAutomaticas";
 
 export function useAlternarAutomatica(auto: UseWaAutomaticas) {
@@ -22,6 +23,9 @@ export function useAlternarAutomatica(auto: UseWaAutomaticas) {
     const info = auto.info;
     if (!info) return; // sem leitura do servidor, nada liga
     if (info.autos[key]?.ligada) { await auto.ligar(key, false); return; }
+    // Teste só com conexão: ligar é tentar um envio automático. Abre o aviso do plano Negócio ANTES da
+    // pergunta do aceite (não faz sentido perguntar o que o servidor vai recusar) e não chama nada.
+    if (bloqueiaEnvioPago()) return;
     if (key !== "crediario_cobrar" && !info.aceiteEm) { setPerguntando(key); return; }
     const r = await auto.ligar(key, true);
     if (!r.ok && r.code === "SEM_ACEITE_NOVIDADES") setPerguntando(key);

@@ -19,7 +19,7 @@ import { animCai, Lnk, Meta, Passo44, Superficie, Sw, V, t } from "./waVidro";
 
 import { LinkPacote } from "./configUi";
 import { useCompanyAtual } from "@/utils/companyAtual";
-import { envioPagoBloqueado } from "@/utils/waTeste";
+import { envioPagoBloqueado, TEXTO_COBRANCAS_NO_TESTE } from "@/utils/waTeste";
 import { nomeDoMes } from "./waAutomaticaConfig";
 import { Icon } from "@/components/Icon";
 import { tourTarget } from "@/utils/tourTarget";
@@ -247,7 +247,7 @@ export function AutomaticasCard({ auto, companyId, onAjustar, pausada }: Props) 
               <Text style={t(16, V.ok, "800")}>✓</Text>
               <Text style={t(15, V.ink, "700")}>Cobranças do crediário</Text>
             </View>
-            <Text style={[t(14, V.ink2), { flexShrink: 1, flexGrow: 1, flexBasis: 260 }]}>{d.desc} {d.linhas[0]}.</Text>
+            <Text style={[t(14, V.ink2), { flexShrink: 1, flexGrow: 1, flexBasis: 260 }]}>{semEnvio ? TEXTO_COBRANCAS_NO_TESTE : `${d.desc} ${d.linhas[0]}.`}</Text>
             <Text style={t(13, ligada ? V.ok : V.ink3, "600")} testID={`wa-auto-estado-${k}`}>{estado}</Text>
             {sw}
             {!!onAjustar && <Lnk onPress={() => onAjustar(k)} testID={`wa-auto-ajustar-${k}`}>Ajustar</Lnk>}

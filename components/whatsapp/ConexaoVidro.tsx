@@ -531,7 +531,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
           <View style={{ gap: 18 }}>
             <Linha icone="message_circle" titulo="Responda as clientes daqui" sub="Com a compra, o crediário e o aniversário de cada uma do lado." />
             {noTeste
-              ? <Linha icone="clock" titulo="O celular continua valendo" sub="Responda por aqui ou pelo celular: a conversa é uma só." />
+              ? <Linha icone="smartphone" titulo="O celular continua valendo" sub="Responda por aqui ou pelo celular: a conversa é uma só." />
               : <Linha icone="clock" titulo="Mensagens que saem sozinhas" sub="Aniversário, lembrete de parcela e convite para quem sumiu." />}
             <Linha icone="store" titulo="A loja inteira na conversa" sub="Produto com fotos e tamanhos, orçamento, Pix e link da loja em um toque." />
           </View>
