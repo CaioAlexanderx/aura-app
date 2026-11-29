@@ -92,7 +92,7 @@ export function ConversaFechadaNova({ companyId, convId, nome, telefone }: {
   };
 
   return (
-    <View testID="hub-fechada-nova" {...tourTarget("wa.convite")} style={{ gap: 14 }}>
+    <View testID="hub-fechada-nova" {...tourTarget("wa.convite")} style={[{ gap: 14 }, !celular && web({ maxHeight: "50vh", overflowY: "auto", paddingBottom: 2 })]}>
       <Tx style={{ fontSize: 15, fontWeight: "600" }}>{`Para chamar ${nomeCurto}, escolha o texto:`}</Tx>
       <View accessibilityRole="radiogroup" accessibilityLabel="Texto pronto" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
         {...({ dataSet: { waFoco: "1" }, onKeyDown: (e: any) => tratarSetas(e, { selector: '[role="radio"]', seleciona: true, circular: true, horizontal: true }) } as any)}>
@@ -161,10 +161,12 @@ export function ConversaFechadaNova({ companyId, convId, nome, telefone }: {
 
       {!!aviso && <Tx testID="hub-texto-aviso" accessibilityRole="alert" style={{ fontSize: 14, lineHeight: 20, color: aviso.ok ? K.ok : K.warn }}>{aviso.texto}</Tx>}
 
-      <View style={[superficie.seca(20), { padding: 14, gap: 6 }]}>
-        <Tx style={{ fontSize: 14.5, fontWeight: "700", lineHeight: 20 }}>Por que não sai daqui?</Tx>
-        <Tx style={{ fontSize: 13.5, color: K.ink2, lineHeight: 20 }}>Chamar quem não escreveu há mais de um dia só sai pelo celular. Responder quem te chamou sai daqui mesmo.</Tx>
-      </View>
+      {celular && (
+        <View style={[superficie.seca(20), { padding: 14, gap: 6 }]}>
+          <Tx style={{ fontSize: 14.5, fontWeight: "700", lineHeight: 20 }}>Por que não sai daqui?</Tx>
+          <Tx style={{ fontSize: 13.5, color: K.ink2, lineHeight: 20 }}>Chamar quem não escreveu há mais de um dia só sai pelo celular. Responder quem te chamou sai daqui mesmo.</Tx>
+        </View>
+      )}
 
       {qr && <JanelaQr nome={nomeCurto === "a cliente" ? "" : nome} url={qr} onFechar={() => setQr(null)} />}
     </View>
