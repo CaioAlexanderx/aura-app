@@ -31,7 +31,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { rotaDoCaixaDaCondicional } from "@/utils/condicionalNoCaixa";
-import { consumirCondicionalParaAbrir } from "@/utils/condicionalParaAbrir";
+import { consumirCondicionalParaAbrir, espiarCondicionalParaAbrir } from "@/utils/condicionalParaAbrir";
 import { View, Text, TextInput, Pressable, StyleSheet, Platform, useWindowDimensions } from "react-native";
 import { Colors, CondicionalCores as CD } from "@/constants/colors";
 import { condicionalApi } from "@/hooks/useCondicional";
@@ -74,9 +74,11 @@ type Props = {
   onAbrir?: (c: LinhaDaCondicional) => void;
   /** C12: abre o detalhe desta condicional ao montar (volta do Caixa). */
   abrirId?: { id: string; loja: string | null } | null;
+  /** O pedido de abertura foi gasto (a gaveta abriu de verdade ou a pessoa a fechou): a tela dona do pedido o esquece. */
+  onGastouPedido?: () => void;
 };
 
-export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
+export function AbaCondicionais({ onAbrir: aoAbrir, abrirId, onGastouPedido }: Props = {}) {
   const { width } = useWindowDimensions();
   const largo = width >= LARGURA_DA_TABELA;
   const celular = width < LARGURA_DO_CELULAR;
@@ -108,11 +110,15 @@ export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
   }, [voltouId]);
   // "Ver a condicional" do aviso do Caixa deixou um recado em memória (utils/condicionalParaAbrir): a aba monta,
   // consome e abre a gaveta, com ou sem o parâmetro da URL (Vendas ainda não montada, URL já limpa).
+  // O pedido NÃO é gasto aqui: a tela pode remontar (a 1ª montagem sob a chave velha do PageTransition vira
+  // outra logo depois) e a 2ª montagem precisa achá-lo. Gasta quando a gaveta abriu de fato (detalhe carregado)
+  // ou quando a pessoa a fecha (gastarPedido, abaixo).
   useEffect(() => {
-    const p = consumirCondicionalParaAbrir();
+    const p = espiarCondicionalParaAbrir();
     if (p) abrirPeloId(p.id, p.loja);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const gastarPedido = () => { consumirCondicionalParaAbrir(); if (onGastouPedido) onGastouPedido(); };
   // "Nova condicional" (C6/C7): ao guardar, a lista, o totalizador e o número da aba recarregam.
   const qc = useQueryClient();
   const companyDoAuth = (useAuthStore() as any).company?.id as string | undefined;
@@ -161,6 +167,14 @@ export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
   ];
   const nenhuma = !!contagem && (contagem.todas || 0) === 0 && !loja;
 
+  // A gaveta busca o detalhe pelo id: abre mesmo com a lista ainda carregando ou com erro.
+  const gaveta = !!aberta && (
+    <GavetaDaCondicional key={aberta.id} linha={aberta} hoje={hoje} mostrarLoja={mostrarLoja}
+      onClose={() => { setAberta(null); gastarPedido(); }} onCarregou={gastarPedido} onVerCondicional={abrirPeloId}
+      onCobrar={(c, ids) => router.push(rotaDoCaixaDaCondicional(c, ids) as any)}
+      onVerPecasParaResolver={() => { setAberta(null); setFiltro("resolver"); }} />
+  );
+
   if (lista.isLoading && !lista.carregou) {
     return (
       <View testID="aba-condicionais">
@@ -168,6 +182,7 @@ export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
           <ListSkeleton rows={4} showCards={false} />
           <Text style={s.carregandoTexto}>{L.carregando}</Text>
         </View>
+        {gaveta}
       </View>
     );
   }
@@ -183,6 +198,7 @@ export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
             </View>
           </View>
         </View>
+        {gaveta}
       </View>
     );
   }
@@ -196,6 +212,7 @@ export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
           <Button title={L.nova} icon="plus" variant="primary" size="lg" onPress={nova.abrir} style={s.botaoNova} testID="condicionais-nova-vazio" />
         </View>
         {nova.modal}
+        {gaveta}
       </View>
     );
   }
@@ -309,11 +326,7 @@ export function AbaCondicionais({ onAbrir: aoAbrir, abrirId }: Props = {}) {
       )}
 
       <LembrarCondicional linha={lembrar} onClose={() => setLembrar(null)} />
-      {!!aberta && (
-        <GavetaDaCondicional key={aberta.id} linha={aberta} hoje={hoje} mostrarLoja={mostrarLoja} onClose={() => setAberta(null)} onVerCondicional={abrirPeloId}
-          onCobrar={(c, ids) => router.push(rotaDoCaixaDaCondicional(c, ids) as any)}
-          onVerPecasParaResolver={() => { setAberta(null); setFiltro("resolver"); }} />
-      )}
+      {gaveta}
     </View>
   );
 }

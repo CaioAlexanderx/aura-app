@@ -26,7 +26,7 @@
 //   · "Ver a lista" de Peças para resolver (C16): só aparece com
 //     `onVerPecasParaResolver`.
 // ============================================================
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, ActivityIndicator } from "react-native";
 import { Colors, CondicionalCores as CD } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -69,9 +69,11 @@ type Props = {
   onVerPecasParaResolver?: () => void;
   /** "Ver a C-0029" no aviso de peça sem unidade livre dentro de "Acrescentar peça". */
   onVerCondicional?: (condicionalId: string, companyId?: string | null) => void;
+  /** O detalhe chegou: a gaveta de fato abriu (o pedido de abertura do Caixa pode ser dado como gasto). */
+  onCarregou?: () => void;
 };
 
-export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobrar, onVerPecasParaResolver, onVerCondicional }: Props) {
+export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobrar, onVerPecasParaResolver, onVerCondicional, onCarregou }: Props) {
   const companyId = linha?.company_id;
   const { condicional: c, isLoading, error, refetch } = useCondicionalDetalhe(companyId, linha?.id);
   const acoes = useDecidirCondicional(companyId, linha?.id);
@@ -87,6 +89,11 @@ export function GavetaDaCondicional({ linha, hoje, mostrarLoja, onClose, onCobra
   const [acrescentando, setAcrescentando] = useState(false);
 
   const vivo = useMemo(() => c || null, [c]);
+  const jaAvisou = useRef(false);
+  useEffect(() => {
+    if (c && !jaAvisou.current) { jaAvisou.current = true; if (onCarregou) onCarregou(); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c]);
   const resumo = useMemo(() => (vivo ? resumoAoVivo(vivo, marcas) : null), [vivo, marcas]);
   if (!linha) return null;
 
