@@ -27,6 +27,10 @@ import { K, Tx, Meta, fundoGaveta, Ico, Pilula, superficie, web, anima, EM_TESTE
 import { useOrcamentoNovo } from "./useOrcamentoNovo";
 import { ProdutoGradePainel } from "./ProdutoGradePainel";
 import { aoTeclarNoPainel, focarPrimeiro } from "./teclado";
+import { useTelaNovaDoHub } from "@/stores/waRespostas";
+import { useDocumentos, carneDisponivel, valeDisponivel, TEXTO_SEM_PARCELA } from "./documentos/useDocumentos";
+import { ConteudoDoDocumento } from "./documentos/ConteudoDoDocumento";
+import type { TipoDeDocumento } from "./documentos/BolhaDeDocumento";
 
 /**
  * "189,90" e "1.189,90" (pt-BR) e também "10.50" (ponto como decimal, vindo de
@@ -43,7 +47,7 @@ export function parseValorBR(bruto: string): number {
   return Number(t.replace(/\./g, ""));
 }
 
-type Painel = null | "produto" | "orcamento" | "pix";
+type Painel = null | "produto" | "orcamento" | "pix" | TipoDeDocumento;
 
 const ATALHOS: { key: HubEnvioTipo; label: string; icone: keyof typeof ICONES }[] = [
   { key: "produto", label: "Produto", icone: "produto" },
@@ -52,16 +56,25 @@ const ATALHOS: { key: HubEnvioTipo; label: string; icone: keyof typeof ICONES }[
   { key: "link_loja", label: "Link da loja", icone: "link" },
 ];
 
+/** Comprovante, Carnê e Vale-troca (E6): só na tela nova e só com a gaveta de documentos do servidor. */
+const ATALHOS_DOCUMENTOS: { key: TipoDeDocumento; label: string; icone: keyof typeof ICONES; titulo: string }[] = [
+  { key: "comprovante", label: "Comprovante", icone: "comprovante", titulo: "Mandar comprovante" },
+  { key: "carne", label: "Carnê", icone: "carne", titulo: "Mandar carnê" },
+  { key: "vale_troca", label: "Vale-troca", icone: "vale", titulo: "Mandar vale-troca" },
+];
+
 /** Variante de cada botão: pílula na barra do desktop, círculo com rótulo na folha do celular. */
 export type VarianteAtalho = "pilula" | "acao" | "redondo";
 
 /** Atalho em círculo de 58 px com o rótulo embaixo (.act do Celular.dc.html). */
-export function AtalhoAcao({ icone, label, onPress, testID, on, destaque, disabled, alvo }: {
+export function AtalhoAcao({ icone, label, onPress, testID, on, destaque, disabled, alvo, esmaecido, acessLabel }: {
   icone: keyof typeof ICONES; label: string; onPress: () => void; testID?: string; on?: boolean; destaque?: boolean; disabled?: boolean; alvo?: string;
+  /** Sem efeito agora, mas o toque abre o porquê (Carnê sem parcela): esmaecido e ainda tocável. */
+  esmaecido?: boolean; acessLabel?: string;
 }) {
   return (
-    <Pressable testID={testID} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} {...(alvo ? tourTarget(alvo) : {})}
-      style={{ width: "25%", alignItems: "center", gap: 8, paddingVertical: 6, opacity: disabled ? 0.55 : 1 }}>
+    <Pressable testID={testID} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={acessLabel || label} accessibilityState={esmaecido ? { disabled: true } : undefined} {...(alvo ? tourTarget(alvo) : {})}
+      style={{ width: "25%", alignItems: "center", gap: 8, paddingVertical: 6, opacity: disabled || esmaecido ? 0.55 : 1 }}>
       <View style={[{
         width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center", borderWidth: 1,
         borderColor: destaque || on ? "rgba(236,228,255,.7)" : "rgba(255,255,255,.16)",
@@ -135,6 +148,11 @@ export function EnvioRapido({ companyId, convId, onSent, onError, midia, compact
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [valor, setValor] = useState("");
   const primeiro = nome || "o cliente";
+  // Documentos (E6): só na tela nova; backend antigo (404) = docs null = as três ações não aparecem.
+  const telaNova = useTelaNovaDoHub(companyId);
+  const docs = useDocumentos(companyId, convId, telaNova);
+  const semEfeito = (k: TipoDeDocumento) => !!docs && docs.cliente && (k === "carne" ? !carneDisponivel(docs) : k === "vale_troca" ? !valeDisponivel(docs) : false);
+  const motivoSemEfeito = (k: TipoDeDocumento) => (k === "carne" ? TEXTO_SEM_PARCELA : "Nenhuma compra com vale-troca");
 
   const mSend = useMutation({
     mutationFn: (body: Parameters<typeof hubApi.send>[2]) => hubApi.send(companyId, convId, body),
@@ -296,6 +314,14 @@ export function EnvioRapido({ companyId, convId, onSent, onError, midia, compact
         );
       })()}
 
+      {docs && ATALHOS_DOCUMENTOS.map((a) => painel === a.key && (
+        <Folha key={a.key} label={a.titulo} testID={`hub-envio-painel-${a.key}`} flutua={!compacto} gap={8} padding={16}
+          onFechar={() => setPainel(null)} gatilho={compacto ? "hub-envio-barra" : `hub-envio-${a.key}`}>
+          <ConteudoDoDocumento tipo={a.key} docs={docs} nome={primeiro} companyId={companyId} convId={convId} pendente={mSend.isPending}
+            onEnviar={(b) => mSend.mutate(b)} />
+        </Folha>
+      ))}
+
       {midia.folha(!compacto)}      {painelEtiqueta}
     </>
   );
@@ -310,6 +336,12 @@ export function EnvioRapido({ companyId, convId, onSent, onError, midia, compact
         ))}
         {midia.foto("acao")}
         <AtalhoAcao testID="hub-envio-etiqueta" icone="etiqueta" label="Etiqueta" on={etiquetaOn} onPress={() => { setFolhaAberta(false); onEtiqueta(); }} />
+        {/* Como no artboard do celular: Comprovante fecha a segunda linha; Carnê e Vale-troca abrem a terceira. */}
+        {docs && ATALHOS_DOCUMENTOS.map((a) => (
+          <AtalhoAcao key={a.key} testID={`hub-envio-${a.key}`} icone={a.icone} label={a.label} on={painel === a.key} disabled={mSend.isPending}
+            esmaecido={semEfeito(a.key)} acessLabel={semEfeito(a.key) ? `${a.label}, indisponível: ${motivoSemEfeito(a.key)}` : a.label}
+            onPress={() => escolher(a.key)} />
+        ))}
       </View>
     );
     const cabecalhoFolha = (
@@ -371,12 +403,16 @@ export function EnvioRapido({ companyId, convId, onSent, onError, midia, compact
     <View testID="hub-envio-rapido" style={{ gap: 12, position: "relative" }}>
       {paineis}
       <View accessibilityRole="toolbar" accessibilityLabel="Mandar na conversa" {...tourTarget("wa.acoes")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {ATALHOS.map((a) => (
-          <Pilula key={a.key} testID={`hub-envio-${a.key}`} on={painel === a.key} disabled={mSend.isPending} onPress={() => escolher(a.key)}>
-            <Ico nome={a.icone} cor={painel === a.key ? K.pillOnInk : K.ink} />
-            <Tx style={{ fontSize: 14, fontWeight: "600", lineHeight: 18, color: painel === a.key ? K.pillOnInk : K.ink }}>{a.label}</Tx>
-          </Pilula>
-        ))}
+        {[...ATALHOS, ...(docs ? ATALHOS_DOCUMENTOS : [])].map((a) => {
+          const sem = (a.key === "comprovante" || a.key === "carne" || a.key === "vale_troca") && semEfeito(a.key);
+          return (
+            <Pilula key={a.key} testID={`hub-envio-${a.key}`} on={painel === a.key} disabled={mSend.isPending} style={sem ? { opacity: 0.55 } : undefined}
+              acessLabel={sem ? `${a.label}, indisponível: ${motivoSemEfeito(a.key as TipoDeDocumento)}` : undefined} onPress={() => escolher(a.key as HubEnvioTipo)}>
+              <Ico nome={a.icone} cor={painel === a.key ? K.pillOnInk : K.ink} />
+              <Tx style={{ fontSize: 14, fontWeight: "600", lineHeight: 18, color: painel === a.key ? K.pillOnInk : K.ink }}>{a.label}</Tx>
+            </Pilula>
+          );
+        })}
         {midia.foto("pilula")}
         <Pilula testID="hub-envio-etiqueta" on={etiquetaOn} onPress={onEtiqueta}>
           <Ico nome="etiqueta" cor={etiquetaOn ? K.pillOnInk : K.ink} />

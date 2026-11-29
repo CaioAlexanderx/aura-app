@@ -61,6 +61,9 @@ export const K = {
   bolhaAuraBorda: ESCURO ? "rgba(94,234,212,.4)" : "rgba(13,148,136,.5)",
   auraQuem: ESCURO ? "#99f6e4" : "#115e59",
   auraDivisor: ESCURO ? "rgba(255,255,255,.18)" : "rgba(17,94,89,.3)",
+  // Linha do dono na lista (E6): outra pessoa em azul-claro, cliente esperando sem ninguém em âmbar.
+  tagOutro: ESCURO ? "rgba(125,211,252,.16)" : "rgba(14,165,233,.14)", tagOutroTx: ESCURO ? "#bae6fd" : "#075985",
+  tagEspera: ESCURO ? "rgba(252,211,77,.14)" : "rgba(217,119,6,.14)",
   campo: V.campoBg, convSel: V.on, convSelBorda: V.lineOn, tag: V.fill2, tagOn: V.on,
   scrim: ESCURO ? "rgba(4,2,15,.45)" : "rgba(24,23,43,.4)",
 };
@@ -131,6 +134,9 @@ export const ICONES = {
   copiar: ["rect:9,9,11,11,2.5", "M5 15V5h10"],
   play: ["M8 5.5v13l11-6.5z"],
   mais: ["M12 5v14M5 12h14"],
+  comprovante: ["M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21z", "M10 8h4M10 12h4"],
+  carne: ["rect:4,4,16,16,2.5", "M4 9h16M9 4v16"],
+  vale: ["M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z", "M12 7v2M12 11v2M12 15v2"],
 } as const;
 
 export function Ico({ nome, size = 17, cor = "currentColor", traco = 1.8, preencher = false }: {

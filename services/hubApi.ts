@@ -76,7 +76,17 @@ export interface HubConversation {
   pending_approvals: number;
   /** Aguardando a loja e não resolvida (E4): a Aura não respondeu, a conversa fica marcada. Campo ausente = sem marca. */
   para_responder?: boolean;
+  /** Desde quando a conversa é de quem está com ela (E6). Ausente = não se sabe. */
+  assigned_em?: string | null;
+  /** Desde quando a cliente espera resposta (E6: "sem ninguém · 12 min"). Ausente ou null = não espera. */
+  aguardando_resposta_desde?: string | null;
 }
+
+/** Filtro de dono da lista (E6): só com mais de uma pessoa atendendo. */
+export type HubDono = "minhas" | "sem_ninguem";
+
+/** Contagens por dono, sobre as conversas não resolvidas (E6). */
+export interface HubDonos { todas: number; minhas: number; sem_ninguem: number }
 
 export interface HubCount { channel: HubChannel; status: HubStatus; n: number }
 
@@ -122,9 +132,27 @@ export interface HubMessage {
   image_url?: string | null;
   /** Foto ou áudio guardado (URL assinada de 1 h). null = não foi guardado. */
   media?: { kind: "image" | "audio"; mime: string; url: string | null } | null;
+  /** Primeiro nome de quem mandou pela Aura (E6). Ausente em mensagem antiga: a bolha fica como sempre foi. */
+  autor_nome?: string | null;
+  /** De onde a resposta saiu (E6): a tela da Aura, o celular da loja (eco) ou a Aura. */
+  autor_origem?: "painel" | "celular" | "aura" | null;
+  /** Se o servidor disser que a mensagem é do próprio usuário, vale mais que a comparação do nome. */
+  autor_voce?: boolean | null;
 }
 
-export type HubEnvioTipo = "produto" | "orcamento" | "pix" | "link_loja";
+export type HubEnvioTipo = "produto" | "orcamento" | "pix" | "link_loja" | "comprovante" | "carne" | "vale_troca";
+
+/** Vale-troca de uma venda (E6): disponível ou o porquê não e até quando valia. */
+export interface HubDocVale { disponivel: boolean; motivo?: string | null; ate?: string | null }
+
+export interface HubDocVenda { id: string; quando: string; total: number | string; resumo: string; vale?: HubDocVale | null }
+
+/** O que a gaveta pode mandar para a cliente ligada à conversa (E6). */
+export interface HubDocumentos {
+  cliente: boolean;
+  vendas: HubDocVenda[];
+  carne?: { disponivel: boolean; motivo?: string | null; abertas?: number; total?: number | string } | null;
+}
 
 export interface HubCatalogItem { id: string; name: string; price: number; image_url: string | null }
 
@@ -153,14 +181,15 @@ export interface HubSettings {
 }
 
 export const hubApi = {
-  conversations: (companyId: string, filters?: { channel?: string; status?: string; category?: string; label?: string }) => {
+  conversations: (companyId: string, filters?: { channel?: string; status?: string; category?: string; label?: string; dono?: HubDono }) => {
     const qs = new URLSearchParams();
+    if (filters?.dono) qs.set("dono", filters.dono);
     if (filters?.label) qs.set("label", filters.label);
     if (filters?.channel) qs.set("channel", filters.channel);
     if (filters?.status) qs.set("status", filters.status);
     if (filters?.category) qs.set("category", filters.category);
     const q = qs.toString();
-    return request<{ conversations: HubConversation[]; counts: HubCount[]; schema_pending?: boolean }>(
+    return request<{ conversations: HubConversation[]; counts: HubCount[]; schema_pending?: boolean; donos?: HubDonos; atendentes?: number }>(
       `/companies/${companyId}/hub/conversations${q ? `?${q}` : ""}`
     );
   },
@@ -175,6 +204,10 @@ export const hubApi = {
 
   resolve: (companyId: string, convId: string) =>
     request<{ ok: boolean }>(`/companies/${companyId}/hub/conversations/${convId}/resolve`, { method: "POST" }),
+
+  /** Passa a conversa de outra pessoa para quem está logado (idempotente; avisa a anterior no sino). */
+  passarParaMim: (companyId: string, convId: string) =>
+    request<{ ok: boolean; mensagem?: string | null }>(`/companies/${companyId}/hub/conversations/${convId}/passar-para-mim`, { method: "POST", retry: 0 }),
 
   returnToAi: (companyId: string, convId: string) =>
     request<{ ok: boolean }>(`/companies/${companyId}/hub/conversations/${convId}/return-to-ai`, { method: "POST" }),
@@ -191,10 +224,14 @@ export const hubApi = {
     )),
 
   /** Mensagens de sessão (grátis, só com a conversa aberta). */
-  send: (companyId: string, convId: string, body: { type: HubEnvioTipo; product_id?: string; quote_id?: string; amount?: number }) =>
+  send: (companyId: string, convId: string, body: { type: HubEnvioTipo; product_id?: string; quote_id?: string; amount?: number; sale_id?: string }) =>
     comRespostas(companyId, request<{ ok: boolean; wamid: string | null }>(
       `/companies/${companyId}/hub/conversations/${convId}/send`, { method: "POST", body }
     )),
+
+  /** Comprovante, carnê e vale-troca da cliente ligada à conversa (E6). Servidor antigo: 404, e as três ações não aparecem. */
+  documentos: (companyId: string, convId: string) =>
+    request<HubDocumentos>(`/companies/${companyId}/hub/conversations/${convId}/documentos`, { retry: 0 }),
 
   /** Foto ou áudio da conversa aberta. `data` é base64 puro; o servidor converte o WebM do Chrome. */
   midia: (companyId: string, convId: string, body: { kind: "foto" | "audio"; mime: string; data: string; caption?: string }) =>
