@@ -56,6 +56,8 @@ export interface SaldoInfo {
   bonus: boolean;
   /** Fim dos 14 dias (ISO). */
   bonusAte: string | null;
+  /** Número de hoje (coexistência: continua no celular). false = número novo, só na Aura. */
+  coexistencia: boolean;
   /** Frase do saldo do teste ("No teste: 20 avisos e 5 novidades..."); null fora do teste. */
   textoPresente: string | null;
   /** Saldo que não renova e algum esgotado. A oferta "+ R$ 29" saiu (28/11): quem decide o texto é a tela. */
@@ -207,6 +209,7 @@ export function waSaldoInfo(raw: WaSaldoRaw | null | undefined, hoje: Date = new
     presente,
     teste,
     testeAte: typeof raw.liberacao?.teste_ate === "string" ? raw.liberacao.teste_ate : null,
+    coexistencia: raw.liberacao?.coexistencia !== false,
     bonus: raw.liberacao?.fase === "bonus",
     bonusAte: raw.liberacao?.fase === "bonus" && typeof raw.liberacao?.bonus_ate === "string" ? raw.liberacao.bonus_ate : null,
     textoPresente,
@@ -270,6 +273,9 @@ export function faixaDos14Dias(info: SaldoInfo | null | undefined, hoje: Date = 
     faltam,
     // Sem "com todas as conversas" até a prova ao vivo do adormecimento (Nina, 28/11).
     depoisTitulo: `E depois de ${dia}?`,
-    depoisTexto: "O WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.",
+    // Número novo (só API): as mensagens deixam de chegar. Número de hoje: continua no celular.
+    depoisTexto: info.coexistencia
+      ? "O WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura."
+      : `Esse número só funciona dentro da Aura. Depois de ${dia}, as mensagens das clientes deixam de chegar até você, a não ser que a loja passe para o plano Negócio.`,
   };
 }

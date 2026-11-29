@@ -9,13 +9,13 @@ import { FaixaDos14Dias } from "@/components/whatsapp/FaixaDos14Dias";
 import { faixaDos14Dias, waSaldoInfo } from "@/components/whatsapp/waSaldo";
 
 const bal = (total: number, usado: number, bucket: string) => ({ bucket, total, usado, restante: total - usado, baixo: false, esgotado: false, aviso_chave: bucket + ":2026-12", renova_em: null });
-const raw = (fase: string, bonus_ate: string | null = "2026-12-12T15:00:00.000Z"): any => ({
-  ativo: true, mes: "2026-12", plano: { renova: false, origem: "bonus" }, liberacao: { liberado: true, fase, bonus_ate },
+const raw = (fase: string, bonus_ate: string | null = "2026-12-12T15:00:00.000Z", coexistencia: boolean | null = true): any => ({
+  ativo: true, mes: "2026-12", plano: { renova: false, origem: "bonus" }, liberacao: { liberado: true, fase, bonus_ate, coexistencia },
   numero: { em_atencao: false },
   saldos: { novidades: bal(5, 2, "novidades"), avisos: bal(50, 8, "avisos"), aurinha: bal(0, 0, "aurinha") },
 });
 const HOJE = new Date("2026-12-03T15:00:00.000Z");
-const info = (fase = "bonus", ate?: string | null) => waSaldoInfo(raw(fase, ate), HOJE, false);
+const info = (fase = "bonus", ate?: string | null, coex: boolean | null = true) => waSaldoInfo(raw(fase, ate, coex), HOJE, false);
 const textos = (t: any) => JSON.stringify(t.toJSON()).replace(/","/g, "");
 
 describe("faixaDos14Dias (pura)", () => {
@@ -27,6 +27,15 @@ describe("faixaDos14Dias (pura)", () => {
     expect(f.depoisTitulo).toBe("E depois de 12/12?");
     expect(f.depoisTexto).toBe("O WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.");
     expect(f.depoisTexto).not.toMatch(/todas as conversas/);
+  });
+  it("número novo (só API): o cartão do fim avisa que as mensagens deixam de chegar", () => {
+    const f = faixaDos14Dias(info("bonus", undefined, false), HOJE)!;
+    expect(f.depoisTitulo).toBe("E depois de 12/12?");
+    expect(f.depoisTexto).toBe("Esse número só funciona dentro da Aura. Depois de 12/12, as mensagens das clientes deixam de chegar até você, a não ser que a loja passe para o plano Negócio.");
+    expect(f.depoisTexto).not.toMatch(/continua no seu celular|todas as conversas/);
+  });
+  it("número de hoje continua como está", () => {
+    expect(faixaDos14Dias(info("bonus", undefined, true), HOJE)!.depoisTexto).toBe("O WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.");
   });
   it("Faltam 3 dias", () => {
     expect(faixaDos14Dias(info(), new Date("2026-12-09T15:00:00.000Z"))!.faltam).toBe("Faltam 3 dias");
