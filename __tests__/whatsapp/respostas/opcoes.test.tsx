@@ -35,10 +35,10 @@ const puts = () => mockRequest.mock.calls.filter((c: any[]) => c[1]?.method === 
 const gets = () => mockRequest.mock.calls.filter((c: any[]) => !c[1]?.method);
 
 let seq = 0;
-async function montar(largo = true) {
+async function montar(largo = true, lojaNome?: string) {
   seq += 1;
   const id = "loja-" + seq;
-  const t = render(<RespostasDaAura companyId={id} largo={largo} />);
+  const t = render(<RespostasDaAura companyId={id} largo={largo} lojaNome={lojaNome} />);
   await act(async () => { await new Promise((x) => setTimeout(x, 0)); });
   return t;
 }
@@ -57,6 +57,17 @@ beforeEach(() => {
     return JSON.parse(JSON.stringify(servidor));
   };
   mockRequest.mockImplementation((_path: string, o: any) => (o?.method === "PUT" ? putResposta(o.body) : Promise.resolve(JSON.parse(JSON.stringify(servidor)))));
+});
+
+describe("a conversa de exemplo usa o nome da própria loja", () => {
+  it("com o nome da loja no lugar de 'Lume Moda'; sem nome, 'sua loja'", async () => {
+    const a = await montar(true, "Atelier Flor");
+    expect(tudo()).toContain("No seu crediário da Atelier Flor estão em aberto");
+    expect(tudo()).not.toContain("da Lume Moda estão");
+    a.unmount();
+    await montar(true, "");
+    expect(tudo()).toContain("No seu crediário da sua loja estão em aberto");
+  });
 });
 
 describe("as quatro opções do quadro", () => {

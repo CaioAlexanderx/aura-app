@@ -39,7 +39,7 @@ const TEXTOS: Record<ChavePapel, { titulo: string; frase: string; detalhe: strin
 
 export const SEM_NUMERO = "Conecte o número da loja.";
 
-function Papelzinho({ chave, papel, aviso, onAlternar, onAbrirRespostas }: { chave: ChavePapel; papel: Papel; aviso?: string; onAlternar: () => void; onAbrirRespostas?: () => void }) {
+function Papelzinho({ chave, papel, aviso, onAlternar, onAbrirRespostas, onAbrirConexao }: { chave: ChavePapel; papel: Papel; aviso?: string; onAlternar: () => void; onAbrirRespostas?: () => void; onAbrirConexao?: () => void }) {
   const x = TEXTOS[chave];
   const ligado = papel.ligado === true;
   const sai = ligado && papel.sai === true;
@@ -59,8 +59,8 @@ function Papelzinho({ chave, papel, aviso, onAlternar, onAbrirRespostas }: { cha
       {sai ? (
         <Text testID={`papel-estado-${chave}`} style={t(13.5, V.ok, "600", { lineHeight: 20, paddingRight: 6 })}>Está saindo no papel.</Text>
       ) : ligado ? (
-        !!motivo && (onAbrirRespostas && /^Sai quando a resposta/.test(motivo) ? (
-          <Pressable testID={`papel-motivo-${chave}`} accessibilityRole="link" onPress={onAbrirRespostas} style={{ minHeight: 44, justifyContent: "center", paddingRight: 6 }}>
+        !!motivo && ((onAbrirRespostas && /^Sai quando a resposta/.test(motivo)) || (onAbrirConexao && /^Conecte o número/.test(motivo)) ? (
+          <Pressable testID={`papel-motivo-${chave}`} accessibilityRole="link" onPress={/^Conecte o número/.test(motivo) ? onAbrirConexao : onAbrirRespostas} style={{ minHeight: 44, justifyContent: "center", paddingRight: 6 }}>
             <Text style={[t(13.5, V.warn, "600", { lineHeight: 20 }), { textDecorationLine: "underline" }]}>{motivo}</Text>
           </Pressable>
         ) : <Text testID={`papel-motivo-${chave}`} style={t(13.5, V.warn, "600", { lineHeight: 20, paddingRight: 6 })}>{motivo}</Text>)
@@ -90,7 +90,7 @@ function MiniaturaDoCartaz({ titulo, link, frase }: { titulo: string; link: stri
   );
 }
 
-export function PapeisDaLoja({ companyId, largo, lojaNome, crediario, onAbrirRespostas }: { companyId: string; largo: boolean; lojaNome?: string; crediario?: boolean; onAbrirRespostas?: () => void }) {
+export function PapeisDaLoja({ companyId, largo, lojaNome, crediario, onAbrirRespostas, onAbrirConexao }: { companyId: string; largo: boolean; lojaNome?: string; crediario?: boolean; onAbrirRespostas?: () => void; onAbrirConexao?: () => void }) {
   useFocoVisivel();
   const { estado, dados, erro } = useWaPapeis(companyId, true);
   const aviso = useWaPapeisStore((s) => s.aviso);
@@ -141,7 +141,7 @@ export function PapeisDaLoja({ companyId, largo, lojaNome, crediario, onAbrirRes
         {CHAVES_PAPEL.filter((k) => !!dados[k]).map((k) => (
           <Papelzinho
             key={k} chave={k} papel={dados[k]} aviso={aviso?.chave === k ? aviso.texto : undefined}
-            onAlternar={() => { void mudarPapel(companyId, k, !(dados[k].ligado === true)); }} onAbrirRespostas={onAbrirRespostas}
+            onAlternar={() => { void mudarPapel(companyId, k, !(dados[k].ligado === true)); }} onAbrirRespostas={onAbrirRespostas} onAbrirConexao={onAbrirConexao}
           />
         ))}
       </Superficie>
@@ -155,7 +155,11 @@ export function PapeisDaLoja({ companyId, largo, lojaNome, crediario, onAbrirRes
           <BtnPrimario semSeta desabilitado={!pode} onPress={() => baixar("a4")} testID="cartaz-baixar-a4">Baixar o cartaz · A4</BtnPrimario>
           <Pilula onPress={() => baixar("a5")} desabilitado={!pode} testID="cartaz-baixar-a5"><Text style={t(14, V.ink, "600")}>Baixar o cartaz · A5</Text></Pilula>
         </View>
-        {!pode && <Text testID="cartaz-sem-numero" accessibilityRole="alert" style={t(13.5, V.warn, "600", { lineHeight: 20 })}>{motivoDoCartaz}</Text>}
+        {!pode && (onAbrirConexao && /^Conecte o número/.test(motivoDoCartaz) ? (
+          <Pressable testID="cartaz-sem-numero" accessibilityRole="link" onPress={onAbrirConexao} style={{ minHeight: 44, justifyContent: "center" }}>
+            <Text style={[t(13.5, V.warn, "600", { lineHeight: 20 }), { textDecorationLine: "underline" }]}>{motivoDoCartaz}</Text>
+          </Pressable>
+        ) : <Text testID="cartaz-sem-numero" accessibilityRole="alert" style={t(13.5, V.warn, "600", { lineHeight: 20 })}>{motivoDoCartaz}</Text>)}
       </Superficie>
     </View>
   );

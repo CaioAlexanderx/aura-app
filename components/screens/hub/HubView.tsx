@@ -18,17 +18,19 @@ import { IS_WIDE } from "@/constants/helpers";
 import { useAuthStore } from "@/stores/auth";
 import { aurinhaVisivel } from "@/utils/aurinhaLiberada";
 import { EmptyState } from "@/components/EmptyState";
-import { hubApi, type HubConversation, type HubStatus } from "@/services/hubApi";
+import { hubApi, type HubConversation, type HubStatus, type HubDonos } from "@/services/hubApi";
 import { CHANNEL_META, CATEGORY_META, shortTime, nomeDoContato, conversaAbertaAte, quemAtende } from "./types";
 import { ThreadView } from "./ThreadView";
 import { tourTarget } from "@/utils/tourTarget";
 import { PainelCliente } from "./PainelCliente";
 import { K, Tx, Ico, Avatar, Pilula, Ponto, superficie, web, SANS, FOCO, useFocoVisivel } from "./conversasUi";
 import { tratarSetas, focarPorTestID } from "./teclado";
+import { temAtendentes, linhaDoDono } from "./atendentes";
 import { useTelaNovaDoHub } from "@/stores/waRespostas";
 import { BtnPrimario } from "@/components/whatsapp/waVidro";
 
-type StatusFilter = "todas" | HubStatus;
+/** "minhas" e "sem_ninguem" só existem com mais de uma pessoa atendendo (E6). */
+type StatusFilter = "todas" | HubStatus | "minhas" | "sem_ninguem";
 
 /**
  * Linha de filtros (radiogroup): uma linha que rola de lado, em qualquer largura. Havendo mais à direita,
@@ -78,12 +80,19 @@ function AurinhaResponde({ ligada, podeConfigurar, ocupado, onLigar, onDesligar 
   );
 }
 
-function ConversationRow({ conv, selected, tabbable, onPress, onAbrirTeclado, aurinhaLigada }: {
+function ConversationRow({ conv, selected, tabbable, onPress, onAbrirTeclado, aurinhaLigada, comAtendentes, donoOculto }: {
   conv: HubConversation; selected: boolean; tabbable: boolean; onPress: () => void; onAbrirTeclado: () => void; aurinhaLigada: boolean;
+  /** Mais de uma pessoa atendendo (E6): a linha diz de quem é a conversa. */
+  comAtendentes?: boolean;
+  /** O servidor informou menos de duas pessoas: nenhuma marca de dono, mesmo que a conversa tenha um dono antigo. */
+  donoOculto?: boolean;
 }) {
   const ch = CHANNEL_META[conv.channel];
   const meuId = (useAuthStore() as any)?.user?.id as string | undefined;
-  const comando = quemAtende(conv, meuId, aurinhaLigada, true);
+  // Com atendentes a linha do dono ("com você", "com Júlia", "sem ninguém · 12 min") toma o lugar do "Com <nome>" de antes.
+  const comDono = !!comAtendentes && conv.channel === "whatsapp";
+  const dono = comDono ? linhaDoDono(conv, meuId, aurinhaLigada) : null;
+  const comando = comDono || donoOculto ? (conv.status === "ia" ? quemAtende(conv, meuId, aurinhaLigada, true) : null) : quemAtende(conv, meuId, aurinhaLigada, true);
   const cat = conv.category ? CATEGORY_META[conv.category] : null;
   const name = nomeDoContato(conv);
   const fechada = conv.channel === "whatsapp" && !conversaAbertaAte(conv.last_inbound_at);
@@ -111,6 +120,12 @@ function ConversationRow({ conv, selected, tabbable, onPress, onAbrirTeclado, au
             <View testID={`hub-conv-para-responder-${conv.id}`} style={tag}><Ponto cor={K.warn} /><Tx style={[tagTx, { color: K.ink }]}>Para responder</Tx></View>
           )}
           {comando && <View style={tag}><Ponto cor={comando.cor} /><Tx style={tagTx}>{comando.rotulo}</Tx></View>}
+          {dono && (
+            <View testID={`hub-conv-dono-${conv.id}`} accessibilityLabel={dono.rotulo}
+              style={[tag, { backgroundColor: dono.tom === "outro" ? K.tagOutro : dono.tom === "espera" ? K.tagEspera : K.tag }]}>
+              <Tx style={[tagTx, { color: dono.tom === "outro" ? K.tagOutroTx : dono.tom === "espera" ? K.warn : K.ink2 }]}>{dono.rotulo}</Tx>
+            </View>
+          )}
           {cat && <View style={tag}><Ponto cor={cat.color} /><Tx style={tagTx}>{cat.label}</Tx></View>}
           {(conv.labels || []).map((l) => (
             <View key={l.id} style={tag}><Ponto cor={l.color} /><Tx style={tagTx}>{l.name}</Tx></View>
@@ -145,6 +160,13 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
   const qc = useQueryClient();
   const telaNova = useTelaNovaDoHub(companyId);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("todas");
+  // Quantas pessoas da loja atendem (o servidor manda em toda lista). Guarda o último valor visto: a lista some
+  // por um instante ao trocar de filtro e a tela não pode piscar entre "com atendentes" e "como hoje".
+  const [atendentesN, setAtendentesN] = useState<number | undefined>(undefined);
+  const [donosVistos, setDonosVistos] = useState<HubDonos | undefined>(undefined);
+  const comAtendentes = telaNova && temAtendentes(atendentesN);
+  // Informado e menor que 2: sem "Com você" nos filtros e sem marca de dono. Campo ausente (backend antigo) = como hoje.
+  const donoOculto = telaNova && typeof atendentesN === "number" && !temAtendentes(atendentesN);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [conviteAberto, setConviteAberto] = useState(false);
   const [etiquetaFiltro, setEtiquetaFiltro] = useState<string | null>(null);
@@ -166,11 +188,25 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
     queryFn: () => hubApi.conversations(companyId!,
       statusFilter === "todas" && !etiquetaFiltro
         ? undefined
-        : { ...(statusFilter === "todas" ? {} : { status: statusFilter }), ...(etiquetaFiltro ? { label: etiquetaFiltro } : {}) }),
+        : {
+          ...(statusFilter === "todas" ? {} : statusFilter === "minhas" || statusFilter === "sem_ninguem" ? { dono: statusFilter } : { status: statusFilter }),
+          ...(etiquetaFiltro ? { label: etiquetaFiltro } : {}),
+        }),
     // Aurinha desligada não esconde o inbox: a equipe atende sozinha.
     enabled: !!companyId && !settings?.schema_pending,
     refetchInterval: 15000,
   });
+
+  useEffect(() => {
+    if (!data) return;
+    setAtendentesN(typeof data.atendentes === "number" ? data.atendentes : undefined);
+    if (data.donos && typeof data.donos === "object") setDonosVistos(data.donos);
+  }, [data]);
+  // Perdeu os atendentes (alguém saiu da loja, servidor antigo): o filtro de dono não existe mais.
+  useEffect(() => {
+    if (!comAtendentes && (statusFilter === "minhas" || statusFilter === "sem_ninguem")) setStatusFilter("todas");
+    if (donoOculto && statusFilter === "humano") setStatusFilter("todas");
+  }, [comAtendentes, donoOculto, statusFilter]);
 
   const { data: etiquetas } = useQuery({
     queryKey: ["hub-etiquetas", companyId],
@@ -234,11 +270,20 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
     .filter((c) => c.status === "precisa_humano")
     .reduce((acc, c) => acc + c.n, 0);
 
-  const FILTERS: { key: StatusFilter; label: string }[] = [
+  const contagem = (rotulo: string, n: number | undefined) => (typeof n === "number" ? `${rotulo} · ${n}` : rotulo);
+  // Com atendentes: Todas · Precisa de você · Minhas · Sem ninguém · Resolvidas ("Minhas" no lugar de "Com você").
+  const FILTERS: { key: StatusFilter; label: string }[] = comAtendentes ? [
+    { key: "todas", label: contagem("Todas", donosVistos?.todas) },
+    { key: "precisa_humano", label: needsHuman > 0 ? `Precisa de você · ${needsHuman}` : "Precisa de você" },
+    ...(enabled ? [{ key: "ia" as StatusFilter, label: "Com a Aurinha" }] : []),
+    { key: "minhas", label: contagem("Minhas", donosVistos?.minhas) },
+    { key: "sem_ninguem", label: contagem("Sem ninguém", donosVistos?.sem_ninguem) },
+    { key: "resolvida", label: "Resolvidas" },
+  ] : [
     { key: "todas", label: "Todas" },
     { key: "precisa_humano", label: needsHuman > 0 ? `Precisa de você · ${needsHuman}` : "Precisa de você" },
     ...(enabled ? [{ key: "ia" as StatusFilter, label: "Com a Aurinha" }] : []),
-    { key: "humano", label: "Com você" },
+    ...(donoOculto ? [] : [{ key: "humano" as StatusFilter, label: "Com você" }]),
     { key: "resolvida", label: "Resolvidas" },
   ];
 
@@ -310,7 +355,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
           {conversations.map((c, i) => (
             <ConversationRow key={c.id} conv={c} selected={c.id === selectedId}
               tabbable={c.id === selectedId || (!conversations.some((x) => x.id === selectedId) && i === 0)}
-              onPress={() => setSelectedId(c.id)} onAbrirTeclado={() => abrirPorTeclado(c.id)} aurinhaLigada={enabled} />
+              onPress={() => setSelectedId(c.id)} onAbrirTeclado={() => abrirPorTeclado(c.id)} aurinhaLigada={enabled} comAtendentes={comAtendentes} donoOculto={donoOculto} />
           ))}
         </View>
       </ScrollView>
@@ -325,7 +370,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
         {list}
         <View style={{ flexGrow: 999, flexShrink: 1, flexBasis: 560, minWidth: 0, minHeight: 560 }}>
           {selectedId
-            ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} precisaReconectar={precisaReconectar} />
+            ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} precisaReconectar={precisaReconectar} comAtendentes={comAtendentes} donoOculto={donoOculto} />
             : (
               <View style={[superficie.vidro(30), { flex: 1, minHeight: 560, justifyContent: "center" }]}>
                 {telaNova && todas.length === 0
@@ -345,6 +390,6 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
 
   // Mobile: lista OU thread
   return selectedId
-    ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} onBack={() => setSelectedId(null)} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} precisaReconectar={precisaReconectar} />
+    ? <ThreadView key={selectedId} companyId={companyId} convId={selectedId} onBack={() => setSelectedId(null)} aurinhaLigada={enabled} podeConfigurar={podeConfigurar} precisaReconectar={precisaReconectar} comAtendentes={comAtendentes} donoOculto={donoOculto} />
     : list;
 }

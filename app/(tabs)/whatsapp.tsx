@@ -353,7 +353,7 @@ export default function WhatsAppScreen() {
       ) : (
         <View style={{ gap: novas ? 24 : 14, zIndex: 1 }} testID="wa-varejo-real" {...({ role: "tabpanel", "aria-labelledby": `wa-tab-${abaAtiva}` } as any)}>
           {abaAtiva === "fila" && <FilaDoDia companyId={companyId} largo={IS_WIDE} onConectar={abrirConexao} lojaNome={lojaNome} />}
-          {abaAtiva === "respostas" && <RespostasDaAura companyId={companyId} largo={IS_WIDE} />}
+          {abaAtiva === "respostas" && <RespostasDaAura companyId={companyId} largo={IS_WIDE} lojaNome={lojaNome} />}
 
           {/* Seções de Configurações: uma de cada vez, cada uma num bloco próprio. Na tela nova há só a Conexão: sem lista. */}
           {secoes.length > 1 && abaAtiva === "config" && (
@@ -424,7 +424,7 @@ export default function WhatsAppScreen() {
           )}
 
           {abaAtiva === "config" && secao === "papeis" && papeisVisivel && (
-            <PapeisDaLoja companyId={companyId} largo={IS_WIDE} lojaNome={lojaNome} crediario={comCrediario} onAbrirRespostas={respostasAuraVisivel ? () => irPara("respostas") : undefined} />
+            <PapeisDaLoja companyId={companyId} largo={IS_WIDE} lojaNome={lojaNome} crediario={comCrediario} onAbrirRespostas={respostasAuraVisivel ? () => irPara("respostas") : undefined} onAbrirConexao={abrirConexao} />
           )}
 
           {abaAtiva === "config" && secao === "cobrancas" && (

@@ -104,7 +104,7 @@ function Opcao({ chave, op, aviso, onAlternar }: { chave: ChaveResposta; op: Opc
   );
 }
 
-export function RespostasDaAura({ companyId, largo }: { companyId: string; largo: boolean }) {
+export function RespostasDaAura({ companyId, largo, lojaNome }: { companyId: string; largo: boolean; lojaNome?: string }) {
   useFocoVisivel();
   const { estado, dados, erro } = useWaRespostasAura(companyId, true);
   const aviso = useWaRespostasAuraStore((s) => s.aviso);
@@ -149,7 +149,7 @@ export function RespostasDaAura({ companyId, largo }: { companyId: string; largo
           <Text style={t(13.5, V.ink2, "400", { lineHeight: 20 })}>{TEXTO_CREDIARIO}</Text>
         </View>
       </Superficie>
-      <ExemploDaConversa largo={largo} />
+      <ExemploDaConversa largo={largo} loja={lojaNome} />
     </View>
   );
 }

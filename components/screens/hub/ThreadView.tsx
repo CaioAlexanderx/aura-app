@@ -16,6 +16,9 @@ import { formatarTelefone } from "@/utils/telefone";
 import { hubApi, type HubCategory } from "@/services/hubApi";
 import { CHANNEL_META, STATUS_META, CATEGORY_META, CATEGORIES, windowHoursLeft, conversaAbertaAte, shortTime, nomeDoContato, rotuloDoAutor, quemAtende } from "./types";
 import { EnvioRapido } from "./EnvioRapido";
+import { useColaNoFim } from "./colaNoFim";
+import { BolhaDeDocumento, tipoDeDocumento } from "./documentos/BolhaDeDocumento";
+import { donoDaConversa, cabecalhoDoDono, textoDaFaixa, autorDaMensagem, primeiroNome } from "./atendentes";
 import { useMidiaConversa } from "./MidiaConversa";
 import { BolhaDeMidia, textoDaBolha } from "./BolhaDeMidia";
 import { TextoDaRespostaAura } from "./respostas/TextoDaRespostaAura";
@@ -35,7 +38,11 @@ import { ConversaFechadaNova } from "./fila/ConversaFechadaNova";
 import { ContadorCompacto } from "./ContadorRespostas";
 import { useTelaNovaDoHub, useWaRespostasDaLoja, useWaRespostasStore } from "@/stores/waRespostas";
 
-export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, podeConfigurar = false, precisaReconectar = false }: {
+export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, podeConfigurar = false, precisaReconectar = false, comAtendentes = false, donoOculto = false }: {
+  /** O servidor informou menos de duas pessoas: sem "Com <nome>" no cabeçalho. */
+  donoOculto?: boolean;
+  /** Mais de uma pessoa atendendo (E6, só na tela nova): dono no cabeçalho, faixa, "Passar para mim" e o nome em cada mensagem. */
+  comAtendentes?: boolean;
   /** A conexão do número caiu: o campo de escrever fica desabilitado, com o aviso. */
   precisaReconectar?: boolean;
   companyId: string; convId: string; onBack?: () => void;
@@ -45,7 +52,8 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   aurinhaLigada?: boolean;
 }) {
   const qc = useQueryClient();
-  const meuId = (useAuthStore() as any)?.user?.id as string | undefined;
+  const meuUsuario = (useAuthStore() as any)?.user as { id?: string; name?: string } | undefined;
+  const meuId = meuUsuario?.id;
   const [draft, setDraft] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
@@ -92,6 +100,41 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
       });
   };
 
+  // A conversa passa a ser de quem está logado, na hora, na conversa aberta e em toda lista em cache. O servidor confirma depois (invalidate).
+  const paraMim = () => {
+    if (!meuId) return;
+    const agora = new Date().toISOString();
+    const troca = (c: any) => (c && c.id === convId ? { ...c, assigned_user_id: meuId, assigned_user_name: primeiroNome(meuUsuario?.name) || null, assigned_em: agora } : c);
+    qc.setQueryData(["hub-thread", companyId, convId], (old: any) => (old?.conversation ? { ...old, conversation: troca(old.conversation) } : old));
+    qc.setQueriesData({ queryKey: ["hub-conversations", companyId] }, (old: any) => (old?.conversations ? { ...old, conversations: old.conversations.map(troca) } : old));
+  };
+  const jaEMinha = !!meuId && conv?.assigned_user_id === meuId;
+  // Depois de mandar qualquer coisa, o dono muda na hora (sem esperar a próxima leitura).
+  const aposEnviar = () => {
+    if (comAtendentes && !jaEMinha) paraMim();
+    invalidate();
+  };
+  const mPassar = useMutation({
+    mutationFn: () => hubApi.passarParaMim(companyId, convId),
+    onMutate: async () => {
+      await Promise.all([qc.cancelQueries({ queryKey: ["hub-thread", companyId, convId] }), qc.cancelQueries({ queryKey: ["hub-conversations", companyId] })]);
+      const antes = qc.getQueryData(["hub-thread", companyId, convId]);
+      const antesLista = qc.getQueriesData({ queryKey: ["hub-conversations", companyId] });
+      paraMim();
+      setFeedback(null);
+      return { antes, antesLista };
+    },
+    // Não passou: volta como estava e diz o que o servidor disse.
+    onError: (e: any, _v, ctx) => {
+      if (ctx) {
+        qc.setQueryData(["hub-thread", companyId, convId], ctx.antes);
+        ctx.antesLista.forEach(([chave, dados]) => qc.setQueryData(chave, dados));
+      }
+      setFeedback(e?.message || "Não deu para passar a conversa para você. Tente de novo.");
+    },
+    onSettled: invalidate,
+  });
+
   const mAction = useMutation({
     mutationFn: async (action: () => Promise<any>) => action(),
     onSuccess: invalidate,
@@ -107,7 +150,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
       }
       return hubApi.reply(companyId, convId, text);
     },
-    onSuccess: () => { setDraft(""); setFeedback(null); invalidate(); },
+    onSuccess: () => { setDraft(""); setFeedback(null); aposEnviar(); },
     onError: (e: any) => {
       const code = e?.data?.code;
       setFeedback(code === "JANELA_FECHADA"
@@ -128,6 +171,8 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   // URL da mídia estável por mensagem: o servidor reassina de tempos em tempos e a
   // thread relê a cada 10 s; trocar o src no meio faria o áudio parar e a foto piscar.
   // Mantém a primeira URL vista por até 25 min (a assinatura vale pelo menos 30).
+  // A conversa fica na última mensagem (colaNoFim.ts).
+  const { ref: rolagem, aoRolar, descer } = useColaNoFim();
   const urlsDeMidia = useRef(new Map<string, { url: string; em: number }>());
   const urlEstavel = (id: string, url: string) => {
     const guardada = urlsDeMidia.current.get(id);
@@ -140,14 +185,18 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   const { cliente: ligado, livre } = useClienteDaConversa(companyId, convId, conv?.channel === "whatsapp");
 
   // Foto e áudio (hook antes do return antecipado: a ordem dos hooks não muda).
-  const midia = useMidiaConversa({ companyId, convId, onSent: invalidate, onError: (m) => setFeedback(m) });
+  const midia = useMidiaConversa({ companyId, convId, onSent: aposEnviar, onError: (m) => setFeedback(m) });
 
   if (isLoading || !data || !conv) {
     return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", minHeight: 300 }}><ActivityIndicator color={K.acc} /></View>;
   }
 
   const ch = CHANNEL_META[conv.channel];
-  const comando = quemAtende(conv, meuId, aurinhaLigada);
+  // Com atendentes quem está com a conversa vai no cabeçalho ("Com Júlia desde 09:58"); o "Com <nome>" de antes sai.
+  const dono = comAtendentes && conv.channel === "whatsapp" ? donoDaConversa(conv, meuId) : null;
+  const comando = (dono || donoOculto) && conv.status !== "ia" ? null : quemAtende(conv, meuId, aurinhaLigada);
+  const subDono = dono ? cabecalhoDoDono(dono, conv.assigned_em) : null;
+  const deOutra = dono?.tipo === "outro" && conv.status !== "resolvida";
   const hoursLeft = windowHoursLeft(conv.last_inbound_at);
   const whatsapp = conv.channel === "whatsapp";
   // 980 respostas no mês: o campo vira "Responder pelo celular" (só no WhatsApp).
@@ -183,6 +232,9 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   // relógio "Conversa aberta"; no celular, numa linha curta abaixo do cabeçalho.
   const botoesEstado = (
     <>
+      {deOutra && (
+        <Pilula testID="hub-passar-para-mim" pequena={!compacto} disabled={mPassar.isPending} onPress={() => mPassar.mutate()}>Passar para mim</Pilula>
+      )}
       {(conv.status === "ia" || conv.status === "precisa_humano") && (
         <Pilula pequena onPress={() => mAction.mutate(() => hubApi.assume(companyId, convId))}>Assumir conversa</Pilula>
       )}
@@ -208,9 +260,10 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
       <Avatar nome={nomeTela} chave={conv.external_id} size={40} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Tx numberOfLines={1} style={{ fontSize: 16, fontWeight: "700", lineHeight: 22 }}>{nomeTela}</Tx>
+        {subDono && <Tx testID="hub-thread-dono" numberOfLines={1} style={{ fontSize: 12, color: K.ink2, lineHeight: 16 }}>{subDono}</Tx>}
         {abertaAte
           ? <Tx testID="hub-janela-aberta" {...tourTarget("wa.janela")} numberOfLines={1} style={{ fontSize: 12, color: K.ok, lineHeight: 16 }}>{`Aberta até ${abertaAte}`}</Tx>
-          : <Tx numberOfLines={1} style={{ fontSize: 12, color: K.ink2, lineHeight: 16 }}>{sub}</Tx>}
+          : !subDono && <Tx numberOfLines={1} style={{ fontSize: 12, color: K.ink2, lineHeight: 16 }}>{sub}</Tx>}
         {(conv.labels || []).length > 0 && (
           <View testID="hub-thread-etiquetas" style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
             {(conv.labels || []).map((l) => <EtiquetaChip key={l.id} testID={`hub-thread-etiqueta-${l.id}`} nome={l.name} cor={l.color} />)}
@@ -231,7 +284,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
         <Avatar nome={nomeTela} chave={conv.external_id} size={46} />
         <View style={{ minWidth: 0, flexShrink: 1 }}>
           <Tx numberOfLines={1} style={{ fontSize: 17, fontWeight: "700", lineHeight: 24 }}>{nomeTela}</Tx>
-          <Tx numberOfLines={1} style={{ fontSize: 13, color: K.ink2, lineHeight: 18 }}>{sub}</Tx>
+          <Tx testID={subDono ? "hub-thread-dono" : undefined} numberOfLines={1} style={{ fontSize: 13, color: K.ink2, lineHeight: 18 }}>{subDono ?? sub}</Tx>
         </View>
         {(conv.labels || []).length > 0 && (
           <View testID="hub-thread-etiquetas" style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, flexShrink: 1 }}>
@@ -263,14 +316,15 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   ) : null;
   // ── Mensagens ──
   const mensagens = (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: compacto ? 9 : 10, paddingVertical: compacto ? 16 : 20, paddingHorizontal: compacto ? 14 : 22, minHeight: compacto ? 0 : 360 }}>
+    <ScrollView ref={rolagem} testID="hub-mensagens" onScroll={aoRolar} scrollEventThrottle={64} onContentSizeChange={descer} onLayout={descer} style={{ flex: 1 }} contentContainerStyle={{ gap: compacto ? 9 : 10, paddingVertical: compacto ? 16 : 20, paddingHorizontal: compacto ? 14 : 22, minHeight: compacto ? 0 : 360 }}>
       {whatsapp && <FaixaEhEla companyId={companyId} convId={convId} onChanged={invalidate} onError={(m) => setFeedback(m)} />}
       <View style={{ gap: compacto ? 9 : 10, opacity: fechada ? 0.55 : 1 }}>
         {data.messages.map((m) => {
           const mine = m.direction === "outbound";
           // Resposta automática da Aura (E4): "Resposta da Aura" no alto da bolha, verde-água, sem o autor no rodapé.
           const respostaAura = mine && m.metadata?.resposta_aura === true;
-          const author = respostaAura ? null : rotuloDoAutor(m, conv);
+          const author = respostaAura ? null : ((comAtendentes && whatsapp ? autorDaMensagem(m, meuUsuario?.name) : null) ?? rotuloDoAutor(m, conv));
+          const documento = tipoDeDocumento(m);
           const produto = m.tipo === "produto" && !!m.image_url && !m.cartao?.fotos?.length;
           const cartao = !!m.tipo && CARTAO_TIPOS.includes(m.tipo);
           const grade = m.tipo === "produto" && !!m.cartao?.fotos?.length;
@@ -294,14 +348,15 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
                 {produto && (
                   <Image testID={`hub-msg-foto-${m.id}`} source={{ uri: m.image_url! }} style={{ width: "100%", height: 150, borderRadius: 14, backgroundColor: K.trilho, marginBottom: 6 }} resizeMode="cover" />
                 )}
-                {m.media?.url ? <BolhaDeMidia testID={`hub-msg-midia-${m.id}`} media={{ ...m.media, url: urlEstavel(m.id, m.media.url) }} /> : null}
+                {documento && <BolhaDeDocumento testID={`hub-msg-documento-${m.id}`} tipo={documento} mensagem={m} imagem={m.media?.url ? urlEstavel(m.id, m.media.url) : (m.image_url || null)} />}
+                {!documento && m.media?.url ? <BolhaDeMidia testID={`hub-msg-midia-${m.id}`} media={{ ...m.media, url: urlEstavel(m.id, m.media.url) }} /> : null}
                 {m.tipo === "orcamento" && <CartaoOrcamento content={m.content} cartao={m.cartao} />}
                 {m.tipo === "pix" && <CartaoPix content={m.content} cartao={m.cartao} />}
                 {m.tipo === "link_loja" && <CartaoLinkLoja content={m.content} cartao={m.cartao} />}
                 {grade && <CartaoProdutoGrade cartao={m.cartao} />}
                 {pergunta && <PerguntaDeTamanho opcoes={m.metadata!.opcoes} />}
                 {respostaGrade && <RespostaDeBotao tamanho={respostaGrade.tamanho} lista={/^escolheu na lista/i.test(m.content || "")} />}
-                {respostaAura && !cartao && !grade && !pergunta && textoDaBolha(m) != null ? (
+                {documento ? null : respostaAura && !cartao && !grade && !pergunta && textoDaBolha(m) != null ? (
                   <TextoDaRespostaAura texto={textoDaBolha(m) as string} />
                 ) : !cartao && !grade && !pergunta && !respostaGrade && textoDaBolha(m) != null && (
                   <Tx style={{ fontSize: 15, lineHeight: 22, paddingHorizontal: produto ? 6 : 0 }}>{textoDaBolha(m)}</Tx>
@@ -392,13 +447,18 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
 
   const rodape = (
     <View style={{ position: "relative", gap: 12, paddingTop: compacto ? 6 : 14, paddingHorizontal: compacto ? 14 : 18, paddingBottom: compacto ? (bloqueado || (fechada && telaNova) ? 88 : 14) : 18, borderTopWidth: compacto ? 0 : 1, borderTopColor: K.linha, zIndex: 2 }}>
+      {deOutra && dono?.tipo === "outro" && (
+        <View testID="hub-faixa-dono" {...({ role: "note" } as any)} style={[superficie.seca(18), { paddingVertical: 12, paddingHorizontal: 14 }]}>
+          <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 20 }}>{textoDaFaixa(dono.nome)}</Tx>
+        </View>
+      )}
       {feedback && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Tx style={{ fontSize: 13, color: K.warn, flex: 1, lineHeight: 18 }}>{feedback}</Tx>
         </View>
       )}
       {abertaAte && !bloqueado && (
-        <EnvioRapido companyId={companyId} convId={convId} onSent={invalidate} compacto={compacto} nome={nomeCurto}
+        <EnvioRapido companyId={companyId} convId={convId} onSent={aposEnviar} compacto={compacto} nome={nomeCurto}
           onError={(msg) => setFeedback(msg)} midia={midia}
           etiquetaOn={compacto ? detalhes : folhaEtiqueta}
           onEtiqueta={() => (compacto ? setDetalhes((v) => !v) : setFolhaEtiqueta((v) => !v))}

@@ -191,16 +191,23 @@ describe("teclado", () => {
     tecla("cupom", "Enter");
     expect(ligadoNaTela("cupom")).toBe(true);
   });
-  it("o motivo de resposta desligada é link para a aba Respostas da Aura; 'Conecte o número' segue texto", async () => {
+  it("o motivo de resposta desligada é link para a aba Respostas da Aura; 'Conecte o número' é link para a Conexão (e texto sem destino)", async () => {
     servidor.cupom = { ligado: true, sai: false, motivo: "Sai quando a resposta de comprovante estiver ligada." };
     servidor.carne = { ligado: true, sai: false, motivo: "Conecte o número da loja." };
     const abrir = jest.fn();
-    render(<PapeisDaLoja companyId="loja-link" largo lojaNome="Loja Modelo" onAbrirRespostas={abrir} />);
+    const conexao = jest.fn();
+    const t = render(<PapeisDaLoja companyId="loja-link" largo lojaNome="Loja Modelo" onAbrirRespostas={abrir} />);
     await act(async () => { await new Promise((x) => setTimeout(x, 0)); });
     const link = ids("papel-motivo-cupom").find((a: any) => a.props.accessibilityRole === "link")!;
     fireEvent.press(link);
     expect(abrir).toHaveBeenCalledTimes(1);
     expect(ids("papel-motivo-carne").some((a: any) => a.props.accessibilityRole === "link")).toBe(false);
+    t.unmount();
+    render(<PapeisDaLoja companyId="loja-link2" largo lojaNome="Loja Modelo" onAbrirRespostas={abrir} onAbrirConexao={conexao} />);
+    await act(async () => { await new Promise((x) => setTimeout(x, 0)); });
+    fireEvent.press(ids("papel-motivo-carne").find((a: any) => a.props.accessibilityRole === "link")!);
+    expect(conexao).toHaveBeenCalledTimes(1);
+    expect(abrir).toHaveBeenCalledTimes(1);
   });
   it("o painel marca o foco visível (data-wa-foco)", async () => {
     await montar();
@@ -247,6 +254,16 @@ describe("o cartaz", () => {
     expect(ids("cartaz-sem-numero")[0].props.children).toBe("Conecte o número da loja.");
     fireEvent.press(btn("cartaz-baixar-a4"));
     expect(mockImprimir).not.toHaveBeenCalled();
+  });
+
+  it("sem número, com o destino da Conexão: a frase vira link", async () => {
+    servidor.cartaz = { disponivel: false, telefone: null, url: null, loja: "Loja Modelo" };
+    const conexao = jest.fn();
+    render(<PapeisDaLoja companyId="loja-cz" largo lojaNome="Loja Modelo" onAbrirConexao={conexao} />);
+    await act(async () => { await new Promise((x) => setTimeout(x, 0)); });
+    const link = ids("cartaz-sem-numero").find((a: any) => a.props.accessibilityRole === "link")!;
+    fireEvent.press(link);
+    expect(conexao).toHaveBeenCalledTimes(1);
   });
 
   it("sem número, com motivo do servidor: usa a frase dele", async () => {
