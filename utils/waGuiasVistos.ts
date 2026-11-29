@@ -11,8 +11,13 @@
 // mesmo cartão da virada do SpotlightTour, junto com a mudança dos guias para ele.
 // ============================================================
 
-export type ChaveVisto = "g1" | "g2" | "g3" | "anuncio" | "menu";
+// "venda:<company_id>": anúncio da 1ª venda do teste, uma vez por loja (e por pessoa).
+export type ChaveVisto = "g1" | "g2" | "g3" | "anuncio" | "menu" | `venda:${string}`;
 export type Vistos = Partial<Record<ChaveVisto, number>>;
+
+export function chaveVendaDe(companyId: string | null | undefined): ChaveVisto | null {
+  return companyId ? (`venda:${companyId}` as ChaveVisto) : null;
+}
 
 const PREFIXO = "aura:wa-guias:v1:";
 const CHAVES: ChaveVisto[] = ["g1", "g2", "g3", "anuncio", "menu"];
@@ -28,8 +33,9 @@ export function lerVistos(userId: string | null | undefined): Vistos {
     const o = JSON.parse(bruto);
     if (!o || typeof o !== "object") return {};
     const out: Vistos = {};
-    CHAVES.forEach((k) => {
-      if (typeof o[k] === "number" && isFinite(o[k])) out[k] = o[k];
+    Object.keys(o).forEach((k) => {
+      const valida = (CHAVES as string[]).includes(k) || (k.startsWith("venda:") && k.length > 6);
+      if (valida && typeof o[k] === "number" && isFinite(o[k])) (out as any)[k] = o[k];
     });
     return out;
   } catch { return {}; }
