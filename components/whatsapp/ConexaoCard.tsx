@@ -37,6 +37,8 @@ interface Props {
   filaDoDia?: boolean;
   /** A aba "Respostas da Aura" existe nesta loja: o Pronto oferece ligá-las. */
   respostasDaAura?: boolean;
+  /** O cartaz da vitrine existe nesta loja (tem número): o Pronto oferece baixá-lo. */
+  cartazDaLoja?: boolean;
 }
 
 /** Escolha de número antes de conectar — radio compacto (mesmo desenho do SecaoEstoque). */
@@ -66,7 +68,7 @@ export function ConexaoCard(props: Props) {
     return (
       <ConexaoVidro
         companyId={props.companyId} status={props.status} onChanged={props.onChanged}
-        lojaNome={props.lojaNome} onFluxo={props.onFluxo} onProximo={props.onProximo} filaDoDia={props.filaDoDia} respostasDaAura={props.respostasDaAura}
+        lojaNome={props.lojaNome} onFluxo={props.onFluxo} onProximo={props.onProximo} filaDoDia={props.filaDoDia} respostasDaAura={props.respostasDaAura} cartazDaLoja={props.cartazDaLoja}
       />
     );
   }

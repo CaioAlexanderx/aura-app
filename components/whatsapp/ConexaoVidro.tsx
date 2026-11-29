@@ -30,12 +30,14 @@ import { WEB } from "./waVisual";
 const WJ = "\u2060";
 
 // Os próximos passos do Pronto: "Ver as conversas" e, quando a aba existe, "Ligar as respostas da Aura" (E4).
-// O cartaz (E5) entra como nova chave aqui e uma linha em PROXIMOS, quando existir.
-export type WaConexaoProximo = "conversas" | "respostas";
+// E5: "Baixar o cartaz da vitrine" quando o servidor diz que o cartaz está disponível (tem número). Esse não sai do Pronto:
+// o pai abre o cartaz na janela de impressão, dentro do toque.
+export type WaConexaoProximo = "conversas" | "respostas" | "cartaz";
 
 const PROXIMOS: [WaConexaoProximo, string, string, string][] = [
   ["conversas", "Agora", "Ver as conversas", "As novas mensagens das clientes chegam aqui."],
   ["respostas", "1 toque", "Ligar as respostas da Aura", "Parcelas, Pix e comprovante quando a cliente pergunta."],
+  ["cartaz", "1 toque", "Baixar o cartaz da vitrine", "Um QR para a cliente chamar a loja no WhatsApp."],
 ];
 
 interface Props {
@@ -52,6 +54,8 @@ interface Props {
   filaDoDia?: boolean;
   /** A aba "Respostas da Aura" existe nesta loja: o Pronto ganha o cartão que leva a ela. */
   respostasDaAura?: boolean;
+  /** O cartaz da vitrine existe nesta loja (tem número): o Pronto ganha o cartão que baixa o cartaz. */
+  cartazDaLoja?: boolean;
 }
 
 const sombraBtnWa = "0 0 0 1.5px rgba(220,255,240,.8), inset 0 1px 0 rgba(255,255,255,.45), 0 12px 28px rgba(5,80,60,.5)";
@@ -227,7 +231,7 @@ function ItemFeito({ it, fone, coexistence, onChamar, primeiro }: { it: WaConexa
   );
 }
 
-export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, onProximo, filaDoDia, respostasDaAura }: Props) {
+export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, onProximo, filaDoDia, respostasDaAura, cartazDaLoja }: Props) {
   // Todas as lojas ligam o número que já usam (coexistência): não há "usar um número novo".
   const sig = useWaEmbeddedSignup(companyId, status, onChanged, "coexistence", { funil: true });
   const { mode, fase, causa, codigo, conectou, busy, btnDisabled, startSignup, disconnect, recomecar, erroDaLoja } = sig;
@@ -299,6 +303,8 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
   }, [companyId]);
 
   const proximo = useCallback((alvo: WaConexaoProximo) => {
+    // O cartaz abre a janela de impressão e o Pronto fica onde está; o pai abre a janela no mesmo toque (sem espera antes).
+    if (alvo === "cartaz") { onProximo?.(alvo); return; }
     recomecar();
     onProximo?.(alvo);
   }, [recomecar, onProximo]);
@@ -465,7 +471,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
             )}
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-            {PROXIMOS.filter(([alvo]) => alvo !== "respostas" || respostasDaAura === true).map(([alvo, meta, titulo, desc], _i, lista) => (
+            {PROXIMOS.filter(([alvo]) => (alvo !== "respostas" || respostasDaAura === true) && (alvo !== "cartaz" || cartazDaLoja === true)).map(([alvo, meta, titulo, desc], _i, lista) => (
               <Pressable
                 key={alvo} onPress={() => proximo(alvo)} accessibilityRole="button" testID={`wa-conexao-proximo-${alvo}`}
                 style={{ flexGrow: 1, flexBasis: largo ? 280 : "100%", maxWidth: lista.length === 1 ? 460 : undefined, minWidth: 0, minHeight: 44, gap: 8, padding: 20, borderRadius: 22, borderWidth: 1, borderColor: V.dryLine, backgroundColor: V.fill }}

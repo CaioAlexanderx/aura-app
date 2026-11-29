@@ -18,6 +18,7 @@ import { NfceActions, type NfceActionsItem } from "@/components/screens/pdv/Nfce
 import type { SaleDone } from "./types";
 import { money } from "./ui";
 import { Ic } from "./icons";
+import { comWaQr } from "@/utils/waQrPapeis";
 
 /** 'YYYY-MM-DD' → 'DD/MM'. Sem new Date(): data pura seria lida como UTC. */
 function fmtDueBR(iso: string): string {
@@ -34,7 +35,7 @@ function openPrintReceipt(companyId: string, saleId: string, token: string | nul
     return;
   }
   openPrintWindow(async () => {
-    const res = await fetch(`${BASE_URL}/companies/${companyId}/print/receipt/${saleId}/preview`, {
+    const res = await fetch(comWaQr(`${BASE_URL}/companies/${companyId}/print/receipt/${saleId}/preview`), {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return { ok: false as const, error: "Erro ao gerar cupom" };

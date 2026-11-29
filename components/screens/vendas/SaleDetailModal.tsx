@@ -11,6 +11,7 @@ import { request, BASE_URL } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
 import { openPrintWindow } from "@/services/printWindow";
 import { cupomComVale } from "@/utils/valeTrocaCupom";
+import { comWaQr } from "@/utils/waQrPapeis";
 import { DevolucaoModal } from "@/components/crediario/DevolucaoModal";
 import { router } from "expo-router";
 import { ROTA_TROCA_PDV, rotuloDevolvido, mensagemCancelamento, avisoRetornosAtivos } from "@/utils/devolucaoOuTroca";
@@ -246,7 +247,7 @@ export function SaleDetailModal({
     if (typeof window === "undefined") return;
     setPrintingReceipt(true);
     const token = useAuthStore.getState().token;
-    const url = BASE_URL + "/companies/" + effectiveCompanyId + "/print/receipt/" + saleId + "/preview";
+    const url = comWaQr(BASE_URL + "/companies/" + effectiveCompanyId + "/print/receipt/" + saleId + "/preview");
     try {
       const outcome = await openPrintWindow(async () => {
         const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });

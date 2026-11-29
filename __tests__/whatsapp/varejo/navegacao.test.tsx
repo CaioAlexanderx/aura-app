@@ -20,6 +20,8 @@ jest.mock("@/components/screens/whatsapp/TabCampanhas", () => ({ TabCampanhas: (
 jest.mock("@/components/screens/whatsapp/TabConfig", () => ({ TabConfig: () => null }));
 jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => new Set<string>(["hub_social"]) }));
 jest.mock("@/components/screens/hub/HubView", () => ({ HubView: () => null }));
+// Servidor sem os papéis da loja (404): Configurações segue só com a Conexão.
+jest.mock("@/services/papeisApi", () => ({ CHAVES_PAPEL: ["cupom", "carne"], papeisApi: { ler: () => Promise.reject({ status: 404 }), salvar: jest.fn() } }));
 jest.mock("@/hooks/useClientesPrevia", () => ({ useClientesPrevia: () => [] }));
 
 jest.mock("@/stores/auth", () => ({
