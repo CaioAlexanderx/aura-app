@@ -20,7 +20,7 @@ jest.mock("@/utils/cartazWhatsapp", () => ({ ...jest.requireActual("@/utils/cart
 
 import { toast as mockToast } from "@/components/Toast";
 import { PapeisDaLoja } from "@/components/screens/hub/papeis/PapeisDaLoja";
-import { zerarPapeis, lerPapeis, useWaPapeisStore, secaoDosPapeisExiste, cartazDisponivel } from "@/stores/waPapeis";
+import { zerarPapeis, lerPapeis, useWaPapeisStore, secaoDosPapeisAparece, cartazDisponivel } from "@/stores/waPapeis";
 
 const base = (): any => ({
   cupom: { ligado: true, sai: true, motivo: null },
@@ -143,7 +143,7 @@ describe("liga e desliga", () => {
     fireEvent.press(sw("cupom"));
     await waitFor(() => expect(tem("papel-aviso-cupom")).toBe(true));
     expect(ligadoNaTela("cupom")).toBe(true);
-    expect(ids("papel-aviso-cupom")[0].props.children).toBe("Não consegui mudar agora. Tente de novo.");
+    expect(ids("papel-aviso-cupom")[0].props.children).toBe("Não deu para mudar agora. Tente de novo em instantes.");
   });
 
   it("dois toques seguidos não mandam dois pedidos", async () => {
@@ -190,6 +190,17 @@ describe("teclado", () => {
     await waitFor(() => expect(useWaPapeisStore.getState().ocupadas.cupom).toBeFalsy());
     tecla("cupom", "Enter");
     expect(ligadoNaTela("cupom")).toBe(true);
+  });
+  it("o motivo de resposta desligada é link para a aba Respostas da Aura; 'Conecte o número' segue texto", async () => {
+    servidor.cupom = { ligado: true, sai: false, motivo: "Sai quando a resposta de comprovante estiver ligada." };
+    servidor.carne = { ligado: true, sai: false, motivo: "Conecte o número da loja." };
+    const abrir = jest.fn();
+    render(<PapeisDaLoja companyId="loja-link" largo lojaNome="Loja Modelo" onAbrirRespostas={abrir} />);
+    await act(async () => { await new Promise((x) => setTimeout(x, 0)); });
+    const link = ids("papel-motivo-cupom").find((a: any) => a.props.accessibilityRole === "link")!;
+    fireEvent.press(link);
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(ids("papel-motivo-carne").some((a: any) => a.props.accessibilityRole === "link")).toBe(false);
   });
   it("o painel marca o foco visível (data-wa-foco)", async () => {
     await montar();
@@ -250,9 +261,12 @@ describe("estados", () => {
     mockRequest.mockImplementation(() => Promise.reject({ status: 404 }));
     await montar();
     expect(useWaPapeisStore.getState().estado).toBe("inexistente");
-    expect(secaoDosPapeisExiste("inexistente")).toBe(false);
-    for (const e of ["nada", "carregando", "erro"] as const) expect(secaoDosPapeisExiste(e)).toBe(false);
-    expect(secaoDosPapeisExiste("ok")).toBe(true);
+    expect(secaoDosPapeisAparece("inexistente", null)).toBe(false);
+    for (const e of ["nada", "carregando"] as const) expect(secaoDosPapeisAparece(e, null)).toBe(false);
+    expect(secaoDosPapeisAparece("ok", null)).toBe(true);
+    const erro = (status: number | null) => ({ status, code: null, mensagem: "x" });
+    for (const s of [null, 500, 409]) expect(secaoDosPapeisAparece("erro", erro(s))).toBe(true);
+    for (const s of [403, 404]) expect(secaoDosPapeisAparece("erro", erro(s))).toBe(false);
     zerarPapeis();
     mockRequest.mockImplementation(() => Promise.resolve({ ok: true }));
     await montar();
@@ -261,7 +275,7 @@ describe("estados", () => {
   it("409: texto humano, com 'Tentar de novo'", async () => {
     mockRequest.mockImplementation(() => Promise.reject({ status: 409, data: { code: "SCHEMA_PENDENTE", error: "x" } }));
     await montar();
-    expect(tudo()).toContain("Os papéis da loja estão sendo preparados. Tente de novo daqui a pouco.");
+    expect(tudo()).toContain("Não deu para carregar os papéis da loja.");
     expect(tem("papeis-tentar-de-novo")).toBe(true);
   });
   it("403: a frase do servidor, sem tentar de novo", async () => {

@@ -47,7 +47,9 @@ export function lerPapeis(companyId: string, forcar = false): Promise<void> {
   usarLojaPapeis(companyId);
   if (emVoo && emVoo.companyId === companyId) return emVoo.p;
   if (!forcar && st().estado === "ok" && Date.now() - st().lidoEm < FRESCO_MS) return Promise.resolve();
-  if (st().estado === "nada" || st().estado === "erro") set({ estado: "carregando" });
+  // Só a primeira leitura mostra "carregando". Em "erro" o estado fica até a resposta: voltar a "carregando" esconderia a
+  // seção, a tela voltaria à Conexão e a seção remontaria lendo de novo, sem parar.
+  if (st().estado === "nada") set({ estado: "carregando" });
   const p = (async () => {
     try {
       const nova = await papeisApi.ler(companyId);
@@ -96,10 +98,16 @@ export function useWaPapeis(companyId: string | null | undefined, enabled = true
 
 /**
  * A seção só aparece com os papéis lidos. Antes da primeira resposta, no 404 e em qualquer falha da primeira leitura
- * (rede, 403, 409) ela não existe: a tela de Configurações segue só com a Conexão, como hoje.
+ * ela não existe. Falha da primeira leitura (rede, 5xx, 409) mostra a seção com "Tentar de novo"; 403 e 404 seguem sem ela.
  */
 export function secaoDosPapeisExiste(estado: EstadoPapeis): boolean {
   return estado === "ok";
+}
+
+/** A seção aparece: papéis lidos, ou primeira leitura que falhou por motivo passageiro (não 403, não 404). */
+export function secaoDosPapeisAparece(estado: EstadoPapeis, erro: ErroPapeis | null | undefined): boolean {
+  if (estado === "ok") return true;
+  return estado === "erro" && erro?.status !== 403 && erro?.status !== 404;
 }
 
 /** O cartão "Baixar o cartaz" do Pronto: só com os papéis lidos e o cartaz disponível. */
@@ -129,7 +137,7 @@ export async function mudarPapel(companyId: string, chave: ChavePapel, ligado: b
   } catch (e: any) {
     if (st().companyId === companyId) {
       trocar(chave, antes);
-      set({ aviso: { chave, texto: fraseDoErro(e, "Não consegui mudar agora. Tente de novo.") } });
+      set({ aviso: { chave, texto: fraseDoErro(e, "Não deu para mudar agora. Tente de novo em instantes.") } });
     }
     return false;
   } finally {

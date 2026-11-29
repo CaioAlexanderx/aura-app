@@ -57,6 +57,14 @@ describe("o HTML", () => {
     expect(html).toContain("window.print()");
   });
 
+  it("todo branco: sem faixas pretas em cima e embaixo", () => {
+    for (const f of ["a4", "a5"] as const) {
+      const html = htmlDoCartaz({ ...LOJA, cor: "#ef4444" }, f)!;
+      expect(html).not.toMatch(/faixa/);
+      expect(html).toContain("background:#fff");
+    }
+  });
+
   it("loja sem crediário: a frase curta", () => {
     const html = htmlDoCartaz({ ...LOJA, crediario: false }, "a4")!;
     expect(html).toContain("Novidades e reservas pelo WhatsApp");

@@ -11,7 +11,7 @@
 // O retrato mora em stores/waPapeis (a tela monta duas vezes e nada se perde).
 // ============================================================
 import React from "react";
-import { View, Text, ActivityIndicator } from "react-native";
+import { View, Text, ActivityIndicator, Pressable } from "react-native";
 import { toast } from "@/components/Toast";
 import { QrCode } from "@/components/QrCode";
 import { BtnPrimario, Meta, Pilula, Superficie, V, t } from "@/components/whatsapp/waVidro";
@@ -39,7 +39,7 @@ const TEXTOS: Record<ChavePapel, { titulo: string; frase: string; detalhe: strin
 
 export const SEM_NUMERO = "Conecte o número da loja.";
 
-function Papelzinho({ chave, papel, aviso, onAlternar }: { chave: ChavePapel; papel: Papel; aviso?: string; onAlternar: () => void }) {
+function Papelzinho({ chave, papel, aviso, onAlternar, onAbrirRespostas }: { chave: ChavePapel; papel: Papel; aviso?: string; onAlternar: () => void; onAbrirRespostas?: () => void }) {
   const x = TEXTOS[chave];
   const ligado = papel.ligado === true;
   const sai = ligado && papel.sai === true;
@@ -59,7 +59,11 @@ function Papelzinho({ chave, papel, aviso, onAlternar }: { chave: ChavePapel; pa
       {sai ? (
         <Text testID={`papel-estado-${chave}`} style={t(13.5, V.ok, "600", { lineHeight: 20, paddingRight: 6 })}>Está saindo no papel.</Text>
       ) : ligado ? (
-        !!motivo && <Text testID={`papel-motivo-${chave}`} style={t(13.5, V.warn, "600", { lineHeight: 20, paddingRight: 6 })}>{motivo}</Text>
+        !!motivo && (onAbrirRespostas && /^Sai quando a resposta/.test(motivo) ? (
+          <Pressable testID={`papel-motivo-${chave}`} accessibilityRole="link" onPress={onAbrirRespostas} style={{ minHeight: 44, justifyContent: "center", paddingRight: 6 }}>
+            <Text style={[t(13.5, V.warn, "600", { lineHeight: 20 }), { textDecorationLine: "underline" }]}>{motivo}</Text>
+          </Pressable>
+        ) : <Text testID={`papel-motivo-${chave}`} style={t(13.5, V.warn, "600", { lineHeight: 20, paddingRight: 6 })}>{motivo}</Text>)
       ) : (
         <Text testID={`papel-estado-${chave}`} style={t(13.5, V.ink3, "400", { lineHeight: 20, paddingRight: 6 })}>Desligado: o papel sai sem QR.</Text>
       )}
@@ -86,7 +90,7 @@ function MiniaturaDoCartaz({ titulo, link, frase }: { titulo: string; link: stri
   );
 }
 
-export function PapeisDaLoja({ companyId, largo, lojaNome, crediario }: { companyId: string; largo: boolean; lojaNome?: string; crediario?: boolean }) {
+export function PapeisDaLoja({ companyId, largo, lojaNome, crediario, onAbrirRespostas }: { companyId: string; largo: boolean; lojaNome?: string; crediario?: boolean; onAbrirRespostas?: () => void }) {
   useFocoVisivel();
   const { estado, dados, erro } = useWaPapeis(companyId, true);
   const aviso = useWaPapeisStore((s) => s.aviso);
@@ -100,9 +104,8 @@ export function PapeisDaLoja({ companyId, largo, lojaNome, crediario }: { compan
   }
 
   if (estado === "erro" || !dados) {
-    const texto = erro?.status === 409 ? "Os papéis da loja estão sendo preparados. Tente de novo daqui a pouco."
-      : erro?.status === 403 ? (erro?.mensagem || "Os papéis da loja não estão disponíveis para esta conta.")
-      : (erro?.mensagem || "Não consegui carregar os papéis da loja agora.");
+    const texto = erro?.status === 403 ? (erro?.mensagem || "Os papéis da loja não estão disponíveis para esta conta.")
+      : "Não deu para carregar os papéis da loja.";
     return (
       <Superficie variante="glass" raio={30} padding={{ h: 24, v: 24 }} gap={14} testID="papeis-erro">
         <Text accessibilityRole="alert" style={t(17, V.ink, "700", { lineHeight: 24 })}>{texto}</Text>
@@ -138,7 +141,7 @@ export function PapeisDaLoja({ companyId, largo, lojaNome, crediario }: { compan
         {CHAVES_PAPEL.filter((k) => !!dados[k]).map((k) => (
           <Papelzinho
             key={k} chave={k} papel={dados[k]} aviso={aviso?.chave === k ? aviso.texto : undefined}
-            onAlternar={() => { void mudarPapel(companyId, k, !(dados[k].ligado === true)); }}
+            onAlternar={() => { void mudarPapel(companyId, k, !(dados[k].ligado === true)); }} onAbrirRespostas={onAbrirRespostas}
           />
         ))}
       </Superficie>

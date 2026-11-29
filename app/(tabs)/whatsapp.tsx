@@ -53,7 +53,7 @@ import { abaDaFilaExiste, useWaFila } from "@/stores/waFila";
 import { abaDasRespostasExiste, useWaRespostasAura } from "@/stores/waRespostasAura";
 import { RespostasDaAura } from "@/components/screens/hub/respostas/RespostasDaAura";
 import { PapeisDaLoja } from "@/components/screens/hub/papeis/PapeisDaLoja";
-import { cartazDisponivel, secaoDosPapeisExiste, useWaPapeis } from "@/stores/waPapeis";
+import { cartazDisponivel, secaoDosPapeisAparece, useWaPapeis } from "@/stores/waPapeis";
 import { dadosDoCartaz, imprimirCartaz } from "@/utils/cartazWhatsapp";
 import { toast } from "@/components/Toast";
 import { guardarEscolha, lerEscolha } from "@/components/whatsapp/waAbaGuardada";
@@ -160,7 +160,7 @@ export default function WhatsAppScreen() {
   // Os papéis da loja (E5): tela nova, por loja (no consolidado nada é lido). 404 ou corpo sem `cupom`/`carne` = a seção não aparece.
   const papeisLigado = !demo && !consolidatedView && novas;
   const papeis = useWaPapeis(companyId, papeisLigado);
-  const papeisVisivel = papeisLigado && secaoDosPapeisExiste(papeis.estado);
+  const papeisVisivel = papeisLigado && secaoDosPapeisAparece(papeis.estado, papeis.erro);
   const secoes: readonly { key: SecaoKey; label: string }[] = novas ? (papeisVisivel ? SECOES_NOVAS_COM_PAPEIS : SECOES_NOVAS) : SECOES_ANTIGAS;
   // A escolha guardada de "papeis" espera a primeira resposta do servidor; sem a seção, volta à Conexão.
   const secao: SecaoKey = secoes.some((sc) => sc.key === secaoSel) ? secaoSel : "conexao";
@@ -424,7 +424,7 @@ export default function WhatsAppScreen() {
           )}
 
           {abaAtiva === "config" && secao === "papeis" && papeisVisivel && (
-            <PapeisDaLoja companyId={companyId} largo={IS_WIDE} lojaNome={lojaNome} crediario={comCrediario} />
+            <PapeisDaLoja companyId={companyId} largo={IS_WIDE} lojaNome={lojaNome} crediario={comCrediario} onAbrirRespostas={respostasAuraVisivel ? () => irPara("respostas") : undefined} />
           )}
 
           {abaAtiva === "config" && secao === "cobrancas" && (

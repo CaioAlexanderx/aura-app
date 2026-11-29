@@ -7,7 +7,7 @@
 //
 //   - QR vetorial (qrcode-svg, o mesmo do vale-troca), inline: nada de imagem remota que segure a impressão.
 //   - QR sempre preto no branco, com a zona de silêncio de 4 módulos: lê em qualquer impressora.
-//   - A cor da loja (se houver) só enfeita a faixa e a moldura, e só se for escura o bastante; o texto é quase
+//   - A cor da loja (se houver) só enfeita a moldura do QR, e só se for escura o bastante; o texto é quase
 //     preto. Em preto e branco o cartaz continua inteiro e legível.
 //   - Nome comprido quebra em linhas (a letra encolhe por faixa de tamanho; nada passa da folha).
 //   - QR: https://wa.me/<número>?text=Oi! Vim pelo cartaz da loja.
@@ -129,8 +129,6 @@ html,body{margin:0;padding:0;background:#fff;color:#111;-webkit-print-color-adju
 body{font-family:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 .folha{width:${largura};height:${altura};margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
   padding:${mm(26)} ${mm(18)};position:relative;overflow:hidden;page-break-after:avoid;break-after:avoid}
-.faixa{position:absolute;left:0;right:0;top:0;height:${mm(9)};background:${cor}}
-.faixa.baixo{top:auto;bottom:0}
 h1{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.05;font-size:${mm(tituloMm(titulo))};max-width:100%;overflow-wrap:anywhere;word-break:normal;hyphens:auto;text-wrap:balance;color:#111}
 .qr{width:${mm(118)};margin:${mm(12)} 0 ${mm(10)};padding:${mm(3)};background:#fff;border:${mm(1.4)} solid ${cor};border-radius:${mm(6)}}
 .frase{margin:0;font-size:${mm(7.2)};line-height:1.3;font-weight:600;max-width:${mm(150)};color:#111;text-wrap:balance}
@@ -140,13 +138,11 @@ h1{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.05;font-size:${m
 @media print{.folha{margin:0;box-shadow:none}}
 </style></head>
 <body><main class="folha" data-cartaz="${formato}">
-<div class="faixa"></div>
 <h1 data-cartaz-titulo>${esc(titulo)}</h1>
 <div class="qr" data-cartaz-qr>${svg}</div>
 <p class="frase" data-cartaz-frase>${esc(fraseDoCartaz(d.crediario))}</p>
 <p class="aponte">Aponte a câmera do celular</p>
 ${foneBonito ? `<p class="fone">${esc(foneBonito)}</p>` : ""}
-<div class="faixa baixo"></div>
 </main>
 <script>window.addEventListener("load",function(){setTimeout(function(){try{window.focus();window.print()}catch(e){}},300)})</script>
 </body></html>`;

@@ -140,15 +140,31 @@ describe("Configurações › Papéis da loja", () => {
     expect(tem("wa-varejo-secao-papeis")).toBe(false);
   });
 
-  it("falha na primeira leitura (rede, 403, 409): só a Conexão, como hoje", async () => {
+  it.each([[409, { code: "SCHEMA_PENDENTE" }], [500, {}], [null, null]])("primeira leitura que falha (%s): a seção fica, com 'Tentar de novo'", async (status, data) => {
     sessao(); servidor();
-    papeis = () => Promise.reject({ status: 409, data: { code: "SCHEMA_PENDENTE" } });
+    papeis = () => Promise.reject(status === null ? new Error("Network request failed") : { status, data });
+    await montar();
+    tocar("wa-varejo-aba-config");
+    await waitFor(() => expect(tem("wa-varejo-secao-papeis")).toBe(true));
+    tocar("wa-varejo-secao-papeis");
+    await waitFor(() => expect(tem("papeis-erro")).toBe(true));
+    expect(JSON.stringify(screen.toJSON())).toContain("Não deu para carregar os papéis da loja.");
+    await act(async () => { await new Promise((x) => setTimeout(x, 50)); });
+    expect(leituras()).toBeLessThanOrEqual(3); // sem laço de leituras
+    expect(tem("papeis-erro")).toBe(true);
+    papeis = () => Promise.resolve(PAPEIS);
+    tocar("papeis-tentar-de-novo");
+    await waitFor(() => expect(tem("papeis-da-loja")).toBe(true));
+  });
+
+  it("403: sem a seção", async () => {
+    sessao(); servidor();
+    papeis = () => Promise.reject({ status: 403, data: { error: "x" } });
     await montar();
     tocar("wa-varejo-aba-config");
     await waitFor(() => expect(tem("wa-varejo-bloco-conexao")).toBe(true));
     await act(async () => { await new Promise((x) => setTimeout(x, 0)); });
     expect(tem("wa-varejo-secao-papeis")).toBe(false);
-    expect(tem("wa-varejo-config-secoes")).toBe(false);
   });
 
   it("consolidado: nenhuma leitura e a tela pede para escolher uma loja", async () => {
