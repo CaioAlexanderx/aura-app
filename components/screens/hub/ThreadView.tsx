@@ -18,6 +18,7 @@ import { CHANNEL_META, STATUS_META, CATEGORY_META, CATEGORIES, windowHoursLeft, 
 import { EnvioRapido } from "./EnvioRapido";
 import { useMidiaConversa } from "./MidiaConversa";
 import { BolhaDeMidia, textoDaBolha } from "./BolhaDeMidia";
+import { TextoDaRespostaAura } from "./respostas/TextoDaRespostaAura";
 import { EtiquetasConversa } from "./EtiquetasConversa";
 import { FaixaEhEla, useClienteDaConversa, mesAno, reais } from "./ClienteConversa";
 import { PainelCliente } from "./PainelCliente";
@@ -300,7 +301,9 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
                 {grade && <CartaoProdutoGrade cartao={m.cartao} />}
                 {pergunta && <PerguntaDeTamanho opcoes={m.metadata!.opcoes} />}
                 {respostaGrade && <RespostaDeBotao tamanho={respostaGrade.tamanho} lista={/^escolheu na lista/i.test(m.content || "")} />}
-                {!cartao && !grade && !pergunta && !respostaGrade && textoDaBolha(m) != null && (
+                {respostaAura && !cartao && !grade && !pergunta && textoDaBolha(m) != null ? (
+                  <TextoDaRespostaAura texto={textoDaBolha(m) as string} />
+                ) : !cartao && !grade && !pergunta && !respostaGrade && textoDaBolha(m) != null && (
                   <Tx style={{ fontSize: 15, lineHeight: 22, paddingHorizontal: produto ? 6 : 0 }}>{textoDaBolha(m)}</Tx>
                 )}
                 {/* Rodapé da bolha: "Lorena · 10:14 · lida". */}

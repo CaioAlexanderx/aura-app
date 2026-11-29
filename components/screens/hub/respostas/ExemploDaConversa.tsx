@@ -62,7 +62,7 @@ export function ExemploDaConversa({ largo }: { largo: boolean }) {
           </Bolha>
           <Bolha lado="in" hora="14:05"><Text style={corpo}>vcs tem aquela saia em G ainda?</Text></Bolha>
           <View style={[{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: V.dryLine, backgroundColor: V.fill }]} testID="respostas-exemplo-fica">
-            <Text style={[t(14, V.ink2, "400", { lineHeight: 20 }), { flex: 1, minWidth: 200 }]}>A Aura não responde produto: essa fica com você. A conversa sobe para o topo, com a marca "Para responder".</Text>
+            <Text style={[t(14, V.ink2, "400", { lineHeight: 20 }), { flex: 1, minWidth: 200 }]}>A Aura não responde produto: essa fica com você. A conversa fica com a marca "Para responder".</Text>
             <View style={{ minHeight: 36, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, alignItems: "center", justifyContent: "center", borderColor: V.lineOn, backgroundColor: V.on }}>
               <Text style={t(13, V.onTxt, "600", { lineHeight: 18 })}>Responder</Text>
             </View>

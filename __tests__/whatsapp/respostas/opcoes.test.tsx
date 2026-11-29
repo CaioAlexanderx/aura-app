@@ -81,6 +81,8 @@ describe("as quatro opções do quadro", () => {
     expect(t).toContain("Pix da parcela 3 de 5 · R$ 89,90");
     expect(t).toContain("Resposta da Aura");
     expect(t).toContain("A Aura não responde produto: essa fica com você.");
+    expect(t).toContain("A conversa fica com a marca \\\"Para responder\\\".");
+    expect(t).not.toContain("sobe para o topo");
     expect(ids("respostas-rodape")[0].props.children).toBe("Cada resposta da Aura conta como resposta do mês, igual às suas.");
   });
 
@@ -180,7 +182,11 @@ describe("opção indisponível", () => {
   it("mostra o motivo, o interruptor fica desligado e tocar não chama o servidor", async () => {
     servidor.opcoes.pix = { ligada: false, disponivel: false, motivo: "Cadastre a chave Pix em Canal digital." };
     await montar();
-    expect(ids("resposta-motivo-pix")[0].props.children).toBe("Cadastre a chave Pix em Canal digital.");
+    const link = ids("resposta-motivo-pix").find((a: any) => typeof a.props.onPress === "function")!;
+    expect(tudo()).toContain("Cadastre a chave Pix em ");
+    expect(link.props.accessibilityRole).toBe("link");
+    fireEvent.press(link);
+    expect(mockPush).toHaveBeenCalledWith("/canal");
     const el = sw("pix");
     expect(el.props.accessibilityState.disabled).toBe(true);
     expect(el.props["aria-checked"]).toBe(false);

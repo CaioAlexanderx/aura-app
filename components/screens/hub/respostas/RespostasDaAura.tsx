@@ -74,9 +74,20 @@ function Opcao({ chave, op, aviso, onAlternar }: { chave: ChaveResposta; op: Opc
           onAlternar={onAlternar}
         />
       </View>
-      {indisponivel && !!op.motivo && (
+      {indisponivel && !!op.motivo && (op.motivo.includes("Canal digital") ? (
+        <Pressable
+          testID={`resposta-motivo-${chave}`} accessibilityRole="link" onPress={() => router.push("/canal" as any)}
+          style={{ minHeight: 44, justifyContent: "center", paddingRight: 6 }}
+        >
+          <Text style={t(13.5, V.warn, "600", { lineHeight: 20 })}>
+            {op.motivo.split("Canal digital")[0]}
+            <Text style={{ textDecorationLine: "underline" }}>Canal digital</Text>
+            {op.motivo.split("Canal digital").slice(1).join("Canal digital")}
+          </Text>
+        </Pressable>
+      ) : (
         <Text testID={`resposta-motivo-${chave}`} style={t(13.5, V.warn, "600", { lineHeight: 20, paddingRight: 6 })}>{op.motivo}</Text>
-      )}
+      ))}
       {chave === "horario" && (
         <View style={{ gap: 2, paddingRight: 6 }}>
           {!!detalhe && (

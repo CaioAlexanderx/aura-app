@@ -31,6 +31,8 @@ function FilaRolavel({ children, alvo }: { children: React.ReactNode; alvo: { x:
     const x = xParaCentralizar(alvo.x, alvo.w, m.vis, m.total);
     ref.current?.scrollTo?.({ x, y: 0, animated: jaRolou.current });
     jaRolou.current = true;
+    // O esmaecido acompanha a posição já: nem sempre o navegador avisa de uma rolagem feita por código.
+    setM((a) => (Math.abs(a.x - x) < 1 ? a : { ...a, x }));
   }, [alvo?.x, alvo?.w, m.vis, m.total]);
   const mascara = WEB ? mascaraDasBordas(m.x, m.vis, m.total) : null;
   return (

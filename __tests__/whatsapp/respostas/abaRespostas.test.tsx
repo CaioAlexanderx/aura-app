@@ -290,6 +290,18 @@ describe("abas no celular", () => {
     expect(mascara()).toBe("linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%)");
   });
 
+  it("a aba ativa no meio, centralizada: esmaece nas DUAS bordas (sem corte seco)", () => {
+    (Element.prototype as any).scrollTo = jest.fn();
+    mont("fila");
+    const rolagem = () => ids("wa-varejo-abas-rolagem").find((e: any) => typeof e.props.onLayout === "function")!;
+    act(() => { rolagem().props.onLayout({ nativeEvent: { layout: { width: 229, height: 44 } } }); rolagem().props.onContentSizeChange(285, 44); });
+    let p: any = ids("wa-varejo-aba-fila")[0];
+    while (p && typeof p.props.onLayout !== "function") p = p.parent;
+    act(() => { p.props.onLayout({ nativeEvent: { layout: { x: 100, y: 0, width: 80, height: 44 } } }); });
+    const est = ([] as any[]).concat(rolagem().props.style).flat(3).filter(Boolean).reduce((a: any, s: any) => ({ ...a, ...s }), {});
+    expect(est.maskImage).toBe("linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%)");
+  });
+
   it("cabendo (só Conversas e Fila), nada esmaece", () => {
     mont("fila");
     const rolagem = ids("wa-varejo-abas-rolagem").find((e: any) => typeof e.props.onLayout === "function")!;

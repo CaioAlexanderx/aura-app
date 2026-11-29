@@ -44,6 +44,7 @@ const MSGS: any[] = [
   { id: "m1", direction: "inbound", content: "boa tarde, quanto falta do meu crediário?", author: "cliente", source_type: null, created_at: h(1) },
   { id: "m2", direction: "outbound", content: "Oi, João. No seu crediário da Lume Moda estão em aberto:", author: "humano", source_type: "humano", status: "lida", created_at: h(1), metadata: { resposta_aura: true } },
   { id: "m3", direction: "outbound", content: "Oi, passei aqui para dizer que já separei.", author: "humano", source_type: "humano", status: "lida", created_at: h(1) },
+  { id: "m5", direction: "outbound", content: "Pix copia e cola da parcela 3 de 5 · R$ 89,90\n00020126580014BR.GOV.BCB.PIX0136aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee5204000053039865406089.905802BR5909LUME MODA6009SAO PAULO62070503***6304ABCD", author: "humano", source_type: "humano", status: "lida", created_at: h(1), metadata: { resposta_aura: true } },
   { id: "m4", direction: "outbound", content: "Resposta falsa de cliente", author: "humano", source_type: "humano", created_at: h(1), metadata: { resposta_aura: false } },
 ];
 
@@ -89,6 +90,12 @@ describe("Conversas", () => {
     expect(tem("hub-msg-resposta-aura-m3")).toBe(false);
     expect(tem("hub-msg-resposta-aura-m4")).toBe(false);
     expect(tem("hub-msg-resposta-aura-m1")).toBe(false);
+    // O Pix inteiro vem na mensagem: só o começo do código aparece, numa linha; o resto fica guardado.
+    await waitFor(() => expect(tem("hub-msg-codigo-pix")).toBe(true));
+    const cod = ids("hub-msg-codigo-pix")[0].props.children;
+    expect(cod).toBe("00020126580014BR.GOV.BCB.PIX0136…");
+    expect(tudo()).not.toContain("5204000053039865406");
+    expect(tudo()).toContain("Pix copia e cola da parcela 3 de 5");
     // a resposta da Aura não leva o autor "EQUIPE" no rodapé; as demais seguem com ele.
     expect(tem("hub-msg-autor-m2")).toBe(false);
     expect(tem("hub-msg-autor-m3")).toBe(true);
