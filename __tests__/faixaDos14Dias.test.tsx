@@ -20,7 +20,7 @@ const textos = (t: any) => JSON.stringify(t.toJSON()).replace(/","/g, "");
 
 describe("faixaDos14Dias (pura)", () => {
   it("data, saldo e o que acontece no fim", () => {
-    const f = faixaDos14Dias(info(), HOJE)!;
+    const f = faixaDos14Dias(info(), HOJE, null, true)!;
     expect(f.titulo).toBe("WhatsApp da loja na Aura até 12/12");
     expect(f.saldo).toBe("Restam 42 de 50 avisos e 3 de 5 novidades nesses 15 dias.");
     expect(f.faltam).toBe("Faltam 9 dias");
@@ -29,13 +29,13 @@ describe("faixaDos14Dias (pura)", () => {
     expect(f.depoisTexto).not.toMatch(/todas as conversas/);
   });
   it("número novo (só API): o cartão do fim avisa que as mensagens deixam de chegar", () => {
-    const f = faixaDos14Dias(info("bonus", undefined, false), HOJE)!;
+    const f = faixaDos14Dias(info("bonus", undefined, false), HOJE, null, true)!;
     expect(f.depoisTitulo).toBe("E depois de 12/12?");
     expect(f.depoisTexto).toBe("Esse número só funciona dentro da Aura. Depois de 12/12, as mensagens das clientes deixam de chegar até você, a não ser que a loja passe para o plano Negócio.");
     expect(f.depoisTexto).not.toMatch(/continua no seu celular|todas as conversas/);
   });
   it("número de hoje continua como está", () => {
-    expect(faixaDos14Dias(info("bonus", undefined, true), HOJE)!.depoisTexto).toBe("O WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.");
+    expect(faixaDos14Dias(info("bonus", undefined, true), HOJE, null, true)!.depoisTexto).toBe("O WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.");
   });
   it("Faltam 3 dias", () => {
     expect(faixaDos14Dias(info(), new Date("2026-12-09T15:00:00.000Z"))!.faltam).toBe("Faltam 3 dias");
@@ -134,6 +134,33 @@ describe("faixa: conexão do número (dado real do status)", () => {
       expect(textos(t)).not.toContain("Conecte o número");
       expect(textos(t)).not.toContain("Conectar o número");
       expect(botao(t).length).toBe(0);
+    }
+  });
+});
+
+describe("faixa: texto do fim sem número, com saldo do servidor (contrato novo manda 50/5 mesmo sem número)", () => {
+  const SEM_NUMERO = "Depois de 12/12, o WhatsApp da loja deixa de aparecer aqui na Aura, a não ser que a loja passe para o plano Negócio.";
+  const FRASE = "Conecte o número da loja para começar: são 50 avisos e 5 novidades nesses 15 dias. Responder quem te chamou não gasta do saldo.";
+  for (const coex of [true, false]) {
+    it(`sem número COM saldo de bônus (coexistencia ${coex}): os dois cartões falam de sem número`, () => {
+      const f = faixaDos14Dias(info("bonus", undefined, coex), HOJE, null, false)!;
+      expect(f.saldo).toBe(FRASE);
+      expect(f.depoisTexto).toBe(SEM_NUMERO);
+      expect(f.depoisTexto).not.toMatch(/esse número|continua no seu celular|deixam de chegar/i);
+      const t = renderer.create(<FaixaDos14Dias saldo={info("bonus", undefined, coex)} hoje={HOJE} conectado={false} onConectar={jest.fn()} />);
+      expect(textos(t)).toContain(FRASE);
+      expect(textos(t)).toContain(SEM_NUMERO);
+    });
+  }
+  it("conectada: cada tipo de número segue como aprovado", () => {
+    expect(faixaDos14Dias(info("bonus", undefined, true), HOJE, null, true)!.depoisTexto).toMatch(/continua no seu celular/);
+    expect(faixaDos14Dias(info("bonus", undefined, false), HOJE, null, true)!.depoisTexto).toMatch(/Esse número só funciona dentro da Aura/);
+  });
+  it("status carregando/erro com saldo presente: texto neutro, sem afirmar o tipo do número", () => {
+    for (const conectado of [null, undefined]) for (const coex of [true, false]) {
+      const f = faixaDos14Dias(info("bonus", undefined, coex), HOJE, null, conectado)!;
+      expect(f.depoisTexto).toBe(SEM_NUMERO);
+      expect(f.saldo).toContain("Restam 42 de 50 avisos"); // o saldo real aparece; só não afirma conexão
     }
   });
 });

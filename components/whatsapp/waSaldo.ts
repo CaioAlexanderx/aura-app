@@ -52,7 +52,7 @@ export interface SaldoInfo {
   teste: boolean;
   /** Fim do teste (ISO), quando o servidor mandou. */
   testeAte: string | null;
-  /** Os 15 dias do Essencial que usou no teste (fase "bonus"). */
+  /** Os 15 dias de WhatsApp do assinante do Essencial (fase "bonus"). */
   bonus: boolean;
   /** Fim dos 15 dias (ISO). */
   bonusAte: string | null;
@@ -283,8 +283,11 @@ export function faixaDos14Dias(info: SaldoInfo | null | undefined, hoje: Date = 
     faltam,
     // Sem "com todas as conversas" até a prova ao vivo do adormecimento (Nina, 28/11).
     depoisTitulo: `E depois de ${dia}?`,
-    // Número novo (só API): as mensagens deixam de chegar. Número de hoje: continua no celular.
-    depoisTexto: !info
+    // O tipo do número só vale com a conexão confirmada (conectado === true). Sem número (o servidor
+    // devolve o saldo 50/5 mesmo assim), sem saldo, ou com o status ainda carregando/em erro, o texto
+    // é neutro e não afirma tipo de número. Conectada: número novo (só API) perde as mensagens;
+    // número de hoje continua no celular.
+    depoisTexto: conectado !== true || !info
       ? `Depois de ${dia}, o WhatsApp da loja deixa de aparecer aqui na Aura, a não ser que a loja passe para o plano Negócio.`
       : info.coexistencia
       ? "O WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura."
