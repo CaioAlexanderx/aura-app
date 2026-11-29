@@ -374,12 +374,6 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
         })}
       </View>
 
-      {deOutra && dono?.tipo === "outro" && (
-        <View testID="hub-faixa-dono" {...({ role: "note" } as any)} style={[superficie.seca(18), { paddingVertical: 12, paddingHorizontal: 14 }]}>
-          <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 20 }}>{textoDaFaixa(dono.nome)}</Tx>
-        </View>
-      )}
-
       {/* Sugestões da Aurinha esperando o toque da lojista */}
       {(comAurinha ? data.pending_approvals : []).map((p) => (
         <View key={p.id} style={[superficie.seca(20), { alignSelf: "flex-end", maxWidth: "84%", padding: 12, gap: 8, borderStyle: "dashed", borderWidth: 1.5, borderColor: "rgba(196,181,253,.55)" }]}>
@@ -448,6 +442,11 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
 
   const rodape = (
     <View style={{ position: "relative", gap: 12, paddingTop: compacto ? 6 : 14, paddingHorizontal: compacto ? 14 : 18, paddingBottom: compacto ? (bloqueado || (fechada && telaNova) ? 88 : 14) : 18, borderTopWidth: compacto ? 0 : 1, borderTopColor: K.linha, zIndex: 2 }}>
+      {deOutra && dono?.tipo === "outro" && (
+        <View testID="hub-faixa-dono" {...({ role: "note" } as any)} style={[superficie.seca(18), { paddingVertical: 12, paddingHorizontal: 14 }]}>
+          <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 20 }}>{textoDaFaixa(dono.nome)}</Tx>
+        </View>
+      )}
       {feedback && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Tx style={{ fontSize: 13, color: K.warn, flex: 1, lineHeight: 18 }}>{feedback}</Tx>
