@@ -24,8 +24,12 @@ describe("faixaDos14Dias (pura)", () => {
     expect(f.titulo).toBe("WhatsApp da loja na Aura até 12/12");
     expect(f.saldo).toBe("Restam 42 de 50 avisos e 3 de 5 novidades nesses 14 dias.");
     expect(f.faltam).toBe("Faltam 9 dias");
-    expect(f.depoisTexto).toBe("Depois de 12/12, o WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.");
+    expect(f.depoisTitulo).toBe("E depois de 12/12?");
+    expect(f.depoisTexto).toBe("O WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.");
     expect(f.depoisTexto).not.toMatch(/todas as conversas/);
+  });
+  it("Faltam 3 dias", () => {
+    expect(faixaDos14Dias(info(), new Date("2026-12-09T15:00:00.000Z"))!.faltam).toBe("Faltam 3 dias");
   });
   it("perto do fim: 1 dia, hoje", () => {
     expect(faixaDos14Dias(info(), new Date("2026-12-11T15:00:00.000Z"))!.faltam).toBe("Falta 1 dia");
@@ -47,6 +51,10 @@ describe("FaixaDos14Dias (componente)", () => {
     expect(txt).toContain("Faltam 9 dias");
     expect(txt).not.toMatch(/obran|R\$|assine|Planos|degusta|oficial/i);
     expect(t.root.findAllByProps({ accessibilityRole: "button" })).toHaveLength(0);
+    // "Faltam N dias" é uma pílula (View arredondada), não texto solto.
+    const pilula = t.root.findAllByProps({ testID: "wa-faixa-14-dias-faltam" })[0];
+    expect(JSON.stringify(pilula.props.style)).toContain("999");
+    expect(JSON.stringify(t.root.findAllByProps({ testID: "wa-faixa-14-dias-topo" })[0].props.style)).toMatch(/167,139,250|124,58,237/);
     expect(t.root.findAllByProps({ testID: "wa-faixa-14-dias" }).length).toBeGreaterThan(0);
   });
   it("fora da fase não renderiza nada", () => {

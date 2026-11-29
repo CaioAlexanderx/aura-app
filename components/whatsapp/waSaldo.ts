@@ -247,6 +247,7 @@ export interface FaixaDos14Dias {
   titulo: string;
   saldo: string;
   faltam: string;
+  depoisTitulo: string;
   depoisTexto: string;
 }
 
@@ -268,6 +269,7 @@ export function faixaDos14Dias(info: SaldoInfo | null | undefined, hoje: Date = 
     saldo: `Restam ${info.avisos.restante} de ${info.avisos.total} avisos e ${info.novidades.restante} de ${info.novidades.total} novidades nesses 14 dias.`,
     faltam,
     // Sem "com todas as conversas" até a prova ao vivo do adormecimento (Nina, 28/11).
-    depoisTexto: `Depois de ${dia}, o WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.`,
+    depoisTitulo: `E depois de ${dia}?`,
+    depoisTexto: "O WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.",
   };
 }
