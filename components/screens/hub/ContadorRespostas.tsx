@@ -24,8 +24,9 @@ export function rotuloDoMes(r: Respostas): string {
   return r.mes_nome ? `Respostas em ${r.mes_nome}` : "Respostas no mês";
 }
 
+/** No limite não há número: o rótulo diz "limite do mês". */
 export function textoDoContador(r: Respostas): string {
-  return `${milhar(r.usadas)} de ${milhar(r.limite)}`;
+  return r.nivel === "limite" ? "limite do mês" : `${milhar(r.usadas)} de ${milhar(r.limite)}`;
 }
 
 /** A fração da barra: cheia no freio (980), que é onde a Aura para de responder. */
@@ -53,12 +54,12 @@ export function ContadorRespostas({ respostas: r }: { respostas: Respostas | nul
   const perto = r.nivel === "perto";
   return (
     <View testID="hub-contador" accessibilityRole="image"
-      accessibilityLabel={`${textoDoContador(r)} respostas em ${r.mes_nome || "este mês"}`}
+      accessibilityLabel={r.nivel === "limite" ? `Respostas em ${r.mes_nome || "este mês"}: limite do mês` : `${textoDoContador(r)} respostas em ${r.mes_nome || "este mês"}`}
       style={[superficie.seca(999), { flexDirection: "row", alignItems: "center", minHeight: 50, paddingVertical: 7, paddingHorizontal: 18 }, perto ? { borderColor: AMBAR } : null]}>
       <View style={{ minWidth: 200, gap: 4 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
-          <Tx style={{ fontSize: 13, lineHeight: 17, color: K.ink2 }}>{rotuloDoMes(r)}</Tx>
-          <Tx testID="hub-contador-numero" style={{ fontSize: 13, lineHeight: 17, fontWeight: "700", color: perto ? K.warn : K.ink }}>{textoDoContador(r)}</Tx>
+          <Tx style={{ fontSize: 13, lineHeight: 17, color: K.ink2 }}>{r.nivel === "limite" ? `${rotuloDoMes(r)} · limite do mês` : rotuloDoMes(r)}</Tx>
+          {r.nivel !== "limite" && <Tx testID="hub-contador-numero" style={{ fontSize: 13, lineHeight: 17, fontWeight: "700", color: perto ? K.warn : K.ink }}>{textoDoContador(r)}</Tx>}
         </View>
         <Barra r={r} altura={6} />
       </View>
@@ -71,7 +72,7 @@ export function ContadorCompacto({ respostas: r }: { respostas: Respostas | null
   if (!r || !r.conta) return null;
   return (
     <View testID="hub-contador-compacto" accessibilityRole="image"
-      accessibilityLabel={`${textoDoContador(r)} respostas em ${r.mes_nome || "este mês"}`}
+      accessibilityLabel={r.nivel === "limite" ? `Respostas em ${r.mes_nome || "este mês"}: limite do mês` : `${textoDoContador(r)} respostas em ${r.mes_nome || "este mês"}`}
       style={{ alignItems: "flex-end", gap: 4, paddingRight: 6 }}>
       <Barra r={r} altura={5} largura={58} />
       <Tx style={{ fontSize: 12, lineHeight: 16, color: r.nivel === "perto" ? K.warn : K.ink2 }}>{textoDoContador(r)}</Tx>

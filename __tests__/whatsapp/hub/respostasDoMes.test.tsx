@@ -55,7 +55,7 @@ describe("peças puras", () => {
     expect(milhar(312)).toBe("312");
     expect(milhar(1000)).toBe("1.000");
     expect(textoDoContador(normalizarRespostas(resp(312))!)).toBe("312 de 1.000");
-    expect(textoDoContador(normalizarRespostas(resp(980))!)).toBe("980 de 1.000");
+    expect(textoDoContador(normalizarRespostas(resp(980))!)).toBe("limite do mês");
   });
   it("a barra enche no freio (980), não nas 1.000", () => {
     expect(fracaoDoContador(normalizarRespostas(resp(490))!)).toBeCloseTo(0.5, 2);
@@ -214,6 +214,11 @@ describe("a conversa no celular (tela nova)", () => {
     tocar("hub-conv-conv-1");
     await esperar("hub-responder-pelo-celular");
     expect(tem("hub-campo-mensagem")).toBe(false);
+    expect(textoDaTela()).toContain("Você chegou ao limite de respostas pela Aura em novembro.");
+    expect(textoDaTela()).toContain("Volta no dia 1º.");
+    expect(rotulo("hub-contador-compacto")).toContain("limite do mês");
+    expect(textoDaTela()).toContain("limite do mês");
+    expect(textoDaTela()).not.toContain("980 de 1.000");
     expect(tem("hub-envio-produto")).toBe(false);
     expect(tem("hub-envio-pix")).toBe(false);
     expect(tem("hub-envio-barra")).toBe(false);

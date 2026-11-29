@@ -18,11 +18,12 @@ function diaMes(iso: string): string {
 }
 
 export interface FaixaDos15Dias {
+  /** "WhatsApp da loja na Aura até 08/12 · Faltam 9 dias" */
   titulo: string;
   texto: string;
   faltam: string;
-  depoisTitulo: string;
-  depoisTexto: string;
+  /** O que acontece no fim, na mesma faixa (um card só). */
+  depois: string;
 }
 
 /**
@@ -36,13 +37,13 @@ export function faixaDos15Dias(bonusAte: string | null | undefined, hoje: Date =
   // Dias de calendário em São Paulo: o fim é 23:59:59 do 15º dia e o fuso do navegador não conta.
   const dias = Math.max(0, diaSP(fim.getTime()) - diaSP(hoje.getTime()));
   const dia = diaMes(bonusAte);
+  const faltam = dias === 0 ? "Termina hoje" : dias === 1 ? "Falta 1 dia" : `Faltam ${dias} dias`;
   return {
-    titulo: `WhatsApp da loja na Aura até ${dia}`,
+    titulo: `WhatsApp da loja na Aura até ${dia} · ${faltam}`,
     texto: conectado === false
       ? "Conecte o número da loja para começar: são 15 dias com as conversas e a ficha de cada cliente."
-      : "São 15 dias com tudo do plano Negócio: as conversas com a ficha de cada cliente, e produto, orçamento e Pix em um toque.",
-    faltam: dias === 0 ? "Termina hoje" : dias === 1 ? "Falta 1 dia" : `Faltam ${dias} dias`,
-    depoisTitulo: `E depois de ${dia}?`,
-    depoisTexto: `Depois de ${dia}, o WhatsApp da loja deixa de aparecer aqui na Aura, a não ser que a loja passe para o plano Negócio. O botão de chamar a cliente pelo celular continua.`,
+      : "São 15 dias de WhatsApp da loja na Aura: as conversas com a ficha de cada cliente, e produto, orçamento e Pix em um toque.",
+    faltam,
+    depois: `Depois de ${dia}, as conversas saem da Aura. O WhatsApp do celular continua, e o botão de chamar a cliente pelo celular fica.`,
   };
 }

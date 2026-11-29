@@ -398,7 +398,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
         </EnvioRapido>
       )}
       {bloqueado && (
-        <ChamarPeloCelular variante="limite" telefone={conv.external_id} texto={draft} nome={nomeCurto === "o cliente" ? undefined : nomeCurto} />
+        <ChamarPeloCelular variante="limite" mesNome={respostas?.mes_nome} telefone={conv.external_id} texto={draft} nome={nomeCurto === "o cliente" ? undefined : nomeCurto} />
       )}
       {fechada && telaNova && !bloqueado && (
         <ChamarPeloCelular variante="fechada" telefone={conv.external_id} nome={nomeCurto === "o cliente" ? undefined : nomeCurto} />

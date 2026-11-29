@@ -137,7 +137,7 @@ export function CabecalhoWa({ largo, lojaNome, tabs, ativa, titulo, sub, voltar,
       <View style={{ gap: 10, minWidth: 0 }}>
         {!!voltar && <Voltar rotulo="Automáticas" onPress={onVoltar} testID="wa-varejo-voltar-automaticas" />}
         <Meta>{`WhatsApp da ${lojaNome || "loja"}`}</Meta>
-        <Titulo tamanho={largo ? 52 : 36}>{titulo}</Titulo>
+        {!!titulo && <Titulo tamanho={largo ? 52 : 36}>{titulo}</Titulo>}
         {!!sub && <Text style={t(18, V.ink2, "400", { lineHeight: 26 })}>{sub}</Text>}
       </View>
     </View>

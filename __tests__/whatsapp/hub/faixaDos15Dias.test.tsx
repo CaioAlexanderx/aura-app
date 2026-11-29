@@ -22,15 +22,12 @@ const ATE = "2026-12-12T02:59:59.000Z"; // 23:59:59 de 11/12 em São Paulo
 const HOJE = new Date("2026-12-03T15:00:00.000Z");
 
 describe("faixaDos15Dias (pura)", () => {
-  it("data, o que tem e o que acontece no fim, sem avisos nem novidades", () => {
+  it("um card: título com a data e quantos dias faltam, o que tem e o que acontece no fim; sem oferta", () => {
     const f = faixaDos15Dias(ATE, HOJE, true)!;
-    expect(f.titulo).toBe("WhatsApp da loja na Aura até 11/12");
-    expect(f.faltam).toBe("Faltam 8 dias");
-    expect(f.depoisTitulo).toBe("E depois de 11/12?");
-    expect(f.depoisTexto).toContain("a não ser que a loja passe para o plano Negócio");
-    expect(f.depoisTexto).toContain("botão de chamar a cliente pelo celular continua");
+    expect(f.titulo).toBe("WhatsApp da loja na Aura até 11/12 · Faltam 8 dias");
+    expect(f.depois).toBe("Depois de 11/12, as conversas saem da Aura. O WhatsApp do celular continua, e o botão de chamar a cliente pelo celular fica.");
     const tudo = JSON.stringify(f);
-    expect(tudo).not.toMatch(/avisos|novidades|saldo|50|\b5\b/i);
+    expect(tudo).not.toMatch(/avisos|novidades|saldo|Negócio|plano/i);
     expect(tudo).not.toMatch(/meta|template|modelo|janela|api/i);
   });
   it("sem número, a faixa pede para conectar", () => {
@@ -49,11 +46,13 @@ describe("faixaDos15Dias (pura)", () => {
 });
 
 describe("FaixaDos14Dias (tela)", () => {
-  it("mostra a data e 'Faltam N dias', e nada de avisos", () => {
+  it("um card só, sem oferta do Negócio e sem avisos", () => {
     render(<FaixaDos14Dias bonusAte={ATE} hoje={HOJE} conectado />);
-    expect(texto()).toContain("WhatsApp da loja na Aura até 11/12");
-    expect(tem("wa-faixa-14-dias-faltam")).toBe(true);
-    expect(texto()).not.toMatch(/avisos|novidades/i);
+    expect(texto()).toContain("WhatsApp da loja na Aura até 11/12 · Faltam 8 dias");
+    expect(texto()).toContain("as conversas saem da Aura");
+    expect(texto()).not.toMatch(/avisos|novidades|Negócio/i);
+    expect(tem("wa-faixa-14-dias-depois")).toBe(true);
+    expect(tem("wa-faixa-14-dias-faltam")).toBe(false);
     expect(tem("wa-faixa-14-dias-conectar")).toBe(false);
   });
   it("sem número e com a ação: o botão leva a conectar (toque de verdade)", () => {

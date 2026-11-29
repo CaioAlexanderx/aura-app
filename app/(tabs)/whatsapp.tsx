@@ -202,7 +202,7 @@ export default function WhatsAppScreen() {
   if (novas && !demo && consolidatedView) {
     return (
       <View style={[s.screen, fundoTela]} testID="wa-varejo-consolidado" {...({ dataSet: { waRoot: "1" } } as any)}>
-        <View style={[s.content, { flex: 1, maxWidth: 1360, gap: 14 }]}>
+        <View style={[s.content, { flex: 1, maxWidth: 1360, gap: 14, ...alturaMin }]}>
           <Spots />
           <Meta>WhatsApp</Meta>
           <Titulo tamanho={IS_WIDE ? 52 : 36}>WhatsApp</Titulo>
@@ -227,7 +227,8 @@ export default function WhatsAppScreen() {
     {!demo && !consolidatedView && precisaReconectar(wa.status) && <FaixaReconectar companyId={companyId} status={wa.status ?? null} onChanged={wa.reloadAll} />}
     <CabecalhoWa
       largo={IS_WIDE} lojaNome={lojaNome} tabs={tabsHero} ativa={abaAtiva}
-      titulo={abaAtiva === "conversas" ? "Conversas" : "Configurações"}
+      // Em Configurações o título é o do momento da Conexão (a aba já diz "Configurações"): sem título empilhado.
+      titulo={abaAtiva === "conversas" ? "Conversas" : ""}
       voltar={false}
       onSelect={(k) => irPara(k as AbaReal)} onVoltar={() => {}}
       onGuias={() => useWaGuias.getState().abrirMenu()}
@@ -272,7 +273,7 @@ export default function WhatsAppScreen() {
     return (
       <View style={[s.screen, novas && fundoTela]} testID="wa-varejo-conversas" {...({ dataSet: { waRoot: "1" } } as any)}>
         {/* Celular, dentro de uma conversa: sem título e abas; a conversa ocupa a tela, só com o cabeçalho de vidro (artboard Celular). */}
-        <View style={[s.content, { flex: 1 }, novas && { maxWidth: 1360 }, !IS_WIDE && emConversa && { padding: 0 }]}>
+        <View style={[s.content, { flex: 1 }, novas && { maxWidth: 1360, ...alturaMin }, !IS_WIDE && emConversa && { padding: 0 }]}>
           {novas && <Spots />}
           {!(IS_WIDE === false && emConversa) && (novas ? cabecalhoNovo() : (<>{hero}<ScreenTabs tabs={tabsHero} active="conversas" onSelect={(k) => setAbaReal(k as AbaReal)} /></>))}
           <HubView precisaReconectar={wa.status?.precisa_reconectar === true} onConversaAberta={setEmConversa} numeroConectado={wa.status ? !!wa.status.connected : undefined} statusCarregando={wa.statusLoading} aoConectarNumero={abrirConexao} />
@@ -283,7 +284,7 @@ export default function WhatsAppScreen() {
   }
 
   return (
-    <ScrollView ref={scrollRef} style={[s.screen, novas && !demo && fundoTela]} {...({ dataSet: { waRoot: "1" } } as any)} contentContainerStyle={[s.content, novas && !demo && { maxWidth: 1360 }]}>
+    <ScrollView ref={scrollRef} style={[s.screen, novas && !demo && fundoTela]} {...({ dataSet: { waRoot: "1" } } as any)} contentContainerStyle={[s.content, novas && !demo && { maxWidth: 1360, ...alturaMin }]}>
       {novas && !demo && <Spots />}
       {novas && !demo ? cabecalhoNovo() : (
         <>
@@ -393,8 +394,11 @@ export default function WhatsAppScreen() {
   );
 }
 // Fundo da tela (linguagem de vidro): no escuro, o --bg do artboard (#04020f), sem o fundo do shell; no claro, #e6e4f0.
+// O fundo e os brilhos cobrem a viewport inteira (sem borda dura onde o conteúdo acaba): altura mínima = tela menos a barra do topo (e a de baixo no celular).
+const alturaMin: any = Platform.OS === "web" ? { minHeight: IS_WIDE ? "calc(100vh - 48px)" : "calc(100vh - 114px)" } : {};
 const fundoTela: any = {
   backgroundColor: V.bgTela,
+  ...alturaMin,
   ...(Platform.OS === "web" && !ESCURO ? { backgroundImage: "linear-gradient(180deg,#f4f2fc,#ded9ef)" } : {}),
 };
 

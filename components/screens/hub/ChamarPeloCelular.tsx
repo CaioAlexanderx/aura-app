@@ -26,13 +26,15 @@ export function linkDoCelular(telefone: string | null | undefined, texto?: strin
   return `https://wa.me/${d}${t ? `?text=${encodeURIComponent(t)}` : ""}`;
 }
 
-export function ChamarPeloCelular({ telefone, texto, variante, nome, testID }: {
+export function ChamarPeloCelular({ telefone, texto, variante, nome, mesNome, testID }: {
   telefone: string | null | undefined;
   /** O texto já digitado: vai junto para o WhatsApp do celular. */
   texto?: string;
   variante: "limite" | "fechada";
   /** Primeiro nome da cliente (só para o rótulo de acessibilidade). */
   nome?: string;
+  /** Mês real do limite ("novembro"). */
+  mesNome?: string;
   testID?: string;
 }) {
   const link = linkDoCelular(telefone, texto);
@@ -41,10 +43,10 @@ export function ChamarPeloCelular({ telefone, texto, variante, nome, testID }: {
   return (
     <View testID={testID || (limite ? "hub-limite-respostas" : "hub-fechada-celular")} accessibilityRole="alert" {...(limite ? {} : tourTarget("wa.convite"))}
       style={[superficie.seca(18), { padding: 14, gap: 10 }]}>
-      <Tx style={{ fontSize: 15, fontWeight: "700", lineHeight: 21 }}>{limite ? "Responda pelo celular até o dia 1º" : "Esta conversa fechou para a Aura"}</Tx>
+      <Tx style={{ fontSize: 15, fontWeight: "700", lineHeight: 21 }}>{limite ? `Você chegou ao limite de respostas pela Aura em ${mesNome || "este mês"}.` : "Esta conversa fechou para a Aura"}</Tx>
       <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 20 }}>
         {limite
-          ? "As conversas continuam chegando aqui, com a ficha de cada cliente. Para responder, toque em \"Responder pelo celular\": o WhatsApp da loja abre na conversa."
+          ? "As conversas continuam chegando aqui, com a ficha de cada cliente. Para responder, toque em \"Responder pelo celular\": o WhatsApp da loja abre na conversa. Volta no dia 1º."
           : "Um dia depois da última mensagem da cliente, a conversa fecha para a Aura. Para chamar de novo, mande pelo WhatsApp do celular, de graça. O que você mandar, e a resposta dela, aparecem aqui sozinhos."}
       </Tx>
       {limite && !!(texto || "").trim() && (

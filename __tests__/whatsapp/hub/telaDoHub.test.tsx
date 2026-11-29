@@ -105,10 +105,12 @@ describe("abas e cabeçalho", () => {
     expect(tem("hub-medidor")).toBe(false);
   });
 
-  it("Configurações abre a Conexão, sem lista de seções nem saldos", async () => {
+  it("Configurações abre a Conexão, sem título empilhado (só o título do momento), sem lista de seções nem saldos", async () => {
     sessao(); servidor(resp(312));
     await montar();
     tocar("wa-varejo-aba-config");
+    await waitFor(() => expect(tem("wa-varejo-bloco-conexao")).toBe(true));
+    expect(JSON.stringify(screen.toJSON())).not.toContain("Configurações.");
     await waitFor(() => expect(tem("wa-varejo-bloco-conexao")).toBe(true));
     expect(tem("wa-varejo-config-secoes")).toBe(false);
     expect(tem("wa-varejo-secao-mensagens")).toBe(false);
@@ -118,12 +120,21 @@ describe("abas e cabeçalho", () => {
 });
 
 describe("o contador das respostas", () => {
-  it.each([[312, "312 de 1.000"], [912, "912 de 1.000"], [980, "980 de 1.000"]])("%i usadas mostra %s", async (n, texto) => {
+  it.each([[312, "312 de 1.000"], [912, "912 de 1.000"]])("%i usadas mostra %s", async (n, texto) => {
     sessao(); servidor(resp(n));
     await montar();
     await waitFor(() => expect(tem("hub-contador-numero")).toBe(true));
     expect(textoDaTela()).toContain(texto);
     expect(textoDaTela()).toContain("Respostas em novembro");
+  });
+
+  it("no limite (980) o contador diz 'limite do mês', sem números, e a barra fica cheia", async () => {
+    sessao(); servidor(resp(980));
+    await montar();
+    await waitFor(() => expect(tem("hub-contador")).toBe(true));
+    expect(tem("hub-contador-numero")).toBe(false);
+    expect(textoDaTela()).toContain("Respostas em novembro · limite do mês");
+    expect(textoDaTela()).not.toMatch(/980|1\.000/);
   });
 
   it("até 899 não há aviso nenhum", async () => {

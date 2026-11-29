@@ -30,7 +30,7 @@ export function useFocoVisivel(): void {
       if (!document.getElementById("wa-foco-css")) {
         const s = document.createElement("style");
         s.id = "wa-foco-css";
-        s.textContent = "[data-wa-foco]:focus-visible,[data-wa-foco] :focus-visible{outline:2px solid #c4b5fd!important;outline-offset:2px!important}";
+        s.textContent = "[data-wa-foco]:focus-visible,[data-wa-foco] :focus-visible{outline:2px solid " + (ESCURO ? "#c4b5fd" : "#7c3aed") + "!important;outline-offset:2px!important}";
         document.head.appendChild(s);
       }
     } catch { /* sem foco desenhado: vale o do navegador */ }
