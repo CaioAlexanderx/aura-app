@@ -46,9 +46,6 @@ jest.mock("@/stores/auth", () => {
 import { ConexaoCard } from "@/components/whatsapp/ConexaoCard";
 import { QUADROS } from "@/components/whatsapp/waConexaoErros";
 import { fraseDoPerfil } from "@/components/whatsapp/ConexaoVidro";
-import { useAuthStore } from "@/stores/auth";
-import { emTesteWhatsapp } from "@/components/whatsapp/waFaseTeste";
-const fase = (f: string | null) => (useAuthStore as any).setState({ company: f ? { whatsapp_loja: { fase: f } } : null });
 
 const STATUS: any = {
   connected: false, phone_display: null, waba_id: null, queue: {}, schema_pending: false,
@@ -76,10 +73,9 @@ function finish() {
   }));
 }
 
-const ITENS_OK = ["numero", "eventos", "perfil", "modelos"].map((item) => ({ item, estado: "ok" }));
+const ITENS_OK = ["numero", "eventos", "perfil"].map((item) => ({ item, estado: "ok" }));
 
 beforeEach(() => {
-  fase(null);
   larguraDaJanela(1440);
   mockConnect.mockClear(); mockFunil.mockClear(); mockLink.mockClear();
   mockProgresso = { itens: [], concluido: false, pronto: false };
@@ -95,9 +91,20 @@ describe("conexão nova", () => {
     expect(txt).toContain("Lume Moda · contato@lumemoda.com.br");
     expect(txt).toContain("lumemoda.com.br");
     expect(txt).toContain("Rua Augusta, 1200, São Paulo");
-    // "Usar um número novo" é um link; não há mais escolha em rádio.
-    expect(tem(tree, "wa-varejo-modo-padrao")).toBe(true);
+    // Ninguém da loja escolhe número novo: nem link, nem rádio.
+    expect(tem(tree, "wa-varejo-modo-padrao")).toBe(false);
+    expect(txt).not.toMatch(/número novo/i);
     expect(tree.root.findAllByProps({ accessibilityRole: "radio" }).length).toBe(0);
+    // As três vantagens do quadro e o "Antes de ligar, saiba".
+    expect(txt).toContain("Responda as clientes daqui");
+    expect(txt).toContain("A fila do dia pronta");
+    expect(txt).toContain("A loja inteira na conversa");
+    expect(tem(tree, "wa-conexao-antes-de-ligar")).toBe(true);
+    expect(txt).toContain("Antes de ligar, saiba");
+    expect(txt).toContain("O app do WhatsApp para Windows para com este número. Use o WhatsApp Web, ou atenda aqui na Aura.");
+    expect(txt).toContain("Listas de transmissão param de funcionar. Grupos continuam só no celular.");
+    expect(txt).toContain("Abra o WhatsApp do celular pelo menos a cada 14 dias, ou a ligação cai.");
+    expect(txt).not.toContain("Mensagens que saem sozinhas");
     expect(mockFunil).toHaveBeenCalledWith("loja-1", "abriu");
     tree.unmount();
   });
@@ -121,11 +128,15 @@ describe("conexão nova", () => {
     expect(mockConnect).toHaveBeenCalledWith("loja-1", expect.objectContaining({ code: "c", mode: "coexistence" }));
     expect(tem(tree, "wa-conexao-terminando")).toBe(true);
     expect(tem(tree, "wa-conexao-item-perfil")).toBe(true);
+    // Quase lá tem três passos: sem "Preparando as mensagens prontas".
+    expect(tem(tree, "wa-conexao-item-modelos")).toBe(false);
+    expect(JSON.stringify(tree.toJSON())).not.toMatch(/mensagens prontas/i);
+    expect(tem(tree, "wa-conexao-item-numero") && tem(tree, "wa-conexao-item-perfil") && tem(tree, "wa-conexao-item-eventos")).toBe(true);
 
     tree.unmount();
   });
 
-  it("Pronto: três próximos passos de 1 toque levam à tela certa", async () => {
+  it("Pronto: só 'Ver as conversas' (a fila e as respostas da Aura entram depois); nada promete o que não existe", async () => {
     mockProgresso = { itens: ITENS_OK, concluido: true, pronto: true };
     const onProximo = jest.fn();
     const tree = await montar({ onProximo });
@@ -134,8 +145,14 @@ describe("conexão nova", () => {
     await act(async () => { login!.cb({ authResponse: { code: "c" } }); });
     await flush();
     expect(tem(tree, "wa-conexao-pronto")).toBe(true);
-    await toca(tree, "wa-conexao-proximo-aniversario");
-    expect(onProximo).toHaveBeenCalledWith("aniversario");
+    const txt = JSON.stringify(tree.toJSON());
+    expect(txt).toContain("Responder as clientes já funciona agora.");
+    expect(txt).not.toMatch(/amanhã às 8h|fila do dia chega|Ligar as respostas da Aura|Baixar o cartaz|aniversário|crediário|sino/i);
+    expect(tem(tree, "wa-conexao-proximo-aniversario")).toBe(false);
+    expect(tem(tree, "wa-conexao-proximo-crediario")).toBe(false);
+    await toca(tree, "wa-conexao-proximo-conversas");
+    expect(onProximo).toHaveBeenCalledWith("conversas");
+    expect(onProximo).toHaveBeenCalledTimes(1);
     tree.unmount();
   });
 
@@ -185,14 +202,21 @@ describe("conexão nova", () => {
     tree.unmount();
   });
 
-  it("Começar com número novo não fala do WhatsApp Business", async () => {
+  it("a conexão é sempre pelo número de hoje: o servidor recebe mode coexistence e a frase de NUMERO_NOVO_INDISPONIVEL fica na tela", async () => {
+    mockConnect.mockImplementationOnce(() => Promise.reject(Object.assign(new Error("x"), { status: 403, data: { code: "NUMERO_NOVO_INDISPONIVEL", error: "A Aura liga o número que a loja já usa no WhatsApp. Escolha esse número e tente de novo." } })));
     const tree = await montar();
-    await toca(tree, "wa-varejo-modo-padrao");
-    expect(tem(tree, "wa-conexao-business")).toBe(false);
+    await toca(tree, "wa-varejo-conectar");
+    await act(async () => { finish(); });
+    await act(async () => { login!.cb({ authResponse: { code: "c" } }); });
+    await flush();
+    expect(mockConnect).toHaveBeenCalledWith("loja-1", expect.objectContaining({ mode: "coexistence" }));
+    expect(tem(tree, "wa-varejo-conexao-disponivel")).toBe(true);
+    expect(JSON.stringify(tree.toJSON())).toContain("A Aura liga o número que a loja já usa no WhatsApp. Escolha esse número e tente de novo.");
+    expect(tem(tree, "wa-conexao-erro")).toBe(false);
     tree.unmount();
   });
 
-  it("número no WhatsApp comum (código da Meta no cancelamento): quadro com os três passos e 'Ou usar um número novo'", async () => {
+  it("número no WhatsApp comum (código da Meta no cancelamento): quadro com os três passos, sem 'número novo'", async () => {
     const tree = await montar();
     await toca(tree, "wa-varejo-conectar");
     window.dispatchEvent(new MessageEvent("message", {
@@ -209,14 +233,14 @@ describe("conexão nova", () => {
     expect(txt).toContain("Instale o WhatsApp Business no celular da loja.");
     expect(txt).toContain("Tentar de novo");
     expect(tem(tree, "wa-conexao-erro-chamar")).toBe(true);
-    expect(tem(tree, "wa-conexao-erro-numero-novo")).toBe(true);
+    expect(tem(tree, "wa-conexao-erro-numero-novo")).toBe(false);
+    expect(txt).not.toMatch(/número novo/i);
     expect(mockFunil).toHaveBeenCalledWith("loja-1", "erro", "numero_whatsapp_comum");
     // Sem código técnico na tela.
     expect(txt).not.toContain("3441069");
-    // "Ou usar um número novo" troca de modo e volta ao Começar.
-    await toca(tree, "wa-conexao-erro-numero-novo");
-    expect(tem(tree, "wa-varejo-conexao-disponivel")).toBe(true);
-    expect(tem(tree, "wa-varejo-modo-coexistence")).toBe(true);
+    // "Tentar de novo" volta ao Começar.
+    await toca(tree, "wa-conexao-erro-acao");
+    expect(tem(tree, "wa-varejo-modo-coexistence")).toBe(false);
     tree.unmount();
   });
 
@@ -258,42 +282,6 @@ describe("conexão nova", () => {
     expect(tem(tree, "wa-conexao-erro-numero-novo")).toBe(false);
     tree.unmount();
     expect(require("@/components/whatsapp/waConexaoErros").causaDoErroDaConexao({ data: { codigo: "meta-3441045" } })).toBe("numero_nao_elegivel");
-  });
-
-  it("no teste: 'O celular continua valendo' no lugar das mensagens automáticas e nenhum 'número novo'; fora do teste, como antes", async () => {
-    fase("teste_conexao");
-    let tree = await montar();
-    let txt = JSON.stringify(tree.toJSON());
-    expect(txt).toContain("O celular continua valendo");
-    expect(txt).toContain("Responda por aqui ou pelo celular: a conversa é uma só.");
-    expect(txt).not.toContain("Mensagens que saem sozinhas");
-    expect(tem(tree, "wa-varejo-modo-padrao")).toBe(false);
-    await toca(tree, "wa-varejo-conectar");
-    await act(async () => { login!.cb({ authResponse: null }); });
-    window.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ type: "WA_EMBEDDED_SIGNUP", event: "CANCEL", data: { error_id: 3441069 } }), origin: "https://www.facebook.com" }));
-    tree.unmount();
-    // erro do WhatsApp comum no teste: sem "Ou usar um número novo"
-    tree = await montar();
-    await toca(tree, "wa-varejo-conectar");
-    window.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ type: "WA_EMBEDDED_SIGNUP", event: "CANCEL", data: { error_id: 3441069 } }), origin: "https://www.facebook.com" }));
-    await act(async () => { login!.cb({ authResponse: null }); });
-    await flush();
-    expect(tem(tree, "wa-conexao-erro-numero_whatsapp_comum")).toBe(true);
-    expect(tem(tree, "wa-conexao-erro-numero-novo")).toBe(false);
-    tree.unmount();
-    fase("teste");
-    tree = await montar();
-    expect(JSON.stringify(tree.toJSON())).toContain("O celular continua valendo");
-    tree.unmount();
-    fase("plano");
-    tree = await montar();
-    txt = JSON.stringify(tree.toJSON());
-    expect(txt).toContain("Mensagens que saem sozinhas");
-    expect(txt).not.toContain("O celular continua valendo");
-    expect(tem(tree, "wa-varejo-modo-padrao")).toBe(true);
-    tree.unmount();
-    fase(null);
-    expect(emTesteWhatsapp(null)).toBe(false);
   });
 
   it("celular: 'Ligue pelo computador' e o link por e-mail", async () => {

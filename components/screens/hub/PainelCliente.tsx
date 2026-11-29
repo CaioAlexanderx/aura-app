@@ -14,10 +14,13 @@ import { hubApi } from "@/services/hubApi";
 import { conversaAbertaAte, CATEGORIES, CATEGORY_META } from "./types";
 import { ClientePainel } from "./ClienteConversa";
 import { EtiquetasConversa } from "./EtiquetasConversa";
+import { useTelaNovaDoHub } from "@/stores/waRespostas";
 import { K, Tx, Meta, Ico, Pilula, Ponto, superficie } from "./conversasUi";
 
 export function PainelCliente({ companyId, convId, embutido = false }: { companyId: string; convId: string; embutido?: boolean }) {
   const qc = useQueryClient();
+  // Tela nova do hub: o lembrete fala das 1.000 respostas do mês, não de avisos e novidades.
+  const telaNova = useTelaNovaDoHub(companyId);
   const [erro, setErro] = useState<string | null>(null);
   const { data } = useQuery({
     queryKey: ["hub-thread", companyId, convId],
@@ -59,8 +62,11 @@ export function PainelCliente({ companyId, convId, embutido = false }: { company
           <View style={{ marginTop: 2 }}><Ico nome="check" size={18} cor={K.ok} traco={2} /></View>
           <Tx style={{ flex: 1, fontSize: 13, color: K.ink2, lineHeight: 19 }}>
             {"Enquanto a conversa está aberta, produto, orçamento, Pix, link, foto e áudio saem "}
-            <Tx style={{ fontSize: 13, lineHeight: 19, fontWeight: "700" }}>sem gastar</Tx>
-            {" avisos nem novidades."}
+            {telaNova ? (
+              <>{"de graça, dentro das "}<Tx style={{ fontSize: 13, lineHeight: 19, fontWeight: "700" }} testID="hub-painel-1000">1.000 respostas</Tx>{" do mês."}</>
+            ) : (
+              <><Tx style={{ fontSize: 13, lineHeight: 19, fontWeight: "700" }}>sem gastar</Tx>{" avisos nem novidades."}</>
+            )}
           </Tx>
         </View>
       )}

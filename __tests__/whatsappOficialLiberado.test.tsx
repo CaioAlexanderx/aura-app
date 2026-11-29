@@ -174,8 +174,8 @@ describe("planos com a trava desligada", () => {
       await act(async () => { tree = renderer.create(<PlanosScreen />); });
       await flush();
       const negocio = textoDe(tree.root.findAllByProps({ testID: "plano-card-negocio" })[0]);
-      expect(negocio).toContain("WhatsApp da loja na Aura, todo mês");
-      expect(textoDe(tree.toJSON())).toContain("Mais novidades");
+      expect(negocio).toContain("WhatsApp da loja dentro da Aura");
+      expect(textoDe(tree.toJSON())).not.toContain("Mais novidades");
       tree.unmount();
     } finally {
       mockUser = null;

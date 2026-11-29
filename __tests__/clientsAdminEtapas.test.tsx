@@ -93,3 +93,31 @@ describe("ClientsAdmin — etapas", () => {
     tree.unmount();
   });
 });
+
+describe("ClientsAdmin — WhatsApp no teste (contrato E1, 29/11)", () => {
+  it("o teste de qualquer plano tem o WhatsApp aberto; as outras lojas e módulos seguem o plano", () => {
+    const { whatsappAbertoNoTeste } = require("@/components/admin/ClientsAdmin");
+    expect(whatsappAbertoNoTeste("trial", "whatsapp")).toBe(true);
+    expect(whatsappAbertoNoTeste("active", "whatsapp")).toBe(false);
+    expect(whatsappAbertoNoTeste("trial", "estoque")).toBe(false);
+  });
+});
+
+describe("ClientsAdmin — o interruptor do WhatsApp só fecha e abre", () => {
+  const { overridesDoInterruptor } = require("@/components/admin/ClientsAdmin");
+  const teste = { plan: "essencial", billing_status: "trial", module_overrides: { estoque: false } };
+  it("no teste, desligar grava false e ligar de novo apaga o override (volta ao padrão aberto)", () => {
+    const fechado = overridesDoInterruptor(teste, "whatsapp", false);
+    expect(fechado).toEqual({ estoque: false, whatsapp: false });
+    expect(overridesDoInterruptor({ ...teste, module_overrides: fechado }, "whatsapp", true)).toEqual({ estoque: false });
+  });
+  it("fora do teste segue o plano: Negócio ligado apaga o override; Negócio desligado grava false", () => {
+    expect(overridesDoInterruptor({ plan: "negocio", billing_status: "active", module_overrides: { whatsapp: false } }, "whatsapp", true)).toEqual({});
+    expect(overridesDoInterruptor({ plan: "negocio", billing_status: "active", module_overrides: {} }, "whatsapp", false)).toEqual({ whatsapp: false });
+  });
+  it("não muta o original", () => {
+    const o = { plan: "negocio", billing_status: "active", module_overrides: { whatsapp: false } };
+    overridesDoInterruptor(o, "whatsapp", true);
+    expect(o.module_overrides).toEqual({ whatsapp: false });
+  });
+});

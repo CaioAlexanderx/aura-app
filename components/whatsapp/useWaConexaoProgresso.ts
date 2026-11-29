@@ -10,7 +10,8 @@
 import { useEffect, useRef, useState } from "react";
 import { waApi, WaConexaoItemEstado, WaConexaoProgresso } from "@/services/waApi";
 
-export const ORDEM_NA_TELA = ["numero", "perfil", "modelos", "eventos"] as const;
+// 29/11/2026: sem "modelos" (as mensagens prontas de aviso nao existem mais para a lojista): tres passos.
+export const ORDEM_NA_TELA = ["numero", "perfil", "eventos"] as const;
 const INTERVALO_MS = 2500;
 const TETO_MS = 3 * 60 * 1000;
 const FALHAS_SEGUIDAS = 3;

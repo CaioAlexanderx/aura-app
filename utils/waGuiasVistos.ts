@@ -11,13 +11,9 @@
 // mesmo cartão da virada do SpotlightTour, junto com a mudança dos guias para ele.
 // ============================================================
 
-// "venda:<company_id>": anúncio da 1ª venda do teste, uma vez por loja (e por pessoa).
-export type ChaveVisto = "g1" | "g2" | "g3" | "anuncio" | "menu" | `venda:${string}`;
+// "respostas:<company_id>:<mês>": a faixa "Faltam N respostas pela Aura", uma vez por mês e loja (e por pessoa).
+export type ChaveVisto = "g1" | "g2" | "g3" | "anuncio" | "menu" | `respostas:${string}`;
 export type Vistos = Partial<Record<ChaveVisto, number>>;
-
-export function chaveVendaDe(companyId: string | null | undefined): ChaveVisto | null {
-  return companyId ? (`venda:${companyId}` as ChaveVisto) : null;
-}
 
 const PREFIXO = "aura:wa-guias:v1:";
 const CHAVES: ChaveVisto[] = ["g1", "g2", "g3", "anuncio", "menu"];
@@ -34,7 +30,7 @@ export function lerVistos(userId: string | null | undefined): Vistos {
     if (!o || typeof o !== "object") return {};
     const out: Vistos = {};
     Object.keys(o).forEach((k) => {
-      const valida = (CHAVES as string[]).includes(k) || (k.startsWith("venda:") && k.length > 6);
+      const valida = (CHAVES as string[]).includes(k) || (k.startsWith("respostas:") && k.length > 10);
       if (valida && typeof o[k] === "number" && isFinite(o[k])) (out as any)[k] = o[k];
     });
     return out;

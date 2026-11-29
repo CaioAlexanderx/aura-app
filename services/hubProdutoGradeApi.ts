@@ -11,6 +11,7 @@
 // `ultimo` quando sobra 1.
 // ============================================================
 import { request } from "@/services/api";
+import { comRespostas } from "@/stores/waRespostas";
 
 export interface GradeFoto { url: string; thumb_url?: string | null }
 export interface GradeTamanho { tamanho: string; variant_id: string; preco: number; ultimo: boolean }
@@ -53,13 +54,13 @@ export const hubProdutoGradeApi = {
   grade: (companyId: string, productId: string) =>
     request<HubProdutoGrade>(`/companies/${companyId}/hub/produtos/${productId}/grade`),
   enviar: (companyId: string, convId: string, body: EnvioGradeBody) =>
-    request<{ ok: boolean; wamid: string | null }>(
+    comRespostas(companyId, request<{ ok: boolean; wamid: string | null }>(
       `/companies/${companyId}/hub/conversations/${convId}/send`, { method: "POST", body, retry: 0 }
-    ),
+    )),
   reservarEMandarPix: (companyId: string, convId: string, messageId: string) =>
-    request<{ ok: boolean; order_id: string; order_number?: number; total: number; wamid: string | null }>(
+    comRespostas(companyId, request<{ ok: boolean; order_id: string; order_number?: number; total: number; wamid: string | null }>(
       `/companies/${companyId}/hub/conversations/${convId}/reservar-pix`, { method: "POST", body: { message_id: messageId, quantity: 1 }, retry: 0 }
-    ),
+    )),
 };
 
 /** Sugestão gravada pelo servidor em `metadata.sugestao` da mensagem da cliente. */
