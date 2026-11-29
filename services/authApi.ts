@@ -69,7 +69,7 @@ export type LoginResponse = {
      * 28/11/2026 (backend#1162): liberação do WhatsApp por loja, decidida pelo
      * servidor. Ausente em backend anterior: o app segue só pelo plano.
      */
-    whatsapp_loja?: { liberado: boolean; fase: "plano" | "teste" | "teste_aguardando_venda" | "fechado" | (string & {}); teste_ate?: string | null } | null;
+    whatsapp_loja?: { liberado: boolean; fase: "plano" | "teste" | "teste_aguardando_venda" | "bonus" | "encerrado" | "fechado" | (string & {}); teste_ate?: string | null; bonus_ate?: string | null } | null;
   } | null;
   code_applied?: { type: string; plan: string; discount_pct: number; trial_days: number } | null;
 };
