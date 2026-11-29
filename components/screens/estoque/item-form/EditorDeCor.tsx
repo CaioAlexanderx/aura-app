@@ -11,7 +11,7 @@
 // Nada depende de hover (regra 7 do CLAUDE.md): toda ação é um botão.
 // Regras (e a regra crítica da etiqueta) em regrasDaCor.ts.
 // ============================================================
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -89,6 +89,7 @@ export function EditorDeCor({ cores, onCores, narrow, produto, tamanhoExemplo }:
   // Pares que ela marcou "são diferentes, manter" (só nesta abertura).
   const [mantidos, setMantidos] = useState<Set<string>>(() => new Set());
   const repetidas = repeticoes(cores, mantidos);
+  const raiz = useRef<any>(null);
 
   const familias = paletaFiltrada(busca);
   const corEmEdicao = renomeando ? cores.find((c) => c.hex.toUpperCase() === renomeando) || null : null;
@@ -106,6 +107,34 @@ export function EditorDeCor({ cores, onCores, narrow, produto, tamanhoExemplo }:
     if (corEmEdicao) onCores(renomear(cores, corEmEdicao.hex, novoNome));
     setRenomeando(null);
   }
+  // Web: o Esc fecha primeiro o que está por cima (a paleta, depois o "Nome desta cor") e só então o cadastro, e o clique
+  // fora da paleta fecha ela (antes só fechava tocando "+ Cor" de novo). O ouvinte fica na JANELA, em captura: ele roda
+  // antes do ouvinte do cadastro (no document) e, com stopPropagation, o Esc não chega nele.
+  const algoAberto = abrir || !!renomeando;
+  useEffect(() => {
+    if (!IS_WEB || !algoAberto || typeof window === "undefined") return;
+    function aoTeclar(e: any) {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (abrir) fecharPaleta();
+      else setRenomeando(null);
+    }
+    function aoClicar(e: any) {
+      const el = raiz.current;
+      if (!abrir || !el || typeof el.contains !== "function") return;
+      if (e.target && el.contains(e.target)) return;
+      fecharPaleta();
+    }
+    window.addEventListener("keydown", aoTeclar, true);
+    window.addEventListener("mousedown", aoClicar, true);
+    return () => {
+      window.removeEventListener("keydown", aoTeclar, true);
+      window.removeEventListener("mousedown", aoClicar, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [algoAberto, abrir]);
+
   function mudarAmostraTxt(v: string) {
     setAmostraTxt(v);
     const h = hexValido(v);
@@ -118,7 +147,7 @@ export function EditorDeCor({ cores, onCores, narrow, produto, tamanhoExemplo }:
   }
 
   return (
-    <View>
+    <View ref={raiz}>
       <View style={s.chips}>
         {cores.map((c) => (
           <Chip
