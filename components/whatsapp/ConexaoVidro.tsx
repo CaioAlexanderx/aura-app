@@ -21,7 +21,7 @@ import { companiesApi } from "@/services/companiesApi";
 import { useWaEmbeddedSignup } from "./useWaEmbeddedSignup";
 import { useWaConexaoProgresso } from "./useWaConexaoProgresso";
 import { fmtPhoneBR } from "./waGuards";
-import { QUADROS, WaConexaoQuadro, WaConexaoPassoTela, linkChamarAura } from "./waConexaoErros";
+import { PASSOS_BUSINESS, QUADROS, WaConexaoQuadro, WaConexaoPassoTela, linkChamarAura } from "./waConexaoErros";
 import { tourTarget } from "@/utils/tourTarget";
 import { BtnPrimario, Lnk, Meta, Superficie, Titulo, V, t } from "./waVidro";
 import { WEB } from "./waVisual";
@@ -124,6 +124,22 @@ export function fraseDoPerfil(item: WaConexaoItemEstado | undefined): string {
   return `${primeira} ${nomes.length === 1 ? "veio" : "vieram"} do cadastro da Aura.`;
 }
 
+/** Os três passos para passar do WhatsApp comum para o Business. */
+function PassosBusiness({ testID }: { testID: string }) {
+  return (
+    <View style={{ gap: 10, maxWidth: 520 }} testID={testID} accessibilityRole="list">
+      {PASSOS_BUSINESS.map((txt, i) => (
+        <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }} accessible accessibilityLabel={`Passo ${i + 1}. ${txt}`}>
+          <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: V.chkLine }}>
+            <Text style={t(12.5, V.ink2, "700")}>{String(i + 1)}</Text>
+          </View>
+          <Text style={[t(14.5, V.ink2), { flex: 1, minWidth: 0 }]}>{txt}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function abrirAura(passo: WaConexaoPassoTela, codigo: string, companyId: string) {
   try { (waApi as any).conexaoFunil?.(companyId, "chamou_a_aura")?.catch?.(() => {}); } catch { /* medição */ }
   Linking.openURL(linkChamarAura(passo, codigo)).catch(() => {});
@@ -211,6 +227,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
   const janela = typeof window !== "undefined" && window.innerWidth ? window.innerWidth : larguraRN;
   const [emailEstado, setEmailEstado] = useState<"" | "enviando" | "ok" | "erro">("");
   const abriuRef = useRef(false);
+  const [passosAbertos, setPassosAbertos] = useState(false);
 
   const celular = mode !== "conectado" && (mode === "nativo" || ehCelular(janela));
   const coexistence = signupMode === "coexistence";
@@ -465,6 +482,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
           <Superficie padding={{ h: 24, v: 22 }} gap={10} raio={22} variante="dry" testID={`wa-conexao-erro-${q.causa}`}>
             <Text style={t(18, V.ink, "700")} accessibilityRole="header">{q.titulo}</Text>
             <Text style={t(15, V.ink2)}>{q.texto}</Text>
+            {q.passos && <PassosBusiness testID="wa-conexao-erro-passos" />}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center", marginTop: 4 }}>
               {q.saida === "chamar"
                 ? <BtnPrimario onPress={() => acaoDoQuadro(q)} semSeta testID="wa-conexao-erro-acao">{q.rotulo}</BtnPrimario>
@@ -473,6 +491,9 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
                   : <BtnPrimario onPress={() => acaoDoQuadro(q)} semSeta testID="wa-conexao-erro-acao">{q.rotulo}</BtnPrimario>}
               {q.tambemChamar && <BtnSec onPress={() => chamar(codigo || q.causa)} testID="wa-conexao-erro-chamar">Chamar a Aura</BtnSec>}
             </View>
+            {q.passos && coexistence && (
+              <Lnk onPress={() => { setSignupMode("padrao"); recomecar(); }} testID="wa-conexao-erro-numero-novo">Ou usar um número novo</Lnk>
+            )}
           </Superficie>
           <Text style={t(13.5, V.ink3)}>"Chamar a Aura" abre a conversa com o suporte e já manda o passo em que parou e o motivo. Você não precisa explicar nada.</Text>
           <Lnk onPress={recomecar} testID="wa-conexao-erro-voltar">Voltar ao começo</Lnk>
@@ -493,6 +514,16 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
                 ? "O mesmo número de hoje, agora dentro do sistema. Ele continua funcionando no celular, como sempre."
                 : "Um número novo, só para a loja, dentro do sistema. Ele não precisa estar em nenhum celular."}
           </Text>
+          {coexistence && mode !== "reconectar" && (
+            <View style={{ gap: 2 }} testID="wa-conexao-business">
+              <Text style={t(largo ? 15 : 14, V.ink2)}>Ele precisa estar no app WhatsApp Business (o do ícone com um B). Se a loja usa o WhatsApp comum, dá para passar para o Business no mesmo celular e no mesmo número, trazendo as conversas.</Text>
+              <Lnk
+                onPress={() => setPassosAbertos((a) => !a)} testID="wa-conexao-business-link"
+                label={`Como passar para o WhatsApp Business. ${passosAbertos ? "Aberto" : "Fechado"}`}
+              >Como passar para o WhatsApp Business</Lnk>
+              {passosAbertos && <PassosBusiness testID="wa-conexao-business-passos" />}
+            </View>
+          )}
           <View style={{ gap: 18 }}>
             <Linha icone="message_circle" titulo="Responda as clientes daqui" sub="Com a compra, o crediário e o aniversário de cada uma do lado." />
             <Linha icone="clock" titulo="Mensagens que saem sozinhas" sub="Aniversário, lembrete de parcela e convite para quem sumiu." />

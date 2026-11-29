@@ -14,6 +14,7 @@ export type WaConexaoCausa =
   | "janela_nao_abriu"
   | "celular_nao_confirmou"
   | "numero_em_outro_sistema"
+  | "numero_whatsapp_comum"
   | "facebook_sem_pagina"
   | "conexao_caiu"
   | "outro";
@@ -30,7 +31,16 @@ export interface WaConexaoQuadro {
   rotulo: string;
   /** Quadros que mandam a lojista para a Aura mostram só "Chamar a Aura". */
   tambemChamar: boolean;
+  /** Mostra os três passos para passar o número para o WhatsApp Business. */
+  passos?: boolean;
 }
+
+/** Os três passos para passar do WhatsApp comum para o Business (mesmo celular, mesmo número). */
+export const PASSOS_BUSINESS = [
+  "Instale o WhatsApp Business no celular da loja.",
+  "Abra e confirme o número da loja. Ele oferece trazer as conversas do WhatsApp comum: aceite.",
+  "Volte aqui e toque em Ligar o WhatsApp.",
+];
 
 export const QUADROS: Record<WaConexaoCausa, WaConexaoQuadro> = {
   janela_fechou: {
@@ -56,6 +66,12 @@ export const QUADROS: Record<WaConexaoCausa, WaConexaoQuadro> = {
     titulo: "Este número está ligado em outro sistema",
     texto: "Desligue o número no outro sistema e volte aqui. Se preferir, a Aura faz isso junto com você.",
     saida: "chamar", rotulo: "Chamar a Aura", tambemChamar: false,
+  },
+  numero_whatsapp_comum: {
+    causa: "numero_whatsapp_comum",
+    titulo: "Esse número está no WhatsApp comum",
+    texto: "Para ligar na Aura, ele precisa estar no WhatsApp Business. É rápido e as conversas vêm junto.",
+    saida: "tentar_de_novo", rotulo: "Tentar de novo", tambemChamar: true, passos: true,
   },
   facebook_sem_pagina: {
     causa: "facebook_sem_pagina",
@@ -91,11 +107,19 @@ export function ehCausa(v: unknown): v is WaConexaoCausa {
  * - SDK que não carregou = a janela não abriu;
  * - janela fechada: se parou na etapa do celular, é o celular.
  */
-export function causaDoErroDaConexao(e: any, opts?: { sdkFalhou?: boolean; etapaCancelada?: string | null; janelaFechada?: boolean }): WaConexaoCausa {
+/**
+ * Códigos do cadastro da Meta para "número no WhatsApp comum": 3441069 (já
+ * registrado no WhatsApp; passe para o Business) e 3441070 (em uso no
+ * WhatsApp ou no Business).
+ */
+const COD_WHATSAPP_COMUM = /(^|\D)(3441069|3441070)(\D|$)/;
+
+export function causaDoErroDaConexao(e: any, opts?: { sdkFalhou?: boolean; etapaCancelada?: string | null; janelaFechada?: boolean; codigoMeta?: string | null }): WaConexaoCausa {
   if (opts?.sdkFalhou) return "janela_nao_abriu";
   const doServidor = e?.data?.causa;
   if (ehCausa(doServidor)) return doServidor;
   if (e?.data?.code === "TOKEN_EXPIRADO") return "conexao_caiu";
+  if (COD_WHATSAPP_COMUM.test(`${opts?.codigoMeta || ""} ${e?.data?.codigo || ""} ${e?.data?.code || ""}`)) return "numero_whatsapp_comum";
   if (opts?.janelaFechada) {
     const etapa = String(opts.etapaCancelada || "").toLowerCase();
     if (/qr|phone|app|confirm|celular|device/.test(etapa)) return "celular_nao_confirmou";

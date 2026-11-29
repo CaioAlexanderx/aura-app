@@ -206,6 +206,7 @@ export function useWaEmbeddedSignup(
   // não state: o handler do FB.login lê o valor no instante do callback.
   const signupRef = useRef<SignupInfo | null>(null);
   const cancelStepRef = useRef<string | null>(null);
+  const codigoMetaRef = useRef<string | null>(null);
   // Cadastro da loja para pré-preencher a janela. Carregado no mount: o
   // FB.login precisa sair do clique, sem esperar rede. Falhou ou não veio a
   // tempo = janela sem pré-preenchimento (o comportamento de antes).
@@ -257,6 +258,8 @@ export function useWaEmbeddedSignup(
         signupRef.current = null;
         const step = payload.data && payload.data.current_step;
         cancelStepRef.current = step ? String(step) : null;
+        const cm = payload.data && (payload.data.error_id ?? payload.data.error_code ?? payload.data.code);
+        codigoMetaRef.current = cm != null ? String(cm) : null;
       }
     }
     window.addEventListener("message", onMessage);
@@ -288,6 +291,7 @@ export function useWaEmbeddedSignup(
     }
     signupRef.current = null;
     cancelStepRef.current = null;
+    codigoMetaRef.current = null;
     setError(null);
     setWarnings([]);
     setCausa(null);
@@ -308,7 +312,7 @@ export function useWaEmbeddedSignup(
               ? `A conexão foi interrompida na etapa "${step}". Você pode recomeçar quando quiser — nada foi cobrado.`
               : "A janela do Facebook foi fechada antes de concluir. Nenhum número foi conectado."
           );
-          falhar(causaDoErroDaConexao(null, { janelaFechada: true, etapaCancelada: step }), null, step);
+          falhar(causaDoErroDaConexao(null, { janelaFechada: true, etapaCancelada: step, codigoMeta: codigoMetaRef.current }), null, step);
           return;
         }
         const info = signupRef.current;
