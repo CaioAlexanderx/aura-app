@@ -5,7 +5,7 @@ import fs from "fs";
 import path from "path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { guia1, guia2, guia3, guiaDe, MENU_GUIAS, type GuiaCtx } from "@/components/whatsapp/guias/guiasConteudo";
+import { guia1, guia3, guiaDe, MENU_GUIAS, type GuiaCtx } from "@/components/whatsapp/guias/guiasConteudo";
 import { proximoGuia, rotuloVisto, lerVistos, gravarVistos } from "@/utils/waGuiasVistos";
 import { podeVerAnuncio } from "@/components/whatsapp/guias/GuiaAnuncio";
 import { posicionaBalao } from "@/components/whatsapp/guias/guiaVisual";
@@ -35,10 +35,12 @@ const RAIZ = path.resolve(__dirname, "../../..");
 function ctxBase(extra: Partial<GuiaCtx> = {}): GuiaCtx {
   return {
     companyId: "c1", lojaNome: "Lume Moda", status: { connected: false } as any, conectado: false, telefone: "",
-    auto: { info: null, carregando: false, falhou: false, salvando: false, erro: null, recarregar: jest.fn(), ajustar: jest.fn(), aplicarDivisao: jest.fn(), ligar: jest.fn(), salvarConfig: jest.fn() } as any,
-    saldo: null, hubVisible: true, celular: false, produtosEnviados: 0, irPara: jest.fn(), ...extra,
+    hubVisible: true, celular: false, produtosEnviados: 0, irPara: jest.fn(), ...extra,
   };
 }
+
+/** O guia da conversa só com os passos pedidos (os alvos que o teste põe na tela). */
+function guiaCurto(ids: string[]) { const g = guia3(); return { ...g, passos: g.passos.filter((p) => ids.includes(p.id)) }; }
 
 function alvo(chave: string, w = 120, h = 40) {
   const d = document.createElement("div");
@@ -52,21 +54,22 @@ function alvo(chave: string, w = 120, h = 40) {
 afterEach(() => { montados.splice(0).forEach((m) => { try { act(() => { m.root.unmount(); }); } catch { /* ok */ } }); document.body.innerHTML = ""; try { localStorage.clear(); } catch { /* ok */ } jest.useRealTimers(); });
 
 describe("o texto e o alvo de cada balão", () => {
-  it("guia 1 tem 3 passos; guia 2, 7 (Venda+ e Pronto do GuiaExecucao); guia 3, 6", () => {
+  it("guia de conectar tem 3 passos; o de conversar, 6; não existe mais o de ligar as automáticas", () => {
     expect(guia1(false).passos).toHaveLength(3);
-    expect(guia2().passos).toHaveLength(7);
     expect(guia3().passos).toHaveLength(6);
+    expect(require("@/components/whatsapp/guias/guiasConteudo").guia2).toBeUndefined();
   });
   it("alvos na ordem do artboard", () => {
-    expect(guia1(false).passos.map((p) => p.alvo ?? "(centro)")).toEqual(["wa.conexao", "wa.conectar", "wa.saldos"]);
-    expect(guia2().passos.map((p) => p.alvo)).toEqual(["wa.saldos", "wa.divisao", "wa.auto.aniversario", "wa.crediario.linha", "wa.auto.venda_mais", "wa.editar", "wa.auto.cartoes"]);
+    expect(guia1(false).passos.map((p) => p.alvo ?? "(centro)")).toEqual(["wa.conexao", "wa.conectar", "wa.conexao"]);
     expect(guia3().passos.map((p) => p.alvo)).toEqual(["wa.lista", "wa.janela", "wa.acoes", "wa.microfone", "wa.ligar_cadastro", "wa.convite"]);
   });
   it("textos finais (amostra literal do artboard)", () => {
     expect(guia1(false).passos[1].corpo).toBe("Na janela, escolha o WhatsApp Business que a loja já usa. O celular pede uma confirmação: faça por lá e volte para esta tela.");
-    expect(guia2().passos[1].titulo).toBe("As 10 novidades já vêm divididas");
-    expect(guia3().passos[5].corpo).toContain("gasta 1 aviso");
-    expect(guia1(false).passos[2].cta).toBe("Ligar as automáticas");
+    expect(guia3().passos[5].corpo).toBe("Um dia sem resposta da cliente fecha a conversa para a Aura. Para chamar de novo, mande pelo WhatsApp do celular, de graça: o que você mandar aparece aqui sozinho.");
+    expect(guia1(false).passos[2].cta).toBe("Ver como usar a conversa");
+    // nada de automáticas, saldos, avisos nem convite pago nos guias
+    const todos = [guia1(false), guia1(true), guia3()].flatMap((g) => g.passos.map((p) => `${p.titulo} ${p.corpo}`)).join(" ");
+    expect(todos).not.toMatch(/automátic|saldo|aviso|novidades|convite|Aurinha/i);
   });
   it("no celular o guia 1 vira um passo só", () => {
     const g = guia1(true);
@@ -86,7 +89,7 @@ describe("o texto e o alvo de cada balão", () => {
       return out;
     }).join("\n");
     const chaves = new Set<string>(["wa.guias", "nav.whatsapp", "nav.mais"]);
-    [guia1(false), guia2(), guia3()].forEach((g) => g.passos.forEach((p) => { if (p.alvo) chaves.add(p.alvo); }));
+    [guia1(false), guia3()].forEach((g) => g.passos.forEach((p) => { if (p.alvo) chaves.add(p.alvo); }));
     chaves.forEach((k) => { expect(fontes).toContain(k); });
   });
 });
@@ -109,13 +112,12 @@ describe("o que cada pessoa já viu", () => {
     expect(rotuloVisto(new Date(2026, 10, 24, 10, 0).getTime(), agora)).toBe("visto há 3 dias");
     expect(rotuloVisto(new Date(2026, 10, 5, 10, 0).getTime(), agora)).toBe("visto em 05/11");
   });
-  it("comece aqui: sem número é o 1; conectado, o 2 e depois o 3", () => {
-    expect(proximoGuia(false, {})).toBe(1);
-    expect(proximoGuia(false, { g1: 1 })).toBe(1);
-    expect(proximoGuia(true, {})).toBe(2);
-    expect(proximoGuia(true, { g2: 1 })).toBe(3);
-    expect(proximoGuia(true, { g2: 1, g3: 1 })).toBeNull();
-    expect(proximoGuia(true, { g2: 1 }, [1, 2])).toBeNull();
+  it("comece aqui: sem número é o 1; conectado, o da conversa (3) e depois nenhum", () => {
+    expect(proximoGuia(false, {}, [1, 3])).toBe(1);
+    expect(proximoGuia(false, { g1: 1 }, [1, 3])).toBe(1);
+    expect(proximoGuia(true, {}, [1, 3])).toBe(3);
+    expect(proximoGuia(true, { g3: 1 }, [1, 3])).toBeNull();
+    expect(proximoGuia(true, {}, [1])).toBeNull();
   });
 });
 
@@ -153,15 +155,18 @@ describe("onde o balão cai", () => {
 });
 
 describe("o menu de guias", () => {
-  it("lista os três, destaca o próximo e mostra o ✓ do que foi visto", () => {
+  it("lista os dois, destaca o próximo e mostra o ✓ do que foi visto", () => {
     const ontem = Date.now() - 86400000;
-    const t = monta(<GuiaMenu conectado vistos={{ g3: ontem }} hubVisible celular={false} onEscolher={jest.fn()} onFechar={jest.fn()} />);
+    const t = monta(<GuiaMenu conectado vistos={{ g1: ontem }} hubVisible celular={false} onEscolher={jest.fn()} onFechar={jest.fn()} />);
     const txt = document.body.textContent || "";
     expect(txt).toContain("Por onde começar");
     expect(txt).toContain("Conectar o número da loja");
     expect(txt).toContain("comece aqui");
     expect(txt).toContain("visto ontem");
-    expect(document.querySelector("[data-comece='1']")?.textContent).toContain("Ligar as mensagens automáticas");
+    expect(document.querySelector("[data-comece='1']")?.textContent).toContain("Como usar a conversa");
+    expect(txt).not.toMatch(/automátic/i);
+    // numeração do menu em sequência (1 e 2), mesmo com o guia da conversa guardado como 3
+    expect(document.querySelector("[data-testid='wa-guia-item-3'] .wag-n")?.textContent).toBe("2");
     t.desmonta();
   });
   it("sem a aba Conversas o guia 3 não aparece", () => {
@@ -177,7 +182,7 @@ describe("o menu de guias", () => {
     expect(onFechar).toHaveBeenCalled();
     t.desmonta();
   });
-  it("tem 3 guias descritos", () => { expect(MENU_GUIAS.map((g) => g.n)).toEqual([1, 2, 3]); });
+  it("tem 2 guias descritos: conectar e conversar", () => { expect(MENU_GUIAS.map((g) => g.n)).toEqual([1, 3]); });
 });
 
 describe("o motor dos guias", () => {
@@ -185,14 +190,14 @@ describe("o motor dos guias", () => {
 
   it("mostra o contador, os três botões e troca a aba antes de procurar o alvo", () => {
     jest.useFakeTimers();
-    alvo("wa.saldos");
+    alvo("wa.lista");
     const ctx = ctxBase();
     const onFim = jest.fn();
-    const t = monta(<GuiaTour guia={guia2()} ctx={ctx} onFim={onFim} />);
+    const t = monta(<GuiaTour guia={guia3()} ctx={ctx} onFim={onFim} />);
     passa(700);
-    expect(ctx.irPara).toHaveBeenCalledWith({ aba: "automaticas", sub: null });
-    expect(document.querySelector("[data-testid='guia-contador']")?.textContent).toBe("1 de 7");
-    expect(document.querySelector("[data-testid='guia-titulo']")?.textContent).toContain("Três saldos, cada um no seu limite");
+    expect(ctx.irPara).toHaveBeenCalledWith({ aba: "conversas" });
+    expect(document.querySelector("[data-testid='guia-contador']")?.textContent).toBe("1 de 6");
+    expect(document.querySelector("[data-testid='guia-titulo']")?.textContent).toContain("Suas conversas");
     expect(document.querySelector("[data-testid='guia-proximo']")?.textContent).toContain("Próximo");
     expect(document.querySelector("[data-testid='guia-pular']")?.textContent).toBe("Pular guia");
     expect(document.querySelector("[data-testid='guia-voltar']")).toBeNull(); // primeiro passo
@@ -201,33 +206,33 @@ describe("o motor dos guias", () => {
 
   it("alvo ausente pula o passo (não cai no balão do meio)", () => {
     jest.useFakeTimers();
-    alvo("wa.saldos");
-    // wa.divisao não existe; wa.auto.aniversario existe
-    alvo("wa.auto.aniversario");
+    alvo("wa.lista");
+    // wa.microfone não existe; wa.ligar_cadastro existe
+    alvo("wa.ligar_cadastro");
     const ctx = ctxBase();
-    const t = monta(<GuiaTour guia={guia2()} ctx={ctx} onFim={jest.fn()} />);
+    const t = monta(<GuiaTour guia={guiaCurto(["g3-lista", "g3-microfone", "g3-cadastro"])} ctx={ctx} onFim={jest.fn()} />);
     passa(700);
     act(() => { (document.querySelector("[data-testid='guia-proximo']") as HTMLElement).click(); });
     passa(3000);
     passa(700);
-    expect(document.querySelector("[data-testid='guia-contador']")?.textContent).toBe("3 de 7");
+    expect(document.querySelector("[data-testid='guia-contador']")?.textContent).toBe("3 de 3");
     t.desmonta();
   });
 
   it("Esc fecha sem marcar o guia como feito", () => {
     jest.useFakeTimers();
-    alvo("wa.saldos");
+    alvo("wa.lista");
     const onFim = jest.fn();
-    const t = monta(<GuiaTour guia={guia2()} ctx={ctxBase()} onFim={onFim} />);
+    const t = monta(<GuiaTour guia={guia3()} ctx={ctxBase()} onFim={onFim} />);
     passa(700);
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect(onFim).toHaveBeenCalledWith({ feito: false });
     t.desmonta();
   });
 
-  it("guia 1 já conectado pula direto para os saldos", () => {
+  it("guia 1 já conectado pula direto para o 'Número conectado'", () => {
     jest.useFakeTimers();
-    alvo("wa.conexao"); alvo("wa.saldos");
+    alvo("wa.conexao");
     const ctx = ctxBase({ conectado: true, telefone: "(11) 98765-0000" });
     const t = monta(<GuiaTour guia={guia1(false)} ctx={ctx} onFim={jest.fn()} />);
     passa(900);
@@ -292,39 +297,6 @@ describe("o motor dos guias", () => {
     t.desmonta();
   });
 
-  it("guia 2: aniversário só liga com o aceite e pelas ações da tela; 'Agora não' não liga nada", () => {
-    jest.useFakeTimers();
-    alvo("wa.auto.aniversario");
-    const ligar = jest.fn().mockResolvedValue({ ok: true, code: null });
-    const info: any = { aceiteEm: null, autos: { aniversario: { ligada: false, livres: 4, config: {} }, crediario_cobrar: { ligada: false, config: {} } } };
-    const ctx = ctxBase({ conectado: true, status: { connected: true, addon_active: true, template_ready: true } as any, auto: { ...ctxBase().auto, info, ligar } as any });
-    const g = guia2();
-    const so = { ...g, passos: g.passos.filter((p) => p.id === "g2-aniversario") };
-    const onFim = jest.fn();
-    const t = monta(<GuiaTour guia={so} ctx={ctx} onFim={onFim} />);
-    passa(700);
-    const liga = () => document.querySelector("[data-testid='guia-acao']") as HTMLButtonElement;
-    expect(liga().disabled).toBe(true); // sem aceite
-    act(() => { (document.querySelector("[data-testid='guia-chk-aceite']") as HTMLElement).click(); });
-    expect(liga().disabled).toBe(false);
-    act(() => { liga().click(); });
-    expect(ligar).toHaveBeenCalledWith("aniversario", true, true);
-    t.desmonta();
-  });
-
-  it("guia 2: número desconectado trava o liga e mostra o motivo (waAutoBlockers)", () => {
-    jest.useFakeTimers();
-    alvo("wa.auto.aniversario");
-    const info: any = { aceiteEm: "2026-11-01", autos: { aniversario: { ligada: false, livres: 4, config: {} } } };
-    const ctx = ctxBase({ status: { connected: false, addon_active: true } as any, auto: { ...ctxBase().auto, info } as any });
-    const so = { ...guia2(), passos: guia2().passos.filter((p) => p.id === "g2-aniversario") };
-    const t = monta(<GuiaTour guia={so} ctx={ctx} onFim={jest.fn()} />);
-    passa(700);
-    expect((document.querySelector("[data-testid='guia-acao']") as HTMLButtonElement).disabled).toBe(true);
-    expect(document.querySelector("[data-testid='guia-auto-bloqueio']")?.textContent).toContain("Conecte o número");
-    t.desmonta();
-  });
-
   it("guia 3: o passo do produto avança pelo envio de verdade, não pelo clique", () => {
     jest.useFakeTimers();
     alvo("wa.acoes");
@@ -346,12 +318,12 @@ describe("teclado (acessibilidade no computador)", () => {
 
   it("foco inicial no botão principal; Tab fica preso; setas voltam e avançam; Esc devolve o foco", () => {
     jest.useFakeTimers();
-    alvo("wa.saldos"); alvo("wa.divisao");
+    alvo("wa.lista"); alvo("wa.microfone");
     const origem = document.createElement("button");
     document.body.appendChild(origem);
     origem.focus();
     const onFim = jest.fn();
-    monta(<GuiaTour guia={guia2()} ctx={ctxBase()} onFim={onFim} />);
+    monta(<GuiaTour guia={guiaCurto(["g3-lista", "g3-microfone"])} ctx={ctxBase()} onFim={onFim} />);
     passa(700);
     expect(document.activeElement).toBe(document.querySelector("[data-testid='guia-proximo']"));
     // Tab circula só dentro do balão
@@ -361,9 +333,9 @@ describe("teclado (acessibilidade no computador)", () => {
     expect(dentro).toContain(document.activeElement as HTMLElement);
     // → avança, ← volta
     tecla("ArrowRight"); passa(700);
-    expect(document.querySelector("[data-testid='guia-contador']")?.textContent).toBe("2 de 7");
+    expect(document.querySelector("[data-testid='guia-contador']")?.textContent).toBe("2 de 2");
     tecla("ArrowLeft"); passa(700);
-    expect(document.querySelector("[data-testid='guia-contador']")?.textContent).toBe("1 de 7");
+    expect(document.querySelector("[data-testid='guia-contador']")?.textContent).toBe("1 de 2");
     // Esc fecha e devolve o foco a quem abriu
     tecla("Escape");
     expect(onFim).toHaveBeenCalledWith({ feito: false });
@@ -381,55 +353,13 @@ describe("teclado (acessibilidade no computador)", () => {
   });
 });
 
-describe("Venda+, Pronto, buraco que desliza e guia 3 pendente", () => {
+describe("buraco que desliza e guia 3 pendente", () => {
   const passa = (ms: number) => act(() => { jest.advanceTimersByTime(ms); });
-
-  it("Venda+ liga com aceite e pelas ações da tela", () => {
-    jest.useFakeTimers();
-    alvo("wa.auto.venda_mais");
-    const ligar = jest.fn().mockResolvedValue({ ok: true, code: null });
-    const info: any = { aceiteEm: null, autos: { venda_mais: { ligada: false, livres: 4, config: {} } } };
-    const ctx = ctxBase({ conectado: true, status: { connected: true, addon_active: true } as any, auto: { ...ctxBase().auto, info, ligar } as any });
-    const so = { ...guia2(), passos: guia2().passos.filter((p) => p.id === "g2-venda") };
-    monta(<GuiaTour guia={so} ctx={ctx} onFim={jest.fn()} />);
-    passa(700);
-    expect(document.querySelector("[data-testid='guia-titulo']")?.textContent).toContain("Venda+ todo dia 1º");
-    const liga = () => document.querySelector("[data-testid='guia-acao']") as HTMLButtonElement;
-    expect(liga().textContent).toBe("Ligar o Venda+");
-    expect(liga().disabled).toBe(true);
-    act(() => { (document.querySelector("[data-testid='guia-chk-aceite']") as HTMLElement).click(); });
-    act(() => { liga().click(); });
-    expect(ligar).toHaveBeenCalledWith("venda_mais", true, true);
-  });
-
-  it("Pronto resume o que ficou ligado e encadeia o guia 3", () => {
-    jest.useFakeTimers();
-    alvo("wa.auto.cartoes");
-    const info: any = { aceiteEm: "x", autos: { aniversario: { ligada: true }, crediario_cobrar: { ligada: false }, venda_mais: { ligada: true } } };
-    const ctx = ctxBase({ auto: { ...ctxBase().auto, info } as any });
-    const so = { ...guia2(), passos: guia2().passos.filter((p) => p.id === "g2-pronto") };
-    const onFim = jest.fn();
-    monta(<GuiaTour guia={so} ctx={ctx} onFim={onFim} />);
-    passa(700);
-    expect(document.querySelector("[data-testid='guia-resumo']")?.textContent).toContain("Ligado: Aniversário, Venda+.");
-    act(() => { (document.querySelector("[data-testid='guia-acao']") as HTMLElement).click(); });
-    expect(onFim).toHaveBeenCalledWith({ feito: true, depois: 3 });
-  });
-
-  it("Pronto sem nada ligado diz isso", () => {
-    jest.useFakeTimers();
-    alvo("wa.auto.cartoes");
-    const info: any = { aceiteEm: "x", autos: { aniversario: { ligada: false } } };
-    const so = { ...guia2(), passos: guia2().passos.filter((p) => p.id === "g2-pronto") };
-    monta(<GuiaTour guia={so} ctx={ctxBase({ auto: { ...ctxBase().auto, info } as any })} onFim={jest.fn()} />);
-    passa(700);
-    expect(document.querySelector("[data-testid='guia-resumo']")?.textContent).toContain("Nada foi ligado");
-  });
 
   it("o buraco é um elemento de tamanho fixo posicionado por translate e scale", () => {
     jest.useFakeTimers();
-    alvo("wa.saldos", 200, 60);
-    const so = { ...guia2(), passos: guia2().passos.filter((p) => p.id === "g2-saldos") };
+    alvo("wa.lista", 200, 60);
+    const so = guiaCurto(["g3-lista"]);
     monta(<GuiaTour guia={so} ctx={ctxBase()} onFim={jest.fn()} />);
     passa(700);
     const f = document.querySelector(".wag-furo-d") as HTMLElement;
@@ -462,27 +392,6 @@ describe("Venda+, Pronto, buraco que desliza e guia 3 pendente", () => {
   });
 });
 
-describe("prévias com o número real", () => {
-  const { previaAniversario, previaVendaMais, previaCobranca } = require("@/components/whatsapp/guias/GuiaExec");
-  it("aniversário", () => {
-    expect(previaAniversario({ total: 7, cabem: 4 }, "2026-12", "10% de desconto")).toBe("Em dezembro são 7 aniversariantes; cabem 4 nas novidades do Aniversário, começando por quem mais compra. Presente: 10% de desconto.");
-    expect(previaAniversario({ total: 1, cabem: 1 }, "2026-12", null)).toBe("Em dezembro é 1 aniversariante; cabe 1 nas novidades do Aniversário, começando por quem mais compra.");
-    expect(previaAniversario(null, "2026-12", null)).toBeNull();
-  });
-  it("Venda+", () => {
-    expect(previaVendaMais({ total: 34, cabem: 4 }, "R$ 20 de desconto")).toBe("34 clientes não compram há mais de 30 dias. Todo dia 1º, as 4 que mais compravam recebem R$ 20 de desconto. As outras esperam o mês seguinte.");
-    expect(previaVendaMais({ total: 1, cabem: 1 }, null)).toBe("1 cliente não compra há mais de 30 dias. Todo dia 1º, a 1 que mais comprava recebe a mensagem.");
-    expect(previaVendaMais({ total: 5, cabem: 4 }, null)).toContain("A outra espera o mês seguinte.");
-    expect(previaVendaMais(null, null)).toBeNull();
-  });
-  it("cobrança", () => {
-    expect(previaCobranca({ saem: 3, porParcela: 3, restantes: 72, total: 100 })).toBe("Amanhã saem 3 avisos. 3 por parcela; ficam 72 de 100 avisos este mês.");
-    expect(previaCobranca({ saem: 1, porParcela: 1, restantes: 1, total: 100 })).toBe("Amanhã sai 1 aviso. 1 por parcela; fica 1 de 100 avisos este mês.");
-    expect(previaCobranca({ saem: 2, porParcela: 2, restantes: null, total: null })).toBe("Amanhã saem 2 avisos. 2 por parcela.");
-    expect(previaCobranca({ saem: null, porParcela: 2, restantes: 1, total: 100 })).toBeNull();
-  });
-});
-
 describe("balão do guia 3 ao lado da barra, sem cobrir o menu", () => {
   it("fica à esquerda do alvo, encolhido, a partir da borda do menu", () => {
     const { posicionaBalao: pos } = require("@/components/whatsapp/guias/guiaVisual");
@@ -512,30 +421,6 @@ describe("guia 3: toque em Produto solta o escurecimento", () => {
   });
 });
 
-describe("guia 2: Crediário abre pelo caminho novo (Automáticas → Ajustar)", () => {
-  it("'Escolha quando cobrar' e 'Editar' vão para a página de Crediário dentro de Automáticas, nunca para Configurações", () => {
-    const passos = guia2().passos;
-    const cobranca = passos.find((p) => p.id === "g2-cobranca")!;
-    const editar = passos.find((p) => p.id === "g2-editar")!;
-    expect(cobranca.aba).toEqual({ aba: "automaticas", sub: "crediario" });
-    expect(editar.aba).toEqual({ aba: "automaticas", sub: "crediario" });
-    // nenhum passo do guia 2 usa a subaba antiga de Configurações
-    passos.forEach((p) => { expect(p.aba?.aba).not.toBe("config"); });
-    // os passos de Automáticas voltam para a página principal (sem sub)
-    ["g2-saldos", "g2-venda", "g2-pronto"].forEach((id) => expect(passos.find((p) => p.id === id)!.aba).toEqual({ aba: "automaticas", sub: null }));
-  });
-
-  it("o motor pede esse destino à tela antes de procurar o alvo", () => {
-    jest.useFakeTimers();
-    alvo("wa.crediario.linha");
-    const ctx = ctxBase();
-    const so = { ...guia2(), passos: guia2().passos.filter((p) => p.id === "g2-cobranca") };
-    monta(<GuiaTour guia={so} ctx={ctx} onFim={jest.fn()} />);
-    act(() => { jest.advanceTimersByTime(700); });
-    expect(ctx.irPara).toHaveBeenCalledWith({ aba: "automaticas", sub: "crediario" });
-  });
-});
-
 describe("balão opaco", () => {
   it("o fundo do balão e do menu é sólido: nenhum tom do gradiente tem transparência", () => {
     const { G, CSS_GUIAS } = require("@/components/whatsapp/guias/guiaVisual");
@@ -552,10 +437,9 @@ describe("balão opaco", () => {
 
   it("o anel do spotlight some enquanto o alvo ainda não assentou", () => {
     jest.useFakeTimers();
-    alvo("wa.saldos");
-    alvo("wa.divisao");
-    const so = guia2();
-    const t = monta(<GuiaTour guia={{ ...so, passos: so.passos.slice(0, 2) }} ctx={ctxBase()} onFim={jest.fn()} />);
+    alvo("wa.lista");
+    alvo("wa.microfone");
+    const t = monta(<GuiaTour guia={guiaCurto(["g3-lista", "g3-microfone"])} ctx={ctxBase()} onFim={jest.fn()} />);
     act(() => { jest.advanceTimersByTime(700); });
     const anel = () => document.querySelector(".wag-furo-d") as HTMLElement;
     expect(anel().style.borderColor).toBe("");

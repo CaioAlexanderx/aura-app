@@ -29,6 +29,9 @@ import { pedidoLiberado } from "@/utils/pedidoLiberado";
 import { tourTarget } from "@/utils/tourTarget";
 import { K, Tx, Meta, Ico, Avatar, EtiquetaChip, Pilula, Ponto, BotaoPrincipal, BotaoRedondo, Barra, Fio, superficie, web, WEB, SANS } from "./conversasUi";
 import { ConversaFechada } from "./ConversaFechada";
+import { ChamarPeloCelular } from "./ChamarPeloCelular";
+import { ContadorCompacto } from "./ContadorRespostas";
+import { useTelaNovaDoHub, useWaRespostasDaLoja, useWaRespostasStore } from "@/stores/waRespostas";
 
 export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, podeConfigurar = false, precisaReconectar = false }: {
   /** A conexão do número caiu: o campo de escrever fica desabilitado, com o aviso. */
@@ -49,6 +52,10 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   const compacto = !IS_WIDE;
   const [detalhes, setDetalhes] = useState(false);
   const [folhaEtiqueta, setFolhaEtiqueta] = useState(false);
+  // Tela nova do hub: o contador das respostas do mês pela Aura (e o freio) no lugar dos avisos.
+  const telaNova = useTelaNovaDoHub(companyId);
+  const respostas = useWaRespostasDaLoja(companyId);
+  const noLimite = telaNova && respostas?.nivel === "limite";
 
   const { data, isLoading } = useQuery({
     queryKey: ["hub-thread", companyId, convId],
@@ -102,7 +109,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
     onError: (e: any) => {
       const code = e?.data?.code;
       setFeedback(code === "JANELA_FECHADA"
-        ? `${nomeCurto === "o cliente" ? "O cliente" : `A ${nomeCurto}`} não escreve há mais de um dia. Para chamar, use um convite.`
+        ? `${nomeCurto === "o cliente" ? "O cliente" : `A ${nomeCurto}`} não escreve há mais de um dia. Para chamar, ${useWaRespostasStore.getState().usos > 0 ? "use o WhatsApp do celular" : "use um convite"}.`
         : (e?.message || "Não foi possível enviar."));
     },
   });
@@ -111,7 +118,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   const { data: saldo } = useQuery({
     queryKey: ["hub-saldo-avisos", companyId],
     queryFn: () => hubApi.saldoAvisos(companyId),
-    enabled: compacto,
+    enabled: compacto && !telaNova,
     staleTime: 60000,
     retry: false,
   });
@@ -141,6 +148,8 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   const comando = quemAtende(conv, meuId, aurinhaLigada);
   const hoursLeft = windowHoursLeft(conv.last_inbound_at);
   const whatsapp = conv.channel === "whatsapp";
+  // 980 respostas no mês: o campo vira "Responder pelo celular" (só no WhatsApp).
+  const bloqueado = noLimite && whatsapp;
   // WhatsApp com a conversa aberta: tudo que sai é grátis (mensagem de sessão).
   const abertaAte = whatsapp ? conversaAbertaAte(conv.last_inbound_at) : null;
   // WhatsApp com a conversa FECHADA: fala primeiro só com convite pronto (gasta 1 aviso).
@@ -206,7 +215,8 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
           </View>
         )}
       </View>
-      {whatsapp && avisos && (
+      {whatsapp && telaNova && <ContadorCompacto respostas={respostas} />}
+      {whatsapp && !telaNova && avisos && (
         <View testID="hub-thread-avisos-bloco" style={{ alignItems: "flex-end", gap: 4, paddingRight: 6 }}>
           <Barra pct={avisos.total ? avisos.restante / avisos.total : 0} altura={5} largura={58} />
           <Tx testID="hub-thread-avisos" style={{ fontSize: 12, color: K.ink2, lineHeight: 16 }}>{`${avisos.restante} avisos`}</Tx>
@@ -233,7 +243,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
             <Ico nome="relogio" size={16} cor={K.ok} traco={2} />
             <Tx style={{ fontSize: 13, lineHeight: 18 }}>
               <Tx style={{ fontSize: 13, fontWeight: "700", color: K.ok, lineHeight: 18 }}>Conversa aberta</Tx>
-              {` até ${abertaAte} · responder não gasta mensagens`}
+              {telaNova ? ` até ${abertaAte}` : ` até ${abertaAte} · responder não gasta mensagens`}
             </Tx>
           </View>
         )}
@@ -372,13 +382,13 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   ) : null;
 
   const rodape = (
-    <View style={{ position: "relative", gap: 12, paddingTop: compacto ? 6 : 14, paddingHorizontal: compacto ? 14 : 18, paddingBottom: compacto ? 14 : 18, borderTopWidth: compacto ? 0 : 1, borderTopColor: K.linha, zIndex: 2 }}>
+    <View style={{ position: "relative", gap: 12, paddingTop: compacto ? 6 : 14, paddingHorizontal: compacto ? 14 : 18, paddingBottom: compacto ? (bloqueado || (fechada && telaNova) ? 88 : 14) : 18, borderTopWidth: compacto ? 0 : 1, borderTopColor: K.linha, zIndex: 2 }}>
       {feedback && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Tx style={{ fontSize: 13, color: K.warn, flex: 1, lineHeight: 18 }}>{feedback}</Tx>
         </View>
       )}
-      {abertaAte && (
+      {abertaAte && !bloqueado && (
         <EnvioRapido companyId={companyId} convId={convId} onSent={invalidate} compacto={compacto} nome={nomeCurto}
           onError={(msg) => setFeedback(msg)} midia={midia}
           etiquetaOn={compacto ? detalhes : folhaEtiqueta}
@@ -387,16 +397,22 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
           {linhaEscrever}
         </EnvioRapido>
       )}
-      {fechada && (
+      {bloqueado && (
+        <ChamarPeloCelular variante="limite" mesNome={respostas?.mes_nome} telefone={conv.external_id} texto={draft} nome={nomeCurto === "o cliente" ? undefined : nomeCurto} />
+      )}
+      {fechada && telaNova && !bloqueado && (
+        <ChamarPeloCelular variante="fechada" telefone={conv.external_id} nome={nomeCurto === "o cliente" ? undefined : nomeCurto} />
+      )}
+      {fechada && !telaNova && (
         <ConversaFechada companyId={companyId} convId={convId} nome={nomeCurto} podeConfigurar={podeConfigurar}
           onSent={invalidate} onError={(msg) => setFeedback(msg)} />
       )}
-      {!fechada && !abertaAte && linhaEscrever()}
+      {!fechada && !abertaAte && !bloqueado && linhaEscrever()}
       {!abertaAte && !fechada && (
         <Tx style={{ fontSize: 12, color: K.ink3, lineHeight: 16 }}>
           {hoursLeft != null
             ? (hoursLeft < 1 ? `Aberta por mais ${Math.max(1, Math.ceil(hoursLeft * 60))} min · responder não gasta` : `Aberta por mais ${Math.floor(hoursLeft)} h · responder não gasta`)
-            : `Para chamar ${nomeCurto === "o cliente" ? "o cliente" : `a ${nomeCurto}`} agora, use um convite.`}
+            : `Para chamar ${nomeCurto === "o cliente" ? "o cliente" : `a ${nomeCurto}`} agora, ${telaNova ? "use o WhatsApp do celular" : "use um convite"}.`}
         </Tx>
       )}
     </View>

@@ -1,5 +1,5 @@
 // ============================================================
-// guiasConteudo — os três guias do WhatsApp: texto FINAL e alvo de cada balão
+// guiasConteudo — os guias do WhatsApp (conectar e conversar): texto FINAL e alvo de cada balão
 //
 // Fonte: artboard GuiaPassos (texto, alvo, botão de cada passo) e GuiaExecucao
 // (o balão que executa: `exec`). Nada aqui desenha; o motor (GuiaTour) lê isto.
@@ -11,16 +11,11 @@
 //             vira verdadeiro, nunca pelo clique).
 //   exec      o balão executa a ação da tela (ver GuiaExec).
 // ============================================================
-import type { UseWaAutomaticas } from "@/hooks/useWaAutomaticas";
-import type { SaldoInfo } from "../waSaldo";
 import type { WaStatus } from "@/services/waApi";
 
-export type AbaGuia = "conversas" | "automaticas" | "venda_mais" | "config";
-/**
- * Onde a tela precisa estar antes de procurar o alvo. `sub` é a página de dentro de "Automáticas"
- * (Aniversário e Crediário abrem por "Ajustar" no cartão, não por subaba de Configurações).
- */
-export interface DestinoAba { aba: AbaGuia; secao?: "conexao"; sub?: "aniversario" | "crediario" | null }
+export type AbaGuia = "conversas" | "config";
+/** Onde a tela precisa estar antes de procurar o alvo. */
+export interface DestinoAba { aba: AbaGuia; secao?: "conexao"; sub?: null }
 
 /** O que o guia precisa saber da tela (a tela do WhatsApp monta e entrega). */
 export interface GuiaCtx {
@@ -29,8 +24,6 @@ export interface GuiaCtx {
   status: WaStatus | null;
   conectado: boolean;
   telefone: string;
-  auto: UseWaAutomaticas;
-  saldo: SaldoInfo | null;
   /** Aba Conversas disponível (módulo de atendimento visível). */
   hubVisible: boolean;
   /** Celular (até 768 px): o guia 1 vira um passo só. */
@@ -40,7 +33,7 @@ export interface GuiaCtx {
   irPara: (d: DestinoAba) => void;
 }
 
-export type ExecKind = "antes" | "aguardar" | "conectado" | "aniversario" | "cobranca" | "venda" | "pronto" | "produto";
+export type ExecKind = "antes" | "aguardar" | "conectado" | "produto";
 
 export interface PassoGuia {
   id: string;
@@ -71,10 +64,7 @@ export interface Guia {
   passos: PassoGuia[];
 }
 
-const cobrancaLigada = (c: GuiaCtx) => c.auto.info?.autos.crediario_cobrar?.ligada === true;
-const aniversarioLigado = (c: GuiaCtx) => c.auto.info?.autos.aniversario?.ligada === true;
-
-export function guia1(celular: boolean, comAurinha: boolean = true): Guia {
+export function guia1(celular: boolean): Guia {
   if (celular) {
     return {
       n: 1, meta: "Guia 1 · conectar", titulo: "Conectar o número da loja",
@@ -104,60 +94,9 @@ export function guia1(celular: boolean, comAurinha: boolean = true): Guia {
         completo: (c) => c.conectado,
       },
       {
-        id: "g1-saldos", alvo: "wa.saldos", exec: "conectado", espera: 6000, aba: { aba: "config", secao: "conexao" },
+        id: "g1-conectado", alvo: "wa.conexao", exec: "conectado", espera: 6000, aba: { aba: "config", secao: "conexao" },
         titulo: "Número conectado",
-        corpo: comAurinha
-          ? "Aqui ficam os saldos do mês: avisos, novidades e conversas da Aurinha. Responder clientes numa conversa aberta não gasta nada."
-          : "Aqui ficam os saldos do mês: avisos e novidades. Responder clientes numa conversa aberta não gasta nada.",
-        cta: "Ligar as automáticas",
-      },
-    ],
-  };
-}
-
-export function guia2(comAurinha: boolean = true): Guia {
-  return {
-    n: 2, meta: "Guia 2 · automáticas", titulo: "Ligar as mensagens automáticas",
-    passos: [
-      {
-        id: "g2-saldos", alvo: "wa.saldos", aba: { aba: "automaticas", sub: null }, espera: 4000,
-        titulo: comAurinha ? "Três saldos, cada um no seu limite" : "Dois saldos, cada um no seu limite",
-        corpo: comAurinha
-          ? "Avisos cobram e lembram. Novidades vendem. Conversas da Aurinha respondem sozinhas. Quando um acaba, só ele para."
-          : "Avisos cobram e lembram. Novidades vendem. Quando um acaba, só ele para.",
-      },
-      {
-        id: "g2-divisao", alvo: "wa.divisao",
-        titulo: "As 10 novidades já vêm divididas",
-        corpo: "Aniversário 4, Venda+ 4 e Crediário 2. Use + e − para mudar; a soma nunca passa de 10.",
-      },
-      {
-        id: "g2-aniversario", alvo: "wa.auto.aniversario", exec: "aniversario", interativo: true,
-        titulo: "Um toque liga",
-        corpo: "Mensagem, presente e dia já vêm prontos. Na primeira vez a Aura pergunta se seus clientes aceitaram receber novidades.",
-        completo: aniversarioLigado,
-      },
-      {
-        id: "g2-cobranca", alvo: "wa.crediario.linha", aba: { aba: "automaticas", sub: "crediario" }, espera: 5000, exec: "cobranca", interativo: true,
-        titulo: "Escolha quando cobrar",
-        corpo: "Toque nos pontos da linha: antes do vencimento, no dia ou depois. Quem já pagou sai da lista sozinho.",
-        completo: cobrancaLigada,
-      },
-      {
-        id: "g2-venda", alvo: "wa.auto.venda_mais", aba: { aba: "automaticas", sub: null }, espera: 4000, exec: "venda", interativo: true,
-        titulo: "Venda+ todo dia 1º",
-        corpo: "A Aura chama de volta quem parou de comprar, começando por quem mais comprava.",
-        completo: (c) => c.auto.info?.autos.venda_mais?.ligada === true,
-      },
-      {
-        id: "g2-editar", alvo: "wa.editar", aba: { aba: "automaticas", sub: "crediario" }, espera: 5000,
-        titulo: "Quer escrever do seu jeito?",
-        corpo: "Em Editar você muda o texto. A Aura confere as regras do WhatsApp e corrige com um toque.",
-      },
-      {
-        id: "g2-pronto", alvo: "wa.auto.cartoes", aba: { aba: "automaticas", sub: null }, espera: 4000, exec: "pronto",
-        titulo: "Pronto",
-        corpo: "",
+        corpo: "As mensagens novas das clientes chegam na aba Conversas, com a ficha de cada uma. Responder pela Aura é de graça até 1.000 mensagens por mês.",
         cta: "Ver como usar a conversa",
       },
     ],
@@ -166,7 +105,7 @@ export function guia2(comAurinha: boolean = true): Guia {
 
 export function guia3(): Guia {
   return {
-    n: 3, meta: "Guia 3 · conversa", titulo: "Como usar a conversa",
+    n: 3, meta: "Guia 2 · conversa", titulo: "Como usar a conversa",
     passos: [
       {
         id: "g3-lista", alvo: "wa.lista", aba: { aba: "conversas" }, espera: 4000,
@@ -175,8 +114,8 @@ export function guia3(): Guia {
       },
       {
         id: "g3-janela", alvo: "wa.janela", exigeConversa: true,
-        titulo: "Conversa aberta não gasta",
-        corpo: "Depois que a cliente escreve, você tem um dia para responder à vontade sem usar saldo. O relógio mostra até quando.",
+        titulo: "A conversa fica aberta por um dia",
+        corpo: "Depois que a cliente escreve, você tem um dia para responder pela Aura. O relógio mostra até quando.",
       },
       {
         id: "g3-acoes", alvo: "wa.acoes", exec: "produto", interativo: true, evitaMenu: true,
@@ -196,20 +135,19 @@ export function guia3(): Guia {
       {
         id: "g3-convite", alvo: "wa.convite",
         titulo: "Conversa fechou?",
-        corpo: "Um dia sem resposta da cliente fecha a conversa. Para chamar de novo, a Aura usa um convite pronto, que gasta 1 aviso. O saldo aparece antes de mandar.",
+        corpo: "Um dia sem resposta da cliente fecha a conversa para a Aura. Para chamar de novo, mande pelo WhatsApp do celular, de graça: o que você mandar aparece aqui sozinho.",
         cta: "Entendi",
       },
     ],
   };
 }
 
-export function guiaDe(n: 1 | 2 | 3, celular: boolean, comAurinha: boolean = true): Guia {
-  return n === 1 ? guia1(celular, comAurinha) : n === 2 ? guia2(comAurinha) : guia3();
+export function guiaDe(n: 1 | 2 | 3, celular: boolean): Guia {
+  return n === 1 ? guia1(celular) : guia3();
 }
 
 /** O que o menu mostra de cada guia (texto do artboard GuiaCentral). */
-export const MENU_GUIAS: { n: 1 | 2 | 3; titulo: string; sub: (celular: boolean) => string }[] = [
+export const MENU_GUIAS: { n: 1 | 3; titulo: string; sub: (celular: boolean) => string }[] = [
   { n: 1, titulo: "Conectar o número da loja", sub: (cel) => cel ? "No computador · uns 3 minutos · precisa do celular da loja" : "3 passos · uns 3 minutos · precisa do celular da loja" },
-  { n: 2, titulo: "Ligar as mensagens automáticas", sub: () => "7 passos · 1 minuto · aniversário, crediário e Venda+" },
   { n: 3, titulo: "Como usar a conversa", sub: () => "6 passos · 1 minuto" },
 ];

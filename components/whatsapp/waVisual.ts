@@ -185,7 +185,7 @@ const KEYFRAMES = `
 @keyframes wa-vai{0%{opacity:1;transform:none}100%{opacity:.25;transform:translateY(-6px)}}
 html[data-lite] [data-wa-anim]{animation:none!important}
 [data-wa-root] :focus{outline:none}
-[data-wa-root] :focus-visible{outline:2px solid #c4b5fd!important;outline-offset:2px}
+[data-wa-root] :focus-visible{outline:2px solid ${ESCURO ? "#c4b5fd" : "#7c3aed"}!important;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){[data-wa-anim]{animation:none!important}[data-wa-anim] *{animation:none!important;transition:none!important}}
 `;
 const ANIMAR = WEB && !SEM_MOVIMENTO;

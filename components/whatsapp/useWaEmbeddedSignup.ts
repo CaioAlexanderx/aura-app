@@ -151,6 +151,8 @@ export interface UseWaEmbeddedSignup {
   /** Causa do último erro (quadro certo da tela) e o código curto para o "Chamar a Aura". */
   causa: WaConexaoCausa | null;
   codigo: string | null;
+  /** Frase do servidor quando a loja não pode ligar (sem WhatsApp no plano, ou número novo). Fica na tela de conexão. */
+  erroDaLoja: string | null;
   /** Volta ao começo, limpando erro e fase. */
   recomecar: () => void;
 }
@@ -200,6 +202,7 @@ export function useWaEmbeddedSignup(
   const [conectou, setConectou] = useState(false);
   const [causa, setCausa] = useState<WaConexaoCausa | null>(null);
   const [codigo, setCodigo] = useState<string | null>(null);
+  const [erroDaLoja, setErroDaLoja] = useState<string | null>(null);
   const funil = !!opcoes.funil;
 
   // O evento do popup chega por `message`, fora do ciclo do React — ref,
@@ -278,6 +281,7 @@ export function useWaEmbeddedSignup(
     setWarnings([]);
     setCausa(null);
     setCodigo(null);
+    setErroDaLoja(null);
     setFase("inicio");
     setJanelaConcluida(false);
     setConectou(false);
@@ -296,6 +300,7 @@ export function useWaEmbeddedSignup(
     setWarnings([]);
     setCausa(null);
     setCodigo(null);
+    setErroDaLoja(null);
     setJanelaConcluida(false);
     setConectou(false);
     setFase("janela");
@@ -337,6 +342,15 @@ export function useWaEmbeddedSignup(
             onChanged();
           })
           .catch((e: any) => {
+            const cod = e?.data?.code;
+            if (cod === "NUMERO_NOVO_INDISPONIVEL" || cod === "WHATSAPP_INDISPONIVEL") {
+              // Não é falha de conexão: a frase do servidor fica na tela e nada mudou no WhatsApp da loja.
+              setErroDaLoja(e?.data?.error || (cod === "NUMERO_NOVO_INDISPONIVEL"
+                ? "A Aura liga o número que a loja já usa no WhatsApp. Escolha esse número e tente de novo."
+                : "O WhatsApp da loja não está liberado agora."));
+              setFase("inicio");
+              return;
+            }
             setError(mapWaError(e).message);
             falhar(causaDoErroDaConexao(e), e);
           })
@@ -385,6 +399,7 @@ export function useWaEmbeddedSignup(
     conectou,
     causa,
     codigo,
+    erroDaLoja,
     recomecar,
   };
 }

@@ -25,6 +25,7 @@ import { tourTarget } from "@/utils/tourTarget";
 import { PainelCliente } from "./PainelCliente";
 import { K, Tx, Ico, Avatar, Pilula, Ponto, superficie, web, SANS, FOCO, useFocoVisivel } from "./conversasUi";
 import { tratarSetas, focarPorTestID } from "./teclado";
+import { useTelaNovaDoHub } from "@/stores/waRespostas";
 import { BtnPrimario } from "@/components/whatsapp/waVidro";
 
 type StatusFilter = "todas" | HubStatus;
@@ -33,11 +34,15 @@ type StatusFilter = "todas" | HubStatus;
  * Linha de filtros (radiogroup): uma linha que rola de lado, em qualquer largura. Havendo mais à direita,
  * um esmaecido na borda avisa que rola. O teclado (setas) vale igual.
  */
-function LinhaFiltros({ testID, aria, children }: { testID?: string; aria: any; children: React.ReactNode }) {
+function LinhaFiltros({ testID, aria, children, quebra }: { testID?: string; aria: any; children: React.ReactNode; quebra?: boolean }) {
   const [larg, setLarg] = useState(0);
   const [cont, setCont] = useState(0);
   const [x, setX] = useState(0);
   const maisADireita = cont > larg + x + 4;
+  // Tela nova no desktop: os filtros quebram linha (nada cortado); no celular a linha rola de lado.
+  if (quebra) {
+    return <View testID={testID} style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }} {...aria}>{children}</View>;
+  }
   return (
     <View style={{ position: "relative" }}>
       <ScrollView testID={testID} horizontal showsHorizontalScrollIndicator={false} scrollEventThrottle={16} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 6, paddingRight: 28 }}
@@ -135,6 +140,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
   const podeConfigurar = papel === "owner" || papel === "admin";
   const companyId = company?.id as string | undefined;
   const qc = useQueryClient();
+  const telaNova = useTelaNovaDoHub(companyId);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("todas");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [conviteAberto, setConviteAberto] = useState(false);
@@ -252,7 +258,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
           onLigar={() => setConviteAberto((v) => !v)} onDesligar={() => mSettings.mutate({ enabled: false })} />
       )}
       {/* Estados numa linha só; se faltar largura, a linha rola de lado. */}
-      <LinhaFiltros
+      <LinhaFiltros quebra={IS_WIDE && telaNova}
         aria={{ role: "radiogroup", "aria-label": "Estado das conversas", onKeyDown: (e: any) => tratarSetas(e, { selector: '[role="radio"]', seleciona: true, circular: true, horizontal: true }) }}>
         {FILTERS.map((f) => (
           <Pilula key={f.key} pequena role="radio" semTab={statusFilter !== f.key} on={statusFilter === f.key} onPress={() => setStatusFilter(f.key)}
@@ -262,7 +268,7 @@ export function HubView({ onConversaAberta, numeroConectado, statusCarregando, a
         ))}
       </LinhaFiltros>
       {(etiquetas?.labels || []).length > 0 && (
-        <LinhaFiltros testID="hub-filtro-etiquetas"
+        <LinhaFiltros testID="hub-filtro-etiquetas" quebra={IS_WIDE && telaNova}
           aria={{ role: "radiogroup", "aria-label": "Etiquetas", onKeyDown: (e: any) => tratarSetas(e, { selector: '[role="radio"]', seleciona: true, circular: true, horizontal: true }) }}>
           {(etiquetas?.labels || []).map((l, i) => {
             const on = etiquetaFiltro === l.id;
