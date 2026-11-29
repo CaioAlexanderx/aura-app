@@ -89,3 +89,43 @@ describe("FaixaDos14Dias (componente)", () => {
     expect(t.toJSON()).toBeNull();
   });
 });
+
+describe("faixa: conexão do número (dado real do status)", () => {
+  const ATE = "2026-12-12T15:00:00.000Z";
+  const FRASE = "Conecte o número da loja para começar: são 50 avisos e 5 novidades nesses 15 dias. Responder quem te chamou não gasta do saldo.";
+  const botao = (t: any) => t.root.findAllByProps({ testID: "wa-faixa-14-dias-conectar" });
+
+  it("sem número (status lido, conectado=false): pede para conectar e mostra o botão que chama a ação da tela", () => {
+    const onConectar = jest.fn();
+    const t = renderer.create(<FaixaDos14Dias saldo={null} hoje={HOJE} bonusAteLoja={ATE} conectado={false} onConectar={onConectar} />);
+    expect(textos(t)).toContain(FRASE);
+    expect(textos(t)).toContain("Faltam 9 dias");
+    expect(botao(t).length).toBeGreaterThan(0);
+    expect(textos(t)).toContain("Conectar o número");
+    renderer.act(() => { botao(t)[0].props.onPress(); });
+    expect(onConectar).toHaveBeenCalledTimes(1);
+  });
+
+  it("sem número, mas a tela já tem o botão (sem onConectar): só o texto, sem botão repetido", () => {
+    const t = renderer.create(<FaixaDos14Dias saldo={null} hoje={HOJE} bonusAteLoja={ATE} conectado={false} />);
+    expect(textos(t)).toContain(FRASE);
+    expect(botao(t).length).toBe(0);
+  });
+
+  it("conectada: mostra o saldo, nunca pede para conectar", () => {
+    const t = renderer.create(<FaixaDos14Dias saldo={info()} hoje={HOJE} conectado={true} onConectar={jest.fn()} />);
+    expect(textos(t)).toContain("Restam 42 de 50 avisos");
+    expect(textos(t)).not.toContain("Conecte o número");
+    expect(botao(t).length).toBe(0);
+  });
+
+  it("conectada com saldo carregando ou com erro (conectado null, sem saldo): não afirma conexão", () => {
+    for (const conectado of [null, undefined]) {
+      const t = renderer.create(<FaixaDos14Dias saldo={null} hoje={HOJE} bonusAteLoja={ATE} conectado={conectado} onConectar={jest.fn()} />);
+      expect(textos(t)).toContain("Faltam 9 dias");
+      expect(textos(t)).not.toContain("Conecte o número");
+      expect(textos(t)).not.toContain("Conectar o número");
+      expect(botao(t).length).toBe(0);
+    }
+  });
+});

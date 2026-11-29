@@ -239,7 +239,15 @@ export default function WhatsAppScreen() {
       extra={abaAtiva === "conversas" && !consolidatedView ? <MedidorHub saldo={saldo.saldo} /> : undefined}
     />
     {/* 28/11/2026: faixa dos 15 dias do Essencial (só na fase "bonus"; sem botão de oferta; a data vem do servidor, com ou sem número conectado) */}
-    {!demo && !consolidatedView && <FaixaDos14Dias saldo={saldo.saldo} bonusAteLoja={bonusAteDaLoja} />}
+    {!demo && !consolidatedView && (
+      <FaixaDos14Dias
+        saldo={saldo.saldo} bonusAteLoja={bonusAteDaLoja}
+        // Só um dado real de conexão (status lido e sem número) pede para conectar; carregando ou erro não afirmam nada.
+        conectado={wa.statusLoading || !wa.status ? null : wa.status.connected === true}
+        // Sem botão repetido: na aba Conversas e na seção Conexão a tela já mostra o "Conectar" logo abaixo.
+        onConectar={abaAtiva === "conversas" || (abaAtiva === "config" && secao === "conexao") ? undefined : abrirConexao}
+      />
+    )}
     </>
   );
 

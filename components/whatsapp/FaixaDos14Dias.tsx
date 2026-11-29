@@ -11,7 +11,7 @@
 // ============================================================
 import React from "react";
 import { View, Text } from "react-native";
-import { Superficie, V, ESCURO, t } from "./waVidro";
+import { Superficie, BtnPrimario, V, ESCURO, t } from "./waVidro";
 import { faixaDos14Dias, type SaldoInfo } from "./waSaldo";
 
 // Cores do cartão do prazo e da pílula (escuro = artboard; claro = versão coerente).
@@ -22,8 +22,14 @@ const PILULA = ESCURO
   ? { backgroundColor: "rgba(255,255,255,0.05)", borderColor: "rgba(255,255,255,0.14)" }
   : { backgroundColor: "rgba(109,40,217,0.06)", borderColor: "rgba(109,40,217,0.22)" };
 
-export function FaixaDos14Dias({ saldo, hoje, bonusAteLoja }: { saldo: SaldoInfo | null | undefined; hoje?: Date; bonusAteLoja?: string | null }) {
-  const f = faixaDos14Dias(saldo, hoje, bonusAteLoja);
+export function FaixaDos14Dias({ saldo, hoje, bonusAteLoja, conectado, onConectar }: {
+  saldo: SaldoInfo | null | undefined; hoje?: Date; bonusAteLoja?: string | null;
+  /** Dado real do status do número: só `false` pede para conectar. */
+  conectado?: boolean | null;
+  /** Mesma ação do "Conectar" da tela; passe só onde a tela não mostra o botão logo abaixo. */
+  onConectar?: () => void;
+}) {
+  const f = faixaDos14Dias(saldo, hoje, bonusAteLoja, conectado);
   if (!f) return null;
   return (
     <View style={{ gap: 10 }} testID="wa-faixa-14-dias">
@@ -36,6 +42,9 @@ export function FaixaDos14Dias({ saldo, hoje, bonusAteLoja }: { saldo: SaldoInfo
             <Text style={t(15, V.ink, "700")} accessibilityRole="header">{f.titulo}</Text>
             <Text style={t(13.5, V.ink2)}>{f.saldo}</Text>
           </View>
+          {conectado === false && !!onConectar && (
+            <BtnPrimario onPress={onConectar} testID="wa-faixa-14-dias-conectar" semSeta>Conectar o número</BtnPrimario>
+          )}
           <View
             testID="wa-faixa-14-dias-faltam"
             style={[{ minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, justifyContent: "center" }, PILULA]}

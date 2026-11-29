@@ -261,8 +261,10 @@ export interface FaixaDos14Dias {
  * ou sem a data (na dúvida, não afirma nada). A data vem sempre do servidor:
  * do saldo ou, enquanto ele não chega (ou sem número conectado), do
  * company.whatsapp_loja.bonus_ate (`bonusAteLoja`, só vale na fase "bonus").
+ * `conectado`: dado real do status do número. Só `false` (status lido, sem número)
+ * pede para conectar; `true`, `null` ou `undefined` (carregando, erro) não afirmam nada.
  */
-export function faixaDos14Dias(info: SaldoInfo | null | undefined, hoje: Date = new Date(), bonusAteLoja?: string | null): FaixaDos14Dias | null {
+export function faixaDos14Dias(info: SaldoInfo | null | undefined, hoje: Date = new Date(), bonusAteLoja?: string | null, conectado?: boolean | null): FaixaDos14Dias | null {
   if (info && !info.bonus) return null;
   const bonusAte = info?.bonusAte || bonusAteLoja || null;
   if (!bonusAte) return null;
@@ -273,7 +275,9 @@ export function faixaDos14Dias(info: SaldoInfo | null | undefined, hoje: Date = 
   const faltam = dias === 0 ? "Termina hoje" : dias === 1 ? "Falta 1 dia" : `Faltam ${dias} dias`;
   return {
     titulo: `WhatsApp da loja na Aura até ${dia}`,
-    saldo: info
+    saldo: conectado === false
+      ? "Conecte o número da loja para começar: são 50 avisos e 5 novidades nesses 15 dias. Responder quem te chamou não gasta do saldo."
+      : info
       ? `Restam ${info.avisos.restante} de ${info.avisos.total} avisos e ${info.novidades.restante} de ${info.novidades.total} novidades nesses 15 dias.`
       : "Você tem 50 avisos e 5 novidades nesses 15 dias. Responder quem te chamou não gasta do saldo.",
     faltam,
