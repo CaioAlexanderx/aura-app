@@ -349,13 +349,14 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
  * (company.whatsapp_loja no /auth/me, backend#1162). Ausente (backend antigo,
  * consolidado, erro) = o app segue so pelo plano, como antes.
  *   fase 'plano'                  Negocio e afins: segue o plano (MODULE_PLAN_MAP).
- *   fase 'teste'                  teste liberado pela equipe (override whatsapp): o item abre.
+ *   fase 'teste_conexao'          teste padrao: o item abre (conecta e conversa), sem envio pago (envio_pago:false).
+ *   fase 'teste'                  teste liberado pela equipe (override whatsapp): o item abre, 20 avisos e 5 novidades.
  *   fase 'teste_fechado'          teste sem liberacao: o item nao existe.
  *   fase 'bonus'                  assinante do Essencial nos 15 dias: o item abre (bonus_ate).
  *   fase 'encerrado' / 'fechado'  nao abre.
  * Fase desconhecida: vale o `liberado`.
  */
-export type WhatsappLoja = { liberado?: boolean | null; fase?: string | null; teste_ate?: string | null; bonus_ate?: string | null } | null | undefined;
+export type WhatsappLoja = { liberado?: boolean | null; fase?: string | null; teste_ate?: string | null; bonus_ate?: string | null; envio_pago?: boolean | null } | null | undefined;
 
 export function computeVisibleModules(
   plan: string | undefined | null,

@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState } from "react";
 import { View, Pressable, TextInput, Linking, ActivityIndicator } from "react-native";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { K, Tx, Meta, MONO, Ico, Pilula, BotaoPrincipal, superficie, web, SANS } from "./conversasUi";
+import { bloqueiaEnvioPago } from "@/stores/waPlanoNegocio";
 import { hubApi, type HubConvite, type HubConvites } from "@/services/hubApi";
 import { tourTarget } from "@/utils/tourTarget";
 import { tratarSetas } from "./teclado";
@@ -267,7 +268,7 @@ export function ConversaFechada({ companyId, convId, nome, podeConfigurar, onSen
             </View>
           )}
         </View>
-        <BotaoPrincipal testID="hub-fechada-mandar" disabled={!convite || faltando || mEnviar.isPending} onPress={() => mEnviar.mutate()}>
+        <BotaoPrincipal testID="hub-fechada-mandar" disabled={!convite || faltando || mEnviar.isPending} onPress={() => { if (bloqueiaEnvioPago()) return; mEnviar.mutate(); }}>
           {mEnviar.isPending ? "Mandando…" : "Mandar convite"}
         </BotaoPrincipal>
       </View>

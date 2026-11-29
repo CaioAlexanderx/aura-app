@@ -16,7 +16,8 @@ import { useAuthStore } from "@/stores/auth";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { usePendingTour, normalizarPath } from "@/stores/pendingTour";
 import { useWaGuias } from "@/stores/waGuias";
-import { chaveBonusDe, chaveVendaDe, type ChaveVisto, type Vistos } from "@/utils/waGuiasVistos";
+import { chaveBonusDe, chaveConexaoDe, chaveVendaDe, type ChaveVisto, type Vistos } from "@/utils/waGuiasVistos";
+import { testeSoConexao } from "@/utils/waTeste";
 import { empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
 import { tourSelector } from "@/utils/tourTarget";
 import { useWaFontes } from "../waVisual";
@@ -37,16 +38,17 @@ export function podeVerAnuncio(p: { user: unknown; company: unknown; consolidado
   return p.modulos.has("whatsapp") && p.modulos.has("clientes");
 }
 
-export type VarianteAnuncio = "geral" | "bonus" | "liberado";
+export type VarianteAnuncio = "geral" | "bonus" | "liberado" | "conexao";
 
 /**
  * Qual anúncio vale para a loja (company.whatsapp_loja, vindo do servidor):
  * "bonus" = assinou o Essencial (15 dias); "liberado" = teste liberado pela equipe;
- * "geral" = o resto (plano pago). Fase desconhecida: decide pelo `liberado`.
+ * "conexao" = teste padrão (conecta e conversa, sem envio pago); "geral" = o resto (plano pago). Fase desconhecida: decide pelo `liberado`.
  */
 export function anuncioDe(company: unknown): VarianteAnuncio {
   const w = (company as any)?.whatsapp_loja;
   if (!w || w.liberado !== true) return "geral";
+  if (testeSoConexao(company)) return "conexao"; // teste padrão: conecta e conversa, sem envio pago
   if (w.fase === "bonus") return "bonus";
   if (w.fase === "teste") return "liberado";
   return "geral";
@@ -56,6 +58,7 @@ export function anuncioDe(company: unknown): VarianteAnuncio {
 export function chaveAnuncio(company: unknown): ChaveVisto | null {
   const v = anuncioDe(company);
   if (v === "bonus") return chaveBonusDe((company as any)?.id);
+  if (v === "conexao") return chaveConexaoDe((company as any)?.id);
   if (v === "liberado") return chaveVendaDe((company as any)?.id);
   return "anuncio";
 }
@@ -130,6 +133,11 @@ export function GuiaAnuncio() {
 }
 
 const TEXTOS: Record<VarianteAnuncio, { etiqueta: string; titulo: string; texto: string }> = {
+  conexao: {
+    etiqueta: "NOVO NA AURA",
+    titulo: "Traga o WhatsApp da loja para a Aura",
+    texto: "Conecte o número de hoje e converse com as clientes daqui, vendo as compras de cada uma ao lado. As mensagens automáticas entram no plano Negócio.",
+  },
   geral: {
     etiqueta: "Novidade",
     titulo: "O WhatsApp da loja chegou",

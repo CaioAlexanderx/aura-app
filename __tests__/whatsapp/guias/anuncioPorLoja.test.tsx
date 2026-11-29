@@ -48,6 +48,7 @@ const loja = (plan: string, whatsapp_loja: any, extra: any = {}) => ({
   company: { id: "c1", plan, is_sandbox: true, whatsapp_loja, ...extra },
 });
 const TESTE_LIBERADO = { liberado: true, fase: "teste" };
+const CONEXAO = { liberado: true, fase: "teste_conexao", envio_pago: false };
 const BONUS = { liberado: true, fase: "bonus", bonus_ate: "2026-12-14T15:00:00.000Z" };
 async function espera() { await act(async () => { jest.advanceTimersByTime(2000); }); }
 const balao = () => document.querySelector("[data-testid='wa-guia-anuncio']") as HTMLElement | null;
@@ -65,6 +66,9 @@ describe("variante e selo", () => {
   it("escolhe pela fase do servidor; fase desconhecida decide pelo liberado", () => {
     expect(anuncioDe({ whatsapp_loja: TESTE_LIBERADO })).toBe("liberado");
     expect(anuncioDe({ whatsapp_loja: BONUS })).toBe("bonus");
+    expect(anuncioDe({ whatsapp_loja: CONEXAO })).toBe("conexao");
+    expect(anuncioDe({ whatsapp_loja: { liberado: true, fase: "teste", envio_pago: false } })).toBe("conexao");
+    expect(anuncioDe({ whatsapp_loja: { liberado: true, fase: "teste", envio_pago: true } })).toBe("liberado");
     expect(anuncioDe({ whatsapp_loja: { liberado: false, fase: "teste_fechado" } })).toBe("geral");
     expect(anuncioDe({ whatsapp_loja: { liberado: true, fase: "plano" } })).toBe("geral");
     expect(anuncioDe({ plan: "essencial" })).toBe("geral");
@@ -82,6 +86,38 @@ describe("variante e selo", () => {
 });
 
 describe("anúncio no Painel", () => {
+  it("teste só com conexão: NOVO NA AURA, uma vez por loja e usuário, sem bastidor", async () => {
+    mockState = loja("negocio", CONEXAO);
+    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
+    const bal = balao() as HTMLElement;
+    expect(bal).not.toBeNull();
+    expect(bal.textContent).toContain("NOVO NA AURA");
+    expect(bal.textContent).toContain("Traga o WhatsApp da loja para a Aura");
+    expect(bal.textContent).toContain("Conecte o número de hoje e converse com as clientes daqui, vendo as compras de cada uma ao lado. As mensagens automáticas entram no plano Negócio.");
+    expect(bal.textContent).toContain("Agora não");
+    expect(bal.textContent).toContain("Mostrar o WhatsApp");
+    expect(bal.textContent).not.toMatch(/meta|template|aprova|24 ?h|janela|O WhatsApp da loja chegou/i);
+    expect((lerVistos("u1") as any)["conexao:c1"]).toBeGreaterThan(0);
+    expect(seloNovoWhatsapp({ id: "c1", whatsapp_loja: CONEXAO }, { "conexao:c1": 1 })).toBe(false);
+    document.body.innerHTML = "";
+    useWaGuias.setState({ aberto: null, userId: null, vistos: {} });
+    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
+    expect(balao()).toBeNull(); // recarregar não reabre
+  });
+
+  it("ter visto o da conexão não esconde o da equipe nem o da assinatura", async () => {
+    mockState = loja("negocio", CONEXAO);
+    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
+    expect(balao()).not.toBeNull();
+    for (const [w, texto] of [[TESTE_LIBERADO, "WHATSAPP LIBERADO"], [BONUS, "SUA ASSINATURA ESTÁ ATIVA"]] as const) {
+      document.body.innerHTML = "";
+      useWaGuias.setState({ aberto: null, userId: null, vistos: {} });
+      mockState = loja("negocio", w);
+      alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
+      expect(balao()?.textContent).toContain(texto);
+    }
+  });
+
   it("teste_fechado, encerrado e fechado: sem item e sem anúncio", async () => {
     for (const fase of ["teste_fechado", "encerrado", "fechado"]) {
       document.body.innerHTML = "";
@@ -184,7 +220,7 @@ describe("anúncio no Painel", () => {
   });
 
   it("no consolidado não abre", async () => {
-    for (const w of [BONUS, TESTE_LIBERADO]) {
+    for (const w of [BONUS, TESTE_LIBERADO, CONEXAO]) {
       document.body.innerHTML = "";
       mockState = { ...loja("essencial", w), consolidatedView: true };
       alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();

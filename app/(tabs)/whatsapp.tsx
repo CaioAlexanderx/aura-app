@@ -53,6 +53,7 @@ import { HubView } from "@/components/screens/hub/HubView";
 import { MedidorHub } from "@/components/screens/hub/MedidorHub";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { useWaSaldo } from "@/hooks/useWaSaldo";
+import { envioPagoBloqueado } from "@/utils/waTeste";
 import { FaixaDos14Dias } from "@/components/whatsapp/FaixaDos14Dias";
 import { useWaAutomaticas } from "@/hooks/useWaAutomaticas";
 import { AutomaticasCard } from "@/components/whatsapp/AutomaticasCard";
@@ -236,7 +237,7 @@ export default function WhatsAppScreen() {
       voltar={chaveCab ? !!CABECALHO[chaveCab].voltar : false}
       onSelect={(k) => irPara(k as AbaReal)} onVoltar={() => setSubAuto(null)}
       onGuias={() => useWaGuias.getState().abrirMenu()}
-      extra={abaAtiva === "conversas" && !consolidatedView ? <MedidorHub saldo={saldo.saldo} /> : undefined}
+      extra={abaAtiva === "conversas" && !consolidatedView && !envioPagoBloqueado(company) ? <MedidorHub saldo={saldo.saldo} /> : undefined}
     />
     {/* 28/11/2026: faixa dos 15 dias do Essencial (só na fase "bonus"; sem botão de oferta; a data vem do servidor, com ou sem número conectado) */}
     {!demo && !consolidatedView && (
@@ -287,7 +288,8 @@ export default function WhatsAppScreen() {
     );
   }
 
-  const medidor = !novas ? null : consolidatedView ? (
+  const semEnvioPago = envioPagoBloqueado(company); // teste só com conexão: sem medidor nem pacotes
+  const medidor = !novas || semEnvioPago ? null : consolidatedView ? (
     <View style={s.linkCard} testID="wa-varejo-escolha-loja">
       <Icon name="alert" size={14} color={Colors.violet3} />
       <Text style={s.linkTxt}>
@@ -404,7 +406,7 @@ export default function WhatsAppScreen() {
                       }}
                     />
                   </View>
-                  <View testID="wa-varejo-saldos-col" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0, maxWidth: "100%" }}>{wa.status?.connected === true ? medidor : <SaldosApagados comAurinha={comAurinha} />}</View>
+                  <View testID="wa-varejo-saldos-col" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0, maxWidth: "100%" }}>{semEnvioPago ? null : wa.status?.connected === true ? medidor : <SaldosApagados comAurinha={comAurinha} />}</View>
                 </View>
               ) : (
                 <ConexaoCard companyId={companyId} status={wa.status} onChanged={wa.reloadAll} />

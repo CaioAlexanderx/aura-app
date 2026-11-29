@@ -7,6 +7,7 @@
 // indicador da janela de 24h da Meta.
 // Toque, não hover: toda ação é botão visível (regra do app p/ touch).
 // ============================================================
+import { CODE_LIMITE_RESPOSTAS_TESTE } from "@/utils/waTeste";
 import { useRef, useState } from "react";
 import { View, ScrollView, Pressable, TextInput, Image, ActivityIndicator } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -45,6 +46,8 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
+  // Teste do WhatsApp: o servidor recusou a resposta (LIMITE_RESPOSTAS_TESTE). A frase dele fica junto ao campo (não some) e o texto digitado fica.
+  const [limiteTeste, setLimiteTeste] = useState<string | null>(null);
   // Celular (artboard "Celular"): lista e thread, cabeçalho enxuto e barra de envio compacta.
   const compacto = !IS_WIDE;
   const [detalhes, setDetalhes] = useState(false);
@@ -98,9 +101,10 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
       }
       return hubApi.reply(companyId, convId, text);
     },
-    onSuccess: () => { setDraft(""); setFeedback(null); invalidate(); },
+    onSuccess: () => { setDraft(""); setFeedback(null); setLimiteTeste(null); invalidate(); },
     onError: (e: any) => {
       const code = e?.data?.code;
+      if (code === CODE_LIMITE_RESPOSTAS_TESTE) { setLimiteTeste(e?.data?.error || e?.message || "Chegou ao limite de respostas do teste."); setFeedback(null); return; }
       setFeedback(code === "JANELA_FECHADA"
         ? `${nomeCurto === "o cliente" ? "O cliente" : `A ${nomeCurto}`} não escreve há mais de um dia. Para chamar, use um convite.`
         : (e?.message || "Não foi possível enviar."));
@@ -343,6 +347,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   const podeEnviar = !!draft.trim() && !mReply.isPending && !precisaReconectar;
   // Celular: "+" redondo à esquerda do campo reabre a gaveta (como o de anexar do WhatsApp).
   const linhaCampo = (abrirGaveta?: () => void) => (
+    <View style={{ gap: 8 }}>
     <View style={{ flexDirection: "row", gap: compacto ? 8 : 10, alignItems: "center" }}>
       {compacto && abrirGaveta && (
         <BotaoRedondo testID="hub-envio-barra" dataSet={tourTarget("wa.acoes").dataSet} size={44} acessLabel={`Mandar para ${nomeCurto}`} onPress={abrirGaveta}>
@@ -357,6 +362,8 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
       </View>
       {!compacto && abertaAte && midia.audio("redondo")}
       <BotaoPrincipal disabled={!podeEnviar} onPress={() => mReply.mutate(draft.trim())}>{mReply.isPending ? "..." : "Enviar"}</BotaoPrincipal>
+    </View>
+    {!!limiteTeste && <Tx testID="hub-limite-respostas-teste" accessibilityRole="alert" style={{ fontSize: 13.5, color: K.warn, lineHeight: 19 }}>{limiteTeste}</Tx>}
     </View>
   );
   const linhaEscrever = (abrirGaveta?: () => void) => precisaReconectar ? (

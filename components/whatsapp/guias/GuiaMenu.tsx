@@ -18,6 +18,8 @@ interface Props {
   conectado: boolean;
   vistos: Vistos;
   hubVisible: boolean;
+  /** Teste só com conexão: só o guia de conectar. */
+  soConexao?: boolean;
   celular: boolean;
   onEscolher: (n: 1 | 2 | 3) => void;
   onFechar: () => void;
@@ -31,13 +33,13 @@ export function devolveFocoAoBotao(): void {
   }, 0);
 }
 
-export function GuiaMenu({ conectado, vistos, hubVisible, celular, onEscolher, onFechar }: Props) {
+export function GuiaMenu({ conectado, vistos, hubVisible, soConexao, celular, onEscolher, onFechar }: Props) {
   useGuiaCss();
   const [rect, setRect] = useState<Retangulo | null>(null);
   const [vw, setVw] = useState(typeof window !== "undefined" ? window.innerWidth : 1280);
   const caixa = useRef<HTMLDivElement | null>(null);
 
-  const disponiveis = MENU_GUIAS.filter((g) => g.n !== 3 || hubVisible);
+  const disponiveis = MENU_GUIAS.filter((g) => (g.n !== 3 || hubVisible) && (!soConexao || g.n === 1));
   const comeceAqui = proximoGuia(conectado, vistos, disponiveis.map((g) => g.n));
 
   useEffect(() => {

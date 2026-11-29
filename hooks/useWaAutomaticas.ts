@@ -5,8 +5,11 @@
 // do GET /automaticas. Erro, rota ausente ou resposta torta deixam `info`
 // em null e a tela trava. A frase de erro do servidor (já em português)
 // volta em `erro`; o código (ex.: SEM_ACEITE_NOVIDADES) volta no resultado.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { waConfigApi, erroConfig, type WaAutoKey } from "@/services/waConfigApi";
+import { bloqueiaEnvioPago } from "@/stores/waPlanoNegocio";
+import { envioPagoBloqueado } from "@/utils/waTeste";
+import { useCompanyAtual } from "@/utils/companyAtual";
 import {
   AUTOMATICA_DA_PARTE, ajustarParte, divisaoValida, lerAutomaticas,
   type AutoKey, type AutomaticasInfo, type Partes,
@@ -32,7 +35,17 @@ export interface UseWaAutomaticas {
 }
 
 export function useWaAutomaticas(companyId: string | null | undefined, enabled: boolean = true): UseWaAutomaticas {
-  const [info, setInfo] = useState<AutomaticasInfo | null>(null);
+  const [bruto, setInfo] = useState<AutomaticasInfo | null>(null);
+  // Teste só com conexão (servidor): as automáticas aparecem DESLIGADAS, mesmo as que nascem ligadas.
+  // Só a exibição muda; nada é gravado (salvarConfig segue com o `ligada` real do servidor).
+  const company = useCompanyAtual();
+  const semEnvio = envioPagoBloqueado(company);
+  const info = useMemo<AutomaticasInfo | null>(() => {
+    if (!bruto || !semEnvio) return bruto;
+    const autos: AutomaticasInfo["autos"] = {};
+    for (const k of Object.keys(bruto.autos) as WaAutoKey[]) autos[k] = { ...(bruto.autos[k] as any), ligada: false };
+    return { ...bruto, autos };
+  }, [bruto, semEnvio]);
   const [carregando, setCarregando] = useState(true);
   const [falhou, setFalhou] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -100,6 +113,8 @@ export function useWaAutomaticas(companyId: string | null | undefined, enabled: 
 
   const ligar = useCallback(async (key: WaAutoKey, ligada: boolean, aceite?: boolean) => {
     if (!info || salvando || !ativo) return { ok: false, code: null };
+    // Teste sem envio pago: ligar é tentar um envio automático. Abre o aviso e não chama o servidor.
+    if (ligada && bloqueiaEnvioPago()) { setErro(null); return { ok: false, code: "PLANO_NEGOCIO" }; }
     const r = await escrever(() =>
       waConfigApi.putAutomatica(companyId as string, key, { ligada, ...(aceite ? { aceite_novidades: true } : {}) }));
     // O servidor pede a pergunta: não é erro de tela, é o passo seguinte.
@@ -109,9 +124,9 @@ export function useWaAutomaticas(companyId: string | null | undefined, enabled: 
 
   const salvarConfig = useCallback(async (key: WaAutoKey, config: Record<string, any>) => {
     if (!info || salvando || !ativo) return { ok: false, code: null };
-    const ligada = info.autos[key]?.ligada === true;
+    const ligada = bruto?.autos[key]?.ligada === true;
     return escrever(() => waConfigApi.putAutomatica(companyId as string, key, { ligada, config }));
-  }, [info, salvando, ativo, escrever, companyId]);
+  }, [info, bruto, salvando, ativo, escrever, companyId]);
 
   return { info, carregando, falhou, salvando, erro, recarregar, ajustar, aplicarDivisao, ligar, salvarConfig };
 }

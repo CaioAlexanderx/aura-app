@@ -18,6 +18,8 @@ import { WaSignupMode, WaStatus } from "@/services/waApi";
 import { useWaEmbeddedSignup } from "./useWaEmbeddedSignup";
 import { fmtPhoneBR } from "./waGuards";
 import { tourTarget } from "@/utils/tourTarget";
+import { useCompanyAtual } from "@/utils/companyAtual";
+import { emTesteWhatsapp } from "@/utils/waTeste";
 import { BtnPrimario, Meta, V, t } from "./waVidro";
 import { estiloSuperficie } from "./waVisual";
 import { ConexaoVidro, WaConexaoProximo } from "./ConexaoVidro";
@@ -73,8 +75,10 @@ function ConexaoCardPadrao({ companyId, status, onChanged, vidro }: Props) {
   // Coexistence é o default: a maioria das lojas já usa o número no app
   // do celular, e trocar de número para conectar seria o pior caminho.
   const [signupMode, setSignupMode] = useState<WaSignupMode>("coexistence");
+  // No teste só vale o número de hoje: a opção "número novo" não aparece.
+  const soNumeroDeHoje = emTesteWhatsapp(useCompanyAtual());
   const {
-    mode, sdkError, busy, error, warnings, btnDisabled, startSignup, disconnect,
+    mode, sdkError, busy, error, erroNumeroNovo, warnings, btnDisabled, startSignup, disconnect,
   } = useWaEmbeddedSignup(companyId, status, onChanged, signupMode);
   const [confirmOff, setConfirmOff] = useState(false);
 
@@ -185,12 +189,12 @@ function ConexaoCardPadrao({ companyId, status, onChanged, vidro }: Props) {
               onPress={() => setSignupMode("coexistence")}
               testID="wa-varejo-modo-coexistence"
             />
-            <ModeOption
+            {!soNumeroDeHoje && <ModeOption
               selected={signupMode === "padrao"}
               title={vidro ? "Vou usar um número novo" : "Vou usar um número novo, só para o sistema"}
               onPress={() => setSignupMode("padrao")}
               testID="wa-varejo-modo-padrao"
-            />
+            />}
           </View>
           {signupMode === "coexistence" && (
             <Text style={s.modeHint} testID="wa-varejo-modo-hint">
@@ -222,6 +226,7 @@ function ConexaoCardPadrao({ companyId, status, onChanged, vidro }: Props) {
           </Pressable>
           )}
           {!!sdkError && <Text style={s.errTxt} testID="wa-varejo-sdk-erro">{sdkError}</Text>}
+          {!!erroNumeroNovo && <Text style={s.errTxt} testID="wa-conexao-numero-novo-erro">{erroNumeroNovo}</Text>}
         </View>
       )}
 

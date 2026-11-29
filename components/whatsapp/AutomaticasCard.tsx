@@ -18,6 +18,8 @@ import { Colors } from "@/constants/colors";
 import { animCai, Lnk, Meta, Passo44, Superficie, Sw, V, t } from "./waVidro";
 
 import { LinkPacote } from "./configUi";
+import { useCompanyAtual } from "@/utils/companyAtual";
+import { envioPagoBloqueado } from "@/utils/waTeste";
 import { nomeDoMes } from "./waAutomaticaConfig";
 import { Icon } from "@/components/Icon";
 import { tourTarget } from "@/utils/tourTarget";
@@ -66,6 +68,7 @@ const ORDEM: WaAutoKey[] = ["aniversario", "venda_mais", "crediario_vender", "cr
 export function AutomaticasCard({ auto, companyId, onAjustar, pausada }: Props) {
   const info = auto.info;
   const alt = useAlternarAutomatica(auto);
+  const semEnvio = envioPagoBloqueado(useCompanyAtual());
   // Onde foi o último toque: a frase de erro do servidor aparece NESSE cartão
   // (ao lado do interruptor ou do + e −), nunca num rodapé distante.
   const [ultimo, setUltimo] = useState<string | null>(null);
@@ -112,7 +115,8 @@ export function AutomaticasCard({ auto, companyId, onAjustar, pausada }: Props) 
 
   return (
     <View style={{ gap: 28 }} testID="wa-auto-bloco">
-      <Superficie variante="glass" raio={30} padding={{ h: 30, v: 26 }} gap={20} testID="wa-auto-divisao" tour="wa.divisao">
+      {/* Teste só com conexão: não há novidades para dividir (totais 0), então o cartão da divisão não aparece. */}
+      {!semEnvio && <Superficie variante="glass" raio={30} padding={{ h: 30, v: 26 }} gap={20} testID="wa-auto-divisao" tour="wa.divisao">
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
           <View style={{ gap: 4, flexShrink: 1, flexGrow: 1, flexBasis: 300 }}>
             <Meta>{nomeDoMes(info.mes)} · {total} novidades no seu plano</Meta>
@@ -196,7 +200,7 @@ export function AutomaticasCard({ auto, companyId, onAjustar, pausada }: Props) 
           </View>
         )}
         {!!auto.erro && ultimo === "divisao" && <Text style={s.erro} testID="wa-auto-erro">{auto.erro}</Text>}
-      </Superficie>
+      </Superficie>}
 
       <View {...tourTarget("wa.auto.cartoes")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 18 }}>
         {cartoes.map((k) => <CartaoAuto key={k} k={k} />)}

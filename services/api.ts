@@ -27,6 +27,10 @@ export class ApiError extends Error {
 
 var _getToken: (() => string | null) | null = null;
 export function setTokenGetter(fn: () => string | null) { _getToken = fn; }
+// 29/11/2026: o servidor recusa envio pago/automatico do teste do WhatsApp com 403 PLANO_NEGOCIO.
+// Quem quiser reagir (o aviso "Disponivel no plano Negocio") se registra aqui, sem import circular.
+var _onPlanoNegocio: (() => void) | null = null;
+export function setOnPlanoNegocio(fn: () => void) { _onPlanoNegocio = fn; }
 var _onUnauthorized: (() => void) | null = null;
 export function setOnUnauthorized(fn: () => void) { _onUnauthorized = fn; }
 // 09/11/2026: o store de auth se registra aqui (como o setTokenGetter). Sem
@@ -283,6 +287,10 @@ export async function request<T>(path: string, opts: RequestOpts = {}): Promise<
         // sua conexão" para um 500 real do backend, mandando o operador
         // investigar o lugar errado.
         throw new ApiError((data as any).error || MSG_ERRO_NOSSO, res.status, data, false, "server_error");
+      }
+      if (res.status === 403 && (data as any)?.code === "PLANO_NEGOCIO") {
+        try { if (_onPlanoNegocio) _onPlanoNegocio(); } catch { /* o aviso nunca derruba a chamada */ }
+        throw new ApiError((data as any).error || MSG_ERRO_SEM_EXPLICACAO, 403, data, false, "PLANO_NEGOCIO");
       }
       if (!res.ok) {
         // O código HTTP não vai para a lojista: fica em ApiError.status e no console.

@@ -12,6 +12,8 @@ import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import type { Corte } from "./waCorte";
 import { useSetas } from "./waTeclado";
 import { useWaPacotes } from "@/hooks/useWaPacotes";
+import { useCompanyAtual } from "@/utils/companyAtual";
+import { envioPagoBloqueado } from "@/utils/waTeste";
 import { singularDe } from "./waRotulos";
 import {
   Avatar, Celular, Lnk, Meta, Pilula, Selo, Sw, Superficie, Titulo, V, WEB, estiloBolha, t, MONO, SANS,
@@ -166,7 +168,9 @@ export function BolhaExemplo({ titulo, mensagem, rodape, loja, presente }: {
 /** "Adicionar 100 novidades por R$ 69": pede o link de pagamento do pacote (nada é cobrado sozinho). */
 export function LinkPacote({ companyId }: { companyId?: string | null }) {
   const pac = useWaPacotes(companyId, false);
+  const company = useCompanyAtual();
   if (!companyId) return null;
+  if (envioPagoBloqueado(company)) return null; // teste só com conexão: sem pacotes
   return (
     <View style={{ gap: 4 }} testID="wa-pacote-novidades-bloco">
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

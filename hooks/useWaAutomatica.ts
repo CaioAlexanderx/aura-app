@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   waConfigApi, erroConfig, type WaAutoKey, type WaEnviarAgoraRaw, type WaModeloRaw, type WaPublicoRaw,
 } from "@/services/waConfigApi";
+import { bloqueiaEnvioPago } from "@/stores/waPlanoNegocio";
 import { waCorte, type Corte } from "@/components/whatsapp/waCorte";
 
 export function useWaPublico(
@@ -44,6 +45,8 @@ export function useWaPublico(
   /** Manda agora. O servidor refaz o corte; a lista da tela não é aceita. */
   const enviarAgora = useCallback(async (): Promise<boolean> => {
     if (!ativo || enviando) return false;
+    // Teste sem envio pago: abre o aviso do plano Negócio e não chama o servidor.
+    if (bloqueiaEnvioPago()) return false;
     setEnviando(true);
     setErro(null);
     try {

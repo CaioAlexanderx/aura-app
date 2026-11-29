@@ -174,6 +174,28 @@ export function whatsappFechadoNoTeste(billingStatus: string | null | undefined,
   return modKey === "whatsapp" && billingStatus === "trial";
 }
 
+export type OpcaoWhatsappTeste = "padrao" | "liberar" | "fechar";
+
+/** O que está valendo hoje no override do WhatsApp de uma loja em teste. */
+export function opcaoWhatsappDe(overrides: Record<string, boolean> | null | undefined): OpcaoWhatsappTeste {
+  var ov = overrides?.whatsapp;
+  return ov === true ? "liberar" : ov === false ? "fechar" : "padrao";
+}
+
+/** Novo mapa de overrides: padrão = sem override (conecta e conversa, sem envio pago); liberar = true (20/5); fechar = false (grava false). Os outros overrides ficam como estão. */
+export function overridesComWhatsapp(overrides: Record<string, boolean> | null | undefined, opcao: OpcaoWhatsappTeste): Record<string, boolean> {
+  var next = { ...(overrides || {}) } as Record<string, boolean>;
+  if (opcao === "padrao") delete next.whatsapp;
+  else next.whatsapp = opcao === "liberar";
+  return next;
+}
+
+const ROTULO_OPCAO_WHATSAPP: Record<OpcaoWhatsappTeste, string> = {
+  padrao: "Padrão: conecta e conversa",
+  liberar: "Liberar 20 avisos e 5 novidades",
+  fechar: "Fechar o WhatsApp",
+};
+
 function computeVisible(plan: string, overrides: Record<string, boolean> | null, modKey: string, billingStatus?: string | null): { visible: boolean; reason: "admin_show" | "admin_hide" | "plan" | "plan_required" } {
   var ov = overrides?.[modKey];
   if (ov === true)  return { visible: true,  reason: "admin_show" };
@@ -950,7 +972,7 @@ export function ClientsAdmin({ initialId }: { initialId?: string | null } = {}) 
             var reasonText =
               r.reason === "admin_show"     ? "forcado ativo" :
               r.reason === "admin_hide"     ? "forcado inativo" :
-              whatsappFechadoNoTeste(sc.billing_status, mod.key) ? "fechado no teste" :
+              whatsappFechadoNoTeste(sc.billing_status, mod.key) ? "padrão no teste: conecta e conversa, sem envio pela Aura" :
               r.reason === "plan_required"  ? "requer " + planLabel :
               "plano " + planLabel;
             var reasonColor =
@@ -966,12 +988,26 @@ export function ClientsAdmin({ initialId }: { initialId?: string | null } = {}) 
                   {mod.key === "whatsapp" && (
                     <Text style={s.toggleReason}>
                       {whatsappFechadoNoTeste(sc.billing_status, mod.key)
-                        ? "Ligar libera o WhatsApp no teste, com 20 avisos e 5 novidades."
+                        ? "No teste, o padrão deixa a loja conectar o número e conversar. Liberar abre 20 avisos e 5 novidades. Fechar tira o WhatsApp da loja."
                         : "No teste, ligar libera o WhatsApp com 20 avisos e 5 novidades."}
                     </Text>
                   )}
                   <Text style={[s.toggleReason, { color: reasonColor }]}>{reasonText}</Text>
                 </View>
+                {whatsappFechadoNoTeste(sc.billing_status, mod.key) ? (
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, maxWidth: 260, justifyContent: "flex-end" }} testID="admin-whatsapp-teste-opcoes">
+                    {(["padrao", "liberar", "fechar"] as OpcaoWhatsappTeste[]).map(function(op) {
+                      var ativa = opcaoWhatsappDe(sc.module_overrides) === op;
+                      return (
+                        <Pressable key={op} accessibilityRole="button" accessibilityState={{ selected: ativa }} disabled={toggleMutation.isPending}
+                          onPress={function() { toggleMutation.mutate({ companyId: sc.id, overrides: overridesComWhatsapp(sc.module_overrides, op) }); }}
+                          style={[s.chip, ativa && s.chipActive]} testID={"admin-whatsapp-teste-" + op}>
+                          <Text style={[s.chipText, ativa && s.chipTextActive]}>{ROTULO_OPCAO_WHATSAPP[op]}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : (
                 <Switch
                   value={r.visible}
                   trackColor={{ false: Colors.bg4, true: Colors.violet + "66" }}
@@ -979,6 +1015,7 @@ export function ClientsAdmin({ initialId }: { initialId?: string | null } = {}) 
                   onValueChange={function(val) { handleToggle(sc, mod.key, val); }}
                   disabled={toggleMutation.isPending}
                 />
+                )}
               </View>
             );
           })}

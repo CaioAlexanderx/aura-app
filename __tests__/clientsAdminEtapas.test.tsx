@@ -102,3 +102,24 @@ describe("ClientsAdmin — WhatsApp na loja em teste", () => {
     expect(whatsappFechadoNoTeste("trial", "estoque")).toBe(false);
   });
 });
+
+describe("ClientsAdmin — WhatsApp no teste: padrão, liberar, fechar", () => {
+  const { opcaoWhatsappDe, overridesComWhatsapp } = require("@/components/admin/ClientsAdmin");
+  it("padrão = sem override (conecta e conversa, sem envio pago); liberar = true (20/5); fechar = false", () => {
+    expect(opcaoWhatsappDe({})).toBe("padrao");
+    expect(opcaoWhatsappDe(null)).toBe("padrao");
+    expect(opcaoWhatsappDe({ whatsapp: true })).toBe("liberar");
+    expect(opcaoWhatsappDe({ whatsapp: false })).toBe("fechar");
+  });
+  it("desligar explicitamente grava false; liberar grava true; padrão apaga só a chave", () => {
+    expect(overridesComWhatsapp({ estoque: false }, "fechar")).toEqual({ estoque: false, whatsapp: false });
+    expect(overridesComWhatsapp({ estoque: false }, "liberar")).toEqual({ estoque: false, whatsapp: true });
+    expect(overridesComWhatsapp({ estoque: false, whatsapp: true }, "padrao")).toEqual({ estoque: false });
+  });
+  it("salvar não apaga os outros overrides (nem muta o original)", () => {
+    const orig = { agentes: true, estoque: false, whatsapp: true };
+    const novo = overridesComWhatsapp(orig, "fechar");
+    expect(novo).toEqual({ agentes: true, estoque: false, whatsapp: false });
+    expect(orig.whatsapp).toBe(true);
+  });
+});

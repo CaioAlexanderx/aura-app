@@ -40,6 +40,7 @@ import { waApi, WaSignupMode, WaStatus } from "@/services/waApi";
 import { mapWaError, waConnectMode, WaConnectMode } from "./waGuards";
 import { companiesApi } from "@/services/companiesApi";
 import { buildWaSetup, WaSetup } from "./waPrefill";
+import { CODE_NUMERO_NOVO_NO_TESTE } from "@/utils/waTeste";
 import { causaDoErroDaConexao, codigoDaConexao, WaConexaoCausa } from "./waConexaoErros";
 
 // ── Tipagem local do SDK do Facebook ────────────────────────
@@ -151,6 +152,8 @@ export interface UseWaEmbeddedSignup {
   /** Causa do último erro (quadro certo da tela) e o código curto para o "Chamar a Aura". */
   causa: WaConexaoCausa | null;
   codigo: string | null;
+  /** Frase do servidor (NUMERO_NOVO_NO_TESTE): no teste só vale o número de hoje. Fica na tela de conexão. */
+  erroNumeroNovo: string | null;
   /** Volta ao começo, limpando erro e fase. */
   recomecar: () => void;
 }
@@ -199,6 +202,7 @@ export function useWaEmbeddedSignup(
   const [janelaConcluida, setJanelaConcluida] = useState(false);
   const [conectou, setConectou] = useState(false);
   const [causa, setCausa] = useState<WaConexaoCausa | null>(null);
+  const [erroNumeroNovo, setErroNumeroNovo] = useState<string | null>(null);
   const [codigo, setCodigo] = useState<string | null>(null);
   const funil = !!opcoes.funil;
 
@@ -292,6 +296,7 @@ export function useWaEmbeddedSignup(
     setWarnings([]);
     setCausa(null);
     setCodigo(null);
+    setErroNumeroNovo(null);
     setJanelaConcluida(false);
     setConectou(false);
     setFase("janela");
@@ -333,6 +338,12 @@ export function useWaEmbeddedSignup(
             onChanged();
           })
           .catch((e: any) => {
+            if (e?.data?.code === CODE_NUMERO_NOVO_NO_TESTE) {
+              // Não é falha de conexão: a frase do servidor aparece na tela e a pessoa segue com o número de hoje.
+              setErroNumeroNovo(e?.data?.error || e?.message || "No teste, conecte o número que a loja já usa.");
+              setFase("inicio");
+              return;
+            }
             setError(mapWaError(e).message);
             falhar(causaDoErroDaConexao(e), e);
           })
@@ -381,6 +392,7 @@ export function useWaEmbeddedSignup(
     conectou,
     causa,
     codigo,
+    erroNumeroNovo,
     recomecar,
   };
 }

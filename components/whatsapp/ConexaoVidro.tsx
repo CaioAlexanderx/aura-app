@@ -23,6 +23,8 @@ import { useWaConexaoProgresso } from "./useWaConexaoProgresso";
 import { fmtPhoneBR } from "./waGuards";
 import { QUADROS, WaConexaoQuadro, WaConexaoPassoTela, linkChamarAura } from "./waConexaoErros";
 import { tourTarget } from "@/utils/tourTarget";
+import { useCompanyAtual } from "@/utils/companyAtual";
+import { emTesteWhatsapp } from "@/utils/waTeste";
 import { BtnPrimario, Lnk, Meta, Superficie, Titulo, V, t } from "./waVidro";
 import { WEB } from "./waVisual";
 
@@ -199,9 +201,13 @@ function ItemFeito({ it, fone, coexistence, onChamar, primeiro }: { it: WaConexa
 
 export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, onProximo }: Props) {
   // Número de hoje (coexistência) é o padrão; "usar um número novo" é um link pequeno.
-  const [signupMode, setSignupMode] = useState<WaSignupMode>("coexistence");
+  const [signupMode, setSignupModeLivre] = useState<WaSignupMode>("coexistence");
+  // No teste (conexão ou liberado pela equipe) só vale o número de hoje: sem o link "Usar um número novo".
+  const company = useCompanyAtual();
+  const soNumeroDeHoje = emTesteWhatsapp(company);
+  const setSignupMode = (m: WaSignupMode) => setSignupModeLivre(soNumeroDeHoje ? "coexistence" : m);
   const sig = useWaEmbeddedSignup(companyId, status, onChanged, signupMode, { funil: true });
-  const { mode, fase, causa, codigo, conectou, busy, btnDisabled, startSignup, disconnect, recomecar } = sig;
+  const { mode, fase, causa, codigo, erroNumeroNovo, conectou, busy, btnDisabled, startSignup, disconnect, recomecar } = sig;
   const prog = useWaConexaoProgresso(companyId, fase === "terminando" && conectou);
   const [confirmOff, setConfirmOff] = useState(false);
   const [perfil, setPerfil] = useState<any>(null);
@@ -517,7 +523,8 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
             <BtnWa onPress={startSignup} disabled={!!btnDisabled} carregando={busy} testID="wa-varejo-conectar" tour="wa.conectar">
               {busy ? "Conectando…" : btnDisabled ? "Carregando…" : mode === "reconectar" ? "Reconectar o WhatsApp" : "Ligar o WhatsApp"}
             </BtnWa>
-            {coexistence ? (
+            {!!erroNumeroNovo && <Text style={t(13.5, V.bad, "600")} testID="wa-conexao-numero-novo-erro" accessibilityRole="alert">{erroNumeroNovo}</Text>}
+            {soNumeroDeHoje ? null : coexistence ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
                 <Text style={t(13, V.ink3)}>Vai usar um número novo, só para a loja?</Text>
                 <Lnk onPress={() => setSignupMode("padrao")} testID="wa-varejo-modo-padrao">Usar um número novo</Lnk>

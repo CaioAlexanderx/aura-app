@@ -5,6 +5,7 @@ import { Slot, usePathname, useRouter } from "expo-router";
 import { PendingTourHost } from "@/components/onboarding/PendingTourHost";
 // 27/11/2026: anúncio do WhatsApp no Painel (alvo nav.whatsapp), atrás da trava da tela nova.
 import { GuiaAnuncio, seloNovoWhatsapp } from "@/components/whatsapp/guias/GuiaAnuncio";
+import { AvisoPlanoNegocio } from "@/components/whatsapp/AvisoPlanoNegocio";
 import { useWaGuias } from "@/stores/waGuias";
 import { Colors, useColors, useThemeStore } from "@/constants/colors";
 import { Fonts, GOOGLE_FONTS_CSS, cssDeExcecaoDeFonte } from "@/constants/fonts";
@@ -1013,6 +1014,7 @@ export default function TabsLayout() {
       <ToastContainer />
       <PendingTourHost />
       <GuiaAnuncio />
+      <AvisoPlanoNegocio />
       <div style={{ flex: 1, overflow: "auto", position: "relative", minHeight: 0, minWidth: 0 } as any}>
         <PageTransition><Slot /></PageTransition>
       </div>
@@ -1033,6 +1035,7 @@ export default function TabsLayout() {
         <ToastContainer />
         <PendingTourHost />
       <GuiaAnuncio />
+      <AvisoPlanoNegocio />
         <PageTransition><Slot /></PageTransition>
       </div>
     </div>
@@ -1051,6 +1054,7 @@ export default function TabsLayout() {
           <ToastContainer />
           <PendingTourHost />
       <GuiaAnuncio />
+      <AvisoPlanoNegocio />
           <PageTransition><Slot /></PageTransition>
         </View>
         <MBar />

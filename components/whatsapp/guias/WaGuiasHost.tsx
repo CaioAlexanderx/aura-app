@@ -14,6 +14,7 @@ import { aurinhaVisivel } from "@/utils/aurinhaLiberada";
 import { useWaGuias } from "@/stores/waGuias";
 import { WEB } from "./guiaVisual";
 import { guiaDe, type GuiaCtx } from "./guiasConteudo";
+import { testeSoConexao } from "@/utils/waTeste";
 import { GuiaMenu, devolveFocoAoBotao } from "./GuiaMenu";
 import { GuiaTour, type FimDoGuia } from "./GuiaTour";
 
@@ -24,6 +25,8 @@ interface Props {
 
 export function WaGuiasHost({ ctx, userId }: Props) {
   const auth = useAuthStore() as any;
+  // Teste só com conexão: a central mostra só o guia de conectar (2 e 3 ficam escondidos).
+  const soConexao = testeSoConexao(auth?.company);
   const comAurinha = aurinhaVisivel(auth?.user, auth?.company, auth?.consolidatedView === true);
   const aberto = useWaGuias((s) => s.aberto);
   const vistos = useWaGuias((s) => s.vistos);
@@ -78,8 +81,8 @@ export function WaGuiasHost({ ctx, userId }: Props) {
   const aoTerminar = useCallback((n: 1 | 2 | 3, f: FimDoGuia) => {
     if (f.pendente) { marcarG3Pendente(true); fechar(); return; }
     if (f.feito) marcar(("g" + n) as "g1" | "g2" | "g3");
-    if (f.depois) abrirGuia(f.depois); else { fechar(); devolveFocoAoBotao(); }
-  }, [marcar, abrirGuia, fechar, marcarG3Pendente]);
+    if (f.depois && !(soConexao && f.depois !== 1)) abrirGuia(f.depois); else { fechar(); devolveFocoAoBotao(); }
+  }, [marcar, abrirGuia, fechar, marcarG3Pendente, soConexao]);
 
   if (!WEB) return null;
   const full: GuiaCtx = { ...ctx, produtosEnviados };
@@ -87,7 +90,7 @@ export function WaGuiasHost({ ctx, userId }: Props) {
   if (aberto === "menu") {
     return (
       <GuiaMenu
-        conectado={ctx.conectado} vistos={vistos} hubVisible={ctx.hubVisible} celular={ctx.celular}
+        conectado={ctx.conectado} vistos={vistos} hubVisible={ctx.hubVisible} soConexao={soConexao} celular={ctx.celular}
         onEscolher={(n) => abrirGuia(n)} onFechar={aoFecharMenu}
       />
     );
