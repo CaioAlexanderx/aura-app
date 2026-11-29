@@ -253,10 +253,7 @@ export default function WhatsAppScreen() {
           <Spots />
           <Meta>WhatsApp</Meta>
           <Titulo tamanho={IS_WIDE ? 52 : 36}>WhatsApp</Titulo>
-          <View style={s.linkCard} testID="wa-varejo-escolha-loja" accessibilityRole="alert">
-            <Icon name="alert" size={14} color={Colors.violet3} />
-            <Text style={s.linkTxt}>Escolha uma loja para ver o WhatsApp dela.</Text>
-          </View>
+          <Text testID="wa-varejo-escolha-loja" style={{ fontSize: 15, color: Colors.ink2, lineHeight: 22 }}>Escolha uma loja para ver o WhatsApp dela.</Text>
           {lojasComWhatsapp(availableCompanies).map((l: any) => (
             <Pressable
               key={l.id}
@@ -268,10 +265,10 @@ export default function WhatsAppScreen() {
                 setTrocando(true);
                 try { await switchCompany(l.id); router.push("/whatsapp" as any); } catch {} finally { setTrocando(false); }
               }}
-              style={[s.linkCard, trocando && { opacity: 0.6 }]}
+              style={[s.linkCard, { minHeight: 44 }, trocando && { opacity: 0.6 }]}
             >
               <Icon name="arrow_right" size={14} color={Colors.violet3} />
-              <Text style={s.linkTxt}>{nomeDaLojaDe(l) || "Loja"}</Text>
+              <Text style={[s.linkTxt, { fontSize: 15, lineHeight: 20 }]}>{nomeDaLojaDe(l) || "Loja"}</Text>
             </Pressable>
           ))}
         </View>

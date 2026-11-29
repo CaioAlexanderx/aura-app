@@ -23,3 +23,12 @@ describe("WhatsApp no consolidado", () => {
     expect(base.has("whatsapp")).toBe(false);
   });
 });
+
+describe("lista vazia", () => {
+  it("nenhuma loja do Negócio para cima: o item do menu não aparece no consolidado", () => {
+    const base = new Set(["painel"]);
+    const so = [{ id: "x", plan: "essencial" }, { id: "y", plan: "essencial" }];
+    expect(modulosDoMenu(base, true, so).has("whatsapp")).toBe(false);
+    expect(modulosDoMenu(base, true, undefined).has("whatsapp")).toBe(false);
+  });
+});
