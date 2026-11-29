@@ -249,6 +249,13 @@ type Props = {
    *  vendas.pedidos, consolidado, demonstração) = rodapé de sempre, botão a
    *  botão (__tests__/components/CartPanelRodapeIgual.test.tsx). */
   pedido?: { onNovoPedido: () => void } | null;
+  /** 29/11/2026 (Condicional no Caixa, pedido do Caio; item 18 da Nina). Com ele, o botão
+   *  do meio ("Orçamento") vira "Opções", com o menu Orçamento / Condicional (e Pedido, se
+   *  houver). Só vem com o interruptor "Venda condicional" da loja ligado, a trava
+   *  liberada e o módulo (utils/condicionalDoCaixa.ts). null/ausente (interruptor
+   *  desligado, o padrão) = rodapé de sempre, "Limpar · Orçamento · Finalizar venda"
+   *  (__tests__/components/CartPanelOpcoes.test.tsx). */
+  condicionalMenu?: { onAbrir: () => void } | null;
   /** C12 (26/11/2026): o carrinho é o de uma condicional sendo cobrada.
    *  Com ele: itens travados (sem + − nem lixeira; o preço continua
    *  editável), "Limpar" vira "Sair", sem Guardar/Orçamento/Comandas e o
@@ -325,7 +332,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
     onInc, onDec, onSetQty, onPriceChange, onRemove, onClear, onFinalize, onGenerateQuote,
     onLotAllocations,
     onScan,
-    showOrcamento, onSaveQuote, savingQuote, savedQuote, editingQuote, comanda, frete, pedido, condicional,
+    showOrcamento, onSaveQuote, savingQuote, savedQuote, editingQuote, comanda, frete, pedido, condicionalMenu, condicional,
     discountLabel, isProcessing, finalizeDisabled, requiredHints,
     discountType, setDiscountType, discountValue, setDiscountValue, manualDiscountAmount, clearDiscount,
     discountConfirm, discountPending,
@@ -352,8 +359,10 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
   // 17/11/2026 (Pedido, pendência 2): com o "Guardar" no rodapé a Comanda
   // faz como no Matcon — "Comandas (N)" vai para o atalho. Sem o Pedido
   // (pedido nulo) as duas contas são as de antes.
-  const comandasNoRodape = !!comanda && !matcon.matcon_enabled && !pedido;
-  const comandasNoAtalho = !!comanda && (matcon.matcon_enabled || !!pedido);
+  // 29/11/2026: com "Opções" (condicionalMenu) acontece o mesmo que com o "Guardar".
+  const menuNoRodape = !!pedido || !!condicionalMenu;
+  const comandasNoRodape = !!comanda && !matcon.matcon_enabled && !menuNoRodape;
+  const comandasNoAtalho = !!comanda && (matcon.matcon_enabled || menuNoRodape);
   const showCpfInput = onCpfNaNotaChange !== undefined;
   const splitAvailable = onToggleSplit !== undefined; // fica off quando o pai não wireou
   const splitOn = !!splitMode && splitAvailable;
@@ -974,9 +983,10 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
           // ou imprimir). Editando um orçamento do Matcon o botão continua
           // "Salvar orçamento" direto: ali o carrinho já é o orçamento.
           const acaoDoOrcamento = quoteSaveMode ? (onSaveQuote || null) : (showOrcamento && onGenerateQuote ? onGenerateQuote : null);
-          const quoteBtn = condicional ? null : pedido && !(quoteSaveMode && editingQuote) ? (
+          const quoteBtn = condicional ? null : menuNoRodape && !(quoteSaveMode && editingQuote) ? (
             <GuardarMenu
-              onPedido={pedido.onNovoPedido}
+              onPedido={pedido ? pedido.onNovoPedido : null}
+              onCondicional={condicionalMenu ? condicionalMenu.onAbrir : null}
               onOrcamento={acaoDoOrcamento}
               disabled={items.length === 0 || !!isProcessing}
               busy={quoteSaveMode && !!savingQuote}

@@ -11,6 +11,7 @@ import { useSalvarPdvSettings } from "@/hooks/useSalvarPdvSettings";
 import { lerVendaSemEstoque } from "@/utils/vendaSemEstoque";
 import { lerComandaEnabled } from "@/utils/comanda";
 import { lerFreteEnabled } from "@/utils/frete";
+import { CondicionalNasPoliticas } from "@/components/screens/configuracoes/CondicionalNasPoliticas";
 import { lerValeTrocaLigado, lerPrazoDoValeEmDias, TEXTO_DO_VALE_TROCA } from "@/utils/valeTroca";
 import { ValeTrocaPrazoCampo } from "@/components/screens/configuracoes/ValeTrocaPrazoCampo";
 import { ImpressaoNesteAparelho } from "@/components/screens/configuracoes/ImpressaoNesteAparelho";
@@ -325,6 +326,9 @@ export function PdvSettingsCard() {
           disabled={saving}
         />
       </View>
+
+      {/* 29/11/2026: Venda condicional (só com a trava liberada e o módulo; ver CondicionalNasPoliticas) */}
+      <CondicionalNasPoliticas display={display} saving={saving} salvar={salvar} />
 
       <View style={s.divider} />
 

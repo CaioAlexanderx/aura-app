@@ -60,6 +60,8 @@ type Props = {
   /** Código que não está no catálogo carregado: pergunta ao servidor (pdv/scan, o do Caixa). */
   acharNoServidor?: (codigo: string) => Promise<{ produto: ProdutoDaBusca; variantId: string | null } | null>;
   pecas: PecaDaCondicional[];
+  /** Peça que veio do Caixa e não pode sair em condicional: chave da peça -> a frase do aviso na linha (Continuar fica desligado). */
+  bloqueios?: Record<string, string>;
   onAdicionar: (p: PecaDaCondicional) => void;
   onTirar: (chave: string) => void;
   /** A loja vende sem estoque: a peça sem unidade livre entra com aviso. */
@@ -76,7 +78,7 @@ const novaChave = () => `peca-${Date.now().toString(36)}-${++contador}`;
 type Aberto = { produto: ProdutoDaBusca; variantes: VarianteDaBusca[] | null; cor: string | null; varianteId: string | null };
 
 export function PassoPecas({
-  produtos, carregando, variantesDe, acharNoServidor, pecas, onAdicionar, onTirar, vendeSemEstoque, faltas, onVerCondicional,
+  produtos, carregando, variantesDe, acharNoServidor, pecas, bloqueios, onAdicionar, onTirar, vendeSemEstoque, faltas, onVerCondicional,
 }: Props) {
   const [busca, setBusca] = useState("");
   const [aberto, setAberto] = useState<Aberto | null>(null);
@@ -315,8 +317,9 @@ export function PassoPecas({
           <Text style={[e.qst, { marginTop: 14 }]}>{T.oQueElaVaiLevar}</Text>
           {pecas.map((p) => {
             const f = faltaDa(p);
+            const bloqueio = bloqueios ? bloqueios[p.chave] : undefined;
             return (
-              <View key={p.chave} style={[s.pz, ((p.semLivre && vendeSemEstoque) || !!f) && s.pzAmbar]} testID={"nova-peca-" + p.chave}>
+              <View key={p.chave} style={[s.pz, ((p.semLivre && vendeSemEstoque) || !!f || !!bloqueio) && s.pzAmbar]} testID={"nova-peca-" + p.chave}>
                 <View style={s.pzTopo}>
                   <View style={[s.thumb, { backgroundColor: accentForProduct(p.productId) }]}><Text style={s.thumbTxt}>{productLetter(p.nome)}</Text></View>
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -332,6 +335,12 @@ export function PassoPecas({
                     <Icon name="trash" size={15} color={Colors.ink3} />
                   </Pressable>
                 </View>
+                {!!bloqueio && (
+                  <View style={s.pzAviso} testID={"nova-peca-bloqueio-" + p.chave} accessibilityRole="alert">
+                    <Icon name="alert" size={13} color={CC.warnInk} />
+                    <Text style={s.pzAvisoTxt}>{bloqueio + ". Tire a peça para continuar."}</Text>
+                  </View>
+                )}
                 {p.semLivre && !f && vendeSemEstoque && (
                   <View style={s.pzAviso} testID={"nova-peca-aviso-" + p.chave} accessibilityRole="alert">
                     <Icon name="alert" size={13} color={CC.warnInk} />

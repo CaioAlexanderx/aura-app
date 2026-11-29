@@ -73,6 +73,8 @@ import { WarrantyBox } from "@/components/screens/pdv/WarrantyBox";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { CaixaButton } from "@/components/screens/pdv/CaixaButton";
 import { PdvModals } from "@/components/screens/pdv/PdvModals";
+import { NovaCondicionalModal } from "@/components/screens/vendas/condicionais/nova/NovaCondicionalModal";
+import { CondicionalGuardadaAviso } from "@/components/screens/pdv/CondicionalGuardadaAviso";
 import { IndicadoPorChip, IndicadoPorPontos } from "@/components/matcon/IndicadoPorChip";
 
 import { usePdvState } from "@/hooks/usePdvState";
@@ -453,6 +455,18 @@ function CaixaScreenInner() {
       onNaoVenderReservado={st.naoVenderReservado}
       onVenderReservado={st.venderReservado}
     />
+    {/* 29/11/2026 — Opções › Condicional: a "Nova condicional" com a cliente e as peças do carrinho. */}
+    {!!st.condicionalDoCaixa?.ativo && st.condicionalDoCaixa.visible && (
+      <NovaCondicionalModal
+        visible
+        onClose={st.condicionalDoCaixa.onClose}
+        onCriada={st.condicionalDoCaixa.onCriada}
+        doCaixa={st.condicionalDoCaixa.doCaixa}
+      />
+    )}
+    {!!st.condicionalDoCaixa?.guardada && (
+      <CondicionalGuardadaAviso guardada={st.condicionalDoCaixa.guardada} onFechar={st.condicionalDoCaixa.fecharAviso} />
+    )}
     </>
   );
 

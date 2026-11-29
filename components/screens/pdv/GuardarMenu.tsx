@@ -1,16 +1,23 @@
 // ============================================================
-// AURA. — Caixa · botão "Guardar" com o menu Pedido / Orçamento (A1, p-63a)
+// AURA. — Caixa · botão "Guardar" (Pedido / Orçamento) e, com a Condicional,
+// "Opções" (Orçamento / Condicional / Pedido). A1, p-63a; 29/11/2026
 //
 // Mockup "Pedido separado de venda", parte 1 (aprovado pelo Caio em 17/11).
-// O botão do meio do rodapé do carrinho deixa de ser "Orçamento" e vira
-// "Guardar". Tocar abre o menu "Guardar esta venda como":
-//   • Pedido: as peças ficam reservadas para a cliente (abre o Novo pedido);
+// O botão do meio do rodapé do carrinho deixa de ser "Orçamento" e vira um
+// menu. Hoje (Pedido ligado, equipe Aura) é "Guardar", com Pedido e Orçamento.
+//
+// 29/11/2026 (pedido do Caio; item 18 da Nina): com o interruptor "Venda
+// condicional" da loja ligado (e a trava e o módulo), o "Orçamento" do rodapé
+// vira "Opções" (no menu e para leitores de tela, "Opções de venda"), com:
 //   • Orçamento: faz exatamente o que o botão "Orçamento" fazia (imprime; na
 //     loja com Matcon, salva na esteira). Quem decide é o CartPanel, que
-//     passa o mesmo onGenerateQuote/onSaveQuote de antes.
+//     passa o mesmo onGenerateQuote/onSaveQuote de antes. Sempre;
+//   • Condicional: a "Nova condicional" com a cliente e as peças do carrinho;
+//   • Pedido: só com o Pedido ligado (utils/pedido.ts).
+// Com o interruptor DESLIGADO o rodapé fica exatamente como está hoje, sem
+// renomear nada ("Limpar · Orçamento · Finalizar venda").
 //
-// Só existe com o Pedido ligado (utils/pedido.ts). Sem ele o CartPanel nem
-// importa este botão para a tela: o rodapé é o de sempre.
+// Teclado (web): o botão abre o menu, as setas andam, Enter escolhe, Esc fecha.
 //
 // Onde o menu abre:
 //   • web largo: cartão logo acima do botão, por WebPortal (o z-index do
@@ -30,6 +37,8 @@ import { WebPortal } from "@/components/WebPortal";
 export const TEXTOS_DO_GUARDAR = {
   botao: "Guardar",
   titulo: "Guardar esta venda como",
+  condicional: "Condicional",
+  condicionalSub: "A cliente leva para experimentar e decide depois. Nada é cobrado agora.",
   pedido: "Pedido",
   pedidoSub: "As peças ficam reservadas para a cliente. Dá para receber um sinal agora.",
   orcamento: "Orçamento",
@@ -42,7 +51,10 @@ type Props = {
   disabled?: boolean;
   /** Salvando o orçamento do Matcon: spinner no botão, como antes. */
   busy?: boolean;
-  onPedido: () => void;
+  /** null = a loja não tem o Pedido (o item some). */
+  onPedido: (() => void) | null;
+  /** null = a loja não tem a Condicional no Caixa (o item some). */
+  onCondicional?: (() => void) | null;
   /** null = a loja não tem Orçamento neste carrinho (o item some). */
   onOrcamento: (() => void) | null;
   /** Estilo do botão do meio do rodapé (o mesmo do "Orçamento"). */
@@ -50,17 +62,58 @@ type Props = {
   textStyle?: any;
 };
 
+/** Com a Condicional no menu (interruptor da loja ligado), o botão vira "Opções" (29/11/2026, item 18 da Nina). */
+export const TEXTOS_DAS_OPCOES = {
+  botao: "Opções",
+  titulo: "Opções de venda",
+} as const;
+
 const LARGURA_MENU = 352;
 
-export function GuardarMenu({ disabled, busy, onPedido, onOrcamento, style, textStyle }: Props) {
+/**
+ * Janela em que um Enter logo depois de teclas de texto é do leitor de código de
+ * barras (o bipe termina em Enter), não de quem escolhe no menu.
+ */
+export const JANELA_DO_LEITOR_MS = 150;
+
+/**
+ * O Enter escolhe a opção do menu só quando o foco está DENTRO do menu e o Enter
+ * não veio colado em teclas de texto (bipe do leitor). Senão o bipe com o menu aberto
+ * escolheria Orçamento, Condicional ou Pedido sem ninguém querer.
+ */
+export function enterEscolhe(focoNoMenu: boolean, msDesdeTeclaDeTexto: number): boolean {
+  return focoNoMenu && msDesdeTeclaDeTexto > JANELA_DO_LEITOR_MS;
+}
+
+export function GuardarMenu({ disabled, busy, onPedido, onCondicional, onOrcamento, style, textStyle }: Props) {
   const [aberto, setAberto] = useState(false);
+  // Item com o foco do teclado (setas); -1 = nenhum ainda.
+  const [foco, setFoco] = useState(0);
   const [ancora, setAncora] = useState<{ left: number; bottom: number; width: number } | null>(null);
   const botaoRef = useRef<any>(null);
+  const menuRef = useRef<any>(null);
+  const ultimaTeclaDeTexto = useRef(0);
   const { width: larguraTela, height: alturaTela } = useWindowDimensions();
   const folha = Platform.OS !== "web" || larguraTela < 640;
 
+  // Com a Condicional no menu: "Opções", na ordem Orçamento, Condicional, Pedido. Sem ela, o menu de
+  // sempre ("Guardar": Pedido e Orçamento), com o texto e a ordem de antes.
+  const comOpcoes = !!onCondicional;
+  const rotuloDoBotao = comOpcoes ? TEXTOS_DAS_OPCOES.botao : TEXTOS_DO_GUARDAR.botao;
+  const tituloDoMenu = comOpcoes ? TEXTOS_DAS_OPCOES.titulo : TEXTOS_DO_GUARDAR.titulo;
+  const itens: Array<{ key: string; acao: () => void }> = [];
+  if (comOpcoes) {
+    if (onOrcamento) itens.push({ key: "orcamento", acao: onOrcamento });
+    if (onCondicional) itens.push({ key: "condicional", acao: onCondicional });
+    if (onPedido) itens.push({ key: "pedido", acao: onPedido });
+  } else {
+    if (onPedido) itens.push({ key: "pedido", acao: onPedido });
+    if (onOrcamento) itens.push({ key: "orcamento", acao: onOrcamento });
+  }
+
   function abrir() {
     if (disabled || busy) return;
+    setFoco(0);
     if (!folha) {
       const r = botaoRef.current?.getBoundingClientRect?.();
       if (r) {
@@ -73,50 +126,80 @@ export function GuardarMenu({ disabled, busy, onPedido, onOrcamento, style, text
   function fechar() { setAberto(false); }
   function escolher(acao: () => void) { setAberto(false); acao(); }
 
+  // O listener lê o estado de agora sem se reinscrever a cada seta.
+  const itensRef = useRef(itens);
+  itensRef.current = itens;
+  const focoRef = useRef(foco);
+  focoRef.current = foco;
+
   useEffect(() => {
     if (!aberto || Platform.OS !== "web" || typeof window === "undefined") return;
     function aoTecla(e: KeyboardEvent) {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      setAberto(false);
+      // Tecla de texto (dígito do leitor, letra): marca a hora, para o Enter do bipe não escolher nada.
+      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) ultimaTeclaDeTexto.current = Date.now();
+      if (e.key === "Escape") { e.preventDefault(); setAberto(false); return; }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setFoco((f) => {
+          const n = itensRef.current.length;
+          if (!n) return 0;
+          return e.key === "ArrowDown" ? (f + 1) % n : (f - 1 + n) % n;
+        });
+        return;
+      }
+      if (e.key === "Enter") {
+        const el = menuRef.current;
+        const ativo = typeof document !== "undefined" ? document.activeElement : null;
+        const focoNoMenu = !!el && typeof el.contains === "function" && !!ativo && el.contains(ativo);
+        if (!enterEscolhe(focoNoMenu, Date.now() - ultimaTeclaDeTexto.current)) return;
+        const it = itensRef.current[focoRef.current];
+        if (!it) return;
+        e.preventDefault();
+        setAberto(false);
+        it.acao();
+      }
     }
     window.addEventListener("keydown", aoTecla);
-    return () => window.removeEventListener("keydown", aoTecla);
+    // O foco vai para dentro do menu ao abrir: é daí que o Enter escolhe.
+    const t = setTimeout(() => { try { menuRef.current?.focus?.(); } catch { /* sem foco */ } }, 0);
+    return () => { clearTimeout(t); window.removeEventListener("keydown", aoTecla); };
   }, [aberto]);
 
+  const DADOS: Record<string, { icone: string; corIco?: string; nome: string; sub: string; testID: string }> = {
+    orcamento: { icone: "file_text", nome: TEXTOS_DO_GUARDAR.orcamento, sub: TEXTOS_DO_GUARDAR.orcamentoSub, testID: "guardar-opcao-orcamento" },
+    condicional: { icone: "hanger", corIco: "#67e8f9", nome: TEXTOS_DO_GUARDAR.condicional, sub: TEXTOS_DO_GUARDAR.condicionalSub, testID: "guardar-opcao-condicional" },
+    pedido: { icone: "bag", nome: TEXTOS_DO_GUARDAR.pedido, sub: TEXTOS_DO_GUARDAR.pedidoSub, testID: "guardar-opcao-pedido" },
+  };
+
   const opcoes = (
-    <View accessibilityRole={"menu" as any} accessibilityLabel={TEXTOS_DO_GUARDAR.titulo}>
-      <Text style={s.titulo}>{TEXTOS_DO_GUARDAR.titulo}</Text>
-      <Pressable
-        testID="guardar-opcao-pedido"
-        accessibilityRole={"menuitem" as any}
-        onPress={() => escolher(onPedido)}
-        style={({ pressed }: any) => [s.opcao, pressed && s.opcaoFoco]}
-      >
-        <View style={s.opcaoIco}><Icon name="bag" size={18} color={Colors.violet3} /></View>
-        <View style={s.opcaoTxt}>
-          <Text style={s.opcaoNome}>{TEXTOS_DO_GUARDAR.pedido}</Text>
-          <Text style={s.opcaoSub}>{TEXTOS_DO_GUARDAR.pedidoSub}</Text>
-        </View>
-      </Pressable>
-      {onOrcamento && (
-        <Pressable
-          testID="guardar-opcao-orcamento"
-          accessibilityRole={"menuitem" as any}
-          onPress={() => escolher(onOrcamento)}
-          style={({ pressed }: any) => [s.opcao, s.opcaoSep, pressed && s.opcaoFoco]}
-        >
-          <View style={s.opcaoIco}><Icon name="file_text" size={18} color={Colors.violet3} /></View>
-          <View style={s.opcaoTxt}>
-            <Text style={s.opcaoNome}>{TEXTOS_DO_GUARDAR.orcamento}</Text>
-            <Text style={s.opcaoSub}>{TEXTOS_DO_GUARDAR.orcamentoSub}</Text>
-          </View>
-        </Pressable>
-      )}
+    <View ref={menuRef} accessibilityRole={"menu" as any} accessibilityLabel={tituloDoMenu} {...({ tabIndex: -1 } as any)}>
+      <Text style={s.titulo}>{tituloDoMenu}</Text>
+      {itens.map((it, i) => {
+        const d = DADOS[it.key];
+        const focado = i === foco;
+        return (
+          <Pressable
+            key={it.key}
+            testID={d.testID}
+            accessibilityRole={"menuitem" as any}
+            onPress={() => escolher(it.acao)}
+            onHoverIn={() => setFoco(i)}
+            style={({ pressed }: any) => [s.opcao, i > 0 && s.opcaoSep, (pressed || focado) && s.opcaoFoco]}
+          >
+            <View style={[s.opcaoIco, it.key === "condicional" && s.opcaoIcoCond]}>
+              <Icon name={d.icone} size={18} color={d.corIco || Colors.violet3} />
+            </View>
+            <View style={s.opcaoTxt}>
+              <Text style={s.opcaoNome}>{d.nome}</Text>
+              <Text style={s.opcaoSub}>{d.sub}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 
-  const dialogo = { role: "dialog", "aria-modal": true, "aria-label": TEXTOS_DO_GUARDAR.titulo } as any;
+  const dialogo = { role: "dialog", "aria-modal": true, "aria-label": tituloDoMenu } as any;
 
   const menuFolha = (
     <View style={s.fundo} testID="guardar-menu">
@@ -151,6 +234,7 @@ export function GuardarMenu({ disabled, busy, onPedido, onOrcamento, style, text
         onPress={abrir}
         disabled={!!disabled || !!busy}
         accessibilityRole="button"
+        accessibilityLabel={comOpcoes ? tituloDoMenu : undefined}
         accessibilityState={{ expanded: aberto, disabled: !!disabled }}
         aria-expanded={aberto}
         aria-haspopup="menu"
@@ -161,7 +245,7 @@ export function GuardarMenu({ disabled, busy, onPedido, onOrcamento, style, text
         ) : (
           <>
             <Icon name="bag" size={15} color={Colors.violet3} />
-            <Text style={textStyle} numberOfLines={1}>{TEXTOS_DO_GUARDAR.botao}</Text>
+            <Text style={textStyle} numberOfLines={1}>{rotuloDoBotao}</Text>
             <Icon name={aberto ? "chevron_down" : "chevron_up"} size={13} color={Colors.violet3} />
           </>
         )}
@@ -196,6 +280,7 @@ const s = StyleSheet.create({
   opcaoSep: { borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   opcaoFoco: { backgroundColor: "rgba(124,58,237,0.16)" },
   opcaoIco: { width: 36, height: 36, borderRadius: 10, backgroundColor: "rgba(124,58,237,0.16)", alignItems: "center", justifyContent: "center" },
+  opcaoIcoCond: { backgroundColor: "rgba(14,116,144,0.25)" },
   opcaoTxt: { flex: 1, minWidth: 0 },
   opcaoNome: { fontSize: 14, fontWeight: "700", color: Colors.ink },
   opcaoSub: { fontSize: 12, color: Colors.ink2, lineHeight: 17, marginTop: 2 },

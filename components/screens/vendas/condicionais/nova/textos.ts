@@ -74,6 +74,11 @@ export const TEXTOS_DA_NOVA = {
   sobEncomenda: "Feita sob encomenda: não sai em condicional",
   // Loja que controla estoque: peça sem unidade livre é barrada no passo 2 (QA rodada 2, item 14).
   semLivreBarrada: "Sem unidade livre: não sai em condicional",
+  // Vindo do Caixa (Opções › Condicional).
+  veioDoCaixa: "Veio do Caixa:",
+  veioDoCaixaMudar: "Para mudar, use \"Voltar\".",
+  // Linhas por peso/medida ou avulsas não entram na condicional e seguem no carrinho.
+  veioDoCaixaFora: (n: number) => n === 1 ? "1 item vendido por peso ou avulso não entra e fica no carrinho." : `${n} itens vendidos por peso ou avulsos não entram e ficam no carrinho.`,
   // X da Nova com cliente ou peça já escolhidas (QA rodada 2).
   descartarTitulo: "Descartar esta condicional?",
   descartarTexto: "A cliente e as peças que você escolheu vão ser perdidas. Nada foi guardado nem cobrado.",
@@ -100,7 +105,7 @@ export const TEXTOS_DA_NOVA = {
   // 409 COND_SEM_SALDO: a condicional que segura a peça.
   faltaTitulo: (nome: string) => `${nome} não tem unidade livre.`,
   faltaComCondicional: (num: string, cliente: string) =>
-    ` A única do estoque consta com a ${cliente} (${num}). Se a peça está na sua mão, a ${cliente} já devolveu: registre a devolução dela primeiro.`,
+    ` A única do estoque consta com ${cliente} (${num}). Se a peça está na sua mão, ${cliente} já devolveu: registre a devolução dela primeiro.`,
   faltaSemCondicional: " Não há unidade livre no estoque.",
 
   // Passo 3 · Prazo e conferência (C7)
@@ -131,7 +136,8 @@ export const TEXTOS_DA_NOVA = {
   // Pronto (C7)
   guardadaTitulo: (numero: string) => `Condicional ${numero} guardada`,
   guardadaTexto: (n: number) => (n === 1 ? "A peça está" : `As ${n} peças estão`),
-  comAte: " com a ",
+  // Sem artigo antes do nome da cliente (decisão da Nina, 29/11): "estão com Marina até ter., 01/12".
+  comAte: " com ",
   ate2: " até ",
   nadaCobradoLonga: ". Nada foi cobrado: elas continuam no estoque, marcadas como \"com cliente\".",
   nadaCobradoLongaUma: ". Nada foi cobrado: ela continua no estoque, marcada como \"com cliente\".",

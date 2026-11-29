@@ -366,8 +366,8 @@ export function textoDoLembrete(c: LinhaDaCondicional): string {
   return oi + quem + "\n" + linha2 + "\n\nConsegue passar na loja ou me contar com quais vai ficar? Obrigada!";
 }
 
-/** "Lembrar a Bianca" (título da janela). */
+/** "Lembrar Bianca" (título da janela; sem artigo antes do nome, decisão da Nina, 29/11). */
 export function tituloDoLembrete(nome: string | null | undefined): string {
   const pn = primeiroNome(nome);
-  return pn ? "Lembrar a " + pn : T.lembrar;
+  return pn ? "Lembrar " + pn : T.lembrar;
 }

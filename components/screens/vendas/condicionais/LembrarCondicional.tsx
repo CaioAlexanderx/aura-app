@@ -1,5 +1,5 @@
 // ============================================================
-// AURA. — "Lembrar a Bianca": prévia do lembrete (C5, 26/11/2026)
+// AURA. — "Lembrar Bianca": prévia do lembrete (C5, 26/11/2026)
 //
 // Mockup aprovado em 25/11 (tela 1, estado "Lembrete pelo WhatsApp"): a
 // janela mostra para quem vai e o texto pronto; "Abrir o WhatsApp" abre o

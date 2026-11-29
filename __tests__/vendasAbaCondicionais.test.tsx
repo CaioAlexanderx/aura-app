@@ -31,7 +31,10 @@ jest.mock("@/utils/pedidoLiberado", () => {
   const real = jest.requireActual("@/utils/pedidoLiberado");
   return { ...real, pedidoLiberado: (user: any) => real.pedidoLiberado(user, mockPedidoLiberado) };
 });
-jest.mock("@/services/api", () => ({ request: (...a: any[]) => mockRequest(...a) }));
+jest.mock("@/services/api", () => ({
+  request: (...a: any[]) => mockRequest(...a),
+  pdvSettingsApi: { get: (id: string) => mockRequest("/companies/" + id + "/pdv-settings") },
+}));
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 jest.mock("@/components/WebPortal", () => ({ WebPortal: ({ active, children }: any) => (active ? children : null) }));
 jest.mock("@/components/Toast", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
@@ -74,8 +77,8 @@ async function montar() {
   await act(async () => {
     tree = renderer.create(<QueryClientProvider client={qc}><VendasScreen /></QueryClientProvider>);
   });
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  // Mais uma rodada: a aba espera também o pdv-settings (interruptor da loja) antes de aparecer.
+  for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   return tree;
 }
 
@@ -96,6 +99,8 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockRequest.mockImplementation((path: string) => {
     if (path === "/auth/my-permissions") return Promise.resolve({ is_owner: true });
+    // 29/11/2026: o interruptor "Venda condicional" da loja (Políticas do Caixa) está ligado por padrão nestes testes.
+    if (path.indexOf("/pdv-settings") >= 0) return Promise.resolve({ settings: { condicional_enabled: true } });
     return Promise.resolve({ orders: [], kpis: { abertos: 0 }, counts: {}, pagination: {} });
   });
 });
@@ -146,6 +151,28 @@ describe("Vendas › aba Condicionais", () => {
     });
     const tree = await montar();
     expect(chaves(tree)).toEqual(["vendas", "ranking", "fechamentos"]);
+  });
+
+  it("5b. interruptor da loja desligado e nenhuma condicional aberta: a aba some", async () => {
+    mockCondicionalLiberada = true;
+    mockRequest.mockImplementation((path: string) => {
+      if (path === "/auth/my-permissions") return Promise.resolve({ is_owner: true });
+      if (path.indexOf("/pdv-settings") >= 0) return Promise.resolve({ settings: { condicional_enabled: false } });
+      return Promise.resolve({ condicionais: [], counts: { em_aberto: 0, todas: 0 }, pagination: {} });
+    });
+    const tree = await montar();
+    expect(chaves(tree)).toEqual(["vendas", "ranking", "fechamentos"]);
+  });
+
+  it("5c. interruptor desligado, mas ainda há condicional em aberto: a aba fica (nada sem saída)", async () => {
+    mockCondicionalLiberada = true;
+    mockRequest.mockImplementation((path: string) => {
+      if (path === "/auth/my-permissions") return Promise.resolve({ is_owner: true });
+      if (path.indexOf("/pdv-settings") >= 0) return Promise.resolve({ settings: { condicional_enabled: false } });
+      return Promise.resolve({ condicionais: [], counts: { em_aberto: 2, todas: 2 }, pagination: {} });
+    });
+    const tree = await montar();
+    expect(chaves(tree)).toEqual(["vendas", "condicionais", "ranking", "fechamentos"]);
   });
 
   it("5. trava ligada e módulo no plano: Condicionais é a segunda, com quebra no celular", async () => {
