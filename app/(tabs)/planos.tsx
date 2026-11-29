@@ -278,6 +278,15 @@ export default function PlanosScreen() {
         <View style={s.statusBanner}><Text style={s.statusText}>Plano {billingStatus.plan} - {billingStatus.billing_status === "active" ? "Ativo" : billingStatus.billing_status}</Text></View>
       )}
 
+      {/* E3: Pix gerado ou cartao em analise: o plano so muda quando o pagamento for confirmado. */}
+      {billingStatus?.pending_change && (
+        <View style={s.statusBanner} testID="planos-troca-pendente">
+          <Text style={s.statusText}>
+            A troca para o plano {billingStatus.pending_change.plan} espera o pagamento. Seu plano atual segue valendo até a confirmação.
+          </Text>
+        </View>
+      )}
+
       {/* 11/09/2026: desconto de varios meses em andamento — trocar de plano o encerra (o checkout avisa de novo). */}
       {billingStatus?.discount && (
         <View style={s.statusBanner}>
