@@ -36,9 +36,19 @@ jest.mock("@/services/waApi", () => {
   };
 });
 
+var mockAuth: any = { company: null };
+jest.mock("@/stores/auth", () => {
+  const useAuthStore: any = (sel: any) => sel(mockAuth);
+  useAuthStore.setState = (p: any) => { mockAuth = { ...mockAuth, ...p }; };
+  return { useAuthStore };
+});
+
 import { ConexaoCard } from "@/components/whatsapp/ConexaoCard";
 import { QUADROS } from "@/components/whatsapp/waConexaoErros";
 import { fraseDoPerfil } from "@/components/whatsapp/ConexaoVidro";
+import { useAuthStore } from "@/stores/auth";
+import { emTesteWhatsapp } from "@/components/whatsapp/waFaseTeste";
+const fase = (f: string | null) => (useAuthStore as any).setState({ company: f ? { whatsapp_loja: { fase: f } } : null });
 
 const STATUS: any = {
   connected: false, phone_display: null, waba_id: null, queue: {}, schema_pending: false,
@@ -69,6 +79,7 @@ function finish() {
 const ITENS_OK = ["numero", "eventos", "perfil", "modelos"].map((item) => ({ item, estado: "ok" }));
 
 beforeEach(() => {
+  fase(null);
   larguraDaJanela(1440);
   mockConnect.mockClear(); mockFunil.mockClear(); mockLink.mockClear();
   mockProgresso = { itens: [], concluido: false, pronto: false };
@@ -150,6 +161,139 @@ describe("conexão nova", () => {
     // Nenhum código técnico na tela.
     expect(JSON.stringify(tree.toJSON())).not.toContain("meta-133005");
     tree.unmount();
+  });
+
+  it("Começar: avisa que o número precisa estar no WhatsApp Business e abre os três passos", async () => {
+    const tree = await montar();
+    const txt0 = JSON.stringify(tree.toJSON());
+    expect(txt0).toContain("Ele precisa estar no app WhatsApp Business (o do ícone com um B).");
+    expect(txt0).toContain("trazendo as conversas.");
+    expect(tem(tree, "wa-conexao-business-passos")).toBe(false);
+    const link = tree.root.findAllByProps({ testID: "wa-conexao-business-link" }).find((n: any) => n.props.accessibilityRole);
+    expect(link.props.accessibilityRole).toBe("button");
+    expect(JSON.stringify(link.props.style)).toContain('"minHeight":44');
+    await toca(tree, "wa-conexao-business-link");
+    expect(tem(tree, "wa-conexao-business-passos")).toBe(true);
+    const txt = JSON.stringify(tree.toJSON());
+    expect(txt).toContain("Instale o WhatsApp Business no celular da loja.");
+    expect(txt).toContain("Abra e confirme o número da loja. Ele oferece trazer as conversas do WhatsApp comum: aceite.");
+    expect(txt).toContain("Volte aqui e toque em Ligar o WhatsApp.");
+    // O botão da tela tem mesmo o nome citado no passo 3.
+    expect(txt).toContain("Ligar o WhatsApp");
+    await toca(tree, "wa-conexao-business-link");
+    expect(tem(tree, "wa-conexao-business-passos")).toBe(false);
+    tree.unmount();
+  });
+
+  it("Começar com número novo não fala do WhatsApp Business", async () => {
+    const tree = await montar();
+    await toca(tree, "wa-varejo-modo-padrao");
+    expect(tem(tree, "wa-conexao-business")).toBe(false);
+    tree.unmount();
+  });
+
+  it("número no WhatsApp comum (código da Meta no cancelamento): quadro com os três passos e 'Ou usar um número novo'", async () => {
+    const tree = await montar();
+    await toca(tree, "wa-varejo-conectar");
+    window.dispatchEvent(new MessageEvent("message", {
+      data: JSON.stringify({ type: "WA_EMBEDDED_SIGNUP", event: "CANCEL", data: { current_step: "PHONE_NUMBER_SETUP", error_id: 3441069 } }),
+      origin: "https://www.facebook.com",
+    }));
+    await act(async () => { login!.cb({ authResponse: null }); });
+    await flush();
+    expect(tem(tree, "wa-conexao-erro-numero_whatsapp_comum")).toBe(true);
+    const txt = JSON.stringify(tree.toJSON());
+    expect(txt).toContain("Esse número está no WhatsApp comum");
+    expect(txt).toContain("Para ligar na Aura, ele precisa estar no WhatsApp Business. As conversas vêm junto.");
+    expect(tem(tree, "wa-conexao-erro-passos")).toBe(true);
+    expect(txt).toContain("Instale o WhatsApp Business no celular da loja.");
+    expect(txt).toContain("Tentar de novo");
+    expect(tem(tree, "wa-conexao-erro-chamar")).toBe(true);
+    expect(tem(tree, "wa-conexao-erro-numero-novo")).toBe(true);
+    expect(mockFunil).toHaveBeenCalledWith("loja-1", "erro", "numero_whatsapp_comum");
+    // Sem código técnico na tela.
+    expect(txt).not.toContain("3441069");
+    // "Ou usar um número novo" troca de modo e volta ao Começar.
+    await toca(tree, "wa-conexao-erro-numero-novo");
+    expect(tem(tree, "wa-varejo-conexao-disponivel")).toBe(true);
+    expect(tem(tree, "wa-varejo-modo-coexistence")).toBe(true);
+    tree.unmount();
+  });
+
+  it("causa do servidor ou código no erro também vira o quadro do WhatsApp comum; outras causas não mostram os passos", async () => {
+    mockConnect.mockImplementationOnce(() => Promise.reject(Object.assign(new Error("x"), { data: { codigo: "meta-3441069" } })));
+    const tree = await montar();
+    await toca(tree, "wa-varejo-conectar");
+    await act(async () => { finish(); });
+    await act(async () => { login!.cb({ authResponse: { code: "c" } }); });
+    await flush();
+    expect(tem(tree, "wa-conexao-erro-numero_whatsapp_comum")).toBe(true);
+    tree.unmount();
+
+    const t2 = await montar();
+    await toca(t2, "wa-varejo-conectar");
+    await act(async () => { login!.cb({ authResponse: null }); });
+    await flush();
+    expect(tem(t2, "wa-conexao-erro-passos")).toBe(false);
+    expect(tem(t2, "wa-conexao-erro-numero-novo")).toBe(false);
+    t2.unmount();
+  });
+
+  it("número ainda não elegível (3441077): título, texto, sem os três passos, com Tentar de novo e Chamar a Aura", async () => {
+    const tree = await montar();
+    await toca(tree, "wa-varejo-conectar");
+    window.dispatchEvent(new MessageEvent("message", {
+      data: JSON.stringify({ type: "WA_EMBEDDED_SIGNUP", event: "CANCEL", data: { current_step: "X", error_id: 3441077 } }),
+      origin: "https://www.facebook.com",
+    }));
+    await act(async () => { login!.cb({ authResponse: null }); });
+    await flush();
+    expect(tem(tree, "wa-conexao-erro-numero_nao_elegivel")).toBe(true);
+    const txt = JSON.stringify(tree.toJSON());
+    expect(txt).toContain("Esse número ainda não pode ser ligado");
+    expect(txt).toContain("Ele precisa de um tempo de uso no WhatsApp Business. Continue usando por alguns dias e tente de novo. Enquanto isso, tudo segue normal no celular.");
+    expect(txt).toContain("Tentar de novo");
+    expect(tem(tree, "wa-conexao-erro-chamar")).toBe(true);
+    expect(tem(tree, "wa-conexao-erro-passos")).toBe(false);
+    expect(tem(tree, "wa-conexao-erro-numero-novo")).toBe(false);
+    tree.unmount();
+    expect(require("@/components/whatsapp/waConexaoErros").causaDoErroDaConexao({ data: { codigo: "meta-3441045" } })).toBe("numero_nao_elegivel");
+  });
+
+  it("no teste: 'O celular continua valendo' no lugar das mensagens automáticas e nenhum 'número novo'; fora do teste, como antes", async () => {
+    fase("teste_conexao");
+    let tree = await montar();
+    let txt = JSON.stringify(tree.toJSON());
+    expect(txt).toContain("O celular continua valendo");
+    expect(txt).toContain("Responda por aqui ou pelo celular: a conversa é uma só.");
+    expect(txt).not.toContain("Mensagens que saem sozinhas");
+    expect(tem(tree, "wa-varejo-modo-padrao")).toBe(false);
+    await toca(tree, "wa-varejo-conectar");
+    await act(async () => { login!.cb({ authResponse: null }); });
+    window.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ type: "WA_EMBEDDED_SIGNUP", event: "CANCEL", data: { error_id: 3441069 } }), origin: "https://www.facebook.com" }));
+    tree.unmount();
+    // erro do WhatsApp comum no teste: sem "Ou usar um número novo"
+    tree = await montar();
+    await toca(tree, "wa-varejo-conectar");
+    window.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ type: "WA_EMBEDDED_SIGNUP", event: "CANCEL", data: { error_id: 3441069 } }), origin: "https://www.facebook.com" }));
+    await act(async () => { login!.cb({ authResponse: null }); });
+    await flush();
+    expect(tem(tree, "wa-conexao-erro-numero_whatsapp_comum")).toBe(true);
+    expect(tem(tree, "wa-conexao-erro-numero-novo")).toBe(false);
+    tree.unmount();
+    fase("teste");
+    tree = await montar();
+    expect(JSON.stringify(tree.toJSON())).toContain("O celular continua valendo");
+    tree.unmount();
+    fase("plano");
+    tree = await montar();
+    txt = JSON.stringify(tree.toJSON());
+    expect(txt).toContain("Mensagens que saem sozinhas");
+    expect(txt).not.toContain("O celular continua valendo");
+    expect(tem(tree, "wa-varejo-modo-padrao")).toBe(true);
+    tree.unmount();
+    fase(null);
+    expect(emTesteWhatsapp(null)).toBe(false);
   });
 
   it("celular: 'Ligue pelo computador' e o link por e-mail", async () => {

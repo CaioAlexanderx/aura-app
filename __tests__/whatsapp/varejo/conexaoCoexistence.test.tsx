@@ -14,6 +14,7 @@ import React from "react";
 import renderer, { act } from "react-test-renderer";
 
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
+jest.mock("@/stores/auth", () => ({ useAuthStore: (sel: any) => sel({ company: null }) }));
 
 var mockConnect = jest.fn(() => Promise.resolve({ connected: true, subscribed: true, registered: true, warnings: [] as string[] }));
 var mockDisconnect = jest.fn(() => Promise.resolve());
