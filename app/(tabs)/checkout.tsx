@@ -489,13 +489,21 @@ export default function CheckoutScreen() {
     if (typeof atuais === "number") setAcessosEscolhidos(atuais);
   }
 
+  // Plano e ciclo que a loja tinha antes de gerar a troca (o status fresco vence o do /auth/me).
+  function planoECicloDeAntes() {
+    return {
+      plano: String(billingStatusData?.plan || (company as any)?.plan || "essencial"),
+      ciclo: String(billingStatusData?.billing_cycle || cycleFromCompany(company) || "monthly"),
+    };
+  }
+
   async function handlePixSubscribe() {
     if (!company?.id || blockedByTaxId) return;
     setLoading(true);
     try {
       var res = await billingApi.subscribe(company.id, selectedPlan, "PIX", isAnnual ? "annual" : "monthly", { endDate: annualEndDate, totalCycles: isAnnual ? 12 : undefined, accessCode: couponApplied?.code, cpfCnpj: taxIdValid ? taxIdDigits : undefined, extraSeats: extraSeatsParaEnviar });
       var avisoDosAcessos = marcaAcessosPendentes(res);
-      trocaRef.current = lerTrocaPendente(res);
+      trocaRef.current = lerTrocaPendente(res, planoECicloDeAntes());
       // Cupom de dias gratis no Pix: nao ha o que pagar hoje, entao nao vem QR.
       if (couponApplied?.trial_days) {
         setSuccessMessage(res.message || null);
@@ -553,7 +561,7 @@ export default function CheckoutScreen() {
 
       var comAviso = marcaAcessosPendentes(subRes);
       // E3: cartão em análise não ativa nada ainda: espera o pagamento.
-      var emAnalise = lerTrocaPendente(subRes);
+      var emAnalise = lerTrocaPendente(subRes, planoECicloDeAntes());
       if (emAnalise) {
         trocaRef.current = emAnalise;
         setAguardandoCartao(true);

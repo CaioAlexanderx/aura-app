@@ -14,8 +14,12 @@
 export type TrocaPendente = {
   /** plano que o Pix/cartão vai ativar */
   plano: string;
+  /** ciclo (monthly/annual) da troca; null = não informado */
+  ciclo: string | null;
   /** cobrança da pendência (o Pix, ou a avulsa do cartão); null = não informada */
   paymentId: string | null;
+  /** plano e ciclo que a loja tinha ao gerar a troca (para saber se "igual" prova alguma coisa) */
+  antes: { plano: string; ciclo: string | null } | null;
 };
 
 export type PendingChange = {
@@ -28,13 +32,15 @@ export type PendingChange = {
 };
 
 /** O que o /subscribe devolveu: há troca pendente? (backend anterior: null) */
-export function lerTrocaPendente(res: unknown): TrocaPendente | null {
+export function lerTrocaPendente(res: unknown, antes?: { plano?: string | null; ciclo?: string | null } | null): TrocaPendente | null {
   const r = (res && typeof res === "object" ? res : {}) as Record<string, any>;
   const p = r.pending_change;
   if (!p || typeof p !== "object" || typeof p.plan !== "string") return null;
   return {
     plano: String(p.plan).toLowerCase(),
+    ciclo: typeof p.cycle === "string" && p.cycle ? String(p.cycle).toLowerCase() : null,
     paymentId: typeof p.payment_id === "string" && p.payment_id ? p.payment_id : null,
+    antes: antes && antes.plano ? { plano: String(antes.plano).toLowerCase(), ciclo: antes.ciclo ? String(antes.ciclo).toLowerCase() : null } : null,
   };
 }
 
@@ -48,10 +54,15 @@ const PAGOS = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
  * @param troca  a troca pendente que ESTA tela gerou (null = esperando outra
  *               coisa, ex.: mensalidade em aberto, ou backend anterior)
  * @param fatura a cobrança da pendência lida em /billing/invoices (só
- *               consultada quando a pendência sumiu); null = não achou
+ *               consultada quando a pendência sumiu); null = não achou ou a
+ *               leitura falhou
+ *
+ * Só conclui com a pendência fora do status E o plano E o ciclo da troca já
+ * gravados na loja. Se a troca é igual ao que a loja já tinha, só a cobrança
+ * paga prova. Fatura que sumiu ou /invoices com erro nunca conclui.
  */
 export function decidirPolling(
-  st: { billing_status?: string | null; plan?: string | null; pending_change?: PendingChange | null } | null | undefined,
+  st: { billing_status?: string | null; plan?: string | null; billing_cycle?: string | null; pending_change?: PendingChange | null } | null | undefined,
   troca: TrocaPendente | null,
   fatura?: { status?: string | null } | null,
 ): DecisaoDoPolling {
@@ -64,14 +75,17 @@ export function decidirPolling(
   if (pc && (!troca.paymentId || pc.payment_id === troca.paymentId)) return "esperar";
 
   // A pendência sumiu: foi paga (plano novo gravado) ou morreu (Pix vencido,
-  // substituída por outro Pix). A cobrança diz qual; sem ela, o plano.
-  if (fatura && fatura.status) {
-    if (PAGOS.indexOf(String(fatura.status).toUpperCase()) >= 0) return ativa ? "concluido" : "esperar";
-    return "encerrada";
-  }
+  // substituída por outro Pix). A cobrança diz qual.
+  const status = fatura && fatura.status ? String(fatura.status).toUpperCase() : null;
+  const paga = !!status && PAGOS.indexOf(status) >= 0;
+  if (status && !paga) return "encerrada";
+
   const plano = String(st.plan || "").toLowerCase();
-  if (plano === troca.plano) return ativa ? "concluido" : "esperar";
-  return "encerrada";
+  const ciclo = String(st.billing_cycle || "").toLowerCase();
+  const gravado = plano === troca.plano && (!troca.ciclo || ciclo === troca.ciclo);
+  const mudouAlgo = !troca.antes || troca.antes.plano !== troca.plano || (!!troca.ciclo && troca.antes.ciclo !== troca.ciclo);
+  if (gravado && ativa && (paga || mudouAlgo)) return "concluido";
+  return "esperar";
 }
 
 export const TEXTO_PIX_ENCERRADO =
