@@ -471,7 +471,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           isDemo: false,
         });
         backgroundLoadCompanies();
-        agendarNovaTentativaDoMe(); // /me sem empresa: confere de novo
+        if (r.me.company_count !== 0) agendarNovaTentativaDoMe(); // /me sem empresa: confere de novo
         return;
       }
 
@@ -491,6 +491,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     login: async (email, password) => {
+      cancelarNovaTentativaDoMe();
       _logoutInProgress = false;
       set({ isLoading: true });
       try {
@@ -537,6 +538,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     register: async (body: RegisterBody) => {
+      cancelarNovaTentativaDoMe();
       _logoutInProgress = false;
       set({ isLoading: true });
       try {
@@ -590,6 +592,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
     // billing_status). Best-effort: erro nao desloga; apenas loga e segue
     // com state atual.
     refreshMe: async (opts?: { forcar?: boolean }) => {
+      const sessaoTerminou = async () => {
+        cancelarNovaTentativaDoMe();
+        await get().logout({ manterVendaGuardada: true });
+      };
       const tk = get().token;
       if (!tk) return;
       // Acabou de voltar um /me com este token (o do hydrate, na abertura):
@@ -606,6 +612,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
           // tenta de novo, em vez de ficar com o estado velho até o próximo 401.
           if (!(err && err.status === 401)) throw err;
           const r = await renovarSemLancar();
+          // Refresh inválido: a sessão terminou de verdade (como no hydrate).
+          if (r.status === "invalid") { await sessaoTerminou(); return; }
           if (r.status !== "ok") throw err;
           tokenUsado = r.token;
           meRes = await buscarMe(r.token);
@@ -613,19 +621,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
         // A resposta é de um token que não é mais o da sessão (trocou de
         // empresa ou saiu enquanto o /me voava): é de outra empresa, descarta.
         const tokenDaSessao = get().token;
-        if (tokenDaSessao !== tk && tokenDaSessao !== tokenUsado) return;
+        if (tokenDaSessao !== tk && tokenDaSessao !== tokenUsado) {
+          agendarNovaTentativaDoMe(); // o estado ainda pode estar vazio
+          return;
+        }
         const { user, company } = meRes;
         const consolidatedFromApi = !!meRes.consolidated_view;
         const atual = get();
-        // Resposta sem usuário ou sem empresa (fora do consolidado) enquanto a
-        // tela já tem os dois: é falha transitória do servidor, não "a pessoa
-        // ficou sem empresa". Mantém o que há e confere de novo.
-        if (!user || (!consolidatedFromApi && !company && (atual.company || atual.user))) {
-          if (atual.user && (atual.company || atual.consolidatedView)) {
-            agendarNovaTentativaDoMe();
-            return;
-          }
-        }
         guardarUltimoMe(meRes);
         const companyCount = meRes.company_count || atual.companyCount || 0;
         const trialEnd = (company as any)?.trial_ends_at;
@@ -646,9 +648,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
         };
         const patch = mudancasDoMe(atual, proximo);
         if (Object.keys(patch).length > 0) set(patch);
-        if (estadoSemEmpresa(get())) agendarNovaTentativaDoMe();
+        // 200 sem empresa é a verdade (acesso revogado ou empresa desativada):
+        // limpa a tela e não fica tentando. Vazio sem essa certeza, confere de novo.
+        if (estadoSemEmpresa(get()) && meRes.company_count !== 0) agendarNovaTentativaDoMe();
         else cancelarNovaTentativaDoMe();
       } catch (err: any) {
+        // 404 do /me: o usuário não existe mais (mesmo critério do hydrate).
+        if (err && err.status === 404) { await sessaoTerminou(); return; }
         console.warn("[AUTH] refreshMe failed:", err?.message || err);
         // Erro transitório (timeout, 5xx, refresh sem rede): o que a tela tem
         // fica; se não tem nada, tenta de novo.

@@ -27,7 +27,7 @@ jest.mock("@/services/multicnpj", () => ({
   userCompaniesApi: {},
 }));
 
-import { useAuthStore, __zerarControleDoMe } from "@/stores/auth";
+import { useAuthStore, __zerarControleDoMe, ESPERAS_DO_ME_VAZIO_MS } from "@/stores/auth";
 
 const erro = (status: number) => Object.assign(new Error("x"), { status });
 const jwtDe = (id: string, t: string) => "h." + btoa(JSON.stringify({ id })) + "." + t;
@@ -118,23 +118,56 @@ test("ocioso, tela já vazia: 401 + refresh sem rede tenta de novo até voltar",
   expect(vazio(s)).toBe(false);
 });
 
-test("ocioso: refresh do token ok e /me volta sem empresa: mantém a da tela e confere de novo", async () => {
+test("200 sem empresa (acesso revogado) é a verdade: limpa a tela e não fica tentando", async () => {
   useAuthStore.setState({ token: TK_LOJA, refreshToken: "r", user: USER, company: ME_LOJA.company, isHydrated: true } as any);
-  let chamadasNovo = 0;
-  mockMe.mockImplementation((tk: string) => {
-    if (tk === TK_LOJA) return Promise.reject(erro(401));
-    chamadasNovo++;
-    return Promise.resolve(chamadasNovo === 1
-      ? { user: USER, company: null, consolidated_view: false, company_count: 0 }
-      : ME_LOJA);
-  });
-  mockRenovar.mockImplementation(async () => {
-    useAuthStore.setState({ token: TK_NOVO } as any); // o refresh grava o token novo no store
-    return { status: "ok", token: TK_NOVO };
-  });
+  mockMe.mockResolvedValue({ user: USER, company: null, consolidated_view: false, company_count: 0 });
   await useAuthStore.getState().refreshMe({ forcar: true });
-  expect(useAuthStore.getState().company).toMatchObject({ id: "c7" }); // nunca vazio
-  expect(useAuthStore.getState().user).toMatchObject({ id: "u1" });
+  expect(useAuthStore.getState().company).toBeNull();
+  await jest.advanceTimersByTimeAsync(120_000);
+  expect(mockMe).toHaveBeenCalledTimes(1);
+});
+
+test("200 com outra empresa troca a da tela", async () => {
+  useAuthStore.setState({ token: TK_LOJA, refreshToken: "r", user: USER, company: ME_LOJA.company, isHydrated: true } as any);
+  mockMe.mockResolvedValue({ ...ME_LOJA, company: { id: "c9", name: "Loja 9", plan: "negocio" } });
+  await useAuthStore.getState().refreshMe({ forcar: true });
+  expect(useAuthStore.getState().company).toMatchObject({ id: "c9" });
+});
+
+test("401 com refresh inválido desloga e não agenda retry", async () => {
+  useAuthStore.setState({ token: TK_LOJA, refreshToken: "r", user: USER, company: ME_LOJA.company, isHydrated: true } as any);
+  mockMe.mockRejectedValue(erro(401));
+  mockRenovar.mockResolvedValue({ status: "invalid" });
+  await useAuthStore.getState().refreshMe({ forcar: true });
+  expect(useAuthStore.getState().token).toBeNull();
+  await jest.advanceTimersByTimeAsync(120_000);
+  expect(mockMe).toHaveBeenCalledTimes(1);
+});
+
+test("404 do /me desloga e não agenda retry", async () => {
+  useAuthStore.setState({ token: TK_LOJA, refreshToken: "r", user: USER, company: ME_LOJA.company, isHydrated: true } as any);
+  mockMe.mockRejectedValue(erro(404));
+  await useAuthStore.getState().refreshMe({ forcar: true });
+  expect(useAuthStore.getState().token).toBeNull();
+  await jest.advanceTimersByTimeAsync(120_000);
+  expect(mockMe).toHaveBeenCalledTimes(1);
+});
+
+test("limite: no máximo 8 novas tentativas com a tela vazia", async () => {
+  useAuthStore.setState({ token: TK_LOJA, refreshToken: "r", user: null, company: null, isHydrated: true } as any);
+  mockMe.mockRejectedValue(erro(504));
+  await useAuthStore.getState().refreshMe({ forcar: true });
+  await jest.advanceTimersByTimeAsync(600_000);
+  expect(mockMe.mock.calls.length).toBe(1 + ESPERAS_DO_ME_VAZIO_MS.length);
+});
+
+test("logout cancela a nova tentativa pendente", async () => {
+  useAuthStore.setState({ token: TK_LOJA, refreshToken: "r", user: null, company: null, isHydrated: true } as any);
+  mockMe.mockRejectedValue(erro(504));
+  await useAuthStore.getState().refreshMe({ forcar: true });
+  await useAuthStore.getState().logout({ manterVendaGuardada: true });
+  await jest.advanceTimersByTimeAsync(120_000);
+  expect(mockMe).toHaveBeenCalledTimes(1);
 });
 
 test("corrida: /me do token antigo que volta depois da troca é descartado", async () => {
@@ -148,4 +181,18 @@ test("corrida: /me do token antigo que volta depois da troca é descartado", asy
   await p;
   expect(useAuthStore.getState().company).toMatchObject({ id: "c7" });
   expect(useAuthStore.getState().consolidatedView).toBe(false);
+});
+
+test("descarte de /me de token antigo com a tela vazia agenda nova tentativa", async () => {
+  useAuthStore.setState({ token: TK_ALL, user: null, company: null, consolidatedView: false, isHydrated: true } as any);
+  let velho!: (v: any) => void;
+  mockMe.mockImplementationOnce(() => new Promise((r) => { velho = r; }));
+  mockMe.mockResolvedValue(ME_LOJA);
+  const p = useAuthStore.getState().refreshMe({ forcar: true });
+  useAuthStore.setState({ token: TK_LOJA } as any); // trocou de token e o estado segue vazio
+  velho(ME_ALL);
+  await p;
+  expect(vazio(useAuthStore.getState())).toBe(true);
+  await jest.advanceTimersByTimeAsync(5000);
+  expect(useAuthStore.getState().company).toMatchObject({ id: "c7" });
 });
