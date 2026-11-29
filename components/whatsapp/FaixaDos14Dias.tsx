@@ -38,18 +38,21 @@ export function FaixaDos14Dias({ saldo, hoje, bonusAteLoja, conectado, onConecta
         style={[{ borderRadius: 18, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 14, minWidth: 0 }, CARTAO_PRAZO]}
       >
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
-          <View style={{ flex: 1, minWidth: 220, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: conectado === false && !!onConectar ? 260 : 220, gap: 2 }}>
             <Text style={t(15, V.ink, "700")} accessibilityRole="header">{f.titulo}</Text>
             <Text style={t(13.5, V.ink2)}>{f.saldo}</Text>
           </View>
-          {conectado === false && !!onConectar && (
-            <BtnPrimario onPress={onConectar} testID="wa-faixa-14-dias-conectar" semSeta>Conectar o número</BtnPrimario>
-          )}
-          <View
-            testID="wa-faixa-14-dias-faltam"
-            style={[{ minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, justifyContent: "center" }, PILULA]}
-          >
-            <Text style={t(13, V.ink, "600")}>{f.faltam}</Text>
+          {/* Botão e pílula andam juntos: na mesma linha, centralizados, ou descem juntos. O BtnPrimario tem alignSelf:flex-start, então vai num View próprio. */}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 0 }} testID="wa-faixa-14-dias-direita">
+            {conectado === false && !!onConectar && (
+              <View><BtnPrimario onPress={onConectar} testID="wa-faixa-14-dias-conectar" semSeta>Conectar o número</BtnPrimario></View>
+            )}
+            <View
+              testID="wa-faixa-14-dias-faltam"
+              style={[{ minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, justifyContent: "center" }, PILULA]}
+            >
+              <Text style={t(13, V.ink, "600")}>{f.faltam}</Text>
+            </View>
           </View>
         </View>
       </View>

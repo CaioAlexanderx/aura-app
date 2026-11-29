@@ -106,6 +106,14 @@ describe("faixa: conexão do número (dado real do status)", () => {
     expect(onConectar).toHaveBeenCalledTimes(1);
   });
 
+  it("botão e pílula ficam no mesmo grupo (alinham juntos, descem juntos)", () => {
+    const t = renderer.create(<FaixaDos14Dias saldo={null} hoje={HOJE} bonusAteLoja={ATE} conectado={false} onConectar={jest.fn()} />);
+    const grupo = t.root.findAllByProps({ testID: "wa-faixa-14-dias-direita" })[0];
+    expect(grupo.findAllByProps({ testID: "wa-faixa-14-dias-conectar" }).length).toBeGreaterThan(0);
+    expect(grupo.findAllByProps({ testID: "wa-faixa-14-dias-faltam" }).length).toBeGreaterThan(0);
+    expect(JSON.stringify(grupo.props.style)).toContain("center");
+  });
+
   it("sem número, mas a tela já tem o botão (sem onConectar): só o texto, sem botão repetido", () => {
     const t = renderer.create(<FaixaDos14Dias saldo={null} hoje={HOJE} bonusAteLoja={ATE} conectado={false} />);
     expect(textos(t)).toContain(FRASE);
