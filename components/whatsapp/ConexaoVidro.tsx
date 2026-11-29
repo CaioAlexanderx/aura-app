@@ -22,6 +22,8 @@ import { useWaEmbeddedSignup } from "./useWaEmbeddedSignup";
 import { useWaConexaoProgresso } from "./useWaConexaoProgresso";
 import { fmtPhoneBR } from "./waGuards";
 import { PASSOS_BUSINESS, QUADROS, WaConexaoQuadro, WaConexaoPassoTela, linkChamarAura } from "./waConexaoErros";
+import { useAuthStore } from "@/stores/auth";
+import { emTesteWhatsapp } from "./waFaseTeste";
 import { tourTarget } from "@/utils/tourTarget";
 import { BtnPrimario, Lnk, Meta, Superficie, Titulo, V, t } from "./waVidro";
 import { WEB } from "./waVisual";
@@ -228,6 +230,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
   const [emailEstado, setEmailEstado] = useState<"" | "enviando" | "ok" | "erro">("");
   const abriuRef = useRef(false);
   const [passosAbertos, setPassosAbertos] = useState(false);
+  const noTeste = useAuthStore((st) => emTesteWhatsapp((st as any).company));
 
   const celular = mode !== "conectado" && (mode === "nativo" || ehCelular(janela));
   const coexistence = signupMode === "coexistence";
@@ -491,7 +494,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
                   : <BtnPrimario onPress={() => acaoDoQuadro(q)} semSeta testID="wa-conexao-erro-acao">{q.rotulo}</BtnPrimario>}
               {q.tambemChamar && <BtnSec onPress={() => chamar(codigo || q.causa)} testID="wa-conexao-erro-chamar">Chamar a Aura</BtnSec>}
             </View>
-            {q.passos && coexistence && (
+            {q.passos && coexistence && !noTeste && (
               <Lnk onPress={() => { setSignupMode("padrao"); recomecar(); }} testID="wa-conexao-erro-numero-novo">Ou usar um número novo</Lnk>
             )}
           </Superficie>
@@ -518,6 +521,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
             <View style={{ gap: 2 }} testID="wa-conexao-business">
               <Text style={t(largo ? 15 : 14, V.ink2)}>Ele precisa estar no app WhatsApp Business (o do ícone com um B). Se a loja usa o WhatsApp comum, dá para passar para o Business no mesmo celular e no mesmo número, trazendo as conversas.</Text>
               <Lnk
+                style={{ marginLeft: -4 }}
                 onPress={() => setPassosAbertos((a) => !a)} testID="wa-conexao-business-link"
                 label={`Como passar para o WhatsApp Business. ${passosAbertos ? "Aberto" : "Fechado"}`}
               >Como passar para o WhatsApp Business</Lnk>
@@ -526,7 +530,9 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
           )}
           <View style={{ gap: 18 }}>
             <Linha icone="message_circle" titulo="Responda as clientes daqui" sub="Com a compra, o crediário e o aniversário de cada uma do lado." />
-            <Linha icone="clock" titulo="Mensagens que saem sozinhas" sub="Aniversário, lembrete de parcela e convite para quem sumiu." />
+            {noTeste
+              ? <Linha icone="clock" titulo="O celular continua valendo" sub="Responda por aqui ou pelo celular: a conversa é uma só." />
+              : <Linha icone="clock" titulo="Mensagens que saem sozinhas" sub="Aniversário, lembrete de parcela e convite para quem sumiu." />}
             <Linha icone="store" titulo="A loja inteira na conversa" sub="Produto com fotos e tamanhos, orçamento, Pix e link da loja em um toque." />
           </View>
         </View>
@@ -548,12 +554,12 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
             <BtnWa onPress={startSignup} disabled={!!btnDisabled} carregando={busy} testID="wa-varejo-conectar" tour="wa.conectar">
               {busy ? "Conectando…" : btnDisabled ? "Carregando…" : mode === "reconectar" ? "Reconectar o WhatsApp" : "Ligar o WhatsApp"}
             </BtnWa>
-            {coexistence ? (
+            {coexistence ? (noTeste ? null : (
               <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
                 <Text style={t(13, V.ink3)}>Vai usar um número novo, só para a loja?</Text>
                 <Lnk onPress={() => setSignupMode("padrao")} testID="wa-varejo-modo-padrao">Usar um número novo</Lnk>
               </View>
-            ) : (
+            )) : (
               <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 }} testID="wa-varejo-modo-hint">
                 <Text style={t(13, V.ink3)}>Prefere o número que a loja já usa?</Text>
                 <Lnk onPress={() => setSignupMode("coexistence")} testID="wa-varejo-modo-coexistence">Usar o número de hoje</Lnk>

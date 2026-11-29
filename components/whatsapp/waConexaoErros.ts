@@ -15,6 +15,7 @@ export type WaConexaoCausa =
   | "celular_nao_confirmou"
   | "numero_em_outro_sistema"
   | "numero_whatsapp_comum"
+  | "numero_nao_elegivel"
   | "facebook_sem_pagina"
   | "conexao_caiu"
   | "outro";
@@ -70,8 +71,14 @@ export const QUADROS: Record<WaConexaoCausa, WaConexaoQuadro> = {
   numero_whatsapp_comum: {
     causa: "numero_whatsapp_comum",
     titulo: "Esse número está no WhatsApp comum",
-    texto: "Para ligar na Aura, ele precisa estar no WhatsApp Business. É rápido e as conversas vêm junto.",
+    texto: "Para ligar na Aura, ele precisa estar no WhatsApp Business. As conversas vêm junto.",
     saida: "tentar_de_novo", rotulo: "Tentar de novo", tambemChamar: true, passos: true,
+  },
+  numero_nao_elegivel: {
+    causa: "numero_nao_elegivel",
+    titulo: "Esse número ainda não pode ser ligado",
+    texto: "Ele precisa de um tempo de uso no WhatsApp Business. Continue usando por alguns dias e tente de novo. Enquanto isso, tudo segue normal no celular.",
+    saida: "tentar_de_novo", rotulo: "Tentar de novo", tambemChamar: true,
   },
   facebook_sem_pagina: {
     causa: "facebook_sem_pagina",
@@ -114,12 +121,15 @@ export function ehCausa(v: unknown): v is WaConexaoCausa {
  */
 const COD_WHATSAPP_COMUM = /(^|\D)(3441069|3441070)(\D|$)/;
 
+const COD_NAO_ELEGIVEL = /(^|\D)(3441045|3441077)(\D|$)/;
+
 export function causaDoErroDaConexao(e: any, opts?: { sdkFalhou?: boolean; etapaCancelada?: string | null; janelaFechada?: boolean; codigoMeta?: string | null }): WaConexaoCausa {
   if (opts?.sdkFalhou) return "janela_nao_abriu";
   const doServidor = e?.data?.causa;
   if (ehCausa(doServidor)) return doServidor;
   if (e?.data?.code === "TOKEN_EXPIRADO") return "conexao_caiu";
   if (COD_WHATSAPP_COMUM.test(`${opts?.codigoMeta || ""} ${e?.data?.codigo || ""} ${e?.data?.code || ""}`)) return "numero_whatsapp_comum";
+  if (COD_NAO_ELEGIVEL.test(`${opts?.codigoMeta || ""} ${e?.data?.codigo || ""} ${e?.data?.code || ""}`)) return "numero_nao_elegivel";
   if (opts?.janelaFechada) {
     const etapa = String(opts.etapaCancelada || "").toLowerCase();
     if (/qr|phone|app|confirm|celular|device/.test(etapa)) return "celular_nao_confirmou";

@@ -8,6 +8,7 @@ import React from "react";
 import renderer, { act } from "react-test-renderer";
 
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
+jest.mock("@/stores/auth", () => ({ useAuthStore: (sel: any) => sel({ company: null }) }));
 
 var mockPerfil: any = null;
 jest.mock("@/services/companiesApi", () => ({
