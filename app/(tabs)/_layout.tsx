@@ -19,6 +19,7 @@ import { useVisibleModules, MODULE_PLAN_MAP, PLAN_LEVEL } from "@/hooks/useVisib
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { useSidebarLayout, applyLayoutToNav } from "@/hooks/useSidebarLayout";
 import { moduloEstaOculto } from "@/constants/modulosOcultos";
+import { modulosDoMenu } from "@/utils/whatsappConsolidado";
 import { MODULO_WHATSAPP_OFICIAL, empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
 import { personalizadosAtivo } from "@/utils/personalizados";
 import { usePersonalizadosLiberado } from "@/hooks/usePersonalizadosLiberado";
@@ -565,11 +566,19 @@ function FooterRow({ icon, label, onPress, danger, collapsed, C }: { icon: strin
   );
 }
 
+// 29/11/2026 — no consolidado o WhatsApp entra no menu quando ao menos uma loja do grupo o tem
+// (a tela pede para escolher a loja). Fora do consolidado, o conjunto é o de sempre.
+function useModulosDoMenu(): Set<string> {
+  const mods = useVisibleModules();
+  const { consolidatedView, availableCompanies } = useAuthStore();
+  return useMemo(() => modulosDoMenu(mods, consolidatedView === true, availableCompanies as any), [mods, consolidatedView, availableCompanies]);
+}
+
 function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const C = useColors();
   const { isDark, toggle } = useThemeStore();
-  const p = usePathname(), ro = useRouter(), { user: u, company: co, logout } = useAuthStore();
-  const visibleMods = useVisibleModules();
+  const p = usePathname(), ro = useRouter(), { user: u, company: co, logout, consolidatedView } = useAuthStore();
+  const visibleMods = useModulosDoMenu();
   const vistosWa = useWaGuias((s) => s.vistos);
   const { layout } = useSidebarLayout();
   const [editorOpen, setEditorOpen] = useState(false);
@@ -758,7 +767,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
               )}
               {collapsed && <div style={{ height: 1, background: C.border, margin: "8px 4px" } as any} />}
               {s.i.map(i => (
-                <NavItemRow key={i.r} l={i.l} ic={i.ic} a={isA(p, i.r)} onP={() => ro.push(i.r as any)} soon={i.soon} C={C} collapsed={collapsed} pl={i.r === "/whatsapp" && (co as any)?.whatsapp_loja?.liberado === true ? null : planoExigidoSeBloqueado(i.mod, planoAtual)} isDark={isDark} tour={i.r === "/whatsapp" ? "nav.whatsapp" : undefined} badge={i.r === "/whatsapp" && seloNovoWhatsapp(co, vistosWa) ? "novo" : undefined} />
+                <NavItemRow key={i.r} l={i.l} ic={i.ic} a={isA(p, i.r)} onP={() => ro.push(i.r as any)} soon={i.soon} C={C} collapsed={collapsed} pl={i.r === "/whatsapp" && ((co as any)?.whatsapp_loja?.liberado === true || consolidatedView) ? null : planoExigidoSeBloqueado(i.mod, planoAtual)} isDark={isDark} tour={i.r === "/whatsapp" ? "nav.whatsapp" : undefined} badge={i.r === "/whatsapp" && seloNovoWhatsapp(co, vistosWa) ? "novo" : undefined} />
               ))}
             </div>
           ))}
@@ -851,7 +860,7 @@ function MBar() {
   const C = useColors();
   const p = usePathname(), ro = useRouter();
   const { user: u, company: co } = useAuthStore();
-  const visibleMods = useVisibleModules();
+  const visibleMods = useModulosDoMenu();
   const { layout } = useSidebarLayout();
   const [showMore, setShowMore] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);

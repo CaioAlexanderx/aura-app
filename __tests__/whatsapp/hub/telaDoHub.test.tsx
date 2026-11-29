@@ -23,7 +23,11 @@ jest.mock("@/components/screens/whatsapp/TabConversas", () => ({ TabConversas: (
 jest.mock("@/components/screens/whatsapp/TabAutomacoes", () => ({ TabAutomacoes: () => null }));
 jest.mock("@/components/screens/whatsapp/TabCampanhas", () => ({ TabCampanhas: () => null }));
 jest.mock("@/components/screens/whatsapp/TabConfig", () => ({ TabConfig: () => null }));
-jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => new Set<string>(["hub_social"]) }));
+jest.mock("@/hooks/useVisibleModules", () => ({
+  useVisibleModules: () => new Set<string>(["hub_social"]),
+  // O recorte do plano que o consolidado usa: Negócio em diante tem WhatsApp.
+  computeVisibleModules: (plan: string) => new Set<string>(plan === "negocio" || plan === "expansao" ? ["whatsapp"] : []),
+}));
 jest.mock("@/components/screens/hub/HubView", () => ({ HubView: () => null }));
 jest.mock("@/hooks/useWhatsApp", () => ({
   useWhatsApp: () => ({
@@ -206,5 +210,24 @@ describe("consolidado multi-CNPJ", () => {
     await waitFor(() => expect(textoDaTela()).toContain("Escolha uma loja para ver o WhatsApp dela."));
     expect(tem("hub-contador")).toBe(false);
     await waitFor(() => expect(mockRequest).not.toHaveBeenCalled());
+  });
+
+  it("lista as lojas com WhatsApp; tocar entra na loja e abre /whatsapp", async () => {
+    const switchCompany = jest.fn(() => Promise.resolve());
+    sessao({
+      company: null, consolidatedView: true, switchCompany,
+      availableCompanies: [
+        { id: "a1", name: "Lume Centro", trade_name: "Lume Centro", plan: "negocio" },
+        { id: "a2", name: "Lume Bairro", trade_name: "Lume Bairro", plan: "essencial" },
+      ],
+    });
+    servidor(resp(312));
+    await montar();
+    await waitFor(() => expect(tem("wa-varejo-loja-a1")).toBe(true));
+    expect(tem("wa-varejo-loja-a2")).toBe(false);
+    await act(async () => { fireEvent.press(ids("wa-varejo-loja-a1")[0]); });
+    expect(switchCompany).toHaveBeenCalledWith("a1");
+    expect(require("expo-router").router.push).toHaveBeenCalledWith("/whatsapp");
+    expect(mockRequest).not.toHaveBeenCalled();
   });
 });

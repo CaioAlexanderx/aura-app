@@ -22,6 +22,8 @@
 import { useState, useRef, useEffect } from "react";
 import { View, Text, ScrollView, StyleSheet, Pressable, Dimensions, ActivityIndicator, Platform } from "react-native";
 import { router, Redirect } from "expo-router";
+import { lojasComWhatsapp } from "@/utils/whatsappConsolidado";
+import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { empresaSandbox, whatsappOficialLiberadoPara, whatsappOficialVisivel } from "@/utils/whatsappOficialLiberado";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -136,7 +138,8 @@ export default function WhatsAppScreen() {
   const setAbaReal = (k: AbaReal) => { guardarEscolha("wa-aba", k); setAbaRealEstado(k); };
   const [secaoSel, setSecao] = useState<SecaoKey>("conexao");
   const scrollRef = useRef<any>(null);
-  const { company, isDemo, user, consolidatedView } = useAuthStore();
+  const { company, isDemo, user, consolidatedView, availableCompanies, loadCompanies, switchCompany } = useAuthStore();
+  const [trocando, setTrocando] = useState(false);
   // Rota direta (endereço, sino, e-mail): a tela abre com o que o JWT/último
   // /me guardou (sem is_sandbox, sem is_staff) e o guard abaixo redirecionava
   // ao Painel antes de o /auth/me chegar. Só decide com o /me confirmado.
@@ -151,6 +154,12 @@ export default function WhatsAppScreen() {
     } catch { fim(); }
     return () => { vivo = false; };
   }, []);
+  // Consolidado: a lista de lojas (seletor) vem do próprio app, sem chamada de WhatsApp.
+  useEffect(() => {
+    if (consolidatedView === true && (!availableCompanies || availableCompanies.length === 0)) {
+      try { Promise.resolve((loadCompanies as any)?.()).catch(() => {}); } catch {}
+    }
+  }, [consolidatedView]);
   const companyId = company?.id || "";
   const demo = isDemo === true;
 
@@ -248,6 +257,23 @@ export default function WhatsAppScreen() {
             <Icon name="alert" size={14} color={Colors.violet3} />
             <Text style={s.linkTxt}>Escolha uma loja para ver o WhatsApp dela.</Text>
           </View>
+          {lojasComWhatsapp(availableCompanies).map((l: any) => (
+            <Pressable
+              key={l.id}
+              testID={"wa-varejo-loja-" + l.id}
+              accessibilityRole="button"
+              disabled={trocando}
+              onPress={async () => {
+                if (trocando) return;
+                setTrocando(true);
+                try { await switchCompany(l.id); router.push("/whatsapp" as any); } catch {} finally { setTrocando(false); }
+              }}
+              style={[s.linkCard, trocando && { opacity: 0.6 }]}
+            >
+              <Icon name="arrow_right" size={14} color={Colors.violet3} />
+              <Text style={s.linkTxt}>{nomeDaLojaDe(l) || "Loja"}</Text>
+            </Pressable>
+          ))}
         </View>
       </View>
     );
