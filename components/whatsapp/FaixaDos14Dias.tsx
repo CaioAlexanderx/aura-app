@@ -25,7 +25,6 @@ export function FaixaDos14Dias({ saldo, hoje }: { saldo: SaldoInfo | null | unde
         </View>
       </Superficie>
       <Superficie variante="dry" raio={18} padding={{ h: 16, v: 14 }} gap={4} testID="wa-faixa-14-dias-depois">
-        <Text style={t(15, V.ink, "700")}>{f.depoisTitulo}</Text>
         <Text style={t(14, V.ink2)}>{f.depoisTexto}</Text>
       </Superficie>
     </View>
