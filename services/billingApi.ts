@@ -40,6 +40,8 @@ export type SubscribeResponse = {
   // plano; a troca fica pendente até o pagamento. Ausente em backend anterior.
   pending?: boolean;
   confirmed?: boolean;
+  // A troca pendente anterior já estava paga: nada foi cobrado agora.
+  already_paid?: boolean;
   pending_change?: PendingChange | null;
 };
 

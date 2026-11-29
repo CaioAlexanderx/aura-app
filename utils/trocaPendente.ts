@@ -31,6 +31,16 @@ export type PendingChange = {
   expires_at: string | null;
 };
 
+/**
+ * O /subscribe conferiu que a troca pendente JÁ estava paga (o aviso da Asaas
+ * atrasou) e o plano dela está ativo: nada foi cobrado agora. Backend anterior
+ * não manda o campo.
+ */
+export function jaEstavaPaga(res: unknown): boolean {
+  const r = (res && typeof res === "object" ? res : {}) as Record<string, any>;
+  return r.already_paid === true && r.confirmed === true;
+}
+
 /** O que o /subscribe devolveu: há troca pendente? (backend anterior: null) */
 export function lerTrocaPendente(res: unknown, antes?: { plano?: string | null; ciclo?: string | null } | null): TrocaPendente | null {
   const r = (res && typeof res === "object" ? res : {}) as Record<string, any>;
@@ -56,15 +66,20 @@ const PAGOS = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
  * @param fatura a cobrança da pendência lida em /billing/invoices (só
  *               consultada quando a pendência sumiu); null = não achou ou a
  *               leitura falhou
+ * @param listaLida a lista de cobranças FOI lida: com fatura null, a cobrança
+ *               não existe mais (Pix apagado). false = não dá para saber.
  *
  * Só conclui com a pendência fora do status E o plano E o ciclo da troca já
  * gravados na loja. Se a troca é igual ao que a loja já tinha, só a cobrança
- * paga prova. Fatura que sumiu ou /invoices com erro nunca conclui.
+ * paga prova. O que está gravado na loja decide antes de "encerrada". Fatura
+ * que sumiu da lista encerra (o Pix não vale mais) sem concluir; /invoices com
+ * erro não conclui nem encerra.
  */
 export function decidirPolling(
   st: { billing_status?: string | null; plan?: string | null; billing_cycle?: string | null; pending_change?: PendingChange | null } | null | undefined,
   troca: TrocaPendente | null,
   fatura?: { status?: string | null } | null,
+  listaLida: boolean = false,
 ): DecisaoDoPolling {
   if (!st) return "esperar";
   const ativa = st.billing_status === "active";
@@ -78,13 +93,14 @@ export function decidirPolling(
   // substituída por outro Pix). A cobrança diz qual.
   const status = fatura && fatura.status ? String(fatura.status).toUpperCase() : null;
   const paga = !!status && PAGOS.indexOf(status) >= 0;
-  if (status && !paga) return "encerrada";
-
   const plano = String(st.plan || "").toLowerCase();
   const ciclo = String(st.billing_cycle || "").toLowerCase();
   const gravado = plano === troca.plano && (!troca.ciclo || ciclo === troca.ciclo);
   const mudouAlgo = !troca.antes || troca.antes.plano !== troca.plano || (!!troca.ciclo && troca.antes.ciclo !== troca.ciclo);
-  if (gravado && ativa && (paga || mudouAlgo)) return "concluido";
+  // A loja já tem o plano e o ciclo da troca e antes não tinha: foi aplicada.
+  if (gravado && (paga || mudouAlgo)) return ativa ? "concluido" : "esperar";
+  if (paga) return "esperar";
+  if (status || listaLida) return "encerrada";
   return "esperar";
 }
 

@@ -1,6 +1,6 @@
 // E3 — o checkout conclui "pago" pelo pagamento da troca pendente, nao por
 // billing_status === 'active' (a loja em dia ja e 'active' antes de pagar).
-import { lerTrocaPendente, decidirPolling } from "@/utils/trocaPendente";
+import { lerTrocaPendente, decidirPolling, jaEstavaPaga } from "@/utils/trocaPendente";
 
 const pc = (extra: any = {}) => ({ plan: "negocio", cycle: "monthly", payment_id: "pay_1", expires_at: "2026-12-01T02:59:59.000Z", ...extra });
 const troca = { plano: "negocio", paymentId: "pay_1" };
@@ -41,6 +41,24 @@ describe("decidirPolling", () => {
   test("pendencia sumiu, plano de antes e SEM fatura (sumiu da lista ou /invoices deu erro): nao conclui nem encerra", () => {
     expect(decidirPolling(st({ plan: "essencial" }), t(), null)).toBe("esperar");
   });
+  test("plano e ciclo gravados decidem antes de a cobranca parecer morta", () => {
+    expect(decidirPolling(st(), t(), { status: "OVERDUE" })).toBe("concluido");
+    expect(decidirPolling(st(), t(), null, true)).toBe("concluido");
+    // gravado, status ainda nao active (janela do webhook): espera, nunca encerra
+    expect(decidirPolling(st({ billing_status: "trial" }), t(), { status: "OVERDUE" })).toBe("esperar");
+    expect(decidirPolling(st({ billing_status: "trial" }), t(), null, true)).toBe("esperar");
+  });
+  test("Pix apagado da lista (lista lida, cobranca ausente): encerrada, sem concluir; leitura que falhou: espera", () => {
+    expect(decidirPolling(st({ plan: "essencial" }), t(), null, true)).toBe("encerrada");
+    expect(decidirPolling(st({ plan: "essencial" }), t(), null, false)).toBe("esperar");
+    // troca igual ao que a loja ja tinha: sem cobranca paga, o Pix apagado nao conclui
+    expect(decidirPolling(st(), t({ antes: { plano: "negocio", ciclo: "monthly" } }), null, true)).toBe("encerrada");
+    // a pendencia ainda viva nunca encerra
+    expect(decidirPolling(st({ plan: "essencial", pending_change: pc() }), t(), null, true)).toBe("esperar");
+  });
+  test("outra pendencia no lugar e o Pix desta tela fora da lista: encerrada", () => {
+    expect(decidirPolling(st({ plan: "essencial", pending_change: pc({ payment_id: "pay_2" }) }), t(), null, true)).toBe("encerrada");
+  });
   test("fatura paga mas o plano ainda nao foi gravado: espera", () => {
     expect(decidirPolling(st({ plan: "essencial" }), t(), { status: "RECEIVED" })).toBe("esperar");
   });
@@ -63,5 +81,14 @@ describe("decidirPolling", () => {
   });
   test("sem resposta: espera", () => {
     expect(decidirPolling(undefined, t())).toBe("esperar");
+  });
+});
+
+describe("jaEstavaPaga", () => {
+  test("so com already_paid e confirmed", () => {
+    expect(jaEstavaPaga({ already_paid: true, confirmed: true, plan: "negocio" })).toBe(true);
+    expect(jaEstavaPaga({ already_paid: true, confirmed: false, pending: true })).toBe(false);
+    expect(jaEstavaPaga({ confirmed: true })).toBe(false);
+    expect(jaEstavaPaga(null)).toBe(false);
   });
 });

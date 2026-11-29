@@ -45,7 +45,7 @@ import {
   AVISO_ACESSOS_DEPOIS_DE_ASSINAR, TEXTO_ACESSOS_TRAVADOS, MENSAGEM_WHATSAPP_ACESSOS,
 } from "@/components/billing/textosDoCheckout";
 import { SeletorDeAcessos } from "@/components/billing/SeletorDeAcessos";
-import { lerTrocaPendente, decidirPolling, TEXTO_PIX_ENCERRADO, TEXTO_CARTAO_EM_ANALISE, type TrocaPendente } from "@/utils/trocaPendente";
+import { lerTrocaPendente, decidirPolling, jaEstavaPaga, TEXTO_PIX_ENCERRADO, TEXTO_CARTAO_EM_ANALISE, type TrocaPendente } from "@/utils/trocaPendente";
 import { waAura } from "@/constants/suporteAura";
 
 var isWeb = Platform.OS === "web";
@@ -497,6 +497,17 @@ export default function CheckoutScreen() {
     };
   }
 
+  // A troca pendente já tinha sido paga: o backend ativou o plano dela e não
+  // cobrou de novo. A tela mostra o que aconteceu e volta ao Painel.
+  async function concluiJaPaga(res: any) {
+    setAvisoAcessosPendentes(false);
+    setSuccessMessage(res.message || null);
+    setSuccess(true);
+    toast.success(res.message || "Pagamento confirmado!");
+    await hydrate();
+    setTimeout(function () { router.replace("/(tabs)/" as any); }, MENSAGEM_MS);
+  }
+
   async function handlePixSubscribe() {
     if (!company?.id || blockedByTaxId) return;
     setLoading(true);
@@ -504,6 +515,9 @@ export default function CheckoutScreen() {
       var res = await billingApi.subscribe(company.id, selectedPlan, "PIX", isAnnual ? "annual" : "monthly", { endDate: annualEndDate, totalCycles: isAnnual ? 12 : undefined, accessCode: couponApplied?.code, cpfCnpj: taxIdValid ? taxIdDigits : undefined, extraSeats: extraSeatsParaEnviar });
       var avisoDosAcessos = marcaAcessosPendentes(res);
       trocaRef.current = lerTrocaPendente(res, planoECicloDeAntes());
+      // O Pix anterior já estava pago: nada foi cobrado agora.
+      if (jaEstavaPaga(res)) { await concluiJaPaga(res); return; }
+      if (res.already_paid) { toast.info(res.message || "Pagamento recebido. Estamos confirmando."); startPolling(); return; }
       // Cupom de dias gratis no Pix: nao ha o que pagar hoje, entao nao vem QR.
       if (couponApplied?.trial_days) {
         setSuccessMessage(res.message || null);
@@ -561,6 +575,7 @@ export default function CheckoutScreen() {
 
       var comAviso = marcaAcessosPendentes(subRes);
       // E3: cartão em análise não ativa nada ainda: espera o pagamento.
+      if (jaEstavaPaga(subRes)) { await concluiJaPaga(subRes); return; }
       var emAnalise = lerTrocaPendente(subRes, planoECicloDeAntes());
       if (emAnalise) {
         trocaRef.current = emAnalise;
@@ -612,14 +627,22 @@ export default function CheckoutScreen() {
         var st = await billingApi.status(company!.id);
         var troca = trocaRef.current;
         // E3: a pendência sumiu — foi paga ou morreu? A cobrança diz qual.
+        // (ou deu lugar a outra, gerada em outra aba: a cobrança é outra.)
         var fatura: any = null;
-        if (troca && troca.paymentId && st.pending_change === null) {
+        var listaLida = false;
+        var sumiu = st.pending_change === null || (!!st.pending_change && !!troca && st.pending_change.payment_id !== troca.paymentId);
+        if (troca && troca.paymentId && sumiu) {
           try {
             var inv = await billingApi.invoices(company!.id);
-            fatura = (inv.invoices || []).find(function (i) { return i.id === troca!.paymentId; }) || null;
+            if (Array.isArray(inv.invoices)) {
+              listaLida = true;
+              fatura = inv.invoices.find(function (i) { return i.id === troca!.paymentId; }) || null;
+            }
           } catch { }
+          // A tela gerou outra troca enquanto esta leitura corria: vale a nova.
+          if (trocaRef.current !== troca) return;
         }
-        var decisao = decidirPolling(st, troca, fatura);
+        var decisao = decidirPolling(st, troca, fatura, listaLida);
         if (decisao === "encerrada") {
           clearInterval(pollRef.current);
           pollRef.current = null;
