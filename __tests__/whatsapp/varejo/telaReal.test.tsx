@@ -178,14 +178,16 @@ describe("aba WhatsApp do varejo", () => {
     tree.unmount();
   });
 
-  it("empresa sandbox e equipe Aura veem o medidor novo", async () => {
+  it("empresa sandbox e equipe Aura veem a tela nova do hub (cabeçalho de vidro, só a Conexão, sem saldos)", async () => {
     for (const quem of [() => { mockEmpresa = { is_sandbox: true }; }, () => { mockUser = { is_staff: true }; }]) {
       mockEmpresa = {}; mockUser = undefined;
       quem();
       let tree: any;
       await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
       await flush();
-      expect(temTestId(tree, "wa-saldo-indisponivel") || temTestId(tree, "wa-saldo-medidor")).toBe(true);
+      expect(temTestId(tree, "wa-varejo-cabecalho")).toBe(true);
+      expect(temTestId(tree, "wa-varejo-bloco-conexao")).toBe(true);
+      ["wa-saldo-medidor", "wa-saldo-indisponivel", "wa-varejo-secao-cobrancas", "wa-varejo-secao-templates", "wa-varejo-aba-automaticas"].forEach((id) => expect(temTestId(tree, id)).toBe(false));
       tree.unmount();
     }
   });

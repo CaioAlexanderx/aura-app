@@ -167,10 +167,36 @@ var VERTICAL_META: VerticalMeta[] = [
 
 // Calcula visibilidade real de um modulo pra uma empresa,
 // aplicando override acima do plano (mesma logica do backend).
-function computeVisible(plan: string, overrides: Record<string, boolean> | null, modKey: string): { visible: boolean; reason: "admin_show" | "admin_hide" | "plan" | "plan_required" } {
+// 29/11/2026: o teste de qualquer plano tem o WhatsApp da loja inteiro (decide o servidor, company.whatsapp_loja).
+// O interruptor so abre e fecha: desligar grava false (fecha); ligar apaga o override (volta ao padrao do teste).
+export function whatsappAbertoNoTeste(billingStatus: string | null | undefined, modKey: string): boolean {
+  return modKey === "whatsapp" && billingStatus === "trial";
+}
+
+/**
+ * O que o interruptor de um módulo grava. Se o valor desejado é o padrão (do plano; no teste, o WhatsApp
+ * vem aberto), apaga o override; senão grava `true`/`false`. Os outros overrides ficam como estão.
+ */
+export function overridesDoInterruptor(
+  client: { plan: string; billing_status?: string | null; module_overrides?: Record<string, boolean> | null },
+  moduleKey: string,
+  enabled: boolean,
+): Record<string, boolean> {
+  var planLvl = PLAN_LEVEL[client.plan] ?? 0;
+  var modMin  = MODULE_PLAN_MAP[moduleKey];
+  var modLvl  = PLAN_LEVEL[modMin] ?? 0;
+  var planDefault = whatsappAbertoNoTeste(client.billing_status, moduleKey) ? true : planLvl >= modLvl;
+  var current = { ...(client.module_overrides || {}) } as Record<string, boolean>;
+  if (enabled === planDefault) delete current[moduleKey];
+  else current[moduleKey] = enabled;
+  return current;
+}
+
+function computeVisible(plan: string, overrides: Record<string, boolean> | null, modKey: string, billingStatus?: string | null): { visible: boolean; reason: "admin_show" | "admin_hide" | "plan" | "plan_required" } {
   var ov = overrides?.[modKey];
   if (ov === true)  return { visible: true,  reason: "admin_show" };
   if (ov === false) return { visible: false, reason: "admin_hide" };
+  if (whatsappAbertoNoTeste(billingStatus, modKey)) return { visible: true, reason: "plan" };
   var planLvl = PLAN_LEVEL[plan] ?? 0;
   var modMin  = MODULE_PLAN_MAP[modKey];
   var modLvl  = PLAN_LEVEL[modMin] ?? 0;
@@ -367,21 +393,7 @@ export function ClientsAdmin({ initialId }: { initialId?: string | null } = {}) 
   var summary = lifecycleSummary(clients);
 
   function handleToggle(client: Client360, moduleKey: string, enabled: boolean) {
-    // Determina se o valor desejado difere do default do plano.
-    // Se for igual ao default, podemos remover o override (limpar).
-    var planLvl = PLAN_LEVEL[client.plan] ?? 0;
-    var modMin  = MODULE_PLAN_MAP[moduleKey];
-    var modLvl  = PLAN_LEVEL[modMin] ?? 0;
-    var planDefault = planLvl >= modLvl;
-
-    var current = { ...(client.module_overrides || {}) } as Record<string, boolean>;
-    if (enabled === planDefault) {
-      // volta ao default do plano — limpar override
-      delete current[moduleKey];
-    } else {
-      current[moduleKey] = enabled;
-    }
-    toggleMutation.mutate({ companyId: client.id, overrides: current });
+    toggleMutation.mutate({ companyId: client.id, overrides: overridesDoInterruptor(client, moduleKey, enabled) });
   }
 
   function handleChangePlan(client: Client360, newPlan: string) {
@@ -936,12 +948,13 @@ export function ClientsAdmin({ initialId }: { initialId?: string | null } = {}) 
             (o módulo fica destacado como "forcado ativo" ou "forcado inativo").
           </Text>
           {MODULE_CATALOG.map(function(mod) {
-            var r = computeVisible(sc.plan, sc.module_overrides, mod.key);
+            var r = computeVisible(sc.plan, sc.module_overrides, mod.key, sc.billing_status);
             var overridden = r.reason === "admin_show" || r.reason === "admin_hide";
             var planLabel = PLAN_LABEL_MAP[mod.minPlan] || mod.minPlan;
             var reasonText =
               r.reason === "admin_show"     ? "forcado ativo" :
               r.reason === "admin_hide"     ? "forcado inativo" :
+              whatsappAbertoNoTeste(sc.billing_status, mod.key) ? "aberto no teste; desligar fecha" :
               r.reason === "plan_required"  ? "requer " + planLabel :
               "plano " + planLabel;
             var reasonColor =

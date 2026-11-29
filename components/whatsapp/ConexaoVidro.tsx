@@ -16,22 +16,26 @@ import { View, Text, Pressable, ActivityIndicator, Linking, useWindowDimensions 
 import { Icon } from "@/components/Icon";
 import { ResponsiveSheet } from "@/components/ResponsiveSheet";
 import { Colors } from "@/constants/colors";
-import { WaSignupMode, WaStatus, waApi, WaConexaoItem, WaConexaoItemEstado } from "@/services/waApi";
+import { WaStatus, waApi, WaConexaoItem, WaConexaoItemEstado } from "@/services/waApi";
 import { companiesApi } from "@/services/companiesApi";
 import { useWaEmbeddedSignup } from "./useWaEmbeddedSignup";
 import { useWaConexaoProgresso } from "./useWaConexaoProgresso";
 import { fmtPhoneBR } from "./waGuards";
 import { PASSOS_BUSINESS, QUADROS, WaConexaoQuadro, WaConexaoPassoTela, linkChamarAura } from "./waConexaoErros";
-import { useAuthStore } from "@/stores/auth";
-import { emTesteWhatsapp } from "./waFaseTeste";
 import { tourTarget } from "@/utils/tourTarget";
-import { BtnPrimario, Lnk, Meta, Superficie, Titulo, V, t } from "./waVidro";
+import { BtnPrimario, ESCURO, Lnk, Meta, Superficie, Titulo, V, t } from "./waVidro";
 import { WEB } from "./waVisual";
 
 /** Junta o hífen a "mail": o texto não quebra em "e-" e "mail". */
 const WJ = "\u2060";
 
-export type WaConexaoProximo = "conversas" | "aniversario" | "crediario";
+// Os próximos passos do Pronto. Hoje só "Ver as conversas"; a fila do dia (E2b), as respostas da Aura (E4)
+// e o cartaz (E5) entram como novas chaves aqui e uma linha em PROXIMOS, quando existirem.
+export type WaConexaoProximo = "conversas";
+
+const PROXIMOS: [WaConexaoProximo, string, string, string][] = [
+  ["conversas", "Agora", "Ver as conversas", "As novas mensagens das clientes chegam aqui."],
+];
 
 interface Props {
   companyId: string;
@@ -43,6 +47,8 @@ interface Props {
   onFluxo?: (emFluxo: boolean) => void;
   /** Os três próximos passos do Pronto. */
   onProximo?: (alvo: WaConexaoProximo) => void;
+  /** A fila do dia existe nesta loja: o Pronto promete a fila de amanhã às 8h. */
+  filaDoDia?: boolean;
 }
 
 const sombraBtnWa = "0 0 0 1.5px rgba(220,255,240,.8), inset 0 1px 0 rgba(255,255,255,.45), 0 12px 28px rgba(5,80,60,.5)";
@@ -114,6 +120,13 @@ export function ehCelular(largura: number): boolean {
   return (navigator.maxTouchPoints || 0) > 0 || /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
 }
 
+/** "Antes de ligar, saiba": o que muda no WhatsApp da loja ao trazer o número para a Aura. */
+export const ANTES_DE_LIGAR = [
+  "O app do WhatsApp para Windows para com este número. Use o WhatsApp Web, ou atenda aqui na Aura.",
+  "Listas de transmissão param de funcionar. Grupos continuam só no celular.",
+  "Abra o WhatsApp do celular pelo menos a cada 14 dias, ou a ligação cai.",
+];
+
 const ROTULO_CAMPO: Record<string, string> = { foto: "foto", nome: "nome", endereco: "endereço", site: "site" };
 
 /** "Foto, nome e endereço vieram do cadastro da Aura." só com o que o servidor diz que pôs. Nada posto: sem frase. */
@@ -163,7 +176,7 @@ function dadosDoCadastro(p: any): string[] {
   ].filter(Boolean);
 }
 
-const TEXTO_ITEM: Record<WaConexaoItem, { feito: string; fazendo: string; sub: string; subOk?: string; subErro: string; erro: string }> = {
+const TEXTO_ITEM: Record<Exclude<WaConexaoItem, "modelos">, { feito: string; fazendo: string; sub: string; subOk?: string; subErro: string; erro: string }> = {
   numero: {
     fazendo: "Ligando o número", feito: "Número ligado", erro: "O número não terminou de conectar",
     sub: "O número da loja, como já é no celular", subErro: "Toque em Reconectar; leva um minuto.",
@@ -172,11 +185,6 @@ const TEXTO_ITEM: Record<WaConexaoItem, { feito: string; fazendo: string; sub: s
     fazendo: "Pondo foto, nome e endereço da loja no WhatsApp", feito: "Foto, nome e endereço da loja no WhatsApp",
     erro: "Não deu para pôr a foto e o endereço agora",
     sub: "Usamos o logo e o endereço do seu cadastro", subErro: "O resto já funciona. Se quiser, chame a Aura para conferir.",
-  },
-  modelos: {
-    fazendo: "Preparando as mensagens prontas", feito: "Mensagens prontas, no seu nome", erro: "Não deu para preparar as mensagens prontas agora",
-    sub: "Aniversário, crediário e Venda+, no seu nome", subOk: "Ficam valendo em algumas horas. A Aura avisa no sino.",
-    subErro: "A Aura tenta de novo sozinha.",
   },
   eventos: {
     fazendo: "Deixando as conversas prontas para você", feito: "Conversas prontas", erro: "Não deu para deixar as conversas prontas agora",
@@ -187,7 +195,8 @@ const TEXTO_ITEM: Record<WaConexaoItem, { feito: string; fazendo: string; sub: s
 const SUB_INDISPONIVEL = "O WhatsApp não deixou mudar a foto e o endereço daqui. Dá para fazer no celular: WhatsApp Business › Configurações › Perfil comercial.";
 
 function ItemFeito({ it, fone, coexistence, onChamar, primeiro }: { it: WaConexaoItemEstado; fone: string; coexistence: boolean; onChamar: (codigo: string) => void; primeiro?: boolean }) {
-  const x = TEXTO_ITEM[it.item];
+  const x = TEXTO_ITEM[it.item as Exclude<WaConexaoItem, "modelos">];
+  if (!x) return null;
   const ok = it.estado === "ok";
   const erro = it.estado === "erro";
   const neutro = it.estado === "indisponivel";
@@ -215,11 +224,10 @@ function ItemFeito({ it, fone, coexistence, onChamar, primeiro }: { it: WaConexa
   );
 }
 
-export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, onProximo }: Props) {
-  // Número de hoje (coexistência) é o padrão; "usar um número novo" é um link pequeno.
-  const [signupMode, setSignupMode] = useState<WaSignupMode>("coexistence");
-  const sig = useWaEmbeddedSignup(companyId, status, onChanged, signupMode, { funil: true });
-  const { mode, fase, causa, codigo, conectou, busy, btnDisabled, startSignup, disconnect, recomecar } = sig;
+export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, onProximo, filaDoDia }: Props) {
+  // Todas as lojas ligam o número que já usam (coexistência): não há "usar um número novo".
+  const sig = useWaEmbeddedSignup(companyId, status, onChanged, "coexistence", { funil: true });
+  const { mode, fase, causa, codigo, conectou, busy, btnDisabled, startSignup, disconnect, recomecar, erroDaLoja } = sig;
   const prog = useWaConexaoProgresso(companyId, fase === "terminando" && conectou);
   const [confirmOff, setConfirmOff] = useState(false);
   const [perfil, setPerfil] = useState<any>(null);
@@ -230,10 +238,9 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
   const [emailEstado, setEmailEstado] = useState<"" | "enviando" | "ok" | "erro">("");
   const abriuRef = useRef(false);
   const [passosAbertos, setPassosAbertos] = useState(false);
-  const noTeste = useAuthStore((st) => emTesteWhatsapp((st as any).company));
 
   const celular = mode !== "conectado" && (mode === "nativo" || ehCelular(janela));
-  const coexistence = signupMode === "coexistence";
+  const coexistence = true;
   const fone = fmtPhoneBR(status?.phone_display);
   const nomeLoja = lojaNome || "da loja";
 
@@ -428,7 +435,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
                 <Text style={t(30, V.ok, "800", { lineHeight: 36 })}>✓</Text>
               </View>
               <Titulo tamanho={largo ? 52 : 32}>{`O WhatsApp ${lojaNome ? "da " + lojaNome : "da loja"} está na Aura`}</Titulo>
-              <Text style={t(17, V.ink2)}>Responder as clientes já funciona agora. As mensagens que saem sozinhas ficam prontas em algumas horas; a Aura avisa no sino.</Text>
+              <Text style={t(17, V.ink2)} testID="wa-conexao-pronto-texto">{filaDoDia ? "Responder as clientes já funciona agora. A fila do dia chega amanhã às 8h, com quem chamar e o texto pronto." : "Responder as clientes já funciona agora."}</Text>
               {algumErro && (
                 <View style={{ padding: 12, borderRadius: 14, backgroundColor: V.warnBg }} testID="wa-conexao-pronto-atencao">
                   <Text style={t(13.5, V.warn, "600")}>{`${prog.itens.filter((i) => i.estado === "erro").length === 1 ? "Um item não terminou" : "Alguns itens não terminaram"}. O resto já funciona.`}</Text>
@@ -455,14 +462,10 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
             )}
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-            {([
-              ["conversas", "Agora", "Ver as conversas", "As novas mensagens das clientes chegam aqui."],
-              ["aniversario", "1 toque", "Ligar o aniversário", "Parabéns com presente, sempre às 10h."],
-              ["crediario", "1 toque", "Ligar a cobrança do crediário", "Lembrete antes, no dia e depois do vencimento."],
-            ] as [WaConexaoProximo, string, string, string][]).map(([alvo, meta, titulo, desc]) => (
+            {PROXIMOS.map(([alvo, meta, titulo, desc]) => (
               <Pressable
                 key={alvo} onPress={() => proximo(alvo)} accessibilityRole="button" testID={`wa-conexao-proximo-${alvo}`}
-                style={{ flexGrow: 1, flexBasis: largo ? 280 : "100%", minWidth: 0, minHeight: 44, gap: 8, padding: 20, borderRadius: 22, borderWidth: 1, borderColor: V.dryLine, backgroundColor: V.fill }}
+                style={{ flexGrow: 1, flexBasis: largo ? 280 : "100%", maxWidth: PROXIMOS.length === 1 ? 460 : undefined, minWidth: 0, minHeight: 44, gap: 8, padding: 20, borderRadius: 22, borderWidth: 1, borderColor: V.dryLine, backgroundColor: V.fill }}
               >
                 <Meta>{meta}</Meta>
                 <Text style={t(19, V.ink, "700")}>{titulo}</Text>
@@ -494,9 +497,6 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
                   : <BtnPrimario onPress={() => acaoDoQuadro(q)} semSeta testID="wa-conexao-erro-acao">{q.rotulo}</BtnPrimario>}
               {q.tambemChamar && <BtnSec onPress={() => chamar(codigo || q.causa)} testID="wa-conexao-erro-chamar">Chamar a Aura</BtnSec>}
             </View>
-            {q.passos && coexistence && !noTeste && (
-              <Lnk onPress={() => { setSignupMode("padrao"); recomecar(); }} testID="wa-conexao-erro-numero-novo">Ou usar um número novo</Lnk>
-            )}
           </Superficie>
           <Text style={t(13.5, V.ink3)}>"Chamar a Aura" abre a conversa com o suporte e já manda o passo em que parou e o motivo. Você não precisa explicar nada.</Text>
           <Lnk onPress={recomecar} testID="wa-conexao-erro-voltar">Voltar ao começo</Lnk>
@@ -528,11 +528,9 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
               {passosAbertos && <PassosBusiness testID="wa-conexao-business-passos" />}
             </View>
           )}
-          <View style={{ gap: 18 }}>
+          <View style={{ gap: 18 }} testID="wa-conexao-vantagens">
             <Linha icone="message_circle" titulo="Responda as clientes daqui" sub="Com a compra, o crediário e o aniversário de cada uma do lado." />
-            {noTeste
-              ? <Linha icone="clock" titulo="O celular continua valendo" sub="Responda por aqui ou pelo celular: a conversa é uma só." />
-              : <Linha icone="clock" titulo="Mensagens que saem sozinhas" sub="Aniversário, lembrete de parcela e convite para quem sumiu." />}
+            <Linha icone="clock" titulo="A fila do dia pronta" sub="Parcelas, aniversários e quem sumiu, com o texto pronto para enviar." />
             <Linha icone="store" titulo="A loja inteira na conversa" sub="Produto com fotos e tamanhos, orçamento, Pix e link da loja em um toque." />
           </View>
         </View>
@@ -543,8 +541,15 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
               <Chip>Sem custo para ligar</Chip>
             </View>
             <Text style={t(24, V.ink, "800", { letterSpacing: -0.5, lineHeight: 30 })}>Tenha à mão</Text>
-            <Linha icone="message_circle" ok titulo={coexistence ? "O celular com o WhatsApp da loja" : "O número novo, com o chip no celular para o código"} />
+            <Linha icone="message_circle" ok titulo="O celular com o WhatsApp da loja" />
             <Linha icone="lock" ok titulo="A senha do Facebook da loja" sub="Não tem? Dá para criar na hora." />
+            <View
+              testID="wa-conexao-antes-de-ligar" accessibilityRole="summary"
+              style={{ gap: 4, padding: 14, borderRadius: 16, backgroundColor: V.warnBg, borderWidth: 1, borderColor: ESCURO ? "rgba(252,211,77,.3)" : "rgba(217,119,6,.35)" }}
+            >
+              <Text style={t(14, V.ink, "700")}>Antes de ligar, saiba</Text>
+              {ANTES_DE_LIGAR.map((txt, i) => <Text key={i} style={t(13.5, V.ink2)}>{`· ${txt}`}</Text>)}
+            </View>
             {dados.length > 0 && (
               <View style={{ gap: 6, padding: 14, borderRadius: 18, backgroundColor: V.on, borderWidth: 1, borderColor: V.lineOn }} testID="wa-conexao-preenche">
                 <Text style={t(14, V.ink, "700")}>A Aura já preenche para você</Text>
@@ -554,15 +559,9 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
             <BtnWa onPress={startSignup} disabled={!!btnDisabled} carregando={busy} testID="wa-varejo-conectar" tour="wa.conectar">
               {busy ? "Conectando…" : btnDisabled ? "Carregando…" : mode === "reconectar" ? "Reconectar o WhatsApp" : "Ligar o WhatsApp"}
             </BtnWa>
-            {coexistence ? (noTeste ? null : (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
-                <Text style={t(13, V.ink3)}>Vai usar um número novo, só para a loja?</Text>
-                <Lnk onPress={() => setSignupMode("padrao")} testID="wa-varejo-modo-padrao">Usar um número novo</Lnk>
-              </View>
-            )) : (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 }} testID="wa-varejo-modo-hint">
-                <Text style={t(13, V.ink3)}>Prefere o número que a loja já usa?</Text>
-                <Lnk onPress={() => setSignupMode("coexistence")} testID="wa-varejo-modo-coexistence">Usar o número de hoje</Lnk>
+            {!!erroDaLoja && (
+              <View testID="wa-conexao-erro-da-loja" accessibilityRole="alert" style={{ padding: 12, borderRadius: 14, backgroundColor: V.warnBg }}>
+                <Text style={t(13.5, V.warn, "600")}>{erroDaLoja}</Text>
               </View>
             )}
           </Superficie>
@@ -588,7 +587,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
           <Text style={{ fontSize: 15, fontWeight: "800", color: Colors.ink }}>Trocar o número?</Text>
           <Text style={{ fontSize: 12.5, color: Colors.ink2, lineHeight: 18 }} testID="wa-varejo-trocar-aviso">A loja fica sem WhatsApp até ligar o novo.</Text>
           <Text style={{ fontSize: 12.5, color: Colors.ink2, lineHeight: 18 }}>
-            As mensagens automáticas param na hora, e as que ainda não saíram não serão enviadas. O número continua sendo da loja e pode ser ligado de novo depois.
+            As conversas novas deixam de chegar aqui, e o que ainda não saiu não será enviado. O número continua sendo da loja e pode ser ligado de novo depois.
           </Text>
           <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
             <Pressable onPress={() => setConfirmOff(false)} disabled={busy} accessibilityRole="button" style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: Colors.border, borderRadius: 10 }}>

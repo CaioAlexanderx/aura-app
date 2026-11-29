@@ -159,7 +159,7 @@ const PLANOS_VISIVEIS = PLANS.filter((p) => !PLANOS_OCULTOS.includes(p.key));
 //   - trava FECHADA ("antes"): a vitrine de hoje. Fica a cobrança manual do Essencial e o cupom de aniversário do
 //     Negócio, que existem hoje; as linhas do envio automático e os pacotes ficam de fora;
 //   - trava ABERTA ("depois", texto final aprovado pelo Caio em 28/11): as linhas que descrevem o antes saem e entram
-//     as do WhatsApp da loja na Aura, com saldo de avisos e de novidades.
+//     as do hub do WhatsApp da loja na Aura: conversas, fila do dia, respostas da Aura e até 1.000 respostas por mês.
 // Cada troca é uma entrada de TROCAS_WHATSAPP: `saem` só some com a trava aberta; `entram` só aparece com ela aberta,
 // na posição da primeira linha que saiu.
 const FEATURES_WHATSAPP_OFICIAL = new Set<string>([
@@ -171,7 +171,11 @@ const FEATURES_WHATSAPP_OFICIAL = new Set<string>([
 const TROCAS_WHATSAPP: Record<string, { saem: string[]; entram: string[] }> = {
   essencial: {
     saem: ["Cobrança pelo WhatsApp: manual (wa.me)"],
-    entram: ["Chamar a cliente no WhatsApp do celular, com um toque"],
+    entram: [
+      "Chamar a cliente no WhatsApp do celular, com um toque",
+      "Ao assinar, 15 dias do WhatsApp da loja na Aura, com tudo do Negócio",
+      "Depois dos 15 dias, fica o botão de chamar pelo celular",
+    ],
   },
   negocio: {
     saem: [
@@ -181,15 +185,14 @@ const TROCAS_WHATSAPP: Record<string, { saem: string[]; entram: string[] }> = {
       "100 mensagens promocionais por mês inclusas (pacotes extras de 100 por R$ 49)",
     ],
     entram: [
-      "WhatsApp da loja na Aura, todo mês: 100 avisos e cobranças e 10 novidades. Responder quem te chamou não gasta do seu saldo.",
-      "Aniversário com cupom e lembrete de parcela saindo sozinhos, dentro do saldo do mês.",
-      "Venda+: chama de volta quem parou de comprar, com cupom (usa as novidades do mês).",
+      "WhatsApp da loja dentro da Aura: as conversas com a ficha de cada cliente, e produto, orçamento e Pix em um toque",
+      "A Aura responde sozinha quando a cliente pergunta das parcelas, do Pix ou do comprovante",
+      "Fila do dia: parcelas, aniversários e quem sumiu, com o texto pronto para enviar",
+      "QR no cupom, no carnê e na vitrine para a cliente chamar a loja",
+      "Até 1.000 respostas pela Aura por mês; pelo celular, sem limite",
     ],
   },
 };
-
-const NOTA_SALDOS_WHATSAPP =
-  "Avisos e cobranças: lembrete de parcela e convite para conversar. Novidades: aniversário, Venda+ e ofertas.";
 
 function featuresDaVitrine(features: string[], liberado: boolean, planKey: string = ""): string[] {
   if (!liberado) return features.filter((f) => !FEATURES_WHATSAPP_OFICIAL.has(f));
@@ -207,27 +210,14 @@ function featuresDaVitrine(features: string[], liberado: boolean, planKey: strin
   return out;
 }
 
-const ADDONS_WHATSAPP = [
-  {
-    name: "Mais novidades",
-    price: "R$ 69",
-    desc: "100 novidades para o plano Negócio, só quando as do mês acabarem. Nada é cobrado sem você pedir. Compra na tela do WhatsApp.",
-  },
-  {
-    name: "Mais avisos e cobranças",
-    price: "R$ 19",
-    desc: "200 avisos e cobranças para o plano Negócio, só quando os do mês acabarem. Nada é cobrado sem você pedir. Compra na tela do WhatsApp.",
-  },
-];
-
 const ADDONS_BASE = [
   { name: "Acesso de funcionário adicional", price: "R$ 19/mês", desc: "Cada acesso de funcionário adicional custa R$ 19 por mês, em qualquer plano" },
   { name: "Módulo vertical extra", price: "R$ 39/mês", desc: "A partir do Negócio. Adicione um setor especializado (Odonto, Beauty, Food, Pet, etc.) além do incluso no seu plano" },
   { name: "Consultoria sob medida", price: "Sob consulta", desc: "Configuração, treinamento, automações e integrações personalizadas para o seu negócio", cta: true },
 ];
-/** Trava fechada: só os adicionais de hoje. Aberta: "Mais novidades" e "Mais avisos e cobranças" vêm primeiro. */
-function addonsDaVitrine(liberado: boolean) {
-  return liberado ? [...ADDONS_WHATSAPP, ...ADDONS_BASE] : ADDONS_BASE;
+/** Sem adicionais do WhatsApp (saldos e pacotes saíram do desenho): os mesmos adicionais com a trava fechada ou aberta. */
+function addonsDaVitrine(_liberado: boolean) {
+  return ADDONS_BASE;
 }
 
 const fmtR = (n: number) => "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
@@ -348,7 +338,6 @@ export default function PlanosScreen() {
         })}
       </View>
 
-      {waOficial && <Text style={s.notaSaldos} testID="planos-nota-saldos">{NOTA_SALDOS_WHATSAPP}</Text>}
 
       <Text style={s.sectionTitle}>Add-ons</Text>
       <View style={s.addonsRow}>

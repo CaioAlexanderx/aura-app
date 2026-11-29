@@ -13,6 +13,7 @@
 //   - 409 em ações: hub indisponível no ambiente (migration pendente).
 // ============================================================
 import { request } from "@/services/api";
+import { comRespostas } from "@/stores/waRespostas";
 
 export type HubChannel = "instagram" | "whatsapp" | "storefront";
 export type HubStatus = "ia" | "precisa_humano" | "humano" | "resolvida";
@@ -182,22 +183,24 @@ export const hubApi = {
     }),
 
   reply: (companyId: string, convId: string, text: string) =>
-    request<{ ok: boolean; outbox_id: string | null; status: string | null }>(
+    comRespostas(companyId, request<{ ok: boolean; outbox_id: string | null; status: string | null }>(
       `/companies/${companyId}/hub/conversations/${convId}/reply`,
       { method: "POST", body: { text } }
-    ),
+    )),
 
   /** Mensagens de sessão (grátis, só com a conversa aberta). */
   send: (companyId: string, convId: string, body: { type: HubEnvioTipo; product_id?: string; quote_id?: string; amount?: number }) =>
-    request<{ ok: boolean; wamid: string | null }>(
+    comRespostas(companyId, request<{ ok: boolean; wamid: string | null }>(
       `/companies/${companyId}/hub/conversations/${convId}/send`, { method: "POST", body }
-    ),
+    )),
 
   /** Foto ou áudio da conversa aberta. `data` é base64 puro; o servidor converte o WebM do Chrome. */
   midia: (companyId: string, convId: string, body: { kind: "foto" | "audio"; mime: string; data: string; caption?: string }) =>
-    request<{ ok: boolean; wamid: string | null }>(
+    comRespostas(companyId, request<{ ok: boolean; wamid: string | null }>(
       `/companies/${companyId}/hub/conversations/${convId}/midia`, { method: "POST", body, timeout: 60000, retry: 0 }
-    ),
+    )),
+  /** Respostas do mês pela Aura (contador). Servidor antigo: 404, e a tela não mostra o contador. */
+  respostas: (companyId: string) => request<any>(`/companies/${companyId}/whatsapp/respostas`),
 
   // ── Etiquetas ──
   etiquetas: (companyId: string) =>

@@ -345,15 +345,21 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
 };
 
 /**
- * 28/11/2026 -- liberacao do WhatsApp POR LOJA, decidida pelo servidor
- * (company.whatsapp_loja no /auth/me, backend#1162). Ausente (backend antigo,
- * consolidado, erro) = o app segue so pelo plano, como antes.
- *   fase 'plano'                  Negocio e afins: segue o plano (MODULE_PLAN_MAP).
- *   fase 'teste'                  teste (trial) DEPOIS da 1a venda: o item abre.
- *   fase 'teste_aguardando_venda' teste antes da 1a venda: o item nao existe.
- *   fase 'fechado'                Essencial sem teste: nao abre.
+ * 29/11/2026 -- liberacao do WhatsApp POR LOJA, decidida pelo servidor (contrato E1,
+ * company.whatsapp_loja no /auth/me). Ausente (backend antigo, consolidado, erro) = o app
+ * segue so pelo plano, como antes. Presente, o SERVIDOR decide: override `true` nao reabre
+ * o que ele fechou; override `false` fecha o que ele abriu.
+ *   fase 'plano'      Negocio, add-on pago, dojo, conta da equipe: liberado.
+ *   fase 'teste'      teste de qualquer plano, com prazo: liberado, o hub inteiro.
+ *   fase 'bonus'      Essencial nos 15 dias: liberado (bonus_ate).
+ *   fase 'fechado' / 'encerrado'   nao abre.
+ * Fase desconhecida: vale o `liberado`. Com `liberado`, em qualquer fase, o modulo
+ * hub_social (as Conversas) acompanha o whatsapp.
  */
-export type WhatsappLoja = { liberado?: boolean | null; fase?: string | null; teste_ate?: string | null } | null | undefined;
+export type WhatsappLoja = {
+  liberado?: boolean | null; fase?: string | null; teste_ate?: string | null; bonus_ate?: string | null;
+  coexistencia?: boolean | null; pago_liberado?: boolean | null;
+} | null | undefined;
 
 export function computeVisibleModules(
   plan: string | undefined | null,
@@ -375,13 +381,13 @@ export function computeVisibleModules(
     if (ov === true || level >= minLevel) visible.add(mod);
   }
 
-  // Step 1b: WhatsApp por loja (o servidor manda; override explicito vence).
-  if (whatsappLoja && typeof whatsappLoja.liberado === 'boolean' && whatsappLoja.fase !== 'plano') {
+  // Step 1b: WhatsApp por loja. Com whatsapp_loja presente o servidor decide (override `true`
+  // nao reabre o que ele fechou); `false` fecha. As Conversas (hub_social) acompanham.
+  if (whatsappLoja && typeof whatsappLoja.liberado === 'boolean') {
     if (whatsappLoja.liberado) {
       if (ovs.whatsapp !== false) visible.add('whatsapp');
-      // A aba Conversas e parte do que o teste libera.
       if (ovs.hub_social !== false) visible.add('hub_social');
-    } else if (ovs.whatsapp === undefined) {
+    } else {
       visible.delete('whatsapp');
     }
   }

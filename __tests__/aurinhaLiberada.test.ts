@@ -2,7 +2,7 @@
 // não vê nada; equipe Aura e empresa sandbox continuam vendo para testar.
 import { AURINHA_WA_LIBERADA, aurinhaVisivel } from "@/utils/aurinhaLiberada";
 import { waSaldoInfo } from "@/components/whatsapp/waSaldo";
-import { guia1, guia2, guiaDe } from "@/components/whatsapp/guias/guiasConteudo";
+import { guia1, guia3, guiaDe } from "@/components/whatsapp/guias/guiasConteudo";
 
 describe("aurinhaVisivel", () => {
   it("a constante sai desligada", () => {
@@ -48,11 +48,8 @@ describe("saldos sem a Aurinha", () => {
 });
 
 describe("guias sem a Aurinha", () => {
-  it("nenhum texto dos guias 1 e 2 cita a Aurinha", () => {
-    const txt = JSON.stringify([guia1(false, false), guia2(false), guiaDe(2, false, false)]);
+  it("nenhum texto dos guias (conectar e conversar) cita a Aurinha", () => {
+    const txt = JSON.stringify([guia1(false), guia1(true), guia3(), guiaDe(3, false)]);
     expect(txt).not.toMatch(/Aurinha/i);
-  });
-  it("visível, o texto de sempre", () => {
-    expect(JSON.stringify(guia2())).toMatch(/Aurinha/);
   });
 });

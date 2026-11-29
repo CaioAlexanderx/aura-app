@@ -129,7 +129,7 @@ export function GuiaMenu({ conectado, vistos, hubVisible, celular, onEscolher, o
               data-comece={primeiro ? "1" : undefined} data-testid={`wa-guia-item-${g.n}`}
               onClick={() => onEscolher(g.n)}
             >
-              <span className={"wag-n" + (feito ? " done" : "")} aria-hidden="true">{feito ? "✓" : g.n}</span>
+              <span className={"wag-n" + (feito ? " done" : "")} aria-hidden="true">{feito ? "✓" : k + 1}</span>
               <span style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
                 <b style={{ fontSize: 16 }}>{g.titulo}</b>
                 <span style={{ fontSize: 13, color: G.ink2 }}>{feito ? `${g.sub(celular)} · ${rotuloVisto(visto as number)}` : g.sub(celular)}</span>
