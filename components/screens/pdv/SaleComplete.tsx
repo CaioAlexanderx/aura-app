@@ -83,6 +83,7 @@ import { router } from "expo-router";
 import { frasesMatconDaVenda } from "./matconDaVenda";
 import { EtiquetaDeTecla } from "./EtiquetaDeTecla";
 import { cupomComVale } from "@/utils/valeTrocaCupom";
+import { comWaQr } from "@/utils/waQrPapeis";
 import { NOME_DO_FRETE } from "@/utils/frete";
 import type { ConfigDoVale } from "@/utils/valeTroca";
 import { resumoDoEndereco, type Endereco } from "@/components/endereco/endereco";
@@ -123,7 +124,8 @@ function openPrintReceipt(companyId: string, saleId: string, token: string | nul
   // window.open depois do await perdia a user activation e o Chrome
   // bloqueava o pop-up de forma intermitente ("nem sempre imprime").
   return openPrintWindow(async () => {
-    const res = await fetch(rotaDoCupom(BASE_URL, companyId, saleId, papel === "bobina"), {
+    // E5: `wa_qr=1` só com a tela nova liberada (utils/waQrPapeis); sem ela a URL é a de sempre.
+    const res = await fetch(comWaQr(rotaDoCupom(BASE_URL, companyId, saleId, papel === "bobina")), {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return { ok: false as const, error: "Erro ao gerar cupom" };
@@ -317,7 +319,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
     let vivo = true;
     (async () => {
       try {
-        const res = await fetch(rotaDoCupom(BASE_URL, companyId, sale.id, comBobina), {
+        const res = await fetch(comWaQr(rotaDoCupom(BASE_URL, companyId, sale.id, comBobina)), {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!vivo) return;

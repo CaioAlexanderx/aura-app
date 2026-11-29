@@ -52,6 +52,10 @@ import { FilaDoDia, rotuloDoDia } from "@/components/screens/hub/fila/FilaDoDia"
 import { abaDaFilaExiste, useWaFila } from "@/stores/waFila";
 import { abaDasRespostasExiste, useWaRespostasAura } from "@/stores/waRespostasAura";
 import { RespostasDaAura } from "@/components/screens/hub/respostas/RespostasDaAura";
+import { PapeisDaLoja } from "@/components/screens/hub/papeis/PapeisDaLoja";
+import { cartazDisponivel, secaoDosPapeisExiste, useWaPapeis } from "@/stores/waPapeis";
+import { dadosDoCartaz, imprimirCartaz } from "@/utils/cartazWhatsapp";
+import { toast } from "@/components/Toast";
 import { guardarEscolha, lerEscolha } from "@/components/whatsapp/waAbaGuardada";
 import { contagens } from "@/components/screens/hub/fila/envio";
 import { ESCURO, Pilula, Spots, V, t, useWaFontes, useWaKeyframes, useWaQuedas, Meta, Titulo } from "@/components/whatsapp/waVidro";
@@ -69,16 +73,21 @@ type AbaReal = "conversas" | "fila" | "respostas" | "config";
 const ABAS_REAIS: readonly AbaReal[] = ["conversas", "fila", "respostas", "config"];
 
 // Seções da aba Configurações, na ordem em que aparecem.
-// Tela nova: só a Conexão (uma seção, sem lista de abas). Lojas reais, até a liberação: Conexão, Cobranças e Templates.
+// Tela nova: a Conexão e, quando o servidor tem os papéis (E5), Papéis da loja; com uma só, sem lista de abas.
+// Lojas reais, até a liberação: Conexão, Cobranças e Templates.
 const SECOES_NOVAS = [
   { key: "conexao", label: "Conexão" },
+] as const;
+const SECOES_NOVAS_COM_PAPEIS = [
+  { key: "conexao", label: "Conexão" },
+  { key: "papeis", label: "Papéis da loja" },
 ] as const;
 const SECOES_ANTIGAS = [
   { key: "conexao", label: "Conexão" },
   { key: "cobrancas", label: "Cobranças" },
   { key: "templates", label: "Templates" },
 ] as const;
-type SecaoKey = "conexao" | "cobrancas" | "templates";
+type SecaoKey = "conexao" | "cobrancas" | "templates" | "papeis";
 
 /** Chaves da faixa "Faltam N respostas" já mostradas nesta sessão: a tela monta duas vezes (PageTransition) e a faixa não pode sumir na troca. */
 const faixasMostradas = new Set<string>();
@@ -148,12 +157,18 @@ export default function WhatsAppScreen() {
   const wa = useWaVarejo(companyId, !demo);
   // Telas novas: só equipe Aura ou empresa sandbox, até a liberação.
   const novas = whatsappOficialLiberadoPara(user, undefined, empresaSandbox(company, consolidatedView === true));
-  const secoes: readonly { key: SecaoKey; label: string }[] = novas ? SECOES_NOVAS : SECOES_ANTIGAS;
+  // Os papéis da loja (E5): tela nova, por loja (no consolidado nada é lido). 404 ou corpo sem `cupom`/`carne` = a seção não aparece.
+  const papeisLigado = !demo && !consolidatedView && novas;
+  const papeis = useWaPapeis(companyId, papeisLigado);
+  const papeisVisivel = papeisLigado && secaoDosPapeisExiste(papeis.estado);
+  const secoes: readonly { key: SecaoKey; label: string }[] = novas ? (papeisVisivel ? SECOES_NOVAS_COM_PAPEIS : SECOES_NOVAS) : SECOES_ANTIGAS;
+  // A escolha guardada de "papeis" espera a primeira resposta do servidor; sem a seção, volta à Conexão.
   const secao: SecaoKey = secoes.some((sc) => sc.key === secaoSel) ? secaoSel : "conexao";
 
   // Atendimento (hub social): sem o módulo não existe a aba Conversas.
   const modulosVisiveis = useVisibleModules();
   const hubVisible = modulosVisiveis.has("hub_social");
+  const comCrediario = modulosVisiveis.has("crediario");
   // A fila do dia (E2b): só na tela nova, por loja (no consolidado nada é lido). 404 = a aba não aparece.
   const filaLigada = !demo && !consolidatedView && novas && hubVisible;
   const fila = useWaFila(companyId, filaLigada);
@@ -365,7 +380,18 @@ export default function WhatsAppScreen() {
                     companyId={companyId} status={wa.status} onChanged={wa.reloadAll} vidro lojaNome={lojaNome}
                     filaDoDia={filaVisivel}
                     respostasDaAura={respostasAuraVisivel}
-                    onProximo={(alvo) => { if (alvo === "respostas") irPara("respostas"); else if (alvo === "conversas") irPara(hubVisible ? "conversas" : "config"); }}
+                    cartazDaLoja={papeisVisivel && cartazDisponivel(papeis.dados)}
+                    onProximo={(alvo) => {
+                      if (alvo === "respostas") irPara("respostas");
+                      else if (alvo === "conversas") irPara(hubVisible ? "conversas" : "config");
+                      else if (alvo === "cartaz") {
+                        // Dentro do toque: a janela de impressão abre antes de qualquer espera (A4; o A5 está em Papéis da loja).
+                        void imprimirCartaz(dadosDoCartaz(papeis.dados?.cartaz, lojaNome, comCrediario), "a4").then((r) => {
+                          if (r === "blocked") toast.error("Pop-up bloqueado. Permita pop-ups para baixar o cartaz.");
+                          else if (r === "error") toast.error("Não deu para abrir o cartaz agora. Tente de novo.");
+                        });
+                      }
+                    }}
                   />
                 </View>
               ) : (
@@ -395,6 +421,10 @@ export default function WhatsAppScreen() {
                 </Pressable>
               )}
             </View>
+          )}
+
+          {abaAtiva === "config" && secao === "papeis" && papeisVisivel && (
+            <PapeisDaLoja companyId={companyId} largo={IS_WIDE} lojaNome={lojaNome} crediario={comCrediario} />
           )}
 
           {abaAtiva === "config" && secao === "cobrancas" && (

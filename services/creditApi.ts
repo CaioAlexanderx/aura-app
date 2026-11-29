@@ -28,6 +28,7 @@ import type { GroupOpenItem } from "@/utils/creditoOutraLoja";
 import { useAuthStore } from "@/stores/auth";
 import type { ModeloDeMensagem, Situacao } from "@/utils/crediarioMensagem";
 import { openPrintWindow } from "@/services/printWindow";
+import { comWaQr } from "@/utils/waQrPapeis";
 import {
   carnePrintPath, type OpcoesDeImpressao, type CompraDoCarne, type ParcelaPagaDoCarne,
 } from "@/utils/crediarioCarne";
@@ -525,7 +526,8 @@ export async function printCarne(companyId: string, customerId: string, opts?: O
   // auto-print morrer na criação do preview → "Falha na impressão". O
   // disparo agora é do autoPrintScript no HTML servido, não daqui.
   const token = useAuthStore.getState().token;
-  const url = BASE_URL + carnePrintPath(companyId, customerId, opts);
+  // E5: `wa_qr=1` só com a tela nova liberada para a sessão (utils/waQrPapeis); sem ela a URL é a de sempre.
+  const url = comWaQr(BASE_URL + carnePrintPath(companyId, customerId, opts));
   const outcome = await openPrintWindow(async () => {
     const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
     if (!resp.ok) return { ok: false as const, error: "Erro ao carregar carnê (" + resp.status + ")." };

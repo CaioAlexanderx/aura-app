@@ -34,7 +34,7 @@ const SW = ESCURO
   : { on: "#7c3aed", onLinha: "#6d28d9", off: "rgba(24,23,43,.12)", offLinha: "rgba(24,23,43,.55)", knobOff: "#ffffff", knobOn: "#ffffff" };
 
 /** Interruptor 52x30 do artboard, com a área de toque de 44 px de altura. */
-function Interruptor({ ligado, desabilitado, rotulo, testID, onAlternar }: {
+export function Interruptor({ ligado, desabilitado, rotulo, testID, onAlternar }: {
   ligado: boolean; desabilitado: boolean; rotulo: string; testID: string; onAlternar: () => void;
 }) {
   return (

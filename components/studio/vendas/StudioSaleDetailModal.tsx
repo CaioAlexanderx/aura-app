@@ -20,6 +20,7 @@ import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/components/Toast";
 import { BASE_URL } from "@/services/api";
 import { openPrintWindow } from "@/services/printWindow";
+import { comWaQr } from "@/utils/waQrPapeis";
 import { salesApi, type SaleDetailFull } from "@/services/salesApi";
 import { nfceApi } from "@/services/nfceApi";
 import { NfceActions, type NfceActionsItem } from "@/components/screens/pdv/NfceActions";
@@ -46,7 +47,7 @@ function openPrintReceipt(companyId: string, saleId: string, token: string | nul
   if (!token || !companyId) { toast.error("Sessão expirada"); return; }
   if (Platform.OS !== "web" || typeof window === "undefined") { toast.info("Impressão disponível apenas na versão web"); return; }
   openPrintWindow(async () => {
-    const res = await fetch(`${BASE_URL}/companies/${companyId}/print/receipt/${saleId}/preview`, { headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch(comWaQr(`${BASE_URL}/companies/${companyId}/print/receipt/${saleId}/preview`), { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) return { ok: false as const, error: "Erro ao gerar cupom" };
     return { ok: true as const, html: await res.text() };
   }).then((r) => { if (r === "blocked") toast.error("Pop-up bloqueado. Permita pop-ups para imprimir."); });
