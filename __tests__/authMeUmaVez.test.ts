@@ -83,3 +83,12 @@ test("/me que falhou não conta como recente: o próximo tenta de novo", async (
   expect(mockMe).toHaveBeenCalledTimes(2);
   aviso.mockRestore();
 });
+
+test("refreshMe({ forcar }) pula a janela de 3 s (1ª venda do teste muda o flag do WhatsApp)", async () => {
+  await useAuthStore.getState().hydrate();
+  agora += 50; // um /me acabou de voltar
+  await useAuthStore.getState().refreshMe();
+  expect(mockMe).toHaveBeenCalledTimes(1);
+  await useAuthStore.getState().refreshMe({ forcar: true });
+  expect(mockMe).toHaveBeenCalledTimes(2);
+});

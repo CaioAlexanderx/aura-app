@@ -137,6 +137,7 @@ import { useNfseAutomaticaConfig } from "@/hooks/useNfseAutomatica";
 import { avisoDasNotas, composicaoDaVenda, pedeTomador } from "@/utils/nfseAutomatica";
 import { dialogoAbertoNaTela } from "@/hooks/useAtalhosDoCaixa";
 import type { TextInput } from "react-native";
+import { useRevalidarAposPrimeiraVenda } from "@/hooks/useRevalidarAposPrimeiraVenda";
 
 const PAGE_SIZE = 12;
 
@@ -482,6 +483,9 @@ export function usePdvState() {
     matconReferral.clear();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastSale]);
+  // 28/11/2026: 1ª venda de uma loja em teste libera o WhatsApp; refaz o /auth/me
+  // só nesse caso (hooks/useRevalidarAposPrimeiraVenda).
+  useRevalidarAposPrimeiraVenda(lastSale as any);
   // "Nova venda" reabre o balcão do zero — o chip "Indicado por" some junto
   // com cliente/vendedora/cupom (setCart/setQuoteId já zeram
   // referredProfessionalId dentro de useCart; aqui só falta esquecer QUEM

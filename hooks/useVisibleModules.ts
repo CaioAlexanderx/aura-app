@@ -344,10 +344,22 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   fornecedores: 'estoque',
 };
 
+/**
+ * 28/11/2026 -- liberacao do WhatsApp POR LOJA, decidida pelo servidor
+ * (company.whatsapp_loja no /auth/me, backend#1162). Ausente (backend antigo,
+ * consolidado, erro) = o app segue so pelo plano, como antes.
+ *   fase 'plano'                  Negocio e afins: segue o plano (MODULE_PLAN_MAP).
+ *   fase 'teste'                  teste (trial) DEPOIS da 1a venda: o item abre.
+ *   fase 'teste_aguardando_venda' teste antes da 1a venda: o item nao existe.
+ *   fase 'fechado'                Essencial sem teste: nao abre.
+ */
+export type WhatsappLoja = { liberado?: boolean | null; fase?: string | null; teste_ate?: string | null } | null | undefined;
+
 export function computeVisibleModules(
   plan: string | undefined | null,
   overrides: Record<string, boolean> | undefined | null,
-  permData: any
+  permData: any,
+  whatsappLoja?: WhatsappLoja
 ): Set<string> {
   var ovs: Record<string, boolean> = overrides || {};
   var level = PLAN_LEVEL[plan || 'essencial'] ?? 0;
@@ -361,6 +373,17 @@ export function computeVisibleModules(
     if (ov === undefined && OVERRIDE_HIDE_FALLBACK[mod] && ovs[OVERRIDE_HIDE_FALLBACK[mod]] === false) continue;
     if (ov === false) continue;
     if (ov === true || level >= minLevel) visible.add(mod);
+  }
+
+  // Step 1b: WhatsApp por loja (o servidor manda; override explicito vence).
+  if (whatsappLoja && typeof whatsappLoja.liberado === 'boolean' && whatsappLoja.fase !== 'plano') {
+    if (whatsappLoja.liberado) {
+      if (ovs.whatsapp !== false) visible.add('whatsapp');
+      // A aba Conversas e parte do que o teste libera.
+      if (ovs.hub_social !== false) visible.add('hub_social');
+    } else if (ovs.whatsapp === undefined) {
+      visible.delete('whatsapp');
+    }
   }
 
   // Step 2: member permission filtering (non-owner only)
@@ -412,8 +435,8 @@ export function useVisibleModules(): Set<string> {
   var { data: permData } = useMinhasPermissoes();
 
   return useMemo(function() {
-    return computeVisibleModules(company?.plan, (company as any)?.module_overrides, permData);
-  }, [company?.plan, (company as any)?.module_overrides, permData]);
+    return computeVisibleModules(company?.plan, (company as any)?.module_overrides, permData, (company as any)?.whatsapp_loja);
+  }, [company?.plan, (company as any)?.module_overrides, permData, (company as any)?.whatsapp_loja]);
 }
 
 /**

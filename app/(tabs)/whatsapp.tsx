@@ -145,7 +145,10 @@ export default function WhatsAppScreen() {
 
   // Atendimento (hub social) — módulo próprio vendável como add-on. Sem ele
   // não existe a aba Conversas.
-  const hubVisible = useVisibleModules().has("hub_social");
+  const modulosVisiveis = useVisibleModules();
+  const hubVisible = modulosVisiveis.has("hub_social");
+  // Sem Crediário ligado, as legendas do medidor não falam de parcelas.
+  const semCrediario = !modulosVisiveis.has("crediario");
   // Sem as telas novas só existem Conversas e Configurações.
   const abaPedida: AbaReal = !novas && (abaReal === "automaticas" || abaReal === "venda_mais") ? "config" : abaReal;
   const abaAtiva: AbaReal = hubVisible ? abaPedida : abaPedida === "conversas" ? "config" : abaPedida;
@@ -285,6 +288,7 @@ export default function WhatsAppScreen() {
       status={wa.status}
       onRetry={saldo.recarregar}
       comAurinha={comAurinha}
+      semCrediario={semCrediario}
     />
   );
 

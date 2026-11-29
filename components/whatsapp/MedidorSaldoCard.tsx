@@ -5,9 +5,9 @@
 // resta do total. Quem decide é o servidor; aqui só se LÊ e se explica:
 //   - "Faltam N" quando restam 20% ou menos (uma vez por saldo, sem alarde);
 //   - o texto de esgotado, com "Voltam em 1º de <mês>" nas novidades;
-//   - Essencial no presente de boas-vindas: "não renova"; a oferta de
-//     R$ 29/mês só aparece quando o presente acaba, numa linha ao lado do
-//     "WhatsApp do celular";
+//   - teste (28/11): "Saldo do teste", 20 avisos e 5 novidades, sem renovar,
+//     sem oferta de pacote e sem a palavra "cobranças" (o Essencial não tem
+//     crediário);
 //   - número em atenção: as novidades param, avisos e cobranças seguem.
 // Saldo que não deu para ler = aviso de bloqueio, nunca número inventado.
 // ============================================================
@@ -20,7 +20,7 @@ import type { WaStatus } from "@/services/waApi";
 import { useWaPacotes } from "@/hooks/useWaPacotes";
 import type { WaBucket } from "@/services/waConfigApi";
 import {
-  TEXTO_NUMERO_EM_ATENCAO, TEXTO_OFERTA_ESSENCIAL, TEXTO_OFERTA_ESSENCIAL_SEM_AURINHA, waNumeroEmAtencao,
+  TEXTO_NUMERO_EM_ATENCAO, TEXTO_NUMERO_EM_ATENCAO_SEM_COBRANCAS, waNumeroEmAtencao,
   type Balde, type SaldoInfo,
 } from "./waSaldo";
 
@@ -34,6 +34,8 @@ interface Props {
   onRetry: () => void;
   /** Aurinha visível (utils/aurinhaLiberada); false = o texto da oferta não a cita. */
   comAurinha?: boolean;
+  /** A loja não tem o Crediário ligado (módulo `crediario` fora): legendas sem parcelas. */
+  semCrediario?: boolean;
 }
 
 const DESC_BALDE: Record<Balde["key"], string> = {
@@ -42,7 +44,19 @@ const DESC_BALDE: Record<Balde["key"], string> = {
   aurinha: "Quando acabam, a Aurinha para de responder e a conversa fica com você.",
 };
 
-function BaldeView({ b }: { b: Balde }) {
+// Legendas de quem NAO tem crediário ligado (decisão da Nina, 28/11): a regra vale
+// pelo crediário, não pela fase do teste (uma loja em teste no Negócio pode ter).
+export const DESC_BALDE_SEM_CREDIARIO: Partial<Record<Balde["key"], string>> = {
+  novidades: "Aniversário e Venda+.",
+  avisos: "Convites para chamar uma cliente que não escreve há mais de um dia.",
+};
+
+/** Legenda de um saldo: com crediário ligado, a de sempre; sem, a do Essencial. */
+export function descDoBalde(key: Balde["key"], semCrediario: boolean): string {
+  return (semCrediario && DESC_BALDE_SEM_CREDIARIO[key]) || DESC_BALDE[key];
+}
+
+function BaldeView({ b, semCrediario = false }: { b: Balde; semCrediario?: boolean }) {
   const fundo = b.esgotado
     ? "linear-gradient(90deg,#f87171,#fca5a5)"
     : b.acabando ? "linear-gradient(90deg,#f59e0b,#fcd34d)" : "linear-gradient(90deg,#a78bfa,#f3efff)";
@@ -61,13 +75,13 @@ function BaldeView({ b }: { b: Balde }) {
           />
         </View>
         {!!b.faltam && <Text style={t(13, V.warn, "700")} testID={`wa-saldo-${b.key}-faltam`}>{b.faltam}</Text>}
-        <Text style={t(13, V.ink2)}>{DESC_BALDE[b.key]}</Text>
+        <Text style={t(13, V.ink2)}>{descDoBalde(b.key, semCrediario)}</Text>
       </View>
     </Superficie>
   );
 }
 
-export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status, onRetry, comAurinha = true }: Props) {
+export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status, onRetry, comAurinha = true, semCrediario = false }: Props) {
   const algumEsgotado = !!saldo && saldo.baldes.some((b) => b.esgotado);
   const pac = useWaPacotes(companyId, algumEsgotado);
   if (carregando && !saldo) {
@@ -112,13 +126,13 @@ export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status,
 
   return (
     <View style={{ gap: 12 }} testID="wa-saldo-medidor" {...tourTarget("wa.saldos")}>
-      <Meta>Mensagens de {saldo.mesNome}</Meta>
+      <Meta>{saldo.teste ? "Saldo do teste" : `Mensagens de ${saldo.mesNome}`}</Meta>
       {!!saldo.textoPresente && (
         <Text style={t(14, V.acc, "600")} testID="wa-saldo-presente">{saldo.textoPresente}</Text>
       )}
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-        {saldo.baldes.map((b) => <BaldeView key={b.key} b={b} />)}
+        {saldo.baldes.map((b) => <BaldeView key={b.key} b={b} semCrediario={semCrediario} />)}
       </View>
 
       {esgotados.map((b) => (
@@ -126,12 +140,12 @@ export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status,
           <Icon name="alert" size={13} color={V.bad} />
           <Text style={[s.avisoTxt, { color: V.bad }]}>
             {b.textoEsgotado}
-            {b.key === "avisos" ? ' As cobranças viram "Cobrar pelo meu WhatsApp".' : ""}
+            {b.key === "avisos" && !saldo.teste && !saldo.presente ? ' As cobranças viram "Cobrar pelo meu WhatsApp".' : ""}
           </Text>
         </View>
       ))}
 
-      {esgotados.some((b) => !!b.pacote) && !!companyId && (
+      {esgotados.some((b) => !!b.pacote) && !!companyId && !saldo.presente && (
         <View style={{ gap: 4 }} testID="wa-saldo-pacotes">
           {esgotados.filter((b) => !!b.pacote).map((b) => (
             <View key={b.key} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -174,14 +188,10 @@ export function MedidorSaldoCard({ companyId, saldo, carregando, falhou, status,
         </View>
       )}
 
-      {saldo.mostrarOferta && (
-        <Text style={t(14, V.ink2, "600")} testID="wa-saldo-oferta">{comAurinha ? TEXTO_OFERTA_ESSENCIAL : TEXTO_OFERTA_ESSENCIAL_SEM_AURINHA}</Text>
-      )}
-
       {atencao && (
         <View style={s.linhaAviso} testID="wa-saldo-numero-em-atencao">
           <Icon name="alert" size={13} color={V.warn} />
-          <Text style={s.avisoTxt}>{TEXTO_NUMERO_EM_ATENCAO}</Text>
+          <Text style={s.avisoTxt}>{saldo.presente ? TEXTO_NUMERO_EM_ATENCAO_SEM_COBRANCAS : TEXTO_NUMERO_EM_ATENCAO}</Text>
         </View>
       )}
     </View>

@@ -108,7 +108,7 @@ describe("waSaldoInfo (contrato do A)", () => {
     expect(i.avisos.esgotado).toBe(true);
   });
 
-  it("oferta dos R$ 29 só no plano que não renova, com algum saldo esgotado", () => {
+  it("mostrarOferta: plano que não renova com algum saldo esgotado (a oferta dos R$ 29 saiu da tela)", () => {
     const essencial = { renova: false, origem: "essencial" };
     expect(waSaldoInfo(raw({ plano: essencial }), NOV)!.mostrarOferta).toBe(false);
     expect(waSaldoInfo(raw({ plano: essencial, avisos: b(30, 30, "avisos", null) }), NOV)!.mostrarOferta).toBe(true);
@@ -160,14 +160,24 @@ describe("MedidorSaldoCard", () => {
     expect(textos(medidor(raw({ avisos: b(100, 82, "avisos") })))).toContain("Faltam 18");
   });
 
-  it("Essencial: presente não renova; oferta só quando acaba", () => {
-    const essencial = { renova: false, origem: "essencial" };
-    const antes = medidor(raw({ plano: essencial, novidades: b(10, 0, "novidades", null), avisos: b(30, 5, "avisos", null), aurinha: b(50, 0, "aurinha", null) }));
-    expect(textos(antes)).toContain("Presente de boas-vindas: 30 avisos, 10 novidades, 50 conversas da Aurinha · não renova");
-    expect(tem(antes, "wa-saldo-oferta")).toBe(false);
-    const depois = medidor(raw({ plano: essencial, novidades: b(10, 0, "novidades", null), avisos: b(30, 30, "avisos", null), aurinha: b(50, 0, "aurinha", null) }));
-    expect(tem(depois, "wa-saldo-oferta")).toBe(true);
-    expect(textos(depois)).toContain("Cobrar pelo meu WhatsApp");
+  it("teste: saldo de 20 avisos e 5 novidades, sem oferta, sem pacote e sem a palavra cobranças", () => {
+    const teste = { renova: false, origem: "teste" };
+    const antes = medidor(raw({ plano: teste, novidades: b(5, 2, "novidades", null), avisos: b(20, 6, "avisos", null), aurinha: b(0, 0, "aurinha", null) }));
+    expect(textos(antes)).toContain("Saldo do teste");
+    expect(textos(antes)).toContain("No teste: 20 avisos e 5 novidades para o teste inteiro.");
+    expect(textos(antes)).toContain("Avisos");
+    expect(textos(antes)).not.toMatch(/obran/);
+    const depois = medidor(raw({ plano: teste, novidades: b(5, 0, "novidades", null), avisos: b(20, 20, "avisos", null), aurinha: b(0, 0, "aurinha", null) }));
+    expect(tem(depois, "wa-saldo-oferta")).toBe(false);
+    expect(tem(depois, "wa-saldo-pacotes")).toBe(false);
+    expect(textos(depois)).toContain("Os 20 avisos acabaram.");
+    expect(textos(depois)).not.toMatch(/obran|R\$ 29/);
+  });
+
+  it("teste com o número em atenção: avisa sem a palavra cobranças", () => {
+    const t = medidor(raw({ plano: { renova: false, origem: "teste" }, numero: { em_atencao: true, motivo: "QUALIDADE" }, avisos: b(20, 0, "avisos", null), novidades: b(5, 0, "novidades", null) }));
+    expect(textos(t)).toContain("Os avisos continuam.");
+    expect(textos(t)).not.toMatch(/obran/);
   });
 
   it("número em atenção pausa as novidades e diz que avisos continuam", () => {
@@ -225,5 +235,26 @@ describe("MedidorSaldoCard", () => {
     const t = medidor(raw({ avisos: b(100, 100, "avisos") }));
     await act(async () => { achar(t, "wa-saldo-pacote-avisos").props.onPress(); });
     expect(achar(t, "wa-saldo-pacote-erro").props.children).toBe("O servidor está sendo atualizado.");
+  });
+});
+
+describe("legendas do medidor: pelo crediário, não pela fase do teste", () => {
+  const { descDoBalde } = require("@/components/whatsapp/MedidorSaldoCard");
+  it("com crediário ligado: como sempre (inclusive loja em teste no Negócio)", () => {
+    expect(descDoBalde("avisos", false)).toBe("Parcelas do crediário e convites para conversa fechada.");
+    expect(descDoBalde("novidades", false)).toContain("oferta do Crediário");
+  });
+  it("sem crediário: os textos da Nina, sem parcelas nem crediário", () => {
+    expect(descDoBalde("avisos", true)).toBe("Convites para chamar uma cliente que não escreve há mais de um dia.");
+    expect(descDoBalde("novidades", true)).toBe("Aniversário e Venda+.");
+    expect(descDoBalde("avisos", true) + descDoBalde("novidades", true)).not.toMatch(/rediário|parcela/i);
+  });
+  it("o medidor mostra a legenda certa pelo prop semCrediario, em teste ou não", () => {
+    const teste = { renova: false, origem: "teste" };
+    const sem = medidor(raw({ plano: teste, novidades: b(5, 2, "novidades", null), avisos: b(20, 6, "avisos", null), aurinha: b(0, 0, "aurinha", null) }), { semCrediario: true });
+    expect(textos(sem)).toContain("Convites para chamar uma cliente que não escreve há mais de um dia.");
+    expect(textos(sem)).not.toMatch(/rediário/);
+    const com = medidor(raw({ plano: teste, novidades: b(5, 2, "novidades", null), avisos: b(20, 6, "avisos", null), aurinha: b(0, 0, "aurinha", null) }), { semCrediario: false });
+    expect(textos(com)).toContain("Parcelas do crediário");
   });
 });
