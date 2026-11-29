@@ -77,8 +77,7 @@ function EditorDoTexto({ companyId, chave, papel }: { companyId: string; chave: 
   const padrao = typeof papel.texto_padrao === "string" ? papel.texto_padrao : "";
   const valor = rascunho ?? salvo;
   const letras = Array.from(valor.trim()).length;
-  // O limite vale só para o texto da loja: o padrão (o do carnê tem 80 letras) nunca é "passou".
-  const passou = letras > LIMITE_TEXTO_PAPEL && valor.trim() !== padrao;
+  const passou = letras > LIMITE_TEXTO_PAPEL;
   const sujo = rascunho !== undefined && rascunho.trim() !== salvo;
   const podeRestaurar = papel.personalizado === true || (rascunho !== undefined && rascunho.trim() !== padrao && padrao !== "");
   const ruim = passou || !!erro;
@@ -90,14 +89,18 @@ function EditorDoTexto({ companyId, chave, papel }: { companyId: string; chave: 
       <Meta style={{ fontSize: 11 }}>Texto ao lado do QR</Meta>
       <TextInput
         testID={`papel-texto-${chave}`} value={valor} accessibilityLabel={`Texto ao lado do QR no ${chave === "cupom" ? "cupom" : "carnê"}`}
-        onChangeText={(v) => digitarTextoPapel(chave, v)} onBlur={guardar} onSubmitEditing={guardar} returnKeyType="done" autoCapitalize="sentences" autoCorrect={false}
-        onKeyPress={(e: any) => { if (e?.nativeEvent?.key === "Escape") { e.preventDefault?.(); desfazerTextoPapel(chave); } }}
+        onChangeText={(v) => digitarTextoPapel(chave, v)} multiline numberOfLines={2} blurOnSubmit onBlur={guardar} onSubmitEditing={guardar} returnKeyType="done" autoCapitalize="sentences" autoCorrect={false}
+        onKeyPress={(e: any) => {
+          const k = e?.nativeEvent?.key;
+          if (k === "Escape") { e.preventDefault?.(); desfazerTextoPapel(chave); }
+          else if (k === "Enter") { e.preventDefault?.(); guardar(); } // sem quebra de linha: Enter salva
+        }}
         {...({ "aria-invalid": ruim || undefined, "aria-describedby": erro ? idErro : undefined } as any)}
         placeholderTextColor={V.ink3} placeholder={padrao}
-        style={{ minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: ruim ? V.bad : V.campoLine, backgroundColor: V.campoBg, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, lineHeight: 20, color: V.ink, fontFamily: SANS } as any}
+        style={{ minHeight: 64, textAlignVertical: "top", borderRadius: 14, borderWidth: 1, borderColor: ruim ? V.bad : V.campoLine, backgroundColor: V.campoBg, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, lineHeight: 20, color: V.ink, fontFamily: SANS } as any}
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, paddingRight: 6 }}>
-        <Text testID={`papel-contador-${chave}`} style={t(12.5, passou ? V.bad : V.ink3, passou ? "600" : "400", { lineHeight: 18 })}>{letras > LIMITE_TEXTO_PAPEL && !passou ? `${letras} letras (texto padrão)` : `${letras} de ${LIMITE_TEXTO_PAPEL} letras`}</Text>
+        <Text testID={`papel-contador-${chave}`} style={t(12.5, passou ? V.bad : V.ink3, passou ? "600" : "400", { lineHeight: 18 })}>{`${letras} de ${LIMITE_TEXTO_PAPEL} letras`}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
           {podeRestaurar && <Lnk testID={`papel-restaurar-${chave}`} onPress={() => { void mudarTextoPapel(companyId, chave, null); }} style={{ minHeight: 44, justifyContent: "center" }}>Restaurar o texto padrão</Lnk>}
           {sujo && <Pilula ligada onPress={guardar} desabilitado={passou || salvando} testID={`papel-salvar-${chave}`}>{salvando ? "Salvando…" : "Salvar"}</Pilula>}

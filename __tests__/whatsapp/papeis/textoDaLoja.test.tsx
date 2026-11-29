@@ -20,7 +20,7 @@ import { PapeisDaLoja } from "@/components/screens/hub/papeis/PapeisDaLoja";
 import { zerarPapeis, lerPapeis, useWaPapeisStore } from "@/stores/waPapeis";
 
 const PADRAO_CUPOM = "Aponte a câmera e receba este comprovante no seu WhatsApp";
-const PADRAO_CARNE = "Pague pelo WhatsApp: aponte a câmera e receba o Pix da próxima parcela em aberto";
+const PADRAO_CARNE = "Aponte a câmera e receba no WhatsApp o Pix da próxima parcela";
 const base = (): any => ({
   cupom: { ligado: false, sai: false, motivo: "Desligado: o papel sai como hoje.", texto: PADRAO_CUPOM, texto_padrao: PADRAO_CUPOM, personalizado: false },
   carne: { ligado: false, sai: false, motivo: "Desligado: o papel sai como hoje.", texto: PADRAO_CARNE, texto_padrao: PADRAO_CARNE, personalizado: false },
@@ -179,15 +179,15 @@ describe("sem bastidor", () => {
   });
 });
 
-describe("o padrão nunca passa do limite", () => {
-  it("o carnê padrão tem 80 letras e não aparece como 'passou'", async () => {
+describe("quebra de linha", () => {
+  it("Enter salva sem quebrar a linha; colar com quebra vira espaço", async () => {
     await montar();
-    const c = ids("papel-contador-carne")[0];
-    expect(c.props.children).toBe("80 letras (texto padrão)");
-    const estilo = ([] as any[]).concat(c.props.style).flat(3).filter(Boolean).reduce((a: any, s: any) => ({ ...a, ...s }), {});
-    expect(estilo.fontWeight).not.toBe("600");
-    await act(async () => { campo("carne").props.onBlur(); });
-    expect(puts()).toHaveLength(0);
-    expect(tem("papel-erro-carne")).toBe(false);
+    expect(campo("cupom").props.multiline).toBe(true);
+    digitar("cupom", "Linha um"+String.fromCharCode(10)+"linha dois");
+    expect(valor("cupom")).toBe("Linha um linha dois");
+    const preventDefault = jest.fn();
+    await act(async () => { campo("cupom").props.onKeyPress({ nativeEvent: { key: "Enter" }, preventDefault }); });
+    expect(preventDefault).toHaveBeenCalled();
+    expect(puts()[0][1].body).toEqual({ texto_cupom: "Linha um linha dois" });
   });
 });
