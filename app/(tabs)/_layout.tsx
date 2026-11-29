@@ -4,7 +4,8 @@ import { Slot, usePathname, useRouter } from "expo-router";
 // 05/10/2026: tour dos primeiros passos (spotlight no botao da tela alvo).
 import { PendingTourHost } from "@/components/onboarding/PendingTourHost";
 // 27/11/2026: anúncio do WhatsApp no Painel (alvo nav.whatsapp), atrás da trava da tela nova.
-import { GuiaAnuncio } from "@/components/whatsapp/guias/GuiaAnuncio";
+import { GuiaAnuncio, seloNovoWhatsapp } from "@/components/whatsapp/guias/GuiaAnuncio";
+import { useWaGuias } from "@/stores/waGuias";
 import { Colors, useColors, useThemeStore } from "@/constants/colors";
 import { Fonts, GOOGLE_FONTS_CSS, cssDeExcecaoDeFonte } from "@/constants/fonts";
 import { useAuthStore } from "@/stores/auth";
@@ -569,6 +570,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   const { isDark, toggle } = useThemeStore();
   const p = usePathname(), ro = useRouter(), { user: u, company: co, logout } = useAuthStore();
   const visibleMods = useVisibleModules();
+  const vistosWa = useWaGuias((s) => s.vistos);
   const { layout } = useSidebarLayout();
   const [editorOpen, setEditorOpen] = useState(false);
   const planoAtual = (co?.plan || "essencial") as string;
@@ -756,7 +758,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
               )}
               {collapsed && <div style={{ height: 1, background: C.border, margin: "8px 4px" } as any} />}
               {s.i.map(i => (
-                <NavItemRow key={i.r} l={i.l} ic={i.ic} a={isA(p, i.r)} onP={() => ro.push(i.r as any)} soon={i.soon} C={C} collapsed={collapsed} pl={planoExigidoSeBloqueado(i.mod, planoAtual)} isDark={isDark} tour={i.r === "/whatsapp" ? "nav.whatsapp" : undefined} badge={i.r === "/whatsapp" ? "novo" : undefined} />
+                <NavItemRow key={i.r} l={i.l} ic={i.ic} a={isA(p, i.r)} onP={() => ro.push(i.r as any)} soon={i.soon} C={C} collapsed={collapsed} pl={planoExigidoSeBloqueado(i.mod, planoAtual)} isDark={isDark} tour={i.r === "/whatsapp" ? "nav.whatsapp" : undefined} badge={i.r === "/whatsapp" && seloNovoWhatsapp(co, vistosWa) ? "novo" : undefined} />
               ))}
             </div>
           ))}
