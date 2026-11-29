@@ -27,4 +27,5 @@ export function bloqueiaEnvioPago(): boolean {
 }
 
 // Servidor respondeu PLANO_NEGOCIO por qualquer caminho: o mesmo aviso, em vez de erro cru.
-setOnPlanoNegocio(abrirAvisoPlano);
+// (defensivo: testes que trocam o services/api por um mock parcial não têm este registro)
+if (typeof setOnPlanoNegocio === "function") setOnPlanoNegocio(abrirAvisoPlano);
