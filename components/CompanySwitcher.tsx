@@ -65,7 +65,7 @@ export function CompanySwitcher({ collapsed = false, variant = "sidebar" }: Prop
 
   const currentName = consolidatedView
     ? "Todas as empresas"
-    : nomeDaLojaDe(company) || (companiesLoading ? "Carregando…" : "Sem empresa");
+    : nomeDaLojaDe(company) || (companiesLoading || switching ? "Carregando…" : "Sem empresa");
   const currentPlan = consolidatedView ? "Consolidado" : company?.plan ? planLabel(company.plan) : "—";
   const currentBadgeColor = consolidatedView ? "#7c3aed" : planBadgeColor(company?.plan || "");
   const crestLetter = consolidatedView ? "T" : (currentName || "?").charAt(0).toUpperCase();

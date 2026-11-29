@@ -317,14 +317,51 @@ function estadoDoMe(meRes: any, companyCountAtual = 0) {
   };
 }
 
+// ── Nunca ficar sem empresa quando a pessoa tem empresa (QA 2x, 28/11/2026) ──
+// Conta com 21 empresas: depois de trocar do consolidado para uma loja (que
+// recarrega a página) ou de abrir /vendas depois de um tempo parado, a tela
+// ficou em "Sem empresa · Plano —", usuário "—", e só voltou com reload.
+// Causa: o hydrate() que não obtém resposta do /auth/me (timeout/5xx — o /me
+// de quem tem muitas empresas é pesado) abre com token mas SEM user nem
+// company, e a única nova tentativa era UM refreshMe() depois de 4 s, cujo
+// erro era só logado. Falhou de novo = vazio para sempre. Agora, enquanto
+// houver token e o estado estiver vazio, o /me é tentado de novo com espera
+// crescente; e uma resposta sem empresa nunca apaga a que a tela já tem.
+export const ESPERAS_DO_ME_VAZIO_MS = [4000, 4000, 8000, 15000, 30000, 30000, 30000, 30000];
+let _novaTentativaDoMe: ReturnType<typeof setTimeout> | null = null;
+let _tentativasDoMe = 0;
+
+function estadoSemEmpresa(s: { token: string | null; user: any; company: any; consolidatedView: boolean }): boolean {
+  return !!s.token && (!s.user || (!s.consolidatedView && !s.company));
+}
+
+function cancelarNovaTentativaDoMe(): void {
+  if (_novaTentativaDoMe) { clearTimeout(_novaTentativaDoMe); _novaTentativaDoMe = null; }
+  _tentativasDoMe = 0;
+}
+
 /** Só para testes: zera o controle do /auth/me entre casos. */
 export function __zerarControleDoMe(): void {
   _meEmVoo = null;
   _ultimoMe = null;
+  cancelarNovaTentativaDoMe();
 }
 
 export const useAuthStore = create<AuthState>((set, get) => {
   setTokenGetter(() => get().token);
+
+  // Enquanto o estado estiver sem empresa e houver sessão, tenta o /me de novo.
+  function agendarNovaTentativaDoMe() {
+    if (_novaTentativaDoMe) return;
+    if (!estadoSemEmpresa(get())) { cancelarNovaTentativaDoMe(); return; }
+    if (_tentativasDoMe >= ESPERAS_DO_ME_VAZIO_MS.length) return;
+    const espera = ESPERAS_DO_ME_VAZIO_MS[_tentativasDoMe++];
+    _novaTentativaDoMe = setTimeout(() => {
+      _novaTentativaDoMe = null;
+      if (!estadoSemEmpresa(get())) { cancelarNovaTentativaDoMe(); return; }
+      get().refreshMe({ forcar: true }).catch(() => {});
+    }, espera);
+  }
   // Mocks antigos de @/services/api não têm esta função: só registra se houver.
   if (typeof setSessaoDoRefresh === "function") setSessaoDoRefresh({ getState: get, setState: set });
 
@@ -434,6 +471,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           isDemo: false,
         });
         backgroundLoadCompanies();
+        if (r.me.company_count !== 0) agendarNovaTentativaDoMe(); // /me sem empresa: confere de novo
         return;
       }
 
@@ -449,10 +487,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
         isHydrated: true,
         isDemo: false,
       });
-      setTimeout(() => { get().refreshMe().catch(() => {}); }, 4000);
+      agendarNovaTentativaDoMe();
     },
 
     login: async (email, password) => {
+      cancelarNovaTentativaDoMe();
       _logoutInProgress = false;
       set({ isLoading: true });
       try {
@@ -499,6 +538,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     register: async (body: RegisterBody) => {
+      cancelarNovaTentativaDoMe();
       _logoutInProgress = false;
       set({ isLoading: true });
       try {
@@ -552,12 +592,17 @@ export const useAuthStore = create<AuthState>((set, get) => {
     // billing_status). Best-effort: erro nao desloga; apenas loga e segue
     // com state atual.
     refreshMe: async (opts?: { forcar?: boolean }) => {
+      const sessaoTerminou = async () => {
+        cancelarNovaTentativaDoMe();
+        await get().logout({ manterVendaGuardada: true });
+      };
       const tk = get().token;
       if (!tk) return;
       // Acabou de voltar um /me com este token (o do hydrate, na abertura):
       // o estado já está fresco. Se houver um em voo, espera o mesmo.
       // `forcar` pula a janela (um /me de antes da venda não traz o que a venda mudou).
       if (!opts?.forcar && !_meEmVoo && meAcabouDeVoltar(tk)) return;
+      let tokenUsado = tk;
       try {
         let meRes: any;
         try {
@@ -567,13 +612,24 @@ export const useAuthStore = create<AuthState>((set, get) => {
           // tenta de novo, em vez de ficar com o estado velho até o próximo 401.
           if (!(err && err.status === 401)) throw err;
           const r = await renovarSemLancar();
+          // Refresh inválido: a sessão terminou de verdade (como no hydrate).
+          if (r.status === "invalid") { await sessaoTerminou(); return; }
           if (r.status !== "ok") throw err;
+          tokenUsado = r.token;
           meRes = await buscarMe(r.token);
         }
-        guardarUltimoMe(meRes);
+        // A resposta é de um token que não é mais o da sessão (trocou de
+        // empresa ou saiu enquanto o /me voava): é de outra empresa, descarta.
+        const tokenDaSessao = get().token;
+        if (tokenDaSessao !== tk && tokenDaSessao !== tokenUsado) {
+          agendarNovaTentativaDoMe(); // o estado ainda pode estar vazio
+          return;
+        }
         const { user, company } = meRes;
         const consolidatedFromApi = !!meRes.consolidated_view;
-        const companyCount = meRes.company_count || get().companyCount || 0;
+        const atual = get();
+        guardarUltimoMe(meRes);
+        const companyCount = meRes.company_count || atual.companyCount || 0;
         const trialEnd = (company as any)?.trial_ends_at;
         const trialActive = !!(trialEnd && new Date(trialEnd) > new Date());
         const staff = ehEquipeAura(user);
@@ -581,7 +637,6 @@ export const useAuthStore = create<AuthState>((set, get) => {
         // (useRevalidarMe), com a loja usando o app. Só grava o que mudou:
         // resposta igual não troca a referência de `company`/`user`, então
         // nenhuma tela re-renderiza nem refaz efeito que dependa dela.
-        const atual = get();
         const proximo: Partial<AuthState> = {
           user,
           company: consolidatedFromApi ? null : (company ?? null),
@@ -593,12 +648,22 @@ export const useAuthStore = create<AuthState>((set, get) => {
         };
         const patch = mudancasDoMe(atual, proximo);
         if (Object.keys(patch).length > 0) set(patch);
+        // 200 sem empresa é a verdade (acesso revogado ou empresa desativada):
+        // limpa a tela e não fica tentando. Vazio sem essa certeza, confere de novo.
+        if (estadoSemEmpresa(get()) && meRes.company_count !== 0) agendarNovaTentativaDoMe();
+        else cancelarNovaTentativaDoMe();
       } catch (err: any) {
+        // 404 do /me: o usuário não existe mais (mesmo critério do hydrate).
+        if (err && err.status === 404) { await sessaoTerminou(); return; }
         console.warn("[AUTH] refreshMe failed:", err?.message || err);
+        // Erro transitório (timeout, 5xx, refresh sem rede): o que a tela tem
+        // fica; se não tem nada, tenta de novo.
+        agendarNovaTentativaDoMe();
       }
     },
 
     logout: async (opcoes) => {
+      cancelarNovaTentativaDoMe();
       limparMarcaDeLogin();
       if (Platform.OS === "web" && typeof window !== "undefined") {
         try { localStorage.setItem("aura_theme", "dark"); } catch {}
@@ -682,6 +747,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
       try {
         const res = await authMulticnpjApi.switchCompany(companyId);
         const newToken = res.token;
+        // Resposta inválida: falha ANTES de gravar o token novo, para o
+        // storage não ficar com a empresa nova e o estado com a antiga.
+        if (!newToken || (!res.consolidated_view && !res.current_company)) {
+          throw new Error("Resposta inválida do servidor");
+        }
 
         await storage.set(newToken);
 
