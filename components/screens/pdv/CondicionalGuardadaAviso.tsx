@@ -16,6 +16,7 @@ import { WebPortal } from "@/components/WebPortal";
 import { toast } from "@/components/Toast";
 import { imprimirComprovanteDaCondicional } from "@/services/imprimirCondicional";
 import { rotaDeVoltaDaCondicional } from "@/utils/condicionalNoCaixa";
+import { pedirParaAbrirCondicional } from "@/utils/condicionalParaAbrir";
 import { primeiroNome } from "./pedido/corpoDoPedido";
 import { dataCurtaComPonto } from "@/components/screens/vendas/condicionais/regrasDasCondicionais";
 
@@ -53,6 +54,9 @@ export function CondicionalGuardadaAviso({ guardada, onFechar, fechaEmMs = 15000
     }).catch(() => toast.error(T.erroAoImprimir));
   }
   function ver() {
+    // O link leva o id na URL e, por garantia, deixa o recado em memória: a aba Condicionais consome ao montar
+    // (Vendas ainda não montada) e abre a gaveta da condicional recém-guardada, não a lista.
+    pedirParaAbrirCondicional(guardada.id, guardada.companyId);
     onFechar();
     router.push(rotaDeVoltaDaCondicional(guardada.id, guardada.companyId) as any);
   }

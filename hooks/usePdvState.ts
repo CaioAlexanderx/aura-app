@@ -110,6 +110,7 @@ import { permissionsQueryKey } from "@/utils/permissionsQueryKey";
 import { pedidoNoCaixa } from "@/utils/pedido";
 import { condicionalNoMenuDoCaixa, linhaEhPecaDaCondicional } from "@/utils/condicionalDoCaixa";
 import { semRepetidos } from "@/components/screens/pdv/troca/clienteDoCredito";
+import { idDaCondicionalGuardada } from "@/utils/condicionalParaAbrir";
 import { useCondicionalAcesso } from "@/hooks/useAbaCondicionais";
 import { pedidoLiberado } from "@/utils/pedidoLiberado";
 import { reservadoDoProduto, vendaInvadeReserva, camposDaReserva } from "@/utils/reservaDoPedido";
@@ -1717,7 +1718,7 @@ export function usePdvState() {
       onCriada: (c: any) => {
         setShowCondicional(false);
         setCondicionalGuardada({
-          id: c?.id, numero: c?.numero_exibicao || "", cliente: c?.customer_name || selectedCustomerName || null, companyId: company?.id || "",
+          id: idDaCondicionalGuardada(c) || "", numero: c?.numero_exibicao || "", cliente: c?.customer_name || selectedCustomerName || null, companyId: company?.id || "",
           pecas: Array.isArray(c?.items) ? c.items.length : 0, due: c?.due_date || null,
         });
         // Esvazia o carrinho; se houver linha que ficou fora (por peso, avulsa), só as peças saem dele.
