@@ -3,7 +3,9 @@
 //
 // GET/PUT /companies/:id/whatsapp/papeis:
 //   { cupom: {ligado, sai, motivo}, carne: {ligado, sai, motivo}, cartaz: {disponivel, url, telefone, loja} }
-// PUT { cupom?: bool, carne?: bool }. `sai=false` com o papel ligado traz o `motivo` ("Sai quando a resposta de
+// PUT { cupom?: bool, carne?: bool, texto_cupom?: string|null, texto_carne?: string|null } (E7: os papéis nascem
+// desligados; null restaura o texto padrão; 1 a 70 letras; 422 TEXTO_INVALIDO com `campo`).
+// `sai=false` com o papel ligado traz o `motivo` ("Sai quando a resposta de
 // comprovante estiver ligada." / "...de Pix da parcela..." / "Conecte o número da loja."). 404 = servidor sem a rota
 // (a seção não aparece). 403 = dojô ou sem WhatsApp; 409 = schema ainda não aplicado.
 // ============================================================
@@ -18,7 +20,15 @@ export interface Papel {
   sai: boolean;
   /** Por que não sai, quando `ligado` e não `sai`. */
   motivo?: string | null;
+  /** O texto ao lado do QR no papel (E7). Ausente = servidor antigo: sem editor. */
+  texto?: string | null;
+  /** O texto de quando a loja não escolheu um. */
+  texto_padrao?: string | null;
+  /** A loja trocou o texto padrão pelo seu. */
+  personalizado?: boolean;
 }
+
+export const LIMITE_TEXTO_PAPEL = 70;
 
 export interface CartazDaLoja {
   disponivel: boolean;
@@ -41,8 +51,10 @@ export interface Papeis {
 
 const base = (id: string) => `/companies/${id}/whatsapp/papeis`;
 
+export type CorpoPapeis = Partial<Record<ChavePapel, boolean>> & Partial<Record<"texto_cupom" | "texto_carne", string | null>>;
+
 export const papeisApi = {
   ler: (companyId: string) => request<Papeis>(base(companyId), { retry: 0 }),
-  salvar: (companyId: string, body: Partial<Record<ChavePapel, boolean>>) =>
+  salvar: (companyId: string, body: CorpoPapeis) =>
     request<Papeis>(base(companyId), { method: "PUT", body, retry: 0 }),
 };

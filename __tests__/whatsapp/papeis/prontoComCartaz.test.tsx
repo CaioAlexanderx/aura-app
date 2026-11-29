@@ -58,10 +58,20 @@ describe("Pronto da conexão · cartaz", () => {
     expect(tem("wa-conexao-pronto")).toBe(true); // o Pronto continua na tela
   });
 
+  it("papéis lidos: o cartão 'Pôr o QR no cupom e no carnê' leva a Papéis da loja e não liga nada", async () => {
+    const onProximo = jest.fn();
+    await pronto({ onProximo, respostasDaAura: true, cartazDaLoja: true, papeisDaLoja: true });
+    expect(tudo()).toContain("Pôr o QR no cupom e no carnê");
+    fireEvent.press(ids("wa-conexao-proximo-papeis").find((a: any) => typeof a.props.onPress === "function")!);
+    expect(onProximo).toHaveBeenCalledWith("papeis");
+    expect(mockRequest.mock.calls.some((c: any[]) => c[1]?.method === "PUT")).toBe(false);
+  });
+
   it("sem cartaz (404, sem número, consolidado, loja real): nenhum cartão do cartaz", async () => {
     await pronto({ onProximo: jest.fn(), respostasDaAura: true });
     expect(tem("wa-conexao-proximo-cartaz")).toBe(false);
     expect(tudo()).not.toContain("Baixar o cartaz");
     expect(tem("wa-conexao-proximo-conversas")).toBe(true);
+    expect(tem("wa-conexao-proximo-papeis")).toBe(false);
   });
 });

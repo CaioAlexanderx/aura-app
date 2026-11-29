@@ -381,8 +381,10 @@ export default function WhatsAppScreen() {
                     filaDoDia={filaVisivel}
                     respostasDaAura={respostasAuraVisivel}
                     cartazDaLoja={papeisVisivel && cartazDisponivel(papeis.dados)}
+                    papeisDaLoja={papeis.estado === "ok"}
                     onProximo={(alvo) => {
                       if (alvo === "respostas") irPara("respostas");
+                      else if (alvo === "papeis") { setSecao("papeis"); irPara("config"); }
                       else if (alvo === "conversas") irPara(hubVisible ? "conversas" : "config");
                       else if (alvo === "cartaz") {
                         // Dentro do toque: a janela de impressão abre antes de qualquer espera (A4; o A5 está em Papéis da loja).

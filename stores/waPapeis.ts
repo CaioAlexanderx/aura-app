@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { codigoDoErro, fraseDoErro } from "@/services/filaApi";
-import { papeisApi, type ChavePapel, type Papeis } from "@/services/papeisApi";
+import { LIMITE_TEXTO_PAPEL, papeisApi, type ChavePapel, type Papeis } from "@/services/papeisApi";
 
 // ============================================================
 // Papéis da loja (contrato E5) — o retrato dos dois interruptores e do cartaz, por loja
@@ -15,6 +15,9 @@ export type EstadoPapeis = "nada" | "carregando" | "ok" | "inexistente" | "erro"
 export interface ErroPapeis { status: number | null; code: string | null; mensagem: string }
 export interface AvisoPapel { chave: ChavePapel; texto: string }
 
+/** Quem tem texto da loja no papel (servidor novo). Ausente = servidor antigo: sem editor. */
+export const temTextoDoPapel = (p: { texto?: string | null } | null | undefined): boolean => !!p && typeof p.texto === "string";
+
 interface S {
   companyId: string | null;
   estado: EstadoPapeis;
@@ -22,10 +25,15 @@ interface S {
   erro: ErroPapeis | null;
   aviso: AvisoPapel | null;
   ocupadas: Partial<Record<ChavePapel, boolean>>;
+  /** O que a lojista está digitando em cada papel (E7). Mora aqui: a releitura e a dupla montagem não o perdem. */
+  rascunhos: Partial<Record<ChavePapel, string>>;
+  /** A frase do servidor (ou nossa) sobre o texto, por papel. */
+  avisosTexto: Partial<Record<ChavePapel, string>>;
+  salvandoTexto: Partial<Record<ChavePapel, boolean>>;
   lidoEm: number;
 }
 
-const VAZIO: S = { companyId: null, estado: "nada", dados: null, erro: null, aviso: null, ocupadas: {}, lidoEm: 0 };
+const VAZIO: S = { companyId: null, estado: "nada", dados: null, erro: null, aviso: null, ocupadas: {}, rascunhos: {}, avisosTexto: {}, salvandoTexto: {}, lidoEm: 0 };
 export const useWaPapeisStore = create<S>(() => ({ ...VAZIO }));
 const st = () => useWaPapeisStore.getState();
 const set = (p: Partial<S>) => useWaPapeisStore.setState(p);
@@ -41,7 +49,7 @@ export function usarLojaPapeis(companyId: string): void {
 
 const objeto = (x: any) => !!x && typeof x === "object" && !Array.isArray(x);
 const temPapeis = (d: any): d is Papeis => objeto(d) && objeto(d.cupom) && objeto(d.carne);
-const nenhumaOcupada = () => !Object.values(st().ocupadas).some(Boolean);
+const nenhumaOcupada = () => !Object.values(st().ocupadas).some(Boolean) && !Object.values(st().salvandoTexto).some(Boolean);
 
 export function lerPapeis(companyId: string, forcar = false): Promise<void> {
   usarLojaPapeis(companyId);
@@ -142,6 +150,61 @@ export async function mudarPapel(companyId: string, chave: ChavePapel, ligado: b
     return false;
   } finally {
     if (st().companyId === companyId) set({ ocupadas: { ...st().ocupadas, [chave]: false } });
+  }
+}
+
+const semChave = <T,>(o: Partial<Record<ChavePapel, T>>, chave: ChavePapel) => { const { [chave]: _x, ...resto } = o; return resto as Partial<Record<ChavePapel, T>>; };
+const juntaEspacos = (s: string) => s.replace(/[\r\n\t]+/g, " ").replace(/ {2,}/g, " ").trim();
+
+/** O que a lojista digita: vai para o rascunho (sem quebra de linha) e a frase de erro anterior some. */
+export function digitarTextoPapel(chave: ChavePapel, valor: string): void {
+  set({ rascunhos: { ...st().rascunhos, [chave]: valor.replace(/[\r\n]+/g, " ") }, avisosTexto: semChave(st().avisosTexto, chave) });
+}
+
+/** Esc: larga o rascunho e volta ao texto salvo. */
+export function desfazerTextoPapel(chave: ChavePapel): void {
+  set({ rascunhos: semChave(st().rascunhos, chave), avisosTexto: semChave(st().avisosTexto, chave) });
+}
+
+const filaTexto: Partial<Record<ChavePapel, Promise<unknown>>> = {};
+
+/**
+ * Grava o texto do papel (`null` restaura o padrão). Muda na hora; se o servidor recusar, volta o texto salvo, o rascunho
+ * FICA no campo e a frase do servidor aparece naquele campo. Duas gravações do mesmo papel andam em fila (blur e "Salvar").
+ */
+export function mudarTextoPapel(companyId: string, chave: ChavePapel, texto: string | null): Promise<boolean> {
+  const vez = (filaTexto[chave] || Promise.resolve()).then(() => gravarTexto(companyId, chave, texto), () => gravarTexto(companyId, chave, texto));
+  filaTexto[chave] = vez;
+  return vez;
+}
+
+async function gravarTexto(companyId: string, chave: ChavePapel, pedido: string | null): Promise<boolean> {
+  const antes = st().dados?.[chave];
+  if (!antes || st().companyId !== companyId || !temTextoDoPapel(antes)) return false;
+  const limpo = pedido === null ? null : juntaEspacos(pedido);
+  if (limpo !== null) {
+    if (!limpo) { set({ avisosTexto: { ...st().avisosTexto, [chave]: "Escreva o texto ou restaure o padrão." } }); return false; }
+    if (Array.from(limpo).length > LIMITE_TEXTO_PAPEL) { set({ avisosTexto: { ...st().avisosTexto, [chave]: `O texto pode ter até ${LIMITE_TEXTO_PAPEL} letras.` } }); return false; }
+  }
+  const alvo = limpo === null ? (antes.texto_padrao ?? antes.texto) : limpo;
+  const largaRascunho = () => (st().rascunhos[chave] === pedido || pedido === null ? semChave(st().rascunhos, chave) : st().rascunhos);
+  if (alvo === antes.texto && (limpo === null ? antes.personalizado !== true : true)) { set({ rascunhos: largaRascunho(), avisosTexto: semChave(st().avisosTexto, chave) }); return true; }
+  set({ avisosTexto: semChave(st().avisosTexto, chave), salvandoTexto: { ...st().salvandoTexto, [chave]: true } });
+  trocar(chave, { ...antes, texto: alvo, personalizado: limpo !== null && alvo !== antes.texto_padrao });
+  try {
+    const nova = await papeisApi.salvar(companyId, { [chave === "cupom" ? "texto_cupom" : "texto_carne"]: limpo });
+    if (st().companyId !== companyId) return false;
+    if (temPapeis(nova)) set({ dados: nova, lidoEm: Date.now() });
+    set({ rascunhos: largaRascunho() });
+    return true;
+  } catch (e: any) {
+    if (st().companyId === companyId) {
+      trocar(chave, antes);
+      set({ avisosTexto: { ...st().avisosTexto, [chave]: fraseDoErro(e, "Não deu para salvar o texto agora. Tente de novo em instantes.") } });
+    }
+    return false;
+  } finally {
+    if (st().companyId === companyId) set({ salvandoTexto: { ...st().salvandoTexto, [chave]: false } });
   }
 }
 
