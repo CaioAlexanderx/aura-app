@@ -273,7 +273,7 @@ export default function WhatsAppScreen() {
     return (
       <View style={[s.screen, novas && fundoTela]} testID="wa-varejo-conversas" {...({ dataSet: { waRoot: "1" } } as any)}>
         {/* Celular, dentro de uma conversa: sem título e abas; a conversa ocupa a tela, só com o cabeçalho de vidro (artboard Celular). */}
-        <View style={[s.content, { flex: 1 }, novas && { maxWidth: 1360, ...alturaMin }, !IS_WIDE && emConversa && { padding: 0 }]}>
+        <View style={[s.content, { flex: 1 }, novas && { maxWidth: 1360, gap: 16, ...alturaMin }, !IS_WIDE && emConversa && { padding: 0 }]}>
           {novas && <Spots />}
           {!(IS_WIDE === false && emConversa) && (novas ? cabecalhoNovo() : (<>{hero}<ScreenTabs tabs={tabsHero} active="conversas" onSelect={(k) => setAbaReal(k as AbaReal)} /></>))}
           <HubView precisaReconectar={wa.status?.precisa_reconectar === true} onConversaAberta={setEmConversa} numeroConectado={wa.status ? !!wa.status.connected : undefined} statusCarregando={wa.statusLoading} aoConectarNumero={abrirConexao} />
@@ -284,7 +284,7 @@ export default function WhatsAppScreen() {
   }
 
   return (
-    <ScrollView ref={scrollRef} style={[s.screen, novas && !demo && fundoTela]} {...({ dataSet: { waRoot: "1" } } as any)} contentContainerStyle={[s.content, novas && !demo && { maxWidth: 1360, ...alturaMin }]}>
+    <ScrollView ref={scrollRef} style={[s.screen, novas && !demo && fundoTela]} {...({ dataSet: { waRoot: "1" } } as any)} contentContainerStyle={[s.content, novas && !demo && { maxWidth: 1360, gap: 16, ...alturaMin }]}>
       {novas && !demo && <Spots />}
       {novas && !demo ? cabecalhoNovo() : (
         <>
