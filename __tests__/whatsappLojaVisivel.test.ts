@@ -13,12 +13,12 @@ describe("computeVisibleModules + whatsapp_loja", () => {
     expect(computeVisibleModules("essencial", null, null, null).has("whatsapp")).toBe(false);
   });
 
-  it("Negócio em teste antes da 1ª venda: o item não existe", () => {
-    const v = computeVisibleModules("negocio", null, null, teste("teste_aguardando_venda", false));
+  it("teste sem liberação da equipe: o item não existe", () => {
+    const v = computeVisibleModules("negocio", null, null, teste("teste_fechado", false));
     expect(v.has("whatsapp")).toBe(false);
   });
 
-  it("depois da 1ª venda: abre, com as Conversas", () => {
+  it("teste liberado pela equipe: abre, com as Conversas", () => {
     const v = computeVisibleModules("negocio", null, null, teste("teste", true));
     expect(v.has("whatsapp")).toBe(true);
     expect(v.has("hub_social")).toBe(true);
@@ -34,9 +34,21 @@ describe("computeVisibleModules + whatsapp_loja", () => {
     expect(computeVisibleModules("essencial", null, null, teste("plano", true)).has("whatsapp")).toBe(false);
   });
 
-  it("override explícito vence o servidor", () => {
+  it("com o servidor presente ele decide: override false fecha; override true não reabre liberado:false", () => {
     expect(computeVisibleModules("negocio", { whatsapp: false }, null, teste("teste", true)).has("whatsapp")).toBe(false);
-    expect(computeVisibleModules("negocio", { whatsapp: true }, null, teste("teste_aguardando_venda", false)).has("whatsapp")).toBe(true);
+    expect(computeVisibleModules("negocio", { whatsapp: false }, null, teste("bonus", true)).has("whatsapp")).toBe(false);
+    expect(computeVisibleModules("negocio", { whatsapp: true }, null, teste("teste_fechado", false)).has("whatsapp")).toBe(false);
+    expect(computeVisibleModules("essencial", { whatsapp: true }, null, teste("teste_fechado", false)).has("whatsapp")).toBe(false);
+    expect(computeVisibleModules("essencial", { whatsapp: true }, null, teste("encerrado", false)).has("whatsapp")).toBe(false);
+  });
+
+  it("sem o campo do servidor, o override true segue abrindo (backend antigo)", () => {
+    expect(computeVisibleModules("essencial", { whatsapp: true }, null).has("whatsapp")).toBe(true);
+  });
+
+  it("fase desconhecida: vale o liberado", () => {
+    expect(computeVisibleModules("essencial", null, null, teste("fase_nova", true)).has("whatsapp")).toBe(true);
+    expect(computeVisibleModules("negocio", null, null, teste("fase_nova", false)).has("whatsapp")).toBe(false);
   });
 
   it("membro sem a permissão de clientes não ganha o item", () => {
@@ -45,7 +57,7 @@ describe("computeVisibleModules + whatsapp_loja", () => {
   });
 });
 
-describe("fases dos 14 dias do Essencial", () => {
+describe("fases dos 15 dias do Essencial", () => {
   it("bonus abre o item e as Conversas; encerrado e fechado fazem o item sumir", () => {
     const aberto = computeVisibleModules("essencial", null, null, { liberado: true, fase: "bonus" });
     expect(aberto.has("whatsapp")).toBe(true);

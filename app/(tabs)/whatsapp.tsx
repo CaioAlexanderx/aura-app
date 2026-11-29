@@ -157,6 +157,10 @@ export default function WhatsAppScreen() {
   // O saldo é por loja: no consolidado multi-CNPJ não se lê (a tela pede para escolher a loja).
   // Aurinha fora da primeira versão (28/11/2026): sem ela os saldos são só Novidades e Avisos.
   const comAurinha = aurinhaVisivel(user, company, consolidatedView === true);
+  // Bônus do Essencial: a data do fim vem do servidor (company.whatsapp_loja), então a faixa
+  // aparece desde o 1º dia, antes de conectar o número.
+  const lojaWa = (company as any)?.whatsapp_loja;
+  const bonusAteDaLoja: string | null = lojaWa?.fase === "bonus" && lojaWa?.liberado === true && typeof lojaWa?.bonus_ate === "string" ? lojaWa.bonus_ate : null;
   const saldo = useWaSaldo(companyId, !demo && !consolidatedView && novas, comAurinha);
   // As automáticas (divisão, liga/desliga, escolhas) alimentam as telas Automáticas, Venda+, Aniversário e Crediário.
   const autoAtiva = !demo && !consolidatedView && novas
@@ -234,8 +238,8 @@ export default function WhatsAppScreen() {
       onGuias={() => useWaGuias.getState().abrirMenu()}
       extra={abaAtiva === "conversas" && !consolidatedView ? <MedidorHub saldo={saldo.saldo} /> : undefined}
     />
-    {/* 28/11/2026: faixa dos 14 dias do Essencial (só na fase "bonus"; sem botão de oferta) */}
-    <FaixaDos14Dias saldo={saldo.saldo} />
+    {/* 28/11/2026: faixa dos 15 dias do Essencial (só na fase "bonus"; sem botão de oferta; a data vem do servidor, com ou sem número conectado) */}
+    {!demo && !consolidatedView && <FaixaDos14Dias saldo={saldo.saldo} bonusAteLoja={bonusAteDaLoja} />}
     </>
   );
 

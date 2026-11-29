@@ -93,3 +93,12 @@ describe("ClientsAdmin — etapas", () => {
     tree.unmount();
   });
 });
+
+describe("ClientsAdmin — WhatsApp na loja em teste", () => {
+  it("o WhatsApp só é fechado por padrão em loja em trial; as outras seguem o plano", () => {
+    const { whatsappFechadoNoTeste } = require("@/components/admin/ClientsAdmin");
+    expect(whatsappFechadoNoTeste("trial", "whatsapp")).toBe(true);
+    expect(whatsappFechadoNoTeste("active", "whatsapp")).toBe(false);
+    expect(whatsappFechadoNoTeste("trial", "estoque")).toBe(false);
+  });
+});

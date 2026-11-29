@@ -11,9 +11,14 @@
 // mesmo cartão da virada do SpotlightTour, junto com a mudança dos guias para ele.
 // ============================================================
 
-// "venda:<company_id>": anúncio da 1ª venda do teste, uma vez por loja (e por pessoa).
-export type ChaveVisto = "g1" | "g2" | "g3" | "anuncio" | "menu" | `venda:${string}`;
+// "venda:<company_id>": anúncio do teste liberado pela equipe; "bonus:<company_id>": anúncio dos
+// 15 dias do Essencial. Cada um uma vez por loja (e por pessoa); ter visto um não esconde o outro.
+export type ChaveVisto = "g1" | "g2" | "g3" | "anuncio" | "menu" | `venda:${string}` | `bonus:${string}`;
 export type Vistos = Partial<Record<ChaveVisto, number>>;
+
+export function chaveBonusDe(companyId: string | null | undefined): ChaveVisto | null {
+  return companyId ? (`bonus:${companyId}` as ChaveVisto) : null;
+}
 
 export function chaveVendaDe(companyId: string | null | undefined): ChaveVisto | null {
   return companyId ? (`venda:${companyId}` as ChaveVisto) : null;
@@ -34,7 +39,7 @@ export function lerVistos(userId: string | null | undefined): Vistos {
     if (!o || typeof o !== "object") return {};
     const out: Vistos = {};
     Object.keys(o).forEach((k) => {
-      const valida = (CHAVES as string[]).includes(k) || (k.startsWith("venda:") && k.length > 6);
+      const valida = (CHAVES as string[]).includes(k) || ((k.startsWith("venda:") || k.startsWith("bonus:")) && k.length > 6);
       if (valida && typeof o[k] === "number" && isFinite(o[k])) (out as any)[k] = o[k];
     });
     return out;

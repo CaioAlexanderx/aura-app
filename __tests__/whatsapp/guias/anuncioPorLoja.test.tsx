@@ -1,4 +1,4 @@
-// Anúncio da 1ª venda do teste (28/11/2026, artboard EssencialTeste, painel 1):
+// Anúncio do WhatsApp por loja (28/11/2026, artboard EssencialTeste, painel 1):
 // a loja em teste só ganha o WhatsApp depois da 1ª venda; nessa hora o item aparece com o "novo"
 // e o anúncio abre no Painel UMA vez, por loja. Variante do GuiaAnuncio.
 import React from "react";
@@ -20,7 +20,7 @@ jest.mock("@/hooks/useVisibleModules", () => {
   };
 });
 
-import { GuiaAnuncio, anuncioDe, seloNovoWhatsapp } from "@/components/whatsapp/guias/GuiaAnuncio";
+import { GuiaAnuncio, anuncioDe, seloNovoWhatsapp, chaveAnuncio } from "@/components/whatsapp/guias/GuiaAnuncio";
 import { useWaGuias } from "@/stores/waGuias";
 import { lerVistos } from "@/utils/waGuiasVistos";
 
@@ -48,6 +48,7 @@ const loja = (plan: string, whatsapp_loja: any, extra: any = {}) => ({
   company: { id: "c1", plan, is_sandbox: true, whatsapp_loja, ...extra },
 });
 const TESTE_LIBERADO = { liberado: true, fase: "teste" };
+const BONUS = { liberado: true, fase: "bonus", bonus_ate: "2026-12-14T15:00:00.000Z" };
 async function espera() { await act(async () => { jest.advanceTimersByTime(2000); }); }
 const balao = () => document.querySelector("[data-testid='wa-guia-anuncio']") as HTMLElement | null;
 
@@ -61,53 +62,92 @@ beforeEach(() => {
 afterEach(() => { montados.splice(0).forEach((r) => { try { act(() => { r.unmount(); }); } catch { /* ok */ } }); document.body.innerHTML = ""; jest.useRealTimers(); });
 
 describe("variante e selo", () => {
-  it("só o teste liberado (fase teste) é a variante da 1ª venda", () => {
-    expect(anuncioDe({ whatsapp_loja: TESTE_LIBERADO })).toBe("primeira_venda");
-    expect(anuncioDe({ whatsapp_loja: { liberado: false, fase: "teste_aguardando_venda" } })).toBe("geral");
+  it("escolhe pela fase do servidor; fase desconhecida decide pelo liberado", () => {
+    expect(anuncioDe({ whatsapp_loja: TESTE_LIBERADO })).toBe("liberado");
+    expect(anuncioDe({ whatsapp_loja: BONUS })).toBe("bonus");
+    expect(anuncioDe({ whatsapp_loja: { liberado: false, fase: "teste_fechado" } })).toBe("geral");
     expect(anuncioDe({ whatsapp_loja: { liberado: true, fase: "plano" } })).toBe("geral");
     expect(anuncioDe({ plan: "essencial" })).toBe("geral");
   });
-  it("selo novo no teste some depois de visto; fora do teste segue como era", () => {
+  it("selo novo nas variantes por loja some depois de visto; chaves separadas", () => {
     const co = { id: "c1", whatsapp_loja: TESTE_LIBERADO };
     expect(seloNovoWhatsapp(co, {})).toBe(true);
     expect(seloNovoWhatsapp(co, { "venda:c1": 1 })).toBe(false);
+    const cb = { id: "c1", whatsapp_loja: BONUS };
+    expect(chaveAnuncio(cb)).toBe("bonus:c1");
+    expect(seloNovoWhatsapp(cb, { "venda:c1": 1 })).toBe(true);
+    expect(seloNovoWhatsapp(cb, { "bonus:c1": 1 })).toBe(false);
     expect(seloNovoWhatsapp({ id: "c1", whatsapp_loja: { liberado: true, fase: "plano" } }, { "venda:c1": 1 })).toBe(true);
   });
 });
 
-describe("anúncio da 1ª venda no Painel", () => {
-  it("antes da 1ª venda (aguardando): não aparece", async () => {
-    mockState = loja("essencial", { liberado: false, fase: "teste_aguardando_venda" });
-    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
-    expect(balao()).toBeNull();
+describe("anúncio no Painel", () => {
+  it("teste_fechado, encerrado e fechado: sem item e sem anúncio", async () => {
+    for (const fase of ["teste_fechado", "encerrado", "fechado"]) {
+      document.body.innerHTML = "";
+      mockState = loja("essencial", { liberado: false, fase });
+      alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
+      expect(balao()).toBeNull();
+    }
   });
 
-  it("a fase passa a teste/liberado: abre com o texto do artboard, sem bastidor, e só uma vez", async () => {
-    mockState = loja("essencial", { liberado: false, fase: "teste_aguardando_venda" });
+  it("teste liberado pela equipe: variante b, sem bastidor, uma vez só", async () => {
+    mockState = loja("essencial", { liberado: false, fase: "teste_fechado" });
     alvo("nav.whatsapp"); const m = monta(<GuiaAnuncio />); await espera();
     expect(balao()).toBeNull();
-
     mockState = loja("essencial", TESTE_LIBERADO);
     m.atualiza(); await espera();
     const bal = balao() as HTMLElement;
     expect(bal).not.toBeNull();
-    expect(bal.textContent).toContain("Sua primeira venda saiu");
+    expect(bal.textContent).toContain("WHATSAPP LIBERADO");
     expect(bal.textContent).toContain("Agora traga o WhatsApp da loja para a Aura");
     expect(bal.textContent).toContain("No teste, você tem 20 avisos e 5 novidades. Responder quem te chamou não gasta do saldo.");
     expect(bal.textContent).toContain("Agora não");
     expect(bal.textContent).toContain("Mostrar o WhatsApp");
-    expect(bal.textContent).not.toMatch(/meta|template|aprova|24 ?h|janela/i);
+    expect(bal.textContent).not.toMatch(/meta|template|aprova|24 ?h|janela|primeira venda/i);
     expect((lerVistos("u1") as any)["venda:c1"]).toBeGreaterThan(0);
-
-    // recarregar a página: o visto sobrevive e não abre de novo
     document.body.innerHTML = "";
     useWaGuias.setState({ aberto: null, userId: null, vistos: {} });
     alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
     expect(balao()).toBeNull();
   });
 
-  it("Agora não fecha e não volta", async () => {
+  it("assinou o Essencial (bonus): variante a, também para quem já assinava, uma vez só", async () => {
+    mockState = loja("essencial", BONUS);
+    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
+    const bal = balao() as HTMLElement;
+    expect(bal).not.toBeNull();
+    expect(bal.textContent).toContain("SUA ASSINATURA ESTÁ ATIVA");
+    expect(bal.textContent).toContain("15 dias de WhatsApp da loja na Aura");
+    expect(bal.textContent).toContain("Nesses 15 dias, você tem 50 avisos e 5 novidades. Responder quem te chamou não gasta do saldo.");
+    expect(bal.textContent).not.toMatch(/meta|template|aprova|24 ?h|janela|14/i);
+    expect((lerVistos("u1") as any)["bonus:c1"]).toBeGreaterThan(0);
+    document.body.innerHTML = "";
+    useWaGuias.setState({ aberto: null, userId: null, vistos: {} });
+    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
+    expect(balao()).toBeNull();
+  });
+
+  it("ter visto uma variante não esconde a outra", async () => {
     mockState = loja("essencial", TESTE_LIBERADO);
+    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
+    expect(balao()).not.toBeNull();
+    document.body.innerHTML = "";
+    useWaGuias.setState({ aberto: null, userId: null, vistos: {} });
+    mockState = loja("essencial", BONUS);
+    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
+    expect(balao()?.textContent).toContain("15 dias de WhatsApp da loja na Aura");
+  });
+
+  it("plano pago: só o anúncio geral", async () => {
+    mockState = loja("negocio", { liberado: true, fase: "plano" });
+    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
+    expect(balao()?.textContent).toContain("O WhatsApp da loja chegou");
+    expect(balao()?.textContent).not.toMatch(/15 dias|20 avisos/);
+  });
+
+  it("Agora não fecha e não volta", async () => {
+    mockState = loja("essencial", BONUS);
     alvo("nav.whatsapp"); const m = monta(<GuiaAnuncio />); await espera();
     act(() => { (document.querySelector("[data-testid='anuncio-agora-nao']") as HTMLElement).click(); });
     expect(balao()).toBeNull();
@@ -117,7 +157,7 @@ describe("anúncio da 1ª venda no Painel", () => {
   });
 
   it("Mostrar o WhatsApp leva à tela do WhatsApp, no guia de conectar", async () => {
-    mockState = loja("essencial", TESTE_LIBERADO);
+    mockState = loja("essencial", BONUS);
     alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
     act(() => { (document.querySelector("[data-testid='anuncio-mostrar']") as HTMLElement).click(); });
     expect(mockPush).toHaveBeenCalledWith("/whatsapp");
@@ -125,39 +165,30 @@ describe("anúncio da 1ª venda no Painel", () => {
     expect(balao()).toBeNull();
   });
 
-  it("outra loja do mesmo usuário (outro company_id) ainda vê o seu", async () => {
-    mockState = loja("essencial", TESTE_LIBERADO);
+  it("outra loja do mesmo usuário ainda vê o seu", async () => {
+    mockState = loja("essencial", BONUS);
     alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
     expect(balao()).not.toBeNull();
     document.body.innerHTML = "";
     useWaGuias.setState({ aberto: null, userId: null, vistos: {} });
-    mockState = loja("essencial", TESTE_LIBERADO, { id: "c2" });
+    mockState = loja("essencial", BONUS, { id: "c2" });
     alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
     expect(balao()).not.toBeNull();
   });
 
   it("abrir o WhatsApp por conta própria conta como visto (o selo some)", async () => {
-    mockState = loja("essencial", TESTE_LIBERADO);
+    mockState = loja("essencial", BONUS);
     mockPath = "/whatsapp";
     alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
-    expect((useWaGuias.getState().vistos as any)["venda:c1"]).toBeGreaterThan(0);
+    expect((useWaGuias.getState().vistos as any)["bonus:c1"]).toBeGreaterThan(0);
   });
 
   it("no consolidado não abre", async () => {
-    mockState = { ...loja("essencial", TESTE_LIBERADO), consolidatedView: true };
-    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
-    expect(balao()).toBeNull();
-  });
-
-  it("Essencial fechado: sem o item, sem anúncio", async () => {
-    mockState = loja("essencial", { liberado: false, fase: "fechado" });
-    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
-    expect(balao()).toBeNull();
-  });
-
-  it("Negócio pago (fase plano): não é o anúncio da 1ª venda", async () => {
-    mockState = loja("negocio", { liberado: true, fase: "plano" });
-    alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
-    expect(balao()?.textContent || "").not.toContain("Sua primeira venda saiu");
+    for (const w of [BONUS, TESTE_LIBERADO]) {
+      document.body.innerHTML = "";
+      mockState = { ...loja("essencial", w), consolidatedView: true };
+      alvo("nav.whatsapp"); monta(<GuiaAnuncio />); await espera();
+      expect(balao()).toBeNull();
+    }
   });
 });

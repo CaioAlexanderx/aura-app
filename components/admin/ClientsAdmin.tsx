@@ -167,10 +167,18 @@ var VERTICAL_META: VerticalMeta[] = [
 
 // Calcula visibilidade real de um modulo pra uma empresa,
 // aplicando override acima do plano (mesma logica do backend).
-function computeVisible(plan: string, overrides: Record<string, boolean> | null, modKey: string): { visible: boolean; reason: "admin_show" | "admin_hide" | "plan" | "plan_required" } {
+// 29/11/2026: loja em teste (trial) NAO tem WhatsApp por padrao, qualquer que seja o plano
+// do trial; so a equipe libera ligando este modulo (override true). Por isso o "padrao" do
+// whatsapp numa loja em teste e desligado, e o toggle ligado cria o override.
+export function whatsappFechadoNoTeste(billingStatus: string | null | undefined, modKey: string): boolean {
+  return modKey === "whatsapp" && billingStatus === "trial";
+}
+
+function computeVisible(plan: string, overrides: Record<string, boolean> | null, modKey: string, billingStatus?: string | null): { visible: boolean; reason: "admin_show" | "admin_hide" | "plan" | "plan_required" } {
   var ov = overrides?.[modKey];
   if (ov === true)  return { visible: true,  reason: "admin_show" };
   if (ov === false) return { visible: false, reason: "admin_hide" };
+  if (whatsappFechadoNoTeste(billingStatus, modKey)) return { visible: false, reason: "plan_required" };
   var planLvl = PLAN_LEVEL[plan] ?? 0;
   var modMin  = MODULE_PLAN_MAP[modKey];
   var modLvl  = PLAN_LEVEL[modMin] ?? 0;
@@ -372,7 +380,7 @@ export function ClientsAdmin({ initialId }: { initialId?: string | null } = {}) 
     var planLvl = PLAN_LEVEL[client.plan] ?? 0;
     var modMin  = MODULE_PLAN_MAP[moduleKey];
     var modLvl  = PLAN_LEVEL[modMin] ?? 0;
-    var planDefault = planLvl >= modLvl;
+    var planDefault = whatsappFechadoNoTeste(client.billing_status, moduleKey) ? false : planLvl >= modLvl;
 
     var current = { ...(client.module_overrides || {}) } as Record<string, boolean>;
     if (enabled === planDefault) {
@@ -936,12 +944,13 @@ export function ClientsAdmin({ initialId }: { initialId?: string | null } = {}) 
             (o módulo fica destacado como "forcado ativo" ou "forcado inativo").
           </Text>
           {MODULE_CATALOG.map(function(mod) {
-            var r = computeVisible(sc.plan, sc.module_overrides, mod.key);
+            var r = computeVisible(sc.plan, sc.module_overrides, mod.key, sc.billing_status);
             var overridden = r.reason === "admin_show" || r.reason === "admin_hide";
             var planLabel = PLAN_LABEL_MAP[mod.minPlan] || mod.minPlan;
             var reasonText =
               r.reason === "admin_show"     ? "forcado ativo" :
               r.reason === "admin_hide"     ? "forcado inativo" :
+              whatsappFechadoNoTeste(sc.billing_status, mod.key) ? "fechado no teste" :
               r.reason === "plan_required"  ? "requer " + planLabel :
               "plano " + planLabel;
             var reasonColor =
@@ -954,6 +963,13 @@ export function ClientsAdmin({ initialId }: { initialId?: string | null } = {}) 
               <View key={mod.key} style={[s.toggleRow, overridden && s.toggleRowOverride]}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.toggleLabel}>{mod.label}</Text>
+                  {mod.key === "whatsapp" && (
+                    <Text style={s.toggleReason}>
+                      {whatsappFechadoNoTeste(sc.billing_status, mod.key)
+                        ? "Ligar libera o WhatsApp no teste, com 20 avisos e 5 novidades."
+                        : "No teste, ligar libera o WhatsApp com 20 avisos e 5 novidades."}
+                    </Text>
+                  )}
                   <Text style={[s.toggleReason, { color: reasonColor }]}>{reasonText}</Text>
                 </View>
                 <Switch

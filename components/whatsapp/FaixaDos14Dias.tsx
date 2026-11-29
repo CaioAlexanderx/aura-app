@@ -1,5 +1,5 @@
 // ============================================================
-// FaixaDos14Dias — a faixa informativa dos 14 dias do Essencial (28/11/2026)
+// FaixaDos14Dias — a faixa informativa dos 15 dias do Essencial (28/11/2026)
 //
 // Artboard EssencialTeste, painel 3: dentro da tela do WhatsApp, no topo, com a
 // data, o saldo e o que acontece no fim. SEM botão de oferta e sem aparecer em
@@ -22,8 +22,8 @@ const PILULA = ESCURO
   ? { backgroundColor: "rgba(255,255,255,0.05)", borderColor: "rgba(255,255,255,0.14)" }
   : { backgroundColor: "rgba(109,40,217,0.06)", borderColor: "rgba(109,40,217,0.22)" };
 
-export function FaixaDos14Dias({ saldo, hoje }: { saldo: SaldoInfo | null | undefined; hoje?: Date }) {
-  const f = faixaDos14Dias(saldo, hoje);
+export function FaixaDos14Dias({ saldo, hoje, bonusAteLoja }: { saldo: SaldoInfo | null | undefined; hoje?: Date; bonusAteLoja?: string | null }) {
+  const f = faixaDos14Dias(saldo, hoje, bonusAteLoja);
   if (!f) return null;
   return (
     <View style={{ gap: 10 }} testID="wa-faixa-14-dias">

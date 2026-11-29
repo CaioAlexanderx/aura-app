@@ -349,11 +349,13 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
  * (company.whatsapp_loja no /auth/me, backend#1162). Ausente (backend antigo,
  * consolidado, erro) = o app segue so pelo plano, como antes.
  *   fase 'plano'                  Negocio e afins: segue o plano (MODULE_PLAN_MAP).
- *   fase 'teste'                  teste (trial) DEPOIS da 1a venda: o item abre.
- *   fase 'teste_aguardando_venda' teste antes da 1a venda: o item nao existe.
- *   fase 'fechado'                Essencial sem teste: nao abre.
+ *   fase 'teste'                  teste liberado pela equipe (override whatsapp): o item abre.
+ *   fase 'teste_fechado'          teste sem liberacao: o item nao existe.
+ *   fase 'bonus'                  assinante do Essencial nos 15 dias: o item abre (bonus_ate).
+ *   fase 'encerrado' / 'fechado'  nao abre.
+ * Fase desconhecida: vale o `liberado`.
  */
-export type WhatsappLoja = { liberado?: boolean | null; fase?: string | null; teste_ate?: string | null } | null | undefined;
+export type WhatsappLoja = { liberado?: boolean | null; fase?: string | null; teste_ate?: string | null; bonus_ate?: string | null } | null | undefined;
 
 export function computeVisibleModules(
   plan: string | undefined | null,
@@ -375,13 +377,15 @@ export function computeVisibleModules(
     if (ov === true || level >= minLevel) visible.add(mod);
   }
 
-  // Step 1b: WhatsApp por loja (o servidor manda; override explicito vence).
+  // Step 1b: WhatsApp por loja. Com whatsapp_loja presente o SERVIDOR decide:
+  // override `true` nao reabre quando ele diz liberado:false; override `false` fecha.
+  // (A liberacao da equipe no teste chega pelo proprio servidor: liberado:true, fase 'teste'.)
   if (whatsappLoja && typeof whatsappLoja.liberado === 'boolean' && whatsappLoja.fase !== 'plano') {
     if (whatsappLoja.liberado) {
       if (ovs.whatsapp !== false) visible.add('whatsapp');
       // A aba Conversas e parte do que o teste libera.
       if (ovs.hub_social !== false) visible.add('hub_social');
-    } else if (ovs.whatsapp === undefined) {
+    } else {
       visible.delete('whatsapp');
     }
   }

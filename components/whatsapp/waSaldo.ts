@@ -52,9 +52,9 @@ export interface SaldoInfo {
   teste: boolean;
   /** Fim do teste (ISO), quando o servidor mandou. */
   testeAte: string | null;
-  /** Os 14 dias do Essencial que usou no teste (fase "bonus"). */
+  /** Os 15 dias do Essencial que usou no teste (fase "bonus"). */
   bonus: boolean;
-  /** Fim dos 14 dias (ISO). */
+  /** Fim dos 15 dias (ISO). */
   bonusAte: string | null;
   /** Número de hoje (coexistência: continua no celular). false = número novo, só na Aura. */
   coexistencia: boolean;
@@ -255,26 +255,34 @@ export interface FaixaDos14Dias {
 }
 
 /**
- * A faixa dos 14 dias, dentro da tela do WhatsApp (artboard EssencialTeste):
+ * A faixa dos 15 dias, dentro da tela do WhatsApp (artboard EssencialTeste):
  * data, saldo e o que acontece no fim. Só informativa, sem botão de oferta.
- * Sem "cobranças" (o Essencial não tem crediário). Null fora da fase dos 14 dias
- * ou sem a data (na dúvida, não afirma nada).
+ * Sem "cobranças" (o Essencial não tem crediário). Null fora da fase do bônus
+ * ou sem a data (na dúvida, não afirma nada). A data vem sempre do servidor:
+ * do saldo ou, enquanto ele não chega (ou sem número conectado), do
+ * company.whatsapp_loja.bonus_ate (`bonusAteLoja`, só vale na fase "bonus").
  */
-export function faixaDos14Dias(info: SaldoInfo | null | undefined, hoje: Date = new Date()): FaixaDos14Dias | null {
-  if (!info || !info.bonus || !info.bonusAte) return null;
-  const fim = new Date(info.bonusAte);
+export function faixaDos14Dias(info: SaldoInfo | null | undefined, hoje: Date = new Date(), bonusAteLoja?: string | null): FaixaDos14Dias | null {
+  if (info && !info.bonus) return null;
+  const bonusAte = info?.bonusAte || bonusAteLoja || null;
+  if (!bonusAte) return null;
+  const fim = new Date(bonusAte);
   if (!Number.isFinite(fim.getTime())) return null;
   const dias = Math.max(0, Math.ceil((fim.getTime() - hoje.getTime()) / 86400000));
-  const dia = diaMes(info.bonusAte);
+  const dia = diaMes(bonusAte);
   const faltam = dias === 0 ? "Termina hoje" : dias === 1 ? "Falta 1 dia" : `Faltam ${dias} dias`;
   return {
     titulo: `WhatsApp da loja na Aura até ${dia}`,
-    saldo: `Restam ${info.avisos.restante} de ${info.avisos.total} avisos e ${info.novidades.restante} de ${info.novidades.total} novidades nesses 14 dias.`,
+    saldo: info
+      ? `Restam ${info.avisos.restante} de ${info.avisos.total} avisos e ${info.novidades.restante} de ${info.novidades.total} novidades nesses 15 dias.`
+      : "Você tem 50 avisos e 5 novidades nesses 15 dias. Responder quem te chamou não gasta do saldo.",
     faltam,
     // Sem "com todas as conversas" até a prova ao vivo do adormecimento (Nina, 28/11).
     depoisTitulo: `E depois de ${dia}?`,
     // Número novo (só API): as mensagens deixam de chegar. Número de hoje: continua no celular.
-    depoisTexto: info.coexistencia
+    depoisTexto: !info
+      ? `Depois de ${dia}, o WhatsApp da loja deixa de aparecer aqui na Aura, a não ser que a loja passe para o plano Negócio.`
+      : info.coexistencia
       ? "O WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura."
       : `Esse número só funciona dentro da Aura. Depois de ${dia}, as mensagens das clientes deixam de chegar até você, a não ser que a loja passe para o plano Negócio.`,
   };

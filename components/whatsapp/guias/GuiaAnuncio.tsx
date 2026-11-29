@@ -1,7 +1,7 @@
 // ============================================================
 // GuiaAnuncio — o anúncio do WhatsApp no Painel (artboard GuiaAnuncio)
 //
-// Uma vez por pessoa, no Painel, depois que ele termina de carregar: foco no
+// Uma vez por pessoa (ou por loja, nas variantes do bônus e do teste liberado), no Painel, depois que ele termina de carregar: foco no
 // item WhatsApp do menu (alvo nav.whatsapp) e um balão com a novidade.
 // Só para quem tem o WhatsApp no plano, a permissão de Clientes e a tela
 // nova liberada (equipe Aura e empresa sandbox, a mesma trava da tela).
@@ -16,7 +16,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { usePendingTour, normalizarPath } from "@/stores/pendingTour";
 import { useWaGuias } from "@/stores/waGuias";
-import { chaveVendaDe, type ChaveVisto, type Vistos } from "@/utils/waGuiasVistos";
+import { chaveBonusDe, chaveVendaDe, type ChaveVisto, type Vistos } from "@/utils/waGuiasVistos";
 import { empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
 import { tourSelector } from "@/utils/tourTarget";
 import { useWaFontes } from "../waVisual";
@@ -37,22 +37,32 @@ export function podeVerAnuncio(p: { user: unknown; company: unknown; consolidado
   return p.modulos.has("whatsapp") && p.modulos.has("clientes");
 }
 
-export type VarianteAnuncio = "geral" | "primeira_venda";
+export type VarianteAnuncio = "geral" | "bonus" | "liberado";
 
-/** Loja em teste que acabou de ter o WhatsApp liberado pela 1ª venda (company.whatsapp_loja, backend#1162). */
+/**
+ * Qual anúncio vale para a loja (company.whatsapp_loja, vindo do servidor):
+ * "bonus" = assinou o Essencial (15 dias); "liberado" = teste liberado pela equipe;
+ * "geral" = o resto (plano pago). Fase desconhecida: decide pelo `liberado`.
+ */
 export function anuncioDe(company: unknown): VarianteAnuncio {
   const w = (company as any)?.whatsapp_loja;
-  return w && w.fase === "teste" && w.liberado === true ? "primeira_venda" : "geral";
+  if (!w || w.liberado !== true) return "geral";
+  if (w.fase === "bonus") return "bonus";
+  if (w.fase === "teste") return "liberado";
+  return "geral";
 }
 
-/** Chave do "visto" desta loja e variante: o geral é por pessoa; o da 1ª venda, por loja. */
+/** Chave do "visto" desta loja e variante: o geral é por pessoa; as outras duas, por loja. */
 export function chaveAnuncio(company: unknown): ChaveVisto | null {
-  return anuncioDe(company) === "primeira_venda" ? chaveVendaDe((company as any)?.id) : "anuncio";
+  const v = anuncioDe(company);
+  if (v === "bonus") return chaveBonusDe((company as any)?.id);
+  if (v === "liberado") return chaveVendaDe((company as any)?.id);
+  return "anuncio";
 }
 
-/** O selo "novo" do item WhatsApp: no teste some depois que a lojista abriu o WhatsApp ou dispensou o anúncio. */
+/** O selo "novo" do item WhatsApp: nas variantes por loja some depois que a lojista abriu o WhatsApp ou dispensou o anúncio. */
 export function seloNovoWhatsapp(company: unknown, vistos: Vistos): boolean {
-  if (anuncioDe(company) !== "primeira_venda") return true;
+  if (anuncioDe(company) === "geral") return true;
   const k = chaveAnuncio(company);
   return !k || !vistos[k];
 }
@@ -78,7 +88,7 @@ export function GuiaAnuncio() {
   // Abriu o WhatsApp por conta própria: o anúncio da 1ª venda não faz mais sentido (e o selo some).
   const noWhatsapp = normalizarPath(pathname).startsWith("/whatsapp");
   useEffect(() => {
-    if (variante === "primeira_venda" && chave && noWhatsapp && userId && !vistos[chave]) marcar(chave);
+    if (variante !== "geral" && chave && noWhatsapp && userId && !vistos[chave]) marcar(chave);
   }, [variante, chave, noWhatsapp, userId, vistos, marcar]);
 
   const [visivel, setVisivel] = useState(false);
@@ -118,6 +128,24 @@ export function GuiaAnuncio() {
   if (!visivel) return null;
   return <AnuncioBalao onFechar={fecha} variante={variante} />;
 }
+
+const TEXTOS: Record<VarianteAnuncio, { etiqueta: string; titulo: string; texto: string }> = {
+  geral: {
+    etiqueta: "Novidade",
+    titulo: "O WhatsApp da loja chegou",
+    texto: "Converse com as clientes, mande produto e Pix, e deixe o aniversário e a cobrança do crediário saírem sozinhos. Tudo daqui da Aura.",
+  },
+  bonus: {
+    etiqueta: "SUA ASSINATURA ESTÁ ATIVA",
+    titulo: "15 dias de WhatsApp da loja na Aura",
+    texto: "Converse com as clientes daqui e mande mensagens prontas. Nesses 15 dias, você tem 50 avisos e 5 novidades. Responder quem te chamou não gasta do saldo.",
+  },
+  liberado: {
+    etiqueta: "WHATSAPP LIBERADO",
+    titulo: "Agora traga o WhatsApp da loja para a Aura",
+    texto: "Converse com as clientes daqui e mande mensagens prontas. No teste, você tem 20 avisos e 5 novidades. Responder quem te chamou não gasta do saldo.",
+  },
+};
 
 function AnuncioBalao({ onFechar, variante }: { onFechar: () => void; variante: VarianteAnuncio }) {
   const router = useRouter();
@@ -195,11 +223,10 @@ function AnuncioBalao({ onFechar, variante }: { onFechar: () => void; variante: 
     abrirMenu();
     // toca o item real do menu (no celular isso também fecha o "Mais"); sem ele, vai pela rota
     if (!tocaNaTela("nav.whatsapp")) router.push("/whatsapp" as any);
-    // 1ª venda do teste: cai na tela do WhatsApp já no guia de conectar.
-    if (variante === "primeira_venda") useWaGuias.getState().abrirGuia(1);
+    // teste/bônus: cai na tela do WhatsApp já no guia de conectar.
+    if (variante !== "geral") useWaGuias.getState().abrirGuia(1);
   };
-  const venda = variante === "primeira_venda";
-
+  
   const conteudo = (
     <div className="wag-root" data-testid="wa-guia-anuncio" style={{ position: "fixed", inset: 0, zIndex: Z.guia, pointerEvents: "none" } as any}>
       {/* quatro bandas seguram o toque fora do buraco; o buraco deixa passar (o toque no item abre o WhatsApp) */}
@@ -215,12 +242,10 @@ function AnuncioBalao({ onFechar, variante }: { onFechar: () => void; variante: 
       >
         {(pos.lado === "right" || pos.lado === "left") && <span className="wag-seta" style={{ top: Math.min(pos.seta, 34) }} />}
         {(pos.lado === "bottom" || pos.lado === "top") && <span className="wag-seta" style={{ left: pos.seta }} />}
-        <span className="wag-meta acc">{venda ? "Sua primeira venda saiu" : "Novidade"}</span>
-        <h2 id="wag-anuncio-titulo" className="wag-h" style={{ fontSize: 24, margin: "8px 0 6px" }} data-testid="anuncio-titulo">{venda ? "Agora traga o WhatsApp da loja para a Aura" : "O WhatsApp da loja chegou"}<em>.</em></h2>
+        <span className="wag-meta acc" data-testid="anuncio-etiqueta">{TEXTOS[variante].etiqueta}</span>
+        <h2 id="wag-anuncio-titulo" className="wag-h" style={{ fontSize: 24, margin: "8px 0 6px" }} data-testid="anuncio-titulo">{TEXTOS[variante].titulo}<em>.</em></h2>
         <p className="wag-p" style={{ fontSize: 15 }} data-testid="anuncio-texto">
-          {venda
-            ? "Converse com as clientes daqui e mande mensagens prontas. No teste, você tem 20 avisos e 5 novidades. Responder quem te chamou não gasta do saldo."
-            : "Converse com as clientes, mande produto e Pix, e deixe o aniversário e a cobrança do crediário saírem sozinhos. Tudo daqui da Aura."}
+          {TEXTOS[variante].texto}
         </p>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 16 }}>
           <button type="button" className="wag-lnk" style={{ paddingLeft: 0 }} onClick={onFechar} data-testid="anuncio-agora-nao">Agora não</button>

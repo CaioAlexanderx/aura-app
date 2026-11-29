@@ -1,4 +1,4 @@
-// A faixa dos 14 dias do Essencial (28/11/2026): data, saldo e o que acontece
+// A faixa dos 15 dias do Essencial (28/11/2026): data, saldo e o que acontece
 // no fim; sem botão de oferta, sem "cobranças", só na fase "bonus".
 import React from "react";
 import renderer from "react-test-renderer";
@@ -22,7 +22,7 @@ describe("faixaDos14Dias (pura)", () => {
   it("data, saldo e o que acontece no fim", () => {
     const f = faixaDos14Dias(info(), HOJE)!;
     expect(f.titulo).toBe("WhatsApp da loja na Aura até 12/12");
-    expect(f.saldo).toBe("Restam 42 de 50 avisos e 3 de 5 novidades nesses 14 dias.");
+    expect(f.saldo).toBe("Restam 42 de 50 avisos e 3 de 5 novidades nesses 15 dias.");
     expect(f.faltam).toBe("Faltam 9 dias");
     expect(f.depoisTitulo).toBe("E depois de 12/12?");
     expect(f.depoisTexto).toBe("O WhatsApp da loja continua no seu celular, como sempre. Só deixa de aparecer aqui na Aura.");
@@ -44,11 +44,29 @@ describe("faixaDos14Dias (pura)", () => {
     expect(faixaDos14Dias(info(), new Date("2026-12-11T15:00:00.000Z"))!.faltam).toBe("Falta 1 dia");
     expect(faixaDos14Dias(info(), new Date("2026-12-12T16:00:00.000Z"))!.faltam).toBe("Termina hoje");
   });
-  it("fora da fase dos 14 dias, ou sem a data, não afirma nada", () => {
+  it("fora da fase dos 15 dias, ou sem a data, não afirma nada", () => {
     expect(faixaDos14Dias(info("teste"), HOJE)).toBeNull();
     expect(faixaDos14Dias(info("plano"), HOJE)).toBeNull();
     expect(faixaDos14Dias(info("bonus", null), HOJE)).toBeNull();
     expect(faixaDos14Dias(null, HOJE)).toBeNull();
+  });
+});
+
+describe("faixa sem número conectado (sem saldo): a data vem do servidor", () => {
+  it("mostra Faltam N dias só com o bonus_ate da loja", () => {
+    const f = faixaDos14Dias(null, HOJE, "2026-12-12T15:00:00.000Z")!;
+    expect(f.faltam).toBe("Faltam 9 dias");
+    expect(f.saldo).toContain("50 avisos e 5 novidades nesses 15 dias");
+    expect(f.depoisTexto).not.toMatch(/meta|template|aprova|janela/i);
+    const t = renderer.create(<FaixaDos14Dias saldo={null} hoje={HOJE} bonusAteLoja="2026-12-12T15:00:00.000Z" />);
+    expect(textos(t)).toContain("Faltam 9 dias");
+  });
+  it("sem data do servidor, nada", () => {
+    expect(faixaDos14Dias(null, HOJE, null)).toBeNull();
+    expect(renderer.create(<FaixaDos14Dias saldo={null} hoje={HOJE} />).toJSON()).toBeNull();
+  });
+  it("saldo de outra fase não ganha a faixa pela data da loja", () => {
+    expect(faixaDos14Dias(info("teste"), HOJE, "2026-12-12T15:00:00.000Z")).toBeNull();
   });
 });
 
