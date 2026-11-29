@@ -93,7 +93,7 @@ describe("os dois papéis", () => {
     servidor.cupom = { ligado: false, sai: false, motivo: null };
     await montar();
     expect(ligadoNaTela("cupom")).toBe(false);
-    expect(ids("papel-estado-cupom")[0].props.children).toBe("Desligado: o papel sai sem QR.");
+    expect(ids("papel-estado-cupom")[0].props.children).toBe("Desligado: o papel sai como hoje.");
   });
 
   it("interruptor: role switch, nome, aria-checked e alvo de 44 px", async () => {
