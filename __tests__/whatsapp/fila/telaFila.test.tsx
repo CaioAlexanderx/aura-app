@@ -196,13 +196,13 @@ describe("abas no celular e selo", () => {
   ];
   const mont = (largo: boolean, n: number) => render(<CabecalhoWa largo={largo} lojaNome="Lume Moda" tabs={abas(n)} ativa="conversas" titulo="Conversas" onSelect={() => {}} onVoltar={() => {}} />);
 
-  it("celular: Configurações vira engrenagem com aria-label; sem rolagem; Conversas e Fila do dia com texto", () => {
+  it("celular: Configurações vira engrenagem com aria-label; Conversas e Fila com texto; as abas rolam numa fila e a engrenagem fica fixa", () => {
     mont(false, 9);
     expect(ids("wa-varejo-aba-config").some((e: any) => (e.props.accessibilityLabel ?? e.props["aria-label"]) === "Configurações")).toBe(true);
     expect(tudo().includes('"children":["Configurações"]')).toBe(false);
     expect(tudo().includes('"children":["Conversas"]')).toBe(true);
     expect(tem("wa-varejo-abas-fila")).toBe(true);
-    expect(tudo().includes("overflowX")).toBe(false);
+    expect(tem("wa-varejo-abas-rolagem")).toBe(true);
   });
 
   it("computador: Configurações com texto", () => {

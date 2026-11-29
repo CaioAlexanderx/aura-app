@@ -18,6 +18,7 @@ import { CHANNEL_META, STATUS_META, CATEGORY_META, CATEGORIES, windowHoursLeft, 
 import { EnvioRapido } from "./EnvioRapido";
 import { useMidiaConversa } from "./MidiaConversa";
 import { BolhaDeMidia, textoDaBolha } from "./BolhaDeMidia";
+import { TextoDaRespostaAura } from "./respostas/TextoDaRespostaAura";
 import { EtiquetasConversa } from "./EtiquetasConversa";
 import { FaixaEhEla, useClienteDaConversa, mesAno, reais } from "./ClienteConversa";
 import { PainelCliente } from "./PainelCliente";
@@ -267,7 +268,9 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
       <View style={{ gap: compacto ? 9 : 10, opacity: fechada ? 0.55 : 1 }}>
         {data.messages.map((m) => {
           const mine = m.direction === "outbound";
-          const author = rotuloDoAutor(m, conv);
+          // Resposta automática da Aura (E4): "Resposta da Aura" no alto da bolha, verde-água, sem o autor no rodapé.
+          const respostaAura = mine && m.metadata?.resposta_aura === true;
+          const author = respostaAura ? null : rotuloDoAutor(m, conv);
           const produto = m.tipo === "produto" && !!m.image_url && !m.cartao?.fotos?.length;
           const cartao = !!m.tipo && CARTAO_TIPOS.includes(m.tipo);
           const grade = m.tipo === "produto" && !!m.cartao?.fotos?.length;
@@ -283,8 +286,11 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
                 style={[{
                   maxWidth: larguraBolha, paddingTop: produto ? 8 : 10, paddingHorizontal: produto ? 8 : 14, paddingBottom: 8, borderRadius: 20, borderWidth: 1,
                   borderBottomLeftRadius: mine ? 20 : 6, borderBottomRightRadius: mine ? 6 : 20,
-                  borderColor: mine ? K.bolhaOutBorda : K.bolhaInBorda, backgroundColor: mine ? K.bolhaOutFb : K.bolhaInFb,
-                }, produto ? { width: 280 } : null, cartao ? { width: 300, paddingTop: m.tipo === "link_loja" ? 8 : 14, paddingHorizontal: m.tipo === "link_loja" ? 8 : 16 } : null, audio ? { width: 300 } : null, grade || pergunta ? { width: 360, paddingTop: 6, paddingHorizontal: 6 } : null, web({ backgroundImage: mine ? K.bolhaOut : K.bolhaIn })]}>
+                  borderColor: respostaAura ? K.bolhaAuraBorda : mine ? K.bolhaOutBorda : K.bolhaInBorda, backgroundColor: respostaAura ? K.bolhaAuraFb : mine ? K.bolhaOutFb : K.bolhaInFb,
+                }, produto ? { width: 280 } : null, cartao ? { width: 300, paddingTop: m.tipo === "link_loja" ? 8 : 14, paddingHorizontal: m.tipo === "link_loja" ? 8 : 16 } : null, audio ? { width: 300 } : null, grade || pergunta ? { width: 360, paddingTop: 6, paddingHorizontal: 6 } : null, web({ backgroundImage: respostaAura ? K.bolhaAura : mine ? K.bolhaOut : K.bolhaIn })]}>
+                {respostaAura && (
+                  <Tx testID={`hub-msg-resposta-aura-${m.id}`} style={{ fontSize: 11.5, fontWeight: "700", letterSpacing: 0.7, textTransform: "uppercase", color: K.auraQuem, lineHeight: 16, marginBottom: 4 }}>Resposta da Aura</Tx>
+                )}
                 {produto && (
                   <Image testID={`hub-msg-foto-${m.id}`} source={{ uri: m.image_url! }} style={{ width: "100%", height: 150, borderRadius: 14, backgroundColor: K.trilho, marginBottom: 6 }} resizeMode="cover" />
                 )}
@@ -295,7 +301,9 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
                 {grade && <CartaoProdutoGrade cartao={m.cartao} />}
                 {pergunta && <PerguntaDeTamanho opcoes={m.metadata!.opcoes} />}
                 {respostaGrade && <RespostaDeBotao tamanho={respostaGrade.tamanho} lista={/^escolheu na lista/i.test(m.content || "")} />}
-                {!cartao && !grade && !pergunta && !respostaGrade && textoDaBolha(m) != null && (
+                {respostaAura && !cartao && !grade && !pergunta && textoDaBolha(m) != null ? (
+                  <TextoDaRespostaAura texto={textoDaBolha(m) as string} />
+                ) : !cartao && !grade && !pergunta && !respostaGrade && textoDaBolha(m) != null && (
                   <Tx style={{ fontSize: 15, lineHeight: 22, paddingHorizontal: produto ? 6 : 0 }}>{textoDaBolha(m)}</Tx>
                 )}
                 {/* Rodapé da bolha: "Lorena · 10:14 · lida". */}

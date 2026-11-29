@@ -55,6 +55,12 @@ export const K = {
   bolhaInFb: ESCURO ? "rgba(255,255,255,.08)" : "#ffffff",
   bolhaInBorda: ESCURO ? "rgba(255,255,255,.12)" : "rgba(109,40,217,.2)",
   bolhaOut: `linear-gradient(160deg,${V.bolhaA},${V.bolhaB})`, bolhaOutFb: V.bolhaA, bolhaOutBorda: V.bolhaLine,
+  // A resposta da Aura (E4): bolha verde-água, para a lojista ver de relance o que a Aura mandou.
+  bolhaAura: ESCURO ? "linear-gradient(160deg,rgba(45,212,191,.22),rgba(13,148,136,.16))" : "linear-gradient(160deg,rgba(94,234,212,.34),rgba(45,212,191,.2))",
+  bolhaAuraFb: ESCURO ? "rgba(20,84,86,.55)" : "rgba(153,246,228,.5)",
+  bolhaAuraBorda: ESCURO ? "rgba(94,234,212,.4)" : "rgba(13,148,136,.5)",
+  auraQuem: ESCURO ? "#99f6e4" : "#115e59",
+  auraDivisor: ESCURO ? "rgba(255,255,255,.18)" : "rgba(17,94,89,.3)",
   campo: V.campoBg, convSel: V.on, convSelBorda: V.lineOn, tag: V.fill2, tagOn: V.on,
   scrim: ESCURO ? "rgba(4,2,15,.45)" : "rgba(24,23,43,.4)",
 };

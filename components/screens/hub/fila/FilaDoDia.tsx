@@ -221,7 +221,7 @@ export function JanelaQr({ nome, url, onFechar, onJaEnviei }: { nome: string; ur
 }
 
 // ── a tela ──────────────────────────────────────────────────
-export function FilaDoDia({ companyId, largo, onConectar }: { companyId: string; largo: boolean; onConectar?: () => void }) {
+export function FilaDoDia({ companyId, largo, onConectar, lojaNome }: { companyId: string; largo: boolean; onConectar?: () => void; lojaNome?: string }) {
   useFocoVisivel();
   const estado = useWaFilaStore((s) => s.estado);
   const fila = useWaFilaStore((s) => s.fila);
@@ -323,7 +323,7 @@ export function FilaDoDia({ companyId, largo, onConectar }: { companyId: string;
         <Text style={t(13.5, V.ink2, "400", { lineHeight: 20 })} testID="fila-resumo-sub">
           {vez
             ? `A próxima é ${vez.nome}, ${fraseDaVez(vez)}. Depois de enviar, volte aqui: a seguinte já está pronta.`
-            : `Falta confirmar ${plural(cv.abertas, "envio", "envios")}. Toque em "Já enviei" na linha, ou a Aura marca sozinha.`}
+            : `Falta confirmar ${plural(cv.abertas, "envio", "envios")}. Toque em "Já enviei" na linha${semNumero ? "." : ", ou a Aura marca sozinha."}`}
         </Text>
       </View>
       {vez && <BtnPrimario onPress={enviarProxima} testID="fila-enviar-proxima">Enviar a próxima</BtnPrimario>}
@@ -401,7 +401,7 @@ export function FilaDoDia({ companyId, largo, onConectar }: { companyId: string;
           onJaEnviei={itemDe(qr.item.id)?.estado === "tocada" ? () => { void jaEnviei(companyId, qr.item.id); } : undefined}
         />
       )}
-      {editor && <EditorTextos companyId={companyId} onFechar={() => setEditor(false)} />}
+      {editor && <EditorTextos companyId={companyId} lojaNome={lojaNome} onFechar={() => setEditor(false)} />}
     </View>
   );
 }

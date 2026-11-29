@@ -188,10 +188,10 @@ export function ClientePainel({ companyId, convId, onChanged, onError }: {
       <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 20 }}>
         {sugestaoServidor
           ? 'Toque em "É ela" na conversa e a compra, o crediário e o aniversário aparecem aqui.'
-          : "Ligue a um cliente e a compra, o crediário e o aniversário aparecem aqui."}
+          : "Ligue a uma cliente e a compra, o crediário e o aniversário aparecem aqui."}
       </Tx>
       <Pressable testID="hub-cliente-ligar" onPress={() => setBuscando((v) => !v)} style={{ minHeight: 36, justifyContent: "center", alignSelf: "flex-start" }}>
-        <Tx style={{ fontSize: 14, fontWeight: "600", color: K.acc, lineHeight: 18 }}>Ligar a um cliente</Tx>
+        <Tx style={{ fontSize: 14, fontWeight: "600", color: K.acc, lineHeight: 18 }}>Ligar a uma cliente</Tx>
       </Pressable>
       {busca}
     </View>

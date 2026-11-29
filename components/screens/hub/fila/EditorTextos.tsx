@@ -12,7 +12,7 @@ import { View, Text, TextInput, ActivityIndicator } from "react-native";
 import { BtnPrimario, Lnk, Meta, Pilula, V, t } from "@/components/whatsapp/waVidro";
 import { EDITOR_INLINE, SANS, estiloBolha } from "@/components/whatsapp/waVisual";
 import { EditorInline } from "@/components/whatsapp/EditorInline";
-import { inserirCampo, renderizar, segmentos } from "@/components/whatsapp/waMensagem";
+import { EXEMPLOS, inserirCampo, renderizar, segmentos } from "@/components/whatsapp/waMensagem";
 import { codigoDoErro, filaApi, fraseDoErro, nomesDosCampos, type FilaTextos } from "@/services/filaApi";
 import { reler } from "@/stores/waFila";
 import { tratarSetas } from "../teclado";
@@ -22,6 +22,16 @@ const MAX = 700;
 type ModoPresente = "sem" | "percent" | "fixed";
 
 const numero = (s: string) => Number(String(s).replace(",", "."));
+
+const dd = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+/** Exemplos da prévia: o nome da própria loja e o vencimento do jeito que o servidor escreve (waFilaRegras). */
+export function exemplosDaPrevia(chave: string, loja: string, agora: Date = new Date()): Record<string, string> {
+  const v: Record<string, string> = { "Nome da loja": loja || "sua loja" };
+  if (/^parcela_hoje/.test(chave)) v["Vencimento"] = dd(agora); // "vence hoje, 29/11"
+  else if (/atraso/.test(chave)) v["Vencimento"] = "ontem";
+  return v;
+}
 
 function Grupo({ rotulo, children, testID }: { rotulo: string; children: React.ReactNode; testID?: string }) {
   return (
@@ -35,7 +45,7 @@ function Grupo({ rotulo, children, testID }: { rotulo: string; children: React.R
   );
 }
 
-export function EditorTextos({ companyId, onFechar }: { companyId: string; onFechar: () => void }) {
+export function EditorTextos({ companyId, onFechar, lojaNome = "" }: { companyId: string; onFechar: () => void; /** O nome da própria loja, para a prévia. */ lojaNome?: string }) {
   const [dados, setDados] = useState<FilaTextos | null>(null);
   const [falhou, setFalhou] = useState<string | null>(null);
   const [textos, setTextos] = useState<Record<string, string>>({});
@@ -125,12 +135,22 @@ export function EditorTextos({ companyId, onFechar }: { companyId: string; onFec
     }
   };
 
+  // Ao escolher o desconto em %, os campos já vêm com 10 e 7 (valores, editáveis); em R$, o valor fica vazio (a regra do campo avisa).
+  const escolherModo = (m: ModoPresente) => {
+    if (m === modo) return;
+    setModo(m);
+    const salvo = dados?.presente;
+    if (salvo && salvo.tipo === m) { setValor(String(salvo.valor).replace(".", ",")); setDias(String(salvo.validade_dias)); }
+    else if (m === "percent") { setValor("10"); setDias("7"); }
+    else if (m === "fixed") { setValor(""); setDias("7"); }
+  };
+
   const restaurar = () => {
     if (!atual) return;
     mudar(atual.padrao);
   };
 
-  const partesPrevia = segmentos(texto).map((g) => ({ campo: g.campo, v: g.campo ? renderizar(`{${g.v}}`) : g.v }));
+  const partesPrevia = segmentos(texto).map((g) => ({ campo: g.campo, v: g.campo ? renderizar(`{${g.v}}`, { ...EXEMPLOS, ...exemplosDaPrevia(atual?.chave || "", lojaNome) }) : g.v }));
   const diferente = !!atual && texto.trim() !== (atual.padrao || "").trim();
   const longo = texto.length > MAX;
 
@@ -207,8 +227,8 @@ export function EditorTextos({ companyId, onFechar }: { companyId: string; onFec
             <Meta>Aniversário · presente</Meta>
             <Grupo rotulo="Presente de aniversário" testID="fila-editor-presente">
               <Pilula role="radio" ligada={modo === "sem"} semTab={modo !== "sem"} onPress={() => setModo("sem")} testID="fila-editor-presente-sem">Sem presente</Pilula>
-              <Pilula role="radio" ligada={modo === "percent"} semTab={modo !== "percent"} onPress={() => setModo("percent")} testID="fila-editor-presente-percent">Desconto em %</Pilula>
-              <Pilula role="radio" ligada={modo === "fixed"} semTab={modo !== "fixed"} onPress={() => setModo("fixed")} testID="fila-editor-presente-fixed">Valor em R$</Pilula>
+              <Pilula role="radio" ligada={modo === "percent"} semTab={modo !== "percent"} onPress={() => escolherModo("percent")} testID="fila-editor-presente-percent">Desconto em %</Pilula>
+              <Pilula role="radio" ligada={modo === "fixed"} semTab={modo !== "fixed"} onPress={() => escolherModo("fixed")} testID="fila-editor-presente-fixed">Valor em R$</Pilula>
             </Grupo>
             {modo !== "sem" && (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
