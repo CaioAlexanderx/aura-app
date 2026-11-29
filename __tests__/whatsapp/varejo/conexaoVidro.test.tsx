@@ -156,6 +156,17 @@ describe("conexão nova", () => {
     tree.unmount();
   });
 
+  it("Pronto com a fila do dia na loja: a frase do quadro Conexao promete a fila de amanhã às 8h", async () => {
+    mockProgresso = { itens: ITENS_OK, concluido: true, pronto: true };
+    const tree = await montar({ filaDoDia: true });
+    await toca(tree, "wa-varejo-conectar");
+    await act(async () => { finish(); });
+    await act(async () => { login!.cb({ authResponse: { code: "c" } }); });
+    await flush();
+    expect(JSON.stringify(tree.toJSON())).toContain("A fila do dia chega amanhã às 8h, com quem chamar e o texto pronto.");
+    tree.unmount();
+  });
+
   it("janela fechada antes do fim: quadro 'A janela fechou antes do fim' e funil com a causa", async () => {
     const tree = await montar();
     await toca(tree, "wa-varejo-conectar");

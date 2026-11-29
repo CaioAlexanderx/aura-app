@@ -87,6 +87,7 @@ const textoDaTela = () => JSON.stringify(screen.toJSON());
 const montar = async () => { const t = render(<WhatsAppScreen />); await act(async () => { await new Promise((x) => setTimeout(x, 0)); }); return t; };
 
 beforeEach(() => {
+  try { sessionStorage.clear(); } catch { /* ok */ }
   mockRequest.mockReset();
   useWaGuias.setState({ vistos: {}, userId: null, aberto: null } as any);
   while (useWaRespostasStore.getState().usos > 0) useWaRespostasStore.getState().desativar();
