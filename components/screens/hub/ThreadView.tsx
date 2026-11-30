@@ -205,6 +205,8 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   const abertaAte = whatsapp ? conversaAbertaAte(conv.last_inbound_at) : null;
   // WhatsApp com a conversa FECHADA: fala primeiro só com convite pronto (gasta 1 aviso).
   const fechada = whatsapp && !abertaAte;
+  // Tela nova: a conversa fechada leva a marca "Fechada" ao lado do nome (E9).
+  const marcaFechada = fechada && telaNova;
   const nomeCurto = (conv.customer_name || "").trim().split(/\s+/)[0] || "o cliente";
   // Trava do saldo desligada (ativo:false): não há limite a mostrar.
   const avisos = saldo?.ativo === false ? undefined : saldo?.saldos?.avisos;
@@ -264,8 +266,9 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
         {abertaAte
           ? <Tx testID="hub-janela-aberta" {...tourTarget("wa.janela")} numberOfLines={1} style={{ fontSize: 12, color: K.ok, lineHeight: 16 }}>{`Aberta até ${abertaAte}`}</Tx>
           : !subDono && <Tx numberOfLines={1} style={{ fontSize: 12, color: K.ink2, lineHeight: 16 }}>{sub}</Tx>}
-        {(conv.labels || []).length > 0 && (
+        {((conv.labels || []).length > 0 || marcaFechada) && (
           <View testID="hub-thread-etiquetas" style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+            {marcaFechada && <EtiquetaChip testID="hub-thread-fechada" nome="Fechada" cor={K.ink3} />}
             {(conv.labels || []).map((l) => <EtiquetaChip key={l.id} testID={`hub-thread-etiqueta-${l.id}`} nome={l.name} cor={l.color} />)}
           </View>
         )}
@@ -286,8 +289,9 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
           <Tx numberOfLines={1} style={{ fontSize: 17, fontWeight: "700", lineHeight: 24 }}>{nomeTela}</Tx>
           <Tx testID={subDono ? "hub-thread-dono" : undefined} numberOfLines={1} style={{ fontSize: 13, color: K.ink2, lineHeight: 18 }}>{subDono ?? sub}</Tx>
         </View>
-        {(conv.labels || []).length > 0 && (
+        {((conv.labels || []).length > 0 || marcaFechada) && (
           <View testID="hub-thread-etiquetas" style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, flexShrink: 1 }}>
+            {marcaFechada && <EtiquetaChip testID="hub-thread-fechada" nome="Fechada" cor={K.ink3} />}
             {(conv.labels || []).map((l) => <EtiquetaChip key={l.id} testID={`hub-thread-etiqueta-${l.id}`} nome={l.name} cor={l.color} />)}
           </View>
         )}
@@ -316,7 +320,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   ) : null;
   // ── Mensagens ──
   const mensagens = (
-    <ScrollView ref={rolagem} testID="hub-mensagens" onScroll={aoRolar} scrollEventThrottle={64} onContentSizeChange={descer} onLayout={descer} style={{ flex: 1 }} contentContainerStyle={{ gap: compacto ? 9 : 10, paddingVertical: compacto ? 16 : 20, paddingHorizontal: compacto ? 14 : 22, minHeight: compacto ? 0 : 360 }}>
+    <ScrollView ref={rolagem} testID="hub-mensagens" onScroll={aoRolar} scrollEventThrottle={64} onContentSizeChange={descer} onLayout={descer} style={{ flex: 1 }} contentContainerStyle={{ gap: compacto ? 9 : 10, paddingVertical: compacto ? 16 : 20, paddingHorizontal: compacto ? 14 : 22, minHeight: compacto || marcaFechada ? 0 : 360 }}>
       {whatsapp && <FaixaEhEla companyId={companyId} convId={convId} onChanged={invalidate} onError={(m) => setFeedback(m)} />}
       <View style={{ gap: compacto ? 9 : 10, opacity: fechada ? 0.55 : 1 }}>
         {data.messages.map((m) => {

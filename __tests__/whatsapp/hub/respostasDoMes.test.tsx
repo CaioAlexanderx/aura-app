@@ -256,6 +256,7 @@ describe("a conversa no celular (tela nova)", () => {
   });
 
   it("conversa fechada na tela nova: falar primeiro é pelo celular (sem convite pago)", async () => {
+    const ua = jest.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone)");
     servidor(horasAtras(30));
     useWaRespostasStore.getState().ativar(LOJA);
     useWaRespostasStore.getState().definir(LOJA, normalizarRespostas(resp(312)));
@@ -264,8 +265,9 @@ describe("a conversa no celular (tela nova)", () => {
     tocar("hub-conv-conv-1");
     await esperar("hub-abrir-no-celular");
     expect(tem("hub-fechada-mandar")).toBe(false);
-    tocar("hub-abrir-no-celular");
+    tocar("hub-fechada-so-abrir");
     expect(abrirUrl).toHaveBeenCalledWith("https://wa.me/5511988887777");
+    ua.mockRestore();
   });
 });
 
