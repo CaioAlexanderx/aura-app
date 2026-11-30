@@ -120,7 +120,8 @@ describe("planos na vitrine", () => {
     expect(txt).toContain("QR na vitrine para a cliente chamar a loja");
     expect(txt).not.toContain("A Aura responde sozinha");
     expect(txt).not.toContain("QR no cupom");
-    expect(txt).not.toContain("1.000 respostas");
+    // O limite das respostas pela tela fica sempre (não é a resposta automática).
+    expect(txt).toContain("Até 1.000 respostas pela Aura por mês; pelo celular, sem limite");
   });
 
   it("trava aberta: o Negócio anuncia o hub do WhatsApp (conversas, respostas da Aura, fila, QR e as 1.000 respostas), sem saldo (quadro Planos de 29/11)", async () => {

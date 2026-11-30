@@ -196,10 +196,9 @@ const TROCAS_WHATSAPP: Record<string, { saem: string[]; entram: string[] }> = {
 };
 
 // E10: enquanto as respostas da Aura não estão ligadas para a loja (sem dado do servidor vale desligado), a vitrine não promete
-// a resposta automática, o limite de respostas nem o QR no papel; fica o QR na vitrine.
+// a resposta automática nem o QR no papel (o limite das respostas pela tela fica sempre); fica o QR na vitrine.
 const FRASES_DAS_RESPOSTAS = new Set<string>([
   "A Aura responde sozinha quando a cliente pergunta das parcelas, do Pix ou do comprovante",
-  "Até 1.000 respostas pela Aura por mês; pelo celular, sem limite",
 ]);
 const QR_COM_PAPEL = "QR no cupom, no carnê e na vitrine para a cliente chamar a loja";
 const QR_SO_VITRINE = "QR na vitrine para a cliente chamar a loja";

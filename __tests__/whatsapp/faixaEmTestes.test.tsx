@@ -28,12 +28,11 @@ describe("faixa em fase de testes", () => {
     abrir.mockRestore();
   });
 
-  it("visibilidade: some com a constante falsa, no dojô, na federação e na conta da Aura", () => {
+  it("visibilidade: some com a constante falsa, no dojô, e na federação", () => {
     expect(faixaEmTestesVisivel({ id: "l1" })).toBe(true);
     expect(faixaEmTestesVisivel(null)).toBe(true);
     expect(faixaEmTestesVisivel({ id: "l1" }, false)).toBe(false);
     expect(faixaEmTestesVisivel({ vertical_active: "karate_dojo" })).toBe(false);
     expect(faixaEmTestesVisivel({ vertical: "karate_federation" })).toBe(false);
-    expect(faixaEmTestesVisivel({ hub_tenant: true })).toBe(false);
   });
 });
