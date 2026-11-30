@@ -97,8 +97,7 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
   const modulos = useVisibleModules();
   // PR B: "QR no cupom e no carnê" só quando o WhatsApp aparece para a loja (a tela nova do WhatsApp:
   // equipe Aura, empresa sandbox ou a trava aberta) e os papéis da loja existem. Sem isso nem se lê.
-  // 30/11/2026 (virada): o QR no cupom e no carnê não segue a constante da virada (ver utils/waQrPapeis.ts): só equipe e sandbox.
-  const waNovo = whatsappOficialLiberadoPara(user, false, empresaSandbox(company, !!consolidatedView));
+  const waNovo = whatsappOficialLiberadoPara(user, undefined, empresaSandbox(company, !!consolidatedView));
   const papeisLigados = !!token && !!company?.id && !consolidatedView && waNovo && modulos.has("whatsapp");
   const papeis = useWaPapeis(company?.id, papeisLigados);
   const qrNoCupom = papeisLigados && secaoDosPapeisAparece(papeis.estado, papeis.erro);

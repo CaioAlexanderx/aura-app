@@ -17,9 +17,7 @@ export const PARAMETRO_WA_QR = "wa_qr=1";
 /** A regra, com os dados da sessão à mão (os testes passam os valores). */
 export function waQrLiberado(user: unknown, company: unknown, consolidado: boolean): boolean {
   if (consolidado === true) return false;
-  // 30/11/2026 (virada): o QR no cupom e no carnê NÃO segue a constante da virada (as respostas da Aura ficam atrás da trava
-  // do servidor, WA_RESPOSTAS_AURA_LIBERADA): só equipe Aura e sandbox, como antes. A loja comum imprime o papel de sempre.
-  return whatsappOficialLiberadoPara(user, false, empresaSandbox(company, consolidado));
+  return whatsappOficialLiberadoPara(user, undefined, empresaSandbox(company, consolidado));
 }
 
 /** A regra para a sessão de agora. Nunca lança: erro de leitura = sem QR (papel como sempre). */
