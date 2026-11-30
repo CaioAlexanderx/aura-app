@@ -27,6 +27,7 @@ import { useContextoDaCasca } from "@/components/screens/configuracoes/casca/use
 import { CascaProvider, modoPorLargura } from "@/components/screens/configuracoes/casca/cascaContext";
 import { Menu } from "@/components/screens/configuracoes/casca/Menu";
 import { PdvSettingsProvider } from "@/components/screens/configuracoes/casca/pdv";
+import { mostraEscolhaDaLoja } from "@/components/screens/configuracoes/casca/contexto";
 import { NestaPagina } from "@/components/screens/configuracoes/casca/NestaPagina";
 import { grupoDoPathname, rotaDoGrupo, ROTA_BASE } from "@/components/screens/configuracoes/casca/grupos";
 import { secoesVisiveis } from "@/components/screens/configuracoes/casca/busca";
@@ -61,7 +62,9 @@ export default function CascaDeConfiguracoes() {
   }, [grupoAtual]);
 
   const celular = modo === "celular";
-  const secoes = grupoAtual ? secoesVisiveis(grupoAtual, ctx) : [];
+  // Em "Escolha a loja" (consolidado) não há blocos para o índice apontar.
+  const escolhendoALoja = !!grupoAtual && mostraEscolhaDaLoja(grupoAtual, ctx.consolidado, empresasDoDono.length);
+  const secoes = grupoAtual && !escolhendoALoja ? secoesVisiveis(grupoAtual, ctx) : [];
   const valor = { ctx, empresasDoDono, largura, modo, nomeDaLoja, rotaAtual };
 
   // Um só estado de pdv_settings para todos os blocos (PR B). Só fora do consolidado: lá não há loja atual.

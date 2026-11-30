@@ -67,7 +67,7 @@ export const AJUSTES: AjusteDef[] = [
   // ── Sua loja ──
   { id: "logo-da-loja", nome: "Logo da loja", grupo: "loja", secao: "logo", palavras: "imagem marca", dica: "Troque ou tire a logo da loja aqui.", quando: daLoja },
   { id: "nome-da-loja", nome: "Nome da loja", grupo: "loja", secao: "logo", palavras: "empresa", dica: "O nome aparece no cupom, na vitrine e nos e-mails.", quando: daLoja },
-  { id: "endereco", nome: "Endereço", grupo: "loja", secao: "logo", palavras: "rua cidade", dica: "O endereço sai no cupom e na vitrine.", quando: daLoja },
+  { id: "endereco", nome: "Endereço", grupo: "loja", secao: "contato", palavras: "rua cidade", dica: "O endereço sai no cupom e na vitrine.", quando: daLoja },
   { id: "email-da-loja", nome: "E-mail da loja", grupo: "loja", secao: "contato", palavras: "email contato nota", dica: "Usado nos avisos e nas notas fiscais.", quando: daLoja },
   { id: "telefone-da-loja", nome: "Telefone da loja", grupo: "loja", secao: "contato", palavras: "contato whatsapp vitrine", dica: "Aparece na vitrine e no canal digital.", quando: daLoja },
   { id: "cnpj-e-regime", nome: "CNPJ e regime", grupo: "loja", secao: "documento", palavras: "documento cpf receita", dica: "O CNPJ vem da Receita Federal e define o regime da loja.", quando: daLoja },
@@ -206,7 +206,7 @@ export const AJUSTES: AjusteDef[] = [
     quando: (c) => (c.consolidado ? c.empresasDoDono > 0 : c.dono),
   },
   {
-    id: "relatorio-da-semana", nome: "Relatório da semana", grupo: "avisos", secao: "destinos", palavras: "email relatorio vendas",
+    id: "relatorio-da-semana", nome: "Relatório da semana", grupo: "avisos", secao: "relatorio", palavras: "email relatorio vendas",
     dica: "Escolha o dia, a hora e o que entra no relatório da semana.",
     quando: (c) => !c.consolidado && c.dono,
     estado: (c) => {

@@ -563,7 +563,7 @@ describe("atalho em Configurações › Plano", () => {
 
   it("Configurações não monta mais o cartão — só o atalho", () => {
     // 29/11/2026: Configurações virou casca + grupos; o atalho mora em Plano e conta.
-    const fonte = fs.readFileSync(path.join(RAIZ, "components/screens/configuracoes/casca/ConteudoDosGrupos.tsx"), "utf8");
+    const fonte = fs.readFileSync(path.join(RAIZ, "components/screens/configuracoes/casca/conta.tsx"), "utf8");
     expect(fonte).toContain("<AtalhoAssento />");
     expect(fonte).not.toContain("<AssentoTemporadaCard");
   });

@@ -56,7 +56,7 @@ export function secoesVisiveis(chave: ChaveGrupo, c: ContextoDeAcesso): SecaoDoG
   const g = grupoDaChave(chave);
   if (!g) return [];
   const vis = ajustesVisiveis(c).filter((a) => a.grupo === chave);
-  return g.secoes.filter((s) => vis.some((a) => a.secao === s.id));
+  return g.secoes.filter((s) => vis.some((a) => a.secao === (s.junto || s.id)));
 }
 
 // ── Busca ────────────────────────────────────────────────────────────

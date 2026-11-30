@@ -130,7 +130,7 @@ describe("Configurações › Políticas do Caixa — frente", () => {
     expect(byId(tree, "pdv-settings-matcon")).toHaveLength(0);
     expect(byId(tree, "pdv-settings-os")).toHaveLength(0);
     const txt = flatten(tree.toJSON());
-    expect(txt).toContain("Sua frente: Ótica");
+    expect(txt).toContain("Frente da loja: Ótica");
     expect(txt).toContain("Ligado: Ótica");
     // 07/10/2026: o cliente troca a frente pela seta (frenteTrocadaPeloCliente.test.tsx)
     expect(txt).not.toContain("Pra mudar, fale com a gente");
@@ -145,7 +145,7 @@ describe("Configurações › Políticas do Caixa — frente", () => {
     mockSettings = { matcon_enabled: true };
     const tree = await mount(<PdvSettingsCard />);
     const txt = flatten(tree.toJSON());
-    expect(txt).toContain("Sua frente: Material de construção");
+    expect(txt).toContain("Frente da loja: Material de construção");
     expect(txt).toContain("Unidades, entrega e parceiros");
     tree.unmount();
   });

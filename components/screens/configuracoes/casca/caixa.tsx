@@ -19,20 +19,23 @@ import { companiesApi, type PdvSettings } from "@/services/api";
 import { lerVendaSemEstoque } from "@/utils/vendaSemEstoque";
 import { lerValeTrocaLigado, lerPrazoDoValeEmDias, TEXTO_DO_VALE_TROCA } from "@/utils/valeTroca";
 import { parsePercent, formatPercent } from "@/utils/parsePercent";
+import { fmtPct } from "@/utils/precoNoCartao";
+import { useCampoQueSalva, type CampoQueSalva, type Resultado } from "@/hooks/useCampoQueSalva";
 import { ValeTrocaPrazoCampo, type PaletaDoPrazo } from "@/components/screens/configuracoes/ValeTrocaPrazoCampo";
-import { useTaxaDaMaquininha, type PctKey } from "@/components/screens/configuracoes/useTaxaDaMaquininha";
+import { type PctKey } from "@/components/screens/configuracoes/useTaxaDaMaquininha";
 import { TEXTOS_DO_PRECO_NO_CARTAO, usePrecoNoCartao } from "@/components/screens/configuracoes/usePrecoNoCartao";
 import { C, tx } from "./cfgVisual";
 import { usePdvDaCasca } from "./pdv";
 import { useCascaSeHouver } from "./cascaContext";
-import { BlocoSolido, CampoUnidade, Interruptor, LinhaAjuste, LinhaLivre, LinkSeta, PilulaLink, RotuloDoCampo, Salvo, useSalvos } from "./pecas";
+import { CampoSalva } from "./CampoSalva";
+import { BlocoSolido, Interruptor, LinhaAjuste, LinhaLivre, LinkSeta, PilulaLink, Salvo, useSalvos } from "./pecas";
 
 /** O estado único da casca + o "Salvo" por campo. `gravar` devolve a Promise<boolean> de `salvar`. */
 function useBlocoDoPdv() {
-  const { display, salvar, isLoading } = usePdvDaCasca();
+  const { display, salvar, salvarDetalhado, isLoading } = usePdvDaCasca();
   const { marcar, salvo } = useSalvos();
   const gravar = (chave: keyof PdvSettings, valor: boolean | number | string | null) => marcar(String(chave), salvar(chave, valor));
-  return { display, isLoading, gravar, salvo };
+  return { display, isLoading, gravar, salvo, salvarDetalhado };
 }
 
 // Cores do campo de prazo do vale-troca no desenho novo.
@@ -66,7 +69,7 @@ export function BlocoEmTodaVenda() {
 // ── No fechamento ────────────────────────────────────────────────────
 export function BlocoNoFechamento() {
   const { company } = useAuthStore() as any;
-  const { display, isLoading, gravar, salvo } = useBlocoDoPdv();
+  const { display, isLoading, gravar, salvo, salvarDetalhado } = useBlocoDoPdv();
   // 13/10/2026: vale-troca no cupom (padrão ligado), de pdv_settings.
   const valeTrocaLigado = lerValeTrocaLigado(company?.id, display);
   const troco = display.cash_tender_modal_enabled !== false;
@@ -98,6 +101,7 @@ export function BlocoNoFechamento() {
             dias={lerPrazoDoValeEmDias(display)}
             paleta={PALETA_DO_PRAZO_NOVA}
             onEscolher={(d) => { gravar("vale_troca_prazo_dias", d); }}
+            salvarLivre={(d) => salvarDetalhado("vale_troca_prazo_dias", d)}
           /></View>
         ) : undefined}
         salvo={<Salvo visivel={salvo("vale_troca_enabled") || salvo("vale_troca_prazo_dias")} />}
@@ -110,8 +114,14 @@ export function BlocoNoFechamento() {
 // ── Restaurante (só a frente Food, depois de "No fechamento") ────────
 export function BlocoRestaurante() {
   const { company } = useAuthStore() as any;
-  const { display, isLoading, gravar, salvo } = useBlocoDoPdv();
-  const [feeInput, setFeeInput] = React.useState<string | null>(null);
+  const { display, isLoading, gravar, salvo, salvarDetalhado } = useBlocoDoPdv();
+  // Taxa de serviço (0 a 30): salva sozinha; vazio vale 0, como sempre valeu (o "0 = desativada").
+  const taxa = useCampoQueSalva({
+    valorSalvo: formatPercent(display.food_service_fee_pct),
+    salvar: (v) => salvarDetalhado("food_service_fee_pct" as keyof PdvSettings, parsePercent(v, 30)),
+    normalizar: (v) => formatPercent(parsePercent(v, 30)),
+    vazioNaoSalva: false,
+  });
   if ((company as any)?.vertical_active !== "food") return null;
   const impressaoLigada = display.food_comanda_print_enabled === true;
   return (
@@ -136,27 +146,11 @@ export function BlocoRestaurante() {
         titulo="Taxa de serviço padrão"
         texto="Sugestão de gorjeta calculada sobre o subtotal da comanda. 0 = desativada. Aparece como linha separada no fechamento (fora da NFC-e)."
         extra={(
-          <>
-            <CampoUnidade
-              testID="food-service-fee"
-              label="Taxa de serviço padrão, em % (de 0 a 30)"
-              unidade="%"
-              largura={120}
-              value={feeInput ?? formatPercent(display.food_service_fee_pct)}
-              onChangeText={setFeeInput}
-              onBlur={() => {
-                if (feeInput === null) return;
-                const n = parsePercent(feeInput, 30);
-                setFeeInput(null);
-                if (n !== Number(display.food_service_fee_pct || 0)) {
-                  gravar("food_service_fee_pct" as keyof PdvSettings, n);
-                }
-              }}
-            />
-            <Text style={tx(13, C.ink3)}>(0–30)</Text>
-          </>
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
+            <CampoSalva campo={taxa} id="cfg-f-taxa-de-servico" idTeste="food-service-fee" rotulo="Taxa em %" unidade="%" largura={190} teclado="decimal-pad" placeholder="0" />
+            <Text style={tx(13, C.ink3, "400", { marginTop: 29 })}>(0–30)</Text>
+          </View>
         )}
-        salvo={<Salvo visivel={salvo("food_service_fee_pct")} />}
       />
     </BlocoSolido>
   );
@@ -189,14 +183,47 @@ const TAXAS: Array<{ key: PctKey; testID: string; rotulo: string; dica?: string 
   { key: "card_fee_pix_pct", testID: "card-fee-pix", rotulo: "Pix pela maquininha", dica: "Se o Pix cai direto na chave da loja, deixe 0." },
 ];
 
+/** O número que vale num "cobro mais no cartão" digitado: de 0 a 100, "" se vazio. */
+function pctDoPrecoNoCartao(raw: string): string {
+  if (!raw.trim()) return "";
+  return String(Math.max(0, Math.min(100, Number(raw.replace(",", ".").replace(/[^\d.]/g, "")) || 0)));
+}
+
+/** Uma alíquota da maquininha que salva sozinha. Normaliza para o número ("3,50" e "3,5" são o mesmo). */
+function usePctDaMaquininha(key: PctKey, display: PdvSettings, salvarDetalhado: (k: keyof PdvSettings, v: number) => Promise<Resultado>): CampoQueSalva {
+  return useCampoQueSalva({
+    valorSalvo: formatPercent(display[key]),
+    salvar: (v) => salvarDetalhado(key, parsePercent(v, 100)),
+    normalizar: (v) => formatPercent(parsePercent(v, 100)),
+    vazioNaoSalva: false,
+  });
+}
+
 export function BlocoCartao() {
   const { company } = useAuthStore() as any;
-  const { display, isLoading, gravar, salvo } = useBlocoDoPdv();
+  const { display, isLoading, gravar, salvo, salvarDetalhado } = useBlocoDoPdv();
   const cel = (useCascaSeHouver() || { modo: "largo" }).modo === "celular";
 
-  // Mesma lógica de gravação da CardFeeSection (o Studio usa a dela).
-  const taxa = useTaxaDaMaquininha(display, (k, v) => gravar(k, v as any));
+  // As alíquotas salvam sozinhas (1 s depois de parar, ao sair ou no Enter). Mesmo parsePercent e mesmos limites da
+  // CardFeeSection (o Studio usa a dela); vazio vale 0, como na maquininha de sempre.
+  const credito = usePctDaMaquininha("card_fee_credit_pct", display, salvarDetalhado);
+  const debito = usePctDaMaquininha("card_fee_debit_pct", display, salvarDetalhado);
+  const pix = usePctDaMaquininha("card_fee_pix_pct", display, salvarDetalhado);
+  const campoDaTaxa: Record<PctKey, CampoQueSalva> = { card_fee_credit_pct: credito, card_fee_debit_pct: debito, card_fee_pix_pct: pix };
+  const tudoZerado = [credito, debito, pix].every((c) => parsePercent(c.valor, 100) <= 0);
+
   const preco = usePrecoNoCartao(display, (k, v) => gravar(k, v as any));
+  // "No cartão, cobro": salva sozinho; vazio não grava (volta ao salvo). Depois de gravar, o aviso de reimprimir as etiquetas.
+  const campoPreco = useCampoQueSalva({
+    valorSalvo: preco.pctSalvo == null ? "" : fmtPct(preco.pctSalvo),
+    mascara: (t) => t.replace(/[^\d,.]/g, ""),
+    normalizar: pctDoPrecoNoCartao,
+    salvar: async (v) => {
+      const r = await salvarDetalhado("card_price_pct", Number(pctDoPrecoNoCartao(v)));
+      if (r.ok) preco.marcarMudou();
+      return r;
+    },
+  });
 
   // 22/09/2026 (preço no cartão): "342 produtos seguem os 11% · 18 com preço no cartão ajustado à mão".
   // Mesma chave do useProducts (cache compartilhado com o Estoque) e só busca com a opção ligada.
@@ -232,25 +259,20 @@ export function BlocoCartao() {
       />
       {taxaLigada ? (
         <View testID="card-fee-campos" style={{ paddingHorizontal: cel ? 16 : 24, paddingTop: 14, paddingBottom: cel ? 16 : 22, gap: 12, borderTopWidth: 1, borderTopColor: C.line }}>
-          {taxa.tudoZerado ? (
+          {tudoZerado ? (
             <Text testID="card-fee-aviso-zero" style={tx(13, C.warn, "600", { lineHeight: 18 })}>
               Preencha a taxa do crédito, do débito ou do Pix. Com 0%, nada é lançado.
             </Text>
           ) : null}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: cel ? 12 : 18 }}>
-            {TAXAS.map((t) => {
-              const c = taxa.campo(t.key);
-              return (
-                <View key={t.key} testID={t.key === "card_fee_pix_pct" ? "card-fee-pix-row" : undefined} style={{ gap: 6, minWidth: 0, flexGrow: 1, flexBasis: cel ? (t.key === "card_fee_pix_pct" ? "100%" : "44%") : "28%" } as any}>
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                    <RotuloDoCampo>{t.rotulo}</RotuloDoCampo>
-                    <Salvo visivel={salvo(t.key)} />
-                  </View>
-                  <CampoUnidade testID={t.testID} label={t.rotulo + ", em %"} unidade="%" value={c.valor} onChangeText={c.digitar} onBlur={c.sair} onSubmitEditing={c.enviar} />
-                  {t.dica ? <Text style={tx(12.5, C.ink3)}>{t.dica}</Text> : null}
-                </View>
-              );
-            })}
+            {TAXAS.map((t) => (
+              <View key={t.key} testID={t.key === "card_fee_pix_pct" ? "card-fee-pix-row" : undefined} style={{ minWidth: 0, flexGrow: 1, flexBasis: cel ? (t.key === "card_fee_pix_pct" ? "100%" : "44%") : "28%" } as any}>
+                <CampoSalva
+                  campo={campoDaTaxa[t.key]} id={"cfg-f-" + t.testID} idTeste={t.testID} rotulo={t.rotulo} unidade="%" teclado="decimal-pad"
+                  placeholder="0" hint={t.dica}
+                />
+              </View>
+            ))}
           </View>
           <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>As alíquotas estão no extrato da sua adquirente. Taxa extra por parcelamento não entra nesta conta.</Text>
         </View>
@@ -264,20 +286,12 @@ export function BlocoCartao() {
           texto="Cada produto ganha um preço no cartão, para débito e crédito. Dinheiro, PIX e crediário continuam no preço de sempre."
           extra={preco.ligado ? (
             <View testID="pdv-settings-card-price-box" style={{ gap: 10, alignSelf: "stretch" }}>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-                <RotuloDoCampo>No cartão, cobro</RotuloDoCampo>
-                <CampoUnidade
-                  testID="pdv-settings-card-price-pct"
-                  label="Quanto a mais no cartão, em %"
-                  unidade="%"
-                  largura={120}
-                  placeholder="ex.: 10"
-                  value={preco.valorDoCampo}
-                  onChangeText={preco.digitar}
-                  onBlur={preco.sair}
-                  onSubmitEditing={preco.enviar}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: 10 }}>
+                <CampoSalva
+                  campo={campoPreco} id="cfg-f-cobro-no-cartao" idTeste="pdv-settings-card-price-pct" rotulo="No cartão, cobro" unidade="%" largura={240}
+                  teclado="decimal-pad" placeholder="ex.: 10"
                 />
-                <Text style={tx(14, C.ink, "600")}>a mais</Text>
+                <Text style={tx(14, C.ink, "600", { marginTop: 29 })}>a mais</Text>
               </View>
               <Text style={tx(13, C.ink3, "400", { lineHeight: 18 })}>
                 {!preco.temPct ? TEXTOS_DO_PRECO_NO_CARTAO.semPct : TEXTOS_DO_PRECO_NO_CARTAO.exemplo(preco.pct)}

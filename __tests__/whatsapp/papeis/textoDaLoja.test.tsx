@@ -1,6 +1,6 @@
 // ============================================================
-// E7 · Papéis da loja: nascem desligados e o texto ao lado do QR é da loja. Rascunho que não se perde, salvar otimista
-// com volta e frase do servidor por campo, contador, Restaurar, teclado (Enter salva, Esc desfaz) e servidor antigo.
+// E7 · Papéis da loja: nascem desligados e o texto ao lado do QR é da loja. Salva sozinho (PR C, 29/11/2026), otimista
+// com volta e frase do servidor por campo, contador, Restaurar, teclado (Enter salva) e servidor antigo.
 // ============================================================
 import React from "react";
 import { render, screen, fireEvent, waitFor, act, configure } from "@testing-library/react-native";
@@ -82,68 +82,91 @@ describe("nasce desligado, com o texto da loja", () => {
   });
 });
 
+const mensagem = (k: string) => ids(`papel-texto-${k}-mensagem`)[0]?.props.children as string | undefined;
+const aoTeclar = (k: string, key: string, preventDefault = jest.fn()) => act(async () => { campo(k).props.onKeyPress({ nativeEvent: { key }, preventDefault }); });
+
+// PR C (29/11/2026): o texto salva sozinho (ao sair do campo, no Enter e 1 s depois de parar). Sem botão "Salvar" e sem Esc.
 describe("salvar o texto", () => {
-  it("ao sair do campo: muda na hora, manda só o texto_cupom e o rascunho some", async () => {
+  it("ao sair do campo: muda na hora, manda só o texto_cupom, sem botão Salvar", async () => {
     await montar();
     digitar("cupom", "  Escaneie  e fale com a gente ");
-    expect(tem("papel-salvar-cupom")).toBe(true);
+    expect(tem("papel-salvar-cupom")).toBe(false);
     await act(async () => { campo("cupom").props.onBlur(); });
     expect(puts()).toHaveLength(1);
     expect(puts()[0][1].body).toEqual({ texto_cupom: "Escaneie e fale com a gente" });
-    await waitFor(() => expect(tem("papel-salvar-cupom")).toBe(false));
-    expect(valor("cupom")).toBe("Escaneie e fale com a gente");
+    await waitFor(() => expect(valor("cupom")).toBe("Escaneie e fale com a gente"));
     expect(tem("papel-restaurar-cupom")).toBe(true); // personalizado
+    expect(JSON.stringify(screen.toJSON())).toContain("Salvo");
   });
 
   it("Enter e blur juntos mandam um pedido só", async () => {
     await montar();
     digitar("carne", "Pague o Pix da parcela pelo WhatsApp");
-    await act(async () => { campo("carne").props.onSubmitEditing(); campo("carne").props.onBlur(); });
+    await act(async () => { await aoTeclar("carne", "Enter"); campo("carne").props.onBlur(); });
     expect(puts()).toHaveLength(1);
     expect(puts()[0][1].body).toEqual({ texto_carne: "Pague o Pix da parcela pelo WhatsApp" });
   });
 
-  it("Esc desfaz o rascunho e nada é enviado", async () => {
+  it("1 s depois de parar de digitar, grava sozinho", async () => {
+    await montar();
+    jest.useFakeTimers();
+    try {
+      digitar("cupom", "Escaneie e fale com a gente");
+      expect(puts()).toHaveLength(0);
+      await act(async () => { jest.advanceTimersByTime(1000); });
+      expect(puts()).toHaveLength(1);
+      expect(puts()[0][1].body).toEqual({ texto_cupom: "Escaneie e fale com a gente" });
+    } finally { jest.useRealTimers(); }
+  });
+
+  it("Esc não faz nada especial: o texto digitado continua e nada é enviado até sair do campo", async () => {
     await montar();
     digitar("cupom", "outro texto");
-    const preventDefault = jest.fn();
-    act(() => { campo("cupom").props.onKeyPress({ nativeEvent: { key: "Escape" }, preventDefault }); });
-    expect(valor("cupom")).toBe(PADRAO_CUPOM);
-    await act(async () => { campo("cupom").props.onBlur(); });
+    await aoTeclar("cupom", "Escape");
+    expect(valor("cupom")).toBe("outro texto");
     expect(puts()).toHaveLength(0);
   });
 
-  it("contador: passou de 70 letras, avisa e não envia; o rascunho fica", async () => {
+  it("contador: passou de 70 letras, avisa no campo e não envia; o texto fica", async () => {
     await montar();
     digitar("cupom", "x".repeat(71));
     expect(ids("papel-contador-cupom")[0].props.children).toBe("71 de 70 letras");
     await act(async () => { campo("cupom").props.onBlur(); });
     expect(puts()).toHaveLength(0);
-    expect(ids("papel-erro-cupom")[0].props.children).toBe("O texto pode ter até 70 letras.");
+    expect(mensagem("cupom")).toBe("O texto pode ter até 70 letras.");
     expect(valor("cupom")).toBe("x".repeat(71));
   });
 
-  it("campo vazio: pede o texto ou o padrão, sem enviar", async () => {
+  it("campo vazio: ao sair volta ao texto salvo e avisa, sem enviar", async () => {
     await montar();
     digitar("cupom", "   ");
     await act(async () => { campo("cupom").props.onBlur(); });
     expect(puts()).toHaveLength(0);
-    expect(ids("papel-erro-cupom")[0].props.children).toBe("Escreva o texto ou restaure o padrão.");
+    expect(valor("cupom")).toBe(PADRAO_CUPOM);
+    expect(mensagem("cupom")).toBe("Este campo não pode ficar vazio. Voltamos ao que estava salvo.");
   });
 
-  it("erro do servidor (422): a frase aparece só naquele campo, o texto salvo volta e o rascunho fica", async () => {
+  it("erro do servidor (422): a frase aparece só naquele campo, o texto salvo volta na store e o digitado fica", async () => {
     putResposta = () => Promise.reject({ status: 422, data: { error: "Use só letras e números, sem símbolos.", code: "TEXTO_INVALIDO", campo: "texto_cupom" } });
     await montar();
     digitar("cupom", "Oi <b>você</b>");
     await act(async () => { campo("cupom").props.onBlur(); });
-    await waitFor(() => expect(tem("papel-erro-cupom")).toBe(true));
-    expect(ids("papel-erro-cupom")[0].props.children).toBe("Use só letras e números, sem símbolos.");
-    expect(ids("papel-erro-cupom")[0].props.accessibilityRole).toBe("alert");
+    await waitFor(() => expect(mensagem("cupom")).toBe("Use só letras e números, sem símbolos."));
     expect(valor("cupom")).toBe("Oi <b>você</b>");
     expect(useWaPapeisStore.getState().dados!.cupom.texto).toBe(PADRAO_CUPOM);
-    expect(tem("papel-erro-carne")).toBe(false);
+    expect(mensagem("carne")).toBeUndefined();
+    expect(puts()).toHaveLength(1); // recusa não repete
     digitar("cupom", "Oi, você"); // digitar limpa a frase
-    expect(tem("papel-erro-cupom")).toBe(false);
+    expect(mensagem("cupom")).toBeUndefined();
+  });
+
+  it("sem rede: mantém o texto e diz que vai tentar de novo", async () => {
+    putResposta = () => Promise.reject({ isNetworkError: true, message: "Failed to fetch" });
+    await montar();
+    digitar("cupom", "Escaneie e fale com a gente");
+    await act(async () => { campo("cupom").props.onBlur(); });
+    await waitFor(() => expect(mensagem("cupom")).toBe("Não deu para salvar. Tentando de novo…"));
+    expect(valor("cupom")).toBe("Escaneie e fale com a gente");
   });
 
   it("Restaurar o texto padrão: manda null e volta ao padrão", async () => {
@@ -157,18 +180,16 @@ describe("salvar o texto", () => {
   });
 });
 
-describe("o rascunho não se perde", () => {
-  it("releitura do servidor e dupla montagem mantêm o que a lojista digitou", async () => {
+describe("sair da tela com texto digitado", () => {
+  it("desmontar com o texto ainda não gravado grava (a promessa segue)", async () => {
     const id = "loja-rasc";
     const a = render(<PapeisDaLoja companyId={id} largo lojaNome="Loja Modelo" />);
-    const b = render(<PapeisDaLoja companyId={id} largo lojaNome="Loja Modelo" />);
     await act(async () => { await new Promise((x) => setTimeout(x, 0)); });
     digitar("cupom", "Rascunho em andamento");
-    await act(async () => { await lerPapeis(id, true); });
-    expect(useWaPapeisStore.getState().rascunhos.cupom).toBe("Rascunho em andamento");
-    a.unmount();
-    expect(valor("cupom")).toBe("Rascunho em andamento");
-    b.unmount();
+    expect(puts()).toHaveLength(0);
+    await act(async () => { a.unmount(); });
+    expect(puts()).toHaveLength(1);
+    expect(puts()[0][1].body).toEqual({ texto_cupom: "Rascunho em andamento" });
   });
 });
 

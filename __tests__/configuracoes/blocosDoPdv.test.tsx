@@ -530,3 +530,145 @@ describe("fila de pdv_settings por empresa (módulo)", () => {
     tree.unmount();
   });
 });
+
+// ── PR C (29/11/2026): os campos de número do Caixa salvam sozinhos ──
+describe("Caixa: % e prazo salvam sozinhos, com o mesmo parsePercent e os mesmos limites", () => {
+  const toast = () => require("@/components/Toast").toast;
+  // O Desfazer é um <button> de verdade no web: o testID vai como data-testid.
+  const desfazerDe = (tree: renderer.ReactTestRenderer, id: string) => tree.root.findAll((n) => n.type === "button" && (n.props as any)["data-testid"] === id)[0].props.onClick();
+  const digitarESair = async (tree: renderer.ReactTestRenderer, id: string, texto: string) => {
+    await act(async () => { porId(tree, id)[0].props.onChangeText(texto); });
+    await act(async () => { porId(tree, id)[0].props.onBlur(); });
+    await flush();
+  };
+
+  it("alíquotas da maquininha: vírgula vale, grava ao sair e mostra 'Salvo'; só se mudou", async () => {
+    const tree = await montar(<BlocoCartao />, { card_fee_enabled: true, card_fee_credit_pct: 2, card_fee_debit_pct: 1 });
+    await digitarESair(tree, "card-fee-debit", "1"); // igual ao salvo
+    expect(api.save).not.toHaveBeenCalled();
+    await digitarESair(tree, "card-fee-credit", "3,5");
+    expect(api.save.mock.calls[0][1]).toMatchObject({ card_fee_credit_pct: 3.5, card_fee_debit_pct: 1 });
+    expect(todoTexto(tree)).toContain("Salvo");
+    expect(tem(tree, "card-fee-credit-desfazer")).toBe(true);
+    tree.unmount();
+  });
+
+  it("alíquota vazia vale 0, como sempre valeu na maquininha (grava 0)", async () => {
+    const tree = await montar(<BlocoCartao />, { card_fee_enabled: true, card_fee_credit_pct: 2 });
+    await digitarESair(tree, "card-fee-credit", "");
+    expect(api.save.mock.calls[0][1]).toMatchObject({ card_fee_credit_pct: 0 });
+    tree.unmount();
+  });
+
+  it("Desfazer volta a alíquota ao valor de quando entrou no campo e grava", async () => {
+    const tree = await montar(<BlocoCartao />, { card_fee_enabled: true, card_fee_credit_pct: 2, card_fee_debit_pct: 1 });
+    await act(async () => { porId(tree, "card-fee-credit")[0].props.onFocus(); });
+    await digitarESair(tree, "card-fee-credit", "3,5");
+    await act(async () => { desfazerDe(tree, "card-fee-credit-desfazer"); });
+    await flush();
+    const corpos = api.save.mock.calls.map((c) => c[1]);
+    expect(corpos[corpos.length - 1]).toMatchObject({ card_fee_credit_pct: 2 });
+    expect(todoTexto(tree)).toContain("Voltou ao anterior");
+    tree.unmount();
+  });
+
+  it("o save que falha não mostra toast: o texto fica e o campo diz que vai tentar de novo", async () => {
+    api.save.mockRejectedValue({ isNetworkError: true, message: "sem rede" });
+    const tree = await montar(<BlocoCartao />, { card_fee_enabled: true, card_fee_credit_pct: 2 });
+    await digitarESair(tree, "card-fee-credit", "4");
+    expect(toast().error).not.toHaveBeenCalled();
+    expect(porId(tree, "card-fee-credit")[0].props.value).toBe("4");
+    expect(todoTexto(tree)).toContain("Não deu para salvar. Tentando de novo…");
+    await act(async () => { tree.unmount(); });
+    await flush();
+  });
+
+  it("'No cartão, cobro': grava o % ao sair, mostra o aviso das etiquetas e vazio não grava", async () => {
+    const tree = await montar(<BlocoCartao />, { matcon_enabled: true, card_price_enabled: true, card_price_pct: 4 });
+    await digitarESair(tree, "pdv-settings-card-price-pct", "12");
+    expect(api.save.mock.calls[0][1]).toMatchObject({ card_price_pct: 12 });
+    expect(tem(tree, "pdv-settings-card-price-aviso")).toBe(true);
+    api.save.mockClear();
+    await digitarESair(tree, "pdv-settings-card-price-pct", "");
+    expect(api.save).not.toHaveBeenCalled();
+    expect(todoTexto(tree)).toContain("Este campo não pode ficar vazio. Voltamos ao que estava salvo.");
+    expect(porId(tree, "pdv-settings-card-price-pct")[0].props.value).toBe("12");
+    tree.unmount();
+  });
+
+  it("taxa de serviço (food): vazio vale 0", async () => {
+    const tree = await montar(<BlocoRestaurante />, { food_service_fee_pct: 10 }, { food: true });
+    await digitarESair(tree, "food-service-fee", "");
+    expect(api.save.mock.calls[0][1]).toMatchObject({ food_service_fee_pct: 0 });
+    tree.unmount();
+  });
+
+  it("prazo do vale-troca: os atalhos gravam na hora; o campo livre salva sozinho e o Desfazer volta ao prazo de antes", async () => {
+    const tree = await montar(<BlocoNoFechamento />, { vale_troca_enabled: true, vale_troca_prazo_dias: 30 });
+    await act(async () => { porId(tree, "vale-troca-prazo-atalho-15")[0].props.onPress(); });
+    await flush();
+    expect(api.save.mock.calls[0][1]).toMatchObject({ vale_troca_prazo_dias: 15 });
+    api.save.mockClear();
+    await act(async () => { porId(tree, "vale-troca-prazo-livre")[0].props.onFocus(); });
+    await digitarESair(tree, "vale-troca-prazo-livre", "45");
+    expect(api.save.mock.calls[0][1]).toMatchObject({ vale_troca_prazo_dias: 45 });
+    expect(tem(tree, "vale-troca-prazo-livre-desfazer")).toBe(true);
+    await act(async () => { desfazerDe(tree, "vale-troca-prazo-livre-desfazer"); });
+    await flush();
+    const corpos = api.save.mock.calls.map((c) => c[1]);
+    expect(corpos[corpos.length - 1]).toMatchObject({ vale_troca_prazo_dias: 15 });
+    tree.unmount();
+  });
+
+  it("prazo do vale-troca fora de 1 a 365 não grava e diz o limite", async () => {
+    const tree = await montar(<BlocoNoFechamento />, { vale_troca_enabled: true, vale_troca_prazo_dias: 30 });
+    await digitarESair(tree, "vale-troca-prazo-livre", "400");
+    expect(api.save).not.toHaveBeenCalled();
+    expect(todoTexto(tree)).toContain("Use um número de 1 a 365 dias.");
+    tree.unmount();
+  });
+});
+
+describe("useSalvarPdvSettings: salvar em silêncio e salvarDetalhado", () => {
+  function Sonda({ saida }: { saida: { atual?: ReturnType<typeof useSalvarPdvSettings> } }) { saida.atual = useSalvarPdvSettings(); return null; }
+  async function montarSonda() {
+    mockAuth = { token: "t", isStaff: false, isDemo: false, consolidatedView: false, user: { id: "u1" }, company: { id: LOJA, name: "Lume Moda" } };
+    api.get.mockResolvedValue({ settings: {} });
+    const saida: { atual?: ReturnType<typeof useSalvarPdvSettings> } = {};
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => { tree = renderer.create(<QueryClientProvider client={qc}><Sonda saida={saida} /></QueryClientProvider>); });
+    await flush();
+    return { saida, tree };
+  }
+
+  it("salvar com {silencioso:true} não mostra toast no erro (e devolve false)", async () => {
+    const { saida, tree } = await montarSonda();
+    api.save.mockRejectedValueOnce({ data: { error: "Recusado" }, status: 422 });
+    let ok = true;
+    await act(async () => { ok = await saida.atual!.salvar("require_customer", true, { silencioso: true }); });
+    expect(ok).toBe(false);
+    expect(require("@/components/Toast").toast.error).not.toHaveBeenCalled();
+    // sem a opção, o toast de sempre
+    api.save.mockRejectedValueOnce({ data: { error: "Recusado" }, status: 422 });
+    await act(async () => { await saida.atual!.salvar("require_customer", true); });
+    expect(require("@/components/Toast").toast.error).toHaveBeenCalledWith("Recusado");
+    tree.unmount();
+  });
+
+  it("salvarDetalhado: ok, recusa (4xx, com a frase do servidor) e rede/5xx (tentar de novo)", async () => {
+    const { saida, tree } = await montarSonda();
+    let r: any;
+    await act(async () => { r = await saida.atual!.salvarDetalhado("require_customer", true); });
+    expect(r).toEqual({ ok: true });
+    api.save.mockRejectedValueOnce({ status: 422, data: { error: "Alíquota inválida." } });
+    await act(async () => { r = await saida.atual!.salvarDetalhado("card_fee_credit_pct", 500); });
+    expect(r).toEqual({ ok: false, tipo: "servidor", mensagem: "Alíquota inválida." });
+    api.save.mockRejectedValueOnce({ status: 503, data: {} });
+    await act(async () => { r = await saida.atual!.salvarDetalhado("card_fee_credit_pct", 5); });
+    expect(r.ok).toBe(false);
+    expect(r.tipo).toBe("rede");
+    expect(require("@/components/Toast").toast.error).not.toHaveBeenCalled();
+    tree.unmount();
+  });
+});

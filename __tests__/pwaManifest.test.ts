@@ -241,19 +241,20 @@ describe("encaixe nas telas", () => {
     expect(posInstall).toBeLessThan(posSkeleton);
   });
 
-  test("Configurações: o Aplicativo mora em 'Este aparelho', depois de 'Seu acesso' e antes do tema", () => {
-    // 29/11/2026: Configurações virou casca + grupos; o cartão vai para Plano e conta.
-    const cfg = ler("components", "screens", "configuracoes", "casca", "ConteudoDosGrupos.tsx");
-    expect(cfg).toContain('import { AuraNoCelularCard, LinhaDoAviso } from "@/components/screens/configuracoes/AuraNoCelularCard";');
+  test("Configurações: o Aplicativo mora em 'Este aparelho', depois de 'Seu acesso', logo depois do tema", () => {
+    // 29/11/2026: Configurações virou casca + grupos; o cartão vai para Plano e conta (PR C: linhas do bloco, tema primeiro).
+    const cfg = ler("components", "screens", "configuracoes", "casca", "conta.tsx");
+    expect(cfg).toContain('import { AuraNoCelularCard } from "@/components/screens/configuracoes/AuraNoCelularCard";');
     const conta = cfg.indexOf('titulo="Seu acesso"');
     const celular = cfg.indexOf('titulo="Este aparelho"');
-    const aparencia = cfg.indexOf("<ThemeSwitchCard />");
+    const tema = cfg.indexOf("<LinhaDoTema />");
+    const app = cfg.indexOf("<AuraNoCelularCard semAviso");
     expect(conta).toBeGreaterThan(-1);
     expect(celular).toBeGreaterThan(conta);
-    expect(celular).toBeLessThan(aparencia);
+    expect(tema).toBeGreaterThan(celular);
     // Os avisos no celular saem do cartão (vão para E-mails e avisos).
-    expect(cfg.indexOf("<AuraNoCelularCard semAviso />")).toBeGreaterThan(celular);
-    expect(cfg.indexOf("<AuraNoCelularCard semAviso />")).toBeLessThan(aparencia);
+    expect(app).toBeGreaterThan(tema);
+    expect(cfg.indexOf("LinhaDoAviso")).toBe(-1);
   });
 
   test("nenhuma tela nova, então nenhuma chave mod nova no NAV (regra 3 não se aplica)", () => {

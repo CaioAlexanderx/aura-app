@@ -12,7 +12,7 @@
 // E-mails, Plano e conta) segue marcando o bloco até o PR C.
 // ============================================================
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, Pressable, TextInput, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, TextInput, ActivityIndicator, Linking } from "react-native";
 import { tourTarget } from "@/utils/tourTarget";
 import { C, WEB, ANIMA, alvo as alvoDeToque, superficie, tx } from "./cfgVisual";
 import { ajustePorId, alvoDoAjuste } from "./ajustes";
@@ -23,7 +23,7 @@ import type { PrimitivaDeIcone } from "./grupos";
 
 const SETA: PrimitivaDeIcone[] = [{ t: "path", d: "M9 6l6 6-6 6" }];
 
-function useCelular(): boolean {
+export function useCelular(): boolean {
   const c = useCascaSeHouver();
   return !!c && c.modo === "celular";
 }
@@ -58,7 +58,8 @@ export function BlocoSolido({ id, titulo, sub, direita, direitaNoFim, seco, carr
     >
       {titulo ? (
         <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap", paddingTop: cel ? 16 : 20, paddingHorizontal: cel ? 16 : 24, paddingBottom: cel ? 8 : 10 }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
+          {/* Sem lugar para o título e a etiqueta lado a lado, a etiqueta desce: o título nunca quebra no meio da palavra. */}
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: sub ? 220 : "auto", minWidth: 0 }}>
             <Text accessibilityRole="header" {...({ "aria-level": 2 } as any)} style={tx(cel ? 17 : 19, C.ink, "700", { letterSpacing: -0.285 })}>{titulo}</Text>
             {sub ? <Text style={tx(13.5, C.ink3, "400", { marginTop: 2, lineHeight: 19 })}>{sub}</Text> : null}
           </View>
@@ -366,4 +367,86 @@ export function CartaoDaFuncao({ ajuste, icone, titulo, texto, ligado, onValueCh
 /** Texto miúdo do rodapé do cartão. */
 export function TextoMiudo({ children, testID }: { children?: React.ReactNode; testID?: string }) {
   return <Text testID={testID} style={tx(13, C.ink3, "400", { flexShrink: 1, lineHeight: 18 })}>{children}</Text>;
+}
+
+// ── PR C (29/11/2026): peças de Sua loja, E-mails e avisos e Plano e conta ──
+
+/** O invólucro de um campo ou linha que leva o marcador de foco do ajuste (?foco=<id>). */
+export function Marcado({ ajuste, children, style }: { ajuste: string; children?: React.ReactNode; style?: any }) {
+  const def = ajustePorId(ajuste);
+  return <View {...(def ? tourTarget(alvoDoAjuste(def)) : {})} style={[{ minWidth: 0 }, style]}>{children}</View>;
+}
+
+/** .fgrid: grade de campos. No web é uma grade de verdade; fora dele, uma coluna. */
+export function GradeDeCampos({ colunas, modelo, children, testID }: { colunas: number; /** Larguras próprias no desktop (gridTemplateColumns). */ modelo?: string; children?: React.ReactNode; testID?: string }) {
+  const cel = useCelular();
+  const n = cel ? 1 : colunas;
+  const cel24 = cel ? 16 : 24;
+  return (
+    <View
+      testID={testID}
+      style={[
+        { paddingHorizontal: cel24, paddingTop: 18, paddingBottom: 22, borderTopWidth: 1, borderTopColor: C.line, gap: 16 },
+        WEB ? ({ display: "grid", gridTemplateColumns: !cel && modelo ? modelo : "repeat(" + n + ",minmax(0,1fr))", gap: "16px 18px" } as any) : null,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** .ro: valor que só se lê, em caixa tracejada (CNPJ, regime, nome de acesso). */
+export function CampoSoLeitura({ rotulo, valor, testID }: { rotulo: string; valor: string; testID?: string }) {
+  return (
+    <View testID={testID} style={{ gap: 2, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: C.line2, minWidth: 0 }}>
+      <Text style={tx(12.5, C.ink3)}>{rotulo}</Text>
+      <Text style={tx(15, C.ink, "700")}>{valor || "—"}</Text>
+    </View>
+  );
+}
+
+/** .lnk sem seta: "Falar com a gente", "Gerenciar". Com `href` externo abre em outra aba; com `onPress` é um botão-link. */
+export function LinkSimples({ href, externo, onPress, children, testID, label }: { href?: string; externo?: boolean; onPress?: () => void; children?: React.ReactNode; testID?: string; label?: string }) {
+  const caixa = { minHeight: alvoDeToque(32), paddingHorizontal: 2, justifyContent: "center" as const };
+  const texto = <Text style={tx(14, C.acc, "600")}>{children}</Text>;
+  if (href) {
+    return (
+      <LinkDeRota
+        href={href} externo={externo} testID={testID} label={label}
+        dados={externo ? { target: "_blank", rel: "noopener noreferrer" } : undefined}
+        aoAbrir={externo ? () => { try { Linking.openURL(href); } catch { /* sem como abrir */ } } : undefined}
+        estiloWeb={{ alignSelf: "flex-start" }} style={caixa}
+      >{texto}</LinkDeRota>
+    );
+  }
+  return <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={label} testID={testID} style={caixa}>{texto}</Pressable>;
+}
+
+/** .pill.sm de escolha (radio ou botão ligado): o chip dos e-mails, do tema e do relatório. */
+export function PilulaEscolha({ ligada, onPress, children, testID, papel = "radio", label }: { ligada: boolean; onPress: () => void; children?: React.ReactNode; testID?: string; papel?: "radio" | "checkbox" | "button"; label?: string }) {
+  const comEstado: any = papel === "button"
+    ? { accessibilityState: { pressed: ligada }, ...(WEB ? { "aria-pressed": ligada } : null) }
+    : { accessibilityState: { checked: ligada, selected: ligada }, ...(WEB ? { "aria-checked": ligada } : null) };
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole={papel as any}
+      accessibilityLabel={label}
+      {...comEstado}
+      style={({ hovered }: any) => ({
+        minHeight: alvoDeToque(36), paddingHorizontal: 13, borderRadius: 999, borderWidth: 1,
+        borderColor: ligada ? C.selb : C.line2, backgroundColor: ligada ? C.sel : hovered ? C.sel : C.d2, alignItems: "center", justifyContent: "center", flexDirection: "row",
+      })}
+    >
+      <Text style={tx(13, C.ink, "600", { whiteSpace: "nowrap" })}>{children}</Text>
+    </Pressable>
+  );
+}
+
+/** "Tudo aqui salva sozinho." no pé das páginas com campos, no celular. */
+export function PeSalvaSozinho() {
+  const cel = useCelular();
+  if (!cel) return null;
+  return <Text testID="cfg-salva-sozinho" style={tx(12.5, C.ink3, "400", { textAlign: "center", paddingVertical: 4 })}>Tudo aqui salva sozinho.</Text>;
 }

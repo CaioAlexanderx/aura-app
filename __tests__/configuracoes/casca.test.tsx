@@ -402,13 +402,28 @@ describe("o início", () => {
     tree.unmount();
   });
 
-  test("consolidado: cabeçalho consolidado de hoje e as lojas para escolher", () => {
+  test("consolidado (PR C): o início é 'Escolha a loja', com as lojas e o cartão Plano e conta, sem o aviso de antes", () => {
     mockAuth = { ...mockAuth, consolidatedView: true, availableCompanies: [LUME, OUTLET] };
     const tree = inicioComBusca("largo", contextoBase({ consolidado: true, lojas: 2, empresasDoDono: 2, plano: "negocio" }));
     const t = textoDe(tree);
-    expect(t).toContain("Configurações — Visão consolidada");
-    expect(t).toContain("especificas exigem entrar em uma empresa");
-    expect(t).toContain("Configurações por empresa");
+    expect(t).toContain("Escolha a loja");
+    expect(t).toContain("Você está vendo as 2 lojas juntas. Caixa, funções, etiqueta e e-mails são de cada loja: escolha qual ajustar. Plano e conta valem para todas.");
+    expect(t).toContain("Ajustar Lume Moda");
+    expect(t).toContain("Ajustar Lume Outlet");
+    expect(t).toContain("Plano e conta");
+    expect(t).not.toContain("Visão consolidada");
+    expect(t).not.toContain("Configurações por empresa");
+    expect(t).not.toContain("O que está diferente");
+    tree.unmount();
+  });
+
+  test("consolidado: escolher a loja troca e volta no início", () => {
+    mockAuth = { ...mockAuth, consolidatedView: true, availableCompanies: [LUME, OUTLET], switchCompany: jest.fn() };
+    const tree = inicioComBusca("largo", contextoBase({ consolidado: true, lojas: 2, empresasDoDono: 2, plano: "negocio" }));
+    const botao = tree.root.findAll((n: any) => n.props.testID === "cfg-escolher-" + OUTLET.id && typeof n.props.onPress === "function")[0];
+    act(() => { botao.props.onPress(); });
+    expect(mockAuth.switchCompany).toHaveBeenCalledWith(OUTLET.id);
+    expect(window.sessionStorage.getItem("aura_post_switch_redirect")).toBe("/configuracoes");
     tree.unmount();
   });
 });

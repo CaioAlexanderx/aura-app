@@ -32,8 +32,11 @@ export function fmtCNPJ(raw: string): string {
 
 export function validateEmail(v: string): string | null {
   if (!v.trim()) return "E-mail e obrigatório";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim())) return "Formato inválido";
-  return null;
+  const e = v.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return null;
+  // Diz o que fazer, na língua da lojista.
+  if (e.indexOf("@") >= 0 && !e.slice(e.lastIndexOf("@") + 1).trim()) return "Confira o e-mail: falta o que vem depois do @.";
+  return "Confira o e-mail.";
 }
 
 export function validatePhone(v: string): string | null {
@@ -42,7 +45,7 @@ export function validatePhone(v: string): string | null {
   // vale; dígito a mais ganha a mensagem gentil em vez de "inválido".
   const n = normalizarTelefone(v);
   if (n.erro) return n.erro;
-  if (n.digitos.length < 10) return "Telefone inválido";
+  if (n.digitos.length < 10) return "Confira o telefone com DDD.";
   return null;
 }
 

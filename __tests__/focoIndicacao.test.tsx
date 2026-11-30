@@ -80,11 +80,11 @@ describe("ligações na fonte", () => {
     // 29/11/2026: Configurações virou casca + grupos. A casca lê o parâmetro e monta o
     // destaque depois do conteúdo; o cartão "Indique e ganhe" mora no grupo Plano e conta.
     const casca = lerFonte("app", "(tabs)", "configuracoes", "_layout.tsx");
-    const conta = lerFonte("components", "screens", "configuracoes", "casca", "ConteudoDosGrupos.tsx");
+    const conta = lerFonte("components", "screens", "configuracoes", "casca", "conta.tsx");
     expect(casca).toContain("useGlobalSearchParams");
     // 18/10/2026 (p-19): o foco virou genérico (utils/focoNaSecao.ts).
     expect(casca).toContain("secaoDoFoco(params ? params.foco : null)");
-    expect(conta.indexOf("<ReferralCard />")).toBeGreaterThan(-1);
+    expect(conta.indexOf("<ReferralCard novo />")).toBeGreaterThan(-1);
     expect(casca.indexOf("<Slot />")).toBeGreaterThan(-1);
     expect(casca.indexOf("<FocoNaSecao")).toBeGreaterThan(casca.indexOf("<Slot />"));
   });

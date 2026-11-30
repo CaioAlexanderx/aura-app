@@ -24,6 +24,8 @@ export type SecaoDoGrupo = {
   id: string;
   /** Nome no índice "Nesta página" e no título do bloco. */
   nome: string;
+  /** Seção sem ajuste próprio: aparece quando a seção `junto` aparece (Outros e-mails vai com Para onde vão). */
+  junto?: string;
 };
 
 export type AlcanceDoGrupo =
@@ -100,7 +102,7 @@ export const GRUPOS: GrupoDef[] = [
     alcance: "loja",
     secoes: [
       { id: "logo", nome: "Logo e nome" },
-      { id: "contato", nome: "Contato" },
+      { id: "contato", nome: "Endereço e contato" },
       { id: "documento", nome: "Documento" },
       { id: "frente", nome: "Frente da loja" },
     ],
@@ -173,7 +175,9 @@ export const GRUPOS: GrupoDef[] = [
     frase: "",
     alcance: "loja",
     secoes: [
-      { id: "destinos", nome: "E-mails" },
+      { id: "destinos", nome: "Para onde vão" },
+      { id: "relatorio", nome: "Relatório da semana" },
+      { id: "outros", nome: "Outros e-mails", junto: "destinos" },
       { id: "celular", nome: "Avisos no celular" },
     ],
   },

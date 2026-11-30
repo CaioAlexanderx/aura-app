@@ -4,6 +4,7 @@ import { pdvSettingsApi, type PdvSettings } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { toast } from "@/components/Toast";
+import { resultadoDoErro, type Resultado } from "@/hooks/useCampoQueSalva";
 
 // ============================================================
 // AURA. — Gravar pdv_settings sem perder nada no caminho
@@ -61,9 +62,13 @@ export function useSalvarPdvSettings() {
     setPendente(novo);
   }
 
-  function salvar(key: keyof PdvSettings, value: Valor): Promise<boolean> {
+  /**
+   * O save de sempre. `silencioso` (campos que salvam sozinhos, PR C): em erro não mostra o toast; quem chama
+   * recebe o erro por `salvarDetalhado`. O resto é igual: a fila, o pendente otimista e a volta do valor.
+   */
+  function salvarComErro(key: keyof PdvSettings, value: Valor, silencioso?: boolean): Promise<{ ok: true } | { ok: false; erro: any }> {
     const companyId = company?.id;
-    if (!companyId) return Promise.resolve(false);
+    if (!companyId) return Promise.resolve({ ok: false, erro: { status: 400, message: "Escolha uma loja para salvar." } });
     const queryKey = ["pdv-settings", companyId];
 
     trocarPendente({ ...pendenteRef.current, [key]: value } as Partial<PdvSettings>);
@@ -72,7 +77,7 @@ export function useSalvarPdvSettings() {
     const anterior = filasPorEmpresa.get(companyId) || Promise.resolve();
     const rodada = anterior.then(async () => {
       // Um PUT anterior já levou esta mudança: nada a enviar.
-      if (Object.keys(pendenteRef.current).length === 0) return true;
+      if (Object.keys(pendenteRef.current).length === 0) return { ok: true as const };
       const cache = qc.getQueryData<{ settings?: PdvSettings }>(queryKey);
       const corpo = { ...(cache?.settings || servidorRef.current), ...pendenteRef.current } as PdvSettings;
       try {
@@ -83,13 +88,13 @@ export function useSalvarPdvSettings() {
         const resto: Record<string, unknown> = { ...pendenteRef.current };
         Object.keys(resto).forEach((k) => { if (resto[k] === (corpo as any)[k]) delete resto[k]; });
         trocarPendente(resto as Partial<PdvSettings>);
-        return true;
+        return { ok: true as const };
       } catch (err: any) {
         const resto: Record<string, unknown> = { ...pendenteRef.current };
         if (resto[key as string] === value) delete resto[key as string];
         trocarPendente(resto as Partial<PdvSettings>);
-        toast.error((err && err.data && err.data.error) || "Erro ao salvar");
-        return false;
+        if (!silencioso) toast.error((err && err.data && err.data.error) || "Erro ao salvar");
+        return { ok: false as const, erro: err };
       } finally {
         setEmVoo((n) => n - 1);
       }
@@ -101,5 +106,14 @@ export function useSalvarPdvSettings() {
     return rodada;
   }
 
-  return { display, salvar, saving: emVoo > 0, isLoading, error, invalidate };
+  function salvar(key: keyof PdvSettings, value: Valor, opcoes?: { silencioso?: boolean }): Promise<boolean> {
+    return salvarComErro(key, value, !!(opcoes && opcoes.silencioso)).then((r) => r.ok);
+  }
+
+  /** Para os campos que salvam sozinhos: sem toast, e o erro volta como Resultado (4xx recusa; rede e 5xx tentam de novo). */
+  function salvarDetalhado(key: keyof PdvSettings, value: Valor): Promise<Resultado> {
+    return salvarComErro(key, value, true).then((r) => (r.ok ? { ok: true as const } : resultadoDoErro(r.erro, "Não deu para salvar agora.")));
+  }
+
+  return { display, salvar, salvarDetalhado, saving: emVoo > 0, isLoading, error, invalidate };
 }

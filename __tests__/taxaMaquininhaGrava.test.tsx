@@ -147,18 +147,40 @@ describe("Taxa da maquininha › tela inteira (PdvSettingsCard + seção real)",
     corpos.slice(iGravouCredito).forEach((c) => expect(c.card_fee_credit_pct).toBe(3.5));
   });
 
-  it("PUT que falha avisa e a tela volta ao valor salvo", async () => {
+  // PR C (29/11/2026): o campo salva sozinho e fala no próprio campo; nada de toast e nada de perder o que se digitou.
+  it("PUT que falha por rede: o texto fica no campo, avisa 'Tentando de novo' e o valor salvo continua o de antes", async () => {
     const { toast } = require("@/components/Toast");
     api.get.mockResolvedValue({ settings: { card_fee_enabled: true, card_fee_credit_pct: 2, card_fee_debit_pct: 1 } });
-    api.save.mockRejectedValue({ data: { error: "Sem conexão" } });
+    api.save.mockRejectedValue({ message: "Failed to fetch", isNetworkError: true });
     const tree = await montarCartao();
     const credito = () => porId(tree, "card-fee-credit")[0];
     await act(async () => { credito().props.onChangeText("4"); });
     await act(async () => { credito().props.onBlur(); });
     await flush();
-    expect(toast.error).toHaveBeenCalledWith("Sem conexão");
-    expect(credito().props.value).toBe("2");
-    tree.unmount();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(credito().props.value).toBe("4");
+    expect(JSON.stringify(tree.toJSON())).toContain("Não deu para salvar. Tentando de novo…");
+    // Sair da tela com o texto ainda sem gravar tenta uma última vez e, falhando por rede, avisa uma vez.
+    await act(async () => { tree.unmount(); });
+    await flush();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("PUT recusado (4xx): a frase do servidor aparece no campo, o texto fica e não repete", async () => {
+    const { toast } = require("@/components/Toast");
+    api.get.mockResolvedValue({ settings: { card_fee_enabled: true, card_fee_credit_pct: 2, card_fee_debit_pct: 1 } });
+    api.save.mockRejectedValue({ status: 422, data: { error: "Alíquota fora do que a maquininha aceita." } });
+    const tree = await montarCartao();
+    const credito = () => porId(tree, "card-fee-credit")[0];
+    await act(async () => { credito().props.onChangeText("4"); });
+    await act(async () => { credito().props.onBlur(); });
+    await flush();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(credito().props.value).toBe("4");
+    expect(JSON.stringify(tree.toJSON())).toContain("Alíquota fora do que a maquininha aceita.");
+    expect(api.save).toHaveBeenCalledTimes(1);
+    await act(async () => { tree.unmount(); });
+    await flush();
   });
 });
 

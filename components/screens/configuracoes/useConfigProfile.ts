@@ -1,46 +1,50 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/auth";
 import { useFocusEffect } from "expo-router";
 import { companiesApi } from "@/services/api";
-import { validateEmail, validatePhone, syncProfileCache } from "./shared";
+import { syncProfileCache } from "./shared";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { toast } from "@/components/Toast";
-import type { ProfileField } from "./shared";
+import { resultadoDoErro, type Resultado } from "@/hooks/useCampoQueSalva";
 
+/** Os campos do perfil que salvam sozinhos, um por vez (PUT /profile só com o campo que mudou). */
+export type CampoDoPerfil = "trade_name" | "email" | "phone" | "address";
+
+export const MENSAGEM_DE_DEMONSTRACAO = "No modo demonstrativo as alterações não são salvas.";
+
+/**
+ * O perfil da loja em Configurações: carrega o perfil e grava UM campo por vez (`salvarCampo`).
+ * Quem salva sozinho é o campo (useCampoQueSalva); aqui ficam o PUT, a resposta e os efeitos
+ * (empresa do store, caches, lista de lojas e o aviso da loja online).
+ */
 export function useConfigProfile() {
-  const { user, company, companyLogo, setCompanyLogo, updateCompany, isDemo } = useAuthStore();
+  const { user, company, setCompanyLogo, isDemo } = useAuthStore();
   const queryClient = useQueryClient();
 
   const [companyName, setCompanyName] = useState(nomeDaLojaDe(company));
   const [address,     setAddress]     = useState("");
+  // E-mail vazio no perfil mostra o e-mail de acesso, só para a pessoa ver: não grava sem ela mexer.
   const [email,       setEmail]       = useState(user?.email || "");
   const [phone,       setPhone]       = useState("");
   const [cnpj,        setCnpj]        = useState("");
   // 20/10/2026: conta sem CNPJ, cadastrada com CPF (backend: migration 400).
   const [cpf,         setCpf]         = useState("");
   const [taxRegime,   setTaxRegime]   = useState("");
+  // A razão social só aparece em Documento se veio no perfil.
+  const [legalName,   setLegalName]   = useState("");
+  // Só a primeira leitura mostra "Carregando": reler o perfil ao voltar para a tela não pode tirar os campos de cena.
   const [loading,     setLoading]     = useState(true);
-  const [saving,      setSaving]      = useState(false);
-  const [savedOk,     setSavedOk]     = useState(false);
-
-  const emailError = email ? validateEmail(email) : null;
-  const phoneError = phone ? validatePhone(phone) : null;
-  const hasErrors  = !!(emailError || phoneError);
-
-  const profileFields: ProfileField[] = [
-    { label: "Nome",     ok: !!companyName },
-    // Conta com CPF ja tem documento; o CNPJ pode vir depois (Dados registrais).
-    { label: !cnpj && cpf ? "CPF" : "CNPJ", ok: !!cnpj || !!cpf },
-    { label: "E-mail",   ok: !!email && !emailError },
-    { label: "Telefone", ok: !!phone && !phoneError },
-    { label: "Endereço", ok: !!address },
-    { label: "Logo",     ok: !!companyLogo },
-  ];
+  const carregouRef = useRef(false);
+  // Os valores salvos mais novos, para o cache do perfil não gravar o que ficou velho no render.
+  const salvosRef = useRef({ companyName: "", cnpj: "", email: "", phone: "", address: "" });
+  salvosRef.current = { companyName, cnpj, email, phone, address };
+  // O aviso "O nome da sua loja online também mudou." sai uma vez por sessão de edição do nome.
+  const avisouSiteRef = useRef(false);
 
   const loadProfile = useCallback(async () => {
     if (!company?.id || isDemo) { setLoading(false); return; }
-    setLoading(true);
+    if (!carregouRef.current) setLoading(true);
     try {
       const p = await companiesApi.getProfile(company.id);
       const name = nomeDaLojaDe(p) || nomeDaLojaDe(company);
@@ -49,11 +53,13 @@ export function useConfigProfile() {
       const addr = p.address    || "";
       const cn   = p.cnpj       || "";
       setCpf(p.cpf || "");
+      setLegalName(p.legal_name || "");
       const reg  = p.tax_regime || "";
       setCompanyName(name); setCnpj(cn); setEmail(em);
       setPhone(ph); setAddress(addr); setTaxRegime(reg);
+      carregouRef.current = true;
       // P1 #5: Load logo from server if available
-      if (p.logo_url && !companyLogo) {
+      if (p.logo_url && !useAuthStore.getState().companyLogo) {
         setCompanyLogo(p.logo_url);
       }
       syncProfileCache({ companyName: name, cnpj: cn, email: em, phone: ph, address: addr });
@@ -62,53 +68,50 @@ export function useConfigProfile() {
 
   useFocusEffect(useCallback(() => { loadProfile(); }, [loadProfile]));
 
-  async function handleSave() {
-    if (hasErrors || !company?.id || isDemo) return;
-    setSaving(true);
+  /** O nome da loja online pode mudar de novo: nova sessão de edição do nome. */
+  function novaSessaoDeEdicaoDoNome() { avisouSiteRef.current = false; }
+
+  async function salvarCampo(campo: CampoDoPerfil, valor: string): Promise<Resultado> {
+    const atual: any = useAuthStore.getState().company || company;
+    if (!atual?.id) return { ok: false, tipo: "servidor", mensagem: "Escolha uma loja para salvar." };
+    if (isDemo) return { ok: false, tipo: "servidor", mensagem: MENSAGEM_DE_DEMONSTRACAO };
     try {
-      const body: Record<string, string> = {
-        trade_name: companyName.trim(),
-        email:      email.trim(),
-        phone:      phone.trim(),
-        address:    address.trim(),
-      };
-      const filtered: Record<string, string> = {};
-      for (const [k, v] of Object.entries(body)) {
-        if (v !== "") filtered[k] = v;
-      }
-      if (Object.keys(filtered).length === 0) {
-        setSaving(false);
-        return;
-      }
-      const res = await companiesApi.updateProfile(company.id, filtered);
-      if (res.trade_name !== undefined) setCompanyName(res.trade_name || res.name || "");
-      if (res.email !== undefined) setEmail(res.email);
-      if (res.phone !== undefined) setPhone(res.phone);
-      if (res.address !== undefined) setAddress(res.address);
+      const res: any = await companiesApi.updateProfile(atual.id, { [campo]: valor.trim() });
+      // A resposta é a verdade: o telefone volta normalizado, o nome com a regra do backend.
+      if (campo === "trade_name") setCompanyName(res.trade_name !== undefined ? (res.trade_name || res.name || "") : valor.trim());
+      if (campo === "email") setEmail(res.email !== undefined ? res.email : valor.trim());
+      if (campo === "phone") setPhone(res.phone !== undefined ? res.phone : valor.trim());
+      if (campo === "address") setAddress(res.address !== undefined ? res.address : valor.trim());
       // 21/11/2026: o nome novo vale na hora em todo o app (topo, Caixa,
       // fechamento, etiqueta, mensagens de WhatsApp), sem sair e entrar.
       // A regra é a de utils/nomeDaLoja.ts: fantasia, senão razão social.
       const empresaNova = {
-        trade_name: res.trade_name !== undefined ? (res.trade_name || null) : ((company as any).trade_name ?? null),
-        legal_name: res.legal_name !== undefined ? (res.legal_name || null) : ((company as any).legal_name ?? null),
-        name: res.name || company.name,
+        trade_name: res.trade_name !== undefined ? (res.trade_name || null) : (atual.trade_name ?? null),
+        legal_name: res.legal_name !== undefined ? (res.legal_name || null) : (atual.legal_name ?? null),
+        name: res.name || atual.name,
       };
-      updateCompany({ ...empresaNova, name: nomeDaLojaDe(empresaNova) || company.name } as any);
+      useAuthStore.getState().updateCompany({ ...empresaNova, name: nomeDaLojaDe(empresaNova) || atual.name } as any);
       // Telas que leem o perfil (Painel, banner) e o seletor de lojas.
-      queryClient.invalidateQueries({ queryKey: ["company-profile", company.id] });
+      queryClient.invalidateQueries({ queryKey: ["company-profile", atual.id] });
       useAuthStore.getState().loadCompanies().catch(() => {});
+      const s = salvosRef.current;
       syncProfileCache({
-        companyName: res.trade_name || res.name || companyName,
-        cnpj, email: res.email || email, phone: res.phone || phone,
-        address: res.address || address,
+        companyName: campo === "trade_name" ? (res.trade_name || res.name || valor.trim()) : s.companyName,
+        cnpj: s.cnpj,
+        email: campo === "email" ? (res.email || valor.trim()) : s.email,
+        phone: campo === "phone" ? (res.phone || valor.trim()) : s.phone,
+        address: campo === "address" ? (res.address || valor.trim()) : s.address,
       });
-      setSavedOk(true); setTimeout(() => setSavedOk(false), 2500);
       // 23/11/2026 (decisão do Caio): o backend renomeia a loja online quando
       // o nome dela era o nome antigo da loja, e avisa em site_name_atualizado.
-      if (res.site_name_atualizado === true) toast.info("O nome da sua loja online também mudou.");
+      if (res.site_name_atualizado === true && !avisouSiteRef.current) {
+        avisouSiteRef.current = true;
+        toast.info("O nome da sua loja online também mudou.");
+      }
+      return { ok: true };
     } catch (err: any) {
-      toast.error(err?.message || "Erro ao salvar");
-    } finally { setSaving(false); }
+      return resultadoDoErro(err, "Não deu para salvar agora.");
+    }
   }
 
   function onCnpjSaved(newCnpj: string, preview: { name: string; address: string } | null) {
@@ -140,15 +143,11 @@ export function useConfigProfile() {
   }
 
   return {
-    companyName, setCompanyName,
-    address, setAddress,
-    email, setEmail,
-    phone, setPhone,
-    cnpj, cpf, taxRegime,
-    loading, saving, savedOk,
-    emailError, phoneError, hasErrors,
-    profileFields,
-    handleSave, onCnpjSaved,
+    companyName, address, email, phone,
+    cnpj, cpf, taxRegime, legalName,
+    loading,
+    salvarCampo, novaSessaoDeEdicaoDoNome,
+    onCnpjSaved,
     saveLogoUrl, removeLogoUrl,
   };
 }

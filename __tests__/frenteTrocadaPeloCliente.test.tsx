@@ -108,7 +108,7 @@ describe("Sua frente — dono da conta", () => {
     expect(seta[0].props.accessibilityLabel).toBe("Mudar a frente da loja");
     expect(byId(tree, "pdv-settings-frente-opcoes")).toHaveLength(0);
     const txt = flatten(tree.toJSON());
-    expect(txt).toContain("Sua frente: Ótica");
+    expect(txt).toContain("Frente da loja: Ótica");
     expect(txt).not.toContain("fale com a gente");
 
     await press(tree, "pdv-settings-frente-trocar");
@@ -246,7 +246,7 @@ describe("Sua frente — quem não troca", () => {
     expect(byId(tree, "pdv-settings-frente-trocar")).toHaveLength(0);
     expect(byId(tree, "pdv-settings-frente-opcoes")).toHaveLength(0);
     const txt = flatten(tree.toJSON());
-    expect(txt).toContain("Sua frente: Ótica");
+    expect(txt).toContain("Frente da loja: Ótica");
     expect(txt).toContain("Ligado: Ótica");
     tree.unmount();
   });
