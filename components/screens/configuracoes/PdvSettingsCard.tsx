@@ -85,7 +85,14 @@ const CARD_FEE_PALETTE: CardFeePalette = {
 // (is_staff, suporte) continua alternando as flags nos switches abaixo.
 export { nomeDaFrente };
 
-export function PdvSettingsCard() {
+// 29/11/2026 (Configurações em grupos, PR A): `partes` mostra só as linhas de um
+// grupo da tela nova (caixa, funcoes, impressao) ou só a frente da loja. Sem a
+// prop, o cartão é exatamente o de hoje (Políticas do Caixa inteiro). Só
+// condiciona blocos: linhas, textos, interruptores e saves são os mesmos.
+export type ParteDoCaixa = "caixa" | "funcoes" | "impressao" | "frente";
+
+export function PdvSettingsCard({ partes }: { partes?: ParteDoCaixa[] } = {}) {
+  const mostra = (p: ParteDoCaixa) => !partes || partes.indexOf(p) >= 0;
   const { company, isStaff } = useAuthStore();
   // 10/11/2026: fila de saves (useSalvarPdvSettings) — nada que chega com
   // outro PUT no ar é descartado, e a tela nunca volta ao cache velho.
@@ -143,6 +150,8 @@ export function PdvSettingsCard() {
 
   return (
     <Card>
+      {!partes && (
+      <>
       <View style={s.header}>
         <View style={s.iconBox}>
           <Icon name="cart" size={16} color={Colors.violet3} />
@@ -153,6 +162,11 @@ export function PdvSettingsCard() {
         </View>
       </View>
 
+      </>
+      )}
+
+      {mostra("caixa") && (
+      <>
       {/* Toggle: identificar cliente */}
       <View style={s.row}>
         <View style={{ flex: 1 }}>
@@ -230,6 +244,11 @@ export function PdvSettingsCard() {
 
       <View style={s.divider} />
 
+      </>
+      )}
+
+      {mostra("impressao") && (
+      <>
       {/* 17/11/2026 (p-159): impressão automática do cupom não fiscal. A loja
           liga aqui; cada aparelho escolhe se imprime (fica no navegador). */}
       <View style={s.row}>
@@ -250,6 +269,11 @@ export function PdvSettingsCard() {
 
       <View style={s.divider} />
 
+      </>
+      )}
+
+      {mostra("caixa") && (
+      <>
       {/* 06/10/2026: Toggle vender sem estoque */}
       <View style={s.row}>
         <View style={{ flex: 1 }}>
@@ -293,6 +317,11 @@ export function PdvSettingsCard() {
 
       <View style={s.divider} />
 
+      </>
+      )}
+
+      {mostra("funcoes") && (
+      <>
       {/* 09/10/2026: Comandas (bar, adega, lanchonete) */}
       <View style={s.row}>
         <View style={{ flex: 1 }}>
@@ -358,13 +387,18 @@ export function PdvSettingsCard() {
 
       <View style={s.divider} />
 
+      </>
+      )}
+
       {/* 31/08/2026: Ordem de Servico (migration 313). Opt-in deliberado —
           nem toda loja emite OS; desligado, o modulo inteiro fica invisivel.
           A OS nasce na ENTRADA do equipamento (antes da venda) e so encosta
           numa venda ao ser entregue — ver CONTRACT_ORDEM_DE_SERVICO.md. */}
       {/* Frente: o dono/admin troca pela seta; os switches abaixo só pra staff. */}
-      <FrenteDaLoja display={display} onChanged={invalidate} />
+      {mostra("frente") && <FrenteDaLoja display={display} onChanged={invalidate} />}
 
+      {mostra("funcoes") && (
+      <>
       {isStaff && (
       <View style={s.row}>
         <View style={{ flex: 1 }}>
@@ -476,6 +510,9 @@ export function PdvSettingsCard() {
 
       <View style={s.divider} />
 
+      </>
+      )}
+
       {/* 17/08/2026: Taxa da maquininha.
           NAO e gated por vertical de proposito — vale pro shell Negocio e
           pro shell Studio. Ligada, toda venda no cartao lanca sozinha a
@@ -492,6 +529,8 @@ export function PdvSettingsCard() {
           99x21 e 105x21, ambos 33x21, e 30x25). A aba Etiquetas do Estoque
           traz "Desenho: ... · mudar", que abre esta seção pelo foco
           (/configuracoes?foco=desenho-etiqueta, utils/focoNaSecao). */}
+      {mostra("impressao") && (
+      <>
       <Text style={s.groupHeader}>Etiquetas</Text>
       <View style={s.rowCol} {...tourTarget(alvoDaSecao("desenho-etiqueta"))}>
         <Text style={s.rowLabel}>Desenho da etiqueta</Text>
@@ -526,6 +565,11 @@ export function PdvSettingsCard() {
         </View>
       </View>
 
+      </>
+      )}
+
+      {mostra("caixa") && (
+      <>
       <View style={s.divider} />
 
       <Text style={s.groupHeader}>Cartão</Text>
@@ -622,6 +666,9 @@ export function PdvSettingsCard() {
             </View>
           </View>
         </>
+      )}
+
+      </>
       )}
 
       {saving && (

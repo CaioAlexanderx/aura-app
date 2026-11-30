@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { View, Animated, Platform, StyleSheet } from "react-native";
 import { usePathname } from "expo-router";
+import { chaveDaTransicao } from "@/utils/chaveDaTransicao";
 
 type Props = { children: React.ReactNode };
 
@@ -15,7 +16,8 @@ type Props = { children: React.ReactNode };
 // próprio pathname: a tela nova monta uma vez só e entra com a animação.
 function WebTransition({ children }: Props) {
   const pathname = usePathname();
-  const key = pathname;
+  // Configurações: uma chave só para a casca e todos os grupos (utils/chaveDaTransicao).
+  const key = chaveDaTransicao(pathname);
   const animClass = "aura-page-enter";
 
   return (
