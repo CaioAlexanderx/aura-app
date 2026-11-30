@@ -94,7 +94,7 @@ function Previa({ q, nome, pendente, erro, onVoltar, onMandar, compacto }: {
             <Tx style={{ fontSize: 14, fontWeight: "700", lineHeight: 20 }}>Com o vídeo da peça</Tx>
           </View>
         )}
-        <ScrollView style={{ maxHeight: compacto ? 190 : 260 }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ maxHeight: compacto ? 190 : 310 }} keyboardShouldPersistTaps="handled">
           <TextoDaPrevia texto={juntar(q.texto, complemento, q.fecho)} />
         </ScrollView>
       </View>
@@ -184,7 +184,7 @@ export function PainelDeOrcamentos({ companyId, convId, nome, orcamentos, carreg
       <Meta style={{ paddingHorizontal: 6, paddingVertical: 4 }}>{nome === "o cliente" ? "Orçamentos do cliente" : `Orçamentos de ${nome}`}</Meta>
       {carregando && <ActivityIndicator color={K.acc} />}
       {lista.length > 0 && (
-        <ScrollView style={{ maxHeight: compacto ? 280 : 360 }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ maxHeight: compacto ? 280 : 360 }} contentContainerStyle={{ padding: 3 }} keyboardShouldPersistTaps="handled">
           {lista.map((x) => {
             const abrir = x.envio === "abrir";
             const parado = abrir && !rota;
@@ -208,8 +208,8 @@ export function PainelDeOrcamentos({ companyId, convId, nome, orcamentos, carreg
       {orcamentos && lista.length === 0 && (orcamentos.cliente === false
         ? <SemCadastro companyId={companyId} convId={convId} texto={TEXTO_SEM_CADASTRO_ORC} />
         : <Tx testID="hub-orc-vazio" style={{ fontSize: 13, color: K.ink2, lineHeight: 18, paddingHorizontal: 6 }}>{nome === "o cliente" ? "Nenhum orçamento aberto para este contato." : `Nenhum orçamento aberto para ${nome}.`}</Tx>)}
-      {orcamentoNovo && (
-        <Pressable testID="hub-orcamento-novo" accessibilityRole="button" {...({ dataSet: { opcao: "1" } } as any)} onPress={() => router.push(orcamentoNovo as any)} style={{ minHeight: 44, justifyContent: "center", paddingLeft: 10 }}>
+      {orcamentoNovo && !carregando && (
+        <Pressable testID="hub-orcamento-novo" accessibilityRole="button" {...({ dataSet: { opcao: "1" } } as any)} onPress={() => router.push(orcamentoNovo as any)} style={{ minHeight: 44, justifyContent: "center", paddingLeft: 10, borderRadius: 14 }}>
           <Tx style={{ fontSize: 14, fontWeight: "600", color: K.acc, lineHeight: 18 }}>Fazer um orçamento novo</Tx>
         </Pressable>
       )}
