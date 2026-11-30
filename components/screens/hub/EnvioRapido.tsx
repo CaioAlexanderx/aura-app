@@ -16,7 +16,6 @@
 // ============================================================
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View, Pressable, TextInput, Image, ScrollView, ActivityIndicator } from "react-native";
-import { router } from "expo-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { fmt } from "@/constants/helpers";
 import { hubApi, type HubEnvioTipo } from "@/services/hubApi";
@@ -25,7 +24,7 @@ import { tourTarget } from "@/utils/tourTarget";
 import { useWaGuias } from "@/stores/waGuias";
 import { ESCURO } from "@/components/whatsapp/waVisual";
 import { K, Tx, Meta, fundoGaveta, Ico, Pilula, superficie, web, anima, EM_TESTE, ICONES, SANS } from "./conversasUi";
-import { useOrcamentoNovo } from "./useOrcamentoNovo";
+import { PainelDeOrcamentos } from "./orcamentos/PainelDeOrcamentos";
 import { ProdutoGradePainel } from "./ProdutoGradePainel";
 import { aoTeclarNoPainel, focarPrimeiro, tratarSetas } from "./teclado";
 import { useTelaNovaDoHub } from "@/stores/waRespostas";
@@ -147,7 +146,6 @@ export function EnvioRapido({ companyId, convId, onSent, onError, midia, compact
   const [outroValor, setOutroValor] = useState(false);
   /** Computador: a pílula "Documentos" abre um painel só, com a aba escolhida aqui. */
   const [abaDoc, setAbaDoc] = useState<TipoDeDocumento>("comprovante");
-  const orcamentoNovo = useOrcamentoNovo();
   const [busca, setBusca] = useState("");
   /** Produto escolhido na busca: abre o painel de fotos e tamanhos. */
   const [escolhido, setEscolhido] = useState<string | null>(null);
@@ -255,42 +253,21 @@ export function EnvioRapido({ companyId, convId, onSent, onError, midia, compact
       )}
 
       {painel === "orcamento" && (
-        <Folha label="Mandar orçamento" testID="hub-envio-painel-orcamento" flutua={!compacto} gap={8} onFechar={() => setPainel(null)} gatilho={compacto ? "hub-envio-barra" : "hub-envio-orcamento"}>
-          <Meta style={{ paddingHorizontal: 6, paddingVertical: 4 }}>{`Orçamentos d${primeiro === "o cliente" ? "o cliente" : `a ${primeiro}`}`}</Meta>
-          <View style={{ gap: 6 }}>
-            {carregandoOrc && <ActivityIndicator color={K.acc} />}
-            {(orcs?.quotes || []).map((q) => (
-              <Pressable key={q.id} testID={`hub-orcamento-${q.id}`} accessibilityRole="button" {...({ dataSet: { opcao: "1" } } as any)} style={[linhaProduto, { padding: 10 }, web({ cursor: "pointer" })]}
-                onPress={() => mSend.mutate({ type: "orcamento", quote_id: q.id })}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Tx style={{ fontWeight: "700" }}>{fmt(Number(q.total))}</Tx>
-                  <Tx style={{ fontSize: 13, color: K.ink2, lineHeight: 18 }}>
-                    {q.expires_at ? `vale até ${new Date(q.expires_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : "sem validade"}
-                  </Tx>
-                </View>
-              </Pressable>
-            ))}
-            {orcs && orcs.quotes.length === 0 && (
-              <Tx style={{ fontSize: 13, color: K.ink2, paddingHorizontal: 6 }}>
-                Nenhum orçamento enviado para este cliente. Envie o orçamento por Personalizados e ele aparece aqui.
-              </Tx>
-            )}
-            {orcamentoNovo && (
-              <Pressable testID="hub-orcamento-novo" accessibilityRole="button" {...({ dataSet: { opcao: "1" } } as any)} onPress={() => router.push(orcamentoNovo as any)} style={{ minHeight: 44, justifyContent: "center", paddingLeft: 10 }}>
-                <Tx style={{ fontSize: 14, fontWeight: "600", color: K.acc, lineHeight: 18 }}>Fazer um orçamento novo</Tx>
-              </Pressable>
-            )}
-          </View>
+        <Folha label="Mandar orçamento" testID="hub-envio-painel-orcamento" flutua={!compacto} gap={8} opaca largura={460} onFechar={() => setPainel(null)} gatilho={compacto ? "hub-envio-barra" : "hub-envio-orcamento"}>
+          <PainelDeOrcamentos companyId={companyId} convId={convId} nome={primeiro} orcamentos={orcs} carregando={carregandoOrc}
+            onSent={onSent} compacto={compacto} />
         </Folha>
       )}
 
       {painel === "pix" && (() => {
         // Opções do artboard: orçamento inteiro e sinal de 50% (quando há orçamento), "Outro valor".
         // Pedido não entra: a tela ainda não lê pedidos do cliente.
-        const q0 = (orcs?.quotes || [])[0];
+        // Rascunho não entra: a cliente ainda não recebeu aquele valor. O sinal é o do orçamento quando ele tem.
+        const q0 = (orcs?.quotes || []).find((x) => !x.rascunho);
         const totalQ = q0 ? Number(q0.total) : NaN;
+        const sinalQ = Number(q0?.sinal) > 0 ? Number(q0?.sinal) : null;
         const opcoes = Number.isFinite(totalQ) && totalQ > 0
-          ? [{ valor: totalQ, rotulo: "orçamento inteiro" }, { valor: Math.round(totalQ * 50) / 100, rotulo: "sinal de 50%" }]
+          ? [{ valor: totalQ, rotulo: "orçamento inteiro" }, { valor: sinalQ ?? Math.round(totalQ * 50) / 100, rotulo: sinalQ ? "sinal do orçamento" : "sinal de 50%" }]
           : [];
         const mostrarCampo = outroValor || opcoes.length === 0;
         return (
@@ -299,7 +276,7 @@ export function EnvioRapido({ companyId, convId, onSent, onError, midia, compact
             {opcoes.length > 0 && (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {opcoes.map((o) => (
-                  <Pilula key={o.rotulo} testID={`hub-pix-opcao-${o.rotulo.includes("50") ? "sinal" : "inteiro"}`} disabled={mSend.isPending} dados={{ opcao: "1" }}
+                  <Pilula key={o.rotulo} testID={`hub-pix-opcao-${o.rotulo.startsWith("sinal") ? "sinal" : "inteiro"}`} disabled={mSend.isPending} dados={{ opcao: "1" }}
                     style={{ flexDirection: "column", alignItems: "flex-start", gap: 0, minHeight: 58, paddingVertical: 8, paddingHorizontal: 18, borderRadius: 20 }}
                     onPress={() => mSend.mutate({ type: "pix", amount: o.valor })}>
                     <Tx style={{ fontSize: 16, fontWeight: "700", lineHeight: 22 }}>{fmt(o.valor)}</Tx>

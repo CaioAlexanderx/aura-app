@@ -353,7 +353,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
                   <Image testID={`hub-msg-foto-${m.id}`} source={{ uri: m.image_url! }} style={{ width: "100%", height: 150, borderRadius: 14, backgroundColor: K.trilho, marginBottom: 6 }} resizeMode="cover" />
                 )}
                 {documento && <BolhaDeDocumento testID={`hub-msg-documento-${m.id}`} tipo={documento} mensagem={m} imagem={m.media?.url ? urlEstavel(m.id, m.media.url) : (m.image_url || null)} />}
-                {!documento && m.media?.url ? <BolhaDeMidia testID={`hub-msg-midia-${m.id}`} media={{ ...m.media, url: urlEstavel(m.id, m.media.url) }} /> : null}
+                {!documento && m.media?.url ? <BolhaDeMidia compacto={compacto} testID={`hub-msg-midia-${m.id}`} media={{ ...m.media, url: urlEstavel(m.id, m.media.url) }} /> : null}
                 {m.tipo === "orcamento" && <CartaoOrcamento content={m.content} cartao={m.cartao} />}
                 {m.tipo === "pix" && <CartaoPix content={m.content} cartao={m.cartao} />}
                 {m.tipo === "link_loja" && <CartaoLinkLoja content={m.content} cartao={m.cartao} />}

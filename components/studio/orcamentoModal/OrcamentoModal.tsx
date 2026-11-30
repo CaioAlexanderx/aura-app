@@ -93,6 +93,7 @@ const CANAL_LEGIVEL: Record<string, string> = {
   whatsapp: "pela conversa do WhatsApp",
   baixar: "com o vídeo baixado e a conversa aberta",
   copiar: "com a mensagem copiada",
+  conversa: "pela conversa na Aura",
 };
 
 function dataHora(iso: string | null | undefined): string {

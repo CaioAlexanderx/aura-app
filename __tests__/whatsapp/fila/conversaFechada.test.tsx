@@ -13,6 +13,8 @@ jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 jest.mock("@/components/QrCode", () => ({ QrCode: () => null }));
 const mockCopiar = jest.fn(() => Promise.resolve(true));
 jest.mock("@/utils/clipboard", () => ({ copyToClipboard: (...a: any[]) => (mockCopiar as any)(...a) }));
+// O bloco "Orçamentos de" tem teste próprio (__tests__/whatsapp/orcamentos).
+jest.mock("@/components/screens/hub/orcamentos/useRotaDoOrcamento", () => ({ useRotaDoOrcamento: () => null }));
 const mockRequest = jest.fn();
 jest.mock("@/services/api", () => ({ request: (...a: any[]) => mockRequest(...a), ApiError: class extends Error {} }));
 
