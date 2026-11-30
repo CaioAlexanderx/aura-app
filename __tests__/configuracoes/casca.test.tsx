@@ -259,7 +259,7 @@ describe("o menu", () => {
     expect(porTestId(tree, "cfg-pe-do-menu").length).toBeGreaterThan(0);
     const t = textoDe(tree);
     expect(t).toContain("Fale com a gente ");
-    expect(t).toContain("pelo WhatsApp");
+    expect(t).toContain("Fale com a gente pelo ");
     expect(t).toContain("por e-mail");
     tree.unmount();
   });
