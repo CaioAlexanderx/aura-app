@@ -14,13 +14,23 @@ import { useAuthStore } from "@/stores/auth";
 import { PERSONALIZADOS_LIBERADO } from "@/utils/personalizados";
 import { empresaSandbox } from "@/utils/whatsappOficialLiberado";
 
-/** A regra pura: o novo vale com a trava geral ou na empresa de teste (nunca no consolidado). */
+/** A loja ainda abre no /studio? (a casa no Negócio é ligada loja a loja pela equipe). */
+function aindaNoStudio(company: unknown): boolean {
+  const c = company as { vertical_active?: unknown; casa_negocio?: unknown } | null | undefined;
+  return !!c && c.vertical_active === "studio" && c.casa_negocio !== true;
+}
+
+/**
+ * A regra pura: o novo vale na empresa de teste (nunca no consolidado) e, com a
+ * trava geral, para quem já está no Negócio. Quem segue no /studio mantém o
+ * modal de sempre até a casa mudar (30/11/2026).
+ */
 export function aprovacaoNovaLiberada(
   company: unknown,
   consolidado: boolean = false,
   liberado: boolean = PERSONALIZADOS_LIBERADO,
 ): boolean {
-  return liberado === true || empresaSandbox(company, consolidado);
+  return (liberado === true && !aindaNoStudio(company)) || empresaSandbox(company, consolidado);
 }
 
 /** Qual modal a empresa atual vê (inscrito no store: reage quando o /auth/me chega). */
