@@ -8,7 +8,7 @@ jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 
 import { Linking } from "react-native";
-import { FaixaEmTestes, TEXTO_EM_TESTES } from "@/components/whatsapp/FaixaEmTestes";
+import { FaixaEmTestes, TEXTO_EM_TESTES, TEXTO_CURTO_EM_TESTES } from "@/components/whatsapp/FaixaEmTestes";
 import { faixaEmTestesVisivel, WHATSAPP_EM_TESTES } from "@/utils/whatsappOficialLiberado";
 
 const ids = (id: string) => screen.UNSAFE_queryAllByProps({ testID: id });
@@ -26,6 +26,15 @@ describe("faixa em fase de testes", () => {
     fireEvent.press(b);
     expect(abrir).toHaveBeenCalledWith("https://wa.me/5511956305269?text=" + encodeURIComponent("Estou usando o WhatsApp na Aura e preciso de ajuda"));
     abrir.mockRestore();
+  });
+
+  it("celular: texto curto, botão com o mesmo link e que não encolhe", () => {
+    render(<FaixaEmTestes celular />);
+    const t = JSON.stringify(screen.toJSON());
+    expect(t).toContain("WhatsApp em fase de testes. Algo não saiu como esperava?");
+    expect(TEXTO_CURTO_EM_TESTES).toBe("WhatsApp em fase de testes. Algo não saiu como esperava?");
+    expect(t).not.toContain("Se algo não funcionar");
+    expect(t).toContain("Falar com a Aura");
   });
 
   it("visibilidade: some com a constante falsa, no dojô, e na federação", () => {

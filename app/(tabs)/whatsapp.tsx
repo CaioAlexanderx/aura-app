@@ -249,7 +249,7 @@ export default function WhatsAppScreen() {
   }
 
   // E11: só a tela nova, fora da maquete; dojô, federação e a conta da própria Aura ficam sem a faixa.
-  const faixaDeTestes = novas && !demo && faixaEmTestesVisivel(company) ? <FaixaEmTestes /> : null;
+  const faixaDeTestes = novas && !demo && faixaEmTestesVisivel(company) ? <FaixaEmTestes celular={!IS_WIDE} /> : null;
   const hero = <ScreenHero eyebrow="Canal oficial da loja" title="WhatsApp" subtitle={heroSub} />;
 
   // Tela nova no consolidado multi-CNPJ: o WhatsApp é por loja. Nenhuma chamada é feita (sem empresa, nada é buscado).

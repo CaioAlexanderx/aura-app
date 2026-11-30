@@ -141,11 +141,11 @@ function Papelzinho({ companyId, chave, papel, aviso, onAlternar, onAbrirRespost
 }
 
 /** O cartaz em miniatura, como no quadro: nome da loja, o QR e a frase. */
-function MiniaturaDoCartaz({ titulo, link, frase }: { titulo: string; link: string | null; frase: string }) {
+function MiniaturaDoCartaz({ titulo, link, frase, aEsquerda }: { titulo: string; link: string | null; frase: string; aEsquerda?: boolean }) {
   return (
     <View
       testID="cartaz-miniatura" accessible accessibilityRole="image" accessibilityLabel={`Prévia do cartaz: ${titulo}. ${frase}.`}
-      style={{ alignSelf: "center", width: "100%", maxWidth: 260, alignItems: "center", gap: 10, padding: 18, borderRadius: 18, backgroundColor: "#ffffff", borderWidth: 1, borderColor: "rgba(24,23,43,.12)" }}
+      style={{ alignSelf: aEsquerda ? "flex-start" : "center", width: "100%", maxWidth: 260, alignItems: "center", gap: 10, padding: 18, borderRadius: 18, backgroundColor: "#ffffff", borderWidth: 1, borderColor: "rgba(24,23,43,.12)" }}
     >
       <Text style={t(17, "#18172b", "800", { textAlign: "center", lineHeight: 21, letterSpacing: -0.3 })} testID="cartaz-miniatura-titulo">{titulo}</Text>
       {link ? <QrCode value={link} size={140} /> : (
@@ -217,11 +217,11 @@ export function PapeisDaLoja({ companyId, largo, lojaNome, crediario, onAbrirRes
       </Superficie>
       )}
 
-      <Superficie variante="glass" raio={30} padding={22} gap={14} testID="cartaz-da-vitrine" style={largo ? { flex: 1, minWidth: 0 } : { width: "100%" }}>
+      <Superficie variante="glass" raio={30} padding={22} gap={14} testID="cartaz-da-vitrine" style={largo ? (comQr ? { flex: 1, minWidth: 0 } : { width: "100%", maxWidth: 560, flexShrink: 1 }) : { width: "100%" }}>
         <Meta>Vitrine e balcão</Meta>
         <Text accessibilityRole="header" style={t(19, V.ink, "700", { lineHeight: 25 })}>Cartaz da vitrine</Text>
         <Text style={t(14.5, V.ink2, "400", { lineHeight: 21 })}>Cartaz para imprimir em A4 ou A5. O navegador deixa imprimir ou salvar em PDF.</Text>
-        <MiniaturaDoCartaz titulo={tituloDoCartaz(loja)} link={pode ? link : null} frase={fraseDoCartaz(dadosCartaz.crediario)} />
+        <MiniaturaDoCartaz titulo={tituloDoCartaz(loja)} link={pode ? link : null} frase={fraseDoCartaz(dadosCartaz.crediario)} aEsquerda={!comQr} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
           <BtnPrimario semSeta desabilitado={!pode} onPress={() => baixar("a4")} testID="cartaz-baixar-a4">Baixar o cartaz · A4</BtnPrimario>
           <Pilula onPress={() => baixar("a5")} desabilitado={!pode} testID="cartaz-baixar-a5"><Text style={t(14, V.ink, "600")}>Baixar o cartaz · A5</Text></Pilula>

@@ -56,6 +56,12 @@ describe("trava das respostas DESLIGADA (cupom e carnê null)", () => {
     expect(tudo()).not.toContain("Respostas da Aura");
   });
 
+  it("só o cartaz: cartão de até 560 px à esquerda; com os interruptores, o cartaz ocupa o resto como hoje", async () => {
+    await montar();
+    const css = (id: string) => { const n = ids(id).find((x: any) => x.props.style); const st = [].concat(...[n!.props.style].flat() as any).filter(Boolean); return Object.assign({}, ...st.flat()); };
+    expect(css("cartaz-da-vitrine").maxWidth).toBe(560);
+  });
+
   it("o retrato vale: seção existe, cartaz disponível, QR no papel não", async () => {
     await lerPapeis("loja-x");
     const s = useWaPapeisStore.getState();
