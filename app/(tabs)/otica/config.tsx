@@ -30,7 +30,7 @@ import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { oticaApi, OTICA_SETTINGS_DEFAULTS, type OpticalLab, type OticaSettings } from "@/services/oticaApi";
-import { whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
+import { whatsappAutomaticoVisivel } from "@/utils/whatsappOficialLiberado";
 import { maskPhone } from "@/utils/masks";
 import { termosAceitos, termosLongos, normalizarTermos, TERMOS_MAX } from "@/utils/oticaTermos";
 
@@ -39,7 +39,8 @@ const EMPTY_LAB: LabDraft = { name: "", contact_name: "", phone: "", email: "", 
 
 export default function OticaConfigScreen() {
   const { company, user } = useAuthStore();
-  const waOficial = whatsappOficialLiberadoPara(user);
+  // 30/11/2026 (virada): aviso/lembrete automático não existe para a loja (servidor sem WA_AUTOMATICAS_ENABLED); só a equipe Aura vê.
+  const waOficial = whatsappAutomaticoVisivel(user);
   const qc = useQueryClient();
   const { settings: pdv } = usePdvSettings();
   const enabled = pdv.otica_enabled === true;

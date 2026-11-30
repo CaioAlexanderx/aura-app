@@ -6,12 +6,15 @@
 // backend devolve no usuário) já abre a tela: o Caio conecta o número da
 // própria Aura, logado na empresa "Aura.", pelo Embedded Signup.
 //
-// O que este arquivo segura, com a trava DESLIGADA e o número da loja
-// AINDA NÃO conectado:
+// 30/11/2026 (virada): a constante está em true; quem vê a tela é decidido pelo
+// servidor (módulo whatsapp). A equipe Aura abre sempre.
+//
+// O que este arquivo segura, com o número da loja AINDA NÃO conectado:
 //   - equipe: a tela abre na aba Conexão, com "Conectar WhatsApp" e a
 //     escolha do modo; Coexistência vem marcada e chega à Meta e ao
 //     backend (featureType do onboarding pelo app, mode: coexistence);
-//   - lojista: nada muda — volta ao Painel (Redirect), sem botão.
+//   - loja sem o WhatsApp liberado pelo servidor: volta ao Painel (Redirect), sem botão;
+//   - loja com o WhatsApp liberado, sem número: abre e mostra o "Conectar".
 //
 // react-test-renderer direto, como em telaReal.test.tsx: sob
 // react-native-web a identidade vem do testID.
@@ -35,7 +38,8 @@ jest.mock("@/components/screens/whatsapp/TabAutomacoes", () => ({ TabAutomacoes:
 jest.mock("@/components/screens/whatsapp/TabCampanhas", () => ({ TabCampanhas: () => null }));
 jest.mock("@/components/screens/whatsapp/TabConfig", () => ({ TabConfig: () => null }));
 
-jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => new Set<string>() }));
+var mockModulos: string[] = [];
+jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => new Set<string>(mockModulos) }));
 jest.mock("@/components/screens/hub/HubView", () => ({ HubView: () => null }));
 
 var mockUser: any = null;
@@ -132,18 +136,29 @@ async function montar() {
   return tree;
 }
 
-describe("tela do WhatsApp oficial com a trava desligada", () => {
+describe("tela do WhatsApp oficial (a virada: trava ligada)", () => {
   beforeEach(() => {
     instalarFbFake();
     mockConnect.mockClear();
     mockUser = null;
+    mockModulos = [];
   });
 
-  it("a trava segue desligada para as lojas", () => {
-    expect(WHATSAPP_OFICIAL_LIBERADO).toBe(false);
+  it("a trava está ligada (a virada); desligar a constante devolve o desenho de antes", () => {
+    expect(WHATSAPP_OFICIAL_LIBERADO).toBe(true);
   });
 
-  it("lojista sem número conectado: volta ao Painel, sem botão de conectar", async () => {
+  it("loja com o WhatsApp liberado pelo servidor, ainda sem número: abre e mostra o Conectar", async () => {
+    mockUser = { id: "u-1", email: "dona@loja.com.br", is_staff: false };
+    mockModulos = ["whatsapp"];
+    const tree = await montar();
+    expect(temTestId(tree, "redirect")).toBe(false);
+    expect(temTestId(tree, "wa-varejo-real")).toBe(true);
+    expect(temTestId(tree, "wa-varejo-conectar")).toBe(true);
+    tree.unmount();
+  });
+
+  it("loja sem o WhatsApp liberado pelo servidor (sem o módulo): volta ao Painel, sem botão de conectar", async () => {
     mockUser = { id: "u-1", email: "dona@loja.com.br", is_staff: false };
     const tree = await montar();
     expect(temTestId(tree, "redirect")).toBe(true);

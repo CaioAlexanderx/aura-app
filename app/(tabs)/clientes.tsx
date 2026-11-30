@@ -25,6 +25,8 @@ import type { Customer } from "@/components/screens/clientes/types";
 import { arrayToCSV, downloadCSV, CUSTOMER_COLUMNS } from "@/utils/csv";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
+import { useVisibleModules } from "@/hooks/useVisibleModules";
+import { modulosDoMenu } from "@/utils/whatsappConsolidado";
 import { useQueryClient } from "@tanstack/react-query";
 import { RetentionCard } from "@/components/RetentionCard";
 import { ReviewsList } from "@/components/ReviewsList";
@@ -161,6 +163,11 @@ export default function ClientesScreen() {
 
   // PLAN-01: tabs avancadas (Ranking, Retencao, Avaliacoes) sao Negocio+.
   const isEssencial = plan === "essencial";
+  // 30/11/2026 (virada do WhatsApp): com o WhatsApp da loja liberado pelo servidor, quem sumiu está na Fila do dia
+  // (WhatsApp › Fila do dia, "faz tempo que não compra") e a porta da Reativação some daqui. Sem o WhatsApp liberado
+  // (Essencial fora do período) a porta fica: ela leva ao "Chamar quem sumiu" pelo wa.me, um toque por cliente.
+  const modulosDaLoja = useVisibleModules();
+  const temWhatsapp = modulosDoMenu(modulosDaLoja, consolidatedView === true, availableCompanies as any).has("whatsapp");
 
   // MULTICNPJ Fase 1 (C1.8): `plan` acima vem de useCustomers(), que no
   // consolidado devolve sempre "essencial" -- `company` e null quando
@@ -404,10 +411,9 @@ export default function ClientesScreen() {
 
             Base vazia não mostra bloco: "0 clientes · R$ 0,00" numa loja
             nova não é informação, é desânimo. */}
-        {tab === 0 && !planBlocked && !isLoading && !isError && customers.length > 0 && (
+        {tab === 0 && !temWhatsapp && !planBlocked && !isLoading && !isError && customers.length > 0 && (
           <ReativacaoEntrada
             customers={customers}
-            plan={plan}
             companyCount={consolidatedView ? companyCount : 1}
             compacto
             idBase="clientes-ir-para-reativacao"
@@ -549,10 +555,9 @@ export default function ClientesScreen() {
                 propósito: o produto pago é o disparo, não a contagem, e
                 quem está no Essencial vê justamente o número que é o
                 argumento do upgrade. Só o botão muda de destino. */}
-            {!isLoading && !isError && customers.length > 0 && (
+            {!temWhatsapp && !isLoading && !isError && customers.length > 0 && (
               <ReativacaoEntrada
                 customers={customers}
-                plan={plan}
                 companyCount={consolidatedView ? companyCount : 1}
                 idBase="clientes-retencao-ir-para-reativacao"
               />

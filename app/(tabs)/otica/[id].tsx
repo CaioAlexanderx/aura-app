@@ -39,7 +39,7 @@ import {
   type LabStatus, type OpticalOrder, fmtIsoDate, daysUntil,
 } from "@/services/oticaApi";
 import { RxGrid } from "@/components/otica/RxGrid";
-import { whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
+import { whatsappAutomaticoVisivel } from "@/utils/whatsappOficialLiberado";
 
 const fmt = (n: number | string | null | undefined) => `R$ ${Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
 
@@ -96,7 +96,8 @@ export function buildTimeline(os: OpticalOrder): Step[] {
 export default function OticaOsDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { company, user } = useAuthStore();
-  const waOficial = whatsappOficialLiberadoPara(user);
+  // 30/11/2026 (virada): aviso/lembrete automático não existe para a loja (servidor sem WA_AUTOMATICAS_ENABLED); só a equipe Aura vê.
+  const waOficial = whatsappAutomaticoVisivel(user);
   const { settings } = usePdvSettings();
   const enabled = settings.otica_enabled === true;
   const qc = useQueryClient();

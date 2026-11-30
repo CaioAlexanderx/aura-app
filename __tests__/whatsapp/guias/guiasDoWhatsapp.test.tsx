@@ -17,6 +17,9 @@ jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 jest.mock("expo-router", () => ({ usePathname: () => "/", useRouter: () => ({ push: jest.fn() }), router: { push: jest.fn() } }));
 jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "u1", is_staff: true }, company: {}, isDemo: false, consolidatedView: false }) }));
 jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => new Set(["whatsapp", "clientes"]) }));
+// A trava, simulada (desde a virada a constante é true): o anúncio é testado com ela fechada e aberta.
+jest.mock("@/utils/whatsappOficialLiberado", () => require("../../helpers/travaSimulada").moduloComTrava(jest.requireActual("@/utils/whatsappOficialLiberado")));
+import { setTrava } from "../../helpers/travaSimulada";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const montados: { root: Root; host: HTMLElement }[] = [];
@@ -128,9 +131,16 @@ describe("quem vê o anúncio", () => {
     expect(podeVerAnuncio({ ...base, modulos: new Set(["clientes"]) })).toBe(false);
     expect(podeVerAnuncio({ ...base, modulos: new Set(["whatsapp"]) })).toBe(false);
   });
-  it("trava: loja comum não vê; sandbox vê", () => {
+  afterEach(() => setTrava(null));
+  it("trava fechada: loja comum não vê; sandbox vê", () => {
+    setTrava(false);
     expect(podeVerAnuncio({ ...base, user: { is_staff: false } })).toBe(false);
     expect(podeVerAnuncio({ ...base, user: { is_staff: false }, company: { is_sandbox: true } })).toBe(true);
+  });
+  it("trava aberta (a virada, constante de verdade): a loja comum com WhatsApp e Clientes vê; sem o módulo, não", () => {
+    setTrava(null);
+    expect(podeVerAnuncio({ ...base, user: { is_staff: false } })).toBe(true);
+    expect(podeVerAnuncio({ ...base, user: { is_staff: false }, modulos: new Set(["clientes"]) })).toBe(false);
   });
   it("uma vez só, e nunca no demo nem no consolidado", () => {
     expect(podeVerAnuncio({ ...base, jaVisto: true })).toBe(false);

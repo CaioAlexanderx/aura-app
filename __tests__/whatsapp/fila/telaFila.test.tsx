@@ -51,6 +51,10 @@ jest.mock("@/stores/auth", () => ({
 const mockRequest = jest.fn();
 jest.mock("@/services/api", () => ({ request: (...a: any[]) => mockRequest(...a), ApiError: class extends Error {} }));
 
+// A trava do WhatsApp oficial, simulada FECHADA (desde a virada a constante é true): estes testes cobrem o mecanismo
+// (equipe Aura e sandbox à frente da loja comum). A loja comum com a trava aberta está em varejo/viradaLojaComum.test.tsx.
+jest.mock("@/utils/whatsappOficialLiberado", () => require("../../helpers/travaSimulada").moduloComTrava(jest.requireActual("@/utils/whatsappOficialLiberado")));
+import { setTrava } from "../../helpers/travaSimulada";
 import WhatsAppScreen from "@/app/(tabs)/whatsapp";
 import { useWaGuias } from "@/stores/waGuias";
 import { useWaRespostasStore } from "@/stores/waRespostas";
@@ -95,6 +99,7 @@ const montar = async () => { const t = render(<WhatsAppScreen />); await act(asy
 const leituras = () => mockRequest.mock.calls.filter((c: any[]) => String(c[0]).endsWith("/whatsapp/fila")).length;
 
 beforeEach(() => {
+  setTrava(false);
   mockRequest.mockReset();
   try { sessionStorage.clear(); } catch { /* ok */ }
   zerarFila();

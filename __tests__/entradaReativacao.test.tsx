@@ -29,10 +29,11 @@ var mockPush = jest.fn();
 jest.mock("expo-router", () => ({ router: { push: (...a: any[]) => mockPush(...a) } }));
 
 var mockRefreshMe = jest.fn();
+var mockLojas: any[] = [];
 jest.mock("@/stores/auth", () => ({
   useAuthStore: Object.assign(
     function (selector: any) {
-      var state = { company: { id: "loja-1" }, token: "t" };
+      var state = { company: { id: "loja-1" }, token: "t", availableCompanies: mockLojas };
       return typeof selector === "function" ? selector(state) : state;
     },
     { getState: () => ({ token: "t", refreshMe: mockRefreshMe }) }
@@ -57,6 +58,12 @@ jest.mock("@/components/ListSkeleton", () => ({ ListSkeleton: () => null }));
 jest.mock("@/components/EmptyState", () => ({ EmptyState: () => null }));
 jest.mock("@/components/Toast", () => ({ toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() } }));
 
+// 30/11/2026 (virada): a porta só existe sem o WhatsApp da loja liberado; com ele, quem sumiu está na Fila do dia.
+var mockModulos: string[] = [];
+jest.mock("@/hooks/useVisibleModules", () => ({
+  useVisibleModules: () => new Set(mockModulos),
+  computeVisibleModules: (plan: string) => new Set(plan === "negocio" ? ["whatsapp"] : []),
+}));
 var mockHook: any = {};
 jest.mock("@/hooks/useCustomers", () => ({ useCustomers: () => mockHook }));
 // 23/11/2026: a tela de Clientes lê pdv_settings.otica_enabled para ligar o
@@ -92,7 +99,7 @@ const BASE = [
 
 function montar(props: any = {}) {
   return renderer.create(
-    <ReativacaoEntrada customers={BASE} plan="negocio" idBase="porta" {...props} />
+    <ReativacaoEntrada customers={BASE} idBase="porta" {...props} />
   );
 }
 function achar(tree: any, id: string): any {
@@ -196,7 +203,7 @@ describe("plano Essencial: número visível, botão leva ao Chamar por wa.me", (
 
   it("a contagem continua aparecendo", async () => {
     let tree: any;
-    await act(async () => { tree = montar({ plan: "essencial" }); });
+    await act(async () => { tree = montar(); });
     expect(texto(tree, "porta-contagem")).toContain("3");
     expect(texto(tree, "porta-valor")).toContain("2.800,00");
     tree.unmount();
@@ -204,7 +211,7 @@ describe("plano Essencial: número visível, botão leva ao Chamar por wa.me", (
 
   it("o botão leva à Reativação, com o corte, e nunca a planos", async () => {
     let tree: any;
-    await act(async () => { tree = montar({ plan: "essencial" }); });
+    await act(async () => { tree = montar(); });
     await act(async () => { achar(tree, "porta").props.onPress(); });
     expect(mockPush).toHaveBeenCalledWith("/clientes/reativacao?dias=60");
     expect(mockPush).not.toHaveBeenCalledWith("/(tabs)/planos");
@@ -213,7 +220,7 @@ describe("plano Essencial: número visível, botão leva ao Chamar por wa.me", (
 
   it("sem botão de upgrade nem texto de plano na porta (premissa de 16/09)", async () => {
     let tree: any;
-    await act(async () => { tree = montar({ plan: "essencial" }); });
+    await act(async () => { tree = montar(); });
     const json = JSON.stringify(tree.toJSON());
     expect(json).toContain("Chamar quem sumiu");
     expect(json).not.toMatch(/Conhecer o plano|plano Negócio|depende do plano/);
@@ -238,7 +245,7 @@ describe("a porta abre com a tela: aba Lista de Clientes", () => {
     return tree.root.findAllByProps({ testID: id }).length > 0;
   }
 
-  beforeEach(() => { mockPush.mockClear(); mockRefreshMe.mockClear(); mockHook = estado(); });
+  beforeEach(() => { mockPush.mockClear(); mockRefreshMe.mockClear(); mockModulos = []; mockHook = estado(); });
 
   it("a aba que abre é a Lista, e a porta está nela", async () => {
     let tree: any;
@@ -260,6 +267,29 @@ describe("a porta abre com a tela: aba Lista de Clientes", () => {
     expect(mockPush).toHaveBeenCalledWith("/clientes/reativacao?dias=60");
     expect(mockPush).not.toHaveBeenCalledWith("/(tabs)/planos");
     tree.unmount();
+  });
+
+  it("com o WhatsApp da loja liberado (módulo whatsapp), a porta não aparece: a Fila do dia a substitui", async () => {
+    mockModulos = ["whatsapp", "hub_social"];
+    let tree: any;
+    await act(async () => { tree = montarTela(); });
+    expect(tem(tree, "clientes-ir-para-reativacao")).toBe(false);
+    tree.unmount();
+  });
+
+  it("no consolidado, basta uma loja do grupo com o WhatsApp para a porta sair; sem nenhuma, ela fica", async () => {
+    mockHook = estado({ consolidatedView: true, companyCount: 2 });
+    mockLojas = [{ id: "a", plan: "essencial" }, { id: "b", plan: "essencial" }];
+    let tree: any;
+    await act(async () => { tree = montarTela(); });
+    expect(tem(tree, "clientes-ir-para-reativacao")).toBe(true);
+    tree.unmount();
+    mockLojas = [{ id: "a", plan: "essencial" }, { id: "b", plan: "negocio" }];
+    let tree2: any;
+    await act(async () => { tree2 = montarTela(); });
+    expect(tem(tree2, "clientes-ir-para-reativacao")).toBe(false);
+    tree2.unmount();
+    mockLojas = [];
   });
 
   it("loja nova (base vazia) não ganha um bloco dizendo '0 clientes · R$ 0,00'", async () => {

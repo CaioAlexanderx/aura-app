@@ -8,9 +8,8 @@
 //    "1.248 mensagens enviadas" que nunca existiram é pior que uma tela
 //    vazia. Mock agora é privilégio do modo demonstração.
 // 2. O modo demonstração continua inteiro — é o que o vendedor mostra.
-// 3. A fila da aba Cobranças mostra o crediário e SÓ ele: a mesma rota
-//    /outbox devolve também a mensalidade do dojô e outros source_type.
-// 4. Motivo de não-envio aparece em português na linha da fila.
+// 3. (30/11/2026, virada) as seções antigas (Cobranças, Templates, Uso do mês) e o link da
+//    régua do Crediário não existem mais em nenhum estado da trava.
 //
 // react-test-renderer direto (não RTL), mesma razão dos testes do dojô:
 // sob react-native-web tudo vira div e a identidade vem do testID.
@@ -55,7 +54,7 @@ jest.mock("@/components/screens/whatsapp/TabConfig", () => ({ TabConfig: () => n
 // existe com o módulo hub_social visível.
 var mockHub = false;
 jest.mock("@/hooks/useVisibleModules", () => ({
-  useVisibleModules: () => new Set(mockHub ? ["hub_social"] : []),
+  useVisibleModules: () => new Set(mockHub ? ["whatsapp", "hub_social"] : ["whatsapp"]),
 }));
 jest.mock("@/components/screens/hub/HubView", () => ({
   HubView: () => {
@@ -137,7 +136,6 @@ jest.mock("@/services/waConfigApi", () => {
 });
 
 import WhatsAppScreen from "@/app/(tabs)/whatsapp";
-import { filtrarCrediario } from "@/components/whatsapp/FilaCard";
 
 async function flush() {
   await act(async () => {
@@ -165,16 +163,18 @@ describe("aba WhatsApp do varejo", () => {
     mockUser = undefined;
   });
 
-  // Trava das seções novas (26/11/2026): só equipe Aura ou empresa sandbox, até a liberação.
+  // Estado "trava desligada" (o mecanismo): loja conectada, sem ser equipe nem sandbox, abre a tela sem as telas novas.
   const NOVAS = ["wa-saldo-medidor", "wa-saldo-indisponivel", "wa-saldo-carregando", "wa-varejo-secao-automaticas",
     "wa-varejo-secao-aniversario", "wa-varejo-secao-venda_mais", "wa-varejo-secao-crediario"];
+  // Seções e cartões das lojas "reais" de antes da virada: saíram do código.
+  const ANTIGAS = ["wa-varejo-secao-cobrancas", "wa-varejo-secao-templates", "wa-varejo-uso", "wa-varejo-ir-para-regua", "wa-varejo-fila"];
 
-  it("loja real conectada, sem ser equipe nem sandbox, não vê nenhuma seção nova", async () => {
+  it("trava desligada, loja conectada (sem ser equipe nem sandbox): sem seção nova e sem as seções antigas", async () => {
     let tree: any;
     await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
     await flush();
-    NOVAS.forEach((id) => expect(temTestId(tree, id)).toBe(false));
-    ["conexao", "cobrancas", "templates"].forEach((k) => expect(temTestId(tree, `wa-varejo-secao-${k}`)).toBe(true));
+    [...NOVAS, ...ANTIGAS].forEach((id) => expect(temTestId(tree, id)).toBe(false));
+    expect(temTestId(tree, "wa-varejo-conexao")).toBe(true);
     tree.unmount();
   });
 
@@ -187,7 +187,7 @@ describe("aba WhatsApp do varejo", () => {
       await flush();
       expect(temTestId(tree, "wa-varejo-cabecalho")).toBe(true);
       expect(temTestId(tree, "wa-varejo-bloco-conexao")).toBe(true);
-      ["wa-saldo-medidor", "wa-saldo-indisponivel", "wa-varejo-secao-cobrancas", "wa-varejo-secao-templates", "wa-varejo-aba-automaticas"].forEach((id) => expect(temTestId(tree, id)).toBe(false));
+      ["wa-saldo-medidor", "wa-saldo-indisponivel", ...ANTIGAS, "wa-varejo-aba-automaticas"].forEach((id) => expect(temTestId(tree, id)).toBe(false));
       tree.unmount();
     }
   });
@@ -199,13 +199,13 @@ describe("aba WhatsApp do varejo", () => {
 
     expect(temTestId(tree, "wa-varejo-real")).toBe(true);
     expect(temTestId(tree, "wa-varejo-maquete")).toBe(false);
-    // Aba Conexão é a primeira: cartão de conexão + uso do mês.
+    // Configurações: o cartão de conexão (o "Uso do mês" saiu).
     expect(temTestId(tree, "wa-varejo-conexao")).toBe(true);
-    expect(temTestId(tree, "wa-varejo-uso")).toBe(true);
+    expect(temTestId(tree, "wa-varejo-uso")).toBe(false);
     tree.unmount();
   });
 
-  it("com hub_social: abre em Conversas (sem ScrollView) e Configurações traz os cards", async () => {
+  it("com hub_social: abre em Conversas (sem ScrollView) e Configurações traz a Conexão", async () => {
     mockHub = true;
     let tree: any;
     await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
@@ -224,8 +224,8 @@ describe("aba WhatsApp do varejo", () => {
     expect(temTestId(tree, "hub-view")).toBe(false);
     expect(temTestId(tree, "wa-varejo-real")).toBe(true);
     expect(temTestId(tree, "wa-varejo-conexao")).toBe(true);
-    expect(temTestId(tree, "wa-varejo-uso")).toBe(true);
-    expect(temTestId(tree, "wa-varejo-ir-para-regua")).toBe(true);
+    expect(temTestId(tree, "wa-varejo-uso")).toBe(false);
+    expect(temTestId(tree, "wa-varejo-ir-para-regua")).toBe(false);
 
     await act(async () => { acharPorTestId(tree, "wa-varejo-aba-conversas").props.onPress(); });
     await flush();
@@ -242,7 +242,7 @@ describe("aba WhatsApp do varejo", () => {
     expect(temTestId(tree, "wa-varejo-aba-conversas")).toBe(false);
     expect(temTestId(tree, "wa-varejo-aba-config")).toBe(false);
     expect(temTestId(tree, "wa-varejo-real")).toBe(true);
-    expect(temTestId(tree, "wa-varejo-config-secoes")).toBe(true);
+    expect(temTestId(tree, "wa-varejo-config-secoes")).toBe(false);
     tree.unmount();
   });
 
@@ -278,61 +278,5 @@ describe("aba WhatsApp do varejo", () => {
     expect(temTestId(tree, "wa-varejo-real")).toBe(false);
     expect(JSON.stringify(tree.toJSON())).toContain("Modo demonstrativo");
     tree.unmount();
-  });
-
-  it("a aba Cobranças mostra a fila com o motivo traduzido", async () => {
-    mockOutbox = {
-      data: [
-        {
-          id: "o1", to_phone: "5511912345678", kind: "template", template_name: "parcela_lembrete",
-          status: "skipped", skip_reason: "LIMITE_DIARIO", attempts: 0, last_error: null,
-          source_type: "crediario", created_at: new Date().toISOString(),
-        },
-      ],
-    };
-    let tree: any;
-    await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
-    await flush();
-
-    await act(async () => { acharPorTestId(tree, "wa-varejo-secao-cobrancas").props.onPress(); });
-    await flush();
-
-    expect(temTestId(tree, "wa-varejo-fila")).toBe(true);
-    expect(temTestId(tree, "wa-varejo-fila-motivo")).toBe(true);
-    const txt = JSON.stringify(tree.toJSON());
-    expect(txt).toContain("Limite diário de mensagens atingido");
-    expect(txt).not.toContain("LIMITE_DIARIO");
-    tree.unmount();
-  });
-
-  it("a aba Templates oferece criar os dois presets do crediário", async () => {
-    let tree: any;
-    await act(async () => { tree = renderer.create(<WhatsAppScreen />); });
-    await flush();
-
-    await act(async () => { acharPorTestId(tree, "wa-varejo-secao-templates").props.onPress(); });
-    await flush();
-
-    expect(temTestId(tree, "wa-varejo-preset-parcela_lembrete")).toBe(true);
-    expect(temTestId(tree, "wa-varejo-preset-parcela_atraso")).toBe(true);
-    tree.unmount();
-  });
-});
-
-describe("filtrarCrediario — a fila da loja não é a do dojô", () => {
-  it("deixa passar só as cobranças do crediário e os testes", () => {
-    const itens: any[] = [
-      { id: "1", source_type: "crediario" },
-      { id: "2", source_type: "crediario_manual" },
-      { id: "3", source_type: "teste" },
-      { id: "4", source_type: "mensalidade" },
-      { id: "5", source_type: null },
-    ];
-    expect(filtrarCrediario(itens).map((i) => i.id)).toEqual(["1", "2", "3"]);
-  });
-
-  it("lista ausente não quebra", () => {
-    expect(filtrarCrediario(null)).toEqual([]);
-    expect(filtrarCrediario(undefined)).toEqual([]);
   });
 });

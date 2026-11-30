@@ -50,6 +50,10 @@ jest.mock("@/stores/auth", () => ({
 const mockRequest = jest.fn();
 jest.mock("@/services/api", () => ({ request: (...a: any[]) => mockRequest(...a), ApiError: class extends Error {} }));
 
+// A trava do WhatsApp oficial, simulada FECHADA (desde a virada a constante é true): estes testes cobrem o mecanismo
+// (equipe Aura e sandbox à frente da loja comum). A loja comum com a trava aberta está em varejo/viradaLojaComum.test.tsx.
+jest.mock("@/utils/whatsappOficialLiberado", () => require("../../helpers/travaSimulada").moduloComTrava(jest.requireActual("@/utils/whatsappOficialLiberado")));
+import { setTrava } from "../../helpers/travaSimulada";
 import WhatsAppScreen from "@/app/(tabs)/whatsapp";
 import { CabecalhoWa } from "@/components/whatsapp/CabecalhoWa";
 import { useWaGuias } from "@/stores/waGuias";
@@ -90,6 +94,7 @@ const montar = async () => { const t = render(<WhatsAppScreen />); await act(asy
 const leituras = () => mockRequest.mock.calls.filter((c: any[]) => String(c[0]).endsWith("/whatsapp/papeis")).length;
 
 beforeEach(() => {
+  setTrava(false);
   mockRequest.mockReset();
   try { sessionStorage.clear(); } catch { /* ok */ }
   zerarFila(); zerarRespostasAura(); zerarPapeis();
@@ -174,14 +179,17 @@ describe("Configurações › Papéis da loja", () => {
     expect(leituras()).toBe(0);
   });
 
-  it("loja real com a trava fechada (tela antiga): nenhuma leitura e as seções de sempre", async () => {
+  it("loja real com a trava fechada (simulada) e já conectada: nenhuma leitura dos papéis e sem a seção deles", async () => {
     sessao({ user: { id: "u-real", is_staff: false } }); servidor();
     mockStatus.connected = true;
     await montar();
     await waitFor(() => expect(tem("wa-varejo-aba-config")).toBe(true));
     tocar("wa-varejo-aba-config");
-    await waitFor(() => expect(tem("wa-varejo-secao-cobrancas")).toBe(true));
+    await waitFor(() => expect(tem("wa-varejo-bloco-conexao")).toBe(true));
     expect(tem("wa-varejo-secao-papeis")).toBe(false);
+    // As seções antigas (Cobranças, Templates) saíram do código na virada.
+    expect(tem("wa-varejo-secao-cobrancas")).toBe(false);
+    expect(tem("wa-varejo-secao-templates")).toBe(false);
     expect(leituras()).toBe(0);
   });
 

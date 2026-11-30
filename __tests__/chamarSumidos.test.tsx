@@ -11,7 +11,7 @@
 //   2. a mensagem e a marca "chamado em" (nunca lança, funciona sem armazém);
 //   3. a tela do Essencial: lista, toque abre o wa.me com o texto, marca a
 //      linha, e NÃO há texto/botão de plano nem chamada à API da Meta;
-//   4. o wrapper da rota: Essencial → ChamarSumidos; Negócio → fluxo da Meta.
+//   4. (30/11/2026, virada) o wrapper da rota: sem o WhatsApp da loja → ChamarSumidos; com ele → Fila do dia.
 // ============================================================
 import fs from "fs";
 import path from "path";
@@ -25,6 +25,14 @@ let mockParams: any = {};
 jest.mock("expo-router", () => ({
   router: { push: (...a: any[]) => mockPush(...a), back: jest.fn() },
   useLocalSearchParams: () => mockParams,
+  Redirect: ({ href }: any) => require("react").createElement("Redirect", { testID: "redirect", href }),
+}));
+let mockModulos: string[] = [];
+let mockConsolidado = false;
+let mockLojas: any[] = [];
+jest.mock("@/hooks/useVisibleModules", () => ({
+  useVisibleModules: () => new Set(mockModulos),
+  computeVisibleModules: (plan: string) => new Set(plan === "negocio" ? ["whatsapp"] : []),
 }));
 
 let mockPlano: string | null = "essencial";
@@ -35,6 +43,8 @@ jest.mock("@/stores/auth", () => ({
       const state = {
         company: { id: "loja-1", name: "Loja da Ana", plan: mockPlano },
         token: "t",
+        consolidatedView: mockConsolidado,
+        availableCompanies: mockLojas,
       };
       return typeof selector === "function" ? selector(state) : state;
     },
@@ -179,6 +189,9 @@ describe("tela do Essencial", () => {
     jest.spyOn(Date, "now").mockReturnValue(AGORA);
     window.localStorage.clear();
     mockParams = {};
+    mockModulos = [];
+    mockConsolidado = false;
+    mockLojas = [];
     mockPlano = "essencial";
     mockClientes = [
       cli("a", "Ana Souza", 70, 500),
@@ -241,73 +254,40 @@ describe("tela do Essencial", () => {
     t.unmount();
   });
 
-  test("a rota entrega a tela do Essencial e não chama a API da Meta", async () => {
+  test("sem o WhatsApp da loja liberado, a rota entrega o Chamar quem sumiu e não chama a API da Meta", async () => {
     let t: any;
     await act(async () => { t = renderer.create(<ReativacaoScreen />); });
     expect(achar(t, "reativacao-essencial").length).toBeGreaterThan(0);
+    expect(achar(t, "redirect").length).toBe(0);
     expect(mockMetaGet).not.toHaveBeenCalled();
     expect(mockWaStatus).not.toHaveBeenCalled();
     t.unmount();
   });
 
-  test("no Negócio a rota segue no fluxo da Meta, com Chamar por linha", async () => {
-    mockPlano = "negocio";
-    mockMetaGet.mockResolvedValueOnce({
-      metrics: { at_risk: 1 },
-      priority_reactivation: [
-        { id: "c1", name: "Ana Souza", phone: "11999998888", total_spent: 900, days_since_purchase: 45, segment: "at_risk" },
-      ],
-    } as any);
+  test("com o WhatsApp da loja liberado, a rota redireciona para a Fila do dia", async () => {
+    mockModulos = ["whatsapp", "hub_social"];
     let t: any;
     await act(async () => { t = renderer.create(<ReativacaoScreen />); });
-    expect(mockMetaGet).toHaveBeenCalled();
+    expect(achar(t, "redirect")[0].props.href).toBe("/whatsapp?aba=fila");
     expect(achar(t, "reativacao-essencial").length).toBe(0);
-    const botao = achar(t, "reativacao-chamar-c1")[0];
-    await act(async () => { botao.props.onPress(); });
-    expect(mockAbrir).toHaveBeenCalledTimes(1);
-    // A marca da linha do Negócio usa o mesmo rótulo ("neste aparelho").
-    expect(achar(t, "reativacao-chamado-c1").length).toBe(1);
-    expect(textoTudo(t)).toContain("chamado neste aparelho em 14/10");
-    expect(textoTudo(t)).not.toContain("chamado em ");
+    expect(mockMetaGet).not.toHaveBeenCalled();
     t.unmount();
   });
 
-  // Plano velho no login: o JWT diz "negócio", a empresa é Essencial. O
-  // backend responde 403 e a tela NÃO mostra caixa de plano com "Ver
-  // planos": cai na mesma tela que o Essencial vê (premissa de 16/09).
-  test("Negócio com 403 da Meta (plano velho no login) cai no ChamarSumidos, sem caixa de plano", async () => {
-    mockPlano = "negocio";
-    mockMetaGet.mockRejectedValueOnce({ status: 403 } as any);
+  test("no consolidado, uma loja do grupo com o WhatsApp basta para redirecionar", async () => {
+    mockConsolidado = true;
+    mockLojas = [{ id: "a", plan: "essencial" }, { id: "b", plan: "negocio" }];
     let t: any;
     await act(async () => { t = renderer.create(<ReativacaoScreen />); });
-    expect(mockMetaGet).toHaveBeenCalled();
-    expect(achar(t, "reativacao-essencial").length).toBeGreaterThan(0);
-    expect(achar(t, "reativacao-sem-plano").length).toBe(0);
-    const tudo = textoTudo(t);
-    expect(tudo).not.toContain("Disponível no plano Negócio");
-    expect(tudo).not.toContain("Ver planos");
-    // E a lista de quem sumiu está lá, com o toque "Chamar".
-    expect(tudo).toContain("Ana Souza");
-    t.unmount();
-  });
-
-  test("outro erro da Meta (não 403) segue na tela da Meta, sem virar ChamarSumidos", async () => {
-    mockPlano = "negocio";
-    mockMetaGet.mockRejectedValueOnce({ status: 500, message: "falhou" } as any);
-    let t: any;
-    await act(async () => { t = renderer.create(<ReativacaoScreen />); });
-    expect(achar(t, "reativacao-essencial").length).toBe(0);
+    expect(achar(t, "redirect")[0].props.href).toBe("/whatsapp?aba=fila");
     t.unmount();
   });
 });
 
 describe("fonte", () => {
-  test("a rota decide pelo plano antes de qualquer chamada à Meta", () => {
+  test("a rota não tem mais o disparo pela Meta (cupom pago, prévia, automático semanal)", () => {
     const src = fs.readFileSync(path.join(__dirname, "..", "app/(tabs)/clientes/reativacao.tsx"), "utf8");
     expect(src).toContain("return <ChamarSumidos />");
-    expect(src.indexOf("function ReativacaoMeta")).toBeGreaterThan(src.indexOf("export default function ReativacaoScreen"));
-    // O 403 devolve a mesma tela; a caixa "Disponível no plano Negócio" saiu.
-    expect(src).toContain("if (semAcesso) return <ChamarSumidos />");
-    expect(src).not.toContain("reativacao-sem-plano");
+    expect(src).not.toMatch(/ReativacaoMeta|reactivationApi|PreviaMarketingModal|wa_reactivation_auto/);
   });
 });
