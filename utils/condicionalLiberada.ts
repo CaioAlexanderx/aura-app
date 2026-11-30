@@ -20,7 +20,9 @@
 // ============================================================
 import { ehEquipeAura } from "@/utils/equipeAura";
 
-export const CONDICIONAL_LIBERADA = false;
+// 30/11/2026 (Caio): LIGADA para todas as lojas, junto com CONDICIONAL_LIBERADA no servidor. O Caixa só
+// muda para quem liga a condicional nas Políticas do Caixa. Como voltar: false aqui e publicar.
+export const CONDICIONAL_LIBERADA = true;
 
 /** A trava lida por função: os testes ligam pelo segundo argumento. */
 export function condicionalLiberada(

@@ -19,6 +19,11 @@ let mockConsolidado = false;
 const mockRefreshMe = jest.fn(() => Promise.resolve());
 const mockRequest = jest.fn();
 
+// 30/11/2026: a constante está ligada no código; aqui a trava vem desligada por padrão para provar o mecanismo.
+jest.mock("@/utils/condicionalLiberada", () => {
+  const real = jest.requireActual("@/utils/condicionalLiberada");
+  return { ...real, condicionalLiberada: (u: unknown, l: boolean = false, s: boolean = false) => real.condicionalLiberada(u, l, s) };
+});
 jest.mock("@/utils/pedidoLiberado", () => {
   const real = jest.requireActual("@/utils/pedidoLiberado");
   return {
