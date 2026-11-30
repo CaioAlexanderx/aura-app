@@ -168,26 +168,40 @@ describe("a aba Respostas da Aura", () => {
     expect(tem("respostas-aura")).toBe(false);
   });
 
-  it("403 e 409 mantêm a aba e mostram texto humano", async () => {
+  // E10: a aba só existe com a trava do servidor ligada (leitura com sucesso). Erro de qualquer tipo = escondida, sem mensagem.
+  it("409 (trava desligada ou servidor preparando): a aba não aparece e nada de erro na tela", async () => {
     sessao();
     respostasAura = () => Promise.reject({ status: 409, data: { code: "SCHEMA_PENDENTE", error: "x" } });
     servidor();
     await montar();
-    await waitFor(() => expect(tem("wa-varejo-aba-respostas")).toBe(true));
-    tocar("wa-varejo-aba-respostas");
-    await waitFor(() => expect(tem("respostas-erro")).toBe(true));
-    expect(tudo()).toContain("As respostas da Aura estão sendo preparadas. Tente de novo daqui a pouco.");
+    await waitFor(() => expect(leituras()).toBeGreaterThan(0));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(tem("wa-varejo-aba-respostas")).toBe(false);
+    expect(tem("respostas-erro")).toBe(false);
+    expect(tudo()).not.toContain("Respostas da Aura");
   });
 
-  it("rede: a aba fica, com o texto de reserva", async () => {
+  it("rede: a aba não aparece (sem cartão que pisca e some)", async () => {
     sessao();
     respostasAura = () => Promise.reject(new Error("Network request failed"));
     servidor();
     await montar();
-    await waitFor(() => expect(tem("wa-varejo-aba-respostas")).toBe(true));
-    tocar("wa-varejo-aba-respostas");
-    await waitFor(() => expect(tem("respostas-erro")).toBe(true));
-    expect(tudo()).toContain("Não consegui carregar as respostas da Aura agora.");
+    await waitFor(() => expect(leituras()).toBeGreaterThan(0));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(tem("wa-varejo-aba-respostas")).toBe(false);
+    expect(tudo()).not.toContain("Não consegui carregar as respostas da Aura");
+  });
+
+  it("404 da trava (RESPOSTAS_AURA_INDISPONIVEIS): a aba não aparece, sem erro e sem toast", async () => {
+    sessao();
+    respostasAura = () => Promise.reject({ status: 404, data: { code: "RESPOSTAS_AURA_INDISPONIVEIS" } });
+    servidor();
+    await montar();
+    await waitFor(() => expect(leituras()).toBeGreaterThan(0));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(tem("wa-varejo-aba-respostas")).toBe(false);
+    expect(tem("respostas-erro")).toBe(false);
+    expect(tudo()).not.toContain("Respostas da Aura");
   });
 
   it("consolidado: 'Escolha uma loja' e nenhuma chamada das respostas", async () => {

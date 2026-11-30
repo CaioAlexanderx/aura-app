@@ -55,7 +55,7 @@ import { abaDaFilaExiste, useWaFila } from "@/stores/waFila";
 import { abaDasRespostasExiste, useWaRespostasAura } from "@/stores/waRespostasAura";
 import { RespostasDaAura } from "@/components/screens/hub/respostas/RespostasDaAura";
 import { PapeisDaLoja } from "@/components/screens/hub/papeis/PapeisDaLoja";
-import { cartazDisponivel, secaoDosPapeisAparece, useWaPapeis } from "@/stores/waPapeis";
+import { cartazDisponivel, qrNosPapeisDisponivel, secaoDosPapeisAparece, useWaPapeis } from "@/stores/waPapeis";
 import { dadosDoCartaz, imprimirCartaz } from "@/utils/cartazWhatsapp";
 import { toast } from "@/components/Toast";
 import { guardarEscolha, lerEscolha } from "@/components/whatsapp/waAbaGuardada";
@@ -255,7 +255,7 @@ export default function WhatsAppScreen() {
       <View style={[s.screen, fundoTela]} testID="wa-varejo-consolidado" {...({ dataSet: { waRoot: "1" } } as any)}>
         <View style={[s.content, { flex: 1, maxWidth: 1360, gap: 14, ...alturaMin }]}>
           <Spots />
-          <Meta>WhatsApp</Meta>
+                <Meta>WhatsApp</Meta>
           <Titulo tamanho={IS_WIDE ? 52 : 36}>WhatsApp</Titulo>
           <Text testID="wa-varejo-escolha-loja" style={{ fontSize: 15, color: Colors.ink2, lineHeight: 22 }}>Escolha uma loja para ver o WhatsApp dela.</Text>
           {lojasComWhatsapp(availableCompanies).map((l: any) => (
@@ -408,7 +408,7 @@ export default function WhatsAppScreen() {
                     filaDoDia={filaVisivel}
                     respostasDaAura={respostasAuraVisivel}
                     cartazDaLoja={papeisVisivel && cartazDisponivel(papeis.dados)}
-                    papeisDaLoja={papeis.estado === "ok"}
+                    papeisDaLoja={papeis.estado === "ok" && qrNosPapeisDisponivel(papeis.dados)}
                     onProximo={(alvo) => {
                       if (alvo === "respostas") irPara("respostas");
                       else if (alvo === "papeis") { setSecao("papeis"); irPara("config"); }

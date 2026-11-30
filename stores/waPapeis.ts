@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { codigoDoErro, fraseDoErro } from "@/services/filaApi";
 import type { Resultado } from "@/hooks/useCampoQueSalva";
-import { LIMITE_TEXTO_PAPEL, papeisApi, type ChavePapel, type Papeis } from "@/services/papeisApi";
+import { LIMITE_TEXTO_PAPEL, papeisApi, type ChavePapel, type Papel, type Papeis } from "@/services/papeisApi";
 
 // ============================================================
 // Papéis da loja (contrato E5) — o retrato dos dois interruptores e do cartaz, por loja
@@ -49,7 +49,8 @@ export function usarLojaPapeis(companyId: string): void {
 }
 
 const objeto = (x: any) => !!x && typeof x === "object" && !Array.isArray(x);
-const temPapeis = (d: any): d is Papeis => objeto(d) && objeto(d.cupom) && objeto(d.carne);
+/** E10: com a trava das respostas desligada o servidor manda `cupom:null, carne:null` e fica só o cartaz. */
+const temPapeis = (d: any): d is Papeis => objeto(d) && (objeto(d.cupom) || objeto(d.carne) || objeto(d.cartaz));
 const nenhumaOcupada = () => !Object.values(st().ocupadas).some(Boolean) && !Object.values(st().salvandoTexto).some(Boolean);
 
 export function lerPapeis(companyId: string, forcar = false): Promise<void> {
@@ -119,12 +120,17 @@ export function secaoDosPapeisAparece(estado: EstadoPapeis, erro: ErroPapeis | n
   return estado === "erro" && erro?.status !== 403 && erro?.status !== 404;
 }
 
+/** Os interruptores do QR no cupom e no carnê existem (servidor com a trava das respostas ligada). Ausente ou null = escondidos. */
+export function qrNosPapeisDisponivel(dados: Papeis | null | undefined): boolean {
+  return !!dados && (objeto(dados.cupom) || objeto(dados.carne));
+}
+
 /** O cartão "Baixar o cartaz" do Pronto: só com os papéis lidos e o cartaz disponível. */
 export function cartazDisponivel(dados: Papeis | null | undefined): boolean {
   return !!dados && !!dados.cartaz && dados.cartaz.disponivel === true;
 }
 
-function trocar(chave: ChavePapel, papel: Papeis["cupom"]): void {
+function trocar(chave: ChavePapel, papel: Papel): void {
   const d = st().dados;
   if (!d) return;
   set({ dados: { ...d, [chave]: papel } });

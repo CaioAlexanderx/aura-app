@@ -153,7 +153,7 @@ describe("salvar o texto", () => {
     await act(async () => { campo("cupom").props.onBlur(); });
     await waitFor(() => expect(mensagem("cupom")).toBe("Use só letras e números, sem símbolos."));
     expect(valor("cupom")).toBe("Oi <b>você</b>");
-    expect(useWaPapeisStore.getState().dados!.cupom.texto).toBe(PADRAO_CUPOM);
+    expect(useWaPapeisStore.getState().dados!.cupom!.texto).toBe(PADRAO_CUPOM);
     expect(mensagem("carne")).toBeUndefined();
     expect(puts()).toHaveLength(1); // recusa não repete
     digitar("cupom", "Oi, você"); // digitar limpa a frase

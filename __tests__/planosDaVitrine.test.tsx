@@ -49,6 +49,9 @@ jest.mock("@/services/api", () => ({ billingApi: { status: jest.fn() } }));
 // desligada, as linhas do WhatsApp oficial saem da vitrine. Os testes do
 // item 2 acima ligam a trava; os de baixo seguram a vitrine desligada.
 var mockLiberado = false;
+// E10: as respostas da Aura só valem com o servidor dizendo que estão ligadas; sem dado, desligadas.
+var mockRespostasLigadas = false;
+jest.mock("@/stores/waRespostasAura", () => ({ useWaRespostasAura: () => ({ estado: mockRespostasLigadas ? "ok" : "nada", dados: null, erro: null }) }));
 jest.mock("@/utils/whatsappOficialLiberado", () => {
   const real = jest.requireActual("@/utils/whatsappOficialLiberado");
   const m: any = {
@@ -107,8 +110,22 @@ describe("planos na vitrine", () => {
     expect(temTestId(tree, "plano-card-negocio")).toBe(true);
   });
 
+  it("trava aberta e respostas da Aura desligadas (ou sem dado): some a resposta sozinha e o QR fica só na vitrine", async () => {
+    mockLiberado = true;
+    mockRespostasLigadas = false;
+    const tree = await montar();
+    const txt = textoDe(tree.root.findAllByProps({ testID: "plano-card-negocio" })[0]);
+    expect(txt).toContain("WhatsApp da loja dentro da Aura");
+    expect(txt).toContain("Fila do dia: parcelas, aniversários e quem sumiu, com o texto pronto para enviar");
+    expect(txt).toContain("QR na vitrine para a cliente chamar a loja");
+    expect(txt).not.toContain("A Aura responde sozinha");
+    expect(txt).not.toContain("QR no cupom");
+    expect(txt).not.toContain("1.000 respostas");
+  });
+
   it("trava aberta: o Negócio anuncia o hub do WhatsApp (conversas, respostas da Aura, fila, QR e as 1.000 respostas), sem saldo (quadro Planos de 29/11)", async () => {
     mockLiberado = true;
+    mockRespostasLigadas = true;
     const tree = await montar();
     const txt = textoDe(tree.root.findAllByProps({ testID: "plano-card-negocio" })[0]);
     expect(txt).toContain("WhatsApp da loja dentro da Aura: as conversas com a ficha de cada cliente, e produto, orçamento e Pix em um toque");
