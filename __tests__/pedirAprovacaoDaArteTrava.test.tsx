@@ -66,6 +66,13 @@ describe("a regra", () => {
     expect(aprovacaoNovaLiberada(SANDBOX, false, false)).toBe(true);
     expect(aprovacaoNovaLiberada(LOJA_REAL, false, true)).toBe(true);
   });
+  it("trava geral ligada: quem segue no /studio mantém o modal de sempre até a casa mudar", () => {
+    const noStudio = { id: "c3", vertical_active: "studio" };
+    expect(aprovacaoNovaLiberada(noStudio, false, true)).toBe(false);
+    expect(aprovacaoNovaLiberada({ ...noStudio, casa_negocio: true }, false, true)).toBe(true);
+    expect(aprovacaoNovaLiberada({ ...noStudio, vertical_active: null }, false, true)).toBe(true);
+    expect(aprovacaoNovaLiberada({ ...noStudio, is_sandbox: true }, false, true)).toBe(true);
+  });
   it("no consolidado a flag de uma loja nunca libera as outras", () => {
     expect(aprovacaoNovaLiberada(SANDBOX, true, false)).toBe(false);
   });

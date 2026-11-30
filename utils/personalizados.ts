@@ -24,14 +24,12 @@
 
 type ComStudioEnabled = { studio_enabled?: unknown } | null | undefined;
 
-// 16/11/2026 (Caio): nada de Personalizados aparece na tela de ninguém até a
-// migração completa do Studio para o shell Negócio. Antes de ligar, o Caio
-// fala com as clientes. Enquanto isto for false, a seção do menu, a linha de
-// permissão em Membros e a tela /personalizados/producao não existem para
-// nenhuma empresa, com ou sem studio_enabled. Ligar é trocar para true num
-// PR próprio, com o OK do Caio. Até lá, só a empresa de teste
-// (personalizados_teste, abaixo) vê a frente.
-export const PERSONALIZADOS_LIBERADO = false;
+// 30/11/2026 (Caio): LIGADO. A frente Personalizados aparece para quem tem
+// pdv_settings.studio_enabled (menu, linha de permissão em Membros, telas
+// /personalizados/*); loja sem studio_enabled continua sem nada. A virada
+// do /studio para o shell Negócio segue por empresa (casa_negocio). Como
+// voltar: reverter o PR que trocou esta constante para true.
+export const PERSONALIZADOS_LIBERADO = true;
 
 // ── Conta de teste (p-188, 18/11/2026) ──────────────────────────────────
 // Antes da virada (p-190) a frente liga numa empresa de teste, e só nela:
