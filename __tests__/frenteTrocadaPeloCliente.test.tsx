@@ -9,6 +9,11 @@ import React from "react";
 import renderer, { act } from "react-test-renderer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+// 30/11/2026: com a condicional liberada, as Configurações leem também plano e permissão; aqui a trava vem desligada.
+jest.mock("@/utils/condicionalLiberada", () => {
+  const real = jest.requireActual("@/utils/condicionalLiberada");
+  return { ...real, condicionalLiberada: (u: unknown, l: boolean = false, s: boolean = false) => real.condicionalLiberada(u, l, s) };
+});
 jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn(), isLoaded: () => true }));
 jest.mock("expo-secure-store", () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn() }));
 jest.mock("@/components/karate/FpktLogo", () => ({ FpktLogo: () => null, default: () => null }));
