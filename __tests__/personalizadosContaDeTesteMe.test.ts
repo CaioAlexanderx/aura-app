@@ -4,6 +4,7 @@
 // refreshMe), então personalizados_teste entra sem mapeamento; este teste
 // segura isso e a trava lida pelo store de verdade.
 // ============================================================
+jest.mock("@/utils/personalizados", () => require("./helpers/personalizadosTravaDesligada"));
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn(),
 }));

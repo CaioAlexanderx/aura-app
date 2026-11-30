@@ -66,7 +66,7 @@ jest.mock("@/hooks/useRegistroDeTelas", () => ({ useRegistroDeTelas: () => {} })
 jest.mock("@/hooks/useRevalidarMe", () => ({ useRevalidarMe: () => {} }));
 jest.mock("@/components/Toast", () => ({ toast: { info: jest.fn(), success: jest.fn(), error: jest.fn() } }));
 
-// A trava real é false. Para o AuthGuard, o teste liga e desliga a trava
+// A trava real é true (30/11/2026). Para o AuthGuard, o teste liga e desliga a trava
 // passando-a para a mesma função que o _layout chama.
 let mockLiberado = false;
 jest.mock("@/utils/personalizados", () => {
@@ -101,8 +101,8 @@ beforeEach(() => { __zerarDestino(); mockLiberado = false; });
 
 // ── 1. regra pura ─────────────────────────────────────────────────
 describe("1. regra pura", () => {
-  test("a trava está desligada no código", () => {
-    expect(real.PERSONALIZADOS_LIBERADO).toBe(false);
+  test("a trava está ligada no código (30/11/2026)", () => {
+    expect(real.PERSONALIZADOS_LIBERADO).toBe(true);
   });
 
   const empresas: any[] = [
@@ -117,8 +117,8 @@ describe("1. regra pura", () => {
 
   test("trava desligada: vaiParaOStudio é exatamente vertical_active === 'studio'; casa nunca conta", () => {
     for (const c of empresas) {
-      expect([JSON.stringify(c), real.vaiParaOStudio(c)]).toEqual([JSON.stringify(c), (c as any)?.vertical_active === "studio"]);
-      expect(real.casaNoNegocio(c)).toBe(false);
+      expect([JSON.stringify(c), real.vaiParaOStudio(c, false)]).toEqual([JSON.stringify(c), (c as any)?.vertical_active === "studio"]);
+      expect(real.casaNoNegocio(c, false)).toBe(false);
       expect(real.vaiParaOStudio(c, false)).toBe((c as any)?.vertical_active === "studio");
     }
   });
@@ -175,9 +175,9 @@ describe("3. Gestão Aura · Casa no Negócio", () => {
   beforeEach(() => { mockCasaGet.mockReset(); mockCasaSet.mockReset(); });
 
   // Sob react-native-web o testID não chega ao getByTestId: lê pelos textos.
-  test("trava desligada (padrão): nada aparece e o backend não é chamado, nem para a equipe", async () => {
+  test("trava desligada: nada aparece e o backend não é chamado, nem para a equipe", async () => {
     mockEstado = { ...logado(), isStaff: true };
-    const r = montar(<CasaNegocioSection companyId="emp-9" />);
+    const r = montar(<CasaNegocioSection companyId="emp-9" liberado={false} />);
     await waitFor(() => {});
     expect(r.queryByText("Casa no Negócio")).toBeNull();
     expect(mockCasaGet).not.toHaveBeenCalled();

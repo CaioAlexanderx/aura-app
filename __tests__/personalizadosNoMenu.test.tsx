@@ -71,13 +71,13 @@ function corpoDoBuildRawNav(): string {
 }
 
 describe("trava geral: nada aparece até a migração completa (Caio, 16/11)", () => {
-  test("a trava está desligada no código", () => {
-    expect(PERSONALIZADOS_LIBERADO).toBe(false);
+  test("a trava está ligada no código (30/11/2026)", () => {
+    expect(PERSONALIZADOS_LIBERADO).toBe(true);
   });
 
-  test("sem passar a trava, ninguém vê, nem com studio_enabled e sem vertical", () => {
-    expect(personalizadosAtivo({ studio_enabled: true }, null)).toBe(false);
-    expect(personalizadosAtivo({ studio_enabled: true }, undefined)).toBe(false);
+  test("com a trava desligada (simulada), ninguém vê, nem com studio_enabled e sem vertical", () => {
+    expect(personalizadosAtivo({ studio_enabled: true }, null, false)).toBe(false);
+    expect(personalizadosAtivo({ studio_enabled: true }, undefined, false)).toBe(false);
   });
 });
 
