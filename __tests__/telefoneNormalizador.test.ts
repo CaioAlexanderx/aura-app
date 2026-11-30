@@ -106,6 +106,16 @@ describe("validações dos formulários", () => {
     expect(validatePhone("+55 (66) 99238-4539")).toBeNull();
     expect(validatePhone("(66) 9238-4539")).toBeNull();
     expect(validatePhone("669923845391")).toBe(ERRO_TELEFONE_LONGO);
-    expect(validatePhone("6699")).toBe("Telefone inválido");
+    expect(validatePhone("6699")).toBe("Confira o telefone com DDD.");
+  });
+});
+
+describe("e-mail da loja: a mensagem diz o que fazer", () => {
+  const { validateEmail } = require("../components/screens/configuracoes/shared");
+  it("falta o domínio, outro motivo e válido", () => {
+    expect(validateEmail("contato@")).toBe("Confira o e-mail: falta o que vem depois do @.");
+    expect(validateEmail("contato")).toBe("Confira o e-mail.");
+    expect(validateEmail("contato@loja")).toBe("Confira o e-mail.");
+    expect(validateEmail("contato@loja.com.br")).toBeNull();
   });
 });

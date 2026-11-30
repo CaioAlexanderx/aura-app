@@ -168,7 +168,7 @@ describe("Sua loja", () => {
     act(() => { campo(tree, "campo-email-da-loja").props.onChangeText("sem-arroba"); });
     await act(async () => { campo(tree, "campo-email-da-loja").props.onBlur(); await Promise.resolve(); });
     expect(mockProfile.salvarCampo).not.toHaveBeenCalled();
-    expect(texto(tree)).toContain("Formato inválido");
+    expect(texto(tree)).toContain("Confira o e-mail.");
     tree.unmount();
   });
 
