@@ -79,7 +79,7 @@ describe("lista e prévia", () => {
     await montar();
     expect(tudo()).toContain("Orçamentos de Ana");
     expect(tudo()).toContain("Orçamento 0012 · Camiseta (30) e mais 1");
-    expect(tudo()).toContain("Rascunho, ainda não enviado");
+    expect(tudo()).toContain("Rascunho · ainda não enviado");
     expect(tudo()).toContain("Vídeo");
     tocar("hub-orcamento-q1");
     expect(envios).toHaveLength(0);
@@ -109,7 +109,7 @@ describe("lista e prévia", () => {
     resposta = { cliente: true, quotes: [ENVIADO] };
     tocar("hub-orc-mandar");
     await solta();
-    expect(tudo()).toContain("Enviado agora · Vence em 07/12");
+    expect(tudo()).toContain("Enviado agora · vence em 07/12");
     expect(tudo()).not.toContain("Rascunho");
   });
 
@@ -124,7 +124,7 @@ describe("lista e prévia", () => {
     expect(onSent).not.toHaveBeenCalled();
     expect(tudo()).toContain("oi");
     tocar("hub-orc-voltar");
-    expect(tudo()).toContain("Rascunho, ainda não enviado");
+    expect(tudo()).toContain("Rascunho · ainda não enviado");
   });
 
   it("contador só perto do limite; passou, o Mandar desliga", async () => {
@@ -240,7 +240,7 @@ describe("regras", () => {
   it("montagem, situação, nome, negrito e contador", () => {
     expect(juntar("a", "  ", "b")).toBe("a\n\nb");
     expect(juntar("a", " x ", "b")).toBe("a\n\nx\n\nb");
-    expect(situacao({ ...base, origem: "matcon", expires_at: "2026-12-05T15:00:00Z" })).toBe("Ainda não enviado · Vence em 05/12");
+    expect(situacao({ ...base, origem: "matcon", expires_at: "2026-12-05T15:00:00Z" })).toBe("Ainda não enviado · vence em 05/12");
     expect(situacao({ ...ENVIADO, sent_at: EM(-5) })).toBe("Vence em 07/12");
     expect(situacao({ ...ENVIADO, expires_at: null, sent_at: null })).toBe("Sem validade");
     expect(nomeDoOrcamento({ ...base, versao: 2 })).toBe("Orçamento 0012 · versão 2 · Camiseta (30) e mais 1");

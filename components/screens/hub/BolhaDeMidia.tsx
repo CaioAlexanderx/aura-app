@@ -88,8 +88,30 @@ function PlayerDeAudio({ url, testID }: { url: string; testID?: string }) {
   );
 }
 
-export function BolhaDeMidia({ media, testID }: {
-  media: NonNullable<HubMessage["media"]>; testID?: string;
+/**
+ * Vídeo com os controles do navegador. No computador fica em 200 px (o cartão inteiro, com o total, cabe na conversa)
+ * e "Ampliar" abre em tela cheia. A altura é fixa: a conversa não pula quando o vídeo carrega.
+ */
+function VideoDaPeca({ url, testID, compacto }: { url: string; testID?: string; compacto: boolean }) {
+  const ref = useRef<any>(null);
+  return (
+    <View style={{ marginBottom: 10 }}>
+      {createElement("video", {
+        ref, "data-testid": testID, src: url, controls: true, playsInline: true, preload: "metadata", "aria-label": "Vídeo da peça",
+        style: { display: "block", width: "100%", height: compacto ? 266 : 200, borderRadius: 14, background: "#0f0d16", objectFit: "contain" },
+      })}
+      {!compacto && (
+        <Pressable testID={testID ? `${testID}-ampliar` : undefined} accessibilityRole="button" accessibilityLabel="Ampliar o vídeo" onPress={() => { try { void ref.current?.requestFullscreen?.(); } catch { /* sem tela cheia */ } }}
+          hitSlop={8} style={[{ position: "absolute", top: 8, right: 8, minHeight: 30, paddingHorizontal: 12, borderRadius: 999, justifyContent: "center", backgroundColor: "rgba(15,13,22,.72)" }, web({ cursor: "pointer" })]}>
+          <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700", lineHeight: 16 }}>Ampliar</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+export function BolhaDeMidia({ media, testID, compacto = false }: {
+  media: NonNullable<HubMessage["media"]>; testID?: string; compacto?: boolean;
 }) {
   if (!media.url) return null;
   if (media.kind === "audio") return <PlayerDeAudio testID={testID} url={media.url} />;
@@ -97,10 +119,7 @@ export function BolhaDeMidia({ media, testID }: {
   // O vídeo do orçamento (E10): toca ali mesmo. A URL assinada só muda de meia em meia hora.
   if (media.kind === "video") {
     if (Platform.OS !== "web") return <Pressable testID={testID} onPress={() => { void Linking.openURL(url); }}><Tx>Ver o vídeo</Tx></Pressable>;
-    return createElement("video", {
-      "data-testid": testID, src: url, controls: true, playsInline: true, preload: "metadata", "aria-label": "Vídeo da peça",
-      style: { display: "block", width: "100%", maxHeight: 300, borderRadius: 14, marginBottom: 10, background: "#0f0d16", objectFit: "contain" },
-    });
+    return <VideoDaPeca testID={testID} url={url} compacto={compacto} />;
   }
   return (
     <Pressable testID={testID} onPress={() => { void Linking.openURL(url); }} accessibilityLabel="Abrir a foto">

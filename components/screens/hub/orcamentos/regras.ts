@@ -31,12 +31,15 @@ export function nomeDoOrcamento(q: HubQuote): string {
   return [num, q.versao ? `versão ${q.versao}` : null, q.resumo || null].filter(Boolean).join(" · ");
 }
 
+/** Depois do ponto, em minúscula: "Enviado agora · vence em 07/12". */
+const minusculo = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
 export function situacao(q: HubQuote, agora = Date.now()): string {
-  if (q.rascunho && q.origem !== "matcon") return "Rascunho, ainda não enviado";
+  if (q.rascunho && q.origem !== "matcon") return "Rascunho · ainda não enviado";
   const vence = q.expires_at ? `Vence em ${diaMes(q.expires_at)}` : "Sem validade";
-  if (q.rascunho) return `Ainda não enviado · ${vence}`;
+  if (q.rascunho) return `Ainda não enviado · ${minusculo(vence)}`;
   const enviado = q.sent_at ? new Date(q.sent_at).getTime() : NaN;
-  if (Number.isFinite(enviado) && agora - enviado >= -60000 && agora - enviado < AGORA_MS) return `Enviado agora · ${vence}`;
+  if (Number.isFinite(enviado) && agora - enviado >= -60000 && agora - enviado < AGORA_MS) return `Enviado agora · ${minusculo(vence)}`;
   return vence;
 }
 
