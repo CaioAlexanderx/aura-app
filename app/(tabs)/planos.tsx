@@ -10,6 +10,7 @@ import { discountInEffectText } from "@/components/billing/couponText";
 import { FaixaDoTrial } from "@/components/billing/FaixaDoTrial";
 import { router } from "expo-router";
 import { waAura } from "@/constants/suporteAura";
+import { useWaRespostasAura } from "@/stores/waRespostasAura";
 import { whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
 
 const IS = typeof window !== "undefined" ? window.innerWidth > 768 : false;
@@ -194,7 +195,21 @@ const TROCAS_WHATSAPP: Record<string, { saem: string[]; entram: string[] }> = {
   },
 };
 
-function featuresDaVitrine(features: string[], liberado: boolean, planKey: string = ""): string[] {
+// E10: enquanto as respostas da Aura não estão ligadas para a loja (sem dado do servidor vale desligado), a vitrine não promete
+// a resposta automática nem o QR no papel (o limite das respostas pela tela fica sempre); fica o QR na vitrine.
+const FRASES_DAS_RESPOSTAS = new Set<string>([
+  "A Aura responde sozinha quando a cliente pergunta das parcelas, do Pix ou do comprovante",
+]);
+const QR_COM_PAPEL = "QR no cupom, no carnê e na vitrine para a cliente chamar a loja";
+const QR_SO_VITRINE = "QR na vitrine para a cliente chamar a loja";
+
+function featuresDaVitrine(features: string[], liberado: boolean, planKey: string = "", respostas: boolean = false): string[] {
+  const lista = featuresDaVitrineBase(features, liberado, planKey);
+  if (!liberado || respostas) return lista;
+  return lista.filter((f) => !FRASES_DAS_RESPOSTAS.has(f)).map((f) => (f === QR_COM_PAPEL ? QR_SO_VITRINE : f));
+}
+
+function featuresDaVitrineBase(features: string[], liberado: boolean, planKey: string = ""): string[] {
   if (!liberado) return features.filter((f) => !FEATURES_WHATSAPP_OFICIAL.has(f));
   const troca = TROCAS_WHATSAPP[planKey];
   if (!troca) return features;
@@ -224,9 +239,12 @@ const fmtR = (n: number) => "R$ " + n.toLocaleString("pt-BR", { minimumFractionD
 
 export default function PlanosScreen() {
   const [annual, setAnnual] = useState(false);
-  const { company, token, isDemo, refreshMe, user } = useAuthStore();
+  const { company, token, isDemo, refreshMe, user, consolidatedView } = useAuthStore();
   // Trava do WhatsApp oficial: ligada ou equipe Aura (26/11/2026).
   const waOficial = whatsappOficialLiberadoPara(user);
+  // E10: só lê as respostas da Aura quando a trava de tela está aberta e há uma loja (sem loja/sessão: desligado, nada quebra).
+  const respostasLidas = useWaRespostasAura(company?.id, waOficial && !!company?.id && !isDemo && consolidatedView !== true);
+  const respostasDaAura = waOficial && respostasLidas.estado === "ok";
   const currentPlan = (company?.plan as string) || "essencial";
   const discount = 1 / 6;
 
@@ -313,7 +331,7 @@ export default function PlanosScreen() {
               {annual && <Text style={s.yearlyTotal}>Total anual: {fmtR(yr)}</Text>}
               {annual && <Text style={s.yearlySave}>Economia de {fmtR(savings(plan.monthly))}/ano</Text>}
               <View style={s.featuresList}>
-                {featuresDaVitrine(plan.features, waOficial, plan.key).map((f, idx) => {
+                {featuresDaVitrine(plan.features, waOficial, plan.key, respostasDaAura).map((f, idx) => {
                   // "Tudo do X, e mais:" vira heading destacado.
                   const isHeading = f.startsWith("Tudo do");
                   return (

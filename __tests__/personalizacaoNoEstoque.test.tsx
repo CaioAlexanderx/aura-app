@@ -130,8 +130,8 @@ beforeEach(() => {
 });
 
 describe("trava PERSONALIZADOS_LIBERADO desligada: nada muda", () => {
-  test("a trava está em false no código", () => {
-    expect(jest.requireActual("@/utils/personalizados").PERSONALIZADOS_LIBERADO).toBe(false);
+  test("a trava está ligada no código (30/11/2026)", () => {
+    expect(jest.requireActual("@/utils/personalizados").PERSONALIZADOS_LIBERADO).toBe(true);
   });
 
   test("mesmo com studio_enabled e o módulo, a edição do produto é a de uma loja sem a frente", async () => {

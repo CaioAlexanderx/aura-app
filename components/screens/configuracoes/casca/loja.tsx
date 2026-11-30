@@ -9,6 +9,7 @@
 // ============================================================
 import React from "react";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
+import { useAuthStore } from "@/stores/auth";
 import { useCampoQueSalva } from "@/hooks/useCampoQueSalva";
 import { maskPhone } from "@/utils/masks";
 import { TELEFONE_MAX_CARACTERES } from "@/utils/telefone";
@@ -17,7 +18,7 @@ import { FrenteDaLoja } from "@/components/screens/configuracoes/FrenteDaLoja";
 import { useLogoDaLoja } from "@/components/screens/configuracoes/useLogoDaLoja";
 import { AURA_WHATSAPP, fmtCNPJ, regimeLabel, validateEmail, validatePhone } from "@/components/screens/configuracoes/shared";
 import type { useConfigProfile } from "@/components/screens/configuracoes/useConfigProfile";
-import { C, WEB, alvo as alvoDeToque, tx } from "./cfgVisual";
+import { C, TOQUE, WEB, alvo as alvoDeToque, tx } from "./cfgVisual";
 import { BlocoSolido, CampoSoLeitura, GradeDeCampos, LinkSimples, Marcado } from "./pecas";
 import { CampoSalva } from "./CampoSalva";
 import { LogoCfg } from "./LogoCfg";
@@ -90,11 +91,21 @@ function AcoesDaLogo({ logo, podeEnviar, enviarLogo, tirarLogo }: { logo: string
   );
 }
 
+/** O atalho some ao ser usado: o foco segue no campo, e não no topo da página. */
+function focarCampo(testID: string) {
+  if (!WEB || typeof document === "undefined") return;
+  const el: any = document.querySelector('[data-testid="' + testID + '"]');
+  if (el && typeof el.focus === "function") el.focus();
+}
+
 // ── Endereço e contato ───────────────────────────────────────────────
 export function BlocoContato({ perfil }: { perfil: PerfilDaLoja }) {
   const cel = useCelular();
   const endereco = useCampoQueSalva({ valorSalvo: perfil.address, salvar: (v) => perfil.salvarCampo("address", v) });
   const email = useCampoQueSalva({ valorSalvo: perfil.email, salvar: (v) => perfil.salvarCampo("email", v), validar: validateEmail });
+  // A loja sem e-mail: um toque grava o e-mail de acesso da pessoa.
+  const acesso = String((useAuthStore() as any)?.user?.email || "");
+  const semEmail = !perfil.email && !email.valor && !!acesso;
   const telefone = useCampoQueSalva({ valorSalvo: perfil.phone, salvar: (v) => perfil.salvarCampo("phone", v), validar: validatePhone, mascara: maskPhone });
   return (
     <BlocoSolido id="contato" titulo="Endereço e contato" sub="Onde a cliente encontra a loja.">
@@ -106,6 +117,11 @@ export function BlocoContato({ perfil }: { perfil: PerfilDaLoja }) {
           <CampoSalva
             campo={email} id="cfg-f-email" idTeste="campo-email-da-loja" rotulo="E-mail da loja" teclado="email-address"
             hint="Usado nas comunicações e nas notas fiscais." placeholder="contato@empresa.com"
+            nota={semEmail ? (
+              <LinkSimples testID="loja-usar-email-de-acesso" onPress={() => { email.aoDigitar(acesso); email.aoEnviar(); if (!TOQUE) focarCampo("campo-email-da-loja"); }}>
+                {"Usar " + acesso + " (o seu e-mail de acesso)"}
+              </LinkSimples>
+            ) : null}
           />
         </Marcado>
         <Marcado ajuste="telefone-da-loja">

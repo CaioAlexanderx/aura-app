@@ -44,8 +44,9 @@ export interface CartazDaLoja {
 }
 
 export interface Papeis {
-  cupom: Papel;
-  carne: Papel;
+  /** E10: `null` (ou ausente) com a trava das respostas desligada no servidor: o QR no papel não existe. */
+  cupom?: Papel | null;
+  carne?: Papel | null;
   cartaz: CartazDaLoja;
 }
 

@@ -98,9 +98,12 @@ export function useWaRespostasAura(companyId: string | null | undefined, enabled
   return { estado, dados, erro };
 }
 
-/** A aba aparece com as opções lidas (ou com erro que não seja 404). Antes da primeira resposta e no 404, não. */
+/**
+ * E10: a aba só aparece com as opções lidas (a trava do servidor liga). Carregando, 404 e qualquer erro: escondida,
+ * sem piscar um cartão que some depois.
+ */
 export function abaDasRespostasExiste(estado: EstadoRespostas): boolean {
-  return estado === "ok" || estado === "erro";
+  return estado === "ok";
 }
 
 function trocarOpcao(chave: ChaveResposta, op: OpcaoResposta): void {

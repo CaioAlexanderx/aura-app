@@ -17,7 +17,8 @@ import { useCasca } from "./cascaContext";
 import { trocarDeLoja } from "./trocarDeLoja";
 
 export function siglaDaLoja(nome: string): string {
-  const partes = String(nome || "").trim().split(/\s+/).filter(Boolean);
+  // Só letras e números: "[ENSAIO] Loja 03" é EL, não "[L".
+  const partes = (String(nome || "").match(/[\p{L}\p{N}]+/gu) || []) as string[];
   if (partes.length === 0) return "A";
   if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
   return (partes[0][0] + partes[1][0]).toUpperCase();

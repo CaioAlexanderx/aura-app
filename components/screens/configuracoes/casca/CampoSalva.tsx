@@ -55,7 +55,14 @@ const CSS_ACAO: any = {
 export function EstadoDoCampo({ campo, idTeste, solto }: { campo: CampoQueSalva; idTeste?: string; solto?: boolean }) {
   const desfazer = WEB ? (() => {
     const B: any = "button";
-    return <B type="button" data-testid={idTeste ? idTeste + "-desfazer" : undefined} onClick={campo.desfazer} style={{ ...CSS_ACAO, minHeight: alvoDeToque(24) }}>Desfazer</B>;
+    // Pelo teclado (detail 0), o foco volta ao campo: o botão some e, sem isto, o foco cairia no topo da página.
+    const aoDesfazer = (e: any) => {
+      campo.desfazer();
+      if (!idTeste || !e || e.detail !== 0 || typeof document === "undefined") return;
+      const el: any = document.querySelector('[data-testid="' + idTeste + '"]');
+      if (el && typeof el.focus === "function") el.focus();
+    };
+    return <B type="button" data-testid={idTeste ? idTeste + "-desfazer" : undefined} onClick={aoDesfazer} onFocus={campo.aoFocarDesfazer} onBlur={campo.aoDesfocarDesfazer} style={{ ...CSS_ACAO, minHeight: alvoDeToque(24) }}>Desfazer</B>;
   })() : (
     <Pressable testID={idTeste ? idTeste + "-desfazer" : undefined} accessibilityRole="button" onPress={campo.desfazer} style={{ minHeight: alvoDeToque(24), justifyContent: "center", paddingHorizontal: 2, marginLeft: 6 }}>
       <Text style={tx(12.5, C.acc, "600")}>Desfazer</Text>

@@ -3,7 +3,7 @@
 // no shell Negócio (p-176, 17/11/2026).
 //
 // O que este teste segura:
-//   1. a trava PERSONALIZADOS_LIBERADO desligada (como está no código):
+//   1. a trava PERSONALIZADOS_LIBERADO desligada (simulada por mock):
 //      ninguém chega ao detalhe do Negócio;
 //   2. ligada: a rota /personalizados/pedido/[id] abre o detalhe do Studio
 //      com a trilha da Produção, refaz /auth/me, pede "escolha uma loja" no
@@ -229,11 +229,11 @@ function estadoPadrao() {
 describe("trava PERSONALIZADOS_LIBERADO desligada: nada muda", () => {
   beforeEach(estadoPadrao);
 
-  test("no código a trava está desligada", () => {
-    expect(jest.requireActual("@/utils/personalizados").PERSONALIZADOS_LIBERADO).toBe(false);
+  test("no código a trava está ligada (30/11/2026)", () => {
+    expect(jest.requireActual("@/utils/personalizados").PERSONALIZADOS_LIBERADO).toBe(true);
   });
 
-  test("com a trava como está no código, a rota manda para o Painel e não lê o pedido", async () => {
+  test("com a trava simulada desligada, a rota manda para o Painel e não lê o pedido", async () => {
     mockTrava.liberado = false;
     let a!: renderer.ReactTestRenderer;
     await act(async () => { a = renderer.create(<TelaPedido />); });

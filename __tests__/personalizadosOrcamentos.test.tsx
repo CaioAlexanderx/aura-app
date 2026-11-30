@@ -171,8 +171,8 @@ beforeEach(() => {
 });
 
 describe("trava PERSONALIZADOS_LIBERADO desligada: nada muda", () => {
-  test("a trava está em false no código", () => {
-    expect(jest.requireActual("@/utils/personalizados").PERSONALIZADOS_LIBERADO).toBe(false);
+  test("a trava está ligada no código (30/11/2026)", () => {
+    expect(jest.requireActual("@/utils/personalizados").PERSONALIZADOS_LIBERADO).toBe(true);
   });
 
   test("ninguém chega aos Orçamentos 3D, mesmo com a frente e o módulo ligados", async () => {

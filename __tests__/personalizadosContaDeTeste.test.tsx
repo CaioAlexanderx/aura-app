@@ -1,7 +1,7 @@
 // ============================================================
 // Personalizados ligado só na conta de teste (p-188, 18/11/2026).
 //
-// A trava geral PERSONALIZADOS_LIBERADO segue false. A frente liga também
+// A trava geral PERSONALIZADOS_LIBERADO, aqui simulada em false (helper; no código é true). A frente liga também
 // para a empresa atual quando o /auth/me traz company.personalizados_teste
 // === true (Aura-backend: studio_settings.personalizados_teste, gravada pela
 // equipe). O que este teste segura:
@@ -31,6 +31,7 @@ const mockVisiveis = { set: new Set<string>(), prontos: true };
 const mockPdv: { settings: any; isLoading: boolean } = { settings: {}, isLoading: false };
 const mockRefreshMe = jest.fn(() => Promise.resolve());
 
+jest.mock("@/utils/personalizados", () => require("./helpers/personalizadosTravaDesligada"));
 jest.mock("expo-font", () => ({ loadAsync: jest.fn(), isLoaded: () => true, useFonts: () => [true, null] }));
 jest.mock("expo-secure-store", () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn() }));
 jest.mock("@/components/karate/FpktLogo", () => ({ FpktLogo: "FpktLogo" }));
@@ -145,7 +146,7 @@ beforeEach(() => {
 });
 
 describe("a trava, como função", () => {
-  test("a constante segue false no código", () => {
+  test("aqui a constante é simulada desligada (no código é true desde 30/11/2026)", () => {
     expect(PERSONALIZADOS_LIBERADO).toBe(false);
   });
 
