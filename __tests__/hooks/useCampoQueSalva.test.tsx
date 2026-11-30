@@ -550,3 +550,40 @@ describe("pendências: troca de loja e fechar a aba", () => {
     h.desmontar();
   });
 });
+
+describe("Salvo · Desfazer com o foco (QA da Nina, 30/11)", () => {
+  it("fica enquanto o foco está no campo ou no Desfazer; some 5 s depois de sair dos dois", async () => {
+    const salvar = jest.fn(async (_v: string): Promise<Resultado> => OK);
+    const h = montar({ valorSalvo: "A", salvar });
+    act(() => { h.c.aoEntrar(); });
+    await digitar(h, "B");
+    await passar(1000);
+    expect(h.c.salvoVisivel).toBe(true);
+    await passar(AVISO_VISIVEL_MS * 3); // parada no campo
+    expect(h.c.salvoVisivel).toBe(true);
+    act(() => { h.c.aoSair(); h.c.aoFocarDesfazer(); });
+    await passar(AVISO_VISIVEL_MS * 3); // parada no botão
+    expect(h.c.salvoVisivel).toBe(true);
+    act(() => { h.c.aoDesfocarDesfazer(); });
+    await passar(AVISO_VISIVEL_MS - 1);
+    expect(h.c.salvoVisivel).toBe(true);
+    await passar(1);
+    expect(h.c.salvoVisivel).toBe(false);
+  });
+
+  it("Desfazer com o foco de volta ao campo: grava o anterior e a próxima edição parte dele", async () => {
+    const salvar = jest.fn(async (_v: string): Promise<Resultado> => OK);
+    const h = montar({ valorSalvo: "A", salvar });
+    act(() => { h.c.aoEntrar(); });
+    await digitar(h, "B");
+    await passar(1000);
+    act(() => { h.c.aoSair(); h.c.aoFocarDesfazer(); h.c.desfazer(); h.c.aoDesfocarDesfazer(); h.c.aoEntrar(); });
+    await passar();
+    expect(salvar).toHaveBeenLastCalledWith("A");
+    await digitar(h, "C");
+    await passar(1000);
+    act(() => { h.c.desfazer(); });
+    await passar();
+    expect(salvar).toHaveBeenLastCalledWith("A");
+  });
+});

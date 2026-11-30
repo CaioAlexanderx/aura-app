@@ -187,10 +187,10 @@ describe("4. um PUT por campo, com os efeitos de sempre", () => {
     expect(result.current.phone).toBe("(11) 98888-7777");
   });
 
-  test("o e-mail que vem do acesso, quando o perfil está vazio, só aparece: nada é gravado sem a pessoa mexer", async () => {
+  test("sem e-mail da loja o campo fica vazio (nada de mostrar o e-mail de acesso como se fosse da loja)", async () => {
     const { result } = montar();
     await act(async () => {});
-    expect(result.current.email).toBe("maria@exemplo.com.br");
+    expect(result.current.email).toBe("");
     expect(mockUpdateProfile).not.toHaveBeenCalled();
   });
 

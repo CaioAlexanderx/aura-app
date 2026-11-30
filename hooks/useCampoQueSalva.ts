@@ -73,6 +73,9 @@ export type CampoQueSalva = {
   /** Enter em campo de uma linha. */
   aoEnviar: () => void;
   desfazer: () => void;
+  /** Foco no botão Desfazer: enquanto ele (ou o campo) tem o foco, o "Salvo · Desfazer" fica na tela. */
+  aoFocarDesfazer: () => void;
+  aoDesfocarDesfazer: () => void;
   fase: FaseDoCampo;
   /** Erro de validação, aviso de vazio, tentando ou frase do servidor. */
   mensagem: string | null;
@@ -100,6 +103,7 @@ export function useCampoQueSalva(opcoes: OpcoesDoCampo): CampoQueSalva {
   const propRef = useRef(opcoes.valorSalvo);       // o último valorSalvo recebido
   const propMudouRef = useRef(false);              // a prop mudou enquanto o campo estava ocupado
   const focadoRef = useRef(false);
+  const desfazerFocadoRef = useRef(false);
   const sessaoRef = useRef<string | null>(null);   // o valor salvo de quando a pessoa entrou no campo
   const loopRef = useRef<Promise<void> | null>(null);
   const querRodarRef = useRef(false);
@@ -141,12 +145,21 @@ export function useCampoQueSalva(opcoes: OpcoesDoCampo): CampoQueSalva {
   const avisarPor5s = useCallback((f: FaseDoCampo, msg: string | null) => {
     limparAviso();
     mudarFase(f, msg);
+    // "Salvo · Desfazer" só começa a contar os 5 s quando o foco sai do campo e do Desfazer:
+    // quem chega de Tab não pode perder o botão (nem o foco) no caminho.
+    if (f === "salvo" && (focadoRef.current || desfazerFocadoRef.current)) return;
     tAviso.current = setTimeout(() => {
       tAviso.current = null;
       if (f === "salvo" || f === "voltou") sessaoRef.current = null;
       if (faseRef.current === f) mudarFase("parado");
     }, AVISO_VISIVEL_MS);
   }, [mudarFase]);
+  const segurarSalvo = useCallback(() => { if (faseRef.current === "salvo") limparAviso(); }, []);
+  const soltarSalvo = useCallback(() => {
+    if (faseRef.current === "salvo" && !focadoRef.current && !desfazerFocadoRef.current) avisarPor5s("salvo", null);
+  }, [avisarPor5s]);
+  const aoFocarDesfazer = useCallback(() => { desfazerFocadoRef.current = true; segurarSalvo(); }, [segurarSalvo]);
+  const aoDesfocarDesfazer = useCallback(() => { desfazerFocadoRef.current = false; soltarSalvo(); }, [soltarSalvo]);
 
   // O valor salvo mudou por fora (save que voltou, perfil relido): só entra no campo se ele está quieto.
   const adotarProp = useCallback(() => {
@@ -214,6 +227,8 @@ export function useCampoQueSalva(opcoes: OpcoesDoCampo): CampoQueSalva {
         if (!vivo.current) return;
         if (!sujoAgora()) {
           // Vale a frase do Desfazer quando foi ele que gravou; senão, "Salvo".
+          // Desfeito: a sessão de edição recomeça do valor que voltou.
+          if (faseDoUltimoSave.current === "voltou") sessaoRef.current = focadoRef.current ? baseRef.current : null;
           avisarPor5s(faseDoUltimoSave.current, null);
           faseDoUltimoSave.current = "salvo";
           if (!focadoRef.current && propMudouRef.current) adotarProp();
@@ -285,9 +300,10 @@ export function useCampoQueSalva(opcoes: OpcoesDoCampo): CampoQueSalva {
 
   const aoEntrar = useCallback(() => {
     focadoRef.current = true;
+    segurarSalvo();
     garantirSessao();
     if (op.current.aoEntrar) op.current.aoEntrar();
-  }, []);
+  }, [segurarSalvo]);
 
   const aoDigitar = useCallback((texto: string) => {
     const t = op.current.mascara ? op.current.mascara(texto) : texto;
@@ -310,9 +326,10 @@ export function useCampoQueSalva(opcoes: OpcoesDoCampo): CampoQueSalva {
   const aoSair = useCallback(() => {
     focadoRef.current = false;
     tentarGravar("sair");
+    soltarSalvo();
     // Nada pendente: o que o servidor devolveu (telefone normalizado) entra no campo.
     if (!loopRef.current && !sujoAgora() && propMudouRef.current) adotarProp();
-  }, [tentarGravar, adotarProp]);
+  }, [tentarGravar, adotarProp, soltarSalvo]);
 
   const aoEnviar = useCallback(() => { tentarGravar("sair"); }, [tentarGravar]);
 
@@ -372,7 +389,7 @@ export function useCampoQueSalva(opcoes: OpcoesDoCampo): CampoQueSalva {
 
   return {
     valor,
-    aoDigitar, aoEntrar, aoSair, aoEnviar, desfazer,
+    aoDigitar, aoEntrar, aoSair, aoEnviar, desfazer, aoFocarDesfazer, aoDesfocarDesfazer,
     fase,
     mensagem,
     salvandoVisivel: fase === "salvando" && demorou,

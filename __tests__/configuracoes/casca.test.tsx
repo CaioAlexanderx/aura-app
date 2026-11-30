@@ -317,6 +317,8 @@ describe("troca de loja", () => {
     expect(siglaDaLoja("Lume Moda")).toBe("LM");
     expect(siglaDaLoja("Lume")).toBe("LU");
     expect(siglaDaLoja("")).toBe("A");
+    expect(siglaDaLoja("[TESTE] Loja 03")).toBe("TL");
+    expect(siglaDaLoja("Ótica & Cia")).toBe("ÓC");
   });
 });
 
