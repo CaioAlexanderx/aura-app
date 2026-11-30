@@ -24,7 +24,7 @@ import { View, Text, ScrollView, StyleSheet, Pressable, Dimensions, ActivityIndi
 import { router, Redirect } from "expo-router";
 import { lojasComWhatsapp } from "@/utils/whatsappConsolidado";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
-import { empresaSandbox, whatsappOficialLiberadoPara, whatsappOficialVisivel } from "@/utils/whatsappOficialLiberado";
+import { empresaSandbox, faixaEmTestesVisivel, whatsappOficialLiberadoPara, whatsappOficialVisivel } from "@/utils/whatsappOficialLiberado";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { useAuthStore } from "@/stores/auth";
@@ -49,13 +49,14 @@ import { ScreenHero, ScreenTabs, type ScreenTabItem } from "@/components/ScreenH
 import { HubView } from "@/components/screens/hub/HubView";
 import { ContadorRespostas, chaveDaFaixa, textoPertoDoLimite } from "@/components/screens/hub/ContadorRespostas";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
+import { FaixaEmTestes } from "@/components/whatsapp/FaixaEmTestes";
 import { FaixaDos14Dias } from "@/components/whatsapp/FaixaDos14Dias";
 import { FilaDoDia, rotuloDoDia } from "@/components/screens/hub/fila/FilaDoDia";
 import { abaDaFilaExiste, useWaFila } from "@/stores/waFila";
 import { abaDasRespostasExiste, useWaRespostasAura } from "@/stores/waRespostasAura";
 import { RespostasDaAura } from "@/components/screens/hub/respostas/RespostasDaAura";
 import { PapeisDaLoja } from "@/components/screens/hub/papeis/PapeisDaLoja";
-import { cartazDisponivel, secaoDosPapeisAparece, useWaPapeis } from "@/stores/waPapeis";
+import { cartazDisponivel, qrNosPapeisDisponivel, secaoDosPapeisAparece, useWaPapeis } from "@/stores/waPapeis";
 import { dadosDoCartaz, imprimirCartaz } from "@/utils/cartazWhatsapp";
 import { toast } from "@/components/Toast";
 import { guardarEscolha, lerEscolha } from "@/components/whatsapp/waAbaGuardada";
@@ -247,6 +248,8 @@ export default function WhatsAppScreen() {
     return <Redirect href={"/" as any} />;
   }
 
+  // E11: só a tela nova, fora da maquete; dojô, federação e a conta da própria Aura ficam sem a faixa.
+  const faixaDeTestes = novas && !demo && faixaEmTestesVisivel(company) ? <FaixaEmTestes celular={!IS_WIDE} /> : null;
   const hero = <ScreenHero eyebrow="Canal oficial da loja" title="WhatsApp" subtitle={heroSub} />;
 
   // Tela nova no consolidado multi-CNPJ: o WhatsApp é por loja. Nenhuma chamada é feita (sem empresa, nada é buscado).
@@ -255,6 +258,7 @@ export default function WhatsAppScreen() {
       <View style={[s.screen, fundoTela]} testID="wa-varejo-consolidado" {...({ dataSet: { waRoot: "1" } } as any)}>
         <View style={[s.content, { flex: 1, maxWidth: 1360, gap: 14, ...alturaMin }]}>
           <Spots />
+          {faixaDeTestes}
           <Meta>WhatsApp</Meta>
           <Titulo tamanho={IS_WIDE ? 52 : 36}>WhatsApp</Titulo>
           <Text testID="wa-varejo-escolha-loja" style={{ fontSize: 15, color: Colors.ink2, lineHeight: 22 }}>Escolha uma loja para ver o WhatsApp dela.</Text>
@@ -289,6 +293,7 @@ export default function WhatsAppScreen() {
   // linha só, rolável, com o Guias só em ícone.
   const cabecalhoNovo = () => (
     <>
+    {faixaDeTestes}
     {!demo && !consolidatedView && precisaReconectar(wa.status) && <FaixaReconectar companyId={companyId} status={wa.status ?? null} onChanged={wa.reloadAll} />}
     <CabecalhoWa
       largo={IS_WIDE} lojaNome={lojaNome} tabs={tabsHero} ativa={abaAtiva}
@@ -408,7 +413,7 @@ export default function WhatsAppScreen() {
                     filaDoDia={filaVisivel}
                     respostasDaAura={respostasAuraVisivel}
                     cartazDaLoja={papeisVisivel && cartazDisponivel(papeis.dados)}
-                    papeisDaLoja={papeis.estado === "ok"}
+                    papeisDaLoja={papeis.estado === "ok" && qrNosPapeisDisponivel(papeis.dados)}
                     onProximo={(alvo) => {
                       if (alvo === "respostas") irPara("respostas");
                       else if (alvo === "papeis") { setSecao("papeis"); irPara("config"); }

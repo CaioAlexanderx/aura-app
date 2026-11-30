@@ -24,7 +24,7 @@ import { FOCO, useFocoVisivel } from "../conversasUi";
 import { Interruptor } from "../respostas/RespostasDaAura";
 import { CHAVES_PAPEL, LIMITE_TEXTO_PAPEL, type ChavePapel, type Papel } from "@/services/papeisApi";
 import {
-  lerPapeis, mudarPapel, mudarTextoPapel, salvarTextoDoPapel, temTextoDoPapel, useWaPapeis, useWaPapeisStore,
+  lerPapeis, mudarPapel, mudarTextoPapel, salvarTextoDoPapel, qrNosPapeisDisponivel, temTextoDoPapel, useWaPapeis, useWaPapeisStore,
 } from "@/stores/waPapeis";
 import { useCampoQueSalva } from "@/hooks/useCampoQueSalva";
 import { CampoSalva } from "@/components/screens/configuracoes/casca/CampoSalva";
@@ -141,11 +141,11 @@ function Papelzinho({ companyId, chave, papel, aviso, onAlternar, onAbrirRespost
 }
 
 /** O cartaz em miniatura, como no quadro: nome da loja, o QR e a frase. */
-function MiniaturaDoCartaz({ titulo, link, frase }: { titulo: string; link: string | null; frase: string }) {
+function MiniaturaDoCartaz({ titulo, link, frase, aEsquerda }: { titulo: string; link: string | null; frase: string; aEsquerda?: boolean }) {
   return (
     <View
       testID="cartaz-miniatura" accessible accessibilityRole="image" accessibilityLabel={`Prévia do cartaz: ${titulo}. ${frase}.`}
-      style={{ alignSelf: "center", width: "100%", maxWidth: 260, alignItems: "center", gap: 10, padding: 18, borderRadius: 18, backgroundColor: "#ffffff", borderWidth: 1, borderColor: "rgba(24,23,43,.12)" }}
+      style={{ alignSelf: aEsquerda ? "flex-start" : "center", width: "100%", maxWidth: 260, alignItems: "center", gap: 10, padding: 18, borderRadius: 18, backgroundColor: "#ffffff", borderWidth: 1, borderColor: "rgba(24,23,43,.12)" }}
     >
       <Text style={t(17, "#18172b", "800", { textAlign: "center", lineHeight: 21, letterSpacing: -0.3 })} testID="cartaz-miniatura-titulo">{titulo}</Text>
       {link ? <QrCode value={link} size={140} /> : (
@@ -184,6 +184,7 @@ export function PapeisDaLoja({ companyId, largo, lojaNome, crediario, onAbrirRes
     );
   }
 
+  const comQr = qrNosPapeisDisponivel(dados);
   const cartaz = dados.cartaz || ({ disponivel: false } as any);
   const dadosCartaz = dadosDoCartaz(cartaz, lojaNome, crediario);
   const loja = dadosCartaz.loja;
@@ -201,6 +202,7 @@ export function PapeisDaLoja({ companyId, largo, lojaNome, crediario, onAbrirRes
 
   return (
     <View testID="papeis-da-loja" {...FOCO} style={{ flexDirection: largo ? "row" : "column", alignItems: "stretch", gap: 24, zIndex: 1 }}>
+      {comQr && (
       <Superficie variante="glass" raio={30} padding={22} gap={12} style={largo ? { flexBasis: 560, flexGrow: 0, flexShrink: 0, width: 560 } : { width: "100%" }}>
         <Meta>Papéis da loja</Meta>
         <Text style={t(14.5, V.ink2, "400", { lineHeight: 21 })}>
@@ -208,17 +210,18 @@ export function PapeisDaLoja({ companyId, largo, lojaNome, crediario, onAbrirRes
         </Text>
         {CHAVES_PAPEL.filter((k) => !!dados[k]).map((k) => (
           <Papelzinho
-            key={k} companyId={companyId} chave={k} papel={dados[k]} aviso={aviso?.chave === k ? aviso.texto : undefined}
-            onAlternar={() => { void mudarPapel(companyId, k, !(dados[k].ligado === true)); }} onAbrirRespostas={onAbrirRespostas} onAbrirConexao={onAbrirConexao}
+            key={k} companyId={companyId} chave={k} papel={dados[k] as Papel} aviso={aviso?.chave === k ? aviso.texto : undefined}
+            onAlternar={() => { void mudarPapel(companyId, k, !(dados[k]?.ligado === true)); }} onAbrirRespostas={onAbrirRespostas} onAbrirConexao={onAbrirConexao}
           />
         ))}
       </Superficie>
+      )}
 
-      <Superficie variante="glass" raio={30} padding={22} gap={14} testID="cartaz-da-vitrine" style={largo ? { flex: 1, minWidth: 0 } : { width: "100%" }}>
+      <Superficie variante="glass" raio={30} padding={22} gap={14} testID="cartaz-da-vitrine" style={largo ? (comQr ? { flex: 1, minWidth: 0 } : { width: "100%", maxWidth: 560, flexShrink: 1 }) : { width: "100%" }}>
         <Meta>Vitrine e balcão</Meta>
         <Text accessibilityRole="header" style={t(19, V.ink, "700", { lineHeight: 25 })}>Cartaz da vitrine</Text>
         <Text style={t(14.5, V.ink2, "400", { lineHeight: 21 })}>Cartaz para imprimir em A4 ou A5. O navegador deixa imprimir ou salvar em PDF.</Text>
-        <MiniaturaDoCartaz titulo={tituloDoCartaz(loja)} link={pode ? link : null} frase={fraseDoCartaz(dadosCartaz.crediario)} />
+        <MiniaturaDoCartaz titulo={tituloDoCartaz(loja)} link={pode ? link : null} frase={fraseDoCartaz(dadosCartaz.crediario)} aEsquerda={!comQr} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
           <BtnPrimario semSeta desabilitado={!pode} onPress={() => baixar("a4")} testID="cartaz-baixar-a4">Baixar o cartaz · A4</BtnPrimario>
           <Pilula onPress={() => baixar("a5")} desabilitado={!pode} testID="cartaz-baixar-a5"><Text style={t(14, V.ink, "600")}>Baixar o cartaz · A5</Text></Pilula>

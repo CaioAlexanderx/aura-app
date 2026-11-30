@@ -26,7 +26,7 @@ import { nomeDaFrente } from "@/components/screens/configuracoes/FrenteDaLoja";
 import { regimeLabel } from "@/components/screens/configuracoes/shared";
 import { podeVerEmails } from "@/components/screens/configuracoes/EmailsSection";
 import { empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
-import { secaoDosPapeisAparece, useWaPapeis } from "@/stores/waPapeis";
+import { qrNosPapeisDisponivel, secaoDosPapeisAparece, useWaPapeis } from "@/stores/waPapeis";
 import type { ContextoDeAcesso, RelatorioLido } from "./contexto";
 
 /** "Avisos no celular" existe: app instalado e navegador com suporte (a regra de hoje). */
@@ -100,7 +100,7 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
   const waNovo = whatsappOficialLiberadoPara(user, undefined, empresaSandbox(company, !!consolidatedView));
   const papeisLigados = !!token && !!company?.id && !consolidatedView && waNovo && modulos.has("whatsapp");
   const papeis = useWaPapeis(company?.id, papeisLigados);
-  const qrNoCupom = papeisLigados && secaoDosPapeisAparece(papeis.estado, papeis.erro);
+  const qrNoCupom = papeisLigados && papeis.estado === "ok" && qrNosPapeisDisponivel(papeis.dados) && secaoDosPapeisAparece(papeis.estado, papeis.erro);
   const aviso = useAvisoNoCelularDisponivel();
 
   const plano: string = company?.plan || "essencial";
