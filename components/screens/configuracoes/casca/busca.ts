@@ -10,7 +10,7 @@
 // menu, do índice, do início e da busca, sem cadeado. Contagem e estado só
 // com dado já carregado. Função pura: sem React, sem rede.
 // ============================================================
-import { AJUSTES, PLANOS_ROTULO, type AjusteDef } from "./ajustes";
+import { AJUSTES, PLANOS_ROTULO, textoDaEquipe, textoDeConvites, textoDePessoas, type AjusteDef } from "./ajustes";
 import { GRUPOS, grupoDaChave, rotaDoGrupo, type ChaveGrupo, type GrupoDef, type SecaoDoGrupo } from "./grupos";
 import type { ContextoDeAcesso, EstadoDoAjuste } from "./contexto";
 import { lerPrazoDoValeEmDias, lerValeTrocaLigado } from "@/utils/valeTroca";
@@ -125,7 +125,7 @@ export function resumoDoGrupo(g: GrupoDef, c: ContextoDeAcesso): string {
     if (n == null) return g.resumo;
     return n === 0 ? "Nenhuma ligada" : n === 1 ? "1 ligada" : n + " ligadas";
   }
-  if (g.chave === "equipe" && c.pessoas != null) return c.pessoas === 1 ? "1 acesso" : c.pessoas + " acessos";
+  if (g.chave === "equipe") return textoDaEquipe(c) || g.resumo;
   if (g.chave === "avisos" && c.relatorio && c.relatorio.ligado && c.relatorio.dia != null && DIAS_PLURAL[c.relatorio.dia]) {
     return "Relatório às " + DIAS_PLURAL[c.relatorio.dia];
   }
@@ -155,8 +155,15 @@ export function etiquetasDoGrupo(chave: ChaveGrupo, c: ContextoDeAcesso): Etique
     if (d === "classico") out.push({ texto: "Etiqueta Clássico" });
     else if (d === "editorial") out.push({ texto: "Etiqueta Editorial" });
     if (lerImpressaoAutomaticaLigada(pdv)) out.push({ texto: "Cupom automático" });
-  } else if (chave === "equipe" && c.pessoas != null) {
-    out.push({ texto: c.pessoas === 1 ? "1 acesso" : c.pessoas + " acessos" });
+  } else if (chave === "loja") {
+    if (c.frente) out.push({ texto: c.frente });
+    if (c.regime) out.push({ texto: c.regime });
+  } else if (chave === "equipe") {
+    const e = c.equipeLida;
+    if (e) {
+      out.push({ texto: textoDePessoas(e.ativas) });
+      if (e.pendentes > 0) out.push({ texto: textoDeConvites(e.pendentes), desligado: true });
+    } else if (c.pessoas != null) out.push({ texto: textoDaEquipe(c)! });
   } else if (chave === "avisos" && c.relatorio && c.relatorio.ligado && c.relatorio.dia != null && c.relatorio.hora != null && DIAS_PLURAL[c.relatorio.dia]) {
     out.push({ texto: "Relatório às " + DIAS_PLURAL[c.relatorio.dia] + ", " + c.relatorio.hora + "h" });
   } else if (chave === "conta") {

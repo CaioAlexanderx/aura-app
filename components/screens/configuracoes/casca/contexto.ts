@@ -41,6 +41,11 @@ export type ContextoDeAcesso = {
   relatorio: RelatorioLido | null;
   /** Pessoas da equipe, SÓ se já veio de members/billing. */
   pessoas: number | null;
+  /** Ativas e convites pendentes, SÓ se a lista da Equipe já está no cache. */
+  equipeLida?: { ativas: number; pendentes: number } | null;
+  /** Frente e regime da loja, SÓ com o dado já carregado (etiquetas de "Sua loja"). */
+  frente?: string | null;
+  regime?: string | null;
   /** Plano atual (essencial, negocio, expansao...). */
   plano: string;
 };

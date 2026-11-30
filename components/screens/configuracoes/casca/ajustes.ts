@@ -53,6 +53,16 @@ export const PLANOS_ROTULO: Record<string, string> = {
   essencial: "Essencial", negocio: "Negócio", expansao: "Expansão", personalizado: "Personalizado",
 };
 
+export const textoDePessoas = (n: number) => (n === 1 ? "1 pessoa" : n + " pessoas");
+export const textoDeConvites = (n: number) => (n === 1 ? "1 convite pendente" : n + " convites pendentes");
+/** "2 pessoas · 1 convite pendente" com a lista lida. Sem ela, o número do plano junta convite e pessoa: "3 acessos". */
+export function textoDaEquipe(c: ContextoDeAcesso): string | null {
+  const e = c.equipeLida;
+  if (e) return textoDePessoas(e.ativas) + (e.pendentes > 0 ? " · " + textoDeConvites(e.pendentes) : "");
+  if (c.pessoas == null) return null;
+  return c.pessoas === 1 ? "1 acesso" : c.pessoas + " acessos";
+}
+
 export const AJUSTES: AjusteDef[] = [
   // ── Sua loja ──
   { id: "logo-da-loja", nome: "Logo da loja", grupo: "loja", secao: "logo", palavras: "imagem marca", dica: "Troque ou tire a logo da loja aqui.", quando: daLoja },
@@ -177,7 +187,7 @@ export const AJUSTES: AjusteDef[] = [
     id: "equipe", nome: "Pessoas da equipe e permissões", grupo: "equipe", secao: "equipe", palavras: "funcionario acesso permissao",
     dica: "Convide pessoas e escolha o que cada uma pode ver e fazer.",
     quando: (c) => !c.consolidado && c.equipe,
-    estado: (c) => (c.pessoas != null ? { texto: c.pessoas === 1 ? "1 acesso" : c.pessoas + " acessos" } : null),
+    estado: (c) => { const t = textoDaEquipe(c); return t ? { texto: t } : null; },
   },
 
   // ── E-mails e avisos ──

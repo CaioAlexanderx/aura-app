@@ -88,7 +88,7 @@ function montar(el: React.ReactElement) {
 
 const porTestId = (tree: renderer.ReactTestRenderer, id: string) => tree.root.findAll((n) => (n.props as any)["data-testid"] === id);
 const textoDe = (tree: renderer.ReactTestRenderer) => JSON.stringify(tree.toJSON());
-const links = (tree: renderer.ReactTestRenderer) => tree.root.findAll((n) => n.type === "a");
+const links = (tree: renderer.ReactTestRenderer) => tree.root.findAll((n) => n.type === "a" && String((n.props as any).href).startsWith("/configuracoes"));
 const hrefs = (tree: renderer.ReactTestRenderer) => links(tree).map((n) => (n.props as any).href);
 
 function clicar(no: any) {
@@ -188,7 +188,7 @@ describe("o menu", () => {
     mockPath = "/configuracoes/caixa";
     const tree = montar(<CascaDeConfiguracoes />);
     const menu = porTestId(tree, "cfg-menu")[0];
-    const itens = menu.findAll((n) => n.type === "a");
+    const itens = menu.findAll((n) => n.type === "a" && String((n.props as any).href).startsWith("/configuracoes"));
     expect(itens.map((n) => (n.props as any).href)).toEqual([
       "/configuracoes/loja", "/configuracoes/caixa", "/configuracoes/funcoes", "/configuracoes/impressao",
       "/configuracoes/equipe", "/configuracoes/avisos", "/configuracoes/conta",
@@ -238,8 +238,9 @@ describe("o menu", () => {
     const tree = montar(<CascaDeConfiguracoes />);
     expect(porTestId(tree, "cfg-pe-do-menu").length).toBeGreaterThan(0);
     const t = textoDe(tree);
-    expect(t).toContain("Fale com a gente pelo WhatsApp");
-    expect(t).toContain("ou por e-mail");
+    expect(t).toContain("Fale com a gente ");
+    expect(t).toContain("pelo WhatsApp");
+    expect(t).toContain("por e-mail");
     tree.unmount();
   });
 
@@ -369,7 +370,7 @@ describe("o início", () => {
     expect(porTestId(tree, "cfg-lista-conta").length).toBeGreaterThan(0);
     expect(porTestId(tree, "cfg-pe-do-menu").length).toBeGreaterThan(0);
     const t = textoDe(tree);
-    expect(t.indexOf("Plano e conta")).toBeLessThan(t.indexOf("Fale com a gente pelo WhatsApp"));
+    expect(t.indexOf("Plano e conta")).toBeLessThan(t.indexOf("Fale com a gente "));
     tree.unmount();
   });
 

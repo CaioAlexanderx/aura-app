@@ -165,3 +165,18 @@ describe("contagens e etiquetas só com dado carregado", () => {
     expect(etiquetasDoGrupo("conta", c)).toEqual([{ texto: "Negócio" }, { texto: "2 lojas" }]);
   });
 });
+
+describe("equipe e etiquetas de Sua loja só com dado lido (portão da Nina, 29/11)", () => {
+  const { textoDaEquipe } = require("@/components/screens/configuracoes/casca/ajustes");
+  const { etiquetasDoGrupo } = require("@/components/screens/configuracoes/casca/busca");
+  test("com a lista, separa pessoas de convite; sem a lista, acessos", () => {
+    expect(textoDaEquipe(contextoBase({ pessoas: 3, equipeLida: { ativas: 2, pendentes: 1 } }))).toBe("2 pessoas · 1 convite pendente");
+    expect(textoDaEquipe(contextoBase({ pessoas: 3, equipeLida: { ativas: 3, pendentes: 0 } }))).toBe("3 pessoas");
+    expect(textoDaEquipe(contextoBase({ pessoas: 3 }))).toBe("3 acessos");
+    expect(textoDaEquipe(contextoBase())).toBeNull();
+  });
+  test("Sua loja mostra a frente e o regime, se vieram", () => {
+    expect(etiquetasDoGrupo("loja", contextoBase({ frente: "Ótica", regime: "Simples Nacional" })).map((e: any) => e.texto)).toEqual(["Ótica", "Simples Nacional"]);
+    expect(etiquetasDoGrupo("loja", contextoBase())).toEqual([]);
+  });
+});

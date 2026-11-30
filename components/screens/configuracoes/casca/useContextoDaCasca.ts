@@ -16,12 +16,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Platform } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/auth";
-import { authApi, request, pdvSettingsApi } from "@/services/api";
+import { authApi, companiesApi, request, pdvSettingsApi } from "@/services/api";
 import { emailsApi } from "@/services/emailsApi";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { useCondicionalAcesso } from "@/hooks/useAbaCondicionais";
 import { useInstalarApp } from "@/hooks/useInstalarApp";
 import { estadoDoAviso } from "@/services/webPush";
+import { nomeDaFrente } from "@/components/screens/configuracoes/FrenteDaLoja";
+import { regimeLabel } from "@/components/screens/configuracoes/shared";
 import { podeVerEmails } from "@/components/screens/configuracoes/EmailsSection";
 import type { ContextoDeAcesso, RelatorioLido } from "./contexto";
 
@@ -85,6 +87,10 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
     enabled: false,
   });
 
+  // Equipe e perfil: idem, só o que já está no cache (Equipe aberta, Painel, Sua loja).
+  const equipeQ = useQuery<any>({ queryKey: ["members-unified", company?.id], queryFn: () => companiesApi.membersUnified(company!.id), enabled: false });
+  const perfilQ = useQuery<any>({ queryKey: ["company-profile", company?.id], queryFn: () => companiesApi.getProfile(company!.id), enabled: false });
+
   const condicional = useCondicionalAcesso().visivel;
   const modulos = useVisibleModules();
   const aviso = useAvisoNoCelularDisponivel();
@@ -106,6 +112,12 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
     ? { ligado: pr.ligado, dia: typeof pr.dia === "number" ? pr.dia : null, hora: typeof pr.hora === "number" ? pr.hora : null }
     : null;
   const usados = billingData?.seats_used;
+  const membros: any[] | null = Array.isArray(equipeQ.data?.members) ? equipeQ.data.members : null;
+  const ativas = membros ? membros.filter((m) => m.status === "active" && m.is_active !== false).length : null;
+  const pendentes = membros ? membros.filter((m) => m.status === "pending").length : 0;
+  const segmento = (company as any)?.segment || null;
+  const frente = segmento || pdv ? nomeDaFrente(segmento, pdv || {}) : null;
+  const regime = regimeLabel(String(perfilQ.data?.tax_regime || "")) || null;
 
   const ctx: ContextoDeAcesso = useMemo(() => ({
     consolidado: !!consolidatedView,
@@ -121,9 +133,12 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
     pdv,
     relatorio,
     pessoas: typeof usados === "number" ? usados : null,
+    equipeLida: ativas != null ? { ativas, pendentes } : null,
+    frente: consolidatedView ? null : frente,
+    regime: consolidatedView ? null : regime,
     // No consolidado não há loja atual: sem dado de plano, sem etiqueta (o valor padrão diria "Essencial").
     plano: consolidatedView ? "" : plano,
-  }), [consolidatedView, company?.member_role, isStaff, equipe, condicional, aviso, empresasDoDono, availableCompanies, company, modulos, pdv, relatorio?.ligado, relatorio?.dia, relatorio?.hora, usados, plano]);
+  }), [consolidatedView, company?.member_role, isStaff, equipe, condicional, aviso, empresasDoDono, availableCompanies, company, modulos, pdv, relatorio?.ligado, relatorio?.dia, relatorio?.hora, usados, ativas, pendentes, frente, regime, plano]);
 
   return { ctx, empresasDoDono };
 }

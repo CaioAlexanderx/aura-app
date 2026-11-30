@@ -131,12 +131,3 @@ export function PilulaCfg({ children, onPress, peq, testID }: { children?: React
     </Pressable>
   );
 }
-
-/** .lnk: link de texto em violeta (aceita ícone à esquerda). */
-export function TextoLink({ children, onPress, testID, tamanho = 14, minHeight = 44 }: { children?: React.ReactNode; onPress?: () => void; testID?: string; tamanho?: number; minHeight?: number }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="link" testID={testID} style={{ minHeight, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 2 }}>
-      <Text style={tx(tamanho, C.acc, "600")}>{children}</Text>
-    </Pressable>
-  );
-}
