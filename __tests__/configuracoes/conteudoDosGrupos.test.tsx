@@ -163,6 +163,20 @@ describe("Sua loja", () => {
     tree.unmount();
   });
 
+  test("loja sem e-mail: campo vazio e o e-mail de acesso num toque; com e-mail, sem atalho", async () => {
+    mockProfile = perfil({ email: "" });
+    const tree = montar("loja", NEGOCIO());
+    expect(campo(tree, "campo-email-da-loja").props.value).toBe("");
+    expect(texto(tree)).toContain("Usar marina@lume.exemplo (o seu e-mail de acesso)");
+    await act(async () => { tree.root.findAll((n: any) => n.props && n.props.testID === "loja-usar-email-de-acesso" && typeof n.props.onPress === "function")[0].props.onPress(); await Promise.resolve(); });
+    expect(mockProfile.salvarCampo).toHaveBeenCalledWith("email", "marina@lume.exemplo");
+    tree.unmount();
+    mockProfile = perfil();
+    const outra = montar("loja", NEGOCIO());
+    expect(texto(outra)).not.toContain("o seu e-mail de acesso)");
+    outra.unmount();
+  });
+
   test("e-mail inválido não grava: o erro fica no campo e o valor salvo continua o anterior", async () => {
     const tree = montar("loja", NEGOCIO());
     act(() => { campo(tree, "campo-email-da-loja").props.onChangeText("sem-arroba"); });

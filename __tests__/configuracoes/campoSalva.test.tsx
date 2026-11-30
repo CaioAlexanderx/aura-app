@@ -32,7 +32,7 @@ import { zerarSalvamentosPendentes } from "@/utils/salvamentosPendentes";
 
 function fakeCampo(extra: Partial<CampoQueSalva> = {}): CampoQueSalva {
   return {
-    valor: "Lume Moda", aoDigitar: jest.fn(), aoEntrar: jest.fn(), aoSair: jest.fn(), aoEnviar: jest.fn(), desfazer: jest.fn(),
+    valor: "Lume Moda", aoDigitar: jest.fn(), aoEntrar: jest.fn(), aoSair: jest.fn(), aoEnviar: jest.fn(), desfazer: jest.fn(), aoFocarDesfazer: jest.fn(), aoDesfocarDesfazer: jest.fn(),
     fase: "parado", mensagem: null, salvandoVisivel: false, salvoVisivel: false, voltouVisivel: false, sujo: false,
     ...extra,
   };
@@ -53,6 +53,17 @@ describe("CampoSalva: acessibilidade", () => {
     expect(label.textContent).toBe("Nome da loja");
     expect(label.getAttribute("for")).toBe("cfg-f-nome");
     expect(host.querySelector("#cfg-f-nome")!.tagName).toBe("INPUT");
+  });
+
+  it("Desfazer pelo teclado devolve o foco ao campo; pelo mouse, não mexe no foco", async () => {
+    const campo = fakeCampo({ fase: "salvo", salvoVisivel: true });
+    await montar(<CampoSalva campo={campo} id="cfg-f-nome" idTeste="campo-nome" rotulo="Nome da loja" />);
+    const botao = host.querySelector("button")!;
+    await act(async () => { botao.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+    expect(document.activeElement).not.toBe(host.querySelector("input"));
+    await act(async () => { botao.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })); });
+    expect(campo.desfazer).toHaveBeenCalledTimes(2);
+    expect(document.activeElement).toBe(host.querySelector("input"));
   });
 
   it("a ordem do Tab: rótulo, campo e, logo depois, o Desfazer", async () => {

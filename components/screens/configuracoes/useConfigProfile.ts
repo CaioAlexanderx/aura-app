@@ -24,8 +24,9 @@ export function useConfigProfile() {
 
   const [companyName, setCompanyName] = useState(nomeDaLojaDe(company));
   const [address,     setAddress]     = useState("");
-  // E-mail vazio no perfil mostra o e-mail de acesso, só para a pessoa ver: não grava sem ela mexer.
-  const [email,       setEmail]       = useState(user?.email || "");
+  // Sem e-mail da loja, o campo fica vazio (a tela oferece o e-mail de acesso como atalho): mostrar o de
+  // acesso aqui faria parecer que a loja já tem e-mail, e nada estaria gravado.
+  const [email,       setEmail]       = useState("");
   const [phone,       setPhone]       = useState("");
   const [cnpj,        setCnpj]        = useState("");
   // 20/10/2026: conta sem CNPJ, cadastrada com CPF (backend: migration 400).
@@ -38,7 +39,7 @@ export function useConfigProfile() {
   const carregouRef = useRef(false);
   // Os valores salvos mais novos, para o cache do perfil não gravar o que ficou velho no render.
   const salvosRef = useRef({ companyName: "", cnpj: "", email: "", phone: "", address: "" });
-  salvosRef.current = { companyName, cnpj, email, phone, address };
+  salvosRef.current = { companyName, cnpj, email: email || user?.email || "", phone, address };
   // O aviso "O nome da sua loja online também mudou." sai uma vez por sessão de edição do nome.
   const avisouSiteRef = useRef(false);
 
@@ -48,7 +49,7 @@ export function useConfigProfile() {
     try {
       const p = await companiesApi.getProfile(company.id);
       const name = nomeDaLojaDe(p) || nomeDaLojaDe(company);
-      const em   = p.email      || user?.email || "";
+      const em   = p.email      || "";
       const ph   = p.phone      || "";
       const addr = p.address    || "";
       const cn   = p.cnpj       || "";
@@ -62,7 +63,7 @@ export function useConfigProfile() {
       if (p.logo_url && !useAuthStore.getState().companyLogo) {
         setCompanyLogo(p.logo_url);
       }
-      syncProfileCache({ companyName: name, cnpj: cn, email: em, phone: ph, address: addr });
+      syncProfileCache({ companyName: name, cnpj: cn, email: em || user?.email || "", phone: ph, address: addr });
     } catch {} finally { setLoading(false); }
   }, [company?.id]);
 
