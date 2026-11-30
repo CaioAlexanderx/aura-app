@@ -1,6 +1,11 @@
 // A empresa de teste (is_sandbox) vê a Venda condicional; a real, sem ser
 // equipe, não. No consolidado a flag não conta. Mesmo desenho do WhatsApp (#1400).
 let mockState: any = {};
+// 30/11/2026: a constante está ligada no código; aqui a trava vem desligada por padrão para provar o mecanismo.
+jest.mock("@/utils/condicionalLiberada", () => {
+  const real = jest.requireActual("@/utils/condicionalLiberada");
+  return { ...real, condicionalLiberada: (u: unknown, l: boolean = false, s: boolean = false) => real.condicionalLiberada(u, l, s) };
+});
 jest.mock("@/stores/auth", () => ({
   useAuthStore: (sel?: any) => (typeof sel === "function" ? sel(mockState) : mockState),
 }));

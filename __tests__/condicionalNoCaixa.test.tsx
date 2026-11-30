@@ -20,6 +20,11 @@ const { createRoot } = require("react-dom/client") as { createRoot: (el: Element
 type Root = { render: (n: React.ReactNode) => void; unmount: () => void };
 const act = (React as any).act as (fn: () => void | Promise<void>) => Promise<void>;
 
+// 30/11/2026: a constante está ligada no código; aqui a trava vem desligada por padrão para provar o mecanismo.
+jest.mock("@/utils/condicionalLiberada", () => {
+  const real = jest.requireActual("@/utils/condicionalLiberada");
+  return { ...real, condicionalLiberada: (u: unknown, l: boolean = false, s: boolean = false) => real.condicionalLiberada(u, l, s) };
+});
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn(), isLoaded: () => true }));
 jest.mock("@/components/karate/FpktLogo", () => ({ FpktLogo: () => null, default: () => null }));

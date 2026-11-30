@@ -121,13 +121,14 @@ beforeEach(() => {
 });
 
 describe("módulo próprio vendas.condicionais", () => {
-  it("chave própria no Essencial, acompanha a permissão de Vendas, trava desligada", () => {
+  it("chave própria no Essencial, acompanha a permissão de Vendas, trava ligada", () => {
     expect(MODULO_CONDICIONAIS).toBe("vendas.condicionais");
     expect(MODULE_PLAN_MAP["vendas.condicionais"]).toBe("essencial");
     expect(PERM_TO_MODULES.vendas).toContain("vendas.condicionais");
     expect(PERM_TO_MODULES.pdv).not.toContain("vendas.condicionais");
-    expect(CONDICIONAL_LIBERADA).toBe(false);
-    expect(condicionalLiberada({ is_staff: false })).toBe(false);
+    expect(CONDICIONAL_LIBERADA).toBe(true);
+    expect(condicionalLiberada({ is_staff: false })).toBe(true);
+    expect(condicionalLiberada({ is_staff: false }, false)).toBe(false);
     expect(condicionalLiberada({ is_staff: true })).toBe(true);
     expect(condicionalLiberada({ is_staff: false }, true)).toBe(true);
   });
