@@ -320,7 +320,7 @@ export function ThreadView({ companyId, convId, onBack, aurinhaLigada = true, po
   ) : null;
   // ── Mensagens ──
   const mensagens = (
-    <ScrollView ref={rolagem} testID="hub-mensagens" onScroll={aoRolar} scrollEventThrottle={64} onContentSizeChange={descer} onLayout={descer} style={{ flex: 1 }} contentContainerStyle={{ gap: compacto ? 9 : 10, paddingVertical: compacto ? 16 : 20, paddingHorizontal: compacto ? 14 : 22, minHeight: compacto ? 0 : 360 }}>
+    <ScrollView ref={rolagem} testID="hub-mensagens" onScroll={aoRolar} scrollEventThrottle={64} onContentSizeChange={descer} onLayout={descer} style={{ flex: 1 }} contentContainerStyle={{ gap: compacto ? 9 : 10, paddingVertical: compacto ? 16 : 20, paddingHorizontal: compacto ? 14 : 22, minHeight: compacto || marcaFechada ? 0 : 360 }}>
       {whatsapp && <FaixaEhEla companyId={companyId} convId={convId} onChanged={invalidate} onError={(m) => setFeedback(m)} />}
       <View style={{ gap: compacto ? 9 : 10, opacity: fechada ? 0.55 : 1 }}>
         {data.messages.map((m) => {
