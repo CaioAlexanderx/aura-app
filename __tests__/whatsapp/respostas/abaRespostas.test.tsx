@@ -204,6 +204,13 @@ describe("a aba Respostas da Aura", () => {
     expect(tudo()).not.toContain("Respostas da Aura");
   });
 
+  it("E11: a faixa de fase de testes aparece na tela nova (lista de conversas) e no consolidado", async () => {
+    sessao();
+    servidor();
+    await montar();
+    expect(tem("wa-faixa-em-testes")).toBe(true);
+  });
+
   it("consolidado: 'Escolha uma loja' e nenhuma chamada das respostas", async () => {
     sessao({ consolidatedView: true, company: null });
     servidor();

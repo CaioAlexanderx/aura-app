@@ -35,6 +35,21 @@ import { ehEquipeAura } from "@/utils/equipeAura";
 export const WHATSAPP_OFICIAL_LIBERADO = false;
 
 /**
+ * E11 (30/11/2026) — a tela nova de WhatsApp avisa que está em fase de testes. false = a faixa não renderiza.
+ */
+export const WHATSAPP_EM_TESTES = true;
+
+/** A faixa de testes aparece? Dojô, federação e a conta da própria Aura (hub) ficam fora. */
+export function faixaEmTestesVisivel(company: unknown, emTestes: boolean = WHATSAPP_EM_TESTES): boolean {
+  if (emTestes !== true) return false;
+  const c: any = company || {};
+  const v = String(c.vertical_active ?? c.vertical ?? "");
+  if (v === "karate_dojo" || v === "karate_federation") return false;
+  if (c.hub_tenant === true || c.hubTenant === true) return false;
+  return true;
+}
+
+/**
  * A trava para quem não tem o status da conexão à mão (menu, Planos,
  * Ótica, Reativação): ligada OU equipe Aura.
  * `liberado` existe para os testes ligarem a trava.
