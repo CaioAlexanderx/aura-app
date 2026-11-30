@@ -191,7 +191,7 @@ describe("aba Etiquetas monta a linha", () => {
 describe("Configurações › Desenho da etiqueta", () => {
   async function montaCartao(settings: any) {
     mockSettings = settings;
-    const { PdvSettingsCard } = require("@/components/screens/configuracoes/PdvSettingsCard");
+    const { TelaDosBlocos: PdvSettingsCard } = require("@/__tests__/configuracoes/telaDosBlocos");
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     let t!: renderer.ReactTestRenderer;
     await act(async () => { t = renderer.create(<QueryClientProvider client={qc}><PdvSettingsCard /></QueryClientProvider>); });

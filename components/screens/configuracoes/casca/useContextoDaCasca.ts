@@ -25,6 +25,8 @@ import { estadoDoAviso } from "@/services/webPush";
 import { nomeDaFrente } from "@/components/screens/configuracoes/FrenteDaLoja";
 import { regimeLabel } from "@/components/screens/configuracoes/shared";
 import { podeVerEmails } from "@/components/screens/configuracoes/EmailsSection";
+import { empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
+import { secaoDosPapeisAparece, useWaPapeis } from "@/stores/waPapeis";
 import type { ContextoDeAcesso, RelatorioLido } from "./contexto";
 
 /** "Avisos no celular" existe: app instalado e navegador com suporte (a regra de hoje). */
@@ -41,7 +43,7 @@ function useAvisoNoCelularDisponivel(): boolean {
 }
 
 export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: any[] } {
-  const { company, token, availableCompanies, consolidatedView, isStaff } = useAuthStore() as any;
+  const { company, token, availableCompanies, consolidatedView, isStaff, user } = useAuthStore() as any;
 
   // Plano stale no JWT (armadilha 1): revalida no mount, uma vez, com todos os campos de hoje.
   useEffect(() => {
@@ -93,6 +95,12 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
 
   const condicional = useCondicionalAcesso().visivel;
   const modulos = useVisibleModules();
+  // PR B: "QR no cupom e no carnê" só quando o WhatsApp aparece para a loja (a tela nova do WhatsApp:
+  // equipe Aura, empresa sandbox ou a trava aberta) e os papéis da loja existem. Sem isso nem se lê.
+  const waNovo = whatsappOficialLiberadoPara(user, undefined, empresaSandbox(company, !!consolidatedView));
+  const papeisLigados = !!token && !!company?.id && !consolidatedView && waNovo && modulos.has("whatsapp");
+  const papeis = useWaPapeis(company?.id, papeisLigados);
+  const qrNoCupom = papeisLigados && secaoDosPapeisAparece(papeis.estado, papeis.erro);
   const aviso = useAvisoNoCelularDisponivel();
 
   const plano: string = company?.plan || "essencial";
@@ -115,6 +123,9 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
   const membros: any[] | null = Array.isArray(equipeQ.data?.members) ? equipeQ.data.members : null;
   const ativas = membros ? membros.filter((m) => m.status === "active" && m.is_active !== false).length : null;
   const pendentes = membros ? membros.filter((m) => m.status === "pending").length : 0;
+  // Mesma regra da FrenteDaLoja: dono, admin ou equipe Aura (papel ausente = dono).
+  const papel = company?.member_role || "owner";
+  const podeTrocarFrente = !!company?.id && (!!isStaff || papel === "owner" || papel === "admin");
   const segmento = (company as any)?.segment || null;
   const frente = segmento || pdv ? nomeDaFrente(segmento, pdv || {}) : null;
   const regime = regimeLabel(String(perfilQ.data?.tax_regime || "")) || null;
@@ -126,6 +137,8 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
     equipe,
     condicional,
     avisoNoCelular: aviso,
+    qrNoCupom,
+    podeTrocarFrente,
     empresasDoDono: empresasDoDono.length,
     lojas: (availableCompanies || []).length || 1,
     food: (company as any)?.vertical_active === "food",
@@ -138,7 +151,7 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
     regime: consolidatedView ? null : regime,
     // No consolidado não há loja atual: sem dado de plano, sem etiqueta (o valor padrão diria "Essencial").
     plano: consolidatedView ? "" : plano,
-  }), [consolidatedView, company?.member_role, isStaff, equipe, condicional, aviso, empresasDoDono, availableCompanies, company, modulos, pdv, relatorio?.ligado, relatorio?.dia, relatorio?.hora, usados, ativas, pendentes, frente, regime, plano]);
+  }), [consolidatedView, company?.member_role, isStaff, equipe, condicional, aviso, qrNoCupom, podeTrocarFrente, empresasDoDono, availableCompanies, company, modulos, pdv, relatorio?.ligado, relatorio?.dia, relatorio?.hora, usados, ativas, pendentes, frente, regime, plano]);
 
   return { ctx, empresasDoDono };
 }

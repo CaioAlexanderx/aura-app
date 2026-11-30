@@ -8,7 +8,7 @@
 // A escolha é deste aparelho e fica no navegador (utils/impressaoAutomatica);
 // não passa pelo servidor.
 // ============================================================
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { Colors } from "@/constants/colors";
 import {
@@ -17,14 +17,32 @@ import {
 } from "@/utils/impressaoAutomatica";
 import { AjudaImprimirSemJanela } from "@/components/screens/configuracoes/AjudaImprimirSemJanela";
 import { TEXTOS_DA_AJUDA } from "@/components/screens/configuracoes/textosDaAjudaSemJanela";
+import { EtiquetaDeAlcance } from "@/components/screens/configuracoes/casca/cfgUi";
+import type { PrimitivaDeIcone } from "@/components/screens/configuracoes/casca/grupos";
+
+const ICONE_COMPUTADOR: PrimitivaDeIcone[] = [{ t: "rect", x: 3, y: 4, w: 18, h: 12, rx: 2 }, { t: "path", d: "M8 20h8M12 16v4" }];
+const ICONE_CELULAR: PrimitivaDeIcone[] = [{ t: "rect", x: 7, y: 2, w: 10, h: 20, rx: 2 }, { t: "path", d: "M11 18h2" }];
+
+/** Cores da linha. O padrão é o de sempre; o desenho novo de Configurações passa as dele. */
+export type PaletaDoAparelho = {
+  ink: string; ink3: string; borda: string; fundo: string; ligadoBorda: string; ligadoFundo: string; ligadoTexto: string; link: string;
+};
+export const PALETA_DO_APARELHO: PaletaDoAparelho = {
+  ink: Colors.ink, ink3: Colors.ink3, borda: Colors.border, fundo: Colors.bg3,
+  ligadoBorda: Colors.violet, ligadoFundo: Colors.violetD, ligadoTexto: Colors.violet3, link: Colors.violet3,
+};
 
 type Props = {
   companyId: string | null | undefined;
+  paleta?: Partial<PaletaDoAparelho>;
+  /** Etiqueta de alcance "Vale para este computador/celular" (o desenho novo de Configurações). */
+  alcance?: boolean;
   /** Injetável para teste. */
   celular?: boolean;
 };
 
-export function ImpressaoNesteAparelho({ companyId, celular }: Props) {
+export function ImpressaoNesteAparelho({ companyId, celular, paleta, alcance }: Props) {
+  const s = useMemo(() => estilosDoAparelho({ ...PALETA_DO_APARELHO, ...(paleta || {}) }), [paleta]);
   const [ehCel] = useState(() => (typeof celular === "boolean" ? celular : ehCelular()));
   const [escolha, setEscolha] = useState<EscolhaDoAparelho>(() => lerEscolhaDoAparelho(companyId, ehCel));
   const [ajuda, setAjuda] = useState(false);
@@ -42,6 +60,11 @@ export function ImpressaoNesteAparelho({ companyId, celular }: Props) {
   return (
     <View testID="impressao-neste-aparelho" style={s.box}>
       <Text style={s.label}>{ehCel ? TEXTOS_DA_IMPRESSAO.tituloCelular : TEXTOS_DA_IMPRESSAO.tituloComputador}</Text>
+      {alcance ? (
+        <View style={{ marginTop: 6 }}>
+          <EtiquetaDeAlcance testID="impressao-aparelho-alcance" icone={ehCel ? ICONE_CELULAR : ICONE_COMPUTADOR}>{ehCel ? "Vale para este celular" : "Vale para este computador"}</EtiquetaDeAlcance>
+        </View>
+      ) : null}
       <View style={s.linha}>
         {opcoes.map((o) => {
           const on = o.key === escolha;
@@ -71,15 +94,15 @@ export function ImpressaoNesteAparelho({ companyId, celular }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const estilosDoAparelho = (p: PaletaDoAparelho) => StyleSheet.create({
   box:       { marginTop: 4, marginBottom: 6 },
-  label:     { fontSize: 12, color: Colors.ink, fontWeight: "600" },
+  label:     { fontSize: 12, color: p.ink, fontWeight: "600" },
   linha:     { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
-  chip:      { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg3 },
-  chipOn:    { borderColor: Colors.violet, backgroundColor: Colors.violetD },
-  chipTxt:   { fontSize: 12, color: Colors.ink, fontWeight: "600" },
-  chipTxtOn: { color: Colors.violet3 },
-  efeito:    { fontSize: 11, color: Colors.ink3, marginTop: 8, lineHeight: 15 },
+  chip:      { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: p.borda, backgroundColor: p.fundo },
+  chipOn:    { borderColor: p.ligadoBorda, backgroundColor: p.ligadoFundo },
+  chipTxt:   { fontSize: 12, color: p.ink, fontWeight: "600" },
+  chipTxtOn: { color: p.ligadoTexto },
+  efeito:    { fontSize: 11, color: p.ink3, marginTop: 8, lineHeight: 15 },
   ajuda:     { alignSelf: "flex-start", marginTop: 6, paddingVertical: 2 },
-  ajudaTxt:  { fontSize: 12, color: Colors.violet3, fontWeight: "600", textDecorationLine: "underline" },
+  ajudaTxt:  { fontSize: 12, color: p.link, fontWeight: "600", textDecorationLine: "underline" },
 });

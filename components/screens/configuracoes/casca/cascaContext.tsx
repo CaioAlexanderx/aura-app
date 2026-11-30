@@ -48,3 +48,8 @@ export function useCasca(): ValorDaCasca {
   if (!v) throw new Error("useCasca fora da casca de Configurações");
   return v;
 }
+
+/** Igual a useCasca, mas devolve null fora da casca (as peças e os blocos também montam soltos nos testes). */
+export function useCascaSeHouver(): ValorDaCasca | null {
+  return useContext(CascaCtx);
+}

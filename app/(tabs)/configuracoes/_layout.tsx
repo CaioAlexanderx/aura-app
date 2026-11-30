@@ -4,8 +4,9 @@
 // Uma casca para o início e os 7 grupos (loja, caixa, funcoes, impressao,
 // equipe, avisos, conta): menu dos grupos à esquerda, o conteúdo da rota
 // (<Slot />) e, no desktop largo, o índice "Nesta página" à direita. O refetch
-// de /auth/me (armadilha 1 do CLAUDE.md), a capacidade de equipe e o foco numa
-// seção (?foco=) moram aqui, uma vez, e valem para todas as rotas.
+// de /auth/me (armadilha 1 do CLAUDE.md), a capacidade de equipe, o foco numa
+// seção (?foco=) e o estado único de pdv_settings (PdvSettingsProvider, só fora do
+// consolidado) moram aqui, uma vez, e valem para todas as rotas.
 //
 // O mod continua "configuracoes" (mesma tela): nada em NAV, MODULE_PLAN_MAP
 // ou PERM_TO_MODULES. PageTransition usa uma chave só para /configuracoes/*
@@ -25,6 +26,7 @@ import { FocoNaSecao } from "@/components/screens/configuracoes/FocoNaSecao";
 import { useContextoDaCasca } from "@/components/screens/configuracoes/casca/useContextoDaCasca";
 import { CascaProvider, modoPorLargura } from "@/components/screens/configuracoes/casca/cascaContext";
 import { Menu } from "@/components/screens/configuracoes/casca/Menu";
+import { PdvSettingsProvider } from "@/components/screens/configuracoes/casca/pdv";
 import { NestaPagina } from "@/components/screens/configuracoes/casca/NestaPagina";
 import { grupoDoPathname, rotaDoGrupo, ROTA_BASE } from "@/components/screens/configuracoes/casca/grupos";
 import { secoesVisiveis } from "@/components/screens/configuracoes/casca/busca";
@@ -62,8 +64,11 @@ export default function CascaDeConfiguracoes() {
   const secoes = grupoAtual ? secoesVisiveis(grupoAtual, ctx) : [];
   const valor = { ctx, empresasDoDono, largura, modo, nomeDaLoja, rotaAtual };
 
+  // Um só estado de pdv_settings para todos os blocos (PR B). Só fora do consolidado: lá não há loja atual.
+  const ProvedorDoPdv = consolidatedView ? React.Fragment : PdvSettingsProvider;
   return (
     <CascaProvider valor={valor}>
+      <ProvedorDoPdv>
       <ScrollView
         ref={rolagem}
         testID="cfg-casca"
@@ -108,6 +113,7 @@ export default function CascaDeConfiguracoes() {
           )}
         </View>
       </ScrollView>
+      </ProvedorDoPdv>
     </CascaProvider>
   );
 }

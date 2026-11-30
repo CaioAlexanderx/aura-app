@@ -14,6 +14,7 @@ import { contextoBase } from "@/components/screens/configuracoes/casca/contexto"
 import { ajustesVisiveis, secoesVisiveis } from "@/components/screens/configuracoes/casca/busca";
 import { destinoDoFocoAntigo } from "@/components/screens/configuracoes/casca/destinoDoFoco";
 import { Bloco } from "@/components/screens/configuracoes/casca/Bloco";
+import { BlocoSolido, LinhaAjuste, LinhaLivre } from "@/components/screens/configuracoes/casca/pecas";
 import { FRENTES } from "@/constants/primeirosPassos";
 
 describe("registro de foco: grupo de cada seção", () => {
@@ -90,23 +91,38 @@ describe("Bloco: marcadores data-tour dos ajustes que moram nele", () => {
     return { achados, temRaiz: raiz.length > 0 };
   }
 
-  test("o bloco do Caixa marca os ajustes visíveis e só eles", () => {
-    const { achados, temRaiz } = alvosDo("politicas");
-    expect(temRaiz).toBe(true);
-    expect(achados).toEqual(expect.arrayContaining([
-      "configuracoes.identificar-a-cliente", "configuracoes.vender-sem-estoque", "configuracoes.vale-troca", "configuracoes.taxa-da-maquininha",
-    ]));
-    // sem Materiais de construção, "Cobrar mais no cartão" não existe
-    expect(achados).not.toContain("configuracoes.cobrar-mais-no-cartao");
+  // PR B (29/11/2026): Caixa e vendas, Funções e Impressão não usam mais o Bloco com marcador de bloco inteiro.
+  // Cada LINHA (LinhaAjuste, LinhaLivre, cartão da função) leva o marcador do ajuste dela.
+  test("PR B: cada linha leva o marcador do próprio ajuste e o bloco sólido não leva nenhum", () => {
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <BlocoSolido id="fechamento" titulo="No fechamento">
+          <LinhaAjuste ajuste="vender-sem-estoque" titulo="Vender sem estoque" />
+          <LinhaAjuste ajuste="vale-troca" titulo="Vale-troca no cupom" />
+          <LinhaAjuste titulo="Linha sem ajuste na tabela" />
+        </BlocoSolido>,
+      );
+    });
+    const marcadores = tree.root.findAll((n) => typeof n.type === "string" && !!(n.props as any)["data-tour"]).map((n) => (n.props as any)["data-tour"]);
+    expect(marcadores).toEqual(["configuracoes.vender-sem-estoque", "configuracoes.vale-troca"]);
+    const raiz = tree.root.findAll((n) => (n.props as any)["data-testid"] === "cfg-bloco-fechamento");
+    expect(raiz.length).toBeGreaterThan(0);
+    expect(raiz.every((n) => !(n.props as any)["data-tour"])).toBe(true);
+    tree.unmount();
   });
 
-  test("com Materiais ligado, o marcador do cartão aparece", () => {
-    const { achados } = alvosDo("politicas", contextoBase({ pdv: { matcon_enabled: true } as any }));
-    expect(achados).toContain("configuracoes.cobrar-mais-no-cartao");
+  test("PR B: o desenho da etiqueta mantém o alvo antigo (configuracoes.desenho-etiqueta) numa linha só", () => {
+    let tree!: renderer.ReactTestRenderer;
+    act(() => { tree = renderer.create(<LinhaLivre ajuste="desenho-etiqueta"><></></LinhaLivre>); });
+    const marcadores = tree.root.findAll((n) => typeof n.type === "string" && !!(n.props as any)["data-tour"]).map((n) => (n.props as any)["data-tour"]);
+    expect(marcadores).toEqual(["configuracoes.desenho-etiqueta"]);
+    tree.unmount();
   });
 
   test("ajustes com alvo que já mora dentro do componente não ganham outro marcador", () => {
-    expect(alvosDo("impressao").achados).not.toContain("configuracoes.desenho-etiqueta");
+    // (o bloco "impressao" do PR A não existe mais: Impressão ganhou Cupom e Desenho da etiqueta, com marcador por linha)
+    expect(alvosDo("etiqueta").achados).not.toContain("configuracoes.desenho-etiqueta");
     expect(alvosDo("indique").achados).toEqual([]);
     // E-mails: o alvo "emails" é o da SecaoEmails; só o relatório ganha marcador de bloco.
     expect(alvosDo("destinos").achados).toEqual(["configuracoes.relatorio-da-semana"]);

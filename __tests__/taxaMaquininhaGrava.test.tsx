@@ -41,7 +41,7 @@ jest.mock("@/components/screens/configuracoes/CardPriceSection", () => ({ CardPr
 jest.mock("@/components/screens/configuracoes/FrenteDaLoja", () => ({ FrenteDaLoja: () => null, nomeDaFrente: () => "" }));
 
 import { CardFeeSection, CARD_FEE_DEBOUNCE_MS } from "@/components/screens/configuracoes/CardFeeSection";
-import { PdvSettingsCard } from "@/components/screens/configuracoes/PdvSettingsCard";
+import { TelaDosBlocos as PdvSettingsCard } from "@/__tests__/configuracoes/telaDosBlocos";
 import { pdvSettingsApi } from "@/services/api";
 
 const api = pdvSettingsApi as unknown as Record<string, jest.Mock>;

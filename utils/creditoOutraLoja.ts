@@ -40,7 +40,7 @@ export function mensagemErroRecebimento(err: ErroApi): string {
     return "Este cadastro não está nesta loja nem nas outras lojas do seu grupo. Feche a ficha e abra de novo pela lista.";
   }
   if (code === "CREDIARIO_DISABLED") {
-    return "O crediário está desligado nesta loja. Ative em Configurações → PDV → Políticas do Caixa.";
+    return "O crediário está desligado nesta loja. Ative em Configurações › Funções da loja.";
   }
   if (err?.isNetworkError || err?.status === 0) {
     return "Sem conexão com o servidor. Antes de tentar de novo, confira em Movimentações se o recebimento já entrou.";

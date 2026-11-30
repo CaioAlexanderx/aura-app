@@ -278,9 +278,9 @@ function MatconEntregasScreen() {
         <ScreenHero eyebrow="Matcon" title="Entregas" />
         <View style={st.gate} testID="matcon-entregas-desligado">
           <View style={st.gateIcon}><Icon name="lock" size={20} color={Colors.violet3} /></View>
-          <Text style={st.gateTitle}>Ligue &quot;Materiais de construção&quot; em Configurações › Caixa</Text>
+          <Text style={st.gateTitle}>Ligue &quot;Materiais de construção&quot; em Configurações › Sua loja › Frente da loja</Text>
           <Text style={st.gateDesc}>As entregas só aparecem para lojas com o módulo ligado.</Text>
-          <Pressable onPress={() => router.push("/configuracoes" as any)} style={st.gateBtn} testID="matcon-entregas-ir-config">
+          <Pressable onPress={() => router.push("/configuracoes/loja?foco=frente-da-loja" as any)} style={st.gateBtn} testID="matcon-entregas-ir-config">
             <Text style={st.gateBtnText}>Abrir Configurações</Text>
             <Icon name="chevron_right" size={14} color="#fff" />
           </Pressable>

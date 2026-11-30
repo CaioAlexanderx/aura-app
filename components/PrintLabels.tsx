@@ -1168,7 +1168,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
       </View>
 
       {/* 18/10/2026 (card p-36): o desenho que sai na impressão deste modelo
-          e o atalho para a escolha (Configurações › Políticas do Caixa). */}
+          e o atalho para a escolha (Configurações › Impressão e etiquetas). */}
       <DesenhoDaEtiquetaLinha labelSize={labelSize} labelDesign={labelDesign} medida={medidaAtiva} podeMudar={podeMudarDesenho === true} />
 
       {storeName ? (

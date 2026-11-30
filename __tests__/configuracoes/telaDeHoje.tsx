@@ -82,7 +82,7 @@ jest.mock("@/services/emailsApi", () => ({
   },
 }));
 
-import { PdvSettingsCard } from "@/components/screens/configuracoes/PdvSettingsCard";
+import { TelaDosBlocos as PdvSettingsCard } from "@/__tests__/configuracoes/telaDosBlocos";
 import { SecaoEmails } from "@/components/screens/configuracoes/EmailsSection";
 import { useConfigProfile } from "@/components/screens/configuracoes/useConfigProfile";
 
@@ -274,9 +274,9 @@ const LOCALIZADORES: Record<string, Loc> = {
   },
 
   // Caixa e vendas
-  "caixa.exigir_cliente": interruptorRotulo("Identificar cliente"),
-  "caixa.exigir_vendedor": interruptorRotulo("Identificar vendedora"),
-  "caixa.modulo_caixa": interruptorRotulo("Módulo de caixa"),
+  "caixa.exigir_cliente": interruptorRotulo("Identificar a cliente"),
+  "caixa.exigir_vendedor": interruptorRotulo("Identificar a vendedora"),
+  "caixa.modulo_caixa": interruptorRotulo("Abrir e fechar o caixa por turno"),
   "caixa.troco": interruptorRotulo("Calculadora de troco"),
   "caixa.vender_sem_estoque": interruptorId("toggle-vender-sem-estoque"),
   "caixa.vale_troca": interruptorId("toggle-vale-troca"),
@@ -300,7 +300,7 @@ const LOCALIZADORES: Record<string, Loc> = {
   "caixa.cobro_cartao_pct": numeroId("pdv-settings-card-price-pct", virgula),
 
   // Funções
-  "funcoes.crediario": interruptorRotulo("Crediário (fiado)"),
+  "funcoes.crediario": interruptorRotulo("Crediário"),
   "funcoes.condicional": interruptorId("toggle-condicional"),
   "funcoes.condicional_termos": {
     existe: (c) => !!porId(c.tree, "politica-condicional-editar"),

@@ -105,7 +105,7 @@ export function camposDaCategoria(categoria: OpcaoDeCategoria | null, subId: str
 
 // ── Gestão (seção A) ────────────────────────────────────────────────────
 var DESCRICAO_DO_SISTEMA: Record<string, string> = {
-  "taxas de cartao": "Lançada sozinha pela taxa da maquininha (Configurações › Caixa)",
+  "taxas de cartao": "Lançada sozinha pela taxa da maquininha (Configurações › Caixa e vendas)",
   vendas: "Vem do Caixa e da loja online",
   crediario: "Parcelas recebidas e a receber",
   "trocas e devolucoes": "Lançada sozinha pela troca e pela devolução",

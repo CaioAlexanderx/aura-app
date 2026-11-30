@@ -116,7 +116,10 @@ export const GRUPOS: GrupoDef[] = [
     frase: "O interruptor vale na hora, no Caixa de todo mundo da loja.",
     alcance: "loja",
     secoes: [
-      { id: "politicas", nome: "Em toda venda" },
+      { id: "venda", nome: "Em toda venda" },
+      { id: "fechamento", nome: "No fechamento" },
+      { id: "turno", nome: "Caixa por turno" },
+      { id: "cartao", nome: "Cartão" },
       { id: "cupons", nome: "Cupons" },
     ],
   },
@@ -142,7 +145,10 @@ export const GRUPOS: GrupoDef[] = [
     descricao: "Cupom ao finalizar a venda e o desenho da etiqueta.",
     frase: "Um ajuste é deste computador, o outro vale para a loja toda. Cada bloco diz qual.",
     alcance: "nenhum",
-    secoes: [{ id: "impressao", nome: "Cupom e etiqueta" }],
+    secoes: [
+      { id: "cupom", nome: "Cupom" },
+      { id: "etiqueta", nome: "Desenho da etiqueta" },
+    ],
   },
   {
     chave: "equipe",

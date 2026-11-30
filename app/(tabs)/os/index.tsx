@@ -113,7 +113,7 @@ export default function OsListScreen() {
         <View style={st.disabledBanner}>
           <Text style={st.disabledText}>
             O módulo está desligado — você ainda vê as OS existentes, mas não abre novas.
-            Ative em Configurações › Políticas do Caixa.
+            Ative em Configurações › Funções da loja.
           </Text>
         </View>
       )}

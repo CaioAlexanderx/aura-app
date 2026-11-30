@@ -7,15 +7,16 @@
 //
 //   loja     ProfileHero, Identidade, Contato, CnpjSection, Frente da loja e o
 //            botão "Salvar alterações" (só aqui, com o handleSave de hoje)
-//   caixa    PdvSettingsCard (parte "caixa") + Cupons
-//   funcoes  PdvSettingsCard (parte "funcoes")
-//   impressao PdvSettingsCard (parte "impressao")
+//   caixa    (PR B) Em toda venda, No fechamento, Restaurante, Caixa por turno, Cartão e Cupons
+//   funcoes  (PR B) a grade de cartões de Funções da loja
+//   impressao (PR B) Cupom e Desenho da etiqueta
 //   equipe   MembersSection (a regra de capacidade é calculada na casca)
 //   avisos   SecaoEmails + "Avisos no celular"
 //   conta    plano, Indique e ganhe, Minhas empresas, Minha conta, Aplicativo, tema
 //
-// Só um PdvSettingsCard por página. No consolidado, os grupos da loja mostram
-// o PerCompanyGate de hoje; Plano e conta abre normal.
+// Um só estado de pdv_settings para todos os blocos (casca/pdv.tsx, montado na
+// casca fora do consolidado). No consolidado, os grupos da loja mostram o
+// PerCompanyGate de hoje; Plano e conta abre normal.
 // ============================================================
 import React from "react";
 import { View, Text, Pressable, StyleSheet, ActivityIndicator } from "react-native";
@@ -32,7 +33,7 @@ import { ReferralCard } from "@/components/ReferralCard";
 import { ThemeSwitchCard } from "@/components/ThemeSwitchCard";
 import { ProfileHero } from "@/components/screens/configuracoes/ProfileHero";
 import { CnpjSection } from "@/components/screens/configuracoes/CnpjSection";
-import { PdvSettingsCard } from "@/components/screens/configuracoes/PdvSettingsCard";
+import { FrenteDaLoja } from "@/components/screens/configuracoes/FrenteDaLoja";
 import { AuraNoCelularCard, LinhaDoAviso } from "@/components/screens/configuracoes/AuraNoCelularCard";
 import { AtalhoAssento } from "@/components/screens/blackfriday/AtalhoAssento";
 import { SecaoEmails } from "@/components/screens/configuracoes/EmailsSection";
@@ -41,6 +42,10 @@ import { Card, EditField, InfoRow, PLANS, sh } from "@/components/screens/config
 import { Bloco } from "./Bloco";
 import { PerCompanyGate } from "./PerCompanyGate";
 import { trocarDeLoja } from "./trocarDeLoja";
+import { usePdvDaCasca } from "./pdv";
+import { BlocoCartao, BlocoCupons, BlocoEmTodaVenda, BlocoNoFechamento, BlocoRestaurante, BlocoTurno } from "./caixa";
+import { FuncoesDaLoja } from "./funcoes";
+import { BlocoCupom, BlocoDesenhoEtiqueta } from "./impressao";
 import { useCasca } from "./cascaContext";
 import type { ChaveGrupo } from "./grupos";
 
@@ -53,6 +58,23 @@ function PortaDaLoja() {
     <Bloco id="porta" titulo="Configurações específicas" ctx={ctx}>
       <PerCompanyGate availableCompanies={availableCompanies} switchToCompany={(id) => trocarDeLoja(switchCompany, id, rotaAtual)} />
     </Bloco>
+  );
+}
+
+// ── Frente da loja (Sua loja): o painel de hoje, com o estado único da casca ──
+export function FrenteDoPdv() {
+  const { display, invalidate, isLoading } = usePdvDaCasca();
+  return (
+    <Card>
+      {isLoading ? (
+        <View style={s.loadingBox}>
+          <ActivityIndicator color={Colors.violet3} size="small" />
+          <Text style={s.loadingText}>Carregando configurações...</Text>
+        </View>
+      ) : (
+        <FrenteDaLoja display={display} onChanged={invalidate} />
+      )}
+    </Card>
   );
 }
 
@@ -115,7 +137,7 @@ function ConteudoLoja() {
       </Bloco>
 
       <Bloco id="frente" titulo="Frente da loja" ctx={ctx}>
-        <PdvSettingsCard partes={["frente"]} />
+        <FrenteDoPdv />
       </Bloco>
 
       {/* SALVAR: só aqui (some em PR C, quando cada campo salvar sozinho) */}
@@ -155,21 +177,12 @@ function ConteudoCaixa() {
   if (ctx.consolidado) return <PortaDaLoja />;
   return (
     <>
-      <Bloco id="politicas" titulo="Em toda venda" ctx={ctx}>
-        <PdvSettingsCard partes={["caixa"]} />
-      </Bloco>
-      <Bloco id="cupons" ctx={ctx}>
-        <Pressable onPress={() => router.push("/(tabs)/cupons" as any)} accessibilityRole="link" style={s.linkCard}>
-          <View style={s.linkCardIcon}>
-            <Icon name="star" size={18} color={Colors.violet3} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={s.linkCardTitle}>Cupons de desconto</Text>
-            <Text style={s.linkCardDesc}>Crie e gerencie cupons para oferecer descontos no caixa</Text>
-          </View>
-          <Icon name="chevron_right" size={16} color={Colors.ink3} />
-        </Pressable>
-      </Bloco>
+      <BlocoEmTodaVenda />
+      <BlocoNoFechamento />
+      <BlocoRestaurante />
+      <BlocoTurno />
+      <BlocoCartao />
+      <BlocoCupons />
     </>
   );
 }
@@ -178,11 +191,7 @@ function ConteudoCaixa() {
 function ConteudoFuncoes() {
   const { ctx } = useCasca();
   if (ctx.consolidado) return <PortaDaLoja />;
-  return (
-    <Bloco id="funcoes" ctx={ctx}>
-      <PdvSettingsCard partes={["funcoes"]} />
-    </Bloco>
-  );
+  return <FuncoesDaLoja />;
 }
 
 // ── Impressão e etiquetas ────────────────────────────────────────────
@@ -190,9 +199,10 @@ function ConteudoImpressao() {
   const { ctx } = useCasca();
   if (ctx.consolidado) return <PortaDaLoja />;
   return (
-    <Bloco id="impressao" ctx={ctx}>
-      <PdvSettingsCard partes={["impressao"]} />
-    </Bloco>
+    <>
+      <BlocoCupom />
+      <BlocoDesenhoEtiqueta />
+    </>
   );
 }
 

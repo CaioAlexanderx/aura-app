@@ -75,27 +75,27 @@ export const AJUSTES: AjusteDef[] = [
 
   // ── Caixa e vendas ──
   {
-    id: "identificar-a-cliente", nome: "Identificar a cliente em toda venda", grupo: "caixa", secao: "politicas", palavras: "cliente obrigatorio",
+    id: "identificar-a-cliente", nome: "Identificar a cliente em toda venda", grupo: "caixa", secao: "venda", palavras: "cliente obrigatorio",
     dica: "Não deixa finalizar a venda sem escolher a cliente.", quando: daLoja,
     estado: (c) => liga(c.pdv ? c.pdv.require_customer === true : null, c),
   },
   {
-    id: "identificar-a-vendedora", nome: "Identificar a vendedora em toda venda", grupo: "caixa", secao: "politicas", palavras: "vendedor comissao",
+    id: "identificar-a-vendedora", nome: "Identificar a vendedora em toda venda", grupo: "caixa", secao: "venda", palavras: "vendedor comissao",
     dica: "Não deixa finalizar a venda sem dizer quem vendeu.", quando: daLoja,
     estado: (c) => liga(c.pdv ? c.pdv.require_seller === true : null, c),
   },
   {
-    id: "calculadora-de-troco", nome: "Calculadora de troco", grupo: "caixa", secao: "politicas", palavras: "dinheiro",
+    id: "calculadora-de-troco", nome: "Calculadora de troco", grupo: "caixa", secao: "fechamento", palavras: "dinheiro",
     dica: "Na venda em dinheiro, abre a conta do troco.", quando: daLoja,
     estado: (c) => liga(c.pdv ? c.pdv.cash_tender_modal_enabled !== false : null, c),
   },
   {
-    id: "vender-sem-estoque", nome: "Vender sem estoque", grupo: "caixa", secao: "politicas", palavras: "estoque zerado negativo",
+    id: "vender-sem-estoque", nome: "Vender sem estoque", grupo: "caixa", secao: "fechamento", palavras: "estoque zerado negativo",
     dica: "Deixa vender produto com o estoque zerado. O estoque não fica negativo.", quando: daLoja,
     estado: (c) => liga(c.pdv ? lerVendaSemEstoque(c.pdv as any) : null, c),
   },
   {
-    id: "vale-troca", nome: "Vale-troca no cupom", grupo: "caixa", secao: "politicas", palavras: "troca prazo qr",
+    id: "vale-troca", nome: "Vale-troca no cupom", grupo: "caixa", secao: "fechamento", palavras: "troca prazo qr",
     dica: "Imprime no cupom um vale para a cliente trocar a compra.", quando: daLoja,
     estado: (c) => {
       if (!c.pdv) return null;
@@ -105,18 +105,18 @@ export const AJUSTES: AjusteDef[] = [
     },
   },
   {
-    id: "caixa-por-turno", nome: "Abrir e fechar o caixa por turno", grupo: "caixa", secao: "politicas", palavras: "turno abertura fechamento sangria modulo",
+    id: "caixa-por-turno", nome: "Abrir e fechar o caixa por turno", grupo: "caixa", secao: "turno", palavras: "turno abertura fechamento sangria modulo",
     dica: "Liga a abertura e o fechamento do caixa por turno.", quando: daLoja,
     estado: (c) => liga(c.pdv ? c.pdv.caixa_enabled === true : null, c),
   },
   {
-    id: "taxa-da-maquininha", nome: "Taxa da maquininha", grupo: "caixa", secao: "politicas", palavras: "cartao credito debito pix adquirente",
+    id: "taxa-da-maquininha", nome: "Taxa da maquininha", grupo: "caixa", secao: "cartao", palavras: "cartao credito debito pix adquirente",
     dica: "Quanto a maquininha retém no crédito e no débito.", quando: daLoja,
     estado: (c) => liga(c.pdv ? (c.pdv as any).card_fee_enabled === true : null, c),
   },
   {
     // Só com Materiais de construção ligado (Caio, 25/09/2026).
-    id: "cobrar-mais-no-cartao", nome: "Cobrar mais no cartão", grupo: "caixa", secao: "politicas", palavras: "cartao acrescimo preco",
+    id: "cobrar-mais-no-cartao", nome: "Cobrar mais no cartão", grupo: "caixa", secao: "cartao", palavras: "cartao acrescimo preco",
     dica: "O preço no cartão sai com acréscimo.",
     quando: (c) => !c.consolidado && !!c.pdv && c.pdv.matcon_enabled === true,
     estado: (c) => liga(c.pdv ? (c.pdv as any).card_price_enabled === true : null, c),
@@ -150,7 +150,7 @@ export const AJUSTES: AjusteDef[] = [
     // Hoje: a equipe Aura tem o interruptor; a loja só vê a OS ligada.
     id: "ordem-de-servico", nome: "Ordem de serviço", grupo: "funcoes", secao: "funcoes", palavras: "conserto garantia os",
     dica: "Registra a entrada de equipamentos para conserto.",
-    quando: (c) => !c.consolidado && (c.staff || (!!c.pdv && c.pdv.os_enabled === true)),
+    quando: (c) => !c.consolidado && (c.staff || c.podeTrocarFrente || (!!c.pdv && c.pdv.os_enabled === true)),
     estado: (c) => liga(c.pdv ? c.pdv.os_enabled === true : null, c),
   },
   {
@@ -161,13 +161,13 @@ export const AJUSTES: AjusteDef[] = [
 
   // ── Impressão e etiquetas ──
   {
-    id: "imprimir-o-cupom-ao-finalizar", nome: "Imprimir o cupom ao finalizar a venda", grupo: "impressao", secao: "impressao", palavras: "cupom impressora termica automatico",
+    id: "imprimir-o-cupom-ao-finalizar", nome: "Imprimir o cupom ao finalizar a venda", grupo: "impressao", secao: "cupom", palavras: "cupom impressora termica automatico",
     dica: "A loja liga; cada computador escolhe se imprime.", quando: daLoja,
     estado: (c) => liga(c.pdv ? lerImpressaoAutomaticaLigada(c.pdv) : null, c),
   },
   {
     // alvo próprio, já existente: "Desenho: ... · mudar" na aba Etiquetas do Estoque.
-    id: "desenho-etiqueta", nome: "Desenho da etiqueta", grupo: "impressao", secao: "impressao", palavras: "etiqueta 33x21 30x25 classico editorial",
+    id: "desenho-etiqueta", nome: "Desenho da etiqueta", grupo: "impressao", secao: "etiqueta", palavras: "etiqueta 33x21 30x25 classico editorial",
     alvo: "configuracoes.desenho-etiqueta",
     dica: "Toque em Clássico ou Editorial. Vale para as próximas impressões.", quando: daLoja,
     estado: (c) => {
@@ -177,9 +177,16 @@ export const AJUSTES: AjusteDef[] = [
   },
   {
     // A ajuda mora na linha "Imprimir aqui / Neste aparelho não", que só abre com o cupom automático ligado.
-    id: "imprimir-sem-a-janela", nome: "Imprimir sem a janela de impressão", grupo: "impressao", secao: "impressao", palavras: "impressora kiosk",
+    id: "imprimir-sem-a-janela", nome: "Imprimir sem a janela de impressão", grupo: "impressao", secao: "cupom", palavras: "impressora kiosk",
     dica: "Veja como imprimir direto, sem a janela do navegador.",
     quando: (c) => !c.consolidado && !!c.pdv && lerImpressaoAutomaticaLigada(c.pdv),
+  },
+
+  {
+    // PR B: só quando o WhatsApp aparece para a loja e os papéis existem (ctx.qrNoCupom). Leva a WhatsApp › Papéis da loja.
+    id: "qr-no-cupom", nome: "QR no cupom e no carnê", grupo: "impressao", secao: "cupom", palavras: "whatsapp papeis carne qr cupom",
+    dica: "Liga o QR do WhatsApp no cupom e no carnê, em WhatsApp › Papéis da loja.",
+    quando: (c) => !c.consolidado && c.qrNoCupom,
   },
 
   // ── Equipe ──

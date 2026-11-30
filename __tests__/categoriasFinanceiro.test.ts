@@ -73,7 +73,7 @@ describe("escolha no lançamento (seção C)", () => {
 describe("gestão (seção A)", () => {
   it("linha de baixo: contagem do ano, Fornecedores com a linha do resultado, sistema com texto próprio", () => {
     expect(linhaDeBaixo(LISTA.categories[0], 2026)).toBe("42 lançamentos em 2026 · entra como “Compras de mercadoria” no resultado");
-    expect(linhaDeBaixo(LISTA.categories[2], 2026)).toBe("Lançada sozinha pela taxa da maquininha (Configurações › Caixa)");
+    expect(linhaDeBaixo(LISTA.categories[2], 2026)).toBe("Lançada sozinha pela taxa da maquininha (Configurações › Caixa e vendas)");
     expect(linhaDeBaixo(LISTA.categories[5], 2026)).toBe("Vem do Caixa e da loja online");
     expect(textoDosLancamentos(1, 2026)).toBe("1 lançamento em 2026");
     expect(textoDosLancamentos(0)).toBe("Nenhum lançamento");

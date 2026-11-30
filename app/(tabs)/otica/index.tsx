@@ -230,7 +230,7 @@ export default function OticaLaboratorioScreen() {
       {!enabled && (
         <View style={st.disabledBanner}>
           <Text style={st.disabledText}>
-            O módulo Ótica está desligado — você ainda vê as OS existentes, mas não abre novas nem muda etapas. Ligue em Configurações › Vendas.
+            O módulo Ótica está desligado — você ainda vê as OS existentes, mas não abre novas nem muda etapas. Ligue em Configurações › Sua loja › Frente da loja.
           </Text>
         </View>
       )}

@@ -90,6 +90,7 @@ const SECOES_ANTIGAS = [
   { key: "templates", label: "Templates" },
 ] as const;
 type SecaoKey = "conexao" | "cobrancas" | "templates" | "papeis";
+const SECOES_GUARDADAS: readonly SecaoKey[] = ["conexao", "cobrancas", "templates", "papeis"];
 
 /** Chaves da faixa "Faltam N respostas" já mostradas nesta sessão: a tela monta duas vezes (PageTransition) e a faixa não pode sumir na troca. */
 const faixasMostradas = new Set<string>();
@@ -136,7 +137,10 @@ export default function WhatsAppScreen() {
   // A aba escolhida sobrevive ao remonte (a PageTransition monta a tela duas vezes) e à troca de tema (recarrega a página).
   const [abaReal, setAbaRealEstado] = useState<AbaReal>(() => lerEscolha<AbaReal>("wa-aba", ABAS_REAIS, "conversas"));
   const setAbaReal = (k: AbaReal) => { guardarEscolha("wa-aba", k); setAbaRealEstado(k); };
-  const [secaoSel, setSecao] = useState<SecaoKey>("conexao");
+  // A seção da aba Configurações também sobrevive ao remonte; "QR no cupom e no carnê", em Configurações › Impressão e
+  // etiquetas, guarda "papeis" antes de abrir esta tela (sem rota nova). Sem a seção (servidor sem papéis), volta à Conexão.
+  const [secaoSel, setSecaoEstado] = useState<SecaoKey>(() => lerEscolha<SecaoKey>("wa-secao", SECOES_GUARDADAS, "conexao"));
+  const setSecao = (k: SecaoKey) => { guardarEscolha("wa-secao", k); setSecaoEstado(k); };
   const scrollRef = useRef<any>(null);
   const { company, isDemo, user, consolidatedView, availableCompanies, loadCompanies, switchCompany } = useAuthStore();
   const [trocando, setTrocando] = useState(false);

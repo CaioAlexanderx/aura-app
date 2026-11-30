@@ -11,7 +11,7 @@
 // 1 a 365; ausente = 30). O campo livre aplica ao sair do campo ou no Enter:
 // um PUT por número digitado, não um por tecla.
 // ============================================================
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, TextInput, StyleSheet } from "react-native";
 import { Colors } from "@/constants/colors";
 import {
@@ -19,9 +19,20 @@ import {
   prazoDigitado, textoDoEfeitoDoPrazo,
 } from "@/utils/valeTroca";
 
+/** Cores do campo. O padrão é o de sempre (Configurações antigas e a página Black Friday). */
+export type PaletaDoPrazo = {
+  ink: string; ink3: string; borda: string; fundo: string; ligadoBorda: string; ligadoFundo: string; ligadoTexto: string; erro: string;
+};
+export const PALETA_DO_PRAZO: PaletaDoPrazo = {
+  ink: Colors.ink, ink3: Colors.ink3, borda: Colors.border, fundo: Colors.bg3,
+  ligadoBorda: Colors.violet, ligadoFundo: Colors.violetD, ligadoTexto: Colors.violet3, erro: Colors.red,
+};
+
 type Props = {
   /** Prazo atual da loja (lerPrazoDoValeEmDias). */
   dias: number;
+  /** Opcional: outras cores (o desenho novo de Configurações). Sem ela, as de sempre. */
+  paleta?: Partial<PaletaDoPrazo>;
   onEscolher: (dias: number) => void;
   disabled?: boolean;
   /** Injetável para teste. */
@@ -30,7 +41,9 @@ type Props = {
 
 const ehAtalho = (d: number) => (VALE_TROCA_ATALHOS_DIAS as readonly number[]).indexOf(d) >= 0;
 
-export function ValeTrocaPrazoCampo({ dias, onEscolher, disabled, hoje }: Props) {
+export function ValeTrocaPrazoCampo({ dias, onEscolher, disabled, hoje, paleta }: Props) {
+  const s = useMemo(() => estilosDoPrazo({ ...PALETA_DO_PRAZO, ...(paleta || {}) }), [paleta]);
+  const p = { ...PALETA_DO_PRAZO, ...(paleta || {}) };
   // O campo livre mostra o prazo quando ele não é um dos atalhos.
   const [texto, setTexto] = useState(ehAtalho(dias) ? "" : String(dias));
   const [erro, setErro] = useState(false);
@@ -75,7 +88,7 @@ export function ValeTrocaPrazoCampo({ dias, onEscolher, disabled, hoje }: Props)
             onBlur={aplicarTexto}
             onSubmitEditing={aplicarTexto}
             placeholder="outro"
-            placeholderTextColor={Colors.ink3}
+            placeholderTextColor={p.ink3}
             keyboardType="number-pad"
             inputMode="numeric"
             maxLength={3}
@@ -97,20 +110,20 @@ export function ValeTrocaPrazoCampo({ dias, onEscolher, disabled, hoje }: Props)
   );
 }
 
-const s = StyleSheet.create({
+const estilosDoPrazo = (p: PaletaDoPrazo) => StyleSheet.create({
   box:        { marginTop: 4, marginBottom: 6 },
-  label:      { fontSize: 12, color: Colors.ink, fontWeight: "600" },
+  label:      { fontSize: 12, color: p.ink, fontWeight: "600" },
   linha:      { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
-  chip:       { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg3 },
-  chipOn:     { borderColor: Colors.violet, backgroundColor: Colors.violetD },
-  chipTxt:    { fontSize: 12, color: Colors.ink, fontWeight: "600" },
-  chipTxtOn:  { color: Colors.violet3 },
-  livre:      { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg3 },
-  livreErro:  { borderColor: Colors.red },
-  livreInput: { width: 44, paddingVertical: 6, fontSize: 12, color: Colors.ink, textAlign: "right" },
-  livreSufixo:{ fontSize: 12, color: Colors.ink3 },
-  efeito:     { fontSize: 11, color: Colors.ink3, marginTop: 8 },
-  erro:       { fontSize: 11, color: Colors.red, marginTop: 8 },
+  chip:       { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: p.borda, backgroundColor: p.fundo },
+  chipOn:     { borderColor: p.ligadoBorda, backgroundColor: p.ligadoFundo },
+  chipTxt:    { fontSize: 12, color: p.ink, fontWeight: "600" },
+  chipTxtOn:  { color: p.ligadoTexto },
+  livre:      { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: p.borda, backgroundColor: p.fundo },
+  livreErro:  { borderColor: p.erro },
+  livreInput: { width: 44, paddingVertical: 6, fontSize: 12, color: p.ink, textAlign: "right" },
+  livreSufixo:{ fontSize: 12, color: p.ink3 },
+  efeito:     { fontSize: 11, color: p.ink3, marginTop: 8 },
+  erro:       { fontSize: 11, color: p.erro, marginTop: 8 },
 });
 
 export default ValeTrocaPrazoCampo;

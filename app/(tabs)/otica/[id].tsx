@@ -272,7 +272,7 @@ export default function OticaOsDetailScreen() {
       )}
 
       {!enabled && !fechada && (
-        <View style={st.warn}><Text style={st.warnText}>Módulo Ótica desligado: a OS fica só para leitura. Ligue em Configurações › Vendas para mudar de etapa.</Text></View>
+        <View style={st.warn}><Text style={st.warnText}>Módulo Ótica desligado: a OS fica só para leitura. Ligue em Configurações › Sua loja › Frente da loja para mudar de etapa.</Text></View>
       )}
 
       {/* ══ ESTEIRA ══ */}
