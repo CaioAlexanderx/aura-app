@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import { View, Text, StyleSheet, Switch, TextInput } from "react-native";
 import type { PdvSettings } from "@/services/api";
-import { parsePercent, formatPercent } from "@/utils/parsePercent";
+import type { PctKey } from "@/components/screens/configuracoes/useTaxaDaMaquininha";
+import { CARD_FEE_DEBOUNCE_MS, useTaxaDaMaquininha } from "@/components/screens/configuracoes/useTaxaDaMaquininha";
 
 // ============================================================
 // AURA. — Taxa da maquininha (seção compartilhada)
@@ -33,11 +34,7 @@ import { parsePercent, formatPercent } from "@/utils/parsePercent";
 // 0%, um aviso diz que nada será lançado.
 // ============================================================
 
-type PctKey = "card_fee_credit_pct" | "card_fee_debit_pct" | "card_fee_pix_pct";
-const PCT_KEYS: PctKey[] = ["card_fee_credit_pct", "card_fee_debit_pct", "card_fee_pix_pct"];
-
-/** Espera depois da última tecla antes de gravar a alíquota digitada. */
-export const CARD_FEE_DEBOUNCE_MS = 700;
+export { CARD_FEE_DEBOUNCE_MS };
 
 export type CardFeePalette = {
   label: string;       // texto principal das linhas
@@ -61,69 +58,21 @@ type Props = {
 };
 
 export function CardFeeSection({ display, saving, onToggle, palette }: Props) {
-  // Cada campo guarda o texto em edição separadamente.
-  // null = campo intocado (mostra o valor salvo); "" = a lojista apagou.
-  const [creditFeeInput, setCreditFeeInput] = useState<string | null>(null);
-  const [debitFeeInput, setDebitFeeInput] = useState<string | null>(null);
-  const [pixFeeInput, setPixFeeInput] = useState<string | null>(null);
+  // A lógica de gravação (pausa de 700 ms, blur, Enter, desmontagem, aviso de tudo 0%)
+  // mora no hook, que o bloco novo de Configurações (Caixa e vendas) usa também.
+  const taxa = useTaxaDaMaquininha(display, onToggle);
   const s = useMemo(() => buildStyles(palette), [palette]);
+  const { tudoZerado } = taxa;
 
-  // Refs: o timer e a desmontagem precisam do texto e do display MAIS
-  // RECENTES, não dos que estavam no render em que o timer nasceu.
-  const rascunho = useRef<Record<PctKey, string | null>>({ card_fee_credit_pct: null, card_fee_debit_pct: null, card_fee_pix_pct: null });
-  const timers = useRef<Partial<Record<PctKey, ReturnType<typeof setTimeout>>>>({});
-  const atual = useRef({ display, onToggle });
-  atual.current = { display, onToggle };
-
-  const setters: Record<PctKey, (v: string | null) => void> = {
-    card_fee_credit_pct: setCreditFeeInput,
-    card_fee_debit_pct: setDebitFeeInput,
-    card_fee_pix_pct: setPixFeeInput,
-  };
-
-  function commitPct(key: PctKey) {
-    const t = timers.current[key];
-    if (t) { clearTimeout(t); delete timers.current[key]; }
-    const raw = rascunho.current[key];
-    if (raw === null) return; // não mexeu no campo: nada a gravar
-    // Vírgula e ponto valem como decimal ("11,52" = 11.52), até 2 casas.
-    const n = parsePercent(raw, 100);
-    const { display: d, onToggle: gravar } = atual.current;
-    if (n !== Number(d[key] || 0)) gravar(key, n);
-  }
-
-  function digitar(key: PctKey, texto: string) {
-    rascunho.current[key] = texto;
-    setters[key](texto);
-    const t = timers.current[key];
-    if (t) clearTimeout(t);
-    timers.current[key] = setTimeout(() => commitPct(key), CARD_FEE_DEBOUNCE_MS);
-  }
-
-  function sair(key: PctKey) {
-    commitPct(key);
-    rascunho.current[key] = null;
-    setters[key](null);
-  }
-
-  // Saiu da tela com algo digitado e ainda não gravado (a pausa não
-  // terminou e o blur não veio): grava agora.
-  useEffect(() => () => { PCT_KEYS.forEach(commitPct); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Vale o que está na tela: o digitado (se houver) ou o salvo.
-  const efetivo = (key: PctKey, input: string | null) => (input !== null ? parsePercent(input, 100) : Number(display[key] || 0));
-  const tudoZerado = efetivo("card_fee_credit_pct", creditFeeInput) <= 0
-    && efetivo("card_fee_debit_pct", debitFeeInput) <= 0
-    && efetivo("card_fee_pix_pct", pixFeeInput) <= 0;
-
-  function campo(key: PctKey, testID: string, input: string | null) {
+  function campo(key: PctKey, testID: string) {
+    const c = taxa.campo(key);
     return (
       <TextInput
         testID={testID}
-        value={input ?? formatPercent(display[key])}
-        onChangeText={(t) => digitar(key, t)}
-        onBlur={() => sair(key)}
-        onSubmitEditing={() => commitPct(key)}
+        value={c.valor}
+        onChangeText={c.digitar}
+        onBlur={c.sair}
+        onSubmitEditing={c.enviar}
         returnKeyType="done"
         keyboardType="decimal-pad"
         placeholder="0"
@@ -161,7 +110,7 @@ export function CardFeeSection({ display, saving, onToggle, palette }: Props) {
               <Text style={s.cardFeeLabel}>Crédito</Text>
               <Text style={s.cardFeeHint}>Quanto a adquirente retém no crédito</Text>
             </View>
-            {campo("card_fee_credit_pct", "card-fee-credit", creditFeeInput)}
+            {campo("card_fee_credit_pct", "card-fee-credit")}
             <Text style={s.pctSign}>%</Text>
           </View>
 
@@ -170,7 +119,7 @@ export function CardFeeSection({ display, saving, onToggle, palette }: Props) {
               <Text style={s.cardFeeLabel}>Débito</Text>
               <Text style={s.cardFeeHint}>Quanto a adquirente retém no débito</Text>
             </View>
-            {campo("card_fee_debit_pct", "card-fee-debit", debitFeeInput)}
+            {campo("card_fee_debit_pct", "card-fee-debit")}
             <Text style={s.pctSign}>%</Text>
           </View>
 
@@ -179,7 +128,7 @@ export function CardFeeSection({ display, saving, onToggle, palette }: Props) {
               <Text style={s.cardFeeLabel}>Pix pela maquininha</Text>
               <Text style={s.cardFeeHint}>Se o Pix cai direto na chave da loja, deixe 0.</Text>
             </View>
-            {campo("card_fee_pix_pct", "card-fee-pix", pixFeeInput)}
+            {campo("card_fee_pix_pct", "card-fee-pix")}
             <Text style={s.pctSign}>%</Text>
           </View>
 

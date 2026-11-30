@@ -339,7 +339,7 @@ export default function OticaReceitasScreen() {
       {/* 18/11/2026 — trava do WhatsApp oficial (utils/whatsappOficialLiberado). */}
       {waOficial && (
       <Text style={[st.hint, { marginTop: 16 }]}>
-        O lembrete de revisão (30 dias antes de vencer) sai pelo WhatsApp oficial como mensagem de marketing, com consentimento e cota, e diz "revise sua receita com seu oftalmologista". Ligue em Configurações › Ótica.
+        O lembrete de revisão (30 dias antes de vencer) sai pelo WhatsApp oficial como mensagem de marketing, com consentimento e cota, e diz "revise sua receita com seu oftalmologista". Ligue em Configurações › Funções da loja › Ótica.
       </Text>
       )}
 

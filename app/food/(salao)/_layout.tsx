@@ -65,7 +65,7 @@ export default function FoodSalaoLayout() {
         <EmptyState
           icon="settings"
           title="Modo food não habilitado"
-          subtitle="Para usar Mesas, Comandas e KDS, habilite o modo restaurante em Configurações > PDV > Políticas do Caixa. Você pode também acessar os módulos genéricos do Aura Negócio."
+          subtitle="Para usar Mesas, Comandas e KDS, habilite o modo restaurante em Configurações › Caixa e vendas. Você pode também acessar os módulos genéricos do Aura Negócio."
         />
       </View>
     );

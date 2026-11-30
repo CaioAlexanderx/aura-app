@@ -199,9 +199,9 @@ export default function MatconConfigScreen() {
       {!enabled ? (
         <View style={st.gate}>
           <View style={st.gateIcon}><Icon name="lock" size={20} color={Colors.violet3} /></View>
-          <Text style={st.gateTitle}>Ligue &quot;Materiais de construção&quot; em Configurações, no quadro Políticas do Caixa</Text>
+          <Text style={st.gateTitle}>Ligue &quot;Materiais de construção&quot; em Configurações › Sua loja › Frente da loja</Text>
           <Text style={st.gateDesc}>Essas configurações só valem depois que o módulo estiver ligado para esta loja.</Text>
-          <Pressable onPress={() => router.push("/configuracoes" as any)} style={st.gateBtn} testID="matcon-cfg-ir-config">
+          <Pressable onPress={() => router.push("/configuracoes/loja?foco=frente-da-loja" as any)} style={st.gateBtn} testID="matcon-cfg-ir-config">
             <Text style={st.gateBtnText}>Abrir Configurações</Text>
             <Icon name="chevron_right" size={14} color="#fff" />
           </Pressable>

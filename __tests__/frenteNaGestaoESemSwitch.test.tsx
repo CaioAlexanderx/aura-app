@@ -40,7 +40,7 @@ jest.mock("@/services/api", () => ({
 }));
 
 import { FrenteSection } from "@/components/admin/FrenteSection";
-import { PdvSettingsCard } from "@/components/screens/configuracoes/PdvSettingsCard";
+import { TelaDosBlocos as PdvSettingsCard } from "@/__tests__/configuracoes/telaDosBlocos";
 import { toast } from "@/components/Toast";
 
 function flatten(node: any): string {

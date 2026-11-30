@@ -23,7 +23,7 @@ describe("mensagemErroRecebimento", () => {
 
   it("crediário desligado aponta a configuração", () => {
     const msg = mensagemErroRecebimento({ status: 403, data: { code: "CREDIARIO_DISABLED" } });
-    expect(msg).toMatch(/Configurações → PDV/);
+    expect(msg).toMatch(/Configurações › Funções da loja/);
   });
 
   it("sem conexão manda conferir Movimentações antes de repetir", () => {

@@ -344,7 +344,7 @@ describe("vale-troca: espelho do mesmo estado (pdv_settings)", () => {
   }
   const esperar = () => act(async () => { await Promise.resolve(); });
 
-  it("lê o mesmo estado do PdvSettingsCard: desligado por padrão, ligado só se pdv_settings diz true", () => {
+  it("lê o mesmo estado do bloco No fechamento (Caixa e vendas): desligado por padrão, ligado só se pdv_settings diz true", () => {
     expect(chave(montar(<PaginaBlackFriday />)).props.value).toBe(false);
     mockPdv = { vale_troca_enabled: true };
     expect(chave(montar(<PaginaBlackFriday />)).props.value).toBe(true);
@@ -374,14 +374,14 @@ describe("vale-troca: espelho do mesmo estado (pdv_settings)", () => {
     expect(chave(montar(<PaginaBlackFriday />)).props.value).toBe(false);
   });
 
-  it("o texto é o do PdvSettingsCard, sem as datas da antiga campanha", () => {
+  it("o texto é o do bloco No fechamento, sem as datas da antiga campanha", () => {
     const r = montar(<PaginaBlackFriday />);
     const t = textoDe(r.root.findAllByProps({ testID: "vale-troca-texto" }, { deep: false })[0]);
     expect(t).toBe(TEXTO_DO_VALE_TROCA);
     expect(t).not.toContain("31/01/2027");
   });
 
-  it("desligado: sem o campo de prazo; ligado: o mesmo campo das Políticas do Caixa", () => {
+  it("desligado: sem o campo de prazo; ligado: o mesmo campo de Caixa e vendas", () => {
     expect(montar(<PaginaBlackFriday />).root.findAllByProps({ testID: "vale-troca-prazo" }, { deep: false })).toHaveLength(0);
     mockPdv = { vale_troca_enabled: true, vale_troca_prazo_dias: 15 };
     const r = montar(<PaginaBlackFriday />);
@@ -398,8 +398,10 @@ describe("vale-troca: espelho do mesmo estado (pdv_settings)", () => {
     expect(mockSalvar).toHaveBeenCalledWith(CID, { cash_tender_modal_enabled: true, vale_troca_enabled: true, vale_troca_prazo_dias: 60 });
   });
 
-  it("usa o mesmo hook e o mesmo serviço do PdvSettingsCard", () => {
-    const card = fs.readFileSync(path.join(RAIZ, "components/screens/configuracoes/PdvSettingsCard.tsx"), "utf8");
+  it("usa o mesmo hook e o mesmo serviço do bloco No fechamento", () => {
+    // 29/11/2026 (PR B): o PdvSettingsCard foi dividido em blocos; o estado único mora em casca/pdv.tsx e o vale-troca em casca/caixa.tsx.
+    const card = fs.readFileSync(path.join(RAIZ, "components/screens/configuracoes/casca/pdv.tsx"), "utf8")
+      + fs.readFileSync(path.join(RAIZ, "components/screens/configuracoes/casca/caixa.tsx"), "utf8");
     const espelho = fs.readFileSync(path.join(RAIZ, "components/screens/blackfriday/ValeTrocaEspelho.tsx"), "utf8");
     // 10/11/2026: o card grava pela fila do useSalvarPdvSettings, que lê o
     // mesmo usePdvSettings e grava pelo mesmo pdvSettingsApi.save.

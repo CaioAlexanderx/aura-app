@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { View, Text, StyleSheet, Switch, TextInput } from "react-native";
 import type { PdvSettings } from "@/services/api";
 import type { CardFeePalette } from "@/components/screens/configuracoes/CardFeeSection";
-import { fmtPct, fmtReais, precoNoCartaoAutomatico } from "@/utils/precoNoCartao";
+import { TEXTOS_DO_PRECO_NO_CARTAO, usePrecoNoCartao } from "@/components/screens/configuracoes/usePrecoNoCartao";
 
 // ============================================================
 // AURA. — "Cobro mais no cartão" (22/09/2026)
@@ -28,30 +28,11 @@ type Props = {
 };
 
 export function CardPriceSection({ display, saving, onToggle, palette, contagem }: Props) {
-  const [pctInput, setPctInput] = useState<string>("");
-  // % que ESTA sessão mudou — o aviso de "reimprima as etiquetas" aparece
-  // depois de gravar, com o número novo.
-  const [pctMudou, setPctMudou] = useState(false);
+  // A regra de gravação e os textos moram em usePrecoNoCartao (o bloco novo de
+  // Configurações usa os mesmos). Aqui fica só o desenho do cartão antigo.
+  const preco = usePrecoNoCartao(display, onToggle);
   const s = useMemo(() => buildStyles(palette), [palette]);
-  const ligado = display.card_price_enabled === true;
-  const pctSalvo = display.card_price_pct == null ? null : Number(display.card_price_pct);
-  const pct = pctSalvo != null && isFinite(pctSalvo) ? pctSalvo : 0;
-
-  function commitPct(raw: string) {
-    if (!raw.trim()) return;
-    const n = Math.max(0, Math.min(100, Number(raw.replace(",", ".").replace(/[^\d.]/g, "")) || 0));
-    if (n !== pctSalvo) {
-      onToggle("card_price_pct", n);
-      setPctMudou(true);
-    }
-  }
-
-  const exemplo = precoNoCartaoAutomatico(100, pct);
-  // 23/09/2026 (QA em produção): recém-ligado, card_price_pct ainda é null
-  // e `pct` cai pra 0 só pra fazer a conta do exemplo — mas mostrar "34
-  // produtos seguem os 0%" não faz sentido nenhum. A contagem só aparece
-  // com um % de verdade gravado.
-  const temPct = pctSalvo != null && pctSalvo > 0;
+  const { ligado, pct, temPct, pctMudou } = preco;
 
   return (
     <>
@@ -77,10 +58,10 @@ export function CardPriceSection({ display, saving, onToggle, palette, contagem 
             <TextInput
               testID="pdv-settings-card-price-pct"
               accessibilityLabel="Quanto a mais no cartão, em %"
-              value={pctInput || (pctSalvo == null ? "" : fmtPct(pctSalvo))}
-              onChangeText={v => setPctInput(v.replace(/[^\d,.]/g, ""))}
-              onBlur={() => { commitPct(pctInput); setPctInput(""); }}
-              onSubmitEditing={() => { commitPct(pctInput); setPctInput(""); }}
+              value={preco.valorDoCampo}
+              onChangeText={preco.digitar}
+              onBlur={preco.sair}
+              onSubmitEditing={preco.enviar}
               keyboardType="decimal-pad"
               placeholder="ex.: 10"
               placeholderTextColor={palette.hint}
@@ -90,19 +71,17 @@ export function CardPriceSection({ display, saving, onToggle, palette, contagem 
             <Text style={s.fraseTxt}>% a mais</Text>
           </View>
           <Text style={s.hint}>
-            {!temPct
-              ? "Digite quanto a mais o cliente paga no cartão. Dá para ajustar produto a produto no cadastro."
-              : "Um produto de R$ 100,00 sai a " + fmtReais(exemplo) + " no cartão — no débito e no crédito."}
+            {!temPct ? TEXTOS_DO_PRECO_NO_CARTAO.semPct : TEXTOS_DO_PRECO_NO_CARTAO.exemplo(pct)}
           </Text>
 
           {contagem && temPct ? (
             <View style={s.contagem}>
               <Text style={s.contagemPill}>
-                {contagem.auto + (contagem.auto === 1 ? " produto segue os " : " produtos seguem os ") + fmtPct(pct) + "%"}
+                {TEXTOS_DO_PRECO_NO_CARTAO.seguem(contagem.auto, pct)}
               </Text>
               {contagem.manual > 0 ? (
                 <Text style={s.contagemPill}>
-                  {contagem.manual + " com preço no cartão ajustado à mão"}
+                  {TEXTOS_DO_PRECO_NO_CARTAO.ajustados(contagem.manual)}
                 </Text>
               ) : null}
             </View>
@@ -111,16 +90,13 @@ export function CardPriceSection({ display, saving, onToggle, palette, contagem 
           {pctMudou && (
             <View style={s.aviso} testID="pdv-settings-card-price-aviso">
               <Text style={s.avisoTxt}>
-                {(contagem ? "Os " + contagem.auto + " produtos automáticos passam" : "Os produtos automáticos passam") +
-                  " a cobrar " + fmtPct(pct) + "% a mais no cartão." +
-                  (contagem && contagem.manual > 0 ? " Os " + contagem.manual + " ajustados à mão não mudam." : "") +
-                  " Reimprima as etiquetas (Estoque › Etiquetas) — as da prateleira mostram o preço antigo."}
+                {TEXTOS_DO_PRECO_NO_CARTAO.aviso(contagem, pct)}
               </Text>
             </View>
           )}
 
           <Text style={s.foot}>
-            Taxa da maquininha é o que a maquininha fica de você; o preço no cartão é o que o cliente paga a mais. Pode cobrar diferente no cartão (Lei 13.455/2017), desde que o cliente veja os dois preços — a Aura mostra os dois no Caixa e imprime os dois na etiqueta e no orçamento.
+            {TEXTOS_DO_PRECO_NO_CARTAO.lei}
           </Text>
         </View>
       )}

@@ -24,18 +24,21 @@ describe("dono do Negócio", () => {
     expect(gruposDaSecao("Da loja", c)).toHaveLength(6);
     expect(gruposDaSecao("Seus", c).map((g) => g.chave)).toEqual(["conta"]);
   });
-  test("não vê condicional sem a trava, nem o cartão (Materiais), nem OS desligada, nem termos, nem a ajuda de imprimir sem janela", () => {
+  test("não vê condicional sem a trava, nem o cartão (Materiais), nem termos, nem a ajuda de imprimir sem janela", () => {
     const v = ids(c);
     expect(v).not.toContain("venda-condicional");
     expect(v).not.toContain("cobrar-mais-no-cartao");
-    expect(v).not.toContain("ordem-de-servico");
+    // PR B: quem pode trocar a frente acha a OS (o cartão leva a Frente da loja).
+    expect(v).toContain("ordem-de-servico");
     expect(v).not.toContain("termos-da-garantia");
     expect(v).not.toContain("imprimir-sem-a-janela");
     expect(v).not.toContain("avisos-no-celular");
   });
   test("o índice de cada grupo traz só as seções que existem", () => {
     expect(secoesVisiveis("loja", c).map((s) => s.id)).toEqual(["logo", "contato", "documento", "frente"]);
-    expect(secoesVisiveis("caixa", c).map((s) => s.id)).toEqual(["politicas", "cupons"]);
+    // PR B: o índice do quadro Caixa (Em toda venda, No fechamento, Caixa por turno, Cartão, Cupons).
+    expect(secoesVisiveis("caixa", c).map((s) => s.id)).toEqual(["venda", "fechamento", "turno", "cartao", "cupons"]);
+    expect(secoesVisiveis("impressao", c).map((s) => s.id)).toEqual(["cupom", "etiqueta"]);
     expect(secoesVisiveis("avisos", c).map((s) => s.id)).toEqual(["destinos"]);
     expect(secoesVisiveis("conta", c).map((s) => s.id)).toEqual(["plano", "indique", "lojas", "acesso", "aparelho"]);
   });
@@ -85,8 +88,8 @@ describe("equipe Aura (staff)", () => {
 });
 
 describe("Ótica e Materiais de construção", () => {
-  test("Ótica: a OS aparece só se ligada (a loja não tem o interruptor)", () => {
-    const loja = contextoBase({ plano: "negocio", pdv: PDV({ otica_enabled: true }) as any });
+  test("Ótica: quem não pode trocar a frente só vê a OS ligada", () => {
+    const loja = contextoBase({ plano: "negocio", podeTrocarFrente: false, pdv: PDV({ otica_enabled: true }) as any });
     expect(ids(loja)).not.toContain("ordem-de-servico");
     const comOs = contextoBase({ plano: "negocio", pdv: PDV({ otica_enabled: true, os_enabled: true }) as any });
     expect(ids(comOs)).toEqual(expect.arrayContaining(["ordem-de-servico", "termos-da-garantia"]));
@@ -157,7 +160,7 @@ describe("contagens e etiquetas só com dado carregado", () => {
     expect(resumoDoGrupo(grupoDaChave("funcoes")!, c)).toBe("2 ligadas");
     expect(resumoDoGrupo(grupoDaChave("equipe")!, c)).toBe("3 acessos");
     expect(resumoDoGrupo(grupoDaChave("avisos")!, c)).toBe("Relatório às segundas");
-    expect(etiquetasDoGrupo("funcoes", c)).toEqual([{ texto: "Crediário" }, { texto: "Frete" }, { texto: "+1 desligada", desligado: true }]);
+    expect(etiquetasDoGrupo("funcoes", c)).toEqual([{ texto: "Crediário" }, { texto: "Frete" }, { texto: "+2 desligadas", desligado: true }]);
     expect(etiquetasDoGrupo("avisos", c)).toEqual([{ texto: "Relatório às segundas, 8h" }]);
   });
   test("Plano e conta: plano e lojas", () => {

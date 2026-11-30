@@ -485,7 +485,7 @@ const ERROS_DA_JUNCAO: Record<string, string> = {
   CREDIT_ACCOUNT_NOT_FOUND: "Um dos carnês marcados não existe mais. Feche a ficha e abra de novo para atualizar a lista.",
   CREDIT_ACCOUNT_CLOSED: "Um dos carnês marcados já foi quitado ou encerrado. Feche a ficha e abra de novo para atualizar a lista.",
   NOTHING_OPEN: "Não há nada em aberto nos carnês marcados.",
-  CREDIARIO_DISABLED: "O crediário está desligado nesta loja. Ative em Configurações → PDV → Políticas do Caixa.",
+  CREDIARIO_DISABLED: "O crediário está desligado nesta loja. Ative em Configurações › Funções da loja.",
 };
 
 /** A rota de juntar não existe no backend anterior ao #803: 404 SEM código. */

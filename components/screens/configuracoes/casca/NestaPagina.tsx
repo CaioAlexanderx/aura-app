@@ -6,8 +6,9 @@
 // o bloco e a seção que está na tela fica marcada (IntersectionObserver).
 // Só aparece com 2 ou mais seções: um índice de um item não leva a lugar nenhum.
 // ============================================================
-import React, { useEffect, useState } from "react";
-import { View, Text, Pressable } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { View, Text, Pressable, ScrollView } from "react-native";
+import { mascaraDasBordas, xParaCentralizar } from "@/components/whatsapp/waAbas";
 import { C, ESCURO, SEM_MOVIMENTO_CFG, WEB, alvo, estiloMeta, superficie, tx } from "./cfgVisual";
 import { prefixoDoBloco } from "./Bloco";
 import type { SecaoDoGrupo } from "./grupos";
@@ -110,33 +111,65 @@ export function NestaPagina({ secoes, variante }: Props) {
     );
   }
 
+  return <FilaDeChips secoes={secoes} ativa={ativa} ir={ir} />;
+}
+
+/** Chips presos no topo. Rola na horizontal; a borda com mais conteúdo esmaece e o chip ativo vem para o centro (como as abas do WhatsApp). */
+function FilaDeChips({ secoes, ativa, ir }: { secoes: SecaoDoGrupo[]; ativa: string | null; ir: (id: string) => void }) {
+  const ref = useRef<any>(null);
+  const pos = useRef<Record<string, { x: number; w: number }>>({});
+  const jaRolou = useRef(false);
+  const [m, setM] = useState({ x: 0, vis: 0, total: 0 });
+  useEffect(() => {
+    const p = ativa ? pos.current[ativa] : null;
+    if (!p || !(m.vis > 0) || !(m.total > m.vis)) return;
+    const x = xParaCentralizar(p.x, p.w, m.vis, m.total);
+    ref.current?.scrollTo?.({ x, y: 0, animated: jaRolou.current && !SEM_MOVIMENTO_CFG });
+    jaRolou.current = true;
+    setM((a) => (Math.abs(a.x - x) < 1 ? a : { ...a, x }));
+  }, [ativa, m.vis, m.total]);
+  const mascara = WEB ? mascaraDasBordas(m.x, m.vis, m.total) : null;
   return (
     <View
       testID="cfg-nesta-pagina"
       {...({ role: "navigation" } as any)}
       accessibilityLabel="Nesta página"
-      {...(WEB ? ({ dataSet: { cfgChips: "1" } } as any) : {})}
       style={[
-        // Sangra at� a borda da �rea e desfoca o que passa por baixo, sem virar uma tarja no fundo.
-        { flexDirection: "row", gap: 6, paddingVertical: 8, marginHorizontal: -16, paddingHorizontal: 16, zIndex: 5 },
-        WEB ? ({ position: "sticky", top: 0, overflowX: "auto", scrollbarWidth: "none", backgroundColor: FUNDO_DOS_CHIPS, backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)" } as any) : { backgroundColor: C.bg },
+        // Sangra até a borda da área e desfoca o que passa por baixo, sem virar uma tarja no fundo.
+        { marginHorizontal: -16, zIndex: 5 },
+        WEB ? ({ position: "sticky", top: 0, backgroundColor: FUNDO_DOS_CHIPS, backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)" } as any) : { backgroundColor: C.bg },
       ]}
     >
-      {secoes.map((s) => {
-        const on = s.id === ativa;
-        return (
-          <Pressable
-            key={s.id}
-            testID={"cfg-indice-" + s.id}
-            accessibilityRole="link"
-            {...(on ? ({ "aria-current": "true" } as any) : {})}
-            onPress={() => ir(s.id)}
-            style={{ flexShrink: 0, minHeight: 44, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, justifyContent: "center", borderColor: on ? C.selb : C.line2, backgroundColor: on ? C.sel : C.d2 }}
-          >
-            <Text style={tx(13, on ? C.ink : C.ink2, "600", { whiteSpace: "nowrap" })}>{s.nome}</Text>
-          </Pressable>
-        );
-      })}
+      <ScrollView
+        ref={ref}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        testID="cfg-chips-rolagem"
+        {...(WEB ? ({ dataSet: { cfgChips: "1" } } as any) : {})}
+        style={mascara ? ({ WebkitMaskImage: mascara, maskImage: mascara } as any) : null}
+        contentContainerStyle={{ flexDirection: "row", gap: 6, paddingVertical: 8, paddingHorizontal: 16 }}
+        scrollEventThrottle={16}
+        onScroll={(e) => { const x = e.nativeEvent.contentOffset.x; setM((a) => (Math.abs(a.x - x) < 1 ? a : { ...a, x })); }}
+        onLayout={(e) => { const vis = e.nativeEvent.layout.width; setM((a) => (a.vis === vis ? a : { ...a, vis })); }}
+        onContentSizeChange={(w) => setM((a) => (a.total === w ? a : { ...a, total: w }))}
+      >
+        {secoes.map((s) => {
+          const on = s.id === ativa;
+          return (
+            <Pressable
+              key={s.id}
+              testID={"cfg-indice-" + s.id}
+              accessibilityRole="link"
+              {...(on ? ({ "aria-current": "true" } as any) : {})}
+              onPress={() => ir(s.id)}
+              onLayout={(e) => { pos.current[s.id] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }; }}
+              style={{ flexShrink: 0, minHeight: 44, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, justifyContent: "center", borderColor: on ? C.selb : C.line2, backgroundColor: on ? C.sel : C.d2 }}
+            >
+              <Text style={tx(13, on ? C.ink : C.ink2, "600", { whiteSpace: "nowrap" })}>{s.nome}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }

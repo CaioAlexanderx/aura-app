@@ -32,6 +32,14 @@ import { toast } from "@/components/Toast";
 
 type Valor = PdvSettings[keyof PdvSettings] | boolean | number | string | null;
 
+// 29/11/2026 (Configurações em grupos, PR B): a FILA é por empresa e mora no
+// módulo, não na instância. Duas instâncias do hook na mesma loja (a tela de
+// Configurações ao lado de uma saída da tela com um PUT ainda no ar, ou dois
+// blocos) nunca gravam em paralelo, e o corpo do segundo PUT parte do cache
+// que o primeiro acabou de atualizar. O `pendente` (o otimista da tela)
+// continua por instância.
+const filasPorEmpresa = new Map<string, Promise<unknown>>();
+
 export function useSalvarPdvSettings() {
   const { company } = useAuthStore();
   const { settings: serverSettings, isLoading, error, invalidate } = usePdvSettings();
@@ -40,7 +48,6 @@ export function useSalvarPdvSettings() {
   const [pendente, setPendente] = useState<Partial<PdvSettings>>({});
   const [emVoo, setEmVoo] = useState(0);
   const pendenteRef = useRef<Partial<PdvSettings>>({});
-  const fila = useRef<Promise<unknown>>(Promise.resolve());
   const servidorRef = useRef<PdvSettings>(serverSettings);
   servidorRef.current = serverSettings;
 
@@ -62,7 +69,8 @@ export function useSalvarPdvSettings() {
     trocarPendente({ ...pendenteRef.current, [key]: value } as Partial<PdvSettings>);
     setEmVoo((n) => n + 1);
 
-    const rodada = fila.current.then(async () => {
+    const anterior = filasPorEmpresa.get(companyId) || Promise.resolve();
+    const rodada = anterior.then(async () => {
       // Um PUT anterior já levou esta mudança: nada a enviar.
       if (Object.keys(pendenteRef.current).length === 0) return true;
       const cache = qc.getQueryData<{ settings?: PdvSettings }>(queryKey);
@@ -86,7 +94,10 @@ export function useSalvarPdvSettings() {
         setEmVoo((n) => n - 1);
       }
     });
-    fila.current = rodada.catch(() => undefined);
+    const vaiDepois = rodada.catch(() => undefined);
+    filasPorEmpresa.set(companyId, vaiDepois);
+    // Fila vazia: tira a entrada (sem acumular uma por empresa que já passou por aqui).
+    vaiDepois.then(() => { if (filasPorEmpresa.get(companyId) === vaiDepois) filasPorEmpresa.delete(companyId); });
     return rodada;
   }
 

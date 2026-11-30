@@ -19,8 +19,13 @@ import { ResponsiveSheet } from "@/components/ResponsiveSheet";
 import { useAuthStore } from "@/stores/auth";
 import { pdvSettingsApi } from "@/services/authApi";
 import { warrantiesApi } from "@/services/warrantiesApi";
+import { C, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 
-export function WarrantyTermsEditor() {
+/**
+ * `comoLink`: o gatilho no desenho novo de Configurações (link violeta com seta, no rodapé do cartão
+ * de Ordem de serviço). A gaveta e a gravação são as mesmas.
+ */
+export function WarrantyTermsEditor({ comoLink }: { comoLink?: boolean } = {}) {
   const { company } = useAuthStore();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -53,11 +58,24 @@ export function WarrantyTermsEditor() {
 
   return (
     <>
+      {comoLink ? (
+        <Pressable
+          onPress={() => setOpen(true)}
+          accessibilityRole="link"
+          style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 2 }}
+          testID="warranty-terms-open"
+          {...tourTarget("config.termo_garantia")}
+        >
+          <Text style={tx(14, C.acc, "600")}>Termos da garantia</Text>
+          <Icon name="chevron_right" size={14} color={C.acc} />
+        </Pressable>
+      ) : (
       <Pressable onPress={() => setOpen(true)} style={s.link} testID="warranty-terms-open" {...tourTarget("config.termo_garantia")}>
         <Icon name="shield" size={14} color={Colors.violet3} />
         <Text style={s.linkText}>Termos da garantia</Text>
         <Icon name="chevron_right" size={14} color={Colors.ink3} />
       </Pressable>
+      )}
 
       <ResponsiveSheet visible={open} onClose={() => setOpen(false)} maxWidth={560}>
         <View style={s.head}>

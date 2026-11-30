@@ -114,7 +114,7 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockRequest.mockImplementation((path: string) => {
     if (path === "/auth/my-permissions") return Promise.resolve({ is_owner: true });
-    // 29/11/2026: o interruptor "Venda condicional" da loja (Políticas do Caixa) está ligado por padrão nestes testes.
+    // 29/11/2026: o interruptor "Venda condicional" da loja (Funções da loja) está ligado por padrão nestes testes.
     if (path.indexOf("/pdv-settings") >= 0) return Promise.resolve({ settings: { condicional_enabled: true } });
     return Promise.resolve({ orders: [], kpis: { abertos: 0 }, counts: {}, pagination: {} });
   });

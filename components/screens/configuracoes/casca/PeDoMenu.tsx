@@ -26,8 +26,8 @@ export function PeDoMenu({ celular }: { celular?: boolean }) {
     >
       {!celular ? <Text style={tx(13, C.ink3)}>Ficou com dúvida?</Text> : null}
       <Text style={tx(14, C.ink2, "400", { lineHeight: celular ? 44 : 30, textAlign: celular ? "center" : "left" })}>
-        {"Fale com a gente "}
-        <Text testID="cfg-whatsapp" {...linkDoTexto(AURA_WHATSAPP, () => Linking.openURL(AURA_WHATSAPP), true)} style={tx(14, C.acc, "600")}>pelo WhatsApp</Text>
+        {"Fale com a gente pelo "}
+        <Text testID="cfg-whatsapp" {...linkDoTexto(AURA_WHATSAPP, () => Linking.openURL(AURA_WHATSAPP), true)} style={tx(14, C.acc, "600")}>WhatsApp</Text>
         {" ou "}
         <Text testID="cfg-email" {...linkDoTexto("mailto:" + AURA_EMAIL, abrirEmail)} style={tx(14, C.acc, "600")}>por e-mail</Text>
       </Text>

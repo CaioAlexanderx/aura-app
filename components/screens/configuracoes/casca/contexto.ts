@@ -27,6 +27,10 @@ export type ContextoDeAcesso = {
   condicional: boolean;
   /** "Avisos no celular": app instalado e navegador com suporte (regra de hoje). */
   avisoNoCelular: boolean;
+  /** O atalho "QR no cupom e no carnê": o WhatsApp aparece para a loja e os papéis existem (PR B). */
+  qrNoCupom: boolean;
+  /** Pode trocar a frente da loja (dono, admin ou equipe Aura): é por ela que a OS liga. */
+  podeTrocarFrente: boolean;
   /** Quantas lojas a pessoa tem como dona (E-mails no consolidado). */
   empresasDoDono: number;
   /** Quantas lojas a pessoa tem. */
@@ -59,6 +63,8 @@ export function contextoBase(extra: Partial<ContextoDeAcesso> = {}): ContextoDeA
     equipe: false,
     condicional: false,
     avisoNoCelular: false,
+    qrNoCupom: false,
+    podeTrocarFrente: true,
     empresasDoDono: 1,
     lojas: 1,
     food: false,

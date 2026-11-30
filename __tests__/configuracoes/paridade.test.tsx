@@ -130,11 +130,11 @@ describe("regras de quem vê, nas palavras de hoje", () => {
 
   it("restaurante só na vertical Food", async () => {
     const food = await montar("food");
-    expect(food.temTexto("RESTAURANTE")).toBe(true);
+    expect(food.temTexto("Restaurante")).toBe(true);
     await food.desmontar();
     for (const p of ["dono", "equipeAura", "materiais"] as PerfilId[]) {
       const t = await montar(p);
-      expect(t.temTexto("RESTAURANTE")).toBe(false);
+      expect(t.temTexto("Restaurante")).toBe(false);
       await t.desmontar();
     }
   });
@@ -161,7 +161,7 @@ describe("regras de quem vê, nas palavras de hoje", () => {
   it("condicional some sem acesso, com o resto da tela intacta", async () => {
     const sem = await montar("semCondicional");
     expect(sem.temTexto("Venda condicional")).toBe(false);
-    expect(sem.temTexto("Crediário (fiado)")).toBe(true);
+    expect(sem.temTexto("Crediário")).toBe(true);
     await sem.desmontar();
   });
 });

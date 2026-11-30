@@ -28,9 +28,19 @@ jest.mock("@/components/ReferralCard", () => ({ ReferralCard: marca("indicacao")
 jest.mock("@/components/ThemeSwitchCard", () => ({ ThemeSwitchCard: marca("tema") }));
 jest.mock("@/components/screens/configuracoes/ProfileHero", () => ({ ProfileHero: marca("hero") }));
 jest.mock("@/components/screens/configuracoes/CnpjSection", () => ({ CnpjSection: marca("cnpj") }));
-jest.mock("@/components/screens/configuracoes/PdvSettingsCard", () => ({
-  PdvSettingsCard: (p: any) => require("react").createElement("View", { testID: "marca-pdv", "data-partes": (p.partes || []).join(",") }),
+// PR B: o PdvSettingsCard foi dividido em blocos que leem o estado único da casca.
+const bloco = (nome: string) => () => require("react").createElement("View", { testID: "marca-bloco", "data-bloco": nome });
+jest.mock("@/components/screens/configuracoes/casca/pdv", () => ({
+  usePdvDaCasca: () => ({ display: {}, invalidate: jest.fn(), isLoading: false, salvar: jest.fn(), saving: false }),
+  PdvSettingsProvider: ({ children }: any) => children,
 }));
+jest.mock("@/components/screens/configuracoes/casca/caixa", () => ({
+  BlocoEmTodaVenda: bloco("venda"), BlocoNoFechamento: bloco("fechamento"), BlocoRestaurante: bloco("restaurante"),
+  BlocoTurno: bloco("turno"), BlocoCartao: bloco("cartao"), BlocoCupons: bloco("cupons"),
+}));
+jest.mock("@/components/screens/configuracoes/casca/funcoes", () => ({ FuncoesDaLoja: bloco("funcoes") }));
+jest.mock("@/components/screens/configuracoes/casca/impressao", () => ({ BlocoCupom: bloco("cupom"), BlocoDesenhoEtiqueta: bloco("etiqueta") }));
+jest.mock("@/components/screens/configuracoes/FrenteDaLoja", () => ({ FrenteDaLoja: marca("frente"), nomeDaFrente: () => "" }));
 jest.mock("@/components/screens/configuracoes/AuraNoCelularCard", () => ({
   AuraNoCelularCard: (p: any) => require("react").createElement("View", { testID: "marca-app", "data-sem-aviso": String(!!p.semAviso) }),
   LinhaDoAviso: marca("linha-do-aviso"),
@@ -73,7 +83,7 @@ const idDe = (n: any) => (n.props.testID || n.props["data-testid"]) as string;
 const ids = (t: renderer.ReactTestRenderer) => t.root.findAll((n) => typeof n.type === "string" && !!idDe(n)).map(idDe);
 const texto = (t: renderer.ReactTestRenderer) => JSON.stringify(t.toJSON());
 const marcas = (t: renderer.ReactTestRenderer, nome: string) => t.root.findAll((n) => typeof n.type === "string" && idDe(n) === "marca-" + nome);
-const partesDoPdv = (t: renderer.ReactTestRenderer) => marcas(t, "pdv").map((n) => (n.props as any)["data-partes"]);
+const blocosDoPdv = (t: renderer.ReactTestRenderer) => marcas(t, "bloco").map((n) => (n.props as any)["data-bloco"]);
 
 // Texto de um nó do renderer (sem serializar props, que têm referência circular).
 function textoDoNo(n: any): string {
@@ -112,9 +122,10 @@ describe("Sua loja", () => {
     tree.unmount();
   });
 
-  test("a frente é só a FrenteDaLoja: um PdvSettingsCard com a parte 'frente'", () => {
+  test("a frente é só a FrenteDaLoja, com o estado único da casca (nenhum bloco de pdv_settings em Sua loja)", () => {
     const tree = montar("loja", NEGOCIO());
-    expect(partesDoPdv(tree)).toEqual(["frente"]);
+    expect(marcas(tree, "frente")).toHaveLength(1);
+    expect(blocosDoPdv(tree)).toEqual([]);
     tree.unmount();
   });
 
@@ -167,23 +178,14 @@ describe("Sua loja", () => {
   });
 });
 
-describe("um PdvSettingsCard por página", () => {
+describe("os blocos de pdv_settings de cada grupo (PR B)", () => {
   test.each([
-    ["caixa", ["caixa"]],
+    ["caixa", ["venda", "fechamento", "restaurante", "turno", "cartao", "cupons"]],
     ["funcoes", ["funcoes"]],
-    ["impressao", ["impressao"]],
+    ["impressao", ["cupom", "etiqueta"]],
   ] as Array<[ChaveGrupo, string[]]>)("%s", (chave, esperado) => {
     const tree = montar(chave, NEGOCIO());
-    expect(partesDoPdv(tree)).toEqual(esperado);
-    tree.unmount();
-  });
-
-  test("Caixa e vendas: o link de Cupons e o bloco de cupons", () => {
-    const tree = montar("caixa", NEGOCIO());
-    expect(texto(tree)).toContain("Cupons de desconto");
-    expect(ids(tree)).toEqual(expect.arrayContaining(["cfg-bloco-politicas", "cfg-bloco-cupons"]));
-    apertar(tree, "Cupons de desconto");
-    expect(mockPush).toHaveBeenCalledWith("/(tabs)/cupons");
+    expect(blocosDoPdv(tree)).toEqual(esperado);
     tree.unmount();
   });
 

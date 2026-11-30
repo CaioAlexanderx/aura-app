@@ -630,7 +630,7 @@ export default function OticaNovaScreen() {
       <Text style={st.sectionTitle}>Laboratório e prazo</Text>
       <View style={st.card}>
         {labs.length === 0 ? (
-          <Text style={st.hint}>Nenhum laboratório cadastrado. Cadastre em <Text style={st.link} onPress={() => router.push("/otica/config" as any)}>Configurações › Ótica</Text> para a previsão de entrega sair sozinha. Dá para abrir a OS sem laboratório.</Text>
+          <Text style={st.hint}>Nenhum laboratório cadastrado. Cadastre em <Text style={st.link} onPress={() => router.push("/otica/config" as any)}>Configurações › Funções da loja › Ótica</Text> para a previsão de entrega sair sozinha. Dá para abrir a OS sem laboratório.</Text>
         ) : (
           <View style={st.chipsWrap}>
             {labs.map((l) => (

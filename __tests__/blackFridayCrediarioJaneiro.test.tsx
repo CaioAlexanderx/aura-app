@@ -310,7 +310,7 @@ describe("PaginaBlackFriday · Crediário para janeiro", () => {
     expect(secoes(r)[0]).toBe("bf-secao-de-por");
   });
 
-  it("crediário desligado nas Políticas do Caixa (403 CREDIARIO_DISABLED): some", async () => {
+  it("crediário desligado em Funções da loja (403 CREDIARIO_DISABLED): some", async () => {
     respostaResumo = () => Promise.reject(new (ApiError as any)("Crediário não habilitado", 403, { code: "CREDIARIO_DISABLED" }, false, "CREDIARIO_DISABLED"));
     const r = await montar();
     expect(tem(r, "bf-secao-crediario-janeiro")).toBe(false);

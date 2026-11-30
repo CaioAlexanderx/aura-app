@@ -56,6 +56,10 @@ jest.mock("@/components/screens/configuracoes/FocoNaSecao", () => ({
 jest.mock("@/components/screens/configuracoes/casca/ConteudoDosGrupos", () => ({
   ConteudoDoGrupo: ({ chave }: any) => require("react").createElement("div", { "data-testid": "conteudo-" + chave }),
 }));
+// PR B: o estado único de pdv_settings (um só provider, montado na casca fora do consolidado).
+jest.mock("@/components/screens/configuracoes/casca/pdv", () => ({
+  PdvSettingsProvider: ({ children }: any) => require("react").createElement("div", { "data-testid": "provedor-pdv" }, children),
+}));
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 jest.mock("@/components/screens/configuracoes/shared", () => ({
   AURA_WHATSAPP: "https://wa.me/5500000000000",
@@ -134,6 +138,22 @@ describe("a casca", () => {
     expect(porTestId(tree, "slot")).toHaveLength(1);
     expect(tree.root.findAll((n) => (n.props as any).testID === "cfg-nesta-pagina").length).toBeGreaterThan(0);
     tree.unmount();
+  });
+
+  test("PR B: a casca monta UM provider de pdv_settings fora do consolidado, e nenhum no consolidado", () => {
+    mockPath = "/configuracoes/caixa";
+    const normal = montar(<CascaDeConfiguracoes />);
+    expect(porTestId(normal, "provedor-pdv")).toHaveLength(1);
+    // O conteúdo (Slot) mora DENTRO do provider: todos os blocos leem do mesmo estado.
+    const provedor = porTestId(normal, "provedor-pdv")[0];
+    expect(provedor.findAll((n) => (n.props as any)["data-testid"] === "slot")).toHaveLength(1);
+    normal.unmount();
+    mockAuth = { ...mockAuth, consolidatedView: true };
+    mockCtx = contextoBase({ consolidado: true, plano: "negocio" });
+    const consolidado = montar(<CascaDeConfiguracoes />);
+    expect(porTestId(consolidado, "provedor-pdv")).toHaveLength(0);
+    expect(porTestId(consolidado, "slot")).toHaveLength(1);
+    consolidado.unmount();
   });
 
   test("médio (área entre 768 e 1179): menu sem o índice à direita", () => {
@@ -239,7 +259,7 @@ describe("o menu", () => {
     expect(porTestId(tree, "cfg-pe-do-menu").length).toBeGreaterThan(0);
     const t = textoDe(tree);
     expect(t).toContain("Fale com a gente ");
-    expect(t).toContain("pelo WhatsApp");
+    expect(t).toContain("Fale com a gente pelo ");
     expect(t).toContain("por e-mail");
     tree.unmount();
   });

@@ -155,7 +155,7 @@ export default function OticaConfigScreen() {
       <Text style={st.pageSubtitle}>Laboratórios, validade da receita, garantia de adaptação, responsável técnico{waOficial ? " e as mensagens automáticas do WhatsApp" : ""}.</Text>
 
       {!enabled && (
-        <View style={st.warn}><Text style={st.warnText}>O módulo Ótica está desligado. Ligue em Configurações › Vendas para o menu mostrar Laboratório e Receitas.</Text></View>
+        <View style={st.warn}><Text style={st.warnText}>O módulo Ótica está desligado. Ligue em Configurações › Sua loja › Frente da loja para o menu mostrar Laboratório e Receitas.</Text></View>
       )}
 
       {/* ══ LABORATÓRIOS ══ */}

@@ -654,7 +654,7 @@ function NfceStep({
   const blockReason = !planAllowsNfce
     ? "Disponível a partir do plano Negócio"
     : !settingsAllowsNfce
-      ? "Habilite NFC-e manual em Configurações > PDV > Restaurante"
+      ? "Habilite NFC-e manual em Configurações › Caixa e vendas › Restaurante"
       : null;
 
   return (

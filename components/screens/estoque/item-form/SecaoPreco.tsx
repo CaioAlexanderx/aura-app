@@ -412,10 +412,10 @@ function ComoVoceVende(p: Props) {
           </Text>
         ) : null}
         {/* 23/09/2026 (QA final Matcon): apontava para "Matcon › Configurações",
-            que não existe no menu. O caminho real é o link do quadro
-            Políticas do Caixa, em Configurações (PdvSettingsCard). */}
+            que não existe no menu. O caminho real é o link do cartão
+            Materiais de construção, em Configurações › Funções da loja. */}
         <Text style={s.hint}>
-          A linha de cima são as unidades que sua loja usa. Para mudar: Configurações › Materiais de construção › Unidades, entrega e parceiros. m² e m³ aceitam quantidade quebrada no Caixa (como 12,5); saco e barra, só inteira.
+          A linha de cima são as unidades que sua loja usa. Para mudar: Configurações › Funções da loja › Materiais de construção › Unidades, entrega e parceiros. m² e m³ aceitam quantidade quebrada no Caixa (como 12,5); saco e barra, só inteira.
         </Text>
       </Campo>
 

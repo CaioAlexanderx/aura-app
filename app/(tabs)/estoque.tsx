@@ -644,7 +644,7 @@ export default function EstoqueScreen() {
   // ainda vê-lo); sai da URL quando a pessoa fecha o cadastro. O setParams
   // com undefined vira "undefined", que querNovoProduto rejeita.
   // ?importar=planilha: ConvitePlanilha (mesmo cuidado, mais a marca de sessão).
-  const params = useLocalSearchParams<{ novo?: string; depois?: string; importar?: string }>();
+  const params = useLocalSearchParams<{ novo?: string; depois?: string; importar?: string; aba?: string }>();
   const caixaDepoisRef = useRef(false);
   const salvouRef = useRef(false);
   const veioPeloParamRef = useRef(false);
@@ -656,6 +656,15 @@ export default function EstoqueScreen() {
     abrirCadastro("product");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.novo, consultaCarregando]);
+
+  // 29/11/2026: "Abrir as etiquetas" em Configurações › Impressão e etiquetas leva a /estoque?aba=etiquetas.
+  // Só abre a aba (nada mais muda); no Estoque só consulta a aba não existe.
+  useEffect(() => {
+    const pedida = Array.isArray(params.aba) ? params.aba[0] : params.aba;
+    if (pedida !== "etiquetas" || consulta || consultaCarregando) return;
+    setActiveTab(TABS.indexOf("Etiquetas"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.aba, consulta, consultaCarregando]);
 
   function abrirCadastro(tipo: "product" | "service", prod?: Product | null, naEscolhaDeVarios = false) {
     if (consulta) return;

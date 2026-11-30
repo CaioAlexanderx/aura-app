@@ -116,7 +116,7 @@ describe("fiação nas telas", () => {
     "hooks/usePdvState.ts",
     "components/screens/financeiro/TransactionModal.tsx",
     "components/screens/financeiro/AddItemPicker.tsx",
-    "components/screens/configuracoes/PdvSettingsCard.tsx",
+    "components/screens/configuracoes/casca/caixa.tsx", // o PdvSettingsCard foi dividido em blocos (PR B, 29/11/2026)
   ];
 
   it.each(telas)("%s lê a chave pelo util", (rel) => {
@@ -147,9 +147,9 @@ describe("fiação nas telas", () => {
   });
 
   it("Configurações tem o interruptor gravando a chave certa", () => {
-    const src = ler("components/screens/configuracoes/PdvSettingsCard.tsx");
+    const src = ler("components/screens/configuracoes/casca/caixa.tsx");
     expect(src).toMatch(/Vender sem estoque/);
-    expect(src).toMatch(/toggle\("allow_sale_without_stock", v\)/);
+    expect(src).toMatch(/gravar\("allow_sale_without_stock", v\)/);
     expect(src).toMatch(/testID="toggle-vender-sem-estoque"/);
   });
 

@@ -42,7 +42,7 @@ jest.mock("@/services/api", () => ({
   companiesApi: { products: jest.fn() },
 }));
 
-import { PdvSettingsCard } from "@/components/screens/configuracoes/PdvSettingsCard";
+import { TelaDosBlocos as PdvSettingsCard } from "@/__tests__/configuracoes/telaDosBlocos";
 import { toast } from "@/components/Toast";
 import { router } from "expo-router";
 
