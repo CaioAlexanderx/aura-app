@@ -5,7 +5,7 @@
 // O WhatsApp recebe o texto de sempre; a thread desenha o cartão quando a
 // mensagem tem `tipo` (orcamento | pix | link_loja). Os dados vêm de
 // `metadata.cartao` (Aura-backend: hubWhatsappEnvio.js):
-//   orçamento  { numero, itens:[{nome,qtd,valor}], total, validade, url }
+//   orçamento  { numero, versao, itens:[{nome,qtd,valor,unidade,subtotal}], mais_itens, desconto, total, condicoes:[], complemento, validade, url }
 //   pix        { valor, loja, chave, codigo }
 //   link_loja  { loja, url, imagem, descricao }
 // Mensagens antigas não têm `cartao`: o cartão lê o texto (linhas com "R$"
@@ -27,9 +27,10 @@ const URL_RE = /https?:\/\/[^\s]+/i;
 function linhas(content: string): string[] {
   return String(content || "").split(/\r?\n/).map(limpa).filter(Boolean);
 }
+const qtdBR = (v: any) => String(Math.round(Number(v) * 1000) / 1000).replace(".", ",");
 const dataCurta = (iso?: string | null) => {
   const d = iso ? new Date(iso) : null;
-  return d && !isNaN(d.getTime()) ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
+  return d && !isNaN(d.getTime()) ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }) : "";
 };
 
 /** O botão em pílula clara do cartão ("Ver e aprovar", "Copiar código Pix"). */
@@ -52,9 +53,10 @@ export function CartaoOrcamento({ content, cartao }: { content: string; cartao?:
   const extras: string[] = [];
   if (Array.isArray(c.itens) && c.itens.length) {
     itens = c.itens.map((i: any) => ({
-      esq: `${Number(i.qtd) > 1 ? `${Number(i.qtd)} × ` : ""}${i.nome}`,
-      dir: fmt(Number(i.valor) * (Number(i.qtd) > 0 ? Number(i.qtd) : 1)),
+      esq: i.unidade ? `${qtdBR(i.qtd)} ${i.unidade} ${i.nome}` : `${Number(i.qtd) > 1 ? `${qtdBR(i.qtd)} × ` : ""}${i.nome}`,
+      dir: fmt(i.subtotal != null ? Number(i.subtotal) : Number(i.valor) * (Number(i.qtd) > 0 ? Number(i.qtd) : 1)),
     }));
+    if (Number(c.mais_itens) > 0) itens.push({ esq: `e mais ${c.mais_itens} ${Number(c.mais_itens) === 1 ? "item" : "itens"}`, dir: "" });
   } else if (!cartao) {
     ls.forEach((l, i) => {
       const m = VALOR.exec(l);
@@ -69,15 +71,21 @@ export function CartaoOrcamento({ content, cartao }: { content: string; cartao?:
   const url: string | null = c.url || URL_RE.exec(content || "")?.[0] || null;
   return (
     <View testID="hub-cartao-orcamento">
-      <Meta style={{ color: K.acc }}>{numero ? `Orçamento ${numero}` : "Orçamento"}</Meta>
+      <Meta style={{ color: K.acc }}>{`${numero ? `Orçamento ${numero}` : "Orçamento"}${Number(c.versao) > 1 ? ` · versão ${c.versao}` : ""}`}</Meta>
       {itens.length > 0 && (
         <View style={{ gap: 4, marginVertical: 10 }}>
           {itens.map((it, i) => (
             <View key={i} style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-              <Tx style={{ fontSize: 14, lineHeight: 20, flexShrink: 1 }}>{it.esq}</Tx>
-              <Tx style={{ fontSize: 14, lineHeight: 20 }}>{it.dir}</Tx>
+              <Tx style={{ fontSize: 14, lineHeight: 20, flex: 1, minWidth: 0 }}>{it.esq}</Tx>
+              <Tx style={{ fontSize: 14, lineHeight: 20, flexShrink: 0 }} numberOfLines={1}>{it.dir}</Tx>
             </View>
           ))}
+        </View>
+      )}
+      {Number(c.desconto) > 0 && (
+        <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8 }}>
+          <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 20 }}>Desconto</Tx>
+          <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 20 }}>{`-${fmt(Number(c.desconto))}`}</Tx>
         </View>
       )}
       {total && (
@@ -86,8 +94,12 @@ export function CartaoOrcamento({ content, cartao }: { content: string; cartao?:
           <Tx style={{ fontSize: 17, fontWeight: "800", lineHeight: 24 }}>{total}</Tx>
         </View>
       )}
+      {Array.isArray(c.condicoes) && c.condicoes.map((l: string, i: number) => (
+        <Tx key={`c${i}`} style={{ fontSize: 13, color: K.ink2, lineHeight: 18, marginTop: 4 }}>{l}</Tx>
+      ))}
       {!!validade && <Tx style={{ fontSize: 13, color: K.ink2, lineHeight: 18, marginTop: 4 }}>{`Vale até ${validade}`}</Tx>}
       {extras.map((l, i) => <Tx key={i} style={{ fontSize: 13, color: K.ink2, lineHeight: 18, marginTop: 4 }}>{l}</Tx>)}
+      {!!c.complemento && <Tx style={{ fontSize: 15, lineHeight: 22, marginTop: 8 }}>{c.complemento}</Tx>}
       {url && <ChipBotao testID="hub-cartao-orcamento-abrir" onPress={() => { void Linking.openURL(url); }}>Ver e aprovar</ChipBotao>}
     </View>
   );

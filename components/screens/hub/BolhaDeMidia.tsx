@@ -6,8 +6,8 @@
 // por mensagem; as já tocadas acendem. A URL é assinada pelo servidor e vale
 // 1 h; o polling da thread renova.
 // ============================================================
-import { useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, Image, Pressable, Linking } from "react-native";
+import { createElement, useEffect, useRef, useState } from "react";
+import { View, Text, StyleSheet, Image, Pressable, Linking, Platform } from "react-native";
 import { K, Tx, Ico, web } from "./conversasUi";
 import { Colors } from "@/constants/colors";
 import type { HubMessage } from "@/services/hubApi";
@@ -92,7 +92,16 @@ export function BolhaDeMidia({ media, testID }: {
   media: NonNullable<HubMessage["media"]>; testID?: string;
 }) {
   if (!media.url) return null;
-  if (media.kind === "audio") return <PlayerDeAudio testID={testID} url={media.url} />;  const url = media.url;
+  if (media.kind === "audio") return <PlayerDeAudio testID={testID} url={media.url} />;
+  const url = media.url;
+  // O vídeo do orçamento (E10): toca ali mesmo. A URL assinada só muda de meia em meia hora.
+  if (media.kind === "video") {
+    if (Platform.OS !== "web") return <Pressable testID={testID} onPress={() => { void Linking.openURL(url); }}><Tx>Ver o vídeo</Tx></Pressable>;
+    return createElement("video", {
+      "data-testid": testID, src: url, controls: true, playsInline: true, preload: "metadata", "aria-label": "Vídeo da peça",
+      style: { display: "block", width: "100%", maxHeight: 300, borderRadius: 14, marginBottom: 10, background: "#0f0d16", objectFit: "contain" },
+    });
+  }
   return (
     <Pressable testID={testID} onPress={() => { void Linking.openURL(url); }} accessibilityLabel="Abrir a foto">
       <Image source={{ uri: url }} style={s.foto} resizeMode="cover" />

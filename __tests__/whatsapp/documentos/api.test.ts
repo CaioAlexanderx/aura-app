@@ -30,7 +30,7 @@ describe("envio dos documentos", () => {
   ])("%j vai por /send e atualiza o contador", async (body) => {
     mockRequest.mockResolvedValue({ ok: true, wamid: "w", respostas: resp(313) });
     await hubApi.send(C, "cv", body as any);
-    expect(mockRequest).toHaveBeenCalledWith(`/companies/${C}/hub/conversations/cv/send`, { method: "POST", body });
+    expect(mockRequest).toHaveBeenCalledWith(`/companies/${C}/hub/conversations/cv/send`, { method: "POST", body, retry: 0, timeout: 30000 }); // envio nunca se repete sozinho
     expect(useWaRespostasStore.getState().dados?.usadas).toBe(313);
   });
 

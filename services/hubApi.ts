@@ -93,7 +93,12 @@ export interface HubCount { channel: HubChannel; status: HubStatus; n: number }
 /** Dados do cartão da thread (Aura-backend: metadata.cartao). Ausente em mensagens antigas. */
 export interface HubCartao {
   numero?: number | null;
-  itens?: { nome: string; qtd: number; valor: number }[];
+  itens?: { nome: string; qtd: number; valor: number; unidade?: string | null; subtotal?: number }[];
+  mais_itens?: number;
+  versao?: number | null;
+  desconto?: number | null;
+  condicoes?: string[];
+  complemento?: string | null;
   total?: number | null;
   validade?: string | null;
   url?: string | null;
@@ -130,8 +135,8 @@ export interface HubMessage {
   metadata?: Record<string, any> | null;
   /** Foto do produto mandada (cartão de produto na thread). */
   image_url?: string | null;
-  /** Foto ou áudio guardado (URL assinada de 1 h). null = não foi guardado. */
-  media?: { kind: "image" | "audio"; mime: string; url: string | null } | null;
+  /** Foto, áudio ou o vídeo do orçamento, guardado (URL assinada de 1 h). null = não foi guardado. */
+  media?: { kind: "image" | "audio" | "video"; mime: string; url: string | null } | null;
   /** Primeiro nome de quem mandou pela Aura (E6). Ausente em mensagem antiga: a bolha fica como sempre foi. */
   autor_nome?: string | null;
   /** De onde a resposta saiu (E6): a tela da Aura, o celular da loja (eco) ou a Aura. */
@@ -159,6 +164,24 @@ export interface HubCatalogItem { id: string; name: string; price: number; image
 export interface HubQuote {
   id: string; status: string; total: string | number; expires_at: string | null;
   customer_name: string | null; sent_at: string | null;
+  // E10 (30/11/2026). Servidor antigo não manda: a linha manda direto, como antes.
+  origem?: "personalizados" | "matcon";
+  numero?: number | null;
+  versao?: number | null;
+  rascunho?: boolean;
+  /** "Camiseta (30) e mais 1" */
+  resumo?: string;
+  /** O que sai: vídeo com legenda, só texto, ou nada por aqui (abre o orçamento). */
+  envio?: "video" | "texto" | "abrir";
+  video?: "ok" | "sem" | "vencido" | "formato" | "refazer";
+  aviso?: string | null;
+  sinal?: number | null;
+  /** O texto que a cliente recebe, antes e depois do complemento digitado. */
+  texto?: string;
+  fecho?: string;
+  limite_complemento?: number;
+  /** Resumo do que a prévia mostrou; o servidor recusa se o orçamento mudou. */
+  conferencia?: string;
 }
 
 export type HubAuthor = "cliente" | "humano" | "aurinha";
@@ -224,9 +247,10 @@ export const hubApi = {
     )),
 
   /** Mensagens de sessão (grátis, só com a conversa aberta). */
-  send: (companyId: string, convId: string, body: { type: HubEnvioTipo; product_id?: string; quote_id?: string; amount?: number; sale_id?: string }) =>
-    comRespostas(companyId, request<{ ok: boolean; wamid: string | null }>(
-      `/companies/${companyId}/hub/conversations/${convId}/send`, { method: "POST", body }
+  send: (companyId: string, convId: string, body: { type: HubEnvioTipo; product_id?: string; quote_id?: string; amount?: number; sale_id?: string; complemento?: string; conferencia?: string }) =>
+    // Sem nova tentativa automática: repetir um envio na falha de rede mandaria duas vezes. O vídeo do orçamento demora mais.
+    comRespostas(companyId, request<{ ok: boolean; wamid: string | null; orcamento?: HubQuote | null }>(
+      `/companies/${companyId}/hub/conversations/${convId}/send`, { method: "POST", body, retry: 0, timeout: body.type === "orcamento" ? 90000 : 30000 }
     )),
 
   /** Comprovante, carnê e vale-troca da cliente ligada à conversa (E6). Servidor antigo: 404, e as três ações não aparecem. */
@@ -290,7 +314,7 @@ export const hubApi = {
     request<{ products: HubCatalogItem[] }>(`/companies/${companyId}/hub/catalogo?q=${encodeURIComponent(q)}`),
 
   orcamentos: (companyId: string, convId: string) =>
-    request<{ quotes: HubQuote[] }>(`/companies/${companyId}/hub/conversations/${convId}/orcamentos`),
+    request<{ cliente?: boolean; quotes: HubQuote[] }>(`/companies/${companyId}/hub/conversations/${convId}/orcamentos?v=2`),
 
   approve: (companyId: string, outboxId: string, editedText?: string) =>
     request<{ ok: boolean }>(`/companies/${companyId}/hub/outbox/${outboxId}/approve`, {

@@ -22,6 +22,7 @@ import { BotaoPrincipal, EM_TESTE, FOCO, K, Pilula, SANS, Tx, WEB, superficie, u
 import { tratarSetas } from "../teclado";
 import { caracteristicasDaJanela, ehCelular, FRASE_BLOQUEADO, urlCelular, urlWeb } from "./envio";
 import { JanelaQr } from "./FilaDoDia";
+import { OrcamentosDaFechada } from "../orcamentos/OrcamentosDaFechada";
 
 /** O mesmo limite da fila do dia. */
 export const LIMITE_TEXTO = 1000;
@@ -127,6 +128,12 @@ export function ConversaFechadaNova({ companyId, convId, nome, telefone }: {
     if (texto.trim() && texto !== novo) setAnterior(texto);
     setTexto(novo); setChip(x.key); setAviso(null);
   };
+  /** Texto do orçamento no mesmo campo; o que estava escrito volta em Desfazer. */
+  const usarTexto = (novo: string) => {
+    if (texto.trim() && texto !== novo) setAnterior(texto);
+    setTexto(novo); setChip(null); setAviso(null);
+    setTimeout(() => { try { campoRef.current?.focus?.(); } catch { /* sem foco */ } }, 0);
+  };
   const abrirMenu = () => {
     if (menuAberto) { setMenuAberto(null); return; }
     const el: any = botaoMenu.current;
@@ -192,15 +199,17 @@ export function ConversaFechadaNova({ companyId, convId, nome, telefone }: {
         </Tx>
       </View>
 
+      <OrcamentosDaFechada companyId={companyId} convId={convId} nome={desconhecido ? "o cliente" : nome} celular={celular} onUsarTexto={usarTexto} />
+
       <View style={{ gap: 4 }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <Tx style={{ fontSize: 15, fontWeight: "600", lineHeight: 22 }}>O que você quer mandar?</Tx>
-          {!celular && textos.length > 0 && (
+          {!celular && (textos.length > 0 || anterior != null) && (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               {anterior != null && <Pilula pequena hitSlop={SLOP} testID="hub-fechada-desfazer" onPress={desfazer}>Desfazer</Pilula>}
-              <View ref={botaoMenu}>
+              {textos.length > 0 && <View ref={botaoMenu}>
                 <Pilula pequena hitSlop={SLOP} testID="hub-fechada-usar-texto" acessLabel="Usar um texto pronto" on={!!menuAberto} onPress={abrirMenu}>Usar um texto pronto</Pilula>
-              </View>
+              </View>}
             </View>
           )}
         </View>
@@ -218,6 +227,9 @@ export function ConversaFechadaNova({ companyId, convId, nome, telefone }: {
         </View>
       </View>
 
+      {celular && textos.length === 0 && anterior != null && (
+        <Pilula pequena hitSlop={SLOP} testID="hub-fechada-desfazer" onPress={desfazer} style={{ alignSelf: "flex-start" }}>Desfazer</Pilula>
+      )}
       {celular && textos.length > 0 && (
         <View style={{ gap: 6 }}>
           <Tx style={{ fontSize: 13.5, color: K.ink2, lineHeight: 19 }}>Ou comece por um texto pronto:</Tx>

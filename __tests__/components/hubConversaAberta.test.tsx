@@ -374,12 +374,12 @@ describe("conversa aberta", () => {
     expect(mockHub.send).toHaveBeenCalledWith(COMPANY, "conv-1", { type: "pix", amount: 189.9 });
   });
 
-  it("orçamento: sem nenhum enviado, explica onde fazer", async () => {
+  it("orçamento: sem nenhum em aberto, diz isso e oferece fazer um novo", async () => {
     preparar(horasAtras(2));
     const r = await abrirThread();
     await act(async () => { porId(r, "hub-envio-orcamento")[0].props.onPress(); });
     await flush();
-    expect(tudo(r)).toContain("Nenhum orçamento enviado para este cliente");
+    expect(tudo(r)).toContain("Nenhum orçamento aberto para Ana.");
   });
 
   it("o motivo do servidor aparece na tela", async () => {

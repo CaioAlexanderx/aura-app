@@ -733,7 +733,8 @@ export type CondicoesDoOrcamentoApi = {
   observacao: string | null;
 };
 
-export type CanalDeEnvioDoOrcamento = "compartilhar" | "whatsapp" | "baixar" | "copiar";
+/** "conversa" só o servidor grava: saiu pela conversa do WhatsApp na Aura. */
+export type CanalDeEnvioDoOrcamento = "compartilhar" | "whatsapp" | "baixar" | "copiar" | "conversa";
 
 export type VideoDoOrcamento = {
   content_type: string;

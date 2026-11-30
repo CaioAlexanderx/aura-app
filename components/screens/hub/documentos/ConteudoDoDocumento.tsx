@@ -17,7 +17,7 @@ import type { TipoDeDocumento } from "./BolhaDeDocumento";
 const linha = { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 18, borderWidth: 1, borderColor: "transparent", minHeight: 52 } as const;
 
 /** Sem cadastro ligado: o texto do contrato e o caminho para ligar (busca na própria folha). */
-function SemCadastro({ companyId, convId }: { companyId: string; convId: string }) {
+export function SemCadastro({ companyId, convId, texto = TEXTO_SEM_CADASTRO }: { companyId: string; convId: string; texto?: string }) {
   const qc = useQueryClient();
   const [buscando, setBuscando] = useState(false);
   const [q, setQ] = useState("");
@@ -31,13 +31,13 @@ function SemCadastro({ companyId, convId }: { companyId: string; convId: string 
     mutationFn: (id: string) => hubApi.ligarCliente(companyId, convId, id),
     onSuccess: () => {
       setBuscando(false); setQ("");
-      for (const k of [["hub-cliente", companyId, convId], ["hub-documentos", companyId, convId], ["hub-thread", companyId, convId], ["hub-conversations", companyId]]) qc.invalidateQueries({ queryKey: k });
+      for (const k of [["hub-cliente", companyId, convId], ["hub-documentos", companyId, convId], ["hub-orcamentos", companyId, convId], ["hub-thread", companyId, convId], ["hub-conversations", companyId]]) qc.invalidateQueries({ queryKey: k });
     },
     onError: (e: any) => setErro(e?.message || "Não foi possível ligar a cliente."),
   });
   return (
     <View testID="hub-doc-sem-cadastro" style={{ gap: 6 }}>
-      <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 20, paddingHorizontal: 6 }}>{TEXTO_SEM_CADASTRO}</Tx>
+      <Tx style={{ fontSize: 14, color: K.ink2, lineHeight: 20, paddingHorizontal: 6 }}>{texto}</Tx>
       <Pressable testID="hub-doc-ligar" accessibilityRole="button" {...({ dataSet: { opcao: "1" } } as any)} onPress={() => setBuscando((v) => !v)}
         style={[{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start", paddingHorizontal: 6 }, web({ cursor: "pointer" })]}>
         <Tx style={{ fontSize: 14, fontWeight: "600", color: K.acc, lineHeight: 18 }}>Ligar a uma cliente</Tx>
