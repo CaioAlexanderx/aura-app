@@ -27,12 +27,20 @@
 // O que NÃO passa por aqui: o WhatsApp manual pelo wa.me (cobrança manual,
 // parabéns manual, Chamar sumidos, cupom, suporte) segue igual.
 //
-// COMO LIGAR: trocar a constante para true e publicar o app.
+// 30/11/2026 — A VIRADA: a constante está em true. A tela nova do WhatsApp (o hub) vale
+// para toda loja que o SERVIDOR libera (company.whatsapp_loja, via useVisibleModules); a
+// trava deixou de decidir "quem", só mantém o mecanismo. O que segue fechado para a loja:
+// as telas do dojô (whatsappOficialDojo*, status da conexão) e tudo que promete envio
+// automático (whatsappAutomaticoVisivel: só a equipe Aura, até o servidor ligar
+// WA_AUTOMATICAS_ENABLED).
+//
+// COMO VOLTAR ATRÁS: trocar a constante para false e publicar o app (o menu e a tela voltam a
+// valer só para equipe Aura, empresa sandbox e quem já tem o número conectado).
 // ============================================================
 
 import { ehEquipeAura } from "@/utils/equipeAura";
 
-export const WHATSAPP_OFICIAL_LIBERADO = false;
+export const WHATSAPP_OFICIAL_LIBERADO = true;
 
 /**
  * E11 (30/11/2026) — a tela nova de WhatsApp avisa que está em fase de testes. false = a faixa não renderiza.
@@ -98,6 +106,28 @@ export function whatsappOficialVisivel(
 ): boolean {
   if (whatsappOficialLiberadoPara(user, liberado, sandbox)) return true;
   return lojaJaConectada(status);
+}
+
+/**
+ * Dojô (federação): a régua e as abas de WhatsApp do dojô seguem como antes da virada, só com o
+ * número já conectado (ou equipe Aura). A virada da loja comum não passa por aqui: a trava entra
+ * sempre desligada (liberado = false), seja qual for a constante.
+ */
+export function whatsappOficialDojoVisivel(
+  status: WaStatusConexao | null | undefined,
+  user: unknown,
+  sandbox: boolean = false,
+): boolean {
+  return whatsappOficialVisivel(status, user, false, sandbox);
+}
+
+/**
+ * Promessa de ENVIO AUTOMÁTICO (aviso de OS pronta, lembrete de receita, cobrança que sai sozinha):
+ * o servidor mantém WA_AUTOMATICAS_ENABLED desligada, então nada disso aparece para a loja, só para
+ * a equipe Aura (que testa). Independe da constante da virada.
+ */
+export function whatsappAutomaticoVisivel(user: unknown): boolean {
+  return whatsappOficialLiberadoPara(user, false, false);
 }
 
 /** Chave `mod` da tela WhatsApp no NAV (app/(tabs)/_layout.tsx). */

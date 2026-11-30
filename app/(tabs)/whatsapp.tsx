@@ -21,8 +21,9 @@
 // ============================================================
 import { useState, useRef, useEffect } from "react";
 import { View, Text, ScrollView, StyleSheet, Pressable, Dimensions, ActivityIndicator, Platform } from "react-native";
-import { router, Redirect } from "expo-router";
-import { lojasComWhatsapp } from "@/utils/whatsappConsolidado";
+import { router, Redirect, useLocalSearchParams } from "expo-router";
+import { lojasComWhatsapp, modulosDoMenu } from "@/utils/whatsappConsolidado";
+import { ehEquipeAura } from "@/utils/equipeAura";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { empresaSandbox, faixaEmTestesVisivel, whatsappOficialLiberadoPara, whatsappOficialVisivel } from "@/utils/whatsappOficialLiberado";
 import { Colors } from "@/constants/colors";
@@ -37,13 +38,6 @@ import { TabCampanhas } from "@/components/screens/whatsapp/TabCampanhas";
 import { TabConfig } from "@/components/screens/whatsapp/TabConfig";
 import { TABS } from "@/components/screens/whatsapp/types";
 import { ConexaoCard } from "@/components/whatsapp/ConexaoCard";
-import { UsoCard } from "@/components/whatsapp/UsoCard";
-import { FilaCard, filtrarCrediario } from "@/components/whatsapp/FilaCard";
-import { TemplatesCard } from "@/components/whatsapp/TemplatesCard";
-// Fases 7/8: marketing (aniversário e reativação) é outra categoria na
-// Meta, custa mais e exige consentimento declarado. A declaração mora na
-// aba Conexão porque é uma propriedade do NÚMERO, não de uma rotina.
-import { ConsentimentoMarketingCard } from "@/components/whatsapp/ConsentimentoMarketingCard";
 import { fmtPhoneBR } from "@/components/whatsapp/waGuards";
 import { ScreenHero, ScreenTabs, type ScreenTabItem } from "@/components/ScreenHero";
 import { HubView } from "@/components/screens/hub/HubView";
@@ -75,9 +69,7 @@ const IS_WIDE = (typeof window !== "undefined" ? window.innerWidth : Dimensions.
 type AbaReal = "conversas" | "fila" | "respostas" | "config";
 const ABAS_REAIS: readonly AbaReal[] = ["conversas", "fila", "respostas", "config"];
 
-// Seções da aba Configurações, na ordem em que aparecem.
-// Tela nova: a Conexão e, quando o servidor tem os papéis (E5), Papéis da loja; com uma só, sem lista de abas.
-// Lojas reais, até a liberação: Conexão, Cobranças e Templates.
+// Seções da aba Configurações, na ordem em que aparecem: a Conexão e, quando o servidor tem os papéis (E5), Papéis da loja; com uma só, sem lista de abas.
 const SECOES_NOVAS = [
   { key: "conexao", label: "Conexão" },
 ] as const;
@@ -85,13 +77,8 @@ const SECOES_NOVAS_COM_PAPEIS = [
   { key: "conexao", label: "Conexão" },
   { key: "papeis", label: "Papéis da loja" },
 ] as const;
-const SECOES_ANTIGAS = [
-  { key: "conexao", label: "Conexão" },
-  { key: "cobrancas", label: "Cobranças" },
-  { key: "templates", label: "Templates" },
-] as const;
-type SecaoKey = "conexao" | "cobrancas" | "templates" | "papeis";
-const SECOES_GUARDADAS: readonly SecaoKey[] = ["conexao", "cobrancas", "templates", "papeis"];
+type SecaoKey = "conexao" | "papeis";
+const SECOES_GUARDADAS: readonly SecaoKey[] = ["conexao", "papeis"];
 
 /** Chaves da faixa "Faltam N respostas" já mostradas nesta sessão: a tela monta duas vezes (PageTransition) e a faixa não pode sumir na troca. */
 const faixasMostradas = new Set<string>();
@@ -136,7 +123,10 @@ export default function WhatsAppScreen() {
   const [tab, setTab] = useState(0);
   const [emConversa, setEmConversa] = useState(false);
   // A aba escolhida sobrevive ao remonte (a PageTransition monta a tela duas vezes) e à troca de tema (recarrega a página).
-  const [abaReal, setAbaRealEstado] = useState<AbaReal>(() => lerEscolha<AbaReal>("wa-aba", ABAS_REAIS, "conversas"));
+  // `?aba=fila` (a antiga /clientes/reativacao redireciona para a Fila do dia, "faz tempo que não compra") vale sobre a escolha guardada.
+  const paramsRota: any = (useLocalSearchParams as any)?.() ?? {};
+  const abaDaRota = Array.isArray(paramsRota?.aba) ? paramsRota.aba[0] : paramsRota?.aba;
+  const [abaReal, setAbaRealEstado] = useState<AbaReal>(() => ((ABAS_REAIS as readonly string[]).includes(abaDaRota) ? (abaDaRota as AbaReal) : lerEscolha<AbaReal>("wa-aba", ABAS_REAIS, "conversas")));
   const setAbaReal = (k: AbaReal) => { guardarEscolha("wa-aba", k); setAbaRealEstado(k); };
   // A seção da aba Configurações também sobrevive ao remonte; "QR no cupom e no carnê", em Configurações › Impressão e
   // etiquetas, guarda "papeis" antes de abrir esta tela (sem rota nova). Sem a seção (servidor sem papéis), volta à Conexão.
@@ -175,7 +165,7 @@ export default function WhatsAppScreen() {
   const papeisLigado = !demo && !consolidatedView && novas;
   const papeis = useWaPapeis(companyId, papeisLigado);
   const papeisVisivel = papeisLigado && secaoDosPapeisAparece(papeis.estado, papeis.erro);
-  const secoes: readonly { key: SecaoKey; label: string }[] = novas ? (papeisVisivel ? SECOES_NOVAS_COM_PAPEIS : SECOES_NOVAS) : SECOES_ANTIGAS;
+  const secoes: readonly { key: SecaoKey; label: string }[] = papeisVisivel ? SECOES_NOVAS_COM_PAPEIS : SECOES_NOVAS;
   // A escolha guardada de "papeis" espera a primeira resposta do servidor; sem a seção, volta à Conexão.
   const secao: SecaoKey = secoes.some((sc) => sc.key === secaoSel) ? secaoSel : "conexao";
 
@@ -245,6 +235,15 @@ export default function WhatsAppScreen() {
     // Sem a decisão completa (usuário, empresa, /me, status) não redireciona.
     const semDados = (!company && consolidatedView !== true) || !meConfirmado;
     if (!demo && (wa.statusLoading || semDados)) return null;
+    return <Redirect href={"/" as any} />;
+  }
+  // 30/11/2026 (virada): com a trava aberta quem decide é o servidor (company.whatsapp_loja, via módulos). Loja sem o
+  // WhatsApp liberado (Essencial fora do período, Odonto/Food sem plano, loja fechada) que chega pela URL volta ao Painel,
+  // depois do /me confirmado. Equipe Aura e empresa sandbox abrem sempre; o consolidado vale se alguma loja do grupo tem.
+  // (Com a trava fechada valia só o status da conexão, acima: este bloco não entra.)
+  if (!demo && novas && !ehEquipeAura(user) && !empresaSandbox(company, consolidatedView === true)
+    && !modulosDoMenu(modulosVisiveis, consolidatedView === true, availableCompanies as any).has("whatsapp")) {
+    if (!meConfirmado || (!company && consolidatedView !== true)) return null;
     return <Redirect href={"/" as any} />;
   }
 
@@ -431,56 +430,11 @@ export default function WhatsAppScreen() {
               ) : (
                 <ConexaoCard companyId={companyId} status={wa.status} onChanged={wa.reloadAll} />
               )}
-              {/* "Uso do mês" e o link da régua do Crediário: lojas reais seguem como estão até a virada (#1414). */}
-              {!novas && <UsoCard status={wa.status} companyId={companyId} onChanged={wa.reloadStatus} />}
-              {!novas && (
-                <ConsentimentoMarketingCard
-                  companyId={companyId}
-                  status={wa.status}
-                  onChanged={wa.reloadStatus}
-                  novo={false}
-                />
-              )}
-              {!novas && (
-                <Pressable
-                  onPress={() => router.push("/crediario/settings")}
-                  accessibilityRole="button"
-                  style={s.linkCard}
-                  testID="wa-varejo-ir-para-regua"
-                >
-                  <Icon name="arrow_right" size={14} color={Colors.violet3} />
-                  <Text style={s.linkTxt}>
-                    O envio automático das cobranças liga na régua, em Configurações do Crediário.
-                  </Text>
-                </Pressable>
-              )}
             </View>
           )}
 
           {abaAtiva === "config" && secao === "papeis" && papeisVisivel && (
             <PapeisDaLoja companyId={companyId} largo={IS_WIDE} lojaNome={lojaNome} crediario={comCrediario} onAbrirRespostas={respostasAuraVisivel ? () => irPara("respostas") : undefined} onAbrirConexao={abrirConexao} />
-          )}
-
-          {abaAtiva === "config" && secao === "cobrancas" && (
-            <FilaCard
-              items={filtrarCrediario(wa.outbox)}
-              loading={wa.outboxLoading}
-              notConnected={wa.outboxNotConnected}
-              error={wa.outboxError}
-              onReload={wa.reloadOutbox}
-            />
-          )}
-
-          {abaAtiva === "config" && secao === "templates" && (
-            <TemplatesCard
-              companyId={companyId}
-              templates={wa.templates}
-              status={wa.status}
-              loading={wa.templatesLoading}
-              notConnected={wa.templatesNotConnected}
-              error={wa.templatesError}
-              onReload={() => { wa.reloadTemplates(); wa.reloadStatus(); }}
-            />
           )}
         </View>
       )}

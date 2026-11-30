@@ -41,15 +41,12 @@ import { useAuthStore } from "@/stores/auth";
 import type { Customer } from "./types";
 import { fmt } from "./types";
 import { CORTES_DIAS, CORTE_PADRAO, diasSemComprar } from "./diasSemComprar";
-import { whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
 
 const MAX_DIAS = 999;
 
 export interface ReativacaoEntradaProps {
   /** A lista que a tela já carregou — no consolidado, de todas as lojas. */
   customers: Customer[];
-  /** Plano atual. "essencial" = sem disparo pela Meta: o botão leva ao "Chamar" por wa.me. */
-  plan?: string | null;
   /** Enquanto a lista não chegou, o bloco não finge que a base é zero. */
   carregando?: boolean;
   /** Variante do topo do WhatsApp: mesma informação, menos texto. */
@@ -61,7 +58,7 @@ export interface ReativacaoEntradaProps {
 }
 
 export function ReativacaoEntrada({
-  customers, plan, carregando, compacto, companyCount, idBase,
+  customers, carregando, compacto, companyCount, idBase,
 }: ReativacaoEntradaProps) {
   const [dias, setDias] = useState<number>(CORTE_PADRAO);
   const [livre, setLivre] = useState(false);
@@ -74,14 +71,6 @@ export function ReativacaoEntrada({
     const st: any = (useAuthStore as any)?.getState?.();
     st?.refreshMe?.();
   }, []);
-
-  // Essencial não conecta o número da Meta: chama com um toque, pelo wa.me.
-  // Não é bloqueio nem upgrade — é o caminho do plano.
-  // 18/11/2026 — trava do WhatsApp oficial (utils/whatsappOficialLiberado):
-  // até a Meta aprovar, ninguém dispara cupom pela Meta, então o Negócio
-  // também vê o caminho do wa.me (a tela da Reativação mostra o "Chamar").
-  const user = useAuthStore((s) => s.user);
-  const semMeta = String(plan || "").toLowerCase() === "essencial" || !whatsappOficialLiberadoPara(user);
 
   const { quantos, total } = useMemo(() => {
     const agora = Date.now();
@@ -131,9 +120,7 @@ export function ReativacaoEntrada({
 
       {!compacto && (
         <Text style={s.sub}>
-          {semMeta
-            ? "Veja quem parou de comprar e chame com um toque: o WhatsApp abre no seu número, com a mensagem pronta."
-            : "Um cupom com prazo curto para quem parou de comprar. Mensagem de marketing — paga e só para quem autorizou."}
+          Veja quem parou de comprar e chame com um toque: o WhatsApp abre no seu número, com a mensagem pronta.
         </Text>
       )}
 
@@ -209,16 +196,12 @@ export function ReativacaoEntrada({
         style={s.btn}
         testID={idBase}
       >
-        <Text style={s.btnTxt}>
-          {semMeta ? "Chamar quem sumiu" : "Ver e mandar cupom"}
-        </Text>
+        <Text style={s.btnTxt}>Chamar quem sumiu</Text>
       </Pressable>
 
       {!compacto && (
         <Text style={s.rodape}>
-          {semMeta
-            ? "Abre a lista de quem sumiu, ordenada por quanto gastou. Você revisa a mensagem e envia pelo seu WhatsApp."
-            : "Abre a lista de quem sumiu, ordenada por quanto gastou. Nada sai sem a prévia."}
+          Abre a lista de quem sumiu, ordenada por quanto gastou. Você revisa a mensagem e envia pelo seu WhatsApp.
         </Text>
       )}
     </View>

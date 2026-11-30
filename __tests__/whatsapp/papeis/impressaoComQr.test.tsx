@@ -68,6 +68,9 @@ jest.mock("@/stores/auth", () => {
   return { useAuthStore };
 });
 
+// A trava simulada FECHADA por padrão (desde a virada a constante é true): estes testes cobrem o caso "trava fechada".
+jest.mock("@/utils/whatsappOficialLiberado", () => require("../../helpers/travaSimulada").moduloComTrava(jest.requireActual("@/utils/whatsappOficialLiberado")));
+import { setTrava } from "../../helpers/travaSimulada";
 import React from "react";
 import renderer, { act } from "react-test-renderer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -99,6 +102,7 @@ const mockFetch = jest.fn();
 const urls = () => mockFetch.mock.calls.map((c) => String(c[0]));
 let trees: renderer.ReactTestRenderer[] = [];
 beforeEach(() => {
+  setTrava(false);
   jest.clearAllMocks();
   sessao("loja");
   __zerarImpressoesParaTestes();
@@ -128,6 +132,12 @@ const porId = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n) 
 // ── 1 · A regra e a URL ────────────────────────────────────────────
 describe("a regra do pedido", () => {
   const { waQrLiberado, waQrDaSessao, comWaQr } = jest.requireActual("@/utils/waQrPapeis");
+  it("trava aberta (a virada): a loja comum manda wa_qr=1 (o servidor decide se o papel leva QR); consolidado, nunca", () => {
+    setTrava(null);
+    expect(waQrLiberado(SESSOES.loja.user, SESSOES.loja.company, false)).toBe(true);
+    expect(waQrLiberado(SESSOES.loja.user, null, true)).toBe(false);
+    expect(comWaQr("/x?a=1", true)).toBe("/x?a=1&wa_qr=1");
+  });
   it("liberada para equipe e sandbox, nunca no consolidado e nunca para a loja real (trava fechada)", () => {
     expect(waQrLiberado(SESSOES.loja.user, SESSOES.loja.company, false)).toBe(false);
     expect(waQrLiberado(SESSOES.equipe.user, SESSOES.equipe.company, false)).toBe(true);

@@ -35,10 +35,11 @@ jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 jest.mock("@/contexts/KarateFederation", () => ({
   useKarateFederation: () => ({ federationId: "fed-1" }),
 }));
+var mockUser: any = null;
 jest.mock("@/stores/auth", () => ({
   useAuthStore: Object.assign(
     function (selector: any) {
-      var state = { company: { id: "dojo-1" }, token: "t" };
+      var state = { company: { id: "dojo-1" }, token: "t", user: mockUser };
       return typeof selector === "function" ? selector(state) : state;
     },
     { getState: () => ({ token: "t" }) }
@@ -75,21 +76,8 @@ jest.mock("@/services/waApi", () => ({
 }));
 
 // 18/11/2026 — trava do WhatsApp oficial (utils/whatsappOficialLiberado).
-// Dojô conectado (o Kondei) vê o toggle com a trava desligada; os casos de
-// dojô sem número ligam a trava para seguir testando as guardas.
-var mockLiberado = false;
-jest.mock("@/utils/whatsappOficialLiberado", () => {
-  const real = jest.requireActual("@/utils/whatsappOficialLiberado");
-  const m: any = {
-    ...real,
-    whatsappOficialVisivel: (s: any, u: any) => real.whatsappOficialVisivel(s, u, mockLiberado),
-    whatsappOficialLiberadoPara: (u: any) => real.whatsappOficialLiberadoPara(u, mockLiberado),
-  };
-  // defineProperty, e não `get` no literal: o spread do babel lê o getter na hora.
-  Object.defineProperty(m, "WHATSAPP_OFICIAL_LIBERADO", { get: () => mockLiberado, enumerable: true });
-  return m;
-});
-
+// 30/11/2026 (virada): a trava do DOJÔ não segue a constante (whatsappOficialDojoVisivel): o toggle só aparece com o
+// número conectado (o Kondei) ou para a equipe Aura. Os casos de dojô sem número que testam as guardas entram como equipe.
 import { ReguaSection } from "@/components/karate/dojoMensalidades/regua/ReguaSection";
 import {
   mapWaError, waAutoBlockers, waPreviewSkippedSummary, waPreviewSkippedTotal,
@@ -235,10 +223,10 @@ describe("ReguaSection — o toggle do WhatsApp na tela", () => {
     mockPreview = { date: "2026-09-13", template_name: "mensalidade_lembrete", would_send: 7, skipped: { OPT_OUT: 1 }, items: [] };
     mockUpdate.mockClear();
     mockGetPreview.mockClear();
-    mockLiberado = false;
+    mockUser = null;
   });
 
-  it("trava desligada e dojô sem número: o toggle do WhatsApp automático some", async () => {
+  it("dojô sem número (e sem ser equipe): o toggle do WhatsApp automático some, mesmo com a trava da loja comum ligada", async () => {
     mockStatus = { ...STATUS_LIBERADO, connected: false };
     let tree: any;
     await act(async () => { tree = renderer.create(<ReguaSection />); });
@@ -248,7 +236,7 @@ describe("ReguaSection — o toggle do WhatsApp na tela", () => {
     tree.unmount();
   });
 
-  it("trava desligada e dojô conectado (Kondei): tudo como antes", async () => {
+  it("dojô conectado (Kondei): tudo como antes", async () => {
     mockStatus = STATUS_LIBERADO;
     let tree: any;
     await act(async () => { tree = renderer.create(<ReguaSection />); });
@@ -275,8 +263,8 @@ describe("ReguaSection — o toggle do WhatsApp na tela", () => {
     tree.unmount();
   });
 
-  it("status fora do ar (trava ligada): switch travado, sem liberar por omissão", async () => {
-    mockLiberado = true;
+  it("status fora do ar (equipe Aura vê o bloco): switch travado, sem liberar por omissão", async () => {
+    mockUser = { is_staff: true };
     mockStatus = null;
     let tree: any;
     await act(async () => { tree = renderer.create(<ReguaSection />); });
@@ -325,7 +313,7 @@ describe("ReguaSection — o toggle do WhatsApp na tela", () => {
   it("DESLIGAR é livre e imediato, mesmo com as guardas reprovando", async () => {
     // Já estava ligado e o addon caiu: o sensei tem que conseguir desligar.
     mockConfig = { enabled: true, offsets: [-3], send_email: true, send_whatsapp_auto: true, updated_at: null };
-    mockLiberado = true;
+    mockUser = { is_staff: true };
     mockStatus = { ...STATUS_LIBERADO, addon_active: false, connected: false };
     let tree: any;
     await act(async () => { tree = renderer.create(<ReguaSection />); });

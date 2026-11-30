@@ -1,5 +1,5 @@
 // ============================================================
-// Configurações > Mensagens (Enviadas em português simples) e Autorização das clientes
+// Configurações > Mensagens (Enviadas em português simples)
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -15,7 +15,6 @@ jest.mock("@/hooks/useWaAutomatica", () => ({
 }));
 
 import { MensagensConfig } from "@/components/whatsapp/MensagensConfig";
-import { ConsentimentoMarketingCard } from "@/components/whatsapp/ConsentimentoMarketingCard";
 import { chaveDoTemplate, ehEnviadaDoVarejo, linhasEnviadas } from "@/components/whatsapp/waEnviadas";
 import { expectSemBastidor, achadosDeBastidor } from "../../helpers/semBastidor";
 import { rotuloEstadoModelo } from "@/components/whatsapp/ModelosLista";
@@ -142,36 +141,6 @@ describe("MensagensConfig", () => {
   });
 });
 
-describe("Autorização das clientes", () => {
-  const card = (status: any) => { let t: any; act(() => { t = renderer.create(<ConsentimentoMarketingCard companyId="c" status={status} onChanged={jest.fn()} novo />); }); return t; };
-
-  it("textos exatos, com a data real do consentimento em dd/mm", () => {
-    const t = card({ connected: true, marketing_consent_at: "2026-11-20T15:00:00Z" });
-    const s = textos(t);
-    expect(s).toContain("Autorização das clientes");
-    expect(s).toContain("Minhas clientes aceitaram receber novidades da loja pelo WhatsApp (aniversário, Venda+ e ofertas).");
-    expect(s).toContain("Confirmado em 20/11. Desmarcar para todas as novidades na hora.");
-    expect(s).toContain("Quem responder SAIR deixa de receber. Cada cliente recebe no máximo uma novidade a cada 7 dias.");
-    expect(s).not.toMatch(/marketing|reativa|custam mais|Crediário/i);
-    t.unmount();
-  });
-
-  it("sem consentimento: sem a linha de data, e a caixa continua marcável", async () => {
-    const t = card({ connected: true });
-    expect(tem(t, "wa-marketing-consentimento-desde")).toBe(false);
-    expect(tem(t, "wa-marketing-consentimento-desmarcado")).toBe(true);
-    await act(async () => { t.root.findAllByProps({ testID: "wa-marketing-consentimento-desmarcado" })[0].props.onPress(); });
-    expect(mockSalvar).toHaveBeenCalledWith("c", { wa_marketing_consent: true });
-    t.unmount();
-  });
-
-  it("sem o parâmetro novo, o cartão antigo segue igual (lojas reais)", () => {
-    let t: any;
-    act(() => { t = renderer.create(<ConsentimentoMarketingCard companyId="c" status={{ connected: true } as any} onChanged={jest.fn()} />); });
-    expect(textos(t)).toContain("Mensagens de marketing");
-    t.unmount();
-  });
-});
 describe("MensagensConfig: todos os modelos, texto inteiro e os dois rótulos", () => {
   const props = () => ({ companyId: "c", lojaNome: "Lume Moda", outbox: [], outboxLoading: false, outboxNotConnected: false, outboxError: null, reloadOutbox: jest.fn() });
   const montar = () => { mockModelos.current = MOD; let t: any; act(() => { t = renderer.create(<MensagensConfig {...props()} />); }); return t; };

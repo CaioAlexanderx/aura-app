@@ -47,7 +47,7 @@ import { printReceita } from "@/services/oticaPrint";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { formatarDocumento } from "@/utils/clienteDadosCompletos";
 import { buscarDocumentosInteiros, lojaDoCliente } from "@/hooks/useDocumentosDoCliente";
-import { whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
+import { whatsappAutomaticoVisivel } from "@/utils/whatsappOficialLiberado";
 
 type Chip = "todas" | "vencendo" | "vencidas" | "mes";
 const CHIPS: { key: Chip; label: string }[] = [
@@ -59,7 +59,8 @@ const CHIPS: { key: Chip; label: string }[] = [
 
 export default function OticaReceitasScreen() {
   const { company, availableCompanies, user } = useAuthStore();
-  const waOficial = whatsappOficialLiberadoPara(user);
+  // 30/11/2026 (virada): aviso/lembrete automático não existe para a loja (servidor sem WA_AUTOMATICAS_ENABLED); só a equipe Aura vê.
+  const waOficial = whatsappAutomaticoVisivel(user);
   const qc = useQueryClient();
   const { settings: pdv } = usePdvSettings();
   const enabled = pdv.otica_enabled === true;
