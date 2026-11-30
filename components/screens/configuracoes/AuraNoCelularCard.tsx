@@ -41,7 +41,10 @@ import { detalheDaAtualizacao, rotuloDaAtualizacao, useAtualizarApp } from "@/ho
 import { useAvisoDeCongelamento } from "@/hooks/useAvisoDeCongelamento";
 import { ativarAviso, desativarAviso, estadoDoAviso, type EstadoDoAviso } from "@/services/webPush";
 
-export function AuraNoCelularCard() {
+// 29/11/2026 (Configurações em grupos, PR A): `semAviso` tira "Avisos no celular"
+// do cartão: a linha vai para E-mails e avisos (LinhaDoAviso). Sem a prop, o
+// cartão é o de hoje.
+export function AuraNoCelularCard({ semAviso = false }: { semAviso?: boolean } = {}) {
   const { company } = useAuthStore();
   const { instalado, podeInstalar, ehIphone, instalar, enderecoDoPainel } = useInstalarApp();
   const [guiaAberto, setGuiaAberto] = useState(false);
@@ -72,8 +75,12 @@ export function AuraNoCelularCard() {
         </View>
       </View>
       <View style={sh.fieldDivider} />
-      <LinhaDoAviso companyId={company?.id} />
-      <View style={sh.fieldDivider} />
+      {!semAviso && (
+        <>
+          <LinhaDoAviso companyId={company?.id} />
+          <View style={sh.fieldDivider} />
+        </>
+      )}
       <View style={s.rowInfo}>
         <View style={{ flex: 1 }}>
           <Text style={s.rowTitulo}>Instalar em outro aparelho</Text>
@@ -169,7 +176,7 @@ function LinhaDeAtualizacao() {
 // novo" (pedido da loja online); com venda, crediário e orçamento
 // (Aura-backend #953) o nome diz o que chega.
 // ------------------------------------------------------------
-function LinhaDoAviso({ companyId }: { companyId?: string }) {
+export function LinhaDoAviso({ companyId }: { companyId?: string }) {
   const [estado, setEstado] = useState<EstadoDoAviso | "carregando">("carregando");
   const [ocupado, setOcupado] = useState(false);
 

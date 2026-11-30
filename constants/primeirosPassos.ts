@@ -151,7 +151,8 @@ export const FRENTES: Record<Segmento, FrenteConfig> = {
       termo_de_garantia_preenchido: {
         title: "Escreva seu termo de garantia",
         desc: "Sai impresso junto com a OS.",
-        path: "/configuracoes",
+        // 29/11/2026: o termo mora em Configurações › Funções da loja.
+        path: "/configuracoes/funcoes",
         mod: "configuracoes",
         targets: [t("config.termo_garantia")],
         tip: { title: "Seu termo de garantia", body: "Toque aqui e escreva as regras da sua garantia. Elas saem impressas junto com a OS." },

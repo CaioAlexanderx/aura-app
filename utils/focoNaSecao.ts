@@ -11,6 +11,8 @@
 // Funções puras, sem React nem expo-router, para testar sem montar tela.
 // ============================================================
 
+import { AJUSTES } from "@/components/screens/configuracoes/casca/ajustes";
+
 export const ROTA_CONFIGURACOES = "/configuracoes";
 export const PARAM_FOCO = "foco";
 
@@ -21,16 +23,26 @@ export type SecaoComFoco = {
   // Dica que aparece ancorada na seção.
   titulo: string;
   texto: string;
+  // 29/11/2026 (Configurações em grupos): o grupo onde a seção mora. O início
+  // (/configuracoes?foco=<chave>) manda para /configuracoes/<grupo>?foco=<chave>.
+  grupo?: string;
 };
 
 // Uma entrada por seção que aceita foco. A chave vai na URL: minúsculas,
 // sem acento nem espaço.
-export const SECOES_COM_FOCO: Record<string, SecaoComFoco> = {
+//
+// As três primeiras já existiam antes dos grupos e seus alvos moram dentro dos
+// componentes (links de e-mails já enviados e o banner do sino apontam para
+// elas). As outras vêm do registro dos 35 ajustes da busca
+// (components/screens/configuracoes/casca/ajustes.ts), com a mesma chave do
+// ajuste e o alvo "configuracoes.<chave>".
+const SECOES_ANTIGAS: Record<string, SecaoComFoco> = {
   indicacao: {
     chave: "indicacao",
     alvo: "configuracoes.indicacao",
     titulo: "Seu código de indicação fica aqui",
     texto: "Copie o código ou mande pelo WhatsApp para um lojista que você conhece.",
+    grupo: "conta",
   },
   // 18/10/2026 (card p-36): "Desenho: ... · mudar" na aba Etiquetas do Estoque.
   "desenho-etiqueta": {
@@ -38,6 +50,7 @@ export const SECOES_COM_FOCO: Record<string, SecaoComFoco> = {
     alvo: "configuracoes.desenho-etiqueta",
     titulo: "Desenho da etiqueta",
     texto: "Toque em Clássico ou Editorial. Vale para as próximas impressões.",
+    grupo: "impressao",
   },
   // 24/10/2026 (tq-89): "Ajustar meus e-mails" no rodapé dos e-mails da Aura
   // (Aura-backend#896) leva a /configuracoes?foco=emails&empresa=<id>.
@@ -46,8 +59,17 @@ export const SECOES_COM_FOCO: Record<string, SecaoComFoco> = {
     alvo: "configuracoes.emails",
     titulo: "Seus e-mails da Aura",
     texto: "Escolha para onde vão os avisos, o dia do relatório e o que você quer receber.",
+    grupo: "avisos",
   },
 };
+
+const SECOES_DOS_AJUSTES: Record<string, SecaoComFoco> = {};
+AJUSTES.forEach((a) => {
+  if (Object.prototype.hasOwnProperty.call(SECOES_ANTIGAS, a.id)) return;
+  SECOES_DOS_AJUSTES[a.id] = { chave: a.id, alvo: "configuracoes." + a.id, titulo: a.nome, texto: a.dica, grupo: a.grupo };
+});
+
+export const SECOES_COM_FOCO: Record<string, SecaoComFoco> = { ...SECOES_ANTIGAS, ...SECOES_DOS_AJUSTES };
 
 export function secaoRegistrada(chave: string): SecaoComFoco | null {
   return Object.prototype.hasOwnProperty.call(SECOES_COM_FOCO, chave) ? SECOES_COM_FOCO[chave] : null;

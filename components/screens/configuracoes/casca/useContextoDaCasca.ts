@@ -1,0 +1,129 @@
+// ============================================================
+// Configurações: monta o contexto de acesso da casca (PR A)
+//
+// Roda UMA vez, na casca (app/(tabs)/configuracoes/_layout.tsx). Junta o que
+// o app já sabe: store, módulos visíveis, capacidade de equipe, pdv-settings
+// e e-mails que JÁ estão no cache. Não faz ida nova ao backend além das duas
+// que a tela de hoje já fazia (/auth/me e members/billing).
+//
+// 12/05, 13/05 e 15/06/2026 (a regra de equipe, intacta): o gate é CAPACIDADE
+// de equipe, não plano hardcoded. seats_included > 1, ou plano acima do
+// Essencial, ou acesso extra pago (extra_seats_granted) sempre libera.
+// Armadilha 1 do CLAUDE.md: o plano do JWT pode estar velho; o refetch de
+// /auth/me no mount atualiza plano, módulos extras, frente e assentos.
+// ============================================================
+import { useEffect, useMemo, useState } from "react";
+import { Platform } from "react-native";
+import { useQuery } from "@tanstack/react-query";
+import { useAuthStore } from "@/stores/auth";
+import { authApi, request, pdvSettingsApi } from "@/services/api";
+import { emailsApi } from "@/services/emailsApi";
+import { useVisibleModules } from "@/hooks/useVisibleModules";
+import { useCondicionalAcesso } from "@/hooks/useAbaCondicionais";
+import { useInstalarApp } from "@/hooks/useInstalarApp";
+import { estadoDoAviso } from "@/services/webPush";
+import { podeVerEmails } from "@/components/screens/configuracoes/EmailsSection";
+import type { ContextoDeAcesso, RelatorioLido } from "./contexto";
+
+/** "Avisos no celular" existe: app instalado e navegador com suporte (a regra de hoje). */
+function useAvisoNoCelularDisponivel(): boolean {
+  const { instalado } = useInstalarApp();
+  const [suporte, setSuporte] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== "web" || !instalado) { setSuporte(false); return; }
+    let vivo = true;
+    estadoDoAviso().then((e) => { if (vivo) setSuporte(e !== "indisponivel"); }).catch(() => { if (vivo) setSuporte(false); });
+    return () => { vivo = false; };
+  }, [instalado]);
+  return !!instalado && suporte;
+}
+
+export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: any[] } {
+  const { company, token, availableCompanies, consolidatedView, isStaff } = useAuthStore() as any;
+
+  // Plano stale no JWT (armadilha 1): revalida no mount, uma vez, com todos os campos de hoje.
+  useEffect(() => {
+    if (!token || !company?.id) return;
+    authApi.me(token)
+      .then((fresh: any) => {
+        if (fresh?.company?.plan && fresh.company.plan !== company.plan) {
+          useAuthStore.getState().updateCompany({ plan: fresh.company.plan });
+        }
+        if (fresh?.company?.module_overrides) {
+          useAuthStore.getState().updateCompany({ module_overrides: fresh.company.module_overrides });
+        }
+        if (fresh?.company?.vertical_active !== undefined) {
+          useAuthStore.getState().updateCompany({ vertical_active: fresh.company.vertical_active });
+        }
+        // 13/05/2026: sincroniza extra_seats_granted pro fallback do gate de equipe.
+        if ((fresh?.company as any)?.extra_seats_granted !== undefined) {
+          useAuthStore.getState().updateCompany({ extra_seats_granted: (fresh.company as any).extra_seats_granted } as any);
+        }
+      })
+      .catch(() => { /* silencioso: se /me falhar, segue com o cache */ });
+  }, [token, company?.id]);
+
+  const { data: billingData } = useQuery({
+    queryKey: ["members-billing", company?.id],
+    queryFn: () => request<any>("/companies/" + company!.id + "/members/billing"),
+    enabled: !!token && !!company?.id && !consolidatedView,
+    staleTime: 30_000,
+  });
+
+  // A mesma consulta (e a mesma chave) do PdvSettingsCard e do Caixa: o cache é um só.
+  const pdvQ = useQuery({
+    queryKey: ["pdv-settings", company?.id],
+    queryFn: () => pdvSettingsApi.get(company!.id),
+    enabled: !!token && !!company?.id && !consolidatedView,
+    staleTime: Infinity,
+    retry: 1,
+  });
+  // E-mails: só lê o que a seção já buscou. Não puxa nada novo.
+  const emailsQ = useQuery({
+    queryKey: ["emails", company?.id],
+    queryFn: () => emailsApi.get(company!.id),
+    enabled: false,
+  });
+
+  const condicional = useCondicionalAcesso().visivel;
+  const modulos = useVisibleModules();
+  const aviso = useAvisoNoCelularDisponivel();
+
+  const plano: string = company?.plan || "essencial";
+  const seatsIncluded: number | null = billingData?.seats_included ?? null;
+  const extraSeatsGranted = (((company as any)?.extra_seats_granted ?? 0) as number) > 0;
+  const equipe = (seatsIncluded !== null && seatsIncluded > 1) || plano !== "essencial" || extraSeatsGranted;
+
+  // E-mails no consolidado: só as lojas de que a pessoa é dona (o backend recusa as outras), ou todas para a equipe Aura.
+  const empresasDoDono = useMemo(
+    () => (availableCompanies || []).filter((c: any) => isStaff || c.role === "owner"),
+    [availableCompanies, isStaff],
+  );
+
+  const pdv = ((pdvQ.data as any)?.settings || null) as ContextoDeAcesso["pdv"];
+  const pr: any = (emailsQ.data as any)?.preferencias?.relatorio;
+  const relatorio: RelatorioLido | null = pr && typeof pr.ligado === "boolean"
+    ? { ligado: pr.ligado, dia: typeof pr.dia === "number" ? pr.dia : null, hora: typeof pr.hora === "number" ? pr.hora : null }
+    : null;
+  const usados = billingData?.seats_used;
+
+  const ctx: ContextoDeAcesso = useMemo(() => ({
+    consolidado: !!consolidatedView,
+    dono: podeVerEmails(company?.member_role, !!isStaff),
+    staff: !!isStaff,
+    equipe,
+    condicional,
+    avisoNoCelular: aviso,
+    empresasDoDono: empresasDoDono.length,
+    lojas: (availableCompanies || []).length || 1,
+    food: (company as any)?.vertical_active === "food",
+    modulos,
+    pdv,
+    relatorio,
+    pessoas: typeof usados === "number" ? usados : null,
+    // No consolidado não há loja atual: sem dado de plano, sem etiqueta (o valor padrão diria "Essencial").
+    plano: consolidatedView ? "" : plano,
+  }), [consolidatedView, company?.member_role, isStaff, equipe, condicional, aviso, empresasDoDono, availableCompanies, company, modulos, pdv, relatorio?.ligado, relatorio?.dia, relatorio?.hora, usados, plano]);
+
+  return { ctx, empresasDoDono };
+}

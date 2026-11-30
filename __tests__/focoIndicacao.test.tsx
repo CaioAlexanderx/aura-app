@@ -77,12 +77,16 @@ describe("parâmetro foco em Configurações", () => {
 
 describe("ligações na fonte", () => {
   it("Configurações lê o parâmetro e monta o destaque depois do cartão", () => {
-    const src = lerFonte("app", "(tabs)", "configuracoes.tsx");
-    expect(src).toContain("useLocalSearchParams");
+    // 29/11/2026: Configurações virou casca + grupos. A casca lê o parâmetro e monta o
+    // destaque depois do conteúdo; o cartão "Indique e ganhe" mora no grupo Plano e conta.
+    const casca = lerFonte("app", "(tabs)", "configuracoes", "_layout.tsx");
+    const conta = lerFonte("components", "screens", "configuracoes", "casca", "ConteudoDosGrupos.tsx");
+    expect(casca).toContain("useGlobalSearchParams");
     // 18/10/2026 (p-19): o foco virou genérico (utils/focoNaSecao.ts).
-    expect(src).toContain("secaoDoFoco(params?.foco)");
-    expect(src.indexOf("<ReferralCard />")).toBeGreaterThan(-1);
-    expect(src.indexOf("<FocoNaSecao")).toBeGreaterThan(src.indexOf("<ReferralCard />"));
+    expect(casca).toContain("secaoDoFoco(params ? params.foco : null)");
+    expect(conta.indexOf("<ReferralCard />")).toBeGreaterThan(-1);
+    expect(casca.indexOf("<Slot />")).toBeGreaterThan(-1);
+    expect(casca.indexOf("<FocoNaSecao")).toBeGreaterThan(casca.indexOf("<Slot />"));
   });
   it("o cartão carrega a marca que o spotlight procura, nos dois estados", () => {
     const src = lerFonte("components", "ReferralCard.tsx");
