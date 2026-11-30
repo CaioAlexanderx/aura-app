@@ -39,7 +39,7 @@ describe("dono do Negócio", () => {
     // PR B: o índice do quadro Caixa (Em toda venda, No fechamento, Caixa por turno, Cartão, Cupons).
     expect(secoesVisiveis("caixa", c).map((s) => s.id)).toEqual(["venda", "fechamento", "turno", "cartao", "cupons"]);
     expect(secoesVisiveis("impressao", c).map((s) => s.id)).toEqual(["cupom", "etiqueta"]);
-    expect(secoesVisiveis("avisos", c).map((s) => s.id)).toEqual(["destinos"]);
+    expect(secoesVisiveis("avisos", c).map((s) => s.id)).toEqual(["destinos", "relatorio", "outros"]);
     expect(secoesVisiveis("conta", c).map((s) => s.id)).toEqual(["plano", "indique", "lojas", "acesso", "aparelho"]);
   });
 });

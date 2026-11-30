@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { Card, fmtCNPJ, regimeLabel, sh } from "./shared";
 import { nomeDaLojaDe, type EmpresaComNome } from "@/utils/nomeDaLoja";
+import { C, SANS, tx, alvo as alvoDeToque } from "./casca/cfgVisual";
 
 // ── Derivação de regime a partir dos dados da Receita Federal ──
 // 12/10/2026: a fonte é o bloco `simples` do cnpj.ws (optante do SIMEI →
@@ -81,9 +82,14 @@ type Props = {
   cpf?:        string;
   taxRegime:   string;
   onCnpjSaved: (cnpj: string, preview: CnpjPreview) => void;
+  /**
+   * Desenho novo (29/11/2026, Configurações em grupos, PR C): o fluxo é o mesmo (busca na Receita e botão
+   * Confirmar), só a aparência é a do bloco "Documento". Com CNPJ o bloco mostra os dados, não esta peça.
+   */
+  novo?: boolean;
 };
 
-export function CnpjSection({ cnpj, cpf, taxRegime, onCnpjSaved }: Props) {
+export function CnpjSection({ cnpj, cpf, taxRegime, onCnpjSaved, novo }: Props) {
   const { company, isDemo } = useAuthStore();
   const [cnpjInput,   setCnpjInput]   = useState("");
   const [cnpjSaving,  setCnpjSaving]  = useState(false);

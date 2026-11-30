@@ -8,24 +8,26 @@
 //   - Com o papel ligado mas sem sair, a linha de baixo diz por quê (o `motivo` do servidor).
 //   - Sem número, o cartaz não baixa: os botões ficam desligados e a frase diz o que fazer.
 //   - E7: os papéis nascem DESLIGADOS e o texto ao lado do QR é da loja: prévia do pedaço do papel, campo com contador,
-//     "Restaurar o texto padrão". Salva ao sair do campo, no Enter ou em "Salvar"; Esc desfaz o rascunho. O rascunho mora
-//     na store (a releitura e a dupla montagem não o perdem); o erro do servidor aparece naquele campo e o texto fica.
-//     Servidor antigo (sem `texto`): sem editor, com a frase de sempre.
+//     "Restaurar o texto padrão". 29/11/2026 (Configurações, PR C): o texto salva sozinho (ao sair do campo, no Enter e 1 s
+//     depois de parar), com "Salvo · Desfazer"; o erro do servidor aparece naquele campo e o texto fica. Desmontar com texto
+//     pendente grava. Servidor antigo (sem `texto`): sem editor, com a frase de sempre.
 //   - Teclado: Tab chega no interruptor, Espaço e Enter ligam e desligam (role switch, aria-checked).
 // O retrato mora em stores/waPapeis (a tela monta duas vezes e nada se perde).
 // ============================================================
 import React from "react";
-import { View, Text, ActivityIndicator, Pressable, TextInput } from "react-native";
+import { View, Text, ActivityIndicator, Pressable } from "react-native";
 import { toast } from "@/components/Toast";
 import { QrCode } from "@/components/QrCode";
 import { BtnPrimario, Lnk, Meta, Pilula, Superficie, V, t } from "@/components/whatsapp/waVidro";
-import { ESCURO, SANS } from "@/components/whatsapp/waVisual";
+import { ESCURO } from "@/components/whatsapp/waVisual";
 import { FOCO, useFocoVisivel } from "../conversasUi";
 import { Interruptor } from "../respostas/RespostasDaAura";
 import { CHAVES_PAPEL, LIMITE_TEXTO_PAPEL, type ChavePapel, type Papel } from "@/services/papeisApi";
 import {
-  desfazerTextoPapel, digitarTextoPapel, lerPapeis, mudarPapel, mudarTextoPapel, temTextoDoPapel, useWaPapeis, useWaPapeisStore,
+  lerPapeis, mudarPapel, mudarTextoPapel, salvarTextoDoPapel, temTextoDoPapel, useWaPapeis, useWaPapeisStore,
 } from "@/stores/waPapeis";
+import { useCampoQueSalva } from "@/hooks/useCampoQueSalva";
+import { CampoSalva } from "@/components/screens/configuracoes/casca/CampoSalva";
 import {
   dadosDoCartaz, fraseDoCartaz, imprimirCartaz, linkDoCartaz, tituloDoCartaz, type FormatoDoCartaz,
 } from "@/utils/cartazWhatsapp";
@@ -69,44 +71,36 @@ function PreviaDoPapel({ chave, texto }: { chave: ChavePapel; texto: string }) {
   );
 }
 
+/** A frase como o servidor a guarda: sem quebra de linha, espaços repetidos juntos, pontas tiradas. */
+const juntaEspacos = (v: string) => v.replace(/[\r\n\t]+/g, " ").replace(/ {2,}/g, " ").trim();
+
 function EditorDoTexto({ companyId, chave, papel }: { companyId: string; chave: ChavePapel; papel: Papel }) {
-  const rascunho = useWaPapeisStore((s) => s.rascunhos[chave]);
-  const erro = useWaPapeisStore((s) => s.avisosTexto[chave]);
-  const salvando = useWaPapeisStore((s) => s.salvandoTexto[chave] === true);
   const salvo = typeof papel.texto === "string" ? papel.texto : "";
   const padrao = typeof papel.texto_padrao === "string" ? papel.texto_padrao : "";
-  const valor = rascunho ?? salvo;
-  const letras = Array.from(valor.trim()).length;
+  // Salva sozinho (PR C, 29/11/2026): ao sair do campo, no Enter e 1 s depois de parar. Sem botão "Salvar" e sem Esc.
+  // Vazio não grava (volta ao texto salvo); passou de 70 letras não grava e o erro fica no campo.
+  const campo = useCampoQueSalva({
+    valorSalvo: salvo,
+    normalizar: juntaEspacos,
+    mascara: (v) => v.replace(/[\r\n]+/g, " "),
+    validar: (v) => (Array.from(v).length > LIMITE_TEXTO_PAPEL ? `O texto pode ter até ${LIMITE_TEXTO_PAPEL} letras.` : null),
+    salvar: (v) => salvarTextoDoPapel(companyId, chave, v),
+  });
+  const valor = campo.valor;
+  const letras = Array.from(juntaEspacos(valor)).length;
   const passou = letras > LIMITE_TEXTO_PAPEL;
-  const sujo = rascunho !== undefined && rascunho.trim() !== salvo;
-  const podeRestaurar = papel.personalizado === true || (rascunho !== undefined && rascunho.trim() !== padrao && padrao !== "");
-  const ruim = passou || !!erro;
-  const guardar = () => { if (sujo) void mudarTextoPapel(companyId, chave, valor); };
-  const idErro = `papel-erro-${chave}`;
+  const podeRestaurar = papel.personalizado === true || (campo.sujo && juntaEspacos(valor) !== padrao && padrao !== "");
   return (
     <View testID={`papel-editor-${chave}`} style={{ gap: 8 }}>
-      <PreviaDoPapel chave={chave} texto={valor.trim() || padrao || salvo} />
-      <Meta style={{ fontSize: 11 }}>Texto ao lado do QR</Meta>
-      <TextInput
-        testID={`papel-texto-${chave}`} value={valor} accessibilityLabel={`Texto ao lado do QR no ${chave === "cupom" ? "cupom" : "carnê"}`}
-        onChangeText={(v) => digitarTextoPapel(chave, v)} multiline numberOfLines={2} blurOnSubmit onBlur={guardar} onSubmitEditing={guardar} returnKeyType="done" autoCapitalize="sentences" autoCorrect={false}
-        onKeyPress={(e: any) => {
-          const k = e?.nativeEvent?.key;
-          if (k === "Escape") { e.preventDefault?.(); desfazerTextoPapel(chave); }
-          else if (k === "Enter") { e.preventDefault?.(); guardar(); } // sem quebra de linha: Enter salva
-        }}
-        {...({ "aria-invalid": ruim || undefined, "aria-describedby": erro ? idErro : undefined } as any)}
-        placeholderTextColor={V.ink3} placeholder={padrao}
-        style={{ minHeight: 64, textAlignVertical: "top", borderRadius: 14, borderWidth: 1, borderColor: ruim ? V.bad : V.campoLine, backgroundColor: V.campoBg, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, lineHeight: 20, color: V.ink, fontFamily: SANS } as any}
+      <PreviaDoPapel chave={chave} texto={juntaEspacos(valor) || padrao || salvo} />
+      <CampoSalva
+        campo={campo} id={`papel-campo-${chave}`} idTeste={`papel-texto-${chave}`} rotulo={`Texto ao lado do QR no ${chave === "cupom" ? "cupom" : "carnê"}`}
+        multilinha enterSalva autoCapitalize="sentences" placeholder={padrao}
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, paddingRight: 6 }}>
         <Text testID={`papel-contador-${chave}`} style={t(12.5, passou ? V.bad : V.ink3, passou ? "600" : "400", { lineHeight: 18 })}>{`${letras} de ${LIMITE_TEXTO_PAPEL} letras`}</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
-          {podeRestaurar && <Lnk testID={`papel-restaurar-${chave}`} onPress={() => { void mudarTextoPapel(companyId, chave, null); }} style={{ minHeight: 44, justifyContent: "center" }}>Restaurar o texto padrão</Lnk>}
-          {sujo && <Pilula ligada onPress={guardar} desabilitado={passou || salvando} testID={`papel-salvar-${chave}`}>{salvando ? "Salvando…" : "Salvar"}</Pilula>}
-        </View>
+        {podeRestaurar && <Lnk testID={`papel-restaurar-${chave}`} onPress={() => { void mudarTextoPapel(companyId, chave, null); }} style={{ minHeight: 44, justifyContent: "center" }}>Restaurar o texto padrão</Lnk>}
       </View>
-      {!!erro && <Text nativeID={idErro} testID={idErro} accessibilityRole="alert" style={t(13.5, V.bad, "600", { lineHeight: 20, paddingRight: 6 })}>{erro}</Text>}
     </View>
   );
 }

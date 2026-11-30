@@ -43,6 +43,8 @@ export function usePrecoNoCartao(
 
   return {
     ligado, pct, pctSalvo, temPct, pctMudou,
+    /** O % foi gravado por fora (campo que salva sozinho): mostra o aviso de reimprimir as etiquetas. */
+    marcarMudou: () => setPctMudou(true),
     valorDoCampo: pctInput || (pctSalvo == null ? "" : fmtPct(pctSalvo)),
     digitar: (v: string) => setPctInput(v.replace(/[^\d,.]/g, "")),
     sair: () => { commitPct(pctInput); setPctInput(""); },

@@ -40,11 +40,16 @@ import { Card, sh } from "@/components/screens/configuracoes/shared";
 import { detalheDaAtualizacao, rotuloDaAtualizacao, useAtualizarApp } from "@/hooks/useAtualizarApp";
 import { useAvisoDeCongelamento } from "@/hooks/useAvisoDeCongelamento";
 import { ativarAviso, desativarAviso, estadoDoAviso, type EstadoDoAviso } from "@/services/webPush";
+import { C, tx, alvo as alvoDeToque } from "./casca/cfgVisual";
+import { Interruptor, LinhaAjuste } from "./casca/pecas";
+import { Etiqueta } from "./casca/cfgUi";
 
 // 29/11/2026 (Configurações em grupos, PR A): `semAviso` tira "Avisos no celular"
 // do cartão: a linha vai para E-mails e avisos (LinhaDoAviso). Sem a prop, o
 // cartão é o de hoje.
-export function AuraNoCelularCard({ semAviso = false }: { semAviso?: boolean } = {}) {
+// `visual="novo"` (PR C, 29/11/2026): o mesmo cartão, nenhum estado perdido, nas linhas do bloco "Este aparelho"
+// do quadro "Plano e conta": Aplicativo, Instalar em outro aparelho e Versão do app.
+export function AuraNoCelularCard({ semAviso = false, visual }: { semAviso?: boolean; visual?: "novo" } = {}) {
   const { company } = useAuthStore();
   const { instalado, podeInstalar, ehIphone, instalar, enderecoDoPainel } = useInstalarApp();
   const [guiaAberto, setGuiaAberto] = useState(false);
@@ -61,6 +66,48 @@ export function AuraNoCelularCard({ semAviso = false }: { semAviso?: boolean } =
     } finally {
       setInstalando(false);
     }
+  }
+
+  if (visual === "novo") {
+    return (
+      <>
+        {instalado ? (
+          <>
+            <LinhaAjuste ajuste="aplicativo-e-versao" titulo="Aplicativo" texto="Instalada neste aparelho. Você está usando a Aura pelo app." direita={<Etiqueta texto="Instalada" />} />
+            <LinhaAjuste titulo="Instalar em outro aparelho" texto={"Abra " + enderecoDoPainel + " no outro aparelho, celular ou computador, e toque em Instalar."} />
+          </>
+        ) : podeInstalar || ehIphone ? (
+          <>
+            <LinhaAjuste
+              ajuste="aplicativo-e-versao"
+              titulo={ehIphone ? "Instalar a Aura no iPhone" : "Instalar a Aura neste aparelho"}
+              texto={ehIphone
+                ? "Ícone na tela inicial, tela cheia e avisos no celular, que no iPhone só funcionam assim."
+                : "Abre em tela cheia, como app, e avisa quando entra pedido."}
+              direita={(
+                <Pressable
+                  testID="app-instalar"
+                  onPress={ehIphone ? () => setGuiaAberto(true) : aoInstalar}
+                  disabled={instalando}
+                  accessibilityRole="button"
+                  style={({ hovered }: any) => ({ minHeight: alvoDeToque(36), paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: C.line2, backgroundColor: hovered ? C.sel : C.d2, alignItems: "center", justifyContent: "center", opacity: instalando ? 0.6 : 1 })}
+                >
+                  <Text style={tx(13, C.ink, "600", { whiteSpace: "nowrap" })}>{ehIphone ? "Ver como instalar" : instalando ? "Abrindo..." : "Instalar"}</Text>
+                </Pressable>
+              )}
+            />
+            <GuiaInstalarIphone visible={guiaAberto} onClose={() => setGuiaAberto(false)} />
+          </>
+        ) : (
+          <LinhaAjuste
+            ajuste="aplicativo-e-versao"
+            titulo="Instale a Aura como aplicativo"
+            texto={"Abra " + enderecoDoPainel + " no Chrome ou no Edge, no celular ou no computador, e toque em Instalar. Ícone na tela inicial, tela cheia e avisos no celular."}
+          />
+        )}
+        <LinhaDeAtualizacaoNova />
+      </>
+    );
   }
 
   const conteudo = instalado ? (
@@ -170,13 +217,38 @@ function LinhaDeAtualizacao() {
   );
 }
 
+/** A versão do app no desenho novo: a mesma lógica da LinhaDeAtualizacao (o botão recarrega o app). */
+function LinhaDeAtualizacaoNova() {
+  const { estado, atualizar, ocupado } = useAtualizarApp();
+  const aviso = useAvisoDeCongelamento();
+  const emDia = estado === "atualizado" || estado === "pausada";
+  return (
+    <LinhaAjuste
+      titulo="Versão do app"
+      texto={detalheDaAtualizacao(estado) + (aviso ? " " + aviso : "")}
+      direita={(
+        <Pressable
+          testID="app-atualizar"
+          onPress={atualizar}
+          disabled={ocupado}
+          accessibilityRole="button"
+          accessibilityLabel="Atualizar a Aura para a versão mais nova"
+          style={({ hovered }: any) => ({ minHeight: alvoDeToque(36), paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: emDia ? C.ok : C.line2, backgroundColor: hovered ? C.sel : C.d2, alignItems: "center", justifyContent: "center", opacity: ocupado ? 0.7 : 1 })}
+        >
+          <Text style={tx(13, emDia ? C.ok : C.ink, "600", { whiteSpace: "nowrap" })}>{rotuloDaAtualizacao(estado)}</Text>
+        </Pressable>
+      )}
+    />
+  );
+}
+
 // ------------------------------------------------------------
 // Avisos no celular: liga/desliga o Web Push desta empresa neste aparelho.
 // Só aparece quando o navegador suporta. 04/11/2026: era "Aviso de pedido
 // novo" (pedido da loja online); com venda, crediário e orçamento
 // (Aura-backend #953) o nome diz o que chega.
 // ------------------------------------------------------------
-export function LinhaDoAviso({ companyId }: { companyId?: string }) {
+export function LinhaDoAviso({ companyId, visual }: { companyId?: string; visual?: "novo" }) {
   const [estado, setEstado] = useState<EstadoDoAviso | "carregando">("carregando");
   const [ocupado, setOcupado] = useState(false);
 
@@ -204,6 +276,23 @@ export function LinhaDoAviso({ companyId }: { companyId?: string }) {
   }
 
   const ligado = estado === "ativo";
+  if (visual === "novo") {
+    return (
+      <LinhaAjuste
+        ajuste="avisos-no-celular"
+        semBorda
+        titulo="Avisos ligados neste aparelho"
+        texto={estado === "bloqueado"
+          ? "Bloqueado pelo navegador. Libere as notificações do site para ligar."
+          : "Venda, crediário, orçamento e pedido online. Chega mesmo com a Aura fechada. No iPhone, só funciona com a Aura instalada como aplicativo."}
+        direita={estado === "bloqueado" ? (
+          <Etiqueta texto="Bloqueado" desligado />
+        ) : (
+          <Interruptor testID="avisos-no-celular" label="Avisos neste aparelho" value={ligado} onValueChange={() => { if (!ocupado && companyId) alternar(); }} />
+        )}
+      />
+    );
+  }
   return (
     <View style={s.rowInfo}>
       <View style={{ flex: 1 }}>

@@ -124,8 +124,9 @@ describe("Bloco: marcadores data-tour dos ajustes que moram nele", () => {
     // (o bloco "impressao" do PR A não existe mais: Impressão ganhou Cupom e Desenho da etiqueta, com marcador por linha)
     expect(alvosDo("etiqueta").achados).not.toContain("configuracoes.desenho-etiqueta");
     expect(alvosDo("indique").achados).toEqual([]);
-    // E-mails: o alvo "emails" é o da SecaoEmails; só o relatório ganha marcador de bloco.
-    expect(alvosDo("destinos").achados).toEqual(["configuracoes.relatorio-da-semana"]);
+    // E-mails: o alvo "emails" é o da SecaoEmails; o relatório mora no próprio bloco (PR C).
+    expect(alvosDo("destinos").achados).toEqual([]);
+    expect(alvosDo("relatorio").achados).toEqual(["configuracoes.relatorio-da-semana"]);
   });
 
   test("todos os ajustes visíveis têm o bloco no índice do grupo (ou o marcador próprio)", () => {

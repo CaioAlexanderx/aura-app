@@ -152,7 +152,10 @@ describe("quem vê", () => {
     expect(t).toContain("Relatório da semana");
     expect(t).toContain("Cobrança e conta");
     expect(t).toContain("Sempre enviamos");
-    expect(t).toContain("Ajuda e acompanhamento");
+    // PR C: "Outros e-mails da loja" junta o fechamento, o pedido, e as três linhas de ajuda, acompanhamento e novidades.
+    expect(t).toContain("Outros e-mails da loja");
+    expect(t).toContain("Ajuda para começar");
+    expect(t).toContain("Faz uns dias que você não aparece");
     expect(t).toContain("Novidades da Aura");
     expect(t).toContain("Últimos e-mails enviados");
     expect(t).toContain("maria@loja.com.br");
@@ -390,6 +393,62 @@ describe("EmailsSection direto", () => {
   it("monta com companyId explícito", async () => {
     const tree = await mount(<EmailsSection companyId={CID} />);
     expect(existe(tree, "emails-secao")).toBe(true);
+    tree.unmount();
+  });
+});
+
+// ── PR C (29/11/2026): a seção no desenho novo, em blocos, sem mudar regra, PUT nem testID ──
+describe("blocos do desenho novo", () => {
+  it("Para onde vão, Relatório da semana e Outros e-mails são blocos com âncora, e o foco dos e-mails continua na seção", async () => {
+    const tree = await mount();
+    ["cfg-bloco-destinos", "cfg-bloco-relatorio", "cfg-bloco-outros"].forEach((id) => {
+      expect(tree.root.findAll((n) => (n.props as any)["data-testid"] === id && typeof n.type === "string").length).toBeGreaterThan(0);
+    });
+    const marca = tree.root.findAll((n) => typeof n.type === "string" && (n.props as any)["data-tour"] === "configuracoes.emails");
+    expect(marca.length).toBeGreaterThan(0);
+    tree.unmount();
+  });
+
+  it("os três e-mails de ajuda seguem três linhas, cada uma com o seu interruptor e o mesmo PUT", async () => {
+    const tree = await mount();
+    for (const [id, campo] of [["emails-ajuda", "ajuda"], ["emails-acompanhamento", "acompanhamento"], ["emails-novidades", "novidades"]] as const) {
+      expect(existe(tree, id)).toBe(true);
+      api.salvar.mockClear();
+      await alternar(tree, id, false);
+      expect(api.salvar).toHaveBeenCalledWith(CID, { [campo]: { ligado: false } });
+    }
+    tree.unmount();
+  });
+
+  it("'Cobrança e conta' mantém as quatro linhas 'Sempre enviamos'", async () => {
+    const tree = await mount();
+    const t = text(tree);
+    expect((t.match(/Sempre enviamos/g) || []).length).toBe(4);
+    ["Lembrete de fatura", "Pagamento recebido", "Atraso e cartão que não passou", "Segurança da conta"].forEach((x) => expect(t).toContain(x));
+    tree.unmount();
+  });
+
+  it("dia, horário e blocos são pílulas: escolher grava o mesmo PUT de sempre", async () => {
+    const tree = await mount();
+    api.salvar.mockClear();
+    await press(tree, "emails-dia-5");
+    expect(api.salvar).toHaveBeenCalledWith(CID, { relatorio: { dia: 5 } });
+    api.salvar.mockClear();
+    await press(tree, "emails-hora-9");
+    expect(api.salvar).toHaveBeenCalledWith(CID, { relatorio: { hora: 9 } });
+    const host = (id: string) => tree.root.findAll((n) => typeof n.type === "string" && (n.props as any)["data-testid"] === id)[0];
+    expect((host("emails-dia-1").props as any).role).toBe("radio");
+    expect((host("emails-dia-1").props as any)["aria-checked"]).toBe(true);
+    expect((host("emails-dia-5").props as any)["aria-checked"]).toBe(false);
+    expect((host("emails-bloco-vendas").props as any)["aria-pressed"]).toBe(true);
+    tree.unmount();
+  });
+
+  it("os interruptores são a peça nova (role switch) com os mesmos testIDs", async () => {
+    const tree = await mount();
+    const sw = tree.root.findAll((n) => typeof n.type === "string" && n.type === "button" && (n.props as any).role === "switch");
+    expect(sw.length).toBeGreaterThanOrEqual(4);
+    expect(sw.map((n) => (n.props as any)["data-testid"])).toEqual(expect.arrayContaining(["emails-relatorio", "emails-ajuda", "emails-acompanhamento", "emails-novidades"]));
     tree.unmount();
   });
 });

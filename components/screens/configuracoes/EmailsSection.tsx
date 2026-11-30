@@ -21,10 +21,8 @@
 //   · tudo funciona no toque: nada aparece só no hover (CLAUDE.md, armadilha 7).
 // ============================================================
 import { useRef, useState } from "react";
-import { View, Text, StyleSheet, Pressable, Switch, TextInput, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, Pressable, TextInput, ActivityIndicator } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Colors } from "@/constants/colors";
-import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
@@ -36,7 +34,10 @@ import {
 } from "@/services/emailsApi";
 import { tourTarget } from "@/utils/tourTarget";
 import { alvoDaSecao } from "@/utils/focoNaSecao";
-import { SectionTitle, Card } from "@/components/screens/configuracoes/shared";
+import { C, alvo as alvoDeToque, tx } from "./casca/cfgVisual";
+import { BlocoSolido, Interruptor, LinhaAjuste, PilulaEscolha, useCelular } from "./casca/pecas";
+import { Etiqueta } from "./casca/cfgUi";
+import { useCascaSeHouver } from "./casca/cascaContext";
 
 // ── Funções puras (testadas sem montar a tela) ─────────────────
 
@@ -134,86 +135,6 @@ function aplicar(estado: EstadoEmails, m: MudancasEmails): EstadoEmails {
   return { ...estado, preferencias: p };
 }
 
-// ── Peças visuais ───────────────────────────────────────────────
-
-function Interruptor({ id, valor, onChange, rotulo }: { id: string; valor: boolean; onChange: (v: boolean) => void; rotulo: string }) {
-  return (
-    <Switch
-      testID={id}
-      value={valor}
-      onValueChange={onChange}
-      accessibilityLabel={rotulo}
-      trackColor={{ false: Colors.bg4, true: Colors.violet + "66" }}
-      thumbColor={valor ? Colors.violet : Colors.ink3}
-    />
-  );
-}
-
-function Chip({ testID, ativo, rotulo, onPress }: { testID: string; ativo: boolean; rotulo: string; onPress: () => void }) {
-  return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected: ativo, checked: ativo }}
-      style={[s.chip, ativo && s.chipOn]}
-    >
-      <Text style={[s.chipText, ativo && s.chipTextOn]}>{rotulo}</Text>
-    </Pressable>
-  );
-}
-
-function Marcador({ testID, marcado, rotulo, onPress }: { testID: string; marcado: boolean; rotulo: string; onPress: () => void }) {
-  return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: marcado }}
-      style={s.marcador}
-    >
-      <View style={[s.caixa, marcado && s.caixaOn]}>
-        {marcado ? <Icon name="check" size={12} color="#fff" /> : null}
-      </View>
-      <Text style={s.marcadorText} numberOfLines={2}>{rotulo}</Text>
-    </Pressable>
-  );
-}
-
-function Etiqueta({ tom, texto, testID }: { tom: "ok" | "aviso" | "erro" | "neutro"; texto: string; testID?: string }) {
-  const cor = tom === "ok" ? Colors.green : tom === "aviso" ? Colors.amber : tom === "erro" ? Colors.red : Colors.ink3;
-  const fundo = tom === "ok" ? Colors.greenD : tom === "aviso" ? Colors.amberD : tom === "erro" ? Colors.redD : Colors.bg4;
-  return (
-    <View testID={testID} style={[s.etiqueta, { backgroundColor: fundo }]}>
-      <Text style={[s.etiquetaText, { color: cor }]}>{texto}</Text>
-    </View>
-  );
-}
-
-function Linha({ titulo, desc, children }: { titulo: string; desc?: string; children?: React.ReactNode }) {
-  return (
-    <View style={s.linha}>
-      <View style={s.linhaTexto}>
-        <Text style={s.rotulo}>{titulo}</Text>
-        {desc ? <Text style={s.desc}>{desc}</Text> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-function CabecaDoCartao({ titulo, desc, children }: { titulo: string; desc?: string; children?: React.ReactNode }) {
-  return (
-    <View style={s.linha}>
-      <View style={s.linhaTexto}>
-        <Text style={s.titulo}>{titulo}</Text>
-        {desc ? <Text style={s.desc}>{desc}</Text> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-
 // ── Loja online ─────────────────────────────────────────────────
 
 /**
@@ -246,6 +167,7 @@ export function SecaoEmails() {
 }
 
 export function EmailsSection({ companyId }: { companyId: string }) {
+  const s = useCelular() ? S_CELULAR : S_LARGO;
   const qc = useQueryClient();
   const chave = ["emails", companyId];
   const q = useQuery<EstadoEmails>({
@@ -381,25 +303,27 @@ export function EmailsSection({ companyId }: { companyId: string }) {
 
   if (q.isLoading) {
     corpo = (
-      <Card>
+      <BlocoSolido id="destinos" titulo="Para onde vão os avisos">
         <View style={s.carregando}>
-          <ActivityIndicator testID="emails-carregando" color={Colors.violet3} />
-          <Text style={s.desc}>Carregando seus e-mails...</Text>
+          <ActivityIndicator testID="emails-carregando" color={C.acc} />
+          <Text style={tx(13, C.ink3)}>Carregando seus e-mails...</Text>
         </View>
-      </Card>
+      </BlocoSolido>
     );
   } else if (erroStatus === 503 || (q.error && (q.error as any).data?.code === "MIGRATION_PENDING")) {
-    corpo = <Card><Text testID="emails-em-breve" style={[s.desc, { paddingBottom: 8 }]}>Os ajustes de e-mail ficam disponíveis em breve.</Text></Card>;
+    corpo = (
+      <BlocoSolido id="destinos" titulo="Para onde vão os avisos">
+        <Text testID="emails-em-breve" style={[tx(13.5, C.ink2), s.corpoSolto]}>Os ajustes de e-mail ficam disponíveis em breve.</Text>
+      </BlocoSolido>
+    );
   } else if (q.isError || !d) {
     corpo = (
-      <Card>
-        <View testID="emails-erro" style={s.erroBox}>
-          <Text style={s.desc}>Não consegui carregar seus e-mails.</Text>
-          <Pressable testID="emails-tentar-de-novo" onPress={() => q.refetch()} accessibilityRole="button" style={s.btnSec}>
-            <Text style={s.btnSecText}>Tentar de novo</Text>
-          </Pressable>
+      <BlocoSolido id="destinos" titulo="Para onde vão os avisos">
+        <View testID="emails-erro" style={[s.erroBox, s.corpoSolto]}>
+          <Text style={tx(13.5, C.ink2)}>Não consegui carregar seus e-mails.</Text>
+          <BotaoPilula testID="emails-tentar-de-novo" onPress={() => q.refetch()}>Tentar de novo</BotaoPilula>
         </View>
-      </Card>
+      </BlocoSolido>
     );
   } else {
     const rel = d.preferencias.relatorio;
@@ -447,331 +371,309 @@ export function EmailsSection({ companyId }: { companyId: string }) {
 
     corpo = (
       <>
-        <Text style={s.legenda}>
-          Os e-mails da Aura saem de {d.remetente || "contato@getaura.com.br"}. Se você responder, quem lê é o Caio.
-        </Text>
-
         {/* ── Para onde vão os avisos ── */}
-        <Card style={s.cartao}>
-          <CabecaDoCartao
-            titulo="Para onde vão os avisos"
-            desc="O relatório da semana chega nos e-mails que você marcar. Cobrança e segurança da conta vão sempre para o principal."
-          />
+        <BlocoSolido
+          id="destinos"
+          titulo="Para onde vão os avisos"
+          sub="O relatório da semana chega nos e-mails que você marcar. Cobrança e segurança da conta vão sempre para o principal."
+        >
           {principal ? (
-            <View testID="emails-endereco-principal" style={s.campo}>
-              <View style={s.campoTexto}>
-                <Text style={s.campoEmail} numberOfLines={1}>{principal.email}</Text>
-                <Text style={s.campoNota}>principal</Text>
-              </View>
-              <Etiqueta tom="ok" texto="Confirmado" />
+            <View testID="emails-endereco-principal" style={s.endereco}>
+              <Text numberOfLines={1} style={tx(15, C.ink, "700", { flex: 1, minWidth: 0 })}>{principal.email}</Text>
+              <Etiqueta texto="principal" />
             </View>
           ) : null}
           {extras.map((e) => (
-            <View key={e.id || e.email} testID={"emails-endereco-" + e.email} style={s.campoBloco}>
-              <View style={s.campo}>
-                <View style={s.campoTexto}>
-                  <Text style={s.campoEmail} numberOfLines={1}>{e.email}</Text>
-                </View>
-                {e.confirmado
-                  ? <Etiqueta tom="ok" texto="Confirmado" />
-                  : <Etiqueta tom="aviso" texto="Falta confirmar" testID={"emails-falta-confirmar-" + e.email} />}
-              </View>
-              {/* Ações sempre à vista (sem hover-reveal: funciona no toque). */}
-              {confirmarRemocao === e.id ? (
-                <View style={s.acoes}>
-                  <Text style={s.desc}>Remover este e-mail?</Text>
-                  <Pressable testID={"emails-remover-sim-" + e.email} onPress={() => e.id && removerEndereco(e.id)} disabled={removendo === e.id} accessibilityRole="button" style={s.btnPerigo}>
-                    <Text style={s.btnPerigoText}>{removendo === e.id ? "Removendo..." : "Remover"}</Text>
-                  </Pressable>
-                  <Pressable onPress={() => setConfirmarRemocao(null)} accessibilityRole="button" style={s.btnSec}>
-                    <Text style={s.btnSecText}>Manter</Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <View style={s.acoes}>
+            <View key={e.id || e.email} testID={"emails-endereco-" + e.email} style={[s.endereco, { flexDirection: "column", alignItems: "stretch", gap: 8 }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <View style={{ flex: 1, minWidth: 180 }}>
+                  <Text numberOfLines={1} style={tx(15, C.ink, "700")}>{e.email}</Text>
                   {!e.confirmado ? (
-                    <Pressable testID={"emails-reenviar-" + e.email} onPress={() => reenviarLink(e.email)} accessibilityRole="button" style={s.btnLink}>
-                      <Text style={s.btnLinkText}>Mandar o link de novo</Text>
-                    </Pressable>
+                    <Text testID={"emails-falta-confirmar-" + e.email} style={tx(13, C.warn, "400", { marginTop: 2 })}>Falta confirmar: mandamos um link para este e-mail.</Text>
                   ) : null}
-                  <Pressable testID={"emails-remover-" + e.email} onPress={() => setConfirmarRemocao(e.id)} accessibilityRole="button" style={s.btnLink}>
-                    <Text style={[s.btnLinkText, { color: Colors.ink3 }]}>Remover</Text>
-                  </Pressable>
                 </View>
-              )}
+                {/* Ações sempre à vista (sem hover-reveal: funciona no toque). */}
+                {confirmarRemocao === e.id ? (
+                  <View style={s.acoes}>
+                    <Text style={tx(13, C.ink2)}>Remover este e-mail?</Text>
+                    <BotaoPilula testID={"emails-remover-sim-" + e.email} onPress={() => e.id && removerEndereco(e.id)} disabled={removendo === e.id} perigo>{removendo === e.id ? "Removendo..." : "Remover"}</BotaoPilula>
+                    <BotaoPilula onPress={() => setConfirmarRemocao(null)}>Manter</BotaoPilula>
+                  </View>
+                ) : (
+                  <View style={s.acoes}>
+                    {!e.confirmado ? (
+                      <BotaoPilula testID={"emails-reenviar-" + e.email} onPress={() => reenviarLink(e.email)}>Mandar o link de novo</BotaoPilula>
+                    ) : null}
+                    <BotaoLink testID={"emails-remover-" + e.email} onPress={() => setConfirmarRemocao(e.id)} label={"Remover " + e.email}>Remover</BotaoLink>
+                  </View>
+                )}
+              </View>
             </View>
           ))}
 
-          {adicionando ? (
-            <View style={s.novoBox}>
-              <TextInput
-                testID="emails-novo-input"
-                value={novoEmail}
-                onChangeText={setNovoEmail}
-                placeholder="financeiro@sualoja.com.br"
-                placeholderTextColor={Colors.ink3}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                onSubmitEditing={adicionarEndereco}
-                style={s.input}
-              />
-              <View style={s.acoes}>
-                <Pressable testID="emails-novo-enviar" onPress={adicionarEndereco} disabled={enviandoEndereco || !novoEmail.trim()} accessibilityRole="button" style={[s.btn, (enviandoEndereco || !novoEmail.trim()) && { opacity: 0.5 }]}>
-                  <Text style={s.btnText}>{enviandoEndereco ? "Enviando..." : "Enviar link de confirmação"}</Text>
-                </Pressable>
-                <Pressable onPress={() => { setAdicionando(false); setNovoEmail(""); }} accessibilityRole="button" style={s.btnSec}>
-                  <Text style={s.btnSecText}>Cancelar</Text>
-                </Pressable>
+          <View style={s.endereco}>
+            {adicionando ? (
+              <View style={{ flex: 1, gap: 10 }}>
+                <TextInput
+                  testID="emails-novo-input"
+                  accessibilityLabel="Novo e-mail"
+                  value={novoEmail}
+                  onChangeText={setNovoEmail}
+                  placeholder="financeiro@sualoja.com.br"
+                  placeholderTextColor={C.ink3}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  onSubmitEditing={adicionarEndereco}
+                  style={s.input}
+                />
+                <View style={s.acoes}>
+                  <BotaoPilula testID="emails-novo-enviar" onPress={adicionarEndereco} disabled={enviandoEndereco || !novoEmail.trim()} primario>{enviandoEndereco ? "Enviando..." : "Enviar link de confirmação"}</BotaoPilula>
+                  <BotaoPilula onPress={() => { setAdicionando(false); setNovoEmail(""); }}>Cancelar</BotaoPilula>
+                </View>
               </View>
-            </View>
-          ) : extras.length < limiteExtras ? (
-            <Pressable testID="emails-adicionar" onPress={() => { setAdicionando(true); setAvisoEndereco(null); }} accessibilityRole="button" style={[s.btnSec, { alignSelf: "flex-start" }]}>
-              <Text style={s.btnSecText}>+ Adicionar outro e-mail</Text>
-            </Pressable>
-          ) : (
-            <Text style={s.desc}>Dá para cadastrar até {limiteExtras} e-mails além do principal.</Text>
-          )}
+            ) : extras.length < limiteExtras ? (
+              <BotaoLink testID="emails-adicionar" onPress={() => { setAdicionando(true); setAvisoEndereco(null); }}>+ Adicionar outro e-mail</BotaoLink>
+            ) : (
+              <Text style={tx(13, C.ink3)}>Dá para cadastrar até {limiteExtras} e-mails além do principal.</Text>
+            )}
+          </View>
           {avisoEndereco ? (
-            <Text testID="emails-aviso-endereco" style={[s.desc, { color: avisoEndereco.tom === "erro" ? Colors.red : Colors.ink2 }]}>
+            <Text testID="emails-aviso-endereco" style={[tx(13, avisoEndereco.tom === "erro" ? C.erro : C.ink2, "400", { lineHeight: 18 }), s.corpoSolto]}>
               {avisoEndereco.texto}
             </Text>
           ) : null}
-        </Card>
+          <Text style={[tx(12.5, C.ink3, "400", { lineHeight: 17 }), s.corpoSolto, { borderTopWidth: 1, borderTopColor: C.line }]}>
+            Os e-mails da Aura saem de {d.remetente || "contato@getaura.com.br"}. Se você responder, quem lê é o Caio.
+          </Text>
+        </BlocoSolido>
 
         {/* ── Relatório da semana ── */}
-        <Card style={s.cartao}>
-          <CabecaDoCartao
+        <BlocoSolido id="relatorio">
+          <LinhaAjuste
+            ajuste="relatorio-da-semana"
+            semBorda
             titulo="Relatório da semana"
-            desc={"Um resumo da sua loja, " + textoQuando(rel.dia, rel.hora) + ". Chega para quem está em teste ou com assinatura ativa."}
-          >
-            <Interruptor id="emails-relatorio" rotulo="Relatório da semana" valor={rel.ligado} onChange={(v) => salvar({ relatorio: { ligado: v } })} />
-          </CabecaDoCartao>
-
+            texto={"Um resumo da sua loja, " + textoQuando(rel.dia, rel.hora) + ". Chega para quem está em teste ou com assinatura ativa."}
+            direita={<Interruptor testID="emails-relatorio" label="Relatório da semana" value={rel.ligado} onValueChange={(v) => salvar({ relatorio: { ligado: v } })} />}
+          />
           {rel.ligado ? (
             <View testID="emails-relatorio-corpo" style={s.relCorpo}>
-              <View style={s.grupo}>
-                <Text style={s.rotulo}>Quando</Text>
-                <View style={s.chips}>
-                  {opcoesComAtual(DIAS_DO_RELATORIO, rel.dia).map((dia) => (
-                    <Chip key={dia} testID={"emails-dia-" + dia} ativo={rel.dia === dia} rotulo={rotuloDia(dia)} onPress={() => { if (rel.dia !== dia) salvar({ relatorio: { dia } }); }} />
-                  ))}
-                </View>
-              </View>
-              <View style={s.grupo}>
-                <Text style={s.rotulo}>Horário</Text>
-                <View style={s.chips}>
-                  {opcoesComAtual(HORAS_DO_RELATORIO, rel.hora).map((hora) => (
-                    <Chip key={hora} testID={"emails-hora-" + hora} ativo={rel.hora === hora} rotulo={hora + "h"} onPress={() => { if (rel.hora !== hora) salvar({ relatorio: { hora } }); }} />
-                  ))}
-                </View>
-              </View>
-              <View style={s.grupo}>
-                <Text style={s.rotulo}>Quem recebe</Text>
-                {confirmados.map((email) => (
-                  <Marcador key={email} testID={"emails-destinatario-" + email} marcado={marcados.has(email)} rotulo={email} onPress={() => alternarDestinatario(email)} />
+              <Escolhas rotulo="Dia" papel="radiogroup">
+                {opcoesComAtual(DIAS_DO_RELATORIO, rel.dia).map((dia) => (
+                  <PilulaEscolha key={dia} testID={"emails-dia-" + dia} ligada={rel.dia === dia} onPress={() => { if (rel.dia !== dia) salvar({ relatorio: { dia } }); }}>{rotuloDia(dia)}</PilulaEscolha>
                 ))}
-                {faltamConfirmar ? <Text style={s.desc}>Os e-mails que faltam confirmar aparecem aqui depois da confirmação.</Text> : null}
-              </View>
+              </Escolhas>
+              <Escolhas rotulo="Horário" papel="radiogroup">
+                {opcoesComAtual(HORAS_DO_RELATORIO, rel.hora).map((hora) => (
+                  <PilulaEscolha key={hora} testID={"emails-hora-" + hora} ligada={rel.hora === hora} onPress={() => { if (rel.hora !== hora) salvar({ relatorio: { hora } }); }}>{hora + "h"}</PilulaEscolha>
+                ))}
+              </Escolhas>
+              <Escolhas rotulo="Quem recebe" papel="group">
+                {confirmados.map((email) => (
+                  <PilulaEscolha key={email} papel="checkbox" testID={"emails-destinatario-" + email} ligada={marcados.has(email)} onPress={() => alternarDestinatario(email)}>{email}</PilulaEscolha>
+                ))}
+              </Escolhas>
+              {faltamConfirmar ? <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>Os e-mails que faltam confirmar aparecem aqui depois da confirmação.</Text> : null}
               {blocosVisiveis.length > 0 ? (
-                <View style={s.grupo}>
-                  <Text style={s.rotulo}>O que aparece</Text>
-                  <Text style={s.desc}>Os blocos que seu plano tem. Desligue os que você não quer ver.</Text>
+                <Escolhas rotulo="O que aparece" papel="group">
                   {blocosVisiveis.map((b) => (
-                    <Marcador key={b} testID={"emails-bloco-" + b} marcado={blocosLigados.has(b)} rotulo={ROTULO_BLOCO[b] || b} onPress={() => alternarBloco(b)} />
+                    <PilulaEscolha key={b} papel="button" testID={"emails-bloco-" + b} ligada={blocosLigados.has(b)} onPress={() => alternarBloco(b)}>{ROTULO_BLOCO[b] || b}</PilulaEscolha>
                   ))}
-                </View>
+                </Escolhas>
               ) : null}
-              <View style={s.grupo}>
-                <Pressable
-                  testID="emails-enviar-agora"
-                  onPress={enviarAgora}
-                  disabled={enviandoAgora || agoraEsgotado}
-                  accessibilityRole="button"
-                  style={[s.btn, { alignSelf: "flex-start" }, (enviandoAgora || agoraEsgotado) && { opacity: 0.5 }]}
-                >
-                  <Text style={s.btnText}>{enviandoAgora ? "Enviando..." : "Me enviar um agora"}</Text>
-                </Pressable>
+              <View style={{ gap: 4, alignItems: "flex-start" }}>
+                <BotaoLink testID="emails-enviar-agora" onPress={enviarAgora} disabled={enviandoAgora || agoraEsgotado}>{enviandoAgora ? "Enviando..." : "Mandar o da última semana agora"}</BotaoLink>
                 {msgLimite ? (
-                  <Text testID="emails-agora-limite" style={s.desc}>{msgLimite}</Text>
+                  <Text testID="emails-agora-limite" style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{msgLimite}</Text>
                 ) : agora.para && typeof agora.restantes === "number" ? (
-                  <Text testID="emails-agora-restantes" style={s.desc}>
+                  <Text testID="emails-agora-restantes" style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>
                     {"Mandamos para " + agora.para + ". Dá para pedir mais " + agora.restantes + " hoje."}
                   </Text>
                 ) : (
-                  <Text style={s.desc}>Chega no e-mail principal, com a última semana fechada. Até {limiteAgora} por dia.</Text>
+                  <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>Chega no e-mail principal, com a última semana fechada. Até {limiteAgora} por dia.</Text>
                 )}
               </View>
             </View>
           ) : null}
-        </Card>
+        </BlocoSolido>
 
-        {/* ── Fechamento do mês (03/11/2026, Aura-backend#952) ──
-            Ligado por padrão (decisão do PO). Só aparece com o backend que
-            devolve a preferência: antes do deploy, o cartão nem existe. */}
-        {d.preferencias.fechamento_mes ? (
-          <Card style={s.cartao}>
-            <CabecaDoCartao
+        {/* ── Outros e-mails da loja ── */}
+        <BlocoSolido id="outros" titulo="Outros e-mails da loja">
+          {/* Fechamento do mês (03/11/2026, Aura-backend#952): ligado por padrão (decisão do PO).
+              Só aparece com o backend que devolve a preferência: antes do deploy, a linha nem existe. */}
+          {d.preferencias.fechamento_mes ? (
+            <LinhaAjuste
               titulo="Fechamento do mês"
-              desc="No dia 1º: os modelos que mais venderam, as numerações que mais saíram e a planilha do mês anexa (abre no Excel)."
-            >
-              <Interruptor id="emails-fechamento" rotulo="Fechamento do mês" valor={d.preferencias.fechamento_mes.ligado} onChange={(v) => salvar({ fechamento_mes: { ligado: v } })} />
-            </CabecaDoCartao>
-          </Card>
-        ) : null}
+              texto="No dia 1º: os modelos que mais venderam, as numerações que mais saíram e a planilha do mês anexa (abre no Excel)."
+              direita={<Interruptor testID="emails-fechamento" label="Fechamento do mês" value={d.preferencias.fechamento_mes.ligado} onValueChange={(v) => salvar({ fechamento_mes: { ligado: v } })} />}
+            />
+          ) : null}
 
-        {/* ── Cobrança e conta ── */}
-        <Card style={s.cartao}>
-          <CabecaDoCartao titulo="Cobrança e conta" desc="Estes sempre chegam, porque tratam da sua assinatura e da sua segurança." />
-          <Linha titulo="Lembrete de fatura" desc="2 dias antes e no dia do vencimento, com o Pix pronto."><Etiqueta tom="neutro" texto="Sempre enviamos" /></Linha>
-          <Linha titulo="Pagamento recebido" desc="O recibo, na hora."><Etiqueta tom="neutro" texto="Sempre enviamos" /></Linha>
-          <Linha titulo="Atraso e cartão que não passou" desc="Quando algo não deu certo com o pagamento."><Etiqueta tom="neutro" texto="Sempre enviamos" /></Linha>
-          <Linha titulo="Segurança da conta" desc="Confirmação de e-mail e redefinição de senha."><Etiqueta tom="neutro" texto="Sempre enviamos" /></Linha>
-        </Card>
-
-        {/* ── Ajuda, acompanhamento e novidades ── */}
-        <Card style={s.cartao}>
-          <CabecaDoCartao titulo="Ajuda e acompanhamento" />
-          <Linha titulo="Ajuda para começar" desc="Quando a primeira venda demora e quando o teste está terminando.">
-            <Interruptor id="emails-ajuda" rotulo="Ajuda para começar" valor={d.preferencias.ajuda.ligado} onChange={(v) => salvar({ ajuda: { ligado: v } })} />
-          </Linha>
-          <Linha titulo="Faz uns dias que você não aparece" desc="Um e-mail do Caio para saber se está tudo bem.">
-            <Interruptor id="emails-acompanhamento" rotulo="Acompanhamento" valor={d.preferencias.acompanhamento.ligado} onChange={(v) => salvar({ acompanhamento: { ligado: v } })} />
-          </Linha>
-          <Linha titulo="Novidades da Aura" desc="Quando lançamos uma função nova que pode te ajudar.">
-            <Interruptor id="emails-novidades" rotulo="Novidades da Aura" valor={d.preferencias.novidades.ligado} onChange={(v) => salvar({ novidades: { ligado: v } })} />
-          </Linha>
-        </Card>
-
-        {/* ── Pedido novo na loja online (só quem tem loja online) ── */}
-        {temLojaOnline ? (
-          <View testID="emails-pedido-loja">
-            <Card style={s.cartao}>
-              <CabecaDoCartao titulo="Pedido novo na loja online" desc="Aviso quando um cliente faz um pedido.">
-                <Interruptor id="emails-pedido" rotulo="Pedido novo" valor={pedido.ligado} onChange={(v) => salvar({ pedido_loja: { ligado: v } })} />
-              </CabecaDoCartao>
-              {pedido.ligado ? (
-                <View style={s.grupo}>
-                  <Text style={s.rotulo}>Quem recebe</Text>
-                  <Text style={s.desc}>
-                    {pedido.pedido_destino === "enderecos"
-                      ? "Vai para os e-mails confirmados acima."
-                      : "Vai para todas as pessoas da equipe."}
-                  </Text>
-                  <View style={s.chips}>
-                    <Chip testID="emails-pedido-equipe" ativo={pedido.pedido_destino !== "enderecos"} rotulo="Todos da equipe" onPress={() => { if (pedido.pedido_destino === "enderecos") salvar({ pedido_loja: { pedido_destino: "equipe" } }); }} />
-                    <Chip testID="emails-pedido-enderecos" ativo={pedido.pedido_destino === "enderecos"} rotulo="Só os e-mails acima" onPress={() => { if (pedido.pedido_destino !== "enderecos") salvar({ pedido_loja: { pedido_destino: "enderecos" } }); }} />
+          {/* Pedido novo na loja online (só quem tem loja online) */}
+          {temLojaOnline ? (
+            <View testID="emails-pedido-loja">
+              <LinhaAjuste
+                titulo="Pedido novo na loja online"
+                texto="Aviso quando uma cliente faz um pedido."
+                extra={pedido.ligado ? (
+                  <View style={{ flexBasis: "100%", gap: 6 }}>
+                    <Text style={tx(13, C.ink3)}>
+                      {"Quem recebe: " + (pedido.pedido_destino === "enderecos" ? "vai para os e-mails confirmados acima." : "vai para todas as pessoas da equipe.")}
+                    </Text>
+                    <View style={s.chips} {...({ accessibilityRole: "radiogroup", accessibilityLabel: "Quem recebe o pedido novo" } as any)}>
+                      <PilulaEscolha testID="emails-pedido-equipe" ligada={pedido.pedido_destino !== "enderecos"} onPress={() => { if (pedido.pedido_destino === "enderecos") salvar({ pedido_loja: { pedido_destino: "equipe" } }); }}>Todos da equipe</PilulaEscolha>
+                      <PilulaEscolha testID="emails-pedido-enderecos" ligada={pedido.pedido_destino === "enderecos"} onPress={() => { if (pedido.pedido_destino !== "enderecos") salvar({ pedido_loja: { pedido_destino: "enderecos" } }); }}>Só os e-mails acima</PilulaEscolha>
+                    </View>
                   </View>
-                </View>
-              ) : null}
-            </Card>
+                ) : undefined}
+                direita={<Interruptor testID="emails-pedido" label="Pedido novo" value={pedido.ligado} onValueChange={(v) => salvar({ pedido_loja: { ligado: v } })} />}
+              />
+            </View>
+          ) : null}
+
+          {/* Ajuda, acompanhamento e novidades: três campos, três linhas. */}
+          <LinhaAjuste
+            titulo="Ajuda para começar"
+            texto="Quando a primeira venda demora e quando o teste está terminando."
+            direita={<Interruptor testID="emails-ajuda" label="Ajuda para começar" value={d.preferencias.ajuda.ligado} onValueChange={(v) => salvar({ ajuda: { ligado: v } })} />}
+          />
+          <LinhaAjuste
+            titulo="Faz uns dias que você não aparece"
+            texto="Um e-mail do Caio para saber se está tudo bem."
+            direita={<Interruptor testID="emails-acompanhamento" label="Acompanhamento" value={d.preferencias.acompanhamento.ligado} onValueChange={(v) => salvar({ acompanhamento: { ligado: v } })} />}
+          />
+          <LinhaAjuste
+            titulo="Novidades da Aura"
+            texto="Quando lançamos uma função nova que pode te ajudar."
+            direita={<Interruptor testID="emails-novidades" label="Novidades da Aura" value={d.preferencias.novidades.ligado} onValueChange={(v) => salvar({ novidades: { ligado: v } })} />}
+          />
+
+          {/* Cobrança e conta: sempre chegam. */}
+          <View style={s.subtitulo}>
+            <Text accessibilityRole="header" {...({ "aria-level": 3 } as any)} style={tx(15.5, C.ink, "700")}>Cobrança e conta</Text>
+            <Text style={tx(13.5, C.ink2, "400", { lineHeight: 19 })}>Estes sempre chegam, porque tratam da sua assinatura e da sua segurança.</Text>
           </View>
-        ) : null}
+          <LinhaAjuste titulo="Lembrete de fatura" texto="2 dias antes e no dia do vencimento, com o Pix pronto." direita={<Etiqueta texto="Sempre enviamos" desligado />} />
+          <LinhaAjuste titulo="Pagamento recebido" texto="O recibo, na hora." direita={<Etiqueta texto="Sempre enviamos" desligado />} />
+          <LinhaAjuste titulo="Atraso e cartão que não passou" texto="Quando algo não deu certo com o pagamento." direita={<Etiqueta texto="Sempre enviamos" desligado />} />
+          <LinhaAjuste titulo="Segurança da conta" texto="Confirmação de e-mail e redefinição de senha." direita={<Etiqueta texto="Sempre enviamos" desligado />} />
 
-        {/* ── Últimos e-mails enviados ── */}
-        <Card style={s.cartao}>
-          <CabecaDoCartao titulo="Últimos e-mails enviados" />
-          {ultimosQ.isLoading ? (
-            <ActivityIndicator color={Colors.violet3} style={{ alignSelf: "flex-start" }} />
-          ) : ultimosQ.isError ? (
-            <View style={s.erroBox}>
-              <Text style={s.desc}>Não consegui carregar a lista.</Text>
-              <Pressable onPress={() => ultimosQ.refetch()} accessibilityRole="button" style={s.btnSec}>
-                <Text style={s.btnSecText}>Tentar de novo</Text>
-              </Pressable>
-            </View>
-          ) : emails.length === 0 ? (
-            <Text testID="emails-ultimos-vazio" style={s.desc}>Nenhum e-mail da Aura nos últimos {ultimosQ.data?.dias ?? 30} dias.</Text>
-          ) : (
-            <View testID="emails-ultimos">
-              {listaVisivel.map((e, i) => {
-                const sit = situacaoExibida(e.situacao);
-                const quando = dataEHora(e.data);
-                return (
-                  <View key={e.id || i} style={[s.item, i === listaVisivel.length - 1 && { borderBottomWidth: 0 }]}>
-                    <View style={s.itemQuando}>
-                      <Text style={s.itemData}>{quando.data}</Text>
-                      {quando.hora ? <Text style={s.campoNota}>{quando.hora}</Text> : null}
+          {/* ── Últimos e-mails enviados ── */}
+          <View style={s.subtitulo}>
+            <Text accessibilityRole="header" {...({ "aria-level": 3 } as any)} style={tx(15.5, C.ink, "700")}>Últimos e-mails enviados</Text>
+          </View>
+          <View style={s.corpoSolto}>
+            {ultimosQ.isLoading ? (
+              <ActivityIndicator color={C.acc} style={{ alignSelf: "flex-start" }} />
+            ) : ultimosQ.isError ? (
+              <View style={s.erroBox}>
+                <Text style={tx(13.5, C.ink2)}>Não consegui carregar a lista.</Text>
+                <BotaoPilula onPress={() => ultimosQ.refetch()}>Tentar de novo</BotaoPilula>
+              </View>
+            ) : emails.length === 0 ? (
+              <Text testID="emails-ultimos-vazio" style={tx(13.5, C.ink2)}>Nenhum e-mail da Aura nos últimos {ultimosQ.data?.dias ?? 30} dias.</Text>
+            ) : (
+              <View testID="emails-ultimos">
+                {listaVisivel.map((e, i) => {
+                  const sit = situacaoExibida(e.situacao);
+                  const quando = dataEHora(e.data);
+                  return (
+                    <View key={e.id || i} style={[s.item, i === listaVisivel.length - 1 && { borderBottomWidth: 0 }]}>
+                      <View style={{ width: 52 }}>
+                        <Text style={tx(12.5, C.ink2, "600")}>{quando.data}</Text>
+                        {quando.hora ? <Text style={tx(11.5, C.ink3)}>{quando.hora}</Text> : null}
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                        <Text numberOfLines={2} style={tx(13.5, C.ink)}>{e.assunto || "E-mail da Aura"}</Text>
+                        {e.destinatario ? <Text numberOfLines={1} style={tx(11.5, C.ink3)}>{e.destinatario}</Text> : null}
+                      </View>
+                      <View testID={"emails-situacao-" + (e.id || i)}>
+                        <Etiqueta texto={ROTULO_SITUACAO[sit]} desligado={sit === "enviado"} />
+                      </View>
                     </View>
-                    <View style={s.itemTexto}>
-                      <Text style={s.itemAssunto} numberOfLines={2}>{e.assunto || "E-mail da Aura"}</Text>
-                      {e.destinatario ? <Text style={s.campoNota} numberOfLines={1}>{e.destinatario}</Text> : null}
-                    </View>
-                    <Etiqueta
-                      testID={"emails-situacao-" + (e.id || i)}
-                      tom={sit === "entregue" ? "ok" : sit === "devolvido" ? "aviso" : sit === "falhou" ? "erro" : "neutro"}
-                      texto={ROTULO_SITUACAO[sit]}
-                    />
-                  </View>
-                );
-              })}
-              {emails.length > 8 ? (
-                <Pressable onPress={() => setVerTodos(!verTodos)} accessibilityRole="button" style={[s.btnLink, { marginTop: 6 }]}>
-                  <Text style={s.btnLinkText}>{verTodos ? "Ver menos" : "Ver todos (" + emails.length + ")"}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          )}
-          <Text testID="emails-ultimos-nota" style={s.desc}>
-            {"Aparece só o que a Aura enviou para você nos últimos " + (ultimosQ.data?.dias ?? 30) + " dias."
-              + (ultimosQ.data?.webhook_ligado ? " \"Entregue\" e \"Devolvido\" vêm do aviso do serviço de envio." : "")
-              + (algumDevolvido ? " Se um e-mail voltou, confira se o endereço está certo." : "")}
-          </Text>
-        </Card>
+                  );
+                })}
+                {emails.length > 8 ? (
+                  <BotaoLink onPress={() => setVerTodos(!verTodos)}>{verTodos ? "Ver menos" : "Ver todos (" + emails.length + ")"}</BotaoLink>
+                ) : null}
+              </View>
+            )}
+            <Text testID="emails-ultimos-nota" style={tx(12.5, C.ink3, "400", { lineHeight: 17, marginTop: 10 })}>
+              {"Aparece só o que a Aura enviou para você nos últimos " + (ultimosQ.data?.dias ?? 30) + " dias."
+                + (ultimosQ.data?.webhook_ligado ? " \"Entregue\" e \"Devolvido\" vêm do aviso do serviço de envio." : "")
+                + (algumDevolvido ? " Se um e-mail voltou, confira se o endereço está certo." : "")}
+            </Text>
+          </View>
+        </BlocoSolido>
       </>
     );
   }
 
   return (
-    <View testID="emails-secao" {...tourTarget(alvoDaSecao("emails"))}>
-      <SectionTitle title="E-mails" />
+    <View testID="emails-secao" {...tourTarget(alvoDaSecao("emails"))} style={{ gap: 20 }}>
       {corpo}
     </View>
   );
 }
 
-const s = StyleSheet.create({
-  legenda: { fontSize: 12, color: Colors.ink3, lineHeight: 17, marginBottom: 10 },
-  cartao: { gap: 12, paddingBottom: 16, marginBottom: 10 },
-  carregando: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 8 },
-  erroBox: { gap: 8, alignItems: "flex-start", paddingBottom: 4 },
-  titulo: { fontSize: 15, fontWeight: "700", color: Colors.ink },
-  rotulo: { fontSize: 13, fontWeight: "600", color: Colors.ink },
-  desc: { fontSize: 12, color: Colors.ink3, lineHeight: 17 },
-  linha: { flexDirection: "row", alignItems: "center", gap: 12 },
-  linhaTexto: { flex: 1, minWidth: 0, gap: 2 },
-  campoBloco: { gap: 6 },
-  campo: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: Colors.bg4, borderWidth: 1, borderColor: Colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
-  campoTexto: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "baseline", gap: 6, flexWrap: "wrap" },
-  campoEmail: { fontSize: 13.5, color: Colors.ink, flexShrink: 1 },
-  campoNota: { fontSize: 11, color: Colors.ink3 },
-  etiqueta: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  etiquetaText: { fontSize: 11, fontWeight: "700" },
+// ── Peças locais: pílula, link e grupo de escolhas no desenho novo ──────
+function BotaoPilula({ testID, onPress, disabled, primario, perigo, children }: { testID?: string; onPress: () => void; disabled?: boolean; primario?: boolean; perigo?: boolean; children?: React.ReactNode }) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ hovered }: any) => ({
+        minHeight: alvoDeToque(36), paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.5 : 1,
+        borderColor: primario ? C.acc2 : perigo ? C.erro : C.line2, backgroundColor: primario ? C.acc2 : hovered ? C.sel : C.d2,
+      })}
+    >
+      <Text style={tx(13, primario ? "#ffffff" : perigo ? C.erro : C.ink, "600", { whiteSpace: "nowrap" })}>{children}</Text>
+    </Pressable>
+  );
+}
+
+function BotaoLink({ testID, onPress, disabled, label, children }: { testID?: string; onPress: () => void; disabled?: boolean; label?: string; children?: React.ReactNode }) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      style={{ minHeight: alvoDeToque(36), justifyContent: "center", paddingHorizontal: 2, opacity: disabled ? 0.5 : 1, alignSelf: "flex-start" }}
+    >
+      <Text style={tx(14, C.acc, "600")}>{children}</Text>
+    </Pressable>
+  );
+}
+
+/** .opts: o nome do grupo à esquerda e as pílulas ao lado (no celular, em cima). */
+function Escolhas({ rotulo, papel, children }: { rotulo: string; papel: "radiogroup" | "group"; children?: React.ReactNode }) {
+  const cel = (useCascaSeHouver() || { modo: "largo" }).modo === "celular";
+  return (
+    <View style={{ flexDirection: cel ? "column" : "row", alignItems: cel ? "flex-start" : "center", gap: cel ? 8 : 12, flexWrap: "wrap" }}>
+      <Text style={tx(13.5, C.ink, "700", { width: cel ? undefined : 108 })}>{rotulo}</Text>
+      <View style={S_LARGO.chips} {...({ accessibilityRole: papel, accessibilityLabel: rotulo } as any)}>{children}</View>
+    </View>
+  );
+}
+
+const criarEstilos = (pad: number) => StyleSheet.create({
+  carregando: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: pad, paddingVertical: 18, borderTopWidth: 1, borderTopColor: C.line },
+  corpoSolto: { paddingHorizontal: pad, paddingVertical: 14 },
+  erroBox: { gap: 8, alignItems: "flex-start" },
+  endereco: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: pad, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line, minWidth: 0 },
   acoes: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
-  novoBox: { gap: 8 },
-  input: { backgroundColor: Colors.bg4, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 14, paddingVertical: 11, fontSize: 14, color: Colors.ink },
-  relCorpo: { gap: 14, paddingTop: 2 },
-  grupo: { gap: 8 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg3, minHeight: 36, justifyContent: "center" },
-  chipOn: { backgroundColor: Colors.violet, borderColor: Colors.violet },
-  chipText: { fontSize: 13, color: Colors.ink2, fontWeight: "500" },
-  chipTextOn: { color: "#fff", fontWeight: "700" },
-  marcador: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 },
-  caixa: { width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg4, alignItems: "center", justifyContent: "center" },
-  caixaOn: { backgroundColor: Colors.violet, borderColor: Colors.violet },
-  marcadorText: { fontSize: 13.5, color: Colors.ink, flex: 1 },
-  btn: { backgroundColor: Colors.violet, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
-  btnText: { color: "#fff", fontSize: 13, fontWeight: "700" },
-  btnSec: { borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg3, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9 },
-  btnSecText: { fontSize: 13, fontWeight: "600", color: Colors.ink2 },
-  btnLink: { paddingVertical: 6, paddingHorizontal: 2 },
-  btnLinkText: { fontSize: 12.5, fontWeight: "600", color: Colors.violet3 },
-  btnPerigo: { borderWidth: 1, borderColor: Colors.red + "55", backgroundColor: Colors.redD, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  btnPerigoText: { fontSize: 13, fontWeight: "700", color: Colors.red },
-  item: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  itemQuando: { width: 52 },
-  itemData: { fontSize: 12.5, color: Colors.ink2, fontWeight: "600" },
-  itemTexto: { flex: 1, minWidth: 0, gap: 2 },
-  itemAssunto: { fontSize: 13, color: Colors.ink },
+  input: { minHeight: alvoDeToque(48), paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: C.fldb, backgroundColor: C.fld, color: C.ink, fontSize: 15 },
+  relCorpo: { gap: 14, paddingHorizontal: pad, paddingTop: 14, paddingBottom: 22, borderTopWidth: 1, borderTopColor: C.line },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, flexShrink: 1, minWidth: 0 },
+  subtitulo: { gap: 2, paddingHorizontal: pad, paddingTop: 18, paddingBottom: 10, borderTopWidth: 1, borderTopColor: C.line },
+  item: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: C.line },
 });
+const S_LARGO = criarEstilos(24);
+const S_CELULAR = criarEstilos(16);

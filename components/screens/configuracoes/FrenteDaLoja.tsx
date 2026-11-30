@@ -9,7 +9,9 @@ import { useAuthStore } from "@/stores/auth";
 import type { PdvSettings } from "@/services/api";
 import { PLANOS_COM_STUDIO, SEGMENT_LABEL, SEGMENTOS, STUDIO_PLAN_MSG } from "@/constants/primeirosPassos";
 import { frenteApi, type Segmento } from "@/services/primeirosPassosApi";
+import { useCascaSeHouver } from "@/components/screens/configuracoes/casca/cascaContext";
 import { FrenteOpcoes, type FrenteOpcoesPaleta } from "@/components/onboarding/FrenteOpcoes";
+import { C, tx, alvo as alvoDeToque } from "./casca/cfgVisual";
 
 // ============================================================
 // Configurações › Políticas do Caixa › "Sua frente" (07/10/2026)
@@ -79,8 +81,19 @@ export function mensagemDoErro(err: any): string {
   return ERRO_GENERICO_MSG;
 }
 
-export function FrenteDaLoja({ display, onChanged, paleta }: { display: Partial<PdvSettings>; onChanged?: () => void; paleta?: FrenteDaLojaPaleta }) {
-  const p = paleta;
+/** As cores do desenho novo de Configurações (os tokens do quadro), para o painel de escolha. */
+export const PALETA_DA_FRENTE_NOVA: FrenteDaLojaPaleta = {
+  texto: C.ink, textoSuave: C.ink3, destaque: C.acc, borda: C.line2, botao: C.acc2, erro: C.erro, caixaFundo: C.d2,
+  opcoes: { rotulo: C.ink3, borda: C.line2, texto: C.ink, selBorda: C.selb, selFundo: C.sel, selTexto: C.ink, meta: C.ink3 },
+};
+
+/**
+ * `novo` (29/11/2026, Configurações em grupos, PR C): o cabeçalho do bloco "Frente da loja" do quadro
+ * ("Frente da loja: Moda" e o botão "Mudar a frente"). O painel de escolha, a confirmação e o PATCH são os de sempre.
+ */
+export function FrenteDaLoja({ display, onChanged, paleta, novo }: { display: Partial<PdvSettings>; onChanged?: () => void; paleta?: FrenteDaLojaPaleta; novo?: boolean }) {
+  const celular = (useCascaSeHouver() || { modo: "largo" }).modo === "celular";
+  const p = novo ? PALETA_DA_FRENTE_NOVA : paleta;
   const { company, isStaff } = useAuthStore();
   const qc = useQueryClient();
 
@@ -190,32 +203,8 @@ export function FrenteDaLoja({ display, onChanged, paleta }: { display: Partial<
     </Text>
   );
 
-  return (
-    <View style={s.box} testID="pdv-settings-frente">
-      {podeTrocar ? (
-        <Pressable
-          onPress={alternar}
-          style={s.cabecalho}
-          testID="pdv-settings-frente-trocar"
-          accessibilityRole="button"
-          accessibilityLabel="Mudar a frente da loja"
-          accessibilityState={{ expanded: aberto }}
-        >
-          {linha}
-          <Icon name={aberto ? "chevron_up" : "chevron_down"} size={16} color={p ? p.destaque : Colors.violet3} />
-        </Pressable>
-      ) : (
-        <View style={s.cabecalho}>{linha}</View>
-      )}
-
-      {ligados.length > 0 && (
-        <Text style={[s.rowDesc, p && { color: p.textoSuave }]} testID="pdv-settings-frente-ligado">
-          Ligado: {ligados.map(function(f) { return f.label; }).join(" · ")}
-        </Text>
-      )}
-
-      {podeTrocar && aberto && (
-        <View style={s.painel} testID="pdv-settings-frente-opcoes">
+  const painel = (
+    <>
           <FrenteOpcoes
             selecionada={selecionada}
             atual={atual}
@@ -269,6 +258,72 @@ export function FrenteDaLoja({ display, onChanged, paleta }: { display: Partial<
               <Text style={s.btnText}>{rotuloBotao}</Text>
             </Pressable>
           )}
+    </>
+  );
+
+  if (novo) {
+    const pad = celular ? 16 : 24;
+    return (
+      <View testID="pdv-settings-frente" style={{ minWidth: 0 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 18, flexWrap: "wrap", paddingVertical: 14, paddingHorizontal: pad, minHeight: 88 }}>
+          <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
+            <Text style={tx(15.5, C.ink, "700")}>Frente da loja: {nomeDaFrente(atual, display)}</Text>
+            <Text style={tx(13.5, C.ink2, "400", { lineHeight: 19, maxWidth: 560 })}>Define como a Aura abre e quais funções aparecem. Só quem é dono da conta muda.</Text>
+            {ligados.length > 0 && (
+              <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17, marginTop: 4 })} testID="pdv-settings-frente-ligado">
+                Ligado: {ligados.map(function(f) { return f.label; }).join(" · ")}
+              </Text>
+            )}
+          </View>
+          {podeTrocar ? (
+            <Pressable
+              onPress={alternar}
+              testID="pdv-settings-frente-trocar"
+              accessibilityRole="button"
+              accessibilityLabel="Mudar a frente da loja"
+              accessibilityState={{ expanded: aberto }}
+              style={({ hovered }: any) => ({ minHeight: alvoDeToque(36), paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: C.line2, backgroundColor: hovered || aberto ? C.sel : C.d2, alignItems: "center", justifyContent: "center" })}
+            >
+              <Text style={tx(13, C.ink, "600", { whiteSpace: "nowrap" })}>Mudar a frente</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {podeTrocar && aberto && (
+          <View style={{ paddingHorizontal: pad, paddingBottom: 22, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 16 }} testID="pdv-settings-frente-opcoes">
+            {painel}
+          </View>
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <View style={s.box} testID="pdv-settings-frente">
+      {podeTrocar ? (
+        <Pressable
+          onPress={alternar}
+          style={s.cabecalho}
+          testID="pdv-settings-frente-trocar"
+          accessibilityRole="button"
+          accessibilityLabel="Mudar a frente da loja"
+          accessibilityState={{ expanded: aberto }}
+        >
+          {linha}
+          <Icon name={aberto ? "chevron_up" : "chevron_down"} size={16} color={p ? p.destaque : Colors.violet3} />
+        </Pressable>
+      ) : (
+        <View style={s.cabecalho}>{linha}</View>
+      )}
+
+      {ligados.length > 0 && (
+        <Text style={[s.rowDesc, p && { color: p.textoSuave }]} testID="pdv-settings-frente-ligado">
+          Ligado: {ligados.map(function(f) { return f.label; }).join(" · ")}
+        </Text>
+      )}
+
+      {podeTrocar && aberto && (
+        <View style={s.painel} testID="pdv-settings-frente-opcoes">
+          {painel}
         </View>
       )}
     </View>

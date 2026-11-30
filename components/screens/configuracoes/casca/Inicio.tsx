@@ -10,9 +10,6 @@
 // ============================================================
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, TextInput, Pressable } from "react-native";
-import { useAuthStore } from "@/stores/auth";
-import { Icon } from "@/components/Icon";
-import { Colors } from "@/constants/colors";
 import { C, WEB, alvo, animaRise, estiloMeta, superficie, tx } from "./cfgVisual";
 import { Etiqueta, IconeCfg, LinkDeRota, Meta, TituloCfg } from "./cfgUi";
 import { ICONES_EXTRAS, rotaDoGrupo, type GrupoDef } from "./grupos";
@@ -22,8 +19,7 @@ import {
 import { useCasca } from "./cascaContext";
 import { TrocaDeLoja } from "./TrocaDeLoja";
 import { PeDoMenu } from "./PeDoMenu";
-import { PerCompanyGate } from "./PerCompanyGate";
-import { trocarDeLoja } from "./trocarDeLoja";
+import { EscolhaDaLoja } from "./EscolhaDaLoja";
 
 function ehCampoDeTexto(el: any): boolean {
   if (!el) return false;
@@ -169,29 +165,6 @@ function FicamNaTela({ celular }: { celular: boolean }) {
   );
 }
 
-/** Cabeçalho consolidado de hoje (MULTICNPJ Onda 2.6) + as lojas para escolher. */
-function CabecalhoConsolidado() {
-  const { availableCompanies, switchCompany } = useAuthStore() as any;
-  const total = (availableCompanies || []).length || 1;
-  return (
-    <View style={{ gap: 14 }}>
-      <View testID="cfg-consolidado" style={{ flexDirection: "row", gap: 12, alignItems: "flex-start", backgroundColor: "rgba(124,58,237,0.10)", borderWidth: 1, borderColor: "rgba(124,58,237,0.28)", borderRadius: 16, padding: 16 }}>
-        <Icon name="bag" size={20} color="#a78bfa" />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 14, fontWeight: "700", color: "#c4b5fd", letterSpacing: 0.2, marginBottom: 4 }}>Configurações — Visão consolidada</Text>
-          <Text style={{ fontSize: 11.5, color: Colors.ink3, lineHeight: 16 }}>
-            {total} empresa{total !== 1 ? "s" : ""} ativa{total !== 1 ? "s" : ""}.
-            Configuracoes globais ficam aqui; especificas exigem entrar em uma empresa.
-          </Text>
-        </View>
-      </View>
-      {availableCompanies && availableCompanies.length > 0 ? (
-        <PerCompanyGate availableCompanies={availableCompanies} switchToCompany={(id) => trocarDeLoja(switchCompany, id, "/configuracoes")} />
-      ) : null}
-    </View>
-  );
-}
-
 function Lista({ titulo, grupos, seco }: { titulo: string; grupos: GrupoDef[]; seco?: boolean }) {
   const { ctx } = useCasca();
   if (grupos.length === 0) return null;
@@ -235,6 +208,16 @@ export function Inicio() {
   const sugestoes = sugestoesComResultado(ctx);
   const total = daLoja.length + seus.length;
 
+  // Visão consolidada (PR C): o início é "Escolha a loja", com o cartão Plano e conta. Sem busca: os ajustes são de cada loja.
+  if (ctx.consolidado) {
+    return (
+      <View testID="cfg-inicio" style={{ gap: 16 }}>
+        <EscolhaDaLoja destino="/configuracoes" />
+        {celular ? <PeDoMenu celular /> : null}
+      </View>
+    );
+  }
+
   if (celular) {
     return (
       <View testID="cfg-inicio" style={{ gap: 16 }}>
@@ -243,7 +226,6 @@ export function Inicio() {
           <TituloCfg tamanho={38}>Ajustes da loja</TituloCfg>
         </View>
         <Busca q={q} setQ={setQ} celular inputRef={inputRef} />
-        {ctx.consolidado ? <CabecalhoConsolidado /> : null}
         {temBusca ? (
           <Resultados q={q} celular />
         ) : (
@@ -267,8 +249,6 @@ export function Inicio() {
           {"Tudo em " + numeroPorExtenso(total) + (total === 1 ? " lugar" : " lugares") + ". Procure pelo nome do ajuste ou escolha um grupo."}
         </Text>
       </View>
-
-      {ctx.consolidado ? <CabecalhoConsolidado /> : null}
 
       <View style={{ gap: 10 }}>
         <Busca q={q} setQ={setQ} celular={false} inputRef={inputRef} />

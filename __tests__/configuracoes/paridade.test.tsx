@@ -82,9 +82,8 @@ describe("ao mexer, a API recebe o mesmo campo e o mesmo valor", () => {
       }
       if (a.via === "segmento") expect(g.corpo).toEqual({ segment: a.para, extras: [] });
       if (a.via === "perfil") {
-        // Os quatro campos do perfil vão juntos; o logo vai sozinho.
-        if (a.campo === "logo_url") expect(g.corpo).toEqual({ logo_url: a.para });
-        else expect(Object.keys(g.corpo).sort()).toEqual(["address", "email", "phone", "trade_name"]);
+        // PR C (salvar sozinho): cada campo do perfil vai sozinho no PUT, e o logo também.
+        expect(g.corpo).toEqual({ [a.campo]: a.para });
       }
     } finally {
       await tela.desmontar();
@@ -93,12 +92,12 @@ describe("ao mexer, a API recebe o mesmo campo e o mesmo valor", () => {
 });
 
 describe("regras de quem vê, nas palavras de hoje", () => {
-  it("switches de OS, Ótica e Materiais: só a equipe Aura; o dono tem 'Sua frente'", async () => {
+  it("switches de OS, Ótica e Materiais: só a equipe Aura; o dono tem 'Frente da loja'", async () => {
     const dono = await montar("dono");
     expect(dono.existe("funcoes.os")).toBe(false);
     expect(dono.existe("funcoes.otica")).toBe(false);
     expect(dono.existe("funcoes.matcon")).toBe(false);
-    expect(dono.temTexto("Sua frente: Loja em geral")).toBe(true);
+    expect(dono.temTexto("Frente da loja: Loja em geral")).toBe(true);
     await dono.desmontar();
 
     const equipe = await montar("equipeAura");
@@ -154,7 +153,7 @@ describe("regras de quem vê, nas palavras de hoje", () => {
   it("funcionário não tem a seta de trocar a frente", async () => {
     const func = await montar("funcionario");
     expect(func.existe("loja.frente")).toBe(false);
-    expect(func.temTexto("Sua frente:")).toBe(true);
+    expect(func.temTexto("Frente da loja:")).toBe(true);
     await func.desmontar();
   });
 

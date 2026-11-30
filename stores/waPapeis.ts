@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { codigoDoErro, fraseDoErro } from "@/services/filaApi";
+import type { Resultado } from "@/hooks/useCampoQueSalva";
 import { LIMITE_TEXTO_PAPEL, papeisApi, type ChavePapel, type Papeis } from "@/services/papeisApi";
 
 // ============================================================
@@ -167,6 +168,8 @@ export function desfazerTextoPapel(chave: ChavePapel): void {
 }
 
 const filaTexto: Partial<Record<ChavePapel, Promise<unknown>>> = {};
+/** O erro do último save de texto de cada papel (para o campo que salva sozinho saber se foi rede ou recusa). */
+const ultimoErroDoTexto: Partial<Record<ChavePapel, any>> = {};
 
 /**
  * Grava o texto do papel (`null` restaura o padrão). Muda na hora; se o servidor recusar, volta o texto salvo, o rascunho
@@ -179,6 +182,7 @@ export function mudarTextoPapel(companyId: string, chave: ChavePapel, texto: str
 }
 
 async function gravarTexto(companyId: string, chave: ChavePapel, pedido: string | null): Promise<boolean> {
+  delete ultimoErroDoTexto[chave];
   const antes = st().dados?.[chave];
   if (!antes || st().companyId !== companyId || !temTextoDoPapel(antes)) return false;
   const limpo = pedido === null ? null : juntaEspacos(pedido);
@@ -198,6 +202,7 @@ async function gravarTexto(companyId: string, chave: ChavePapel, pedido: string 
     set({ rascunhos: largaRascunho() });
     return true;
   } catch (e: any) {
+    ultimoErroDoTexto[chave] = e;
     if (st().companyId === companyId) {
       trocar(chave, antes);
       set({ avisosTexto: { ...st().avisosTexto, [chave]: fraseDoErro(e, "Não deu para salvar o texto agora. Tente de novo em instantes.") } });
@@ -206,6 +211,20 @@ async function gravarTexto(companyId: string, chave: ChavePapel, pedido: string 
   } finally {
     if (st().companyId === companyId) set({ salvandoTexto: { ...st().salvandoTexto, [chave]: false } });
   }
+}
+
+/**
+ * O mesmo save do texto, para o campo que salva sozinho (hooks/useCampoQueSalva): 4xx é recusa (a frase do servidor,
+ * sem repetir); rede e 5xx voltam como "tentar de novo".
+ */
+export async function salvarTextoDoPapel(companyId: string, chave: ChavePapel, texto: string | null): Promise<Resultado> {
+  const ok = await mudarTextoPapel(companyId, chave, texto);
+  if (ok) return { ok: true };
+  const e = ultimoErroDoTexto[chave];
+  const mensagem = fraseDoErro(e, "Não deu para salvar o texto agora. Tente de novo em instantes.");
+  const status = e && typeof e.status === "number" ? e.status : 0;
+  if (status >= 400 && status < 500) return { ok: false, tipo: "servidor", mensagem };
+  return { ok: false, tipo: "rede", mensagem };
 }
 
 export function dispensarAvisoPapel(): void { set({ aviso: null }); }

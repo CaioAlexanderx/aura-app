@@ -239,11 +239,11 @@ const numeroId = (id: string, texto: (v: any) => string): Loc => ({
   },
 });
 const virgula = (v: any) => String(v).replace(".", ",");
-const perfilCampo = (setter: string): Loc => ({
+// PR C (salvar sozinho): cada campo do perfil vai sozinho no PUT (salvarCampo), com o mesmo campo e o mesmo valor da tabela.
+const perfilCampo = (): Loc => ({
   existe: (c) => !!c.h.perfil,
   mexer: async (c) => {
-    await act(async () => { c.h.perfil[setter](c.a.para); });
-    await act(async () => { await c.h.perfil.handleSave(); });
+    await act(async () => { await c.h.perfil.salvarCampo(c.a.campo, c.a.para); });
     await flush();
   },
 });
@@ -258,10 +258,10 @@ const LOCALIZADORES: Record<string, Loc> = {
     existe: (c) => !!c.h.perfil,
     mexer: async (c) => { await act(async () => { await c.h.perfil.saveLogoUrl(c.a.para); }); await flush(); },
   },
-  "loja.nome": perfilCampo("setCompanyName"),
-  "loja.endereco": perfilCampo("setAddress"),
-  "loja.email": perfilCampo("setEmail"),
-  "loja.telefone": perfilCampo("setPhone"),
+  "loja.nome": perfilCampo(),
+  "loja.endereco": perfilCampo(),
+  "loja.email": perfilCampo(),
+  "loja.telefone": perfilCampo(),
   "loja.frente": {
     existe: (c) => !!porId(c.tree, "pdv-settings-frente-trocar"),
     mexer: async (c) => {
