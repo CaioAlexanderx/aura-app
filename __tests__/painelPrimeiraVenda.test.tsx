@@ -166,6 +166,6 @@ describe("fonte", () => {
   test("o destino é a mesma função do Continuar do check-in", () => {
     const src = fs.readFileSync(path.join(__dirname, "..", "hooks/usePrimeiraVenda.ts"), "utf8");
     expect(src).toContain('import { destinoDaPrimeiraVenda } from "@/utils/checkinDestino";');
-    expect(src).toContain("vendeuNoTrial(lerTrial(args.trial))");
+    expect(src).toContain("lerTrial(args.trial)?.started_by_sale_at");
   });
 });
