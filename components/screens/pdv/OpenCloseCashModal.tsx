@@ -44,6 +44,7 @@ import { IS_WEB, webOnly } from "./types";
 import { openCashClosePdf, type CashClosePaymentRow } from "@/utils/cashClosePdf";
 import { formasDoFechamento } from "@/utils/formasDoFechamento";
 import { VendasPorForma } from "./VendasPorForma";
+import { VendasDeOutraData } from "./VendasDeOutraData";
 import { esperadoNaGaveta, podeRetirar, rotuloDoMovimento, type TipoDeMovimento } from "@/utils/caixaMovimentos";
 import {
   contaDoFechamento, linhasDaDiferenca, nomeComQuantidade, resumoDasTrocas, temTrocas,
@@ -689,6 +690,7 @@ export function OpenCloseCashModal({
             </Text>
           </View>
         </View>
+        <VendasDeOutraData itens={closeResult.vendas_outras_datas} />
         {resultTrocas && (
           <TrocasDoFechamento
             vendas={resultVendas}

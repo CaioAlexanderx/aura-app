@@ -97,6 +97,8 @@ test("consolidado: a linha da Loja B imprime com o detalhe e o cabeçalho da Loj
   expect(botao).toHaveLength(1);
   expect(flattenText(botao[0].children)).toContain("Imprimir fechamento");
 
+  // O drawer busca o detalhe ao abrir (linha das vendas com outra data).
+  mockSessao.mockClear();
   act(() => { botao[0].props.onPress(); });
   // A janela abriu no clique, antes de o detalhe chegar.
   expect(openSpy).toHaveBeenCalledTimes(1);
@@ -119,9 +121,32 @@ test("pop-up bloqueado: aviso gentil e nenhuma busca", async () => {
   const tree = await montar();
   abrirLinha(tree, "Operadora A");
   const botao = tree.root.findAll((n) => n.props?.testID === "fechamento-imprimir", { deep: false })[0];
+  mockSessao.mockClear(); // a busca do detalhe ao abrir o drawer
   act(() => { botao.props.onPress(); });
   expect(mockSessao).not.toHaveBeenCalled();
   expect(mockToastErro).toHaveBeenCalledWith(expect.stringContaining("permita as janelas do Aura"));
   openSpy.mockRestore();
   tree.unmount();
+});
+
+test("venda com outra data: o detalhe da Loja B busca a Loja B e mostra a linha; erro na busca não mostra nada", async () => {
+  mockSessao.mockResolvedValue({ sessao: { ...sessao("B", "sess-b", 13), vendas_outras_datas: [{ data: "2026-11-21", quantidade: 2, total: 1040.5 }] } });
+  const tree = await montar();
+  expect(mockSessao).not.toHaveBeenCalled(); // a lista não busca
+  abrirLinha(tree, "Operadora B");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(mockSessao).toHaveBeenCalledWith(LOJA_B.id, "sess-b");
+  expect(flattenText(tree.toJSON() as any)).toContain("Inclui R$ 1.040,50 de 2 vendas com data de 21/11.");
+  tree.unmount();
+
+  mockSessao.mockReset();
+  mockSessao.mockRejectedValue(new Error("caiu"));
+  const semRede = await montar();
+  abrirLinha(semRede, "Operadora A");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(flattenText(semRede.toJSON() as any)).not.toContain("com data de");
+  expect(mockToastErro).not.toHaveBeenCalled();
+  semRede.unmount();
 });
