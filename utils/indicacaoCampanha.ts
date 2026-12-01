@@ -93,7 +93,7 @@ export function mensagemIndicacao(codigo: string, agora: Date, fase?: unknown): 
   }
   return (
     "Oi! Uso a Aura na minha loja: caixa, estoque e fiado num lugar só. " +
-    "Com o meu código " + codigo + " você testa 7 dias grátis e ganha 20% de desconto na primeira mensalidade. " +
+    "Com o meu código " + codigo + " você testa 15 dias grátis e ganha 20% de desconto na primeira mensalidade. " +
     "Começa por aqui: https://getaura.com.br/r/" + codigo
   );
 }

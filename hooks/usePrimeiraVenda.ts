@@ -22,7 +22,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { garantirTemProduto, useTemProduto } from "@/hooks/useTemProduto";
 import { destinoDaPrimeiraVenda } from "@/utils/checkinDestino";
-import { lerTrial, vendeuNoTrial } from "@/utils/trialAviso";
+import { lerTrial } from "@/utils/trialAviso";
 
 export type PrimeiraVenda = { mostrar: boolean; ir: () => Promise<void> };
 
@@ -35,7 +35,8 @@ export function mostrarPrimeiraVenda(args: {
   trial: unknown;
 }): boolean {
   if (!args.temEmpresa || args.consolidado || args.isDemo || !args.caixaVisivel) return false;
-  return !vendeuNoTrial(lerTrial(args.trial));
+  // 01/12/2026: o teste é de 15 dias corridos (mode "fixo"); a primeira venda segue vindo do servidor.
+  return !lerTrial(args.trial)?.started_by_sale_at;
 }
 
 /** @param ativo false = nem consulta (o Painel não está no estado de conta nova). */
