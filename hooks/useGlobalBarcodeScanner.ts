@@ -29,6 +29,9 @@ type Options = {
   enabled?: boolean;
   minLength?: number;
   idleMs?: number;
+  /** 01/12/2026: leitura menor que minLength (etiqueta "43") só vale quando
+   *  veio colada, com Enter, e a loja tem este código. Ausente = não vale. */
+  aceitaCurto?: (code: string) => boolean;
 };
 
 const IS_WEB = Platform.OS === "web";
@@ -48,10 +51,13 @@ export function useGlobalBarcodeScanner({
   enabled = true,
   minLength = 3,
   idleMs = 500,
+  aceitaCurto,
 }: Options) {
   const bufferRef = useRef<string>("");
   const lastKeyAtRef = useRef<number>(0);
   const onScanRef = useRef(onScan);
+  const aceitaCurtoRef = useRef(aceitaCurto);
+  aceitaCurtoRef.current = aceitaCurto;
   // 29/09/2026: leitor sem Enter no fim (ou com Tab). A rajada rápida vira
   // leitura sozinha depois de OCIOSO_MS sem tecla — ver utils/leituraRapida.
   const detectorRef = useRef(criarDetector());
@@ -100,10 +106,11 @@ export function useGlobalBarcodeScanner({
 
       if (e.key === "Enter") {
         if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+        const curta = detectorRef.current.curta();
         detectorRef.current.reset();
         const code = bufferRef.current;
         bufferRef.current = "";
-        if (code.length >= minLength) {
+        if (code.length >= minLength || (curta !== null && curta === code && !!aceitaCurtoRef.current?.(code))) {
           e.preventDefault();
           onScanRef.current(code);
         }

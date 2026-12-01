@@ -258,3 +258,63 @@ describe("useGlobalBarcodeScanner · leitor fora dos campos", () => {
     expect(onScan).not.toHaveBeenCalled();
   });
 });
+
+// 01/12/2026 — etiqueta própria da loja com código de 2 caracteres ("43").
+describe("leitor global · código curto", () => {
+  const onScan = jest.fn();
+  const aceita = jest.fn((c: string) => c === "43");
+  function Ouvinte({ comCurto = true }: { comCurto?: boolean }) {
+    useGlobalBarcodeScanner({ onScan, aceitaCurto: comCurto ? aceita : undefined });
+    return null;
+  }
+  let ts = 50_000;
+  function tecla(key: string, passo: number) {
+    ts += passo;
+    const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    Object.defineProperty(ev, "timeStamp", { value: ts });
+    act(() => { document.body.dispatchEvent(ev); });
+    return ev;
+  }
+  function bipar(code: string, passo = 8) {
+    ts += 2000;
+    for (const ch of code) tecla(ch, passo);
+    return tecla("Enter", passo);
+  }
+  beforeEach(() => { onScan.mockClear(); aceita.mockClear(); });
+
+  it("43 colado + Enter: lê quando a loja tem; 99 e tecla única não", () => {
+    let t: any;
+    act(() => { t = renderer.create(<Ouvinte />); });
+    expect(bipar("43").defaultPrevented).toBe(true);
+    expect(onScan).toHaveBeenCalledWith("43");
+    onScan.mockClear();
+    expect(bipar("99").defaultPrevented).toBe(false);
+    bipar("4");
+    expect(onScan).not.toHaveBeenCalled();
+    act(() => { t.unmount(); });
+  });
+
+  it("43 digitado devagar, sem Enter ou sem aceitaCurto: não lê", () => {
+    let t: any;
+    act(() => { t = renderer.create(<Ouvinte />); });
+    bipar("43", 150);
+    ts += 2000;
+    tecla("4", 8); tecla("3", 8);
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(onScan).not.toHaveBeenCalled();
+    act(() => { t.unmount(); });
+
+    act(() => { t = renderer.create(<Ouvinte comCurto={false} />); });
+    bipar("43");
+    expect(onScan).not.toHaveBeenCalled();
+    act(() => { t.unmount(); });
+  });
+
+  it("dois bipes curtos em sequência saem separados; o de 3 segue como antes", () => {
+    let t: any;
+    act(() => { t = renderer.create(<Ouvinte />); });
+    bipar("43"); bipar("43"); bipar("104");
+    expect(onScan.mock.calls.map((c) => c[0])).toEqual(["43", "43", "104"]);
+    act(() => { t.unmount(); });
+  });
+});

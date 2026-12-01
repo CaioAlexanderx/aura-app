@@ -33,6 +33,9 @@
 // 26/10/2026 (tq-55): a cor aparece com o nome que a lojista deu ("Passion",
 // "Off", "Militar"), lido do sku_suffix, quando ele existe e difere do nome
 // da paleta. Sem nome proprio, segue o hexToName. Ver utils/nomeDaCor.ts.
+// 01/12/2026: codigo gravado em mais de um tamanho nao marca nenhum (marcava
+// o primeiro e o Enter vendia o tamanho errado). E o bipe de codigo curto
+// ("43") com o seletor aberto conta como bipe, nao so como Enter.
 // ============================================================
 import { useState, useEffect, useRef } from "react";
 import { View, Text, Modal, Pressable, ScrollView, StyleSheet, ActivityIndicator, Platform } from "react-native";
@@ -122,7 +125,7 @@ function getColor(v: any, parentColor?: string): string | null {
 
 export function VariantPickerModal({
   visible, product, onSelect, onClose, blockOutOfStock = false,
-  keyboard = false, preselectVariantId = null, preselectBarcode = null, onScanAgain,
+  keyboard = false, preselectVariantId = null, preselectBarcode = null, onScanAgain, aceitaCurto,
 }: {
   visible: boolean;
   product: { id: string; name: string; price: number; color?: string; size?: string; stock?: number; emPromocao?: boolean; precoEfetivo?: number | null } | null;
@@ -137,6 +140,8 @@ export function VariantPickerModal({
   preselectBarcode?: string | null;
   /** Bipe com o seletor aberto, depois de confirmar a variante marcada. */
   onScanAgain?: (code: string) => void;
+  /** A loja tem este codigo curto? (ver useGlobalBarcodeScanner) */
+  aceitaCurto?: (code: string) => boolean;
 }) {
   var { company } = useAuthStore();
   var [variants, setVariants] = useState<any[]>([]);
@@ -207,8 +212,16 @@ export function VariantPickerModal({
   // Tamanho bipado ja marcado quando as variantes chegam.
   useEffect(function() {
     if (!visible) { setSelId(null); setBipadoId(null); return; }
+    var comOCodigo = preselectBarcode ? activeVariants.filter(function(v: any) { return v.barcode && String(v.barcode) === preselectBarcode; }) : [];
+    if (comOCodigo.length > 1) {
+      // O mesmo codigo em varios tamanhos: o bipe nao decide por ninguem.
+      setSelId(null);
+      setBipadoId(null);
+      enterLiberadoEm.current = Date.now() + ENTER_LIBERADO_APOS_MS;
+      return;
+    }
     var alvo = (preselectVariantId ? activeVariants.find(function(v: any) { return v.id === preselectVariantId; }) : null)
-      || (preselectBarcode ? activeVariants.find(function(v: any) { return v.barcode && String(v.barcode) === preselectBarcode; }) : null);
+      || comOCodigo[0] || null;
     if (alvo && bloqueada(alvo)) alvo = null;
     setSelId(alvo ? alvo.id : null);
     setBipadoId(alvo ? alvo.id : null);
@@ -225,7 +238,7 @@ export function VariantPickerModal({
     if (typeof y === "number") scrollRef.current.scrollTo({ y: Math.max(0, y - 120), animated: false });
   }, [selId, loading]);
 
-  vivo.current = { activeVariants: activeVariants, selId: selId, onSelect: onSelect, onScanAgain: onScanAgain, escolhaDe: escolhaDe, bloqueada: bloqueada };
+  vivo.current = { activeVariants: activeVariants, selId: selId, onSelect: onSelect, onScanAgain: onScanAgain, aceitaCurto: aceitaCurto, escolhaDe: escolhaDe, bloqueada: bloqueada };
 
   // Teclado (web): Enter confirma, setas trocam, bipe novo confirma e segue.
   useEffect(function() {
@@ -238,9 +251,9 @@ export function VariantPickerModal({
       var v = L.activeVariants.find(function(x: any) { return x.id === L.selId; });
       return v && !L.bloqueada(v) ? L.escolhaDe(v) : null;
     }
-    function bipeNovo() {
+    function bipeNovo(curto?: string | null) {
       timer = null;
-      var code = det.leitura();
+      var code = curto || det.leitura();
       if (!code) return;
       det.reset();
       var L = vivo.current;
@@ -265,6 +278,8 @@ export function VariantPickerModal({
         e.preventDefault();
         if (timer) { clearTimeout(timer); timer = null; }
         if (det.leitura()) { bipeNovo(); return; }
+        var curto = det.curta();
+        if (curto && vivo.current.aceitaCurto && vivo.current.aceitaCurto(curto)) { bipeNovo(curto); return; }
         det.reset();
         if (e.repeat || Date.now() < enterLiberadoEm.current) return;
         var atual = marcada();
@@ -279,7 +294,7 @@ export function VariantPickerModal({
       if (e.key && e.key.length === 1 && !e.repeat) {
         det.tecla(e.key, e.timeStamp || Date.now());
         if (timer) clearTimeout(timer);
-        timer = setTimeout(bipeNovo, OCIOSO_MS + CONFIRMA_OCIOSO_MS);
+        timer = setTimeout(function() { bipeNovo(); }, OCIOSO_MS + CONFIRMA_OCIOSO_MS);
       }
     }
     window.addEventListener("keydown", aoTecla, true);

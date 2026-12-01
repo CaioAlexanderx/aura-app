@@ -72,6 +72,7 @@ import { expandirComDescendentes } from "@/utils/categoryFilter";
 import { falhaDeConexao } from "@/utils/leituraRapida";
 import { lerCodigoDoVale } from "@/utils/valeTroca";
 import { temVarianteAtiva } from "@/utils/varianteAtivaNoBipe";
+import { produtosComCodigo } from "@/utils/codigoNoCatalogo";
 import { useGlobalBarcodeScanner } from "@/hooks/useGlobalBarcodeScanner";
 import { useViewport, productColumnsFor, cartWidthFor } from "@/hooks/useViewport";
 import { useCaixa } from "@/hooks/useCaixa";
@@ -818,6 +819,14 @@ export function usePdvState() {
     selectCustomer(v.id, v.name, c?.phone || null);
   }
 
+  // 01/12/2026: código gravado em mais de um produto — a pessoa escolhe.
+  const [escolhaDoCodigo, setEscolhaDoCodigo] = useState<{ code: string; produtos: Product[] } | null>(null);
+  const codigoNaLoja = (code: string) => produtosComCodigo(products as any[], code, company?.id).length > 0;
+  function lancarDoCodigo(p: Product, code: string) {
+    if (p.has_variants) { setPendingBipe({ code }); setPendingProduct(p); }
+    else handleAddProduct(p);
+  }
+
   const scanFeedbackTimerRef = useRef<any>(null);
   function flashScanFeedback(code: string) {
     setLastScannedCode(code);
@@ -895,12 +904,12 @@ export function usePdvState() {
 
     // Código do pai ou de um dos tamanhos (variant_barcodes vem na lista):
     // acha na hora, sem ir ao servidor.
-    const localProduct = products.find(p => p.barcode === cleaned)
-      || products.find(p => Array.isArray((p as any).variant_barcodes) && (p as any).variant_barcodes.includes(cleaned));
-    if (localProduct) {
+    const locais = produtosComCodigo(products as any[], cleaned, company?.id) as Product[];
+    if (locais.length) {
       abrirVendaNova();
-      if (localProduct.has_variants) { setPendingBipe({ code: cleaned }); setPendingProduct(localProduct); }
-      else handleAddProduct(localProduct);
+      // 01/12/2026: o mesmo código em dois produtos — o bipe não escolhe.
+      if (locais.length > 1) setEscolhaDoCodigo({ code: cleaned, produtos: locais });
+      else lancarDoCodigo(locais[0], cleaned);
       return true;
     }
     if (!company?.id || isDemo) return naoAchou();
@@ -984,7 +993,10 @@ export function usePdvState() {
     const cleaned = (text || "").trim();
     if (!cleaned) return;
     // 17/11/2026 (p-156): nome com resultado na grade = o destacado entra.
-    if (decisaoDoEnter(cleaned, query, paginated.length) === "adicionar" && idxDestaque >= 0) {
+    // 01/12/2026: código exato da loja vai pelo caminho do bipe. Quem andou
+    // com as setas escolheu: vale o destacado.
+    const codigoExato = destaque === 0 && codigoNaLoja(cleaned);
+    if (decisaoDoEnter(cleaned, query, paginated.length, codigoExato) === "adicionar" && idxDestaque >= 0) {
       const escolhido = paginated[idxDestaque];
       setQuery("");
       if (escolhido) handleAddProduct(escolhido as Product, undefined, "busca");
@@ -1320,6 +1332,7 @@ export function usePdvState() {
     !showPedido &&
     !avisoReserva &&
     !avisoComClientes &&
+    !escolhaDoCodigo &&
     // Número de comanda é digitado: o leitor não pode engolir as teclas.
     !comandas.showAdicionar &&
     !comandas.showFechar &&
@@ -1331,6 +1344,7 @@ export function usePdvState() {
       handleScan(code);
     },
     enabled: scannerListening,
+    aceitaCurto: codigoNaLoja,
   });
 
   // ── Janela por cima do Caixa (17/11/2026, p-153) ────────────────────────
@@ -1352,7 +1366,8 @@ export function usePdvState() {
     !!comandas.showPainel ||
     showPedido ||
     !!avisoReserva ||
-    !!avisoComClientes;
+    !!avisoComClientes ||
+    !!escolhaDoCodigo;
 
   // ── Dados derivados para renderização ────────────────────────────────────────────
   // 22/09/2026 (Matcon M0): unit/purchaseUnit/purchaseFactor descem pro
@@ -1735,6 +1750,14 @@ export function usePdvState() {
     avisoComClientes,
     naoVenderComClientes: () => setAvisoComClientes(null),
     venderComClientes: () => { const a = avisoComClientes; setAvisoComClientes(null); a?.vender(); },
+    codigoNaLoja,
+    escolhaDoCodigo,
+    escolherDoCodigo: (p: Product) => {
+      const e = escolhaDoCodigo;
+      setEscolhaDoCodigo(null);
+      if (e) lancarDoCodigo(p, e.code);
+    },
+    fecharEscolhaDoCodigo: () => setEscolhaDoCodigo(null),
     avisoReserva,
     naoVenderReservado: () => setAvisoReserva(null),
     venderReservado: () => { const a = avisoReserva; setAvisoReserva(null); a?.vender(); },

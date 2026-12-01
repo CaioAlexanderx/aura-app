@@ -422,6 +422,10 @@ function CaixaScreenInner() {
       onClosePendingProduct={st.closePendingProduct}
       pendingBipe={st.pendingBipe}
       onScanAgain={handleScan}
+      aceitaCurto={st.codigoNaLoja}
+      escolhaDoCodigo={st.escolhaDoCodigo}
+      onEscolherDoCodigo={st.escolherDoCodigo}
+      onFecharEscolha={st.fecharEscolhaDoCodigo}
       showTroca={st.showTroca}
       valeTroca={st.valeTroca}
       companyId={company?.id || ""}
