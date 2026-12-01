@@ -235,7 +235,7 @@ describe("Confirmar no WhatsApp e criar conta", () => {
     expect(textoDe(noId(t, "cadastro-pronto"))).toBe("Pronto, Maria.");
     expect(textoDe(noId(t, "cadastro-cracha-zap"))).toBe("(11) 9 8765-4321 · aguardando sua mensagem");
     expect(tudo(t)).not.toMatch(/confirmado/);
-    expect(textoDe(noId(t, "cadastro-cracha-plano"))).toBe("Negócio · 7 dias grátis");
+    expect(textoDe(noId(t, "cadastro-cracha-plano"))).toBe("Negócio · 15 dias grátis");
     expect(textoDe(noId(t, "cadastro-verso-email"))).toBe("Mandamos um link para maria@loja.com. É ele que libera o Painel.");
     // Sem redirecionar sozinho: o verso fica até o clique.
     expect(mockReplace).not.toHaveBeenCalled();

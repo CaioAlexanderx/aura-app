@@ -28,7 +28,7 @@ describe("ReferralCard: texto da campanha", () => {
   });
 
   test("mensagem de compartilhar leva o código e o link /r/{codigo}", () => {
-    expect(SRC_MSG).toContain('"Com o meu código " + codigo + " você testa 7 dias grátis e ganha 20% de desconto na primeira mensalidade. "');
+    expect(SRC_MSG).toContain('"Com o meu código " + codigo + " você testa 15 dias grátis e ganha 20% de desconto na primeira mensalidade. "');
     expect(SRC_MSG).toContain('"Começa por aqui: https://getaura.com.br/r/" + codigo');
     expect(SRC).toContain("encodeURIComponent(mensagemIndicacao(code, new Date(), fase))");
     expect(SRC).toContain("setFase(data.campanha?.fase || undefined)");

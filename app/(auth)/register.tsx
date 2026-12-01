@@ -563,10 +563,10 @@ export default function RegisterScreen() {
           aberto = true;
         }
       }
-      // Plano do verso: o da conta criada; "7 dias grátis" só no teste de
+      // Plano do verso: o da conta criada; "15 dias grátis" só no teste de
       // sempre (com código de acesso o teste é o do código).
       const plan = res && res.company ? res.company.plan : null;
-      const plano = (ROTULO_DO_PLANO[plan || "negocio"] || "Negócio") + (codigo.trim() ? "" : " · 7 dias grátis");
+      const plano = (ROTULO_DO_PLANO[plan || "negocio"] || "Negócio") + (codigo.trim() ? "" : " · 15 dias grátis");
       setConta({ codigo: cod, link, estado: comWhats ? "aguardando" : "a_confirmar", plano, whatsAberto: aberto });
       setStep(3);
       orb("happy");

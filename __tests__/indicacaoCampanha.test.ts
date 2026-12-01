@@ -39,7 +39,7 @@ const HOJE_ITENS = [
   "Vale para até 3 indicações por ano, com a sua mensalidade em dia.",
 ];
 const HOJE_WHATS =
-  "Oi! Uso a Aura na minha loja: caixa, estoque e fiado num lugar só. Com o meu código REF-ABC123 você testa 7 dias grátis e ganha 20% de desconto na primeira mensalidade. Começa por aqui: https://getaura.com.br/r/REF-ABC123";
+  "Oi! Uso a Aura na minha loja: caixa, estoque e fiado num lugar só. Com o meu código REF-ABC123 você testa 15 dias grátis e ganha 20% de desconto na primeira mensalidade. Começa por aqui: https://getaura.com.br/r/REF-ABC123";
 
 describe("indicação: janela da Black Friday", () => {
   test("o fim é 30/11/2026 23:59:59 em Brasília", () => {
