@@ -13,6 +13,7 @@ import { caixaApi, type CaixaSessaoHistorico } from "@/services/caixaApi";
 import { montarPagina, totalDePaginas, TAMANHO_DA_PAGINA } from "@/utils/fechamentosPaginados";
 import { imprimirFechamento, TEXTO_POPUP, type LojaDoRelatorio } from "@/utils/fechamentoReimpresso";
 import { toast } from "@/components/Toast";
+import { VendasDeOutraDataDaSessao } from "@/components/screens/pdv/VendasDeOutraData";
 
 // ============================================================
 // AURA. — FechamentosTab (Vendas › Fechamentos de Caixa)
@@ -529,6 +530,7 @@ function DrawerModal(props: { row: Row | null; onClose: () => void; loja?: LojaD
 
             <View style={s.drawerSep} />
             <DrawerRow k="Total geral" v={fmt(row.total_geral)} mono bold />
+            <VendasDeOutraDataDaSessao companyId={row.company_id} sessaoId={row.id} />
 
             <View style={s.drawerSep} />
             {/* 20/11/2026 (TEKMO): retirada e reforço entram no esperado; sem

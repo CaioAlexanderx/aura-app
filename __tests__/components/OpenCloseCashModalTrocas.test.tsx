@@ -142,3 +142,21 @@ test.each([
   expect(tudo).not.toContain("Trocas e devoluções");
   tree.unmount();
 });
+
+test("venda com outra data: a linha diz o valor e o dia; sem ela (ou backend antigo), nada aparece", async () => {
+  const com = await fecharCom({ ...FECHAMENTO_BASE, vendas_outras_datas: [{ data: "2026-11-13", quantidade: 1, total: 20 }] });
+  const linha = porTestID(com, "fechamento-vendas-outra-data");
+  expect(linha).toHaveLength(1);
+  expect(flattenText(linha[0].children)).toBe(
+    "Inclui R$ 20,00 de venda com data de 13/11. Na DRE e em Vendas, esse valor aparece em 13/11.",
+  );
+  com.unmount();
+
+  const vazia = await fecharCom({ ...FECHAMENTO_BASE, vendas_outras_datas: [] });
+  expect(porTestID(vazia, "fechamento-vendas-outra-data")).toHaveLength(0);
+  vazia.unmount();
+
+  const antigo = await fecharCom(FECHAMENTO_BASE);
+  expect(porTestID(antigo, "fechamento-vendas-outra-data")).toHaveLength(0);
+  antigo.unmount();
+});

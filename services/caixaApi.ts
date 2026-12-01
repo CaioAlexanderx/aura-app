@@ -92,6 +92,16 @@ export type CaixaFechamentoFull = {
    *  ausente = backend antigo. Não fazem parte do snapshot. */
   trocas?:              CaixaTrocaDaSessao[];
   trocas_resumo?:       CaixaTrocasResumo;
+  /** 01/12/2026: o que entrou nesta sessão de vendas com outra data, por dia.
+   *  Só informa (já está em total_geral). Ausente = backend antigo. */
+  vendas_outras_datas?: CaixaVendasDeOutraData[];
+};
+
+export type CaixaVendasDeOutraData = {
+  /** "AAAA-MM-DD": a data da venda, a que a DRE usa. */
+  data:       string;
+  quantidade: number;
+  total:      number;
 };
 
 /** Valor por forma de pagamento (method cru do backend: pix, debito,
@@ -172,6 +182,7 @@ export type CaixaSessaoDetalhe = CaixaSessaoHistorico & {
   total_devolucoes?:    number;
   trocas?:              CaixaTrocaDaSessao[];
   trocas_resumo?:       CaixaTrocasResumo;
+  vendas_outras_datas?: CaixaVendasDeOutraData[];
 };
 
 export type CaixaHistoricoResponse = {

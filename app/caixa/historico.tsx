@@ -8,6 +8,7 @@ import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { useAuthStore } from "@/stores/auth";
 import { caixaApi, type CaixaSessaoHistorico } from "@/services/caixaApi";
+import { VendasDeOutraDataDaSessao } from "@/components/screens/pdv/VendasDeOutraData";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -33,7 +34,7 @@ function fmtDuracao(openedAt: string, closedAt: string | null): string {
 
 // ── Card de sessão ────────────────────────────────────────────────────────
 
-function SessaoCard({ sessao }: { sessao: CaixaSessaoHistorico }) {
+function SessaoCard({ sessao, companyId }: { sessao: CaixaSessaoHistorico; companyId?: string | null }) {
   const [expandida, setExpandida] = useState(false);
   const diff = sessao.diferenca;
   const diffColor = diff === null ? Colors.ink3
@@ -98,6 +99,8 @@ function SessaoCard({ sessao }: { sessao: CaixaSessaoHistorico }) {
               </View>
             ) : null
           ))}
+
+          <VendasDeOutraDataDaSessao companyId={companyId} sessaoId={sessao.id} />
 
           <View style={sc.divider} />
 
@@ -225,7 +228,7 @@ export default function CaixaHistoricoScreen() {
           <Text style={s.count}>{total} sessão{total !== 1 ? "ões" : ""} no total</Text>
           <View style={s.list}>
             {sessoes.map(function(sessao) {
-              return <SessaoCard key={sessao.id} sessao={sessao} />;
+              return <SessaoCard key={sessao.id} sessao={sessao} companyId={company?.id} />;
             })}
           </View>
 
