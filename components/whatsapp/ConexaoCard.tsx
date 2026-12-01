@@ -180,7 +180,7 @@ function ConexaoCardPadrao({ companyId, status, onChanged, vidro }: Props) {
                   : "Conecte o número da loja numa janela oficial do Facebook. O número continua sendo seu: a Aura só passa a enviar por ele as mensagens que você autorizar."}
               </Text>
               <Text style={s.hint}>
-                Tenha em mãos o acesso ao Facebook da loja. Cada conversa iniciada por template é cobrada
+                Tenha em mãos um Facebook para entrar; pode ser o seu pessoal, é só o login. Cada conversa iniciada por template é cobrada
                 pela Meta.
               </Text>
             </>

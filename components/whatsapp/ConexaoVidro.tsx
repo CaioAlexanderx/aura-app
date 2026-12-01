@@ -384,14 +384,14 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
 
     if (etapa === "janela") {
       const passos = [
-        { n: 1, t: "Entre com o Facebook da loja", d: "Pode ser o seu Facebook pessoal, se é ele que cuida da página da loja." },
+        { n: 1, t: "Entre com um Facebook", d: "Se preferir, use o seu pessoal. É só um login: nada é publicado e nada muda no seu perfil." },
         { n: 2, t: "Confira os dados da loja e toque em Avançar", d: "Já vão preenchidos pela Aura. Só mude se algo estiver errado." },
         { n: 3, t: "Confirme no celular", d: "O WhatsApp da loja mostra um aviso. Toque em Confirmar e volte para cá." },
       ];
       return (
         <View style={{ gap: 18 }} testID="wa-conexao-janela">
           <Titulo tamanho={tituloTam - 6}>Siga na janela que abriu</Titulo>
-          <Text style={t(16, V.ink2)}>O WhatsApp pede que você entre com o Facebook da loja. São três toques, e esta tela acompanha com você.</Text>
+          <Text style={t(16, V.ink2)}>O WhatsApp pede um login do Facebook para seguir. São três toques, e esta tela acompanha com você.</Text>
           <View style={{ maxWidth: 560, width: "100%", alignSelf: "flex-start" }} testID="wa-conexao-janela-passos">
           <Superficie padding={{ h: 24, v: 8 }} gap={0} raio={28}>
             {passos.map((p, i) => {
@@ -555,7 +555,7 @@ export function ConexaoVidro({ companyId, status, onChanged, lojaNome, onFluxo, 
             </View>
             <Text style={t(24, V.ink, "800", { letterSpacing: -0.5, lineHeight: 30 })}>Tenha à mão</Text>
             <Linha icone="message_circle" ok titulo="O celular com o WhatsApp da loja" />
-            <Linha icone="lock" ok titulo="A senha do Facebook da loja" sub="Não tem? Dá para criar na hora." />
+            <Linha icone="lock" ok titulo="Um Facebook para entrar" sub="Pode ser o seu pessoal. É só um login para chegar ao WhatsApp: nada é publicado e nada muda no seu perfil." />
             <View
               testID="wa-conexao-antes-de-ligar" accessibilityRole="summary"
               style={{ gap: 4, padding: 14, borderRadius: 16, backgroundColor: V.warnBg, borderWidth: 1, borderColor: ESCURO ? "rgba(252,211,77,.3)" : "rgba(217,119,6,.35)" }}
