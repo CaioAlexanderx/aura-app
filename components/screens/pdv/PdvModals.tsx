@@ -28,6 +28,7 @@ import { ComandasAbertasPanel } from "@/components/screens/pdv/ComandasAbertasPa
 import { PedidoModal } from "@/components/screens/pdv/pedido/PedidoModal";
 import { AvisoDeReserva, type AvisoDeReservaDados } from "@/components/screens/pdv/AvisoDeReserva";
 import { AvisoDeCondicional, type AvisoDeCondicionalDados } from "@/components/screens/pdv/AvisoDeCondicional";
+import { EscolhaDoCodigo, type EscolhaDoCodigoDados } from "@/components/screens/pdv/EscolhaDoCodigo";
 import type { LinhaDoCarrinho } from "@/components/screens/pdv/pedido/corpoDoPedido";
 import type { PedidoGuardado } from "@/services/pedidosApi";
 import type { Comanda } from "@/utils/comanda";
@@ -49,6 +50,12 @@ export interface PdvModalsProps {
   pendingBipe?:          { code: string; variantId?: string } | null;
   /** Bipe com o seletor aberto: confirma o tamanho marcado e segue. */
   onScanAgain?:          (code: string) => void;
+  /** A loja tem este código curto? (etiqueta própria, "43") */
+  aceitaCurto?:          (code: string) => boolean;
+  // ── Código gravado em mais de um produto (01/12/2026)
+  escolhaDoCodigo?:      EscolhaDoCodigoDados | null;
+  onEscolherDoCodigo?:   (p: Product) => void;
+  onFecharEscolha?:      () => void;
   // ── Troca
   showTroca:    boolean;
   /** 13/10/2026: vale-troca lido no Caixa; a Troca abre com esta venda. */
@@ -119,7 +126,8 @@ export interface PdvModalsProps {
 
 export function PdvModals({
   showNewCustomer, onCloseNewCustomer, onCustomerCreated,
-  pendingProduct, onVariantSelected, onClosePendingProduct, pendingBipe, onScanAgain,
+  pendingProduct, onVariantSelected, onClosePendingProduct, pendingBipe, onScanAgain, aceitaCurto,
+  escolhaDoCodigo, onEscolherDoCodigo, onFecharEscolha,
   showTroca, valeTroca, companyId, products, onCloseTroca,
   showCaixaModal, companyName, companyCnpj, sessaoAtiva, onCloseCaixa, onCaixaSuccess,
   showChangeModal, cashModalAmount, cashModalIsSplit, onCancelChange, onConfirmChange,
@@ -144,7 +152,11 @@ export function PdvModals({
         preselectVariantId={pendingBipe?.variantId || null}
         preselectBarcode={pendingBipe?.code || null}
         onScanAgain={onScanAgain}
+        aceitaCurto={aceitaCurto}
       />
+      {escolhaDoCodigo && onEscolherDoCodigo && onFecharEscolha && (
+        <EscolhaDoCodigo escolha={escolhaDoCodigo} onEscolher={onEscolherDoCodigo} onFechar={onFecharEscolha} />
+      )}
       {avisoReserva && onNaoVenderReservado && onVenderReservado && (
         <AvisoDeReserva aviso={avisoReserva} onNaoVender={onNaoVenderReservado} onVender={onVenderReservado} />
       )}

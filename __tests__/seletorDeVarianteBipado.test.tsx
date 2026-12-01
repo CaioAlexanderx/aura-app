@@ -274,3 +274,45 @@ describe("seletor de variante · ordem da lista", () => {
     expect(marcada()).toBe("azulM");
   });
 });
+
+// 01/12/2026 — etiqueta própria: um código por modelo, o mesmo em todos os tamanhos.
+describe("seletor de variante · código curto e repetido nos tamanhos", () => {
+  const DOIS = [
+    { id: "vP", sku_suffix: "P", stock_qty: "2", barcode: "30", is_active: true },
+    { id: "vM", sku_suffix: "M", stock_qty: "2", barcode: "30", is_active: true },
+    { id: "vG", sku_suffix: "G", stock_qty: "2", barcode: "31", is_active: true },
+  ];
+  const aceitaCurto = (c: string) => c === "44";
+
+  it("código em mais de um tamanho: nenhum marcado, nem com o id do servidor; Enter não vende", async () => {
+    mockVariants.mockResolvedValueOnce({ variants: DOIS } as any);
+    await abrir({ product: { ...PRODUTO, id: "p-dois" }, preselectBarcode: "30", preselectVariantId: "vP" });
+    expect(marcada()).toBeNull();
+    liberarEnter();
+    await tecla("Enter");
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("código de um tamanho só: continua marcado", async () => {
+    mockVariants.mockResolvedValueOnce({ variants: DOIS } as any);
+    await abrir({ product: { ...PRODUTO, id: "p-um" }, preselectBarcode: "31" });
+    expect(marcada()).toBe("vG");
+  });
+
+  it("bipe curto com tamanho marcado: confirma e segue para o código novo", async () => {
+    await abrir({ product: { ...PRODUTO, id: "p-curto" }, preselectVariantId: "v39", aceitaCurto });
+    liberarEnter();
+    await bipar("44");
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect.mock.calls[0][0].id).toBe("v39");
+    expect(onScanAgain).toHaveBeenCalledWith("44");
+  });
+
+  it("bipe curto sem tamanho marcado: não escolhe por ninguém", async () => {
+    await abrir({ product: { ...PRODUTO, id: "p-curto-2" }, preselectBarcode: "0000000", aceitaCurto });
+    liberarEnter();
+    await bipar("44");
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onScanAgain).not.toHaveBeenCalled();
+  });
+});

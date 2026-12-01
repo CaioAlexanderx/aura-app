@@ -14,6 +14,11 @@ describe("destaque da busca", () => {
     expect(decisaoDoEnter("7891234567895", "7891234567895", 1)).toBe("servidor");
     expect(decisaoDoEnter("AURA-TROCA:abc", "AURA-TROCA:abc", 0)).toBe("servidor");
   });
+  test("código exato da loja (01/12): caminho do bipe, mesmo curto e com resultados parecidos", () => {
+    expect(decisaoDoEnter("43", "43", 4, true)).toBe("servidor");
+    expect(decisaoDoEnter("43", "43", 4, false)).toBe("adicionar");
+    expect(decisaoDoEnter("", "", 4, true)).toBe("nada");
+  });
   test("texto do Enter diferente do da busca (campo mexeu): servidor", () => {
     expect(decisaoDoEnter("blu", "blusa", 2)).toBe("servidor");
   });

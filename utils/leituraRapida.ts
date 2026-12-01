@@ -34,6 +34,9 @@
 
 export const LIMITE_ENTRE_TECLAS_MS = 40;
 export const MIN_CARACTERES = 6;
+/** Menor código que o leitor pode mandar (etiqueta própria da loja: "43"). Só
+ *  vale com Enter no fim, todo colado e existindo na loja. */
+export const MIN_CODIGO_CURTO = 2;
 export const OCIOSO_MS = 120;
 export const SOLUCO_MS = 300;
 /** Caracteres colados (sem soluço) que bastam para tratar a rajada como leitor
@@ -48,6 +51,9 @@ export type DetectorDeLeitura = {
   tecla: (ch: string, agora: number) => boolean;
   /** O código, se o que foi registrado é uma leitura; senão null. */
   leitura: () => string | null;
+  /** Rajada curta toda colada (sem soluço), de MIN_CODIGO_CURTO até antes do
+   *  mínimo. Só serve com o Enter do leitor e o código existindo na loja. */
+  curta: () => string | null;
   reset: () => void;
   tamanho: () => number;
   /** O que foi registrado na rajada atual, cru. */
@@ -79,6 +85,10 @@ export function criarDetector(opts?: { limiteMs?: number; minimo?: number }): De
     leitura() {
       const c = chars.trim();
       return c.length >= minimo && solucos <= Math.floor(c.length / minimo) ? c : null;
+    },
+    curta() {
+      const c = chars.trim();
+      return c.length >= MIN_CODIGO_CURTO && c.length < minimo && solucos === 0 ? c : null;
     },
     reset() { chars = ""; ultimo = 0; solucos = 0; },
     tamanho() { return chars.length; },

@@ -28,11 +28,14 @@ export function moverDestaque(indice: number, passo: number, total: number): num
   return Math.max(0, Math.min(total - 1, indiceDoDestaque(indice, total) + passo));
 }
 
-/** O que o Enter faz: "adicionar" o destacado ou "servidor" (caminho de sempre). */
-export function decisaoDoEnter(texto: string, query: string, totalNaPagina: number): "adicionar" | "servidor" | "nada" {
+/** O que o Enter faz: "adicionar" o destacado ou "servidor" (caminho de sempre).
+ *  01/12/2026: `codigoExato` = a loja tem um produto com este código. A busca
+ *  acha por pedaço ("43" traz 143 e 243), então o código exato vai pelo caminho
+ *  do bipe em vez de lançar o primeiro da lista. */
+export function decisaoDoEnter(texto: string, query: string, totalNaPagina: number, codigoExato = false): "adicionar" | "servidor" | "nada" {
   const t = (texto || "").trim();
   if (!t) return "nada";
-  if (pareceCodigo(t)) return "servidor";
+  if (codigoExato || pareceCodigo(t)) return "servidor";
   if (t !== (query || "").trim()) return "servidor";
   return totalNaPagina > 0 ? "adicionar" : "servidor";
 }
