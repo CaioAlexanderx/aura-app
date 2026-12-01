@@ -76,7 +76,7 @@ function Antes({ proximo, pular, ctx }: ExecProps) {
     <>
       <div>
         <Check on={cel} onClick={() => setCel(!cel)} testID="guia-chk-cel">Estou com o celular do WhatsApp da loja</Check>
-        <Check on={fb} onClick={() => setFb(!fb)} testID="guia-chk-fb">Sei entrar no Facebook da loja</Check>
+        <Check on={fb} onClick={() => setFb(!fb)} testID="guia-chk-fb">Sei entrar em um Facebook (pode ser o meu pessoal)</Check>
       </div>
       {!!bloqueio && <Aviso cor="#fcd34d">{bloqueio}</Aviso>}
       {falhou && <Aviso cor="#fcd34d" testID="guia-conectar-falhou">O botão ainda está carregando. Espere um instante e toque de novo.</Aviso>}

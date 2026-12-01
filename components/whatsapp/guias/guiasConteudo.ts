@@ -83,7 +83,7 @@ export function guia1(celular: boolean): Guia {
       {
         id: "g1-antes", alvo: "wa.conexao", aba: { aba: "config", secao: "conexao" }, espera: 4000, exec: "antes",
         titulo: "Antes de começar",
-        corpo: "Tenha à mão o celular com o WhatsApp da loja e o acesso ao Facebook da loja. O número continua funcionando no celular, como hoje.",
+        corpo: "Tenha à mão o celular com o WhatsApp da loja e um Facebook para entrar, que pode ser o seu pessoal. É só o login: nada é publicado nele. O número continua funcionando no celular, como hoje.",
         pula: (c) => c.conectado,
       },
       {

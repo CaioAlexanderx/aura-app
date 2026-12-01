@@ -82,8 +82,8 @@ export const QUADROS: Record<WaConexaoCausa, WaConexaoQuadro> = {
   },
   facebook_sem_pagina: {
     causa: "facebook_sem_pagina",
-    titulo: "Este Facebook não cuida da página da loja",
-    texto: "Entre com o Facebook de quem criou a página da loja, ou crie uma página nova na própria janela.",
+    titulo: "Este Facebook não tem acesso ao WhatsApp da loja",
+    texto: "Se o WhatsApp da loja já foi ligado com outro Facebook, entre com ele. Se não lembra qual foi, a gente procura com você.",
     saida: "chamar", rotulo: "Chamar a Aura", tambemChamar: false,
   },
   conexao_caiu: {
