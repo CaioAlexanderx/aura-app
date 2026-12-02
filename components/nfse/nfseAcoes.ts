@@ -18,7 +18,18 @@ function escapar(t: string): string {
 export function abrirPdfDaNfse(p: {
   companyId: string; tipo: OrigemNfse; id: string; nfseId: string; token: string | null;
 }) {
-  if (!p.token || !p.companyId) { toast.error("Sessão expirada"); return; }
+  if (!p.companyId) { toast.error("Sessão expirada"); return; }
+  abrirPdfDoCaminho(nfseAutomaticaApi.pdfPath(p.companyId, p.tipo, p.id, p.nfseId), p.token);
+}
+
+/** DANFSe (folha A4) de uma nota avulsa: GET /companies/:id/nfse/:nid/pdf. */
+export function abrirPdfDaNfseAvulsa(p: { companyId: string; nfseId: string; token: string | null }) {
+  if (!p.companyId) { toast.error("Sessão expirada"); return; }
+  abrirPdfDoCaminho("/companies/" + p.companyId + "/nfse/" + encodeURIComponent(p.nfseId) + "/pdf", p.token);
+}
+
+function abrirPdfDoCaminho(caminho: string, token: string | null) {
+  if (!token) { toast.error("Sessão expirada"); return; }
   if (Platform.OS !== "web" || typeof window === "undefined") {
     toast.info("Impressão disponível apenas na versão web");
     return;
@@ -28,8 +39,8 @@ export function abrirPdfDaNfse(p: {
   try {
     w.document.write('<p style="font-family:system-ui,sans-serif;padding:24px;color:#444">Abrindo a nota de serviço…</p>');
   } catch (_) { /* janela de outra origem: segue */ }
-  fetch(BASE_URL + nfseAutomaticaApi.pdfPath(p.companyId, p.tipo, p.id, p.nfseId), {
-    headers: { Authorization: "Bearer " + p.token },
+  fetch(BASE_URL + caminho, {
+    headers: { Authorization: "Bearer " + token },
   }).then(async (res) => {
     if (!res.ok) {
       let msg = "Não deu para abrir a nota de serviço agora. Tente de novo em instantes.";
