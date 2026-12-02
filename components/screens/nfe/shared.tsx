@@ -56,6 +56,13 @@ export function StatusBadge({ status }: { status: string }) {
   return <View style={[ns.badge, { backgroundColor: st.color + "18" }]}><Text style={[ns.badgeText, { color: st.color }]}>{st.label}</Text></View>;
 }
 
+// A folha A4 da NFC-e sai nas mesmas notas em que o cupom sai: autorizada, ou
+// em contingência ainda pendente (o backend aceita as duas, e só as duas).
+export function podeFolhaA4(e: { tipo?: string | null; status?: string | null; tp_emis?: number | null }): boolean {
+  if (!e || e.tipo === "nfe") return false;
+  return e.status === "autorizada" || (Number(e.tp_emis) === 9 && e.status === "processando");
+}
+
 // ── EmissionRow: novo formato consumindo /nfce do backend ──────
 // onReemit é opcional — usado quando a nota está em status de falha.
 // onView abre a 2ª via (DANFE térmica) quando autorizada.
@@ -65,12 +72,15 @@ export function EmissionRow({
   emission,
   onCancel,
   onView,
+  onViewA4,
   onReemit,
   onChanged,
 }: {
   emission: NfceEmission;
   onCancel: () => void;
   onView: () => void;
+  /** Folha A4 da NFC-e, ao lado da 2ª via. Sem isto o botão não aparece. */
+  onViewA4?: () => void;
   onReemit?: () => void;
   /** CP5: NF-e cancelada ou corrigida — quem lista recarrega. */
   onChanged?: () => void;
@@ -107,6 +117,11 @@ export function EmissionRow({
           <Pressable onPress={onView} style={ns.miniBtn} accessibilityLabel={isAuthorized ? `2ª via da nota ${emission.numero}` : "Ver detalhe da nota"}>
             <Text style={ns.miniBtnText}>{viewLabel}</Text>
           </Pressable>
+          {onViewA4 && podeFolhaA4(emission) && (
+            <Pressable onPress={onViewA4} style={ns.miniBtn} accessibilityLabel={`Folha A4 da nota ${emission.numero}`} testID="nfce-folha-a4">
+              <Text style={ns.miniBtnText}>Folha A4</Text>
+            </Pressable>
+          )}
           {isAuthorized && (
             <Pressable onPress={onCancel} style={[ns.miniBtn, { borderColor: Colors.red + "33" }]}>
               <Text style={[ns.miniBtnText, { color: Colors.red }]}>Cancelar</Text>
@@ -196,30 +211,34 @@ export function openDanfe(url: string | null) {
 // isso buscamos via fetch e escrevemos numa nova aba; window.open(url) direto
 // daria "Token não fornecido" (mesmo padrão dos /print/*). No mobile cai no
 // Linking como melhor esforço. Lança em falha pra o caller mostrar toast.
-export async function openDanfeTermica(companyId: string, nfceId: string): Promise<void> {
-  const url = `${BASE_URL}/companies/${companyId}/nfce/${nfceId}/danfe-termica`;
+//
+// `formato: "a4"` abre a mesma nota em folha A4 (retrato) — uma ação a mais ao
+// lado do cupom, nunca no lugar dele. Sem o parâmetro o cupom de 80 mm é o de sempre.
+export async function openDanfeTermica(companyId: string, nfceId: string, formato?: "a4"): Promise<void> {
+  const url = `${BASE_URL}/companies/${companyId}/nfce/${nfceId}/danfe-termica${formato === "a4" ? "?formato=a4" : ""}`;
+  const nome = formato === "a4" ? "a folha A4" : "a 2ª via";
   if (Platform.OS !== "web" || typeof window === "undefined" || typeof document === "undefined") {
     try { await Linking.openURL(url); } catch (_) {}
     return;
   }
   const token = useAuthStore.getState().token;
   const win = window.open("", "_blank");
-  if (!win) throw new Error("Permita pop-ups para imprimir a 2ª via.");
-  win.document.write("<html><body style='font-family:sans-serif;padding:24px'>Gerando 2ª via...</body></html>");
+  if (!win) throw new Error("Permita pop-ups para imprimir " + nome + ".");
+  win.document.write("<html><body style='font-family:sans-serif;padding:24px'>Gerando " + nome + "...</body></html>");
   try {
     const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
     if (!resp.ok) {
       win.document.open();
-      win.document.write("<html><body style='font-family:sans-serif;padding:24px'>Não foi possível gerar a 2ª via (" + resp.status + "). A nota precisa estar autorizada.</body></html>");
+      win.document.write("<html><body style='font-family:sans-serif;padding:24px'>Não foi possível gerar " + nome + " (" + resp.status + "). A nota precisa estar autorizada.</body></html>");
       win.document.close();
-      throw new Error("Falha ao gerar 2ª via (" + resp.status + ")");
+      throw new Error("Falha ao gerar " + nome + " (" + resp.status + ")");
     }
     const html = await resp.text();
     win.document.open(); win.document.write(html); win.document.close();
   } catch (e) {
     try {
       win.document.open();
-      win.document.write("<html><body style='font-family:sans-serif;padding:24px'>Erro de conexão ao gerar a 2ª via.</body></html>");
+      win.document.write("<html><body style='font-family:sans-serif;padding:24px'>Erro de conexão ao gerar " + nome + ".</body></html>");
       win.document.close();
     } catch (_) {}
     throw e;
