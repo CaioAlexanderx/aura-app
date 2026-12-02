@@ -110,11 +110,17 @@ export type CreditCustomerDetail = {
   customer: { id: string; name: string; phone: string; cpf_cnpj: string; company_id?: string };
   /** Saldo da mesma cliente nas outras lojas do dono (Aura-backend#717). */
   group_open?: GroupOpenItem[];
+  /** 28/11/2026 (Aura-backend, crediário de uma fonte só): a CONTA do
+   *  cliente — razão + o que os carnês cobram acima dele. É o "em aberto". */
   balance: number; total_debited: number; total_paid: number;
+  /** Saldo só do razão (auditoria). `balance - ledger_balance` = ajuste de cálculo. */
+  ledger_balance?: number;
+  calc_adjustment?: number;
   last_activity_at: string | null; transactions: CreditTransaction[];
   open_installments?: CreditInstallment[];
   accounts?: CreditAccount[];
-  /** 08/10/2026: soma das parcelas abertas e se ela passa do saldo do razão. */
+  /** 08/10/2026: soma das parcelas abertas e se ela passa do saldo (desde
+   *  28/11/2026, da conta do cliente). */
   open_installments_total?: number;
   ledger_mismatch?: boolean;
 };
