@@ -11,7 +11,7 @@
 // vertical.
 // ============================================================================
 import {
-  MEDIDA_LIMITES, MEDIDA_PADRAO, mmTxt, ehTagVertical, tagTopoMm, type CustomLabelSpec,
+  MEDIDA_LIMITES, FOLHA_LIMITES, MEDIDA_PADRAO, mmTxt, ehTagVertical, tagTopoMm, erroDaFolha, type CustomLabelSpec,
 } from "@/components/screens/estoque/labels/customLabel";
 
 export const PASSO_TOQUE_MM = 0.5;
@@ -290,6 +290,86 @@ export function desenhoDoRolo(o: OpcoesDoRolo): string {
     for (var k = 0; k < cols; k++) {
       if (o.fantasma) s += '<rect x="' + f2(lx(k) + 1.2) + '" y="' + f2(ly(0) + 1.2) + '" width="' + f2(w - 2.4) + '" height="' + f2(h - 2.4) + '" fill="none" stroke="#16a34a" stroke-width=".4" stroke-dasharray="1.2 .9" rx=".6" opacity=".75"/>';
       s += '<g fill="' + corM + '" stroke="' + corM + '" transform="translate(' + f2(o.dx || 0) + " " + f2(o.dy || 0) + ')">' + moldura(lx(k), ly(0), w, h) + "</g>";
+    }
+  }
+  return s + "</svg>";
+}
+
+// ============================================================================
+// Folha A4 (opt-in, customLabel.ts folhaA4): campos do passo 1 e desenho da
+// folha em escala (1 unidade do viewBox = 1 mm).
+// ============================================================================
+export type CampoFolha = "linhas" | "margemEsquerda" | "margemTopo";
+export type TextosFolha = Record<CampoFolha, string>;
+
+export function textosDaFolha(s: Pick<CustomLabelSpec, "linhas" | "margemEsquerdaMm" | "margemTopoMm">): TextosFolha {
+  return {
+    linhas: String(s.linhas == null ? 1 : s.linhas),
+    margemEsquerda: mmTxt(s.margemEsquerdaMm || 0),
+    margemTopo: mmTxt(s.margemTopoMm || 0),
+  };
+}
+
+/** Junta linhas e margens (texto digitado) na medida e confere se a folha
+ *  cabe na A4. `erros.folha` = texto "não cabe". Sem erro, `spec` vem pronto. */
+export function folhaDosCampos(spec: CustomLabelSpec, txt: TextosFolha): { spec: CustomLabelSpec | null; erros: Partial<Record<CampoFolha | "folha", string>> } {
+  var erros: Partial<Record<CampoFolha | "folha", string>> = {};
+  var lin = String(txt.linhas == null ? "" : txt.linhas).trim();
+  var nLin = NaN;
+  if (lin === "") erros.linhas = "Digite um número";
+  else if (!/^\d+$/.test(lin)) erros.linhas = "Use só números inteiros. Exemplo: 13";
+  else {
+    nLin = parseInt(lin, 10);
+    if (nLin < FOLHA_LIMITES.linhas[0] || nLin > FOLHA_LIMITES.linhas[1]) erros.linhas = "Use um valor entre " + FOLHA_LIMITES.linhas[0] + " e " + FOLHA_LIMITES.linhas[1];
+  }
+  var margem: Partial<Record<CampoFolha, number>> = {};
+  (["margemEsquerda", "margemTopo"] as CampoFolha[]).forEach(function (c) {
+    var t = String(txt[c] == null ? "" : txt[c]).trim();
+    if (t === "") { erros[c] = "Digite um número"; return; }
+    if (!/^\d+([.,]\d*)?$/.test(t)) { erros[c] = "Use só números. Exemplo: 9,5"; return; }
+    var v = round1(parseFloat(t.replace(",", ".")));
+    var f = FOLHA_LIMITES.margemMm;
+    if (v < f[0] || v > f[1]) { erros[c] = "Use um valor entre " + f[0] + " e " + f[1] + " mm"; return; }
+    margem[c] = v;
+  });
+  if (Object.keys(erros).length) return { spec: null, erros: erros };
+  var out: CustomLabelSpec = { ...spec, folhaA4: true, linhas: nLin, margemEsquerdaMm: margem.margemEsquerda as number, margemTopoMm: margem.margemTopo as number };
+  var nao = erroDaFolha(out);
+  if (nao) return { spec: null, erros: { folha: nao } };
+  return { spec: out, erros: erros };
+}
+
+/** SVG da folha A4 em escala: margens, grade de etiquetas e a 1ª em destaque.
+ *  Aceita as mesmas opções do desenho do rolo (modo teste, deslocamento). */
+export function desenhoDaFolha(o: OpcoesDoRolo & { linhas?: number; margemEsquerdaMm?: number; margemTopoMm?: number }): string {
+  var w = o.larguraMm, h = o.alturaMm, cols = Math.max(1, Math.min(8, o.colunas || 1));
+  var gx = cols > 1 ? o.espacoLadoMm : 0, gy = o.espacoLinhaMm;
+  var lin = Math.max(1, Math.min(40, o.linhas || 1));
+  var mx = o.margemEsquerdaMm || 0, my = o.margemTopoMm || 0;
+  var modo = o.modo || "conteudo";
+  var ex = o.exemplo || EXEMPLO_PADRAO;
+  var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 222 309" style="display:block;width:100%;height:auto;max-height:' + (o.alturaMaxPx || 360) + 'px;margin:0 auto;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif" role="img" aria-label="Ilustração da folha A4 com ' + (cols * lin) + ' etiquetas de ' + mmTxt(w) + " por " + mmTxt(h) + ' milímetros">';
+  s += '<rect x="0" y="0" width="210" height="297" fill="#fff" stroke="#cfc9e4" stroke-width=".6"/>';
+  var rx = Math.min(1.2, w / 8);
+  for (var r = 0; r < lin; r++) for (var c = 0; c < cols; c++) {
+    var x = mx + c * (w + gx), y = my + r * (h + gy), primeira = r === 0 && c === 0;
+    s += '<rect x="' + f2(x) + '" y="' + f2(y) + '" width="' + f2(w) + '" height="' + f2(h) + '" rx="' + f2(rx) + '" fill="' + (primeira && modo === "conteudo" ? "#ede9fe" : "#f4f2fb") + '" stroke="#cfc9e4" stroke-width=".25"/>';
+    if (modo === "teste") {
+      var corM = o.certo ? "#16a34a" : COR;
+      if (o.fantasma) s += '<rect x="' + f2(x + 1.2) + '" y="' + f2(y + 1.2) + '" width="' + f2(w - 2.4) + '" height="' + f2(h - 2.4) + '" fill="none" stroke="#16a34a" stroke-width=".4" stroke-dasharray="1.2 .9" rx=".6" opacity=".75"/>';
+      s += '<g fill="' + corM + '" stroke="' + corM + '" transform="translate(' + f2(o.dx || 0) + " " + f2(o.dy || 0) + ')">' + moldura(x, y, w, h) + "</g>";
+    }
+  }
+  if (modo === "conteudo" && cols * lin <= 1) s += conteudo(mx, my, w, h, ex);
+  if (o.cotas) {
+    var fs = 5.5;
+    if (mx > 0) {
+      s += '<path d="M0 ' + f2(my / 2 + 2) + "H" + f2(mx) + '" stroke="' + COR + '" stroke-width=".5" fill="none"/>';
+      s += texto(mmTxt(mx) + " mm", mx / 2 + 0.5, my / 2 - 1, fs * 0.8, 800, COR, "middle");
+    }
+    if (my > 0) {
+      s += '<path d="M' + f2(mx / 2 + 2) + " 0V" + f2(my) + '" stroke="' + COR + '" stroke-width=".5" fill="none"/>';
+      s += texto(mmTxt(my) + " mm", mx / 2 + 4, my / 2 + 1.5, fs * 0.8, 800, COR);
     }
   }
   return s + "</svg>";

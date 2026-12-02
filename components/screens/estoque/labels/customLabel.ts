@@ -123,6 +123,18 @@ export type CustomLabelSpec = {
    *  EAN-13 não couber na célula, 0,25 mm = 2 pontos). Só muda o código de
    *  barras. Opt-in: ausente = BARCODE_OPTS, byte a byte como antes. */
   barrasTermicas?: boolean;
+  /** Folha A4 (opt-in): em vez de rolo, a medida é uma grade de colunas x
+   *  linhas numa folha A4 (ex.: 65 etiquetas de 38,2 x 21,2 mm = 5 x 13).
+   *  A chave só entra no spec quando vale exatamente true; sem ela nada muda
+   *  (rolo, colunas de 1 a 3, sem margem de página). Com ela valem `linhas`,
+   *  `margemEsquerdaMm` e `margemTopoMm`, e `colunas` vai até 8. */
+  folhaA4?: boolean;
+  /** Só com folhaA4: linhas de etiquetas na folha (1 a 40). */
+  linhas?: number;
+  /** Só com folhaA4: do canto esquerdo da folha até a 1ª etiqueta (mm). */
+  margemEsquerdaMm?: number;
+  /** Só com folhaA4: do topo da folha até a 1ª etiqueta (mm). */
+  margemTopoMm?: number;
 };
 
 export const NOME_MEDIDA_MAX = 40;
@@ -134,6 +146,16 @@ export const MEDIDA_LIMITES = {
   espacoMm: [0, 10] as const,
   ajusteMm: 8,
 };
+
+/** Folha A4 (opt-in): colunas vão até 8; linhas de 1 a 40; margens de 0 a 40 mm. */
+export const FOLHA_LIMITES = {
+  colunas: [1, 8] as const,
+  linhas: [1, 40] as const,
+  margemMm: [0, 40] as const,
+};
+
+/** A4 em pé, em mm. */
+export const A4_MM = { largura: 210, altura: 297 };
 
 /** Valores de partida (mockup): 50x30, 1 por linha, 3 mm lado a lado e
  *  2 mm de cima para baixo ("Não sei, usar o padrão"), sem ajuste. */
@@ -175,11 +197,12 @@ export function sanitizarMedida(raw: any): CustomLabelSpec | null {
   var L = MEDIDA_LIMITES;
   var cols = numero(raw.colunas);
   var nome = typeof raw.nome === "string" ? raw.nome.trim().slice(0, NOME_MEDIDA_MAX).trim() : "";
+  var folha = raw.folhaA4 === true;
   var spec: CustomLabelSpec = {
     id: id,
     larguraMm: naFaixa(raw.larguraMm, L.larguraMm[0], L.larguraMm[1], MEDIDA_PADRAO.larguraMm),
     alturaMm: naFaixa(raw.alturaMm, L.alturaMm[0], L.alturaMm[1], MEDIDA_PADRAO.alturaMm),
-    colunas: Number.isFinite(cols) ? Math.min(L.colunas[1], Math.max(L.colunas[0], Math.round(cols))) : MEDIDA_PADRAO.colunas,
+    colunas: Number.isFinite(cols) ? Math.min(folha ? FOLHA_LIMITES.colunas[1] : L.colunas[1], Math.max(L.colunas[0], Math.round(cols))) : MEDIDA_PADRAO.colunas,
     espacoLadoMm: naFaixa(raw.espacoLadoMm, L.espacoMm[0], L.espacoMm[1], MEDIDA_PADRAO.espacoLadoMm),
     espacoLinhaMm: naFaixa(raw.espacoLinhaMm, L.espacoMm[0], L.espacoMm[1], MEDIDA_PADRAO.espacoLinhaMm),
     ajusteXMm: naFaixa(raw.ajusteXMm, -L.ajusteMm, L.ajusteMm, 0),
@@ -200,6 +223,15 @@ export function sanitizarMedida(raw: any): CustomLabelSpec | null {
   // Página em pé: só `true` entra; ausente/false deixa o spec idêntico.
   if (raw.paginaEmPe === true) spec.paginaEmPe = true;
   if (raw.barrasTermicas === true) spec.barrasTermicas = true;
+  // Folha A4 (opt-in): só `true` entra, junto com linhas e margens. Sem ela
+  // essas chaves não existem e o spec fica idêntico ao de antes.
+  if (folha) {
+    var lin = numero(raw.linhas);
+    spec.folhaA4 = true;
+    spec.linhas = Number.isFinite(lin) ? Math.min(FOLHA_LIMITES.linhas[1], Math.max(FOLHA_LIMITES.linhas[0], Math.round(lin))) : 1;
+    spec.margemEsquerdaMm = naFaixa(raw.margemEsquerdaMm, FOLHA_LIMITES.margemMm[0], FOLHA_LIMITES.margemMm[1], 0);
+    spec.margemTopoMm = naFaixa(raw.margemTopoMm, FOLHA_LIMITES.margemMm[0], FOLHA_LIMITES.margemMm[1], 0);
+  }
   return spec;
 }
 
@@ -344,7 +376,62 @@ export function tagDobraMm(spec: Pick<CustomLabelSpec, "alturaMm" | "dobraMm">):
   return d > tagTopoMm(spec) && d < spec.alturaMm ? d : undefined;
 }
 
+/** Etiquetas que cabem numa folha A4 da medida (colunas x linhas). */
+export function etiquetasPorFolha(spec: Pick<CustomLabelSpec, "colunas" | "linhas">): number {
+  return Math.max(1, Math.round(spec.colunas)) * Math.max(1, Math.round(spec.linhas || 1));
+}
+
+/** Tamanho que a grade ocupa na folha, em mm (da borda da folha ao fim da
+ *  última etiqueta). */
+export function medidasDaFolha(spec: Pick<CustomLabelSpec, "larguraMm" | "alturaMm" | "colunas" | "linhas" | "espacoLadoMm" | "espacoLinhaMm" | "margemEsquerdaMm" | "margemTopoMm">): { larguraMm: number; alturaMm: number } {
+  var cols = Math.max(1, Math.round(spec.colunas)), lin = Math.max(1, Math.round(spec.linhas || 1));
+  return {
+    larguraMm: round2((spec.margemEsquerdaMm || 0) + cols * spec.larguraMm + (cols - 1) * (spec.espacoLadoMm || 0)),
+    alturaMm: round2((spec.margemTopoMm || 0) + lin * spec.alturaMm + (lin - 1) * (spec.espacoLinhaMm || 0)),
+  };
+}
+
+/** Texto de erro (em português simples) quando a folha não cabe na A4;
+ *  null quando cabe. Mesma conta do backend. */
+export function erroDaFolha(spec: CustomLabelSpec): string | null {
+  if (!spec.folhaA4) return null;
+  var m = medidasDaFolha(spec);
+  if (m.larguraMm > A4_MM.largura + 1e-9) return "Não cabe na largura da folha A4 (" + mmTxt(m.larguraMm) + " mm de " + A4_MM.largura + " mm). Diminua colunas, largura, espaço ou a margem da esquerda.";
+  if (m.alturaMm > A4_MM.altura + 1e-9) return "Não cabe na altura da folha A4 (" + mmTxt(m.alturaMm) + " mm de " + A4_MM.altura + " mm). Diminua linhas, altura, espaço ou a margem de cima.";
+  return null;
+}
+
+/** Liga a folha A4 num spec (com linhas e margens) ou desliga tirando as
+ *  quatro chaves (o spec volta a ser o de rolo, idêntico ao de antes). */
+export function comFolhaA4(spec: CustomLabelSpec, ligado: boolean): CustomLabelSpec {
+  var out: CustomLabelSpec = { ...spec };
+  if (ligado) {
+    out.folhaA4 = true;
+    if (out.linhas == null) out.linhas = 1;
+    if (out.margemEsquerdaMm == null) out.margemEsquerdaMm = 0;
+    if (out.margemTopoMm == null) out.margemTopoMm = 0;
+    delete out.paginaEmPe; // a folha já é em pé
+  } else {
+    delete out.folhaA4; delete out.linhas; delete out.margemEsquerdaMm; delete out.margemTopoMm;
+    if (out.colunas > MEDIDA_LIMITES.colunas[1]) out.colunas = MEDIDA_LIMITES.colunas[1];
+  }
+  return out;
+}
+
+/** Atalho "Folha A4 com 65 (38,2 x 21,2)": 5 x 13 no desenho padrão dessa
+ *  folha (o mesmo das folhas de 65 do mercado): 2,5 mm entre colunas, linhas
+ *  coladas, grade centrada na A4 (5 x 38,2 + 4 x 2,5 = 201 mm; margens 4,5 e
+ *  10,7 mm). O lojista confere com o teste de posição e ajusta se preciso. */
+export const ATALHO_FOLHA_65 = {
+  larguraMm: 38.2, alturaMm: 21.2, colunas: 5, linhas: 13,
+  espacoLadoMm: 2.5, espacoLinhaMm: 0, margemEsquerdaMm: 4.5, margemTopoMm: 10.7,
+};
+
+export type FolhaDoPreset = { linhas: number; margemEsquerdaMm: number; margemTopoMm: number };
+
 export type CustomLabelPreset = LabelPreset & {
+  /** Só na folha A4 (folhaA4). */
+  folha?: FolhaDoPreset;
   ajusteXMm: number;
   ajusteYMm: number;
   escalaTexto: number;
@@ -378,9 +465,14 @@ export function customLabelPreset(spec: CustomLabelSpec): CustomLabelPreset {
   if (gapX > 0) preset.colGapMm = gapX;
   if (s.espacoLinhaMm > 0) preset.rowGapMm = s.espacoLinhaMm;
   if (w >= 35 && h >= 25) preset.edCompact = true;
+  // Folha A4 (opt-in): a grade vira uma página A4 com margens; paginaEmPe não
+  // vale (a página já é em pé).
+  if (s.folhaA4) {
+    preset.folha = { linhas: s.linhas || 1, margemEsquerdaMm: s.margemEsquerdaMm || 0, margemTopoMm: s.margemTopoMm || 0 };
+  }
   // Página em pé (opt-in, ver o campo): várias linhas por página. Vale para
   // qualquer desenho (editorial, boutique, tag vertical): só muda a página.
-  if (s.paginaEmPe) {
+  if (s.paginaEmPe && !s.folhaA4) {
     var linhas = linhasDaPaginaEmPe(preset.pageWidthMm, preset.pageHeightMm);
     if (linhas > 1) preset.rowsPerPage = linhas;
   }
