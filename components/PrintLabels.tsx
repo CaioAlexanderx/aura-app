@@ -14,7 +14,7 @@ import { hexToName, nameToHex } from "@/utils/colorNames";
 import { nomeGravadoParaEtiqueta } from "@/utils/nomeDaCor";
 import {
   buildLabelHtml, buildLabelName, validateLabelItems, isValidEAN13, generateEAN13, LABEL_SIZE_PRESETS, LABEL_SIZE_KEYS, DEFAULT_LABEL_SIZE,
-  buildLabelTestHtml, buildLabelPreviewHtml, labelPreviewGeometry, labelSupportsCalibration, buildCustomLabelTestHtml,
+  comecoDaFolha, buildLabelTestHtml, buildLabelPreviewHtml, labelPreviewGeometry, labelSupportsCalibration, buildCustomLabelTestHtml,
 } from "@/components/screens/estoque/labels/buildLabelHtml";
 import {
   loadLabelPrinterPrefs, saveLabelPrinterPrefs, defaultLabelPrinterPrefs, labelPrinterBuildOptions, loadAllLabelPrinterPrefs, saveAllLabelPrinterPrefs,
@@ -34,7 +34,7 @@ import { buscarVariantesEmLote, emPedacos, comLimite, MAX_IDS_POR_LOTE, CONCORRE
 // 30/10/2026 (card p-75): gerar código para quem está sem código (p-74).
 import { sondarGerarCodigos, gerarCodigos, alvosSemCodigo, chaveDoAlvo, type AlvoCodigo, type ResultadoGerar } from "@/components/screens/estoque/labels/gerarCodigos";
 // 15/10/2026: "Minha medida" (medida livre em mm, por computador).
-import { customLabelPreset, alturaDaPaginaMm, rotuloDaMedida, mmTxt, type CustomLabelSpec } from "@/components/screens/estoque/labels/customLabel";
+import { customLabelPreset, alturaDaPaginaMm, rotuloDaMedida, mmTxt, etiquetasPorFolha, type CustomLabelSpec } from "@/components/screens/estoque/labels/customLabel";
 import { nomeDaLojaDaEmpresa, mostrarNomeDaLoja } from "@/components/screens/estoque/labels/nomeDaLoja";
 import { lerMinhasMedidas, salvarMedida, apagarMedida, escolherMedida, substituirMedidas } from "@/components/screens/estoque/labels/customLabelStorage";
 import { MinhaMedidaWizard } from "@/components/screens/estoque/labels/MinhaMedidaWizard";
@@ -387,7 +387,12 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
   // Trocou de modelo ou de medida: o toggle volta ao padrao daquele modelo.
   var idDaMedidaAtiva = medidaAtiva ? medidaAtiva.id : null;
   useEffect(function() { setEscolhaNomeDaLoja(null); }, [labelSize, idDaMedidaAtiva]);
-  var customOpts = medidaAtiva ? { customSpec: medidaAtiva } : {};
+  // Folha A4: "Começar na etiqueta nº" (só com medida folha; 1 = início da folha).
+  var [comecarEm, setComecarEm] = useState("1");
+  function optsDaMedida(spec: CustomLabelSpec) {
+    return spec.folhaA4 ? { customSpec: spec, comecarNaEtiqueta: comecoDaFolha(comecarEm, etiquetasPorFolha(spec)) } : { customSpec: spec };
+  }
+  var customOpts = medidaAtiva ? optsDaMedida(medidaAtiva) : {};
   var ondeFica = naConta ? "da conta" : "deste computador";
 
   function escolherModeloFixo(key: LabelSizeKey) {
@@ -880,7 +885,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
   function doPrint(items: LabelItem[], medida?: CustomLabelSpec) {
     // So um spec de verdade (nunca o evento de um onPress repassado).
     var medidaNova = medida && typeof medida === "object" && typeof (medida as any).larguraMm === "number" ? medida : null;
-    var cOpts = medidaNova ? { customSpec: medidaNova } : customOpts;
+    var cOpts = medidaNova ? optsDaMedida(medidaNova) : customOpts;
     // Medida recem-salva no wizard (outra que a ativa): vale o padrao dela.
     var nomeLigado = medidaNova && (!medidaAtiva || medidaAtiva.id !== medidaNova.id)
       ? mostrarNomeDaLoja(null, medidaNova, mode)
@@ -1170,6 +1175,25 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
       {/* 18/10/2026 (card p-36): o desenho que sai na impressão deste modelo
           e o atalho para a escolha (Configurações › Impressão e etiquetas). */}
       <DesenhoDaEtiquetaLinha labelSize={labelSize} labelDesign={labelDesign} medida={medidaAtiva} podeMudar={podeMudarDesenho === true} />
+
+      {medidaAtiva && medidaAtiva.folhaA4 ? (
+        <View style={s.comecarLinha} testID="etiquetas-comecar-na">
+          <View style={{ flex: 1, minWidth: 200 }}>
+            <Text style={s.comecarTit}>Começar na etiqueta nº</Text>
+            <Text style={s.hint}>1 é o início da folha. Para reaproveitar uma folha já usada, digite a primeira posição livre (de 1 a {etiquetasPorFolha(medidaAtiva)}, contando da esquerda para a direita, de cima para baixo). As posições antes dela ficam em branco.</Text>
+          </View>
+          <TextInput
+            value={comecarEm}
+            onChangeText={function(v) { setComecarEm(v.replace(/[^0-9]/g, "").slice(0, 3)); }}
+            onBlur={function() { setComecarEm(String(comecoDaFolha(comecarEm, etiquetasPorFolha(medidaAtiva as CustomLabelSpec)))); }}
+            keyboardType="number-pad"
+            inputMode="numeric"
+            style={s.comecarInput}
+            accessibilityLabel="Começar na etiqueta número"
+            testID="etiquetas-comecar-na-input"
+          />
+        </View>
+      ) : null}
 
       {storeName ? (
         <Pressable testID="etiquetas-nome-da-loja" accessibilityRole="checkbox" accessibilityState={{ checked: showStoreName }} onPress={function() { setEscolhaNomeDaLoja(!showStoreName); }} style={s.storeToggle}>
@@ -1728,7 +1752,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
       )}
       <View style={s.setupHint}>
         <Icon name="alert" size={12} color={Colors.amber} />
-        <Text style={s.setupText}>Chrome: Ctrl+P, papel {medidaAtiva ? mmTxt(customLabelPreset(medidaAtiva).pageWidthMm) + "x" + mmTxt(alturaDaPaginaMm(customLabelPreset(medidaAtiva))) + "mm" : printerOpts.continuous ? labelPreset.pageWidthMm + "mm de largura e a altura do trabalho inteiro (passo de " + mmBr(printerPrefs.rowPitchMm) + " × número de linhas; a página de impressão mostra a medida)" : labelPreset.pageWidthMm + "x" + (printerOpts.rowPitchMm != null ? printerOpts.rowPitchMm : labelPreset.pageHeightMm) + "mm"}, Margens: Nenhuma, Escala: 100%. A quantidade padrão é baseada no estoque de cada variante{matconEnabled ? ", exceto em unidades fracionadas (m, m², m³, kg, L, ton) e milheiro, que começam em 1" : ""}.</Text>
+        <Text style={s.setupText}>Chrome: Ctrl+P, papel {medidaAtiva && medidaAtiva.folhaA4 ? "A4" : medidaAtiva ? mmTxt(customLabelPreset(medidaAtiva).pageWidthMm) + "x" + mmTxt(alturaDaPaginaMm(customLabelPreset(medidaAtiva))) + "mm" : printerOpts.continuous ? labelPreset.pageWidthMm + "mm de largura e a altura do trabalho inteiro (passo de " + mmBr(printerPrefs.rowPitchMm) + " × número de linhas; a página de impressão mostra a medida)" : labelPreset.pageWidthMm + "x" + (printerOpts.rowPitchMm != null ? printerOpts.rowPitchMm : labelPreset.pageHeightMm) + "mm"}, Margens: Nenhuma, Escala: 100%. A quantidade padrão é baseada no estoque de cada variante{matconEnabled ? ", exceto em unidades fracionadas (m, m², m³, kg, L, ton) e milheiro, que começam em 1" : ""}.</Text>
       </View>
 
       {/* 30/10/2026 (card p-72): total e Imprimir sempre à vista, presos
@@ -1749,6 +1773,9 @@ var s = StyleSheet.create({
   header: { backgroundColor: Colors.bg3, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: Colors.border, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10, position: "relative", zIndex: 10 },
   title: { fontSize: 16, fontWeight: "700", color: Colors.ink },
   hint: { fontSize: 11, color: Colors.ink3, marginTop: 2 },
+  comecarLinha: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12, marginTop: 10, marginBottom: 4 },
+  comecarTit: { fontSize: 13, fontWeight: "700", color: Colors.ink },
+  comecarInput: { width: 84, minHeight: 44, borderWidth: 1.5, borderColor: Colors.border2, borderRadius: 10, backgroundColor: Colors.bg, paddingHorizontal: 10, fontSize: 17, fontWeight: "700", color: Colors.ink, textAlign: "center" },
   modeToggle: { flexDirection: "row", gap: 4, backgroundColor: Colors.bg, borderRadius: 8, padding: 3 },
   modeBtn: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6 },
   modeBtnActive: { backgroundColor: Colors.violet },

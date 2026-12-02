@@ -405,6 +405,10 @@ type BuildOptions = {
   // moldura de teste (moldura 1 mm para dentro da borda, cruz no centro e
   // setas nas 4 bordas), com a mesma geometria e o mesmo ajuste.
   testFrame?: boolean;
+  // Folha A4 (customLabel.ts, folhaA4): "Começar na etiqueta nº" (1 = início
+  // da folha). As posições anteriores ficam em branco SÓ na 1ª folha (para
+  // reaproveitar folha já usada). Ignorado sem folhaA4 e no teste de posição.
+  comecarNaEtiqueta?: number;
   // 18/10/2026 (card f1-16) — pdv_settings.label_design. Ausente/null =
   // desenho padrao do modelo (nada muda). Ignorado com customSpec e nos
   // modelos fora de LABEL_DESIGN_SIZES (ver labelDesignEfetivo).
@@ -418,6 +422,14 @@ export const LABEL_PITCH_RANGE_MM = 3;
 export const LABEL_OFFSET_Y_RANGE_MM = 10;
 
 function round1(n: number): number { return Math.round(n * 10) / 10; }
+
+/** "Começar na etiqueta nº" da folha A4: inteiro de 1 até o total de posições
+ *  da folha; ausente ou lixo = 1 (início da folha). */
+export function comecoDaFolha(valor: unknown, porFolha: number): number {
+  const n = Math.round(Number(valor));
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(n, Math.max(1, porFolha));
+}
 function round2(n: number): number { return Math.round(n * 100) / 100; }
 
 /** Modelos em que modo continuo, passo e deslocamento vertical valem: rolo
@@ -493,7 +505,8 @@ export function buildLabelHtml(items: LabelItem[], options: BuildOptions): strin
   const rawOffset = Number(options.offsetMm);
   const offsetMm = custom ? custom.ajusteXMm : Number.isFinite(rawOffset) ? Math.min(Math.max(rawOffset, -8), 5) : 0;
   const storeHeader = options.showStoreName && options.storeName ? esc(options.storeName.toUpperCase()) : "";
-  const totalLabels = testFrame ? COLS : items.reduce((s, i) => s + i.qty, 0);
+  const folha = custom && custom.folha ? custom.folha : null;
+  const totalLabels = testFrame ? (folha ? COLS * folha.linhas : COLS) : items.reduce((s, i) => s + i.qty, 0);
   // Desenho "editorial" (preset "105x21", 25/09/2026). Tudo que ele emite
   // (CSS, fonte, script de ajuste, marcacao) fica atras desta flag: os
   // presets sem `design` saem byte-identicos.
@@ -655,7 +668,15 @@ export function buildLabelHtml(items: LabelItem[], options: BuildOptions): strin
 
   // Teste de posicao da medida livre: uma linha, uma moldura por coluna.
   if (testFrame) {
-    for (let c = 0; c < COLS; c++) cells.push('<td class="cell">' + molduraDeTesteSvg(preset.cellWidthMm, preset.cellHeightMm) + '</td>');
+    // Folha A4: a moldura aparece em todas as posições da folha.
+    const quadros = folha ? COLS * folha.linhas : COLS;
+    for (let c = 0; c < quadros; c++) cells.push('<td class="cell">' + molduraDeTesteSvg(preset.cellWidthMm, preset.cellHeightMm) + '</td>');
+  }
+  // Folha A4: "Começar na etiqueta nº" deixa as posições anteriores em branco
+  // (só na 1ª folha, que é onde as células entram primeiro).
+  if (folha && !testFrame) {
+    const antes = comecoDaFolha(options.comecarNaEtiqueta, COLS * folha.linhas) - 1;
+    for (let b = 0; b < antes; b++) cells.unshift('<td class="cell"></td>');
   }
 
   while (cells.length % COLS !== 0) cells.push('<td class="cell"></td>');
@@ -668,11 +689,22 @@ export function buildLabelHtml(items: LabelItem[], options: BuildOptions): strin
     rowsHtml += "<tr>" + (padLeftMm > 0 ? '<td class="padl"></td>' : "") + cells.slice(r, r + COLS).join(colSep) + (padLeftMm > 0 ? '<td class="padr"></td>' : "") + "</tr>\n";
   }
   const totalRows = cells.length / COLS;
+  // Folha A4: cada folha e uma <div> de 210 x 297 mm com a tabela das linhas
+  // dela, posicionada pelas margens. Sem folha, rowsHtml segue como antes.
+  let folhasHtml = "";
+  let totalFolhas = 0;
+  if (folha) {
+    const linhasHtml = rowsHtml.split("\n").filter(function (l) { return l !== ""; });
+    for (let f = 0; f < linhasHtml.length; f += folha.linhas) {
+      folhasHtml += '<div class="folha"><table' + (f === 0 ? ' id="labelsTable"' : '') + '>' + linhasHtml.slice(f, f + folha.linhas).join("\n") + '</table></div>';
+      totalFolhas++;
+    }
+  }
   // Altura da PAGINA de impressao = passo da linha x linhas por pagina; no
   // modo continuo, passo x TODAS as linhas do trabalho (pagina unica).
   // Medida livre: 1 linha por pagina; com paginaEmPe (customLabel.ts), as
   // linhas que deixam a pagina mais alta que larga (rowsPerPage).
-  const pageSheetHeightMm = custom ? round2(pitchMm * (custom.rowsPerPage || 1)) : labelSheetHeightMm(options.labelSize, totalRows, { continuous: continuous, rowPitchMm: pitchMm, offsetYMm: offsetYMm });
+  const pageSheetHeightMm = folha ? 297 : custom ? round2(pitchMm * (custom.rowsPerPage || 1)) : labelSheetHeightMm(options.labelSize, totalRows, { continuous: continuous, rowPitchMm: pitchMm, offsetYMm: offsetYMm });
 
   let html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">';
   html += testFrame ? '<title>Teste de posição da etiqueta</title>' : '<title>Etiquetas Aura - ' + totalLabels + ' etiquetas</title>';
@@ -688,7 +720,7 @@ export function buildLabelHtml(items: LabelItem[], options: BuildOptions): strin
   // ===== LOCKED CSS — dimensoes da etiqueta (nao mudar pro preset 99x21) =====
   // @page e tr usam pageHeightMm = PASSO da linha (label + vao vertical). Pro
   // 99x21 (sem vao) pageHeightMm == cellHeightMm, entao sai identico ao antigo.
-  html += '@page{margin:0;size:' + preset.pageWidthMm + 'mm ' + pageSheetHeightMm + 'mm}*{margin:0;padding:0;box-sizing:border-box}';
+  html += '@page{margin:0;size:' + (folha ? 210 : preset.pageWidthMm) + 'mm ' + pageSheetHeightMm + 'mm}*{margin:0;padding:0;box-sizing:border-box}';
   html += 'body{font-family:Arial,Helvetica,sans-serif;background:#f5f5f5;color:#000}';
   // Offset de calibracao: translateX na tabela inteira — nao mexe em barra,
   // fonte nem geometria da celula. Com offsetMm=0 nada e emitido (byte-identico).
@@ -703,6 +735,13 @@ export function buildLabelHtml(items: LabelItem[], options: BuildOptions): strin
   // Linha de corte: pontilhado no meio do vao entre linhas (so na impressao
   // continua, preset com cutMarks). Nao toca na celula nem no barcode.
   if (preset.cutMarks) html += 'tr{background-image:linear-gradient(to right,#000 50%,transparent 50%);background-size:2mm 0.2mm;background-repeat:repeat-x;background-position:0 ' + (preset.cellHeightMm + (preset.pageHeightMm - preset.cellHeightMm) / 2) + 'mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  // Folha A4: a folha e uma caixa de 210 x 297 mm (com folga de 0,5 mm para o
+  // navegador nao abrir uma pagina em branco); a tabela entra pelas margens.
+  // A ultima linha de cada folha nao leva o espaco entre linhas.
+  if (folha) {
+    html += '.folha{width:210mm;height:296.5mm;overflow:hidden;position:relative;page-break-after:always;break-after:page}.folha:last-child{page-break-after:auto;break-after:auto}';
+    html += '.folha table{position:absolute;left:' + folha.margemEsquerdaMm + 'mm;top:' + folha.margemTopoMm + 'mm}.folha tr:last-child{height:' + preset.cellHeightMm + 'mm}';
+  }
   if (colGapMm > 0) html += '.colgap{width:' + colGapMm + 'mm;height:' + preset.cellHeightMm + 'mm;padding:0;border:none;background:transparent}';
   // ============================================================
 
@@ -975,13 +1014,14 @@ export function buildLabelHtml(items: LabelItem[], options: BuildOptions): strin
   html += '.preview-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px;padding-top:84px;padding-bottom:80px}';
   html += '.preview-wrap table{border:1px dashed #ccc}.preview-wrap .cell{border:1px dashed #eee}.preview-wrap .colgap{border:none}';
   if (padLeftMm > 0) html += '.preview-wrap .padl,.preview-wrap .padr{border:none}';
+  if (folha) html += '.preview-wrap{display:block;text-align:center}.folha{margin:0 auto 12px;background:#fff;text-align:left;box-shadow:0 1px 6px rgba(0,0,0,.2)}.folha table{border:none}@media print{.folha{margin:0;box-shadow:none}.preview-wrap{padding:0}}';
   html += '@media print{.setup-guide{display:none!important}.preview-bar{display:none!important}.preview-wrap{padding:0;gap:0}.preview-wrap table{border:none}.preview-wrap .cell{border:none}body{background:#fff}}';
   html += '</style></head><body>';
 
   html += '<div class="setup-guide" id="setupGuide">';
   html += '<div class="setup-row">';
   html += '<label class="confirm"><input type="checkbox" id="confirmSetup"> Setup conferido</label>';
-  html += '<span class="specs">Papel <b>' + preset.pageWidthMm + '&times;' + pageSheetHeightMm + 'mm</b> &middot; Margens <b>Nenhuma</b> &middot; Escala <b>100%</b> &middot; Cabe&ccedil;alho/rodap&eacute; <b>desligados</b></span>';
+  html += '<span class="specs">Papel <b>' + (folha ? 'A4 (210&times;297mm)' : preset.pageWidthMm + '&times;' + pageSheetHeightMm + 'mm') + '</b> &middot; Margens <b>Nenhuma</b> &middot; Escala <b>100%</b> &middot; Cabe&ccedil;alho/rodap&eacute; <b>desligados</b></span>';
   html += '</div>';
   if (custom) {
     // Medida livre: o ajuste e o do spec (por computador). Sem o slider, que
@@ -999,9 +1039,9 @@ export function buildLabelHtml(items: LabelItem[], options: BuildOptions): strin
   }
   html += '</div>';
 
-  html += '<div class="preview-wrap"><table id="labelsTable">' + rowsHtml + '</table></div>';
+  html += '<div class="preview-wrap">' + (folha ? folhasHtml : '<table id="labelsTable">' + rowsHtml + '</table>') + '</div>';
   html += '<div class="preview-bar"><div><span>Etiqueta ' + preset.cellWidthMm + 'x' + preset.cellHeightMm + 'mm x ' + preset.cols + ' coluna' + (preset.cols > 1 ? 's' : '') + ' (' + (isQR ? "QR Code" : "EAN-13") + ')</span><br>';
-  html += '<b>' + totalLabels + ' etiqueta' + (totalLabels > 1 ? 's' : '') + ' (' + items.length + ' produto' + (items.length > 1 ? 's' : '') + ') em ' + totalRows + ' linha' + (totalRows > 1 ? 's' : '') + '</b></div>';
+  html += '<b>' + totalLabels + ' etiqueta' + (totalLabels > 1 ? 's' : '') + ' (' + items.length + ' produto' + (items.length > 1 ? 's' : '') + ') em ' + (folha ? totalFolhas + ' folha' + (totalFolhas > 1 ? 's' : '') + ' A4' : totalRows + ' linha' + (totalRows > 1 ? 's' : '')) + '</b></div>';
   html += '<button id="printBtn" disabled onclick="window.print()">Confirme o setup para imprimir</button></div>';
 
   html += '<script>(function(){';
@@ -1233,6 +1273,11 @@ export function labelPreviewGeometry(items: LabelItem[], options: BuildOptions):
   const preset: LabelPreset = custom || LABEL_SIZE_PRESETS[options.labelSize || DEFAULT_LABEL_SIZE];
   const continuous = !custom && options.continuous === true && labelSupportsCalibration(options.labelSize);
   const total = items.reduce(function (s, i) { return s + Math.max(0, i.qty); }, 0);
+  if (custom && custom.folha) {
+    const porFolha = preset.cols * custom.folha.linhas;
+    const antes = comecoDaFolha(options.comecarNaEtiqueta, porFolha) - 1;
+    return { rows: custom.folha.linhas, labels: Math.min(total, porFolha - antes), widthMm: 210, heightMm: 297 };
+  }
   const totalRows = Math.max(1, Math.ceil(total / preset.cols));
   const rows = Math.min(totalRows, continuous ? LABEL_PREVIEW_MAX_ROWS : (preset.rowsPerPage || 1));
   return {

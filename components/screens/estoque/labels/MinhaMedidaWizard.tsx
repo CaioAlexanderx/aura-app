@@ -29,12 +29,12 @@ import { Icon } from "@/components/Icon";
 import { WebPortal } from "@/components/WebPortal";
 import {
   MEDIDA_PADRAO, NOME_MEDIDA_MAX, etiquetaPequenaDemais, rotuloDaMedida, mmTxt, novoIdMedida, type CustomLabelSpec,
-  customLabelPreset, alturaDaPaginaMm, comPaginaEmPe, comBarrasTermicas,
+  customLabelPreset, alturaDaPaginaMm, comPaginaEmPe, comBarrasTermicas, comFolhaA4, ATALHO_FOLHA_65, etiquetasPorFolha, MEDIDA_LIMITES, FOLHA_LIMITES,
 } from "@/components/screens/estoque/labels/customLabel";
 import {
   ATALHOS_MEDIDA, ROTULO_DIRECAO, corrigirDirecao, ajusteFino, mensagemMovimento, sinalMm, textoAjuste,
-  textoColunas, textoEspacos, espacosNoPadrao, medidaDosCampos, textosDaMedida, desenhoDoRolo,
-  type Ajuste, type Direcao, type TextosMedida, type CampoMedida, type ExemploDeEtiqueta,
+  textoColunas, textoEspacos, espacosNoPadrao, medidaDosCampos, textosDaMedida, desenhoDoRolo, desenhoDaFolha, folhaDosCampos, textosDaFolha,
+  type TextosFolha, type CampoFolha, type Ajuste, type Direcao, type TextosMedida, type CampoMedida, type ExemploDeEtiqueta,
 } from "@/components/screens/estoque/labels/minhaMedidaRegras";
 
 type Props = {
@@ -88,6 +88,9 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
   // 04/11/2026: "o código de barras sai borrado" (térmica de 203 dpi) —
   // código próprio da térmica, barra fina em pontos exatos (customLabel.ts).
   var [termica, setTermica] = useState<boolean>(base.barrasTermicas === true);
+  // Folha A4 (opt-in): grade de colunas x linhas com margens (customLabel.ts).
+  var [folha, setFolha] = useState<boolean>(base.folhaA4 === true);
+  var [txtF, setTxtF] = useState<TextosFolha>(function () { return textosDaFolha(base); });
   var [ajuste, setAjuste] = useState<Ajuste>({ x: base.ajusteXMm, y: base.ajusteYMm });
   var [testeEnviado, setTesteEnviado] = useState(false);
   var [testeDeNovo, setTesteDeNovo] = useState(false);
@@ -100,7 +103,12 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
   // Último nome salvo: o campo do passo 4 grava ao sair dele, ao fechar ou ao imprimir.
   var nomeSalvo = useRef<string>(base.nome || "");
 
-  var lido = useMemo(function () { return medidaDosCampos(comBarrasTermicas(comPaginaEmPe(base, emPe), termica), txt, colunas); }, [base, txt, colunas, emPe, termica]);
+  var lido = useMemo(function () {
+    var r = medidaDosCampos(comFolhaA4(comBarrasTermicas(comPaginaEmPe(base, emPe), termica), folha), txt, colunas);
+    if (!folha || !r.spec) return { spec: r.spec, erros: r.erros, errosF: {} as ReturnType<typeof folhaDosCampos>["erros"] };
+    var f = folhaDosCampos(r.spec, txtF);
+    return { spec: f.spec, erros: r.erros, errosF: f.erros };
+  }, [base, txt, colunas, emPe, termica, folha, txtF]);
   // Enquanto o lojista digita um valor inválido, a ilustração fica na última medida válida.
   var ultima = useRef<CustomLabelSpec>(base);
   if (lido.spec) ultima.current = lido.spec;
@@ -113,10 +121,30 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
     setPasso(p);
   }
   function campo(c: CampoMedida, v: string) { setTxt(function (t) { return { ...t, [c]: v }; }); }
-  function atalho(w: number, h: number) { setTxt(function (t) { return { ...t, largura: mmTxt(w), altura: mmTxt(h) }; }); setColunas(1); }
+  function atalho(w: number, h: number) { setFolha(false); setTxt(function (t) { return { ...t, largura: mmTxt(w), altura: mmTxt(h) }; }); setColunas(1); }
   function escolherColunas(n: number) {
     setColunas(n);
     if (n > 1 && medidaDosCampos(base, txt, 2).erros.espacoLado) campo("espacoLado", String(MEDIDA_PADRAO.espacoLadoMm));
+  }
+  function campoF(c: CampoFolha, v: string) { setTxtF(function (t) { return { ...t, [c]: v }; }); }
+  function ligarFolha(ligar: boolean) {
+    setFolha(ligar);
+    if (!ligar && colunas > MEDIDA_LIMITES.colunas[1]) setColunas(MEDIDA_LIMITES.colunas[1]);
+  }
+  function usarFolha65() {
+    var a = ATALHO_FOLHA_65;
+    setFolha(true);
+    setColunas(a.colunas);
+    setTxt({ largura: mmTxt(a.larguraMm), altura: mmTxt(a.alturaMm), espacoLado: mmTxt(a.espacoLadoMm), espacoLinha: mmTxt(a.espacoLinhaMm) });
+    setTxtF({ linhas: String(a.linhas), margemEsquerda: mmTxt(a.margemEsquerdaMm), margemTopo: mmTxt(a.margemTopoMm) });
+  }
+  function mudarColunasFolha(delta: number) {
+    var n = Math.min(FOLHA_LIMITES.colunas[1], Math.max(FOLHA_LIMITES.colunas[0], colunas + delta));
+    if (n !== colunas) escolherColunas(n);
+  }
+  /** Desenho do passo: folha A4 em escala quando ligada; senão o rolo de sempre. */
+  function desenho(o: Parameters<typeof desenhoDoRolo>[0]): string {
+    return medida.folhaA4 ? desenhoDaFolha({ ...o, linhas: medida.linhas }) : desenhoDoRolo(o);
   }
   function usarPadrao() { setTxt(function (t) { return { ...t, espacoLado: String(MEDIDA_PADRAO.espacoLadoMm), espacoLinha: String(MEDIDA_PADRAO.espacoLinhaMm) }; }); }
   function corrigir(d: Direcao) {
@@ -146,6 +174,28 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
   var pequena = !lido.erros.largura && etiquetaPequenaDemais(medida);
   var noPadrao = !lido.erros.espacoLado && !lido.erros.espacoLinha && espacosNoPadrao({ colunas: colunas, espacoLadoMm: medida.espacoLadoMm, espacoLinhaMm: medida.espacoLinhaMm });
 
+  function inputF(c: CampoFolha, rotulo: string, unidade: string) {
+    var erro = lido.errosF[c];
+    return (
+      <View style={s.field}>
+        <Text style={s.fieldLbl} nativeID={"rot-" + c}>{rotulo}</Text>
+        <View style={[s.inp, !!erro && s.inpErro]}>
+          <TextInput
+            value={txtF[c]}
+            onChangeText={function (v) { campoF(c, v); }}
+            keyboardType="decimal-pad"
+            inputMode="decimal"
+            style={s.inpTxt}
+            accessibilityLabel={rotulo + (unidade ? " em milímetros" : "")}
+            testID={"medida-" + c}
+          />
+          {!!unidade && <Text style={s.inpUn}>{unidade}</Text>}
+        </View>
+        {!!erro && <Text style={s.erro} testID={"medida-erro-" + c} accessibilityLiveRegion="polite">{erro}</Text>}
+      </View>
+    );
+  }
+
   function inputMm(c: CampoMedida, rotulo: string, desligado?: boolean) {
     var erro = lido.erros[c];
     return (
@@ -171,8 +221,8 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
 
   var previa1 = (
     <View style={s.prevCard}>
-      <View style={s.prevTit}><Text style={s.prevTitTxt}>Assim vai ficar o seu rolo</Text><Text style={s.prevTitTxt}>{mmTxt(medida.larguraMm)} x {mmTxt(medida.alturaMm)} mm</Text></View>
-      <Svg testID="medida-rolo" html={desenhoDoRolo({ ...medida, colunas: colunas, cotas: true, linhas: estreito ? 2 : undefined, alturaMaxPx: estreito ? 190 : 400, larguraMinima: estreito ? 60 : 70, exemplo: exemplo })} />
+      <View style={s.prevTit}><Text style={s.prevTitTxt}>{folha ? "Assim vai ficar a sua folha A4" : "Assim vai ficar o seu rolo"}</Text><Text style={s.prevTitTxt}>{mmTxt(medida.larguraMm)} x {mmTxt(medida.alturaMm)} mm</Text></View>
+      <Svg testID="medida-rolo" html={desenho({ ...medida, colunas: colunas, cotas: true, linhas: estreito ? 2 : undefined, alturaMaxPx: estreito ? 190 : 400, larguraMinima: estreito ? 60 : 70, exemplo: exemplo })} />
       {!estreito && <Text style={s.prevCap}>Ilustração em escala. O nome, o tamanho, o preço e o código de barras se ajustam sozinhos ao espaço.</Text>}
     </View>
   );
@@ -182,6 +232,9 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
       <View style={s.grp}>
         <Text style={s.lbl}>Atalhos</Text>
         <View style={s.chips}>
+          <Pressable onPress={usarFolha65} style={[s.chip, folha && colunas === 5 && medida.linhas === 13 && s.chipOn]} accessibilityRole="button" accessibilityState={{ selected: folha && colunas === 5 && medida.linhas === 13 }} testID="medida-atalho-folha-65">
+            <Text style={[s.chipTxt, folha && colunas === 5 && medida.linhas === 13 && s.chipTxtOn]}>Folha A4 com 65 (38,2 × 21,2)</Text>
+          </Pressable>
           {ATALHOS_MEDIDA.map(function (a) {
             var on = colunas === 1 && !lido.erros.largura && !lido.erros.altura && medida.larguraMm === a[0] && medida.alturaMm === a[1];
             return (
@@ -205,8 +258,15 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
         <Nota tipo="dica" icone="ruler"><Text style={s.notaTxt}><Text style={s.b}>Meça só a etiqueta,</Text> sem o papel em volta.</Text></Nota>
       </View>
       <View style={s.grp}>
-        <Text style={s.lbl}>Quantas etiquetas lado a lado no rolo?</Text>
-        <View style={s.cols}>
+        <Text style={s.lbl}>{folha ? "Quantas etiquetas lado a lado na folha?" : "Quantas etiquetas lado a lado no rolo?"}</Text>
+        {folha ? (
+          <View style={s.stepper}>
+            <Pressable onPress={function () { mudarColunasFolha(-1); }} style={s.stpBtn} accessibilityRole="button" accessibilityLabel="Uma coluna a menos" testID="medida-folha-colunas-menos"><Text style={s.stpBtnTxt}>−</Text></Pressable>
+            <Text style={s.stepperVal} testID="medida-folha-colunas">{colunas}</Text>
+            <Pressable onPress={function () { mudarColunasFolha(1); }} style={s.stpBtn} accessibilityRole="button" accessibilityLabel="Uma coluna a mais" testID="medida-folha-colunas-mais"><Text style={s.stpBtnTxt}>+</Text></Pressable>
+          </View>
+        ) : null}
+        {!folha && <View style={s.cols}>
           {[1, 2, 3].map(function (n) {
             var on = colunas === n;
             return (
@@ -217,7 +277,24 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
               </Pressable>
             );
           })}
-        </View>
+        </View>}
+      </View>
+      <View style={s.grp}>
+        <Text style={s.lbl}>Suas etiquetas vêm em folha A4?</Text>
+        <Pressable onPress={function () { ligarFolha(!folha); }} style={[s.toggle, { minHeight: 44 }]} accessibilityRole="switch" accessibilityState={{ checked: folha }} testID="medida-folha-a4">
+          <View style={[s.checkbox, folha && s.checkboxOn]}>{folha && <Icon name="check" size={10} color="#fff" />}</View>
+          <Text style={s.toggleTxt}>Sim, é folha A4 com várias etiquetas</Text>
+        </Pressable>
+        {folha ? (
+          <View style={{ marginTop: 8 }}>
+            <View style={s.fields2}>{inputF("linhas", "Linhas", "")}</View>
+            <View style={[s.fields2, { marginTop: 10 }]}>{inputF("margemEsquerda", "Margem esquerda", "mm")}{inputF("margemTopo", "Margem de cima", "mm")}</View>
+            {!!lido.errosF.folha && <Text style={[s.erro, { marginTop: 8 }]} testID="medida-erro-folha" accessibilityLiveRegion="polite">{lido.errosF.folha}</Text>}
+            {!!medida.folhaA4 && !lido.errosF.folha && <Text style={[s.hint, { marginTop: 8 }]} testID="medida-folha-total">{etiquetasPorFolha({ colunas: colunas, linhas: medida.linhas || 1 })} etiquetas por folha. As margens são o papel liso em volta da grade, medido da borda da folha até a 1ª etiqueta.</Text>}
+          </View>
+        ) : (
+          <Text style={[s.hint, { marginTop: 6 }]}>Marque se você imprime numa folha A4 de etiquetas, daquelas com várias etiquetas coladas.</Text>
+        )}
       </View>
       <View style={s.grp}>
         <Text style={s.lbl}>Espaço entre uma etiqueta e outra</Text>
@@ -229,6 +306,7 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
           <Text style={[s.linkBtnTxt, noPadrao && { color: Colors.green }]}>{noPadrao ? "Usando o padrão" : "Não sei, usar o padrão"}</Text>
         </Pressable>
       </View>
+      {!folha && (
       <View style={s.grp}>
         <Text style={s.lbl}>A etiqueta sai de lado?</Text>
         <Pressable onPress={function () { setEmPe(!emPe); }} style={s.toggle} accessibilityRole="checkbox" accessibilityState={{ checked: emPe }} testID="medida-pagina-em-pe">
@@ -239,6 +317,7 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
           ? "A Aura manda " + (customLabelPreset(medida).rowsPerPage || 1) + " linhas por página (" + mmTxt(customLabelPreset(medida).pageWidthMm) + " x " + mmTxt(alturaDaPaginaMm(customLabelPreset(medida))) + " mm), mais alta que larga, e o driver para de girar. No Chrome, escolha esse papel."
           : "Marque se a impressão sai girada (texto de lado, código de barras borrado) e o Chrome não deixa escolher a orientação."}</Text>
       </View>
+      )}
       <View style={s.grp}>
         <Text style={s.lbl}>O código de barras sai borrado ou a pistola não lê?</Text>
         <Pressable onPress={function () { setTermica(!termica); }} style={s.toggle} accessibilityRole="checkbox" accessibilityState={{ checked: termica }} testID="medida-barras-termicas">
@@ -253,13 +332,13 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
   );
 
   // ----- passo 2 -----
-  var muitas = colunas > 1 ? "Sai uma linha inteira, com " + colunas + " etiquetas de teste. Olhe a da esquerda." : "Gasta só uma etiqueta.";
+  var muitas = folha ? "Sai uma folha A4 com a moldura em todas as " + etiquetasPorFolha({ colunas: colunas, linhas: medida.linhas || 1 }) + " posições. Olhe a do canto de cima, à esquerda." : colunas > 1 ? "Sai uma linha inteira, com " + colunas + " etiquetas de teste. Olhe a da esquerda." : "Gasta só uma etiqueta.";
   var corpo2 = (
     <View style={estreito ? undefined : s.split}>
       <View style={estreito ? s.prevTopo : s.splitPrev}>
         <View style={s.prevCard}>
           <View style={s.prevTit}><Text style={s.prevTitTxt}>O que vai sair</Text><Text style={s.prevTitTxt}>{mmTxt(medida.larguraMm)} x {mmTxt(medida.alturaMm)} mm</Text></View>
-          <Svg html={desenhoDoRolo({ ...medida, modo: "teste", linhas: 2, larguraMinima: 64, alturaMaxPx: estreito ? 170 : 340 })} />
+          <Svg html={desenho({ ...medida, modo: "teste", linhas: 2, larguraMinima: 64, alturaMaxPx: estreito ? 170 : 340 })} />
           <Text style={s.prevCap}>Moldura · Cruz no centro · Setas nas bordas</Text>
         </View>
       </View>
@@ -326,7 +405,7 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
       <View style={estreito ? s.prevTopo : s.splitPrev}>
         <View style={s.prevCard}>
           <View style={s.prevTit}><Text style={s.prevTitTxt}>Sua etiqueta de teste</Text><Text style={s.prevTitTxt}>{mmTxt(medida.larguraMm)} x {mmTxt(medida.alturaMm)} mm</Text></View>
-          <Svg testID="medida-moldura" html={desenhoDoRolo({ ...medida, modo: "teste", linhas: 2, dx: dx, dy: dy, certo: certo, fantasma: true, larguraMinima: 64, alturaMaxPx: estreito ? 120 : 340 })} />
+          <Svg testID="medida-moldura" html={desenho({ ...medida, modo: "teste", linhas: 2, dx: dx, dy: dy, certo: certo, fantasma: true, larguraMinima: 64, alturaMaxPx: estreito ? 120 : 340 })} />
           <Text style={s.prevCap}>Violeta: moldura impressa · Verde tracejado: onde deveria ficar</Text>
         </View>
       </View>
@@ -389,14 +468,16 @@ export function MinhaMedidaWizard({ inicial, exemplo, onImprimirTeste, onSalvar,
       <View style={estreito ? undefined : s.split}>
         <View style={estreito ? { marginBottom: 10 } : s.splitPrev}>
           <View style={s.prevCard}>
-            <Svg html={desenhoDoRolo({ ...medida, linhas: 2, larguraMinima: 60, alturaMaxPx: estreito ? 150 : 300, exemplo: exemplo })} />
+            <Svg html={desenho({ ...medida, linhas: 2, larguraMinima: 60, alturaMaxPx: estreito ? 150 : 300, exemplo: exemplo })} />
             <Text style={s.prevCap}>Prévia ilustrativa</Text>
           </View>
         </View>
         <View style={estreito ? undefined : s.splitForm}>
           <View style={s.sum}>
             {linhaResumo("Tamanho", mmTxt(medida.larguraMm) + " x " + mmTxt(medida.alturaMm) + " mm", 1, "tamanho")}
-            {linhaResumo("No rolo", textoColunas(medida.colunas), 1, "rolo")}
+            {medida.folhaA4
+              ? linhaResumo("Folha A4", medida.colunas + " x " + medida.linhas + " = " + etiquetasPorFolha({ colunas: medida.colunas, linhas: medida.linhas || 1 }) + " etiquetas · margens " + mmTxt(medida.margemEsquerdaMm || 0) + " (esquerda) e " + mmTxt(medida.margemTopoMm || 0) + " mm (cima)", 1, "folha")
+              : linhaResumo("No rolo", textoColunas(medida.colunas), 1, "rolo")}
             {medida.barrasTermicas && linhaResumo("Código de barras", "térmica 203 dpi (barra de " + mmTxt(customLabelPreset(medida).bcModuleMm || 0) + " mm)", 1, "barras")}
             {medida.paginaEmPe && linhaResumo("Página", (customLabelPreset(medida).rowsPerPage || 1) + " linhas por página, em pé (" + mmTxt(customLabelPreset(medida).pageWidthMm) + " x " + mmTxt(alturaDaPaginaMm(customLabelPreset(medida))) + " mm)", 1, "pagina")}
             {linhaResumo("Espaço entre etiquetas", textoEspacos(medida), 1, "espaco")}
@@ -616,6 +697,8 @@ var s = StyleSheet.create({
   fineRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: Colors.border },
   fineNm: { fontSize: 14, fontWeight: "700", color: Colors.ink },
   stp: { flexDirection: "row", alignItems: "center", gap: 8 },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 6, marginBottom: 4 },
+  stepperVal: { minWidth: 36, textAlign: "center", fontSize: 22, fontWeight: "800", color: Colors.ink },
   stpBtn: { width: 46, height: 46, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.border2, backgroundColor: Colors.bg3, alignItems: "center", justifyContent: "center" },
   stpBtnTxt: { fontSize: 22, fontWeight: "700", color: Colors.violet3 },
   stpVal: { minWidth: 84, textAlign: "center", fontSize: 16, fontWeight: "700", color: Colors.ink },
