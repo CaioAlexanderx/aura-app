@@ -418,10 +418,13 @@ export function comFolhaA4(spec: CustomLabelSpec, ligado: boolean): CustomLabelS
   return out;
 }
 
-/** Atalho "Folha A4 com 65 (38,2 x 21,2)": 5 x 13, etiquetas coladas. */
+/** Atalho "Folha A4 com 65 (38,2 x 21,2)": 5 x 13 no desenho padrão dessa
+ *  folha (o mesmo das folhas de 65 do mercado): 2,5 mm entre colunas, linhas
+ *  coladas, grade centrada na A4 (5 x 38,2 + 4 x 2,5 = 201 mm; margens 4,5 e
+ *  10,7 mm). O lojista confere com o teste de posição e ajusta se preciso. */
 export const ATALHO_FOLHA_65 = {
   larguraMm: 38.2, alturaMm: 21.2, colunas: 5, linhas: 13,
-  espacoLadoMm: 0, espacoLinhaMm: 0, margemEsquerdaMm: 9.5, margemTopoMm: 10.7,
+  espacoLadoMm: 2.5, espacoLinhaMm: 0, margemEsquerdaMm: 4.5, margemTopoMm: 10.7,
 };
 
 export type FolhaDoPreset = { linhas: number; margemEsquerdaMm: number; margemTopoMm: number };

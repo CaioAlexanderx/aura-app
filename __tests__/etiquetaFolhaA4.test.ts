@@ -174,8 +174,9 @@ describe("spec da folha", () => {
     const s = sanitizarMedida({ id: "x", larguraMm: 30, alturaMm: 20, folhaA4: true }) as CustomLabelSpec;
     expect(s).toMatchObject({ folhaA4: true, linhas: 1, margemEsquerdaMm: 0, margemTopoMm: 0 });
   });
-  it("o atalho de 65 é 5 x 13, coladas, margens 9,5 e 10,7", () => {
-    expect(ATALHO_FOLHA_65).toEqual({ larguraMm: 38.2, alturaMm: 21.2, colunas: 5, linhas: 13, espacoLadoMm: 0, espacoLinhaMm: 0, margemEsquerdaMm: 9.5, margemTopoMm: 10.7 });
+  it("o atalho de 65 é 5 x 13, 2,5 mm entre colunas, margens 4,5 e 10,7, e cabe na A4 centrado", () => {
+    expect(ATALHO_FOLHA_65).toEqual({ larguraMm: 38.2, alturaMm: 21.2, colunas: 5, linhas: 13, espacoLadoMm: 2.5, espacoLinhaMm: 0, margemEsquerdaMm: 4.5, margemTopoMm: 10.7 });
+    expect(medidasDaFolha(ATALHO_FOLHA_65)).toEqual({ larguraMm: 205.5, alturaMm: 286.3 });
     expect(etiquetasPorFolha(ATALHO_FOLHA_65)).toBe(65);
     expect(erroDaFolha(FOLHA)).toBeNull();
   });

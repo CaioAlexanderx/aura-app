@@ -83,7 +83,7 @@ test("folha A4: atalho de 65 preenche 5 x 13, recusa o que não cabe e a impress
   expect(acha(t, "medida-linhas")).toHaveLength(0); // folha desligada: sem os campos
   aperta(t, "medida-atalho-folha-65");
   expect(acha(t, "medida-linhas")[0].props.value).toBe("13");
-  expect(acha(t, "medida-margemEsquerda")[0].props.value).toBe("9,5");
+  expect(acha(t, "medida-margemEsquerda")[0].props.value).toBe("4,5");
   expect(acha(t, "medida-margemTopo")[0].props.value).toBe("10,7");
   expect(acha(t, "medida-largura")[0].props.value).toBe("38,2");
   expect(flatten(acha(t, "medida-folha-colunas")[0])).toBe("5");
@@ -92,7 +92,7 @@ test("folha A4: atalho de 65 preenche 5 x 13, recusa o que não cabe e a impress
   digita(t, "medida-margemEsquerda", "30");
   expect(flatten(acha(t, "medida-erro-folha")[0])).toContain("Não cabe na largura da folha A4");
   expect(acha(t, "medida-continuar")[0].props.accessibilityState.disabled).toBe(true);
-  digita(t, "medida-margemEsquerda", "9,5");
+  digita(t, "medida-margemEsquerda", "4,5");
   expect(acha(t, "medida-erro-folha")).toHaveLength(0);
   // desligar volta ao rolo (colunas voltam a 3 no máximo)
   aperta(t, "medida-folha-a4");
