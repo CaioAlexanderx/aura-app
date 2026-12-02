@@ -168,6 +168,16 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
     toast.info(`${label}${emission.protocolo ? " · Protocolo " + emission.protocolo : ""}`);
   }
 
+  // "Folha A4" = a mesma nota em folha A4, ao lado da 2ª via (o cupom não muda).
+  async function handleViewA4(emission: NfceEmission) {
+    if (!company?.id) return;
+    try {
+      await openDanfeTermica(company.id, emission.id, "a4");
+    } catch (e: any) {
+      toast.error(e?.message || "Não foi possível gerar a folha A4");
+    }
+  }
+
   function handleConfirmCancel() {
     if (!cancelTarget) return;
     if (cancelReason.trim().length < 15) {
@@ -377,6 +387,7 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
                     emission={e}
                     onCancel={() => { setCancelTarget(e); setCancelReason(""); }}
                     onView={() => handleViewEmission(e)}
+                    onViewA4={() => handleViewA4(e)}
                     onChanged={() => qc.invalidateQueries({ queryKey: ["nfce-emissions", company?.id] })}
                     onReemit={
                       isFailedStatus(e.status)

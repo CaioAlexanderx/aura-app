@@ -118,7 +118,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
   } catch { return false; }
 }
 
-function openPrintNfceTermica(companyId: string, nfceId: string, token: string | null) {
+function openPrintNfceTermica(companyId: string, nfceId: string, token: string | null, formato?: "a4") {
   if (!token || !companyId) { toast.error("Sessão expirada"); return; }
   if (Platform.OS !== "web" || typeof window === "undefined") {
     toast.info("Impressão disponível apenas na versão web");
@@ -128,7 +128,7 @@ function openPrintNfceTermica(companyId: string, nfceId: string, token: string |
   // Bonus: o erro do backend (ex.: 409 "DANFE so pode ser impressa quando
   // autorizada") agora aparece DENTRO da janela, nao num toast perdivel.
   openPrintWindow(async () => {
-    const res = await fetch(`${BASE_URL}/companies/${companyId}/nfce/${nfceId}/danfe-termica`, {
+    const res = await fetch(`${BASE_URL}/companies/${companyId}/nfce/${nfceId}/danfe-termica${formato === "a4" ? "?formato=a4" : ""}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) {
@@ -216,6 +216,13 @@ export function NfceActions({
     const nfceId = emitResult?.nfce?.id;
     if (!nfceId) { toast.error("ID da NFC-e indisponivel"); return; }
     openPrintNfceTermica(companyId, nfceId, token);
+  }
+  // Folha A4: uma ação a mais ao lado do cupom (nunca troca o padrão).
+  function handlePrintNfceA4() {
+    if (!companyId) return;
+    const nfceId = emitResult?.nfce?.id;
+    if (!nfceId) { toast.error("ID da NFC-e indisponivel"); return; }
+    openPrintNfceTermica(companyId, nfceId, token, "a4");
   }
   function handleOpenConsultaSefaz() {
     const url = emitResult?.url_consulta || emitResult?.nfce?.url_consulta;
@@ -315,10 +322,19 @@ export function NfceActions({
         <View style={s.nfceActions}>
           <Pressable
             onPress={handlePrintNfce}
+            testID="nfce-imprimir"
             disabled={!hasNfceId}
             style={[s.nfceActionBtn, !hasNfceId && { opacity: 0.45 }]}>
             <Icon name="file_text" size={14} color={Colors.violet3} />
             <Text style={s.nfceActionText}>Imprimir NFCe</Text>
+          </Pressable>
+          <Pressable
+            onPress={handlePrintNfceA4}
+            disabled={!hasNfceId}
+            testID="nfce-folha-a4"
+            style={[s.nfceActionBtn, !hasNfceId && { opacity: 0.45 }]}>
+            <Icon name="file_text" size={14} color={Colors.violet3} />
+            <Text style={s.nfceActionText}>Folha A4</Text>
           </Pressable>
           <Pressable
             onPress={handleSendWhatsApp}

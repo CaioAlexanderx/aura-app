@@ -69,6 +69,8 @@ export type NfceEmission = {
   transaction_id?: string | null;
   items?: NfceEmissionItem[];
   payment_change?: number | null;
+  /** 9 = contingência offline (a nota sai impressa antes da SEFAZ autorizar). */
+  tp_emis?: number | null;
 };
 
 export type NfceStats = {

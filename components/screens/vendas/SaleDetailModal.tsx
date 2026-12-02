@@ -279,12 +279,12 @@ export function SaleDetailModal({
     }
   }
 
-  async function handlePrint2Via(nfceId: string) {
+  async function handlePrint2Via(nfceId: string, formato?: "a4") {
     if (!effectiveCompanyId || !nfceId) { toast.error("Nota indisponível"); return; }
     if (typeof window === "undefined") return;
     setPrint2via(true);
     const token = useAuthStore.getState().token;
-    const url = BASE_URL + "/companies/" + effectiveCompanyId + "/nfce/" + nfceId + "/danfe-termica";
+    const url = BASE_URL + "/companies/" + effectiveCompanyId + "/nfce/" + nfceId + "/danfe-termica" + (formato === "a4" ? "?formato=a4" : "");
     try {
       const outcome = await openPrintWindow(async () => {
         const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
@@ -628,8 +628,12 @@ export function SaleDetailModal({
                         onPress={function() { openFiscalLink(authorizedEmission); }} />
                     ) : null
                   ) : (
-                    <Button title="2ª via" icon="print" size="sm" variant="secondary" loading={print2via}
-                      onPress={function() { handlePrint2Via(authorizedEmission.id); }} />
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      <Button title="2ª via" icon="print" size="sm" variant="secondary" loading={print2via}
+                        onPress={function() { handlePrint2Via(authorizedEmission.id); }} />
+                      <Button testID="venda-nfce-folha-a4" title="Folha A4" icon="file_text" size="sm" variant="secondary" loading={print2via}
+                        onPress={function() { handlePrint2Via(authorizedEmission.id, "a4"); }} />
+                    </View>
                   )}
                 </View>
                 {/* 17/11/2026: "Trocar por NF-e" (NFC-e da venda comum; o backend diz se pode). */}
