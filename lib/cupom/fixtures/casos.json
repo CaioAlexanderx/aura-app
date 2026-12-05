@@ -1,0 +1,45 @@
+{
+  "dinheiro-com-troco": {
+    "company": { "legal_name": "Loja Exemplo LTDA", "trade_name": "Loja Exemplo", "cnpj": "12.345.678/0001-90", "phone": "(11) 3333-4444", "logo_url": null, "address_street": "Rua das Flores", "address_number": "120", "address_city": "São Paulo", "address_state": "SP" },
+    "sale": { "id": "6f1c2d3e-0000-4000-8000-00000000a001", "sale_number": 4812, "created_at": "2026-12-05T18:04:10.000Z", "payment_method": "dinheiro", "total_amount": "174.40", "discount_amount": "0", "cash_tendered": "200.00", "seller_name": "Ana", "customer_name": null, "notes": null, "pix_payload": null },
+    "items": [
+      { "product_name": "Camiseta básica preta", "variant_label": "Preto · M", "quantity": 2, "unit_price": "39.90", "total_price": 79.8, "discount": "0" },
+      { "product_name": "Boné aba reta", "quantity": 1, "unit_price": "49.90", "total_price": 49.9, "discount": "0" },
+      { "product_name_snapshot": "Meia cano alto", "quantity": 3, "unit_price": "14.90", "total_price": 44.7, "discount": "0" }
+    ],
+    "payments": [], "installments": [], "trocaCredito": null, "options": {}
+  },
+  "varios-pagamentos-desconto-e-obs": {
+    "company": { "legal_name": "Maria da Silva", "trade_name": "  ", "cnpj": null, "phone": null, "logo_url": "http://inseguro.example/logo.png", "address_street": null, "address_city": "Belém", "address_state": "PA" },
+    "sale": { "id": "6f1c2d3e-0000-4000-8000-00000000a002", "sale_number": null, "created_at": "2026-12-01T02:30:00.000Z", "payment_method": "pix", "total_amount": "90.00", "discount_amount": "10.00", "seller_name": null, "customer_name": "João <Pereira>", "notes": "Embrulhar para presente", "pix_payload": null },
+    "items": [
+      { "product_name": "Calça jeans 42", "quantity": 1, "unit_price": "100.00", "total_price": 90, "discount": "10.00" }
+    ],
+    "payments": [ { "method": "pix", "amount": "50.00" }, { "method": "credito", "amount": "40.00" } ],
+    "installments": [], "trocaCredito": null, "options": { "autoprint": true }
+  },
+  "crediario-com-parcelas-e-logo": {
+    "company": { "legal_name": "Looks LTDA", "trade_name": "Looks Da Jenny", "cnpj": "98.765.432/0001-10", "phone": "(91) 98888-7777", "logo_url": "https://cdn.example.com/logo.png", "address_street": "Av. Nazaré", "address_number": null, "address_city": "Belém", "address_state": null },
+    "sale": { "id": "6f1c2d3e-0000-4000-8000-00000000a003", "sale_number": "77", "created_at": "2026-12-05T15:00:00.000Z", "payment_method": "crediario", "total_amount": "300.00", "discount_amount": null, "seller_name": "Bruno", "customer_name": "Maria Souza", "notes": null, "pix_payload": null },
+    "items": [ { "product_name": "Vestido longo", "variant_label": "Off White · G", "quantity": 1, "unit_price": "300.00", "total_price": 300, "discount": null } ],
+    "payments": [ { "method": "crediario", "amount": "300.00" } ],
+    "installments": [
+      { "installment_number": 1, "total_installments": 3, "due_date_br": "05/01/2027", "amount_due": "100.00" },
+      { "installment_number": 2, "total_installments": 3, "due_date_br": "05/02/2027", "amount_due": "100.00" },
+      { "installment_number": 3, "total_installments": 3, "due_date_br": "05/03/2027", "amount_due": "100.00" }
+    ],
+    "trocaCredito": null, "options": { "autoprint": true }
+  },
+  "pix-qr-a4": {
+    "company": { "legal_name": "Mercadinho Bom Preço", "trade_name": null, "cnpj": "11.111.111/0001-11", "phone": null, "logo_url": "https://cdn.example.com/m.png", "address_street": null, "address_city": null, "address_state": null },
+    "sale": { "id": "6f1c2d3e-0000-4000-8000-00000000a004", "sale_number": 9, "created_at": "2026-06-30T23:59:59.000Z", "payment_method": "pix", "total_amount": "12.50", "discount_amount": "0", "seller_name": null, "customer_name": null, "notes": null, "pix_payload": "00020126360014BR.GOV.BCB.PIX0114+55119999999995204000053039865406012.505802BR5913MERCADINHO BP6009SAO PAULO62070503***6304ABCD" },
+    "items": [ { "product_name": "Pão francês", "quantity": 0.5, "unit_price": "25.00", "total_price": 12.5 } ],
+    "payments": [], "installments": [], "trocaCredito": null, "options": { "width80": false, "waQr": "<div class=\"wa-qr\">QR do WhatsApp</div>" }
+  },
+  "troca-com-credito": {
+    "company": { "legal_name": "Layali Moda", "trade_name": "Layali", "cnpj": null, "phone": null, "logo_url": null },
+    "sale": { "id": "6f1c2d3e-0000-4000-8000-00000000a005", "sale_number": 15, "created_at": "2026-11-19T13:20:00.000Z", "payment_method": "outro", "total_amount": "0", "discount_amount": "0", "seller_name": "Ana", "customer_name": "Cliente Teste", "notes": null, "pix_payload": null },
+    "items": [],
+    "payments": [], "installments": [], "trocaCredito": { "valor": "54.90", "saldo": "54.90" }, "options": {}
+  }
+}

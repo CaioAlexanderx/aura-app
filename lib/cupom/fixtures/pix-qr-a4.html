@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Cupom - Mercadinho Bom Preço</title>
+  <style>
+    @page { margin: 4mm 5mm; size: A4 auto; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    /* 14/09/2026: Courier New tem traco de 1 ponto na cabeca termica de 203dpi
+       e as letras saem falhadas (a pagina de teste do Windows, em fonte mais
+       grossa, sai legivel na mesma impressora). Consolas segura o traco. */
+    body { font-family:Consolas,'Lucida Console',Menlo,'Courier New',monospace; font-size:11px; width:100%; color:#000; }
+    .center { text-align:center; }
+    .bold { font-weight:bold; }
+    .divider { border-top:1px dashed #000; margin:4px 0; }
+    .company-name { font-size:14px; font-weight:bold; }
+    table { width:100%; border-collapse:collapse; }
+    th { font-size:10px; border-bottom:1px solid #000; padding:2px 0; }
+    td { padding:2px 0; vertical-align:top; font-size:11px; }
+    .total-row td { font-weight:bold; font-size:13px; border-top:1px solid #000; padding-top:4px; }
+    .discount-row td { color:#555; }
+    .footer { font-size:9px; text-align:center; margin-top:6px; }
+    .sale-id { font-size:9px; color:#666; }
+    .head-logo { display:flex; align-items:center; gap:2mm; }
+    .head-logo-img { flex:none; width:30mm; height:30mm; }
+    .head-logo-img img { display:block; width:30mm; height:30mm; object-fit:contain; filter:grayscale(1) contrast(1.2); }
+    .head-logo-txt { flex:1 1 auto; min-width:0; text-align:left; word-break:break-word; }
+    @media print { body { -webkit-print-color-adjust:exact; } button { display:none; } }
+  </style>
+</head>
+<body>
+  <div class="head-logo">
+    <div class="head-logo-img"><img src="https://cdn.example.com/m.png" alt=""></div>
+    <div class="head-logo-txt">
+      <div class="company-name">Mercadinho Bom Preço</div>
+      <div>CNPJ: 11.111.111/0001-11</div>
+      
+      
+      
+    </div>
+  </div>
+  <div class="divider"></div>
+  <div class="center bold">CUPOM NAO FISCAL</div>
+  <div class="divider"></div>
+  <div>Data: 30/06/2026, 20:59:59</div>
+  <div class="sale-id">Venda: #9</div>
+  
+  
+  <div class="divider"></div>
+  <table>
+    <thead><tr>
+      <th style="text-align:left">Produto</th>
+      <th style="text-align:center">Qtd</th>
+      <th style="text-align:right">Unit.</th>
+      <th style="text-align:right">Total</th>
+    </tr></thead>
+    <tbody><tr>
+      <td>Pão francês</td>
+      <td style="text-align:center">0.5</td>
+      <td style="text-align:right">R$25.00</td>
+      <td style="text-align:right">R$12.50</td>
+    </tr></tbody>
+  </table>
+  <div class="divider"></div>
+  <table>
+    <tr><td>Subtotal</td><td style="text-align:right">R$12.50</td></tr>
+    
+    <tr class="total-row"><td>TOTAL</td><td style="text-align:right">R$12.50</td></tr>
+    <tr><td>Pix</td><td style="text-align:right">R$12.50</td></tr>
+    
+  </table>
+  <div style="text-align:center;margin:6px 0">
+         <div style="font-size:10px;margin-bottom:3px">Pix para pagamento:</div>
+         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 39 39" width="24mm" height="24mm" shape-rendering="crispEdges" role="img" aria-label="QR Code"><rect width="39" height="39" fill="#fff"/><path d="M1 1h7v1h-7zM10 1h3v1h-3zM15 1h2v1h-2zM18 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM24 1h1v1h-1zM26 1h1v1h-1zM28 1h1v1h-1zM31 1h7v1h-7zM1 2h1v1h-1zM7 2h1v1h-1zM11 2h1v1h-1zM13 2h5v1h-5zM26 2h1v1h-1zM28 2h2v1h-2zM31 2h1v1h-1zM37 2h1v1h-1zM1 3h1v1h-1zM3 3h3v1h-3zM7 3h1v1h-1zM9 3h1v1h-1zM11 3h3v1h-3zM15 3h2v1h-2zM21 3h1v1h-1zM23 3h1v1h-1zM25 3h1v1h-1zM27 3h1v1h-1zM29 3h1v1h-1zM31 3h1v1h-1zM33 3h3v1h-3zM37 3h1v1h-1zM1 4h1v1h-1zM3 4h3v1h-3zM7 4h1v1h-1zM9 4h1v1h-1zM12 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM21 4h1v1h-1zM23 4h1v1h-1zM25 4h5v1h-5zM31 4h1v1h-1zM33 4h3v1h-3zM37 4h1v1h-1zM1 5h1v1h-1zM3 5h3v1h-3zM7 5h1v1h-1zM9 5h2v1h-2zM12 5h1v1h-1zM16 5h4v1h-4zM23 5h2v1h-2zM29 5h1v1h-1zM31 5h1v1h-1zM33 5h3v1h-3zM37 5h1v1h-1zM1 6h1v1h-1zM7 6h1v1h-1zM9 6h2v1h-2zM13 6h2v1h-2zM16 6h2v1h-2zM19 6h1v1h-1zM21 6h2v1h-2zM25 6h1v1h-1zM28 6h2v1h-2zM31 6h1v1h-1zM37 6h1v1h-1zM1 7h7v1h-7zM9 7h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM17 7h1v1h-1zM19 7h1v1h-1zM21 7h1v1h-1zM23 7h1v1h-1zM25 7h1v1h-1zM27 7h1v1h-1zM29 7h1v1h-1zM31 7h7v1h-7zM9 8h3v1h-3zM13 8h3v1h-3zM17 8h2v1h-2zM20 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM29 8h1v1h-1zM1 9h1v1h-1zM3 9h5v1h-5zM10 9h2v1h-2zM13 9h2v1h-2zM16 9h1v1h-1zM18 9h2v1h-2zM22 9h1v1h-1zM24 9h2v1h-2zM31 9h5v1h-5zM3 10h1v1h-1zM8 10h1v1h-1zM14 10h1v1h-1zM16 10h2v1h-2zM19 10h1v1h-1zM23 10h1v1h-1zM26 10h3v1h-3zM30 10h2v1h-2zM33 10h2v1h-2zM2 11h3v1h-3zM6 11h4v1h-4zM11 11h2v1h-2zM14 11h1v1h-1zM18 11h1v1h-1zM22 11h3v1h-3zM30 11h3v1h-3zM35 11h1v1h-1zM37 11h1v1h-1zM2 12h4v1h-4zM8 12h1v1h-1zM10 12h2v1h-2zM14 12h2v1h-2zM17 12h1v1h-1zM24 12h1v1h-1zM27 12h2v1h-2zM30 12h2v1h-2zM33 12h2v1h-2zM36 12h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM7 13h4v1h-4zM12 13h1v1h-1zM19 13h3v1h-3zM23 13h1v1h-1zM25 13h7v1h-7zM37 13h1v1h-1zM2 14h1v1h-1zM9 14h1v1h-1zM11 14h1v1h-1zM15 14h1v1h-1zM18 14h2v1h-2zM23 14h1v1h-1zM26 14h1v1h-1zM30 14h1v1h-1zM36 14h1v1h-1zM1 15h1v1h-1zM5 15h1v1h-1zM7 15h1v1h-1zM9 15h2v1h-2zM12 15h1v1h-1zM16 15h1v1h-1zM19 15h2v1h-2zM22 15h2v1h-2zM25 15h1v1h-1zM28 15h2v1h-2zM31 15h2v1h-2zM2 16h3v1h-3zM8 16h1v1h-1zM11 16h4v1h-4zM16 16h1v1h-1zM18 16h2v1h-2zM23 16h1v1h-1zM26 16h3v1h-3zM32 16h3v1h-3zM37 16h1v1h-1zM1 17h1v1h-1zM3 17h1v1h-1zM5 17h1v1h-1zM7 17h2v1h-2zM11 17h1v1h-1zM14 17h1v1h-1zM16 17h4v1h-4zM22 17h1v1h-1zM24 17h5v1h-5zM30 17h1v1h-1zM34 17h1v1h-1zM36 17h1v1h-1zM1 18h3v1h-3zM5 18h2v1h-2zM8 18h1v1h-1zM10 18h2v1h-2zM14 18h3v1h-3zM19 18h1v1h-1zM25 18h1v1h-1zM30 18h2v1h-2zM33 18h2v1h-2zM37 18h1v1h-1zM1 19h1v1h-1zM4 19h4v1h-4zM9 19h1v1h-1zM11 19h2v1h-2zM16 19h3v1h-3zM20 19h1v1h-1zM23 19h2v1h-2zM28 19h1v1h-1zM30 19h2v1h-2zM33 19h2v1h-2zM37 19h1v1h-1zM1 20h1v1h-1zM3 20h1v1h-1zM10 20h3v1h-3zM14 20h3v1h-3zM18 20h1v1h-1zM22 20h4v1h-4zM28 20h1v1h-1zM30 20h1v1h-1zM35 20h1v1h-1zM37 20h1v1h-1zM4 21h1v1h-1zM7 21h1v1h-1zM9 21h2v1h-2zM12 21h1v1h-1zM14 21h1v1h-1zM16 21h1v1h-1zM19 21h3v1h-3zM24 21h1v1h-1zM29 21h1v1h-1zM31 21h1v1h-1zM34 21h1v1h-1zM37 21h1v1h-1zM1 22h2v1h-2zM6 22h1v1h-1zM8 22h2v1h-2zM12 22h1v1h-1zM14 22h4v1h-4zM19 22h1v1h-1zM23 22h1v1h-1zM25 22h2v1h-2zM28 22h2v1h-2zM32 22h1v1h-1zM37 22h1v1h-1zM2 23h1v1h-1zM4 23h2v1h-2zM7 23h1v1h-1zM9 23h4v1h-4zM15 23h1v1h-1zM17 23h1v1h-1zM23 23h1v1h-1zM27 23h4v1h-4zM35 23h1v1h-1zM37 23h1v1h-1zM1 24h2v1h-2zM4 24h1v1h-1zM6 24h1v1h-1zM11 24h3v1h-3zM16 24h1v1h-1zM19 24h1v1h-1zM22 24h1v1h-1zM25 24h1v1h-1zM27 24h1v1h-1zM31 24h1v1h-1zM34 24h2v1h-2zM37 24h1v1h-1zM1 25h1v1h-1zM3 25h1v1h-1zM5 25h3v1h-3zM15 25h1v1h-1zM19 25h1v1h-1zM22 25h1v1h-1zM31 25h1v1h-1zM33 25h1v1h-1zM1 26h2v1h-2zM5 26h1v1h-1zM8 26h5v1h-5zM16 26h2v1h-2zM19 26h1v1h-1zM23 26h1v1h-1zM27 26h2v1h-2zM30 26h2v1h-2zM34 26h2v1h-2zM37 26h1v1h-1zM1 27h1v1h-1zM3 27h1v1h-1zM7 27h3v1h-3zM15 27h1v1h-1zM18 27h3v1h-3zM23 27h1v1h-1zM27 27h1v1h-1zM29 27h1v1h-1zM32 27h1v1h-1zM35 27h1v1h-1zM1 28h1v1h-1zM4 28h2v1h-2zM10 28h1v1h-1zM12 28h1v1h-1zM17 28h1v1h-1zM22 28h2v1h-2zM31 28h2v1h-2zM34 28h1v1h-1zM36 28h1v1h-1zM1 29h1v1h-1zM3 29h5v1h-5zM9 29h5v1h-5zM17 29h1v1h-1zM19 29h1v1h-1zM23 29h3v1h-3zM29 29h6v1h-6zM37 29h1v1h-1zM9 30h1v1h-1zM13 30h2v1h-2zM16 30h4v1h-4zM22 30h4v1h-4zM27 30h1v1h-1zM29 30h1v1h-1zM33 30h1v1h-1zM1 31h7v1h-7zM10 31h2v1h-2zM14 31h2v1h-2zM17 31h2v1h-2zM22 31h1v1h-1zM25 31h5v1h-5zM31 31h1v1h-1zM33 31h5v1h-5zM1 32h1v1h-1zM7 32h1v1h-1zM9 32h1v1h-1zM12 32h1v1h-1zM16 32h4v1h-4zM21 32h3v1h-3zM25 32h1v1h-1zM27 32h1v1h-1zM29 32h1v1h-1zM33 32h2v1h-2zM36 32h2v1h-2zM1 33h1v1h-1zM3 33h3v1h-3zM7 33h1v1h-1zM9 33h1v1h-1zM11 33h1v1h-1zM13 33h1v1h-1zM15 33h3v1h-3zM22 33h2v1h-2zM26 33h1v1h-1zM29 33h6v1h-6zM1 34h1v1h-1zM3 34h3v1h-3zM7 34h1v1h-1zM9 34h1v1h-1zM11 34h3v1h-3zM15 34h2v1h-2zM18 34h2v1h-2zM21 34h4v1h-4zM26 34h1v1h-1zM29 34h1v1h-1zM32 34h1v1h-1zM34 34h2v1h-2zM37 34h1v1h-1zM1 35h1v1h-1zM3 35h3v1h-3zM7 35h1v1h-1zM9 35h4v1h-4zM15 35h3v1h-3zM19 35h4v1h-4zM29 35h1v1h-1zM37 35h1v1h-1zM1 36h1v1h-1zM7 36h1v1h-1zM10 36h7v1h-7zM19 36h1v1h-1zM21 36h2v1h-2zM24 36h3v1h-3zM28 36h1v1h-1zM30 36h1v1h-1zM32 36h2v1h-2zM35 36h3v1h-3zM1 37h7v1h-7zM9 37h3v1h-3zM16 37h3v1h-3zM20 37h3v1h-3zM27 37h3v1h-3zM31 37h2v1h-2zM37 37h1v1h-1z" fill="#000"/></svg>
+       </div>
+  
+  <div class="divider"></div>
+  
+  <div class="footer">Obrigado pela preferencia!<br>Mercadinho Bom Preço<br><small>Powered by Aura. - getaura.com.br</small></div><div class="wa-qr">QR do WhatsApp</div>
+  <br><button onclick="window.print()" style="width:100%;padding:8px;margin-top:8px;cursor:pointer">Imprimir</button>
+  
+</body>
+</html>
