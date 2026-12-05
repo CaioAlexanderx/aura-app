@@ -10,7 +10,7 @@
 //
 // Função pura extraída pra ser testável sem montar o layout inteiro
 // (app/_layout.tsx puxa QueryClientProvider, StudioThemeProvider,
-// ErrorBoundary, LGPDConsent, offlineSync — pesado demais só pra travar
+// ErrorBoundary, LGPDConsent — pesado demais só pra travar
 // esta condição).
 // ============================================================
 

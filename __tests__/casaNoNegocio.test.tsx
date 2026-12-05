@@ -55,7 +55,6 @@ jest.mock("@/utils/microsite", () => ({
   isMicrositeHost: () => false, getMicrositeSlug: () => null, micrositeTargetPath: () => "/",
 }));
 jest.mock("@/utils/verifyLinkStatus", () => ({ setVerifyLinkError: () => {} }));
-jest.mock("@/services/offlineSync", () => ({ startAutoSync: () => {} }));
 jest.mock("@/components/ErrorBoundary", () => ({ ErrorBoundary: ({ children }: any) => children }));
 jest.mock("@/components/LGPDConsent", () => ({ LGPDConsent: () => null }));
 jest.mock("@/contexts/StudioThemeMode", () => ({ StudioThemeProvider: ({ children }: any) => children }));
