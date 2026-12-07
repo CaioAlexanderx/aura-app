@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conexão com o ChatGPT · Aura</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap">
+<style>
+/* ============================================================
+   AURA. Mockup: conexão com o ChatGPT (só leitura)
+   A) página de autorização, na mesma porta de entrada do login
+      (palco, orbe e cartão de vidro vêm de porta-de-entrada-aura.html)
+   B) Configurações › Plano e conta › bloco "Conexões com IA"
+      (tokens do cfgVisual.ts, tema escuro)
+   C) prévia ilustrativa de conversa
+   ============================================================ */
+@property --rim { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+:root {
+  color-scheme: dark;
+  --bg: #04020f; --bg2: #07041a; --bg3: #0f0828; --bg4: #170d38;
+  --ink: #f3efff; --ink2: rgba(226,219,255,0.82); --ink3: rgba(184,172,223,0.86);
+  --violet: #7c3aed; --violet2: #8b5cf6; --violet3: #a78bfa; --violet4: #c4b5fd; --lilac: #e9e3ff;
+  --silver: #e6e2f4; --warn: #f0bf9a; --warnD: rgba(240,191,154,0.10);
+  --okc: #8fd3b4; --okm: #3f9d7a;
+  --okmetal: linear-gradient(135deg, #1f5a43 0%, #3f9d7a 38%, #9be3c6 50%, #3f9d7a 62%, #1f5a43 100%);
+  /* Configurações (cfg.css, escuro) */
+  --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.14);
+  --gb: rgba(255,255,255,.17); --hi: rgba(255,255,255,.32); --gsh: 0 30px 80px rgba(3,0,20,.6);
+  --d1: rgba(255,255,255,.07); --d2: rgba(255,255,255,.025); --db: rgba(255,255,255,.12);
+  --solid: rgba(22,14,52,.94); --sel: rgba(167,139,250,.16); --selb: rgba(196,181,253,.5);
+  --chip: rgba(167,139,250,.16); --chipt: #e9e3ff; --acc: #c4b5fd; --acc2: #9a6cf7;
+  --hgrad: linear-gradient(172deg,#fff 0%,#f3efff 24%,#cbc1ea 46%,#efeafc 56%,#a898d3 72%,#f3efff 88%,#c4b5fd 100%);
+  --r-card: 24px; --r-box: 14px; --r-ctl: 12px;
+  --serif: 'Instrument Serif', Georgia, serif;
+  --sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: 'DM Mono', 'SF Mono', Menlo, monospace;
+  --fast: 120ms; --base: 200ms; --slow: 280ms;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1); --spring: cubic-bezier(0.16, 1, 0.3, 1);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body { margin: 0; background: #020108; color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.4; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--violet3); }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--violet4); outline-offset: 2px; }
+
+/* ---------- barra do mockup (não faz parte do produto) ---------- */
+.chrome { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: #07051a; border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 12px; color: var(--ink3); }
+.chrome b { color: var(--ink2); font-weight: 600; white-space: nowrap; }
+.chrome .tabs { display: flex; gap: 4px; align-items: center; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: none; padding: 1px; }
+.chrome .tabs::-webkit-scrollbar { display: none; }
+.chrome .grp { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); padding: 0 4px 0 10px; white-space: nowrap; }
+.chrome button { background: transparent; border: 1px solid rgba(255,255,255,0.08); color: var(--ink2); border-radius: 999px; padding: 5px 11px; font-size: 12px; white-space: nowrap; flex: none; transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease); }
+.chrome button:hover { border-color: rgba(167,139,250,0.4); }
+.chrome button.on { background: rgba(124,58,237,0.22); border-color: rgba(167,139,250,0.5); color: var(--ink); }
+@media (max-width: 720px) { .chrome > b { display: none; } }
+
+/* ---------- moldura: largura real ou 390 px ---------- */
+.vp { container-type: inline-size; width: 100%; margin: 0 auto; }
+.vp.mobile { width: 390px; max-width: 100%; margin: 16px auto; border-radius: 36px; overflow: hidden; box-shadow: 0 0 0 1.5px rgba(230,226,244,0.16), 0 0 0 10px #07051a, 0 0 0 11.5px rgba(255,255,255,0.08), 0 40px 100px rgba(0,0,0,0.6); }
+.view { display: none; }
+.view.active { display: block; }
+
+/* ============================================================
+   A) PORTA DE ENTRADA: palco, orbe, cartão
+   ============================================================ */
+.stage { position: relative; width: 100%; min-height: calc(100vh - 46px); display: grid; place-items: center; overflow: hidden; isolation: isolate; padding: 28px 0 32px;
+  background:
+    radial-gradient(ellipse 40% 34% at 50% 48%, rgba(139,92,246,0.26) 0%, rgba(124,58,237,0.10) 45%, transparent 72%),
+    radial-gradient(ellipse 60% 54% at 0% 100%, #010005 0%, rgba(1,0,5,0.9) 32%, transparent 66%),
+    radial-gradient(ellipse 60% 54% at 100% 0%, #010005 0%, rgba(1,0,5,0.9) 32%, transparent 66%),
+    radial-gradient(ellipse 60% 50% at 14% 10%, rgba(196,181,253,0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 88% 92%, rgba(91,33,182,0.16) 0%, transparent 60%),
+    radial-gradient(ellipse 90% 70% at 50% 50%, #0b0724 0%, var(--bg) 72%); }
+.vp.mobile .stage { min-height: 812px; }
+.aura { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.blob { position: absolute; border-radius: 50%; filter: blur(100px); mix-blend-mode: screen; }
+.b1 { width: 720px; height: 720px; left: -12%; top: -28%; background: radial-gradient(circle, rgba(139,92,246,0.42), rgba(124,58,237,0) 70%); animation: drift1 24s ease-in-out infinite alternate; }
+.b2 { width: 640px; height: 640px; right: -16%; bottom: -30%; background: radial-gradient(circle, rgba(91,33,182,0.48), rgba(59,7,100,0) 70%); animation: drift2 28s ease-in-out infinite alternate; }
+@keyframes drift1 { to { translate: 80px 50px; } }
+@keyframes drift2 { to { translate: -70px -40px; } }
+.grain { position: absolute; inset: 0; pointer-events: none; z-index: 2; opacity: 0.05; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+
+.scene { position: relative; z-index: 3; width: min(448px, 100% - 32px); padding-top: 46px; display: none; }
+.scene.wide { width: min(500px, 100% - 32px); }
+.scene.active { display: block; animation: cardIn 700ms var(--spring) both; }
+.card { position: relative; border-radius: var(--r-card); padding: 54px 26px 22px;
+  background: linear-gradient(168deg, rgba(196,181,253,0.15) 0%, rgba(124,58,237,0.10) 22%, rgba(16,10,40,0.70) 48%, rgba(7,4,22,0.84) 100%);
+  backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: 0 34px 90px rgba(3,0,20,0.70), 0 0 0 1px rgba(255,255,255,0.03), inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(0,0,0,0.35); }
+.card::before { content: ""; position: absolute; inset: -2.5px; border-radius: calc(var(--r-card) + 2.5px); padding: 2.5px; pointer-events: none;
+  background: conic-gradient(from var(--rim), rgba(230,226,244,0.85), rgba(167,139,250,0.55) 12%, rgba(255,255,255,0.10) 26%, rgba(124,58,237,0.75) 40%, rgba(230,226,244,0.70) 52%, rgba(255,255,255,0.08) 66%, rgba(196,181,253,0.55) 80%, rgba(255,255,255,0.12) 90%, rgba(230,226,244,0.85));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: rim 16s linear infinite; }
+@keyframes rim { to { --rim: 360deg; } }
+@keyframes cardIn { from { opacity: 0; transform: translateY(18px) scale(0.985); } to { opacity: 1; transform: none; } }
+
+.orb { position: absolute; left: 50%; top: -46px; translate: -50% 0; width: 92px; height: 92px; z-index: 5; filter: drop-shadow(0 18px 30px rgba(124,58,237,0.45)); animation: breathe 5s ease-in-out infinite; }
+.orb svg { width: 100%; height: 100%; overflow: visible; }
+.orb .arc { transform-origin: 60px 60px; animation: sway var(--d) ease-in-out infinite alternate; }
+.orb .a1 { --d: 7s; } .orb .a2 { --d: 5.6s; animation-delay: -1.3s; } .orb .a3 { --d: 4.6s; animation-delay: -2.1s; } .orb .a4 { --d: 3.8s; animation-delay: -0.7s; }
+.orb .core { transform-origin: 60px 60px; animation: core 3.2s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { translate: -50% 0; } 50% { translate: -50% -4px; } }
+@keyframes sway { from { rotate: -5deg; } to { rotate: 5deg; } }
+@keyframes core { 0%, 100% { scale: 1; opacity: 0.9; } 50% { scale: 1.18; opacity: 1; } }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.brand { font-weight: 800; font-size: 17px; letter-spacing: -0.3px; color: var(--ink2); }
+.brand .dot { color: var(--violet3); }
+.top small { font-family: var(--mono); font-size: 10px; color: var(--ink3); letter-spacing: .06em; text-transform: uppercase; }
+.say { font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1.06; letter-spacing: -0.4px; margin: 0 0 8px; text-align: center; text-wrap: balance; }
+.say em { font-style: italic; color: var(--violet4); }
+.sub { color: var(--ink2); font-size: 13.5px; line-height: 1.5; margin: 0 0 16px; text-align: center; text-wrap: pretty; }
+.sub b { color: var(--ink); font-weight: 600; }
+
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.label { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink3); }
+.inp { position: relative; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 6px 0 12px; border-radius: var(--r-ctl); background: rgba(7,4,22,0.42); border: 1px solid rgba(230,226,244,0.11); box-shadow: inset 0 1px 0 rgba(255,255,255,0.05); transition: border-color var(--base) var(--ease), box-shadow var(--base) var(--ease), background var(--base) var(--ease); }
+.inp:focus-within { border-color: rgba(196,181,253,0.85); background: rgba(124,58,237,0.10); box-shadow: 0 0 0 3px rgba(167,139,250,0.16), inset 0 0 18px rgba(167,139,250,0.08); }
+.inp input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; height: 100%; font-size: 15px; color: var(--ink); }
+.inp input::placeholder { color: rgba(184,172,223,0.55); }
+.inp .ico { width: 16px; height: 16px; color: var(--ink3); flex: none; }
+.inp .ghost { background: transparent; border: 0; color: var(--violet3); font-weight: 600; font-size: 12px; min-height: 36px; min-width: 36px; padding: 0 8px; border-radius: 8px; }
+
+.btn { position: relative; overflow: hidden; width: 100%; min-height: 50px; padding: 0 16px; border: 0; border-radius: var(--r-ctl); font-weight: 700; font-size: 15px; line-height: 1.2; color: #fff; display: flex; align-items: center; justify-content: center; gap: 9px; text-decoration: none; background: linear-gradient(135deg, #9d6cff, #7c3aed 55%, #5b21b6); box-shadow: 0 12px 28px rgba(124,58,237,0.38), inset 0 1px 0 rgba(255,255,255,0.32), inset 0 -1px 0 rgba(0,0,0,0.25); transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.btn:hover { transform: translateY(-2px); box-shadow: 0 16px 36px rgba(124,58,237,0.5), inset 0 1px 0 rgba(255,255,255,0.32); }
+.btn:active { transform: none; }
+.btn.ghost { background: rgba(230,226,244,0.05); border: 1px solid rgba(230,226,244,0.10); color: var(--ink2); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); min-height: 44px; font-size: 14px; font-weight: 600; }
+.btn.ghost:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); background: rgba(230,226,244,0.09); }
+.actions { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.links { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12.5px; color: var(--ink3); }
+.links.right { justify-content: flex-end; }
+.links a, .lnk { color: var(--violet3); font-weight: 600; text-decoration: none; cursor: pointer; background: none; border: 0; padding: 6px 0; min-height: 36px; display: inline-flex; align-items: center; font-size: 12.5px; }
+.links a:hover, .lnk:hover { color: var(--violet4); text-decoration: underline; text-underline-offset: 3px; }
+.foot { margin-top: 14px; text-align: center; font-size: 11.5px; color: var(--ink3); line-height: 1.5; text-wrap: pretty; }
+.foot b { color: var(--ink2); font-weight: 600; }
+
+/* faixa de contexto: por que a pessoa está nesta página */
+.ctx { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-box); margin: 0 0 16px; background: linear-gradient(135deg, rgba(196,181,253,0.10), rgba(7,4,22,0.35)); border: 1px solid rgba(230,226,244,0.12); box-shadow: inset 0 1px 0 rgba(255,255,255,0.10); font-size: 13px; color: var(--ink2); line-height: 1.4; }
+.ctx svg { width: 18px; height: 18px; flex: none; color: var(--violet4); }
+.ctx b { color: var(--ink); font-weight: 600; }
+
+/* quem está logado */
+.me { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-box); margin: 0 0 14px; background: rgba(7,4,22,0.35); border: 1px solid rgba(230,226,244,0.10); }
+.ava { width: 32px; height: 32px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 30%, #e9e3ff, #a78bfa 45%, #4c1d95 100%); display: grid; place-items: center; font-weight: 800; font-size: 12px; color: #1b1040; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.45); }
+.me .who { flex: 1; min-width: 0; }
+.me .nm { font-weight: 600; font-size: 13.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me .rl { font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* só leitura */
+.ro { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: var(--r-box); margin: 0 0 14px; background: rgba(63,157,122,0.10); border: 1px solid var(--okm); color: var(--okc); font-size: 13.5px; line-height: 1.4; }
+.ro svg { width: 18px; height: 18px; flex: none; }
+.ro b { font-weight: 700; color: #c9f0de; }
+
+/* o que o ChatGPT poderá ler */
+.cap { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink3); margin: 0 0 6px; }
+.perm { list-style: none; margin: 0 0 12px; padding: 2px 12px; border-radius: var(--r-box); background: rgba(7,4,22,0.35); border: 1px solid rgba(230,226,244,0.10); }
+.perm li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid rgba(230,226,244,0.07); min-width: 0; }
+.perm li:first-child { border-top: 0; }
+.perm .pi { width: 28px; height: 28px; border-radius: 9px; flex: none; display: grid; place-items: center; background: rgba(167,139,250,0.14); color: var(--violet4); }
+.perm .pi svg { width: 15px; height: 15px; }
+.perm .pt { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.perm .pn { font-weight: 600; font-size: 13.5px; color: var(--ink); }
+.perm .pd { font-size: 12.5px; color: var(--ink3); }
+.perm li.off .pi { background: rgba(230,226,244,0.05); color: rgba(184,172,223,0.5); }
+.perm li.off .pn { color: rgba(184,172,223,0.6); font-weight: 500; text-decoration: line-through; text-decoration-color: rgba(184,172,223,0.35); }
+.perm li.off .pd { display: none; }
+.perm li.why { padding: 10px 0 11px; align-items: flex-start; color: var(--warn); font-size: 12.5px; line-height: 1.45; }
+.perm li.why svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+.perm li.why span { color: #f6d9c2; }
+
+.hint { display: flex; align-items: flex-start; gap: 7px; font-size: 12.5px; color: var(--ink2); line-height: 1.45; margin: 0 0 14px; }
+.hint svg { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--violet4); }
+
+/* escolha da loja */
+.stores { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; border: 0; padding: 0; min-width: 0; }
+.stores legend { padding: 0; margin-bottom: 6px; }
+.store { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; border-radius: var(--r-ctl); background: rgba(7,4,22,0.40); border: 1px solid rgba(230,226,244,0.11); cursor: pointer; transition: border-color var(--base) var(--ease), background var(--base) var(--ease); }
+.store input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.store .rd { width: 18px; height: 18px; border-radius: 50%; flex: none; border: 1.5px solid rgba(230,226,244,0.35); display: grid; place-items: center; }
+.store .rd::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; scale: 0; transition: scale var(--base) var(--spring); }
+.store .sn { flex: 1; min-width: 0; }
+.store .s1 { font-weight: 600; font-size: 14px; color: var(--ink); }
+.store .s2 { font-size: 12px; color: var(--ink3); }
+.store:has(input:checked) { border-color: rgba(196,181,253,0.6); background: rgba(124,58,237,0.18); }
+.store:has(input:checked) .rd { border-color: var(--violet4); background: linear-gradient(135deg, var(--violet2), var(--violet)); }
+.store:has(input:checked) .rd::after { scale: 1; }
+.store:has(input:focus-visible) { outline: 2px solid var(--violet4); outline-offset: 2px; }
+.store.fixed { cursor: default; }
+
+/* estados de resultado */
+.seal { width: 64px; height: 64px; border-radius: 50%; margin: 2px auto 14px; display: grid; place-items: center; background: var(--okmetal); background-size: 200% 100%; box-shadow: 0 10px 26px rgba(63,157,122,0.35), inset 0 1px 0 rgba(255,255,255,0.4); color: #06281c; animation: shimmer 4s linear infinite; }
+.seal svg { width: 30px; height: 30px; }
+.seal.soft { background: rgba(240,191,154,0.12); box-shadow: inset 0 0 0 1.5px rgba(240,191,154,0.5); color: var(--warn); animation: none; }
+.seal.plain { background: rgba(167,139,250,0.14); box-shadow: inset 0 0 0 1.5px rgba(196,181,253,0.4); color: var(--violet4); animation: none; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.back-row { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 0 0 14px; font-size: 12.5px; color: var(--ink3); }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(167,139,250,0.3); border-top-color: var(--violet4); animation: spin 800ms linear infinite; flex: none; }
+@keyframes spin { to { rotate: 360deg; } }
+
+@container (max-width: 480px) {
+  .blob { filter: blur(70px); } .b2 { display: none; }
+  .scene, .scene.wide { width: calc(100% - 24px); padding-top: 36px; }
+  .card { padding: 44px 16px 18px; backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); }
+  .orb { width: 72px; height: 72px; top: -36px; }
+  .say { font-size: 27px; }
+  .btn { font-size: 14px; }
+  .perm .pd { flex-basis: 100%; }
+}
+
+/* ============================================================
+   B) CONFIGURAÇÕES › Plano e conta
+   ============================================================ */
+.cfg { position: relative; min-height: calc(100vh - 46px); background: var(--bg); overflow: hidden; isolation: isolate; }
+.vp.mobile .cfg { min-height: 812px; }
+.spot { position: absolute; border-radius: 9999px; pointer-events: none; z-index: -1; background: radial-gradient(closest-side, rgba(139,92,246,.42), rgba(124,58,237,0)); }
+.spot.s1 { width: 700px; height: 700px; left: -180px; top: -260px; }
+.spot.s2 { width: 620px; height: 620px; right: -200px; bottom: -240px; opacity: .7; }
+.cfg-grid { display: grid; grid-template-columns: 264px minmax(0, 1fr) 208px; gap: 32px; max-width: 1360px; margin: 0 auto; padding: 28px 32px 64px; align-items: start; }
+
+.menu { position: sticky; top: 74px; border-radius: 26px; border: 1px solid var(--gb); background: linear-gradient(160deg, rgba(255,255,255,.13), rgba(255,255,255,.04)); backdrop-filter: blur(24px) saturate(165%); -webkit-backdrop-filter: blur(24px) saturate(165%); box-shadow: var(--gsh), inset 0 1px 0 var(--hi); padding: 16px 10px 12px; }
+.meta { font-family: var(--mono); font-weight: 500; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink3); }
+.menu .meta { padding: 10px 12px 6px; display: block; }
+.menu a { display: flex; align-items: center; gap: 11px; min-height: 42px; padding: 0 12px; border-radius: 14px; color: var(--ink2); text-decoration: none; font-weight: 500; font-size: 14.5px; border: 1px solid transparent; }
+.menu a svg { width: 18px; height: 18px; flex: none; color: var(--ink3); }
+.menu a:hover { background: rgba(255,255,255,.04); }
+.menu a.on { background: var(--sel); border-color: var(--selb); color: var(--ink); font-weight: 700; }
+.menu a.on svg { color: var(--acc); }
+.menu .pe { display: flex; align-items: center; gap: 10px; margin: 12px 4px 0; padding: 12px 8px 2px; border-top: 1px solid var(--line); }
+.menu .pe .nm { font-weight: 600; font-size: 13.5px; color: var(--ink); }
+.menu .pe .rl { font-size: 12px; color: var(--ink3); }
+
+.cfg-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.cfg-head { display: flex; flex-direction: column; gap: 12px; margin-bottom: 6px; }
+.cfg-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; color: var(--acc); font-weight: 600; font-size: 13px; text-decoration: none; }
+.cfg-back svg { width: 14px; height: 14px; }
+.ttl { margin: 0; font-weight: 800; font-size: 50px; line-height: 1; letter-spacing: -0.045em; padding-bottom: .14em; margin-bottom: -.14em; background-image: var(--hgrad); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.ttl i { font-style: normal; color: var(--acc2); -webkit-text-fill-color: var(--acc2); }
+.cfg-head p { margin: 0; font-size: 15px; color: var(--ink2); line-height: 1.4; max-width: 640px; }
+
+.bloco { position: relative; border-radius: 26px; border: 1px solid var(--gb); background: var(--solid); box-shadow: var(--gsh), inset 0 1px 0 var(--hi); min-width: 0; scroll-margin-top: 76px; }
+.bloco-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 20px 24px 10px; }
+.bloco-h h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.285px; color: var(--ink); }
+.bloco-h .bsub { margin: 2px 0 0; font-size: 13.5px; color: var(--ink3); line-height: 1.4; }
+.bloco-h > div:first-child { flex: 1 1 220px; min-width: 0; }
+.scope { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--chip); color: var(--chipt); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.tag { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--chip); color: var(--chipt); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.tag.off { background: transparent; border: 1px solid var(--line2); color: var(--ink3); }
+.tag.ok { background: rgba(63,157,122,.14); color: var(--okc); gap: 6px; }
+.tag.ok svg { width: 12px; height: 12px; }
+.linha { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 16px 24px; border-top: 1px solid var(--line); min-width: 0; }
+.pill { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line2); background: var(--d2); color: var(--ink); font-weight: 600; font-size: 13px; white-space: nowrap; text-decoration: none; }
+.pill:hover { background: var(--sel); }
+.pill.warn { color: #f6d9c2; border-color: rgba(240,191,154,.45); }
+.pill.warn:hover { background: var(--warnD); }
+.stub { border: 1px dashed var(--line2); border-radius: 18px; padding: 12px 18px; color: var(--ink3); font-size: 12.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.stub .meta { font-size: 10px; }
+.novo { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--okc); border: 1px solid var(--okm); border-radius: 6px; padding: 2px 6px; margin-left: 8px; vertical-align: middle; font-weight: 500; }
+
+/* variantes do bloco */
+.cfg [data-v] { display: none; }
+.cfg[data-state="b1"] [data-v~="b1"], .cfg[data-state="b2d"] [data-v~="b2d"], .cfg[data-state="b2m"] [data-v~="b2m"] { display: revert; }
+
+/* vazio */
+.vazio { display: flex; gap: 16px; align-items: flex-start; padding: 18px 24px 22px; border-top: 1px solid var(--line); }
+.vazio .vi { width: 44px; height: 44px; border-radius: 14px; flex: none; display: grid; place-items: center; background: var(--chip); color: var(--acc); }
+.vazio .vi svg { width: 22px; height: 22px; }
+.vazio p { margin: 0 0 8px; font-size: 14.5px; color: var(--ink2); line-height: 1.5; max-width: 620px; }
+.vazio p b { color: var(--ink); font-weight: 600; }
+.vazio p:last-child { margin: 0; }
+
+/* cartão de conexão */
+.grupo-t { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 14px 24px 8px; border-top: 1px solid var(--line); }
+.grupo-t p { margin: 0; font-size: 13px; color: var(--ink3); }
+.conns { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 16px; }
+.grupo-t + .conns { padding-top: 0; }
+.conn { border-radius: 18px; border: 1px solid var(--db); background: linear-gradient(160deg, var(--d1), var(--d2)); min-width: 0; }
+.conn-main { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; padding: 14px 16px; }
+.conn .ci { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--chip); color: var(--acc); grid-row: span 2; }
+.conn .ci svg { width: 22px; height: 22px; }
+.conn .ch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 36px; }
+.conn .cn { font-weight: 700; font-size: 16px; color: var(--ink); letter-spacing: -0.2px; }
+.conn .cb { grid-column: 3; grid-row: 1; }
+.conn dl { grid-column: 2 / -1; margin: 2px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 18px; }
+.conn dt { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink3); margin-bottom: 2px; }
+.conn dd { margin: 0; font-size: 13.5px; color: var(--ink); font-weight: 500; line-height: 1.35; }
+.conn dd small { display: block; font-size: 12px; color: var(--ink3); font-weight: 400; }
+.conn-ask { display: none; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px 14px; border-top: 1px solid rgba(240,191,154,.28); background: var(--warnD); border-radius: 0 0 17px 17px; }
+.conn-ask p { margin: 0; flex: 1 1 260px; font-size: 13.5px; color: #f6d9c2; line-height: 1.45; }
+.conn-ask p b { color: #fff; font-weight: 600; }
+.conn-ask .bts { display: flex; gap: 8px; flex-wrap: wrap; }
+.conn-gone { display: none; align-items: center; gap: 10px; padding: 14px 16px; color: var(--okc); font-size: 13.5px; line-height: 1.45; }
+.conn-gone svg { width: 18px; height: 18px; flex: none; }
+.conn.asking { border-color: rgba(240,191,154,.4); }
+.conn.asking .conn-ask { display: flex; }
+.conn.asking .cb { visibility: hidden; }
+.conn.gone .conn-main, .conn.gone .conn-ask { display: none; }
+.conn.gone .conn-gone { display: flex; }
+.como { padding: 12px 24px 18px; font-size: 13px; color: var(--ink3); line-height: 1.5; border-top: 1px solid var(--line); margin: 0; }
+.como b { color: var(--ink2); font-weight: 600; }
+
+.idx { position: sticky; top: 74px; display: flex; flex-direction: column; gap: 2px; padding-top: 96px; }
+.idx .meta { margin-bottom: 8px; }
+.idx a { color: var(--ink3); text-decoration: none; font-size: 13.5px; padding: 6px 0 6px 12px; border-left: 2px solid var(--line); }
+.idx a.on { color: var(--ink); font-weight: 600; border-left-color: var(--acc); }
+
+@container (max-width: 1180px) { .cfg-grid { grid-template-columns: 240px minmax(0, 1fr); } .idx { display: none; } }
+@container (max-width: 860px) {
+  .cfg-grid { grid-template-columns: minmax(0, 1fr); padding: 14px 14px 48px; gap: 14px; }
+  .menu { display: none; }
+  .cfg-back { min-height: 44px; font-size: 14px; }
+  .ttl { font-size: 36px; }
+  .bloco-h { padding: 16px 16px 8px; } .bloco-h h2 { font-size: 17px; }
+  .linha, .vazio, .grupo-t { padding-left: 16px; padding-right: 16px; }
+  .vazio { flex-direction: column; gap: 12px; }
+  .conns { padding: 0 10px 12px; }
+  .como { padding: 12px 16px 16px; }
+  .conn-main { grid-template-columns: 40px minmax(0, 1fr); padding: 12px; }
+  .conn .ci { width: 40px; height: 40px; grid-row: auto; }
+  .conn dl { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
+  .conn .cb { grid-column: 1 / -1; grid-row: auto; margin-top: 10px; }
+  .conn .cb .pill { width: 100%; min-height: 44px; }
+  .conn.asking .cb { display: none; }
+  .conn-ask .bts { width: 100%; } .conn-ask .pill { flex: 1; min-height: 44px; }
+  .pill { min-height: 44px; }
+}
+
+/* ============================================================
+   C) PRÉVIA DE CONVERSA (ilustração, sem marca de terceiros)
+   ============================================================ */
+.talk { position: relative; min-height: calc(100vh - 46px); background: var(--bg); padding: 40px 16px 56px; overflow: hidden; isolation: isolate; }
+.vp.mobile .talk { min-height: 812px; }
+.talk-in { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.ilus { align-self: center; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px dashed var(--line2); font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); text-align: center; }
+.ilus svg { width: 13px; height: 13px; flex: none; }
+.board { border-radius: 26px; border: 1px solid var(--db); background: linear-gradient(160deg, var(--d1), var(--d2)); padding: 22px 20px; display: flex; flex-direction: column; gap: 14px; }
+.bal { max-width: 88%; padding: 12px 16px; border-radius: 20px; font-size: 14.5px; line-height: 1.5; }
+.bal.q { align-self: flex-end; background: linear-gradient(135deg, rgba(139,92,246,.5), rgba(91,33,182,.42)); border: 1px solid rgba(196,181,253,.35); color: #fff; border-bottom-right-radius: 6px; }
+.bal.a { align-self: flex-start; max-width: 100%; width: 100%; background: rgba(7,4,22,.5); border: 1px solid var(--line2); color: var(--ink2); border-bottom-left-radius: 6px; }
+.bal.a p { margin: 0 0 10px; } .bal.a p:last-child { margin: 0; }
+.bal.a b { color: var(--ink); font-weight: 600; }
+.leu { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink3); margin-bottom: 10px; }
+.leu svg { width: 13px; height: 13px; color: var(--acc); }
+.tb { width: 100%; border-collapse: collapse; margin: 2px 0 12px; font-size: 13.5px; }
+.tb th { text-align: left; font-family: var(--mono); font-weight: 500; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink3); padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line2); }
+.tb td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); color: var(--ink); vertical-align: top; }
+.tb tr:last-child td { border-bottom: 0; }
+.tb .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 0; }
+.tb th.n { padding-right: 0; }
+.tb .low { color: var(--warn); font-weight: 600; }
+.tb .low small { display: block; font-weight: 500; font-size: 11px; }
+.talk .nota { margin: 0; text-align: center; font-size: 12.5px; color: var(--ink3); line-height: 1.5; }
+@container (max-width: 480px) { .talk { padding: 22px 10px 40px; } .board { padding: 14px 12px; border-radius: 22px; } .bal { font-size: 14px; padding: 11px 13px; } .tb { font-size: 13px; } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
+.rm *, .rm *::before, .rm *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="sph" cx="42%" cy="36%" r="70%"><stop offset="0%" stop-color="#3b2370"/><stop offset="45%" stop-color="#241244"/><stop offset="100%" stop-color="#0d0624"/></radialGradient>
+    <linearGradient id="rimg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9f8ad6" stop-opacity="0.9"/><stop offset="55%" stop-color="#6c4fb3" stop-opacity="0.6"/><stop offset="100%" stop-color="#4c2d8f" stop-opacity="0.9"/></linearGradient>
+    <linearGradient id="arcg" gradientUnits="userSpaceOnUse" x1="60" y1="8" x2="20" y2="100"><stop offset="0%" stop-color="#f3efff"/><stop offset="45%" stop-color="#d9d0f5"/><stop offset="100%" stop-color="#9b86d9"/></linearGradient>
+    <radialGradient id="coreg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff"/><stop offset="30%" stop-color="#f1e6ff"/><stop offset="62%" stop-color="#c084fc" stop-opacity="0.95"/><stop offset="100%" stop-color="#a855f7" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
+    <symbol id="orb" viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="56" fill="url(#sph)"/>
+      <circle cx="60" cy="60" r="56" fill="none" stroke="url(#rimg)" stroke-width="2"/>
+      <g class="arc a1"><circle cx="60" cy="60" r="50" fill="none" stroke="url(#arcg)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="235.6 78.6" transform="rotate(-90 60 60)"/></g>
+      <g class="arc a2"><circle cx="60" cy="60" r="41" fill="none" stroke="url(#arcg)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="193.2 64.4" transform="rotate(-90 60 60)"/></g>
+      <g class="arc a3"><circle cx="60" cy="60" r="32" fill="none" stroke="url(#arcg)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="150.8 50.3" transform="rotate(-90 60 60)"/></g>
+      <g class="arc a4"><circle cx="60" cy="60" r="23" fill="none" stroke="url(#arcg)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="108.4 36.1" transform="rotate(-90 60 60)"/></g>
+      <g class="core"><circle cx="60" cy="60" r="11" fill="url(#coreg)" filter="url(#soft)"/><circle cx="60" cy="60" r="4" fill="#ffffff"/></g>
+    </symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-okc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m7.5 12.5 3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v4.5M12 17.2h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-5 4v-4.2A2.5 2.5 0 0 1 4 13.5v-8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 8h7M8.5 11.5h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-vendas" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 8h6M9 12h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-prod" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8" cy="9" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-cli" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.7 3 2.4 3.5 5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-est" viewBox="0 0 24 24"><path d="M3.5 8 12 3.5 20.5 8v8L12 20.5 3.5 16V8ZM3.5 8l8.5 4.5L20.5 8M12 12.5v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-nf" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3ZM14 3v4h4M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-fin" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18M15.5 14.5h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8.5 14l2.2 2.2L15.5 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-rel" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8.5 16v-5M13 16V7.5M17.5 16v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-loja" viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.5 5.4 5.9.7-4.4 4 1.2 5.9L12 16.6l-5.2 2.9L8 13.6l-4.4-4 5.9-.7L12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<!-- ============ barra do mockup ============ -->
+<div class="chrome">
+  <b>Mockup · ChatGPT na Aura</b>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Cenários">
+    <span class="grp">A · Autorização</span>
+    <button data-sc="a1">A1 Entrar</button>
+    <button data-sc="a2" class="on">A2 Dona, 2 lojas</button>
+    <button data-sc="a3">A3 Vendedora</button>
+    <button data-sc="a4">A4 Pronto</button>
+    <button data-sc="a5t">A5 Teste grátis</button>
+    <button data-sc="a5p">A5 Em pausa</button>
+    <span class="grp">B · Configurações</span>
+    <button data-sc="b1">B1 Vazio</button>
+    <button data-sc="b2d">B2 Dona</button>
+    <button data-sc="b2m">B2 Membro</button>
+    <span class="grp">C</span>
+    <button data-sc="c">Conversa</button>
+  </div>
+  <button id="tgMobile" aria-pressed="false">390 px</button>
+  <button id="tgMotion" aria-pressed="false">Reduzir movimento</button>
+</div>
+
+<div class="vp" id="vp">
+
+<!-- ============================================================
+     A) PÁGINA DE AUTORIZAÇÃO
+     ============================================================ -->
+<div class="view active" id="v-auth">
+<div class="stage">
+  <div class="aura"><div class="blob b1"></div><div class="blob b2"></div></div>
+  <div class="grain"></div>
+
+  <!-- A1 · não logado -->
+  <div class="scene" id="s-a1">
+    <div class="card">
+      <div class="orb" role="img" aria-label="Aura"><svg><use href="#orb"/></svg></div>
+      <div class="top"><div class="brand">Aura<span class="dot">.</span></div><small>Entrar</small></div>
+      <h1 class="say">Bom te ver <em>por aqui</em>.</h1>
+      <div class="ctx"><svg aria-hidden="true"><use href="#i-chat"/></svg><span>Para conectar o <b>ChatGPT</b>, entre na sua conta Aura.</span></div>
+      <div class="field">
+        <label class="label" for="lemail">E-mail</label>
+        <div class="inp"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg><input id="lemail" type="email" placeholder="seu@email.com" autocomplete="email"></div>
+      </div>
+      <div class="field">
+        <label class="label" for="lsenha">Senha</label>
+        <div class="inp"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><input id="lsenha" type="password" placeholder="••••••••" autocomplete="current-password"><button class="ghost" id="leye" type="button" aria-label="Mostrar senha">Ver</button></div>
+      </div>
+      <div class="links right" style="margin:-6px 0 10px"><a href="#">Esqueci minha senha</a></div>
+      <div class="actions"><button class="btn" data-go="a2">Entrar e continuar</button></div>
+      <div class="foot">Sua senha fica só com a Aura. O ChatGPT nunca vê.</div>
+    </div>
+  </div>
+
+  <!-- A2 · consentimento, dona com 2 lojas -->
+  <div class="scene wide active" id="s-a2">
+    <div class="card">
+      <div class="orb" role="img" aria-label="Aura"><svg><use href="#orb"/></svg></div>
+      <div class="top"><div class="brand">Aura<span class="dot">.</span></div><small>Conectar o ChatGPT</small></div>
+      <h1 class="say">O ChatGPT quer <em>ler</em> os dados da sua loja</h1>
+      <p class="sub">Com isso você pergunta sobre a loja numa conversa e ele responde com os seus números.</p>
+
+      <div class="me"><div class="ava">MA</div><div class="who"><div class="nm">Marina Alves</div><div class="rl">Dona · marina@lumemoda.exemplo</div></div><button class="lnk" data-go="a1">Trocar de conta</button></div>
+
+      <div class="ro"><svg aria-hidden="true"><use href="#i-eye"/></svg><span><b>Só leitura:</b> o ChatGPT não altera nada na Aura.</span></div>
+
+      <p class="cap" id="cap-a2">O que ele poderá ler</p>
+      <ul class="perm" aria-labelledby="cap-a2">
+        <li><span class="pi"><svg><use href="#i-vendas"/></svg></span><span class="pt"><span class="pn">Vendas</span><span class="pd">resumo e histórico</span></span></li>
+        <li><span class="pi"><svg><use href="#i-prod"/></svg></span><span class="pt"><span class="pn">Produtos</span><span class="pd">o que vende mais e o que vende menos</span></span></li>
+        <li><span class="pi"><svg><use href="#i-est"/></svg></span><span class="pt"><span class="pn">Estoque</span><span class="pd">o que tem e o que está acabando</span></span></li>
+        <li><span class="pi"><svg><use href="#i-cli"/></svg></span><span class="pt"><span class="pn">Clientes</span><span class="pd">nome e histórico de compras</span></span></li>
+        <li><span class="pi"><svg><use href="#i-nf"/></svg></span><span class="pt"><span class="pn">Notas fiscais</span><span class="pd">conferência das notas emitidas</span></span></li>
+        <li><span class="pi"><svg><use href="#i-fin"/></svg></span><span class="pt"><span class="pn">Financeiro</span><span class="pd">resumo de entradas e saídas</span></span></li>
+        <li><span class="pi"><svg><use href="#i-rec"/></svg></span><span class="pt"><span class="pn">Contas a receber e crediário</span><span class="pd">quem deve e quanto</span></span></li>
+        <li><span class="pi"><svg><use href="#i-rel"/></svg></span><span class="pt"><span class="pn">Relatório gerencial</span><span class="pd">o retrato do mês</span></span></li>
+      </ul>
+      <p class="hint"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>CPF e telefone dos seus clientes chegam mascarados.</span></p>
+
+      <fieldset class="stores" id="stores">
+        <legend class="cap">De qual loja</legend>
+        <label class="store"><input type="radio" name="loja" value="Lume Moda Centro" checked><span class="rd"></span><span class="sn"><span class="s1">Lume Moda Centro</span></span></label>
+        <label class="store"><input type="radio" name="loja" value="Lume Moda Shopping"><span class="rd"></span><span class="sn"><span class="s1">Lume Moda Shopping</span></span></label>
+        <label class="store"><input type="radio" name="loja" value="todas"><span class="rd"></span><span class="sn"><span class="s1">Todas as lojas</span><div class="s2">Os números das duas somados</div></span></label>
+      </fieldset>
+
+      <div class="actions">
+        <button class="btn" data-go="a4" id="allow2">Permitir</button>
+        <button class="btn ghost" data-go="cancel">Cancelar</button>
+      </div>
+      <div class="foot">Você pode desconectar quando quiser em <b>Configurações › Plano e conta › Conexões com IA</b>.</div>
+    </div>
+  </div>
+
+  <!-- A3 · consentimento, vendedora sem Financeiro -->
+  <div class="scene wide" id="s-a3">
+    <div class="card">
+      <div class="orb" role="img" aria-label="Aura"><svg><use href="#orb"/></svg></div>
+      <div class="top"><div class="brand">Aura<span class="dot">.</span></div><small>Conectar o ChatGPT</small></div>
+      <h1 class="say">O ChatGPT quer <em>ler</em> os dados da loja</h1>
+      <p class="sub">Ele vê o mesmo que você vê na Aura, nada além disso.</p>
+
+      <div class="me"><div class="ava">BR</div><div class="who"><div class="nm">Bia Rocha</div><div class="rl">Vendedora · Lume Moda Centro</div></div><button class="lnk" data-go="a1">Trocar de conta</button></div>
+
+      <div class="ro"><svg aria-hidden="true"><use href="#i-eye"/></svg><span><b>Só leitura:</b> o ChatGPT não altera nada na Aura.</span></div>
+
+      <p class="cap" id="cap-a3">O que ele poderá ler</p>
+      <ul class="perm" aria-labelledby="cap-a3">
+        <li><span class="pi"><svg><use href="#i-vendas"/></svg></span><span class="pt"><span class="pn">Vendas</span><span class="pd">resumo e histórico</span></span></li>
+        <li><span class="pi"><svg><use href="#i-prod"/></svg></span><span class="pt"><span class="pn">Produtos</span><span class="pd">o que vende mais e o que vende menos</span></span></li>
+        <li><span class="pi"><svg><use href="#i-est"/></svg></span><span class="pt"><span class="pn">Estoque</span><span class="pd">o que tem e o que está acabando</span></span></li>
+        <li><span class="pi"><svg><use href="#i-cli"/></svg></span><span class="pt"><span class="pn">Clientes</span><span class="pd">nome e histórico de compras</span></span></li>
+        <li><span class="pi"><svg><use href="#i-nf"/></svg></span><span class="pt"><span class="pn">Notas fiscais</span><span class="pd">conferência das notas emitidas</span></span></li>
+        <li class="off"><span class="pi"><svg><use href="#i-lock"/></svg></span><span class="pt"><span class="pn">Financeiro</span></span><span class="tag off">Fica de fora</span></li>
+        <li class="off"><span class="pi"><svg><use href="#i-lock"/></svg></span><span class="pt"><span class="pn">Contas a receber e crediário</span></span><span class="tag off">Fica de fora</span></li>
+        <li class="off"><span class="pi"><svg><use href="#i-lock"/></svg></span><span class="pt"><span class="pn">Relatório gerencial</span></span><span class="tag off">Fica de fora</span></li>
+        <li class="why"><svg aria-hidden="true"><use href="#i-warn"/></svg><span>Seu acesso na equipe não inclui o Financeiro. Se precisar, peça para quem cuida da loja liberar.</span></li>
+      </ul>
+      <p class="hint"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>CPF e telefone dos clientes chegam mascarados.</span></p>
+
+      <div class="stores">
+        <p class="cap" style="margin:0 0 6px">De qual loja</p>
+        <div class="store fixed"><span class="pi" style="width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:rgba(167,139,250,0.14);color:var(--violet4)"><svg width="15" height="15"><use href="#i-loja"/></svg></span><span class="sn"><span class="s1">Lume Moda Centro</span><div class="s2">A loja em que você trabalha</div></span></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" data-go="a4">Permitir</button>
+        <button class="btn ghost" data-go="cancel">Cancelar</button>
+      </div>
+      <div class="foot">Você pode desconectar quando quiser em <b>Configurações › Plano e conta › Conexões com IA</b>.</div>
+    </div>
+  </div>
+
+  <!-- A4 · sucesso -->
+  <div class="scene" id="s-a4">
+    <div class="card" style="text-align:center">
+      <div class="orb" role="img" aria-label="Aura"><svg><use href="#orb"/></svg></div>
+      <div class="top"><div class="brand">Aura<span class="dot">.</span></div><small>Conectado</small></div>
+      <div class="seal" aria-hidden="true"><svg><use href="#i-ok"/></svg></div>
+      <h1 class="say">Pronto! Pode voltar ao <em>ChatGPT</em></h1>
+      <p class="sub" id="okSub">Ele já consegue ler os dados da <b>Lume Moda Centro</b>.</p>
+      <div class="back-row" role="status"><span class="spin" aria-hidden="true"></span><span>Reabrindo o ChatGPT para você…</span></div>
+      <div class="actions"><button class="btn ghost">Voltar ao ChatGPT agora</button></div>
+      <div class="foot">Se ele não abrir sozinho, toque no botão acima. Depois pode fechar esta aba.</div>
+    </div>
+  </div>
+
+  <!-- cancelou (não está nas abas; aparece ao tocar em Cancelar) -->
+  <div class="scene" id="s-cancel">
+    <div class="card" style="text-align:center">
+      <div class="orb" role="img" aria-label="Aura"><svg><use href="#orb"/></svg></div>
+      <div class="top"><div class="brand">Aura<span class="dot">.</span></div><small>Nada conectado</small></div>
+      <div class="seal plain" aria-hidden="true"><svg><use href="#i-x"/></svg></div>
+      <h1 class="say">Tudo bem, <em>nada</em> foi conectado</h1>
+      <p class="sub">O ChatGPT continua sem acesso à sua loja. Se mudar de ideia, é só tocar em Conectar por lá de novo.</p>
+      <div class="actions"><button class="btn ghost">Voltar ao ChatGPT</button></div>
+    </div>
+  </div>
+
+  <!-- A5 · teste grátis -->
+  <div class="scene" id="s-a5t">
+    <div class="card" style="text-align:center">
+      <div class="orb" role="img" aria-label="Aura"><svg><use href="#orb"/></svg></div>
+      <div class="top"><div class="brand">Aura<span class="dot">.</span></div><small>Conectar o ChatGPT</small></div>
+      <div class="seal plain" aria-hidden="true"><svg><use href="#i-star"/></svg></div>
+      <h1 class="say">A conexão com o ChatGPT faz parte dos <em>planos pagos</em></h1>
+      <p class="sub">Você está no teste grátis. Ela vem no Essencial e no Negócio, sem custo a mais. Depois de escolher o seu plano, volte ao ChatGPT e toque em Conectar de novo.</p>
+      <div class="actions">
+        <button class="btn">Ver planos</button>
+        <button class="btn ghost">Voltar ao ChatGPT</button>
+      </div>
+      <div class="foot">Nada foi conectado.</div>
+    </div>
+  </div>
+
+  <!-- A5 · conta em pausa por atraso -->
+  <div class="scene" id="s-a5p">
+    <div class="card" style="text-align:center">
+      <div class="orb" role="img" aria-label="Aura"><svg><use href="#orb"/></svg></div>
+      <div class="top"><div class="brand">Aura<span class="dot">.</span></div><small>Conectar o ChatGPT</small></div>
+      <div class="seal soft" aria-hidden="true"><svg><use href="#i-pause"/></svg></div>
+      <h1 class="say">Sua conta está em <em>pausa</em> por enquanto</h1>
+      <p class="sub">Ficou uma mensalidade em aberto. Acontece. Seus dados continuam guardados, e assim que ela for paga dá para conectar o ChatGPT.</p>
+      <div class="actions">
+        <button class="btn">Pagar a mensalidade</button>
+        <button class="btn ghost">Falar com a gente</button>
+      </div>
+      <div class="foot">Nada foi conectado. Depois de pagar, volte ao ChatGPT e toque em Conectar de novo.</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ============================================================
+     B) CONFIGURAÇÕES › PLANO E CONTA › CONEXÕES COM IA
+     ============================================================ -->
+<div class="view" id="v-cfg">
+<div class="cfg" id="cfg" data-state="b1">
+  <div class="spot s1"></div><div class="spot s2"></div>
+  <div class="cfg-grid">
+
+    <nav class="menu" aria-label="Configurações">
+      <span class="meta">Da loja</span>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6"/></svg>Sua loja</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="11" width="18" height="9" rx="2"/><path d="M7 11V5h10v6M10 8h4M7 15h2M11 15h2M15 15h2"/></svg>Caixa e vendas</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg>Funções da loja</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></svg>Impressão e etiquetas</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg>Equipe</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>E-mails e avisos</a>
+      <span class="meta">Seus</span>
+      <a href="#" class="on" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Plano e conta</a>
+      <div class="pe"><div class="ava" data-who="ini">MA</div><div><div class="nm" data-who="nome">Marina Alves</div><div class="rl" data-who="papel">Dona · 2 lojas</div></div></div>
+    </nav>
+
+    <main class="cfg-main">
+      <header class="cfg-head">
+        <a href="#" class="cfg-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Configurações</a>
+        <h1 class="ttl">Plano e conta<i>.</i></h1>
+        <p>O que é seu, e não de uma loja: o plano, as lojas, o seu acesso e este aparelho.</p>
+      </header>
+
+      <section class="bloco">
+        <div class="bloco-h"><div><h2>Plano</h2></div><span class="scope">Vale para você</span></div>
+        <div class="linha"><div style="flex:1;min-width:180px"><div style="font-size:24px;font-weight:800;letter-spacing:-.48px;line-height:30px">Negócio</div><div style="font-size:13.5px;color:var(--ink2)">O que cada plano tem está em Ver planos.</div></div><a href="#" class="pill">Ver planos</a></div>
+      </section>
+
+      <div class="stub"><span class="meta">Como hoje</span>Indique e ganhe · Minhas lojas</div>
+
+      <!-- ===== o bloco novo ===== -->
+      <section class="bloco" id="cfg-conexoes" aria-labelledby="h-conx">
+        <div class="bloco-h">
+          <div>
+            <h2 id="h-conx">Conexões com IA <span class="novo">bloco novo</span></h2>
+            <p class="bsub">Converse com uma IA sobre a sua loja. Ela só lê, nunca altera nada na Aura.</p>
+          </div>
+          <span class="scope">Vale para você</span>
+        </div>
+
+        <!-- B1 · vazio -->
+        <div data-v="b1">
+          <div class="vazio">
+            <div class="vi"><svg><use href="#i-chat"/></svg></div>
+            <div>
+              <p>Conecte o <b>ChatGPT</b> e pergunte sobre vendas, estoque, clientes e contas da loja, numa conversa. Ele responde com os seus números e não mexe em nada.</p>
+              <p><b>Para conectar:</b> abra o ChatGPT, procure por "Aura" nos apps e toque em Conectar. A conexão aparece aqui.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- B2 · dona: a dela e as da equipe -->
+        <div data-v="b2d">
+          <div class="grupo-t"><span class="meta">Sua conexão</span></div>
+          <div class="conns">
+            <article class="conn" data-nome="o ChatGPT">
+              <div class="conn-main">
+                <div class="ci"><svg><use href="#i-chat"/></svg></div>
+                <div class="ch"><span class="cn">ChatGPT</span><span class="tag ok"><svg><use href="#i-eye"/></svg>Só leitura</span></div>
+                <div class="cb"><button class="pill" data-disc>Desconectar</button></div>
+                <dl>
+                  <div><dt>Quem conectou</dt><dd>Marina Alves <small>você</small></dd></div>
+                  <div><dt>Loja</dt><dd>Todas as lojas</dd></div>
+                  <div><dt>Conectado em</dt><dd>02/12/2026</dd></div>
+                  <div><dt>Último uso</dt><dd>Hoje, 09:14</dd></div>
+                </dl>
+              </div>
+              <div class="conn-ask" role="group" aria-label="Confirmar">
+                <p><b>Desconectar o ChatGPT?</b> Ele para de ler os dados das lojas na hora. Para voltar, é só conectar de novo por lá.</p>
+                <div class="bts"><button class="pill" data-keep>Manter conectado</button><button class="pill warn" data-yes>Sim, desconectar</button></div>
+              </div>
+              <div class="conn-gone" role="status"><svg aria-hidden="true"><use href="#i-okc"/></svg><span>ChatGPT desconectado. Ele não lê mais os dados das lojas.</span></div>
+            </article>
+          </div>
+
+          <div class="grupo-t"><span class="meta">Da equipe</span><p>Como dona, você vê e pode desconectar as conexões de todo mundo.</p></div>
+          <div class="conns">
+            <article class="conn">
+              <div class="conn-main">
+                <div class="ci"><svg><use href="#i-chat"/></svg></div>
+                <div class="ch"><span class="cn">ChatGPT</span><span class="tag ok"><svg><use href="#i-eye"/></svg>Só leitura</span><span class="tag off">Sem Financeiro</span></div>
+                <div class="cb"><button class="pill" data-disc>Desconectar</button></div>
+                <dl>
+                  <div><dt>Quem conectou</dt><dd>Bia Rocha <small>vendedora</small></dd></div>
+                  <div><dt>Loja</dt><dd>Lume Moda Centro</dd></div>
+                  <div><dt>Conectado em</dt><dd>28/11/2026</dd></div>
+                  <div><dt>Último uso</dt><dd>Ontem, 17:40</dd></div>
+                </dl>
+              </div>
+              <div class="conn-ask" role="group" aria-label="Confirmar">
+                <p><b>Desconectar o ChatGPT da Bia?</b> Ele para de ler os dados da loja na hora. Ela pode conectar de novo quando quiser.</p>
+                <div class="bts"><button class="pill" data-keep>Manter conectado</button><button class="pill warn" data-yes>Sim, desconectar</button></div>
+              </div>
+              <div class="conn-gone" role="status"><svg aria-hidden="true"><use href="#i-okc"/></svg><span>ChatGPT da Bia desconectado.</span></div>
+            </article>
+            <article class="conn">
+              <div class="conn-main">
+                <div class="ci"><svg><use href="#i-chat"/></svg></div>
+                <div class="ch"><span class="cn">ChatGPT</span><span class="tag ok"><svg><use href="#i-eye"/></svg>Só leitura</span></div>
+                <div class="cb"><button class="pill" data-disc>Desconectar</button></div>
+                <dl>
+                  <div><dt>Quem conectou</dt><dd>Jonas Lima <small>gerente</small></dd></div>
+                  <div><dt>Loja</dt><dd>Lume Moda Shopping</dd></div>
+                  <div><dt>Conectado em</dt><dd>05/12/2026</dd></div>
+                  <div><dt>Último uso</dt><dd>Ainda não usou</dd></div>
+                </dl>
+              </div>
+              <div class="conn-ask" role="group" aria-label="Confirmar">
+                <p><b>Desconectar o ChatGPT do Jonas?</b> Ele para de ler os dados da loja na hora. O Jonas pode conectar de novo quando quiser.</p>
+                <div class="bts"><button class="pill" data-keep>Manter conectado</button><button class="pill warn" data-yes>Sim, desconectar</button></div>
+              </div>
+              <div class="conn-gone" role="status"><svg aria-hidden="true"><use href="#i-okc"/></svg><span>ChatGPT do Jonas desconectado.</span></div>
+            </article>
+          </div>
+        </div>
+
+        <!-- B2 · membro: só a dela -->
+        <div data-v="b2m">
+          <div class="grupo-t"><span class="meta">Sua conexão</span></div>
+          <div class="conns">
+            <article class="conn">
+              <div class="conn-main">
+                <div class="ci"><svg><use href="#i-chat"/></svg></div>
+                <div class="ch"><span class="cn">ChatGPT</span><span class="tag ok"><svg><use href="#i-eye"/></svg>Só leitura</span><span class="tag off">Sem Financeiro</span></div>
+                <div class="cb"><button class="pill" data-disc>Desconectar</button></div>
+                <dl>
+                  <div><dt>Quem conectou</dt><dd>Bia Rocha <small>você</small></dd></div>
+                  <div><dt>Loja</dt><dd>Lume Moda Centro</dd></div>
+                  <div><dt>Conectado em</dt><dd>28/11/2026</dd></div>
+                  <div><dt>Último uso</dt><dd>Ontem, 17:40</dd></div>
+                </dl>
+              </div>
+              <div class="conn-ask" role="group" aria-label="Confirmar">
+                <p><b>Desconectar o ChatGPT?</b> Ele para de ler os dados da loja na hora. Para voltar, é só conectar de novo por lá.</p>
+                <div class="bts"><button class="pill" data-keep>Manter conectado</button><button class="pill warn" data-yes>Sim, desconectar</button></div>
+              </div>
+              <div class="conn-gone" role="status"><svg aria-hidden="true"><use href="#i-okc"/></svg><span>ChatGPT desconectado. Ele não lê mais os dados da loja.</span></div>
+            </article>
+          </div>
+        </div>
+
+        <p class="como" data-v="b2d b2m"><b>Para conectar outra conversa:</b> no ChatGPT, procure por "Aura" nos apps e toque em Conectar.</p>
+      </section>
+
+      <div class="stub"><span class="meta">Como hoje</span>Seu acesso · Este aparelho</div>
+    </main>
+
+    <aside class="idx" aria-label="Nesta página">
+      <span class="meta">Nesta página</span>
+      <a href="#">Plano</a><a href="#">Indique e ganhe</a><a href="#">Minhas lojas</a><a href="#" class="on">Conexões com IA</a><a href="#">Seu acesso</a><a href="#">Este aparelho</a>
+    </aside>
+  </div>
+</div>
+</div>
+
+<!-- ============================================================
+     C) PRÉVIA ILUSTRATIVA DE CONVERSA
+     ============================================================ -->
+<div class="view" id="v-talk">
+<div class="talk">
+  <div class="spot s1"></div><div class="spot s2"></div>
+  <div class="talk-in">
+    <span class="ilus"><svg aria-hidden="true"><use href="#i-chat"/></svg>Ilustração: a conversa acontece dentro do ChatGPT</span>
+    <div class="board" role="img" aria-label="Exemplo de conversa: a lojista pergunta quais produtos venderam mais na semana e quais estão acabando, e recebe uma tabela com produto, vendidos e estoque.">
+      <div class="bal q">Quais produtos venderam mais esta semana e quais estão acabando?</div>
+      <div class="bal a">
+        <span class="leu"><svg aria-hidden="true"><use href="#i-eye"/></svg>Leu na Aura · Lume Moda Centro</span>
+        <p>Estes foram os cinco que mais saíram esta semana na Lume Moda Centro:</p>
+        <table class="tb">
+          <thead><tr><th>Produto</th><th class="n">Vendidos</th><th class="n">Estoque</th></tr></thead>
+          <tbody>
+            <tr><td>Vestido midi floral</td><td class="n">14</td><td class="n low">3<small>acabando</small></td></tr>
+            <tr><td>Calça wide leg preta</td><td class="n">11</td><td class="n">22</td></tr>
+            <tr><td>Blusa de linho off-white</td><td class="n">9</td><td class="n low">2<small>acabando</small></td></tr>
+            <tr><td>Cropped canelado</td><td class="n">8</td><td class="n">17</td></tr>
+            <tr><td>Saia jeans curta</td><td class="n">6</td><td class="n">12</td></tr>
+          </tbody>
+        </table>
+        <p>Dois deles estão no fim: o <b>Vestido midi floral</b> (3 peças) e a <b>Blusa de linho off-white</b> (2 peças). No ritmo desta semana, acabam em um ou dois dias.</p>
+      </div>
+    </div>
+    <p class="nota">O ChatGPT só lê. Para mudar preço, estoque ou cadastro, é na Aura, como sempre.</p>
+  </div>
+</div>
+</div>
+
+</div><!-- /vp -->
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var vp = $('vp'), cfg = $('cfg');
+  var AUTH = { a1: 1, a2: 1, a3: 1, a4: 1, a5t: 1, a5p: 1, cancel: 1 };
+  var QUEM = {
+    b1:  { ini: 'MA', nome: 'Marina Alves', papel: 'Dona · 2 lojas' },
+    b2d: { ini: 'MA', nome: 'Marina Alves', papel: 'Dona · 2 lojas' },
+    b2m: { ini: 'BR', nome: 'Bia Rocha', papel: 'Vendedora · Lume Moda Centro' }
+  };
+  var lojaOk = 'da <b>Lume Moda Centro</b>';
+
+  function show(sc) {
+    var view = AUTH[sc] ? 'v-auth' : (sc === 'c' ? 'v-talk' : 'v-cfg');
+    document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('active', v.id === view); });
+    if (AUTH[sc]) {
+      document.querySelectorAll('.scene').forEach(function (s) { s.classList.toggle('active', s.id === 's-' + sc); });
+      if (sc === 'a4') $('okSub').innerHTML = 'Ele já consegue ler os dados ' + lojaOk + '.';
+    } else if (sc !== 'c') {
+      cfg.dataset.state = sc;
+      var q = QUEM[sc];
+      cfg.querySelectorAll('[data-who]').forEach(function (el) { el.textContent = q[el.dataset.who]; });
+      cfg.querySelectorAll('.conn').forEach(function (c) { c.classList.remove('asking', 'gone'); });
+    }
+    document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.sc === sc); if (b.dataset.sc === sc && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+    window.scrollTo(0, 0);
+  }
+
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-sc]');
+    if (!b) return;
+    if (b.dataset.sc === 'a4') lojaOk = 'da <b>Lume Moda Centro</b>';
+    show(b.dataset.sc);
+  });
+
+  // navegação dentro dos cartões (Entrar, Permitir, Cancelar, Trocar de conta)
+  document.addEventListener('click', function (e) {
+    var go = e.target.closest('[data-go]');
+    if (go) {
+      e.preventDefault();
+      var scene = go.closest('.scene');
+      if (go.dataset.go === 'a4' && scene) {
+        if (scene.id === 's-a2') {
+          var v = (document.querySelector('input[name=loja]:checked') || {}).value;
+          lojaOk = v === 'todas' ? 'de <b>todas as suas lojas</b>' : 'da <b>' + v + '</b>';
+        } else { lojaOk = 'da <b>Lume Moda Centro</b>'; }
+      }
+      show(go.dataset.go);
+      return;
+    }
+    // desconectar, com confirmação dentro da própria página
+    var conn = e.target.closest('.conn');
+    if (!conn) return;
+    if (e.target.closest('[data-disc]')) { conn.classList.add('asking'); conn.querySelector('[data-keep]').focus(); }
+    else if (e.target.closest('[data-keep]')) { conn.classList.remove('asking'); conn.querySelector('[data-disc]').focus(); }
+    else if (e.target.closest('[data-yes]')) { conn.classList.remove('asking'); conn.classList.add('gone'); }
+  });
+
+  $('leye').addEventListener('click', function () {
+    var i = $('lsenha'), ver = i.type === 'password';
+    i.type = ver ? 'text' : 'password';
+    this.textContent = ver ? 'Ocultar' : 'Ver';
+    this.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
+  });
+
+  $('tgMobile').addEventListener('click', function () {
+    var on = vp.classList.toggle('mobile');
+    this.classList.toggle('on', on); this.setAttribute('aria-pressed', on);
+  });
+  $('tgMotion').addEventListener('click', function () {
+    var on = document.body.classList.toggle('rm');
+    this.classList.toggle('on', on); this.setAttribute('aria-pressed', on);
+  });
+
+  // abre direto num cenário: chatgpt-conexao-aura.html#b2d
+  var h = (location.hash || '').slice(1);
+  if (h && (AUTH[h] || QUEM[h] || h === 'c')) show(h);
+})();
+</script>
+</body>
+</html>

@@ -195,6 +195,8 @@ export const GRUPOS: GrupoDef[] = [
       { id: "plano", nome: "Plano" },
       { id: "indique", nome: "Indique e ganhe" },
       { id: "lojas", nome: "Minhas lojas" },
+      // 07/12/2026: a conexão com o ChatGPT (só leitura), entre as lojas e o acesso.
+      { id: "conexoes", nome: "Conexões com IA" },
       { id: "acesso", nome: "Seu acesso" },
       { id: "aparelho", nome: "Este aparelho" },
     ],

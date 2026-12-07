@@ -231,6 +231,10 @@ export const AJUSTES: AjusteDef[] = [
     id: "minhas-lojas", nome: "Minhas lojas", grupo: "conta", secao: "lojas", palavras: "empresas cnpj filial", dica: "Veja suas lojas, troque de loja ou adicione uma nova.", quando: sempre,
     estado: (c) => (c.lojas > 1 ? { texto: c.lojas + " lojas" } : null),
   },
+  {
+    id: "conexoes-com-ia", nome: "Conexões com IA", grupo: "conta", secao: "conexoes", palavras: "chatgpt inteligencia artificial conectar desconectar openai",
+    dica: "Veja quem conectou o ChatGPT à loja e desconecte quando quiser.", quando: sempre,
+  },
   { id: "indicacao", nome: "Indique e ganhe", grupo: "conta", secao: "indique", palavras: "indicacao codigo", alvo: "configuracoes.indicacao", dica: "Copie o código ou mande pelo WhatsApp para um lojista que você conhece.", quando: sempre },
   { id: "nome-e-email-de-acesso", nome: "Nome e e-mail de acesso", grupo: "conta", secao: "acesso", palavras: "login senha usuario", dica: "O nome e o e-mail com que você entra na Aura.", quando: sempre },
   { id: "tema", nome: "Tema escuro ou claro", grupo: "conta", secao: "aparelho", palavras: "aparencia cor", dica: "Escolha o tema escuro ou claro neste aparelho.", quando: sempre },

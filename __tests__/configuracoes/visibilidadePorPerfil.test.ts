@@ -40,7 +40,7 @@ describe("dono do Negócio", () => {
     expect(secoesVisiveis("caixa", c).map((s) => s.id)).toEqual(["venda", "fechamento", "turno", "cartao", "cupons"]);
     expect(secoesVisiveis("impressao", c).map((s) => s.id)).toEqual(["cupom", "etiqueta"]);
     expect(secoesVisiveis("avisos", c).map((s) => s.id)).toEqual(["destinos", "relatorio", "outros"]);
-    expect(secoesVisiveis("conta", c).map((s) => s.id)).toEqual(["plano", "indique", "lojas", "acesso", "aparelho"]);
+    expect(secoesVisiveis("conta", c).map((s) => s.id)).toEqual(["plano", "indique", "lojas", "conexoes", "acesso", "aparelho"]);
   });
 });
 

@@ -44,6 +44,9 @@ jest.mock("@/components/screens/configuracoes/AuraNoCelularCard", () => ({
 }));
 jest.mock("@/components/screens/blackfriday/AtalhoAssento", () => ({ AtalhoAssento: marca("atalho-assento") }));
 jest.mock("@/components/screens/configuracoes/EmailsSection", () => ({ SecaoEmails: marca("emails") }));
+// 07/12/2026: Conexões com IA lê a lista do backend; aqui, vazia (o bloco tem teste próprio).
+const mockListarConexoes = jest.fn(() => Promise.resolve([]));
+jest.mock("@/services/conexoesIaApi", () => ({ conexoesIaApi: { listar: () => mockListarConexoes(), desconectar: jest.fn() } }));
 
 let mockProfile: any;
 jest.mock("@/components/screens/configuracoes/useConfigProfile", () => ({ useConfigProfile: () => mockProfile }));
@@ -377,6 +380,8 @@ describe("Plano e conta", () => {
     expect(ind).toHaveLength(1);
     expect(JSON.parse((ind[0].props as any)["data-props"]).novo).toBe(true);
     expect(t).toContain("Minhas lojas");
+    expect(t).toContain("Conexões com IA");
+    expect(mockListarConexoes).toHaveBeenCalled();
     expect(t).toContain("Marina Souza");
     expect(t).toContain("marina@lume.exemplo");
     const app = marcas(tree, "app");
