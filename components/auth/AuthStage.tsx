@@ -52,6 +52,11 @@ type Props = {
    * massas de luz se deslocam com ela (regra [data-step] do mockup).
    */
   step?: string;
+  /**
+   * Cartão largo (500 px, a `.scene.wide` do mockup da conexão com o
+   * ChatGPT): o consentimento tem lista de itens e lojas. Padrão: 448 px.
+   */
+  largo?: boolean;
   testID?: string;
 };
 
@@ -97,7 +102,7 @@ export function OrbSvg() {
   );
 }
 
-function WebStage({ children, cardTone = "theme", orbSignal, step, testID }: Props) {
+function WebStage({ children, cardTone = "theme", orbSignal, step, largo, testID }: Props) {
   const consentInset = useLgpdConsentInset();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -187,7 +192,7 @@ function WebStage({ children, cardTone = "theme", orbSignal, step, testID }: Pro
       <div className="as-grain" aria-hidden="true" />
       <div className="as-scroll">
         <div className="as-center" style={{ paddingBottom: (consentInset > 0 ? 16 : 24) + consentInset }}>
-          <div className="as-scene">
+          <div className="as-scene" data-largo={largo ? "1" : undefined}>
             <div className={solid ? "as-card as-solid" : "as-card"} style={solid ? { background: Colors.bg3 } : undefined}>
               <div ref={orbRef} className="as-orb" role="img" aria-label="Aura"><OrbSvg /></div>
               {children}
@@ -199,12 +204,12 @@ function WebStage({ children, cardTone = "theme", orbSignal, step, testID }: Pro
   );
 }
 
-function NativeStage({ children, cardTone = "theme", testID }: Props) {
+function NativeStage({ children, cardTone = "theme", largo, testID }: Props) {
   // Nativo: fundo liso, sem canvas, sem animação.
   const solid = cardTone === "theme" && IS_LIGHT_MODE;
   return (
     <ScrollView style={ns.root} contentContainerStyle={ns.content} keyboardShouldPersistTaps="handled" testID={testID || "auth-stage"}>
-      <View style={[ns.card, solid && { backgroundColor: Colors.bg3 }]}>{children}</View>
+      <View style={[ns.card, largo && { maxWidth: 500 }, solid && { backgroundColor: Colors.bg3 }]}>{children}</View>
     </ScrollView>
   );
 }

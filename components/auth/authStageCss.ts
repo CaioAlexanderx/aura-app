@@ -63,6 +63,8 @@ export const AUTH_STAGE_CSS = `
 
 /* cartão de vidro com aro de prata e violeta */
 .as-scene { position: relative; width: min(448px, calc(100% - 32px)); padding-top: 46px; box-sizing: border-box; }
+/* cartão largo (consentimento da conexão com o ChatGPT, .scene.wide do mockup) */
+.as-scene[data-largo] { width: min(500px, calc(100% - 32px)); }
 /* coluna flex como uma View do RN: sem isso o <Text> do RNW, fora de uma View,
    fica display:inline (título e subtítulo na mesma linha, sem text-align) */
 .as-card { position: relative; display: flex; flex-direction: column; align-items: stretch; border-radius: 24px; padding: 54px 26px 24px; box-sizing: border-box; animation: as-cardIn 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -169,7 +171,7 @@ ${sob(".as-paused", EM_LOOP)} { animation-play-state: paused !important; }
 /* celular: regras .stage-wrap.mobile e @media (max-width:480px) do mockup */
 @media (max-width: 480px) {
   .as-blob { filter: blur(70px); } .as-b2 { display: none; }
-  .as-scene { width: calc(100% - 28px); padding-top: 36px; }
+  .as-scene, .as-scene[data-largo] { width: calc(100% - 28px); padding-top: 36px; }
   .as-orb { width: 72px; height: 72px; top: -36px; }
   .as-card { padding: 44px 18px 20px; backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); }
   .as-center { padding: 16px 0; }

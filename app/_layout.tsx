@@ -235,7 +235,13 @@ function AuthGuard() {
       segments[1] === "roster-self" ||
       segments[1] === "pix"          // página pública de pagamento PIX (Fase F4/PIX)
     );
-    if (onInvite || onPublicDental || onPublicReport || onPublicQrTable || onPublicCardapio || onVitrinePublica || onPublicApproval || onPublicOrcamento || onPublicTrack || onPublicMesa || onKaratePublic) return;
+    // 07/12/2026: /conectar?pedido=<id>, a autorização da conexão com o
+    // ChatGPT. Sem sessão, a própria página mostra o login da Aura no palco
+    // e volta ao consentimento; o bloqueio (teste grátis, pausa) vem do
+    // backend no pedido. Nada de redirect daqui (nem verificação de e-mail
+    // nem checkout): o pedido vence em 10 minutos.
+    const onConectar = segments[0] === "conectar";
+    if (onInvite || onPublicDental || onPublicReport || onPublicQrTable || onPublicCardapio || onVitrinePublica || onPublicApproval || onPublicOrcamento || onPublicTrack || onPublicMesa || onKaratePublic || onConectar) return;
 
     const onDentalClinic = segments[0] === "dental";
     const onFoodSalao    = segments[0] === "food";

@@ -7,7 +7,7 @@
 //   impressao Cupom e Desenho da etiqueta
 //   equipe    MembersSection (a regra de capacidade é calculada na casca)
 //   avisos    E-mails (Para onde vão, Relatório, Outros) e Avisos no celular
-//   conta     Plano, Indique e ganhe, Minhas lojas, Seu acesso e Este aparelho (conta.tsx)
+//   conta     Plano, Indique e ganhe, Minhas lojas, Conexões com IA (conexoesIa.tsx), Seu acesso e Este aparelho (conta.tsx)
 //
 // Tudo salva sozinho: interruptor na hora, texto e número ao sair do campo
 // (useCampoQueSalva). Um só estado de pdv_settings para todos os blocos
@@ -30,6 +30,7 @@ import { FuncoesDaLoja } from "./funcoes";
 import { BlocoCupom, BlocoDesenhoEtiqueta } from "./impressao";
 import { BlocoContato, BlocoDocumento, BlocoFrente, BlocoLogoENome, CarregandoPerfil } from "./loja";
 import { BlocoAcesso, BlocoAparelho, BlocoIndique, BlocoLojas, BlocoPlano, DuasColunas } from "./conta";
+import { BlocoConexoesIa } from "./conexoesIa";
 import { EscolhaDaLoja } from "./EscolhaDaLoja";
 import { BlocoSolido, PeSalvaSozinho } from "./pecas";
 import { EtiquetaDeAlcance } from "./cfgUi";
@@ -135,6 +136,7 @@ function ConteudoConta() {
         <BlocoIndique />
       </DuasColunas>
       <BlocoLojas />
+      <BlocoConexoesIa />
       <DuasColunas>
         <BlocoAcesso />
         <BlocoAparelho />
