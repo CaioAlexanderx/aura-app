@@ -4,9 +4,11 @@
 // Turma F9; seção Tags F11)
 //
 // Dados + responsável + ações: Editar (delega pro AlunoFormModal via
-// onEdit), Inativar/Reativar (PATCH status) e Excluir (DELETE real na
-// F2 — o aviso deixa claro que é definitivo; quando a F3 criar
-// cobranças o backend passa a responder 409 HAS_HISTORY).
+// onEdit), Inativar/Reativar (PATCH status) e Excluir (DELETE real; o
+// aviso deixa claro que é definitivo). #1207: aluno com histórico também
+// pode ser excluído — a confirmação busca o delete-impact e lista o que
+// vai junto (cobranças, pagas e total, presenças, exames, certificados,
+// eventos) antes de mandar DELETE ?confirm=true.
 //
 // F3a: seção "Mensalidade" (AlunoAssinaturaSection) — assinar plano,
 // ver assinatura ativa, cancelar. Sub-componente inline (nunca modal
@@ -56,7 +58,8 @@ import {
 import { Icon } from "@/components/Icon";
 import { KarateColors, KarateRadius } from "@/constants/karateTheme";
 import { KarateButton } from "@/components/karate/KarateButton";
-import { karateDojoStudentsApi, DojoStudent } from "@/services/karateDojoStudentsApi";
+import { karateDojoStudentsApi, DojoStudent, DojoStudentDeleteImpact } from "@/services/karateDojoStudentsApi";
+import { ApiError } from "@/services/api";
 import { beltViewFor, isoToBR, maskCpf, maskCep, mapStudentSaveError, formatPhone } from "./helpers";
 import { AlunoAssinaturaSection } from "./AlunoAssinaturaSection";
 import { AlunoTurmaSection } from "./AlunoTurmaSection";
@@ -93,6 +96,9 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
   const [confirm, setConfirm] = useState<null | "inactivate" | "delete">(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // #1207: o que a exclusão leva junto. null = ainda não sabemos.
+  const [impact, setImpact] = useState<DojoStudentDeleteImpact | null>(null);
+  const [impactLoading, setImpactLoading] = useState(false);
 
   const load = useCallback(async () => {
     if (!student) return;
@@ -112,6 +118,7 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
       setFull(null);
       setConfirm(null);
       setErr(null);
+      setImpact(null);
       load();
     }
   }, [visible, load]);
@@ -134,20 +141,45 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
     }
   };
 
+  // #1207: abre a confirmação já buscando o impacto. Falha na busca não
+  // trava: o DELETE sem confirm devolve 409 + impact se houver histórico.
+  const askDelete = async () => {
+    if (!s) return;
+    setConfirm("delete");
+    setErr(null);
+    setImpact(null);
+    setImpactLoading(true);
+    try {
+      setImpact(await karateDojoStudentsApi.getDeleteImpact(federationId, s.id));
+    } catch {
+      setImpact(null);
+    } finally {
+      setImpactLoading(false);
+    }
+  };
+
   const doDelete = async () => {
     if (!s) return;
     setBusy(true);
     setErr(null);
     try {
-      await karateDojoStudentsApi.deleteStudent(federationId, s.id);
+      await karateDojoStudentsApi.deleteStudent(federationId, s.id, { confirm: !!impact?.has_history });
       onChanged();
       onClose();
     } catch (e: any) {
-      setErr(mapStudentSaveError(e).message);
+      if (e instanceof ApiError && e.status === 409 && e.data?.code === "HAS_HISTORY" && e.data?.impact) {
+        // Histórico apareceu entre a busca e o clique: mostra o que vai junto
+        // e pede o clique de novo, agora consciente.
+        setImpact(e.data.impact as DojoStudentDeleteImpact);
+      } else {
+        setErr(mapStudentSaveError(e).message);
+      }
     } finally {
       setBusy(false);
     }
   };
+
+  const impactLines = impact ? describeImpact(impact) : [];
 
   const belt = s ? beltViewFor(s.belt_label) : null;
   const minor = s?.age != null && s.age < 18;
@@ -280,7 +312,7 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
                   ) : (
                     <KarateButton label="Reativar" variant="secondary" size="md" onPress={() => setStatus("active")} loading={busy} style={{ flex: 1 }} />
                   )}
-                  <KarateButton label="Excluir" variant="ghost" size="md" onPress={() => setConfirm("delete")} style={{ flex: 1 }} />
+                  <KarateButton label="Excluir" variant="ghost" size="md" onPress={askDelete} style={{ flex: 1 }} />
                 </View>
               )}
 
@@ -298,12 +330,32 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
 
               {confirm === "delete" && (
                 <View style={[styles.confirmBox, styles.confirmBoxDanger]}>
-                  <Text style={styles.confirmTxt}>
-                    Excluir é definitivo: o cadastro de {s.full_name} some do dojô e não tem como recuperar. Se a ideia é só pausar, prefira Inativar.
-                  </Text>
+                  {impactLoading ? (
+                    <ActivityIndicator size="small" color={KarateColors.ink3} />
+                  ) : impactLines.length > 0 ? (
+                    <>
+                      <Text style={styles.confirmTxt}>
+                        Excluir é definitivo e leva junto todo o histórico de {s.full_name}:
+                      </Text>
+                      {impactLines.map((line) => (
+                        <Text key={line} style={styles.impactLine}>• {line}</Text>
+                      ))}
+                      <Text style={styles.confirmTxt}>
+                        Nada disso tem como recuperar. Se a ideia é só tirar da lista e manter o histórico, prefira Inativar.
+                      </Text>
+                    </>
+                  ) : (
+                    <Text style={styles.confirmTxt}>
+                      Excluir é definitivo: o cadastro de {s.full_name} some do dojô e não tem como recuperar. Se a ideia é só pausar, prefira Inativar.
+                    </Text>
+                  )}
                   <View style={styles.actions}>
                     <KarateButton label="Cancelar" variant="ghost" size="sm" onPress={() => setConfirm(null)} style={{ flex: 1 }} />
-                    <KarateButton label="Excluir definitivamente" variant="primary" size="sm" onPress={doDelete} loading={busy} style={{ flex: 1 }} />
+                    <KarateButton
+                      label={impactLines.length > 0 ? "Excluir aluno e histórico" : "Excluir definitivamente"}
+                      variant="primary" size="sm" onPress={doDelete} loading={busy}
+                      disabled={impactLoading} style={{ flex: 1 }}
+                    />
                   </View>
                 </View>
               )}
@@ -347,4 +399,22 @@ const styles = StyleSheet.create({
   confirmBox: { gap: 8, borderWidth: 1, borderColor: KarateColors.border2, borderRadius: KarateRadius.md, padding: 12, backgroundColor: KarateColors.glass2, marginTop: 6 } as ViewStyle,
   confirmBoxDanger: { borderColor: KarateColors.primaryLine, backgroundColor: KarateColors.dangerSoft } as ViewStyle,
   confirmTxt: { fontSize: 12.5, color: KarateColors.ink2, lineHeight: 18 } as TextStyle,
+  impactLine: { fontSize: 12.5, color: KarateColors.ink, fontWeight: "700", lineHeight: 18, paddingLeft: 4 } as TextStyle,
 });
+
+// #1207 — frases do que vai junto, só das categorias com registros.
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+function describeImpact(i: DojoStudentDeleteImpact): string[] {
+  const out: string[] = [];
+  if (i.charges > 0) {
+    let line = plural(i.charges, "cobrança", "cobranças");
+    if (i.charges_paid > 0) line += ` (${plural(i.charges_paid, "paga", "pagas")}, ${brl(i.charges_paid_total)} somem do financeiro)`;
+    out.push(line);
+  }
+  if (i.attendance > 0) out.push(plural(i.attendance, "presença", "presenças"));
+  if (i.belt_exam_results > 0) out.push(plural(i.belt_exam_results, "resultado de exame de faixa", "resultados de exame de faixa"));
+  if (i.issued_certificates > 0) out.push(`${plural(i.issued_certificates, "certificado emitido", "certificados emitidos")} (o link de verificação deixa de funcionar)`);
+  if (i.event_enrollments > 0) out.push(plural(i.event_enrollments, "inscrição em evento", "inscrições em eventos"));
+  return out;
+}

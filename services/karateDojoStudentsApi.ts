@@ -483,6 +483,18 @@ function qs(params: Record<string, string | undefined>): string {
 
 const base = (federationId: string) => `/federation/${federationId}/dojo`;
 
+/** #1207 — contagem do que vai junto ao excluir um aluno. */
+export interface DojoStudentDeleteImpact {
+  charges: number;
+  charges_paid: number;
+  charges_paid_total: number;
+  attendance: number;
+  belt_exam_results: number;
+  issued_certificates: number;
+  event_enrollments: number;
+  has_history: boolean;
+}
+
 export const karateDojoStudentsApi = {
   listStudents: (
     federationId: string,
@@ -529,13 +541,24 @@ export const karateDojoStudentsApi = {
       body: payload,
     }),
 
-  deleteStudent: (
+  // #1207 — o que a exclusão leva junto (para a confirmação).
+  getDeleteImpact: (
     federationId: string,
     studentId: string
+  ): Promise<DojoStudentDeleteImpact> =>
+    request<DojoStudentDeleteImpact>(`${base(federationId)}/students/${studentId}/delete-impact`),
+
+  // #1207 — com histórico o backend responde 409 HAS_HISTORY (+ impact) a
+  // menos que `confirm` venha true; aí apaga aluno + histórico em cascata.
+  deleteStudent: (
+    federationId: string,
+    studentId: string,
+    opts: { confirm?: boolean } = {}
   ): Promise<{ deleted: boolean; id: string }> =>
-    request<{ deleted: boolean; id: string }>(`${base(federationId)}/students/${studentId}`, {
-      method: "DELETE",
-    }),
+    request<{ deleted: boolean; id: string }>(
+      `${base(federationId)}/students/${studentId}${opts.confirm ? "?confirm=true" : ""}`,
+      { method: "DELETE" }
+    ),
 
   /**
    * Uma PARTE do import (≤ DOJO_IMPORT_MAX_ROWS = 40 linhas; o endpoint
