@@ -2,9 +2,11 @@
 // Helpers — Alunos do dojô (F2) + vínculo com a federação (F5a/F5b)
 //
 // Faixas comuns do karatê (chips do form; belt_order = posição na
-// hierarquia, 1 = Branca … 9 = Preta — espelha BELT_KEY_RANK do tema,
-// sem a Vermelha histórica/isLegacy). Faixa em texto livre entra com
-// belt_order null (vai pro fim da pirâmide — NULLS LAST no backend).
+// hierarquia na escala de EXIBIÇÃO do backend — Branca 10 … Marrom 80 …
+// Preta 90, a mesma de beltDisplayRank em aura-backend/src/utils/
+// karateBeltScale.js; #1481: antes era 1..9 e misturava com o 10..100
+// que o exame de faixa grava, pondo Laranja acima de Preta). Faixa em
+// texto livre entra com belt_order null (fim da pirâmide).
 //
 // Datas tz-safe: 'YYYY-MM-DD' é date puro — NUNCA new Date('YYYY-MM-DD')
 // (em UTC-3 volta um dia). Parse/format sempre por split manual.
@@ -22,15 +24,15 @@ export interface CommonBelt {
 }
 
 export const COMMON_BELTS: CommonBelt[] = [
-  { label: "Branca", order: 1, key: "branca" },
-  { label: "Amarela", order: 2, key: "amarela" },
-  { label: "Laranja", order: 3, key: "laranja" },
-  { label: "Verde", order: 4, key: "verde" },
-  { label: "Azul Claro", order: 5, key: "azul_claro" },
-  { label: "Roxa", order: 6, key: "roxo" },
-  { label: "Azul Escuro", order: 7, key: "azul_escuro" },
-  { label: "Marrom", order: 8, key: "marrom" },
-  { label: "Preta", order: 9, key: "preta" },
+  { label: "Branca", order: 10, key: "branca" },
+  { label: "Amarela", order: 20, key: "amarela" },
+  { label: "Laranja", order: 30, key: "laranja" },
+  { label: "Verde", order: 40, key: "verde" },
+  { label: "Azul Claro", order: 50, key: "azul_claro" },
+  { label: "Roxa", order: 60, key: "roxo" },
+  { label: "Azul Escuro", order: 70, key: "azul_escuro" },
+  { label: "Marrom", order: 80, key: "marrom" },
+  { label: "Preta", order: 90, key: "preta" },
 ];
 
 /**
@@ -77,7 +79,17 @@ const KEY_ORDER: Partial<Record<BeltKey, number>> = Object.fromEntries(
 export function beltOrderForLabel(label: string | null | undefined): number | null {
   if (!label) return null;
   const key = resolveBeltKey(label);
-  if (key && KEY_ORDER[key] != null) return KEY_ORDER[key]!;
+  if (key && KEY_ORDER[key] != null) {
+    // #1481: o grau soma DENTRO da cor, igual a beltDisplayRank do backend
+    // (Marrom 3º kyu 80 · 2º 81 · 1º 82; Preta 90+dan, sem dan → 91).
+    // Grau desconhecido nunca promove ninguém.
+    const base = KEY_ORDER[key]!;
+    const m = String(label).match(/(\d+)/);
+    const n = m ? parseInt(m[1], 10) : null;
+    if (key === "marrom") return base + (n != null && n >= 1 && n <= 3 && /kyu/i.test(label) ? 3 - n : 0);
+    if (key === "preta") return base + (n != null && n >= 1 && n <= 10 ? n : 1);
+    return base;
+  }
   const t = label.trim().toLowerCase();
   const hit = COMMON_BELTS.find((b) => b.label.toLowerCase() === t);
   return hit ? hit.order : null;
@@ -128,31 +140,39 @@ export interface BeltPyramidGroup {
  * (app/karate/(dojo)/index.tsx), que fazia filter+sort+map direto sobre
  * by_belt sem passar por este agrupamento.
  *
- * Soma as contagens do mesmo rótulo; a ORDEM do grupo fica com o item
- * PREDOMINANTE (maior count; empate → menor ordem) — nunca o máximo: um
- * registro órfão com ordem alta não pode promover a faixa inteira.
+ * Soma as contagens da mesma faixa; a ORDEM sai do rótulo (#1481) e o
+ * rótulo exibido é o do item PREDOMINANTE (maior count).
  *
  * Fonte ÚNICA desta regra — AlunosList (aba "Meus alunos") e o Painel do
  * dojô chamam este helper; não reimplementar em nenhum dos dois lugares
  * (três cópias da mesma regra já nos morderam neste projeto).
  */
 export function agruparPiramidePorFaixa(byBelt: BeltCountRow[] | null | undefined): BeltPyramidGroup[] {
+  // #1481: a ORDEM vem do rótulo (beltOrderForLabel, mesma escala do
+  // backend), não do belt_order gravado — dado antigo na escala 1..9 não
+  // consegue mais pôr Laranja acima de Preta. A barra é agrupada pela
+  // ordem: "Marrom 1°kyu" (form) e "Marrom 1º kyu" (exame) são a MESMA
+  // faixa e viram uma barra só; o rótulo exibido é o predominante.
+  // Rótulo livre não reconhecido cai no belt_order gravado e agrupa pelo
+  // próprio texto.
   const acc = new Map<string, { belt_label: string | null; belt_order: number | null; count: number; topCount: number }>();
   for (const b of byBelt ?? []) {
     if (!b.count) continue;
-    const key = b.belt_label ?? "__sem_faixa__";
+    const fromLabel = beltOrderForLabel(b.belt_label);
+    const order = fromLabel ?? b.belt_order ?? null;
+    const key = fromLabel != null ? `ordem:${fromLabel}` : `rotulo:${b.belt_label ?? "__sem_faixa__"}`;
     const cur = acc.get(key);
     if (!cur) {
-      acc.set(key, { belt_label: b.belt_label ?? null, belt_order: b.belt_order ?? null, count: b.count, topCount: b.count });
+      acc.set(key, { belt_label: b.belt_label ?? null, belt_order: order, count: b.count, topCount: b.count });
       continue;
     }
     cur.count += b.count;
-    const wins = b.count > cur.topCount
-      || (b.count === cur.topCount
-        && (b.belt_order ?? Number.MAX_SAFE_INTEGER) < (cur.belt_order ?? Number.MAX_SAFE_INTEGER));
-    if (wins) {
-      cur.belt_order = b.belt_order ?? null;
+    if (b.count > cur.topCount) {
+      cur.belt_label = b.belt_label ?? null;
       cur.topCount = b.count;
+      // rótulo livre: a ordem fica com o registro predominante — nunca o
+      // máximo (registro órfão com ordem alta não promove a faixa).
+      if (fromLabel == null) cur.belt_order = order;
     }
   }
   return Array.from(acc.values())
