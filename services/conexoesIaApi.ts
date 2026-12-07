@@ -5,9 +5,10 @@
 // da v1". Todas em /api/v1, com o JWT normal de quem está logado:
 //
 //   GET    /oauth/pedidos/:id           o pedido de conexão que o ChatGPT abriu
+//                                        (410 { expirado: true } se venceu; 404 se não existe)
 //   POST   /oauth/pedidos/:id/aprovar   { escopo } → { redirect }
 //   POST   /oauth/pedidos/:id/negar     → { redirect }
-//   GET    /conexoes-ia                 as minhas; o dono vê também as da equipe
+//   GET    /conexoes-ia                 { conexoes }: as minhas; o dono vê também as da equipe
 //   DELETE /conexoes-ia/:id             desconecta (mata access e refresh na hora)
 //
 // A página /conectar (app/conectar.tsx) usa as três primeiras; o bloco
@@ -50,30 +51,56 @@ export type EscopoDaConexao = string;
 
 export type RespostaComRedirect = { redirect: string };
 
+/** Quem conectou: nome e o rótulo na loja (owner/admin/role_label), ou null. */
+export type QuemConectou = { nome: string; papel: string | null };
+
+/** A loja da conexão; id null = "Todas as lojas". */
+export type EscopoDeConexao = { id: string | null; nome: string };
+
 export type ConexaoIa = {
   id: string;
   cliente: string;
-  /** Nome de quem conectou. */
-  quem: string;
-  /** Nome da loja ou "Todas as lojas". */
-  escopo: string;
+  quem: QuemConectou;
+  /** A conexão é de quem está logado. */
+  eu: boolean;
+  /** Conexão de outra pessoa da equipe (só o dono recebe). */
+  da_equipe: boolean;
+  escopo: EscopoDeConexao;
   criada_em: string;
   /** null = "Ainda não usou". */
   ultimo_uso_em: string | null;
   /** Chaves do que ficou de fora (ex.: ["financeiro"]). */
   itens_fora: string[];
-  /** Conexão de outra pessoa da equipe (só o dono recebe). */
-  da_equipe?: boolean;
 };
 
 const caminhoDoPedido = (id: string) => "/oauth/pedidos/" + encodeURIComponent(id);
 
-/** A lista pode vir solta ou dentro de um objeto: aceita as duas formas. */
+/** Contrato: { conexoes: [...] }. Aceita também a lista solta. */
 export function listaDeConexoes(res: unknown): ConexaoIa[] {
-  if (Array.isArray(res)) return res as ConexaoIa[];
   const r = (res || {}) as Record<string, unknown>;
-  const dentro = r.conexoes ?? r.items ?? r.data;
-  return Array.isArray(dentro) ? (dentro as ConexaoIa[]) : [];
+  const bruta = Array.isArray(res) ? res : Array.isArray(r.conexoes) ? r.conexoes : [];
+  return (bruta as any[]).filter((c) => c && c.id != null).map(normalizarConexao);
+}
+
+function normalizarConexao(c: any): ConexaoIa {
+  const quem = c.quem && typeof c.quem === "object"
+    ? { nome: String(c.quem.nome || ""), papel: c.quem.papel ? String(c.quem.papel) : null }
+    : { nome: String(c.quem || ""), papel: null };
+  const escopo = c.escopo && typeof c.escopo === "object"
+    ? { id: c.escopo.id == null ? null : String(c.escopo.id), nome: String(c.escopo.nome || "") }
+    : { id: null, nome: String(c.escopo || "") };
+  const daEquipe = !!c.da_equipe;
+  return {
+    id: String(c.id),
+    cliente: String(c.cliente || "ChatGPT"),
+    quem,
+    eu: typeof c.eu === "boolean" ? c.eu : !daEquipe,
+    da_equipe: daEquipe,
+    escopo,
+    criada_em: String(c.criada_em || ""),
+    ultimo_uso_em: c.ultimo_uso_em ? String(c.ultimo_uso_em) : null,
+    itens_fora: Array.isArray(c.itens_fora) ? c.itens_fora.map(String) : [],
+  };
 }
 
 export const conexoesIaApi = {

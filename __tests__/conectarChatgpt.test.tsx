@@ -322,11 +322,17 @@ describe("A1 e pedido vencido", () => {
     t.unmount();
   });
 
-  test("pedido expirado (campo ou 404) e sem pedido na URL: tentar de novo pelo ChatGPT", async () => {
+  test("pedido expirado (410 {expirado:true}, campo ou 404) e sem pedido na URL: tentar de novo pelo ChatGPT", async () => {
     mockPedido.mockResolvedValue(pedidoDaDona({ expirado: true }));
     let t = await montar();
     expect(tudo(t)).toContain("Esse pedido de conexão expirou");
     expect(tudo(t)).toContain("Volte ao ChatGPT e toque em Conectar de novo");
+    t.unmount();
+
+    // Contrato fechado: expirado vem como 410 { expirado: true }.
+    mockPedido.mockRejectedValue(new (ApiError as any)("Pedido expirado", 410, { expirado: true }));
+    t = await montar();
+    expect(achar(t, "conectar-expirado").length).toBeGreaterThan(0);
     t.unmount();
 
     mockPedido.mockRejectedValue(new (ApiError as any)("Pedido não encontrado", 404));

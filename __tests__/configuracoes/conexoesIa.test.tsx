@@ -45,11 +45,14 @@ import { buscar, secoesVisiveis } from "@/components/screens/configuracoes/casca
 import { ApiError } from "@/services/api";
 // O serviço está mockado acima; a função pura vem do módulo de verdade.
 const { listaDeConexoes } = jest.requireActual("@/services/conexoesIaApi");
-import { textoDoUltimoUso, fraseDoFicaDeFora, etiquetaDoItemDeFora, textoDoTodas } from "@/utils/conexoesIa";
+import { textoDoUltimoUso, fraseDoFicaDeFora, etiquetaDoItemDeFora, textoDoTodas, papelAbaixoDoNome } from "@/utils/conexoesIa";
 
-const MARINA = { id: "x1", cliente: "ChatGPT", quem: "Marina Alves", escopo: "Todas as lojas", criada_em: "2026-12-02T13:00:00Z", ultimo_uso_em: "2026-12-07T12:14:00Z", itens_fora: [], da_equipe: false };
-const BIA = { id: "x2", cliente: "ChatGPT", quem: "Bia Rocha", escopo: "Lume Moda Centro", criada_em: "2026-11-28T13:00:00Z", ultimo_uso_em: "2026-12-06T20:40:00Z", itens_fora: ["financeiro"], da_equipe: true };
-const JONAS = { id: "x3", cliente: "ChatGPT", quem: "Jonas Lima", escopo: "Lume Moda Shopping", criada_em: "2026-12-05T13:00:00Z", ultimo_uso_em: null, itens_fora: [], da_equipe: true };
+// Itens no formato do contrato fechado: GET /conexoes-ia → { conexoes: [...] }.
+const MARINA = { id: "x1", cliente: "ChatGPT", quem: { nome: "Marina Alves", papel: "owner" }, eu: true, da_equipe: false, escopo: { id: null, nome: "Todas as lojas" }, criada_em: "2026-12-02T13:00:00Z", ultimo_uso_em: "2026-12-07T12:14:00Z", itens_fora: [] };
+const BIA = { id: "x2", cliente: "ChatGPT", quem: { nome: "Bia Rocha", papel: "Vendedora" }, eu: false, da_equipe: true, escopo: { id: "c1", nome: "Lume Moda Centro" }, criada_em: "2026-11-28T13:00:00Z", ultimo_uso_em: "2026-12-06T20:40:00Z", itens_fora: ["financeiro"] };
+const JONAS = { id: "x3", cliente: "ChatGPT", quem: { nome: "Jonas Lima", papel: "Gerente" }, eu: false, da_equipe: true, escopo: { id: "c2", nome: "Lume Moda Shopping" }, criada_em: "2026-12-05T13:00:00Z", ultimo_uso_em: null, itens_fora: [] };
+/** O que o serviço entrega depois de ler a resposta do backend. */
+const resposta = (...c: any[]) => listaDeConexoes({ conexoes: c });
 
 function textos(node: any, out: string[] = []): string[] {
   if (node == null) return out;
@@ -121,7 +124,7 @@ describe("B1: sem conexão", () => {
 
 describe("B2: com conexões", () => {
   test("dona: a dela e as da equipe, com 'Sem Financeiro', 'você', datas e 'Ainda não usou'", async () => {
-    mockListar.mockResolvedValue([MARINA, BIA, JONAS]);
+    mockListar.mockResolvedValue(resposta(MARINA, BIA, JONAS));
     const t = await montar();
     const txt = tudo(t);
     expect(txt).toContain("Sua conexão");
@@ -130,6 +133,9 @@ describe("B2: com conexões", () => {
     expect(achar(t, "conexoes-minhas").length).toBeGreaterThan(0);
     expect(achar(t, "conexoes-da-equipe").length).toBeGreaterThan(0);
     expect(txt).toContain("Marina Alvesvocê");
+    // O papel na loja abaixo do nome, com a primeira letra minúscula.
+    expect(txt).toContain("Bia Rochavendedora");
+    expect(txt).toContain("Jonas Limagerente");
     expect(txt).toContain("Todas as lojas");
     expect(txt).toContain("02/12/2026");
     expect(txt).toContain("Hoje, 09:14");
@@ -141,8 +147,15 @@ describe("B2: com conexões", () => {
     t.unmount();
   });
 
+  test("sem papel na loja, nada abaixo do nome", async () => {
+    mockListar.mockResolvedValue(resposta(MARINA, { ...JONAS, quem: { nome: "Jonas Lima", papel: null } }));
+    const t = await montar();
+    expect(tudo(t)).toContain("Jonas LimaLoja");
+    t.unmount();
+  });
+
   test("membro: só a dela, sem 'Da equipe'", async () => {
-    mockListar.mockResolvedValue([{ ...BIA, da_equipe: false }]);
+    mockListar.mockResolvedValue(resposta({ ...BIA, eu: true, da_equipe: false }));
     const t = await montar("celular");
     const txt = tudo(t);
     expect(txt).toContain("Sua conexão");
@@ -155,7 +168,7 @@ describe("B2: com conexões", () => {
 
 describe("Desconectar com confirmação no próprio cartão", () => {
   test("Desconectar pergunta; Manter conectado volta sem chamar o backend", async () => {
-    mockListar.mockResolvedValue([MARINA]);
+    mockListar.mockResolvedValue(resposta(MARINA));
     const t = await montar();
     expect(achar(t, "conexao-pergunta-x1")).toHaveLength(0);
     await apertar(t, "conexao-desconectar-x1");
@@ -168,7 +181,7 @@ describe("Desconectar com confirmação no próprio cartão", () => {
   });
 
   test("Sim, desconectar chama o DELETE e o cartão vira a frase de feito", async () => {
-    mockListar.mockResolvedValue([MARINA, BIA]);
+    mockListar.mockResolvedValue(resposta(MARINA, BIA));
     mockDesconectar.mockResolvedValue({});
     const t = await montar();
     await apertar(t, "conexao-desconectar-x2");
@@ -187,7 +200,7 @@ describe("Desconectar com confirmação no próprio cartão", () => {
   });
 
   test("erro no DELETE fica no cartão, com a pergunta aberta", async () => {
-    mockListar.mockResolvedValue([MARINA]);
+    mockListar.mockResolvedValue(resposta(MARINA));
     mockDesconectar.mockRejectedValue(new (ApiError as any)("Não deu para desconectar agora.", 500));
     const t = await montar();
     await apertar(t, "conexao-desconectar-x1");
@@ -220,6 +233,13 @@ describe("Índice, busca e textos", () => {
     expect(textoDoTodas(2)).toBe("Os números das duas somados");
     expect(textoDoTodas(3)).toBe("Os números das três somados");
     expect(listaDeConexoes({ conexoes: [MARINA] })).toHaveLength(1);
-    expect(listaDeConexoes([MARINA, BIA])).toHaveLength(2);
+    expect(listaDeConexoes({ conexoes: [MARINA, BIA] })[1]).toMatchObject({ eu: false, da_equipe: true, quem: { nome: "Bia Rocha", papel: "Vendedora" }, escopo: { id: "c1", nome: "Lume Moda Centro" } });
+    expect(listaDeConexoes({})).toEqual([]);
+    expect(papelAbaixoDoNome("owner")).toBe("dona");
+    expect(papelAbaixoDoNome("admin")).toBe("administradora");
+    expect(papelAbaixoDoNome("Vendedora")).toBe("vendedora");
+    expect(papelAbaixoDoNome("Gerente de loja")).toBe("gerente de loja");
+    expect(papelAbaixoDoNome(null)).toBeNull();
+    expect(papelAbaixoDoNome("")).toBeNull();
   });
 });

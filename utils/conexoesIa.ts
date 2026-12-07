@@ -138,6 +138,15 @@ export function rotuloDoPapel(memberRole: unknown): string {
   return r.charAt(0).toUpperCase() + r.slice(1);
 }
 
+/** O papel abaixo do nome no cartão da conexão: "dona", "administradora",
+ *  ou o rótulo da loja com a primeira letra minúscula. Sem papel, nada. */
+export function papelAbaixoDoNome(papel: unknown): string | null {
+  const r = String(papel == null ? "" : papel).trim();
+  if (!r) return null;
+  const rotulo = rotuloDoPapel(r);
+  return rotulo.charAt(0).toLowerCase() + rotulo.slice(1);
+}
+
 // ── Datas do cartão de conexão (fuso dos lojistas) ───────────────────
 const FUSO = "America/Sao_Paulo";
 

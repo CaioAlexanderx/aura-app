@@ -112,7 +112,8 @@ function parametro(v: unknown): string {
 
 /** Pedido vencido ou que não existe: o backend responde 404 ou 410. */
 function ehPedidoVencido(err: unknown): boolean {
-  return err instanceof ApiError && (err.status === 404 || err.status === 410);
+  // Contrato: expirado = 410 { expirado: true }; inexistente = 404.
+  return err instanceof ApiError && (err.status === 404 || err.status === 410 || !!(err.data && err.data.expirado));
 }
 
 // ── Peças do cartão ──────────────────────────────────────────────────

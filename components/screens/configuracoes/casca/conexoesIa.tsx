@@ -16,7 +16,7 @@ import { View, Text, Pressable } from "react-native";
 import { conexoesIaApi, type ConexaoIa } from "@/services/conexoesIaApi";
 import { ApiError } from "@/services/api";
 import { IconeIa } from "@/components/conexoesIa/icones";
-import { ehTodasAsLojas, etiquetaDoItemDeFora, primeiroNome, textoDaData, textoDoUltimoUso } from "@/utils/conexoesIa";
+import { ehTodasAsLojas, etiquetaDoItemDeFora, papelAbaixoDoNome, primeiroNome, textoDaData, textoDoUltimoUso } from "@/utils/conexoesIa";
 import { C, ESCURO, MONO, WEB, alvo, tx } from "./cfgVisual";
 import { BlocoSolido, LinkSimples, Marcado } from "./pecas";
 import { EtiquetaDeAlcance } from "./cfgUi";
@@ -90,9 +90,9 @@ function CartaoDaConexao({ conexao, compacto, onDesconectada }: { conexao: Conex
   const desconectarRef = useRef<any>(null);
   const voltouDaPergunta = useRef(false);
   const cliente = conexao.cliente || "ChatGPT";
-  const daEquipe = !!conexao.da_equipe;
-  const nome = primeiroNome(conexao.quem);
-  const dados = ehTodasAsLojas(conexao.escopo) ? "das lojas" : "da loja";
+  const daEquipe = !conexao.eu;
+  const nome = primeiroNome(conexao.quem.nome);
+  const dados = conexao.escopo.id == null || ehTodasAsLojas(conexao.escopo.nome) ? "das lojas" : "da loja";
   const fora = conexao.itens_fora || [];
 
   // Foco como no mockup: abriu a pergunta, vai para "Manter conectado"; fechou, volta ao "Desconectar".
@@ -176,8 +176,8 @@ function CartaoDaConexao({ conexao, compacto, onDesconectada }: { conexao: Conex
               WEB ? ({ display: "grid", gridTemplateColumns: compacto ? "repeat(2,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))", gap: "10px 18px" } as any) : null,
             ]}
           >
-            <Campo rotulo="Quem conectou" valor={conexao.quem || "—"} detalhe={daEquipe ? undefined : "você"} />
-            <Campo rotulo="Loja" valor={conexao.escopo || "—"} />
+            <Campo rotulo="Quem conectou" valor={conexao.quem.nome || "—"} detalhe={conexao.eu ? "você" : papelAbaixoDoNome(conexao.quem.papel) || undefined} />
+            <Campo rotulo="Loja" valor={conexao.escopo.nome || "—"} />
             <Campo rotulo="Conectado em" valor={textoDaData(conexao.criada_em)} />
             <Campo rotulo="Último uso" valor={textoDoUltimoUso(conexao.ultimo_uso_em)} />
           </View>
@@ -263,8 +263,8 @@ export function BlocoConexoesIa() {
   }, [tentativa, token, lojaId]);
 
   const tentarDeNovo = useCallback(() => setTentativa((n) => n + 1), []);
-  const minhas = (lista || []).filter((c) => !c.da_equipe);
-  const daEquipe = (lista || []).filter((c) => !!c.da_equipe);
+  const minhas = (lista || []).filter((c) => c.eu);
+  const daEquipe = (lista || []).filter((c) => !c.eu);
   const pad = compacto ? 16 : 24;
 
   let miolo: React.ReactNode;
