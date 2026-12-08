@@ -85,6 +85,7 @@ import {
 } from "@/services/karateDojoBeltExamApi";
 import { karateDojoStudentsApi, DojoStudent, DOJO_STUDENTS_MAX_LIMIT } from "@/services/karateDojoStudentsApi";
 import { SelecionarAlunosModal } from "@/components/karate/dojoFederativo/SelecionarAlunosModal";
+import { ExameSortBar, EXAME_SORT_DEFAULT, ExameSort, ordenarIdsDoExame } from "@/components/karate/dojoGraduacao/ExameSortBar";
 import { GraduacaoAlunoRow, GraduacaoRowState, emptyGraduacaoRow } from "@/components/karate/dojoGraduacao/GraduacaoAlunoRow";
 import { quesitoDisplay, mapCertificateReason, mapBeltHistorySkipReason, mapGraduacaoError, fmtDataCurta, nextLadderStep } from "@/components/karate/dojoGraduacao/helpers";
 import { CriarExameKyuModal } from "@/components/karate/dojoGraduacao/CriarExameKyuModal";
@@ -126,6 +127,8 @@ export default function ExameGraduacaoScreen() {
   const [editing, setEditing] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
   const [rows, setRows] = useState<Record<string, GraduacaoRowState>>({});
+  // Pedido do Caio (08/12): ordenar alunos do exame por nome ou faixa crescente.
+  const [sort, setSort] = useState<ExameSort>(EXAME_SORT_DEFAULT);
   const [showSelector, setShowSelector] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -229,6 +232,16 @@ export default function ExameGraduacaoScreen() {
   // ── #1484: lançamento em massa ─────────────────────────────────────
   const toggleSelect = (id: string) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const sortedOrder = useMemo(
+    () => ordenarIdsDoExame(order.map((id) => rowStudent(id)), sort),
+    [order, sort, rowStudent]
+  );
+  const sortedResults = useMemo(() => {
+    const ids = ordenarIdsDoExame(results.map((r) => ({ id: r.id, full_name: r.name || "", belt_label: r.from_belt?.label ?? null })), sort);
+    const byId = new Map(results.map((r) => [r.id, r]));
+    return ids.map((id) => byId.get(id)!).filter(Boolean);
+  }, [results, sort]);
+
   const allSelected = order.length > 0 && selected.length === order.length;
   const toggleSelectAll = () => setSelected(allSelected ? [] : [...order]);
 
@@ -649,7 +662,8 @@ export default function ExameGraduacaoScreen() {
             </Card>
           ) : (
             <View style={{ gap: 10 }}>
-              {order.map((id) => (
+              {order.length > 1 && <ExameSortBar sort={sort} onChange={setSort} />}
+              {sortedOrder.map((id) => (
                 <GraduacaoAlunoRow
                   key={id}
                   student={rowStudent(id)}
@@ -725,7 +739,8 @@ export default function ExameGraduacaoScreen() {
               <Card><Text style={styles.emptyTxt}>Nenhum aluno avaliado neste exame.</Text></Card>
             ) : (
               <View style={{ gap: 10 }}>
-                {results.map((r) => (
+                {results.length > 1 && <ExameSortBar sort={sort} onChange={setSort} />}
+                {sortedResults.map((r) => (
                   <View key={r.id} style={styles.resultCard}>
                     <View style={styles.resultHead}>
                       <View style={{ flex: 1 }}>
