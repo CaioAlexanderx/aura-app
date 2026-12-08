@@ -13,8 +13,12 @@
 // reuso direto porque o domínio é outro (karate_dojo_belt_exams, não
 // karate_dojo_events) e os campos não batem (aqui não tem local/taxa/
 // vagas; tem examinador).
+//
+// #1484: o mesmo modal EDITA um exame existente (prop `exam`) — data,
+// título, examinador, local e observações, também depois de concluído
+// (diretriz do Caio: tudo editável). E ganhou o campo Local.
 // ============================================================
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Modal, View, Text, ScrollView, TouchableOpacity, TextInput, Pressable,
   StyleSheet, useWindowDimensions, ViewStyle, TextStyle,
@@ -24,12 +28,16 @@ import { ShojiPalette as P, KarateRadius as R, KarateFonts as F } from "@/consta
 import { KarateButton } from "@/components/karate/KarateButton";
 import { parseBrDate } from "@/components/inputs/DateInput";
 import { karateDojoBeltExamApi, DojoBeltExam } from "@/services/karateDojoBeltExamApi";
+import { fmtDataCurta } from "./helpers";
 
 interface Props {
   visible: boolean;
   onClose: () => void;
   federationId: string;
   onCreated: (exam: DojoBeltExam) => void;
+  /** Modo edição: preenche com este exame e salva com PATCH. */
+  exam?: DojoBeltExam | null;
+  onSaved?: () => void;
 }
 
 const onlyD = (v: string) => (v || "").replace(/\D/g, "");
@@ -40,7 +48,7 @@ function maskDate(v: string) {
   return d;
 }
 
-export function CriarExameKyuModal({ visible, onClose, federationId, onCreated }: Props) {
+export function CriarExameKyuModal({ visible, onClose, federationId, onCreated, exam, onSaved }: Props) {
   const { width } = useWindowDimensions();
   const cardW = Math.min(560, width - 24);
 
@@ -48,13 +56,25 @@ export function CriarExameKyuModal({ visible, onClose, federationId, onCreated }
   const [title, setTitle] = useState("");
   const [examinerName, setExaminerName] = useState("");
   const [notes, setNotes] = useState("");
+  const [location, setLocation] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const editMode = !!exam;
+
+  useEffect(() => {
+    if (visible && exam) {
+      setExamDate(exam.exam_date ? fmtDataCurta(exam.exam_date) : "");
+      setTitle(exam.title || "");
+      setExaminerName(exam.examiner_name || "");
+      setLocation(exam.location || "");
+      setNotes(exam.notes || "");
+    }
+  }, [visible, exam]);
 
   const dateBad = examDate.length === 10 && parseBrDate(examDate) === null;
 
   const resetAndClose = () => {
-    setExamDate(""); setTitle(""); setExaminerName(""); setNotes("");
+    setExamDate(""); setTitle(""); setExaminerName(""); setNotes(""); setLocation("");
     setLoading(false); setError(null);
     onClose();
   };
@@ -68,14 +88,27 @@ export function CriarExameKyuModal({ visible, onClose, federationId, onCreated }
     setError(null);
     setLoading(true);
     try {
-      const exam = await karateDojoBeltExamApi.createExam(federationId, {
+      if (exam) {
+        await karateDojoBeltExamApi.updateExam(federationId, exam.id, {
+          exam_date: iso,
+          title: title.trim() || null,
+          examiner_name: examinerName.trim() || null,
+          location: location.trim() || null,
+          notes: notes.trim() || null,
+        });
+        resetAndClose();
+        onSaved?.();
+        return;
+      }
+      const created = await karateDojoBeltExamApi.createExam(federationId, {
         exam_date: iso,
         title: title.trim() || undefined,
         examiner_name: examinerName.trim() || undefined,
+        location: location.trim() || undefined,
         notes: notes.trim() || undefined,
       });
       resetAndClose();
-      onCreated(exam);
+      onCreated(created);
     } catch (e: any) {
       setError(e?.message ?? "Não foi possível criar o exame. Tente novamente.");
     } finally {
@@ -91,10 +124,11 @@ export function CriarExameKyuModal({ visible, onClose, federationId, onCreated }
           <View style={styles.head}>
             <View style={{ flex: 1 }}>
               <Text style={styles.eyebrow}>空  Seu dojô · Exame de faixa</Text>
-              <Text style={styles.title}>Novo exame<Text style={{ color: P.red }}>.</Text></Text>
+              <Text style={styles.title}>{editMode ? "Editar exame" : "Novo exame"}<Text style={{ color: P.red }}>.</Text></Text>
               <Text style={styles.sub}>
-                Você gradua até Marrom 1º kyu. Faixa preta é exclusiva da banca da federação. Os alunos e o
-                lançamento por aluno vêm no próximo passo.
+                {editMode
+                  ? "Corrija os dados do exame. Mudar a data também ajusta a data das graduações deste exame."
+                  : "Você gradua até Marrom 1º kyu. Faixa preta é exclusiva da banca da federação. Os alunos e o lançamento por aluno vêm no próximo passo."}
               </Text>
             </View>
             <TouchableOpacity onPress={resetAndClose} hitSlop={10} style={styles.close} accessibilityLabel="Fechar modal">
@@ -112,19 +146,21 @@ export function CriarExameKyuModal({ visible, onClose, federationId, onCreated }
 
             <Field label="Data do exame" req hint="dd/mm/aaaa" mono value={examDate}
               onChangeText={(v) => setExamDate(maskDate(v))} keyboardType="numeric" maxLength={10}
-              placeholder="dd/mm/aaaa" bad={dateBad} autoFocus
+              placeholder="dd/mm/aaaa" bad={dateBad} autoFocus={!editMode}
               note={dateBad ? "Data inválida. Use dd/mm/aaaa." : undefined} />
             <Field label="Título" hint="opcional" value={title} onChangeText={setTitle}
               placeholder="Ex.: Exame de faixa · Ago/2026" />
             <Field label="Examinador" hint="opcional" value={examinerName} onChangeText={setExaminerName}
               placeholder="Nome do sensei examinador" />
+            <Field label="Local" hint="opcional" value={location} onChangeText={setLocation}
+              placeholder="Ex.: Dojô, ginásio, academia" />
             <Field label="Observações" hint="opcional" value={notes} onChangeText={setNotes}
               placeholder="Detalhes do exame" multiline />
           </ScrollView>
 
           <View style={styles.footer}>
             <KarateButton
-              label={loading ? "Criando..." : "Criar exame e escolher alunos"}
+              label={loading ? (editMode ? "Salvando..." : "Criando...") : (editMode ? "Salvar" : "Criar exame e escolher alunos")}
               variant="sumi" size="md" loading={loading} onPress={handleCreate} style={{ flex: 1 }} />
           </View>
         </View>

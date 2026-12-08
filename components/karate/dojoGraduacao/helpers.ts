@@ -6,26 +6,43 @@
 // acionável. Mesmo racional de components/karate/dojoFederativo/helpers.ts,
 // domínio diferente (nunca mistura os dois arquivos).
 // ============================================================
-import { QuesitoValue } from "@/services/karateDojoBeltExamApi";
+import { BeltLadderStep, QuesitoValue } from "@/services/karateDojoBeltExamApi";
 
 // ── Os três quesitos: símbolo é apresentação, dado é o nome ────────────
+// Escala OFICIAL da folha de exame (#1492), da maior para a menor. O △°
+// ("Regular +") foi pedido pelo Caio e batizado pela Sensei (08/12/2026).
+// Nenhuma nota aprova ou reprova sozinha: resultado é crivo do Sensei.
+export const QUESITO_ORDER: QuesitoValue[] = [
+  "circulo_duplo",
+  "circulo",
+  "triangulo_plus",
+  "triangulo",
+  "triangulo_traco",
+  "xis",
+];
+
+/** Texto curto (lista, PDF, leitor de tela). A tela desenha a marca em SVG (QuesitoMark). */
 export const QUESITO_SYMBOL: Record<QuesitoValue, string> = {
+  circulo_duplo: "◎",
   circulo: "〇",
+  triangulo_plus: "△°",
   triangulo: "△",
-  quadrado: "□",
+  triangulo_traco: "△—",
+  xis: "⊗",
 };
 
 export const QUESITO_LABEL: Record<QuesitoValue, string> = {
-  circulo: "Ótimo",
+  circulo_duplo: "Ótimo",
+  circulo: "Bom",
+  triangulo_plus: "Regular +",
   triangulo: "Regular",
-  quadrado: "A melhorar",
+  triangulo_traco: "Insuficiente",
+  xis: "Reprovado",
 };
 
-export const QUESITO_ORDER: QuesitoValue[] = ["circulo", "triangulo", "quadrado"];
-
-/** "〇 Ótimo" / "—" quando ausente (ausente é neutro, nunca pendência). */
+/** "◎ Ótimo" / "—" quando ausente (ausente é neutro, nunca pendência). */
 export function quesitoDisplay(v: QuesitoValue | null | undefined): string {
-  if (!v) return "—";
+  if (!v || !QUESITO_SYMBOL[v]) return "—";
   return `${QUESITO_SYMBOL[v]} ${QUESITO_LABEL[v]}`;
 }
 
@@ -92,7 +109,10 @@ export function mapGraduacaoError(e: any): string {
     return e?.message || "Este exame não pode mais ser editado.";
   }
   if (code === "EXAME_CONCLUIDO") {
-    return "Exame já concluído: as graduações foram registradas e o histórico de faixas é imutável.";
+    return "Exame já concluído: cancelar não desfaz graduação. Para desfazer, exclua o exame.";
+  }
+  if (code === "EXAME_ANTIGO_NAO_ENCONTRADO" || code === "RESULTADO_NAO_ENCONTRADO") {
+    return "Registro não encontrado — talvez já tenha sido excluído.";
   }
   if (code === "SCHEMA_PENDING" || status === 503) {
     return "O serviço está indisponível no momento. Tente novamente mais tarde.";
@@ -109,4 +129,52 @@ export function fmtDataCurta(iso: string | null | undefined): string {
   const m = String(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return String(iso);
   return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+// ── Próxima faixa (lançamento em massa, #1484) ─────────────────────────
+const normBelt = (v: string | null | undefined) =>
+  String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s_-]+/g, " ").trim();
+
+/**
+ * O degrau seguinte da escada a partir do rótulo da faixa atual
+ * ("Laranja", "Marrom 3º kyu", "Marrom"). Rótulo sem grau cai no degrau
+ * MAIS BAIXO da cor (Marrom → 3º kyu), igual ao backend. Faixa
+ * desconhecida → null (a Sensei escolhe na linha do aluno).
+ */
+export function nextLadderStep(beltLabel: string | null | undefined, ladder: BeltLadderStep[]): BeltLadderStep | null {
+  if (!ladder.length) return null;
+  const n = normBelt(beltLabel);
+  if (!n) return null;
+  let idx = ladder.findIndex((s) => normBelt(s.label) === n);
+  if (idx === -1) {
+    // Só a cor: primeiro degrau cuja cor bate (prefixo mais longo vence).
+    let best = -1;
+    let bestLen = 0;
+    ladder.forEach((s, i) => {
+      const c = normBelt(s.color_label || s.label);
+      // ">" (não ">="): entre degraus da mesma cor fica o primeiro (o mais baixo).
+      if (c && n.startsWith(c) && c.length > bestLen) {
+        best = i;
+        bestLen = c.length;
+      }
+    });
+    idx = best;
+  }
+  if (idx === -1) return null;
+  return ladder[idx + 1] || null;
+}
+
+// ── Regra da folha (Sensei, 08/12/2026) ─────────────────────────────────
+// Reprova quem tem ⊗ em algum quesito OU △— (Insuficiente) em 2 ou mais
+// quesitos. Um △— sozinho NÃO reprova. A regra é só AVISO: o resultado
+// continua sendo escolha do Sensei ("deixe para o crivo do Sensei") — o
+// app nunca marca Aprovado/Reprovado sozinho.
+export const REGRA_FOLHA_TEXTO = "Pela folha, reprova quem tem ⊗ em algum quesito ou △— em 2 quesitos. Um △— sozinho não reprova.";
+
+export function motivoReprovaPelaFolha(q: { kihon: QuesitoValue | null; kata: QuesitoValue | null; kumite: QuesitoValue | null }): string | null {
+  const vals = [q.kihon, q.kata, q.kumite];
+  if (vals.includes("xis")) return "tem ⊗ Reprovado";
+  const insuf = vals.filter((v) => v === "triangulo_traco").length;
+  if (insuf >= 2) return `tem △— Insuficiente em ${insuf} quesitos`;
+  return null;
 }
