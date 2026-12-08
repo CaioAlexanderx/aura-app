@@ -144,6 +144,89 @@ export interface DojoAttendanceSummary {
   present_90d: number;
   by_class: DojoAttendanceByClass[];
   recent: DojoAttendanceRecent[];
+  /** #1496 — assiduidade (%). null/ausente = backend antigo ou cálculo indisponível. */
+  assiduidade?: DojoStudentAssiduidade | null;
+}
+
+// ── #1496 — Assiduidade (%) ──
+// % = presenças ÷ aulas MARCADAS (presente ou ausente). "Não marcado" não
+// conta nada (regra da Sensei, 08/12/2026): aluno matriculado em 2 turmas
+// só pra receber presença não é prejudicado nos dias da outra turma.
+export interface DojoAssiduidadeThresholds {
+  low_pct: number;
+  low_pct_min_marked: number;
+  absence_streak: number;
+}
+
+export type DojoAssiduidadeAlertReason = "low_pct" | "absence_streak";
+
+export interface DojoAssiduidadeByClass {
+  class_id: string;
+  class_name: string | null;
+  enrolled: boolean;
+  marked: number;
+  present: number;
+  absent: number;
+  pct: number | null;
+}
+
+export interface DojoAssiduidadeStudent {
+  student_id: string;
+  full_name: string;
+  belt_label: string | null;
+  belt_order?: number | null;
+  marked: number;
+  present: number;
+  absent: number;
+  pct: number | null;
+  last_present_date: string | null;
+  absence_streak: number;
+  alert: boolean;
+  alert_reasons: DojoAssiduidadeAlertReason[];
+  by_class: DojoAssiduidadeByClass[];
+}
+
+export interface DojoAssiduidadeClass {
+  class_id: string;
+  class_name: string;
+  sessions: number;
+  students: number;
+  marked: number;
+  present: number;
+  pct: number | null;
+  alerts: number;
+}
+
+export interface DojoAttendanceStats {
+  period: { from: string; to: string; days: number };
+  thresholds: DojoAssiduidadeThresholds;
+  overall: { marked: number; present: number; pct: number | null; alerts: number; students: number } | null;
+  classes: DojoAssiduidadeClass[];
+  students: DojoAssiduidadeStudent[];
+  class_id?: string | null;
+  schema_pending?: boolean;
+}
+
+export type DojoAssiduidadeWindowKey = "30d" | "3m" | "6m" | "12m";
+
+export interface DojoAssiduidadeWindow {
+  days: number;
+  marked: number;
+  present: number;
+  absent: number;
+  pct: number | null;
+  by_class: DojoAssiduidadeByClass[];
+}
+
+export interface DojoStudentAssiduidade {
+  windows: Record<DojoAssiduidadeWindowKey, DojoAssiduidadeWindow>;
+  pct_30d: number | null;
+  absence_streak: number;
+  last_present_date: string | null;
+  alert: boolean;
+  alert_reasons: DojoAssiduidadeAlertReason[];
+  monthly: { month: string; marked: number; present: number; pct: number | null }[];
+  thresholds: DojoAssiduidadeThresholds;
 }
 
 // Faixa de start_time aceita no cadastro de turma ('HH:MM').
@@ -275,6 +358,19 @@ export const karateDojoClassesApi = {
 
   getStudentAttendanceSummary: (federationId: string, studentId: string): Promise<DojoAttendanceSummary> =>
     request<DojoAttendanceSummary>(`${base(federationId)}/students/${studentId}/attendance-summary`),
+
+  // #1496 — assiduidade do dojô no período (padrão do backend: 30 dias).
+  getAttendanceStats: (
+    federationId: string,
+    params: { from?: string; to?: string; class_id?: string | null } = {},
+  ): Promise<DojoAttendanceStats> => {
+    const q = new URLSearchParams();
+    if (params.from) q.set("from", params.from);
+    if (params.to) q.set("to", params.to);
+    if (params.class_id) q.set("class_id", params.class_id);
+    const qs = q.toString();
+    return request<DojoAttendanceStats>(`${base(federationId)}/attendance/stats${qs ? `?${qs}` : ""}`);
+  },
 
   getSettings: (federationId: string): Promise<DojoClassesSettings> =>
     request<DojoClassesSettings>(`${base(federationId)}/classes/settings`),
