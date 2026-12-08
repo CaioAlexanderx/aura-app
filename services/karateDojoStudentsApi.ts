@@ -507,6 +507,9 @@ export const karateDojoStudentsApi = {
       federated?: boolean;
       /** F11 (migration 274) — filtra pela tag; ausente/"" = sem filtro (todos, com e sem tag). */
       tag_id?: string;
+      /** #1482: ordenação no servidor (vale pra lista inteira). Ausente = nome A→Z. */
+      sort?: "name" | "belt" | "age";
+      order?: "asc" | "desc";
       /** Aura-backend#429: default 100, máximo 500 (ver DOJO_STUDENTS_MAX_LIMIT). */
       limit?: number;
       offset?: number;
@@ -520,6 +523,8 @@ export const karateDojoStudentsApi = {
         summary: opts.summary ? "1" : undefined,
         federated: opts.federated == null ? undefined : String(opts.federated),
         tag_id: opts.tag_id,
+        sort: opts.sort,
+        order: opts.order,
         limit: opts.limit == null ? undefined : String(opts.limit),
         offset: opts.offset == null ? undefined : String(opts.offset),
       })}`

@@ -19,8 +19,15 @@
 // recebe de fato). `tags` (catálogo do dojô pra desenhar o filtro) é
 // carregado à parte, uma vez, e não precisa re-buscar a cada troca de
 // aluno filtrado.
+//
+// #1482 (ordenação): `sort` mora aqui e vai pro backend (?sort=&order=),
+// que ordena a lista INTEIRA antes de paginar. Como hoje carregamos até
+// DOJO_STUDENTS_MAX_LIMIT de uma vez, o AlunosList também ordena local
+// (mesma regra, instantâneo, sem spinner). Só refazemos o GET ao trocar a
+// ordenação quando há mais alunos que os carregados (count > students) —
+// aí os 500 que chegam precisam ser os PRIMEIROS na nova ordem.
 // ============================================================
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, View, StyleSheet, ViewStyle } from "react-native";
 import { KarateColors } from "@/constants/karateTheme";
 import { KarateButton } from "@/components/karate/KarateButton";
@@ -30,6 +37,7 @@ import {
 } from "@/services/karateDojoStudentsApi";
 import { karateDojoTagsApi, DojoTag } from "@/services/karateDojoTagsApi";
 import { AlunosList } from "./AlunosList";
+import { AlunosSort, ALUNOS_SORT_DEFAULT } from "./helpers";
 import { AlunoFormModal } from "./AlunoFormModal";
 import { AlunoFichaModal } from "./AlunoFichaModal";
 import { ImportAlunosModal } from "./ImportAlunosModal";
@@ -47,6 +55,12 @@ export function MeusAlunosTab() {
   const [tags, setTags] = useState<DojoTag[]>([]);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
 
+  // #1482: ordenação (ver nota no topo). Ref pra `load` ler o valor atual
+  // sem virar dependência — trocar a ordem não refaz o GET à toa.
+  const [sort, setSort] = useState<AlunosSort>(ALUNOS_SORT_DEFAULT);
+  const sortRef = useRef(sort);
+  sortRef.current = sort;
+
   const [formOpen, setFormOpen] = useState(false);
   const [formStudent, setFormStudent] = useState<DojoStudent | null>(null);
   const [fichaStudent, setFichaStudent] = useState<DojoStudent | null>(null);
@@ -62,6 +76,8 @@ export function MeusAlunosTab() {
         limit: DOJO_STUDENTS_MAX_LIMIT,
         // F11: server-side — ausente/null = sem filtro (todos os alunos).
         tag_id: tagFilter ?? undefined,
+        sort: sortRef.current.key,
+        order: sortRef.current.dir,
       });
       const data = res.data ?? [];
       setStudents(data);
@@ -78,6 +94,14 @@ export function MeusAlunosTab() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // #1482: lista incompleta (count > carregados) → a nova ordem precisa vir
+  // do servidor. Lista completa → o AlunosList já reordena local.
+  const handleSortChange = useCallback((next: AlunosSort) => {
+    sortRef.current = next;
+    setSort(next);
+    if (count > students.length) load();
+  }, [count, students.length, load]);
 
   // F11: catálogo de tags — carregado à parte (não depende de tagFilter,
   // só de federationId), pra não refazer o GET de tags a cada troca de
@@ -126,6 +150,8 @@ export function MeusAlunosTab() {
         tags={tags}
         tagFilter={tagFilter}
         onTagFilterChange={setTagFilter}
+        sort={sort}
+        onSortChange={handleSortChange}
       />
 
       <AlunoFormModal

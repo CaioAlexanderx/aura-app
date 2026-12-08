@@ -402,3 +402,84 @@ export function mapFederationError(e: any): { field: FederationErrorField; messa
   }
   return { field: "general", message: e?.message || "Não foi possível concluir. Tente de novo." };
 }
+
+// ── Ordenação da lista de alunos (#1482) ─────────────────
+
+/** Critério de ordenação da lista "Meus alunos". */
+export type AlunosSortKey = "name" | "belt" | "age";
+export type AlunosSortDir = "asc" | "desc";
+export interface AlunosSort {
+  key: AlunosSortKey;
+  dir: AlunosSortDir;
+}
+/** Default = ordem que o backend sempre usou (nome A→Z). */
+export const ALUNOS_SORT_DEFAULT: AlunosSort = { key: "name", dir: "asc" };
+
+/** Rótulo curto do chip ativo — o sentido aparece no próprio texto (touch não tem hover/tooltip). */
+export function alunosSortLabel(s: AlunosSort): string {
+  if (s.key === "name") return s.dir === "asc" ? "Nome A→Z" : "Nome Z→A";
+  if (s.key === "belt") return s.dir === "asc" ? "Faixa: Branca → Preta" : "Faixa: Preta → Branca";
+  return s.dir === "asc" ? "Idade: mais novos primeiro" : "Idade: mais velhos primeiro";
+}
+
+type OrdenavelAluno = {
+  id: string;
+  full_name: string;
+  belt_label: string | null;
+  belt_order: number | null;
+  birth_date: string | null;
+};
+
+/**
+ * Posição da faixa na escala ÚNICA (#1481): pelo rótulo (beltOrderForLabel,
+ * a mesma escala da pirâmide e do backend); rótulo livre não reconhecido
+ * cai no belt_order gravado. Sem faixa = null.
+ */
+function beltRankOf(s: OrdenavelAluno): number | null {
+  return beltOrderForLabel(s.belt_label) ?? (s.belt_order != null ? Number(s.belt_order) : null);
+}
+
+/** 'YYYY-MM-DD' válido ou null (comparável como string). */
+function isoOrNull(v: string | null | undefined): string | null {
+  if (!v) return null;
+  const d = String(v).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+}
+
+const collator =
+  typeof Intl !== "undefined" && Intl.Collator
+    ? new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true })
+    : null;
+function cmpNome(a: string, z: string): number {
+  return collator ? collator.compare(a, z) : a.localeCompare(z);
+}
+
+/**
+ * Ordena a lista (cópia — não muta). Regras:
+ * - Dado faltante (sem faixa / sem nascimento) vai SEMPRE pro fim, nos dois
+ *   sentidos — "dado faltante é neutro", não deve abrir a lista.
+ * - Idade usa a data de nascimento (mais precisa que `age` em anos):
+ *   "mais novos primeiro" = nascimento mais recente primeiro.
+ * - Empate desempata por nome A→Z (e id, pra ser estável).
+ */
+export function ordenarAlunos<T extends OrdenavelAluno>(list: T[], sort: AlunosSort): T[] {
+  const sign = sort.dir === "asc" ? 1 : -1;
+  const tiebreak = (a: T, z: T) => cmpNome(a.full_name ?? "", z.full_name ?? "") || (a.id < z.id ? -1 : a.id > z.id ? 1 : 0);
+  return [...list].sort((a, z) => {
+    if (sort.key === "name") {
+      return sign * cmpNome(a.full_name ?? "", z.full_name ?? "") || (a.id < z.id ? -1 : a.id > z.id ? 1 : 0);
+    }
+    if (sort.key === "belt") {
+      const ra = beltRankOf(a);
+      const rz = beltRankOf(z);
+      if (ra == null || rz == null) return ra == null && rz == null ? tiebreak(a, z) : ra == null ? 1 : -1;
+      return sign * (ra - rz) || tiebreak(a, z);
+    }
+    // age: asc = mais novo primeiro = nascimento MAIS RECENTE primeiro.
+    const ba = isoOrNull(a.birth_date);
+    const bz = isoOrNull(z.birth_date);
+    if (ba == null || bz == null) return ba == null && bz == null ? tiebreak(a, z) : ba == null ? 1 : -1;
+    const c = ba < bz ? 1 : ba > bz ? -1 : 0;
+    return sign * c || tiebreak(a, z);
+  });
+}
