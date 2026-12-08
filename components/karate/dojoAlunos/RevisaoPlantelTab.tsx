@@ -1,6 +1,6 @@
 // ============================================================
 // RevisaoPlantelTab — F11.3 (dojô): revisão do plantel herdado
-// Aba "Revisão do plantel" da tela Alunos, irmã de FederadosTab.
+// Aba "Quem treina aqui?" (ex-"Revisão do plantel", #1490) da tela Alunos, irmã de FederadosTab.
 //
 // ── POR QUE ESTA ABA EXISTE ─────────────────────────────────
 // Quando o sensei assume o registro federativo (F11.0–F11.2), ele herda
@@ -284,7 +284,7 @@ export function RevisaoPlantelTab({ onSummaryChange }: Props) {
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <View style={styles.stateBox}>
           <Icon name="clock" size={28} color={KarateColors.ink3} />
-          <Text style={styles.stateTxt}>A revisão do plantel ainda não está disponível.</Text>
+          <Text style={styles.stateTxt}>A conferência da lista da federação ainda não está disponível.</Text>
           <Text style={styles.stateSub}>
             Assim que a federação liberar esta etapa, você poderá marcar aqui quem treina no seu dojô.
           </Text>
@@ -311,7 +311,7 @@ export function RevisaoPlantelTab({ onSummaryChange }: Props) {
           <Icon name="check_circle" size={18} color={KarateColors.ok} />
           <View style={styles.doneTxtWrap}>
             <Text style={styles.doneTitle}>
-              Revisão concluída — {resultado.notices} {resultado.notices === 1 ? "aviso enviado" : "avisos enviados"} à federação.
+              Conferência concluída — {resultado.notices} {resultado.notices === 1 ? "aviso enviado" : "avisos enviados"} à federação.
             </Text>
             <Text style={styles.doneSub}>
               {resultado.changed
@@ -326,7 +326,7 @@ export function RevisaoPlantelTab({ onSummaryChange }: Props) {
       <View style={styles.card}>
         <View style={styles.progHead}>
           <Text style={styles.cardTitle}>
-            {revisados} de {summary.inherited_total} revisados
+            {revisados} de {summary.inherited_total} conferidos
           </Text>
           {summary.pending > 0 ? (
             <Text style={styles.progFalta}>faltam {summary.pending}</Text>
@@ -344,16 +344,16 @@ export function RevisaoPlantelTab({ onSummaryChange }: Props) {
         </View>
         <Text style={styles.progHint}>
           Você pode sair e voltar depois: o que já foi marcado fica guardado.
-          {emAndamento && review?.started_at ? ` Revisão começada em ${fmtDateTime(review.started_at)}.` : ""}
+          {emAndamento && review?.started_at ? ` Conferência começada em ${fmtDateTime(review.started_at)}.` : ""}
           {concluida && review?.completed_at
-            ? ` Última revisão concluída em ${fmtDateTime(review.completed_at)}${review.notices_created != null ? ` (${review.notices_created} ${review.notices_created === 1 ? "aviso" : "avisos"})` : ""}. Marque abaixo se o plantel mudou desde então.`
+            ? ` Última conferência concluída em ${fmtDateTime(review.completed_at)}${review.notices_created != null ? ` (${review.notices_created} ${review.notices_created === 1 ? "aviso" : "avisos"})` : ""}. Marque abaixo se a lista mudou desde então.`
             : ""}
         </Text>
 
         {summary.inherited_total > 0 && (
           <View style={styles.concluirRow}>
             <KarateButton
-              label="Concluir revisão"
+              label="Concluir conferência"
               variant="sumi"
               size="sm"
               disabled={busy}
@@ -388,7 +388,7 @@ export function RevisaoPlantelTab({ onSummaryChange }: Props) {
           onChangeText={setQInput}
           placeholder="Buscar por nome ou matrícula"
           placeholderTextColor={KarateColors.ink4}
-          accessibilityLabel="Buscar praticante do plantel herdado"
+          accessibilityLabel="Buscar praticante da lista da federação"
         />
         {qInput ? (
           <TouchableOpacity onPress={() => setQInput("")} accessibilityRole="button" accessibilityLabel="Limpar busca">
@@ -481,7 +481,7 @@ export function RevisaoPlantelTab({ onSummaryChange }: Props) {
       ) : listError ? (
         <View style={styles.stateBox}>
           <Icon name="alert_circle" size={28} color={KarateColors.ink3} />
-          <Text style={styles.stateTxt}>Não foi possível carregar o plantel.</Text>
+          <Text style={styles.stateTxt}>Não foi possível carregar a lista da federação.</Text>
           <TouchableOpacity style={styles.retryBtn} onPress={() => load()} accessibilityRole="button">
             <Text style={styles.retryTxt}>Tentar de novo</Text>
           </TouchableOpacity>
@@ -496,7 +496,7 @@ export function RevisaoPlantelTab({ onSummaryChange }: Props) {
           </Text>
           <Text style={styles.stateSub}>
             {summary.inherited_total === 0
-              ? "Quando a federação apontar praticantes para o seu registro, eles aparecem aqui para revisão."
+              ? "Quando a federação apontar praticantes para o seu registro, eles aparecem aqui para você conferir."
               : "Ajuste a busca ou os filtros acima."}
           </Text>
         </View>
@@ -551,9 +551,9 @@ export function RevisaoPlantelTab({ onSummaryChange }: Props) {
             <Text style={styles.confirmTxt}>
               {bulkAsk === "recognized"
                 ? "Vale para todos os praticantes que batem com a busca e os filtros atuais. Nenhum aviso é gerado por eles."
-                : `Vale para todos os praticantes que batem com a busca e os filtros atuais. Nada é inativado agora: ao concluir a revisão, cada um deles vira um aviso para a federação conferir.`}
+                : `Vale para todos os praticantes que batem com a busca e os filtros atuais. Nada é inativado agora: ao concluir a conferência, cada um deles vira um aviso para a federação conferir.`}
             </Text>
-            <Text style={styles.confirmHint}>Dá para mudar qualquer marcação depois, até você concluir a revisão.</Text>
+            <Text style={styles.confirmHint}>Dá para mudar qualquer marcação depois, até você concluir a conferência.</Text>
             <View style={styles.confirmBtns}>
               <KarateButton label="Cancelar" variant="ghost" size="md" onPress={() => setBulkAsk(null)} style={styles.confirmBtn} />
               <KarateButton
