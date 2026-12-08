@@ -484,3 +484,59 @@ export function ordenarAlunos<T extends OrdenavelAluno>(list: T[], sort: AlunosS
     return sign * c || tiebreak(a, z);
   });
 }
+
+// ============================================================
+// #1483 — filtro por sexo na lista de alunos
+// ============================================================
+// Client-side sobre a lista carregada, igual aos filtros de status/
+// federação (o dojô carrega até DOJO_STUDENTS_MAX_LIMIT de uma vez).
+// "Todos" mostra todo mundo, inclusive quem não tem sexo cadastrado;
+// "Não informado" e "Outro" só aparecem como opção quando existem —
+// assim ninguém some sem aviso e a Sensei acha quem falta preencher.
+export type AlunosSexFilter = "all" | "F" | "M" | "other" | "none";
+
+export const SEX_FILTER_LABEL: Record<AlunosSexFilter, string> = {
+  all: "Todos",
+  F: "Feminino",
+  M: "Masculino",
+  other: "Outro",
+  none: "Não informado",
+};
+
+export function matchesSexFilter(sex: string | null | undefined, f: AlunosSexFilter): boolean {
+  if (f === "all") return true;
+  if (f === "none") return !sex;
+  return sex === f;
+}
+
+/** Quantos alunos caem em cada opção (pra decidir quais chips mostrar e o aviso de "sem sexo"). */
+export function contarPorSexo(list: { sex?: string | null }[]): Record<Exclude<AlunosSexFilter, "all">, number> {
+  const c = { F: 0, M: 0, other: 0, none: 0 };
+  for (const s of list) {
+    if (s.sex === "F") c.F++;
+    else if (s.sex === "M") c.M++;
+    else if (s.sex) c.other++;
+    else c.none++;
+  }
+  return c;
+}
+
+/**
+ * Linhas da pirâmide montadas a partir da lista carregada (mesma regra do
+ * backend: só ATIVOS). Usado quando há filtro por sexo — o summary do
+ * backend conta o dojô inteiro, então a pirâmide filtrada sai daqui e
+ * passa pelo MESMO agruparPiramidePorFaixa.
+ */
+export function beltRowsFromStudents(
+  list: { status?: string | null; belt_label?: string | null; belt_order?: number | null }[],
+): BeltCountRow[] {
+  const acc = new Map<string, BeltCountRow>();
+  for (const s of list) {
+    if (s.status !== "active") continue;
+    const key = `${s.belt_label ?? "__sem__"}|${s.belt_order ?? ""}`;
+    const cur = acc.get(key);
+    if (cur) cur.count++;
+    else acc.set(key, { belt_label: s.belt_label ?? null, belt_order: s.belt_order ?? null, count: 1 });
+  }
+  return Array.from(acc.values());
+}
