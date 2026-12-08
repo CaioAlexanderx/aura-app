@@ -103,7 +103,8 @@ import { karateDojoClassesApi, DojoClass } from "@/services/karateDojoClassesApi
 // AlunoAssinaturaSection.tsx (seção "Mensalidade" da ficha) já consome.
 import { karateDojoBillingApi, DojoBillingPlan } from "@/services/karateDojoBillingApi";
 import { fmtBRL, isValidDueDay } from "@/components/karate/dojoMensalidades/helpers";
-import { maskCurrency, unmaskNumber } from "@/utils/masks";
+import { maskCurrency, maskPhone, unmaskNumber } from "@/utils/masks";
+import { TELEFONE_MAX_CARACTERES, erroDoTelefone, telefoneParaEnviar } from "@/utils/telefone";
 // F11: tags do dojô (local de treino, bolsista…) — CRUD em si vive em
 // Configurações (TagsConfigCard); aqui só listar ativas + atribuir/remover.
 import { karateDojoTagsApi, DojoTag } from "@/services/karateDojoTagsApi";
@@ -206,6 +207,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
   const fullNameFieldRef = useRef<View>(null);
   const birthFieldRef = useRef<View>(null);
   const cpfFieldRef = useRef<View>(null);
+  const phoneFieldRef = useRef<View>(null);
   const guardianFieldRef = useRef<View>(null);
   const generalErrRef = useRef<View>(null);
 
@@ -236,6 +238,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
       ["full_name", fullNameFieldRef],
       ["birth_date", birthFieldRef],
       ["cpf", cpfFieldRef],
+      ["phone", phoneFieldRef],
       ["guardian", guardianFieldRef],
       ["general", generalErrRef],
     ];
@@ -256,7 +259,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
       setMotherName(student.mother_name ?? "");
       setFatherName(student.father_name ?? "");
       setSex(student.sex ?? null);
-      setPhone(student.phone ?? "");
+      setPhone(student.phone ? maskPhone(student.phone) : "");
       setEmail(student.email ?? "");
       const label = student.belt_label ?? null;
       // F8.2: parseCommonBelt reconhece as 9 faixas comuns COM ou SEM grau
@@ -494,6 +497,11 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
     if (enrolledBR.trim() && !enrolledISO) errs.general = "Data de início inválida. Use DD/MM/AAAA.";
     const cpfDigits = onlyDigits(cpf);
     if (cpfDigits.length > 0 && cpfDigits.length !== 11) errs.cpf = "CPF incompleto — são 11 dígitos.";
+    // #1488: celular com máscara; salva só DDD + número (sem o 55).
+    const phoneDigits = telefoneParaEnviar(phone);
+    const phoneLongErr = erroDoTelefone(phone);
+    if (phoneLongErr) errs.phone = phoneLongErr;
+    else if (phoneDigits.length > 0 && phoneDigits.length < 10) errs.phone = "Telefone incompleto — informe o DDD e o número, como (11) 91234-5678.";
     // Única exceção à regra "dado faltante ≠ pendência": menor sem responsável (LGPD).
     if (isMinor && !guardian) errs.guardian = "Aluno menor de 18 anos precisa de um responsável vinculado (LGPD).";
 
@@ -536,7 +544,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
       mother_name: motherName.trim() || null,
       father_name: fatherName.trim() || null,
       sex,
-      phone: phone.trim() || null,
+      phone: phoneDigits || null,
       email: email.trim() || null,
       zip_code: onlyDigits(cep) || null,
       street: street.trim() || null,
@@ -898,13 +906,15 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
 
             <Text style={styles.section}>Contato</Text>
             <View style={styles.row2}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1 }} ref={phoneFieldRef}>
                 <FormField
                   label="Telefone"
                   value={phone}
-                  onChangeText={setPhone}
+                  onChangeText={(t) => setPhone(maskPhone(t))}
                   placeholder="(91) 90000-0000"
                   keyboardType="phone-pad"
+                  maxLength={TELEFONE_MAX_CARACTERES}
+                  error={errors.phone}
                 />
               </View>
               <View style={{ flex: 1 }}>

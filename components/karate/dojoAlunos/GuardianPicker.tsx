@@ -45,6 +45,7 @@ import {
   karateDojoStudentsApi, DojoGuardian, DojoStudentGuardianRef,
 } from "@/services/karateDojoStudentsApi";
 import { maskPhone } from "@/utils/masks";
+import { TELEFONE_MAX_CARACTERES, erroDoTelefone, telefoneParaEnviar } from "@/utils/telefone";
 import { formatPhone, isValidEmail, maskCpf, onlyDigits } from "./helpers";
 
 interface Props {
@@ -118,6 +119,15 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
     return null;
   }
 
+  // #1488: telefone do responsável com máscara; salva só DDD + número.
+  function validatePhone(raw: string): string | null {
+    const longErr = erroDoTelefone(raw);
+    if (longErr) return longErr;
+    const d = telefoneParaEnviar(raw);
+    if (d.length > 0 && d.length < 10) return "Telefone incompleto — informe o DDD e o número, como (11) 91234-5678.";
+    return null;
+  }
+
   const createNew = async () => {
     if (!newName.trim()) {
       setCreateErr("Informe o nome do responsável.");
@@ -126,6 +136,11 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
     const cpfErr = validateCpf(newCpf);
     if (cpfErr) {
       setCreateErr(cpfErr);
+      return;
+    }
+    const phoneErr = validatePhone(newPhone);
+    if (phoneErr) {
+      setCreateErr(phoneErr);
       return;
     }
     if (!isValidEmail(newEmail)) {
@@ -138,7 +153,7 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
       const g = await karateDojoStudentsApi.createGuardian(federationId, {
         full_name: newName.trim(),
         cpf: onlyDigits(newCpf) || null,
-        phone: newPhone.trim() || null,
+        phone: telefoneParaEnviar(newPhone) || null,
         email: newEmail.trim() || null,
         relationship: newRel.trim() || null,
       });
@@ -180,6 +195,11 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
       setEditErr(cpfErr);
       return;
     }
+    const phoneErr = validatePhone(editPhone);
+    if (phoneErr) {
+      setEditErr(phoneErr);
+      return;
+    }
     if (!isValidEmail(editEmail)) {
       setEditErr("E-mail inválido.");
       return;
@@ -190,7 +210,7 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
       const g = await karateDojoStudentsApi.updateGuardian(federationId, value.id, {
         full_name: editName.trim(),
         cpf: onlyDigits(editCpf) || null,
-        phone: editPhone.trim() || null,
+        phone: telefoneParaEnviar(editPhone) || null,
         email: editEmail.trim() || null,
         relationship: editRel.trim() || null,
       });
@@ -273,7 +293,8 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
           <FormField
             label="Telefone"
             value={editPhone}
-            onChangeText={setEditPhone}
+            onChangeText={(t) => setEditPhone(maskPhone(t))}
+            maxLength={TELEFONE_MAX_CARACTERES}
             placeholder="(91) 90000-0000"
             keyboardType="phone-pad"
           />
@@ -366,7 +387,8 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
                   <FormField
                     label="Telefone"
                     value={newPhone}
-                    onChangeText={setNewPhone}
+                    onChangeText={(t) => setNewPhone(maskPhone(t))}
+                    maxLength={TELEFONE_MAX_CARACTERES}
                     placeholder="(91) 90000-0000"
                     keyboardType="phone-pad"
                   />

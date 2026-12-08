@@ -10,6 +10,8 @@ import { Icon } from "@/components/Icon";
 import { KarateColors as P, KarateRadius, KarateFonts } from "@/constants/karateTheme";
 import { karateApi, AnnuityStatus } from "@/services/karateApi";
 import { useKarateFederation } from "@/contexts/KarateFederation";
+import { maskPhone } from "@/utils/masks";
+import { TELEFONE_MAX_CARACTERES } from "@/utils/telefone";
 
 function fmtBRL(n: number): string {
   return "R$ " + (Number(n) || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -76,7 +78,7 @@ export function WhatsAppChargeModal({ visible, onClose, federationId, target }: 
 
   useEffect(() => {
     if (!visible || !target) return;
-    setPhone(target.phone || "");
+    setPhone(target.phone ? maskPhone(target.phone) : "");
     setErr(null);
     setPix(null);
     setMessage(buildMessage(null));
@@ -123,7 +125,8 @@ export function WhatsAppChargeModal({ visible, onClose, federationId, target }: 
               <TextInput
                 style={s.input}
                 value={phone}
-                onChangeText={setPhone}
+                onChangeText={(t) => setPhone(maskPhone(t))}
+                maxLength={TELEFONE_MAX_CARACTERES}
                 keyboardType="phone-pad"
                 placeholder="DDD + número"
                 placeholderTextColor={P.ink4}

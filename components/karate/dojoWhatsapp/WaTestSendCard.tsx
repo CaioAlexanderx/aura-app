@@ -28,6 +28,8 @@ import {
 import { Icon } from "@/components/Icon";
 import { KarateColors, KarateRadius } from "@/constants/karateTheme";
 import { KarateButton } from "@/components/karate/KarateButton";
+import { maskPhone } from "@/utils/masks";
+import { TELEFONE_MAX_CARACTERES } from "@/utils/telefone";
 import { waApi, WaTemplate, WaTestSendResult } from "@/services/waApi";
 import {
   WA_TEST_DAILY_CAP, fmtPhoneBR, isValidWaPhone, mapWaError, waErrorLabel,
@@ -103,7 +105,8 @@ export function WaTestSendCard({ companyId, approvedTemplates, testsSentToday, o
         <TextInput
           style={styles.input}
           value={phone}
-          onChangeText={setPhone}
+          onChangeText={(t) => setPhone(maskPhone(t))}
+          maxLength={TELEFONE_MAX_CARACTERES}
           placeholder="(11) 91234-5678"
           placeholderTextColor={KarateColors.ink4}
           keyboardType="phone-pad"
