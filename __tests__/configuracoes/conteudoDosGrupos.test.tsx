@@ -47,6 +47,8 @@ jest.mock("@/components/screens/configuracoes/EmailsSection", () => ({ SecaoEmai
 // 07/12/2026: Conexões com IA lê a lista do backend; aqui, vazia (o bloco tem teste próprio).
 const mockListarConexoes = jest.fn(() => Promise.resolve([]));
 jest.mock("@/services/conexoesIaApi", () => ({ conexoesIaApi: { listar: () => mockListarConexoes(), desconectar: jest.fn() } }));
+// 08/12/2026: a mensalidade em aberto lê o backend (tem teste próprio); aqui só onde monta.
+jest.mock("@/components/screens/configuracoes/casca/mensalidade", () => ({ BlocoMensalidadeEmAberto: marca("mensalidade") }));
 
 let mockProfile: any;
 jest.mock("@/components/screens/configuracoes/useConfigProfile", () => ({ useConfigProfile: () => mockProfile }));
@@ -389,6 +391,19 @@ describe("Plano e conta", () => {
     expect((app[0].props as any)["data-sem-aviso"]).toBe("true");
     expect((app[0].props as any)["data-visual"]).toBe("novo");
     expect(marcas(tree, "atalho-assento")).toHaveLength(1);
+    tree.unmount();
+  });
+
+  test("mensalidade em aberto no topo: só o dono, fora do consolidado", () => {
+    let tree = montar("conta", NEGOCIO());
+    expect(marcas(tree, "mensalidade")).toHaveLength(1);
+    expect(ids(tree).indexOf("marca-mensalidade")).toBeLessThan(ids(tree).indexOf("cfg-bloco-plano"));
+    tree.unmount();
+    tree = montar("conta", { ...NEGOCIO(), dono: false });
+    expect(marcas(tree, "mensalidade")).toHaveLength(0);
+    tree.unmount();
+    tree = montar("conta", contextoBase({ consolidado: true, lojas: 2, plano: "negocio" }));
+    expect(marcas(tree, "mensalidade")).toHaveLength(0);
     tree.unmount();
   });
 

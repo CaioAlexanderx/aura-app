@@ -314,8 +314,29 @@ describe("p-105 · checkout do assento (?de=assento)", () => {
     expect(text(tree)).toContain("Regularize a mensalidade para contratar o acesso de funcionário para a temporada.");
     // Em atraso o plano é o da conta: regulariza, não troca.
     expect(marcado(tree)).toEqual(["essencial"]);
-    await press(tree, "checkout-aviso-assento-pagar");
+    // 08/12/2026: a mensalidade em aberto vem logo abaixo, e o botão fica só nela.
+    expect(byTestId(tree, "checkout-aviso-assento-pagar")).toHaveLength(0);
+    expect(byTestId(tree, "mensalidade-em-aberto")).toHaveLength(1);
+    await press(tree, "mensalidade-em-aberto-pagar");
     expect(mockBilling.invoices).toHaveBeenCalledWith("emp-1");
+    expect(abrir).toHaveBeenCalledWith("https://asaas.test/i/p1", "_blank");
+    (window as any).open = antes;
+    tree.unmount();
+  });
+
+  it("em atraso sem a lista de cobranças: o botão do assento continua e busca a cobrança", async () => {
+    const abrir = jest.fn();
+    const antes = window.open;
+    (window as any).open = abrir;
+    mockCompany = { ...mockCompany, plan: "essencial", billing_status: "overdue" };
+    mockBilling.status.mockResolvedValue({ billing_status: "overdue", needs_cpf_cnpj: false, discount: null });
+    mockBilling.invoices.mockRejectedValueOnce(new Error("asaas fora"));
+    mockParams = { de: "assento" };
+    const tree = await mount();
+    expect(byTestId(tree, "mensalidade-em-aberto")).toHaveLength(0);
+    expect(mockToast.error).not.toHaveBeenCalled();
+    mockBilling.invoices.mockResolvedValueOnce({ total: 1, invoices: [{ id: "p1", status: "OVERDUE", due_date: "2026-11-01", invoice_url: "https://asaas.test/i/p1" }] });
+    await press(tree, "checkout-aviso-assento-pagar");
     expect(abrir).toHaveBeenCalledWith("https://asaas.test/i/p1", "_blank");
     (window as any).open = antes;
     tree.unmount();
@@ -324,6 +345,58 @@ describe("p-105 · checkout do assento (?de=assento)", () => {
   it("sem ?de=assento: nenhum aviso do assento", async () => {
     const tree = await mount();
     expect(byTestId(tree, "checkout-aviso-assento")).toHaveLength(0);
+    tree.unmount();
+  });
+});
+
+describe("08/12/2026 · mensalidade em aberto para todos", () => {
+  const VENCIDA = { total: 1, invoices: [{ id: "p9", value: 169, status: "OVERDUE", due_date: "2026-11-30", invoice_url: "https://asaas.test/i/p9" }] };
+
+  it("sem desconto e em atraso: o cartão com valor, vencimento e o botão que abre a cobrança", async () => {
+    const abrir = jest.fn();
+    const antes = window.open;
+    (window as any).open = abrir;
+    mockBilling.status.mockResolvedValue({ billing_status: "overdue", needs_cpf_cnpj: false, discount: null });
+    mockBilling.invoices.mockResolvedValue(VENCIDA);
+    const tree = await mount();
+    expect(byTestId(tree, "mensalidade-em-aberto")).toHaveLength(1);
+    expect(text(tree)).toContain("R$ 169,00");
+    expect(text(tree)).toContain("Venceu em 30/11/2026");
+    await press(tree, "mensalidade-em-aberto-pagar");
+    expect(abrir).toHaveBeenCalledWith("https://asaas.test/i/p9", "_blank");
+    expect(mockBilling.invoices).toHaveBeenCalledTimes(1); // usou a já lida
+    expect(mockToast.info).toHaveBeenCalledWith("Assim que o pagamento cair, sua conta volta ao normal.");
+    (window as any).open = antes;
+    tree.unmount();
+  });
+
+  it("com desconto: o cartão do desconto manda pagar a de cima, sem botão próprio", async () => {
+    mockBilling.status.mockResolvedValue({
+      billing_status: "overdue", needs_cpf_cnpj: false,
+      discount: { code: "CUPOM50", discount_amount: 50, first_full_due_date: "2027-02-10" },
+    });
+    mockBilling.invoices.mockResolvedValue(VENCIDA);
+    const tree = await mount();
+    expect(byTestId(tree, "mensalidade-em-aberto")).toHaveLength(1);
+    expect(byTestId(tree, "checkout-desconto-pague-acima")).toHaveLength(1);
+    expect(text(tree)).not.toContain("Pagar mensalidade em aberto");
+    tree.unmount();
+  });
+
+  it("assinatura em dia com a próxima PENDING: nada", async () => {
+    mockBilling.status.mockResolvedValue({ billing_status: "active", needs_cpf_cnpj: false, discount: null });
+    mockBilling.invoices.mockResolvedValue({ total: 1, invoices: [{ id: "p10", value: 169, status: "PENDING", due_date: "2026-12-30", invoice_url: "https://asaas.test/i/p10" }] });
+    const tree = await mount();
+    expect(byTestId(tree, "mensalidade-em-aberto")).toHaveLength(0);
+    tree.unmount();
+  });
+
+  it("lista vazia: nada, sem aviso de erro", async () => {
+    mockBilling.status.mockResolvedValue({ billing_status: "overdue", needs_cpf_cnpj: false, discount: null });
+    mockBilling.invoices.mockResolvedValue({ total: 0, invoices: [] });
+    const tree = await mount();
+    expect(byTestId(tree, "mensalidade-em-aberto")).toHaveLength(0);
+    expect(mockToast.error).not.toHaveBeenCalled();
     tree.unmount();
   });
 });

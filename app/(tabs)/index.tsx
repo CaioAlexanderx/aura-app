@@ -10,6 +10,7 @@ import { Colors, Glass } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { TrialBanner } from "@/components/TrialBanner";
 import { AvisoDeAtrasoNoPainel } from "@/components/AvisoDeAtrasoNoPainel";
+import { AvisoVenceHojeNoPainel } from "@/components/billing/AvisoVenceHojeNoPainel";
 import { SkeletonDashboard, SkeletonStyle } from "@/components/Skeleton";
 import { toast } from "@/components/Toast";
 import { ProfileBanner } from "@/components/ProfileBanner";
@@ -239,6 +240,8 @@ export default function DashboardScreen() {
       <TrialBanner />
       {/* tq-86: mensalidade em aberto, antes da pausa das telas (dia 7). */}
       <AvisoDeAtrasoNoPainel />
+      {/* 08/12/2026: no dia do vencimento, com a assinatura em dia (com a faixa de atraso, esta some). */}
+      <AvisoVenceHojeNoPainel />
       <SkeletonStyle />
       <ScrollView
         style={s.scroll}
