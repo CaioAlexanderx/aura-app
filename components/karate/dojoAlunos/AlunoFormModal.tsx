@@ -140,7 +140,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
   // RECEBE cobrança; mãe/pai é identidade e vai para a ficha de graduação.
   const [motherName, setMotherName] = useState("");
   const [fatherName, setFatherName] = useState("");
-  // #1486 (migration 491): profissão — opcional, texto livre.
+  // #1486 (migration 492): profissão — opcional, texto livre.
   const [occupation, setOccupation] = useState("");
   const [sex, setSex] = useState<DojoStudentSex | null>(null);
   const [phone, setPhone] = useState("");

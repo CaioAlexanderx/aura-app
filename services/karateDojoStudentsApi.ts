@@ -141,7 +141,7 @@ export interface DojoStudent {
   mother_name: string | null;
   father_name: string | null;
   /**
-   * #1486 (migration 491) — profissão, texto livre opcional (até 80
+   * #1486 (migration 492) — profissão, texto livre opcional (até 80
    * caracteres). Antes da migration o backend devolve null.
    */
   occupation: string | null;
@@ -212,7 +212,7 @@ export interface DojoStudentPayload {
   /** F10 (migration 272) — filiação (identidade); distinto de guardian_id (responsável financeiro/legal). */
   mother_name?: string | null;
   father_name?: string | null;
-  /** #1486 (migration 491) — profissão; null/"" apaga. Máx. 80 caracteres. */
+  /** #1486 (migration 492) — profissão; null/"" apaga. Máx. 80 caracteres. */
   occupation?: string | null;
   sex?: DojoStudentSex | null;
   phone?: string | null;
