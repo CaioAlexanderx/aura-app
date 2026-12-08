@@ -85,7 +85,7 @@ export function PlanosSection() {
         <View style={styles.stateBox}>
           <Icon name="wallet" size={28} color={KarateColors.ink3} />
           <Text style={styles.stateTxt}>Nenhum plano cadastrado ainda.</Text>
-          <Text style={styles.stateSub}>Crie um plano (ex.: "Mensalidade padrão", R$ 140, dia 10) para começar a assinar alunos.</Text>
+          <Text style={styles.stateSub}>Crie um plano (ex.: "Mensalidade padrão", R$ 140, dia 10) para começar a assinar alunos. Para bolsistas, crie um plano do tipo Isento.</Text>
           <KarateButton label="Criar primeiro plano" variant="sumi" size="md" onPress={() => { setFormPlan(null); setFormOpen(true); }} style={{ marginTop: 4 }} />
         </View>
       )}
@@ -95,7 +95,7 @@ export function PlanosSection() {
           <View style={{ flex: 1, minWidth: 160 }}>
             <Text style={styles.nome} numberOfLines={1}>{p.name}</Text>
             <Text style={styles.meta}>
-              {fmtBRL(p.amount)} · dia {p.due_day} · {p.students_count} aluno{p.students_count === 1 ? "" : "s"}
+              {p.is_exempt ? "Isento · sem cobrança" : `${fmtBRL(p.amount)} · dia ${p.due_day}`} · {p.students_count} aluno{p.students_count === 1 ? "" : "s"}
             </Text>
           </View>
 
