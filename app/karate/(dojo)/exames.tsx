@@ -12,7 +12,9 @@
 // CriarExameKyuModal de antes. GET nunca é bloqueado por plano.
 // ============================================================
 import React, { useCallback, useEffect, useState } from "react";
-import { View, Text, ScrollView, Pressable, StyleSheet, ViewStyle, TextStyle } from "react-native";
+import { View, Text, ScrollView, Pressable, StyleSheet, ViewStyle, TextStyle, Platform } from "react-native";
+import { toast } from "@/components/Toast";
+import { exportExamesXlsx } from "@/components/karate/dojoGraduacao/exportExames";
 import { useFocusEffect, useRouter } from "expo-router";
 import { ShojiPalette as P, KarateFonts as F, KarateRadius as R, KarateColors as C } from "@/constants/karateTheme";
 import { ShojiBadge, ShojiButton, Card } from "@/components/karate/shoji";
@@ -68,6 +70,26 @@ export default function DojoExames() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [showNew, setShowNew] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  // Pedido da Sensei (08/12): todos os exames da lista (filtro atual,
+  // menos cancelados) numa planilha só, uma linha por aluno.
+  const exportar = async () => {
+    if (!federationId || exporting) return;
+    if (Platform.OS !== "web") {
+      toast.error("A exportação de planilha funciona no Aura pelo navegador.");
+      return;
+    }
+    setExporting(true);
+    try {
+      const n = await exportExamesXlsx(federationId, exams);
+      toast.success(`Planilha baixada com ${n} aluno${n === 1 ? "" : "s"}.`);
+    } catch {
+      toast.error("Não consegui gerar a planilha. Tente de novo.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const load = useCallback(async () => {
     if (!federationId) return;
@@ -105,7 +127,12 @@ export default function DojoExames() {
             alunos de uma vez.
           </Text>
         </View>
-        <ShojiButton label="Novo exame" icon="plus" variant="sumi" onPress={() => setShowNew(true)} />
+        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+          {exams.length > 0 && (
+            <ShojiButton label={exporting ? "Exportando…" : "Exportar"} icon="download" variant="ghost" onPress={exporting ? undefined : exportar} />
+          )}
+          <ShojiButton label="Novo exame" icon="plus" variant="sumi" onPress={() => setShowNew(true)} />
+        </View>
       </View>
 
       <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Filtrar exames">
