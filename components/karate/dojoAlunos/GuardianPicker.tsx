@@ -31,6 +31,14 @@
 // (karate_dojo_guardians.cpf já existe na coluna, só não estava na
 // tela) — cadastro e edição ganham o campo, mesma máscara/validação do
 // CPF do aluno (11 dígitos; ver AlunoFormModal.tsx).
+//
+// #1505 (08/12/2026 — QA da Sensei no #1487): cada responsável da lista
+// ganha "Excluir". Antes de apagar, a confirmação (INLINE, mesmo racional
+// de não aninhar Modal) mostra o impacto que o backend calcula: quais
+// alunos ficam sem ele, quem passa a ser o financeiro, menor que fica sem
+// responsável e plano/cobranças que ele pagava. Padrão do #1207: nada
+// bloqueia, tudo é confirmado. Botão sempre visível (nada de hover-reveal,
+// que não existe em touch).
 // ============================================================
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -42,20 +50,27 @@ import { KarateColors, KarateRadius } from "@/constants/karateTheme";
 import { KarateButton } from "@/components/karate/KarateButton";
 import { FormField } from "@/components/karate/FormField";
 import {
-  karateDojoStudentsApi, DojoGuardian, DojoStudentGuardianRef,
+  karateDojoStudentsApi, DojoGuardian, DojoStudentGuardianRef, DojoGuardianDeleteImpact,
 } from "@/services/karateDojoStudentsApi";
 import { maskPhone } from "@/utils/masks";
 import { TELEFONE_MAX_CARACTERES, erroDoTelefone, telefoneParaEnviar } from "@/utils/telefone";
 import { formatPhone, isValidEmail, maskCpf, onlyDigits } from "./helpers";
+import { fmtBRL } from "@/components/karate/dojoMensalidades/helpers";
 
 interface Props {
   federationId: string;
   value: DojoStudentGuardianRef | null;
   onChange: (g: DojoStudentGuardianRef | null) => void;
   errorText?: string | null;
+  /** #1505 — avisa o pai que um responsável foi EXCLUÍDO do dojô (outros slots podem estar com ele). */
+  onDeleted?: (guardianId: string) => void;
 }
 
-export function GuardianPicker({ federationId, value, onChange, errorText }: Props) {
+function plural(n: number, um: string, varios: string) {
+  return `${n} ${n === 1 ? um : varios}`;
+}
+
+export function GuardianPicker({ federationId, value, onChange, errorText, onDeleted }: Props) {
   const [open, setOpen] = useState(false);
   const [guardians, setGuardians] = useState<DojoGuardian[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -80,6 +95,13 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
   const [editRel, setEditRel] = useState("");
   const [editSaving, setEditSaving] = useState(false);
   const [editErr, setEditErr] = useState<string | null>(null);
+
+  // #1505 — excluir um responsável da lista (confirmação inline).
+  const [toDelete, setToDelete] = useState<DojoGuardian | null>(null);
+  const [delImpact, setDelImpact] = useState<DojoGuardianDeleteImpact | null>(null);
+  const [delLoading, setDelLoading] = useState(false);
+  const [delBusy, setDelBusy] = useState(false);
+  const [delErr, setDelErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -231,6 +253,48 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
     }
   };
 
+  const startDelete = async (g: DojoGuardian) => {
+    setToDelete(g);
+    setDelImpact(null);
+    setDelErr(null);
+    setCreating(false);
+    setDelLoading(true);
+    try {
+      setDelImpact(await karateDojoStudentsApi.getGuardianDeleteImpact(federationId, g.id));
+    } catch (e: any) {
+      setDelErr(e?.data?.error || e?.message || "Não foi possível ver o que muda ao excluir.");
+    } finally {
+      setDelLoading(false);
+    }
+  };
+
+  const cancelDelete = () => {
+    setToDelete(null);
+    setDelImpact(null);
+    setDelErr(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    setDelBusy(true);
+    setDelErr(null);
+    try {
+      // Já mostramos o impacto: a confirmação é esta tela.
+      await karateDojoStudentsApi.deleteGuardian(federationId, toDelete.id, { confirm: true });
+      const id = toDelete.id;
+      setGuardians((cur) => (cur ? cur.filter((x) => x.id !== id) : cur));
+      cancelDelete();
+      // Com onDeleted o pai limpa todos os slots de uma vez (chamar os dois
+      // aqui faria o segundo partir do estado velho do primeiro).
+      if (onDeleted) onDeleted(id);
+      else if (value?.id === id) onChange(null);
+    } catch (e: any) {
+      setDelErr(e?.data?.error || e?.message || "Não foi possível excluir o responsável.");
+    } finally {
+      setDelBusy(false);
+    }
+  };
+
   const list = (guardians ?? []).filter(
     (g) => !q.trim() || g.full_name.toLowerCase().includes(q.trim().toLowerCase())
   );
@@ -329,7 +393,18 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
               <Text style={styles.err}>Não foi possível carregar os responsáveis. Tocar para tentar de novo.</Text>
             </TouchableOpacity>
           )}
-          {!loading && !failed && (
+          {!!toDelete && (
+            <GuardianDeleteConfirm
+              guardian={toDelete}
+              impact={delImpact}
+              loading={delLoading}
+              busy={delBusy}
+              error={delErr}
+              onCancel={cancelDelete}
+              onConfirm={confirmDelete}
+            />
+          )}
+          {!loading && !failed && !toDelete && (
             <>
               {(guardians ?? []).length > 0 && (
                 <>
@@ -345,7 +420,8 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
                   </View>
                   <ScrollView style={{ maxHeight: 180 }}>
                     {list.map((g) => (
-                      <TouchableOpacity key={g.id} style={styles.gRow} onPress={() => pick(g)} accessibilityRole="button">
+                      <View key={g.id} style={styles.gRow}>
+                      <TouchableOpacity style={styles.gPick} onPress={() => pick(g)} accessibilityRole="button">
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text style={styles.gName} numberOfLines={1}>{g.full_name}</Text>
                           <Text style={styles.gMeta} numberOfLines={1}>
@@ -357,6 +433,16 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
                         </View>
                         <Icon name="chevron-right" size={14} color={KarateColors.ink4} />
                       </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => startDelete(g)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Excluir o responsável ${g.full_name}`}
+                        style={styles.delBtn}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      >
+                        <Icon name="trash-outline" size={15} color={KarateColors.danger} />
+                      </TouchableOpacity>
+                      </View>
                     ))}
                     {list.length === 0 && <Text style={styles.gMeta}>Nenhum responsável com esse nome.</Text>}
                   </ScrollView>
@@ -422,6 +508,92 @@ export function GuardianPicker({ federationId, value, onChange, errorText }: Pro
   );
 }
 
+// ── #1505 — confirmação de exclusão do responsável ──
+function GuardianDeleteConfirm({
+  guardian, impact, loading, busy, error, onCancel, onConfirm,
+}: {
+  guardian: DojoGuardian;
+  impact: DojoGuardianDeleteImpact | null;
+  loading: boolean;
+  busy: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const students = impact?.students ?? [];
+  const minors = students.filter((s) => s.left_without_guardian && s.is_minor);
+  return (
+    <View style={styles.delPanel}>
+      <Text style={styles.delTitle}>Excluir {guardian.full_name}?</Text>
+      {loading && <ActivityIndicator size="small" color={KarateColors.primary} />}
+      {!loading && impact && (
+        <>
+          {students.length === 0 ? (
+            <Text style={styles.delTxt}>Não está vinculado a nenhum aluno. Some da lista de responsáveis do dojô.</Text>
+          ) : (
+            <>
+              <Text style={styles.delTxt}>
+                Está vinculado a {plural(students.length, "aluno", "alunos")}. Ao excluir:
+              </Text>
+              {students.map((s) => (
+                <View key={s.id} style={styles.delStudent}>
+                  <Text style={styles.delStudentName} numberOfLines={1}>
+                    {s.full_name}{s.is_minor ? " (menor de 18)" : ""}
+                  </Text>
+                  <Text style={[styles.delTxt, s.left_without_guardian && s.is_minor && { color: KarateColors.danger, fontWeight: "700" }]}>
+                    {s.left_without_guardian
+                      ? "Fica sem nenhum responsável. A mensalidade passa a ser cobrada do próprio aluno."
+                      : s.was_financial
+                        ? `${s.financial_after?.full_name ?? "Outro responsável"} passa a ser o financeiro.`
+                        : `Continua com ${s.financial_after?.full_name ?? "o outro responsável"} como financeiro.`}
+                  </Text>
+                </View>
+              ))}
+            </>
+          )}
+          {minors.length > 0 && (
+            <View style={styles.delWarn}>
+              <Icon name="warning-outline" size={14} color={KarateColors.danger} />
+              <Text style={styles.delWarnTxt}>
+                {minors.length === 1
+                  ? `${minors[0].full_name} é menor de 18 e vai ficar sem responsável.`
+                  : `${minors.length} alunos menores de 18 vão ficar sem responsável.`}{" "}
+                A ficha vai pedir um responsável novo na próxima vez que for salva.
+              </Text>
+            </View>
+          )}
+          {(impact.subscriptions_active > 0 || impact.charges_pending > 0) && (
+            <Text style={styles.delTxt}>
+              Ele paga{impact.subscriptions_active > 0 ? ` ${plural(impact.subscriptions_active, "plano ativo", "planos ativos")}` : ""}
+              {impact.subscriptions_active > 0 && impact.charges_pending > 0 ? " e" : ""}
+              {impact.charges_pending > 0 ? ` ${plural(impact.charges_pending, "cobrança pendente", "cobranças pendentes")} (${fmtBRL(impact.charges_pending_total)})` : ""}
+              . Isso passa para o novo financeiro, ou para o aluno quando não houver outro.
+            </Text>
+          )}
+          {impact.charges_paid > 0 && (
+            <Text style={styles.delMeta}>
+              {plural(impact.charges_paid, "cobrança já paga continua", "cobranças já pagas continuam")} no histórico, sem o nome dele como pagador.
+            </Text>
+          )}
+        </>
+      )}
+      {!!error && <Text style={styles.err}>{error}</Text>}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <KarateButton label="Cancelar" variant="ghost" size="sm" onPress={onCancel} style={{ flex: 1 }} />
+        <KarateButton
+          label="Excluir responsável"
+          variant="primary"
+          size="sm"
+          onPress={onConfirm}
+          loading={busy}
+          disabled={loading || !impact}
+          style={{ flex: 2 }}
+        />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   selected: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: KarateColors.surface, borderWidth: 1, borderColor: KarateColors.border, borderRadius: KarateRadius.sm, padding: 10 } as ViewStyle,
   selName: { fontSize: 13, fontWeight: "700", color: KarateColors.ink } as TextStyle,
@@ -434,7 +606,17 @@ const styles = StyleSheet.create({
   panel: { gap: 8, backgroundColor: KarateColors.glass2, borderWidth: 1, borderColor: KarateColors.border, borderRadius: KarateRadius.sm, padding: 10 } as ViewStyle,
   search: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", borderWidth: 1, borderColor: KarateColors.border, borderRadius: KarateRadius.sm, paddingHorizontal: 10 } as ViewStyle,
   searchInput: { flex: 1, fontSize: 13, color: KarateColors.ink, paddingVertical: 8 } as TextStyle,
-  gRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: KarateColors.border } as ViewStyle,
+  gRow: { flexDirection: "row", alignItems: "center", gap: 4, borderBottomWidth: 1, borderBottomColor: KarateColors.border } as ViewStyle,
+  gPick: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8 } as ViewStyle,
+  delBtn: { padding: 8 } as ViewStyle,
+  delPanel: { gap: 8, backgroundColor: "#fff", borderWidth: 1, borderColor: KarateColors.danger, borderRadius: KarateRadius.sm, padding: 10 } as ViewStyle,
+  delTitle: { fontSize: 13.5, fontWeight: "800", color: KarateColors.ink } as TextStyle,
+  delTxt: { fontSize: 12, color: KarateColors.ink2, lineHeight: 17 } as TextStyle,
+  delMeta: { fontSize: 11.5, color: KarateColors.ink3 } as TextStyle,
+  delStudent: { gap: 1, paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: KarateColors.border } as ViewStyle,
+  delStudentName: { fontSize: 12.5, fontWeight: "700", color: KarateColors.ink } as TextStyle,
+  delWarn: { flexDirection: "row", gap: 6, alignItems: "flex-start" } as ViewStyle,
+  delWarnTxt: { flex: 1, fontSize: 12, color: KarateColors.danger, fontWeight: "600", lineHeight: 17 } as TextStyle,
   gName: { fontSize: 13, fontWeight: "600", color: KarateColors.ink } as TextStyle,
   gMeta: { fontSize: 11.5, color: KarateColors.ink3, marginTop: 1 } as TextStyle,
   newBtn: { flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 8 } as ViewStyle,

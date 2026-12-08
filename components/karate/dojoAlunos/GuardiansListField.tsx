@@ -66,6 +66,23 @@ export function financialOf(slots: GuardianSlot[], financialId: string | null): 
   return list.find((g) => g.id === financialId) ?? list[0] ?? null;
 }
 
+/**
+ * #1505 — tira um responsável EXCLUÍDO do dojô de todos os slots do aluno.
+ * null = ele não estava em nenhum slot (nada muda). O financeiro passa ao
+ * próximo preenchido, igual ao backend.
+ */
+export function slotsWithoutGuardian(
+  slots: GuardianSlot[],
+  financialId: string | null,
+  guardianId: string,
+): { slots: GuardianSlot[]; financialId: string | null } | null {
+  if (!slots.some((s) => s.value?.id === guardianId)) return null;
+  const kept = slots.filter((s) => s.value && s.value.id !== guardianId);
+  const next = kept.length ? kept : [newGuardianSlot()];
+  const fin = financialId === guardianId ? (filledGuardians(next)[0]?.id ?? null) : financialId;
+  return { slots: next, financialId: fin };
+}
+
 interface Props {
   federationId: string;
   slots: GuardianSlot[];
@@ -87,6 +104,13 @@ export function GuardiansListField({ federationId, slots, financialId, onChange,
     if (prev && prev.id === financialId) fin = value?.id ?? null;
     if (!fin && value && !filledGuardians(slots).length) fin = value.id;
     onChange(next, fin);
+  };
+
+  // #1505 — responsável EXCLUÍDO do dojô (no seletor de qualquer slot):
+  // some de todos os slots deste aluno; o financeiro passa ao próximo.
+  const onGuardianDeleted = (guardianId: string) => {
+    const r = slotsWithoutGuardian(slots, financialId, guardianId);
+    if (r) onChange(r.slots, r.financialId);
   };
 
   const removeSlot = (key: string) => {
@@ -139,6 +163,7 @@ export function GuardiansListField({ federationId, slots, financialId, onChange,
               federationId={federationId}
               value={slot.value}
               onChange={(g) => setSlot(slot.key, g)}
+              onDeleted={onGuardianDeleted}
             />
           </View>
         );
