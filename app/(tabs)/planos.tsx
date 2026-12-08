@@ -6,7 +6,8 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { useQuery } from "@tanstack/react-query";
 import { billingApi } from "@/services/api";
-import { discountInEffectText } from "@/components/billing/couponText";
+import { discountInEffectText, pickOpenInvoice } from "@/components/billing/couponText";
+import { MensalidadeEmAberto, deveMostrarMensalidade, abrirFatura } from "@/components/billing/MensalidadeEmAberto";
 import { FaixaDoTrial } from "@/components/billing/FaixaDoTrial";
 import { router } from "expo-router";
 import { waAura } from "@/constants/suporteAura";
@@ -255,6 +256,24 @@ export default function PlanosScreen() {
     retry: 1, staleTime: 60000,
   });
 
+  // 08/12/2026: mensalidade em aberto para todos (mesma consulta do checkout).
+  // Erro ou lista vazia: nada na tela.
+  const { data: invoicesData } = useQuery({
+    queryKey: ["billing-invoices", company?.id],
+    queryFn: () => billingApi.invoices(company!.id),
+    enabled: !!company?.id && !!token && !isDemo,
+    retry: 1, staleTime: 60000,
+  });
+  const openInvoice = pickOpenInvoice(invoicesData?.invoices);
+  const mostrarMensalidade = deveMostrarMensalidade(openInvoice, billingStatus?.billing_status);
+
+  function pagarMensalidade() {
+    if (!openInvoice?.invoice_url) return;
+    abrirFatura(openInvoice.invoice_url)
+      .then(() => toast.info("Assim que o pagamento cair, sua conta volta ao normal."))
+      .catch(() => toast.error("Não conseguimos abrir a mensalidade. Tente de novo."));
+  }
+
   // tq-43: a faixa do teste lê company.trial (primeira venda, dias que
   // restam). O store vem do login e não revalida sozinho (CLAUDE.md, plano
   // stale no JWT): revalida no mount.
@@ -284,6 +303,11 @@ export default function PlanosScreen() {
 
       {billingStatus && !trialActive && billingStatus.billing_status !== "inactive" && (
         <View style={s.statusBanner}><Text style={s.statusText}>Plano {billingStatus.plan} - {billingStatus.billing_status === "active" ? "Ativo" : billingStatus.billing_status}</Text></View>
+      )}
+
+      {/* 08/12/2026: mensalidade em aberto, com ou sem desconto (o mesmo cartão do checkout). */}
+      {mostrarMensalidade && (
+        <MensalidadeEmAberto invoice={openInvoice} onPay={pagarMensalidade} />
       )}
 
       {/* E3: Pix gerado ou cartao em analise: o plano so muda quando o pagamento for confirmado. */}

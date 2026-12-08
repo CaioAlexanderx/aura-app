@@ -31,6 +31,7 @@ import type { ValidateCouponResponse } from "@/services/billingApi";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { describeCoupon, discountInEffectText, DISCOUNT_LOSS_TEXT, pickOpenInvoice } from "@/components/billing/couponText";
+import { MensalidadeEmAberto, deveMostrarMensalidade, abrirFatura } from "@/components/billing/MensalidadeEmAberto";
 import { useCheckoutViewed } from "@/hooks/useCheckoutViewed";
 import { totalDoCheckout } from "@/utils/valorCombinado";
 import { Ck, marca, soWeb, injetarCssDoCheckout } from "@/components/billing/estiloDoCheckout";
@@ -393,10 +394,21 @@ export default function CheckoutScreen() {
   // caminho que MANTEM o desconto e pagar essa mensalidade, nao assinar de novo.
   // (a consulta do /billing/status fica mais acima: o seletor de acessos também a lê)
   var activeDiscount = billingStatusData?.discount || null;
-  var billingNotActive = !!billingStatusData && billingStatusData.billing_status !== "active";
   var [discountLossAck, setDiscountLossAck] = useState(false);
   var [openInvoiceLoading, setOpenInvoiceLoading] = useState(false);
   var blockedByDiscount = !!activeDiscount && !discountLossAck;
+  // 08/12/2026: a mensalidade em aberto aparece para todos, com ou sem
+  // desconto (antes só dentro do cartão do desconto). Sem ela, o único
+  // caminho era assinar de novo, que cria outra assinatura na Asaas. Erro ou
+  // lista vazia: não mostra nada (sem toast ao abrir).
+  var { data: invoicesData } = useQuery({
+    queryKey: ["billing-invoices", company?.id],
+    queryFn: function () { return billingApi.invoices(company!.id); },
+    enabled: !!company?.id && !isDemo,
+    retry: 1, staleTime: 60000,
+  });
+  var openInvoice = pickOpenInvoice(invoicesData?.invoices);
+  var mostrarMensalidade = deveMostrarMensalidade(openInvoice, billingStatusData?.billing_status);
   // p-105: em atraso = cobrança vencida na Asaas (billing_status 'overdue').
   var emAtraso = billingStatus === "overdue" || billingStatusData?.billing_status === "overdue";
 
@@ -597,19 +609,22 @@ export default function CheckoutScreen() {
 
   // Paga a mensalidade em aberto na fatura do Asaas (Pix, boleto ou cartao,
   // conforme a cobranca) e fica esperando o webhook ativar a conta — sem criar
-  // assinatura nova, entao o desconto continua.
+  // assinatura nova, entao o desconto continua. Usa a mensalidade ja lida na
+  // abertura da tela; sem ela, busca de novo.
   async function handlePayOpenInvoice() {
     if (!company?.id) return;
     setOpenInvoiceLoading(true);
     try {
-      var res = await billingApi.invoices(company.id);
-      var invoice = pickOpenInvoice(res.invoices);
+      var invoice = openInvoice;
+      if (!invoice || !invoice.invoice_url) {
+        var res = await billingApi.invoices(company.id);
+        invoice = pickOpenInvoice(res.invoices);
+      }
       if (!invoice || !invoice.invoice_url) {
         toast.error("Não encontramos mensalidade em aberto. Fale com a gente em contato@getaura.com.br");
         return;
       }
-      if (isWeb && typeof window !== "undefined") window.open(invoice.invoice_url, "_blank");
-      else await Linking.openURL(invoice.invoice_url);
+      await abrirFatura(invoice.invoice_url);
       toast.info("Assim que o pagamento cair, sua conta volta ao normal.");
       trocaRef.current = null; // aqui o que se espera e' a mensalidade, nao uma troca de plano
       if (!pollRef.current) startPolling();
@@ -793,7 +808,8 @@ export default function CheckoutScreen() {
       {veioDoAssento && (
         <View testID="checkout-aviso-assento" style={z.aviso}>
           <Text style={z.avisoTexto}>{emAtraso ? AVISO_ASSENTO_EM_ATRASO : AVISO_ASSENTO_SEM_ASSINATURA}</Text>
-          {emAtraso && (
+          {/* Com a mensalidade em aberto logo abaixo, o botão fica só lá. */}
+          {emAtraso && !mostrarMensalidade && (
             <Pressable
               testID="checkout-aviso-assento-pagar"
               onPress={handlePayOpenInvoice}
@@ -808,28 +824,25 @@ export default function CheckoutScreen() {
         </View>
       )}
 
+      {/* 08/12/2026: para todos, com ou sem desconto. */}
+      {mostrarMensalidade && (
+        <MensalidadeEmAberto
+          invoice={openInvoice}
+          onPay={handlePayOpenInvoice}
+          loading={openInvoiceLoading}
+          aguardando={polling}
+        />
+      )}
+
       {activeDiscount && (
         <View style={z.discountCard}>
           <Text style={z.discountTitle}>Você tem um desconto em andamento</Text>
           <Text style={z.discountText}>{discountInEffectText(activeDiscount)}</Text>
 
-          {billingNotActive && (
-            <>
-              <Text style={[z.discountText, { marginTop: 10 }]}>
-                Para manter o desconto, pague a mensalidade em aberto em vez de assinar de novo:
-              </Text>
-              <Pressable
-                onPress={handlePayOpenInvoice}
-                disabled={openInvoiceLoading}
-                style={[z.cta, { marginTop: 10 }, openInvoiceLoading && { opacity: 0.6 }]}
-                {...marca("ck-cta")}
-              >
-                {openInvoiceLoading
-                  ? <ActivityIndicator color="#fff" />
-                  : <Text style={z.ctaText}>Pagar mensalidade em aberto</Text>}
-              </Pressable>
-              {polling && <ActivityIndicator color={Colors.violet3} style={{ marginTop: 10 }} />}
-            </>
+          {mostrarMensalidade && (
+            <Text testID="checkout-desconto-pague-acima" style={[z.discountText, { marginTop: 10 }]}>
+              Para manter o desconto, pague a mensalidade em aberto acima.
+            </Text>
           )}
 
           <Text style={[z.discountText, z.discountWarn]}>{DISCOUNT_LOSS_TEXT}</Text>

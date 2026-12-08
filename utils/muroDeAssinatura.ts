@@ -106,7 +106,7 @@ export function faseDoAtraso(e: EstadoDeAssinatura): FaseDoAtraso | null {
 
 // Quem o muro alcança: dono, com empresa, e-mail verificado, fora de demo,
 // staff e Karatê. A assinatura em si fica de fora daqui.
-function alcancadoPeloMuro(e: EstadoDeAssinatura): boolean {
+export function alcancadoPeloMuro(e: EstadoDeAssinatura): boolean {
   return !e.isDemo && !e.isStaff && e.emailVerified && e.temEmpresa && e.isOwner
     && !e.isKarateFederation && !e.isKarateDojoVertical;
 }

@@ -43,6 +43,15 @@ export const C = ESCURO
       solidLeve: "#ffffff", solidLeveGrad: "",
     };
 
+/**
+ * Pêssego de aviso do mockup das Conexões com IA (escuro) e o equivalente
+ * legível no claro. Mora aqui para servir também fora da casca (mensalidade
+ * em aberto no checkout, em Planos, no Painel e em Plano e conta).
+ */
+export const AVISO_CFG = ESCURO
+  ? { tinta: "#f6d9c2", forte: "#fff", linha: "rgba(240,191,154,.45)", borda: "rgba(240,191,154,.4)", fundo: "rgba(240,191,154,.10)", topo: "rgba(240,191,154,.28)" }
+  : { tinta: "#9a3412", forte: "#7c2d12", linha: "rgba(194,65,12,.4)", borda: "rgba(194,65,12,.35)", fundo: "rgba(251,146,60,.10)", topo: "rgba(194,65,12,.22)" };
+
 // ── Superfícies (.glass .bf / .dry / .solid) ─────────────────────────
 export type Variante = "glass" | "dry" | "solid";
 

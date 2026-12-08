@@ -17,16 +17,13 @@ import { conexoesIaApi, type ConexaoIa } from "@/services/conexoesIaApi";
 import { ApiError } from "@/services/api";
 import { IconeIa } from "@/components/conexoesIa/icones";
 import { ehTodasAsLojas, etiquetaDoItemDeFora, papelAbaixoDoNome, primeiroNome, textoDaData, textoDoUltimoUso } from "@/utils/conexoesIa";
-import { C, ESCURO, MONO, WEB, alvo, tx } from "./cfgVisual";
+import { AVISO_CFG as AVISO, C, ESCURO, MONO, WEB, alvo, tx } from "./cfgVisual";
 import { BlocoSolido, LinkSimples, Marcado } from "./pecas";
 import { EtiquetaDeAlcance } from "./cfgUi";
 import { useCascaSeHouver } from "./cascaContext";
 import { useAuthStore } from "@/stores/auth";
 
-// Pêssego e verde do mockup (escuro) e equivalentes legíveis no claro.
-const AVISO = ESCURO
-  ? { tinta: "#f6d9c2", forte: "#fff", linha: "rgba(240,191,154,.45)", borda: "rgba(240,191,154,.4)", fundo: "rgba(240,191,154,.10)", topo: "rgba(240,191,154,.28)" }
-  : { tinta: "#9a3412", forte: "#7c2d12", linha: "rgba(194,65,12,.4)", borda: "rgba(194,65,12,.35)", fundo: "rgba(251,146,60,.10)", topo: "rgba(194,65,12,.22)" };
+// Pêssego (AVISO_CFG, em cfgVisual) e verde do mockup (escuro) e equivalentes legíveis no claro.
 const OK = ESCURO ? { tinta: "#8fd3b4", fundo: "rgba(63,157,122,.14)" } : { tinta: "#047857", fundo: "rgba(5,150,105,.10)" };
 
 type EstadoDoCartao = "normal" | "perguntando" | "desconectando" | "desconectado";
