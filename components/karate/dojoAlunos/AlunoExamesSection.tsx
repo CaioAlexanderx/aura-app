@@ -11,7 +11,7 @@
 //   • exame antigo   → lançado aqui mesmo (anterior ao Aura); editar/excluir
 //                       inline, nunca modal aninhado (mesmo padrão do
 //                       editor de presença, AlunoPresencasSection).
-// Do mais antigo para o mais recente (como na imagem). "Usar como faixa
+// Do mais recente (em cima) para o mais antigo (pedido da Sensei). "Usar como faixa
 // atual" é opcional ao lançar um exame antigo.
 //
 // Silenciosa em erro de leitura (some da ficha, como as outras seções).
@@ -54,9 +54,9 @@ export function BeltChip({ label }: { label: string | null }) {
   );
 }
 
-/** Ordem da imagem da Sensei: do exame mais antigo para o mais recente. */
+/** Pedido da Sensei (08/12): o mais recente em cima, o mais antigo embaixo. */
 export function ordenarHistorico(items: StudentBeltExamItem[]): StudentBeltExamItem[] {
-  return [...items].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  return [...items].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 }
 
 export function AlunoExamesSection({ federationId, studentId, onOpenExam, onChanged }: Props) {
