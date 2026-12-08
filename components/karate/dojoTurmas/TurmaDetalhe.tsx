@@ -10,6 +10,13 @@
 //     3-estados (não marcado/presente/ausente), contador, atalhos
 //     "todos presentes"/"limpar" e Salvar (PUT em lote).
 //
+// #1491 — editar/excluir presenças: voltar um aluno para "não marcado" e
+// salvar APAGA o registro dele no dia (present null no PUT); "Excluir
+// chamada do dia" apaga todos os registros da turma na data (manual + QR),
+// com confirmação inline dizendo quantos somem. Presenças de quem não está
+// mais matriculado aparecem marcadas "fora da turma" para poderem ser
+// corrigidas. Check-ins por QR ganham etiqueta "QR".
+//
 // Todos os pickers/painéis são INLINE (nunca modal aninhado — RN-web).
 //
 // QA prod 30/07 (item 1): loadCandidates busca os alunos ATIVOS pra
@@ -310,22 +317,27 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
   const [date, setDate] = useState(todayISO());
   const [rows, setRows] = useState<DojoAttendanceRow[]>([]);
   const [local, setLocal] = useState<Record<string, boolean | null>>({});
+  const [original, setOriginal] = useState<Record<string, boolean | null>>({});
+  const [confirmDeleteDay, setConfirmDeleteDay] = useState(false);
+  const [deletingDay, setDeletingDay] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState<string | null>(null);
   const [saveOk, setSaveOk] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { keepSaveOk?: boolean }) => {
     setLoading(true);
     setError(null);
-    setSaveOk(false);
+    if (!opts?.keepSaveOk) setSaveOk(false);
+    setConfirmDeleteDay(false);
     try {
       const res = await karateDojoClassesApi.getAttendance(federationId, turma.id, date);
       setRows(res.data ?? []);
       const map: Record<string, boolean | null> = {};
       for (const r of res.data ?? []) map[r.student_id] = r.present;
       setLocal(map);
+      setOriginal(map);
     } catch (e: any) {
       setError(mapClassesError(e).message);
     } finally {
@@ -337,6 +349,24 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
 
   const weekdayMismatch = !(turma.weekdays || []).includes(weekdayOfISO(date));
   const presentCount = Object.values(local).filter((v) => v === true).length;
+
+  // O que está GRAVADO hoje (não o rascunho local) — base da confirmação
+  // de "Excluir chamada do dia".
+  const savedStats = useMemo(() => {
+    let present = 0, absent = 0, qr = 0;
+    for (const r of rows) {
+      if (r.present === true) present++;
+      else if (r.present === false) absent++;
+      if (r.present !== null && (r.method === "qr" || r.method === "qr_dojo")) qr++;
+    }
+    return { present, absent, qr, total: present + absent };
+  }, [rows]);
+
+  // Rascunho difere do gravado? (inclui voltar alguém pra "não marcado")
+  const dirty = useMemo(
+    () => rows.some((r) => (local[r.student_id] ?? null) !== (original[r.student_id] ?? null)),
+    [rows, local, original]
+  );
 
   const cycle = (studentId: string) => {
     setSaveOk(false);
@@ -355,9 +385,11 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
   };
 
   const save = async () => {
+    // Marcados vão como true/false; quem VOLTOU para "não marcado" (tinha
+    // registro gravado) vai com present null → o backend apaga (#1491).
     const records = Object.entries(local)
-      .filter(([, v]) => v !== null)
-      .map(([student_id, present]) => ({ student_id, present: present as boolean }));
+      .filter(([sid, v]) => v !== null || (original[sid] ?? null) !== null)
+      .map(([student_id, present]) => ({ student_id, present }));
     if (records.length === 0) return;
     setSaving(true);
     setSaveErr(null);
@@ -365,10 +397,28 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
     try {
       await karateDojoClassesApi.saveAttendance(federationId, turma.id, date, records);
       setSaveOk(true);
+      await load({ keepSaveOk: true });
     } catch (e: any) {
       setSaveErr(mapClassesError(e).message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const deleteDay = async () => {
+    setDeletingDay(true);
+    setSaveErr(null);
+    try {
+      const res = await karateDojoClassesApi.deleteAttendanceDay(federationId, turma.id, date);
+      toast.success(
+        res.deleted === 1 ? "Chamada do dia excluída (1 registro)." : `Chamada do dia excluída (${res.deleted} registros).`
+      );
+      await load();
+    } catch (e: any) {
+      setSaveErr(mapClassesError(e).message);
+    } finally {
+      setDeletingDay(false);
+      setConfirmDeleteDay(false);
     }
   };
 
@@ -407,7 +457,7 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
         <View style={styles.stateBox}>
           <Icon name="alert" size={24} color={KarateColors.ink3} />
           <Text style={styles.stateTxt}>{error}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={load} accessibilityRole="button">
+          <TouchableOpacity style={styles.retryBtn} onPress={() => load()} accessibilityRole="button">
             <Text style={styles.retryTxt}>Tentar de novo</Text>
           </TouchableOpacity>
         </View>
@@ -446,8 +496,14 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
                 <View key={r.student_id} style={styles.attRow}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.studentName} numberOfLines={1}>{r.full_name}</Text>
-                    <View style={[styles.beltChip, { backgroundColor: belt.color, marginTop: 3, alignSelf: "flex-start" }]}>
-                      <Text style={[styles.beltChipTxt, { color: belt.textColor }]}>{belt.label}</Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: 3 }}>
+                      <View style={[styles.beltChip, { backgroundColor: belt.color }]}>
+                        <Text style={[styles.beltChipTxt, { color: belt.textColor }]}>{belt.label}</Text>
+                      </View>
+                      {r.present !== null && (r.method === "qr" || r.method === "qr_dojo") && (
+                        <View style={styles.tagChip}><Text style={styles.tagChipTxt}>QR</Text></View>
+                      )}
+                      {r.enrolled === false && <Text style={styles.inactiveHint}>fora da turma</Text>}
                     </View>
                   </View>
                   <TouchableOpacity
@@ -466,8 +522,13 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
             })}
           </View>
 
+          <Text style={styles.hintTxt}>
+            Toque no status para alternar: Presente → Ausente → Não marcado. Quem ficar como "Não marcado" tem o registro do dia apagado ao salvar.
+          </Text>
+
           {!!saveErr && <Text style={styles.err}>{saveErr}</Text>}
-          {saveOk && !saveErr && <Text style={styles.savedTxt}>Chamada salva.</Text>}
+          {saveOk && !saveErr && !dirty && <Text style={styles.savedTxt}>Chamada salva.</Text>}
+          {dirty && <Text style={styles.dirtyTxt}>Alterações ainda não salvas.</Text>}
 
           <KarateButton
             label={saving ? "Salvando…" : "Salvar chamada"}
@@ -475,8 +536,36 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
             size="md"
             loading={saving}
             onPress={save}
+            disabled={!dirty || saving}
             style={{ marginTop: 6 }}
           />
+
+          {savedStats.total > 0 && (
+            confirmDeleteDay ? (
+              <View style={styles.dangerPanel}>
+                <Text style={styles.dangerTitle}>Excluir a chamada de {fmtDateLongBR(date)}?</Text>
+                <Text style={styles.dangerTxt}>
+                  {savedStats.total === 1 ? "1 registro será apagado" : `${savedStats.total} registros serão apagados`}
+                  {` (${savedStats.present} presente${savedStats.present === 1 ? "" : "s"}, ${savedStats.absent} ausente${savedStats.absent === 1 ? "" : "s"}`}
+                  {savedStats.qr > 0 ? `, ${savedStats.qr} por QR` : ""}
+                  {"). Todos voltam para \"não marcado\" e o resumo de presença dos alunos é atualizado. Não dá para desfazer."}
+                </Text>
+                <View style={{ flexDirection: "row", gap: 8, justifyContent: "flex-end" }}>
+                  <KarateButton label="Cancelar" variant="ghost" size="sm" onPress={() => setConfirmDeleteDay(false)} />
+                  <KarateButton label="Excluir chamada" variant="primary" size="sm" loading={deletingDay} onPress={deleteDay} />
+                </View>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={styles.dangerLink}
+                onPress={() => setConfirmDeleteDay(true)}
+                accessibilityRole="button"
+              >
+                <Icon name="trash" size={14} color={KarateColors.danger} />
+                <Text style={styles.dangerLinkTxt}>Excluir chamada do dia</Text>
+              </TouchableOpacity>
+            )
+          )}
         </>
       )}
     </ScrollView>
@@ -517,6 +606,15 @@ const styles = StyleSheet.create({
   candName: { flex: 1, fontSize: 13, fontWeight: "600", color: KarateColors.ink } as TextStyle,
   err: { fontSize: 11.5, color: KarateColors.danger, fontWeight: "600" } as TextStyle,
   savedTxt: { fontSize: 12, color: KarateColors.ok, fontWeight: "700" } as TextStyle,
+  dirtyTxt: { fontSize: 12, color: KarateColors.warn, fontWeight: "700" } as TextStyle,
+  hintTxt: { fontSize: 11, color: KarateColors.ink3, lineHeight: 15 } as TextStyle,
+  tagChip: { paddingVertical: 1, paddingHorizontal: 6, borderRadius: 999, borderWidth: 1, borderColor: KarateColors.border2 } as ViewStyle,
+  tagChipTxt: { fontSize: 9.5, fontWeight: "800", color: KarateColors.ink3 } as TextStyle,
+  dangerLink: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, minHeight: 40 } as ViewStyle,
+  dangerLinkTxt: { fontSize: 12.5, fontWeight: "700", color: KarateColors.danger } as TextStyle,
+  dangerPanel: { gap: 8, backgroundColor: KarateColors.dangerSoft, borderWidth: 1, borderColor: KarateColors.danger, borderRadius: KarateRadius.sm, padding: 10, marginTop: 4 } as ViewStyle,
+  dangerTitle: { fontSize: 12.5, fontWeight: "800", color: KarateColors.danger } as TextStyle,
+  dangerTxt: { fontSize: 12, color: KarateColors.ink2, lineHeight: 16 } as TextStyle,
 
   dateNav: { flexDirection: "row", alignItems: "center", gap: 8 } as ViewStyle,
   navBtn: { width: 32, height: 32, borderRadius: KarateRadius.sm, alignItems: "center", justifyContent: "center", backgroundColor: KarateColors.surface, borderWidth: 1, borderColor: KarateColors.border } as ViewStyle,

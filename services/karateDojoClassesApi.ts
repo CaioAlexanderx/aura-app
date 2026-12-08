@@ -80,8 +80,12 @@ export interface DojoAttendanceRow {
   student_id: string;
   full_name: string;
   belt_label: string | null;
+  /** #1491: id do registro (null = não marcado). Opcional: backend antigo não manda. */
+  attendance_id?: string | null;
   present: boolean | null;
   method: DojoAttendanceMethod | null;
+  /** #1491: false = tem presença nesse dia mas não está mais matriculado. */
+  enrolled?: boolean;
 }
 
 export interface DojoAttendanceResponse {
@@ -89,13 +93,32 @@ export interface DojoAttendanceResponse {
   data: DojoAttendanceRow[];
 }
 
+// #1491: present null = "não marcado" → o backend APAGA o registro do
+// aluno nessa turma/data (desfaz marcação errada, inclusive de QR).
 export interface DojoAttendanceRecord {
   student_id: string;
-  present: boolean;
+  present: boolean | null;
 }
 
 export interface DojoSaveAttendanceResult {
   saved: number;
+  cleared?: number;
+}
+
+// #1491 — edição de UMA presença (qualquer combinação dos campos).
+export interface DojoAttendanceUpdatePayload {
+  present?: boolean;
+  date?: string;
+  class_id?: string;
+}
+
+export interface DojoAttendanceUpdated {
+  id: string;
+  class_id: string;
+  student_id: string;
+  date: string;
+  present: boolean;
+  method: DojoAttendanceMethod | null;
 }
 
 export interface DojoAttendanceByClass {
@@ -106,6 +129,9 @@ export interface DojoAttendanceByClass {
 }
 
 export interface DojoAttendanceRecent {
+  /** #1491: id/turma do registro — opcionais (backend antigo não manda). */
+  id?: string | null;
+  class_id?: string | null;
   date: string;
   class_name: string;
   present: boolean;
@@ -220,6 +246,32 @@ export const karateDojoClassesApi = {
       method: "PUT",
       body: { date, records },
     }),
+
+  // #1491 — excluir a chamada INTEIRA de um dia de uma turma.
+  deleteAttendanceDay: (
+    federationId: string,
+    classId: string,
+    date: string
+  ): Promise<{ deleted: number; class_id: string; date: string }> =>
+    request<{ deleted: number; class_id: string; date: string }>(
+      `${base(federationId)}/classes/${classId}/attendance?date=${encodeURIComponent(date)}`,
+      { method: "DELETE" }
+    ),
+
+  // #1491 — editar / excluir UMA presença (manual ou QR). 409
+  // ATTENDANCE_CONFLICT se já existe registro na turma/data de destino.
+  updateAttendance: (
+    federationId: string,
+    attendanceId: string,
+    payload: DojoAttendanceUpdatePayload
+  ): Promise<DojoAttendanceUpdated> =>
+    request<DojoAttendanceUpdated>(`${base(federationId)}/attendance/${attendanceId}`, {
+      method: "PATCH",
+      body: payload,
+    }),
+
+  deleteAttendance: (federationId: string, attendanceId: string): Promise<{ deleted: boolean; id: string }> =>
+    request<{ deleted: boolean; id: string }>(`${base(federationId)}/attendance/${attendanceId}`, { method: "DELETE" }),
 
   getStudentAttendanceSummary: (federationId: string, studentId: string): Promise<DojoAttendanceSummary> =>
     request<DojoAttendanceSummary>(`${base(federationId)}/students/${studentId}/attendance-summary`),
