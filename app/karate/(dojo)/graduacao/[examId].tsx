@@ -87,6 +87,7 @@ import {
 } from "@/services/karateDojoBeltExamApi";
 import { karateDojoStudentsApi, DojoStudent, DOJO_STUDENTS_MAX_LIMIT } from "@/services/karateDojoStudentsApi";
 import { SelecionarAlunosModal } from "@/components/karate/dojoFederativo/SelecionarAlunosModal";
+import { beltOrderForLabel } from "@/components/karate/dojoAlunos/helpers";
 import { ExameSortBar, EXAME_SORT_DEFAULT, ExameSort, ordenarIdsDoExame } from "@/components/karate/dojoGraduacao/ExameSortBar";
 import { GraduacaoAlunoRow, GraduacaoRowState, emptyGraduacaoRow } from "@/components/karate/dojoGraduacao/GraduacaoAlunoRow";
 import { quesitoDisplay, mapCertificateReason, mapBeltHistorySkipReason, mapGraduacaoError, fmtDataCurta, nextLadderStep } from "@/components/karate/dojoGraduacao/helpers";
@@ -952,6 +953,12 @@ export default function ExameGraduacaoScreen() {
         busy={false}
         onSubmit={handleSelectorSubmit}
         requireFederated={false}
+        // QA da Sensei (08/12): quem já está no exame aparece travado; 1º kyu
+        // pra cima fica transparente (normalmente examina na federação), mas
+        // continua selecionável.
+        alreadyIds={order}
+        alreadyLabel="Já está no exame"
+        softHint={(s) => ((beltOrderForLabel(s.belt_label) ?? 0) >= 82 ? "1º kyu ou acima" : null)}
       />
 
       <LancarEmMassaModal

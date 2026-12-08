@@ -29,6 +29,12 @@
 // inscrição em lote — sem `limit`, o backend paginado (Aura-backend#429)
 // só devolvia os 100 primeiros, e um dojô grande não conseguia
 // selecionar quem ficasse de fora. Pede o teto (DOJO_STUDENTS_MAX_LIMIT).
+//
+// Exame do dojô (QA da Sensei, 08/12/2026): `alreadyIds` mostra quem JÁ
+// está no exame meio transparente, marcado e travado ("Já está no
+// exame") — nada de adicionar repetido. `softHint(s)` deixa a linha meio
+// transparente com uma dica, mas SELECIONÁVEL (ex.: 1º kyu pra cima, que
+// normalmente faz exame na federação).
 // ============================================================
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -56,12 +62,19 @@ interface Props {
    * sem qualquer mudança de comportamento.
    */
   requireFederated?: boolean;
+  /** Já estão na lista de destino: aparecem marcados, transparentes e travados. */
+  alreadyIds?: string[];
+  /** Dica que deixa a linha transparente, mas ainda selecionável. */
+  softHint?: (s: DojoStudent) => string | null;
+  /** Rótulo da dica de `alreadyIds`. */
+  alreadyLabel?: string;
 }
 
 export function SelecionarAlunosModal({
   visible, onClose, federationId, title, subtitle, ctaLabel, busy, onSubmit,
-  requireFederated = true,
+  requireFederated = true, alreadyIds, softHint, alreadyLabel = "Já adicionado",
 }: Props) {
+  const already = useMemo(() => new Set(alreadyIds || []), [alreadyIds]);
   const router = useRouter();
   const [students, setStudents] = useState<DojoStudent[]>([]);
   const [loading, setLoading] = useState(false);
@@ -155,26 +168,33 @@ export function SelecionarAlunosModal({
               <Text style={st.emptyTxt}>Nenhum aluno encontrado.</Text>
             ) : (
               filtered.map((s) => {
-                const on = selected.has(s.id);
-                const disabled = requireFederated && !s.federated;
+                const isAlready = already.has(s.id);
+                const on = selected.has(s.id) || isAlready;
+                const notFed = requireFederated && !s.federated;
+                const disabled = notFed || isAlready;
+                const soft = !disabled && softHint ? softHint(s) : null;
                 return (
                   <TouchableOpacity
                     key={s.id}
-                    style={[st.row, disabled && st.rowDisabled]}
+                    style={[st.row, disabled && st.rowDisabled, !!soft && !on && st.rowSoft]}
                     onPress={disabled ? undefined : () => toggle(s.id)}
                     disabled={disabled}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: on, disabled }}
                   >
-                    <View style={[st.checkbox, on && st.checkboxOn, disabled && st.checkboxDisabled]}>
+                    <View style={[st.checkbox, on && st.checkboxOn, disabled && !isAlready && st.checkboxDisabled]}>
                       {on && <Icon name="check" size={12} color="#fff" />}
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[st.rowName, disabled && st.rowNameDisabled]}>{s.full_name}</Text>
-                      {disabled ? (
+                      {isAlready ? (
+                        <Text style={st.rowHint}>{[s.belt_label, alreadyLabel].filter(Boolean).join(" · ")}</Text>
+                      ) : notFed ? (
                         <Text style={st.rowHint}>Não federado ainda</Text>
                       ) : (
-                        !!s.belt_label && <Text style={st.rowSub}>{s.belt_label}</Text>
+                        (!!s.belt_label || !!soft) && (
+                          <Text style={st.rowSub}>{[s.belt_label, soft].filter(Boolean).join(" · ")}</Text>
+                        )
                       )}
                     </View>
                   </TouchableOpacity>
@@ -217,6 +237,7 @@ const st = StyleSheet.create({
   emptyTxt: { fontSize: 12.5, color: KarateColors.ink3, textAlign: "center", paddingVertical: 20 } as TextStyle,
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: KarateColors.border } as ViewStyle,
   rowDisabled: { opacity: 0.55 } as ViewStyle,
+  rowSoft: { opacity: 0.6 } as ViewStyle,
   checkbox: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, borderColor: KarateColors.border2, alignItems: "center", justifyContent: "center", flexShrink: 0 } as ViewStyle,
   checkboxOn: { backgroundColor: KarateColors.primary, borderColor: KarateColors.primary } as ViewStyle,
   checkboxDisabled: { borderColor: KarateColors.border } as ViewStyle,
