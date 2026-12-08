@@ -12,6 +12,9 @@
 // diz o que vai sumir). Vale também para presenças de check-in por QR.
 // Após salvar/excluir, o resumo é recarregado. Backend antigo (sem `id`
 // no recent) → badges ficam só leitura, como antes.
+//
+// #1496 — no topo, o card de Assiduidade (%) com janelas 30 dias / 3 / 6 /
+// 12 meses, % por turma e evolução mês a mês (AlunoAssiduidadeCard).
 // ============================================================
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -27,6 +30,7 @@ import {
 import { fmtDateBR } from "@/components/karate/dojoMensalidades/helpers";
 import { brToISO, isoToBR, maskDateBR } from "./helpers";
 import { mapClassesError } from "@/components/karate/dojoTurmas/helpers";
+import { AlunoAssiduidadeCard } from "@/components/karate/dojoAssiduidade/AlunoAssiduidadeCard";
 
 interface Props {
   federationId: string;
@@ -72,6 +76,9 @@ export function AlunoPresencasSection({ federationId, studentId }: Props) {
         <Icon name="check_circle" size={14} color={KarateColors.primary} />
         <Text style={styles.title}>Presenças</Text>
       </View>
+
+      {/* #1496 — % de assiduidade (backend antigo não manda → some) */}
+      {summary.assiduidade && <AlunoAssiduidadeCard data={summary.assiduidade} />}
 
       <View style={styles.statsRow}>
         <View style={styles.stat}>

@@ -112,6 +112,10 @@ const DOJO_NAV: DojoNavItem[] = [
   // F3a: Mensalidades — planos, assinaturas e cobranças (Pix) do dojô,
   // separado da Anuidade (que é a filiação do DOJÔ à federação).
   { label: "Mensalidades",  icon: "receipt",             route: "/karate/(dojo)/mensalidades",  match: "mensalidades",  sidebarFooter: false },
+  // #1496: Assiduidade — % de presença por aluno/turma + alertas de baixa
+  // frequência (presenças ÷ aulas marcadas; não marcado não conta). Fica
+  // DEPOIS de Mensalidades para não tirar Mensalidades da barra do celular.
+  { label: "Assiduidade",   icon: "bar-chart",           route: "/karate/(dojo)/assiduidade",   match: "assiduidade",   sidebarFooter: false },
   { label: "Eventos",       icon: "calendar",            route: "/karate/(dojo)/eventos",       match: "eventos",       sidebarFooter: false },
   // P0 Hub de Campeonatos: vitrine dos campeonatos 'open' da federação +
   // carrinho da delegação (atletas/equipes/cotação) + meus pedidos.

@@ -51,6 +51,7 @@ import { todayISO, weekdayOfISO } from "@/components/karate/dojoTurmas/helpers";
 import { agruparPiramidePorFaixa } from "@/components/karate/dojoAlunos/helpers";
 import { Skeleton } from "@/components/karate/Skeleton";
 import { DojoLogo } from "@/components/karate/DojoLogo";
+import { BaixaFrequenciaCard } from "@/components/karate/dojoAssiduidade/BaixaFrequenciaCard";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
@@ -417,6 +418,15 @@ export default function DojoPainel() {
                 </TouchableOpacity>
               )}
             </View>
+          )}
+
+          {/* ── Card: Baixa frequência (#1496) — some se o cálculo falhar ── */}
+          {!!federationId && (
+            <BaixaFrequenciaCard
+              federationId={federationId}
+              cardStyle={styles.card}
+              onOpen={() => go("/karate/(dojo)/assiduidade")}
+            />
           )}
 
           {/* ── Card: Aniversariantes do mês (Onda 4) ── */}
