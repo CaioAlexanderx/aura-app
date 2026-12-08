@@ -1,6 +1,6 @@
 // ============================================================
 // RevisaoPlantelTab — F11.3 (dojô): revisão do plantel herdado
-// Aba "Quem treina aqui?" (ex-"Revisão do plantel", #1490) da tela Alunos, irmã de FederadosTab.
+// Aba "Conferir alunos da federação" (ex-"Revisão do plantel", #1490) da tela Alunos, irmã de FederadosTab.
 //
 // ── POR QUE ESTA ABA EXISTE ─────────────────────────────────
 // Quando o sensei assume o registro federativo (F11.0–F11.2), ele herda
