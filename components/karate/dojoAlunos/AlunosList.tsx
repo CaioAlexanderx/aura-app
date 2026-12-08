@@ -53,6 +53,17 @@
 // mesma ordem vai pro backend (MeusAlunosTab), que ordena a lista inteira.
 // A barra é uma linha própria de "visualização" pensada pra receber o
 // filtro por sexo (#1483) ao lado, sem mexer nos filtros de cima.
+//
+// #1483 (filtro por sexo): linha "Sexo" logo acima do "Ordenar por",
+// com Todos / Feminino / Masculino. Client-side, igual status/federação
+// (combina com busca, filtros e ordenação). "Outro" e "Não informado" só
+// aparecem quando existe aluno nessa situação — ninguém some sem aviso:
+// com Feminino/Masculino ativo, uma linha avisa quantos ficaram de fora
+// por não ter sexo cadastrado e leva direto pra eles. Com o filtro ativo
+// a pirâmide passa a contar só aquele grupo (montada da lista carregada,
+// só ativos, mesmo agrupamento) e o título diz isso; sem filtro continua
+// vindo do summary do backend. Uma linha "Mostrando X de Y" aparece
+// sempre que algum filtro esconde alunos.
 // ============================================================
 import React, { useMemo, useState } from "react";
 import {
@@ -67,6 +78,7 @@ import { DojoTag } from "@/services/karateDojoTagsApi";
 import {
   agruparPiramidePorFaixa, beltViewFor, maskCpf, onlyDigits,
   AlunosSort, AlunosSortKey, alunosSortLabel, ordenarAlunos,
+  AlunosSexFilter, SEX_FILTER_LABEL, matchesSexFilter, contarPorSexo, beltRowsFromStudents,
 } from "./helpers";
 
 /** Ordem dos chips e o sentido que cada critério assume ao ser escolhido. */
@@ -116,13 +128,31 @@ export function AlunosList({
   const [status, setStatus] = useState<StatusFilter>("active");
   const [belt, setBelt] = useState<string | null>(null);
   const [federated, setFederated] = useState<FederatedFilter>("all");
+  const [sexF, setSexF] = useState<AlunosSexFilter>("all");
+  const sexCounts = useMemo(() => contarPorSexo(students), [students]);
+  const sexFiltered = sexF !== "all";
+  const sexLabel = SEX_FILTER_LABEL[sexF];
+  // Opções do filtro: as 3 fixas + "Outro"/"Não informado" só se existirem
+  // (ou se estiverem selecionadas, pra não sumir o chip ativo).
+  const sexOptions: AlunosSexFilter[] = ["all", "F", "M"];
+  if (sexCounts.other > 0 || sexF === "other") sexOptions.push("other");
+  if (sexCounts.none > 0 || sexF === "none") sexOptions.push("none");
 
   // Pirâmide: uma linha POR RÓTULO, faixa mais alta primeiro — agrupamento
   // vive em ./helpers (agruparPiramidePorFaixa), o MESMO helper usado pelo
   // Painel do dojô (app/karate/(dojo)/index.tsx). Não reimplementar aqui —
   // já tivemos o mesmo bug (rótulo duplicado com belt_order divergente)
   // resolvido em dois lugares de formas diferentes.
-  const piramide = useMemo(() => agruparPiramidePorFaixa(summary?.by_belt), [summary]);
+  // #1483: com filtro por sexo, a pirâmide conta só aquele grupo (da lista
+  // carregada, só ativos — mesma regra do summary do backend).
+  const sexActive = useMemo(
+    () => (sexFiltered ? students.filter((s) => s.status === "active" && matchesSexFilter(s.sex, sexF)) : []),
+    [students, sexF, sexFiltered],
+  );
+  const piramide = useMemo(
+    () => agruparPiramidePorFaixa(sexFiltered ? beltRowsFromStudents(sexActive) : summary?.by_belt),
+    [summary, sexFiltered, sexActive],
+  );
   const maxP = Math.max(1, ...piramide.map((b) => b.count));
 
   const beltOptions = useMemo(() => {
@@ -137,6 +167,7 @@ export function AlunosList({
     if (belt && (s.belt_label ?? "Sem faixa") !== belt) return false;
     if (federated === "federated" && !s.federated) return false;
     if (federated === "dojo_only" && s.federated) return false;
+    if (!matchesSexFilter(s.sex, sexF)) return false;
     if (q.trim()) {
       const byName = s.full_name.toLowerCase().includes(q.trim().toLowerCase());
       const byCpf = qDigits.length >= 3 && (s.cpf ?? "").includes(qDigits);
@@ -224,12 +255,23 @@ export function AlunosList({
         </View>
       )}
 
-      {summary && piramide.length > 0 && (
+      {summary && (piramide.length > 0 || sexFiltered) && (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Faixas dos alunos</Text>
-          <Text style={styles.cardSub}>
-            {summary.active} ativo{summary.active === 1 ? "" : "s"} · {summary.inactive} inativo{summary.inactive === 1 ? "" : "s"} — a pirâmide conta só os ativos
+          <Text style={styles.cardTitle}>
+            Faixas dos alunos{sexFiltered ? ` · ${sexLabel}` : ""}
           </Text>
+          {sexFiltered ? (
+            <Text style={styles.cardSub}>
+              Filtrado: {sexActive.length} ativo{sexActive.length === 1 ? "" : "s"} com sexo "{sexLabel}" — a pirâmide conta só os ativos
+            </Text>
+          ) : (
+            <Text style={styles.cardSub}>
+              {summary.active} ativo{summary.active === 1 ? "" : "s"} · {summary.inactive} inativo{summary.inactive === 1 ? "" : "s"} — a pirâmide conta só os ativos
+            </Text>
+          )}
+          {sexFiltered && piramide.length === 0 && (
+            <Text style={[styles.cardSub, { marginTop: 8 }]}>Nenhum aluno ativo neste filtro.</Text>
+          )}
           <View style={{ gap: 7, marginTop: 8 }}>
             {piramide.map((b) => {
               const v = beltViewFor(b.belt_label);
@@ -345,6 +387,46 @@ export function AlunosList({
         ))}
       </ScrollView>
 
+      {/* #1483: filtro por sexo — combina com busca, filtros e ordenação. */}
+      <View style={styles.sortBar}>
+        <Text style={styles.sortLbl}>Sexo</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.beltFilters}>
+          {sexOptions.map((k) => {
+            const on = sexF === k;
+            const n = k === "other" ? sexCounts.other : k === "none" ? sexCounts.none : null;
+            const label = n != null ? `${SEX_FILTER_LABEL[k]} (${n})` : SEX_FILTER_LABEL[k];
+            return (
+              <TouchableOpacity
+                key={k}
+                style={[styles.chipBtn, on && styles.chipBtnOn, k === "none" && styles.chipBtnHistoric]}
+                onPress={() => setSexF(on && k !== "all" ? "all" : k)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`Filtrar sexo: ${SEX_FILTER_LABEL[k]}`}
+              >
+                <Text style={[styles.chipBtnTxt, on && styles.chipBtnTxtOn]}>{label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* #1483: quem não tem sexo cadastrado não some sem aviso. */}
+      {(sexF === "F" || sexF === "M" || sexF === "other") && sexCounts.none > 0 && (
+        <TouchableOpacity
+          style={styles.sexWarn}
+          onPress={() => setSexF("none")}
+          accessibilityRole="button"
+          accessibilityLabel="Ver alunos sem sexo cadastrado"
+        >
+          <Icon name="information-circle-outline" size={15} color={KarateColors.ink3} />
+          <Text style={styles.sexWarnTxt}>
+            {sexCounts.none} aluno{sexCounts.none === 1 ? "" : "s"} sem sexo cadastrado {sexCounts.none === 1 ? "não entra" : "não entram"} neste filtro.{" "}
+            <Text style={styles.sexWarnLink}>Ver quem {sexCounts.none === 1 ? "é" : "são"}</Text>
+          </Text>
+        </TouchableOpacity>
+      )}
+
       {/* #1482: ordenação — tocar no chip ativo inverte o sentido. */}
       <View style={styles.sortBar}>
         <Text style={styles.sortLbl}>Ordenar por</Text>
@@ -371,6 +453,14 @@ export function AlunosList({
           })}
         </ScrollView>
       </View>
+
+      {/* #1483: contador deixa claro quando a lista está filtrada. */}
+      {list.length > 0 && list.length !== students.length && (
+        <Text style={styles.resultCount}>
+          Mostrando {list.length} de {students.length} aluno{students.length === 1 ? "" : "s"}
+          {sexFiltered ? ` · ${sexLabel}` : ""} — há filtros ativos
+        </Text>
+      )}
 
       {list.map((s) => {
         const v = beltViewFor(s.belt_label);
@@ -451,6 +541,10 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 14, color: KarateColors.ink, paddingVertical: 11 } as TextStyle,
 
   filters: { flexDirection: "row", gap: 8 } as ViewStyle,
+  sexWarn: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: -4 } as ViewStyle,
+  sexWarnTxt: { flex: 1, fontSize: 12, color: KarateColors.ink3, lineHeight: 16 } as TextStyle,
+  sexWarnLink: { color: KarateColors.primary, fontWeight: "700" } as TextStyle,
+  resultCount: { fontSize: 12, color: KarateColors.ink3, marginTop: -4 } as TextStyle,
   sortBar: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 2 } as ViewStyle,
   sortLbl: { fontSize: 11, fontWeight: "700", color: KarateColors.ink4, textTransform: "uppercase", letterSpacing: 0.4 } as TextStyle,
   beltFilters: { flexDirection: "row", gap: 8, paddingRight: 8 } as ViewStyle,
