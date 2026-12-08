@@ -62,7 +62,7 @@ export function ConcluirRevisaoModal({
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>Concluir revisão do plantel</Text>
+            <Text style={styles.title}>Concluir conferência</Text>
             <TouchableOpacity onPress={onCancel} accessibilityRole="button" accessibilityLabel="Fechar">
               <Icon name="x" size={20} color={KarateColors.ink3} />
             </TouchableOpacity>
@@ -71,7 +71,7 @@ export function ConcluirRevisaoModal({
           <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
             {/* Os números, sem eufemismo */}
             <View style={styles.numbers}>
-              <NumberCell label="No plantel" value={summary.inherited_total} />
+              <NumberCell label="Na lista" value={summary.inherited_total} />
               <NumberCell label="Treinam aqui" value={summary.recognized} tone="ok" />
               <NumberCell label="Não reconheço" value={summary.not_recognized} tone="warn" />
               <NumberCell label="Sem marcação" value={pending} tone={hasPending ? "warn" : "neutral"} />
@@ -136,7 +136,7 @@ export function ConcluirRevisaoModal({
               <Icon name="info" size={15} color={KarateColors.ink3} />
               <Text style={styles.previewTxt}>
                 {avisos === 0
-                  ? "Nenhum aviso será enviado — você reconheceu todo o plantel."
+                  ? "Nenhum aviso será enviado — você reconheceu toda a lista."
                   : `A federação vai receber ${avisos} ${avisos === 1 ? "aviso" : "avisos"} para conferir.`}
               </Text>
             </View>

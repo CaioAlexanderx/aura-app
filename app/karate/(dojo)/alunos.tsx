@@ -7,7 +7,7 @@
 //   • "Na federação"      — praticantes FEDERADOS (read-only, F1) — o
 //                           conteúdo da antiga praticantes.tsx, movido para
 //                           components/karate/dojoAlunos/FederadosTab
-//   • "Revisão do plantel"— F11.3 (migration 276): o sensei marca quem do
+//   • "Conferir alunos da federação" — F11.3 (migration 276): o sensei marca quem do
 //                           plantel HERDADO do registro federativo treina de
 //                           fato com ele. É a MESMA lista da aba "Na
 //                           federação", que hoje é só leitura — por isso a
@@ -37,7 +37,7 @@ type TabKey = "meus" | "federacao" | "revisao";
 const TABS: [TabKey, string][] = [
   ["meus", "Meus alunos"],
   ["federacao", "Na federação"],
-  ["revisao", "Revisão do plantel"],
+  ["revisao", "Conferir alunos da federação"],
 ];
 
 export default function DojoAlunos() {

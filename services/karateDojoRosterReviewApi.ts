@@ -238,13 +238,13 @@ export function rosterReviewErrorSummary(e: any): RosterSummary | null {
 export function mapRosterReviewError(e: any): string {
   switch (rosterReviewErrorCode(e)) {
     case "PORTAL_READ_ONLY":
-      return "O portal do dojô é somente leitura. Entre com a conta do dojô para revisar o plantel.";
+      return "O portal do dojô é somente leitura. Entre com a conta do dojô para conferir quem treina aqui.";
     case "SCHEMA_PENDING":
-      return "A revisão do plantel ainda não está disponível neste ambiente.";
+      return "A conferência da lista da federação ainda não está disponível neste ambiente.";
     case "REVISAO_NAO_INICIADA":
-      return "Marque ao menos um praticante antes de concluir a revisão.";
+      return "Marque ao menos um praticante antes de concluir a conferência.";
     case "REVISAO_JA_CONCLUIDA":
-      return "Esta revisão já foi concluída. Recarregue a tela para ver o resultado.";
+      return "Esta conferência já foi concluída. Recarregue a tela para ver o resultado.";
     case "REVISAO_INCOMPLETA":
       return "Ainda há praticantes sem marcação. Escolha o que fazer com eles antes de concluir.";
     case "BATCH_TOO_LARGE":
