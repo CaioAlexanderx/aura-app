@@ -87,6 +87,7 @@ import {
 } from "@/services/karateDojoBeltExamApi";
 import { karateDojoStudentsApi, DojoStudent, DOJO_STUDENTS_MAX_LIMIT } from "@/services/karateDojoStudentsApi";
 import { SelecionarAlunosModal } from "@/components/karate/dojoFederativo/SelecionarAlunosModal";
+import { exportExamesXlsx } from "@/components/karate/dojoGraduacao/exportExames";
 import { beltOrderForLabel } from "@/components/karate/dojoAlunos/helpers";
 import { ExameSortBar, EXAME_SORT_DEFAULT, ExameSort, ordenarIdsDoExame } from "@/components/karate/dojoGraduacao/ExameSortBar";
 import { GraduacaoAlunoRow, GraduacaoRowState, emptyGraduacaoRow } from "@/components/karate/dojoGraduacao/GraduacaoAlunoRow";
@@ -148,6 +149,26 @@ export default function ExameGraduacaoScreen() {
   const [showBulk, setShowBulk] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  // Pedido da Sensei (08/12): planilha do exame (nome, faixa original,
+  // faixa nova, data, sensei examinador). Web-only, como a de alunos.
+  const handleExport = async () => {
+    if (!federationId || !exam || exporting) return;
+    if (Platform.OS !== "web") {
+      toast.error("A exportação de planilha funciona no Aura pelo navegador.");
+      return;
+    }
+    setExporting(true);
+    try {
+      const n = await exportExamesXlsx(federationId, [exam]);
+      toast.success(`Planilha baixada com ${n} aluno${n === 1 ? "" : "s"}.`);
+    } catch {
+      toast.error("Não consegui gerar a planilha. Tente de novo.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // 494 (pedido do Caio): convocados salvos ANTES do resultado. O rascunho
   // (lista + notas parciais) é salvo sozinho, com debounce, enquanto o
@@ -627,6 +648,7 @@ export default function ExameGraduacaoScreen() {
         actions={
           <View style={styles.headActions}>
             <ShojiBadge status={statusView.badge} label={statusView.label} />
+            <ShojiButton label={exporting ? "Exportando…" : "Exportar"} icon="download" variant="ghost" onPress={exporting ? undefined : handleExport} />
             <ShojiButton label="Editar dados" icon="edit" variant="ghost" onPress={() => setShowEdit(true)} />
             <ShojiButton
               label={deleting ? "Excluindo..." : "Excluir exame"}
