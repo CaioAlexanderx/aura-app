@@ -301,6 +301,7 @@ export type StudentErrorField =
   | "full_name"
   | "birth_date"
   | "cpf"
+  | "phone"
   | "email"
   | "guardian"
   | "general";
