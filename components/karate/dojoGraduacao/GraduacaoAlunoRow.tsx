@@ -17,6 +17,7 @@ import { ShojiPalette as P, KarateColors as C, KarateFonts as F, KarateRadius as
 import { BeltLadderStep, DojoBeltExamResultValue, QuesitoValue } from "@/services/karateDojoBeltExamApi";
 import { QuesitoPicker } from "./QuesitoPicker";
 import { resultErrorLabel, motivoReprovaPelaFolha } from "./helpers";
+import { beltOrderForLabel } from "@/components/karate/dojoAlunos/helpers";
 
 export interface GraduacaoRowState {
   kihon: QuesitoValue | null;
@@ -55,6 +56,11 @@ interface Props {
 export function GraduacaoAlunoRow({ student, value, onChange, onRemove, ladder, errors, disabled, selected, onToggleSelect }: Props) {
   const beltKey = student.belt_label ? resolveBeltKey(student.belt_label) : null;
   const isMarrom = value.toStep?.level === "marrom";
+  // 495: a preta (com dan) só aparece para quem já é 1º kyu pra cima —
+  // é registro de CONTROLE (a banca da federação homologa).
+  const fromRank = beltOrderForLabel(student.belt_label) ?? 0;
+  const ladderView = ladder.filter((s) => !s.control_only || fromRank >= 82);
+  const isControl = !!value.toStep?.control_only;
   // Só AVISA (regra da folha: ⊗ ou 2× △—); nunca troca o resultado.
   const motivoFolha = value.result === "approved" ? motivoReprovaPelaFolha(value) : null;
 
@@ -138,13 +144,16 @@ export function GraduacaoAlunoRow({ student, value, onChange, onRemove, ladder, 
         <View style={styles.block}>
           <Text style={styles.blockLabel}>Faixa de destino</Text>
           <View style={styles.ladderWrap}>
-            {ladder.map((step) => {
-              const active = value.toStep?.level === step.level && value.toStep?.kyu === step.kyu;
+            {ladderView.map((step) => {
+              const active =
+                value.toStep?.level === step.level &&
+                (value.toStep?.kyu ?? null) === (step.kyu ?? null) &&
+                (value.toStep?.dan ?? null) === (step.dan ?? null);
               const key = resolveBeltKey(step.level);
               return (
                 <Pressable
-                  key={`${step.level}-${step.kyu ?? "x"}`}
-                  onPress={disabled ? undefined : () => onChange({ toStep: step })}
+                  key={`${step.level}-${step.kyu ?? "x"}-${step.dan ?? "x"}`}
+                  onPress={disabled ? undefined : () => onChange({ toStep: step, ...(step.control_only ? { requestCertificate: false } : {}) })}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: active }}
                   style={[styles.ladderChip, active && styles.ladderChipActive]}
@@ -159,6 +168,12 @@ export function GraduacaoAlunoRow({ student, value, onChange, onRemove, ladder, 
             <Text style={styles.grauNote}>Marrom tem três graus — escolhido: {value.toStep?.label}.</Text>
           )}
 
+          {isControl && (
+            <Text style={styles.certHint}>
+              Faixa preta é só para controle no dojô: atualiza a faixa do aluno aqui, mas não vai para a federação nem pede certificado. A homologação é da banca.
+            </Text>
+          )}
+          {!isControl && (
           <Pressable
             onPress={disabled ? undefined : () => onChange({ requestCertificate: !value.requestCertificate })}
             style={[styles.certRow, value.requestCertificate && styles.certRowActive]}
@@ -170,7 +185,8 @@ export function GraduacaoAlunoRow({ student, value, onChange, onRemove, ladder, 
             </View>
             <Text style={styles.certTxt}>Pedir certificado da federação</Text>
           </Pressable>
-          {!student.federated && (
+          )}
+          {!student.federated && !isControl && (
             <Text style={styles.certHint}>
               Aluno não federado: gradua normalmente no dojô, mas certificado da federação exige vínculo federativo.
             </Text>

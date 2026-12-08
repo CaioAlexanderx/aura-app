@@ -237,7 +237,12 @@ export default function ExameGraduacaoScreen() {
       info[c.student_id] = { name: c.name, belt_label: c.belt_label };
       const d = c.draft;
       const toStep = d.to_belt_level
-        ? ladder.find((st) => st.level === d.to_belt_level && (st.kyu ?? null) === (d.to_belt_kyu ?? null)) || null
+        ? ladder.find(
+            (st) =>
+              st.level === d.to_belt_level &&
+              (st.kyu ?? null) === (d.to_belt_kyu ?? null) &&
+              (st.dan ?? null) === (d.to_belt_dan ?? null)
+          ) || null
         : null;
       seededRows[c.student_id] = {
         ...emptyGraduacaoRow(),
@@ -274,6 +279,7 @@ export default function ExameGraduacaoScreen() {
         if (r.toStep) {
           draft.to_belt_level = r.toStep.level;
           if (r.toStep.kyu != null) draft.to_belt_kyu = r.toStep.kyu;
+          if (r.toStep.dan != null) draft.to_belt_dan = r.toStep.dan;
         }
         if (r.requestCertificate) draft.request_certificate = true;
         if (r.notes.trim()) draft.notes = r.notes.trim();
@@ -425,7 +431,7 @@ export default function ExameGraduacaoScreen() {
           kumite: r.quesitos.kumite,
           result: r.result,
           toStep: r.to_belt
-            ? { level: r.to_belt.level, color_label: "", kyu: r.to_belt.kyu, dan: r.to_belt.dan, label: r.to_belt.label || "", rank: r.to_belt.rank || 0, order: r.to_belt.order, grantable_by_dojo: true }
+            ? { level: r.to_belt.level, color_label: "", kyu: r.to_belt.kyu, dan: r.to_belt.dan, label: r.to_belt.label || "", rank: r.to_belt.rank || 0, order: r.to_belt.order, grantable_by_dojo: true, control_only: r.to_belt.level === "preta" }
             : null,
           requestCertificate: r.certificate.requested,
           notes: r.notes || "",
@@ -466,7 +472,8 @@ export default function ExameGraduacaoScreen() {
         if (r.result === "approved" && r.toStep) {
           item.to_belt_level = r.toStep.level;
           if (r.toStep.kyu != null) item.to_belt_kyu = r.toStep.kyu;
-          if (r.requestCertificate) item.request_certificate = true;
+          if (r.toStep.dan != null) item.to_belt_dan = r.toStep.dan;
+          if (r.requestCertificate && !r.toStep.control_only) item.request_certificate = true;
         }
         if (r.kihon) item.kihon = r.kihon;
         if (r.kata) item.kata = r.kata;

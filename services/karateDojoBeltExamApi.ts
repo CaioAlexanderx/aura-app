@@ -59,6 +59,8 @@ export interface BeltLadderStep {
   order: number | null;
   /** false só para a faixa preta — o dojô não concede. */
   grantable_by_dojo: boolean;
+  /** 495: faixa preta no exame do dojô — só controle (sem federação/certificado). */
+  control_only?: boolean;
 }
 
 export interface BeltLadderCeiling {
@@ -107,6 +109,7 @@ export interface RosterDraft {
   result?: DojoBeltExamResultValue;
   to_belt_level?: string;
   to_belt_kyu?: number;
+  to_belt_dan?: number;
   request_certificate?: boolean;
   notes?: string;
 }
@@ -273,6 +276,8 @@ export interface SubmitResultItem {
   to_belt_level?: string;
   /** Obrigatório quando to_belt_level==='marrom' (3 kyus na mesma cor). */
   to_belt_kyu?: number;
+  /** 495: dan da preta de controle. */
+  to_belt_dan?: number;
   request_certificate?: boolean;
   notes?: string;
   kihon?: QuesitoValue;
@@ -486,6 +491,7 @@ function normalizeLadderStep(raw: any): BeltLadderStep {
     rank: typeof r.rank === "number" ? r.rank : 0,
     order: typeof r.order === "number" ? r.order : null,
     grantable_by_dojo: r.grantable_by_dojo === true,
+    control_only: r.control_only === true,
   };
 }
 
