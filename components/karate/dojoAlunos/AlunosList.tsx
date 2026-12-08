@@ -43,6 +43,16 @@
 // Regra da casa: dado faltante é NEUTRO (idade/CPF ausentes não viram
 // alerta). A única sinalização é menor de 18 sem responsável (LGPD) —
 // e mesmo assim discreta, no mesmo tom do resto da meta-linha.
+//
+// #1482 (ordenação): barra "Ordenar por" com 3 chips (Nome / Faixa /
+// Idade). Tocar num chip inativo ativa o critério no sentido natural;
+// tocar no ATIVO inverte o sentido. O sentido fica escrito no próprio
+// chip ("Nome A→Z", "Faixa: Preta → Branca"…) — nada depende de hover,
+// funciona igual em touch. A regra vive em ./helpers (ordenarAlunos),
+// aplicada DEPOIS da busca/filtros, então convive com todos eles. A
+// mesma ordem vai pro backend (MeusAlunosTab), que ordena a lista inteira.
+// A barra é uma linha própria de "visualização" pensada pra receber o
+// filtro por sexo (#1483) ao lado, sem mexer nos filtros de cima.
 // ============================================================
 import React, { useMemo, useState } from "react";
 import {
@@ -54,7 +64,18 @@ import { KarateColors, KarateRadius } from "@/constants/karateTheme";
 import { KarateButton } from "@/components/karate/KarateButton";
 import { DojoStudent, DojoStudentsSummary } from "@/services/karateDojoStudentsApi";
 import { DojoTag } from "@/services/karateDojoTagsApi";
-import { agruparPiramidePorFaixa, beltViewFor, maskCpf, onlyDigits } from "./helpers";
+import {
+  agruparPiramidePorFaixa, beltViewFor, maskCpf, onlyDigits,
+  AlunosSort, AlunosSortKey, alunosSortLabel, ordenarAlunos,
+} from "./helpers";
+
+/** Ordem dos chips e o sentido que cada critério assume ao ser escolhido. */
+const SORT_CHIPS: { key: AlunosSortKey; label: string; firstDir: AlunosSort["dir"] }[] = [
+  { key: "name", label: "Nome", firstDir: "asc" },
+  // Faixa começa pela mais alta — é como a pirâmide e o tatame enxergam.
+  { key: "belt", label: "Faixa", firstDir: "desc" },
+  { key: "age", label: "Idade", firstDir: "asc" },
+];
 
 type StatusFilter = "all" | "active" | "inactive";
 type FederatedFilter = "all" | "federated" | "dojo_only";
@@ -76,12 +97,16 @@ interface Props {
   /** F11: tag selecionada no filtro (null = todas). Controlado pelo pai — mudar dispara um novo GET com ?tag_id=. */
   tagFilter: string | null;
   onTagFilterChange: (tagId: string | null) => void;
+  /** #1482: ordenação atual (controlada pelo pai, que também a manda pro backend). */
+  sort: AlunosSort;
+  onSortChange: (s: AlunosSort) => void;
 }
 
 export function AlunosList({
   students, count, summary, loading, error, schemaPending,
   onRetry, onOpenStudent, onNew, onImport,
   tags, tagFilter, onTagFilterChange,
+  sort, onSortChange,
 }: Props) {
   const [q, setQ] = useState("");
   // 22/07/2026 — auditoria ativo/inativo (Caio, 21/07/2026: "não podemos
@@ -107,7 +132,7 @@ export function AlunosList({
   }, [students]);
 
   const qDigits = onlyDigits(q);
-  const list = students.filter((s) => {
+  const filtered = students.filter((s) => {
     if (status !== "all" && s.status !== status) return false;
     if (belt && (s.belt_label ?? "Sem faixa") !== belt) return false;
     if (federated === "federated" && !s.federated) return false;
@@ -119,6 +144,8 @@ export function AlunosList({
     }
     return true;
   });
+  // #1482: ordena DEPOIS de filtrar — a ordem convive com busca e filtros.
+  const list = ordenarAlunos(filtered, sort);
 
   if (loading) {
     return (
@@ -318,6 +345,33 @@ export function AlunosList({
         ))}
       </ScrollView>
 
+      {/* #1482: ordenação — tocar no chip ativo inverte o sentido. */}
+      <View style={styles.sortBar}>
+        <Text style={styles.sortLbl}>Ordenar por</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.beltFilters}>
+          {SORT_CHIPS.map((c) => {
+            const on = sort.key === c.key;
+            const label = on ? alunosSortLabel(sort) : c.label;
+            return (
+              <TouchableOpacity
+                key={c.key}
+                style={[styles.chipBtn, on && styles.chipBtnOn]}
+                onPress={() =>
+                  onSortChange(on
+                    ? { key: c.key, dir: sort.dir === "asc" ? "desc" : "asc" }
+                    : { key: c.key, dir: c.firstDir })
+                }
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={on ? `Ordenado por ${label}. Toque para inverter.` : `Ordenar por ${c.label}`}
+              >
+                <Text style={[styles.chipBtnTxt, on && styles.chipBtnTxtOn]}>{on ? `⇅ ${label}` : label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
       {list.map((s) => {
         const v = beltViewFor(s.belt_label);
         const minor = s.age != null && s.age < 18;
@@ -397,6 +451,8 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 14, color: KarateColors.ink, paddingVertical: 11 } as TextStyle,
 
   filters: { flexDirection: "row", gap: 8 } as ViewStyle,
+  sortBar: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 2 } as ViewStyle,
+  sortLbl: { fontSize: 11, fontWeight: "700", color: KarateColors.ink4, textTransform: "uppercase", letterSpacing: 0.4 } as TextStyle,
   beltFilters: { flexDirection: "row", gap: 8, paddingRight: 8 } as ViewStyle,
   chipBtn: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: KarateColors.border, backgroundColor: KarateColors.surface } as ViewStyle,
   chipBtnOn: { backgroundColor: KarateColors.primarySoft, borderColor: KarateColors.primaryLine } as ViewStyle,
