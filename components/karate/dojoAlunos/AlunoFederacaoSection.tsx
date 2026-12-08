@@ -63,6 +63,7 @@ import { Icon } from "@/components/Icon";
 import { KarateColors, KarateRadius } from "@/constants/karateTheme";
 import { KarateButton } from "@/components/karate/KarateButton";
 import { FormField } from "@/components/karate/FormField";
+import { useCepAutofill } from "@/hooks/useCepAutofill";
 import { useKarateDojo } from "@/contexts/KarateDojo";
 import { ApiError } from "@/services/api";
 import {
@@ -250,6 +251,12 @@ export function AlunoFederacaoSection({ federationId, student, onChanged }: Prop
   };
 
   const setReqField = (k: keyof ReqForm) => (v: string) => setReqForm((p) => ({ ...p, [k]: v }));
+
+  // #1489: CEP completo preenche rua/bairro/cidade/UF (ViaCEP).
+  const cepBusca = useCepAutofill({
+    campos: { street: reqForm.street, neighborhood: reqForm.neighborhood, city: reqForm.city, state: reqForm.state },
+    aplicar: (p) => setReqForm((f) => ({ ...f, ...p })),
+  });
 
   const reqAge = ageFromISO(brToISO(reqForm.birth_date_br));
   const reqMinor = reqAge != null && reqAge < 18;
@@ -537,7 +544,7 @@ export function AlunoFederacaoSection({ federationId, student, onChanged }: Prop
                 {!!reqErrors.claimed_belt && <Text style={styles.err}>{reqErrors.claimed_belt}</Text>}
               </View>
 
-              <FormField label="CEP" required value={reqForm.zip_code} onChangeText={(v) => setReqField("zip_code")(maskCep(v))} keyboardType="number-pad" error={reqErrors.zip_code} />
+              <FormField label="CEP" required value={reqForm.zip_code} onChangeText={(v) => { const m = maskCep(v); setReqField("zip_code")(m); cepBusca.aoMudarCep(m); }} keyboardType="number-pad" error={reqErrors.zip_code || cepBusca.erro} hint={cepBusca.hint} />
               <FormField label="Rua" required value={reqForm.street} onChangeText={setReqField("street")} error={reqErrors.street} />
               <FormField label="Número" required value={reqForm.number} onChangeText={setReqField("number")} keyboardType="number-pad" error={reqErrors.number} />
               <FormField label="Bairro" required value={reqForm.neighborhood} onChangeText={setReqField("neighborhood")} error={reqErrors.neighborhood} />

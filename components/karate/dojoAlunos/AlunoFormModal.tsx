@@ -76,6 +76,7 @@ import { Icon } from "@/components/Icon";
 import { BeltKey, KarateColors, KarateRadius } from "@/constants/karateTheme";
 import { KarateButton } from "@/components/karate/KarateButton";
 import { FormField } from "@/components/karate/FormField";
+import { useCepAutofill } from "@/hooks/useCepAutofill";
 import {
   karateDojoStudentsApi, DojoStudent, DojoStudentPayload, DojoStudentSex,
   DojoStudentStatus, DojoStudentGuardianRef,
@@ -178,7 +179,6 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
   // F7.0: endereço — acordeão recolhido por padrão (formulário já é longo).
   const [addressOpen, setAddressOpen] = useState(false);
   const [cep, setCep] = useState("");
-  const [cepLoading, setCepLoading] = useState(false);
   const [street, setStreet] = useState("");
   const [number, setNumber] = useState("");
   const [complement, setComplement] = useState("");
@@ -465,33 +465,24 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
     setSelectedTagIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  // CEP autopreenche o endereço (ViaCEP) — mesmo padrão já usado na ficha
-  // do praticante na federação (praticante-ficha/EnderecoSection.tsx).
-  // Silencioso em erro: endereço é opcional, uma falha na busca não pode
-  // travar o cadastro do aluno.
-  async function onCepChange(raw: string) {
+  // CEP autopreenche o endereço (ViaCEP) — #1489: busca única do Dojô
+  // (hooks/useCepAutofill). O CEP novo substitui o endereço antigo (antes
+  // só preenchia campo vazio e, editando aluno com endereço, parecia não
+  // funcionar); o que for digitado durante a busca vence; CEP inexistente
+  // avisa. Falha de rede não trava o cadastro (endereço é opcional).
+  const cepBusca = useCepAutofill({
+    campos: { street, neighborhood, city, state: ufState },
+    aplicar: (p) => {
+      if (p.street !== undefined) setStreet(p.street);
+      if (p.neighborhood !== undefined) setNeighborhood(p.neighborhood);
+      if (p.city !== undefined) setCity(p.city);
+      if (p.state !== undefined) setUfState(p.state);
+    },
+  });
+  function onCepChange(raw: string) {
     const masked = maskCep(raw);
     setCep(masked);
-    const digits = onlyDigits(masked);
-    if (digits.length !== 8) return;
-    setCepLoading(true);
-    try {
-      const r = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
-      const j = await r.json();
-      if (!j?.erro) {
-        // Só preenche campo VAZIO — o que o usuário digitou vence. A ordem
-        // invertida (ViaCEP vencia) sobrescrevia/duplicava o texto de quem
-        // digitava bairro/cidade enquanto a busca estava em voo (QA 23/08).
-        setStreet((v) => v || j.logradouro || "");
-        setNeighborhood((v) => v || j.bairro || "");
-        setCity((v) => v || j.localidade || "");
-        setUfState((v) => v || j.uf || "");
-      }
-    } catch {
-      // silencioso — CEP é opcional
-    } finally {
-      setCepLoading(false);
-    }
+    cepBusca.aoMudarCep(masked);
   }
 
   // F8.2: handler de foto — abre picker, gera preview local, guarda File
@@ -1023,7 +1014,8 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
                   onChangeText={onCepChange}
                   placeholder="00000-000"
                   keyboardType="numeric"
-                  hint={cepLoading ? "Buscando endereço…" : "preenche o endereço automaticamente"}
+                  hint={cepBusca.hint}
+                  error={cepBusca.erro}
                 />
                 <View style={styles.row2}>
                   <View style={{ flex: 2 }}>
