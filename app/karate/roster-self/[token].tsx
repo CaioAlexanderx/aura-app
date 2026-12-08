@@ -65,6 +65,7 @@ import {
 import { DateInput, parseBrDate, formatIsoToBr } from "@/components/inputs/DateInput";
 import { maskCpf, maskPhone } from "@/utils/masks";
 import { Skeleton } from "@/components/karate/Skeleton";
+import { useCepAutofill } from "@/hooks/useCepAutofill";
 
 const IS_WEB = Platform.OS === "web";
 
@@ -255,6 +256,12 @@ export default function RosterSelfServiceScreen() {
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
   }
+
+  // #1489: CEP completo preenche rua/bairro/cidade/UF (ViaCEP).
+  const cepBusca = useCepAutofill({
+    campos: { street: form.street, neighborhood: form.neighborhood, city: form.city, state: form.state },
+    aplicar: (p) => setForm((f) => ({ ...f, ...p })),
+  });
 
   const submitFields = useCallback(async () => {
     if (!selected) return;
@@ -542,7 +549,7 @@ export default function RosterSelfServiceScreen() {
             <View style={st.inputWrap}>
               <TextInput
                 value={form.zip_code}
-                onChangeText={(t) => setField("zip_code", maskCep(t))}
+                onChangeText={(t) => { const m = maskCep(t); setField("zip_code", m); cepBusca.aoMudarCep(m); }}
                 placeholder="00000-000"
                 placeholderTextColor={P.ink4}
                 keyboardType="numeric"
@@ -550,6 +557,9 @@ export default function RosterSelfServiceScreen() {
                 accessibilityLabel="CEP"
               />
             </View>
+            {cepBusca.erro
+              ? <Text style={[st.errorText, { marginTop: 6 }]} accessibilityLiveRegion="polite">{cepBusca.erro}</Text>
+              : <Text style={[st.hint, { marginTop: 6 }]}>{cepBusca.hint}</Text>}
             <Text style={[st.fieldLabel, { marginTop: 12 }]}>Rua</Text>
             <View style={st.inputWrap}>
               <TextInput value={form.street} onChangeText={(t) => setField("street", t)} placeholder="Rua" placeholderTextColor={P.ink4} style={st.input} accessibilityLabel="Rua" />

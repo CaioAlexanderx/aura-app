@@ -34,6 +34,7 @@ import { Icon } from "@/components/Icon";
 import { KarateColors as P, KarateRadius as R, KarateFonts as F, KarateBelts, BeltKey, resolveBeltKey } from "@/constants/karateTheme";
 import { DateInput, parseBrDate, formatIsoToBr } from "@/components/inputs/DateInput";
 import { maskCpf, maskPhone as maskPhoneUtil } from "@/utils/masks";
+import { useCepAutofill } from "@/hooks/useCepAutofill";
 // Item 9 (revisão Atualização Cadastral, 15/07/2026): MESMO mecanismo de
 // upload de foto já usado pro praticante existente (PraticanteFichaModal.tsx)
 // — picker web + leitura base64. Nada novo inventado aqui.
@@ -247,6 +248,11 @@ export interface NewRequestFormProps {
 export function NewRequestForm({ onSubmit, onLookupFpkt, onCreated, confirmTitle, confirmText, prefill, prefillKey, onUploadPhoto }: NewRequestFormProps) {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((p) => ({ ...p, [k]: v }));
+  // #1489: CEP completo preenche rua/bairro/cidade/UF (ViaCEP).
+  const cepBusca = useCepAutofill({
+    campos: { street: form.street, neighborhood: form.neighborhood, city: form.city, state: form.state },
+    aplicar: (p) => setForm((f) => ({ ...f, ...p })),
+  });
 
   const [fpktMode, setFpktMode] = useState<FpktMode>("unset");
   const [fpktNumber, setFpktNumber] = useState("");
@@ -629,12 +635,15 @@ export function NewRequestForm({ onSubmit, onLookupFpkt, onCreated, confirmTitle
           <Text style={fs.fieldLabel}>CEP *</Text>
           <TextInput
             value={form.zip_code}
-            onChangeText={(v) => set("zip_code", maskCEP(v))}
+            onChangeText={(v) => { const m = maskCEP(v); set("zip_code", m); cepBusca.aoMudarCep(m); }}
             placeholder="00000-000"
             keyboardType="numeric"
             style={[fs.input, touched && !form.zip_code.trim() && fs.inputBad]}
             accessibilityLabel="CEP"
           />
+          {cepBusca.erro
+            ? <Text style={fs.errorText} accessibilityLiveRegion="polite">{cepBusca.erro}</Text>
+            : cepBusca.status !== "idle" ? <Text style={fs.cepNote}>{cepBusca.hint}</Text> : null}
         </View>
         <View style={{ flex: 1 }}>
           <Text style={fs.fieldLabel}>Rua *</Text>
@@ -973,6 +982,7 @@ const fs = StyleSheet.create({
   inputBad: { borderColor: P.danger },
   dateInput: { borderWidth: 1, borderColor: P.border, borderRadius: R.sm, backgroundColor: P.paperWarm, paddingHorizontal: 11, paddingVertical: 9, fontSize: 14, color: P.ink } as TextStyle,
   errorText: { fontSize: 11, color: P.danger, marginTop: 4 } as TextStyle,
+  cepNote: { fontSize: 11, color: P.ink3, marginTop: 4 } as TextStyle,
 
   // Item 9 — foto (mesmo espírito visual do photoSlot de PraticanteFichaModal.tsx).
   photoRow: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 4 } as ViewStyle,
