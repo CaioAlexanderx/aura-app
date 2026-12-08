@@ -28,7 +28,8 @@
 // aí os 500 que chegam precisam ser os PRIMEIROS na nova ordem.
 // ============================================================
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, View, StyleSheet, ViewStyle } from "react-native";
+import { ScrollView, View, StyleSheet, ViewStyle, Platform, Alert } from "react-native";
+import { toast } from "@/components/Toast";
 import { KarateColors } from "@/constants/karateTheme";
 import { KarateButton } from "@/components/karate/KarateButton";
 import { useKarateFederation } from "@/contexts/KarateFederation";
@@ -41,6 +42,7 @@ import { AlunosSort, ALUNOS_SORT_DEFAULT } from "./helpers";
 import { AlunoFormModal } from "./AlunoFormModal";
 import { AlunoFichaModal } from "./AlunoFichaModal";
 import { ImportAlunosModal } from "./ImportAlunosModal";
+import { exportAlunosXlsx } from "./exportAlunos";
 
 export function MeusAlunosTab() {
   const { federationId } = useKarateFederation();
@@ -65,6 +67,26 @@ export function MeusAlunosTab() {
   const [formStudent, setFormStudent] = useState<DojoStudent | null>(null);
   const [fichaStudent, setFichaStudent] = useState<DojoStudent | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  // #1486: planilha com TODOS os alunos (ativos e inativos), todas as
+  // colunas da ficha. Independe de filtro/busca da tela — é o plantel.
+  const handleExport = useCallback(async () => {
+    if (!federationId || exporting) return;
+    if (Platform.OS !== "web") {
+      Alert.alert("Use no computador", "A exportação de planilha funciona no Aura pelo navegador.");
+      return;
+    }
+    setExporting(true);
+    try {
+      const n = await exportAlunosXlsx(federationId);
+      toast.success(`Planilha baixada com ${n} aluno${n === 1 ? "" : "s"}`);
+    } catch {
+      toast.error("Não consegui gerar a planilha. Tente de novo.");
+    } finally {
+      setExporting(false);
+    }
+  }, [federationId, exporting]);
 
   const load = useCallback(async () => {
     if (!federationId) return;
@@ -120,6 +142,13 @@ export function MeusAlunosTab() {
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
       {students.length > 0 && !loading && (
         <View style={styles.actionsRow}>
+          <KarateButton
+            label={exporting ? "Exportando…" : "Exportar planilha"}
+            variant="secondary"
+            size="sm"
+            onPress={handleExport}
+            disabled={exporting}
+          />
           <KarateButton label="Importar planilha" variant="secondary" size="sm" onPress={() => setImportOpen(true)} />
           <KarateButton
             label="Novo aluno"
