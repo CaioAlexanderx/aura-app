@@ -8,7 +8,8 @@
 // no bloco Plano).
 //
 // Para não chamar a Asaas à toa: primeiro o /billing/status (banco); a lista
-// de cobranças só vem com a assinatura fora do ar. Erro: nada na tela.
+// de cobranças só vem com a assinatura fora do ar ou com o vencimento
+// (next_billing_date) nos próximos dias. Erro: nada na tela.
 // ============================================================
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -16,7 +17,7 @@ import { useAuthStore } from "@/stores/auth";
 import { billingApi } from "@/services/api";
 import { toast } from "@/components/Toast";
 import { pickOpenInvoice } from "@/components/billing/couponText";
-import { MensalidadeEmAberto, abrirFatura, deveMostrarMensalidade } from "@/components/billing/MensalidadeEmAberto";
+import { MensalidadeEmAberto, abrirFatura, deveMostrarMensalidade, venceEmBreve } from "@/components/billing/MensalidadeEmAberto";
 import { EtiquetaDeAlcance } from "./cfgUi";
 import { useCascaSeHouver } from "./cascaContext";
 
@@ -31,13 +32,14 @@ export function BlocoMensalidadeEmAberto() {
     retry: 1, staleTime: 60000,
   });
   const foraDoAr = !!status && status.billing_status !== "active";
+  const buscar = !!status && (foraDoAr || venceEmBreve(status.next_billing_date));
   const { data: cobrancas } = useQuery({
     queryKey: ["billing-invoices", id],
     queryFn: () => billingApi.invoices(id!),
-    enabled: !!id && foraDoAr,
+    enabled: !!id && buscar,
     retry: 1, staleTime: 60000,
   });
-  const fatura = foraDoAr ? pickOpenInvoice(cobrancas?.invoices) : null;
+  const fatura = buscar ? pickOpenInvoice(cobrancas?.invoices) : null;
   if (!fatura || !deveMostrarMensalidade(fatura, status?.billing_status)) return null;
 
   const url = fatura.invoice_url as string;

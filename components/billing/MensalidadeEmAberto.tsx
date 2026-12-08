@@ -10,9 +10,11 @@
 //
 // Quando aparece (deveMostrarMensalidade):
 //   · OVERDUE: sempre;
-//   · PENDING: só com a assinatura fora do ar (billing_status ≠ active). Com
-//     a assinatura em dia, a cobrança do mês seguinte já nasce PENDING na
-//     Asaas (e no cartão é debitada sozinha); mostrar "pagar" ali confunde.
+//   · PENDING com a assinatura fora do ar (billing_status ≠ active): sempre;
+//   · PENDING com a assinatura em dia: só boleto/Pix que vence nos próximos
+//     DIAS_ANTES_DO_VENCIMENTO dias. A Asaas cria a cobrança do mês ~40 dias
+//     antes (mostrar "em aberto" um mês antes confunde), e no cartão ela é
+//     debitada sozinha.
 //
 // Visual: a linguagem de vidro de Configurações e do hub do WhatsApp
 // (tokens C, superficie, tx e AVISO_CFG de casca/cfgVisual; fontes, modo
@@ -49,12 +51,32 @@ export function textoDaMensalidade(inv: BillingInvoice, hoje: string = hojeEmSao
   return fmtBRL(Number(inv.value) || 0) + " · " + textoDoVencimento(inv, hoje);
 }
 
-/** Ver o cabeçalho: OVERDUE sempre; PENDING só com a assinatura fora do ar. */
-export function deveMostrarMensalidade(inv: BillingInvoice | null | undefined, billingStatus: string | null | undefined): boolean {
+export const DIAS_ANTES_DO_VENCIMENTO = 5;
+
+/** YYYY-MM-DD + n dias (datas puras, sem fuso). */
+export function somarDiasIso(iso: string, n: number): string {
+  const d = new Date(iso.slice(0, 10) + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Com a assinatura em dia, a cobrança a vencer só aparece nesta janela (YYYY-MM-DD). */
+export function venceEmBreve(dataIso: string | null | undefined, hoje: string = hojeEmSaoPaulo()): boolean {
+  const d = String(dataIso || "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= somarDiasIso(hoje, DIAS_ANTES_DO_VENCIMENTO);
+}
+
+/** Ver o cabeçalho: OVERDUE sempre; PENDING com a assinatura fora do ar, ou boleto/Pix que vence em breve. */
+export function deveMostrarMensalidade(
+  inv: BillingInvoice | null | undefined, billingStatus: string | null | undefined, hoje: string = hojeEmSaoPaulo(),
+): boolean {
   if (!inv || !inv.invoice_url) return false;
   const st = String(inv.status).toUpperCase();
   if (st === "OVERDUE") return true;
-  return st === "PENDING" && !!billingStatus && billingStatus !== "active";
+  if (st !== "PENDING" || !billingStatus) return false;
+  if (billingStatus !== "active") return true;
+  if (String(inv.billing_type || "").toUpperCase() === "CREDIT_CARD") return false;
+  return venceEmBreve(inv.due_date, hoje);
 }
 
 /** Abre a fatura da Asaas: nova aba na web, Linking no nativo. */

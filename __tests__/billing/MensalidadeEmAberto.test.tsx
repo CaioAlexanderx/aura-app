@@ -127,13 +127,19 @@ describe("textos e regra", () => {
     expect(hojeEmSaoPaulo(new Date("2026-12-09T01:00:00Z"))).toBe("2026-12-08");
   });
 
-  test("OVERDUE sempre; PENDING só com a assinatura fora do ar", () => {
-    expect(deveMostrarMensalidade(fatura({ status: "OVERDUE" }), "active")).toBe(true);
-    expect(deveMostrarMensalidade(fatura({ status: "OVERDUE" }), undefined)).toBe(true);
-    expect(deveMostrarMensalidade(fatura(), "overdue")).toBe(true);
-    expect(deveMostrarMensalidade(fatura(), "inactive")).toBe(true);
-    expect(deveMostrarMensalidade(fatura(), "active")).toBe(false);
-    expect(deveMostrarMensalidade(fatura(), undefined)).toBe(false);
+  test("OVERDUE sempre; PENDING fora do ar, ou boleto/Pix que vence em até 5 dias", () => {
+    expect(deveMostrarMensalidade(fatura({ status: "OVERDUE" }), "active", HOJE)).toBe(true);
+    expect(deveMostrarMensalidade(fatura({ status: "OVERDUE" }), undefined, HOJE)).toBe(true);
+    expect(deveMostrarMensalidade(fatura({ due_date: "2027-01-30" }), "overdue", HOJE)).toBe(true);
+    expect(deveMostrarMensalidade(fatura({ due_date: "2027-01-30" }), "inactive", HOJE)).toBe(true);
+    // em dia: vence hoje / em 5 dias aparece; em 6 dias não; cartão nunca
+    expect(deveMostrarMensalidade(fatura(), "active", HOJE)).toBe(true);
+    expect(deveMostrarMensalidade(fatura({ billing_type: "UNDEFINED", due_date: "2026-12-13" }), "active", HOJE)).toBe(true);
+    expect(deveMostrarMensalidade(fatura({ due_date: "2026-12-14" }), "active", HOJE)).toBe(false);
+    expect(deveMostrarMensalidade(fatura({ billing_type: "CREDIT_CARD" }), "active", HOJE)).toBe(false);
+    expect(deveMostrarMensalidade(fatura({ due_date: "2026-12-30" }), "active", "2026-12-28")).toBe(true);
+    expect(deveMostrarMensalidade(fatura({ due_date: "2027-01-02" }), "active", "2026-12-28")).toBe(true);
+    expect(deveMostrarMensalidade(fatura(), undefined, HOJE)).toBe(false);
     expect(deveMostrarMensalidade(null, "overdue")).toBe(false);
     expect(deveMostrarMensalidade(fatura({ invoice_url: null, status: "OVERDUE" }), "overdue")).toBe(false);
   });
