@@ -28,7 +28,7 @@
 // aparece. Sem o perfil, a seção é a de hoje.
 // ============================================================
 import { useEffect, useRef, useState } from "react";
-import { View, Text, Pressable, ScrollView, useWindowDimensions } from "react-native";
+import { View, Text, Pressable, useWindowDimensions } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { Icon } from "@/components/Icon";
@@ -45,8 +45,11 @@ import { PERFIL_PADRAO, type PerfilDoCadastro } from "./perfis";
 import { estoqueEmDecimal, parseQtyInput, toPackages, rotuloEmbalagem, fmtQty, nomeDaUnidade, qtdComUnidade } from "@/utils/matconUnits";
 import { dividirTamanhos, juntarTamanhos } from "@/utils/dividirTamanhos";
 import { rotuloDaLojaNaGrade, rotuloDoMinimo } from "./lojasDoCadastro";
+import { RolagemComSetas } from "./RolagemComSetas";
 
 
+// Nome da cor parado à esquerda enquanto a grade rola (só web: sticky).
+const NOME_FIXO: any = IS_WEB ? { position: "sticky", left: 0, zIndex: 1, alignSelf: "stretch", justifyContent: "center" } : null;
 // RN Web transforma em data-enter-local="1" (ver cabeçalho).
 const ENTER_LOCAL = { enterLocal: "1" };
 // Campo de novo tamanho: o nativeID vira id no DOM (foco e colagem, web).
@@ -574,15 +577,19 @@ export function SecaoEstoque(p: Props) {
           ) : null}
 
           {matriz && !emCartoes && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.grade} contentContainerStyle={{ minWidth: "100%" }}>
+            // 08/12/2026 (incidente): com 34 a 44 a grade passa da largura do
+            // modal e, no mouse, não havia como chegar às últimas colunas.
+            // Setas + barra de rolagem visível; o nome da cor fica parado à
+            // esquerda (web) para a linha não perder o dono ao rolar.
+            <RolagemComSetas testID="grade-rolagem" style={st.grade} colunaFixa={134} coluna={64}>
               <View>
                 <View style={[st.linha, st.linhaCab]}>
-                  <Text style={[st.cab, st.colNome]}>Estoque</Text>
+                  <Text style={[st.cab, st.colNome, NOME_FIXO, { backgroundColor: Colors.bg4 }]}>Estoque</Text>
                   {Z.map((z) => <Text key={z} style={[st.cab, st.colCelula]}>{z}</Text>)}
                 </View>
                 {C.map((c) => (
                   <View key={c.hex} style={st.linha}>
-                    <View style={[st.colNome, { flexDirection: "row", alignItems: "center", gap: 6 }]}>
+                    <View style={[st.colNome, { flexDirection: "row", alignItems: "center", gap: 6 }, NOME_FIXO, { backgroundColor: Colors.bg3 }]}>
                       <View style={[st.sw, { backgroundColor: c.hex }]} />
                       <Text style={st.nomeCel} numberOfLines={1}>{c.name || c.hex}</Text>
                     </View>
@@ -605,7 +612,7 @@ export function SecaoEstoque(p: Props) {
                   </View>
                 ))}
               </View>
-            </ScrollView>
+            </RolagemComSetas>
           )}
 
           {/* Códigos de barras por combinação. Na grade cor × tamanho não
