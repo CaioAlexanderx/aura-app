@@ -40,6 +40,8 @@
 // têm títulos e subtítulos que deixam a distinção explícita: turma é
 // ONDE o aluno treina; mensalidade é COMO ele paga.
 //
+// #1485: seção "Histórico de faixas" (AlunoExamesSection) — exames do
+// Aura + exames antigos; cor da faixa + data, editar/excluir.
 // F11 (09/08/2026): seção "Tags" (AlunoTagsSection) — rótulo livre do
 // dojô (local de treino, bolsista, turma da manhã…), logo ao lado de
 // Turma para a distinção ficar evidente (turma tem dia/horário e
@@ -68,6 +70,8 @@ import { AlunoPresencasSection } from "./AlunoPresencasSection";
 import { AlunoQrSection } from "./AlunoQrSection";
 import { AlunoFederacaoSection } from "./AlunoFederacaoSection";
 import { FichaGraduacaoSection } from "./FichaGraduacaoSection";
+import { AlunoExamesSection } from "./AlunoExamesSection";
+import { useRouter } from "expo-router";
 
 interface Props {
   visible: boolean;
@@ -91,6 +95,7 @@ function InfoRow({ label, value }: { label: string; value: string | null }) {
 }
 
 export function AlunoFichaModal({ visible, federationId, student, onClose, onEdit, onChanged }: Props) {
+  const router = useRouter();
   const [full, setFull] = useState<DojoStudent | null>(null);
   const [loading, setLoading] = useState(false);
   const [confirm, setConfirm] = useState<null | "inactivate" | "delete">(null);
@@ -288,6 +293,15 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
                   ));
                 })()}
               </View>
+
+              {/* #1485: histórico de faixas (cor + data, editar/excluir) — exames
+                  do Aura + exames antigos lançados à mão. */}
+              <AlunoExamesSection
+                federationId={federationId}
+                studentId={s.id}
+                onChanged={onChanged}
+                onOpenExam={(examId) => { onClose(); router.push(`/karate/(dojo)/graduacao/${examId}` as any); }}
+              />
 
               <AlunoFederacaoSection federationId={federationId} student={s} onChanged={onChanged} />
 

@@ -16,7 +16,7 @@ import { Icon } from "@/components/Icon";
 import { ShojiPalette as P, KarateColors as C, KarateFonts as F, KarateRadius as R, KarateBelts, resolveBeltKey } from "@/constants/karateTheme";
 import { BeltLadderStep, DojoBeltExamResultValue, QuesitoValue } from "@/services/karateDojoBeltExamApi";
 import { QuesitoPicker } from "./QuesitoPicker";
-import { resultErrorLabel } from "./helpers";
+import { resultErrorLabel, motivoReprovaPelaFolha } from "./helpers";
 
 export interface GraduacaoRowState {
   kihon: QuesitoValue | null;
@@ -47,15 +47,34 @@ interface Props {
   ladder: BeltLadderStep[];
   errors?: { code: string; message: string }[];
   disabled?: boolean;
+  /** #1484: seleção para o lançamento em massa (ausente = sem caixa). */
+  selected?: boolean;
+  onToggleSelect?: () => void;
 }
 
-export function GraduacaoAlunoRow({ student, value, onChange, onRemove, ladder, errors, disabled }: Props) {
+export function GraduacaoAlunoRow({ student, value, onChange, onRemove, ladder, errors, disabled, selected, onToggleSelect }: Props) {
   const beltKey = student.belt_label ? resolveBeltKey(student.belt_label) : null;
   const isMarrom = value.toStep?.level === "marrom";
+  // Só AVISA (regra da folha: ⊗ ou 2× △—); nunca troca o resultado.
+  const motivoFolha = value.result === "approved" ? motivoReprovaPelaFolha(value) : null;
 
   return (
-    <View style={[styles.card, errors && errors.length > 0 && styles.cardError]}>
+    <View style={[styles.card, selected && styles.cardSelected, errors && errors.length > 0 && styles.cardError]}>
       <View style={styles.head}>
+        {!!onToggleSelect && (
+          <Pressable
+            onPress={disabled ? undefined : onToggleSelect}
+            hitSlop={10}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!selected }}
+            accessibilityLabel={`Selecionar ${student.full_name}`}
+            style={styles.selectHit}
+          >
+            <View style={[styles.checkbox, styles.checkboxLg, selected && styles.checkboxOn]}>
+              {selected && <Icon name="check" size={13} color="#fff" />}
+            </View>
+          </Pressable>
+        )}
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={styles.name}>{student.full_name}</Text>
           <View style={styles.metaRow}>
@@ -107,6 +126,13 @@ export function GraduacaoAlunoRow({ student, value, onChange, onRemove, ladder, 
           />
         </View>
       </View>
+
+      {!!motivoFolha && (
+        <View style={styles.folhaWarn} accessibilityRole="alert">
+          <Icon name="alert-triangle" size={13} color={C.warn} />
+          <Text style={styles.folhaWarnTxt}>Pela folha, reprova: {motivoFolha}. Confira o resultado.</Text>
+        </View>
+      )}
 
       {value.result === "approved" && (
         <View style={styles.block}>
@@ -197,6 +223,9 @@ function ResultChip({ label, icon, active, tone, onPress, disabled }: {
 const styles = StyleSheet.create({
   card: { backgroundColor: P.glassHi, borderWidth: 1, borderColor: P.line2, borderRadius: R.lg, padding: 14, gap: 12 } as ViewStyle,
   cardError: { borderColor: P.red, backgroundColor: P.redWash } as ViewStyle,
+  cardSelected: { borderColor: P.red } as ViewStyle,
+  selectHit: { paddingTop: 1 } as ViewStyle,
+  checkboxLg: { width: 22, height: 22, borderRadius: 6 } as ViewStyle,
 
   head: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 10 } as ViewStyle,
   name: { fontFamily: F.body, fontSize: 14.5, fontWeight: "800", color: P.ink } as TextStyle,
@@ -214,6 +243,8 @@ const styles = StyleSheet.create({
   quesitosRow: { flexDirection: "row", gap: 14, flexWrap: "wrap" } as ViewStyle,
 
   block: { gap: 8 } as ViewStyle,
+  folhaWarn: { flexDirection: "row", alignItems: "flex-start", gap: 6, padding: 8, borderRadius: R.sm, backgroundColor: P.warnWash, borderWidth: 1, borderColor: C.warn } as ViewStyle,
+  folhaWarnTxt: { flex: 1, fontSize: 12, lineHeight: 16, color: C.warn, fontWeight: "700" } as TextStyle,
   blockLabel: { fontFamily: F.body, fontSize: 10.5, fontWeight: "700", letterSpacing: 0.3, color: P.ink3, textTransform: "uppercase" } as TextStyle,
 
   resultRow: { flexDirection: "row", gap: 8 } as ViewStyle,

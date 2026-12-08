@@ -10,11 +10,13 @@
 // ato interno do dojô, sem gate de conexão (dojô sem filiação também
 // gradua os próprios alunos).
 //
-// A hierarquia dos três quesitos (Kihon/Kata/Kumite) é 〇 círculo >
-// △ triângulo > □ quadrado (fonte: karateDojoBeltExamService.js,
-// QUESITO_RANK). O valor trafega como texto nomeado
-// ('circulo'|'triangulo'|'quadrado') — o símbolo é decisão de
-// apresentação da UI, nunca do dado.
+// Os três quesitos (Kihon/Kata/Kumite) seguem a escala OFICIAL da folha
+// de exame (#1492, migration 493): ◎ circulo_duplo > 〇 circulo >
+// △° triangulo_plus > △ triangulo > △— triangulo_traco > ⊗ xis (fonte:
+// karateDojoBeltExamService.js, QUESITO_RANK). O valor trafega como texto
+// nomeado — o símbolo é decisão de apresentação da UI, nunca do dado.
+// Nada aprova/reprova sozinho pelas notas: o resultado é sempre escolha
+// de quem examina (decisão da Sensei, 08/12/2026).
 //
 // O lançamento em lote (submitResults) é tudo-ou-nada: um item inválido
 // devolve 422 com `errors: [{student_id, code, message}]` e NADA é
@@ -35,7 +37,13 @@
 // ============================================================
 import { request } from "@/services/api";
 
-export type QuesitoValue = "circulo" | "triangulo" | "quadrado";
+export type QuesitoValue =
+  | "circulo_duplo"
+  | "circulo"
+  | "triangulo_plus"
+  | "triangulo"
+  | "triangulo_traco"
+  | "xis";
 export type DojoBeltExamStatus = "draft" | "completed" | "cancelled";
 export type DojoBeltExamResultValue = "approved" | "failed";
 
@@ -77,6 +85,8 @@ export interface DojoBeltExam {
   exam_date: string | null;
   title: string | null;
   examiner_name: string | null;
+  /** Local do exame (migration 493; null em backend antigo). */
+  location: string | null;
   notes: string | null;
   status: DojoBeltExamStatus;
   created_by_name: string | null;
@@ -84,6 +94,7 @@ export interface DojoBeltExam {
   updated_at: string | null;
   results_count: number;
   approved_count: number;
+  failed_count: number;
 }
 
 export interface CreateDojoBeltExamPayload {
@@ -91,14 +102,76 @@ export interface CreateDojoBeltExamPayload {
   exam_date: string;
   title?: string;
   examiner_name?: string;
+  location?: string;
   notes?: string;
 }
 
 export interface UpdateDojoBeltExamPayload {
   exam_date?: string;
-  title?: string;
-  examiner_name?: string;
-  notes?: string;
+  title?: string | null;
+  examiner_name?: string | null;
+  location?: string | null;
+  notes?: string | null;
+}
+
+/** 409 HAS_HISTORY ao excluir exame com resultados: quem volta para qual faixa. */
+export interface DeleteExamImpact {
+  results: number;
+  approved: number;
+  students: { student_id: string; name: string | null; result: DojoBeltExamResultValue; to_belt: string | null; reverts_to: string | null }[];
+}
+
+export interface DeleteExamResponse {
+  deleted: boolean;
+  exam_id: string;
+  results_deleted: number;
+  belts_reverted: number;
+}
+
+// ── Histórico de exames do aluno (#1485) ────────────────────────────────
+
+export interface TimelineBelt {
+  level: string;
+  kyu: number | null;
+  dan: number | null;
+  label: string | null;
+}
+
+export interface StudentBeltExamItem {
+  /** 'exam' = exame lançado no Aura; 'past' = exame antigo lançado à mão. */
+  kind: "exam" | "past";
+  id: string;
+  exam_id: string | null;
+  result_id: string | null;
+  /** 'YYYY-MM-DD'. */
+  date: string | null;
+  title: string | null;
+  result: DojoBeltExamResultValue;
+  from_belt: TimelineBelt | null;
+  to_belt: TimelineBelt | null;
+  quesitos: ExamResultQuesitos;
+  examiner_name: string | null;
+  location: string | null;
+  registry_number: string | null;
+  notes: string | null;
+}
+
+export interface StudentBeltExamsResponse {
+  data: StudentBeltExamItem[];
+  count: number;
+  schema_pending: boolean;
+}
+
+export interface PastExamPayload {
+  exam_date?: string;
+  result?: DojoBeltExamResultValue;
+  to_belt_level?: string;
+  to_belt_kyu?: number | null;
+  to_belt_dan?: number | null;
+  from_belt_level?: string | null;
+  notes?: string | null;
+  /** true: a faixa atual do aluno passa a ser esta (só se aprovado). */
+  update_current_belt?: boolean;
 }
 
 export interface DojoBeltExamListResponse {
@@ -291,7 +364,7 @@ function bool(v: any): boolean {
 
 const VALID_EXAM_STATUSES: DojoBeltExamStatus[] = ["draft", "completed", "cancelled"];
 const VALID_RESULTS: DojoBeltExamResultValue[] = ["approved", "failed"];
-const VALID_QUESITOS: QuesitoValue[] = ["circulo", "triangulo", "quadrado"];
+const VALID_QUESITOS: QuesitoValue[] = ["circulo_duplo", "circulo", "triangulo_plus", "triangulo", "triangulo_traco", "xis"];
 
 function normQuesito(v: any): QuesitoValue | null {
   return VALID_QUESITOS.includes(v) ? v : null;
@@ -307,6 +380,7 @@ function normalizeExam(raw: any): DojoBeltExam | null {
     exam_date: str(r.exam_date),
     title: str(r.title),
     examiner_name: str(r.examiner_name),
+    location: str(r.location),
     notes: str(r.notes),
     status: VALID_EXAM_STATUSES.includes(r.status) ? r.status : "draft",
     created_by_name: str(r.created_by_name),
@@ -314,6 +388,7 @@ function normalizeExam(raw: any): DojoBeltExam | null {
     updated_at: str(r.updated_at),
     results_count: typeof r.results_count === "number" ? r.results_count : 0,
     approved_count: typeof r.approved_count === "number" ? r.approved_count : 0,
+    failed_count: typeof r.failed_count === "number" ? r.failed_count : 0,
   };
 }
 
@@ -404,6 +479,37 @@ function normalizeAttachment(raw: any): DojoBeltExamAttachment {
     uploaded_by: str(r.uploaded_by),
     created_at: str(r.created_at),
     download_url: str(r.download_url) || "",
+  };
+}
+
+function normalizeTimelineBelt(raw: any): TimelineBelt | null {
+  if (!raw || typeof raw !== "object" || !str(raw.level)) return null;
+  return {
+    level: String(raw.level),
+    kyu: typeof raw.kyu === "number" ? raw.kyu : null,
+    dan: typeof raw.dan === "number" ? raw.dan : null,
+    label: str(raw.label),
+  };
+}
+
+function normalizeTimelineItem(raw: any): StudentBeltExamItem {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const q = r.quesitos && typeof r.quesitos === "object" ? r.quesitos : {};
+  return {
+    kind: r.kind === "exam" ? "exam" : "past",
+    id: String(r.id ?? ""),
+    exam_id: str(r.exam_id),
+    result_id: str(r.result_id),
+    date: str(r.date),
+    title: str(r.title),
+    result: VALID_RESULTS.includes(r.result) ? r.result : "approved",
+    from_belt: normalizeTimelineBelt(r.from_belt),
+    to_belt: normalizeTimelineBelt(r.to_belt),
+    quesitos: { kihon: normQuesito(q.kihon), kata: normQuesito(q.kata), kumite: normQuesito(q.kumite) },
+    examiner_name: str(r.examiner_name),
+    location: str(r.location),
+    registry_number: str(r.registry_number),
+    notes: str(r.notes),
   };
 }
 
@@ -602,6 +708,67 @@ export const karateDojoBeltExamApi = {
       timeout: 20000,
     });
     return Array.isArray(res?.data) ? res.data.map(normalizeAttachment) : [];
+  },
+
+  /**
+   * DELETE do exame (#1484). Sem `confirm` e com resultados → ApiError 409
+   * `HAS_HISTORY` com `e.data.impact` (DeleteExamImpact). Com confirm=true
+   * desfaz as graduações (faixa volta) e apaga exame, resultados e anexos.
+   */
+  deleteExam: async (federationId: string, examId: string, confirm = false): Promise<DeleteExamResponse> => {
+    const res = await request<any>(
+      `${base(federationId)}/graduation-exams/${examId}${confirm ? "?confirm=true" : ""}`,
+      { method: "DELETE" }
+    );
+    return {
+      deleted: res?.deleted === true,
+      exam_id: String(res?.exam_id ?? examId),
+      results_deleted: num(res?.results_deleted) ?? 0,
+      belts_reverted: num(res?.belts_reverted) ?? 0,
+    };
+  },
+
+  /** Tira UM aluno do exame (a faixa volta se a graduação tinha sido dele). */
+  deleteResult: async (federationId: string, examId: string, resultId: string): Promise<{ deleted: boolean }> => {
+    const res = await request<any>(`${base(federationId)}/graduation-exams/${examId}/results/${resultId}`, {
+      method: "DELETE",
+    });
+    return { deleted: res?.deleted === true };
+  },
+
+  /** Linha do tempo de exames do aluno: exames do Aura + exames antigos. */
+  getStudentBeltExams: async (federationId: string, studentId: string): Promise<StudentBeltExamsResponse> => {
+    const res = await request<any>(`${base(federationId)}/students/${studentId}/belt-exams`);
+    const data = Array.isArray(res?.data) ? res.data.map(normalizeTimelineItem) : [];
+    return { data, count: data.length, schema_pending: res?.schema_pending === true };
+  },
+
+  createPastExam: async (federationId: string, studentId: string, payload: PastExamPayload): Promise<StudentBeltExamItem> => {
+    const res = await request<any>(`${base(federationId)}/students/${studentId}/past-exams`, {
+      method: "POST",
+      body: payload,
+    });
+    return normalizeTimelineItem(res?.item);
+  },
+
+  updatePastExam: async (
+    federationId: string,
+    studentId: string,
+    pastId: string,
+    payload: PastExamPayload
+  ): Promise<StudentBeltExamItem> => {
+    const res = await request<any>(`${base(federationId)}/students/${studentId}/past-exams/${pastId}`, {
+      method: "PATCH",
+      body: payload,
+    });
+    return normalizeTimelineItem(res?.item);
+  },
+
+  deletePastExam: async (federationId: string, studentId: string, pastId: string): Promise<{ deleted: boolean }> => {
+    const res = await request<any>(`${base(federationId)}/students/${studentId}/past-exams/${pastId}`, {
+      method: "DELETE",
+    });
+    return { deleted: res?.deleted === true };
   },
 
   deleteAttachment: async (

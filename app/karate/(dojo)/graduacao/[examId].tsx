@@ -54,6 +54,15 @@
 // evita emitir certificado em cima de um lançamento que ainda pode
 // mudar; ela volta assim que o novo lançamento fecha e a ficha some da
 // edição.
+//
+// #1484/#1492 (08/12/2026): a tela agora é alcançada pela aba própria
+// "Exames" (app/karate/(dojo)/exames.tsx) — o breadcrumb e o "voltar"
+// apontam pra lá. Notas na escala oficial (◎ 〇 △° △ △— ⊗), SEM resultado
+// automático (crivo do Sensei). Lançamento em massa: caixa de seleção em
+// cada aluno + barra com Aprovar / Reprovar / Notas e resultado
+// (LancarEmMassaModal). Exame concluído também se edita (dados do exame)
+// e se exclui — a faixa de quem foi aprovado volta para a anterior.
+// Tirar um aluno de um exame concluído também desfaz a graduação dele.
 // ============================================================
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -77,7 +86,9 @@ import {
 import { karateDojoStudentsApi, DojoStudent, DOJO_STUDENTS_MAX_LIMIT } from "@/services/karateDojoStudentsApi";
 import { SelecionarAlunosModal } from "@/components/karate/dojoFederativo/SelecionarAlunosModal";
 import { GraduacaoAlunoRow, GraduacaoRowState, emptyGraduacaoRow } from "@/components/karate/dojoGraduacao/GraduacaoAlunoRow";
-import { quesitoDisplay, mapCertificateReason, mapBeltHistorySkipReason, mapGraduacaoError, fmtDataCurta } from "@/components/karate/dojoGraduacao/helpers";
+import { quesitoDisplay, mapCertificateReason, mapBeltHistorySkipReason, mapGraduacaoError, fmtDataCurta, nextLadderStep } from "@/components/karate/dojoGraduacao/helpers";
+import { CriarExameKyuModal } from "@/components/karate/dojoGraduacao/CriarExameKyuModal";
+import { LancarEmMassaModal, LancarEmMassaInput } from "@/components/karate/dojoGraduacao/LancarEmMassaModal";
 import { DojoExamCertificatesManager } from "@/components/karate/DojoExamCertificatesManager";
 import { useDojoSectionLabel } from "@/components/karate/DojoShell";
 import { Skeleton } from "@/components/karate/Skeleton";
@@ -99,7 +110,7 @@ export default function ExameGraduacaoScreen() {
   // QA 09/08/2026 (item 2): esta tela não é ela mesma um item da nav do
   // dojô (só é alcançada de dentro de "Meus eventos" — ver cabeçalho do
   // arquivo); sem isto o breadcrumb do Topbar caia no fallback "Painel".
-  useDojoSectionLabel("Eventos");
+  useDojoSectionLabel("Exames");
 
   const [exam, setExam] = useState<DojoBeltExam | null>(null);
   const [results, setResults] = useState<DojoBeltExamResultRow[]>([]);
@@ -125,6 +136,12 @@ export default function ExameGraduacaoScreen() {
   const [cancelling, setCancelling] = useState(false);
 
   const [uploading, setUploading] = useState(false);
+
+  // #1484: seleção para lançamento em massa + editar/excluir exame.
+  const [selected, setSelected] = useState<string[]>([]);
+  const [showBulk, setShowBulk] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     if (!federationId || !examId) return;
@@ -190,6 +207,7 @@ export default function ExameGraduacaoScreen() {
   };
 
   const removeRow = (id: string) => {
+    setSelected((prev) => prev.filter((x) => x !== id));
     setOrder((prev) => prev.filter((x) => x !== id));
     setRows((prev) => { const next = { ...prev }; delete next[id]; return next; });
     setRowErrors((prev) => { const next = { ...prev }; delete next[id]; return next; });
@@ -206,6 +224,100 @@ export default function ExameGraduacaoScreen() {
       });
     }
     setShowSelector(false);
+  };
+
+  // ── #1484: lançamento em massa ─────────────────────────────────────
+  const toggleSelect = (id: string) =>
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const allSelected = order.length > 0 && selected.length === order.length;
+  const toggleSelectAll = () => setSelected(allSelected ? [] : [...order]);
+
+  // Aprovar em massa: quem não tem faixa de destino recebe o próximo
+  // degrau da escada a partir da faixa atual; faixa desconhecida fica
+  // pendente na linha (a Sensei escolhe).
+  const applyBulk = (input: LancarEmMassaInput) => {
+    let semDestino = 0;
+    setRows((prev) => {
+      const next = { ...prev };
+      for (const id of selected) {
+        const cur = next[id] || emptyGraduacaoRow();
+        const patch: Partial<GraduacaoRowState> = {};
+        if (input.kihon) patch.kihon = input.kihon;
+        if (input.kata) patch.kata = input.kata;
+        if (input.kumite) patch.kumite = input.kumite;
+        if (input.result === "approved") {
+          patch.result = "approved";
+          const to = cur.toStep || nextLadderStep(rowStudent(id).belt_label, ladder);
+          if (!to) semDestino += 1;
+          patch.toStep = to;
+        } else if (input.result === "failed") {
+          patch.result = "failed";
+          patch.toStep = null;
+          patch.requestCertificate = false;
+        }
+        next[id] = { ...cur, ...patch };
+      }
+      return next;
+    });
+    const n = selected.length;
+    setShowBulk(false);
+    setSelected([]);
+    toast.success(`Aplicado a ${n} aluno${n === 1 ? "" : "s"}. Confira e toque em ${exam?.status === "completed" ? "Salvar lançamento" : "Concluir exame"}.`);
+    if (semDestino > 0) {
+      setTimeout(() => toast.error(`${semDestino} aluno${semDestino === 1 ? "" : "s"} sem faixa de destino: escolha na linha.`), 50);
+    }
+  };
+
+  // ── #1484: excluir exame / tirar aluno ──────────────────────────────
+  const handleDeleteExam = async () => {
+    if (!federationId || !examId || !exam) return;
+    const aprovados = results.filter((r) => r.result === "approved");
+    const linhas = aprovados
+      .slice(0, 8)
+      .map((r) => `• ${r.name || "Aluno"}: volta para ${r.from_belt?.label || "a faixa anterior"}`)
+      .join("\n");
+    const message = results.length === 0
+      ? "O exame será apagado. Esta ação não pode ser desfeita."
+      : `Vão junto ${results.length} resultado${results.length === 1 ? "" : "s"}, as notas e os anexos.` +
+        (aprovados.length
+          ? `\n\nQuem foi aprovado volta para a faixa anterior:\n${linhas}${aprovados.length > 8 ? `\n• e mais ${aprovados.length - 8}` : ""}`
+          : "");
+    const ok = await confirmAsync({ title: "Excluir este exame?", message, confirmLabel: "Excluir exame", destructive: true });
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      const res = await karateDojoBeltExamApi.deleteExam(federationId, String(examId), true);
+      toast.success(
+        res.belts_reverted > 0
+          ? `Exame excluído. ${res.belts_reverted} faixa${res.belts_reverted === 1 ? " voltou" : "s voltaram"} para a anterior.`
+          : "Exame excluído."
+      );
+      router.replace("/karate/(dojo)/exames" as any);
+    } catch (e: any) {
+      toast.error(mapGraduacaoError(e));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleDeleteResult = async (r: DojoBeltExamResultRow) => {
+    if (!federationId || !examId) return;
+    const ok = await confirmAsync({
+      title: `Tirar ${r.name || "o aluno"} deste exame?`,
+      message: r.result === "approved"
+        ? `As notas e o resultado saem, e a faixa volta para ${r.from_belt?.label || "a anterior"} (se ainda for a deste exame).`
+        : "As notas e o resultado deste aluno saem do exame.",
+      confirmLabel: "Tirar do exame",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await karateDojoBeltExamApi.deleteResult(federationId, String(examId), r.id);
+      toast.success("Aluno retirado do exame.");
+      await load();
+    } catch (e: any) {
+      toast.error(mapGraduacaoError(e));
+    }
   };
 
   const startEditing = () => {
@@ -397,17 +509,32 @@ export default function ExameGraduacaoScreen() {
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.wrap}>
       <ShojiButton
-        label="‹ Meus eventos"
+        label="‹ Exames"
         variant="text"
-        onPress={() => router.push("/karate/(dojo)/eventos" as any)}
+        onPress={() => router.push("/karate/(dojo)/exames" as any)}
         style={{ alignSelf: "flex-start", marginBottom: 6 }}
       />
 
       <PageHead
         eyebrow={dojoName}
         title={exam.title || "Exame de faixa"}
-        sub={`${fmtDataCurta(exam.exam_date)}${exam.examiner_name ? ` · Examinador: ${exam.examiner_name}` : ""}`}
-        actions={<ShojiBadge status={statusView.badge} label={statusView.label} />}
+        sub={[
+          fmtDataCurta(exam.exam_date),
+          exam.examiner_name ? `Examinador: ${exam.examiner_name}` : null,
+          exam.location ? `Local: ${exam.location}` : null,
+        ].filter(Boolean).join(" · ")}
+        actions={
+          <View style={styles.headActions}>
+            <ShojiBadge status={statusView.badge} label={statusView.label} />
+            <ShojiButton label="Editar dados" icon="edit" variant="ghost" onPress={() => setShowEdit(true)} />
+            <ShojiButton
+              label={deleting ? "Excluindo..." : "Excluir exame"}
+              icon="trash"
+              variant="ghost"
+              onPress={deleting ? undefined : handleDeleteExam}
+            />
+          </View>
+        }
       />
 
       {exam.status === "draft" && (
@@ -488,7 +615,19 @@ export default function ExameGraduacaoScreen() {
           <SectionHead
             title="Lançamento em lote"
             sub="Marque os três quesitos, o resultado e a faixa de destino de cada aluno. Um item pendente segura o lote inteiro — nada é gravado até todos estarem prontos."
-            actions={<ShojiButton label="Adicionar alunos" icon="user_plus" variant="ghost" onPress={() => setShowSelector(true)} />}
+            actions={
+              <View style={styles.headActions}>
+                {order.length > 1 && (
+                  <ShojiButton
+                    label={allSelected ? "Desmarcar todos" : "Selecionar todos"}
+                    icon="check"
+                    variant="ghost"
+                    onPress={toggleSelectAll}
+                  />
+                )}
+                <ShojiButton label="Adicionar alunos" icon="user_plus" variant="ghost" onPress={() => setShowSelector(true)} />
+              </View>
+            }
           />
 
           {!!topError && (
@@ -520,8 +659,23 @@ export default function ExameGraduacaoScreen() {
                   ladder={ladder}
                   errors={rowErrors[id]}
                   disabled={submitting}
+                  selected={selected.includes(id)}
+                  onToggleSelect={() => toggleSelect(id)}
                 />
               ))}
+            </View>
+          )}
+
+          {selected.length > 0 && (
+            <View style={styles.bulkBar} accessibilityRole="toolbar" accessibilityLabel="Ações em massa">
+              <Text style={styles.bulkTxt}>
+                {selected.length} aluno{selected.length === 1 ? "" : "s"} selecionado{selected.length === 1 ? "" : "s"}
+              </Text>
+              <View style={styles.bulkBtns}>
+                <ShojiButton label="Aprovar" icon="check" variant="ghost" onPress={() => applyBulk({ kihon: null, kata: null, kumite: null, result: "approved" })} style={styles.bulkBtn} />
+                <ShojiButton label="Reprovar" icon="x" variant="ghost" onPress={() => applyBulk({ kihon: null, kata: null, kumite: null, result: "failed" })} style={styles.bulkBtn} />
+                <ShojiButton label="Notas e resultado…" icon="edit" variant="sumi" onPress={() => setShowBulk(true)} />
+              </View>
             </View>
           )}
 
@@ -583,6 +737,17 @@ export default function ExameGraduacaoScreen() {
                         </Text>
                       </View>
                       <ShojiBadge status={r.result === "approved" ? "ok" : "danger"} label={r.result === "approved" ? "Aprovado" : "Reprovado"} />
+                      {exam.status === "completed" && (
+                        <TouchableOpacity
+                          onPress={() => handleDeleteResult(r)}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Tirar ${r.name || "aluno"} do exame`}
+                          style={styles.rowDelete}
+                        >
+                          <Icon name="trash" size={15} color={P.red} />
+                        </TouchableOpacity>
+                      )}
                     </View>
 
                     <View style={styles.quesitosSummary}>
@@ -683,6 +848,22 @@ export default function ExameGraduacaoScreen() {
         onSubmit={handleSelectorSubmit}
         requireFederated={false}
       />
+
+      <LancarEmMassaModal
+        visible={showBulk}
+        names={selected.map((id) => rowStudent(id).full_name)}
+        onClose={() => setShowBulk(false)}
+        onApply={applyBulk}
+      />
+
+      <CriarExameKyuModal
+        visible={showEdit}
+        onClose={() => setShowEdit(false)}
+        federationId={federationId}
+        exam={exam}
+        onCreated={() => {}}
+        onSaved={() => { toast.success("Dados do exame salvos."); load(); }}
+      />
     </ScrollView>
   );
 }
@@ -700,6 +881,15 @@ const styles = StyleSheet.create({
   topErrorBanner: { flexDirection: "row", alignItems: "flex-start", gap: 8, backgroundColor: "rgba(184,70,58,0.08)", borderWidth: 1, borderColor: P.redLine, borderRadius: 12, padding: 12, marginBottom: 12 } as ViewStyle,
   topErrorTxt: { flex: 1, fontFamily: F.body, fontSize: 12.5, color: P.red2, lineHeight: 17 } as TextStyle,
 
+  headActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 } as ViewStyle,
+  bulkBar: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10,
+    marginTop: 14, paddingVertical: 10, paddingHorizontal: 14, borderRadius: R.lg, backgroundColor: P.ink,
+  } as ViewStyle,
+  bulkTxt: { fontFamily: F.body, fontSize: 13.5, fontWeight: "800", color: P.paper } as TextStyle,
+  bulkBtns: { flexDirection: "row", flexWrap: "wrap", gap: 8 } as ViewStyle,
+  bulkBtn: { backgroundColor: P.paper } as ViewStyle,
+  rowDelete: { padding: 6, marginLeft: 6, borderRadius: R.sm, borderWidth: 1, borderColor: P.redLine } as ViewStyle,
   submitBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: C.line } as ViewStyle,
   submitHint: { fontFamily: F.body, fontSize: 12.5, fontWeight: "600", color: C.ink3 } as TextStyle,
 

@@ -12,7 +12,7 @@
 // Fontes de dado (confirmadas no backend ANTES de montar, não presumidas):
 //   1. karate_dojo_belt_exam_results (via services/karateDojoBeltExamApi
 //      #listStudentResults) — resultado de exame do PRÓPRIO dojô, com os
-//      quesitos (kihon/kata/kumite, 〇›△›□). Fonte PRIMÁRIA: é a única
+//      quesitos (kihon/kata/kumite, escala oficial #1492). Fonte PRIMÁRIA: é a única
 //      que carrega os quesitos.
 //   2. karate_belt_history (via karateApi#getPractitioner, campo
 //      belt_history) — trajetória oficial da FEDERAÇÃO. Só é consultada

@@ -26,8 +26,8 @@
 // examinador (quando existe) aparece só como legenda pequena de apoio,
 // nunca substitui a assinatura.
 //
-// Quesitos (〇 › △ › □): o backend grava o valor NOMEADO
-// ('circulo'|'triangulo'|'quadrado' — ver services/karateDojoBeltExamApi.ts).
+// Quesitos (escala oficial #1492: ◎ › 〇 › △° › △ › △— › ⊗): o backend
+// grava o valor NOMEADO (ver services/karateDojoBeltExamApi.ts).
 // Desenhar o símbolo é trabalho do front — glifos Unicode nativos
 // (sem imagem/SVG), testados em impressão.
 //
@@ -44,7 +44,7 @@
 // branco pronta pra preencher a caneta (nunca "—" nem erro).
 // ============================================================
 
-export type FichaQuesito = "circulo" | "triangulo" | "quadrado";
+export type FichaQuesito = "circulo_duplo" | "circulo" | "triangulo_plus" | "triangulo" | "triangulo_traco" | "xis";
 
 export interface FichaGraduacaoRow {
   kyu: number;
@@ -90,11 +90,14 @@ function esc(s: string | null | undefined): string {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** 〇 › △ › □ — mesma hierarquia do backend (QUESITO_RANK), glifo Unicode nativo. */
+/** Escala oficial (#1492) — mesma ordem do backend (QUESITO_RANK). △° leva a bolinha em expoente. */
 function quesitoGlyph(v: FichaQuesito | null): string {
+  if (v === "circulo_duplo") return "◎";
   if (v === "circulo") return "〇";
+  if (v === "triangulo_plus") return "△<sup>°</sup>";
   if (v === "triangulo") return "△";
-  if (v === "quadrado") return "□";
+  if (v === "triangulo_traco") return "△—";
+  if (v === "xis") return "⊗";
   return "";
 }
 
@@ -243,7 +246,7 @@ table.exames th.th-kyu { text-align:left; padding-left:2.5mm; }
     </tbody>
   </table>
 
-  <div class="legend"><b>Legenda dos quesitos:</b> 〇 ótimo &nbsp;·&nbsp; △ regular &nbsp;·&nbsp; □ insuficiente</div>
+  <div class="legend"><b>Legenda dos quesitos:</b> ◎ ótimo &nbsp;·&nbsp; 〇 bom &nbsp;·&nbsp; △<sup>°</sup> regular + &nbsp;·&nbsp; △ regular &nbsp;·&nbsp; △— insuficiente &nbsp;·&nbsp; ⊗ reprovado<br>Reprova: ⊗ em qualquer quesito ou △— em 2 quesitos (um △— sozinho não reprova).</div>
 
   <div class="footer">
     <div class="sigblock"><div class="sigline"></div><div class="sigcap">Assinatura do responsável</div></div>

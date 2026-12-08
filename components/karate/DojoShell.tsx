@@ -116,6 +116,9 @@ const DOJO_NAV: DojoNavItem[] = [
   // frequência (presenças ÷ aulas marcadas; não marcado não conta). Fica
   // DEPOIS de Mensalidades para não tirar Mensalidades da barra do celular.
   { label: "Assiduidade",   icon: "bar-chart",           route: "/karate/(dojo)/assiduidade",   match: "assiduidade",   sidebarFooter: false },
+  // #1484: Exames — aba própria para os exames de faixa (fichas, notas,
+  // lançamento em massa). Antes só se chegava por Eventos → Meus eventos.
+  { label: "Exames",        icon: "ribbon",              route: "/karate/(dojo)/exames",        match: "exames",        sidebarFooter: false },
   { label: "Eventos",       icon: "calendar",            route: "/karate/(dojo)/eventos",       match: "eventos",       sidebarFooter: false },
   // P0 Hub de Campeonatos: vitrine dos campeonatos 'open' da federação +
   // carrinho da delegação (atletas/equipes/cotação) + meus pedidos.
