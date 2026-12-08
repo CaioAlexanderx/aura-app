@@ -48,6 +48,10 @@ export function dataDoExame(iso: string | null): { dia: string; mes: string } {
 
 export function contagemDoExame(e: DojoBeltExam): string {
   const n = e.results_count;
+  // 494: rascunho mostra os convocados (ainda sem resultado).
+  if (e.status === "draft" && e.roster_count > 0 && n === 0) {
+    return `${e.roster_count} convocado${e.roster_count === 1 ? "" : "s"}`;
+  }
   const base = `${n} aluno${n === 1 ? "" : "s"}`;
   if (e.status !== "completed" || n === 0) return base;
   const parts = [`${e.approved_count} aprovado${e.approved_count === 1 ? "" : "s"}`];

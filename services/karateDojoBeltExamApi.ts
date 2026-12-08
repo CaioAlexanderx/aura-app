@@ -95,6 +95,26 @@ export interface DojoBeltExam {
   results_count: number;
   approved_count: number;
   failed_count: number;
+  /** 494: convocados ainda sem resultado (rascunho). */
+  roster_count: number;
+}
+
+/** 494: rascunho de uma linha do exame (antes do resultado). */
+export interface RosterDraft {
+  kihon?: QuesitoValue;
+  kata?: QuesitoValue;
+  kumite?: QuesitoValue;
+  result?: DojoBeltExamResultValue;
+  to_belt_level?: string;
+  to_belt_kyu?: number;
+  request_certificate?: boolean;
+  notes?: string;
+}
+export interface RosterItem {
+  student_id: string;
+  name: string | null;
+  belt_label: string | null;
+  draft: RosterDraft;
 }
 
 export interface CreateDojoBeltExamPayload {
@@ -389,6 +409,7 @@ function normalizeExam(raw: any): DojoBeltExam | null {
     results_count: typeof r.results_count === "number" ? r.results_count : 0,
     approved_count: typeof r.approved_count === "number" ? r.approved_count : 0,
     failed_count: typeof r.failed_count === "number" ? r.failed_count : 0,
+    roster_count: typeof r.roster_count === "number" ? r.roster_count : 0,
   };
 }
 
@@ -734,6 +755,35 @@ export const karateDojoBeltExamApi = {
       method: "DELETE",
     });
     return { deleted: res?.deleted === true };
+  },
+
+  /** 494: convocados do exame (lista salva antes do resultado). */
+  getRoster: async (federationId: string, examId: string): Promise<{ data: RosterItem[]; schema_pending: boolean }> => {
+    const res = await request<any>(`${base(federationId)}/graduation-exams/${examId}/roster`);
+    const data: RosterItem[] = Array.isArray(res?.data)
+      ? res.data
+          .filter((r: any) => r && typeof r.student_id === "string")
+          .map((r: any) => ({
+            student_id: r.student_id,
+            name: typeof r.name === "string" ? r.name : null,
+            belt_label: typeof r.belt_label === "string" ? r.belt_label : null,
+            draft: r.draft && typeof r.draft === "object" ? r.draft : {},
+          }))
+      : [];
+    return { data, schema_pending: res?.schema_pending === true };
+  },
+
+  /** 494: salva a lista inteira de convocados (substitui). */
+  saveRoster: async (
+    federationId: string,
+    examId: string,
+    items: { student_id: string; draft: RosterDraft }[]
+  ): Promise<{ saved: number }> => {
+    const res = await request<any>(`${base(federationId)}/graduation-exams/${examId}/roster`, {
+      method: "PUT",
+      body: { items },
+    });
+    return { saved: typeof res?.saved === "number" ? res.saved : 0 };
   },
 
   /** Linha do tempo de exames do aluno: exames do Aura + exames antigos. */

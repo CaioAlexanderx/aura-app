@@ -64,7 +64,7 @@
 // e se exclui — a faixa de quem foi aprovado volta para a anterior.
 // Tirar um aluno de um exame concluído também desfaz a graduação dele.
 // ============================================================
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View, Text, ScrollView, ActivityIndicator, TouchableOpacity,
   StyleSheet, Platform, ViewStyle, TextStyle,
@@ -82,6 +82,8 @@ import { useKarateDojo } from "@/contexts/KarateDojo";
 import {
   karateDojoBeltExamApi, BeltLadderStep, DojoBeltExam, DojoBeltExamResultRow,
   DojoBeltExamAttachment, SubmitResultItem, SubmitResultsSummary, AppliedResult,
+  RosterDraft,
+  RosterItem,
 } from "@/services/karateDojoBeltExamApi";
 import { karateDojoStudentsApi, DojoStudent, DOJO_STUDENTS_MAX_LIMIT } from "@/services/karateDojoStudentsApi";
 import { SelecionarAlunosModal } from "@/components/karate/dojoFederativo/SelecionarAlunosModal";
@@ -146,6 +148,17 @@ export default function ExameGraduacaoScreen() {
   const [showEdit, setShowEdit] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  // 494 (pedido do Caio): convocados salvos ANTES do resultado. O rascunho
+  // (lista + notas parciais) é salvo sozinho, com debounce, enquanto o
+  // exame está em rascunho. rosterSeed espera a escada de faixas para
+  // reconstruir a faixa de destino; rosterReady evita salvar por cima
+  // antes de carregar o que já estava salvo.
+  const [rosterSeed, setRosterSeed] = useState<RosterItem[] | null>(null);
+  const [rosterInfo, setRosterInfo] = useState<Record<string, { name: string | null; belt_label: string | null }>>({});
+  const [rosterReady, setRosterReady] = useState(false);
+  const [rosterSave, setRosterSave] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const rosterSkipNext = useRef(true);
+
   const load = useCallback(async () => {
     if (!federationId || !examId) return;
     setLoading(true);
@@ -160,6 +173,11 @@ export default function ExameGraduacaoScreen() {
       if (res.exam.status === "draft") {
         setOrder([]);
         setRows({});
+        setRosterReady(false);
+        setRosterSave("idle");
+        karateDojoBeltExamApi.getRoster(federationId, String(examId))
+          .then((r) => setRosterSeed(r.schema_pending ? [] : r.data))
+          .catch(() => setRosterSeed([]));
       }
     } catch {
       setError(true);
@@ -202,8 +220,70 @@ export default function ExameGraduacaoScreen() {
     if (s) return { id: s.id, full_name: s.full_name, belt_label: s.belt_label, federated: s.federated };
     const r = resultsByStudent[id];
     if (r) return { id, full_name: r.name || "Aluno", belt_label: r.from_belt?.label ?? null, federated: r.federated };
+    const c = rosterInfo[id];
+    if (c) return { id, full_name: c.name || "Aluno", belt_label: c.belt_label, federated: false };
     return { id, full_name: "Aluno", belt_label: null, federated: false };
-  }, [studentsById, resultsByStudent]);
+  }, [studentsById, resultsByStudent, rosterInfo]);
+
+  // 494: hidrata o lote com os convocados salvos (depois da escada carregar,
+  // para achar a faixa de destino do rascunho).
+  useEffect(() => {
+    if (!rosterSeed) return;
+    if (rosterSeed.some((c) => c.draft.to_belt_level) && ladder.length === 0) return;
+    const info: Record<string, { name: string | null; belt_label: string | null }> = {};
+    const seededRows: Record<string, GraduacaoRowState> = {};
+    for (const c of rosterSeed) {
+      info[c.student_id] = { name: c.name, belt_label: c.belt_label };
+      const d = c.draft;
+      const toStep = d.to_belt_level
+        ? ladder.find((st) => st.level === d.to_belt_level && (st.kyu ?? null) === (d.to_belt_kyu ?? null)) || null
+        : null;
+      seededRows[c.student_id] = {
+        ...emptyGraduacaoRow(),
+        kihon: d.kihon ?? null,
+        kata: d.kata ?? null,
+        kumite: d.kumite ?? null,
+        result: d.result ?? null,
+        toStep,
+        requestCertificate: d.request_certificate === true,
+        notes: d.notes || "",
+      };
+    }
+    rosterSkipNext.current = true;
+    setRosterInfo(info);
+    setOrder(rosterSeed.map((c) => c.student_id));
+    setRows(seededRows);
+    setRosterSeed(null);
+    setRosterReady(true);
+  }, [rosterSeed, ladder]);
+
+  // 494: salva sozinho (debounce) a lista e o rascunho de cada linha.
+  useEffect(() => {
+    if (!federationId || !examId || !rosterReady || exam?.status !== "draft" || !editing) return;
+    if (rosterSkipNext.current) { rosterSkipNext.current = false; return; }
+    setRosterSave("saving");
+    const t = setTimeout(() => {
+      const items = order.map((id) => {
+        const r = rows[id] || emptyGraduacaoRow();
+        const draft: RosterDraft = {};
+        if (r.kihon) draft.kihon = r.kihon;
+        if (r.kata) draft.kata = r.kata;
+        if (r.kumite) draft.kumite = r.kumite;
+        if (r.result) draft.result = r.result;
+        if (r.toStep) {
+          draft.to_belt_level = r.toStep.level;
+          if (r.toStep.kyu != null) draft.to_belt_kyu = r.toStep.kyu;
+        }
+        if (r.requestCertificate) draft.request_certificate = true;
+        if (r.notes.trim()) draft.notes = r.notes.trim();
+        return { student_id: id, draft };
+      });
+      karateDojoBeltExamApi.saveRoster(federationId, String(examId), items)
+        .then(() => setRosterSave("saved"))
+        .catch(() => setRosterSave("error"));
+    }, 800);
+    return () => clearTimeout(t);
+  }, [order, rows, rosterReady, editing, exam?.status, federationId, examId]);
 
   const patchRow = (id: string, patch: Partial<GraduacaoRowState>) => {
     setRows((prev) => ({ ...prev, [id]: { ...(prev[id] || emptyGraduacaoRow()), ...patch } }));
@@ -627,7 +707,11 @@ export default function ExameGraduacaoScreen() {
         <View style={styles.section}>
           <SectionHead
             title="Lançamento em lote"
-            sub="Marque os três quesitos, o resultado e a faixa de destino de cada aluno. Um item pendente segura o lote inteiro — nada é gravado até todos estarem prontos."
+            sub={
+              exam.status === "draft"
+                ? "Convoque os alunos e lance as notas quando fizerem o exame. A lista e as notas ficam salvas sozinhas; ninguém gradua até você confirmar o resultado de todos."
+                : "Marque os três quesitos, o resultado e a faixa de destino de cada aluno. Um item pendente segura o lote inteiro — nada é gravado até todos estarem prontos."
+            }
             actions={
               <View style={styles.headActions}>
                 {order.length > 1 && (
@@ -642,6 +726,12 @@ export default function ExameGraduacaoScreen() {
               </View>
             }
           />
+
+          {exam.status === "draft" && rosterSave !== "idle" && (
+            <Text style={[styles.rosterSaveTxt, rosterSave === "error" && { color: P.red }]} accessibilityLiveRegion="polite">
+              {rosterSave === "saving" ? "Salvando…" : rosterSave === "saved" ? "✓ Lista salva" : "Não foi possível salvar a lista. Tente de novo."}
+            </Text>
+          )}
 
           {!!topError && (
             <View style={styles.topErrorBanner}>
@@ -893,6 +983,7 @@ const styles = StyleSheet.create({
   rulesNote: { flexDirection: "row", alignItems: "flex-start", gap: 8, backgroundColor: P.glass2, borderWidth: 1, borderColor: P.line2, borderRadius: R.md, padding: 12, marginTop: 12 } as ViewStyle,
   rulesNoteTxt: { flex: 1, fontFamily: F.body, fontSize: 12, color: C.ink2, lineHeight: 17 } as TextStyle,
 
+  rosterSaveTxt: { fontSize: 12, fontWeight: "600", color: C.ink3, marginBottom: 8 } as TextStyle,
   topErrorBanner: { flexDirection: "row", alignItems: "flex-start", gap: 8, backgroundColor: "rgba(184,70,58,0.08)", borderWidth: 1, borderColor: P.redLine, borderRadius: 12, padding: 12, marginBottom: 12 } as ViewStyle,
   topErrorTxt: { flex: 1, fontFamily: F.body, fontSize: 12.5, color: P.red2, lineHeight: 17 } as TextStyle,
 
