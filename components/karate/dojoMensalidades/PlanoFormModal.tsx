@@ -5,6 +5,9 @@
 // convenção compartilhada do app, não uma máscara local nova). Dia de
 // vencimento 1–28 por TextInput numérico (chip 1..28 explodiria a UI;
 // o teto em 28 evita o problema de mês curto/fevereiro).
+//
+// #1208: tipo "Isento" (bolsistas, familiares...) — R$ 0, sem vencimento,
+// nunca gera cobrança. Esconde valor e dia; o backend força 0/null.
 // ============================================================
 import React, { useEffect, useState } from "react";
 import {
@@ -32,6 +35,7 @@ export function PlanoFormModal({ visible, federationId, plan, onClose, onSaved }
   const [amountMasked, setAmountMasked] = useState("0,00");
   const [dueDay, setDueDay] = useState("");
   const [active, setActive] = useState(true);
+  const [exempt, setExempt] = useState(false);
   const [saving, setSaving] = useState(false);
   const [nameErr, setNameErr] = useState<string | null>(null);
   const [amountErr, setAmountErr] = useState<string | null>(null);
@@ -44,19 +48,22 @@ export function PlanoFormModal({ visible, federationId, plan, onClose, onSaved }
     if (plan) {
       setName(plan.name);
       setAmountMasked(maskCurrency(String(Math.round(plan.amount * 100))));
-      setDueDay(String(plan.due_day));
+      setDueDay(plan.due_day != null ? String(plan.due_day) : "");
       setActive(plan.active);
+      setExempt(!!plan.is_exempt);
     } else {
       setName("");
       setAmountMasked("0,00");
       setDueDay("");
       setActive(true);
+      setExempt(false);
     }
   }, [visible, plan]);
 
   const validate = (): boolean => {
     let ok = true;
     if (!name.trim()) { setNameErr("Informe o nome do plano."); ok = false; } else setNameErr(null);
+    if (exempt) { setAmountErr(null); setDueDayErr(null); return ok; }
     const amount = parseInt(unmaskNumber(amountMasked) || "0", 10) / 100;
     if (!(amount > 0)) { setAmountErr("Informe um valor maior que zero."); ok = false; } else setAmountErr(null);
     const day = parseInt(dueDay, 10);
@@ -70,19 +77,21 @@ export function PlanoFormModal({ visible, federationId, plan, onClose, onSaved }
     setGeneralErr(null);
     const amount = parseInt(unmaskNumber(amountMasked) || "0", 10) / 100;
     const day = parseInt(dueDay, 10);
+    // Isento: valor/dia não vão (o backend força R$ 0 e sem vencimento).
+    const billing = exempt
+      ? { is_exempt: true }
+      : { is_exempt: false, amount, due_day: day };
     try {
       if (isEdit && plan) {
         await karateDojoBillingApi.updatePlan(federationId, plan.id, {
           name: name.trim(),
-          amount,
-          due_day: day,
           active,
+          ...billing,
         });
       } else {
         await karateDojoBillingApi.createPlan(federationId, {
           name: name.trim(),
-          amount,
-          due_day: day,
+          ...billing,
         });
       }
       onSaved();
@@ -111,25 +120,64 @@ export function PlanoFormModal({ visible, federationId, plan, onClose, onSaved }
           <View style={{ padding: 16, gap: 12 }}>
             <FormField label="Nome do plano" required value={name} onChangeText={setName} placeholder="Mensalidade padrão" error={nameErr ?? undefined} />
 
-            <FormField
-              label="Valor (R$)"
-              required
-              value={amountMasked}
-              onChangeText={(v) => setAmountMasked(maskCurrency(v))}
-              keyboardType="decimal-pad"
-              placeholder="0,00"
-              error={amountErr ?? undefined}
-            />
+            <View>
+              <Text style={s.lbl}>Tipo</Text>
+              <View style={s.chips}>
+                <TouchableOpacity
+                  style={[s.chip, !exempt && s.chipOn]}
+                  onPress={() => setExempt(false)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: !exempt }}
+                >
+                  <Text style={[s.chipTxt, !exempt && s.chipTxtOn]}>Pago</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[s.chip, exempt && s.chipOn]}
+                  onPress={() => setExempt(true)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: exempt }}
+                >
+                  <Text style={[s.chipTxt, exempt && s.chipTxtOn]}>Isento</Text>
+                </TouchableOpacity>
+              </View>
+              {exempt && (
+                <Text style={s.hint}>
+                  Para bolsistas, familiares e afins: R$ 0, sem vencimento. Alunos neste plano não recebem cobrança nem lembrete, e são contados à parte em Cobranças.
+                </Text>
+              )}
+            </View>
 
-            <FormField
-              label="Dia de vencimento (1–28)"
-              required
-              value={dueDay}
-              onChangeText={(v) => setDueDay(v.replace(/\D/g, "").slice(0, 2))}
-              keyboardType="number-pad"
-              placeholder="10"
-              error={dueDayErr ?? undefined}
-            />
+            {!exempt && (
+              <>
+                <FormField
+                  label="Valor (R$)"
+                  required
+                  value={amountMasked}
+                  onChangeText={(v) => setAmountMasked(maskCurrency(v))}
+                  keyboardType="decimal-pad"
+                  placeholder="0,00"
+                  error={amountErr ?? undefined}
+                />
+
+                <FormField
+                  label="Dia de vencimento (1–28)"
+                  required
+                  value={dueDay}
+                  onChangeText={(v) => setDueDay(v.replace(/\D/g, "").slice(0, 2))}
+                  keyboardType="number-pad"
+                  placeholder="10"
+                  error={dueDayErr ?? undefined}
+                />
+              </>
+            )}
+
+            {isEdit && plan && !!plan.is_exempt !== exempt && plan.students_count > 0 && (
+              <Text style={s.hint}>
+                {exempt
+                  ? `Os ${plan.students_count} aluno(s) deste plano passam a ser isentos: cobranças futuras deixam de ser geradas (as já geradas continuam).`
+                  : `Os ${plan.students_count} aluno(s) deste plano voltam a ser cobrados com o valor e o vencimento acima a partir da próxima geração.`}
+              </Text>
+            )}
 
             {isEdit && (
               <View>

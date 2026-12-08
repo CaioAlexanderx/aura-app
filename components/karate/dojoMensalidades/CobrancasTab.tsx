@@ -13,6 +13,9 @@
 // quando a flag BaaS está desligada (ver componentes/contaAura).
 // F3c: federationId/dojoName repassados pro ChargesList (botão de
 // WhatsApp rápido nas vencidas).
+// #1208: alunos isentos (plano Isento) não geram cobrança — aparecem
+// contados à parte num card próprio (quantos + quem), vindo de
+// GET /subscriptions (is_exempt).
 // ============================================================
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -50,6 +53,8 @@ export function CobrancasTab({ onGoToPlanos }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [subsCount, setSubsCount] = useState<number | null>(null);
+  const [exemptNames, setExemptNames] = useState<string[]>([]);
+  const [showExempt, setShowExempt] = useState(false);
 
   const [pixCharge, setPixCharge] = useState<DojoCharge | null>(null);
   const [actionCharge, setActionCharge] = useState<DojoCharge | null>(null);
@@ -72,9 +77,12 @@ export function CobrancasTab({ onGoToPlanos }: Props) {
     // falha silenciosa (mantém subsCount null e cai no CTA genérico).
     try {
       const subs = await karateDojoBillingApi.listSubscriptions(federationId);
-      setSubsCount((subs.data ?? []).filter((s) => !s.canceled_at).length);
+      const active = (subs.data ?? []).filter((s) => !s.canceled_at);
+      setSubsCount(active.length);
+      setExemptNames(active.filter((s) => s.is_exempt).map((s) => s.student?.full_name ?? "Aluno"));
     } catch {
       setSubsCount(null);
+      setExemptNames([]);
     }
   }, [federationId, competence]);
 
@@ -96,6 +104,28 @@ export function CobrancasTab({ onGoToPlanos }: Props) {
       <GenerateChargesCard federationId={federationId} competence={competence} onGenerated={load} />
 
       <SummaryCards summary={summary} loading={loading} />
+
+      {exemptNames.length > 0 && (
+        <View style={styles.exemptBox}>
+          <TouchableOpacity
+            style={styles.exemptHead}
+            onPress={() => setShowExempt((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showExempt }}
+            accessibilityLabel={`${exemptNames.length} alunos isentos. ${showExempt ? "Ocultar" : "Ver"} nomes`}
+          >
+            <Icon name="check_circle" size={15} color={KarateColors.ink2} />
+            <Text style={styles.exemptTitle}>
+              {exemptNames.length} aluno{exemptNames.length === 1 ? "" : "s"} isento{exemptNames.length === 1 ? "" : "s"}
+            </Text>
+            <Text style={styles.exemptSub}>não geram cobrança</Text>
+            <Text style={styles.exemptLink}>{showExempt ? "Ocultar" : "Ver quem"}</Text>
+          </TouchableOpacity>
+          {showExempt && (
+            <Text style={styles.exemptNames}>{exemptNames.join(" · ")}</Text>
+          )}
+        </View>
+      )}
 
       {loading && (
         <View style={styles.stateBox}>
@@ -171,4 +201,13 @@ const styles = StyleSheet.create({
   stateSub: { fontSize: 12, color: KarateColors.ink3, textAlign: "center", maxWidth: 380, lineHeight: 17 } as TextStyle,
   retryBtn: { marginTop: 6, backgroundColor: KarateColors.primarySoft, borderRadius: KarateRadius.sm, paddingVertical: 8, paddingHorizontal: 16 } as ViewStyle,
   retryTxt: { fontSize: 13, fontWeight: "700", color: KarateColors.primary } as TextStyle,
+  exemptBox: {
+    backgroundColor: KarateColors.surface, borderRadius: KarateRadius.md,
+    borderWidth: 1, borderColor: KarateColors.border, padding: 12, gap: 8,
+  } as ViewStyle,
+  exemptHead: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" } as ViewStyle,
+  exemptTitle: { fontSize: 13, fontWeight: "800", color: KarateColors.ink } as TextStyle,
+  exemptSub: { fontSize: 11.5, color: KarateColors.ink3, flex: 1 } as TextStyle,
+  exemptLink: { fontSize: 12, fontWeight: "700", color: KarateColors.primary } as TextStyle,
+  exemptNames: { fontSize: 12, color: KarateColors.ink2, lineHeight: 18 } as TextStyle,
 });

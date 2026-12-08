@@ -89,11 +89,15 @@ export function AlunoAssinaturaSection({ federationId, student, onChanged }: Pro
   const pickPlan = (p: DojoBillingPlan) => {
     setPlanId(planId === p.id ? null : p.id);
     setAmountMasked(maskCurrency(String(Math.round(p.amount * 100))));
-    setDueDay(String(p.due_day));
+    setDueDay(p.due_day != null ? String(p.due_day) : "");
+    if (p.is_exempt) setCustomize(false);
   };
 
+  // #1208: plano isento não tem valor/vencimento pra personalizar.
+  const pickedExempt = !!plans.find((p) => p.id === planId)?.is_exempt;
+
   const submit = async () => {
-    const usingPlan = !!planId && !customize;
+    const usingPlan = !!planId && (!customize || pickedExempt);
     let amount: number | undefined;
     let day: number | undefined;
     if (!usingPlan) {
@@ -156,7 +160,11 @@ export function AlunoAssinaturaSection({ federationId, student, onChanged }: Pro
           <Text style={styles.infoLine}>
             Plano: <Text style={styles.infoStrong}>{plans.find((p) => p.id === sub.plan_id)?.name ?? "Personalizado"}</Text>
           </Text>
-          <Text style={styles.infoLine}>Valor: <Text style={styles.infoStrong}>{fmtBRL(sub.amount)}</Text> · vence dia {sub.due_day}</Text>
+          {sub.is_exempt ? (
+            <Text style={styles.infoLine}>Valor: <Text style={styles.infoStrong}>Isento</Text> · não gera cobrança</Text>
+          ) : (
+            <Text style={styles.infoLine}>Valor: <Text style={styles.infoStrong}>{fmtBRL(sub.amount)}</Text> · vence dia {sub.due_day}</Text>
+          )}
           <Text style={styles.infoLine}>
             Pagador: <Text style={styles.infoStrong}>{sub.guardian?.full_name ?? sub.student.full_name}</Text>
           </Text>
@@ -198,20 +206,24 @@ export function AlunoAssinaturaSection({ federationId, student, onChanged }: Pro
                     accessibilityRole="button"
                     accessibilityState={{ selected: planId === p.id }}
                   >
-                    <Text style={[styles.chipTxt, planId === p.id && styles.chipTxtOn]}>{p.name} · {fmtBRL(p.amount)}</Text>
+                    <Text style={[styles.chipTxt, planId === p.id && styles.chipTxtOn]}>{p.name} · {p.is_exempt ? "Isento" : fmtBRL(p.amount)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
             </View>
           )}
 
-          {planId && (
+          {planId && pickedExempt && (
+            <Text style={styles.hint}>Plano isento: sem valor e sem vencimento — este aluno não recebe cobrança.</Text>
+          )}
+
+          {planId && !pickedExempt && (
             <TouchableOpacity onPress={() => setCustomize(!customize)} accessibilityRole="button">
               <Text style={styles.linkTxt}>{customize ? "Usar valor do plano" : "Personalizar valor e vencimento"}</Text>
             </TouchableOpacity>
           )}
 
-          {(!planId || customize) && (
+          {(!planId || (customize && !pickedExempt)) && (
             <>
               <FormField
                 label="Valor (R$)"

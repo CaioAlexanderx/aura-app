@@ -42,8 +42,11 @@ export interface DojoBillingPlan {
   id: string;
   name: string;
   amount: number;
-  due_day: number;
+  /** null quando o plano é isento (sem vencimento). */
+  due_day: number | null;
   active: boolean;
+  /** #1208: plano isento — R$ 0, sem vencimento, nunca gera cobrança. */
+  is_exempt?: boolean;
   students_count: number;
 }
 
@@ -51,8 +54,9 @@ export interface DojoBillingPlan {
 export interface DojoBillingPlanPayload {
   name?: string;
   amount?: number;
-  due_day?: number;
+  due_day?: number | null;
   active?: boolean;
+  is_exempt?: boolean;
 }
 
 export interface DojoBillingPlansListResponse {
@@ -65,10 +69,13 @@ export interface DojoSubscription {
   student_id: string;
   plan_id: string | null;
   amount: number;
-  due_day: number;
+  /** null quando a assinatura é isenta. */
+  due_day: number | null;
   payer_guardian_id: string | null;
   active_from: string | null;
   canceled_at: string | null;
+  /** #1208: isento não gera cobrança. */
+  is_exempt?: boolean;
 }
 
 export interface DojoSubscribePayload {
@@ -90,6 +97,8 @@ export interface DojoSubscriptionListItem extends DojoSubscription {
 
 export interface DojoSubscriptionsListResponse {
   data: DojoSubscriptionListItem[];
+  /** #1208: quantos alunos estão isentos (contados à parte). */
+  exempt_count?: number;
 }
 
 // ── Geração de cobranças ────────────────────────
