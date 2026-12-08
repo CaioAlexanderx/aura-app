@@ -140,6 +140,8 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
   // RECEBE cobrança; mãe/pai é identidade e vai para a ficha de graduação.
   const [motherName, setMotherName] = useState("");
   const [fatherName, setFatherName] = useState("");
+  // #1486 (migration 491): profissão — opcional, texto livre.
+  const [occupation, setOccupation] = useState("");
   const [sex, setSex] = useState<DojoStudentSex | null>(null);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -258,6 +260,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
       setRg(student.rg ?? "");
       setMotherName(student.mother_name ?? "");
       setFatherName(student.father_name ?? "");
+      setOccupation(student.occupation ?? "");
       setSex(student.sex ?? null);
       setPhone(student.phone ? maskPhone(student.phone) : "");
       setEmail(student.email ?? "");
@@ -543,6 +546,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
       rg: rg.trim() || null,
       mother_name: motherName.trim() || null,
       father_name: fatherName.trim() || null,
+      occupation: occupation.trim() || null,
       sex,
       phone: phoneDigits || null,
       email: email.trim() || null,
@@ -723,12 +727,25 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
                 />
               </View>
             </View>
-            <FormField
-              label="RG"
-              value={rg}
-              onChangeText={setRg}
-              placeholder="00.000.000-0"
-            />
+            <View style={styles.row2}>
+              <View style={{ flex: 1 }}>
+                <FormField
+                  label="RG"
+                  value={rg}
+                  onChangeText={setRg}
+                  placeholder="00.000.000-0"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <FormField
+                  label="Profissão"
+                  value={occupation}
+                  onChangeText={setOccupation}
+                  placeholder="Opcional"
+                  maxLength={80}
+                />
+              </View>
+            </View>
 
             <Text style={styles.label}>Sexo</Text>
             <View style={styles.chips}>

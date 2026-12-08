@@ -236,6 +236,7 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
               <InfoRow label="CPF" value={s.cpf ? maskCpf(s.cpf) : null} />
               <InfoRow label="RG" value={s.rg} />
               <InfoRow label="Sexo" value={s.sex ? SEX_LABEL[s.sex] ?? s.sex : null} />
+              <InfoRow label="Profissão" value={s.occupation} />
               <InfoRow label="Telefone" value={s.phone ? formatPhone(s.phone) : null} />
               <InfoRow label="E-mail" value={s.email} />
               {hasAddress && (
