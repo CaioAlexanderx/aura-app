@@ -208,9 +208,32 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
               )}
               <Text style={styles.headTitle} numberOfLines={1}>{s?.full_name ?? "Ficha do aluno"}</Text>
             </View>
-            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" style={styles.closeBtn}>
-              <Icon name="close" size={18} color={KarateColors.ink3} />
-            </TouchableOpacity>
+            <View style={styles.headActions}>
+              {/* #1507: Editar fixo no cabeçalho (fora do ScrollView), pra não
+                  precisar rolar a ficha inteira até o rodapé. Mesmo onEdit do
+                  botão de baixo; Inativar/Excluir continuam só no rodapé. */}
+              {!!s && !loading && (
+                <TouchableOpacity
+                  onPress={() => onEdit(s)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Editar aluno"
+                  hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                  style={styles.editBtn}
+                >
+                  <Icon name="create-outline" size={15} color={KarateColors.ink} />
+                  <Text style={styles.editBtnTxt}>Editar</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar"
+                hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
+                style={styles.closeBtn}
+              >
+                <Icon name="close" size={18} color={KarateColors.ink3} />
+              </TouchableOpacity>
+            </View>
           </View>
 
           {!s || loading ? (
@@ -401,6 +424,10 @@ const styles = StyleSheet.create({
   avatarPlaceholder: { width: 30, height: 30, borderRadius: 15, backgroundColor: KarateColors.bg2, alignItems: "center", justifyContent: "center" } as ViewStyle,
   headTitle: { flex: 1, fontSize: 16, fontWeight: "800", color: KarateColors.ink } as TextStyle,
   closeBtn: { width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center" } as ViewStyle,
+  // #1507: ações do cabeçalho não encolhem; quem trunca é o nome do aluno.
+  headActions: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 } as ViewStyle,
+  editBtn: { flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: KarateColors.border, backgroundColor: "#fff" } as ViewStyle,
+  editBtnTxt: { fontSize: 13, fontWeight: "700", color: KarateColors.ink } as TextStyle,
   stateBox: { alignItems: "center", justifyContent: "center", paddingVertical: 48 } as ViewStyle,
   body: { padding: 16, gap: 10 } as ViewStyle,
   badges: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2 } as ViewStyle,
