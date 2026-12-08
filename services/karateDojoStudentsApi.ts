@@ -525,6 +525,35 @@ export interface DojoStudentDeleteImpact {
   has_history: boolean;
 }
 
+/** #1505 — um aluno afetado ao excluir um responsável. */
+export interface DojoGuardianDeleteStudent {
+  id: string;
+  full_name: string;
+  status: string | null;
+  is_minor: boolean;
+  /** Ele era o responsável FINANCEIRO deste aluno. */
+  was_financial: boolean;
+  /** Quem fica como financeiro depois (null = ninguém; o aluno paga). */
+  financial_after: { id: string; full_name: string } | null;
+  remaining_guardians: number;
+  left_without_guardian: boolean;
+}
+
+/** #1505 — o que excluir um responsável muda (para a confirmação). */
+export interface DojoGuardianDeleteImpact {
+  guardian: { id: string; full_name: string };
+  students: DojoGuardianDeleteStudent[];
+  students_count: number;
+  financial_changes: number;
+  left_without_guardian: number;
+  minors_left_without_guardian: number;
+  subscriptions_active: number;
+  charges_pending: number;
+  charges_pending_total: number;
+  charges_paid: number;
+  has_impact: boolean;
+}
+
 export const karateDojoStudentsApi = {
   listStudents: (
     federationId: string,
@@ -626,6 +655,22 @@ export const karateDojoStudentsApi = {
       // revisar este número é como o import dos 484 quebrou.
       timeout: 60000,
     }),
+
+  // #1505 — o que excluir o responsável muda (alunos, financeiro, cobranças).
+  getGuardianDeleteImpact: (federationId: string, guardianId: string): Promise<DojoGuardianDeleteImpact> =>
+    request<DojoGuardianDeleteImpact>(`${base(federationId)}/guardians/${guardianId}/delete-impact`),
+
+  // #1505 — com vínculo/cobrança o backend responde 409 HAS_LINKS (+ impact)
+  // a menos que `confirm` venha true.
+  deleteGuardian: (
+    federationId: string,
+    guardianId: string,
+    opts: { confirm?: boolean } = {}
+  ): Promise<{ deleted: boolean; id: string }> =>
+    request<{ deleted: boolean; id: string }>(
+      `${base(federationId)}/guardians/${guardianId}${opts.confirm ? "?confirm=true" : ""}`,
+      { method: "DELETE" }
+    ),
 
   listGuardians: (federationId: string): Promise<DojoGuardiansListResponse> =>
     request<DojoGuardiansListResponse>(`${base(federationId)}/guardians`),
