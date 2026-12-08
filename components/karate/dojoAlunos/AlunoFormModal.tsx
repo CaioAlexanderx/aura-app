@@ -80,7 +80,9 @@ import {
   karateDojoStudentsApi, DojoStudent, DojoStudentPayload, DojoStudentSex,
   DojoStudentStatus, DojoStudentGuardianRef,
 } from "@/services/karateDojoStudentsApi";
-import { GuardianPicker } from "./GuardianPicker";
+import {
+  GuardiansListField, GuardianSlot, filledGuardians, financialOf, newGuardianSlot, slotsFromStudent,
+} from "./GuardiansListField";
 import {
   COMMON_BELTS, beltOrderForLabel, parseCommonBelt, ageFromISO, isoToBR, brToISO,
   maskDateBR, maskCpf, maskCep, onlyDigits, mapStudentSaveError, StudentErrorField,
@@ -154,7 +156,21 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
   const [beltFreeText, setBeltFreeText] = useState("");
   const [status, setStatus] = useState<DojoStudentStatus>("active");
   const [enrolledBR, setEnrolledBR] = useState("");
-  const [guardian, setGuardian] = useState<DojoStudentGuardianRef | null>(null);
+  // #1487: VÁRIOS responsáveis (mãe, pai...), um deles o FINANCEIRO.
+  // `guardian` continua existindo, DERIVADO: é o financeiro — o resto do
+  // form (regra do menor, pagador do plano) segue lendo dele.
+  const [guardianSlots, setGuardianSlots] = useState<GuardianSlot[]>(() => [newGuardianSlot()]);
+  const [financialId, setFinancialId] = useState<string | null>(null);
+  // Só mandamos a LISTA no PATCH quando ela foi carregada inteira (a ficha
+  // traz `guardians`; a lista de alunos não). Sem isso, editar um aluno
+  // aberto "pela metade" apagaria o 2º responsável.
+  const [guardiansLoaded, setGuardiansLoaded] = useState(true);
+  const guardian: DojoStudentGuardianRef | null = financialOf(guardianSlots, financialId);
+  const applyGuardians = (list: DojoStudentGuardianRef[] | undefined, legacy: DojoStudentGuardianRef | null | undefined) => {
+    const init = slotsFromStudent(list, legacy);
+    setGuardianSlots(init.slots);
+    setFinancialId(init.financialId);
+  };
   const [consent, setConsent] = useState(false);
   const [notes, setNotes] = useState("");
   // F7.0: endereço — acordeão recolhido por padrão (formulário já é longo).
@@ -272,7 +288,8 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
       setBeltDegree(parsedBelt ? parsedBelt.degree : null);
       setStatus(student.status ?? "active");
       setEnrolledBR(isoToBR(student.enrolled_at));
-      setGuardian(student.guardian ?? null);
+      applyGuardians(student.guardians, student.guardian);
+      setGuardiansLoaded(Array.isArray(student.guardians));
       setConsent(student.consent_lgpd === true);
       setNotes(student.notes ?? "");
       setCep(student.zip_code ? maskCep(student.zip_code) : "");
@@ -317,7 +334,8 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
       setBeltFreeText("");
       setStatus("active");
       setEnrolledBR("");
-      setGuardian(null);
+      applyGuardians(undefined, null);
+      setGuardiansLoaded(true);
       setConsent(false);
       setNotes("");
       setCep("");
@@ -360,6 +378,22 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
       .catch(() => setPlans([]))
       .finally(() => setPlansLoading(false));
   }, [visible, editing, federationId]);
+
+  // #1487: aluno veio sem a lista de responsáveis (aberto direto da
+  // lista) → busca a ficha só para completar os responsáveis.
+  useEffect(() => {
+    if (!visible || !student || guardiansLoaded) return;
+    let alive = true;
+    karateDojoStudentsApi.getStudent(federationId, student.id)
+      .then((full) => {
+        if (!alive || !full) return;
+        applyGuardians(full.guardians, full.guardian);
+        setGuardiansLoaded(Array.isArray(full.guardians));
+      })
+      .catch(() => { /* fica no responsável único; o PATCH não mexe na lista */ });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, student?.id, guardiansLoaded, federationId]);
 
   // F11: tags ATIVAS do dojô — SEMPRE (criar e editar), diferente de
   // turma/plano acima. Falha ao listar não trava o form (mesma filosofia
@@ -528,7 +562,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
       }
     }
     if (wantsPlan && planPayerIsGuardian && !guardian) {
-      errs.guardian = errs.guardian || "Escolha o responsável (seção acima) para ele ser o pagador do plano, ou volte para \"O aluno\".";
+      errs.guardian = errs.guardian || "Escolha o responsável (seção acima): o financeiro vai ser o pagador do plano, ou volte para \"O aluno\".";
     }
 
     if (Object.keys(errs).length) {
@@ -557,6 +591,18 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
       belt_order: beltOrderForLabel(effectiveBelt),
       status,
       guardian_id: guardian?.id ?? null,
+      // #1487: a lista completa, com o financeiro marcado. Só quando ela
+      // está inteira em mãos (ver guardiansLoaded) — senão fica só o
+      // guardian_id, como antes.
+      ...(guardiansLoaded
+        ? {
+            guardians: filledGuardians(guardianSlots).map((g) => ({
+              guardian_id: g.id,
+              relationship: g.relationship ?? null,
+              is_primary: g.id === guardian?.id,
+            })),
+          }
+        : {}),
       consent_lgpd: consent,
       notes: notes.trim() || null,
       enrolled_at: enrolledISO,
@@ -1016,14 +1062,16 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
 
             <View ref={guardianFieldRef} style={[styles.guardianBox, isMinor && styles.guardianBoxMinor]}>
               <Text style={styles.section2}>
-                Responsável {isMinor ? "· obrigatório para menor de 18" : "· opcional para adulto"} · quem paga e recebe cobrança
+                Responsáveis {isMinor ? "· obrigatório para menor de 18" : "· opcional para adulto"} · o financeiro paga e recebe cobrança
               </Text>
-              <GuardianPicker
+              <GuardiansListField
                 federationId={federationId}
-                value={guardian}
-                onChange={(g) => {
-                  setGuardian(g);
-                  if (g) setErrors((prev) => ({ ...prev, guardian: undefined }));
+                slots={guardianSlots}
+                financialId={financialId}
+                onChange={(slots, fin) => {
+                  setGuardianSlots(slots);
+                  setFinancialId(fin);
+                  if (filledGuardians(slots).length) setErrors((prev) => ({ ...prev, guardian: undefined }));
                 }}
                 errorText={errors.guardian ?? null}
               />
@@ -1141,7 +1189,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
                         </TouchableOpacity>
                       </View>
                       {planPayerIsGuardian && !guardian && (
-                        <Text style={styles.hintWarn}>Escolha o responsável na seção acima para ele ser o pagador.</Text>
+                        <Text style={styles.hintWarn}>Escolha o responsável na seção acima: o financeiro vai ser o pagador.</Text>
                       )}
                     </View>
                   </View>

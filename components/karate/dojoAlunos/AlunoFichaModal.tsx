@@ -262,22 +262,30 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
               <InfoRow label="Pai" value={s.father_name} />
 
               <View style={styles.guardianBox}>
-                <Text style={styles.guardianTitle}>Responsável{minor ? " · obrigatório (menor de 18)" : ""} · quem paga e recebe cobrança</Text>
-                {s.guardian ? (
-                  <>
-                    <Text style={styles.guardianName}>{s.guardian.full_name ?? "—"}</Text>
-                    <Text style={styles.guardianMeta}>
-                      {[
-                        s.guardian.relationship,
-                        s.guardian.phone ? formatPhone(s.guardian.phone) : null,
-                        s.guardian.cpf ? `CPF ${maskCpf(s.guardian.cpf)}` : null,
-                        s.guardian.email ?? null,
-                      ].filter(Boolean).join(" · ") || "Sem contato informado"}
-                    </Text>
-                  </>
-                ) : (
-                  <Text style={styles.guardianMeta}>{minor ? "Nenhum responsável vinculado — vincule pelo Editar." : "Nenhum responsável vinculado."}</Text>
-                )}
+                <Text style={styles.guardianTitle}>Responsáveis{minor ? " · obrigatório (menor de 18)" : ""} · o financeiro paga e recebe cobrança</Text>
+                {(() => {
+                  // #1487: todos os responsáveis; o financeiro (is_primary) primeiro.
+                  const list = s.guardians && s.guardians.length ? s.guardians : s.guardian ? [{ ...s.guardian, is_primary: true }] : [];
+                  if (!list.length) {
+                    return <Text style={styles.guardianMeta}>{minor ? "Nenhum responsável vinculado — vincule pelo Editar." : "Nenhum responsável vinculado."}</Text>;
+                  }
+                  return list.map((g) => (
+                    <View key={g.id} style={{ marginTop: 4 }}>
+                      <Text style={styles.guardianName}>
+                        {g.full_name ?? "—"}
+                        {g.is_primary && list.length > 1 ? <Text style={styles.guardianFin}>  · Financeiro</Text> : null}
+                      </Text>
+                      <Text style={styles.guardianMeta}>
+                        {[
+                          g.relationship,
+                          g.phone ? formatPhone(g.phone) : null,
+                          g.cpf ? `CPF ${maskCpf(g.cpf)}` : null,
+                          g.email ?? null,
+                        ].filter(Boolean).join(" · ") || "Sem contato informado"}
+                      </Text>
+                    </View>
+                  ));
+                })()}
               </View>
 
               <AlunoFederacaoSection federationId={federationId} student={s} onChanged={onChanged} />
@@ -393,6 +401,7 @@ const styles = StyleSheet.create({
   guardianBox: { gap: 3, borderWidth: 1, borderColor: KarateColors.border, borderRadius: KarateRadius.md, padding: 12, backgroundColor: KarateColors.surface, marginTop: 4 } as ViewStyle,
   guardianTitle: { fontSize: 12, fontWeight: "800", color: KarateColors.ink2 } as TextStyle,
   guardianName: { fontSize: 13.5, fontWeight: "700", color: KarateColors.ink } as TextStyle,
+  guardianFin: { fontSize: 11.5, fontWeight: "700", color: KarateColors.primary } as TextStyle,
   guardianMeta: { fontSize: 12, color: KarateColors.ink3, lineHeight: 17 } as TextStyle,
   err: { fontSize: 12.5, color: KarateColors.danger, fontWeight: "600" } as TextStyle,
   actions: { flexDirection: "row", gap: 8, marginTop: 6 } as ViewStyle,

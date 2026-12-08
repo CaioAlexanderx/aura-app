@@ -100,6 +100,16 @@ export interface DojoStudentGuardianRef {
   relationship: string | null;
   cpf?: string | null;
   email?: string | null;
+  /** #1487 — na lista `guardians`: true = responsável FINANCEIRO (quem paga; espelha guardian_id). */
+  is_primary?: boolean;
+}
+
+/** #1487 — item da lista `guardians` no POST/PATCH do aluno. */
+export interface DojoStudentGuardianLinkPayload {
+  guardian_id: string;
+  relationship?: string | null;
+  /** true = responsável FINANCEIRO (exatamente um; sem marcação, o 1º da lista). */
+  is_primary: boolean;
 }
 
 export interface DojoStudent {
@@ -144,7 +154,14 @@ export interface DojoStudent {
   belt_order: number | null;
   status: DojoStudentStatus;
   guardian_id: string | null;
+  /** Responsável FINANCEIRO (o principal da lista) — shape legado. */
   guardian: DojoStudentGuardianRef | null;
+  /**
+   * #1487 / F13 (migration 280) — TODOS os responsáveis (mãe, pai...), o
+   * financeiro marcado com is_primary. Vem na ficha (GET /students/:id) e
+   * na resposta do POST/PATCH; a LISTA de alunos não traz.
+   */
+  guardians?: DojoStudentGuardianRef[];
   consent_lgpd: boolean;
   notes: string | null;
   /**
@@ -223,6 +240,12 @@ export interface DojoStudentPayload {
   belt_order?: number | null;
   status?: DojoStudentStatus;
   guardian_id?: string | null;
+  /**
+   * #1487 — substitui o CONJUNTO de responsáveis do aluno. Quando vem,
+   * manda sobre guardian_id (o backend aponta guardian_id pro financeiro).
+   * Só envie com a lista COMPLETA em mãos (senão apaga quem ficou de fora).
+   */
+  guardians?: DojoStudentGuardianLinkPayload[];
   consent_lgpd?: boolean;
   notes?: string | null;
   enrolled_at?: string | null;
