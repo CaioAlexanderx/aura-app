@@ -145,6 +145,9 @@ export function mapClassesError(e: any): { code: string | null; message: string 
   if (code === "HAS_HISTORY") {
     return { code, message: "Essa turma já tem chamadas registradas — não é possível excluir. Prefira inativar." };
   }
+  if (code === "ATTENDANCE_CONFLICT") {
+    return { code, message: "Esse aluno já tem presença registrada nessa turma nessa data." };
+  }
   if (code === "ALREADY_ENROLLED") {
     return { code, message: "Esse aluno já está matriculado nesta turma." };
   }
