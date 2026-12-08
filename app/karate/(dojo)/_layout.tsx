@@ -37,6 +37,7 @@ import { View, Text, ActivityIndicator } from "react-native";
 import { Redirect, usePathname } from "expo-router";
 import { KarateFederationProvider } from "@/contexts/KarateFederation";
 import { KarateDojoProvider } from "@/contexts/KarateDojo";
+import { ConfirmHost } from "@/components/karate/ConfirmDialog";
 import { DojoShell } from "@/components/karate/DojoShell";
 import { DojoBillingGate } from "@/components/karate/DojoBillingGate";
 import { ToastContainer } from "@/components/Toast";
@@ -112,6 +113,10 @@ export default function DojoLayout() {
             (certificados, eventos, ficha do aluno…) não tinha onde
             renderizar. */}
         <ToastContainer />
+        {/* #1508: host do confirmAsync no grupo (dojo). Sem ele, toda
+            confirmação (excluir exame, excluir do histórico de faixas…)
+            ficava pendurada sem aparecer. */}
+        <ConfirmHost />
       </KarateDojoProvider>
     </KarateFederationProvider>
   );
