@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, TextInput, Image, Linking, useWindowDimensions } from "react-native";
-import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { Button } from "@/components/Button";
 import { ResponsiveSheet, SHEET_NARROW_BP } from "@/components/ResponsiveSheet";
@@ -37,6 +36,12 @@ import {
 // 17/11/2026 (b-troca-prazo-nfce): a nota no cancelar venda.
 import { prazoDaNota } from "@/utils/prazoNfce";
 import { TEXTOS_PRAZO_NFCE } from "@/constants/textosPrazoNfce";
+// 09/12/2026 (lucro por venda): casca sólida da linguagem vidro e Produtos com receita, custo e lucro.
+import { C, superficie, tx, estiloMeta, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { linhaDoValor, textoDoDesconto } from "@/utils/lucroDaVenda";
+import { dataHoraSP } from "@/utils/planilhaDeVendas";
+import { ProdutosComLucro } from "./ProdutosComLucro";
+import { COR_CANC, COR_TROCA, FUNDO_AVISO, FUNDO_CANC, FUNDO_TROCA, Pilula } from "./vendasVidro";
 
 // ============================================================
 // AURA. — Modal de detalhes da venda (Item 3 Eryca)
@@ -63,7 +68,7 @@ import { TEXTOS_PRAZO_NFCE } from "@/constants/textosPrazoNfce";
 //   - "Cancelar venda" vira texto vermelho à esquerda, longe da principal;
 //   - formas da venda em pílulas (dividida, entrada + crediário);
 //   - "Editada em dd/mm por Fulano" (detail.last_edit);
-//   - sem cor fixa: o laranja #fb923c e o #fbbf24 viraram Colors.amber;
+//   - sem cor fixa: o laranja #fb923c e o #fbbf24 viraram C.warn;
 //   - ícones de verdade: fechar é Icon x; recibo, nota e 2ª via têm ícone
 //     próprio (antes tudo era "info").
 //
@@ -90,6 +95,16 @@ import { TEXTOS_PRAZO_NFCE } from "@/constants/textosPrazoNfce";
 //   produto" usam a empresa ATIVA (auth). Venda de outra empresa fica sem o
 //   botão — mesma regra do antigo "Editar lancamento", que sumia no
 //   consolidado. Venda da empresa ativa mostra normalmente.
+//
+// 09/12/2026 — LUCRO POR VENDA (Detalhe.dc.html, mockup aprovado): casca
+// sólida da linguagem vidro (raio 26), cabeçalho com a meta "Venda nº X ·
+// data", o valor grande e a linha de pagamento/subtotal/desconto; Cliente e
+// Vendedor(a) em cartões "dry"; Produtos vira a tabela Produto | Receita |
+// Custo | Lucro com "Lucro da venda", o desconto dividido, "sem custo" com
+// "Cadastrar custo" e o aviso âmbar (ProdutosComLucro). Só para quem vê
+// custo e com o lucro vindo do servidor (?lucro=1); sem isso, Produtos fica
+// como antes, na casca nova. Nota fiscal, pagamentos, troca, crediário e
+// botões: mesma estrutura e comportamento, cores pelos tokens C.
 // ============================================================
 
 const FISCAL_STATUS_LABELS: Record<string, string> = {
@@ -118,10 +133,12 @@ export function SaleDetailModal({
   companyId?: string;
   companyName?: string;
 }) {
+  useCfgBase();
   const { width } = useWindowDimensions();
   const estreito = width < SHEET_NARROW_BP;
   const saleDetail = useSaleDetail(visible ? saleId : null, companyId);
   const { detail, isLoading, error } = saleDetail;
+  const podeVerCusto = !!(saleDetail as any).podeVerCusto;
   const { cancelSale, isCancelling } = useCancelSale(companyId);
   const { emitNfce, isEmitting } = useEmitNfce(companyId);
   const { reemitTrocaFiscal, isReemitting } = useReemitTrocaFiscal(companyId);
@@ -366,49 +383,66 @@ export function SaleDetailModal({
   const notaDaVendaComum = !isTroca && !isDevolucao && !isCancelled ? authorizedEmission : null;
   const prazoDaNotaDaVenda = notaDaVendaComum ? prazoDaNota(notaDaVendaComum as any) : null;
 
-  const titulo = isTroca ? "Detalhes da troca" : isDevolucao ? "Detalhes da devolução"
-    : (sale?.sale_number ? "Venda #" + sale.sale_number : "Detalhes da venda");
-  const subtitulo = sale ? fmtDataHora(sale.created_at) + (companyName ? " · " + companyName : "") : "";
+  const titulo = isTroca ? (sale?.sale_number ? "Troca nº " + sale.sale_number : "Detalhes da troca")
+    : isDevolucao ? (sale?.sale_number ? "Devolução nº " + sale.sale_number : "Detalhes da devolução")
+    : (sale?.sale_number ? "Venda nº " + sale.sale_number : "Detalhes da venda");
+  // Meta do quadro: "Venda nº 140 · 09/12/2026, 11:25" (+ a loja no consolidado).
+  const subtitulo = sale ? dataHoraSP(sale.created_at).replace(" ", ", ") + (companyName ? " · " + companyName : "") : "";
+  const meta = titulo + (subtitulo ? " · " + subtitulo : "");
+  // Linha do valor: forma única no texto; dividida, entrada + crediário ou cupom em pílulas embaixo.
+  const formaNaLinha = sale && pilulas.length <= 1 && !temCrediario ? rotuloDaForma(pilulas[0] ? pilulas[0].method : sale.payment_method) : "";
+  const linhaValor = sale ? linhaDoValor(formaNaLinha, sale.total_amount, sale.discount_amount) : "";
+  const pilulasEmbaixo = !!sale && (pilulas.length > 1 || temCrediario || !!sale.coupon_code);
+  // Produtos com lucro: quem vê custo, o lucro da venda e de cada item vindos do servidor.
+  const lucroDaVenda = podeVerCusto && detail && detail.lucro && (detail.lucro.situacao === "ok" || detail.lucro.situacao === "parcial" || detail.lucro.situacao === "sem_custo")
+    && items.length > 0 && items.every(function(it) { return !!it.lucro; }) ? detail.lucro : null;
+  const textoDesconto = lucroDaVenda ? textoDoDesconto(sale?.discount_amount) : null;
   const editada = rotuloDaEdicao(detail?.last_edit || null);
   const telefone = mascararTelefone(customer?.phone || null);
   const cancelLabel = isTroca ? "Cancelar troca" : isDevolucao ? "Desfazer devolução" : "Cancelar venda";
 
+  // 09/12/2026 (quadro do lucro por venda): as ações secundárias viram
+  // pílulas neutras do vidro (.pill), menores; "Editar venda" segue como o
+  // único botão sólido do detalhe e "Cancelar venda" ganha contorno vermelho.
   const secundarios: React.ReactNode[] = [];
   if (podeEditarProdutos) secundarios.push(
-    <Button key="produtos" testID="venda-editar-produtos" title="Editar produtos" icon="package" size="sm" variant="secondary"
-      style={{ minHeight: 44 }} onPress={function() { setEditandoProdutos(true); }} />
+    <Pilula key="produtos" peq testID="venda-editar-produtos" onPress={function() { setEditandoProdutos(true); }}>Editar produtos</Pilula>
   );
-  if (showReceiptBtn) secundarios.push(<Button key="recibo" testID="venda-imprimir-cupom" title="Imprimir cupom" icon="receipt" size="sm" variant="secondary" loading={printingReceipt} onPress={handlePrintReceipt} />);
-  if (showRefundBtn) secundarios.push(<Button key="devolver" title="Devolver" icon="rotate_ccw" size="sm" variant="secondary" onPress={function() { setShowDevolucao(true); }} />);
+  if (showReceiptBtn) secundarios.push(
+    <Pilula key="recibo" peq testID="venda-imprimir-cupom" disabled={printingReceipt} onPress={handlePrintReceipt}>{printingReceipt ? "Imprimindo…" : "Imprimir cupom"}</Pilula>
+  );
+  if (showRefundBtn) secundarios.push(<Pilula key="devolver" peq onPress={function() { setShowDevolucao(true); }}>Devolver</Pilula>);
   if (showRefundBtn) secundarios.push(
-    <Button key="trocar" testID="venda-trocar" title="Trocar" icon="repeat" size="sm" variant="secondary" onPress={function() { onClose(); router.push(ROTA_TROCA_PDV as any); }} />
+    <Pilula key="trocar" peq testID="venda-trocar" onPress={function() { onClose(); router.push(ROTA_TROCA_PDV as any); }}>Trocar</Pilula>
   );
   if (matcon.matcon_enabled && sale && !isCancelled && !isTroca && !isDevolucao && sale.has_pending_delivery !== true) {
     secundarios.push(entregaCriadaDe === sale.id ? (
-      <Button key="ver-entregas" testID="venda-ver-entregas" title="Ver entregas" icon="truck" size="sm" variant="secondary" onPress={function() { onClose(); router.push("/matcon/entregas" as any); }} />
+      <Pilula key="ver-entregas" peq testID="venda-ver-entregas" onPress={function() { onClose(); router.push("/matcon/entregas" as any); }}>Ver entregas</Pilula>
     ) : (
-      <Button key="criar-entrega" testID="venda-criar-entrega" title="Criar entrega" icon="truck" size="sm" variant="secondary" loading={criandoEntrega} onPress={handleCriarEntrega} />
+      <Pilula key="criar-entrega" peq testID="venda-criar-entrega" disabled={criandoEntrega} onPress={handleCriarEntrega}>{criandoEntrega ? "Criando…" : "Criar entrega"}</Pilula>
     ));
   }
 
   return (
-    <ResponsiveSheet visible={visible} onClose={onClose} maxWidth={580}>
-      {/* Cabeçalho fixo */}
+    <ResponsiveSheet visible={visible} onClose={onClose} maxWidth={lucroDaVenda ? 760 : 600} sheetStyle={cascaDoDetalhe(estreito)}>
+      {/* Cabeçalho fixo: meta, valor grande e a linha do pagamento (quadro aprovado). */}
       <View style={s.header}>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+          <Text testID="venda-meta" style={estiloMeta(12)} numberOfLines={2}>{meta}</Text>
+          {sale && !isTroca && !isDevolucao ? (
+            <Text testID="venda-valor" style={[tx(estreito ? 32 : 38, isCancelled ? COR_CANC : C.ink, "800", { letterSpacing: -1.1, lineHeight: estreito ? 34 : 40 }), isCancelled ? ({ textDecorationLine: "line-through" } as any) : null]}>{brl(sale.total_amount)}</Text>
+          ) : null}
+          {sale && !isTroca && !isDevolucao && !!linhaValor ? <Text testID="venda-linha-valor" style={tx(14, C.ink2, "400", { lineHeight: 20 })}>{linhaValor}</Text> : null}
           <View style={s.headerTitleRow}>
-            <Text style={s.headerTitle} numberOfLines={1}>{titulo}</Text>
-            {temCrediario && !isTroca && !isDevolucao && !isCancelled && (
-              <View style={s.badge}><Text style={s.badgeText}>Crediário</Text></View>
-            )}
+            {/* 09/12/2026: sem o selo "Crediário" aqui — a pílula "Crediário 3x · R$ ..." logo abaixo já diz (bancada). */}
             {isTroca && !isCancelled && (
               <View style={[s.badge, s.badgeAmber]}>
-                <Icon name="repeat" size={9} color={Colors.amber} />
-                <Text style={[s.badgeText, { color: Colors.amber }]}>Troca</Text>
+                <Icon name="repeat" size={9} color={COR_TROCA} />
+                <Text style={[s.badgeText, { color: COR_TROCA }]}>Troca</Text>
               </View>
             )}
             {isCancelled && (
-              <View style={[s.badge, s.badgeRed]}><Text style={[s.badgeText, { color: Colors.red }]}>Cancelada</Text></View>
+              <View style={[s.badge, s.badgeRed]}><Text style={[s.badgeText, { color: COR_CANC }]}>Cancelada</Text></View>
             )}
             {matcon.matcon_enabled && sale?.has_pending_delivery === true && (
               <Pressable
@@ -416,16 +450,15 @@ export function SaleDetailModal({
                 style={[s.badge, s.badgeAmber]}
                 testID="venda-saldo-a-entregar"
               >
-                <Icon name="truck" size={10} color={Colors.amber} />
-                <Text style={[s.badgeText, { color: Colors.amber }]}>saldo a entregar</Text>
+                <Icon name="truck" size={10} color={C.warn} />
+                <Text style={[s.badgeText, { color: C.warn }]}>saldo a entregar</Text>
                 <Text style={s.pendingDeliveryLink}>· Ver entregas</Text>
               </Pressable>
             )}
           </View>
-          {!!subtitulo && <Text style={s.headerDate} numberOfLines={1}>{subtitulo}</Text>}
         </View>
-        <Pressable onPress={onClose} style={s.closeBtn} accessibilityRole="button" accessibilityLabel="Fechar" testID="venda-fechar">
-          <Icon name="x" size={16} color={Colors.ink3} />
+        <Pressable onPress={onClose} style={({ hovered }: any) => [s.closeBtn, hovered ? { backgroundColor: C.sel } : null]} accessibilityRole="button" accessibilityLabel="Fechar" testID="venda-fechar">
+          <Text style={tx(20, C.ink, "600", { lineHeight: 22 })}>×</Text>
         </Pressable>
       </View>
 
@@ -433,13 +466,13 @@ export function SaleDetailModal({
       <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={s.body}>
         {isLoading && (
           <View style={s.loadingBox}>
-            <ActivityIndicator color={Colors.violet3} />
+            <ActivityIndicator color={C.acc} />
             <Text style={s.loadingText}>Carregando venda...</Text>
           </View>
         )}
         {error && !isLoading && (
           <View style={s.errorBox}>
-            <Icon name="alert_circle" size={16} color={Colors.red} />
+            <Icon name="alert_circle" size={16} color={C.erro} />
             <Text style={s.errorText}>{(error as any)?.data?.error || error.message || "Erro ao carregar"}</Text>
           </View>
         )}
@@ -461,16 +494,13 @@ export function SaleDetailModal({
 
           {avisoRetornos && (
             <View style={s.returnsHint}>
-              <Icon name="repeat" size={12} color={Colors.amber} />
+              <Icon name="repeat" size={12} color={C.warn} />
               <Text style={s.returnsHintText}>{avisoRetornos}</Text>
             </View>
           )}
 
-          {!isTroca && !isDevolucao && (
-            <View style={[s.totalCard, isCancelled && s.totalCardCancelled]}>
-              <Text style={s.totalLabel}>Valor da venda</Text>
-              <Text style={[s.totalValue, isCancelled && s.totalValueStrike]}>{brl(sale.total_amount)}</Text>
-              {sale.discount_amount > 0 && <Text style={s.totalHint}>Desconto: {brl(sale.discount_amount)}</Text>}
+          {!isTroca && !isDevolucao && pilulasEmbaixo && (
+            <View>
               <View style={s.pillsRow} testID="venda-formas">
                 {pilulas.map(function(p, idx) {
                   return (
@@ -490,19 +520,19 @@ export function SaleDetailModal({
           {isTroca && troca && (
             <View style={[s.trocaCard, isCancelled && s.totalCardCancelled]}>
               <View style={s.trocaSegHead}>
-                <Text style={[s.trocaSegTitle, { color: Colors.green }]}>Levou (produtos novos)</Text>
-                <Text style={[s.trocaSegVal, { color: Colors.green }]}>{brl(troca.new_value)}</Text>
+                <Text style={[s.trocaSegTitle, { color: C.ok }]}>Levou (produtos novos)</Text>
+                <Text style={[s.trocaSegVal, { color: C.ok }]}>{brl(troca.new_value)}</Text>
               </View>
               <View style={s.trocaDivider} />
               <View style={s.trocaSegHead}>
-                <Text style={[s.trocaSegTitle, { color: Colors.amber }]}>Devolveu (produtos retirados)</Text>
-                <Text style={[s.trocaSegVal, { color: Colors.amber }]}>- {brl(troca.returned_value)}</Text>
+                <Text style={[s.trocaSegTitle, { color: C.warn }]}>Devolveu (produtos retirados)</Text>
+                <Text style={[s.trocaSegVal, { color: C.warn }]}>- {brl(troca.returned_value)}</Text>
               </View>
               {troca.returned_items.map(function(ri, idx) {
                 return (
                   <View key={idx} style={s.trocaItemRow}>
                     <View style={s.trocaItemThumb}>
-                      {ri.image_url ? <Image source={{ uri: ri.image_url }} style={s.itemImageInner} /> : <Icon name="package" size={12} color={Colors.ink3} />}
+                      {ri.image_url ? <Image source={{ uri: ri.image_url }} style={s.itemImageInner} /> : <Icon name="package" size={12} color={C.ink3} />}
                     </View>
                     <Text style={s.trocaItemName} numberOfLines={1}>{ri.product_name}</Text>
                     <Text style={s.trocaItemMeta}>{ri.quantity}x</Text>
@@ -528,28 +558,28 @@ export function SaleDetailModal({
                 <Text style={s.trocaSubLabel}>Conciliação no Financeiro</Text>
                 <View style={s.trocaFinRow}>
                   <Text style={s.trocaFinLab}>Troca - Venda</Text>
-                  <Text style={[s.trocaFinVal, { color: Colors.green }]}>+ {brl(troca.new_value)}</Text>
+                  <Text style={[s.trocaFinVal, { color: C.ok }]}>+ {brl(troca.new_value)}</Text>
                 </View>
                 <View style={s.trocaFinRow}>
                   <Text style={s.trocaFinLab}>Troca - Devolução</Text>
-                  <Text style={[s.trocaFinVal, { color: Colors.red }]}>- {brl(troca.returned_value)}</Text>
+                  <Text style={[s.trocaFinVal, { color: C.erro }]}>- {brl(troca.returned_value)}</Text>
                 </View>
                 <View style={[s.trocaFinRow, s.trocaFinNet]}>
-                  <Text style={[s.trocaFinLab, { fontWeight: "800", color: Colors.ink }]}>Líquido</Text>
-                  <Text style={[s.trocaFinVal, { color: Colors.ink, fontWeight: "800" }]}>+ {brl(troca.net_amount)}</Text>
+                  <Text style={[s.trocaFinLab, { fontWeight: "800", color: C.ink }]}>Líquido</Text>
+                  <Text style={[s.trocaFinVal, { color: C.ink, fontWeight: "800" }]}>+ {brl(troca.net_amount)}</Text>
                 </View>
               </View>
             </View>
           )}
 
           <View style={[s.peopleRow, estreito && { flexDirection: "column" }]}>
-            <View style={s.personCard}>
-              <View style={s.personHead}><Icon name="user" size={12} color={Colors.ink3} /><Text style={s.personLabel}>Cliente</Text></View>
+            <View style={[superficie("dry", 18), s.personCard]}>
+              <Text style={estiloMeta(11)}>Cliente</Text>
               <Text style={s.personValue} numberOfLines={1}>{customer?.name || "Sem cliente"}</Text>
               <Text style={s.personHint}>{customer ? (telefone || " ") : "Venda no balcão"}</Text>
             </View>
-            <View style={s.personCard}>
-              <View style={s.personHead}><Icon name="users" size={12} color={Colors.ink3} /><Text style={s.personLabel}>Vendedor(a)</Text></View>
+            <View style={[superficie("dry", 18), s.personCard]}>
+              <Text style={estiloMeta(11)}>Vendedor(a)</Text>
               <Text style={s.personValue} numberOfLines={1}>{seller?.name || "Sem vendedor(a)"}</Text>
               <Text style={s.personHint}>{seller?.name ? "Comissão de " + mesDaVenda(diaEmSaoPaulo(sale.created_at)) : " "}</Text>
             </View>
@@ -557,13 +587,19 @@ export function SaleDetailModal({
 
           {editada && (
             <View style={s.editadaRow} testID="venda-editada">
-              <Icon name="edit" size={12} color={Colors.ink3} />
+              <Icon name="edit" size={12} color={C.ink3} />
               <Text style={s.editadaTxt}>{editada}</Text>
             </View>
           )}
 
           {!isDevolucao && (<>
-            <Text style={s.sectionTitle}>{isTroca ? "Produtos levados" : "Produtos"}</Text>
+            <View style={{ gap: 2, marginTop: 6 }}>
+              <Text accessibilityRole="header" {...({ "aria-level": 2 } as any)} style={tx(19, C.ink, "700", { letterSpacing: -0.285 })}>{isTroca ? "Produtos levados" : "Produtos"}</Text>
+              {textoDesconto ? <Text testID="venda-desconto-dividido" style={tx(13.5, C.ink3, "400", { lineHeight: 19 })}>{textoDesconto}</Text> : null}
+            </View>
+            {lucroDaVenda ? (
+              <ProdutosComLucro itens={items} lucro={lucroDaVenda} estreito={estreito} aoSair={onClose} />
+            ) : (
             <View style={s.itemsBox}>
               {items.length === 0 && <Text style={s.noItems}>Esta venda não tem produtos.</Text>}
               {items.map(function(item, idx) {
@@ -571,7 +607,7 @@ export function SaleDetailModal({
                 return (
                   <View key={item.id || String(idx)} style={[s.itemRow, devolvido === "Devolvido" && { opacity: 0.55 }]}>
                     <View style={s.itemImage}>
-                      {item.image_url ? <Image source={{ uri: item.image_url }} style={s.itemImageInner} /> : <Icon name="package" size={14} color={Colors.ink3} />}
+                      {item.image_url ? <Image source={{ uri: item.image_url }} style={s.itemImageInner} /> : <Icon name="package" size={14} color={C.ink3} />}
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={s.itemName} numberOfLines={2}>{item.product_name}</Text>
@@ -586,6 +622,7 @@ export function SaleDetailModal({
                 );
               })}
             </View>
+            )}
           </>)}
 
           {sale.notes && (
@@ -601,14 +638,14 @@ export function SaleDetailModal({
               <View style={s.fiscalHeadRow}>
                 <Text style={s.fiscalTitle}>Nota fiscal</Text>
                 {fiscalHomolog && (
-                  <View style={[s.badge, s.badgeAmber]}><Text style={[s.badgeText, { color: Colors.amber }]}>Teste · homologação</Text></View>
+                  <View style={[s.badge, s.badgeAmber]}><Text style={[s.badgeText, { color: C.warn }]}>Teste · homologação</Text></View>
                 )}
               </View>
               {authorizedEmission ? (
                 <>
                 <View style={s.fiscalRow}>
                   <View style={s.fiscalOkPill}>
-                    <Icon name="check_circle" size={12} color={Colors.green} />
+                    <Icon name="check_circle" size={12} color={C.ok} />
                     <Text style={s.fiscalOkText}>
                       {fiscalDocLabel}{authorizedEmission.numero ? (" nº " + authorizedEmission.numero) : ""} autorizada
                     </Text>
@@ -651,7 +688,7 @@ export function SaleDetailModal({
                 <>
                   {latestFiscal && latestFiscal.status !== "autorizada" ? (
                     <View style={s.fiscalErr}>
-                      <Icon name="alert_circle" size={12} color={Colors.red} />
+                      <Icon name="alert_circle" size={12} color={C.erro} />
                       <Text style={s.fiscalErrText}>
                         {fiscalStatusLabel(latestFiscal.status)}
                         {latestFiscal.error_message ? (" — " + latestFiscal.error_message) : ""}
@@ -693,7 +730,7 @@ export function SaleDetailModal({
 
           {isCancelled && sale.cancelled_at && (
             <View style={s.cancelledHint}>
-              <Icon name="alert_circle" size={12} color={Colors.red} />
+              <Icon name="alert_circle" size={12} color={C.erro} />
               <Text style={s.cancelledHintText}>
                 {isTroca
                   ? "Esta troca foi cancelada em " + fmtDataHora(sale.cancelled_at) + ". Estoque dos dois lados revertido e financeiro ajustado."
@@ -717,9 +754,8 @@ export function SaleDetailModal({
           )}
           <View style={s.footerMain}>
             {!isCancelled ? (
-              <Pressable onPress={function() { setCancelarNotaJunto(true); setConfirmCancel(true); }} disabled={isCancelling} style={s.cancelLink} testID="venda-cancelar" accessibilityRole="button">
-                <Text style={s.cancelLinkTxt}>{cancelLabel}</Text>
-              </Pressable>
+              <Pilula peq testID="venda-cancelar" disabled={isCancelling} cor={C.erro} estilo={{ borderColor: C.erro }}
+                onPress={function() { setCancelarNotaJunto(true); setConfirmCancel(true); }}>{cancelLabel}</Pilula>
             ) : <View />}
             {podeEditar ? (
               <Button testID="venda-editar" title="Editar venda" icon="edit" variant="primary" onPress={function() { setEditando(true); }} />
@@ -731,7 +767,7 @@ export function SaleDetailModal({
       )}
 
       {/* Confirmar cancelamento */}
-      <ResponsiveSheet visible={confirmCancel} onClose={function() { setConfirmCancel(false); }} maxWidth={420}>
+      <ResponsiveSheet visible={confirmCancel} onClose={function() { setConfirmCancel(false); }} maxWidth={420} sheetStyle={cascaDoDetalhe(estreito)}>
         <View style={s.confirmBody}>
           <Text style={s.confirmTitle}>{isTroca ? "Cancelar troca?" : isDevolucao ? "Desfazer devolução?" : "Cancelar venda?"}</Text>
           <Text style={s.confirmMsg}>
@@ -777,7 +813,7 @@ export function SaleDetailModal({
             value={cancelReason}
             onChangeText={setCancelReason}
             placeholder="Ex.: cliente desistiu"
-            placeholderTextColor={Colors.ink3}
+            placeholderTextColor={C.ink3}
             multiline
             maxLength={200}
           />
@@ -839,115 +875,121 @@ export function SaleDetailModal({
   );
 }
 
+/** Casca sólida (.blk .solid) do quadro; no celular, raio só em cima (folha de baixo). */
+function cascaDoDetalhe(estreito: boolean): any {
+  const base = superficie("solid", 26);
+  if (!estreito) return base;
+  const { borderRadius, ...resto } = base;
+  return { ...resto, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderBottomWidth: 0 };
+}
+
 const s = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: Colors.border },
+  header: { flexDirection: "row", alignItems: "flex-start", gap: 14, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: C.line },
   headerTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
-  headerTitle: { fontSize: 18, color: Colors.ink, fontWeight: "700" },
-  headerDate: { fontSize: 12, color: Colors.ink3, marginTop: 3 },
-  badge: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: Colors.violetD, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: Colors.border2 },
-  badgeAmber: { backgroundColor: Colors.amberD, borderColor: Colors.amber },
-  badgeRed: { backgroundColor: Colors.redD, borderColor: Colors.red },
-  badgeText: { fontSize: 9.5, color: Colors.violet3, fontWeight: "700", letterSpacing: 0.4, textTransform: "uppercase" },
-  pendingDeliveryLink: { fontSize: 9.5, color: Colors.amber, fontWeight: "700", textDecorationLine: "underline" },
-  closeBtn: { width: 40, height: 40, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center" },
+  headerTitle: { fontSize: 18, color: C.ink, fontWeight: "700" },
+  headerDate: { fontSize: 12, color: C.ink3, marginTop: 3 },
+  badge: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: C.chip, borderRadius: 999, height: 22, paddingHorizontal: 9, borderWidth: 0 },
+  badgeAmber: { backgroundColor: FUNDO_TROCA },
+  badgeRed: { backgroundColor: FUNDO_CANC },
+  badgeText: { fontSize: 11.5, color: C.chipt, fontWeight: "700" },
+  pendingDeliveryLink: { fontSize: 9.5, color: C.warn, fontWeight: "700", textDecorationLine: "underline" },
+  closeBtn: { width: 44, height: 44, borderRadius: 999, borderWidth: 1, borderColor: C.line2, backgroundColor: C.d2, alignItems: "center", justifyContent: "center" },
 
-  body: { padding: 16, gap: 12 },
+  body: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 22, gap: 12 },
   loadingBox: { paddingVertical: 50, alignItems: "center", gap: 12 },
-  loadingText: { fontSize: 12, color: Colors.ink3 },
-  errorBox: { flexDirection: "row", alignItems: "center", gap: 10, padding: 16, backgroundColor: Colors.redD, borderRadius: 10, borderWidth: 1, borderColor: Colors.red },
-  errorText: { flex: 1, fontSize: 12, color: Colors.red },
+  loadingText: { fontSize: 12, color: C.ink3 },
+  errorBox: { flexDirection: "row", alignItems: "center", gap: 10, padding: 16, backgroundColor: FUNDO_CANC, borderRadius: 10, borderWidth: 1, borderColor: C.erro },
+  errorText: { flex: 1, fontSize: 12, color: C.erro },
 
-  totalCard: { width: "100%", backgroundColor: Colors.bg4, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: Colors.border, alignItems: "center" },
-  totalCardCancelled: { backgroundColor: Colors.redD, borderColor: Colors.red },
-  totalLabel: { fontSize: 10.5, color: Colors.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
-  totalValue: { fontSize: 28, color: Colors.ink, fontWeight: "800", marginTop: 4 },
-  totalValueStrike: { color: Colors.red, textDecorationLine: "line-through" as any },
-  totalHint: { fontSize: 12, color: Colors.ink3, marginTop: 4 },
-  pillsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10, justifyContent: "center" },
-  pill: { backgroundColor: Colors.bg3, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, borderWidth: 1, borderColor: Colors.border2 },
-  pillTxt: { fontSize: 12, color: Colors.ink, fontWeight: "600" },
+  totalCard: { width: "100%", backgroundColor: C.d1, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: C.line2, alignItems: "center" },
+  totalCardCancelled: { backgroundColor: FUNDO_CANC, borderColor: C.erro },
+  totalLabel: { fontSize: 10.5, color: C.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
+  totalValue: { fontSize: 28, color: C.ink, fontWeight: "800", marginTop: 4 },
+  totalValueStrike: { color: C.erro, textDecorationLine: "line-through" as any },
+  totalHint: { fontSize: 12, color: C.ink3, marginTop: 4 },
+  pillsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4, justifyContent: "flex-start" },
+  pill: { backgroundColor: C.d2, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, borderWidth: 1, borderColor: C.line2 },
+  pillTxt: { fontSize: 12, color: C.ink, fontWeight: "600" },
 
-  trocaCard: { width: "100%", backgroundColor: Colors.bg4, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: Colors.border },
-  trocaDivider: { height: 1, backgroundColor: Colors.border, marginVertical: 10 },
+  trocaCard: { width: "100%", backgroundColor: C.d1, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: C.line2 },
+  trocaDivider: { height: 1, backgroundColor: C.line2, marginVertical: 10 },
   trocaSegHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   trocaSegTitle: { fontSize: 11, fontWeight: "800", letterSpacing: 0.3, textTransform: "uppercase" },
   trocaSegVal: { fontSize: 14, fontWeight: "800" },
-  trocaItemThumb: { width: 28, height: 28, borderRadius: 7, backgroundColor: Colors.bg3, alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: 1, borderColor: Colors.border },
+  trocaItemThumb: { width: 28, height: 28, borderRadius: 7, backgroundColor: C.d2, alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: 1, borderColor: C.line2 },
   trocaItemRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 5 },
-  trocaItemName: { flex: 1, fontSize: 12, color: Colors.ink, fontWeight: "500" },
-  trocaItemMeta: { fontSize: 11, color: Colors.ink3 },
-  trocaItemPrice: { fontSize: 12, color: Colors.ink, fontWeight: "600" },
-  trocaDiff: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border },
-  trocaDiffLabel: { fontSize: 12, color: Colors.ink2, fontWeight: "700" },
-  trocaDiffVal: { fontSize: 20, color: Colors.ink, fontWeight: "900" },
+  trocaItemName: { flex: 1, fontSize: 12, color: C.ink, fontWeight: "500" },
+  trocaItemMeta: { fontSize: 11, color: C.ink3 },
+  trocaItemPrice: { fontSize: 12, color: C.ink, fontWeight: "600" },
+  trocaDiff: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.line2 },
+  trocaDiffLabel: { fontSize: 12, color: C.ink2, fontWeight: "700" },
+  trocaDiffVal: { fontSize: 20, color: C.ink, fontWeight: "900" },
   trocaSub: { marginTop: 12 },
-  trocaSubLabel: { fontSize: 9.5, color: Colors.ink3, fontWeight: "700", letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 2 },
+  trocaSubLabel: { fontSize: 9.5, color: C.ink3, fontWeight: "700", letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 2 },
   trocaFinRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 },
-  trocaFinLab: { fontSize: 12, color: Colors.ink2 },
+  trocaFinLab: { fontSize: 12, color: C.ink2 },
   trocaFinVal: { fontSize: 12.5, fontWeight: "700" },
-  trocaFinNet: { borderTopWidth: 1, borderTopColor: Colors.border2, marginTop: 5, paddingTop: 8 },
+  trocaFinNet: { borderTopWidth: 1, borderTopColor: C.line2, marginTop: 5, paddingTop: 8 },
 
   peopleRow: { flexDirection: "row", gap: 8, width: "100%" },
-  personCard: { flex: 1, minWidth: 0, backgroundColor: Colors.bg4, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: Colors.border, gap: 3 },
+  personCard: { flex: 1, minWidth: 0, paddingVertical: 12, paddingHorizontal: 16, gap: 3 },
   personHead: { flexDirection: "row", alignItems: "center", gap: 6 },
-  personLabel: { fontSize: 10, color: Colors.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
-  personValue: { fontSize: 14, color: Colors.ink, fontWeight: "600", marginTop: 2 },
-  personHint: { fontSize: 11, color: Colors.ink3 },
+  personLabel: { fontSize: 10, color: C.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
+  personValue: { fontSize: 16, color: C.ink, fontWeight: "600", marginTop: 4 },
+  personHint: { fontSize: 12.5, color: C.ink3 },
   editadaRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  editadaTxt: { fontSize: 12, color: Colors.ink3 },
+  editadaTxt: { fontSize: 12, color: C.ink3 },
 
-  sectionTitle: { fontSize: 11, color: Colors.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
-  itemsBox: { width: "100%", backgroundColor: Colors.bg4, borderRadius: 12, padding: 4, borderWidth: 1, borderColor: Colors.border },
-  noItems: { fontSize: 12, color: Colors.ink3, fontStyle: "italic", textAlign: "center", paddingVertical: 16 },
+  sectionTitle: { fontSize: 11, color: C.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
+  itemsBox: { width: "100%", borderRadius: 18, padding: 4, borderWidth: 1, borderColor: C.db },
+  noItems: { fontSize: 12, color: C.ink3, fontStyle: "italic", textAlign: "center", paddingVertical: 16 },
   itemRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 8 },
-  itemImage: { width: 36, height: 36, borderRadius: 8, backgroundColor: Colors.bg3, alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: 1, borderColor: Colors.border },
+  itemImage: { width: 36, height: 36, borderRadius: 8, backgroundColor: C.d2, alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: 1, borderColor: C.line2 },
   itemImageInner: { width: 36, height: 36 },
-  itemName: { fontSize: 13, color: Colors.ink, fontWeight: "600" },
-  itemMeta: { fontSize: 11.5, color: Colors.ink3, marginTop: 2 },
-  itemReturned: { fontSize: 10.5, color: Colors.amber, fontWeight: "700", marginTop: 3 },
-  itemTotal: { fontSize: 13, color: Colors.ink, fontWeight: "700" },
+  itemName: { fontSize: 13, color: C.ink, fontWeight: "600" },
+  itemMeta: { fontSize: 11.5, color: C.ink3, marginTop: 2 },
+  itemReturned: { fontSize: 10.5, color: C.warn, fontWeight: "700", marginTop: 3 },
+  itemTotal: { fontSize: 13, color: C.ink, fontWeight: "700" },
 
-  notesBox: { width: "100%", backgroundColor: Colors.bg4, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: Colors.border },
-  notesLabel: { fontSize: 10, color: Colors.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
-  notesText: { fontSize: 12.5, color: Colors.ink, marginTop: 4, lineHeight: 18 },
+  notesBox: { width: "100%", backgroundColor: C.d1, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: C.line2 },
+  notesLabel: { fontSize: 10, color: C.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
+  notesText: { fontSize: 12.5, color: C.ink, marginTop: 4, lineHeight: 18 },
 
-  fiscalBox: { width: "100%", backgroundColor: Colors.bg4, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: Colors.border, gap: 8 },
+  fiscalBox: { width: "100%", backgroundColor: C.d1, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.line2, gap: 8 },
   fiscalHeadRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  fiscalTitle: { fontSize: 10, color: Colors.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
+  fiscalTitle: { fontSize: 10, color: C.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
   fiscalRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" },
-  fiscalOkPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: Colors.greenD, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: Colors.green },
-  fiscalOkText: { fontSize: 12, color: Colors.green, fontWeight: "700" },
-  fiscalErr: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 10, backgroundColor: Colors.redD, borderRadius: 8, borderWidth: 1, borderColor: Colors.red },
-  fiscalErrText: { flex: 1, fontSize: 11.5, color: Colors.red, lineHeight: 16 },
-  fiscalNone: { fontSize: 12, color: Colors.ink3, lineHeight: 17 },
-  fiscalConfigNote: { fontSize: 12, color: Colors.ink3, lineHeight: 17, fontStyle: "italic" },
+  fiscalOkPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(110,231,183,.12)", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: C.ok },
+  fiscalOkText: { fontSize: 12, color: C.ok, fontWeight: "700" },
+  fiscalErr: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 10, backgroundColor: FUNDO_CANC, borderRadius: 8, borderWidth: 1, borderColor: C.erro },
+  fiscalErrText: { flex: 1, fontSize: 11.5, color: C.erro, lineHeight: 16 },
+  fiscalNone: { fontSize: 12, color: C.ink3, lineHeight: 17 },
+  fiscalConfigNote: { fontSize: 12, color: C.ink3, lineHeight: 17, fontStyle: "italic" },
 
-  returnsHint: { width: "100%", flexDirection: "row", alignItems: "center", gap: 8, padding: 10, borderRadius: 8, backgroundColor: Colors.amberD, borderWidth: 1, borderColor: Colors.amber },
-  returnsHintText: { flex: 1, fontSize: 12.5, color: Colors.ink, lineHeight: 17 },
-  cancelledHint: { width: "100%", flexDirection: "row", gap: 8, padding: 10, backgroundColor: Colors.redD, borderRadius: 8, borderWidth: 1, borderColor: Colors.red },
-  cancelledHintText: { flex: 1, fontSize: 12, color: Colors.ink, lineHeight: 17 },
-  hint: { fontSize: 12, color: Colors.ink3, lineHeight: 17 },
+  returnsHint: { width: "100%", flexDirection: "row", alignItems: "center", gap: 8, padding: 10, borderRadius: 8, backgroundColor: FUNDO_AVISO, borderWidth: 1, borderColor: C.warn },
+  returnsHintText: { flex: 1, fontSize: 12.5, color: C.ink, lineHeight: 17 },
+  cancelledHint: { width: "100%", flexDirection: "row", gap: 8, padding: 10, backgroundColor: FUNDO_CANC, borderRadius: 8, borderWidth: 1, borderColor: C.erro },
+  cancelledHintText: { flex: 1, fontSize: 12, color: C.ink, lineHeight: 17 },
+  hint: { fontSize: 12, color: C.ink3, lineHeight: 17 },
 
-  footer: { width: "100%", gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.bg2 },
+  footer: { width: "100%", gap: 10, paddingHorizontal: 24, paddingVertical: 14, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: "transparent" },
   footerSec: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" },
   footerMain: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  cancelLink: { minHeight: 40, justifyContent: "center", paddingHorizontal: 4 },
-  cancelLinkTxt: { fontSize: 13, color: Colors.red, fontWeight: "700" },
 
   confirmBody: { padding: 20 },
-  confirmTitle: { fontSize: 16, color: Colors.ink, fontWeight: "700", marginBottom: 8 },
-  confirmMsg: { fontSize: 13, color: Colors.ink2, lineHeight: 19, marginBottom: 14 },
-  confirmFieldLabel: { fontSize: 10, color: Colors.ink3, fontWeight: "700", letterSpacing: 0.4, textTransform: "uppercase", marginBottom: 4 },
-  confirmInput: { width: "100%", backgroundColor: Colors.bg4, borderRadius: 8, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: Colors.ink, minHeight: 60, textAlignVertical: "top", marginBottom: 14 },
+  confirmTitle: { fontSize: 16, color: C.ink, fontWeight: "700", marginBottom: 8 },
+  confirmMsg: { fontSize: 13, color: C.ink2, lineHeight: 19, marginBottom: 14 },
+  confirmFieldLabel: { fontSize: 10, color: C.ink3, fontWeight: "700", letterSpacing: 0.4, textTransform: "uppercase", marginBottom: 4 },
+  confirmInput: { width: "100%", backgroundColor: C.d1, borderRadius: 8, borderWidth: 1, borderColor: C.line2, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: C.ink, minHeight: 60, textAlignVertical: "top", marginBottom: 14 },
   confirmActions: { flexDirection: "row", gap: 8 },
-  notaBox: { width: "100%", backgroundColor: Colors.bg4, borderRadius: 10, padding: 12, borderWidth: 1, borderColor: Colors.border, marginBottom: 14 },
-  notaBoxAmber: { backgroundColor: Colors.amberD, borderColor: Colors.amber },
-  notaTitle: { fontSize: 13, color: Colors.ink, fontWeight: "700", marginBottom: 4 },
-  notaText: { fontSize: 12.5, color: Colors.ink2, lineHeight: 18 },
+  notaBox: { width: "100%", backgroundColor: C.d1, borderRadius: 10, padding: 12, borderWidth: 1, borderColor: C.line2, marginBottom: 14 },
+  notaBoxAmber: { backgroundColor: FUNDO_AVISO, borderColor: C.warn },
+  notaTitle: { fontSize: 13, color: C.ink, fontWeight: "700", marginBottom: 4 },
+  notaText: { fontSize: 12.5, color: C.ink2, lineHeight: 18 },
   notaCheckRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10, minHeight: 40 },
-  notaCheckBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: Colors.border2, alignItems: "center", justifyContent: "center", backgroundColor: Colors.bg3 },
-  notaCheckBoxOn: { backgroundColor: Colors.violet, borderColor: Colors.violet },
-  notaCheckTxt: { fontSize: 13, color: Colors.ink, fontWeight: "600", flexShrink: 1 },
+  notaCheckBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: C.line2, alignItems: "center", justifyContent: "center", backgroundColor: C.d2 },
+  notaCheckBoxOn: { backgroundColor: C.acc2, borderColor: C.acc2 },
+  notaCheckTxt: { fontSize: 13, color: C.ink, fontWeight: "600", flexShrink: 1 },
 });
 
 export default SaleDetailModal;

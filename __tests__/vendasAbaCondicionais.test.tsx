@@ -48,7 +48,8 @@ jest.mock("@/components/screens/vendas/pedidos/AbaPedidos", () => ({ AbaPedidos:
 jest.mock("@/components/screens/vendas/condicionais/detalhe/GavetaDaCondicional", () => ({
   GavetaDaCondicional: ({ linha }: any) => require("react").createElement("GavetaMarcador", { testID: "gaveta-condicional", condicionalId: linha && linha.id, lojaId: linha && linha.company_id }),
 }));
-jest.mock("@/components/ScreenHero", () => ({ ScreenHero: "ScreenHero", ScreenTabs: "ScreenTabs" }));
+// 09/12/2026 (lucro por venda): o cabeçalho e as abas de Vendas saíram do ScreenHero/ScreenTabs.
+jest.mock("@/components/screens/vendas/CabecalhoDeVendas", () => ({ CabecalhoDeVendas: "ScreenHero", AbasDeVendas: "ScreenTabs" }));
 // setParams de verdade: tira o que foi para `undefined` (o expo-router limpa ?condicional= e ?loja= da URL).
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
@@ -264,7 +265,6 @@ describe("Vendas › aba Condicionais", () => {
     expect(temCondicional(tree)).toBe(true);
     const hero = tree.root.findByType("ScreenHero");
     expect(hero.props.subtitle).toBe("Peças que as clientes levaram para experimentar. Nada é cobrado até ela decidir.");
-    expect(hero.props.live).toBe(false);
     expect(hero.props.actions).toBeUndefined();
   });
 

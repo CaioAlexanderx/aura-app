@@ -23,7 +23,7 @@ export type PeriodKey = "today" | "week" | "month" | "custom" | "all";
 export const PAGE_SIZE = 30;
 
 export const MONTH_NAMES = [
-  "Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho",
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ];
 

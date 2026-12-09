@@ -40,6 +40,7 @@ import { TabRelatorios } from "@/components/screens/financeiro/relatorios/TabRel
 import { MOD_RELATORIOS } from "@/utils/relatorioProdutos";
 import { useVisibleModules, useVisibleModulesProntos } from "@/hooks/useVisibleModules";
 import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
+import { destinoDosCustos } from "@/utils/lucroDaVenda";
 
 // 01/09/2026 (QA onda 2 — cabeçalho unificado): a tela abria com o kicker
 // pequeno "FINANCEIRO ·" da Topbar. Agora abre com o mesmo ScreenHero das
@@ -269,10 +270,8 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   }, [naAbaRelatorios, modulosProntos, abaRelatorios]);
   // "Cadastrar custos": a conferência de custo em massa, se a pessoa a vê; senão o Estoque.
   // No Studio a rota de (tabs) tiraria a pessoa do shell: sem link.
-  var hrefCustos = embedded ? null
-    : visiveis.has("conferencia_estoque") ? "/conferencia-estoque/custos"
-    : visiveis.has("estoque") ? "/(tabs)/estoque"
-    : null;
+  // 09/12/2026: a mesma regra serve a Vendas (lucro por venda): utils/lucroDaVenda.
+  var hrefCustos = destinoDosCustos(visiveis, embedded);
   var abasVisiveis = TABS.filter(function(t, i) { return i !== TAB_INDEX.relatorios || abaRelatorios; });
 
   var [filtroLancamentos, setFiltroLancamentos] = useState<{ categoria: string; subcategoria?: string | null; tipo: "income" | "expense"; n: number } | null>(null);

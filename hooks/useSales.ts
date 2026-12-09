@@ -3,6 +3,7 @@ import { salesApi, type SalesListResponse, type SaleDetailFull } from "@/service
 import { salesApi as salesApiDireto, type EmitNfceBody, type SaleEditBody, type SaleEditContext } from "@/services/salesApi";
 import { meAggregatesApi, type SalesFilters, type SalesConsolidatedResponse } from "@/services/meAggregates";
 import { useAuthStore } from "@/stores/auth";
+import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
 
 // ============================================================
 // AURA. — Hooks da tela de Vendas (Item 3 Eryca)
@@ -26,6 +27,13 @@ import { useAuthStore } from "@/stores/auth";
 //     Backend retorna mesma shape; consolidated adiciona breakdown[]
 //     e cada item ganha company_id+company_name pra UI mostrar badge.
 //
+// 09/12/2026 — LUCRO POR VENDA (contrato aprovado pelo Caio): a lista e o
+//   detalhe pedem ?lucro=1 só quando a permissão terminou de carregar e a
+//   pessoa vê custo (useEstoqueConsulta().semCusto false; enquanto um membro
+//   carrega, semCusto é true). Resposta com pode_ver_custo:false = a tela age
+//   como "não vê custo" (o servidor não manda número nenhum). Vale para o
+//   per-company e para o consolidado (/me/sales).
+//
 // useSaleDetail(saleId, companyId?): detalhes pra modal
 //   - cache 30s
 //   - companyId opcional: em consolidated, caller passa o sale.company_id
@@ -47,9 +55,11 @@ import { useAuthStore } from "@/stores/auth";
 
 export function useSalesList(filters?: SalesFilters) {
   const { token, company, consolidatedView } = useAuthStore();
+  const { semCusto } = useEstoqueConsulta();
+  const pedeLucro = !semCusto;
 
   // Normaliza filtros pra queryKey estavel (objeto ou undefined)
-  const filtersKey = filters || {};
+  const filtersKey = pedeLucro ? Object.assign({}, filters || {}, { lucro: true }) : (filters || {});
 
   const scopeKey = consolidatedView ? "me" : company?.id;
 
@@ -60,10 +70,10 @@ export function useSalesList(filters?: SalesFilters) {
     },
     queryFn: function() {
       if (consolidatedView) {
-        return meAggregatesApi.sales(filters);
+        return meAggregatesApi.sales(filtersKey as any);
       }
       if (!company?.id) throw new Error("no company");
-      return salesApi.list(company.id, filters as any);
+      return salesApi.list(company.id, filtersKey as any);
     },
     enabled: !!token && (consolidatedView || !!company?.id),
     staleTime: 15_000,
@@ -84,6 +94,8 @@ export function useSalesList(filters?: SalesFilters) {
     breakdown: consolidated?.breakdown || [],
     companyCount: consolidated?.company_count || 1,
     consolidatedView,
+    // 09/12/2026: true só quando o lucro foi pedido e o servidor confirmou.
+    podeVerCusto: pedeLucro && (data as any)?.pode_ver_custo === true,
     isLoading: isLoading,
     isFetching: isFetching,
     error: error as Error | null,
@@ -93,14 +105,17 @@ export function useSalesList(filters?: SalesFilters) {
 
 export function useSaleDetail(saleId: string | null | undefined, companyId?: string) {
   const { company } = useAuthStore();
+  const { semCusto } = useEstoqueConsulta();
+  const pedeLucro = !semCusto;
   // MULTICNPJ Onda 2.4: em consolidated, caller passa companyId do sale.
   const targetCompanyId = companyId || company?.id;
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["sale-detail", targetCompanyId, saleId],
+    // A chave começa igual (["sale-detail", empresa, venda]): as invalidações de sempre continuam valendo.
+    queryKey: ["sale-detail", targetCompanyId, saleId, pedeLucro ? "lucro" : "sem-lucro"],
     queryFn: function() {
       if (!targetCompanyId || !saleId) throw new Error("missing");
-      return salesApi.get(targetCompanyId, saleId);
+      return salesApi.get(targetCompanyId, saleId, pedeLucro ? { lucro: true } : undefined);
     },
     enabled: !!targetCompanyId && !!saleId,
     staleTime: 30_000,
@@ -109,6 +124,8 @@ export function useSaleDetail(saleId: string | null | undefined, companyId?: str
 
   return {
     detail: data as SaleDetailFull | undefined,
+    // 09/12/2026: custo e lucro dos itens só quando pedidos e confirmados.
+    podeVerCusto: pedeLucro && (data as any)?.pode_ver_custo === true,
     isLoading: isLoading,
     error: error as Error | null,
     // 14/11/2026 (NF-e 55, CP4): o assistente avisa quando a nota sai.

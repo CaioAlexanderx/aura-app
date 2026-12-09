@@ -1,5 +1,5 @@
-import { useState, useMemo, useRef, useEffect } from "react";
-import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator, Dimensions, Platform } from "react-native";
+import { useState, useMemo, useRef, useEffect, createElement, type ReactNode } from "react";
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, useWindowDimensions } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { EmptyState } from "@/components/EmptyState";
@@ -12,7 +12,8 @@ import { FechamentosTab } from "@/components/screens/vendas/FechamentosTab";
 import { SalesRanking } from "@/components/screens/vendas/SalesRanking";
 import { VendasFiltros, type StatusKey } from "@/components/screens/vendas/VendasFiltros";
 import { useAuthStore } from "@/stores/auth";
-import type { SalesListItem, SalesFilters } from "@/services/api";
+import type { SalesFilters } from "@/services/api";
+import type { SalesBreakdown } from "@/services/meAggregates";
 import { useLocalSearchParams, router } from "expo-router";
 import { vazioDeVendas } from "@/utils/mensagensDoApp";
 import {
@@ -20,10 +21,16 @@ import {
   PAGE_SIZE, MONTH_NAMES,
   type PeriodKey, type MonthAnchor,
 } from "@/utils/vendasPeriodo";
-// 29/08/2026: cabecalho e abas compartilhados com /clientes (padrao do /estoque).
-import { ScreenHero, ScreenTabs, type ScreenTabItem } from "@/components/ScreenHero";
-// 29/08/2026: a listagem mostrava "1 item(s)" e "1 cancelada(s)".
-import { pluralize } from "@/utils/plural";
+// 09/12/2026 (lucro por venda): cabeçalho, abas, placa, lista e planilha no vidro.
+import { CabecalhoDeVendas, AbasDeVendas, type AbaDeVendasItem } from "@/components/screens/vendas/CabecalhoDeVendas";
+import { PlacaDoLucro } from "@/components/screens/vendas/PlacaDoLucro";
+import { ListaDeVendas, PaginacaoDeVendas, PorEmpresa, type LinhaDaLista } from "@/components/screens/vendas/ListaDeVendas";
+import { BaixarPlanilhaDeVendas } from "@/components/screens/vendas/BaixarPlanilhaDeVendas";
+import { Pilula } from "@/components/screens/vendas/vendasVidro";
+import { C, WEB, estiloSpot, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { AJUDA_RECEITA_DE_VENDAS, gravarMostrarLucro, lerMostrarLucro, partesDoSubtitulo, rotuloDoPeriodo } from "@/utils/lucroDaVenda";
+import { diaSP } from "@/utils/planilhaDeVendas";
+import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 // 17/11/2026 (A5a): aba Pedidos, atras da trava PEDIDO_LIBERADO e do modulo
 // vendas.pedidos. Sem os dois, a tela e a de antes, aba por aba.
 import { useAbaPedidos, usePedidos } from "@/hooks/usePedidos";
@@ -102,43 +109,45 @@ import { AbaCondicionais, TEXTOS_DAS_CONDICIONAIS } from "@/components/screens/v
 //     um numero maior (819,40 x 639,50 no mesmo mes) porque la entram tambem
 //     pedidos do Canal Digital e lancamentos manuais. Mesmo peso tipografico,
 //     dois valores, nenhuma nota — agora cada rotulo diz o seu escopo.
+//
+// 09/12/2026 — LUCRO POR VENDA (mockup aprovado pelo Caio, contrato do
+// backend na mesma data). A tela ganha a linguagem vidro de Configurações
+// (tokens de casca/cfgVisual, tema claro e escuro): fundo com os brilhos
+// violeta, cabeçalho "Vendas." com gradiente (CabecalhoDeVendas), abas em
+// pílula com setas do teclado, filtros em pílula e busca "dry".
+//   · Os 4 cartões (Vendas, Receita, Ticket, Ativas) saíram: os números vão
+//     para o subtítulo; o porquê da "receita de vendas" ficou no title (web).
+//   · Placa "Lucro das vendas" (PlacaDoLucro) com o interruptor "Mostrar
+//     lucro" (ligado por padrão, localStorage aura_vendas_mostrar_lucro) e
+//     o aviso dos itens sem custo com "Cadastrar custos".
+//   · Lista (ListaDeVendas): tabela de vidro no computador com Custo e Lucro;
+//     no celular (< 720 px) a segunda linha com custo e lucro.
+//   · Consolidado: "Por empresa" com Faturamento, Custo e Lucro por loja, e
+//     o selo da loja em cada venda. O banner de "vendas consolidadas" saiu:
+//     a meta do cabeçalho diz "Todas as lojas".
+//   · Quem não vê custo (useEstoqueConsulta / pode_ver_custo:false): sem
+//     placa, sem colunas Custo/Lucro, sem interruptor; o resto igual.
+//   · "Baixar planilha" (BaixarPlanilhaDeVendas): abas Vendas e Itens.
+// As abas Condicionais, Pedidos, Ranking e Fechamentos continuam iguais;
+// só o cabeçalho e as abas, que são comuns, mudaram.
 // ============================================================
-
-const SCREEN_W = typeof window !== "undefined" ? window.innerWidth : Dimensions.get("window").width;
-const IS_WIDE = SCREEN_W > 720;
-// I0.6 (16/09/2026): a partir de 1024px, periodo+mes+status+busca cabem
-// numa unica linha (ver VendasFiltros). Abaixo disso mantem a pilha.
-const IS_FILTERS_ROW = SCREEN_W >= 1024;
-
-const PAYMENT_LABELS: Record<string, string> = {
-  pix: "PIX", cash: "Dinheiro", dinheiro: "Dinheiro",
-  credit: "Crédito", credito: "Crédito",
-  debit: "Débito", debito: "Débito", voucher: "Voucher",
-};
-
-var fmt = function(n: number) { return "R$ " + Number(n != null ? n : 0).toFixed(2).replace(".", ","); };
-var fmtTime = function(iso: string) {
-  try {
-    return new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-  } catch { return ""; }
-};
-var fmtDate = function(iso: string) {
-  try {
-    return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
-  } catch { return ""; }
-};
 
 type AbaDeVendas = "vendas" | "condicionais" | "pedidos" | "ranking" | "fechamentos";
 
 // MULTICNPJ Onda 2.4: tipo do item da lista. Em consolidated tem
 // company_id+company_name; em per-company eles sao undefined.
-type SaleListRow = SalesListItem & {
-  company_id?: string;
-  company_name?: string;
-};
+type SaleListRow = LinhaDaLista;
 
 export default function VendasScreen() {
+  useCfgBase();
   const { company, consolidatedView } = useAuthStore();
+  // Celular abaixo de 720 px (a linha do Celular.dc.html); filtros numa linha a partir de 1024 px (I0.6).
+  const { width: larguraDaJanela } = useWindowDimensions();
+  const celular = larguraDaJanela < 720;
+  const filtrosLargos = larguraDaJanela >= 1024;
+  // "Mostrar lucro": ligado por padrão, lembrado no aparelho.
+  const [mostrarLucro, setMostrarLucro] = useState<boolean>(function() { return lerMostrarLucro(); });
+  function trocarMostrarLucro(v: boolean) { setMostrarLucro(v); gravarMostrarLucro(v); }
   const [period, setPeriod] = useState<PeriodKey>("month");
   // Periodo personalizado: BR (dd/mm/aaaa) pro input + ISO (YYYY-MM-DD) pra logica.
   const [customFromBr, setCustomFromBr] = useState("");
@@ -221,7 +230,9 @@ export default function VendasScreen() {
     offset: effectivePage * PAGE_SIZE,
   };
 
-  const { sales, stats, total, isLoading, isFetching, error, refetch, breakdown, companyCount } = useSalesList(filters as any);
+  const { sales, stats, total, isLoading, isFetching, error, refetch, breakdown, companyCount, podeVerCusto } = useSalesList(filters as any);
+  // Custo e lucro na tela: quem vê custo (servidor confirmou) e com "Mostrar lucro" ligado.
+  const comLucro = !!podeVerCusto && mostrarLucro;
 
   // `total` e o tamanho do filtro inteiro — o backend conta separado da pagina,
   // entao os KPIs continuam falando do periodo, nao das 30 linhas visiveis.
@@ -263,14 +274,9 @@ export default function VendasScreen() {
     setPeriod("all");
   }
 
-  // Como o periodo aparece escrito na linha de metricas do cabecalho.
-  const periodoLabel = period === "today" ? "hoje"
-    : period === "week" ? "nesta semana"
-    : period === "month" ? MONTH_NAMES[monthAnchor.m].toLowerCase() + " de " + monthAnchor.y
-    : period === "all" ? "no histórico"
-    : "no período";
+  const rotuloPeriodo = rotuloDoPeriodo(period, monthAnchor);
 
-  const TABS_VENDAS: ScreenTabItem[] = [
+  const TABS_VENDAS: AbaDeVendasItem[] = [
     { key: "vendas", label: "Vendas" },
     // Mockup da condicional (C4): Vendas · Condicionais · Pedidos · Ranking ·
     // Fechamentos de caixa.
@@ -289,352 +295,222 @@ export default function VendasScreen() {
     { key: "fechamentos", label: "Fechamentos de caixa" },
   ];
 
-  // Linha de metricas do cabecalho. Na aba Vendas ela carrega o numero e ja
-  // diz o escopo dele ("receita de vendas"), pra nao repetir a palavra solta
-  // "receita" que o Painel usa pra outra conta.
+  // Subtítulo da aba Vendas (quadro aprovado): "42 vendas em dezembro de 2026 ·
+  // R$ 6.438,30 de receita de vendas · ticket médio de R$ 152,82". O porquê da
+  // "receita de vendas" (menor que a Receita do Painel) fica no title, no web.
+  let subVendas: ReactNode = "Conferência das vendas do Caixa: detalhe, lançamento financeiro e cancelamento.";
+  if (stats) {
+    const partes = partesDoSubtitulo(stats, period, monthAnchor);
+    const receita = partes.receita + " de receita de vendas";
+    subVendas = (
+      <>
+        {partes.vendas + " · "}
+        {WEB
+          ? createElement("span", { title: AJUDA_RECEITA_DE_VENDAS, "data-testid": "vendas-receita-ajuda", style: { cursor: "help" } }, receita)
+          : receita}
+        {celular ? "" : " · " + partes.ticket}
+      </>
+    );
+  }
   const heroSub = abaAtiva === "condicionais"
     ? TEXTOS_DAS_CONDICIONAIS.subtitulo
     : abaAtiva === "pedidos"
     ? TEXTOS_DOS_PEDIDOS.subtitulo
     : abaAtiva === "vendas"
-    ? (stats ? (
-        <>
-          {pluralize(stats.total_sales, "venda", "vendas")} em {periodoLabel} ·{" "}
-          <Text style={s.heroStrong}>{fmt(stats.revenue)}</Text> de receita de vendas · ticket médio de {fmt(stats.avg_ticket)}
-        </>
-      ) : "Conferência das vendas do Caixa: detalhe, lançamento financeiro e cancelamento.")
+    ? subVendas
     : abaAtiva === "ranking"
     ? "Quem vendeu mais no período: pódio, receita, ticket médio e evolução por vendedor."
     : "Fechamentos de caixa: totais do mês, filtros por empresa e por divergência, detalhe no drawer.";
 
+  const nomeDaLoja = consolidatedView ? "Todas as lojas" : nomeDaLojaDe(company as any);
+  const meta = "Conferência do caixa" + (!celular && nomeDaLoja ? " · " + nomeDaLoja : "");
+
+  const ocupado = abaAtiva === "pedidos" ? pedidosDaAba.isFetching : isFetching;
+  const planilha = (compacto: boolean) => (
+    <BaixarPlanilhaDeVendas
+      companyId={company?.id}
+      consolidado={!!consolidatedView}
+      podeVerCusto={!!podeVerCusto}
+      filtros={{ date_from: range.from, date_to: range.to, status: status, q: search.trim() || undefined }}
+      period={period}
+      mes={monthAnchor}
+      hoje={diaSP(new Date().toISOString())}
+      compacto={compacto}
+    />
+  );
+  const acoes = abaAtiva === "condicionais" ? undefined : (
+    <>
+      <Pilula
+        peq={celular}
+        testID="vendas-atualizar"
+        disabled={ocupado}
+        onPress={function() { if (abaAtiva === "pedidos") pedidosDaAba.refetch(); else refetch(); }}
+      >
+        {ocupado ? "Atualizando…" : "Atualizar"}
+      </Pilula>
+      {abaAtiva === "vendas" && !celular ? planilha(false) : null}
+    </>
+  );
+
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content}>
-      {/* 29/08/2026: mesmo cabecalho editorial de /estoque e /clientes. */}
-      <ScreenHero
-        eyebrow="Conferência do caixa"
-        title="Vendas"
-        live={abaAtiva === "vendas"}
-        subtitle={heroSub}
-        actions={abaAtiva === "condicionais" ? undefined : (
-          <Pressable onPress={function() { if (abaAtiva === "pedidos") pedidosDaAba.refetch(); else refetch(); }} style={s.refreshBtn} disabled={abaAtiva === "pedidos" ? pedidosDaAba.isFetching : isFetching}>
-            {(abaAtiva === "pedidos" ? pedidosDaAba.isFetching : isFetching) ? (
-              <ActivityIndicator size="small" color={Colors.violet3} />
-            ) : (
-              <>
-                <Icon name="refresh" size={13} color={Colors.violet3} />
-                <Text style={s.refreshText}>Atualizar</Text>
-              </>
-            )}
-          </Pressable>
-        )}
-      />
-
-      {/* 09/05/2026: tabs Vendas / Fechamentos de Caixa
-          02/08/2026: "Ranking" entre as duas (migrada de Folha)
-          29/08/2026: sublinhado -> pilula (ScreenTabs), igual /clientes e /estoque
-          25/11/2026 (C4): abaixo de 700 px as pilulas quebram em linhas, so
-          com a aba Condicionais; sem ela o celular fica como hoje (rolando). */}
-      <ScreenTabs
-        tabs={TABS_VENDAS}
-        active={abaAtiva}
-        onSelect={function(k: string) { setActiveTab(k as AbaDeVendas); }}
-        quebraNoCelular={comCondicionais}
-      />
-
-      {abaAtiva === "condicionais" && <AbaCondicionais abrirId={voltaDoCaixa} onGastouPedido={() => setVoltaDoCaixa(null)} />}
-      {abaAtiva === "pedidos" && <AbaPedidos />}
-
-      {/* Ranking depende de um CNPJ especifico (o endpoint e
-          /companies/:id/employees/ranking e o vinculo vendedor->empresa e por
-          CNPJ). Em modo consolidado nao ha company.id — avisa em vez de
-          renderizar um ranking vazio que parece "nenhuma venda". */}
-      {abaAtiva === "ranking" && (consolidatedView || !company?.id ? (
-        <View style={s.consolidatedBanner}>
-          <Icon name="cart" size={14} color="#a78bfa" />
-          <View style={{ flex: 1 }}>
-            <Text style={s.consolidatedTitle}>Ranking disponível por empresa</Text>
-            <Text style={s.consolidatedSub}>
-              O ranking de vendedores é calculado por CNPJ. Escolha uma empresa específica no seletor para ver o pódio.
-            </Text>
+    <ScrollView
+      testID="vendas-tela"
+      style={{ flex: 1, backgroundColor: C.bg }}
+      contentContainerStyle={{ flexGrow: 1 }}
+      {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : {})}
+    >
+      <View style={[s.content, { paddingHorizontal: celular ? 16 : 32, paddingTop: celular ? 22 : 40, paddingBottom: celular ? 28 : 56, gap: celular ? 16 : 22 }]}>
+        {/* Os brilhos violeta de trás da tela (.spot), sem prender a rolagem. */}
+        {WEB ? (
+          <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, overflow: "hidden", pointerEvents: "none" } as any}>
+            <View style={estiloSpot(celular ? { left: "-20%", top: 80, width: 420, height: 420 } : { left: "14%", top: 60, width: 900, height: 600 })} />
+            <View style={estiloSpot(celular ? { left: "30%", top: 620, width: 360, height: 360, opacity: 0.5 } : { left: "58%", top: 620, width: 700, height: 560, opacity: 0.5 })} />
           </View>
-        </View>
-      ) : <SalesRanking />)}
+        ) : null}
 
-      {abaAtiva === "fechamentos" && <FechamentosTab />}
+        <CabecalhoDeVendas meta={meta} subtitle={heroSub} actions={acoes} celular={celular} />
 
-      {abaAtiva === "vendas" && (<>
-
-      {/* MULTICNPJ Onda 2.4: banner consolidado */}
-      {showCompanyBadge && (
-        <View style={s.consolidatedBanner}>
-          <Icon name="cart" size={14} color="#a78bfa" />
-          <View style={{ flex: 1 }}>
-            <Text style={s.consolidatedTitle}>
-              {consolidatedView
-                ? `Vendas consolidadas · ${companyCount} empresas`
-                : `Visualizando as vendas desta empresa`}
-            </Text>
-            <Text style={s.consolidatedSub}>
-              {consolidatedView
-                ? "Cada linha mostra a loja onde a venda foi feita. Para editar o lançamento financeiro, troque pra empresa específica."
-                : "Para ver as vendas de todas as suas empresas juntas, troque pra \"Todas as empresas\" no seletor."}
-            </Text>
-          </View>
-        </View>
-      )}
-
-      {/* STATS CARDS */}
-      <View style={s.statsRow}>
-        <View style={s.statCard}>
-          <Text style={s.statLabel}>Vendas</Text>
-          <Text style={s.statValue}>{stats?.total_sales ?? "-"}</Text>
-          {stats && stats.cancelled_sales > 0 && (
-            <Text style={s.statHint}>{pluralize(stats.cancelled_sales, "cancelada", "canceladas")}</Text>
-          )}
-        </View>
-        {/* 29/08/2026 — o rotulo era so "Receita", igual ao do Painel, com valor
-            menor. O Painel soma TODAS as entradas confirmadas do mes (vendas,
-            Canal Digital, lancamentos manuais); aqui so entra o que passou pelo
-            Caixa. Rotulo + nota explicam a diferenca em vez de deixar o lojista
-            achando que um dos dois esta errado. */}
-        <View style={[s.statCard, s.statCardWide]} {...(Platform.OS === "web" ? ({ title: "Soma das vendas do Caixa no período, sem as canceladas. Não inclui pedidos do Canal Digital nem lançamentos manuais — esses entram na Receita total do Painel e no \"Entrou\" do Financeiro." } as any) : null)}>
-          <Text style={s.statLabel}>Receita de vendas</Text>
-          <Text style={[s.statValue, { color: Colors.green }]}>{stats ? fmt(stats.revenue) : "-"}</Text>
-          <Text style={s.statHint}>Só o Caixa, sem canceladas. Pedidos do Canal Digital e lançamentos manuais entram na Receita total do Painel.</Text>
-        </View>
-        <View style={s.statCard}>
-          <Text style={s.statLabel}>Ticket médio</Text>
-          <Text style={s.statValue}>{stats ? fmt(stats.avg_ticket) : "-"}</Text>
-          <Text style={s.statHint}>Receita de vendas ÷ vendas ativas</Text>
-        </View>
-        <View style={s.statCard}>
-          <Text style={s.statLabel}>Ativas</Text>
-          <Text style={[s.statValue, { color: Colors.violet3 }]}>{stats?.active_sales ?? "-"}</Text>
-        </View>
-      </View>
-
-      {/* MULTICNPJ Onda 2.4: breakdown por empresa em consolidated */}
-      {consolidatedView && breakdown && breakdown.length > 1 && (
-        <View style={s.breakdownCard}>
-          <Text style={s.breakdownTitle}>Por empresa</Text>
-          <View style={s.breakdownRows}>
-            {breakdown.map(function(b: any) {
-              return (
-                <View key={b.company_id} style={s.breakdownRow}>
-                  <View style={{ flex: 1 }}>
-                    <View style={s.breakdownNameRow}>
-                      <Text style={s.breakdownName} numberOfLines={1}>{b.company_name}</Text>
-                      {b.is_primary && (
-                        <View style={s.breakdownPrimaryBadge}>
-                          <Text style={s.breakdownPrimaryText}>PRINCIPAL</Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text style={s.breakdownMeta}>
-                      {pluralize(b.total_sales, "venda", "vendas")}
-                      {b.cancelled_sales > 0 ? " · " + pluralize(b.cancelled_sales, "cancelada", "canceladas") : ""}
-                      {" · ticket " + fmt(b.avg_ticket)}
-                    </Text>
-                  </View>
-                  <Text style={s.breakdownRevenue}>{fmt(b.revenue)}</Text>
-                </View>
-              );
-            })}
-          </View>
-        </View>
-      )}
-
-      {/* FILTROS — I0.6 (16/09/2026): extraidos pra VendasFiltros. Em telas
-          largas (>=1024px) periodo+mes+status+busca ficam numa linha so, em
-          vez de tres blocos empilhados que sozinhos ja tomavam a dobra
-          inteira. Mesmo comportamento de antes, so a disposicao mudou. */}
-      <VendasFiltros
-        wide={IS_FILTERS_ROW}
-        period={period}
-        onPeriodChange={setPeriod}
-        monthAnchor={monthAnchor}
-        onMonthAnchorChange={setMonthAnchor}
-        customFromBr={customFromBr}
-        onCustomFromBrChange={setCustomFromBr}
-        customToBr={customToBr}
-        onCustomToBrChange={setCustomToBr}
-        onCustomFromIsoChange={setCustomFromIso}
-        onCustomToIsoChange={setCustomToIso}
-        status={status}
-        onStatusChange={setStatus}
-        search={search}
-        onSearchChange={setSearch}
-      />
-
-      {/* LISTA */}
-      {isLoading && (
-        <View style={s.loadingBox}>
-          <ActivityIndicator color={Colors.violet3} />
-          <Text style={s.loadingText}>Carregando vendas…</Text>
-        </View>
-      )}
-
-      {!isLoading && error && (
-        <View style={s.errorBox}>
-          <Icon name="alert" size={16} color={Colors.red} />
-          <Text style={s.errorText}>
-            {(error as any)?.data?.error || error.message || "Erro ao carregar vendas"}
-          </Text>
-        </View>
-      )}
-
-      {/* Pagina alem do fim (ex.: filtro encolheu a lista): oferecer a volta,
-          senao a tela mente dizendo que nao existe venda no periodo. */}
-      {!isLoading && !error && sales.length === 0 && effectivePage > 0 && (
-        <View style={s.pagerEmpty}>
-          <Text style={s.pagerEmptyText}>
-            Não há mais vendas depois da página {totalPages} neste período.
-          </Text>
-          <Pressable onPress={function() { setPage(0); }} style={s.pagerBtn}>
-            <Icon name="chevron_left" size={13} color={Colors.violet3} />
-            <Text style={s.pagerBtnText}>Voltar pra primeira página</Text>
-          </Pressable>
-        </View>
-      )}
-
-      {/* 25/10/2026 (tom das mensagens, item 12): reconhece, diz o que fazer
-          e um botão — abrir o Caixa, ver o histórico inteiro ou limpar os filtros. */}
-      {!isLoading && !error && sales.length === 0 && effectivePage === 0 && (
-        <EmptyState
-          icon="cart"
-          iconColor={Colors.violet3}
-          title={vazio.titulo}
-          subtitle={vazio.texto}
-          actionLabel={vazio.botao}
-          onAction={acaoDoVazio}
+        {/* Abas em pílula (quadro aprovado); setas do teclado andam entre elas.
+            25/11/2026 (C4): no celular, com a aba Condicionais, as pílulas
+            quebram em linhas; sem ela, rolam de lado. */}
+        <AbasDeVendas
+          tabs={TABS_VENDAS}
+          active={abaAtiva}
+          onSelect={function(k: string) { setActiveTab(k as AbaDeVendas); }}
+          quebraNoCelular={comCondicionais}
+          celular={celular}
         />
-      )}
 
-      {!isLoading && !error && sales.length > 0 && (
-        <View style={s.listWrap}>
-          {sales.map(function(sale: SaleListRow) {
-            const isCancelled = sale.status === "cancelled";
-            const isTroca = sale.type === "troca";
-            // 02/06/2026: troca mostra o liquido (net). Fallback p/ total se
-            // o backend ainda nao mandar net_amount (deploy parcial).
-            const trocaNet = (sale as any).net_amount != null ? (sale as any).net_amount : sale.total_amount;
-            return (
-              <Pressable
-                key={sale.id}
-                onPress={function() { handleSaleClick(sale); }}
-                style={[s.row, isCancelled && s.rowCancelled]}
-              >
-                <View style={s.rowLeft}>
-                  <Text style={s.rowDate}>{fmtDate(sale.created_at)}</Text>
-                  <Text style={s.rowTime}>{fmtTime(sale.created_at)}</Text>
-                </View>
-                <View style={s.rowMid}>
-                  <Text style={s.rowCust} numberOfLines={1}>
-                    {sale.customer?.name || "Sem cliente"}
-                  </Text>
-                  <View style={s.rowMetaRow}>
-                    {isTroca && (
-                      <View style={s.rowTrocaPill}>
-                        <Icon name="repeat" size={9} color="#fb923c" />
-                        <Text style={s.rowTrocaPillText}>Troca</Text>
-                      </View>
-                    )}
-                    {sale.seller?.name && (
-                      <View style={s.rowMetaPill}>
-                        <Icon name="user_plus" size={9} color={Colors.ink3} />
-                        <Text style={s.rowMetaPillText}>{sale.seller.name}</Text>
-                      </View>
-                    )}
-                    {sale.payment_method && (
-                      <View style={s.rowMetaPill}>
-                        <Text style={s.rowMetaPillText}>
-                          {PAYMENT_LABELS[sale.payment_method.toLowerCase()] || sale.payment_method}
-                        </Text>
-                      </View>
-                    )}
-                    <View style={s.rowMetaPill}>
-                      <Text style={s.rowMetaPillText}>{pluralize(sale.items_count, "item", "itens")}</Text>
-                    </View>
-                    {/* MULTICNPJ Onda 2.4: badge da loja */}
-                    {showCompanyBadge && sale.company_name && (
-                      <View style={s.rowCompanyPill}>
-                        <Text style={s.rowCompanyPillText} numberOfLines={1}>{sale.company_name}</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-                <View style={s.rowRight}>
-                  {isTroca ? (
-                    <View style={s.rowRightStack}>
-                      <Text style={[s.rowAmount, { color: "#fb923c" }, isCancelled && s.rowAmountStrike]}>
-                        {(trocaNet >= 0 ? "+ " : "- ") + fmt(Math.abs(trocaNet))}
-                      </Text>
-                      <Text style={s.rowTrocaSub} numberOfLines={1}>
-                        líquido · <Text style={s.rowTrocaStrike}>{fmt(sale.total_amount)}</Text>
-                      </Text>
-                    </View>
-                  ) : (
-                    <Text style={[s.rowAmount, isCancelled && s.rowAmountStrike]}>
-                      {fmt(sale.total_amount)}
-                    </Text>
-                  )}
-                  {isCancelled && (
-                    <View style={s.rowCancelBadge}>
-                      <Text style={s.rowCancelText}>Cancelada</Text>
-                    </View>
-                  )}
-                  {isCancelled && (
-                    <Pressable
-                      testID={"excluir-venda-" + sale.id}
-                      accessibilityRole="button"
-                      accessibilityLabel="Excluir venda cancelada da lista"
-                      hitSlop={8}
-                      onPress={function(e: any) {
-                        if (e && typeof e.stopPropagation === "function") e.stopPropagation();
-                        setHideTarget(sale);
-                      }}
-                      style={s.rowHideBtn}
-                    >
-                      <Icon name="trash" size={11} color={Colors.red} />
-                      <Text style={s.rowHideText}>Excluir</Text>
-                    </Pressable>
-                  )}
-                  <Icon name="chevron_right" size={14} color={Colors.ink3} />
-                </View>
-              </Pressable>
-            );
-          })}
-          {/* PAGINACAO — 30 por pagina. Antes a tela pedia 100 de uma vez e
-              parava ali: numa loja movimentada o mes acabava no dia 15 e nao
-              havia como chegar no resto. */}
-          {total > PAGE_SIZE && (
-            <View style={s.pagerRow}>
-              <Pressable
-                onPress={function() { if (canPrev) setPage(effectivePage - 1); }}
-                disabled={!canPrev || isFetching}
-                style={[s.pagerBtn, (!canPrev || isFetching) && s.pagerBtnDisabled]}
-              >
-                <Icon name="chevron_left" size={13} color={canPrev ? Colors.violet3 : Colors.ink3} />
-                <Text style={[s.pagerBtnText, !canPrev && { color: Colors.ink3 }]}>Anterior</Text>
-              </Pressable>
-              <View style={s.pagerInfo}>
-                <Text style={s.pagerInfoMain}>Página {effectivePage + 1} de {totalPages}</Text>
-                <Text style={s.pagerInfoSub}>{firstOnPage}–{lastOnPage} de {pluralize(total, "venda", "vendas")}</Text>
-              </View>
-              <Pressable
-                onPress={function() { if (canNext) setPage(effectivePage + 1); }}
-                disabled={!canNext || isFetching}
-                style={[s.pagerBtn, (!canNext || isFetching) && s.pagerBtnDisabled]}
-              >
-                <Text style={[s.pagerBtnText, !canNext && { color: Colors.ink3 }]}>Próxima</Text>
-                <Icon name="chevron_right" size={13} color={canNext ? Colors.violet3 : Colors.ink3} />
-              </Pressable>
+        {abaAtiva === "condicionais" && <AbaCondicionais abrirId={voltaDoCaixa} onGastouPedido={() => setVoltaDoCaixa(null)} />}
+        {abaAtiva === "pedidos" && <AbaPedidos />}
+
+        {/* Ranking depende de um CNPJ especifico (o endpoint e
+            /companies/:id/employees/ranking e o vinculo vendedor->empresa e por
+            CNPJ). Em modo consolidado nao ha company.id — avisa em vez de
+            renderizar um ranking vazio que parece "nenhuma venda". */}
+        {abaAtiva === "ranking" && (consolidatedView || !company?.id ? (
+          <View style={s.consolidatedBanner}>
+            <Icon name="cart" size={14} color="#a78bfa" />
+            <View style={{ flex: 1 }}>
+              <Text style={s.consolidatedTitle}>Ranking disponível por empresa</Text>
+              <Text style={s.consolidatedSub}>
+                O ranking de vendedores é calculado por CNPJ. Escolha uma empresa específica no seletor para ver o pódio.
+              </Text>
             </View>
-          )}
-        </View>
-      )}
+          </View>
+        ) : <SalesRanking />)}
 
-      </>)}
+        {abaAtiva === "fechamentos" && <FechamentosTab />}
+
+        {abaAtiva === "vendas" && (<>
+
+        {/* Lucro das vendas: só para quem vê custo (o servidor confirmou). */}
+        {podeVerCusto ? (
+          <PlacaDoLucro
+            lucro={stats?.lucro}
+            mostrar={mostrarLucro}
+            onMostrar={trocarMostrarLucro}
+            rotuloDoPeriodo={rotuloPeriodo}
+            celular={celular}
+          />
+        ) : null}
+
+        {/* MULTICNPJ Onda 2.4: "Por empresa" no consolidado, agora com custo e lucro. */}
+        {consolidatedView && breakdown && breakdown.length > 1 && (
+          <PorEmpresa lojas={breakdown as SalesBreakdown[]} comLucro={comLucro} rotuloDoPeriodo={rotuloPeriodo} celular={celular} />
+        )}
+
+        {/* FILTROS — I0.6 (16/09/2026): em telas largas (>=1024px)
+            periodo+mes+status+busca ficam numa linha so. No celular o botão
+            "Planilha" fica ao lado da busca (quadro aprovado). */}
+        <VendasFiltros
+          wide={filtrosLargos}
+          period={period}
+          onPeriodChange={setPeriod}
+          monthAnchor={monthAnchor}
+          onMonthAnchorChange={setMonthAnchor}
+          customFromBr={customFromBr}
+          onCustomFromBrChange={setCustomFromBr}
+          customToBr={customToBr}
+          onCustomToBrChange={setCustomToBr}
+          onCustomFromIsoChange={setCustomFromIso}
+          onCustomToIsoChange={setCustomToIso}
+          status={status}
+          onStatusChange={setStatus}
+          search={search}
+          onSearchChange={setSearch}
+          aoLadoDaBusca={celular ? planilha(true) : undefined}
+        />
+
+        {/* LISTA */}
+        {isLoading && (
+          <View style={s.loadingBox}>
+            <ActivityIndicator color={C.acc} />
+            <Text style={tx(13, C.ink3)}>Carregando vendas…</Text>
+          </View>
+        )}
+
+        {!isLoading && error && (
+          <View style={s.errorBox}>
+            <Icon name="alert" size={16} color={C.erro} />
+            <Text style={[tx(13, C.erro), { flex: 1 }]}>
+              {(error as any)?.data?.error || error.message || "Erro ao carregar vendas"}
+            </Text>
+          </View>
+        )}
+
+        {/* Pagina alem do fim (ex.: filtro encolheu a lista): oferecer a volta,
+            senao a tela mente dizendo que nao existe venda no periodo. */}
+        {!isLoading && !error && sales.length === 0 && effectivePage > 0 && (
+          <View style={s.pagerEmpty}>
+            <Text style={tx(13, C.ink3, "400", { textAlign: "center" })}>
+              Não há mais vendas depois da página {totalPages} neste período.
+            </Text>
+            <Pilula peq onPress={function() { setPage(0); }}>‹ Voltar pra primeira página</Pilula>
+          </View>
+        )}
+
+        {/* 25/10/2026 (tom das mensagens, item 12): reconhece, diz o que fazer
+            e um botão — abrir o Caixa, ver o histórico inteiro ou limpar os filtros. */}
+        {!isLoading && !error && sales.length === 0 && effectivePage === 0 && (
+          <EmptyState
+            icon="cart"
+            iconColor={Colors.violet3}
+            title={vazio.titulo}
+            subtitle={vazio.texto}
+            actionLabel={vazio.botao}
+            onAction={acaoDoVazio}
+          />
+        )}
+
+        {!isLoading && !error && sales.length > 0 && (
+          <ListaDeVendas
+            vendas={sales as SaleListRow[]}
+            comLucro={comLucro}
+            comLoja={showCompanyBadge}
+            celular={celular}
+            onAbrir={handleSaleClick}
+            onExcluir={function(v: SaleListRow) { setHideTarget(v); }}
+            rodape={total > PAGE_SIZE ? (
+              /* PAGINACAO — 30 por pagina. Antes a tela pedia 100 de uma vez e
+                 parava ali: numa loja movimentada o mes acabava no dia 15. */
+              <PaginacaoDeVendas
+                pagina={effectivePage}
+                totalDePaginas={totalPages}
+                primeira={firstOnPage}
+                ultima={lastOnPage}
+                total={total}
+                podeVoltar={canPrev}
+                podeAvancar={canNext}
+                ocupado={isFetching}
+                irPara={setPage}
+              />
+            ) : undefined}
+          />
+        )}
+
+        </>)}
+      </View>
 
       {/* MODAL DE DETALHES — em consolidated, passa companyId+companyName do sale clicado */}
       <SaleDetailModal
@@ -663,13 +539,9 @@ export default function VendasScreen() {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1 },
-  content: { padding: IS_WIDE ? 32 : 16, paddingBottom: 48, maxWidth: 1100, alignSelf: "center", width: "100%" },
+  content: { width: "100%", maxWidth: 1244, alignSelf: "center", flexGrow: 1 },
 
-  refreshBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: Colors.violetD, borderRadius: 8, borderWidth: 1, borderColor: Colors.border2, minWidth: 90, justifyContent: "center" },
-  refreshText: { fontSize: 11, color: Colors.violet3, fontWeight: "600" },
-
-  // MULTICNPJ Onda 2.4: banner
+  // Aviso do Ranking no consolidado (a aba continua como era).
   consolidatedBanner: {
     flexDirection: "row",
     gap: 10,
@@ -680,90 +552,12 @@ const s = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    marginBottom: 16,
   },
   consolidatedTitle: { fontSize: 12.5, fontWeight: "700", color: "#c4b5fd", letterSpacing: 0.2 },
   consolidatedSub: { fontSize: 11, color: Colors.ink3, marginTop: 2, lineHeight: 14 },
 
-  // STATS
-  // I0.6 (16/09/2026): marginBottom/padding reduzidos (18->12 / 14->12) pra
-  // a faixa de indicadores ocupar menos altura — assim a primeira venda da
-  // lista cabe sem rolar em 1920x911 mesmo com cabecalho+abas+filtros
-  // acima. Indicadores continuam os mesmos 4, so mais compactos.
-  statsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
-  statCard: { flex: 1, minWidth: 130, backgroundColor: Colors.bg3, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: Colors.border },
-  statLabel: { fontSize: 10, color: Colors.ink3, fontWeight: "700", letterSpacing: 0.5, textTransform: "uppercase" },
-  statValue: { fontSize: 20, color: Colors.ink, fontWeight: "800", marginTop: 6 },
-  statHint: { fontSize: 9.5, color: Colors.ink3, marginTop: 3, lineHeight: 13 },
-  // 29/08/2026: o card da receita carrega a nota de composicao, entao precisa
-  // de mais largura que os irmaos pra nota nao virar cinco linhas.
-  statCardWide: { minWidth: IS_WIDE ? 260 : 130, flexGrow: 2 },
-  heroStrong: { color: Colors.green, fontWeight: "700" },
-
-  // MULTICNPJ Onda 2.4: breakdown por empresa
-  breakdownCard: { backgroundColor: Colors.bg3, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: Colors.border, marginBottom: 16 },
-  breakdownTitle: { fontSize: 10, color: Colors.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase", marginBottom: 10 },
-  breakdownRows: { gap: 8 },
-  breakdownRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6 },
-  breakdownNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  breakdownName: { fontSize: 13, color: Colors.ink, fontWeight: "600" },
-  breakdownPrimaryBadge: { backgroundColor: Colors.violetD, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3 },
-  breakdownPrimaryText: { fontSize: 8, color: Colors.violet3, fontWeight: "700", letterSpacing: 0.4 },
-  breakdownMeta: { fontSize: 10.5, color: Colors.ink3, marginTop: 2 },
-  breakdownRevenue: { fontSize: 14, color: Colors.green, fontWeight: "700" },
-
-  // FILTROS: extraidos pra components/screens/vendas/VendasFiltros.tsx (I0.6).
-
   // LISTA
   loadingBox: { paddingVertical: 60, alignItems: "center", gap: 12 },
-  loadingText: { fontSize: 12, color: Colors.ink3 },
-  errorBox: { flexDirection: "row", alignItems: "center", gap: 10, padding: 16, backgroundColor: Colors.redD, borderRadius: 10, borderWidth: 1, borderColor: Colors.red + "33" },
-  errorText: { flex: 1, fontSize: 12, color: Colors.red },
-
-  listWrap: { backgroundColor: Colors.bg3, borderRadius: 12, padding: 4, borderWidth: 1, borderColor: Colors.border, gap: 2 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 8 },
-  rowCancelled: { opacity: 0.65 },
-  rowLeft: { width: 60, alignItems: "flex-start" },
-  rowDate: { fontSize: 11, color: Colors.ink, fontWeight: "700" },
-  rowTime: { fontSize: 10, color: Colors.ink3, marginTop: 2 },
-  rowMid: { flex: 1, gap: 4 },
-  rowCust: { fontSize: 13, color: Colors.ink, fontWeight: "600" },
-  rowMetaRow: { flexDirection: "row", gap: 4, flexWrap: "wrap" },
-  rowMetaPill: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: Colors.bg4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  rowMetaPillText: { fontSize: 9.5, color: Colors.ink3, fontWeight: "500" },
-  // 29/05/2026: pill "Troca" (laranja) pra distinguir trocas das vendas normais
-  rowTrocaPill: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "rgba(251,146,60,0.15)", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: "rgba(251,146,60,0.4)" },
-  rowTrocaPillText: { fontSize: 9.5, color: "#fb923c", fontWeight: "700", letterSpacing: 0.3 },
-  // MULTICNPJ Onda 2.4: pill da loja (violeta pra destacar)
-  rowCompanyPill: { backgroundColor: Colors.violetD, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: "rgba(124,58,237,0.28)", maxWidth: 140 },
-  rowCompanyPillText: { fontSize: 9.5, color: Colors.violet3, fontWeight: "700", letterSpacing: 0.2 },
-  rowRight: { alignItems: "center", gap: 4, flexDirection: "row" },
-  // 02/06/2026: stack vertical p/ troca (liquido + valor cheio riscado)
-  rowRightStack: { alignItems: "flex-end" },
-  rowTrocaSub: { fontSize: 9.5, color: Colors.ink3, marginTop: 1 },
-  rowTrocaStrike: { textDecorationLine: "line-through" as any, color: Colors.ink3 },
-  rowAmount: { fontSize: 13, color: Colors.green, fontWeight: "700" },
-  rowAmountStrike: { color: Colors.red, textDecorationLine: "line-through" as any },
-  rowCancelBadge: { backgroundColor: Colors.redD, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: Colors.red + "55" },
-  rowCancelText: { fontSize: 8, color: Colors.red, fontWeight: "700", letterSpacing: 0.4, textTransform: "uppercase" },
-  // 10/11/2026: "Excluir" da venda cancelada — sempre visivel (toque e mouse).
-  rowHideBtn: { flexDirection: "row", alignItems: "center", gap: 3, minHeight: 24, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: Colors.red + "55" },
-  rowHideText: { fontSize: 10, color: Colors.red, fontWeight: "700" },
-
-  moreHint: { padding: 14, alignItems: "center", borderTopWidth: 1, borderTopColor: Colors.border, marginTop: 4 },
-  moreHintText: { fontSize: 11, color: Colors.ink3, fontStyle: "italic", textAlign: "center" },
-
-  // Paginacao (30 por pagina)
-  pagerRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, paddingHorizontal: 8, borderTopWidth: 1, borderTopColor: Colors.border, marginTop: 4 },
-  pagerBtn: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.border2 },
-  pagerBtnDisabled: { backgroundColor: Colors.bg3, borderColor: Colors.border, opacity: 0.6 },
-  pagerBtnText: { fontSize: 11, color: Colors.violet3, fontWeight: "600" },
-  pagerInfo: { flex: 1, alignItems: "center" },
-  pagerInfoMain: { fontSize: 11.5, color: Colors.ink, fontWeight: "700" },
-  pagerInfoSub: { fontSize: 10, color: Colors.ink3, marginTop: 2 },
-  pagerEmpty: { alignItems: "center", gap: 10, padding: 24, backgroundColor: Colors.bg3, borderRadius: 12, borderWidth: 1, borderColor: Colors.border },
-  pagerEmptyText: { fontSize: 12, color: Colors.ink3, textAlign: "center" },
-  // 29/08/2026: os estilos da tab bar sublinhada sairam daqui — as abas agora
-  // vem do ScreenTabs (pilula), compartilhado com /clientes.
-
+  errorBox: { flexDirection: "row", alignItems: "center", gap: 10, padding: 16, backgroundColor: "rgba(248,113,113,.10)", borderRadius: 16, borderWidth: 1, borderColor: "rgba(248,113,113,.3)" },
+  pagerEmpty: { alignItems: "center", gap: 10, padding: 24, borderRadius: 22, borderWidth: 1, borderColor: C.db },
 });
