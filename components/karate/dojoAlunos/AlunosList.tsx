@@ -33,6 +33,10 @@
 // inteira, gated em `beltOptions.length > 1`, desaparecia sem aviso.
 // Parecia bug, não "nada pra filtrar aqui".
 //
+// #1529 (09/12/2026, Sensei): SUPERADO — o filtro de faixa agora é uma
+// lista FIXA em ordem (Branca → Preta), não derivada de `students`; só
+// "Sem faixa"/"Outras" dependem do que foi carregado.
+//
 // DECISÃO (documentada também no PR): o filtro de faixa reflete o
 // SUBCONJUNTO atual — mesmo comportamento dos filtros de status/
 // federação logo acima, que nunca têm gate de visibilidade. Removido o
@@ -77,7 +81,7 @@ import { useDojoLayout } from "@/hooks/useDojoLayout";
 import { DojoStudent, DojoStudentsSummary } from "@/services/karateDojoStudentsApi";
 import { DojoTag } from "@/services/karateDojoTagsApi";
 import {
-  agruparPiramidePorFaixa, beltViewFor, maskCpf, onlyDigits,
+  agruparPiramidePorFaixa, beltViewFor, maskCpf, onlyDigits, beltFilterOptions, beltFilterKey,
   AlunosSort, AlunosSortKey, alunosSortLabel, ordenarAlunos,
   AlunosSexFilter, SEX_FILTER_LABEL, matchesSexFilter, contarPorSexo, beltRowsFromStudents,
 } from "./helpers";
@@ -161,16 +165,15 @@ export function AlunosList({
   );
   const maxP = Math.max(1, ...piramide.map((b) => b.count));
 
-  const beltOptions = useMemo(() => {
-    const seen = new Map<string, true>();
-    for (const s of students) seen.set(s.belt_label ?? "Sem faixa", true);
-    return Array.from(seen.keys());
-  }, [students]);
+  // #1529: lista FIXA e em ordem (Branca → Preta), casando pela posição da
+  // faixa e não pelo texto — grafias diferentes do mesmo grau ("Marrom
+  // 1°kyu" × "Marrom 1º kyu") viravam chips repetidos. Ver beltFilterOptions.
+  const beltOptions = useMemo(() => beltFilterOptions(students, belt), [students, belt]);
 
   const qDigits = onlyDigits(q);
   const filtered = students.filter((s) => {
     if (status !== "all" && s.status !== status) return false;
-    if (belt && (s.belt_label ?? "Sem faixa") !== belt) return false;
+    if (belt && beltFilterKey(s.belt_label) !== belt) return false;
     if (federated === "federated" && !s.federated) return false;
     if (federated === "dojo_only" && s.federated) return false;
     if (!matchesSexFilter(s.sex, sexF)) return false;
@@ -387,7 +390,8 @@ export function AlunosList({
           explicação (parecia bug, não "sem o que filtrar"). Removido o
           corte: agora se comporta como os filtros de status/federação acima
           (sem gate nenhum) — reflete o SUBCONJUNTO atual e fica sempre
-          visível enquanto houver aluno carregado, mesmo com uma faixa só. */}
+          visível enquanto houver aluno carregado, mesmo com uma faixa só.
+          #1529: os chips agora são FIXOS (Branca → Preta), ver beltOptions. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.beltFilters}>
         <TouchableOpacity
           style={[styles.chipBtn, !belt && styles.chipBtnOn]}
@@ -398,12 +402,14 @@ export function AlunosList({
         </TouchableOpacity>
         {beltOptions.map((b) => (
           <TouchableOpacity
-            key={b}
-            style={[styles.chipBtn, belt === b && styles.chipBtnOn]}
-            onPress={() => setBelt(belt === b ? null : b)}
+            key={b.key}
+            style={[styles.chipBtn, belt === b.key && styles.chipBtnOn]}
+            onPress={() => setBelt(belt === b.key ? null : b.key)}
             accessibilityRole="button"
+            accessibilityState={{ selected: belt === b.key }}
+            accessibilityLabel={`Filtrar faixa: ${b.label}`}
           >
-            <Text style={[styles.chipBtnTxt, belt === b && styles.chipBtnTxtOn]}>{b}</Text>
+            <Text style={[styles.chipBtnTxt, belt === b.key && styles.chipBtnTxtOn]}>{b.label}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
