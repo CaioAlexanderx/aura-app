@@ -23,8 +23,9 @@
 // Abre em "Meus alunos": é o dado que o dojô controla.
 // ============================================================
 import React, { useCallback, useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, ViewStyle, TextStyle } from "react-native";
-import { KarateFonts, KarateColors, KarateRadius } from "@/constants/karateTheme";
+import { View, StyleSheet, ViewStyle } from "react-native";
+import { KarateColors } from "@/constants/karateTheme";
+import { DojoPageHeader } from "@/components/karate/DojoPageHeader";
 import { useKarateDojo } from "@/contexts/KarateDojo";
 import { useKarateFederation } from "@/contexts/KarateFederation";
 import { MeusAlunosTab } from "@/components/karate/dojoAlunos/MeusAlunosTab";
@@ -65,30 +66,20 @@ export default function DojoAlunos() {
 
   return (
     <View style={styles.page}>
-      <View style={styles.head}>
-        <Text style={styles.eyebrow}>{dojoName}</Text>
-        <Text style={styles.title}>Alunos</Text>
-        <View style={styles.tabs} accessibilityRole="tablist">
-          {TABS.map(([key, label]) => (
-            <TouchableOpacity
-              key={key}
-              style={[styles.tab, tab === key && styles.tabOn]}
-              onPress={() => setTab(key)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === key }}
-            >
-              <View style={styles.tabLabelRow}>
-                <Text style={[styles.tabTxt, tab === key && styles.tabTxtOn]}>{label}</Text>
-                {key === "revisao" && !!pendentes && pendentes > 0 && (
-                  <View style={styles.badge} accessibilityLabel={`${pendentes} praticantes sem marcação`}>
-                    <Text style={styles.badgeTxt}>{pendentes > 99 ? "99+" : pendentes}</Text>
-                  </View>
-                )}
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
+      {/* #1520: cabeçalho único (compacto no celular, igual ao de antes no computador) */}
+      <DojoPageHeader<TabKey>
+        eyebrow={dojoName}
+        title="Alunos"
+        tabs={TABS.map(([key, label]) => ({
+          key,
+          label,
+          short: key === "meus" ? "Meus alunos" : key === "federacao" ? "Federação" : "Conferir",
+          badge: key === "revisao" ? pendentes : null,
+          badgeLabel: key === "revisao" && pendentes ? `${pendentes} praticantes sem marcação` : undefined,
+        }))}
+        activeTab={tab}
+        onTabChange={setTab}
+      />
       <View style={styles.body}>
         {tab === "meus" && <MeusAlunosTab />}
         {tab === "federacao" && <FederadosTab />}
@@ -100,16 +91,5 @@ export default function DojoAlunos() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: KarateColors.bg } as ViewStyle,
-  head: { paddingHorizontal: 16, paddingTop: 16 } as ViewStyle,
-  eyebrow: { fontSize: 11, fontWeight: "700", letterSpacing: 0.5, color: KarateColors.ink3, fontFamily: KarateFonts.mono } as TextStyle,
-  title: { fontSize: 24, fontFamily: KarateFonts.heading, fontWeight: "400", color: KarateColors.ink, marginTop: 2 } as TextStyle,
-  tabs: { flexDirection: "row", gap: 6, marginTop: 12, borderBottomWidth: 1, borderBottomColor: KarateColors.border, flexWrap: "wrap" } as ViewStyle,
-  tab: { paddingVertical: 9, paddingHorizontal: 14, borderTopLeftRadius: KarateRadius.sm, borderTopRightRadius: KarateRadius.sm, borderBottomWidth: 2, borderBottomColor: "transparent" } as ViewStyle,
-  tabOn: { borderBottomColor: KarateColors.primary, backgroundColor: KarateColors.primarySoft } as ViewStyle,
-  tabLabelRow: { flexDirection: "row", alignItems: "center", gap: 6 } as ViewStyle,
-  tabTxt: { fontSize: 13, fontWeight: "600", color: KarateColors.ink3 } as TextStyle,
-  tabTxtOn: { color: KarateColors.primary, fontWeight: "700" } as TextStyle,
-  badge: { backgroundColor: KarateColors.primary, borderRadius: 999, minWidth: 17, height: 17, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" } as ViewStyle,
-  badgeTxt: { fontSize: 10, fontWeight: "600", color: "#fdf8f2" } as TextStyle,
   body: { flex: 1 } as ViewStyle,
 });

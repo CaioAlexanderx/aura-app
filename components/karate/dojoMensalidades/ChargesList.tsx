@@ -23,6 +23,7 @@ import { KarateColors, KarateRadius } from "@/constants/karateTheme";
 import { DojoCharge, DojoChargeStatus } from "@/services/karateDojoBillingApi";
 import { karateDojoStudentsApi } from "@/services/karateDojoStudentsApi";
 import { toast } from "@/components/Toast";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 import { buildChargeWaMessage, buildWaUrl, chargeStatusView, fmtBRL, fmtDateBR } from "./helpers";
 
 type StatusFilter = "all" | DojoChargeStatus;
@@ -45,6 +46,9 @@ interface Props {
 }
 
 export function ChargesList({ charges, federationId, dojoName, onOpenPix, onOpenConfirm, onOpenCancel }: Props) {
+  // #1520: no celular os botões ganham nome e tamanho de dedo (eram
+  // quadradinhos de 30px só com ícone).
+  const { isPhone } = useDojoLayout();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [waLoadingId, setWaLoadingId] = useState<string | null>(null);
@@ -145,10 +149,10 @@ export function ChargesList({ charges, federationId, dojoName, onOpenPix, onOpen
               <Text style={[styles.statusTxt, { color: sv.color }]}>{sv.label}</Text>
             </View>
 
-            <View style={styles.actions}>
+            <View style={[styles.actions, isPhone && styles.actionsPhone]}>
               {canWhats && (
                 <TouchableOpacity
-                  style={[styles.actBtn, styles.waBtn]}
+                  style={[styles.actBtn, isPhone && styles.actBtnPhone, styles.waBtn]}
                   onPress={() => openWa(c)}
                   disabled={waBusy}
                   accessibilityRole="button"
@@ -159,21 +163,25 @@ export function ChargesList({ charges, federationId, dojoName, onOpenPix, onOpen
                   ) : (
                     <Icon name="whatsapp" size={15} color={KarateColors.whatsapp} />
                   )}
+                  {isPhone && <Text style={[styles.actTxt, { color: KarateColors.ok }]}>WhatsApp</Text>}
                 </TouchableOpacity>
               )}
               {canPix && (
-                <TouchableOpacity style={styles.actBtn} onPress={() => onOpenPix(c)} accessibilityRole="button" accessibilityLabel="Cobrar por Pix">
+                <TouchableOpacity style={[styles.actBtn, isPhone && styles.actBtnPhone]} onPress={() => onOpenPix(c)} accessibilityRole="button" accessibilityLabel="Cobrar por Pix">
                   <Icon name="qr_code" size={15} color={KarateColors.primary} />
+                  {isPhone && <Text style={[styles.actTxt, { color: KarateColors.primary }]}>Pix</Text>}
                 </TouchableOpacity>
               )}
               {canConfirm && (
-                <TouchableOpacity style={styles.actBtn} onPress={() => onOpenConfirm(c)} accessibilityRole="button" accessibilityLabel="Confirmar pagamento">
+                <TouchableOpacity style={[styles.actBtn, isPhone && styles.actBtnPhone]} onPress={() => onOpenConfirm(c)} accessibilityRole="button" accessibilityLabel="Confirmar pagamento">
                   <Icon name="check" size={15} color={KarateColors.ok} />
+                  {isPhone && <Text style={[styles.actTxt, { color: KarateColors.ok }]}>Recebi</Text>}
                 </TouchableOpacity>
               )}
               {canCancel && (
-                <TouchableOpacity style={styles.actBtn} onPress={() => onOpenCancel(c)} accessibilityRole="button" accessibilityLabel="Cancelar cobrança">
+                <TouchableOpacity style={[styles.actBtn, isPhone && styles.actBtnPhone]} onPress={() => onOpenCancel(c)} accessibilityRole="button" accessibilityLabel="Cancelar cobrança">
                   <Icon name="x" size={15} color={KarateColors.danger} />
+                  {isPhone && <Text style={[styles.actTxt, { color: KarateColors.danger }]}>Cancelar</Text>}
                 </TouchableOpacity>
               )}
             </View>
@@ -217,6 +225,9 @@ const styles = StyleSheet.create({
     width: 30, height: 30, borderRadius: KarateRadius.sm, alignItems: "center", justifyContent: "center",
     backgroundColor: KarateColors.bg2, borderWidth: 1, borderColor: KarateColors.border,
   } as ViewStyle,
+  actionsPhone: { width: "100%", flexWrap: "wrap", gap: 8 } as ViewStyle,
+  actBtnPhone: { width: "auto" as any, minWidth: 44, height: 40, flexDirection: "row", gap: 6, paddingHorizontal: 12 } as ViewStyle,
+  actTxt: { fontSize: 13, fontWeight: "700" } as TextStyle,
   waBtn: { backgroundColor: "rgba(37,211,102,0.10)", borderColor: "rgba(37,211,102,0.35)" } as ViewStyle,
 
   stateBox: { alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 30 } as ViewStyle,

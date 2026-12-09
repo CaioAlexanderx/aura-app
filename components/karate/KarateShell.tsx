@@ -81,7 +81,6 @@ import {
   Easing,
   StyleSheet,
   Platform,
-  useWindowDimensions,
   ViewStyle,
   TextStyle,
   SafeAreaView,
@@ -100,6 +99,9 @@ import { useAuthStore } from "@/stores/auth";
 import { NotificationBell } from "@/components/NotificationBell";
 import { InstalarKarateCard } from "@/components/karate/InstalarKarateCard";
 import { useCorDaBarraDeStatus } from "@/hooks/useCorDaBarraDeStatus";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
+import { karateNotificationColors } from "@/constants/karateNotificationColors";
+import { useKarateWebMobileFixes } from "@/hooks/useKarateWebMobileFixes";
 
 // roles=null → visível para todos os papéis da federação.
 // roles=[...] → visível só para os papéis listados.
@@ -220,7 +222,7 @@ function deriveLocation(path: string): { section: string; route: string; detail:
   return { section: label, route: `/karate/${sectionSeg}`, detail: parts.length > 2 };
 }
 
-const BREAKPOINT_SIDEBAR = 768;
+// #1520: a régua de tamanho mora em hooks/useDojoLayout (hasSidebar = web ≥ 768).
 
 // ── Topbar oxblood (web) — SÓ o breadcrumb (caminho atual) ───
 //   Header reduzido a uma faixa fina oxblood com o caminho de navegação.
@@ -536,10 +538,11 @@ export function KarateShell() {
   // PWA 2b.1 (22/09/2026): barra de status no tom do papel enquanto o shell
   // do Karatê estiver montado. Ver o mesmo bloco em DojoShell.
   useCorDaBarraDeStatus(ShojiPalette.paperWarm);
-  const { width } = useWindowDimensions();
+  useKarateWebMobileFixes(); // #1520: campos 16px no celular (sem zoom do iPhone)
+  const { hasSidebar } = useDojoLayout();
   // Topbar mobile: marca e nome da federação logada (ver FederationLogo).
   const { federationName, federationLogoUrl } = useKarateFederation();
-  const isWide    = Platform.OS === "web" && width >= BREAKPOINT_SIDEBAR;
+  const isWide    = hasSidebar;
 
   if (isWide) {
     return (
@@ -572,7 +575,7 @@ export function KarateShell() {
         </View>
         <View style={{ flex: 1 }} />
         {/* Topbar mobile é clara (KarateColors.glass) — sino no tom default */}
-        <NotificationBell />
+        <NotificationBell colors={karateNotificationColors} />
       </View>
       {/* PWA 2b.1 (22/09/2026): convite para instalar o app. Ver o mesmo
           bloco em DojoShell — a federação também não passa pelas abas. */}
