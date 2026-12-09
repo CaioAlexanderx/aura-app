@@ -148,10 +148,12 @@ export type StatsDoCabecalho = { total_sales: number; revenue: number; avg_ticke
 
 /** As três partes do subtítulo: "42 vendas em dezembro de 2026", "R$ 6.438,30", "ticket médio de R$ 152,82". */
 export function partesDoSubtitulo(stats: StatsDoCabecalho, period: PeriodKey, mes: MonthAnchor): { vendas: string; receita: string; ticket: string } {
+  // "R$" e o número com espaço inseparável: a linha não quebra entre os dois.
+  const colado = (t: string) => t.replace("R$ ", "R$ ");
   return {
     vendas: vendasTexto(Number(stats.total_sales) || 0) + " " + periodoNaFrase(period, mes),
-    receita: brl(stats.revenue),
-    ticket: "ticket médio de " + brl(stats.avg_ticket),
+    receita: colado(brl(stats.revenue)),
+    ticket: "ticket médio de " + colado(brl(stats.avg_ticket)),
   };
 }
 

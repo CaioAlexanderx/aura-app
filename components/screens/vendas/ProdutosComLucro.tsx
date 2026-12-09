@@ -17,7 +17,8 @@ import { C, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { avisoSemCustoNoDetalhe, brl, destinoDosCustos, linhaDoItem, margemTexto } from "@/utils/lucroDaVenda";
 import { AvisoAmbar, LinkAmbar, NUM, SeloSemCusto, TH, corDoLucro } from "./vendasVidro";
 
-const W = { receita: 110, custo: 100, lucro: 150 };
+// Custo com folga para o selo "sem custo" numa linha só (bancada, 09/12).
+const W = { receita: 110, custo: 120, lucro: 150 };
 
 export function ProdutosComLucro({ itens, lucro, estreito, aoSair }: {
   itens: SaleDetailsItem[];
@@ -29,8 +30,10 @@ export function ProdutosComLucro({ itens, lucro, estreito, aoSair }: {
   const visiveis = useVisibleModules();
   const hrefCustos = destinoDosCustos(visiveis);
   const aviso = avisoSemCustoNoDetalhe(lucro);
-  const w = estreito ? { receita: 84, custo: 0, lucro: 104 } : W;
-  const pad = estreito ? 8 : 16;
+  // No celular a margem desce para a linha de baixo do lucro: lado a lado,
+  // "R$ 137,50 44,4%" passava por cima da receita (bancada, 09/12).
+  const w = estreito ? { receita: 96, custo: 0, lucro: 96 } : W;
+  const pad = estreito ? 6 : 16;
   const th = { paddingTop: 12, paddingBottom: 10, paddingHorizontal: pad };
   const td = { paddingVertical: 12, paddingHorizontal: pad, justifyContent: "center" as const };
 
@@ -78,10 +81,17 @@ export function ProdutosComLucro({ itens, lucro, estreito, aoSair }: {
                 {semCusto ? (
                   estreito ? <SeloSemCusto /> : <Text style={[tx(13.5, C.ink3), NUM]}>fora do lucro</Text>
                 ) : l && l.lucro != null ? (
-                  <Text style={[tx(14.5, C.ink, "700"), NUM]}>
-                    {brl(l.lucro)}{" "}
-                    <Text style={tx(13, corDoLucro(l.lucro), "700")}>{margemTexto(l.margem_pct)}</Text>
-                  </Text>
+                  estreito ? (
+                    <>
+                      <Text style={[tx(14.5, C.ink, "700"), NUM]}>{brl(l.lucro)}</Text>
+                      <Text style={[tx(12.5, corDoLucro(l.lucro), "700", { marginTop: 2 }), NUM]}>{margemTexto(l.margem_pct)}</Text>
+                    </>
+                  ) : (
+                    <Text style={[tx(14.5, C.ink, "700"), NUM]}>
+                      {brl(l.lucro)}{" "}
+                      <Text style={tx(13, corDoLucro(l.lucro), "700")}>{margemTexto(l.margem_pct)}</Text>
+                    </Text>
+                  )
                 ) : <Text style={[tx(14.5, C.ink3), NUM]}>—</Text>}
               </View>
             </View>
@@ -93,10 +103,17 @@ export function ProdutosComLucro({ itens, lucro, estreito, aoSair }: {
           {!estreito ? <View style={[td, { width: w.custo, alignItems: "flex-end" }]}><Text style={[tx(14.5, C.ink, "700"), NUM]}>{lucro.custo != null ? brl(lucro.custo) : "—"}</Text></View> : null}
           <View style={[td, { width: w.lucro, alignItems: "flex-end" }]}>
             {lucro.lucro != null ? (
-              <Text style={[tx(14.5, corDoLucro(lucro.lucro), "700"), NUM]}>
-                {brl(lucro.lucro)}{" "}
-                <Text style={tx(13, corDoLucro(lucro.lucro), "700")}>{margemTexto(lucro.margem_pct)}</Text>
-              </Text>
+              estreito ? (
+                <>
+                  <Text style={[tx(14.5, corDoLucro(lucro.lucro), "700"), NUM]}>{brl(lucro.lucro)}</Text>
+                  <Text style={[tx(12.5, corDoLucro(lucro.lucro), "700", { marginTop: 2 }), NUM]}>{margemTexto(lucro.margem_pct)}</Text>
+                </>
+              ) : (
+                <Text style={[tx(14.5, corDoLucro(lucro.lucro), "700"), NUM]}>
+                  {brl(lucro.lucro)}{" "}
+                  <Text style={tx(13, corDoLucro(lucro.lucro), "700")}>{margemTexto(lucro.margem_pct)}</Text>
+                </Text>
+              )
             ) : <Text style={[tx(14.5, C.ink3), NUM]}>—</Text>}
           </View>
         </View>

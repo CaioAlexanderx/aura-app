@@ -145,8 +145,8 @@ describe("Vendas — lucro por venda", () => {
     // Os 4 cartões antigos saíram; os números estão no subtítulo.
     const sub = texto(porId(tree, "vendas-subtitulo")[0].children);
     expect(sub).toContain("5 vendas em ");
-    expect(sub).toContain("R$ 400,00 de receita de vendas");
-    expect(sub).toContain("ticket médio de R$ 100,00");
+    expect(sub).toContain("R$ 400,00 de receita de vendas");
+    expect(sub).toContain("ticket médio de R$ 100,00");
     expect(placa).not.toContain("Ativas4");
   });
 

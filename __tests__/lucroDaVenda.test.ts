@@ -89,8 +89,8 @@ describe("cabeçalho", () => {
   it("subtítulo em partes", () => {
     const p = partesDoSubtitulo({ total_sales: 42, revenue: 6438.3, avg_ticket: 152.82 }, "month", dez);
     expect(p.vendas).toBe("42 vendas em dezembro de 2026");
-    expect(p.receita).toBe("R$ 6.438,30");
-    expect(p.ticket).toBe("ticket médio de R$ 152,82");
+    expect(p.receita).toBe("R$ 6.438,30");
+    expect(p.ticket).toBe("ticket médio de R$ 152,82");
     expect(partesDoSubtitulo({ total_sales: 1, revenue: 10, avg_ticket: 10 }, "today", dez).vendas).toBe("1 venda hoje");
   });
   it("rótulo do período e frase", () => {

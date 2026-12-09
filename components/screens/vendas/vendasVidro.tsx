@@ -122,7 +122,7 @@ export function BotaoSolido({ children, onPress, disabled, testID, compacto, lab
 export function SeloSemCusto({ testID }: { testID?: string }) {
   return (
     <View testID={testID} style={{ height: 24, paddingHorizontal: 9, borderRadius: 999, justifyContent: "center", backgroundColor: FUNDO_SEMC, alignSelf: "flex-end" }}>
-      <Text style={tx(12, C.warn, "700", { lineHeight: 16 })}>sem custo</Text>
+      <Text numberOfLines={1} style={tx(12, C.warn, "700", { lineHeight: 16 })}>sem custo</Text>
     </View>
   );
 }
@@ -172,7 +172,7 @@ export function AvisoAmbar({ children, direita, testID, compacto }: { children?:
 export function LinkAmbar({ children, onPress, testID, peq }: { children: string; onPress: () => void; testID?: string; peq?: boolean }) {
   return (
     <Pressable onPress={onPress} testID={testID} accessibilityRole="link" style={{ minHeight: peq ? 28 : 36, justifyContent: "center", paddingHorizontal: 2 }}>
-      <Text style={tx(peq ? 13 : 14, C.warn, "700", { lineHeight: 18 })}>{children}</Text>
+      <Text style={tx(peq ? 13 : 14, C.warn, "700", { lineHeight: 18, textDecorationLine: "underline" })}>{children}</Text>
     </Pressable>
   );
 }

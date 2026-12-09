@@ -41,7 +41,7 @@ import { C, superficie, tx, estiloMeta, useCfgBase } from "@/components/screens/
 import { linhaDoValor, textoDoDesconto } from "@/utils/lucroDaVenda";
 import { dataHoraSP } from "@/utils/planilhaDeVendas";
 import { ProdutosComLucro } from "./ProdutosComLucro";
-import { COR_CANC, COR_TROCA, FUNDO_AVISO, FUNDO_CANC, FUNDO_TROCA } from "./vendasVidro";
+import { COR_CANC, COR_TROCA, FUNDO_AVISO, FUNDO_CANC, FUNDO_TROCA, Pilula } from "./vendasVidro";
 
 // ============================================================
 // AURA. — Modal de detalhes da venda (Item 3 Eryca)
@@ -401,21 +401,25 @@ export function SaleDetailModal({
   const telefone = mascararTelefone(customer?.phone || null);
   const cancelLabel = isTroca ? "Cancelar troca" : isDevolucao ? "Desfazer devolução" : "Cancelar venda";
 
+  // 09/12/2026 (quadro do lucro por venda): as ações secundárias viram
+  // pílulas neutras do vidro (.pill), menores; "Editar venda" segue como o
+  // único botão sólido do detalhe e "Cancelar venda" ganha contorno vermelho.
   const secundarios: React.ReactNode[] = [];
   if (podeEditarProdutos) secundarios.push(
-    <Button key="produtos" testID="venda-editar-produtos" title="Editar produtos" icon="package" size="sm" variant="secondary"
-      style={{ minHeight: 44 }} onPress={function() { setEditandoProdutos(true); }} />
+    <Pilula key="produtos" peq testID="venda-editar-produtos" onPress={function() { setEditandoProdutos(true); }}>Editar produtos</Pilula>
   );
-  if (showReceiptBtn) secundarios.push(<Button key="recibo" testID="venda-imprimir-cupom" title="Imprimir cupom" icon="receipt" size="sm" variant="secondary" loading={printingReceipt} onPress={handlePrintReceipt} />);
-  if (showRefundBtn) secundarios.push(<Button key="devolver" title="Devolver" icon="rotate_ccw" size="sm" variant="secondary" onPress={function() { setShowDevolucao(true); }} />);
+  if (showReceiptBtn) secundarios.push(
+    <Pilula key="recibo" peq testID="venda-imprimir-cupom" disabled={printingReceipt} onPress={handlePrintReceipt}>{printingReceipt ? "Imprimindo…" : "Imprimir cupom"}</Pilula>
+  );
+  if (showRefundBtn) secundarios.push(<Pilula key="devolver" peq onPress={function() { setShowDevolucao(true); }}>Devolver</Pilula>);
   if (showRefundBtn) secundarios.push(
-    <Button key="trocar" testID="venda-trocar" title="Trocar" icon="repeat" size="sm" variant="secondary" onPress={function() { onClose(); router.push(ROTA_TROCA_PDV as any); }} />
+    <Pilula key="trocar" peq testID="venda-trocar" onPress={function() { onClose(); router.push(ROTA_TROCA_PDV as any); }}>Trocar</Pilula>
   );
   if (matcon.matcon_enabled && sale && !isCancelled && !isTroca && !isDevolucao && sale.has_pending_delivery !== true) {
     secundarios.push(entregaCriadaDe === sale.id ? (
-      <Button key="ver-entregas" testID="venda-ver-entregas" title="Ver entregas" icon="truck" size="sm" variant="secondary" onPress={function() { onClose(); router.push("/matcon/entregas" as any); }} />
+      <Pilula key="ver-entregas" peq testID="venda-ver-entregas" onPress={function() { onClose(); router.push("/matcon/entregas" as any); }}>Ver entregas</Pilula>
     ) : (
-      <Button key="criar-entrega" testID="venda-criar-entrega" title="Criar entrega" icon="truck" size="sm" variant="secondary" loading={criandoEntrega} onPress={handleCriarEntrega} />
+      <Pilula key="criar-entrega" peq testID="venda-criar-entrega" disabled={criandoEntrega} onPress={handleCriarEntrega}>{criandoEntrega ? "Criando…" : "Criar entrega"}</Pilula>
     ));
   }
 
@@ -430,9 +434,7 @@ export function SaleDetailModal({
           ) : null}
           {sale && !isTroca && !isDevolucao && !!linhaValor ? <Text testID="venda-linha-valor" style={tx(14, C.ink2, "400", { lineHeight: 20 })}>{linhaValor}</Text> : null}
           <View style={s.headerTitleRow}>
-            {temCrediario && !isTroca && !isDevolucao && !isCancelled && (
-              <View style={s.badge}><Text style={s.badgeText}>Crediário</Text></View>
-            )}
+            {/* 09/12/2026: sem o selo "Crediário" aqui — a pílula "Crediário 3x · R$ ..." logo abaixo já diz (bancada). */}
             {isTroca && !isCancelled && (
               <View style={[s.badge, s.badgeAmber]}>
                 <Icon name="repeat" size={9} color={COR_TROCA} />
@@ -752,9 +754,8 @@ export function SaleDetailModal({
           )}
           <View style={s.footerMain}>
             {!isCancelled ? (
-              <Pressable onPress={function() { setCancelarNotaJunto(true); setConfirmCancel(true); }} disabled={isCancelling} style={s.cancelLink} testID="venda-cancelar" accessibilityRole="button">
-                <Text style={s.cancelLinkTxt}>{cancelLabel}</Text>
-              </Pressable>
+              <Pilula peq testID="venda-cancelar" disabled={isCancelling} cor={C.erro} estilo={{ borderColor: C.erro }}
+                onPress={function() { setCancelarNotaJunto(true); setConfirmCancel(true); }}>{cancelLabel}</Pilula>
             ) : <View />}
             {podeEditar ? (
               <Button testID="venda-editar" title="Editar venda" icon="edit" variant="primary" onPress={function() { setEditando(true); }} />
@@ -974,8 +975,6 @@ const s = StyleSheet.create({
   footer: { width: "100%", gap: 10, paddingHorizontal: 24, paddingVertical: 14, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: "transparent" },
   footerSec: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" },
   footerMain: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  cancelLink: { minHeight: 40, justifyContent: "center", paddingHorizontal: 4 },
-  cancelLinkTxt: { fontSize: 13, color: C.erro, fontWeight: "700" },
 
   confirmBody: { padding: 20 },
   confirmTitle: { fontSize: 16, color: C.ink, fontWeight: "700", marginBottom: 8 },
