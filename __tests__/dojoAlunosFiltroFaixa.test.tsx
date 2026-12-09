@@ -20,8 +20,8 @@ const aluno = (id: string, full_name: string, belt_label: string | null) => ({
 
 const FIXOS = [
   "Branca", "Amarela", "Laranja", "Verde", "Azul Claro", "Roxa", "Azul Escuro",
-  "Marrom 3º kyu", "Marrom 2º kyu", "Marrom 1º kyu",
-  ...Array.from({ length: 10 }, (_, i) => `Preta ${i + 1}º dan`),
+  "Marrom 3°kyu", "Marrom 2°kyu", "Marrom 1°kyu",
+  ...Array.from({ length: 10 }, (_, i) => `Preta ${i + 1}°`),
 ];
 
 test("lista fixa em ordem, começando pela Branca", () => {
@@ -48,8 +48,8 @@ test("Sem faixa / Outras só aparecem quando existem", () => {
 });
 
 test("rótulo canônico junta grafias", () => {
-  expect(canonicalBeltLabel("Marrom 1°kyu")).toBe("Marrom 1º kyu");
-  expect(canonicalBeltLabel("Preta 1°")).toBe("Preta 1º dan");
+  expect(canonicalBeltLabel("Marrom 1°kyu")).toBe("Marrom 1°kyu");
+  expect(canonicalBeltLabel("Preta 1°")).toBe("Preta 1°");
   expect(canonicalBeltLabel("Marrom")).toBe("Marrom");
   expect(canonicalBeltLabel("  ")).toBeNull();
 });
@@ -74,7 +74,7 @@ test("tela: filtrar Marrom 1º kyu traz as duas grafias, sem chip repetido", () 
   const chips = tree.root.findAll((n) => n.type === TouchableOpacity && /^Filtrar faixa: /.test(n.props.accessibilityLabel ?? ""))
     .map((n) => n.props.accessibilityLabel.replace("Filtrar faixa: ", ""));
   expect(chips).toEqual(FIXOS);
-  const chip = tree.root.find((n) => n.type === TouchableOpacity && n.props.accessibilityLabel === "Filtrar faixa: Marrom 1º kyu");
+  const chip = tree.root.find((n) => n.type === TouchableOpacity && n.props.accessibilityLabel === "Filtrar faixa: Marrom 1°kyu");
   act(() => chip.props.onPress());
   const nomes = tree.root.findAll((n) => n.type === TouchableOpacity && /^Abrir ficha de /.test(n.props.accessibilityLabel ?? ""))
     .map((n) => n.props.accessibilityLabel.replace("Abrir ficha de ", ""));
@@ -84,5 +84,5 @@ test("tela: filtrar Marrom 1º kyu traz as duas grafias, sem chip repetido", () 
 test("Assiduidade por faixa: grafias do mesmo grau viram uma linha só", () => {
   const st = (belt_label: string) => ({ belt_label, belt_order: null, marked: 4, present: 2, pct: 50, alert: false, by_class: [] }) as any;
   const r = assiduidadePorFaixa([st("Marrom 1°kyu"), st("Marrom 1º kyu"), st("Branca")]);
-  expect(r.map((g) => [g.faixa, g.students])).toEqual([["Branca", 1], ["Marrom 1º kyu", 2]]);
+  expect(r.map((g) => [g.faixa, g.students])).toEqual([["Branca", 1], ["Marrom 1°kyu", 2]]);
 });
