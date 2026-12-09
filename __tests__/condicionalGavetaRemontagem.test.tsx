@@ -62,7 +62,8 @@ jest.mock("@/components/screens/vendas/condicionais/detalhe/GavetaDaCondicional"
     return R.createElement("GavetaMarcador", { testID: "gaveta-condicional", condicionalId: linha && linha.id, lojaId: linha && linha.company_id, onClose });
   },
 }));
-jest.mock("@/components/ScreenHero", () => ({ ScreenHero: "ScreenHero", ScreenTabs: "ScreenTabs" }));
+// 09/12/2026 (lucro por venda): o cabeçalho e as abas de Vendas saíram do ScreenHero/ScreenTabs.
+jest.mock("@/components/screens/vendas/CabecalhoDeVendas", () => ({ CabecalhoDeVendas: "ScreenHero", AbasDeVendas: "ScreenTabs" }));
 jest.mock("@/stores/auth", () => ({
   useAuthStore: (sel?: any) => {
     const st = { user: mockUser, company: mockCompany, token: "t", consolidatedView: false, isHydrated: true, refreshMe: mockRefreshMe };

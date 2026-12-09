@@ -107,7 +107,8 @@ describe("VendasFiltros", () => {
 
   it("digitar na busca chama onSearchChange (comportamento inalterado)", () => {
     const { tree, onSearchChange } = montar({ wide: true });
-    const input = tree.root.findAllByProps({ placeholder: "Buscar cliente ou vendedora…" })[0];
+    // 09/12/2026 (lucro por venda): o texto da busca do quadro aprovado.
+    const input = tree.root.findAllByProps({ placeholder: "Buscar cliente ou vendedor(a)" })[0];
     act(() => { input.props.onChangeText("maria"); });
     expect(onSearchChange).toHaveBeenCalledWith("maria");
   });

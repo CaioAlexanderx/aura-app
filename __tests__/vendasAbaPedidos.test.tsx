@@ -44,7 +44,8 @@ jest.mock("@/components/screens/vendas/FechamentosTab", () => ({ FechamentosTab:
 jest.mock("@/components/screens/vendas/SalesRanking", () => ({ SalesRanking: "SalesRanking" }));
 jest.mock("@/components/screens/vendas/VendasFiltros", () => ({ VendasFiltros: "VendasFiltros" }));
 jest.mock("@/components/screens/vendas/pedidos/AbaPedidos", () => ({ AbaPedidos: "AbaPedidos" }));
-jest.mock("@/components/ScreenHero", () => ({ ScreenHero: "ScreenHero", ScreenTabs: "ScreenTabs" }));
+// 09/12/2026 (lucro por venda): o cabeçalho e as abas de Vendas saíram do ScreenHero/ScreenTabs.
+jest.mock("@/components/screens/vendas/CabecalhoDeVendas", () => ({ CabecalhoDeVendas: "ScreenHero", AbasDeVendas: "ScreenTabs" }));
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), router: { push: jest.fn() } }));
 jest.mock("@/stores/auth", () => ({
   useAuthStore: (sel?: any) => {
@@ -124,7 +125,7 @@ describe("Vendas › aba Pedidos", () => {
     expect(caminhosPedidos()).toEqual([]);
     expect(mockRefreshMe).not.toHaveBeenCalled();
     const hero = tree.root.findByType("ScreenHero");
-    expect(hero.props.live).toBe(true);
+    expect(hero.props.meta).toContain("Conferência do caixa");
   });
 
   it("2. trava desligada com ?tab=pedidos na URL: abre em Vendas, como hoje", async () => {

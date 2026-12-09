@@ -23,7 +23,8 @@ jest.mock("@/components/screens/vendas/SaleDetailModal", () => ({ SaleDetailModa
 jest.mock("@/components/screens/vendas/FechamentosTab", () => ({ FechamentosTab: "FechamentosTab" }));
 jest.mock("@/components/screens/vendas/SalesRanking", () => ({ SalesRanking: "SalesRanking" }));
 jest.mock("@/components/screens/vendas/VendasFiltros", () => ({ VendasFiltros: "VendasFiltros" }));
-jest.mock("@/components/ScreenHero", () => ({ ScreenHero: "ScreenHero", ScreenTabs: "ScreenTabs" }));
+// 09/12/2026 (lucro por venda): o cabeçalho e as abas de Vendas saíram do ScreenHero/ScreenTabs.
+jest.mock("@/components/screens/vendas/CabecalhoDeVendas", () => ({ CabecalhoDeVendas: "ScreenHero", AbasDeVendas: "ScreenTabs" }));
 // 17/11/2026 (A5a): a aba Pedidos fica fora (trava desligada), sem consulta.
 jest.mock("@/hooks/usePedidos", () => ({
   useAbaPedidos: () => ({ visivel: false }),
