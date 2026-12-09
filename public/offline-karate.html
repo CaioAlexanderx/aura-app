@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#f6f1e7" />
+<title>Sem conexão · Aura Karatê</title>
+<!-- ============================================================
+     Aura Karatê — página "sem conexão" do app instalado (#1521, 09/12/2026)
+
+     Irmã de public/offline.html (a do varejo, escura e violeta). O
+     service worker (public/sw.js) serve ESTA quando a navegação que
+     falhou era de /karate. Mesma lógica: tudo inline (offline é
+     offline), tenta reconectar sozinha a cada 5 s e volta para a tela
+     de onde a pessoa veio. Visual Shoji: papel, tinta e o selo 空.
+     ============================================================ -->
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #f6f1e7;
+    color: #2b2620;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px 28px; text-align: center;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .logo { width: 72px; height: 72px; border-radius: 17px; box-shadow: 0 10px 24px rgba(43,38,32,0.18); }
+  h1 { font-family: "Hiragino Mincho ProN", "Yu Mincho", Georgia, "Times New Roman", serif; font-weight: 400; font-size: 30px; line-height: 1.1; margin: 10px 0 0; }
+  p { margin: 0; color: #6a6154; font-size: 15px; line-height: 1.55; }
+  button {
+    margin-top: 8px; background: #2b2620; color: #fdf8f2; border: 0; border-radius: 12px;
+    min-height: 48px; padding: 12px 24px; font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer;
+  }
+  button:focus-visible { outline: 2px solid #b8463a; outline-offset: 2px; }
+  .dica { color: #9b9180; font-size: 12.5px; line-height: 1.5; }
+  .aviso { color: #7a5724; font-size: 13px; min-height: 18px; margin-top: -4px; }
+  .aviso.ok { color: #3e673d; }
+</style>
+</head>
+<body>
+  <main>
+    <img class="logo" src="/karate-icone-192.png" alt="" width="72" height="72" />
+    <h1>Sem conexão</h1>
+    <p>O Aura Karatê precisa de internet para mostrar os dados do dojô. Assim que a conexão voltar, é só tentar de novo.</p>
+    <button id="tentar" type="button">Tentar de novo</button>
+    <p class="aviso" id="aviso" aria-live="polite"></p>
+    <p class="dica">Alunos, chamadas e cobranças ficam salvos no servidor. Nada se perde enquanto você está sem rede.</p>
+  </main>
+  <script>
+    (function () {
+      var aviso = document.getElementById('aviso');
+      var botao = document.getElementById('tentar');
+      var limpar = null;
+      // A pagina tenta reconectar sozinha, em silencio (pedido do Caio,
+      // 22/09: sem "verificando a conexao" piscando). So fala quando a
+      // pessoa toca no botao e ainda nao ha rede, ou quando a rede volta.
+      function dizer(msg, ok) {
+        aviso.textContent = msg;
+        aviso.className = ok ? 'aviso ok' : 'aviso';
+        if (limpar) clearTimeout(limpar);
+        if (!ok) limpar = setTimeout(function () { aviso.textContent = ''; }, 3000);
+      }
+      var destino = '/karate';
+      try {
+        // Voltar para onde a pessoa estava, não para a raiz, quando der.
+        var de = new URLSearchParams(location.search).get('de');
+        if (de && de.charAt(0) === '/' && de.indexOf('//') !== 0) destino = de;
+      } catch (_) {}
+
+      function voltou() {
+        dizer('Conexão de volta. Abrindo o Aura Karatê…', true);
+        setTimeout(function () { location.replace(destino); }, 400);
+      }
+
+      function tentar(manual) {
+        fetch(destino, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })
+          .then(function (r) { if (r && (r.ok || r.type === 'opaqueredirect' || r.status === 401)) voltou(); else if (manual) dizer('Ainda sem conexão.', false); })
+          .catch(function () { if (manual) dizer('Ainda sem conexão.', false); });
+      }
+
+      botao.addEventListener('click', function () { tentar(true); });
+      window.addEventListener('online', function () { tentar(false); });
+      setInterval(function () { if (navigator.onLine !== false) tentar(false); }, 5000);
+    })();
+  </script>
+</body>
+</html>

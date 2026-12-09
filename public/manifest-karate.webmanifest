@@ -1,0 +1,19 @@
+{
+  "id": "/karate",
+  "name": "Aura Karatê",
+  "short_name": "Aura Karatê",
+  "description": "A gestão do seu dojô no celular: alunos, turmas e chamada, mensalidades por Pix, exames e eventos.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "/karate",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f1e7",
+  "theme_color": "#f6f1e7",
+  "icons": [
+    { "src": "/karate-icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/karate-icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/karate-icone-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
