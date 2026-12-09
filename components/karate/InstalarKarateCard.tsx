@@ -22,7 +22,8 @@
 // subdomínio aqui é o cinto e o suspensório.
 // ============================================================
 import { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type TextStyle, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type TextStyle, type ViewStyle } from "react-native";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { KarateColors, KarateFonts, ShojiPalette } from "@/constants/karateTheme";
@@ -30,8 +31,6 @@ import { useInstalarApp } from "@/hooks/useInstalarApp";
 import { isMicrositeHost } from "@/utils/microsite";
 import { GuiaInstalarKarate } from "@/components/karate/GuiaInstalarKarate";
 
-/** BREAKPOINT_SIDEBAR dos dois shells: >= 768 é "wide" (sidebar). */
-const LARGURA_CELULAR = 768;
 
 type Props = {
   /** "dojô" ou "federação": só troca o texto. */
@@ -39,14 +38,15 @@ type Props = {
 };
 
 export function InstalarKarateCard({ contexto = "dojo" }: Props) {
-  const { width } = useWindowDimensions();
+  // Mesma régua dos shells: só aparece onde não há barra lateral.
+  const { hasSidebar } = useDojoLayout();
   const { instalado, podeInstalar, ehIphone, dispensado, instalar, dispensar } = useInstalarApp();
   const [guiaAberto, setGuiaAberto] = useState(false);
   const [instalando, setInstalando] = useState(false);
 
   if (Platform.OS !== "web") return null;
   if (isMicrositeHost()) return null;
-  if (width >= LARGURA_CELULAR) return null;
+  if (hasSidebar) return null;
   if (instalado || dispensado) return null;
   if (!podeInstalar && !ehIphone) return null;
 

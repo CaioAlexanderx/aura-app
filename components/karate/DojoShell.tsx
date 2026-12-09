@@ -66,7 +66,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
-  useWindowDimensions,
   ViewStyle,
   TextStyle,
   SafeAreaView,
@@ -86,6 +85,8 @@ import { useAuthStore } from "@/stores/auth";
 import { NotificationBell } from "@/components/NotificationBell";
 import { InstalarKarateCard } from "@/components/karate/InstalarKarateCard";
 import { useCorDaBarraDeStatus } from "@/hooks/useCorDaBarraDeStatus";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
+import { useKarateWebMobileFixes } from "@/hooks/useKarateWebMobileFixes";
 
 interface DojoNavItem {
   label: string;
@@ -212,7 +213,7 @@ function initialsOf(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-const BREAKPOINT_SIDEBAR = 768;
+// #1520: a régua de tamanho mora em hooks/useDojoLayout (hasSidebar = web ≥ 768).
 
 // ── Topbar oxblood (web) — só o breadcrumb: <dojô> / <seção> ──
 function Topbar() {
@@ -420,9 +421,10 @@ export function DojoShell() {
   // uma faixa preta sobre o papel do Karatê parece defeito. Vale enquanto o
   // shell estiver montado; sai dele e volta ao escuro.
   useCorDaBarraDeStatus(ShojiPalette.paperWarm);
-  const { width } = useWindowDimensions();
+  useKarateWebMobileFixes(); // #1520: campos 16px no celular (sem zoom do iPhone)
+  const { hasSidebar } = useDojoLayout();
   const { dojoName, dojoLogoUrl } = useKarateDojo();
-  const isWide = Platform.OS === "web" && width >= BREAKPOINT_SIDEBAR;
+  const isWide = hasSidebar;
 
   // QA 09/08/2026 (item 2): estado do breadcrumb "declarado" (ver
   // DojoSectionLabelContext acima) — vive aqui, no topo do grupo, pra ser
