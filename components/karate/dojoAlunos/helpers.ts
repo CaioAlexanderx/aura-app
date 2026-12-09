@@ -125,11 +125,11 @@ export const BELT_FILTER_OPTIONS: BeltFilterOption[] = [
   { key: "o50", label: "Azul Claro" },
   { key: "o60", label: "Roxa" },
   { key: "o70", label: "Azul Escuro" },
-  { key: "o80", label: "Marrom 3º kyu" },
-  { key: "o81", label: "Marrom 2º kyu" },
-  { key: "o82", label: "Marrom 1º kyu" },
+  { key: "o80", label: "Marrom 3°kyu" },
+  { key: "o81", label: "Marrom 2°kyu" },
+  { key: "o82", label: "Marrom 1°kyu" },
   // Preta separada por dan (Sensei, 09/12): 1º ao 10º dan, escala 91..100.
-  ...Array.from({ length: 10 }, (_, i) => ({ key: `o${91 + i}`, label: `Preta ${i + 1}º dan` })),
+  ...Array.from({ length: 10 }, (_, i) => ({ key: `o${91 + i}`, label: `Preta ${i + 1}°` })),
 ];
 
 /** Chave do filtro fixo para o rótulo de faixa de um aluno. */
@@ -161,7 +161,9 @@ export function beltFilterOptions(
 /**
  * Rótulo único de uma faixa para agrupar/exibir (#1529): junta as grafias
  * do mesmo grau ("Marrom 1°kyu" = "Marrom 1º kyu"; "Preta 1°" = "Preta 1º
- * dan"). Texto livre não reconhecido volta como veio (aparado).
+ * dan"). Formato da FEDERAÇÃO (decisão de 09/12: "deixar igual ao da
+ * federação"), o mesmo que buildBeltName grava. Texto livre não
+ * reconhecido volta como veio (aparado).
  */
 export function canonicalBeltLabel(label: string | null | undefined): string | null {
   const t = (label ?? "").trim();
@@ -171,7 +173,7 @@ export function canonicalBeltLabel(label: string | null | undefined): string | n
   if (ord >= 90) {
     const m = t.match(/(\d+)/);
     const n = m ? parseInt(m[1], 10) : null;
-    return n != null && n >= 1 && n <= 10 ? `Preta ${n}º dan` : "Preta";
+    return n != null && n >= 1 && n <= 10 ? `Preta ${n}°` : "Preta";
   }
   if (ord >= 80 && ord <= 82 && !/kyu/i.test(t)) return "Marrom"; // sem grau: não inventa kyu
   return BELT_FILTER_OPTIONS.find((o) => o.key === `o${ord}`)?.label ?? t;
