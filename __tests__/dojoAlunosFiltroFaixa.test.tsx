@@ -20,7 +20,8 @@ const aluno = (id: string, full_name: string, belt_label: string | null) => ({
 
 const FIXOS = [
   "Branca", "Amarela", "Laranja", "Verde", "Azul Claro", "Roxa", "Azul Escuro",
-  "Marrom 3º kyu", "Marrom 2º kyu", "Marrom 1º kyu", "Preta",
+  "Marrom 3º kyu", "Marrom 2º kyu", "Marrom 1º kyu",
+  ...Array.from({ length: 10 }, (_, i) => `Preta ${i + 1}º dan`),
 ];
 
 test("lista fixa em ordem, começando pela Branca", () => {
@@ -34,9 +35,9 @@ test("grafias diferentes do mesmo grau caem no MESMO chip (dados reais de prod)"
   expect(beltFilterKey("Marrom 2°kyu")).toBe(beltFilterKey("Marrom 2º kyu"));
   expect(beltFilterKey("Marrom 3°kyu")).toBe(beltFilterKey("Marrom 3º kyu"));
   expect(beltFilterKey("Marrom 1º kyu")).not.toBe(beltFilterKey("Marrom 2º kyu"));
-  expect(beltFilterKey("Preta 1°")).toBe("o90");
-  expect(beltFilterKey("Preta 5°")).toBe("o90");
-  expect(beltFilterKey("Preta 1º dan")).toBe("o90");
+  expect(beltFilterKey("Preta 1°")).toBe(beltFilterKey("Preta 1º dan"));
+  expect(beltFilterKey("Preta 5°")).toBe(beltFilterKey("Preta 5º dan"));
+  expect(beltFilterKey("Preta 1º dan")).not.toBe(beltFilterKey("Preta 3º dan"));
   const opts = beltFilterOptions([aluno("1", "A", "Marrom 1°kyu"), aluno("2", "B", "Marrom 1º kyu")]);
   expect(opts.map((o) => o.label)).toEqual(FIXOS);
 });

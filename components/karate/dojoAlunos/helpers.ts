@@ -105,7 +105,7 @@ export function beltOrderForLabel(label: string | null | undefined): number | nu
  * dojô; "Preta 1°" × "Preta 1º dan") e cada grafia virava um chip.
  * O aluno cai no chip pela POSIÇÃO da faixa (beltOrderForLabel, mesma
  * escala da pirâmide/ordenação #1481), nunca pelo texto.
- * Marrom tem os 3 kyus separados; Preta é um chip só (qualquer dan).
+ * Marrom tem os 3 kyus separados e a Preta, cada dan (1º ao 10º).
  */
 export interface BeltFilterOption {
   key: string;
@@ -128,7 +128,8 @@ export const BELT_FILTER_OPTIONS: BeltFilterOption[] = [
   { key: "o80", label: "Marrom 3º kyu" },
   { key: "o81", label: "Marrom 2º kyu" },
   { key: "o82", label: "Marrom 1º kyu" },
-  { key: "o90", label: "Preta" },
+  // Preta separada por dan (Sensei, 09/12): 1º ao 10º dan, escala 91..100.
+  ...Array.from({ length: 10 }, (_, i) => ({ key: `o${91 + i}`, label: `Preta ${i + 1}º dan` })),
 ];
 
 /** Chave do filtro fixo para o rótulo de faixa de um aluno. */
@@ -136,13 +137,13 @@ export function beltFilterKey(label: string | null | undefined): string {
   if (!label || !label.trim()) return SEM_FAIXA_KEY;
   const ord = beltOrderForLabel(label);
   if (ord == null) return OUTRAS_KEY;
-  if (ord >= 90) return "o90"; // qualquer dan = Preta
+  // Preta sem dan no texto já vem como 91 (1º dan), igual ao backend.
   const key = `o${ord}`;
   return BELT_FILTER_OPTIONS.some((o) => o.key === key) ? key : OUTRAS_KEY;
 }
 
 /**
- * Chips do filtro: os 11 fixos sempre; "Sem faixa"/"Outras" (texto livre
+ * Chips do filtro: os 20 fixos sempre; "Sem faixa"/"Outras" (texto livre
  * não reconhecido) só quando há aluno nessa situação — ninguém some sem
  * aviso — ou quando o chip está selecionado.
  */
