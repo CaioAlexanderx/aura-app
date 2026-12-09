@@ -8,7 +8,7 @@
 // ============================================================
 import { KarateColors } from "@/constants/karateTheme";
 import type { DojoAssiduidadeStudent } from "@/services/karateDojoClassesApi";
-import { beltOrderForLabel } from "@/components/karate/dojoAlunos/helpers";
+import { beltOrderForLabel, parseCommonBelt, COMMON_BELTS } from "@/components/karate/dojoAlunos/helpers";
 
 export type PeriodoKey = "30d" | "3m" | "6m" | "12m" | "custom";
 
@@ -125,10 +125,34 @@ export interface AssiduidadeFaixa {
   alerts: number;
 }
 
+/**
+ * Faixa canônica de um rótulo livre (#1527, QA 09/12): o mesmo grau vem
+ * digitado de vários jeitos ("Marrom 3°kyu", "Marrom 3º kyu", "Preta 1°",
+ * "Preta 1º Dan"). Junta tudo num rótulo só e na ordem da escala:
+ * Branca … Azul Escuro · Marrom 3º/2º/1º kyu · Preta 1º…10º Dan.
+ * Rótulo que não é faixa conhecida fica como veio (sem espaços extras).
+ */
+export function faixaCanonica(label: string | null | undefined): { label: string; order: number | null } {
+  const raw = (label ?? "").trim().replace(/\s+/g, " ");
+  if (!raw) return { label: SEM_FAIXA, order: null };
+  const p = parseCommonBelt(raw);
+  const base = p ? COMMON_BELTS.find((b) => b.key === p.base) : undefined;
+  if (!p || !base) return { label: raw, order: beltOrderForLabel(raw) };
+  const n = p.degree;
+  if (p.base === "marrom") {
+    if (n != null && n >= 1 && n <= 3) return { label: `Marrom ${n}º kyu`, order: base.order + (3 - n) };
+    return { label: "Marrom", order: base.order };
+  }
+  if (p.base === "preta") {
+    if (n != null && n >= 1 && n <= 10) return { label: `Preta ${n}º Dan`, order: base.order + n };
+    return { label: "Preta", order: base.order + 1 };
+  }
+  return { label: base.label, order: base.order };
+}
+
 /** Rótulo de faixa usado no agrupamento e no filtro da lista (#1527). */
 export function faixaDe(s: Pick<DojoAssiduidadeStudent, "belt_label">): string {
-  const l = (s.belt_label ?? "").trim();
-  return l || SEM_FAIXA;
+  return faixaCanonica(s.belt_label).label;
 }
 
 /**
@@ -143,8 +167,9 @@ export function assiduidadePorFaixa(list: DojoAssiduidadeStudent[], classId: str
   for (const st of list) {
     const r = recorteTurma(st, classId);
     if (r.marked <= 0) continue;
-    const k = faixaDe(st);
-    const ord = k === SEM_FAIXA ? null : beltOf(st);
+    const fc = faixaCanonica(st.belt_label);
+    const k = fc.label;
+    const ord = k === SEM_FAIXA ? null : fc.order ?? beltOf(st);
     const g = m.get(k) ?? { faixa: k, students: 0, marked: 0, present: 0, pct: null, alerts: 0, ord };
     g.students += 1;
     g.marked += r.marked;

@@ -89,3 +89,33 @@ describe("assiduidade por faixa", () => {
     expect(r[0]).toMatchObject({ students: 1, marked: 2, present: 2, pct: 100 });
   });
 });
+
+// #1527 QA: o mesmo grau digitado de jeitos diferentes vira uma faixa só
+import { faixaCanonica } from "@/components/karate/dojoAssiduidade/helpers";
+
+describe("faixa canônica", () => {
+  test("junta °/º, espaço e caixa", () => {
+    for (const l of ["Marrom 3°kyu", "Marrom 3º kyu", "marrom 3 kyu", " Marrom  3ºKyu "]) {
+      expect(faixaCanonica(l).label).toBe("Marrom 3º kyu");
+    }
+    expect(faixaCanonica("Preta 1°").label).toBe("Preta 1º Dan");
+    expect(faixaCanonica("Preta 1º Dan").label).toBe("Preta 1º Dan");
+    expect(faixaCanonica("Azul escuro").label).toBe("Azul Escuro");
+    expect(faixaCanonica(null).label).toBe("Sem faixa");
+  });
+
+  test("agrupa as variações e mantém a ordem Marrom 3º → 1º kyu → Preta", () => {
+    const r = assiduidadePorFaixa([
+      st({ student_id: "a", full_name: "A", belt_label: "Marrom 1°kyu", marked: 2, present: 1, pct: 50 }),
+      st({ student_id: "b", full_name: "B", belt_label: "Marrom 3º kyu", marked: 2, present: 2, pct: 100 }),
+      st({ student_id: "c", full_name: "C", belt_label: "Marrom 3°kyu", marked: 2, present: 0, pct: 0 }),
+      st({ student_id: "d", full_name: "D", belt_label: "Preta 1°", marked: 1, present: 1, pct: 100 }),
+      st({ student_id: "e", full_name: "E", belt_label: "Marrom 1º kyu", marked: 2, present: 2, pct: 100 }),
+    ]);
+    expect(r.map((f) => [f.faixa, f.students, f.pct])).toEqual([
+      ["Marrom 3º kyu", 2, 50],
+      ["Marrom 1º kyu", 2, 75],
+      ["Preta 1º Dan", 1, 100],
+    ]);
+  });
+});
