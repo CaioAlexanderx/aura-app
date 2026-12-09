@@ -59,6 +59,7 @@ import {
 } from "react-native";
 import { Icon } from "@/components/Icon";
 import { KarateColors, KarateRadius } from "@/constants/karateTheme";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 import { KarateButton } from "@/components/karate/KarateButton";
 import { karateDojoStudentsApi, DojoStudent, DojoStudentDeleteImpact } from "@/services/karateDojoStudentsApi";
 import { ApiError } from "@/services/api";
@@ -96,6 +97,9 @@ function InfoRow({ label, value }: { label: string; value: string | null }) {
 }
 
 export function AlunoFichaModal({ visible, federationId, student, onClose, onEdit, onChanged }: Props) {
+  // #1520: no celular a janela ocupa a tela inteira (antes era um cartão
+  // flutuando com margem) e os botões do topo têm 44px.
+  const { isPhone } = useDojoLayout();
   const router = useRouter();
   const [full, setFull] = useState<DojoStudent | null>(null);
   const [loading, setLoading] = useState(false);
@@ -193,8 +197,8 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
 
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+      <View style={[styles.backdrop, isPhone && styles.backdropPhone]}>
+        <View style={[styles.sheet, isPhone && styles.sheetPhone]}>
           <View style={styles.head}>
             <View style={styles.headIdentity}>
               {/* F8.2: avatar de leitura — trocar a foto acontece via Editar
@@ -219,7 +223,7 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
                   accessibilityRole="button"
                   accessibilityLabel="Editar aluno"
                   hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-                  style={styles.editBtn}
+                  style={[styles.editBtn, isPhone && styles.editBtnPhone]}
                 >
                   <Icon name="create-outline" size={15} color={KarateColors.ink} />
                   <Text style={styles.editBtnTxt}>Editar</Text>
@@ -230,7 +234,7 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
                 accessibilityRole="button"
                 accessibilityLabel="Fechar"
                 hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
-                style={styles.closeBtn}
+                style={[styles.closeBtn, isPhone && styles.btn44]}
               >
                 <Icon name="close" size={18} color={KarateColors.ink3} />
               </TouchableOpacity>
@@ -419,6 +423,10 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
 }
 
 const styles = StyleSheet.create({
+  backdropPhone: { padding: 0, alignItems: "stretch", justifyContent: "flex-start" } as ViewStyle,
+  sheetPhone: { maxWidth: "100%" as any, maxHeight: "100%" as any, height: "100%" as any, borderRadius: 0 } as ViewStyle,
+  editBtnPhone: { minHeight: 44, paddingHorizontal: 14 } as ViewStyle,
+  btn44: { width: 44, height: 44 } as ViewStyle,
   backdrop: { flex: 1, backgroundColor: "rgba(28,23,20,0.45)", alignItems: "center", justifyContent: "center", padding: 16 } as ViewStyle,
   sheet: { width: "100%", maxWidth: 560, maxHeight: "92%", backgroundColor: "#fdf8f2", borderRadius: 16, overflow: "hidden" } as ViewStyle,
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: KarateColors.border } as ViewStyle,
