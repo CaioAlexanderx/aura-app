@@ -86,6 +86,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { InstalarKarateCard } from "@/components/karate/InstalarKarateCard";
 import { useCorDaBarraDeStatus } from "@/hooks/useCorDaBarraDeStatus";
 import { useDojoLayout } from "@/hooks/useDojoLayout";
+import { karateNotificationColors } from "@/constants/karateNotificationColors";
 import { useKarateWebMobileFixes } from "@/hooks/useKarateWebMobileFixes";
 
 interface DojoNavItem {
@@ -464,7 +465,7 @@ export function DojoShell() {
             <Text style={styles.mobileTopbarTitle} numberOfLines={1}>{dojoName}</Text>
           </View>
           {/* Topbar mobile é clara — sino no tom default */}
-          <NotificationBell />
+          <NotificationBell colors={karateNotificationColors} />
         </View>
         <TrialBanner />
         {/* PWA 2b.1 (22/09/2026): convite para instalar o app. O Karatê tem

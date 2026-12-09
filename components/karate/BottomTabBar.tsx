@@ -79,7 +79,7 @@ export function BottomTabBar({ items, isActive, onNavigate, maxSlots = 5 }: Bott
               accessibilityState={{ selected: active }}
               testID={`tab-${item.route}`}
             >
-              <Icon name={item.icon as any} size={22} color={active ? KarateColors.primary : KarateColors.ink4} />
+              <Icon name={item.icon as any} size={22} color={active ? KarateColors.primary : KarateColors.ink3} />
               <Text style={[styles.tabLabel, active && styles.tabLabelActive]} numberOfLines={1}>
                 {item.label}
               </Text>
@@ -96,7 +96,7 @@ export function BottomTabBar({ items, isActive, onNavigate, maxSlots = 5 }: Bott
             accessibilityState={{ selected: overflowAtivo, expanded: aberto }}
             testID="tab-mais"
           >
-            <Icon name="menu" size={22} color={overflowAtivo ? KarateColors.primary : KarateColors.ink4} />
+            <Icon name="menu" size={22} color={overflowAtivo ? KarateColors.primary : KarateColors.ink3} />
             <Text style={[styles.tabLabel, overflowAtivo && styles.tabLabelActive]} numberOfLines={1}>
               Mais
             </Text>
@@ -115,6 +115,7 @@ export function BottomTabBar({ items, isActive, onNavigate, maxSlots = 5 }: Bott
                 accessibilityRole="button"
                 accessibilityLabel="Fechar"
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
               >
                 <Icon name="close" size={18} color={KarateColors.ink3} />
               </TouchableOpacity>
@@ -156,10 +157,14 @@ const styles = StyleSheet.create({
     borderTopColor: KarateColors.border,
     backgroundColor: KarateColors.bg,
     paddingBottom: Platform.OS === "ios" ? 16 : 6,
+    // #1520: no iPhone (web/app instalado) respeita a "linha" de baixo.
+    ...(Platform.OS === "web" ? ({ paddingBottom: "max(6px, env(safe-area-inset-bottom))" } as any) : null),
   } as ViewStyle,
-  tabItem: { flex: 1, alignItems: "center", paddingTop: 8, gap: 2 } as ViewStyle,
-  tabLabel: { fontSize: 10, color: KarateColors.ink4, fontWeight: "600" } as TextStyle,
-  tabLabelActive: { color: KarateColors.primary, fontWeight: "700" } as TextStyle,
+  // #1520: alvo de toque ≥ 48px e rótulo legível (era 10px).
+  tabItem: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 52, paddingTop: 6, gap: 3 } as ViewStyle,
+  tabLabel: { fontSize: 11, color: KarateColors.ink3, fontWeight: "600" } as TextStyle,
+  // #1520: mesmo peso do inativo — em negrito "Mensalidades" não cabia na aba.
+  tabLabelActive: { color: KarateColors.primary } as TextStyle,
 
   // Folha ancorada embaixo: o menu sai de onde o dedo tocou, não do meio da
   // tela — o polegar já está na barra inferior.
@@ -175,6 +180,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: KarateColors.border,
     paddingBottom: Platform.OS === "ios" ? 28 : 14,
+    ...(Platform.OS === "web" ? ({ paddingBottom: "max(14px, env(safe-area-inset-bottom))" } as any) : null),
     maxHeight: "70%",
   } as ViewStyle,
   sheetHead: {

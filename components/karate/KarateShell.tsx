@@ -100,6 +100,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { InstalarKarateCard } from "@/components/karate/InstalarKarateCard";
 import { useCorDaBarraDeStatus } from "@/hooks/useCorDaBarraDeStatus";
 import { useDojoLayout } from "@/hooks/useDojoLayout";
+import { karateNotificationColors } from "@/constants/karateNotificationColors";
 import { useKarateWebMobileFixes } from "@/hooks/useKarateWebMobileFixes";
 
 // roles=null → visível para todos os papéis da federação.
@@ -574,7 +575,7 @@ export function KarateShell() {
         </View>
         <View style={{ flex: 1 }} />
         {/* Topbar mobile é clara (KarateColors.glass) — sino no tom default */}
-        <NotificationBell />
+        <NotificationBell colors={karateNotificationColors} />
       </View>
       {/* PWA 2b.1 (22/09/2026): convite para instalar o app. Ver o mesmo
           bloco em DojoShell — a federação também não passa pelas abas. */}

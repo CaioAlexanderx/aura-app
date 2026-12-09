@@ -24,6 +24,7 @@
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type TextStyle, type ViewStyle } from "react-native";
 import { useDojoLayout } from "@/hooks/useDojoLayout";
+import { usePathname } from "expo-router";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { KarateColors, KarateFonts, ShojiPalette } from "@/constants/karateTheme";
@@ -40,6 +41,12 @@ type Props = {
 export function InstalarKarateCard({ contexto = "dojo" }: Props) {
   // Mesma régua dos shells: só aparece onde não há barra lateral.
   const { hasSidebar } = useDojoLayout();
+  // #1520 (09/12): o card ficava no topo de TODAS as telas e, somado ao
+  // cabeçalho, comia metade do celular. Agora é uma faixa fina e só no
+  // Painel (/karate, dojô e federação); a porta permanente segue em
+  // Configurações (AuraNoCelularKarateCard).
+  const path = usePathname();
+  const noPainel = path === "/karate" || path === "/karate/";
   const { instalado, podeInstalar, ehIphone, dispensado, instalar, dispensar } = useInstalarApp();
   const [guiaAberto, setGuiaAberto] = useState(false);
   const [instalando, setInstalando] = useState(false);
@@ -47,6 +54,7 @@ export function InstalarKarateCard({ contexto = "dojo" }: Props) {
   if (Platform.OS !== "web") return null;
   if (isMicrositeHost()) return null;
   if (hasSidebar) return null;
+  if (!noPainel) return null;
   if (instalado || dispensado) return null;
   if (!podeInstalar && !ehIphone) return null;
 
@@ -77,29 +85,17 @@ export function InstalarKarateCard({ contexto = "dojo" }: Props) {
 
   return (
     <View style={s.faixa}>
-      <View style={s.card} testID="instalar-karate-card">
-        <Pressable onPress={dispensar} style={s.fechar} accessibilityLabel="Agora não" hitSlop={8}>
-          <Icon name="x" size={13} color={KarateColors.ink3} />
+      <View style={s.card} testID="instalar-karate-card" accessibilityLabel={`${titulo}. ${descricao}`}>
+        <View style={s.selo}>
+          <Text style={s.seloTxt}>空</Text>
+        </View>
+        <Text style={s.titulo} numberOfLines={2}>{ehIphone ? "Instale o app no iPhone" : "Instale o app no celular"}</Text>
+        <Pressable onPress={aoInstalar} style={s.btnPrimario} disabled={instalando} accessibilityRole="button">
+          <Text style={s.btnPrimarioTxt}>{ehIphone ? "Como instalar" : instalando ? "Abrindo..." : "Instalar"}</Text>
         </Pressable>
-
-        <View style={s.linha}>
-          <View style={s.selo}>
-            <Text style={s.seloTxt}>空</Text>
-          </View>
-          <View style={{ flex: 1, paddingRight: 16 }}>
-            <Text style={s.titulo}>{titulo}</Text>
-            <Text style={s.descricao}>{descricao}</Text>
-          </View>
-        </View>
-
-        <View style={s.acoes}>
-          <Pressable onPress={aoInstalar} style={s.btnPrimario} disabled={instalando} accessibilityRole="button">
-            <Text style={s.btnPrimarioTxt}>{ehIphone ? "Ver como instalar" : instalando ? "Abrindo..." : "Instalar"}</Text>
-          </Pressable>
-          <Pressable onPress={dispensar} style={s.btnGhost} accessibilityRole="button">
-            <Text style={s.btnGhostTxt}>Agora não</Text>
-          </Pressable>
-        </View>
+        <Pressable onPress={dispensar} style={s.fechar} accessibilityRole="button" accessibilityLabel="Agora não">
+          <Icon name="x" size={16} color={KarateColors.ink3} />
+        </Pressable>
       </View>
 
       <GuiaInstalarKarate visible={guiaAberto} onClose={aoFecharGuia} />
@@ -111,32 +107,31 @@ const s = StyleSheet.create({
   // Mesma faixa do TrialBanner do DojoShell: o card entra na pilha de
   // avisos, não flutua sobre o conteúdo.
   faixa: { paddingHorizontal: 12, paddingBottom: 8, backgroundColor: KarateColors.bg } as ViewStyle,
+  // #1520: faixa de uma linha (selo · texto · Instalar · X).
   card: {
-    position: "relative",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
     backgroundColor: ShojiPalette.glassHi,
     borderWidth: 1,
     borderColor: ShojiPalette.line2,
     borderLeftWidth: 3,
     borderLeftColor: KarateColors.primary,
     borderRadius: 4,
-    padding: 13,
-    gap: 9,
+    paddingVertical: 6,
+    paddingLeft: 10,
+    paddingRight: 2,
   } as ViewStyle,
-  fechar: { position: "absolute", top: 5, right: 7, padding: 5, zIndex: 1 } as ViewStyle,
-  linha: { flexDirection: "row", alignItems: "flex-start", gap: 11 } as ViewStyle,
+  fechar: { width: 44, height: 44, alignItems: "center", justifyContent: "center" } as ViewStyle,
   selo: {
-    width: 40, height: 40, borderRadius: 3, alignItems: "center", justifyContent: "center",
+    width: 30, height: 30, borderRadius: 3, alignItems: "center", justifyContent: "center",
     backgroundColor: ShojiPalette.headRed,
   } as ViewStyle,
-  seloTxt: { fontFamily: KarateFonts.heading, fontSize: 20, color: ShojiPalette.paperWarm } as TextStyle,
-  titulo: { fontFamily: KarateFonts.heading, fontWeight: "600", fontSize: 14.5, color: KarateColors.ink, lineHeight: 19 } as TextStyle,
-  descricao: { fontFamily: KarateFonts.body, fontSize: 12, color: KarateColors.ink2, lineHeight: 17, marginTop: 3 } as TextStyle,
-  acoes: { flexDirection: "row", gap: 8 } as ViewStyle,
+  seloTxt: { fontFamily: KarateFonts.heading, fontSize: 16, color: ShojiPalette.paperWarm } as TextStyle,
+  titulo: { flex: 1, fontFamily: KarateFonts.heading, fontWeight: "600", fontSize: 14, color: KarateColors.ink, lineHeight: 18 } as TextStyle,
   // Primário em SUMI (tinta), não em vermelho: o vermelhão é acento raro.
   btnPrimario: { backgroundColor: ShojiPalette.ink, borderRadius: 3, paddingVertical: 9, paddingHorizontal: 14 } as ViewStyle,
   btnPrimarioTxt: { fontFamily: KarateFonts.body, color: ShojiPalette.paperWarm, fontSize: 12.5, fontWeight: "700" } as TextStyle,
-  btnGhost: { borderWidth: 1, borderColor: ShojiPalette.line2, borderRadius: 3, paddingVertical: 9, paddingHorizontal: 14 } as ViewStyle,
-  btnGhostTxt: { fontFamily: KarateFonts.body, color: KarateColors.ink2, fontSize: 12.5, fontWeight: "700" } as TextStyle,
 });
 
 export default InstalarKarateCard;
