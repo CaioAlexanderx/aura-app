@@ -12,7 +12,6 @@ import { setVerifyLinkError } from "@/utils/verifyLinkStatus";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LGPDConsent } from "@/components/LGPDConsent";
-import { startAutoSync } from "@/services/offlineSync";
 import { StudioThemeProvider } from "@/contexts/StudioThemeMode";
 import { vaiParaOStudio } from "@/utils/personalizados";
 import { UpdateBanner } from "@/components/UpdateBanner";
@@ -90,10 +89,9 @@ function AuthGuard() {
 
   useEffect(() => {
     hydrate();
-    startAutoSync(
-      "https://aura-backend-production-f805.up.railway.app/api/v1",
-      () => useAuthStore.getState().token
-    );
+    // ap-00 (05/12/2026): a fila antiga (services/offlineSync) saiu. Ela tirava
+    // da fila qualquer 4xx (um 401 de token vencido perdia a venda) e nao tinha
+    // chave de idempotencia. A fila nova vem no nucleo offline (ap-18).
   }, []);
 
   useEffect(() => {
