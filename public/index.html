@@ -25,6 +25,21 @@
          uma coisa só com o app. Ícones: scripts/gerar-icones-pwa.py.
          ============================================================ -->
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- #1521 (09/12/2026): quem ABRE direto em /karate (o app instalado do
+         Karatê abre em /karate) já recebe o manifesto do Aura Karatê antes do
+         JS do app. A troca ao navegar para dentro/fora de /karate fica com
+         hooks/useManifestoKarate.ts. Portal público em subdomínio: nada muda. -->
+    <script>
+      (function () {
+        try {
+          var h = location.hostname;
+          var portal = /\.getaura\.com\.br$/.test(h) && h !== 'app.getaura.com.br';
+          if (portal || location.pathname.indexOf('/karate') !== 0) return;
+          var l = document.querySelector('link[rel="manifest"]');
+          if (l) l.setAttribute('href', '/manifest-karate.webmanifest');
+        } catch (_) {}
+      })();
+    </script>
     <meta name="theme-color" content="#060816" />
     <meta name="application-name" content="Aura" />
     <meta name="mobile-web-app-capable" content="yes" />

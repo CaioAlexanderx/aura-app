@@ -125,7 +125,8 @@ describe("sw.js: Web Push + página offline, e nada do painel em cache", () => {
     const m = sw.match(/var ARQUIVOS_OFFLINE = \[([^\]]+)\]/);
     expect(m).not.toBeNull();
     const lista = Array.from(m![1].matchAll(/'([^']+)'/g)).map((x) => x[1]).sort();
-    expect(lista).toEqual(["/aura-icone-192.png", "/offline.html"]);
+    // #1521: + página offline e ícone do Aura Karatê.
+    expect(lista).toEqual(["/aura-icone-192.png", "/karate-icone-192.png", "/offline-karate.html", "/offline.html"]);
     for (const a of lista) expect(fs.existsSync(path.join(PUBLIC, a.replace(/^\//, "")))).toBe(true);
   });
 

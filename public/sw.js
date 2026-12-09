@@ -18,8 +18,10 @@
 // (ARQUIVOS_OFFLINE). O handler de fetch so olha navegacoes e so age quando
 // a rede falha: requisicao que da certo passa reto, sem tocar em cache.
 // ============================================================
-var CACHE_OFFLINE = 'aura-offline-v1';
-var ARQUIVOS_OFFLINE = ['/offline.html', '/aura-icone-192.png'];
+var CACHE_OFFLINE = 'aura-offline-v2';
+// v2 (#1521, 09/12/2026): + página offline e ícone do Aura Karatê. Navegação
+// que falha dentro de /karate recebe a versão Shoji (offline-karate.html).
+var ARQUIVOS_OFFLINE = ['/offline.html', '/aura-icone-192.png', '/offline-karate.html', '/karate-icone-192.png'];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
@@ -56,12 +58,17 @@ self.addEventListener('fetch', function (event) {
       // NAO cai aqui: 404/500 sao respostas, nao falhas.
       var de = '';
       try { var u = new URL(event.request.url); de = u.pathname + u.search; } catch (_) {}
-      return caches.match('/offline.html').then(function (pagina) {
+      var karate = de.indexOf('/karate') === 0;
+      var arquivo = karate ? '/offline-karate.html' : '/offline.html';
+      return caches.match(arquivo).then(function (pagina) {
+        if (!pagina) return caches.match('/offline.html');
+        return pagina;
+      }).then(function (pagina) {
         if (!pagina) return Response.error();
         if (!de || de === '/') return pagina;
         // Passa a tela de origem para a pagina offline voltar para ela.
         return pagina.text().then(function (html) {
-          var destino = '/offline.html?de=' + encodeURIComponent(de);
+          var destino = arquivo + '?de=' + encodeURIComponent(de);
           return new Response(html.replace('<head>', '<head><base href="' + destino + '">'), {
             headers: { 'Content-Type': 'text/html; charset=utf-8' }
           });
@@ -86,8 +93,9 @@ self.addEventListener('push', function (event) {
     // pedido: o segundo substitui o primeiro em vez de empilhar.
     tag: aviso.tag || 'aura',
     renotify: true,
-    icon: '/aura-icone-192.png',
-    badge: '/aura-icone-72.png',
+    // #1521: aviso que leva ao Karatê sai com o ícone do Aura Karatê.
+    icon: String(aviso.url || '').indexOf('/karate') === 0 ? '/karate-icone-192.png' : '/aura-icone-192.png',
+    badge: String(aviso.url || '').indexOf('/karate') === 0 ? '/karate-icone-72.png' : '/aura-icone-72.png',
     data: { url: aviso.url || '/', type: aviso.type || null, tag: aviso.tag || null },
   };
 
