@@ -42,16 +42,32 @@ export function PctPill({ pct, lowPct = 60, text }: { pct: number | null; lowPct
   );
 }
 
-export function BarRow({ title, sub, pct, lowPct }: { title: string; sub?: string; pct: number | null; lowPct?: number }) {
-  return (
-    <View style={s.row}>
+export function BarRow({ title, sub, pct, lowPct, onPress, selected, accessibilityLabel }: {
+  title: string; sub?: string; pct: number | null; lowPct?: number;
+  /** #1527: linha tocável (ex.: faixa filtra a lista); sem hover, touch-first. */
+  onPress?: () => void; selected?: boolean; accessibilityLabel?: string;
+}) {
+  const body = (
+    <>
       <View style={s.rowName}>
-        <Text style={s.rowTitle} numberOfLines={1}>{title}</Text>
+        <Text style={[s.rowTitle, selected && s.rowTitleOn]} numberOfLines={1}>{title}</Text>
         {!!sub && <Text style={s.rowSub} numberOfLines={1}>{sub}</Text>}
       </View>
       <View style={{ flex: 1 }}><PctBar pct={pct} lowPct={lowPct} /></View>
       <Text style={s.rowVal}>{fmtPct(pct)}</Text>
-    </View>
+    </>
+  );
+  if (!onPress) return <View style={s.row}>{body}</View>;
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      style={[s.row, s.rowTap, selected && s.rowOn]}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      accessibilityLabel={accessibilityLabel ?? title}
+    >
+      {body}
+    </TouchableOpacity>
   );
 }
 
@@ -85,7 +101,10 @@ const s = StyleSheet.create({
   pillTxt: { fontSize: 12, fontWeight: "700", fontFamily: KarateFonts.mono } as TextStyle,
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 } as ViewStyle,
   rowName: { width: 112 } as ViewStyle,
+  rowTap: { minHeight: 44, paddingHorizontal: 6, marginHorizontal: -6, borderRadius: KarateRadius.sm } as ViewStyle,
+  rowOn: { backgroundColor: KarateColors.bg2 } as ViewStyle,
   rowTitle: { fontSize: 13.5, color: KarateColors.ink } as TextStyle,
+  rowTitleOn: { fontWeight: "700" } as TextStyle,
   rowSub: { fontSize: 11.5, color: KarateColors.ink3 } as TextStyle,
   rowVal: { width: 44, textAlign: "right", fontSize: 13.5, fontWeight: "700", color: KarateColors.ink, fontFamily: KarateFonts.mono } as TextStyle,
 });

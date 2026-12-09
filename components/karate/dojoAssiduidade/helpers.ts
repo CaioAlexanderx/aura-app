@@ -113,6 +113,57 @@ export function recorteTurma(s: DojoAssiduidadeStudent, classId: string | null) 
   return c ? { marked: c.marked, present: c.present, pct: c.pct } : { marked: 0, present: 0, pct: null };
 }
 
+export const SEM_FAIXA = "Sem faixa";
+
+export interface AssiduidadeFaixa {
+  /** rótulo da faixa (chave do filtro); "Sem faixa" quando o aluno não tem */
+  faixa: string;
+  students: number;
+  marked: number;
+  present: number;
+  pct: number | null;
+  alerts: number;
+}
+
+/** Rótulo de faixa usado no agrupamento e no filtro da lista (#1527). */
+export function faixaDe(s: Pick<DojoAssiduidadeStudent, "belt_label">): string {
+  const l = (s.belt_label ?? "").trim();
+  return l || SEM_FAIXA;
+}
+
+/**
+ * #1527 — assiduidade por faixa (regra da Sensei, 09/12/2026): cada faixa
+ * separada; mesma conta do #1496 (presenças ÷ aulas marcadas, somando os
+ * alunos da faixa); com turma filtrada, só as marcações daquela turma.
+ * Ordem: Branca → Preta (escala única do #1481); "Sem faixa" no fim.
+ * Só entram faixas com aluno marcado no recorte.
+ */
+export function assiduidadePorFaixa(list: DojoAssiduidadeStudent[], classId: string | null = null): AssiduidadeFaixa[] {
+  const m = new Map<string, AssiduidadeFaixa & { ord: number | null }>();
+  for (const st of list) {
+    const r = recorteTurma(st, classId);
+    if (r.marked <= 0) continue;
+    const k = faixaDe(st);
+    const ord = k === SEM_FAIXA ? null : beltOf(st);
+    const g = m.get(k) ?? { faixa: k, students: 0, marked: 0, present: 0, pct: null, alerts: 0, ord };
+    g.students += 1;
+    g.marked += r.marked;
+    g.present += r.present;
+    if (st.alert) g.alerts += 1;
+    if (ord != null && (g.ord == null || ord < g.ord)) g.ord = ord;
+    m.set(k, g);
+  }
+  return [...m.values()]
+    .map((g) => ({ ...g, pct: g.marked > 0 ? Math.round((g.present / g.marked) * 1000) / 10 : null }))
+    .sort((a, b) => {
+      if (a.ord == null && b.ord == null) return a.faixa.localeCompare(b.faixa, "pt-BR");
+      if (a.ord == null) return 1;
+      if (b.ord == null) return -1;
+      return a.ord - b.ord || a.faixa.localeCompare(b.faixa, "pt-BR");
+    })
+    .map(({ ord: _ord, ...g }) => g);
+}
+
 export function motivoAlerta(s: Pick<DojoAssiduidadeStudent, "alert_reasons" | "absence_streak">, lowPct: number): string {
   const parts: string[] = [];
   if (s.alert_reasons.includes("absence_streak")) parts.push(`${s.absence_streak} faltas seguidas`);
