@@ -92,7 +92,7 @@ test("mostra a assiduidade por faixa, da Branca para a Preta", async () => {
   expect(faixaLabels(tree)).toEqual([
     "Faixa Branca, 25%. Toque para filtrar a lista",
     "Faixa Laranja, 75%. Toque para filtrar a lista",
-    "Faixa Preta 1º Dan, 100%. Toque para filtrar a lista",
+    "Faixa Preta 1º dan, 100%. Toque para filtrar a lista",
   ]);
 });
 
@@ -118,6 +118,6 @@ test("com turma filtrada, o bloco de faixas mostra só aquela turma", async () =
   expect(textos(tree)).toEqual(expect.arrayContaining(["Só a turma Geral."]));
   expect(faixaLabels(tree)).toEqual([
     "Faixa Branca, 50%. Toque para filtrar a lista",
-    "Faixa Preta 1º Dan, 100%. Toque para filtrar a lista",
+    "Faixa Preta 1º dan, 100%. Toque para filtrar a lista",
   ]);
 });

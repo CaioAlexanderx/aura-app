@@ -8,7 +8,7 @@
 // ============================================================
 import { KarateColors } from "@/constants/karateTheme";
 import type { DojoAssiduidadeStudent } from "@/services/karateDojoClassesApi";
-import { beltOrderForLabel } from "@/components/karate/dojoAlunos/helpers";
+import { beltOrderForLabel, canonicalBeltLabel } from "@/components/karate/dojoAlunos/helpers";
 
 export type PeriodoKey = "30d" | "3m" | "6m" | "12m" | "custom";
 
@@ -125,10 +125,13 @@ export interface AssiduidadeFaixa {
   alerts: number;
 }
 
-/** Rótulo de faixa usado no agrupamento e no filtro da lista (#1527). */
+/**
+ * Rótulo de faixa usado no agrupamento e no filtro da lista (#1527).
+ * #1529: grafias diferentes do mesmo grau ("Marrom 1°kyu" × "Marrom 1º
+ * kyu", "Preta 1°" × "Preta 1º dan") viram UMA faixa só.
+ */
 export function faixaDe(s: Pick<DojoAssiduidadeStudent, "belt_label">): string {
-  const l = (s.belt_label ?? "").trim();
-  return l || SEM_FAIXA;
+  return canonicalBeltLabel(s.belt_label) ?? SEM_FAIXA;
 }
 
 /**

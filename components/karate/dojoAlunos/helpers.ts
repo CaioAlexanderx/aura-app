@@ -95,6 +95,87 @@ export function beltOrderForLabel(label: string | null | undefined): number | nu
   return hit ? hit.order : null;
 }
 
+// ── Filtro de faixa fixo (#1529) ─────────────────────────────────
+
+/**
+ * #1529 (pedido da Sensei, 09/12/2026): o filtro por faixa de Meus alunos
+ * é uma lista FIXA, em ordem, começando pela Branca — não sai mais do
+ * texto dos alunos carregados. Em prod o mesmo grau existe com grafias
+ * diferentes ("Marrom 1°kyu" do lado da federação × "Marrom 1º kyu" do
+ * dojô; "Preta 1°" × "Preta 1º dan") e cada grafia virava um chip.
+ * O aluno cai no chip pela POSIÇÃO da faixa (beltOrderForLabel, mesma
+ * escala da pirâmide/ordenação #1481), nunca pelo texto.
+ * Marrom tem os 3 kyus separados; Preta é um chip só (qualquer dan).
+ */
+export interface BeltFilterOption {
+  key: string;
+  label: string;
+}
+
+export const SEM_FAIXA_LABEL = "Sem faixa";
+export const OUTRAS_FAIXAS_LABEL = "Outras";
+const SEM_FAIXA_KEY = "sem_faixa";
+const OUTRAS_KEY = "outras";
+
+export const BELT_FILTER_OPTIONS: BeltFilterOption[] = [
+  { key: "o10", label: "Branca" },
+  { key: "o20", label: "Amarela" },
+  { key: "o30", label: "Laranja" },
+  { key: "o40", label: "Verde" },
+  { key: "o50", label: "Azul Claro" },
+  { key: "o60", label: "Roxa" },
+  { key: "o70", label: "Azul Escuro" },
+  { key: "o80", label: "Marrom 3º kyu" },
+  { key: "o81", label: "Marrom 2º kyu" },
+  { key: "o82", label: "Marrom 1º kyu" },
+  { key: "o90", label: "Preta" },
+];
+
+/** Chave do filtro fixo para o rótulo de faixa de um aluno. */
+export function beltFilterKey(label: string | null | undefined): string {
+  if (!label || !label.trim()) return SEM_FAIXA_KEY;
+  const ord = beltOrderForLabel(label);
+  if (ord == null) return OUTRAS_KEY;
+  if (ord >= 90) return "o90"; // qualquer dan = Preta
+  const key = `o${ord}`;
+  return BELT_FILTER_OPTIONS.some((o) => o.key === key) ? key : OUTRAS_KEY;
+}
+
+/**
+ * Chips do filtro: os 11 fixos sempre; "Sem faixa"/"Outras" (texto livre
+ * não reconhecido) só quando há aluno nessa situação — ninguém some sem
+ * aviso — ou quando o chip está selecionado.
+ */
+export function beltFilterOptions(
+  students: { belt_label?: string | null }[],
+  selected: string | null = null,
+): BeltFilterOption[] {
+  const keys = new Set(students.map((s) => beltFilterKey(s.belt_label)));
+  const out = [...BELT_FILTER_OPTIONS];
+  if (keys.has(SEM_FAIXA_KEY) || selected === SEM_FAIXA_KEY) out.push({ key: SEM_FAIXA_KEY, label: SEM_FAIXA_LABEL });
+  if (keys.has(OUTRAS_KEY) || selected === OUTRAS_KEY) out.push({ key: OUTRAS_KEY, label: OUTRAS_FAIXAS_LABEL });
+  return out;
+}
+
+/**
+ * Rótulo único de uma faixa para agrupar/exibir (#1529): junta as grafias
+ * do mesmo grau ("Marrom 1°kyu" = "Marrom 1º kyu"; "Preta 1°" = "Preta 1º
+ * dan"). Texto livre não reconhecido volta como veio (aparado).
+ */
+export function canonicalBeltLabel(label: string | null | undefined): string | null {
+  const t = (label ?? "").trim();
+  if (!t) return null;
+  const ord = beltOrderForLabel(t);
+  if (ord == null) return t;
+  if (ord >= 90) {
+    const m = t.match(/(\d+)/);
+    const n = m ? parseInt(m[1], 10) : null;
+    return n != null && n >= 1 && n <= 10 ? `Preta ${n}º dan` : "Preta";
+  }
+  if (ord >= 80 && ord <= 82 && !/kyu/i.test(t)) return "Marrom"; // sem grau: não inventa kyu
+  return BELT_FILTER_OPTIONS.find((o) => o.key === `o${ord}`)?.label ?? t;
+}
+
 /** Cor/label de exibição de uma faixa (texto livre não resolvido cai no neutro). */
 export function beltViewFor(label: string | null | undefined): {
   label: string;

@@ -75,7 +75,7 @@ describe("assiduidade por faixa", () => {
 
   test("soma presenças ÷ marcações por faixa, Branca → Preta, sem faixa no fim", () => {
     const r = assiduidadePorFaixa(lista);
-    expect(r.map((f) => f.faixa)).toEqual(["Branca", "Laranja", "Preta 1º Dan", "Sem faixa"]);
+    expect(r.map((f) => f.faixa)).toEqual(["Branca", "Laranja", "Preta 1º dan", "Sem faixa"]);
     expect(r[0]).toEqual({ faixa: "Branca", students: 2, marked: 8, present: 5, pct: 62.5, alerts: 1 });
   });
 
@@ -85,7 +85,7 @@ describe("assiduidade por faixa", () => {
 
   test("com turma filtrada, só as marcações daquela turma", () => {
     const r = assiduidadePorFaixa(lista, "ger");
-    expect(r.map((f) => f.faixa)).toEqual(["Branca", "Laranja", "Preta 1º Dan"]);
+    expect(r.map((f) => f.faixa)).toEqual(["Branca", "Laranja", "Preta 1º dan"]);
     expect(r[0]).toMatchObject({ students: 1, marked: 2, present: 2, pct: 100 });
   });
 });
