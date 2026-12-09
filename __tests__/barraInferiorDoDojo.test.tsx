@@ -150,7 +150,7 @@ describe("BottomTabBar", () => {
       return nos(alvo).find((n) => n.type === "Icon")?.props?.color;
     };
     expect(corDoIcone(render(10, "/r9").toJSON())).toBe(KarateColors.primary);
-    expect(corDoIcone(render(10, "/r1").toJSON())).toBe(KarateColors.ink4);
+    expect(corDoIcone(render(10, "/r1").toJSON())).toBe(KarateColors.ink3); // #1520: inativo em ink3 (contraste)
   });
 
   test("navegar pelo menu FECHA o menu antes de sair", () => {
