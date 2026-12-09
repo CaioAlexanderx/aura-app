@@ -71,6 +71,7 @@ import { AlunoQrSection } from "./AlunoQrSection";
 import { AlunoFederacaoSection } from "./AlunoFederacaoSection";
 import { FichaGraduacaoSection } from "./FichaGraduacaoSection";
 import { AlunoExamesSection } from "./AlunoExamesSection";
+import { AlunoSenseiSection } from "./AlunoSenseiSection";
 import { useRouter } from "expo-router";
 
 interface Props {
@@ -325,6 +326,10 @@ export function AlunoFichaModal({ visible, federationId, student, onClose, onEdi
                 onChanged={onChanged}
                 onOpenExam={(examId) => { onClose(); router.push(`/karate/(dojo)/graduacao/${examId}` as any); }}
               />
+
+              {/* 497: marcar como sensei (Professor(es) + Supervisor técnico
+                  da Solicitação de Diplomas Kyu da JKA-SP). */}
+              <AlunoSenseiSection federationId={federationId} studentId={s.id} />
 
               <AlunoFederacaoSection federationId={federationId} student={s} onChanged={onChanged} />
 

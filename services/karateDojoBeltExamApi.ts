@@ -35,7 +35,7 @@
 // student_id) — aceitável porque só roda sob demanda (ex.: ao emitir a
 // ficha de graduação em PDF), nunca no mount de uma tela de listagem.
 // ============================================================
-import { request } from "@/services/api";
+import { request, BASE_URL } from "@/services/api";
 
 export type QuesitoValue =
   | "circulo_duplo"
@@ -113,6 +113,14 @@ export interface RosterDraft {
   request_certificate?: boolean;
   notes?: string;
 }
+/** Ficha marcada como sensei do dojô (migration 497). */
+export interface DojoSensei {
+  student_id: string;
+  name: string | null;
+  belt_label: string | null;
+  technical_supervisor: string | null;
+}
+
 export interface RosterItem {
   student_id: string;
   name: string | null;
@@ -764,6 +772,56 @@ export const karateDojoBeltExamApi = {
   },
 
   /** 494: convocados do exame (lista salva antes do resultado). */
+  /**
+   * "Solicitação de Diplomas (Kyu)" da JKA-SP preenchida (Word). Download
+   * autenticado (fetch manual com o Bearer, como os CSVs da saúde da rede).
+   * aprovados = quantos entraram no documento (header X-Aura-Aprovados).
+   */
+  downloadKyuRequestDocx: async (
+    federationId: string,
+    examId: string
+  ): Promise<{ blob: Blob; aprovados: number; filename: string }> => {
+    // Import tardio: o store de auth importa a camada de API (evita ciclo).
+    const { useAuthStore } = await import("@/stores/auth");
+    const token = useAuthStore.getState().token;
+    const res = await fetch(`${BASE_URL}${base(federationId)}/graduation-exams/${examId}/export/kyu-request.docx`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error(`Erro ${res.status}`);
+    const aprovados = Number(res.headers.get("X-Aura-Aprovados") || "0") || 0;
+    const m = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "");
+    return { blob: await res.blob(), aprovados, filename: m ? m[1] : "solicitacao_kyu.docx" };
+  },
+
+  /** Fichas marcadas como sensei (Professor(es) + Supervisor Técnico do Word). */
+  listSenseis: async (federationId: string): Promise<{ data: DojoSensei[]; schema_pending: boolean }> => {
+    const res = await request<any>(`${base(federationId)}/senseis`);
+    const data: DojoSensei[] = Array.isArray(res?.data)
+      ? res.data
+          .filter((r: any) => r && typeof r.student_id === "string")
+          .map((r: any) => ({
+            student_id: r.student_id,
+            name: typeof r.name === "string" ? r.name : null,
+            belt_label: typeof r.belt_label === "string" ? r.belt_label : null,
+            technical_supervisor: typeof r.technical_supervisor === "string" ? r.technical_supervisor : null,
+          }))
+      : [];
+    return { data, schema_pending: res?.schema_pending === true };
+  },
+
+  /** Marca a ficha como sensei (ou atualiza o supervisor técnico). */
+  setSensei: async (federationId: string, studentId: string, technicalSupervisor: string | null): Promise<void> => {
+    await request<any>(`${base(federationId)}/students/${studentId}/sensei`, {
+      method: "PUT",
+      body: { technical_supervisor: technicalSupervisor },
+    });
+  },
+
+  /** Desmarca (a ficha do aluno continua intacta). */
+  unsetSensei: async (federationId: string, studentId: string): Promise<void> => {
+    await request<any>(`${base(federationId)}/students/${studentId}/sensei`, { method: "DELETE" });
+  },
+
   getRoster: async (federationId: string, examId: string): Promise<{ data: RosterItem[]; schema_pending: boolean }> => {
     const res = await request<any>(`${base(federationId)}/graduation-exams/${examId}/roster`);
     const data: RosterItem[] = Array.isArray(res?.data)
