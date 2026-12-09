@@ -74,6 +74,7 @@ import {
 } from "react-native";
 import { Icon } from "@/components/Icon";
 import { BeltKey, KarateColors, KarateRadius } from "@/constants/karateTheme";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 import { KarateButton } from "@/components/karate/KarateButton";
 import { FormField } from "@/components/karate/FormField";
 import {
@@ -132,6 +133,9 @@ const STATUS_OPTIONS: { key: DojoStudentStatus; label: string }[] = [
 ];
 
 export function AlunoFormModal({ visible, federationId, student, onClose, onSaved }: Props) {
+  // #1520: no celular a janela ocupa a tela inteira (antes era um cartão
+  // flutuando com margem) e os botões do topo têm 44px.
+  const { isPhone } = useDojoLayout();
   const editing = !!student;
   const [fullName, setFullName] = useState("");
   const [birthBR, setBirthBR] = useState("");
@@ -715,11 +719,11 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
 
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+      <View style={[styles.backdrop, isPhone && styles.backdropPhone]}>
+        <View style={[styles.sheet, isPhone && styles.sheetPhone]}>
           <View style={styles.head}>
             <Text style={styles.headTitle}>{editing ? "Editar aluno" : "Novo aluno"}</Text>
-            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" style={styles.closeBtn}>
+            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" style={[styles.closeBtn, isPhone && styles.btn44]}>
               <Icon name="close" size={18} color={KarateColors.ink3} />
             </TouchableOpacity>
           </View>
@@ -753,7 +757,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
                 error={errors.full_name}
               />
             </View>
-            <View style={styles.row2}>
+            <View style={[styles.row2, isPhone && styles.row2Phone]}>
               <View style={{ flex: 1 }} ref={birthFieldRef}>
                 <FormField
                   label="Nascimento"
@@ -776,7 +780,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
                 />
               </View>
             </View>
-            <View style={styles.row2}>
+            <View style={[styles.row2, isPhone && styles.row2Phone]}>
               <View style={{ flex: 1 }}>
                 <FormField
                   label="RG"
@@ -905,7 +909,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
               />
             )}
 
-            <View style={styles.row2}>
+            <View style={[styles.row2, isPhone && styles.row2Phone]}>
               <View style={{ flex: 1 }}>
                 <FormField
                   label="Início no dojô"
@@ -971,7 +975,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
             </View>
 
             <Text style={styles.section}>Contato</Text>
-            <View style={styles.row2}>
+            <View style={[styles.row2, isPhone && styles.row2Phone]}>
               <View style={{ flex: 1 }} ref={phoneFieldRef}>
                 <FormField
                   label="Telefone"
@@ -1025,7 +1029,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
                   keyboardType="numeric"
                   hint={cepLoading ? "Buscando endereço…" : "preenche o endereço automaticamente"}
                 />
-                <View style={styles.row2}>
+                <View style={[styles.row2, isPhone && styles.row2Phone]}>
                   <View style={{ flex: 2 }}>
                     <FormField label="Logradouro" value={street} onChangeText={setStreet} placeholder="Rua, avenida…" />
                   </View>
@@ -1033,7 +1037,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
                     <FormField label="Número" value={number} onChangeText={setNumber} placeholder="000" keyboardType="numeric" />
                   </View>
                 </View>
-                <View style={styles.row2}>
+                <View style={[styles.row2, isPhone && styles.row2Phone]}>
                   <View style={{ flex: 1 }}>
                     <FormField label="Complemento" value={complement} onChangeText={setComplement} placeholder="Apto, bloco…" />
                   </View>
@@ -1041,7 +1045,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
                     <FormField label="Bairro" value={neighborhood} onChangeText={setNeighborhood} />
                   </View>
                 </View>
-                <View style={styles.row2}>
+                <View style={[styles.row2, isPhone && styles.row2Phone]}>
                   <View style={{ flex: 2 }}>
                     <FormField label="Cidade" value={city} onChangeText={setCity} />
                   </View>
@@ -1071,7 +1075,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
             <Text style={styles.filiationHint}>
               Identidade do aluno — vai para a ficha de graduação. NÃO é o responsável financeiro (abaixo): mãe/pai podem ser pessoas diferentes de quem paga a mensalidade.
             </Text>
-            <View style={styles.row2}>
+            <View style={[styles.row2, isPhone && styles.row2Phone]}>
               <View style={{ flex: 1 }}>
                 <FormField label="Nome da mãe" value={motherName} onChangeText={setMotherName} placeholder="Nome completo da mãe" />
               </View>
@@ -1170,7 +1174,7 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
                     )}
 
                     {(!planId || (customizePlan && !pickedPlanExempt)) && (
-                      <View style={styles.row2}>
+                      <View style={[styles.row2, isPhone && styles.row2Phone]}>
                         <View style={{ flex: 1 }}>
                           <FormField
                             label="Valor (R$)"
@@ -1267,6 +1271,9 @@ export function AlunoFormModal({ visible, federationId, student, onClose, onSave
 }
 
 const styles = StyleSheet.create({
+  backdropPhone: { padding: 0, alignItems: "stretch", justifyContent: "flex-start" } as ViewStyle,
+  sheetPhone: { maxWidth: "100%" as any, maxHeight: "100%" as any, height: "100%" as any, borderRadius: 0 } as ViewStyle,
+  btn44: { width: 44, height: 44 } as ViewStyle,
   backdrop: { flex: 1, backgroundColor: "rgba(28,23,20,0.45)", alignItems: "center", justifyContent: "center", padding: 16 } as ViewStyle,
   sheet: { width: "100%", maxWidth: 620, maxHeight: "92%", backgroundColor: "#fdf8f2", borderRadius: 16, overflow: "hidden" } as ViewStyle,
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: KarateColors.border } as ViewStyle,
@@ -1278,6 +1285,8 @@ const styles = StyleSheet.create({
   section2: { fontSize: 12, fontWeight: "800", color: KarateColors.ink2 } as TextStyle,
   filiationHint: { fontSize: 11.5, color: KarateColors.ink3, lineHeight: 15, marginTop: -4 } as TextStyle,
   label: { fontSize: 12, fontWeight: "700", color: KarateColors.ink2, letterSpacing: 0.2, marginBottom: 4 } as TextStyle,
+  // #1520: no celular os campos em dupla viram uma coluna (CPF e e-mail cortavam).
+  row2Phone: { flexDirection: "column" } as ViewStyle,
   row2: { flexDirection: "row", gap: 10 } as ViewStyle,
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 } as ViewStyle,
   chip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: KarateColors.border, backgroundColor: KarateColors.surface } as ViewStyle,
