@@ -79,6 +79,7 @@ import { toast } from "@/components/Toast";
 import { confirmAsync } from "@/components/karate/ConfirmDialog";
 import { useKarateFederation } from "@/contexts/KarateFederation";
 import { useKarateDojo } from "@/contexts/KarateDojo";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 import {
   karateDojoBeltExamApi, BeltLadderStep, DojoBeltExam, DojoBeltExamResultRow,
   DojoBeltExamAttachment, SubmitResultItem, SubmitResultsSummary, AppliedResult,
@@ -113,6 +114,7 @@ export default function ExameGraduacaoScreen() {
   const router = useRouter();
   const { federationId } = useKarateFederation();
   const { dojoName } = useKarateDojo();
+  const { isPhone } = useDojoLayout();
 
   // QA 09/08/2026 (item 2): esta tela não é ela mesma um item da nav do
   // dojô (só é alcançada de dentro de "Meus eventos" — ver cabeçalho do
@@ -663,7 +665,7 @@ export default function ExameGraduacaoScreen() {
           exam.location ? `Local: ${exam.location}` : null,
         ].filter(Boolean).join(" · ")}
         actions={
-          <View style={styles.headActions}>
+          <View style={[styles.headActions, isPhone && styles.headActionsPhone]}>
             <ShojiBadge status={statusView.badge} label={statusView.label} />
             <ShojiButton label={exporting ? "Exportando…" : "Exportar"} icon="download" variant="ghost" onPress={exporting ? undefined : () => setShowExport(true)} />
             <ShojiButton label="Editar dados" icon="edit" variant="ghost" onPress={() => setShowEdit(true)} />
@@ -1043,6 +1045,8 @@ const styles = StyleSheet.create({
   topErrorTxt: { flex: 1, fontFamily: F.body, fontSize: 12.5, color: P.red2, lineHeight: 17 } as TextStyle,
 
   headActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 } as ViewStyle,
+  // #1520: no celular a fileira ocupa a largura e quebra linha (antes "Excluir exame" saía da tela).
+  headActionsPhone: { width: "100%", flexShrink: 1 } as ViewStyle,
   bulkBar: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10,
     marginTop: 14, paddingVertical: 10, paddingHorizontal: 14, borderRadius: R.lg, backgroundColor: P.ink,

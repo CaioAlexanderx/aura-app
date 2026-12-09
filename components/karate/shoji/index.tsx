@@ -21,6 +21,7 @@ import { ZenKakuGothicNew_400Regular } from "@expo-google-fonts/zen-kaku-gothic-
 import { DMMono_400Regular } from "@expo-google-fonts/dm-mono";
 import { InstrumentSerif_400Regular } from "@expo-google-fonts/instrument-serif";
 import { Icon } from "@/components/Icon";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 import {
   KarateColors as C, ShojiPalette as P, KarateRadius as R,
   KarateFonts as F, KarateType as T, KarateShadows as SH, KarateSpacing as SP,
@@ -163,17 +164,20 @@ export function Seal({ size = 42, style }: { size?: number; style?: StyleProp<Vi
 }
 
 // ── PageHead (eyebrow + Mincho h1 c/ ponto vermelho + sub + ações) ──
+// #1520 (celular): título menor, botões embaixo do título quebrando linha
+// (antes a fileira de botões saía da tela pela direita).
 export function PageHead({ eyebrow, title, sub, actions, style }: {
   eyebrow?: string; title: string; sub?: string; actions?: React.ReactNode; style?: StyleProp<ViewStyle>;
 }) {
+  const { isPhone } = useDojoLayout();
   return (
-    <View style={[styles.pageHead, style]}>
-      <View style={{ flex: 1, minWidth: 240 }}>
+    <View style={[styles.pageHead, isPhone && styles.pageHeadPhone, style]}>
+      <View style={isPhone ? null : { flex: 1, minWidth: 240 }}>
         {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-        <H1 dot style={{ marginTop: eyebrow ? 14 : 0 }}>{title}</H1>
-        {sub ? <Body muted style={{ marginTop: 14, maxWidth: 580, lineHeight: 21 }}>{sub}</Body> : null}
+        <H1 dot style={[{ marginTop: eyebrow ? (isPhone ? 8 : 14) : 0 }, isPhone && styles.h1Phone]}>{title}</H1>
+        {sub ? <Body muted style={{ marginTop: isPhone ? 8 : 14, maxWidth: 580, lineHeight: 21 }}>{sub}</Body> : null}
       </View>
-      {actions ? <View style={styles.pageHeadActions}>{actions}</View> : null}
+      {actions ? <View style={[styles.pageHeadActions, isPhone && styles.actionsPhone]}>{actions}</View> : null}
     </View>
   );
 }
@@ -203,17 +207,20 @@ export function RaisedHeader({ children, style }: { children: React.ReactNode; s
 }
 
 // ── SectionHead (h2 serif + filete vermelho) ─────────────────
+// #1520 (celular): botões embaixo do título. Lado a lado, o título era
+// espremido até virar uma letra por linha ("L a n ç a m…").
 export function SectionHead({ title, sub, actions, style }: {
   title: string; sub?: string; actions?: React.ReactNode; style?: StyleProp<ViewStyle>;
 }) {
+  const { isPhone } = useDojoLayout();
   return (
-    <View style={[styles.sectionHead, style]}>
-      <View style={{ flex: 1 }}>
-        <H2>{title}</H2>
+    <View style={[styles.sectionHead, isPhone && styles.sectionHeadPhone, style]}>
+      <View style={isPhone ? null : { flex: 1 }}>
+        <H2 style={isPhone ? styles.h2Phone : undefined}>{title}</H2>
         <View style={styles.filete} />
         {sub ? <Text style={styles.sectionSub}>{sub}</Text> : null}
       </View>
-      {actions ? <View style={styles.sectionActions}>{actions}</View> : null}
+      {actions ? <View style={[styles.sectionActions, isPhone && styles.actionsPhone]}>{actions}</View> : null}
     </View>
   );
 }
@@ -529,6 +536,11 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 16, paddingBottom: SP[4], marginBottom: SP[6], borderBottomWidth: 1, borderBottomColor: C.line } as ViewStyle,
   filete: { width: 34, height: 2, backgroundColor: P.red, opacity: 0.7, marginTop: 12 } as ViewStyle,
   sectionSub: { fontFamily: F.body, fontSize: T.sm, color: C.ink3, marginTop: 6 } as TextStyle,
+  pageHeadPhone: { flexDirection: "column", alignItems: "stretch", gap: 14, marginBottom: SP[6] } as ViewStyle,
+  sectionHeadPhone: { flexDirection: "column", alignItems: "stretch", gap: 12 } as ViewStyle,
+  actionsPhone: { flexWrap: "wrap" } as ViewStyle,
+  h1Phone: { fontSize: 32, lineHeight: 35 } as TextStyle,
+  h2Phone: { fontSize: 26, lineHeight: 29 } as TextStyle,
   sectionActions: { flexDirection: "row", gap: 8, alignItems: "center" } as ViewStyle,
 
   // card
