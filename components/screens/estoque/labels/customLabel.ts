@@ -96,6 +96,10 @@ export type CustomLabelSpec = {
    *  (tag couchê 35x60 com dobra a ~43 mm). Ausente = sem dobra (a chave
    *  não existe). Só muda o desenho da tag vertical (tagDobraMm). */
   dobraMm?: number;
+  /** 09/12/2026: desce (positivo) ou sobe (negativo) SÓ o preço, em mm, sem
+   *  mexer no resto da etiqueta. Opt-in: ausente/0 = sem a chave, byte a byte
+   *  como antes. Faixa ±5 mm (mesma regra do backend). */
+  precoYMm?: number;
   /** 28/10/2026: estilo OPT-IN da etiqueta (Lulume Baby & Kids, aprovado pelo
    *  Caio). "boutique" = desenho novo com faixa preta no topo (nome da loja
    *  vazado), peça, cor/tamanho, código de barras e preço com filete. Ausente
@@ -214,6 +218,12 @@ export function sanitizarMedida(raw: any): CustomLabelSpec | null {
   if (Number.isFinite(dobra)) {
     dobra = round1(dobra);
     if (dobra > 0 && dobra < spec.alturaMm) spec.dobraMm = dobra;
+  }
+  // Preço deslocado: só número diferente de 0, em décimos, até ±5 mm.
+  var precoY = numero(raw.precoYMm);
+  if (Number.isFinite(precoY)) {
+    precoY = Math.min(5, Math.max(-5, round1(precoY)));
+    if (precoY !== 0) spec.precoYMm = precoY;
   }
   // Só com nome de verdade: sem nome o spec fica idêntico ao de antes.
   if (nome) spec.nome = nome;
@@ -440,6 +450,8 @@ export type CustomLabelPreset = LabelPreset & {
   tagEscala?: number;
   /** Só na tag vertical com linha de dobra (tagDobraMm). */
   tagDobraMm?: number;
+  /** Deslocamento só do preço (spec.precoYMm). Ausente = sem deslocamento. */
+  precoYMm?: number;
 };
 
 /** O spec vira um preset equivalente aos fixos: página = colunas × largura +
@@ -464,6 +476,7 @@ export function customLabelPreset(spec: CustomLabelSpec): CustomLabelPreset {
   };
   if (gapX > 0) preset.colGapMm = gapX;
   if (s.espacoLinhaMm > 0) preset.rowGapMm = s.espacoLinhaMm;
+  if (s.precoYMm) preset.precoYMm = s.precoYMm;
   if (w >= 35 && h >= 25) preset.edCompact = true;
   // Folha A4 (opt-in): a grade vira uma página A4 com margens; paginaEmPe não
   // vale (a página já é em pé).
