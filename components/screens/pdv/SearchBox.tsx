@@ -9,6 +9,7 @@ import { Icon } from "@/components/Icon";
 import { IS_WEB, webOnly } from "./types";
 import { criarDetector, criarLeitorDeCampo, OCIOSO_MS } from "@/utils/leituraRapida";
 import { EtiquetaDeTecla } from "./EtiquetaDeTecla";
+import { CameraDoCaixa } from "./CameraDoCaixa";
 
 type Props = {
   value: string;
@@ -169,6 +170,10 @@ export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({
           Agora a tecla do mapa, no sistema do aparelho: F6 no Windows, ⌘K
           no Mac; só com mouse e teclado. */}
       <EtiquetaDeTecla acao="busca" />
+      {/* 10/12/2026 (hotfix): câmera de volta ao Caixa. Só no toque, na web,
+          com getUserMedia (ver CameraDoCaixa); a leitura vai para o mesmo
+          onScan do leitor físico. Com mouse e teclado não renderiza nada. */}
+      {onScan ? <CameraDoCaixa onScan={onScan} /> : null}
     </View>
   );
 });
