@@ -132,7 +132,7 @@ describe("Studio › Configurações › Frente da loja", () => {
     await press(tree, "pdv-settings-frente-opcao-varejo");
     await press(tree, "pdv-settings-frente-salvar");
     expect(flatten(byId(tree, "pdv-settings-frente-confirmacao")[0].props.children)).toContain(
-      "Sua Aura volta a abrir como Loja em geral. Você sai do Aura Studio; seu catálogo e seus pedidos continuam guardados."
+      "Sua Aura volta a abrir como Loja em geral. Você sai da Aura Studio; seu catálogo e seus pedidos continuam guardados."
     );
     expect(mockRequest).not.toHaveBeenCalled();
     ordem = [];

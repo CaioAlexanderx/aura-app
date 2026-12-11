@@ -258,7 +258,7 @@ function TrialBanner() {
       <View style={styles.trialPill}>
         <Icon name="clock" size={13} color={KarateColors.warn} />
         <Text style={styles.trialPillTxt}>
-          Seu período de teste no Aura Karatê termina em {days} {days === 1 ? "dia" : "dias"}.
+          Seu período de teste na Aura Karatê termina em {days} {days === 1 ? "dia" : "dias"}.
         </Text>
       </View>
     </View>

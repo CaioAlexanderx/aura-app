@@ -89,7 +89,7 @@ const DOJO_LABELS: WaAutoBlockersOptions["labels"] = {
   // Fase 8b: o WhatsApp oficial vem no Aura Dojô, não é mais um adicional
   // pago à parte. Um dojô que ainda veja este aviso está com a liberação
   // pendente na Aura — não com uma compra pendente.
-  ADDON: "O WhatsApp oficial está incluso no Aura Dojô. Fale com a Aura para concluir a liberação neste dojô.",
+  ADDON: "O WhatsApp oficial está incluso na Aura Dojô. Fale com a Aura para concluir a liberação neste dojô.",
 };
 
 export function waAutoBlockers(

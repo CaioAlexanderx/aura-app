@@ -110,7 +110,7 @@ export function ConectarDojoModal({ visible, onClose, federationId, onDone }: Pr
               <TouchableOpacity onPress={() => setVia("native")} style={[styles.viaCard, via === "native" && styles.viaCardSel]}>
                 <View style={styles.viaTop}>
                   <Icon name="refresh" size={22} color={KarateColors.primary} />
-                  <Text style={styles.viaTitle}>O dojô usa o Aura Karatê</Text>
+                  <Text style={styles.viaTitle}>O dojô usa a Aura Karatê</Text>
                   {via === "native" && <Icon name="check" size={20} color={KarateColors.primary} />}
                 </View>
                 <Text style={styles.viaDesc}>Tudo se atualiza sozinho: alunos, faixas, presenças e pagamentos chegam aqui automaticamente. É só o dojô aceitar o convite.</Text>
@@ -133,7 +133,7 @@ export function ConectarDojoModal({ visible, onClose, federationId, onDone }: Pr
               {via === "native" ? (
                 <>
                   <Text style={styles.doneT}>Convite enviado!</Text>
-                  <Text style={styles.doneS}>Avisamos o {dojo?.name}. Assim que o sensei aceitar no Aura Karatê, tudo passa a se atualizar sozinho.</Text>
+                  <Text style={styles.doneS}>Avisamos o {dojo?.name}. Assim que o sensei aceitar na Aura Karatê, tudo passa a se atualizar sozinho.</Text>
                 </>
               ) : (
                 <>

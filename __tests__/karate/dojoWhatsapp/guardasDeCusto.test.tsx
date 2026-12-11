@@ -120,7 +120,7 @@ describe("waAutoBlockers — quem pode ligar o envio automático", () => {
     expect(b.map((x) => x.code)).toEqual(["ADDON"]);
     // Fase 8b: o WhatsApp oficial vem no Aura Dojô. O aviso deixou de
     // pedir uma compra e passou a pedir a liberação.
-    expect(b[0].label).toMatch(/incluso no Aura Dojô/i);
+    expect(b[0].label).toMatch(/incluso na Aura Dojô/i);
   });
 
   it("campo ausente conta como bloqueio, nunca como liberação", () => {
@@ -157,7 +157,7 @@ describe("mapWaError — nenhum código cru na tela", () => {
     const m = mapWaError({ status: 403, data: { code: "ADDON_REQUIRED" } });
     expect(m.code).toBe("ADDON_REQUIRED");
     // Fase 8b: não é mais adicional — é o plano Negócio / Aura Dojô.
-    expect(m.message).toMatch(/plano Negócio e do Aura Dojô/i);
+    expect(m.message).toMatch(/plano Negócio e da Aura Dojô/i);
     expect(m.message).not.toMatch(/ADDON_REQUIRED/);
   });
 
@@ -256,7 +256,7 @@ describe("ReguaSection — o toggle do WhatsApp na tela", () => {
     expect(temTestId(tree, "regua-wa-switch")).toBe(false);
     expect(temTestId(tree, "regua-wa-motivos")).toBe(true);
     const motivos = JSON.stringify(tree.toJSON());
-    expect(motivos).toContain("incluso no Aura Dojô");
+    expect(motivos).toContain("incluso na Aura Dojô");
     // E nunca o texto antigo, que mandava contratar um adicional que não
     // existe mais.
     expect(motivos).not.toContain("Adicional não ativo");

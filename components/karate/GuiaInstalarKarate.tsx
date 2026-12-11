@@ -28,7 +28,7 @@ type Props = {
 const PASSOS = [
   { n: "1", titulo: "Toque em Compartilhar", detalhe: "O quadrado com a seta para cima, na barra de baixo do Safari." },
   { n: "2", titulo: "Adicionar à Tela de Início", detalhe: "Role a lista de opções até achar. Fica depois de “Adicionar aos Favoritos”." },
-  { n: "3", titulo: "Toque em Adicionar", detalhe: "Pronto. O Aura Karatê aparece como app na tela inicial. Da próxima vez, abra por lá." },
+  { n: "3", titulo: "Toque em Adicionar", detalhe: "Pronto. A Aura Karatê aparece como app na tela inicial. Da próxima vez, abra por lá." },
 ];
 
 export function GuiaInstalarKarate({ visible, onClose }: Props) {

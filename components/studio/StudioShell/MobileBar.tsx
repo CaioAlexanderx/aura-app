@@ -84,7 +84,7 @@ export function MobileBar({
       <View style={[s.mobileBar, s.mobileBarCompact]} testID="studio-mobile-bar">
         <Pressable
           onPress={() => go("/studio")}
-          accessibilityLabel="Ir para início do Aura Studio"
+          accessibilityLabel="Ir para início da Aura Studio"
           accessibilityRole="button"
           style={{ paddingHorizontal: 4, paddingVertical: 4, flexShrink: 1, minWidth: 0 }}
         >
@@ -114,7 +114,7 @@ export function MobileBar({
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <Pressable
           onPress={() => go("/studio")}
-          accessibilityLabel="Ir para início do Aura Studio"
+          accessibilityLabel="Ir para início da Aura Studio"
           accessibilityRole="button"
           style={{ paddingHorizontal: 4, paddingVertical: 4 }}
         >
