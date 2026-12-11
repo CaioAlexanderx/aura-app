@@ -121,7 +121,7 @@ export function ConectarDojoModal({ visible, onClose, federationId, onDone }: Pr
                   <Text style={styles.viaTitle}>O dojô não usa nenhum sistema</Text>
                   {via === "manual" && <Icon name="check" size={20} color={KarateColors.primary} />}
                 </View>
-                <Text style={styles.viaDesc}>A federação cadastra e cuida de tudo. O sensei recebe um acesso para acompanhar os alunos e um convite para usar o Aura.</Text>
+                <Text style={styles.viaDesc}>A federação cadastra e cuida de tudo. O sensei recebe um acesso para acompanhar os alunos e um convite para usar a Aura.</Text>
               </TouchableOpacity>
             </View>
           )}

@@ -28,7 +28,7 @@ export function NfseTab() {
         </View>
         <Text style={s.title}>Notas Fiscais de Serviço</Text>
         <Text style={s.subtitle}>
-          Emita NFS-e diretamente pelo Aura. Provider integrado, cálculo
+          Emita NFS-e diretamente pela Aura. Provider integrado, cálculo
           automático de ISS, PDF/XML pra entregar ao cliente.
         </Text>
 

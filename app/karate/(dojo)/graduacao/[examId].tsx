@@ -165,7 +165,7 @@ export default function ExameGraduacaoScreen() {
     setShowExport(false);
     if (!federationId || !exam || exporting) return;
     if (Platform.OS !== "web") {
-      toast.error("A exportação funciona no Aura pelo navegador.");
+      toast.error("A exportação funciona na Aura pelo navegador.");
       return;
     }
     setExporting(true);

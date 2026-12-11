@@ -89,7 +89,7 @@ function paginaDeAviso(texto: string): string {
 
 export const TEXTO_PREPARANDO = "Preparando o relatório do fechamento…";
 export const TEXTO_ERRO = "Não conseguimos buscar este fechamento agora. Feche esta janela e tente de novo em instantes.";
-export const TEXTO_POPUP = "Para imprimir o fechamento, permita as janelas do Aura neste navegador e toque de novo.";
+export const TEXTO_POPUP = "Para imprimir o fechamento, permita as janelas da Aura neste navegador e toque de novo.";
 
 function escrever(win: Window, html: string) {
   win.document.open();
