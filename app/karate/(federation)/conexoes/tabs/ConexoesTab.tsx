@@ -82,7 +82,7 @@ export function ConexoesTab({ onOpenFiliacoes }: ConexoesTabProps) {
         <PageHead
           eyebrow="Dojôs da federação"
           title="Sincronização"
-          sub="Cada dojô se conecta de um jeito: ou usa o Aura Karatê e tudo se atualiza sozinho, ou a federação cuida de tudo. Para conectar um dojô novo, abra um pedido de filiação."
+          sub="Cada dojô se conecta de um jeito: ou usa a Aura Karatê e tudo se atualiza sozinho, ou a federação cuida de tudo. Para conectar um dojô novo, abra um pedido de filiação."
           actions={<ShojiButton label="Abrir filiação" icon="inbox" variant="sumi" onPress={() => onOpenFiliacoes?.()} />}
         />
 

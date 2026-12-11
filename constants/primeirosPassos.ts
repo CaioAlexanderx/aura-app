@@ -169,7 +169,7 @@ export const FRENTES: Record<Segmento, FrenteConfig> = {
   },
   studio: {
     nome: "ateliê de personalizados",
-    pronto: "Você já está no Aura Studio: Catálogo, Produção e Orçamentos.",
+    pronto: "Você já está na Aura Studio: Catálogo, Produção e Orçamentos.",
     prontoMods: [],
     passos: {
       catalogo_montado: {

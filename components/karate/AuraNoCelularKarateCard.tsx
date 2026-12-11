@@ -74,7 +74,7 @@ export function AuraNoCelularKarateCard() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.titulo}>Instalado neste celular</Text>
-              <Text style={s.descricao}>Você está usando o Aura Karatê pelo app.</Text>
+              <Text style={s.descricao}>Você está usando a Aura Karatê pelo app.</Text>
             </View>
           </View>
           <LinhaDoAviso companyId={company?.id} />
@@ -112,7 +112,7 @@ export function AuraNoCelularKarateCard() {
         <View style={s.linha}>
           <View style={s.selo}><Text style={s.seloTxt}>空</Text></View>
           <View style={{ flex: 1 }}>
-            <Text style={s.titulo}>Leve o Aura Karatê para o celular</Text>
+            <Text style={s.titulo}>Leve a Aura Karatê para o celular</Text>
             <Text style={s.descricao}>
               Abra <Text style={s.endereco}>{enderecoDoPainel}</Text> no navegador do celular e toque em Instalar.
               Ícone na tela inicial, tela cheia e aviso de solicitação.
@@ -149,7 +149,7 @@ function LinhaDeAtualizacao() {
         disabled={ocupado}
         style={[s.pill, s.pillAtualizar, emDia ? s.pillOn : s.pillNeutro]}
         accessibilityRole="button"
-        accessibilityLabel="Atualizar o Aura Karatê para a versão mais nova"
+        accessibilityLabel="Atualizar a Aura Karatê para a versão mais nova"
       >
         <Text style={[s.pillTxt, s.pillAtualizarTxt, { color: emDia ? KarateColors.ok : KarateColors.ink2 }]}>
           {rotuloDaAtualizacao(estado)}

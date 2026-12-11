@@ -301,7 +301,7 @@ export function LancarAnuidadeDojoModal({
   const amountHint = mode === "charge"
     ? (amountFilled
         ? "Valor manual: gera 1 cobrança única nesse valor (não divide em parcelas, mesmo em semestral/trimestral)."
-        : "Em branco: o Aura usa o valor vigente do regime escolhido e gera as parcelas automaticamente.")
+        : "Em branco: a Aura usa o valor vigente do regime escolhido e gera as parcelas automaticamente.")
     : rows.length > 0
       ? (rowsDirty
           ? "Parcelas editadas abaixo — o total agora é a soma delas."
@@ -361,7 +361,7 @@ export function LancarAnuidadeDojoModal({
             <Text style={st.planHint}>
               {mode === "edit" && plan && plan !== (annuity?.plan ?? null)
                 ? `Regime alterado: ${PLAN_INSTALLMENT_HINT[plan]} As parcelas atuais serão substituídas pelas do novo regime (valor vigente, ou o valor abaixo se preenchido).`
-                : plan ? PLAN_INSTALLMENT_HINT[plan] : "Sem regime escolhido, o Aura usa o plano cadastrado do dojô — ou pede para você definir um."}
+                : plan ? PLAN_INSTALLMENT_HINT[plan] : "Sem regime escolhido, a Aura usa o plano cadastrado do dojô — ou pede para você definir um."}
             </Text>
 
             <Text style={st.label}>

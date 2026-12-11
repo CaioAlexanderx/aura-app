@@ -180,7 +180,7 @@ export function FoodSidebar({ collapsed, onToggle }: { collapsed: boolean; onTog
               </View>
             </View>
             <Pressable onPress={() => router.push("/(tabs)" as any)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: FoodColors.border }}
-              {...(Platform.OS === "web" ? ({ title: "Acessar módulos genéricos do Aura Negócio" } as any) : {})}>
+              {...(Platform.OS === "web" ? ({ title: "Acessar módulos genéricos da Aura Negócio" } as any) : {})}>
               <Icon name="grid" size={12} color={FoodColors.ink3} />
               <Text style={{ fontSize: 11, color: FoodColors.ink3, fontWeight: "500" }}>Aura Negócio</Text>
             </Pressable>

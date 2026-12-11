@@ -77,7 +77,7 @@ export default function DojoExames() {
   const exportar = async () => {
     if (!federationId || exporting) return;
     if (Platform.OS !== "web") {
-      toast.error("A exportação de planilha funciona no Aura pelo navegador.");
+      toast.error("A exportação de planilha funciona na Aura pelo navegador.");
       return;
     }
     setExporting(true);

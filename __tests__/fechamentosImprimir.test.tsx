@@ -124,7 +124,7 @@ test("pop-up bloqueado: aviso gentil e nenhuma busca", async () => {
   mockSessao.mockClear(); // a busca do detalhe ao abrir o drawer
   act(() => { botao.props.onPress(); });
   expect(mockSessao).not.toHaveBeenCalled();
-  expect(mockToastErro).toHaveBeenCalledWith(expect.stringContaining("permita as janelas do Aura"));
+  expect(mockToastErro).toHaveBeenCalledWith(expect.stringContaining("permita as janelas da Aura"));
   openSpy.mockRestore();
   tree.unmount();
 });

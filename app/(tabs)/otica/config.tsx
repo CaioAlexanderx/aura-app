@@ -269,7 +269,7 @@ export default function OticaConfigScreen() {
         <Text style={[st.hint, termosGrandes && { color: Colors.red }]} testID="otica-cfg-termos-contador">
           {normalizarTermos(form.sale_terms).length} de {TERMOS_MAX} letras
         </Text>
-        <Text style={st.hint}>O Aura não escreve o texto por você: cancelamento, devolução e garantia dependem da sua loja. Se tiver dúvida, valide com seu contador ou advogado. Em branco, a folha sai sem o quadro de termos.</Text>
+        <Text style={st.hint}>A Aura não escreve o texto por você: cancelamento, devolução e garantia dependem da sua loja. Se tiver dúvida, valide com seu contador ou advogado. Em branco, a folha sai sem o quadro de termos.</Text>
       </View>
       </>
       )}

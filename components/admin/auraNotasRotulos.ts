@@ -90,7 +90,7 @@ export function textoConfirmacao(doc: "NFC-e" | "NFS-e", c: { producao: boolean;
 
 /** Mensagem do "Remover", com o aviso do certificado quando a empresa usa NFS-e. */
 export function textoRemover(nome: string, usaNfse: boolean): string {
-  var base = "Isso remove a configuração de NFC-e do Aura Notas (dados de emissão, CSC e certificado A1) de " + nome
+  var base = "Isso remove a configuração de NFC-e da Aura Notas (dados de emissão, CSC e certificado A1) de " + nome
     + ". A empresa continua funcionando normalmente: login, vendas e cadastro não mudam.";
   if (usaNfse) {
     base += " Atenção: o certificado A1 também é o da NFS-e desta empresa. Ele sai junto, e a NFS-e para de emitir até um certificado novo ser enviado.";

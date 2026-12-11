@@ -97,7 +97,7 @@ export function DojoExportModal({ federationId, visible, dojoId, dojoName, fpktI
     ]];
     // Status do dojô: o import só distingue Ativo×Inativo. Mantemos "Ativo"
     // (dojôs exportados estão na rede); o reimport completa o que falta.
-    xlsx.utils.book_append_sheet(wb, sheetWithBanner("Academias — exportado do Aura", acaHeaders, acaRows, xlsx), "Academias");
+    xlsx.utils.book_append_sheet(wb, sheetWithBanner("Academias — exportado da Aura", acaHeaders, acaRows, xlsx), "Academias");
 
     // ── Alunos ──
     const aluHeaders = [
@@ -122,7 +122,7 @@ export function DojoExportModal({ federationId, visible, dojoId, dojoName, fpktI
       p.faixa_atual || "",
       p.academia_name || d.name || "",
     ]);
-    xlsx.utils.book_append_sheet(wb, sheetWithBanner("Alunos — exportado do Aura", aluHeaders, aluRows, xlsx), "Alunos");
+    xlsx.utils.book_append_sheet(wb, sheetWithBanner("Alunos — exportado da Aura", aluHeaders, aluRows, xlsx), "Alunos");
 
     // ── Histórico (faixas + transferências) ──
     // Só monta a aba se algum dos toggles estiver ligado.
@@ -149,7 +149,7 @@ export function DojoExportModal({ federationId, visible, dojoId, dojoName, fpktI
           ]);
         }
       }
-      xlsx.utils.book_append_sheet(wb, sheetWithBanner("Histórico — exportado do Aura", histHeaders, histRows, xlsx), "Histórico");
+      xlsx.utils.book_append_sheet(wb, sheetWithBanner("Histórico — exportado da Aura", histHeaders, histRows, xlsx), "Histórico");
     }
 
     // ── Download (web) ──
@@ -170,7 +170,7 @@ export function DojoExportModal({ federationId, visible, dojoId, dojoName, fpktI
   const handleExport = useCallback(async () => {
     setError(null);
     if (Platform.OS !== "web") {
-      Alert.alert("Use no computador", "A exportação de planilha funciona no Aura pelo navegador (desktop).");
+      Alert.alert("Use no computador", "A exportação de planilha funciona na Aura pelo navegador (desktop).");
       return;
     }
     setBusy(true);

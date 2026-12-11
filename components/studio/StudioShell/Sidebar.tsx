@@ -146,7 +146,7 @@ export function Sidebar({
       {/* ─── Brand (fixo no topo) ─── */}
       <Pressable
         onPress={() => navigate("/studio")}
-        accessibilityLabel="Ir para início do Aura Studio"
+        accessibilityLabel="Ir para início da Aura Studio"
         accessibilityRole="button"
         style={{
           flexDirection: "row",

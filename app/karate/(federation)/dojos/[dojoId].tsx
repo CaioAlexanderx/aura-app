@@ -758,7 +758,7 @@ export default function DojoDetailScreen() {
     if (!data || busy) return;
     if (!(await confirmAsync({
       title: "Remover dojô?",
-      message: `O dojô "${data.name}" será desativado: sai das listagens ativas, mas nada é apagado — praticantes, graduações e histórico continuam no Aura. É reversível a qualquer momento em "Reativar dojô".`,
+      message: `O dojô "${data.name}" será desativado: sai das listagens ativas, mas nada é apagado — praticantes, graduações e histórico continuam na Aura. É reversível a qualquer momento em "Reativar dojô".`,
       confirmLabel: "Desativar",
       destructive: true,
     }))) return;
