@@ -96,6 +96,8 @@ import { notaNaFaixa } from "@/utils/faixaDaVendaAnterior";
 import { marcarCupom } from "@/stores/vendaAnterior";
 import { TEXTOS_DA_TELA_FINAL as TF } from "./textosDaTelaFinal";
 import { AjudaFiscal } from "@/components/nfse/AjudaFiscal";
+import { RecebePixDaVenda } from "@/components/recebe/RecebePixDaVenda";
+import { valorPixDaVenda } from "@/utils/recebePixDaVenda";
 import {
   caixinhaDaEntrega, encadearPapelA4, gravarFormatoDoPapel, lerFormatoDoPapel, rotaDoCupom, rotaDoPapelA4,
   type FormatoDoPapel,
@@ -448,6 +450,18 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
               </View>
             )}
           </View>
+        )}
+
+        {/* 11/12/2026 (RA-10): Pix pelo Recebe na Aura. Só aparece com a
+            trava ligada e a subconta da loja aprovada; senão, nada muda. */}
+        {company?.id && ehVendaDoServidor(sale.id) && valorPixDaVenda(sale) > 0 && (
+          <RecebePixDaVenda
+            companyId={company.id}
+            saleId={sale.id}
+            valorPix={valorPixDaVenda(sale)}
+            documentoDaVenda={documentoDoCliente}
+            customerName={sale.customerName}
+          />
         )}
 
         <View style={s.divider} />
