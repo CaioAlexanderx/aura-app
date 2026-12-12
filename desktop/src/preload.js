@@ -48,6 +48,16 @@ contextBridge.exposeInMainWorld(
         return () => ipcRenderer.removeListener("aura:atualizacao:estado", ouvir);
       },
     }),
+    // ap-28: banco local cifrado, que mora no processo principal. Formato
+    // de PonteDoBanco (lib/offline/ipcBanco.ts): só pedir(pedido), que o
+    // principal confere (lista de operações, SQL, remetente). Os nomes dos
+    // canais repetem CANAL_BANCO e CANAL_ESTADO_DO_BANCO (src/bancoLocal.js):
+    // o preload roda com sandbox e não carrega arquivo do pacote.
+    banco: Object.freeze({
+      pedir: (pedido) => ipcRenderer.invoke("aura:banco", pedido),
+      /** { pronto, codigo?, recriado, motivo?, filaPodeTerSidoPerdida, quando? } */
+      estado: () => ipcRenderer.invoke("aura:banco:estado"),
+    }),
     impressao: Object.freeze({
       listar: () => ipcRenderer.invoke("aura:impressao:listar"),
       configuracao: () => ipcRenderer.invoke("aura:impressao:configuracao"),

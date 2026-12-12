@@ -41,6 +41,7 @@ const {
   decidirJanelaNova,
   podeDarPermissao,
 } = require("./regrasDaJanela");
+const { iniciarBancoLocal } = require("./bancoLocal");
 const { criarImpressao } = require("./impressao");
 
 const PASTA_DO_PAINEL = path.join(__dirname, "..", "app");
@@ -195,6 +196,8 @@ async function iniciar() {
   // ap-26: pode instalar uma versão pendente antes de abrir a janela.
   await atualizacao.iniciar({ obterJanela: () => janela, desenvolvimento: !!URL_DE_DESENVOLVIMENTO })
     .catch((e) => console.error("[aura-desktop] atualização:", e && e.message));
+  // ap-28: banco local cifrado aberto e migrado ANTES da janela e da ponte.
+  await iniciarBancoLocal({ permitidas: PERMITIDAS });
   criarImpressao({
     app, BrowserWindow, session, net,
     preferenciasSeguras,

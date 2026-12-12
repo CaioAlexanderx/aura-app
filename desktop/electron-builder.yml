@@ -26,6 +26,8 @@ directories:
 files:
   - src/**/*
   - app/**/*
+  # ap-28: lib/offline compilado (npm run principal, tsconfig.principal.json).
+  - dist-main/**/*
   - package.json
 asar: true
 # Ícone da Aura (ap-26): desktop/build/icon.{png,ico,icns}, gerados de
@@ -34,6 +36,15 @@ icon: build/icon
 publish:
   - provider: generic
     url: https://downloads.getaura.com.br/desktop/
+# ap-28: o .node do SQLite cifrado (better-sqlite3-multiple-ciphers) não
+# carrega de dentro do .asar. O pacote já traz o binário N-API pronto para
+# Windows/Mac/Linux (prebuilds/), que serve em qualquer Electron: não
+# precisa recompilar para a versão do Electron. Por isso npmRebuild: false:
+# sem ele o electron-builder tenta node-gyp no binding.gyp do pacote (pede
+# compilador C++ e os headers do Electron) à toa.
+asarUnpack:
+  - node_modules/better-sqlite3-multiple-ciphers/**/*
+npmRebuild: false
 win:
   target:
     - target: nsis
