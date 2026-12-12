@@ -1,0 +1,20 @@
+{
+  "name": "aura-desktop",
+  "productName": "Aura",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aura para PC: a casca instalável (Electron) que abre o painel de hoje.",
+  "author": "Aura",
+  "main": "src/main.js",
+  "scripts": {
+    "web": "node scripts/copiar-web.js",
+    "web:copiar": "node scripts/copiar-web.js --sem-export",
+    "start": "electron .",
+    "dist:win": "npm run web && electron-builder --win nsis --x64",
+    "dist:mac": "npm run web && electron-builder --mac dmg"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  }
+}

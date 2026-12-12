@@ -39,4 +39,12 @@ module.exports = {
   testPathIgnorePatterns: [
     '/node_modules/',
   ],
+  // 12/12/2026 (ap-23): o app para PC (desktop/) tem node_modules próprio
+  // (Electron) e cópias do painel exportado (app/, release/). O jest testa
+  // só desktop/src (em __tests__/desktop) e nunca anda por essas pastas.
+  modulePathIgnorePatterns: [
+    '<rootDir>/desktop/node_modules/',
+    '<rootDir>/desktop/app/',
+    '<rootDir>/desktop/release/',
+  ],
 };
