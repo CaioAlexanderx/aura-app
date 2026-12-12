@@ -12,7 +12,9 @@
     "start": "electron .",
     "dist:win": "npm run web && electron-builder --win nsis --x64 --publish never",
     "dist:mac": "npm run web && electron-builder --mac --publish never",
-    "feed": "node scripts/preparar-feed.js"
+    "feed": "node scripts/preparar-feed.js",
+    "fumaca:impressao": "electron scripts/fumaca-impressao.js",
+    "fumaca:modelos": "electron scripts/fumaca-modelos.js"
   },
   "dependencies": {
     "electron-updater": "6.8.11"

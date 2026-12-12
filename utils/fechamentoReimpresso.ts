@@ -22,6 +22,7 @@
 import { Platform } from "react-native";
 import type { CaixaSessaoHistorico, CaixaTrocaDaSessao, CaixaTrocasResumo } from "@/services/caixaApi";
 import { buildCashClosePdfHtml, openCashClosePdf, type CashCloseData } from "@/utils/cashClosePdf";
+import { ligarBarraNoDesktop } from "@/lib/impressaoDesktop";
 import { formasDoFechamento } from "@/utils/formasDoFechamento";
 
 function toNum(v: unknown): number {
@@ -113,7 +114,10 @@ export function imprimirFechamento(
     if (!win) return false;
     escrever(win, paginaDeAviso(TEXTO_PREPARANDO));
     buscar()
-      .then((s) => { escrever(win, buildCashClosePdfHtml(dadosDoFechamentoReimpresso(s, loja))); })
+      .then((s) => {
+        escrever(win, buildCashClosePdfHtml(dadosDoFechamentoReimpresso(s, loja)));
+        ligarBarraNoDesktop(win); // ap-24c: no app para PC, direto na impressora A4
+      })
       .catch(() => { escrever(win, paginaDeAviso(TEXTO_ERRO)); onErro?.(); });
     return true;
   }

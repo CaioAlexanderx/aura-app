@@ -28,6 +28,7 @@ import { podeVerEmails } from "@/components/screens/configuracoes/EmailsSection"
 import { empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
 import { qrNosPapeisDisponivel, secaoDosPapeisAparece, useWaPapeis } from "@/stores/waPapeis";
 import type { ContextoDeAcesso, RelatorioLido } from "./contexto";
+import { ehDesktop } from "@/lib/desktop";
 
 /** "Avisos no celular" existe: app instalado e navegador com suporte (a regra de hoje). */
 function useAvisoNoCelularDisponivel(): boolean {
@@ -151,6 +152,7 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
     regime: consolidatedView ? null : regime,
     // No consolidado não há loja atual: sem dado de plano, sem etiqueta (o valor padrão diria "Essencial").
     plano: consolidatedView ? "" : plano,
+    desktop: ehDesktop(),
   }), [consolidatedView, company?.member_role, isStaff, equipe, condicional, aviso, qrNoCupom, podeTrocarFrente, empresasDoDono, availableCompanies, company, modulos, pdv, relatorio?.ligado, relatorio?.dia, relatorio?.hora, usados, ativas, pendentes, frente, regime, plano]);
 
   return { ctx, empresasDoDono };

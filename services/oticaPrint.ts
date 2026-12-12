@@ -174,5 +174,5 @@ export function printReceita(d: DadosDaFichaDaReceita, documentosInteiros?: () =
   return openPrintWindow(async () => {
     const cliente = await clienteParaAFicha(d.cliente, documentosInteiros);
     return { ok: true as const, html: htmlDaFichaDaReceita({ ...d, cliente }) };
-  }, "width=900,height=1000,scrollbars=yes");
+  }, "width=900,height=1000,scrollbars=yes", { tipoNoDesktop: "a4" }); // ap-24c: @page A4 16 mm, direto no app para PC
 }

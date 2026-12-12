@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import { toast } from "@/components/Toast";
+import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop";
 
 // ============================================================
 // printThermal.ts — Fase 7 Aura Food
@@ -19,6 +20,13 @@ import { toast } from "@/components/Toast";
 //
 // O iframe carrega HTML com @media print + papel 80mm; o navegador
 // abre o dialogo nativo apontando pra impressora padrao do SO.
+//
+// 12/12/2026 (ap-24a, app para PC): la a comanda e o cupom NFC-e vao DIRETO
+// para a impressora de cupom escolhida no computador, sem dialogo. O
+// processo principal busca a URL (so aceita a API da Aura) e imprime. Sem
+// impressora escolhida (SEM_IMPRESSORA) → o iframe de sempre. Outro erro →
+// toast (mesmo com silent: e a impressora do balcao/cozinha que falhou).
+// No navegador NADA muda.
 // ============================================================
 
 export function isThermalPrintSupported(): boolean {
@@ -32,6 +40,16 @@ export function printThermalUrl(url: string, opts?: { silent?: boolean }): void 
     }
     return;
   }
+  if (podeImprimirDireto()) {
+    void tentarImprimirDireto({ tipo: "cupom", url }).then((desfecho) => {
+      if (desfecho === "navegador") printThermalNoQuadro(url, opts);
+    });
+    return;
+  }
+  printThermalNoQuadro(url, opts);
+}
+
+function printThermalNoQuadro(url: string, opts?: { silent?: boolean }): void {
   try {
     const iframe = document.createElement("iframe");
     iframe.style.position = "fixed";

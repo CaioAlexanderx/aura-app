@@ -35,5 +35,7 @@ export async function imprimirComprovanteDaCondicional(
       return { ok: true as const, html: await resp.text() };
     },
     formato === "a4" ? "width=900,height=800,scrollbars=yes" : "width=420,height=700,scrollbars=yes",
+    // ap-24c: no app para PC, direto na impressora do papel (bobina 80 mm ou A4).
+    { tipoNoDesktop: formato === "a4" ? "a4" : "cupom" },
   );
 }

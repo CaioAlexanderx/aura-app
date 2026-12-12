@@ -17,8 +17,10 @@
 // Desenvolvimento: AURA_DESKTOP_URL=http://localhost:8081 npm start
 // abre o servidor do Expo (npx expo start --web, na raiz) em vez do pacote.
 //
+// Impressão direta (ap-24a) e gaveta (ap-25): src/impressao/, canais
+// aura:impressao:* que só a janela do painel pode chamar.
+//
 // Fica para os próximos cards:
-//   ap-24a  impressão silenciosa (IPC pelo preload)
 //   ap-26   atualização automática
 //   ap-27   assinatura do instalador (Windows e Mac)
 //   ap-28   banco local cifrado no processo principal
@@ -27,7 +29,7 @@
 
 const path = require("path");
 const fs = require("fs");
-const { app, BrowserWindow, protocol, session, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, net, protocol, session, shell } = require("electron");
 
 const { resolverArquivo } = require("./arquivosDoApp");
 const atualizacao = require("./atualizacao");
@@ -39,6 +41,7 @@ const {
   decidirJanelaNova,
   podeDarPermissao,
 } = require("./regrasDaJanela");
+const { criarImpressao } = require("./impressao");
 
 const PASTA_DO_PAINEL = path.join(__dirname, "..", "app");
 const URL_DE_DESENVOLVIMENTO = (process.env.AURA_DESKTOP_URL || "").trim() || null;
@@ -192,6 +195,12 @@ async function iniciar() {
   // ap-26: pode instalar uma versão pendente antes de abrir a janela.
   await atualizacao.iniciar({ obterJanela: () => janela, desenvolvimento: !!URL_DE_DESENVOLVIMENTO })
     .catch((e) => console.error("[aura-desktop] atualização:", e && e.message));
+  criarImpressao({
+    app, BrowserWindow, session, net,
+    preferenciasSeguras,
+    podeChamar: (url) => podeNavegarNaJanela(url, PERMITIDAS),
+    log: (m) => { if (process.env.AURA_DESKTOP_LOG) console.log("[aura-desktop] " + m); },
+  }).registrarCanais(ipcMain);
   criarJanela();
 }
 

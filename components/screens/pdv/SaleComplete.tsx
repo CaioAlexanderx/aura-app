@@ -76,6 +76,8 @@ import { OsActions } from "./OsActions";
 import { WarrantySaleActions } from "./WarrantySaleActions";
 import { openPrintWindow, type PrintOutcome } from "@/services/printWindow";
 import { imprimirNoQuadro, jaImprimiuSozinho, marcarImpressaSozinha, ehVendaDoServidor } from "@/services/impressaoNoQuadro";
+import { abrirGavetaUmaVezPorVenda } from "@/lib/impressaoDesktop";
+import { AvisoDaImpressoraDoCupom } from "./AvisoDaImpressoraDoCupom";
 import { imprimeNesteAparelho } from "@/utils/impressaoAutomatica";
 import { ehIphoneInstalado } from "@/services/instalarApp";
 import type { NfcePaymentEntry } from "@/services/nfceApi";
@@ -150,7 +152,9 @@ function openPrintReceipt(companyId: string, saleId: string, token: string | nul
       }
     }
     return { ok: true as const, html };
-  }).then((r) => {
+  // ap-24a: no app para PC o cupom vai direto para a impressora. O papel em A4
+  // encadeado segue na janela (ele depende do afterprint da janela do cupom).
+  }, undefined, papel === "a4" ? undefined : { tipoNoDesktop: "cupom" }).then((r) => {
     if (r === "blocked") toast.error("Pop-up bloqueado. Permita pop-ups para imprimir.");
     return r;
   });
@@ -298,6 +302,17 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
   const imprimirRef = useRef(handlePrint);
   imprimirRef.current = handlePrint;
   useImperativeHandle(handleRef, () => ({ imprimir: () => imprimirRef.current() }), []);
+
+  // 12/12/2026 (ap-25): app para PC com a gaveta ligada e "abrir na venda em
+  // dinheiro" marcado NESTE computador → a gaveta abre ao chegar aqui (o
+  // pulso entra na fila da impressora, depois do cupom). No navegador não
+  // faz nada.
+  useEffect(() => {
+    if (!ehVendaDoServidor(sale.id)) return;
+    void abrirGavetaUmaVezPorVenda(sale.id, sale.payment, sale.payments);
+  // Só na abertura da tela final de cada venda.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sale.id]);
 
   // 17/11/2026 (p-160): impressão automática do cupom não fiscal. A loja liga
   // em Políticas do Caixa (auto_print_receipt) e este aparelho não disse
@@ -589,6 +604,8 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
             <EtiquetaDeTecla acao="novaVenda" inv />
           </Pressable>
         </View>
+        {/* ap-24 (12/12/2026): só no app para PC, sem impressora de cupom escolhida neste computador. */}
+        <AvisoDaImpressoraDoCupom imprimeSozinho={Platform.OS === "web" && imprimeNesteAparelho(pdvSettings as any, company?.id)} />
         {/* 17/11/2026 (p-147): bipar aqui começa a venda nova com o item. */}
         <View style={s.bipe} testID="venda-pode-bipar">
           <View style={s.bipePonto} />
