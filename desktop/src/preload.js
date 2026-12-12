@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld(
   Object.freeze({
     plataforma: process.platform,
     versao: lerArgumento("aura-versao") || "0.0.0",
+    // "loja" (Microsoft Store, MSIX) ou "instalador" (NSIS / .dmg).
+    distribuicao: lerArgumento("aura-distribuicao") === "loja" ? "loja" : "instalador",
     ehDesktop: true,
     // ap-26: atualização que espera a venda (src/atualizacao.js).
     atualizacao: Object.freeze({

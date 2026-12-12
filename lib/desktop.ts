@@ -15,6 +15,8 @@ export type AuraDesktop = {
   plataforma: string;
   versao: string;
   ehDesktop: true;
+  /** Microsoft Store (MSIX) ou instalador próprio. Ausente nas cascas antigas. */
+  distribuicao?: "loja" | "instalador";
 };
 
 function lerAuraDesktop(w?: any): AuraDesktop | null {
@@ -48,4 +50,15 @@ export function cabecalhoDoDesktop(w?: any): string | null {
   if (!ehDesktop(w)) return null;
   const v = versaoDesktop(w);
   return v ? "desktop/" + v : "desktop";
+}
+
+/**
+ * De onde veio o app para PC: "loja" (Microsoft Store, quem atualiza é a
+ * loja) ou "instalador" (NSIS / .dmg, quem atualiza é o ap-26). null fora
+ * do app para PC. Casca antiga, sem o campo, conta como "instalador".
+ */
+export function distribuicaoDesktop(w?: any): "loja" | "instalador" | null {
+  const d = lerAuraDesktop(w);
+  if (!d) return null;
+  return d.distribuicao === "loja" ? "loja" : "instalador";
 }

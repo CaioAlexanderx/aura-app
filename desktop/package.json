@@ -13,6 +13,7 @@
     "prestart": "npm run principal",
     "start": "electron .",
     "dist:win": "npm run web && npm run principal && electron-builder --win nsis --x64 --publish never",
+    "dist:loja": "npm run web && npm run principal && node scripts/dist-loja.js",
     "dist:mac": "npm run web && npm run principal && electron-builder --mac --publish never",
     "feed": "node scripts/preparar-feed.js",
     "fumaca:impressao": "electron scripts/fumaca-impressao.js",

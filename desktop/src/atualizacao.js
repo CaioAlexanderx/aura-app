@@ -230,9 +230,16 @@ async function iniciar(opcoes) {
   ligarIpc(); // sempre: o painel chama mesmo com a atualização desligada
 
   feed = R.resolverFeed(process.env.AURA_ATUALIZACAO_URL);
-  const desligada = !app.isPackaged || (opcoes && opcoes.desenvolvimento) || !feed;
+  // Microsoft Store (decisão de 12/12): o pacote MSIX é assinado e
+  // atualizado pela loja (o Windows procura a cada 24 h). O electron-updater
+  // não sabe atualizar MSIX e nem conseguiria gravar na pasta protegida do
+  // pacote, então na versão da loja ele fica desligado, e a "volta para a
+  // versão anterior" também (na loja quem segura versão ruim é a liberação
+  // gradual do Partner Center + a versão mínima do servidor, ap-14).
+  const daLoja = !!process.windowsStore;
+  const desligada = !app.isPackaged || (opcoes && opcoes.desenvolvimento) || !feed || daLoja;
   if (desligada) {
-    log("desligada (" + (!feed ? "AURA_ATUALIZACAO_URL=0" : "fora do instalador") + ")");
+    log("desligada (" + (daLoja ? "Microsoft Store: a loja atualiza" : !feed ? "AURA_ATUALIZACAO_URL=0" : "fora do instalador") + ")");
     return;
   }
   atualizador = carregarAtualizador();

@@ -4,6 +4,14 @@
 #
 #   npm run dist:win  → release/Aura-Setup-<versão>.exe (Windows, NSIS, x64)
 #   npm run dist:mac  → release/Aura-<versão>.dmg       (só roda num Mac)
+#   npm run dist:loja → release/Aura-<versão>.appx      (Microsoft Store;
+#                       só roda no Windows: precisa do makeappx do SDK)
+#
+# DISTRIBUIÇÃO (Caio, 12/12/2026): Windows sai pela Microsoft Store. A loja
+# assina o pacote MSIX de graça (some o aviso do SmartScreen sem comprar
+# certificado) e atualiza sozinha. Na versão da loja o ap-26 fica desligado
+# (src/atualizacao.js olha process.windowsStore). O NSIS continua aqui para
+# teste interno e para o piloto antes da loja aprovar.
 #
 # TODO(ap-27): assinatura do código. Sem ela o Windows mostra o aviso
 # "O Windows protegeu o computador" (SmartScreen) e o Mac recusa abrir
@@ -50,6 +58,17 @@ win:
     - target: nsis
       arch: [x64]
   icon: build/icon.ico
+# Microsoft Store (MSIX/appx). identityName, publisher e publisherDisplayName
+# vêm do Partner Center (Identidade do produto) depois que o app for
+# reservado lá; o scripts/dist-loja.js recusa empacotar sem eles. Não
+# precisa assinar: a loja assina na publicação. runFullTrust (Electron
+# inteiro, impressão por PowerShell, SQLite nativo) entra sozinho.
+appx:
+  applicationId: Aura
+  displayName: Aura
+  backgroundColor: "#04020f"
+  languages: [pt-BR]
+  artifactName: Aura-${version}.${ext}
 nsis:
   oneClick: false
   perMachine: false
