@@ -24,9 +24,10 @@ const COMPLETO = contextoBase({
 describe("registro dos ajustes", () => {
   test("são 35 mais o atalho do QR (PR B), com chaves únicas, em minúsculas e sem acento", () => {
     // 07/12/2026: + Conexões com IA (Plano e conta). 12/12/2026 (ap-24): + Impressoras deste computador (só no app para PC).
-    expect(AJUSTES).toHaveLength(38);
+    // 12/12/2026: + Computadores com o app para PC (Aparelhos, ap-35).
+    expect(AJUSTES).toHaveLength(39);
     const ids = AJUSTES.map((a) => a.id);
-    expect(new Set(ids).size).toBe(38);
+    expect(new Set(ids).size).toBe(39);
     ids.forEach((id) => expect(id).toMatch(/^[a-z0-9-]+$/));
     // O atalho só aparece quando o WhatsApp aparece para a loja e os papéis existem (ctx.qrNoCupom).
     expect(AJUSTES.filter((a) => a.quando(contextoBase())).map((a) => a.id)).not.toContain("qr-no-cupom");
@@ -44,12 +45,12 @@ describe("registro dos ajustes", () => {
 
   test("a contagem por grupo é a do quadro (7, 9, 6, 3, 1, 3, 6), com o atalho do QR e as impressoras do app para PC em Impressão (5) e Conexões com IA em Plano e conta (7)", () => {
     const por = (g: string) => AJUSTES.filter((a) => a.grupo === g).length;
-    expect(["loja", "caixa", "funcoes", "impressao", "equipe", "avisos", "conta"].map(por)).toEqual([7, 9, 6, 5, 1, 3, 7]);
+    expect(["loja", "caixa", "funcoes", "impressao", "aparelhos", "equipe", "avisos", "conta"].map(por)).toEqual([7, 9, 6, 5, 1, 1, 3, 7]);
   });
 
-  test("os 7 grupos, nas seções Da loja e Seus", () => {
-    expect(CHAVES_DOS_GRUPOS).toEqual(["loja", "caixa", "funcoes", "impressao", "equipe", "avisos", "conta"]);
-    expect(GRUPOS.filter((g) => g.secao === "Da loja")).toHaveLength(6);
+  test("os 8 grupos (Aparelhos entrou em 12/12/2026, ap-35), nas seções Da loja e Seus", () => {
+    expect(CHAVES_DOS_GRUPOS).toEqual(["loja", "caixa", "funcoes", "impressao", "aparelhos", "equipe", "avisos", "conta"]);
+    expect(GRUPOS.filter((g) => g.secao === "Da loja")).toHaveLength(7);
     expect(GRUPOS.filter((g) => g.secao === "Seus").map((g) => g.chave)).toEqual(["conta"]);
   });
 

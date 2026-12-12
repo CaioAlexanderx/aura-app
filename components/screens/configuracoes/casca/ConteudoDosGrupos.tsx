@@ -5,6 +5,7 @@
 //   caixa     Em toda venda, No fechamento, Restaurante, Caixa por turno, Cartão e Cupons (caixa.tsx)
 //   funcoes   a grade de cartões de Funções da loja
 //   impressao Neste computador (só no app para PC, impressorasDoComputador.tsx), Cupom e Desenho da etiqueta
+//   aparelhos Computadores com o app para PC (aparelhos.tsx, ap-35; no consolidado, uma seção por loja)
 //   equipe    MembersSection (a regra de capacidade é calculada na casca)
 //   avisos    E-mails (Para onde vão, Relatório, Outros) e Avisos no celular
 //   conta     Mensalidade em aberto (mensalidade.tsx, só quando há), Plano, Indique e ganhe, Minhas lojas, Conexões com IA (conexoesIa.tsx), Seu acesso e Este aparelho (conta.tsx)
@@ -32,6 +33,7 @@ import { BlocoNesteComputador } from "./impressorasDoComputador";
 import { BlocoContato, BlocoDocumento, BlocoFrente, BlocoLogoENome, CarregandoPerfil } from "./loja";
 import { BlocoAcesso, BlocoAparelho, BlocoIndique, BlocoLojas, BlocoPlano, DuasColunas } from "./conta";
 import { BlocoConexoesIa } from "./conexoesIa";
+import { BlocoAparelhos } from "./aparelhos";
 import { BlocoMensalidadeEmAberto } from "./mensalidade";
 import { EscolhaDaLoja } from "./EscolhaDaLoja";
 import { BlocoSolido, PeSalvaSozinho } from "./pecas";
@@ -166,6 +168,7 @@ export function ConteudoDoGrupo({ chave }: { chave: ChaveGrupo }) {
     case "caixa": corpo = <ConteudoCaixa />; break;
     case "funcoes": corpo = <FuncoesDaLoja />; break;
     case "impressao": corpo = <ConteudoImpressao />; break;
+    case "aparelhos": corpo = <BlocoAparelhos />; break;
     case "equipe": corpo = <ConteudoEquipe />; break;
     case "avisos": corpo = <ConteudoAvisos />; break;
     case "conta": corpo = <ConteudoConta />; break;

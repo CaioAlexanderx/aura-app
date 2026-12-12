@@ -83,7 +83,8 @@ export type EstadoDoAjuste = { texto: string; desligado?: boolean };
 
 /** O grupo mostra "Escolha a loja" no lugar dos ajustes? (visão consolidada, grupo da loja) */
 export function mostraEscolhaDaLoja(chave: string, consolidado: boolean, empresasDoDono: number): boolean {
-  if (!consolidado || chave === "conta") return false;
+  // Aparelhos (ap-35) mostra todas as lojas de uma vez, uma seção por loja.
+  if (!consolidado || chave === "conta" || chave === "aparelhos") return false;
   // E-mails no consolidado: só as lojas de que a pessoa é dona. Sem nenhuma, fica o que o grupo ainda tem (Avisos no celular).
   if (chave === "avisos") return empresasDoDono > 0;
   return true;

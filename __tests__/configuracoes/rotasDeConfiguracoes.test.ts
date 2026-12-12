@@ -47,7 +47,9 @@ describe("permissão e menu do app", () => {
     expect(MODULE_PLAN_MAP.configuracoes).toBe("essencial");
     CHAVES_DOS_GRUPOS.forEach((g) => {
       expect(MODULE_PLAN_MAP["configuracoes." + g]).toBeUndefined();
-      expect(MODULE_PLAN_MAP[g]).toBeUndefined();
+      // 12/12/2026 (ap-35): Aparelhos é o único grupo com módulo próprio (regra 3).
+      if (g === "aparelhos") expect(MODULE_PLAN_MAP[g]).toBe("essencial");
+      else expect(MODULE_PLAN_MAP[g]).toBeUndefined();
     });
   });
 

@@ -197,6 +197,15 @@ export const AJUSTES: AjusteDef[] = [
     quando: (c) => !c.consolidado && c.qrNoCupom,
   },
 
+  // ── Aparelhos (ap-35) ──
+  {
+    // Módulo próprio "aparelhos" (regra 3). Vale também no consolidado: a tela mostra uma seção por loja.
+    id: "aparelhos", nome: "Computadores com o app para PC", grupo: "aparelhos", secao: "computadores",
+    palavras: "aparelho computador pc desktop app instalado offline licenca bloquear caixa",
+    dica: "Veja os computadores da loja e bloqueie o que sumiu.",
+    quando: (c) => c.modulos.has("aparelhos"),
+  },
+
   // ── Equipe ──
   {
     id: "equipe", nome: "Pessoas da equipe e permissões", grupo: "equipe", secao: "equipe", palavras: "funcionario acesso permissao",
