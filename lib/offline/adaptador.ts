@@ -145,7 +145,9 @@ function paraNumero(v: number | bigint | null | undefined): number | null {
 
 // node:sqlite devolve linha com protótipo nulo; uma cópia simples deixa a
 // linha igual nos dois drivers e segura para clonar pela ponte IPC.
-const linha = <T>(r: unknown): T => ({ ...(r as object) }) as T;
+function linha<T>(r: unknown): T {
+  return { ...(r as object) } as T;
+}
 
 /**
  * Adaptador sobre um banco síncrono já aberto (o arquivo é aberto por quem
@@ -189,11 +191,11 @@ export function criarAdaptadorSincrono(db: DriverSincrono, opts: OpcoesDoAdaptad
     const r = db.prepare(sql).run(...normalizar(params));
     return { alteradas: paraNumero(r.changes) ?? 0, ultimoId: paraNumero(r.lastInsertRowid) };
   };
-  const um = <T>(sql: string, params?: ParametroSql[]): T | undefined => {
+  const um = <T,>(sql: string, params?: ParametroSql[]): T | undefined => {
     const r = db.prepare(sql).get(...normalizar(params));
     return r === undefined || r === null ? undefined : linha<T>(r);
   };
-  const todos = <T>(sql: string, params?: ParametroSql[]): T[] =>
+  const todos = <T,>(sql: string, params?: ParametroSql[]): T[] =>
     db.prepare(sql).all(...normalizar(params)).map((r) => linha<T>(r));
 
   const loteDentro = (comandos: Comando[]) => comandos.map((c) => executar(c.sql, c.params));
@@ -228,7 +230,7 @@ export function criarAdaptadorSincrono(db: DriverSincrono, opts: OpcoesDoAdaptad
 
   function criarTx(): { tx: AdaptadorDoBanco; encerrar: () => void } {
     let aberta = true;
-    const viva = <T>(f: () => T | Promise<T>): Promise<T> => {
+    const viva = <T,>(f: () => T | Promise<T>): Promise<T> => {
       if (!aberta) return Promise.reject(new ErroDoBanco('Esta transação já terminou; use o adaptador de fora.', 'TRANSACAO_ENCERRADA'));
       return Promise.resolve().then(f);
     };
