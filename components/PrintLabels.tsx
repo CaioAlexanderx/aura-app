@@ -1790,8 +1790,8 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
           barra de navegação de baixo (ver acharVagaDaBarraNoCelular). */}
       {vagaDaBarra ? require("react-dom").createPortal(barraDeImpressao, vagaDaBarra) : barraDeImpressao}
 
-      <ConfirmDialog
-        visible={!!loteParaConfirmar}
+      {loteParaConfirmar ? <ConfirmDialog
+        visible={true}
         title={loteParaConfirmar ? "Imprimir " + loteParaConfirmar.total + " etiquetas?" : ""}
         message="Elas vão direto para a impressora de etiquetas deste computador, sem a janela de impressão. Confira a quantidade: a sugestão vem do estoque."
         confirmLabel={loteParaConfirmar ? "Imprimir " + loteParaConfirmar.total : "Imprimir"}
@@ -1801,7 +1801,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
         onSecondary={function() { var l = loteParaConfirmar; setLoteParaConfirmar(null); if (l) abrirNaJanela(l.html, l.aviso); }}
         onConfirm={function() { var l = loteParaConfirmar; setLoteParaConfirmar(null); if (l) imprimirNoDesktop(l.html, l.aviso); }}
         onCancel={function() { setLoteParaConfirmar(null); }}
-      />
+      /> : null}
     </View>
   );
 }
