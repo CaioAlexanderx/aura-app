@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "lib": ["ES2022"],
+    "types": [],
+    "strict": true,
+    "skipLibCheck": true,
+    "rootDir": "../lib/offline",
+    "outDir": "dist-main/offline",
+    "removeComments": false
+  },
+  "files": ["../lib/offline/ipcBanco.ts", "../lib/offline/adaptador.ts", "../lib/offline/esquema.ts"]
+}

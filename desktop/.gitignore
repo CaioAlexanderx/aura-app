@@ -3,3 +3,5 @@ node_modules/
 app/
 # Instaladores (npm run dist:win / dist:mac).
 release/
+# lib/offline compilado para o processo principal (npm run principal).
+dist-main/
