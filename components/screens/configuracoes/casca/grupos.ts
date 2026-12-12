@@ -11,7 +11,11 @@
 // blocos são os cartões de hoje; B e C refinam as seções sem mudar a rota.
 // ============================================================
 
-export type ChaveGrupo = "loja" | "caixa" | "funcoes" | "impressao" | "equipe" | "avisos" | "conta";
+// 12/12/2026 (ap-35): "aparelhos", os computadores com o app para PC. Grupo
+// "Da loja" com módulo PRÓPRIO ("aparelhos", regra 3): é o único grupo que
+// some por módulo, e o único que, no consolidado, abre com todas as lojas
+// (uma seção por loja) em vez de "Escolha a loja".
+export type ChaveGrupo = "loja" | "caixa" | "funcoes" | "impressao" | "aparelhos" | "equipe" | "avisos" | "conta";
 
 /** Primitiva de SVG do ícone (traço, viewBox 24, os mesmos desenhos do quadro). */
 export type PrimitivaDeIcone =
@@ -66,6 +70,10 @@ const I = {
   impressao: [
     { t: "path", d: "M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" },
     { t: "rect", x: 7, y: 14, w: 10, h: 7, rx: 1 },
+  ],
+  aparelhos: [
+    { t: "rect", x: 2, y: 4, w: 20, h: 13, rx: 2 },
+    { t: "path", d: "M8 21h8M12 17v4" },
   ],
   equipe: [
     { t: "circle", cx: 9, cy: 8, r: 3.5 },
@@ -151,6 +159,18 @@ export const GRUPOS: GrupoDef[] = [
       { id: "cupom", nome: "Cupom" },
       { id: "etiqueta", nome: "Desenho da etiqueta" },
     ],
+  },
+  {
+    chave: "aparelhos",
+    nome: "Aparelhos",
+    secao: "Da loja",
+    icone: I.aparelhos as unknown as PrimitivaDeIcone[],
+    resumo: "Computadores do caixa",
+    metaDoCartao: "Da loja",
+    descricao: "Os computadores com o app da Aura para PC: licença, último contato e bloqueio.",
+    frase: "Só o dono (ou um admin) bloqueia um computador.",
+    alcance: "loja",
+    secoes: [{ id: "computadores", nome: "Computadores com o app" }],
   },
   {
     chave: "equipe",

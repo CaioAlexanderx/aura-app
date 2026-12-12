@@ -36,7 +36,8 @@ export function ajustesVisiveis(c: ContextoDeAcesso): AjusteDef[] {
 export function grupoVisivel(chave: ChaveGrupo, c: ContextoDeAcesso): boolean {
   const g = grupoDaChave(chave);
   if (!g) return false;
-  if (c.consolidado && g.secao === "Da loja") {
+  // Aparelhos: só pelo módulo, também no consolidado (abre com todas as lojas).
+  if (c.consolidado && g.secao === "Da loja" && chave !== "aparelhos") {
     if (chave === "avisos") return c.empresasDoDono > 0 || c.avisoNoCelular;
     return c.lojas > 0;
   }
@@ -118,6 +119,7 @@ function contagemLigadas(c: ContextoDeAcesso): number | null {
 
 /** Legenda de cada grupo no trilho e na lista do celular. */
 export function resumoDoGrupo(g: GrupoDef, c: ContextoDeAcesso): string {
+  if (c.consolidado && g.chave === "aparelhos") return "Todas as lojas";
   if (c.consolidado && g.secao === "Da loja") return "Escolha a loja";
   if (g.chave === "conta") return (PLANOS_ROTULO[c.plano] || "Seu plano") + " · seu acesso";
   if (g.chave === "funcoes") {
@@ -188,5 +190,5 @@ export function atalhosDasTelas(c: ContextoDeAcesso): AtalhoDeTela[] {
 }
 
 export function numeroPorExtenso(n: number): string {
-  return ["nenhum", "um", "dois", "três", "quatro", "cinco", "seis", "sete"][n] || String(n);
+  return ["nenhum", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito"][n] || String(n);
 }

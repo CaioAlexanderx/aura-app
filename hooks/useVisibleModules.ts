@@ -221,6 +221,14 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   //   orcamentos, producao, insumos -> itens do menu (mockup p-131)
   //   galeria, pedido (detalhe do pedido), ficha (ficha tecnica do produto),
   //   loja (estilo dos personalizaveis na loja online) e config -> subtelas
+  // 12/12/2026 -- Aparelhos (ap-35): Configuracoes > Aparelhos, os
+  // computadores com o app da Aura para PC (lista, licenca offline e
+  // bloqueio). Grupo da casca de Configuracoes, sem item no NAV (como
+  // 'recebe.status'), com chave PROPRIA (regra 3). Mesmo plano do pdv: o
+  // offline vale para todo plano que tem Caixa (D4; o backend recusa o
+  // cadastro sem o modulo pdv). O backend (services/modules.js) ainda NAO
+  // conhece a chave (mesmo caso de 'conferencia_estoque').
+  aparelhos: 'essencial',
   'personalizados.producao':   'negocio',
   'personalizados.orcamentos': 'negocio',
   'personalizados.insumos':    'negocio',
@@ -294,7 +302,9 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // ainda exige o modulo 'estoque' (os tres destinos sao do Estoque).
   // 12/11/2026 -- recebe.status (RA-06) acompanha quem configura a loja; o
   // backend ainda exige dono/admin.
-  configuracoes: ['configuracoes', 'onboarding.primeiros_passos', 'onboarding.checkin', 'onboarding.configurar_juntos', 'black_friday', 'onboarding.trazer_produtos', 'recebe.status'],
+  // 12/12/2026 -- aparelhos (ap-35) acompanha quem monta a loja (dono/admin).
+  // Bloquear e so dono ou admin, conferido na tela e no backend (SOMENTE_DONO).
+  configuracoes: ['configuracoes', 'onboarding.primeiros_passos', 'onboarding.checkin', 'onboarding.configurar_juntos', 'black_friday', 'onboarding.trazer_produtos', 'recebe.status', 'aparelhos'],
   // 15/05/2026 -- agentes adicionado; sem isso nao-owners nunca veiam mesmo com plano Expansao.
   // 30/08/2026 -- hub_social entra na mesma permissao: quem atende (agentes)
   // ve o hub. Granularidade propria fica pra quando o produto pedir.
@@ -342,6 +352,9 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   cupons: 'pdv',
   // 30/10/2026 -- mesmo racional: /fornecedores saiu de dentro do estoque.
   fornecedores: 'estoque',
+  // 12/12/2026 -- aparelhos (ap-35): sem Caixa nao ha venda offline (o backend
+  // recusa o cadastro sem o modulo pdv), entao pdv:false tambem esconde.
+  aparelhos: 'pdv',
 };
 
 /**

@@ -1,0 +1,302 @@
+// ============================================================
+// Configurações › Aparelhos (ap-35)
+//
+// Trava:
+//   1. estados da lista: carregando, 404 (backend antes do #1224) = vazio sem
+//      erro, lista com bloqueado no fim, erro com "Tentar de novo";
+//   2. bloquear pede confirmação dentro do cartão e só o "Sim" chama o
+//      DELETE; depois a linha vira "Bloqueado"; erro SOMENTE_DONO fica no cartão;
+//   3. quem não é dono nem admin não vê "Bloquear";
+//   4. consolidado: uma seção por loja;
+//   5. "Este computador" no app para PC;
+//   6. módulo próprio "aparelhos" nos mapas e o grupo na casca de Configurações;
+//   7. as regras puras (último contato, licença, ordem, papel).
+// ============================================================
+import React from "react";
+import renderer, { act } from "react-test-renderer";
+import { QueryClient, QueryClientProvider, notifyManager } from "@tanstack/react-query";
+
+// Relógio falso: o react-query avisa a tela na hora, sem setTimeout.
+notifyManager.setScheduler((cb) => cb());
+
+jest.mock("expo-font", () => ({ useFonts: () => [true], loadAsync: jest.fn(), isLoaded: () => true }));
+jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
+jest.mock("expo-router", () => ({ router: { push: jest.fn() }, useRouter: () => ({ push: jest.fn() }) }));
+const mockRequest = jest.fn();
+jest.mock("@/services/api", () => {
+  class ApiError extends Error {
+    status: number; data: any; isNetworkError: boolean; code: string | null;
+    constructor(message: string, status: number, data?: any) { super(message); this.status = status; this.data = data; this.isNetworkError = false; this.code = null; }
+  }
+  return { ApiError, request: (...a: any[]) => mockRequest(...a) };
+});
+
+let mockAuth: any = {};
+jest.mock("@/stores/auth", () => {
+  const useAuthStore: any = (sel?: any) => (typeof sel === "function" ? sel(mockAuth) : mockAuth);
+  useAuthStore.getState = () => mockAuth;
+  return { useAuthStore };
+});
+
+import { BlocoAparelhos } from "@/components/screens/configuracoes/casca/aparelhos";
+import { CascaProvider } from "@/components/screens/configuracoes/casca/cascaContext";
+import { contextoBase } from "@/components/screens/configuracoes/casca/contexto";
+import { buscar, grupoVisivel, gruposVisiveis, resumoDoGrupo, secoesVisiveis } from "@/components/screens/configuracoes/casca/busca";
+import { mostraEscolhaDaLoja } from "@/components/screens/configuracoes/casca/contexto";
+import { grupoDaChave } from "@/components/screens/configuracoes/casca/grupos";
+import { MODULE_PLAN_MAP, PERM_TO_MODULES, computeVisibleModules } from "@/hooks/useVisibleModules";
+import { ApiError } from "@/services/api";
+import {
+  deviceIdDesteComputador, mensagemDoBloqueio, ordenarAparelhos, plataformaDoAparelho, podeBloquear, situacaoDaLicenca, tempoDesde,
+} from "@/utils/aparelhos";
+
+const AGORA = new Date("2026-12-12T15:00:00Z").getTime();
+const ID1 = "dev_01JF0000000000000000000001";
+const ID2 = "dev_01JF0000000000000000000002";
+const ID3 = "dev_01JF0000000000000000000003";
+const CAIXA1 = { device_id: ID1, nome: "Caixa 1", plataforma: "windows", app_version: "1.4.0", cadastrado_por: "Marina Alves", criado_em: "2026-12-01T12:00:00Z", visto_em: "2026-12-12T14:59:30Z", licenca_expira_em: "2026-12-19T11:59:30-03:00", bloqueado: false, bloqueado_em: null };
+const CAIXA2 = { device_id: ID2, nome: "Caixa 2", plataforma: "windows", app_version: "1.3.2", cadastrado_por: "Bia Rocha", criado_em: "2026-12-01T12:00:00Z", visto_em: "2026-12-09T13:00:00Z", licenca_expira_em: "2026-12-16T10:00:00-03:00", bloqueado: false, bloqueado_em: null };
+const VELHO = { device_id: ID3, nome: "Balcão antigo", plataforma: "mac", app_version: "1.2.0", cadastrado_por: null, criado_em: "2026-11-01T12:00:00Z", visto_em: "2026-12-12T13:00:00Z", licenca_expira_em: "2026-12-10T10:00:00-03:00", bloqueado: true, bloqueado_em: "2026-12-05T12:00:00Z" };
+
+const LUME = { id: "c1", name: "Lume Moda", trade_name: "Lume Moda", role: "owner", member_role: "owner" };
+const OUTLET = { id: "c2", name: "Lume Outlet", trade_name: "Lume Outlet", role: "owner" };
+
+function textos(node: any, out: string[] = []): string[] {
+  if (node == null) return out;
+  if (typeof node === "string") { out.push(node); return out; }
+  if (Array.isArray(node)) { node.forEach((n) => textos(n, out)); return out; }
+  textos(node.children, out);
+  return out;
+}
+const tudo = (t: renderer.ReactTestRenderer) => textos(t.toJSON()).join("");
+// No jest o react-native vira react-native-web: o testID chega ao nó host como data-testid.
+const idDe = (n: any) => String(n.props["data-testid"] || n.props.testID || "");
+const achar = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n) => typeof n.type === "string" && idDe(n) === id);
+/** data-estado do cartão (lido no componente View, antes do react-native-web). */
+const estadoDe = (t: renderer.ReactTestRenderer, id: string) => (t.root.findAll((n) => (n.props as any).testID === "aparelho-" + id && (n.props as any)["data-estado"] !== undefined)[0]?.props as any)?.["data-estado"];
+const apertar = async (t: renderer.ReactTestRenderer, id: string) => {
+  const alvo = t.root.findAll((n) => (n.props as any).testID === id).find((n) => typeof (n.props as any).onPress === "function");
+  if (!alvo) throw new Error("sem botão " + id);
+  await act(async () => { await (alvo.props as any).onPress(); });
+};
+const esperar = async () => { for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve(); }); };
+
+let qc: QueryClient;
+async function montar(opts: { esperar?: boolean } = {}) {
+  const valor = { ctx: contextoBase({ modulos: new Set(["aparelhos"]) }), empresasDoDono: [], largura: 1300, modo: "largo", nomeDaLoja: "Lume Moda", rotaAtual: "/configuracoes/aparelhos" };
+  let t!: renderer.ReactTestRenderer;
+  await act(async () => {
+    t = renderer.create(<QueryClientProvider client={qc}><CascaProvider valor={valor as any}><BlocoAparelhos /></CascaProvider></QueryClientProvider>);
+  });
+  if (opts.esperar !== false) await esperar();
+  return t;
+}
+
+/** Responde o GET por loja e o DELETE. */
+function backend(porLoja: Record<string, any>, aoBloquear?: (path: string) => any) {
+  mockRequest.mockImplementation((path: string, o: any = {}) => {
+    if (o.method === "DELETE") return aoBloquear ? aoBloquear(path) : Promise.resolve({ device_id: path.split("/").pop(), bloqueado: true, bloqueado_em: "2026-12-12T15:00:00Z" });
+    const loja = path.split("/")[2];
+    const r = porLoja[loja];
+    if (r instanceof Error) return Promise.reject(r);
+    return Promise.resolve({ aparelhos: r || [] });
+  });
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers({ now: AGORA, doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  mockAuth = { token: "t", company: LUME, availableCompanies: [LUME, OUTLET], consolidatedView: false };
+  delete (window as any).auraDesktop;
+});
+afterEach(() => { qc.clear(); jest.useRealTimers(); });
+
+describe("estados da lista", () => {
+  test("carregando: o bloco mostra o carregando", async () => {
+    mockRequest.mockImplementation(() => new Promise(() => {}));
+    const t = await montar({ esperar: false });
+    expect(tudo(t)).toContain("Carregando configurações...");
+    expect(mockRequest).toHaveBeenCalledWith("/companies/c1/sync/devices", expect.anything());
+  });
+
+  test("404 do backend antigo vira o vazio, sem erro vermelho", async () => {
+    backend({ c1: new (ApiError as any)("Rota nao encontrada", 404, { error: "Rota nao encontrada" }) });
+    const t = await montar();
+    expect(achar(t, "aparelhos-vazio").length).toBe(1);
+    expect(achar(t, "aparelhos-falhou").length).toBe(0);
+    expect(tudo(t)).toContain("Ainda não há computadores com o app instalado.");
+    expect(tudo(t)).toContain("Baixar o app para PC");
+  });
+
+  test("lista: dados de cada computador, bloqueado no fim e esmaecido", async () => {
+    backend({ c1: [VELHO, CAIXA2, CAIXA1] });
+    const t = await montar();
+    const ordem = t.root.findAll((n) => typeof n.type === "string" && /^aparelho-dev_[^-]+$/.test(idDe(n))).map(idDe);
+    expect(ordem).toEqual(["aparelho-" + ID1, "aparelho-" + ID2, "aparelho-" + ID3]);
+    const txt = tudo(t);
+    expect(txt).toContain("Caixa 1");
+    expect(txt).toContain("Windows");
+    expect(txt).toContain("1.4.0");
+    expect(txt).toContain("Marina Alves");
+    expect(tudo({ toJSON: () => achar(t, "aparelho-contato-" + ID1)[0] } as any)).toBe("agora");
+    expect(tudo({ toJSON: () => achar(t, "aparelho-contato-" + ID2)[0] } as any)).toBe("há 3 dias");
+    expect(tudo({ toJSON: () => achar(t, "aparelho-licenca-" + ID1)[0] } as any)).toBe("Válida até 19/12");
+    expect(tudo({ toJSON: () => achar(t, "aparelho-licenca-" + ID2)[0] } as any)).toBe("Vence em 3 dias");
+    expect(tudo({ toJSON: () => achar(t, "aparelho-licenca-" + ID3)[0] } as any)).toBe("Bloqueado em 05/12");
+    expect(estadoDe(t, ID3)).toBe("bloqueado");
+    expect(achar(t, "aparelho-bloqueado-" + ID3).length).toBe(1);
+    // Bloqueado não tem botão; os outros, sim (dona).
+    expect(achar(t, "aparelho-bloquear-" + ID3).length).toBe(0);
+    expect(achar(t, "aparelho-bloquear-" + ID1).length).toBe(1);
+  });
+
+  test("erro: frase curta e Tentar de novo, que busca de novo", async () => {
+    backend({ c1: new (ApiError as any)("Erro nosso", 500, {}) });
+    const t = await montar();
+    expect(achar(t, "aparelhos-falhou").length).toBe(1);
+    expect(tudo(t)).toContain("Não deu para carregar os computadores agora.");
+    backend({ c1: [CAIXA1] });
+    await apertar(t, "aparelhos-falhou-tentar");
+    await esperar();
+    expect(achar(t, "aparelho-" + ID1).length).toBe(1);
+  });
+});
+
+describe("bloquear", () => {
+  test("pede confirmação com o efeito; Manter não chama nada; Sim chama o DELETE e a linha vira Bloqueado", async () => {
+    backend({ c1: [CAIXA1, CAIXA2] });
+    const t = await montar();
+    await apertar(t, "aparelho-bloquear-" + ID1);
+    expect(tudo(t)).toContain("Bloquear o Caixa 1?");
+    expect(tudo(t)).toContain("para de sincronizar na hora e para de vender quando a licença vencer, em até 7 dias");
+    await apertar(t, "aparelho-manter-" + ID1);
+    expect(achar(t, "aparelho-pergunta-" + ID1).length).toBe(0);
+    expect(mockRequest).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "DELETE" }));
+
+    await apertar(t, "aparelho-bloquear-" + ID1);
+    await apertar(t, "aparelho-sim-" + ID1);
+    await esperar();
+    expect(mockRequest).toHaveBeenCalledWith("/companies/c1/sync/devices/" + ID1, { method: "DELETE", retry: 0 });
+    expect(estadoDe(t, ID1)).toBe("bloqueado");
+    // Desce para o fim.
+    const ordem = t.root.findAll((n) => typeof n.type === "string" && /^aparelho-dev_[^-]+$/.test(idDe(n))).map(idDe);
+    expect(ordem).toEqual(["aparelho-" + ID2, "aparelho-" + ID1]);
+  });
+
+  test("SOMENTE_DONO do backend fica no cartão", async () => {
+    backend({ c1: [CAIXA1] }, () => Promise.reject(new (ApiError as any)("Só o dono", 403, { code: "SOMENTE_DONO" })));
+    const t = await montar();
+    await apertar(t, "aparelho-bloquear-" + ID1);
+    await apertar(t, "aparelho-sim-" + ID1);
+    await esperar();
+    expect(tudo({ toJSON: () => achar(t, "aparelho-erro-" + ID1)[0] } as any)).toBe("Só o dono da loja (ou um admin) pode bloquear um computador.");
+    expect(estadoDe(t, ID1)).toBe("perguntando");
+  });
+
+  test("quem não é dono nem admin vê a lista, sem Bloquear", async () => {
+    mockAuth = { ...mockAuth, company: { ...LUME, member_role: "member" } };
+    backend({ c1: [CAIXA1] });
+    const t = await montar();
+    expect(achar(t, "aparelho-" + ID1).length).toBe(1);
+    expect(achar(t, "aparelho-bloquear-" + ID1).length).toBe(0);
+    expect(achar(t, "aparelhos-so-dono").length).toBe(1);
+  });
+
+  test("admin bloqueia", async () => {
+    mockAuth = { ...mockAuth, company: { ...LUME, member_role: "admin" } };
+    backend({ c1: [CAIXA1] });
+    const t = await montar();
+    expect(achar(t, "aparelho-bloquear-" + ID1).length).toBe(1);
+  });
+});
+
+describe("multi-CNPJ e este computador", () => {
+  test("consolidado: uma seção por loja, cada uma com a própria lista", async () => {
+    mockAuth = { ...mockAuth, consolidatedView: true, company: null, availableCompanies: [LUME, { ...OUTLET, role: "member" }] };
+    backend({ c1: [CAIXA1], c2: [CAIXA2] });
+    const t = await montar();
+    expect(achar(t, "aparelhos-loja-c1").length).toBe(1);
+    expect(achar(t, "aparelhos-loja-c2").length).toBe(1);
+    expect(achar(t, "aparelhos-lista-c1").length).toBe(1);
+    expect(achar(t, "aparelhos-lista-c2").length).toBe(1);
+    expect(tudo(t)).toContain("Lume Outlet");
+    // Na Lume é dona; na Outlet, não.
+    expect(achar(t, "aparelho-bloquear-" + ID1).length).toBe(1);
+    expect(achar(t, "aparelho-bloquear-" + ID2).length).toBe(0);
+    expect(mockRequest).toHaveBeenCalledWith("/companies/c2/sync/devices", expect.anything());
+  });
+
+  test("consolidado sem nenhum computador: um vazio só", async () => {
+    mockAuth = { ...mockAuth, consolidatedView: true, company: null };
+    backend({ c1: [], c2: [] });
+    const t = await montar();
+    expect(achar(t, "aparelhos-vazio").length).toBe(1);
+  });
+
+  test("no app para PC cadastrado, marca Este computador", async () => {
+    (window as any).auraDesktop = { ehDesktop: true, versao: "1.4.0", plataforma: "win32", deviceId: ID2 };
+    backend({ c1: [CAIXA1, CAIXA2] });
+    const t = await montar();
+    expect(achar(t, "aparelho-este-" + ID2).length).toBe(1);
+    expect(achar(t, "aparelho-este-" + ID1).length).toBe(0);
+  });
+});
+
+describe("módulo e casca", () => {
+  test("chave própria 'aparelhos': mesmo plano do Caixa, na permissão de configurações", () => {
+    expect(MODULE_PLAN_MAP.aparelhos).toBe(MODULE_PLAN_MAP.pdv);
+    expect(PERM_TO_MODULES.configuracoes).toContain("aparelhos");
+    expect(PERM_TO_MODULES.pdv).not.toContain("aparelhos");
+  });
+
+  test("dono vê; vendedora sem configurações não vê; Caixa escondido esconde", () => {
+    expect(computeVisibleModules("essencial", {}, { is_owner: true }).has("aparelhos")).toBe(true);
+    expect(computeVisibleModules("essencial", {}, { is_owner: false, permissions: { pdv: true } }).has("aparelhos")).toBe(false);
+    expect(computeVisibleModules("essencial", {}, { is_owner: false, permissions: { configuracoes: true } }).has("aparelhos")).toBe(true);
+    expect(computeVisibleModules("essencial", { pdv: false }, { is_owner: true }).has("aparelhos")).toBe(false);
+  });
+
+  test("o grupo aparece pelo módulo, também no consolidado (sem Escolha a loja)", () => {
+    const sem = contextoBase();
+    const com = contextoBase({ modulos: new Set(["aparelhos"]) });
+    expect(grupoVisivel("aparelhos", sem)).toBe(false);
+    expect(gruposVisiveis(com).map((g) => g.chave)).toContain("aparelhos");
+    expect(secoesVisiveis("aparelhos", com).map((s) => s.id)).toEqual(["computadores"]);
+    const cons = contextoBase({ consolidado: true, lojas: 2, modulos: new Set(["aparelhos"]) });
+    expect(grupoVisivel("aparelhos", cons)).toBe(true);
+    expect(grupoVisivel("aparelhos", { ...cons, modulos: new Set() })).toBe(false);
+    expect(mostraEscolhaDaLoja("aparelhos", true, 2)).toBe(false);
+    expect(resumoDoGrupo(grupoDaChave("aparelhos")!, cons)).toBe("Todas as lojas");
+    expect(buscar(com, "computador")[0].href).toBe("/configuracoes/aparelhos?foco=aparelhos");
+  });
+});
+
+describe("regras puras", () => {
+  test("último contato", () => {
+    expect(tempoDesde("2026-12-12T14:59:00Z", AGORA)).toBe("agora");
+    expect(tempoDesde("2026-12-12T14:30:00Z", AGORA)).toBe("há 30 min");
+    expect(tempoDesde("2026-12-12T13:00:00Z", AGORA)).toBe("há 2 h");
+    expect(tempoDesde("2026-12-11T14:00:00Z", AGORA)).toBe("há 1 dia");
+    expect(tempoDesde(null, AGORA)).toBe("nunca");
+  });
+  test("licença: válida, aviso nos 4 últimos dias, vencida", () => {
+    expect(situacaoDaLicenca("2026-12-19T12:00:00-03:00", AGORA)).toEqual({ tipo: "ok", texto: "Válida até 19/12" });
+    expect(situacaoDaLicenca("2026-12-15T12:00:00-03:00", AGORA)).toEqual({ tipo: "aviso", texto: "Vence em 3 dias" });
+    expect(situacaoDaLicenca("2026-12-12T20:00:00-03:00", AGORA)).toEqual({ tipo: "aviso", texto: "Vence hoje" });
+    expect(situacaoDaLicenca("2026-12-10T12:00:00-03:00", AGORA)).toEqual({ tipo: "vencida", texto: "Vencida em 10/12" });
+    expect(situacaoDaLicenca(null, AGORA).tipo).toBe("sem");
+  });
+  test("plataforma, ordem, papel, mensagem e device id", () => {
+    expect(plataformaDoAparelho("mac").nome).toBe("Mac");
+    expect(plataformaDoAparelho("android").tipo).toBe("celular");
+    expect(ordenarAparelhos([VELHO, CAIXA2, CAIXA1] as any).map((a) => a.nome)).toEqual(["Caixa 1", "Caixa 2", "Balcão antigo"]);
+    expect(podeBloquear(undefined)).toBe(true);
+    expect(podeBloquear("admin")).toBe(true);
+    expect(podeBloquear("member")).toBe(false);
+    expect(mensagemDoBloqueio({ data: { code: "DEVICE_NOT_FOUND" } })).toContain("não está mais na lista");
+    expect(deviceIdDesteComputador({})).toBeNull();
+    expect(deviceIdDesteComputador({ auraDesktop: { ehDesktop: true, versao: "1.0.0", device_id: ID1 } })).toBe(ID1);
+    expect(deviceIdDesteComputador({ auraDesktop: { ehDesktop: true, versao: "1.0.0" } })).toBeNull();
+  });
+});
