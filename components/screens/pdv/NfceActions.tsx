@@ -136,7 +136,8 @@ function openPrintNfceTermica(companyId: string, nfceId: string, token: string |
       return { ok: false as const, error: txt || "Erro ao gerar NFCe" };
     }
     return { ok: true as const, html: await res.text() };
-  }).then((r) => {
+  // ap-24c: no app para PC, direto na impressora do papel (bobina ou A4).
+  }, undefined, { tipoNoDesktop: formato === "a4" ? "a4" : "cupom" }).then((r) => {
     if (r === "blocked") toast.error("Pop-up bloqueado. Permita pop-ups para imprimir.");
   });
 }

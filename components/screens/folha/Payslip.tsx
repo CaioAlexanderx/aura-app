@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, Pressable, Platform } from "react-native";
 import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
 import { CSS_ESCONDE_NA_IMPRESSAO, ONCLICK_IMPRIMIR, SCRIPT_IMPRIMIR_SEM_BARRA } from "@/utils/printBar";
+import { ligarBarraNoDesktop } from "@/lib/impressaoDesktop";
 import { toast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 import { BASE_URL } from "@/services/api";
@@ -157,7 +158,7 @@ export function Payslip({ emp, onBack }: { emp: Employee; onBack: () => void }) 
     }
     const { fullPageHtml } = generatePayslipHtml(emp, payslipType, razaoSocialDe(company) || "Minha Empresa", (company as any)?.cnpj);
     const w = window.open("", "_blank", "width=750,height=900,scrollbars=yes");
-    if (w) { w.document.write(fullPageHtml); w.document.close(); }
+    if (w) { w.document.write(fullPageHtml); w.document.close(); ligarBarraNoDesktop(w); } // ap-24c: A4 direto no app para PC
     else toast.error("Pop-up bloqueado. Permita pop-ups para imprimir.");
   }
 

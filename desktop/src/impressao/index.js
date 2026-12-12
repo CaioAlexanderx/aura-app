@@ -15,7 +15,8 @@
 //   paginaDeTeste.js a página "Imprimir teste"
 //
 // Como um papel sai:
-//   1. pedido validado (tipo, html OU url da API da Aura, cópias);
+//   1. pedido validado (tipo, html OU url da API da Aura, cópias e, na
+//      etiqueta, a página exata do modelo: ap-24c);
 //   2. impressora do tipo na configuração; sem ela → SEM_IMPRESSORA (o
 //      painel volta para a janela de sempre); fora da lista do sistema →
 //      IMPRESSORA_NAO_ENCONTRADA; offline conhecido → IMPRESSORA_OFFLINE;
@@ -168,7 +169,7 @@ function criarImpressao(e) {
     }
     const caminho = "/" + proximo++ + ".html";
     documentos.set(caminho, prepararHtml(html, base));
-    const largura = larguraDaJanela(pedido.tipo, cfg.cupom.papel);
+    const largura = larguraDaJanela(pedido.tipo, cfg.cupom.papel, pedido.pagina);
     const janela = new BrowserWindow({
       show: false,
       width: largura,
@@ -194,7 +195,7 @@ function criarImpressao(e) {
       } catch (falha) { log("não mediu a altura: " + ((falha && falha.message) || (falha && falha.tempoEsgotado ? "tempo esgotado" : falha))); }
       // Sem medida, uma folha de 297 mm: sobra papel, mas não corta o cupom.
       if (!alturaPx) alturaPx = mmParaPx(297);
-      const opcoes = opcoesDeImpressao({ tipo: pedido.tipo, impressora, copias: pedido.copias || (pedido.tipo === "cupom" ? cfg.cupom.copias : 1), config: cfg, alturaPx });
+      const opcoes = opcoesDeImpressao({ tipo: pedido.tipo, impressora, copias: pedido.copias || (pedido.tipo === "cupom" ? cfg.cupom.copias : 1), config: cfg, alturaPx, pagina: pedido.pagina });
       return await comTempo(saida(wc, opcoes), TETO_IMPRIMIR_MS);
     } catch (falha) {
       if (falha && falha.tempoEsgotado) return erro("TEMPO_ESGOTADO");

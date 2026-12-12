@@ -22,6 +22,18 @@
 //
 // Gaveta (ap-25): abrirGaveta() e, depois da venda em dinheiro,
 // abrirGavetaUmaVezPorVenda() — só se ESTE computador ligou a opção.
+//
+// ap-24c (12/12/2026, modelos de impressão; checklist em
+// docs/impressao-modelos.md):
+//   - etiquetas: paginaDoCss() tira a página exata do @page do
+//     buildLabelHtml (99x21, 94x27, 72x82,5...) e ela vai junto do pedido;
+//     página A4 (folha de etiquetas "Minha medida") vai para a impressora A4.
+//     Lote acima de ETIQUETAS_SEM_CONFIRMAR pede confirmação antes;
+//   - documentos com a barra "Imprimir / Salvar PDF" (fechamento de caixa,
+//     orçamento, DRE, holerite): a janela de revisão continua; no PC o botão
+//     manda direto para a impressora A4 (ligarBarraNoDesktop) e ganha ao
+//     lado "Outra impressora ou PDF", a caixa de diálogo de sempre;
+//   - tipoDoCarne(): carnê em A4 vai para a A4; bobina e 58 mm, para a de cupom.
 // ============================================================
 import { ehDesktop } from "@/lib/desktop";
 import { toast } from "@/components/Toast";
@@ -66,7 +78,10 @@ export type ConfiguracaoDaImpressao = {
   };
 };
 
-export type PedidoDeImpressao = { tipo: TipoDeImpressao; html?: string; url?: string; copias?: number };
+/** Página exata de um papel de etiqueta, em mm (ap-24c). */
+export type PaginaEmMm = { larguraMm: number; alturaMm: number };
+
+export type PedidoDeImpressao = { tipo: TipoDeImpressao; html?: string; url?: string; copias?: number; pagina?: PaginaEmMm };
 
 /** A ponte do preload, se existir. Só o que a tela de Impressão (ap-24c) vai usar. */
 export type PonteDaImpressao = {
@@ -194,4 +209,144 @@ export function abrirGavetaUmaVezPorVenda(saleId: string, forma: string | null |
 
 export function __zerarGavetaParaTestes(): void {
   vendasComGaveta.clear();
+}
+
+// ─── ap-24c: modelos de impressão ──────────────────────────────────────────
+
+/**
+ * Página do primeiro @page com `size: <largura>mm <altura>mm` do HTML, ou
+ * null (size em A4, auto, sem @page...). É o mesmo número que a caixa de
+ * diálogo do navegador usa como "Tamanho do papel" na etiqueta.
+ */
+export function paginaDoCss(html: string | null | undefined): PaginaEmMm | null {
+  const texto = String(html == null ? "" : html);
+  const re = /@page\s*\{([^}]*)\}/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(texto)) !== null) {
+    const size = /(?:^|;|\s)size\s*:\s*([\d.]+)mm\s+([\d.]+)mm/i.exec(m[1]);
+    if (size) {
+      const larguraMm = Number(size[1]);
+      const alturaMm = Number(size[2]);
+      if (Number.isFinite(larguraMm) && Number.isFinite(alturaMm) && larguraMm > 0 && alturaMm > 0) return { larguraMm, alturaMm };
+    }
+  }
+  return null;
+}
+
+/** 210 x 297 mm (tolerância de 0,5 mm): papel A4, vai para a impressora A4. */
+export function ehFolhaA4(p: PaginaEmMm | null | undefined): boolean {
+  return !!p && Math.abs(p.larguraMm - 210) <= 0.5 && Math.abs(p.alturaMm - 297) <= 0.5;
+}
+
+// Os mesmos limites do processo principal (desktop/src/impressao/pagina.js).
+const ETIQUETA_MIN_MM = 10;
+const ETIQUETA_LARGURA_MAX_MM = 330;
+const ETIQUETA_ALTURA_MAX_MM = 5000;
+
+/** A página cabe no que a impressão direta aceita para etiqueta. */
+export function paginaDeEtiquetaAceita(p: PaginaEmMm | null | undefined): boolean {
+  return !!p && p.larguraMm >= ETIQUETA_MIN_MM && p.alturaMm >= ETIQUETA_MIN_MM && p.larguraMm <= ETIQUETA_LARGURA_MAX_MM && p.alturaMm <= ETIQUETA_ALTURA_MAX_MM;
+}
+
+/**
+ * Acima disto, o lote de etiquetas pede confirmação antes de ir direto para
+ * a impressora. Por quê 50: a reposição do dia-a-dia (algumas peças, uma
+ * grade) fica abaixo e sai com um clique; um lote grande é onde um engano
+ * custa caro (quantidade do estoque inteiro, modelo errado, rolo
+ * desalinhado) e, sem a janela de impressão, nada mais pararia o papel.
+ */
+export const ETIQUETAS_SEM_CONFIRMAR = 50;
+
+export function precisaConfirmarEtiquetas(total: number): boolean {
+  return Number(total) > ETIQUETAS_SEM_CONFIRMAR;
+}
+
+/** Pedido direto de um papel de etiqueta, ou null (fica na janela de sempre). */
+export function pedidoDeEtiqueta(html: string): PedidoDeImpressao | null {
+  const pagina = paginaDoCss(html);
+  if (!pagina) return null;
+  if (ehFolhaA4(pagina)) return { tipo: "a4", html };
+  if (!paginaDeEtiquetaAceita(pagina)) return null;
+  return { tipo: "etiqueta", html, pagina };
+}
+
+/**
+ * Etiquetas direto na impressora deste computador. "navegador": quem chama
+ * abre a janela de sempre (navegador, casca velha, sem impressora de
+ * etiqueta escolhida, página fora da medida).
+ */
+export async function imprimirEtiquetasDireto(html: string, w?: any): Promise<DesfechoDireto> {
+  if (!podeImprimirDireto(w)) return "navegador";
+  const pedido = pedidoDeEtiqueta(html);
+  if (!pedido) return "navegador";
+  return tentarImprimirDireto(pedido, w);
+}
+
+/** Carnê: A4 vai para a impressora A4; bobina (padrão) e 58 mm, para a de cupom. */
+export function tipoDoCarne(formato: string | null | undefined): TipoDeImpressao {
+  return String(formato || "").toLowerCase() === "a4" ? "a4" : "cupom";
+}
+
+/**
+ * Documento já aberto numa janela de revisão com a barra "Imprimir / Salvar
+ * PDF" (utils/printBar: auraImprimir). No app para PC:
+ *   - "Imprimir" manda a página direto para a impressora `tipo` (A4);
+ *   - um botão "Outra impressora ou PDF" ao lado chama o auraImprimir de
+ *     sempre (caixa de diálogo, que também salva em PDF);
+ *   - sem impressora escolhida (SEM_IMPRESSORA), o "Imprimir" cai no
+ *     auraImprimir de sempre.
+ * No navegador não faz nada (false) e a janela fica byte a byte igual.
+ * Chamar DEPOIS do document.write/close (o auraImprimir já existe).
+ */
+export function ligarBarraNoDesktop(win: any, tipo: TipoDeImpressao = "a4", w?: any): boolean {
+  if (!win || !podeImprimirDireto(w)) return false;
+  let doc: any;
+  let original: any;
+  try {
+    doc = win.document;
+    original = win.auraImprimir;
+  } catch {
+    return false;
+  }
+  if (!doc || typeof original !== "function") return false;
+  const botao = doc.querySelector ? doc.querySelector('button[onclick^="auraImprimir"]') : null;
+  if (!botao || !botao.parentNode) return false;
+  // "Outra impressora ou PDF": a caixa de diálogo de sempre.
+  const outra = doc.createElement("button");
+  outra.type = "button";
+  outra.textContent = "Outra impressora ou PDF";
+  outra.setAttribute("data-aura-dialogo", "1");
+  // Nunca no papel (mesma regra da barra: utils/printBar).
+  outra.className = "no-print";
+  // Botão solto (holerite: o próprio botão é .no-print, em bloco) ou numa barra.
+  const solto = !!(botao.classList && botao.classList.contains("no-print"));
+  outra.setAttribute("style", "background:#fff;color:#6d28d9;border:1px solid #c4b5fd;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer;font-size:12px;" + (solto ? "display:block;margin:0 auto 16px" : "margin-left:8px"));
+  outra.addEventListener("click", function () { original.call(win, outra); });
+  botao.parentNode.insertBefore(outra, botao.nextSibling);
+  botao.textContent = "Imprimir";
+
+  let enviando = false;
+  win.auraImprimir = function (btn: any) {
+    if (enviando) return;
+    enviando = true;
+    botao.textContent = "Enviando…";
+    // A página como está na tela (a barra some no papel pelo @media print).
+    const html = "<!DOCTYPE html>" + doc.documentElement.outerHTML;
+    imprimirDireto({ tipo, html }, w).then(function (r) {
+      enviando = false;
+      try {
+        if (r.ok) {
+          botao.textContent = "Enviado para a impressora";
+          setTimeout(function () { try { botao.textContent = "Imprimir"; } catch { /* janela fechada */ } }, 2500);
+          return;
+        }
+        botao.textContent = "Imprimir";
+        // Sem impressora A4 escolhida neste computador: a caixa de diálogo.
+        if (r.codigo === "SEM_IMPRESSORA") { original.call(win, btn); return; }
+        // A mensagem aparece na própria janela (o toast fica atrás dela).
+        win.alert(r.mensagem);
+      } catch { /* janela fechada no meio */ }
+    });
+  };
+  return true;
 }
