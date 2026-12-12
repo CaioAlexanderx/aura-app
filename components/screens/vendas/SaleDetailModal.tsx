@@ -275,7 +275,7 @@ export function SaleDetailModal({
           companyId: effectiveCompanyId, saleId, vendaEm: (sale as any)?.created_at, config: pdvDaLojaDaVenda,
         });
         return { ok: true as const, html };
-      });
+      }, undefined, { tipoNoDesktop: "cupom" }); // ap-24a: direto no app para PC
       if (outcome === "blocked") toast.error("Permita pop-ups para imprimir o cupom.");
     } finally {
       setPrintingReceipt(false);
@@ -307,7 +307,8 @@ export function SaleDetailModal({
         const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
         if (!resp.ok) return { ok: false as const, error: "Não foi possível gerar a 2ª via (" + resp.status + ")." };
         return { ok: true as const, html: await resp.text() };
-      });
+      // ap-24a: a 2ª via em bobina vai direto no app para PC; a em A4 segue na janela.
+      }, undefined, formato === "a4" ? undefined : { tipoNoDesktop: "cupom" });
       if (outcome === "blocked") toast.error("Permita pop-ups para imprimir a 2ª via.");
     } finally {
       setPrint2via(false);
