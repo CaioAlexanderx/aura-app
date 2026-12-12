@@ -19,10 +19,10 @@
 //   - Só SQL que o SQLite do desktop (better-sqlite3/SQLCipher) e o do
 //     celular (expo-sqlite) aceitam: nada de extensão.
 //
-// O adaptador de banco (ap-17) implementa ExecutorDoBanco para cada aparelho.
+// O adaptador de banco (ap-17, adaptador.ts) chega aqui por comoExecutor().
 // ============================================================
 
-/** O mínimo que o esquema precisa do banco. O adaptador do ap-17 implementa. */
+/** O mínimo que o esquema precisa do banco. adaptador.ts (ap-17) faz a ponte. */
 export interface ExecutorDoBanco {
   /** Roda um ou mais comandos sem parâmetro e sem retorno. */
   exec(sql: string): Promise<void> | void;
