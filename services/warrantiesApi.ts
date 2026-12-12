@@ -129,7 +129,7 @@ export async function printWarranty(companyId: string, warrantyId: string): Prom
     const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
     if (!resp.ok) return { ok: false as const, error: "Erro ao carregar a garantia (" + resp.status + ")." };
     return { ok: true as const, html: await resp.text() };
-  });
+  }, undefined, { tipoNoDesktop: "a4" }); // ap-24c: A4 (@page A4) direto no app para PC
   if (outcome === "blocked") alert("Permita pop-ups para imprimir a garantia.");
 }
 

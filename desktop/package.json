@@ -13,7 +13,9 @@
     "prestart": "npm run principal",
     "start": "electron .",
     "dist:win": "npm run web && npm run principal && electron-builder --win nsis --x64",
-    "dist:mac": "npm run web && npm run principal && electron-builder --mac dmg"
+    "dist:mac": "npm run web && npm run principal && electron-builder --mac dmg",
+    "fumaca:impressao": "electron scripts/fumaca-impressao.js",
+    "fumaca:modelos": "electron scripts/fumaca-modelos.js"
   },
   "devDependencies": {
     "electron": "45.7.0",

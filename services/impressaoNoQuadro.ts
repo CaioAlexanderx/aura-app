@@ -12,13 +12,31 @@
 // Como no printWindow, o conteúdo NAVEGA para uma blob URL (nunca
 // document.write no conteúdo que imprime — ver o cabeçalho de printWindow).
 // O quadro sai da página depois de imprimir (afterprint) ou em 2 min.
+//
+// 12/12/2026 (ap-24a, app para PC): lá o cupom vai DIRETO para a impressora
+// de cupom escolhida neste computador, sem quadro e sem caixa de diálogo
+// (lib/impressaoDesktop). O resultado continua síncrono ("ok" = pedido
+// feito): se o computador ainda não escolheu impressora (SEM_IMPRESSORA),
+// cai no quadro de sempre; outro erro vira toast lá dentro. No navegador
+// NADA muda: podeImprimirDireto() é false e o caminho é o quadro.
 // ============================================================
+import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop";
 
 const TETO_MS = 120_000;
 
 export type ResultadoDoQuadro = "ok" | "sem_janela" | "erro";
 
 export function imprimirNoQuadro(html: string, docDoTeste?: Document | null): ResultadoDoQuadro {
+  if (podeImprimirDireto()) {
+    void tentarImprimirDireto({ tipo: "cupom", html: html || "" }).then((desfecho) => {
+      if (desfecho === "navegador") imprimirNoQuadroDoNavegador(html, docDoTeste);
+    });
+    return "ok";
+  }
+  return imprimirNoQuadroDoNavegador(html, docDoTeste);
+}
+
+function imprimirNoQuadroDoNavegador(html: string, docDoTeste?: Document | null): ResultadoDoQuadro {
   const doc = docDoTeste === undefined ? (typeof document !== "undefined" ? document : null) : docDoTeste;
   if (!doc || !doc.body || typeof URL === "undefined" || typeof Blob === "undefined") return "sem_janela";
   let url: string | null = null;

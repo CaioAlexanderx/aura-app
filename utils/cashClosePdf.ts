@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import { CSS_ESCONDE_NA_IMPRESSAO, ONCLICK_IMPRIMIR, SCRIPT_IMPRIMIR_SEM_BARRA } from "@/utils/printBar";
+import { ligarBarraNoDesktop } from "@/lib/impressaoDesktop";
 import {
   contaDoFechamento, linhasDaDiferenca, nomeComQuantidade, resumoDasTrocas, temTrocas,
   valorDaDiferenca, valorDaLinhaDaConta, valorDoDevolvido, valorDoLevado,
@@ -389,6 +390,8 @@ export function openCashClosePdf(data: CashCloseData) {
     }
     win.document.write(html);
     win.document.close();
+    // ap-24c: no app para PC, "Imprimir" vai direto para a impressora A4.
+    ligarBarraNoDesktop(win);
     return;
   }
 

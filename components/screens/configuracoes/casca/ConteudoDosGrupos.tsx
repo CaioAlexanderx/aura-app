@@ -4,7 +4,7 @@
 //   loja      Logo e nome, Endereço e contato, Documento e Frente da loja (loja.tsx)
 //   caixa     Em toda venda, No fechamento, Restaurante, Caixa por turno, Cartão e Cupons (caixa.tsx)
 //   funcoes   a grade de cartões de Funções da loja
-//   impressao Cupom e Desenho da etiqueta
+//   impressao Neste computador (só no app para PC, impressorasDoComputador.tsx), Cupom e Desenho da etiqueta
 //   equipe    MembersSection (a regra de capacidade é calculada na casca)
 //   avisos    E-mails (Para onde vão, Relatório, Outros) e Avisos no celular
 //   conta     Mensalidade em aberto (mensalidade.tsx, só quando há), Plano, Indique e ganhe, Minhas lojas, Conexões com IA (conexoesIa.tsx), Seu acesso e Este aparelho (conta.tsx)
@@ -28,6 +28,7 @@ import { Bloco } from "./Bloco";
 import { BlocoCartao, BlocoCupons, BlocoEmTodaVenda, BlocoNoFechamento, BlocoRestaurante, BlocoTurno } from "./caixa";
 import { FuncoesDaLoja } from "./funcoes";
 import { BlocoCupom, BlocoDesenhoEtiqueta } from "./impressao";
+import { BlocoNesteComputador } from "./impressorasDoComputador";
 import { BlocoContato, BlocoDocumento, BlocoFrente, BlocoLogoENome, CarregandoPerfil } from "./loja";
 import { BlocoAcesso, BlocoAparelho, BlocoIndique, BlocoLojas, BlocoPlano, DuasColunas } from "./conta";
 import { BlocoConexoesIa } from "./conexoesIa";
@@ -74,6 +75,8 @@ function ConteudoCaixa() {
 function ConteudoImpressao() {
   return (
     <>
+      {/* ap-24 (12/12/2026): no app para PC as impressoras deste computador vêm primeiro. No navegador, nada. */}
+      <BlocoNesteComputador />
       <BlocoCupom />
       <BlocoDesenhoEtiqueta />
     </>
