@@ -12,7 +12,7 @@
 let mockInstalado = false;
 jest.mock("@/services/instalarApp", () => ({ estaInstalado: () => mockInstalado }));
 
-import { ehDesktop, versaoDesktop, cabecalhoDoDesktop } from "@/lib/desktop";
+import { ehDesktop, versaoDesktop, cabecalhoDoDesktop, distribuicaoDesktop } from "@/lib/desktop";
 import { request, setTokenGetter, setOnUnauthorized, setSessaoDoRefresh, encerrarSessaoNoServidor, valorDoXAuraApp } from "@/services/api";
 
 const resposta = (status: number, body: any = {}) =>
@@ -61,6 +61,16 @@ describe("lib/desktop", () => {
   test("janela passada à mão (para quem não tem window)", () => {
     expect(ehDesktop({ auraDesktop: { ehDesktop: true, versao: "2.0.0" } })).toBe(true);
     expect(versaoDesktop({})).toBeNull();
+  });
+});
+
+describe("lib/desktop: de onde veio o app (Microsoft Store)", () => {
+  test("loja, instalador, casca antiga e fora do app", () => {
+    expect(distribuicaoDesktop({ auraDesktop: { ehDesktop: true, versao: "0.2.0", distribuicao: "loja" } })).toBe("loja");
+    expect(distribuicaoDesktop({ auraDesktop: { ehDesktop: true, versao: "0.2.0", distribuicao: "instalador" } })).toBe("instalador");
+    expect(distribuicaoDesktop({ auraDesktop: { ehDesktop: true, versao: "0.1.0" } })).toBe("instalador");
+    expect(distribuicaoDesktop({ auraDesktop: { ehDesktop: true, distribuicao: "outra" } })).toBe("instalador");
+    expect(distribuicaoDesktop({})).toBeNull();
   });
 });
 

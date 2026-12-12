@@ -154,7 +154,11 @@ function preferenciasSeguras(comPreload) {
   };
   if (comPreload) {
     prefs.preload = path.join(__dirname, "preload.js");
-    prefs.additionalArguments = ["--aura-versao=" + app.getVersion()];
+    prefs.additionalArguments = [
+      "--aura-versao=" + app.getVersion(),
+      // Microsoft Store (12/12): quem atualiza é a loja, não o ap-26.
+      "--aura-distribuicao=" + (process.windowsStore ? "loja" : "instalador"),
+    ];
   }
   return prefs;
 }

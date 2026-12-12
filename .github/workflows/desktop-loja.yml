@@ -1,0 +1,49 @@
+name: App para PC (Microsoft Store)
+
+# Monta o pacote MSIX/appx do app para PC num Windows do GitHub, para subir
+# no Partner Center. Só roda à mão (Actions → "App para PC (Microsoft
+# Store)" → Run workflow): ninguém da equipe precisa ter Windows com SDK.
+#
+# Decisão de 12/12/2026: Windows sai pela Microsoft Store, que assina e
+# atualiza o app (ver desktop/electron-builder.yml e desktop/scripts/dist-loja.js).
+# Os três valores do Partner Center ("Identidade do produto") ficam em
+# Settings → Secrets and variables → Actions → Variables:
+#   AURA_LOJA_IDENTIDADE, AURA_LOJA_PUBLICADOR, AURA_LOJA_NOME_PUBLICADOR
+# Não são segredo; o pacote sai sem assinatura nossa (a loja assina).
+
+on:
+  workflow_dispatch:
+
+jobs:
+  appx:
+    name: appx
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Dependências do painel
+        run: npm ci --no-audit --no-fund
+
+      - name: Dependências do app para PC
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+
+      - name: Empacotar para a loja
+        working-directory: desktop
+        env:
+          AURA_LOJA_IDENTIDADE: ${{ vars.AURA_LOJA_IDENTIDADE }}
+          AURA_LOJA_PUBLICADOR: ${{ vars.AURA_LOJA_PUBLICADOR }}
+          AURA_LOJA_NOME_PUBLICADOR: ${{ vars.AURA_LOJA_NOME_PUBLICADOR }}
+        run: npm run dist:loja
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aura-appx
+          path: desktop/release/*.appx
+          if-no-files-found: error
