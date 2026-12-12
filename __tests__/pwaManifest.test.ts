@@ -226,7 +226,10 @@ describe("Fase 2: nova versão, iPhone instalado e medição", () => {
 
   test("api.ts manda X-Aura-App só quando instalado", () => {
     const api = ler("services", "api.ts");
-    expect(api).toMatch(/if \(estaInstalado\(\)\) \(headers as Record<string, string>\)\["X-Aura-App"\] = "standalone";/);
+    // 12/12/2026 (ap-23): o valor sai de valorDoXAuraApp() (app para PC
+    // primeiro, depois o PWA). O comportamento está em __tests__/desktop.test.ts.
+    expect(api).toMatch(/return estaInstalado\(\) \? "standalone" : null;/);
+    expect(api).toMatch(/if \(appInstalado\) \(headers as Record<string, string>\)\["X-Aura-App"\] = appInstalado;/);
   });
 });
 
