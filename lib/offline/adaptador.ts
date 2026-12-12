@@ -282,7 +282,7 @@ export function criarAdaptadorSincrono(db: DriverSincrono, opts: OpcoesDoAdaptad
 export function comoExecutor(a: AdaptadorLocal): ExecutorDoBanco {
   return {
     exec: (sql) => a.script(sql),
-    get: <T>(sql: string, params?: unknown[]) => a.um<T>(sql, params as ParametroSql[]),
+    get: <T,>(sql: string, params?: unknown[]) => a.um<T>(sql, params as ParametroSql[]),
   };
 }
 
