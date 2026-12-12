@@ -4,6 +4,8 @@
 // Cupom (quadro Impressão): duas linhas, cada uma dizendo o alcance dela.
 //   · Imprimir o cupom ao finalizar a venda  (auto_print_receipt)  Vale para a loja
 //   · Imprimir aqui / Neste aparelho não      (localStorage)        Vale para este computador
+// No app para PC (ap-24) o bloco "Neste computador" (impressorasDoComputador.tsx)
+// vem antes, e aqui os textos dizem que o cupom sai direto, sem janela.
 // e, só quando o WhatsApp aparece para a loja e os papéis existem, o atalho
 // "QR no cupom e no carnê" para WhatsApp › Papéis da loja.
 //
@@ -14,6 +16,7 @@
 import React from "react";
 import { View, Text, Pressable } from "react-native";
 import { useAuthStore } from "@/stores/auth";
+import { ehDesktop } from "@/lib/desktop";
 import type { PdvSettings } from "@/services/api";
 import { lerImpressaoAutomaticaLigada, TEXTOS_DA_IMPRESSAO } from "@/utils/impressaoAutomatica";
 import { ImpressaoNesteAparelho, type PaletaDoAparelho } from "@/components/screens/configuracoes/ImpressaoNesteAparelho";
@@ -62,20 +65,22 @@ export function BlocoCupom() {
   const ligado = lerImpressaoAutomaticaLigada(display);
   // O atalho só existe quando o WhatsApp aparece para a loja e os papéis existem (ctx.qrNoCupom, calculado na casca).
   const comAtalhoDoQr = !!casca && casca.ctx.qrNoCupom === true;
+  // ap-24 (12/12/2026): no app para PC o cupom sai direto na impressora escolhida em "Neste computador", sem janela.
+  const desktop = ehDesktop();
   return (
     <BlocoSolido id="cupom" titulo="Cupom" sub="O cupom que sai quando a venda é finalizada." carregando={isLoading}>
       {/* 17/11/2026 (p-159): impressão automática do cupom não fiscal. A loja liga aqui; cada aparelho escolhe se imprime. */}
       <LinhaAjuste
         ajuste="imprimir-o-cupom-ao-finalizar"
         titulo={TEXTOS_DA_IMPRESSAO.opcao}
-        texto={TEXTOS_DA_IMPRESSAO.apoio}
+        texto={desktop ? TEXTOS_DA_IMPRESSAO.apoioDesktop : TEXTOS_DA_IMPRESSAO.apoio}
         extra={<EtiquetaDeAlcance icone={ICONES_EXTRAS.loja} testID="cupom-alcance-loja">{"Vale para " + nomeDaLoja}</EtiquetaDeAlcance>}
         salvo={<Salvo visivel={salvo("auto_print_receipt")} />}
         direita={<Interruptor value={ligado} onValueChange={(v) => { gravar("auto_print_receipt", v); }} label={TEXTOS_DA_IMPRESSAO.opcao} testID="toggle-imprimir-cupom-auto" />}
       />
       {ligado ? (
         <LinhaLivre ajuste="imprimir-sem-a-janela">
-          <ImpressaoNesteAparelho companyId={company?.id} paleta={PALETA_DO_APARELHO_NOVA} alcance />
+          <ImpressaoNesteAparelho companyId={company?.id} paleta={PALETA_DO_APARELHO_NOVA} alcance desktop={desktop} />
         </LinhaLivre>
       ) : null}
       {comAtalhoDoQr ? (

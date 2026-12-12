@@ -148,6 +148,8 @@ export const GRUPOS: GrupoDef[] = [
     frase: "Um ajuste é deste computador, o outro vale para a loja toda. Cada bloco diz qual.",
     alcance: "nenhum",
     secoes: [
+      // ap-24 (12/12/2026): só no app para PC (ajuste impressoras-deste-computador).
+      { id: "computador", nome: "Neste computador" },
       { id: "cupom", nome: "Cupom" },
       { id: "etiqueta", nome: "Desenho da etiqueta" },
     ],
