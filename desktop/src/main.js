@@ -40,6 +40,7 @@ const {
   decidirJanelaNova,
   podeDarPermissao,
 } = require("./regrasDaJanela");
+const { iniciarBancoLocal } = require("./bancoLocal");
 const { criarImpressao } = require("./impressao");
 
 const PASTA_DO_PAINEL = path.join(__dirname, "..", "app");
@@ -184,13 +185,15 @@ function criarJanela() {
   janela.loadURL(ENDERECO_INICIAL);
 }
 
-function iniciar() {
+async function iniciar() {
   if (!URL_DE_DESENVOLVIMENTO && !fs.existsSync(path.join(PASTA_DO_PAINEL, "index.html"))) {
     console.error("[aura-desktop] Falta o painel em " + PASTA_DO_PAINEL + ". Rode: npm run web");
   }
   registrarProtocolo();
   registrarPermissoes();
   app.on("web-contents-created", (_e, wc) => protegerPagina(wc));
+  // ap-28: banco local cifrado aberto e migrado ANTES da janela e da ponte.
+  await iniciarBancoLocal({ permitidas: PERMITIDAS });
   criarImpressao({
     app, BrowserWindow, session, net,
     preferenciasSeguras,

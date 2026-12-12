@@ -46,5 +46,7 @@ module.exports = {
     '<rootDir>/desktop/node_modules/',
     '<rootDir>/desktop/app/',
     '<rootDir>/desktop/release/',
+    // 12/12/2026 (ap-28): lib/offline compilado para o processo principal.
+    '<rootDir>/desktop/dist-main/',
   ],
 };
