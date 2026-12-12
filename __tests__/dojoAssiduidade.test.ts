@@ -57,3 +57,35 @@ test("recorte por turma e motivo do alerta", () => {
   expect(fmtPct(null)).toBe("—");
   expect(mesCurto("2026-12")).toBe("dez");
 });
+
+// #1527 — assiduidade por faixa (cada faixa separada, segue a turma)
+import { assiduidadePorFaixa } from "@/components/karate/dojoAssiduidade/helpers";
+
+describe("assiduidade por faixa", () => {
+  const bcl = (class_id: string, marked: number, present: number) =>
+    ({ class_id, class_name: class_id, enrolled: true, marked, present, absent: marked - present, pct: marked ? (present / marked) * 100 : null });
+  const lista = [
+    st({ student_id: "1", full_name: "Ana", belt_label: "Branca", marked: 4, present: 1, pct: 25, alert: true, by_class: [bcl("ini", 4, 1)] }),
+    st({ student_id: "2", full_name: "Bia", belt_label: "Branca", marked: 4, present: 4, pct: 100, by_class: [bcl("ini", 2, 2), bcl("ger", 2, 2)] }),
+    st({ student_id: "3", full_name: "Rui", belt_label: "Preta 1º Dan", marked: 2, present: 2, pct: 100, by_class: [bcl("ger", 2, 2)] }),
+    st({ student_id: "4", full_name: "Leo", belt_label: "Laranja", marked: 3, present: 2, pct: 66.7, by_class: [bcl("ger", 3, 2)] }),
+    st({ student_id: "5", full_name: "Zé", belt_label: null, marked: 1, present: 0, pct: 0, by_class: [bcl("ini", 1, 0)] }),
+    st({ student_id: "6", full_name: "Sem aula", belt_label: "Amarela", marked: 0, present: 0, pct: null }),
+  ];
+
+  test("soma presenças ÷ marcações por faixa, Branca → Preta, sem faixa no fim", () => {
+    const r = assiduidadePorFaixa(lista);
+    expect(r.map((f) => f.faixa)).toEqual(["Branca", "Laranja", "Preta 1°", "Sem faixa"]);
+    expect(r[0]).toEqual({ faixa: "Branca", students: 2, marked: 8, present: 5, pct: 62.5, alerts: 1 });
+  });
+
+  test("faixa sem marcação no período não aparece", () => {
+    expect(assiduidadePorFaixa(lista).some((f) => f.faixa === "Amarela")).toBe(false);
+  });
+
+  test("com turma filtrada, só as marcações daquela turma", () => {
+    const r = assiduidadePorFaixa(lista, "ger");
+    expect(r.map((f) => f.faixa)).toEqual(["Branca", "Laranja", "Preta 1°"]);
+    expect(r[0]).toMatchObject({ students: 1, marked: 2, present: 2, pct: 100 });
+  });
+});

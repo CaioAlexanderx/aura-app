@@ -98,7 +98,8 @@ export const STEP1_MODES: SearchModeChip<Step1SearchMode>[] = [
     key: "qr",
     label: "QR cupom",
     icon: "qr_code",
-    placeholder: "Aponte a câmera ou cole a chave de acesso da NFC-e...",
+    // 10/12/2026: dizia "Aponte a câmera", mas a Troca não tem câmera.
+    placeholder: "Bipe ou cole a chave de acesso da NFC-e...",
   },
 ];
 
@@ -119,7 +120,7 @@ export const STEP3_MODES: SearchModeChip<Step3SearchMode>[] = [
     key: "qr",
     label: "QR Code",
     icon: "qr_code",
-    placeholder: "Aponte a câmera ou cole o código QR do produto",
+    placeholder: "Bipe ou cole o código QR do produto",
   },
 ];
 

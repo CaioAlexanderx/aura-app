@@ -1,7 +1,8 @@
-import { View, Text, Pressable, TextInput, StyleSheet } from "react-native";
-import { Colors } from "@/constants/colors";
-import { Icon } from "@/components/Icon";
+import type { ReactNode } from "react";
+import { View, Text, Pressable, TextInput } from "react-native";
 import { DateInput } from "@/components/inputs/DateInput";
+import { C, WEB, estiloMeta, superficie, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { IconeBusca, Pilula } from "./vendasVidro";
 import {
   addMonths, spCurrentMonth, MONTH_NAMES,
   type PeriodKey, type MonthAnchor,
@@ -19,6 +20,11 @@ import {
 //
 // Nenhuma mudanca de comportamento dos filtros: mesmas opcoes, mesmos
 // callbacks, mesma logica de mes/personalizado.
+//
+// 09/12/2026 (lucro por venda): a cara do quadro aprovado — pílulas
+// (.pill.sm, a escolhida .on), o mês numa pílula "‹ Dezembro de 2026 ›" e a
+// busca "dry" redonda. Mesmo comportamento. `aoLadoDaBusca`: no celular o
+// quadro põe o botão "Planilha" ao lado da busca.
 // ============================================================
 
 export type StatusKey = "all" | "active" | "cancelled";
@@ -54,6 +60,8 @@ type VendasFiltrosProps = {
   onStatusChange: (s: StatusKey) => void;
   search: string;
   onSearchChange: (v: string) => void;
+  /** Ao lado da busca (celular: o botão "Planilha"). */
+  aoLadoDaBusca?: ReactNode;
 };
 
 export function VendasFiltros(props: VendasFiltrosProps) {
@@ -61,7 +69,7 @@ export function VendasFiltros(props: VendasFiltrosProps) {
     wide, period, onPeriodChange, monthAnchor, onMonthAnchorChange,
     customFromBr, onCustomFromBrChange, customToBr, onCustomToBrChange,
     onCustomFromIsoChange, onCustomToIsoChange,
-    status, onStatusChange, search, onSearchChange,
+    status, onStatusChange, search, onSearchChange, aoLadoDaBusca,
   } = props;
 
   const nowMonth = spCurrentMonth();
@@ -70,11 +78,8 @@ export function VendasFiltros(props: VendasFiltrosProps) {
   const periodChips = (
     <View style={s.chipRow} testID="vendas-filtro-periodo">
       {PERIOD_OPTIONS.map(function(opt) {
-        const active = period === opt.key;
         return (
-          <Pressable key={opt.key} onPress={function() { onPeriodChange(opt.key); }} style={[s.chip, active && s.chipActive]}>
-            <Text style={[s.chipText, active && s.chipTextActive]}>{opt.label}</Text>
-          </Pressable>
+          <Pilula key={opt.key} peq on={period === opt.key} onPress={function() { onPeriodChange(opt.key); }}>{opt.label}</Pilula>
         );
       })}
     </View>
@@ -83,50 +88,48 @@ export function VendasFiltros(props: VendasFiltrosProps) {
   const statusChips = (
     <View style={s.chipRow} testID="vendas-filtro-status">
       {STATUS_OPTIONS.map(function(opt) {
-        const active = status === opt.key;
         return (
-          <Pressable key={opt.key} onPress={function() { onStatusChange(opt.key); }} style={[s.chip, active && s.chipActive]}>
-            <Text style={[s.chipText, active && s.chipTextActive]}>{opt.label}</Text>
-          </Pressable>
+          <Pilula key={opt.key} peq on={status === opt.key} onPress={function() { onStatusChange(opt.key); }}>{opt.label}</Pilula>
         );
       })}
     </View>
   );
 
-  const monthNav = period === "month" && (
-    <View style={wide ? s.monthNavCompact : s.monthNav} testID="vendas-filtro-mes">
+  const seta = function(lado: "<" | ">", desligada: boolean, onPress: () => void, label: string) {
+    return (
       <Pressable
-        onPress={function() { onMonthAnchorChange(addMonths(monthAnchor, -1)); }}
-        style={s.monthNavBtn}
-        accessibilityLabel="Mês anterior"
+        onPress={onPress}
+        disabled={desligada}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={({ hovered }: any) => [s.monthArrow, hovered && !desligada ? { backgroundColor: C.sel } : null, desligada ? { opacity: 0.4 } : null]}
       >
-        <Icon name="chevron_left" size={14} color={Colors.violet3} />
+        <Text style={tx(15, C.ink, "700", { lineHeight: 18 })}>{lado === "<" ? "‹" : "›"}</Text>
       </Pressable>
-      <View style={s.monthNavLabelWrap}>
-        <Text style={s.monthNavLabel} numberOfLines={1}>
+    );
+  };
+
+  const monthNav = period === "month" && (
+    <View style={s.monthWrap} testID="vendas-filtro-mes">
+      <View style={s.monthPill}>
+        {seta("<", false, function() { onMonthAnchorChange(addMonths(monthAnchor, -1)); }, "Mês anterior")}
+        <Text style={tx(13, C.ink, "600", WEB ? { whiteSpace: "nowrap" } : undefined)} numberOfLines={1}>
           {MONTH_NAMES[monthAnchor.m]} de {monthAnchor.y}
         </Text>
-        {!isCurrentMonth && (
-          <Pressable onPress={function() { onMonthAnchorChange(spCurrentMonth()); }}>
-            <Text style={s.monthNavToday}>Voltar pro mês atual</Text>
-          </Pressable>
-        )}
+        {seta(">", isCurrentMonth, function() { if (!isCurrentMonth) onMonthAnchorChange(addMonths(monthAnchor, 1)); }, "Próximo mês")}
       </View>
-      <Pressable
-        onPress={function() { if (!isCurrentMonth) onMonthAnchorChange(addMonths(monthAnchor, 1)); }}
-        disabled={isCurrentMonth}
-        style={[s.monthNavBtn, isCurrentMonth && s.monthNavBtnDisabled]}
-        accessibilityLabel="Próximo mês"
-      >
-        <Icon name="chevron_right" size={14} color={isCurrentMonth ? Colors.ink3 : Colors.violet3} />
-      </Pressable>
+      {!isCurrentMonth && (
+        <Pressable onPress={function() { onMonthAnchorChange(spCurrentMonth()); }} accessibilityRole="button" style={{ minHeight: 36, justifyContent: "center" }}>
+          <Text style={tx(13, C.acc, "600")}>Voltar pro mês atual</Text>
+        </Pressable>
+      )}
     </View>
   );
 
   const customRow = period === "custom" && (
     <View style={s.customRow} testID="vendas-filtro-personalizado">
       <View style={s.customField}>
-        <Text style={s.customLabel}>De</Text>
+        <Text style={estiloMeta(11)}>De</Text>
         <DateInput
           value={customFromBr}
           onChangeText={onCustomFromBrChange}
@@ -135,7 +138,7 @@ export function VendasFiltros(props: VendasFiltrosProps) {
         />
       </View>
       <View style={s.customField}>
-        <Text style={s.customLabel}>Até</Text>
+        <Text style={estiloMeta(11)}>Até</Text>
         <DateInput
           value={customToBr}
           onChangeText={onCustomToBrChange}
@@ -147,18 +150,20 @@ export function VendasFiltros(props: VendasFiltrosProps) {
   );
 
   const searchBox = (wideStyle?: object) => (
-    <View style={[s.searchWrap, wideStyle]} testID="vendas-filtro-busca">
-      <Icon name="search" size={13} color={Colors.ink3} />
+    <View style={[superficie("dry", 999), s.searchWrap, wideStyle]} testID="vendas-filtro-busca">
+      <IconeBusca size={wide ? 18 : 16} />
       <TextInput
-        style={s.searchInput}
+        style={[tx(15, C.ink), s.searchInput, WEB ? ({ outlineStyle: "none" } as any) : null]}
         value={search}
         onChangeText={onSearchChange}
-        placeholder="Buscar cliente ou vendedora…"
-        placeholderTextColor={Colors.ink3}
+        placeholder={wide ? "Buscar cliente ou vendedor(a)" : "Buscar"}
+        accessibilityLabel="Buscar cliente ou vendedor(a)"
+        placeholderTextColor={C.ink3}
+        {...(WEB ? ({ type: "search" } as any) : {})}
       />
       {search.length > 0 && (
-        <Pressable onPress={function() { onSearchChange(""); }} style={s.clearBtn}>
-          <Icon name="x" size={11} color={Colors.ink3} />
+        <Pressable onPress={function() { onSearchChange(""); }} style={s.clearBtn} accessibilityRole="button" accessibilityLabel="Limpar a busca">
+          <Text style={tx(16, C.ink3, "600", { lineHeight: 18 })}>×</Text>
         </Pressable>
       )}
     </View>
@@ -174,72 +179,58 @@ export function VendasFiltros(props: VendasFiltrosProps) {
         <View style={s.rowWide}>
           {periodChips}
           {monthNav}
-          <View style={s.rowDivider} />
           {statusChips}
           {searchBox(s.searchGrow)}
+          {aoLadoDaBusca || null}
         </View>
         {customRow}
       </View>
     );
   }
 
-  // ── Telas estreitas: pilha (periodo -> mes/personalizado -> status -> busca),
-  // com rotulos em caixa alta, igual ao desenho original.
+  // ── Telas estreitas: pilha (periodo -> mes/personalizado -> status -> busca).
   return (
     <View style={s.filtersWrap} testID="vendas-filtros">
       <View style={s.filterGroup}>
-        <Text style={s.filterLabel}>Período</Text>
+        <Text style={estiloMeta(11)}>Período</Text>
         {periodChips}
         {monthNav}
         {customRow}
       </View>
 
       <View style={s.filterGroup}>
-        <Text style={s.filterLabel}>Status</Text>
+        <Text style={estiloMeta(11)}>Status</Text>
         {statusChips}
       </View>
 
-      {searchBox()}
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+        {searchBox({ flex: 1, minWidth: 0 })}
+        {aoLadoDaBusca || null}
+      </View>
     </View>
   );
 }
 
-const s = StyleSheet.create({
-  // Estreito (pilha) — mesmo desenho de antes, so um pouco mais compacto.
-  filtersWrap: { backgroundColor: Colors.bg3, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: Colors.border, marginBottom: 14, gap: 10 },
-  filterGroup: { gap: 6 },
-  filterLabel: { fontSize: 9.5, color: Colors.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
-
-  // Largo (linha unica)
-  filtersWrapWide: { backgroundColor: Colors.bg3, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: Colors.border, marginBottom: 12, gap: 8 },
+const s: Record<string, any> = {
+  filtersWrap: { gap: 12 },
+  filterGroup: { gap: 8 },
+  filtersWrapWide: { gap: 10 },
   rowWide: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
-  rowDivider: { width: 1, alignSelf: "stretch", backgroundColor: Colors.border, marginVertical: 2 },
-  searchGrow: { flex: 1, minWidth: 220 },
+  searchGrow: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 220 },
 
-  chipRow: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, backgroundColor: Colors.bg4, borderWidth: 1, borderColor: Colors.border },
-  chipActive: { backgroundColor: Colors.violetD, borderColor: Colors.violet },
-  chipText: { fontSize: 11, color: Colors.ink3, fontWeight: "500" },
-  chipTextActive: { color: Colors.violet3, fontWeight: "700" },
+  chipRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
 
-  // Seletor de mes (period === "month") — versao empilhada
-  monthNav: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10, backgroundColor: Colors.bg4, borderRadius: 8, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 6, paddingVertical: 6 },
-  // versao compacta, ao lado das pilulas de periodo na linha unica
-  monthNavCompact: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: Colors.bg4, borderRadius: 8, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 4, paddingVertical: 4 },
-  monthNavBtn: { width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.border2 },
-  monthNavBtnDisabled: { backgroundColor: Colors.bg3, borderColor: Colors.border },
-  monthNavLabelWrap: { alignItems: "center", paddingHorizontal: 4 },
-  monthNavLabel: { fontSize: 12.5, color: Colors.ink, fontWeight: "700" },
-  monthNavToday: { fontSize: 10, color: Colors.violet3, fontWeight: "600", marginTop: 2 },
+  monthWrap: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
+  monthPill: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 36, paddingHorizontal: 4, borderRadius: 999, borderWidth: 1, borderColor: C.line2, backgroundColor: C.d2, alignSelf: "flex-start" },
+  monthArrow: { width: 28, height: 28, borderRadius: 999, alignItems: "center", justifyContent: "center" },
 
   customRow: { flexDirection: "row", gap: 10, marginTop: 4 },
   customField: { flex: 1, gap: 4 },
-  customLabel: { fontSize: 9.5, color: Colors.ink3, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
-  customInput: { backgroundColor: Colors.bg4, borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, color: Colors.ink, fontSize: 12 },
+  customInput: { backgroundColor: C.fld, borderWidth: 1, borderColor: C.fldb, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, color: C.ink, fontSize: 14 },
 
-  searchWrap: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: Colors.bg4, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: Colors.border },
-  searchInput: { flex: 1, fontSize: 12, color: Colors.ink, paddingVertical: 4 },
-  clearBtn: { width: 22, height: 22, borderRadius: 5, backgroundColor: Colors.bg3, alignItems: "center", justifyContent: "center" },
-});
+  searchWrap: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 46, paddingLeft: 16, paddingRight: 8 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 0, borderWidth: 0, backgroundColor: "transparent" },
+  clearBtn: { width: 30, height: 30, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+};
 
 export default VendasFiltros;

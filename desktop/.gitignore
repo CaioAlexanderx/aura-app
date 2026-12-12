@@ -1,0 +1,5 @@
+node_modules/
+# Painel exportado (npm run web): gerado, nunca no git.
+app/
+# Instaladores (npm run dist:win / dist:mac).
+release/

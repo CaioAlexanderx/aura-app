@@ -14,6 +14,7 @@
 // ============================================================
 import { request } from "@/services/api";
 import type { StudioOrder, StudioProductionStatus, StudioQuote, StudioQuoteStatus } from "@/services/studioApi";
+import { paramsDoLucro, type LucroDaVenda, type LucroDoPeriodo, type ItemComLucro } from "@/services/salesApi";
 
 // ──────────────────────────────────────────────────────────
 // /me/dashboard — Onda 2.1
@@ -202,6 +203,10 @@ export type SalesFilters = {
   limit?: number;
   offset?: number;
   company_id?: string;
+  // 09/12/2026 (lucro por venda): os mesmos opt-in de /companies/:id/sales.
+  lucro?: boolean;
+  todas?: boolean;
+  itens?: boolean;
 };
 
 export type ConsolidatedSalesListItem = {
@@ -221,6 +226,11 @@ export type ConsolidatedSalesListItem = {
   transaction_id: string | null;
   company_id: string;
   company_name: string;
+  sale_number?: number | null;
+  net_amount?: number;
+  // 09/12/2026: com ?lucro=1 e permissão em todas as lojas da lista.
+  lucro?: LucroDaVenda;
+  itens?: ItemComLucro[];
 };
 
 export type SalesBreakdown = {
@@ -232,6 +242,8 @@ export type SalesBreakdown = {
   cancelled_sales: number;
   revenue: number;
   avg_ticket: number;
+  // 09/12/2026: o lucro da loja (com ?lucro=1 e permissão).
+  lucro?: LucroDoPeriodo;
 };
 
 export type SalesConsolidatedResponse = {
@@ -245,10 +257,12 @@ export type SalesConsolidatedResponse = {
     cancelled_sales: number;
     revenue: number;
     avg_ticket: number;
+    lucro?: LucroDoPeriodo;
   };
   breakdown: SalesBreakdown[];
   company_count: number;
   filtered_company_id: string | null;
+  pode_ver_custo?: boolean;
 };
 
 // ──────────────────────────────────────────────────────────
@@ -401,8 +415,9 @@ export var meAggregatesApi = {
     if (filters?.limit) qs.push("limit=" + filters.limit);
     if (filters?.offset) qs.push("offset=" + filters.offset);
     if (filters?.company_id) qs.push("company_id=" + encodeURIComponent(filters.company_id));
+    qs = qs.concat(paramsDoLucro(filters));
     var suffix = qs.length ? "?" + qs.join("&") : "";
-    return request<SalesConsolidatedResponse>("/me/sales" + suffix, { retry: 1 });
+    return request<SalesConsolidatedResponse>("/me/sales" + suffix, filters?.todas ? { retry: 1, timeout: 45000 } : { retry: 1 });
   },
 
   // GET /me/sales/analytics — Analytics de vendas consolidadas (Onda 2.6).

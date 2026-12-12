@@ -34,12 +34,18 @@ import { Icon } from "@/components/Icon";
 import { KarateColors, KarateRadius } from "@/constants/karateTheme";
 import { karateDojoClassesApi, DojoCheckinResult, DojoCheckinCandidate } from "@/services/karateDojoClassesApi";
 import { mapClassesError } from "./helpers";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 
 interface Props {
   federationId: string;
 }
 
 export function QrCheckinPanel({ federationId }: Props) {
+  // #1520: no celular o painel começa FECHADO (uma linha). Aberto direto,
+  // ele ocupava meia tela e o autofocus abria o teclado assim que a tela
+  // Turmas carregava. No computador (recepção com leitor) segue aberto.
+  const { isPhone } = useDojoLayout();
+  const [open, setOpen] = useState(!isPhone);
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DojoCheckinResult | null>(null);
@@ -120,11 +126,38 @@ export function QrCheckinPanel({ federationId }: Props) {
     await runCheckin({ token: pendingToken, classId, studentId: studentIdInput.trim() || undefined });
   }
 
+  if (!open) {
+    return (
+      <TouchableOpacity
+        style={[styles.card, styles.collapsed]}
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Abrir check-in por QR"
+        testID="qr-checkin-abrir"
+      >
+        <Icon name="qr_code" size={16} color={KarateColors.primary} />
+        <Text style={[styles.title, { flex: 1 }]}>Check-in por QR</Text>
+        <Text style={styles.openTxt}>Abrir</Text>
+        <Icon name="chevron-down" size={16} color={KarateColors.primary} />
+      </TouchableOpacity>
+    );
+  }
+
   return (
     <View style={styles.card}>
       <View style={styles.head}>
         <Icon name="qr_code" size={16} color={KarateColors.primary} />
-        <Text style={styles.title}>Check-in por QR</Text>
+        <Text style={[styles.title, { flex: 1 }]}>Check-in por QR</Text>
+        {isPhone && (
+          <TouchableOpacity
+            onPress={() => setOpen(false)}
+            style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Fechar check-in por QR"
+          >
+            <Icon name="chevron-up" size={18} color={KarateColors.ink3} />
+          </TouchableOpacity>
+        )}
       </View>
       <Text style={styles.sub}>
         Aponte o leitor de QR (ou cole o código) no campo abaixo e pressione Enter. Cada aluno tem um QR próprio na ficha dele — ou use o QR único do dojô (em Configurações) e informe o aluno quando pedido.
@@ -139,7 +172,7 @@ export function QrCheckinPanel({ federationId }: Props) {
           onSubmitEditing={doCheckin}
           placeholder="Aguardando leitura…"
           placeholderTextColor={KarateColors.ink4}
-          autoFocus={Platform.OS === "web"}
+          autoFocus={Platform.OS === "web" && !isPhone}
           blurOnSubmit={false}
           accessibilityLabel="Código do QR"
         />
@@ -228,6 +261,9 @@ export function QrCheckinPanel({ federationId }: Props) {
 const styles = StyleSheet.create({
   card: { backgroundColor: KarateColors.surface, borderRadius: KarateRadius.md, borderWidth: 1, borderColor: KarateColors.primaryLine, padding: 14, gap: 8 } as ViewStyle,
   head: { flexDirection: "row", alignItems: "center", gap: 8 } as ViewStyle,
+  collapsed: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 52, paddingVertical: 10 } as ViewStyle,
+  openTxt: { fontSize: 13, fontWeight: "700", color: KarateColors.primary } as TextStyle,
+  closeBtn: { width: 44, height: 44, marginVertical: -12, marginRight: -10, alignItems: "center", justifyContent: "center" } as ViewStyle,
   title: { fontSize: 14, fontWeight: "800", color: KarateColors.ink } as TextStyle,
   sub: { fontSize: 12, color: KarateColors.ink3, lineHeight: 17 } as TextStyle,
   inputRow: { flexDirection: "row", gap: 8, marginTop: 4 } as ViewStyle,

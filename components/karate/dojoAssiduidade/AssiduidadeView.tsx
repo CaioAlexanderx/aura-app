@@ -7,6 +7,8 @@
 // "Personalizado" (DD/MM/AAAA). Lista com filtro por turma e ordenação
 // (% / Nome / Faixa / Faltas seguidas). Tocar num aluno abre o % por
 // turma dele (inline, sem hover).
+// #1527: bloco "Por faixa" abaixo de "Por turma" (cada faixa separada,
+// segue o filtro de turma; tocar numa faixa filtra a lista de alunos).
 // Mockup aprovado pela Sensei: https://claude.ai/artifact/VJdaJE6DZnkAzspCnDGeU1
 // ============================================================
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -22,6 +24,7 @@ import { brToISO, isoToBR, maskDateBR } from "@/components/karate/dojoAlunos/hel
 import {
   PERIODOS, PeriodoKey, periodoRange, validarPeriodo, fmtPct, pctColor,
   ordenarAssiduidade, AssiduidadeSortKey, SORT_OPCOES, recorteTurma, motivoAlerta, todaySP,
+  assiduidadePorFaixa, faixaDe,
 } from "./helpers";
 import { Chip, BarRow, PctPill, assStyles } from "./ui";
 
@@ -39,6 +42,7 @@ export function AssiduidadeView({ federationId }: { federationId: string }) {
   const [failed, setFailed] = useState(false);
 
   const [turma, setTurma] = useState<string | null>(null);
+  const [faixa, setFaixa] = useState<string | null>(null);
   const [sort, setSort] = useState<AssiduidadeSortKey>("pct");
   const [aberto, setAberto] = useState<string | null>(null);
   const [todosAlertas, setTodosAlertas] = useState(false);
@@ -78,16 +82,24 @@ export function AssiduidadeView({ federationId }: { federationId: string }) {
     () => (data?.classes ?? []).filter((c) => c.sessions > 0 || c.students > 0),
     [data],
   );
+  const faixas = useMemo(() => assiduidadePorFaixa(data?.students ?? [], turma), [data, turma]);
+  // faixa escolhida que sumiu do recorte (outro período/turma) não prende a lista vazia
+  useEffect(() => {
+    if (faixa && !faixas.some((f) => f.faixa === faixa)) setFaixa(null);
+  }, [faixa, faixas]);
+  const nomeTurma = turma ? turmas.find((c) => c.class_id === turma)?.class_name ?? "Turma" : null;
   const alertas = useMemo(() => (data?.students ?? []).filter((s) => s.alert), [data]);
   const lista = useMemo(() => {
-    const base = (data?.students ?? []).filter((s) => !turma || s.by_class.some((c) => c.class_id === turma));
+    const base = (data?.students ?? [])
+      .filter((s) => !turma || s.by_class.some((c) => c.class_id === turma))
+      .filter((s) => !faixa || faixaDe(s) === faixa);
     if (sort !== "pct" || !turma) return ordenarAssiduidade(base, sort);
     // ordenar por % dentro da turma escolhida
     return base.slice().sort((a, b) => {
       const pa = recorteTurma(a, turma).pct; const pb = recorteTurma(b, turma).pct;
       return (pa == null ? 101 : pa) - (pb == null ? 101 : pb) || a.full_name.localeCompare(b.full_name, "pt-BR");
     });
-  }, [data, turma, sort]);
+  }, [data, turma, faixa, sort]);
 
   const aulas = turmas.reduce((n, c) => n + c.sessions, 0);
   const semDados = !!data && (data.overall?.marked ?? 0) === 0;
@@ -180,6 +192,28 @@ export function AssiduidadeView({ federationId }: { federationId: string }) {
             </View>
           )}
 
+          {faixas.length > 0 && (
+            <View style={assStyles.card}>
+              <Text style={assStyles.h2}>Por faixa</Text>
+              {nomeTurma && <Text style={assStyles.sub}>Só a turma {nomeTurma}.</Text>}
+              {faixas.map((f) => (
+                <BarRow
+                  key={f.faixa}
+                  title={f.faixa}
+                  sub={`${f.students} aluno${f.students === 1 ? "" : "s"}${f.alerts > 0 ? ` · ${f.alerts} em alerta` : ""}`}
+                  pct={f.pct}
+                  lowPct={low}
+                  selected={faixa === f.faixa}
+                  onPress={() => setFaixa((cur) => (cur === f.faixa ? null : f.faixa))}
+                  accessibilityLabel={`Faixa ${f.faixa}, ${fmtPct(f.pct)}. ${faixa === f.faixa ? "Toque para ver todas as faixas" : "Toque para filtrar a lista"}`}
+                />
+              ))}
+              <Text style={assStyles.sub}>
+                Faixa atual de cada aluno. Toque numa faixa para ver só os alunos dela em Todos os alunos.
+              </Text>
+            </View>
+          )}
+
           {!semDados && (
             <View style={assStyles.card}>
               <Text style={assStyles.h2}>Precisam de atenção</Text>
@@ -227,6 +261,12 @@ export function AssiduidadeView({ federationId }: { federationId: string }) {
                   ))}
                 </View>
               )}
+              {!!faixa && (
+                <View style={[assStyles.chips, { alignItems: "center" }]}>
+                  <Text style={styles.label}>Faixa:</Text>
+                  <Chip label={`${faixa}  ✕`} on onPress={() => setFaixa(null)} accessibilityLabel={`Tirar filtro da faixa ${faixa}`} />
+                </View>
+              )}
               <View style={[assStyles.chips, { alignItems: "center" }]}>
                 <Text style={styles.label}>Ordenar por:</Text>
                 {SORT_OPCOES.map((o) => (
@@ -234,7 +274,9 @@ export function AssiduidadeView({ federationId }: { federationId: string }) {
                 ))}
               </View>
               {lista.length === 0 ? (
-                <Text style={assStyles.sub}>Nenhum aluno com marcação nesta turma no período.</Text>
+                <Text style={assStyles.sub}>
+                  {faixa ? `Nenhum aluno da faixa ${faixa} com marcação ${turma ? "nesta turma " : ""}no período.` : "Nenhum aluno com marcação nesta turma no período."}
+                </Text>
               ) : lista.map((st) => (
                 <AlunoLinha
                   key={st.student_id}

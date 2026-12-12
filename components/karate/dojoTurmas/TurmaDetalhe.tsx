@@ -19,6 +19,11 @@
 //
 // Todos os pickers/painéis são INLINE (nunca modal aninhado — RN-web).
 //
+// #1520 (celular): a moldura virou KarateSheet — tela cheia no celular,
+// cartão centralizado no computador (igual antes). Na Chamada, no celular,
+// o "Salvar chamada" fica PRESO no rodapé (antes era preciso rolar a lista
+// inteira até o fim), nomes quebram em 2 linhas e os botões têm 44px.
+//
 // QA prod 30/07 (item 1): loadCandidates busca os alunos ATIVOS pra
 // matricular — sem `limit`, o backend paginado (Aura-backend#429) só
 // devolvia os 100 primeiros, e um dojô grande não conseguia matricular
@@ -26,12 +31,14 @@
 // ============================================================
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Modal, View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator,
-  StyleSheet, ViewStyle, TextStyle,
+  View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator,
+  StyleSheet, ViewStyle, TextStyle, Platform,
 } from "react-native";
 import { Icon } from "@/components/Icon";
 import { KarateColors, KarateRadius } from "@/constants/karateTheme";
 import { KarateButton } from "@/components/karate/KarateButton";
+import { KarateSheet } from "@/components/karate/KarateSheet";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 import { toast } from "@/components/Toast";
 import {
   karateDojoClassesApi, DojoClass, DojoClassStudent, DojoAttendanceRow,
@@ -62,16 +69,7 @@ export function TurmaDetalhe({ visible, federationId, turma, onClose, onChanged 
   if (!turma) return null;
 
   return (
-    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <View style={styles.head}>
-            <Text style={styles.headTitle} numberOfLines={1}>{turma.name}</Text>
-            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" style={styles.closeBtn}>
-              <Icon name="close" size={18} color={KarateColors.ink3} />
-            </TouchableOpacity>
-          </View>
-
+    <KarateSheet visible={visible} onClose={onClose} title={turma.name} scroll={false} maxWidth={640} testID="turma-detalhe">
           <View style={styles.tabs} accessibilityRole="tablist">
             {([["alunos", "Alunos"], ["chamada", "Chamada"]] as [TabKey, string][]).map(([key, label]) => (
               <TouchableOpacity
@@ -86,20 +84,19 @@ export function TurmaDetalhe({ visible, federationId, turma, onClose, onChanged 
             ))}
           </View>
 
-          <View style={{ flexShrink: 1 }}>
+          <View style={{ flexShrink: 1, flexGrow: 1, minHeight: 0 }}>
             {tab === "alunos" ? (
               <AlunosTab federationId={federationId} turma={turma} onChanged={onChanged} />
             ) : (
               <ChamadaTab federationId={federationId} turma={turma} />
             )}
           </View>
-        </View>
-      </View>
-    </Modal>
+    </KarateSheet>
   );
 }
 
 function AlunosTab({ federationId, turma, onChanged }: { federationId: string; turma: DojoClass; onChanged: () => void }) {
+  const { isPhone } = useDojoLayout();
   const [students, setStudents] = useState<DojoClassStudent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -212,7 +209,7 @@ function AlunosTab({ federationId, turma, onChanged }: { federationId: string; t
                 return (
                   <View key={s.student_id} style={styles.studentRow}>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={styles.studentName} numberOfLines={1}>{s.full_name}</Text>
+                      <Text style={styles.studentName} numberOfLines={isPhone ? 2 : 1}>{s.full_name}</Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 }}>
                         <View style={[styles.beltChip, { backgroundColor: belt.color }]}>
                           <Text style={[styles.beltChipTxt, { color: belt.textColor }]}>{belt.label}</Text>
@@ -233,7 +230,7 @@ function AlunosTab({ federationId, turma, onChanged }: { federationId: string; t
                       </View>
                     ) : (
                       <TouchableOpacity
-                        style={styles.rmBtn}
+                        style={[styles.rmBtn, isPhone && styles.btn44]}
                         onPress={() => setConfirmRemoveId(s.student_id)}
                         accessibilityRole="button"
                         accessibilityLabel={`Remover ${s.full_name} da turma`}
@@ -314,6 +311,7 @@ function AlunosTab({ federationId, turma, onChanged }: { federationId: string; t
 }
 
 function ChamadaTab({ federationId, turma }: { federationId: string; turma: DojoClass }) {
+  const { isPhone } = useDojoLayout();
   const [date, setDate] = useState(todayISO());
   const [rows, setRows] = useState<DojoAttendanceRow[]>([]);
   const [local, setLocal] = useState<Record<string, boolean | null>>({});
@@ -422,17 +420,37 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
     }
   };
 
+  const saveBlock = (
+    <>
+      {!!saveErr && <Text style={styles.err}>{saveErr}</Text>}
+      {saveOk && !saveErr && !dirty && <Text style={styles.savedTxt}>Chamada salva.</Text>}
+      {dirty && <Text style={styles.dirtyTxt}>Alterações ainda não salvas.</Text>}
+
+      <KarateButton
+        label={saving ? "Salvando…" : "Salvar chamada"}
+        variant="sumi"
+        size="md"
+        loading={saving}
+        onPress={save}
+        disabled={!dirty || saving}
+        style={isPhone ? undefined : { marginTop: 6 }}
+      />
+    </>
+  );
+  const showStickySave = isPhone && !loading && !error && rows.length > 0;
+
   return (
+    <View style={{ flexShrink: 1, flexGrow: 1, minHeight: 0 }}>
     <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={styles.body}>
       <View style={styles.dateNav}>
-        <TouchableOpacity style={styles.navBtn} onPress={() => setDate((d) => shiftISODate(d, -1))} accessibilityRole="button" accessibilityLabel="Dia anterior">
+        <TouchableOpacity style={[styles.navBtn, isPhone && styles.btn44]} onPress={() => setDate((d) => shiftISODate(d, -1))} accessibilityRole="button" accessibilityLabel="Dia anterior">
           <Icon name="chevron-left" size={16} color={KarateColors.ink2} />
         </TouchableOpacity>
         <View style={styles.dateBox}>
           <Icon name="calendar" size={14} color={KarateColors.ink3} />
           <Text style={styles.dateTxt}>{fmtDateLongBR(date)}</Text>
         </View>
-        <TouchableOpacity style={styles.navBtn} onPress={() => setDate((d) => shiftISODate(d, 1))} accessibilityRole="button" accessibilityLabel="Dia seguinte">
+        <TouchableOpacity style={[styles.navBtn, isPhone && styles.btn44]} onPress={() => setDate((d) => shiftISODate(d, 1))} accessibilityRole="button" accessibilityLabel="Dia seguinte">
           <Icon name="chevron-right" size={16} color={KarateColors.ink2} />
         </TouchableOpacity>
         {date !== todayISO() && (
@@ -475,10 +493,10 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
           <View style={styles.attHeadRow}>
             <Text style={styles.attCounter}>{presentCount} de {rows.length} presentes</Text>
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <TouchableOpacity style={styles.quickBtn} onPress={() => markAll(true)} accessibilityRole="button">
+              <TouchableOpacity style={[styles.quickBtn, isPhone && styles.quickBtnPhone]} onPress={() => markAll(true)} accessibilityRole="button">
                 <Text style={styles.quickTxt}>Todos presentes</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.quickBtn} onPress={() => markAll(null)} accessibilityRole="button">
+              <TouchableOpacity style={[styles.quickBtn, isPhone && styles.quickBtnPhone]} onPress={() => markAll(null)} accessibilityRole="button">
                 <Text style={styles.quickTxt}>Limpar</Text>
               </TouchableOpacity>
             </View>
@@ -495,7 +513,7 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
               return (
                 <View key={r.student_id} style={styles.attRow}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.studentName} numberOfLines={1}>{r.full_name}</Text>
+                    <Text style={styles.studentName} numberOfLines={isPhone ? 2 : 1}>{r.full_name}</Text>
                     <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: 3 }}>
                       <View style={[styles.beltChip, { backgroundColor: belt.color }]}>
                         <Text style={[styles.beltChipTxt, { color: belt.textColor }]}>{belt.label}</Text>
@@ -507,7 +525,7 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
                     </View>
                   </View>
                   <TouchableOpacity
-                    style={[styles.toggleBtn, { backgroundColor: bg, borderColor: border }]}
+                    style={[styles.toggleBtn, isPhone && styles.toggleBtnPhone, { backgroundColor: bg, borderColor: border }]}
                     onPress={() => cycle(r.student_id)}
                     accessibilityRole="button"
                     accessibilityLabel={`${r.full_name}: ${label}. Toque para alternar.`}
@@ -526,19 +544,7 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
             Toque no status para alternar: Presente → Ausente → Não marcado. Quem ficar como "Não marcado" tem o registro do dia apagado ao salvar.
           </Text>
 
-          {!!saveErr && <Text style={styles.err}>{saveErr}</Text>}
-          {saveOk && !saveErr && !dirty && <Text style={styles.savedTxt}>Chamada salva.</Text>}
-          {dirty && <Text style={styles.dirtyTxt}>Alterações ainda não salvas.</Text>}
-
-          <KarateButton
-            label={saving ? "Salvando…" : "Salvar chamada"}
-            variant="sumi"
-            size="md"
-            loading={saving}
-            onPress={save}
-            disabled={!dirty || saving}
-            style={{ marginTop: 6 }}
-          />
+          {!isPhone && saveBlock}
 
           {savedStats.total > 0 && (
             confirmDeleteDay ? (
@@ -569,15 +575,18 @@ function ChamadaTab({ federationId, turma }: { federationId: string; turma: Dojo
         </>
       )}
     </ScrollView>
+    {showStickySave && (
+      <View style={[styles.stickySave, STICKY_SAFE]} testID="chamada-salvar-fixo">
+        {saveBlock}
+      </View>
+    )}
+    </View>
   );
 }
 
+const STICKY_SAFE: any = Platform.OS === "web" ? { paddingBottom: "max(10px, env(safe-area-inset-bottom))" } : null;
+
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(28,23,20,0.45)", alignItems: "center", justifyContent: "center", padding: 16 } as ViewStyle,
-  sheet: { width: "100%", maxWidth: 640, maxHeight: "92%", backgroundColor: "#fdf8f2", borderRadius: 16, overflow: "hidden" } as ViewStyle,
-  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: KarateColors.border } as ViewStyle,
-  headTitle: { flex: 1, fontSize: 16, fontWeight: "800", color: KarateColors.ink } as TextStyle,
-  closeBtn: { width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center" } as ViewStyle,
   tabs: { flexDirection: "row", gap: 6, paddingHorizontal: 16, paddingTop: 10, borderBottomWidth: 1, borderBottomColor: KarateColors.border } as ViewStyle,
   tab: { paddingVertical: 8, paddingHorizontal: 14, borderTopLeftRadius: KarateRadius.sm, borderTopRightRadius: KarateRadius.sm, borderBottomWidth: 2, borderBottomColor: "transparent" } as ViewStyle,
   tabOn: { borderBottomColor: KarateColors.primary, backgroundColor: KarateColors.primarySoft } as ViewStyle,
@@ -594,6 +603,10 @@ const styles = StyleSheet.create({
   beltChip: { paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: "rgba(0,0,0,0.08)" } as ViewStyle,
   beltChipTxt: { fontSize: 10, fontWeight: "800" } as TextStyle,
   inactiveHint: { fontSize: 10.5, color: KarateColors.ink3, fontStyle: "italic" } as TextStyle,
+  btn44: { width: 44, height: 44 } as ViewStyle,
+  quickBtnPhone: { minHeight: 36, justifyContent: "center", paddingHorizontal: 12 } as ViewStyle,
+  toggleBtnPhone: { minWidth: 112, minHeight: 44, paddingHorizontal: 10 } as ViewStyle,
+  stickySave: { gap: 6, paddingHorizontal: 16, paddingTop: 10, borderTopWidth: 1, borderTopColor: KarateColors.border, backgroundColor: "#fdf8f2" } as ViewStyle,
   rmBtn: { width: 30, height: 30, borderRadius: KarateRadius.sm, alignItems: "center", justifyContent: "center", backgroundColor: KarateColors.dangerSoft } as ViewStyle,
 
   pickBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderWidth: 1.5, borderStyle: "dashed", borderColor: KarateColors.primaryLine, borderRadius: KarateRadius.sm, paddingVertical: 11 } as ViewStyle,

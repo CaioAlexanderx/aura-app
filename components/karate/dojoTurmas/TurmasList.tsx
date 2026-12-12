@@ -24,6 +24,7 @@ import { KarateColors, KarateRadius } from "@/constants/karateTheme";
 import { KarateButton } from "@/components/karate/KarateButton";
 import { karateDojoClassesApi, DojoClass } from "@/services/karateDojoClassesApi";
 import { mapClassesError, timeRangeLabel, WEEKDAY_SHORT, WEEKDAY_LONG } from "./helpers";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 import { TurmaFormModal } from "./TurmaFormModal";
 import { TurmaDetalhe } from "./TurmaDetalhe";
 
@@ -32,6 +33,9 @@ interface Props {
 }
 
 export function TurmasList({ federationId }: Props) {
+  // #1520: no celular cada turma ocupa a largura toda. O teto de 380px do
+  // computador deixava os cartões com 2/3 da tela e um vazio à direita.
+  const { isPhone } = useDojoLayout();
   const [classes, setClasses] = useState<DojoClass[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -108,7 +112,7 @@ export function TurmasList({ federationId }: Props) {
           {classes.map((c) => {
             const time = timeRangeLabel(c.start_time, c.end_time);
             return (
-              <View key={c.id} style={styles.card}>
+              <View key={c.id} style={[styles.card, isPhone && styles.cardPhone]}>
                 <View style={styles.cardHead}>
                   <Text style={styles.cardTitle} numberOfLines={1}>{c.name}</Text>
                   {!c.active && (
@@ -122,7 +126,7 @@ export function TurmasList({ federationId }: Props) {
                   {[0, 1, 2, 3, 4, 5, 6].map((d) => {
                     const on = (c.weekdays || []).includes(d);
                     return (
-                      <View key={d} style={[styles.dayChip, on && styles.dayChipOn]} accessibilityLabel={WEEKDAY_LONG[d]}>
+                      <View key={d} style={[styles.dayChip, isPhone && styles.dayChipPhone, on && styles.dayChipOn]} accessibilityLabel={WEEKDAY_LONG[d]}>
                         <Text style={[styles.dayChipTxt, on && styles.dayChipTxtOn]}>{WEEKDAY_SHORT[d]}</Text>
                       </View>
                     );
@@ -150,14 +154,14 @@ export function TurmasList({ federationId }: Props) {
 
                 <View style={styles.cardActions}>
                   <TouchableOpacity
-                    style={styles.editIconBtn}
+                    style={[styles.editIconBtn, isPhone && styles.editIconBtnPhone]}
                     onPress={() => { setFormClass(c); setFormOpen(true); }}
                     accessibilityRole="button"
                     accessibilityLabel={`Editar ${c.name}`}
                   >
                     <Icon name="edit" size={14} color={KarateColors.ink2} />
                   </TouchableOpacity>
-                  <KarateButton label="Abrir turma" variant="secondary" size="sm" onPress={() => setDetailClass(c)} style={{ flex: 1 }} />
+                  <KarateButton label="Abrir turma" variant="secondary" size="sm" onPress={() => setDetailClass(c)} style={isPhone ? { flex: 1, minHeight: 44 } : { flex: 1 }} />
                 </View>
               </View>
             );
@@ -204,6 +208,9 @@ const styles = StyleSheet.create({
     backgroundColor: KarateColors.surface, borderRadius: KarateRadius.md,
     borderWidth: 1, borderColor: KarateColors.border, padding: 14, gap: 10,
   } as ViewStyle,
+  cardPhone: { flexBasis: "100%" as any, maxWidth: "100%" as any, padding: 16 } as ViewStyle,
+  dayChipPhone: { width: 30, height: 30, borderRadius: 15 } as ViewStyle,
+  editIconBtnPhone: { width: 44, height: 44 } as ViewStyle,
   cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 } as ViewStyle,
   cardTitle: { flex: 1, fontSize: 15, fontWeight: "800", color: KarateColors.ink } as TextStyle,
   inactiveBadge: { paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: KarateColors.bg2 } as ViewStyle,

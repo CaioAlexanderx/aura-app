@@ -8,8 +8,9 @@
 // (mesmo racional do card Mensalidades no painel — degrade silencioso).
 // ============================================================
 import React, { useCallback, useEffect, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, ViewStyle, TextStyle } from "react-native";
-import { KarateFonts, KarateColors } from "@/constants/karateTheme";
+import { View, ScrollView, StyleSheet, ViewStyle } from "react-native";
+import { KarateColors } from "@/constants/karateTheme";
+import { DojoPageHeader } from "@/components/karate/DojoPageHeader";
 import { useKarateDojo } from "@/contexts/KarateDojo";
 import { useKarateFederation } from "@/contexts/KarateFederation";
 import { karateDojoClassesApi } from "@/services/karateDojoClassesApi";
@@ -36,24 +37,25 @@ export default function DojoTurmas() {
   if (!federationId) return null;
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <View>
-        <Text style={styles.eyebrow}>{dojoName}</Text>
-        <Text style={styles.title}>Turmas</Text>
-        <Text style={styles.lead}>Organize as turmas do seu dojô, matricule alunos e registre a chamada de cada aula.</Text>
-      </View>
+    <View style={styles.page}>
+      {/* #1520: cabeçalho padrão, fora da rolagem como em Alunos/Mensalidades (no celular fica compacto, sem o texto longo). */}
+      <DojoPageHeader
+        eyebrow={dojoName}
+        title="Turmas"
+        lead="Organize as turmas do seu dojô, matricule alunos e registre a chamada de cada aula."
+      />
 
-      {qrEnabled && <QrCheckinPanel federationId={federationId} />}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        {qrEnabled && <QrCheckinPanel federationId={federationId} />}
 
-      <TurmasList federationId={federationId} />
-    </ScrollView>
+        <TurmasList federationId={federationId} />
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: KarateColors.bg } as ViewStyle,
+  page: { flex: 1, backgroundColor: KarateColors.bg } as ViewStyle,
+  scroll: { flex: 1 } as ViewStyle,
   content: { padding: 16, gap: 14, paddingBottom: 40 } as ViewStyle,
-  eyebrow: { fontSize: 11, fontWeight: "700", letterSpacing: 0.5, color: KarateColors.ink3, fontFamily: KarateFonts.mono } as TextStyle,
-  title: { fontSize: 24, fontFamily: KarateFonts.heading, fontWeight: "400", color: KarateColors.ink, marginTop: 2 } as TextStyle,
-  lead: { fontSize: 13, color: KarateColors.ink3, marginTop: 4, lineHeight: 18, maxWidth: 460 } as TextStyle,
 });

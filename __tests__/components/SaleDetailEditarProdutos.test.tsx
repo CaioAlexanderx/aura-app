@@ -85,7 +85,7 @@ test("venda comum com lançamento: Editar produtos abre a lista com o txId da ve
   const { tree } = montar();
   const botao = porId(tree, "venda-editar-produtos");
   expect(botao.length).toBe(1);
-  expect(botao[0].props.title).toBe("Editar produtos");
+  expect(botao[0].props.children).toBe("Editar produtos");
   expect(porId(tree, "venda-editar-produtos-sheet").length).toBe(0);
   expect(mockSecao).not.toHaveBeenCalled();
 

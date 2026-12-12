@@ -125,7 +125,8 @@ describe("sw.js: Web Push + página offline, e nada do painel em cache", () => {
     const m = sw.match(/var ARQUIVOS_OFFLINE = \[([^\]]+)\]/);
     expect(m).not.toBeNull();
     const lista = Array.from(m![1].matchAll(/'([^']+)'/g)).map((x) => x[1]).sort();
-    expect(lista).toEqual(["/aura-icone-192.png", "/offline.html"]);
+    // #1521: + página offline e ícone do Aura Karatê.
+    expect(lista).toEqual(["/aura-icone-192.png", "/karate-icone-192.png", "/offline-karate.html", "/offline.html"]);
     for (const a of lista) expect(fs.existsSync(path.join(PUBLIC, a.replace(/^\//, "")))).toBe(true);
   });
 
@@ -225,7 +226,10 @@ describe("Fase 2: nova versão, iPhone instalado e medição", () => {
 
   test("api.ts manda X-Aura-App só quando instalado", () => {
     const api = ler("services", "api.ts");
-    expect(api).toMatch(/if \(estaInstalado\(\)\) \(headers as Record<string, string>\)\["X-Aura-App"\] = "standalone";/);
+    // 12/12/2026 (ap-23): o valor sai de valorDoXAuraApp() (app para PC
+    // primeiro, depois o PWA). O comportamento está em __tests__/desktop.test.ts.
+    expect(api).toMatch(/return estaInstalado\(\) \? "standalone" : null;/);
+    expect(api).toMatch(/if \(appInstalado\) \(headers as Record<string, string>\)\["X-Aura-App"\] = appInstalado;/);
   });
 });
 

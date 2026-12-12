@@ -18,6 +18,62 @@ export type SaleDetailsItem = {
   // Opcionais: backend anterior ao deploy do fix nao manda.
   returned_quantity?: number;
   available_quantity?: number;
+  // 09/12/2026 (lucro por venda): só com ?lucro=1 e quem vê custo. null em
+  // troca, cancelada e devolução. Ausente em backend antigo.
+  lucro?: LucroDoItemDoDetalhe | null;
+};
+
+// ── Lucro por venda (contrato de 09/12/2026, opt-in por ?lucro=1) ─────
+// Só vem para quem vê custo (pode_ver_custo:true). Mesmas regras do
+// resultado do período: item sem custo fica fora do custo, do lucro e da
+// margem; troca e cancelada vêm com custo, lucro e margem null.
+export type SituacaoDoLucro = "ok" | "parcial" | "sem_custo" | "troca" | "cancelada";
+
+export type LucroDaVenda = {
+  situacao: SituacaoDoLucro;
+  /** total_amount (na troca, o líquido net_amount). */
+  faturamento: number;
+  custo: number | null;
+  lucro: number | null;
+  margem_pct: number | null;
+  receita_com_custo: number;
+  receita_sem_custo: number;
+  itens_sem_custo: number;
+};
+
+/** Totais do filtro inteiro (não a página): só vendas 'sale' não canceladas. */
+export type LucroDoPeriodo = {
+  n_vendas: number;
+  faturamento: number;
+  custo: number | null;
+  lucro: number | null;
+  margem_pct: number | null;
+  receita_com_custo: number;
+  receita_sem_custo: number;
+  itens_sem_custo: number;
+};
+
+/** Item da lista com ?itens=1 (planilha). Troca e cancelada vêm com itens: []. */
+export type ItemComLucro = {
+  nome: string;
+  variacao: string | null;
+  quantidade: number;
+  receita: number;
+  custo_unitario: number | null;
+  custo: number | null;
+  lucro: number | null;
+  margem_pct: number | null;
+  sem_custo: boolean;
+};
+
+/** Item do detalhe (GET /sales/:id?lucro=1). */
+export type LucroDoItemDoDetalhe = {
+  receita: number;
+  custo_unitario: number | null;
+  custo: number | null;
+  lucro: number | null;
+  margem_pct: number | null;
+  sem_custo: boolean;
 };
 
 export type SaleDetails = {
@@ -108,6 +164,9 @@ export type SalesListItem = {
   seller: { id: string | null; name: string | null };
   items_count: number;
   transaction_id: string | null;
+  // 09/12/2026: com ?lucro=1 e permissão; `itens` só com ?itens=1.
+  lucro?: LucroDaVenda;
+  itens?: ItemComLucro[];
 };
 
 export type SalesStats = {
@@ -116,6 +175,8 @@ export type SalesStats = {
   cancelled_sales: number;
   revenue: number;
   avg_ticket: number;
+  // 09/12/2026: com ?lucro=1 e permissão.
+  lucro?: LucroDoPeriodo;
 };
 
 export type SalesListResponse = {
@@ -124,6 +185,8 @@ export type SalesListResponse = {
   offset: number;
   sales: SalesListItem[];
   stats: SalesStats;
+  // 09/12/2026: vem sempre com ?lucro=1 (true ou false); sem ele, não vem.
+  pode_ver_custo?: boolean;
 };
 
 // 02/06/2026: item devolvido na troca (lado "saiu do carrinho do cliente").
@@ -226,6 +289,10 @@ export type SaleDetailFull = {
   } | null;
   // 16/09/2026: devoluções/trocas ativas desta venda.
   returns?: { id: string; sale_number: number | null; type: string }[];
+  // 09/12/2026 (lucro por venda): só com ?lucro=1. Quem não vê custo recebe
+  // pode_ver_custo:false e nenhum campo de lucro.
+  lucro?: LucroDaVenda | null;
+  pode_ver_custo?: boolean;
 };
 
 // 02/06/2026: retorno do cancel — campos de troca quando type='troca'.
@@ -308,7 +375,22 @@ export type SalesFilters = {
   product_barcode?: string;
   limit?: number;
   offset?: number;
+  // 09/12/2026 (lucro por venda, opt-in): lucro=1 liga os campos de lucro;
+  // todas=1 sobe o teto do limit para 5.000 (planilha); itens=1 (só com
+  // lucro=1) traz os itens de cada venda.
+  lucro?: boolean;
+  todas?: boolean;
+  itens?: boolean;
 };
+
+/** Os três parâmetros novos da lista (mesma ordem nas duas rotas). */
+export function paramsDoLucro(filters?: { lucro?: boolean; todas?: boolean; itens?: boolean }): string[] {
+  var qs: string[] = [];
+  if (filters?.lucro) qs.push("lucro=1");
+  if (filters?.todas) qs.push("todas=1");
+  if (filters?.lucro && filters?.itens) qs.push("itens=1");
+  return qs;
+}
 
 // 09/11/2026 — Editar venda (Aura-backend#972). O PATCH /sales/:id muda só
 // forma de pagamento, vendedor(a) e cliente. Campo ausente não mexe; campo
@@ -437,11 +519,14 @@ export var salesApi = {
     if (filters?.product_barcode) qs.push("product_barcode=" + encodeURIComponent(filters.product_barcode));
     if (filters?.limit) qs.push("limit=" + filters.limit);
     if (filters?.offset) qs.push("offset=" + filters.offset);
+    qs = qs.concat(paramsDoLucro(filters));
     var suffix = qs.length ? "?" + qs.join("&") : "";
-    return request<SalesListResponse>("/companies/" + companyId + "/sales" + suffix, { retry: 1 });
+    // Planilha (todas=1): até 5.000 vendas numa ida, mais folga.
+    return request<SalesListResponse>("/companies/" + companyId + "/sales" + suffix, filters?.todas ? { retry: 1, timeout: 45000 } : { retry: 1 });
   },
-  get: function(companyId: string, saleId: string) {
-    return request<SaleDetailFull>("/companies/" + companyId + "/sales/" + saleId, { retry: 1 });
+  // 09/12/2026: opts.lucro pede ?lucro=1 (só para quem vê custo).
+  get: function(companyId: string, saleId: string, opts?: { lucro?: boolean }) {
+    return request<SaleDetailFull>("/companies/" + companyId + "/sales/" + saleId + (opts && opts.lucro ? "?lucro=1" : ""), { retry: 1 });
   },
   // 17/11/2026 (b-troca-prazo-nfce): cancelarNota = a lojista marcou "Cancelar
   // a nota junto" (só vai quando true; o backend confere o prazo da UF).

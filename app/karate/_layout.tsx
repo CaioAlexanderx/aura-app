@@ -26,6 +26,7 @@
 import React, { useEffect } from "react";
 import { Slot } from "expo-router";
 import { Platform } from "react-native";
+import { useManifestoKarate } from "@/hooks/useManifestoKarate";
 
 const DEFAULT_FAVICON_HREF = "https://cdn.jsdelivr.net/gh/CaioAlexanderx/aura-app@main/assets/Icon.png";
 const DEFAULT_FAVICON_TYPE = "image/png";
@@ -56,6 +57,8 @@ function useKarateShojiScrollbarCss() {
 
 export default function KarateRootLayout() {
   useKarateShojiScrollbarCss();
+  // #1521: manifesto/ícone/nome próprios do app instalado do Karatê.
+  useManifestoKarate();
 
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;

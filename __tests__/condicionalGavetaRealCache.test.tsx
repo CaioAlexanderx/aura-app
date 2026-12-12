@@ -61,7 +61,8 @@ jest.mock("@/components/ScannerInput", () => ({ ScannerInput: () => null }));
 jest.mock("@/components/screens/vendas/condicionais/nova/usePecasDaLoja", () => ({ usePecasDaLoja: () => ({ produtos: [], carregando: false, variantesDe: async () => [], acharNoServidor: async () => null }) }));
 jest.mock("@/services/pdvApi", () => ({ pdvApi: { scan: jest.fn() } }));
 jest.mock("@/services/imprimirCondicional", () => ({ imprimirComprovanteDaCondicional: jest.fn(() => Promise.resolve({ ok: true })) }));
-jest.mock("@/components/ScreenHero", () => ({ ScreenHero: "ScreenHero", ScreenTabs: "ScreenTabs" }));
+// 09/12/2026 (lucro por venda): o cabeçalho e as abas de Vendas saíram do ScreenHero/ScreenTabs.
+jest.mock("@/components/screens/vendas/CabecalhoDeVendas", () => ({ CabecalhoDeVendas: "ScreenHero", AbasDeVendas: "ScreenTabs" }));
 jest.mock("@/stores/auth", () => ({
   useAuthStore: (sel?: any) => {
     const st = { user: mockUser, company: mockCompany, token: "t", consolidatedView: false, isHydrated: true, refreshMe: mockRefreshMe };

@@ -80,3 +80,44 @@ test("filtro por turma mostra só quem tem marcação nela, com o % daquela turm
     .map((n) => n.props.accessibilityLabel);
   expect(labels[0]).toBe("Ana, 50%. Toque para ver por turma");
 });
+
+// #1527 — bloco "Por faixa"
+const faixaLabels = (tree: renderer.ReactTestRenderer) =>
+  tree.root.findAll((n) => n.type === TouchableOpacity && /^Faixa /.test(n.props.accessibilityLabel ?? ""))
+    .map((n) => n.props.accessibilityLabel);
+
+test("mostra a assiduidade por faixa, da Branca para a Preta", async () => {
+  const tree = await montar();
+  expect(textos(tree)).toEqual(expect.arrayContaining(["Por faixa"]));
+  expect(faixaLabels(tree)).toEqual([
+    "Faixa Branca, 25%. Toque para filtrar a lista",
+    "Faixa Laranja, 75%. Toque para filtrar a lista",
+    "Faixa Preta 1°, 100%. Toque para filtrar a lista",
+  ]);
+});
+
+test("tocar numa faixa filtra a lista; tocar de novo volta a todas", async () => {
+  const tree = await montar();
+  await tocar(tree, "Faixa Laranja, 75%. Toque para filtrar a lista");
+  expect(nomes(tree)).toEqual(["Caio"]);
+  await tocar(tree, "Faixa Laranja, 75%. Toque para ver todas as faixas");
+  expect(nomes(tree)).toEqual(["Ana", "Caio", "Bruno"]);
+});
+
+test("o chip da faixa na lista tira o filtro", async () => {
+  const tree = await montar();
+  await tocar(tree, "Faixa Branca, 25%. Toque para filtrar a lista");
+  expect(nomes(tree)).toEqual(["Ana"]);
+  await tocar(tree, "Tirar filtro da faixa Branca");
+  expect(nomes(tree)).toHaveLength(3);
+});
+
+test("com turma filtrada, o bloco de faixas mostra só aquela turma", async () => {
+  const tree = await montar();
+  await tocar(tree, "Geral");
+  expect(textos(tree)).toEqual(expect.arrayContaining(["Só a turma Geral."]));
+  expect(faixaLabels(tree)).toEqual([
+    "Faixa Branca, 50%. Toque para filtrar a lista",
+    "Faixa Preta 1°, 100%. Toque para filtrar a lista",
+  ]);
+});

@@ -33,6 +33,10 @@
 // inteira, gated em `beltOptions.length > 1`, desaparecia sem aviso.
 // Parecia bug, não "nada pra filtrar aqui".
 //
+// #1529 (09/12/2026, Sensei): SUPERADO — o filtro de faixa agora é uma
+// lista FIXA em ordem (Branca → Preta), não derivada de `students`; só
+// "Sem faixa"/"Outras" dependem do que foi carregado.
+//
 // DECISÃO (documentada também no PR): o filtro de faixa reflete o
 // SUBCONJUNTO atual — mesmo comportamento dos filtros de status/
 // federação logo acima, que nunca têm gate de visibilidade. Removido o
@@ -73,10 +77,11 @@ import {
 import { Icon } from "@/components/Icon";
 import { KarateColors, KarateRadius } from "@/constants/karateTheme";
 import { KarateButton } from "@/components/karate/KarateButton";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 import { DojoStudent, DojoStudentsSummary } from "@/services/karateDojoStudentsApi";
 import { DojoTag } from "@/services/karateDojoTagsApi";
 import {
-  agruparPiramidePorFaixa, beltViewFor, maskCpf, onlyDigits,
+  agruparPiramidePorFaixa, beltViewFor, maskCpf, onlyDigits, beltFilterOptions, beltFilterKey,
   AlunosSort, AlunosSortKey, alunosSortLabel, ordenarAlunos,
   AlunosSexFilter, SEX_FILTER_LABEL, matchesSexFilter, contarPorSexo, beltRowsFromStudents,
 } from "./helpers";
@@ -121,6 +126,11 @@ export function AlunosList({
   sort, onSortChange,
 }: Props) {
   const [q, setQ] = useState("");
+  // #1520: no celular a pirâmide começa fechada (a lista vem primeiro) e a
+  // linha do aluno empilha nome em cima, faixa/situação embaixo.
+  const { isPhone } = useDojoLayout();
+  const [piramideAberta, setPiramideAberta] = useState(false);
+  const mostrarPiramide = !isPhone || piramideAberta;
   // 22/07/2026 — auditoria ativo/inativo (Caio, 21/07/2026: "não podemos
   // cobrar e controlar os inativos... sempre ativos primeiro"): default
   // da lista era "all", divergindo da pirâmide acima (que já só conta
@@ -155,16 +165,15 @@ export function AlunosList({
   );
   const maxP = Math.max(1, ...piramide.map((b) => b.count));
 
-  const beltOptions = useMemo(() => {
-    const seen = new Map<string, true>();
-    for (const s of students) seen.set(s.belt_label ?? "Sem faixa", true);
-    return Array.from(seen.keys());
-  }, [students]);
+  // #1529: lista FIXA e em ordem (Branca → Preta), casando pela posição da
+  // faixa e não pelo texto — grafias diferentes do mesmo grau ("Marrom
+  // 1°kyu" × "Marrom 1º kyu") viravam chips repetidos. Ver beltFilterOptions.
+  const beltOptions = useMemo(() => beltFilterOptions(students, belt), [students, belt]);
 
   const qDigits = onlyDigits(q);
   const filtered = students.filter((s) => {
     if (status !== "all" && s.status !== status) return false;
-    if (belt && (s.belt_label ?? "Sem faixa") !== belt) return false;
+    if (belt && beltFilterKey(s.belt_label) !== belt) return false;
     if (federated === "federated" && !s.federated) return false;
     if (federated === "dojo_only" && s.federated) return false;
     if (!matchesSexFilter(s.sex, sexF)) return false;
@@ -257,9 +266,24 @@ export function AlunosList({
 
       {summary && (piramide.length > 0 || sexFiltered) && (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>
-            Faixas dos alunos{sexFiltered ? ` · ${sexLabel}` : ""}
-          </Text>
+          {isPhone ? (
+            <TouchableOpacity
+              onPress={() => setPiramideAberta((v) => !v)}
+              style={styles.cardToggle}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: piramideAberta }}
+              accessibilityLabel={piramideAberta ? "Esconder faixas dos alunos" : "Mostrar faixas dos alunos"}
+            >
+              <Text style={[styles.cardTitle, { flex: 1 }]}>
+                Faixas dos alunos{sexFiltered ? ` · ${sexLabel}` : ""}
+              </Text>
+              <Icon name={piramideAberta ? "chevron-up" : "chevron-down"} size={18} color={KarateColors.ink3} />
+            </TouchableOpacity>
+          ) : (
+            <Text style={styles.cardTitle}>
+              Faixas dos alunos{sexFiltered ? ` · ${sexLabel}` : ""}
+            </Text>
+          )}
           {sexFiltered ? (
             <Text style={styles.cardSub}>
               Filtrado: {sexActive.length} ativo{sexActive.length === 1 ? "" : "s"} com sexo "{sexLabel}" — a pirâmide conta só os ativos
@@ -272,7 +296,7 @@ export function AlunosList({
           {sexFiltered && piramide.length === 0 && (
             <Text style={[styles.cardSub, { marginTop: 8 }]}>Nenhum aluno ativo neste filtro.</Text>
           )}
-          <View style={{ gap: 7, marginTop: 8 }}>
+          {mostrarPiramide && <View style={{ gap: 7, marginTop: 8 }}>
             {piramide.map((b) => {
               const v = beltViewFor(b.belt_label);
               return (
@@ -285,7 +309,7 @@ export function AlunosList({
                 </View>
               );
             })}
-          </View>
+          </View>}
         </View>
       )}
 
@@ -366,7 +390,8 @@ export function AlunosList({
           explicação (parecia bug, não "sem o que filtrar"). Removido o
           corte: agora se comporta como os filtros de status/federação acima
           (sem gate nenhum) — reflete o SUBCONJUNTO atual e fica sempre
-          visível enquanto houver aluno carregado, mesmo com uma faixa só. */}
+          visível enquanto houver aluno carregado, mesmo com uma faixa só.
+          #1529: os chips agora são FIXOS (Branca → Preta), ver beltOptions. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.beltFilters}>
         <TouchableOpacity
           style={[styles.chipBtn, !belt && styles.chipBtnOn]}
@@ -377,12 +402,14 @@ export function AlunosList({
         </TouchableOpacity>
         {beltOptions.map((b) => (
           <TouchableOpacity
-            key={b}
-            style={[styles.chipBtn, belt === b && styles.chipBtnOn]}
-            onPress={() => setBelt(belt === b ? null : b)}
+            key={b.key}
+            style={[styles.chipBtn, belt === b.key && styles.chipBtnOn]}
+            onPress={() => setBelt(belt === b.key ? null : b.key)}
             accessibilityRole="button"
+            accessibilityState={{ selected: belt === b.key }}
+            accessibilityLabel={`Filtrar faixa: ${b.label}`}
           >
-            <Text style={[styles.chipBtnTxt, belt === b && styles.chipBtnTxtOn]}>{b}</Text>
+            <Text style={[styles.chipBtnTxt, belt === b.key && styles.chipBtnTxtOn]}>{b.label}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -468,14 +495,14 @@ export function AlunosList({
         return (
           <TouchableOpacity
             key={s.id}
-            style={styles.row}
+            style={[styles.row, isPhone && styles.rowPhone]}
             onPress={() => onOpenStudent(s)}
             accessibilityRole="button"
             accessibilityLabel={`Abrir ficha de ${s.full_name}`}
             activeOpacity={0.8}
           >
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.nome} numberOfLines={1}>{s.full_name}</Text>
+              <Text style={styles.nome} numberOfLines={isPhone ? 2 : 1}>{s.full_name}</Text>
               <Text style={styles.meta} numberOfLines={1}>
                 {s.age != null ? `${s.age} anos` : "Idade não informada"}
                 {s.cpf ? ` · CPF ${maskCpf(s.cpf)}` : ""}
@@ -483,24 +510,27 @@ export function AlunosList({
                 {minor && !s.guardian ? " · Sem responsável" : ""}
               </Text>
             </View>
-            {s.federated && (
-              <View style={styles.fedBadge}>
-                <Icon name="shield" size={11} color={KarateColors.ok} />
-                <Text style={styles.fedBadgeTxt}>Federado</Text>
+            {/* #1520: no celular as etiquetas descem para baixo do nome */}
+            <View style={isPhone ? styles.badgesPhone : styles.badges}>
+              {s.federated && (
+                <View style={styles.fedBadge}>
+                  <Icon name="shield" size={11} color={KarateColors.ok} />
+                  <Text style={styles.fedBadgeTxt}>Federado</Text>
+                </View>
+              )}
+              <View style={[styles.chip, { backgroundColor: v.color }]}>
+                <Text style={[styles.chipTxt, { color: v.textColor }]}>{v.label}</Text>
               </View>
-            )}
-            <View style={[styles.chip, { backgroundColor: v.color }]}>
-              <Text style={[styles.chipTxt, { color: v.textColor }]}>{v.label}</Text>
-            </View>
-            <View style={[styles.status, s.status === "active" ? styles.statusOk : styles.statusPend]}>
-              <Icon
-                name={s.status === "active" ? "checkmark-circle" : "close-circle"}
-                size={13}
-                color={s.status === "active" ? KarateColors.ok : KarateColors.ink3}
-              />
-              <Text style={[styles.statusTxt, { color: s.status === "active" ? KarateColors.ok : KarateColors.ink3 }]}>
-                {s.status === "active" ? "Ativo" : "Inativo"}
-              </Text>
+              <View style={[styles.status, s.status === "active" ? styles.statusOk : styles.statusPend]}>
+                <Icon
+                  name={s.status === "active" ? "checkmark-circle" : "close-circle"}
+                  size={13}
+                  color={s.status === "active" ? KarateColors.ok : KarateColors.ink3}
+                />
+                <Text style={[styles.statusTxt, { color: s.status === "active" ? KarateColors.ok : KarateColors.ink3 }]}>
+                  {s.status === "active" ? "Ativo" : "Inativo"}
+                </Text>
+              </View>
             </View>
             <Icon name="chevron-right" size={16} color={KarateColors.ink4} />
           </TouchableOpacity>
@@ -556,6 +586,11 @@ const styles = StyleSheet.create({
   chipBtnTxt: { fontSize: 12, fontWeight: "600", color: KarateColors.ink3 } as TextStyle,
   chipBtnTxtOn: { color: KarateColors.primary, fontWeight: "700" } as TextStyle,
 
+  badges: { flexDirection: "row", alignItems: "center", gap: 10 } as ViewStyle,
+  // #1520 celular: nome ocupa a linha toda; etiquetas numa 2ª linha.
+  badgesPhone: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, width: "100%", order: 3 as any } as ViewStyle,
+  rowPhone: { flexWrap: "wrap", rowGap: 8, minHeight: 64 } as ViewStyle,
+  cardToggle: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 } as ViewStyle,
   row: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: KarateColors.surface, borderRadius: KarateRadius.md, borderWidth: 1, borderColor: KarateColors.border, padding: 12 } as ViewStyle,
   nome: { fontSize: 14, fontWeight: "700", color: KarateColors.ink } as TextStyle,
   meta: { fontSize: 11.5, color: KarateColors.ink3, marginTop: 2 } as TextStyle,

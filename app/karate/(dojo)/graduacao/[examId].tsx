@@ -79,6 +79,7 @@ import { toast } from "@/components/Toast";
 import { confirmAsync } from "@/components/karate/ConfirmDialog";
 import { useKarateFederation } from "@/contexts/KarateFederation";
 import { useKarateDojo } from "@/contexts/KarateDojo";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 import {
   karateDojoBeltExamApi, BeltLadderStep, DojoBeltExam, DojoBeltExamResultRow,
   DojoBeltExamAttachment, SubmitResultItem, SubmitResultsSummary, AppliedResult,
@@ -88,6 +89,8 @@ import {
 import { karateDojoStudentsApi, DojoStudent, DOJO_STUDENTS_MAX_LIMIT } from "@/services/karateDojoStudentsApi";
 import { SelecionarAlunosModal } from "@/components/karate/dojoFederativo/SelecionarAlunosModal";
 import { exportExamesXlsx } from "@/components/karate/dojoGraduacao/exportExames";
+import { ExportarExameSheet, FormatoExport } from "@/components/karate/dojoGraduacao/ExportarExameSheet";
+import { salvarBlob } from "@/utils/salvarArquivo";
 import { beltOrderForLabel } from "@/components/karate/dojoAlunos/helpers";
 import { ExameSortBar, EXAME_SORT_DEFAULT, ExameSort, ordenarIdsDoExame } from "@/components/karate/dojoGraduacao/ExameSortBar";
 import { GraduacaoAlunoRow, GraduacaoRowState, emptyGraduacaoRow } from "@/components/karate/dojoGraduacao/GraduacaoAlunoRow";
@@ -111,6 +114,7 @@ export default function ExameGraduacaoScreen() {
   const router = useRouter();
   const { federationId } = useKarateFederation();
   const { dojoName } = useKarateDojo();
+  const { isPhone } = useDojoLayout();
 
   // QA 09/08/2026 (item 2): esta tela não é ela mesma um item da nav do
   // dojô (só é alcançada de dentro de "Meus eventos" — ver cabeçalho do
@@ -150,21 +154,36 @@ export default function ExameGraduacaoScreen() {
   const [showEdit, setShowEdit] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [showExport, setShowExport] = useState(false);
 
-  // Pedido da Sensei (08/12): planilha do exame (nome, faixa original,
-  // faixa nova, data, sensei examinador). Web-only, como a de alunos.
-  const handleExport = async () => {
+  // Pedido da Sensei (08/12): "Exportar" pergunta o formato.
+  //   Excel → planilha (nome, faixa original, faixa nova, data, examinador).
+  //   Word  → Solicitação de Diplomas (Kyu) da JKA-SP preenchida no modelo
+  //           (o backend preenche; professor/supervisor vêm da ficha de sensei).
+  // Web-only, como a planilha de alunos.
+  const handleExport = async (formato: FormatoExport) => {
+    setShowExport(false);
     if (!federationId || !exam || exporting) return;
     if (Platform.OS !== "web") {
-      toast.error("A exportação de planilha funciona no Aura pelo navegador.");
+      toast.error("A exportação funciona no Aura pelo navegador.");
       return;
     }
     setExporting(true);
     try {
-      const n = await exportExamesXlsx(federationId, [exam]);
-      toast.success(`Planilha baixada com ${n} aluno${n === 1 ? "" : "s"}.`);
+      if (formato === "excel") {
+        const n = await exportExamesXlsx(federationId, [exam]);
+        toast.success(`Planilha baixada com ${n} aluno${n === 1 ? "" : "s"}.`);
+      } else {
+        const out = await karateDojoBeltExamApi.downloadKyuRequestDocx(federationId, exam.id);
+        await salvarBlob(out.blob, out.filename);
+        if (out.aprovados === 0) {
+          toast.success("Word baixado, mas sem aprovados de kyu neste exame: as seções saíram em branco.");
+        } else {
+          toast.success(`Solicitação baixada com ${out.aprovados} aprovado${out.aprovados === 1 ? "" : "s"}.`);
+        }
+      }
     } catch {
-      toast.error("Não consegui gerar a planilha. Tente de novo.");
+      toast.error("Não consegui gerar o arquivo. Tente de novo.");
     } finally {
       setExporting(false);
     }
@@ -646,9 +665,9 @@ export default function ExameGraduacaoScreen() {
           exam.location ? `Local: ${exam.location}` : null,
         ].filter(Boolean).join(" · ")}
         actions={
-          <View style={styles.headActions}>
+          <View style={[styles.headActions, isPhone && styles.headActionsPhone]}>
             <ShojiBadge status={statusView.badge} label={statusView.label} />
-            <ShojiButton label={exporting ? "Exportando…" : "Exportar"} icon="download" variant="ghost" onPress={exporting ? undefined : handleExport} />
+            <ShojiButton label={exporting ? "Exportando…" : "Exportar"} icon="download" variant="ghost" onPress={exporting ? undefined : () => setShowExport(true)} />
             <ShojiButton label="Editar dados" icon="edit" variant="ghost" onPress={() => setShowEdit(true)} />
             <ShojiButton
               label={deleting ? "Excluindo..." : "Excluir exame"}
@@ -997,6 +1016,8 @@ export default function ExameGraduacaoScreen() {
         onApply={applyBulk}
       />
 
+      <ExportarExameSheet visible={showExport} onClose={() => setShowExport(false)} onPick={handleExport} />
+
       <CriarExameKyuModal
         visible={showEdit}
         onClose={() => setShowEdit(false)}
@@ -1024,6 +1045,8 @@ const styles = StyleSheet.create({
   topErrorTxt: { flex: 1, fontFamily: F.body, fontSize: 12.5, color: P.red2, lineHeight: 17 } as TextStyle,
 
   headActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 } as ViewStyle,
+  // #1520: no celular a fileira ocupa a largura e quebra linha (antes "Excluir exame" saía da tela).
+  headActionsPhone: { width: "100%", flexShrink: 1 } as ViewStyle,
   bulkBar: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10,
     marginTop: 14, paddingVertical: 10, paddingHorizontal: 14, borderRadius: R.lg, backgroundColor: P.ink,

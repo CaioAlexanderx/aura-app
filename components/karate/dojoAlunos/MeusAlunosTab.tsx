@@ -28,9 +28,11 @@
 // aí os 500 que chegam precisam ser os PRIMEIROS na nova ordem.
 // ============================================================
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, View, StyleSheet, ViewStyle, Platform, Alert } from "react-native";
+import { ScrollView, View, Text, TouchableOpacity, StyleSheet, ViewStyle, TextStyle, Platform, Alert } from "react-native";
 import { toast } from "@/components/Toast";
 import { KarateColors } from "@/constants/karateTheme";
+import { Icon } from "@/components/Icon";
+import { useDojoLayout } from "@/hooks/useDojoLayout";
 import { KarateButton } from "@/components/karate/KarateButton";
 import { useKarateFederation } from "@/contexts/KarateFederation";
 import {
@@ -45,6 +47,7 @@ import { ImportAlunosModal } from "./ImportAlunosModal";
 import { exportAlunosXlsx } from "./exportAlunos";
 
 export function MeusAlunosTab() {
+  const { isPhone } = useDojoLayout(); // #1520
   const { federationId } = useKarateFederation();
   const [students, setStudents] = useState<DojoStudent[]>([]);
   const [count, setCount] = useState(0);
@@ -139,26 +142,29 @@ export function MeusAlunosTab() {
   if (!federationId) return null;
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+    <View style={styles.scroll}>
+    <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, isPhone && styles.contentPhone]}>
       {students.length > 0 && !loading && (
         <View style={styles.actionsRow}>
           <KarateButton
-            label={exporting ? "Exportando…" : "Exportar planilha"}
+            label={exporting ? "Exportando…" : isPhone ? "Exportar" : "Exportar planilha"}
             variant="secondary"
             size="sm"
             onPress={handleExport}
             disabled={exporting}
           />
-          <KarateButton label="Importar planilha" variant="secondary" size="sm" onPress={() => setImportOpen(true)} />
-          <KarateButton
-            label="Novo aluno"
-            variant="sumi"
-            size="sm"
-            onPress={() => {
-              setFormStudent(null);
-              setFormOpen(true);
-            }}
-          />
+          <KarateButton label={isPhone ? "Importar" : "Importar planilha"} variant="secondary" size="sm" onPress={() => setImportOpen(true)} />
+          {!isPhone && (
+            <KarateButton
+              label="Novo aluno"
+              variant="sumi"
+              size="sm"
+              onPress={() => {
+                setFormStudent(null);
+                setFormOpen(true);
+              }}
+            />
+          )}
         </View>
       )}
 
@@ -214,6 +220,24 @@ export function MeusAlunosTab() {
         onDone={load}
       />
     </ScrollView>
+    {/* #1520: no celular o "Novo aluno" flutua acima da barra de baixo,
+        sempre à mão (mockup aprovado em 09/12). */}
+    {isPhone && students.length > 0 && !loading && (
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => {
+          setFormStudent(null);
+          setFormOpen(true);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Novo aluno"
+        testID="fab-novo-aluno"
+      >
+        <Icon name="add" size={20} color="#fdf8f2" />
+        <Text style={styles.fabTxt}>Aluno</Text>
+      </TouchableOpacity>
+    )}
+    </View>
   );
 }
 
@@ -222,5 +246,13 @@ const styles = StyleSheet.create({
   // PREMISSA (24/08): coluna central com largura máxima — a lista de
   // alunos não estica em monitor largo (padrão da mesa pública).
   content: { padding: 16, gap: 14, paddingBottom: 40, width: "100%", maxWidth: 920, alignSelf: "center" } as ViewStyle,
-  actionsRow: { flexDirection: "row", justifyContent: "flex-end", gap: 10 } as ViewStyle,
+  // #1520: quebra linha em vez de vazar pela esquerda no celular.
+  contentPhone: { paddingBottom: 96 } as ViewStyle,
+  fab: {
+    position: "absolute", right: 16, bottom: 16, height: 52, paddingHorizontal: 18, borderRadius: 16,
+    flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: KarateColors.ink,
+    shadowColor: "#2b2620", shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 6 },
+  } as ViewStyle,
+  fabTxt: { color: "#fdf8f2", fontSize: 15, fontWeight: "700" } as TextStyle,
+  actionsRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 10 } as ViewStyle,
 });

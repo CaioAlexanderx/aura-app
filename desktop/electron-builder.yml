@@ -1,0 +1,47 @@
+# ============================================================
+# AURA. — app para PC (ap-23): como o instalador é montado.
+# Criado: 12/12/2026 (ap-23, casca Electron)
+#
+#   npm run dist:win  → release/Aura-Setup-<versão>.exe (Windows, NSIS, x64)
+#   npm run dist:mac  → release/Aura-<versão>.dmg       (só roda num Mac)
+#
+# TODO(ap-27): assinatura do código. Sem ela o Windows mostra o aviso
+# "O Windows protegeu o computador" (SmartScreen) e o Mac recusa abrir
+# o .dmg sem o botão direito → Abrir. Entram aqui: certificado do
+# Windows (win.signtoolOptions / azureSignOptions) e, no Mac,
+# mac.identity + notarize. Até lá: identity: null.
+# TODO(ap-26): bloco "publish" para a atualização automática.
+# ============================================================
+appId: br.com.getaura.desktop
+productName: Aura
+copyright: Aura
+directories:
+  output: release
+  buildResources: build
+files:
+  - src/**/*
+  - app/**/*
+  - package.json
+asar: true
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  # Sem ícone próprio ainda: o electron-builder usa o padrão do Electron.
+  # Para o ícone da Aura: build/icon.ico (256x256), gerado do
+  # public/aura-icone-512.png.
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Aura
+  artifactName: Aura-Setup-${version}.${ext}
+mac:
+  target:
+    - target: dmg
+  category: public.app-category.business
+  identity: null
+dmg:
+  artifactName: Aura-${version}.${ext}

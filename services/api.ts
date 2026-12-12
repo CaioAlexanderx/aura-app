@@ -7,6 +7,10 @@
 // (cabecalho X-Aura-App). Sem react-native em instalarApp.ts, este import
 // e seguro aqui, que e carregado antes de tudo.
 import { estaInstalado } from "@/services/instalarApp";
+// 12/12/2026 (ap-23): o app para PC (desktop/, Electron) se identifica com
+// X-Aura-App: desktop/<versao> (Aura-backend#1230). Mesmo cuidado: lib/desktop
+// nao importa react-native.
+import { cabecalhoDoDesktop } from "@/lib/desktop";
 import { empresaParaORefresh, contextoMudou, type EmpresaDoRefresh } from "@/utils/empresaDoRefresh";
 import {
   MSG_SEM_CONEXAO, MSG_SEM_CONEXAO_NA_SESSAO, MSG_SESSAO_TERMINOU, MSG_ERRO_NOSSO, MSG_DEMOROU_DEMAIS, MSG_ERRO_SEM_EXPLICACAO,
@@ -59,12 +63,23 @@ function gravarLocal(chave: string, valor: string): void {
   try { if (typeof localStorage !== "undefined") localStorage.setItem(chave, valor); } catch { /* sem storage */ }
 }
 
+// Valor do X-Aura-App desta janela, ou null (navegador comum: sem cabecalho
+// extra e sem preflight a mais). App para PC primeiro: ele nao e
+// display-mode standalone, mas o backend precisa saber que e app instalado
+// (sessao de 30 dias) e de qual versao.
+export function valorDoXAuraApp(): string | null {
+  var desktop = cabecalhoDoDesktop();
+  if (desktop) return desktop;
+  return estaInstalado() ? "standalone" : null;
+}
+
 async function pedirRefresh(refreshToken: string, empresa: EmpresaDoRefresh): Promise<Response> {
   var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   var timer = controller ? setTimeout(function() { controller!.abort(); }, 8000) : null;
   var headers: Record<string, string> = { "Content-Type": "application/json" };
   // O backend usa o X-Aura-App para dar ao app instalado o prazo deslizante.
-  if (estaInstalado()) headers["X-Aura-App"] = "standalone";
+  var appInstalado = valorDoXAuraApp();
+  if (appInstalado) headers["X-Aura-App"] = appInstalado;
   try {
     return await fetch(BASE_URL + "/auth/refresh", { method: "POST", headers: headers, body: JSON.stringify(corpoDoRefresh(refreshToken, empresa)), signal: controller?.signal });
   } finally {
@@ -165,13 +180,23 @@ export function renovarToken(): Promise<RefreshResult> { return ensureRefresh();
 export function encerrarSessaoNoServidor(refreshToken: string | null | undefined): void {
   if (!refreshToken || typeof fetch === "undefined") return;
   try {
+    // 12/12/2026 (ap-23): o app para PC manda o X-Aura-App em toda
+    // requisicao (Aura-backend#1230); no navegador e no PWA, igual a antes.
     fetch(BASE_URL + "/auth/logout", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: comDesktop({ "Content-Type": "application/json" }),
       body: JSON.stringify({ refresh_token: refreshToken }),
       keepalive: true,
     } as RequestInit).catch(function() { /* melhor esforço */ });
   } catch { /* melhor esforço */ }
+}
+
+// 12/12/2026 (ap-23): fetch próprio (fora do request()) também se
+// identifica no app para PC. No navegador e no PWA, os cabeçalhos ficam iguais.
+function comDesktop(headers: Record<string, string>): Record<string, string> {
+  var desktop = cabecalhoDoDesktop();
+  if (desktop) headers["X-Aura-App"] = desktop;
+  return headers;
 }
 
 // 14/11/2026: falhas de conexão anotadas (services/falhasDeConexao) seguem
@@ -182,7 +207,7 @@ function enviarLoteDeFalhas(falhas: FalhaDeConexao[]): Promise<boolean> {
   if (!token || typeof fetch === "undefined") return Promise.resolve(false);
   return fetch(BASE_URL + "/usage/connection-failures", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    headers: comDesktop({ "Content-Type": "application/json", Authorization: "Bearer " + token }),
     body: JSON.stringify({ failures: falhas }),
   }).then(function(r) { return r.ok; }).catch(function() { return false; });
 }
@@ -195,7 +220,7 @@ definirEnvioDosTempos(function(lista: TempoDaVenda[]) {
     if (!token || typeof fetch === "undefined" || !lista.length) return;
     fetch(BASE_URL + "/usage/pdv-timing", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      headers: comDesktop({ "Content-Type": "application/json", Authorization: "Bearer " + token }),
       body: JSON.stringify({ timings: lista }),
       keepalive: true,
     } as RequestInit).catch(function() { /* telemetria */ });
@@ -233,7 +258,9 @@ export async function request<T>(path: string, opts: RequestOpts = {}): Promise<
     // comum nao ha cabecalho extra nem preflight a mais. DEPENDE do backend
     // aceitar X-Aura-App em allowedHeaders (src/app.js) -- sem isso, o
     // preflight recusa e nada funciona pelo app. Backend primeiro.
-    if (estaInstalado()) (headers as Record<string, string>)["X-Aura-App"] = "standalone";
+    // 12/12/2026 (ap-23): no app para PC vai "desktop/<versao>".
+    var appInstalado = valorDoXAuraApp();
+    if (appInstalado) (headers as Record<string, string>)["X-Aura-App"] = appInstalado;
 
     try {
       var controller = typeof AbortController !== "undefined" ? new AbortController() : null;

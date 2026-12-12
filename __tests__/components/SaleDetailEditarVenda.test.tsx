@@ -82,7 +82,8 @@ test("venda normal: Editar venda abre a edição na empresa da venda; sem Editar
   mockDetail = detalhe();
   const tree = montar();
   const tudo = texto(tree.toJSON());
-  expect(tudo).toContain("Venda #1042");
+  // 09/12/2026 (lucro por venda): a meta do quadro aprovado, "Venda nº 1042 · data".
+  expect(tudo).toContain("Venda nº 1042");
   expect(tudo).toContain("Loja Centro");
   expect(tudo).toContain("Dinheiro · R$ 100,00");
   expect(tudo).toContain("Pix · R$ 89,70");

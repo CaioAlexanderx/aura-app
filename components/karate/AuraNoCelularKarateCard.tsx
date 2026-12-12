@@ -147,11 +147,11 @@ function LinhaDeAtualizacao() {
       <Pressable
         onPress={atualizar}
         disabled={ocupado}
-        style={[s.pill, emDia ? s.pillOn : s.pillNeutro]}
+        style={[s.pill, s.pillAtualizar, emDia ? s.pillOn : s.pillNeutro]}
         accessibilityRole="button"
         accessibilityLabel="Atualizar o Aura Karatê para a versão mais nova"
       >
-        <Text style={[s.pillTxt, { color: emDia ? KarateColors.ok : KarateColors.ink2 }]}>
+        <Text style={[s.pillTxt, s.pillAtualizarTxt, { color: emDia ? KarateColors.ok : KarateColors.ink2 }]}>
           {rotuloDaAtualizacao(estado)}
         </Text>
       </Pressable>
@@ -243,6 +243,10 @@ const s = StyleSheet.create({
   pillOn: { backgroundColor: KarateColors.okSoft, borderColor: ShojiPalette.okLine } as ViewStyle,
   pillOff: { backgroundColor: KarateColors.warnSoft, borderColor: ShojiPalette.line2 } as ViewStyle,
   pillNeutro: { backgroundColor: ShojiPalette.glassHi, borderColor: ShojiPalette.line2 } as ViewStyle,
+  // #1520: o Atualizar é o botão que a Sensei usa quando a versão nova não
+  // aparece; com 4px de folga ele era difícil de acertar no celular.
+  pillAtualizar: { minHeight: 40, paddingHorizontal: 16, justifyContent: "center" } as ViewStyle,
+  pillAtualizarTxt: { fontSize: 12.5 } as TextStyle,
   pillTxt: { fontFamily: KarateFonts.body, fontSize: 10, fontWeight: "700" } as TextStyle,
 });
 

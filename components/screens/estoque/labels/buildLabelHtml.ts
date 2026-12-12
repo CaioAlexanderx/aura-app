@@ -1015,6 +1015,10 @@ export function buildLabelHtml(items: LabelItem[], options: BuildOptions): strin
   html += '.preview-wrap table{border:1px dashed #ccc}.preview-wrap .cell{border:1px dashed #eee}.preview-wrap .colgap{border:none}';
   if (padLeftMm > 0) html += '.preview-wrap .padl,.preview-wrap .padr{border:none}';
   if (folha) html += '.preview-wrap{display:block;text-align:center}.folha{margin:0 auto 12px;background:#fff;text-align:left;box-shadow:0 1px 6px rgba(0,0,0,.2)}.folha table{border:none}@media print{.folha{margin:0;box-shadow:none}.preview-wrap{padding:0}}';
+  // 09/12/2026: medida com precoYMm — so o preco desce/sobe (position
+  // relative nao mexe no fluxo: o resto da etiqueta fica onde esta). Sem a
+  // chave nada e emitido (byte a byte como antes).
+  if (custom && custom.precoYMm) html += '.bc-inner .price{position:relative;top:' + custom.precoYMm + 'mm}';
   html += '@media print{.setup-guide{display:none!important}.preview-bar{display:none!important}.preview-wrap{padding:0;gap:0}.preview-wrap table{border:none}.preview-wrap .cell{border:none}body{background:#fff}}';
   html += '</style></head><body>';
 

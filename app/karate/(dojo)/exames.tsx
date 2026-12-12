@@ -187,7 +187,7 @@ export default function DojoExames() {
                   <Text style={styles.dateMonth}>{d.mes}</Text>
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>{e.title || "Exame de faixa"}</Text>
+                  <Text style={styles.rowTitle} numberOfLines={2}>{e.title || "Exame de faixa"}</Text>
                   {!!meta && <Text style={styles.rowMeta} numberOfLines={1}>{meta}</Text>}
                   <Text style={styles.rowCount}>{contagemDoExame(e)}</Text>
                 </View>
