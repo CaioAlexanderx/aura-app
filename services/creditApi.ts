@@ -28,6 +28,7 @@ import type { GroupOpenItem } from "@/utils/creditoOutraLoja";
 import { useAuthStore } from "@/stores/auth";
 import type { ModeloDeMensagem, Situacao } from "@/utils/crediarioMensagem";
 import { openPrintWindow } from "@/services/printWindow";
+import { tipoDoCarne } from "@/lib/impressaoDesktop";
 import { comWaQr } from "@/utils/waQrPapeis";
 import {
   carnePrintPath, type OpcoesDeImpressao, type CompraDoCarne, type ParcelaPagaDoCarne,
@@ -532,7 +533,9 @@ export async function printCarne(companyId: string, customerId: string, opts?: O
     const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
     if (!resp.ok) return { ok: false as const, error: "Erro ao carregar carnê (" + resp.status + ")." };
     return { ok: true as const, html: await resp.text() };
-  });
+  // ap-24c: no app para PC, A4 (@page A4 14 mm) na impressora A4; bobina e
+  // 58 mm (@page size:auto, feito para a térmica) na impressora de cupom.
+  }, undefined, { tipoNoDesktop: tipoDoCarne(opts && opts.format) });
   if (outcome === "blocked") alert("Permita pop-ups para imprimir o carnê.");
 }
 
@@ -547,7 +550,7 @@ export async function printReceipt(companyId: string, transactionId: string): Pr
     const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
     if (!resp.ok) return { ok: false as const, error: "Erro ao carregar recibo (" + resp.status + ")." };
     return { ok: true as const, html: await resp.text() };
-  });
+  }, undefined, { tipoNoDesktop: "cupom" }); // ap-24c: mesmo papel do carnê em bobina
   if (outcome === "blocked") alert("Permita pop-ups para imprimir o recibo.");
 }
 

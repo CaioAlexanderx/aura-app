@@ -30,6 +30,7 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { comandaApi, type ComandaResumo } from "@/services/comandaApi";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
+import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop";
 import {
   numeroDaComanda, taxaDeServico, htmlDoConsumo, TAXA_DE_SERVICO_PCT, type Comanda,
   nomeDaComanda, rotuloDaComanda, MAX_NOME_DA_COMANDA,
@@ -389,6 +390,18 @@ export function FecharComandaModal(props: FecharProps) {
   function imprimir() {
     if (!comanda) return;
     const html = htmlDoConsumo({ comanda: comanda, loja: loja, taxaPct: taxaPct });
+    // ap-24c: no app para PC, o consumo (bobina 80 mm) vai direto para a
+    // impressora de cupom; sem ela escolhida, a janela de sempre.
+    if (Platform.OS === "web" && typeof window !== "undefined" && podeImprimirDireto()) {
+      void tentarImprimirDireto({ tipo: "cupom", html: html }).then(function (desfecho) {
+        if (desfecho !== "navegador") return;
+        const win = window.open("", "_blank");
+        if (!win) { toast.error("Não deu para abrir a janela de impressão."); return; }
+        win.document.write(html);
+        win.document.close();
+      });
+      return;
+    }
     if (Platform.OS === "web" && typeof window !== "undefined") {
       const win = window.open("", "_blank");
       if (!win) {

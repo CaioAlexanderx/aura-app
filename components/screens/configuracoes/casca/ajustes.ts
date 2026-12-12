@@ -161,6 +161,13 @@ export const AJUSTES: AjusteDef[] = [
 
   // ── Impressão e etiquetas ──
   {
+    // 12/12/2026 (ap-24): só no app para PC. As impressoras e a gaveta são deste computador, não da loja.
+    id: "impressoras-deste-computador", nome: "Impressoras deste computador", grupo: "impressao", secao: "computador",
+    palavras: "impressora termica cupom etiqueta a4 folha gaveta dinheiro teste bobina 80mm 58mm",
+    dica: "Escolha a impressora de cada papel e teste aqui mesmo.",
+    quando: (c) => !c.consolidado && c.desktop === true,
+  },
+  {
     id: "imprimir-o-cupom-ao-finalizar", nome: "Imprimir o cupom ao finalizar a venda", grupo: "impressao", secao: "cupom", palavras: "cupom impressora termica automatico",
     dica: "A loja liga; cada computador escolhe se imprime.", quando: daLoja,
     estado: (c) => liga(c.pdv ? lerImpressaoAutomaticaLigada(c.pdv) : null, c),
@@ -179,7 +186,8 @@ export const AJUSTES: AjusteDef[] = [
     // A ajuda mora na linha "Imprimir aqui / Neste aparelho não", que só abre com o cupom automático ligado.
     id: "imprimir-sem-a-janela", nome: "Imprimir sem a janela de impressão", grupo: "impressao", secao: "cupom", palavras: "impressora kiosk",
     dica: "Veja como imprimir direto, sem a janela do navegador.",
-    quando: (c) => !c.consolidado && !!c.pdv && lerImpressaoAutomaticaLigada(c.pdv),
+    // No app para PC o cupom já sai direto (sem janela): a ajuda do navegador não serve lá.
+    quando: (c) => !c.consolidado && c.desktop !== true && !!c.pdv && lerImpressaoAutomaticaLigada(c.pdv),
   },
 
   {

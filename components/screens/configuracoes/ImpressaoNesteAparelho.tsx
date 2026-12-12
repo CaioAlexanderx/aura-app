@@ -39,9 +39,11 @@ type Props = {
   alcance?: boolean;
   /** Injetável para teste. */
   celular?: boolean;
+  /** ap-24 (12/12/2026): no app para PC. Sem a ajuda do navegador (lá não tem janela) e o texto diz onde escolher a impressora. */
+  desktop?: boolean;
 };
 
-export function ImpressaoNesteAparelho({ companyId, celular, paleta, alcance }: Props) {
+export function ImpressaoNesteAparelho({ companyId, celular, paleta, alcance, desktop }: Props) {
   const s = useMemo(() => estilosDoAparelho({ ...PALETA_DO_APARELHO, ...(paleta || {}) }), [paleta]);
   const [ehCel] = useState(() => (typeof celular === "boolean" ? celular : ehCelular()));
   const [escolha, setEscolha] = useState<EscolhaDoAparelho>(() => lerEscolhaDoAparelho(companyId, ehCel));
@@ -59,7 +61,7 @@ export function ImpressaoNesteAparelho({ companyId, celular, paleta, alcance }: 
 
   return (
     <View testID="impressao-neste-aparelho" style={s.box}>
-      <Text style={s.label}>{ehCel ? TEXTOS_DA_IMPRESSAO.tituloCelular : TEXTOS_DA_IMPRESSAO.tituloComputador}</Text>
+      <Text style={s.label}>{ehCel ? TEXTOS_DA_IMPRESSAO.tituloCelular : desktop ? TEXTOS_DA_IMPRESSAO.tituloDesktop : TEXTOS_DA_IMPRESSAO.tituloComputador}</Text>
       {alcance ? (
         <View style={{ marginTop: 6 }}>
           <EtiquetaDeAlcance testID="impressao-aparelho-alcance" icone={ehCel ? ICONE_CELULAR : ICONE_COMPUTADOR}>{ehCel ? "Vale para este celular" : "Vale para este computador"}</EtiquetaDeAlcance>
@@ -82,9 +84,9 @@ export function ImpressaoNesteAparelho({ companyId, celular, paleta, alcance }: 
           );
         })}
       </View>
-      <Text testID="impressao-aparelho-texto" style={s.efeito}>{textoDaEscolha(escolha, ehCel)}</Text>
+      <Text testID="impressao-aparelho-texto" style={s.efeito}>{desktop && !ehCel && escolha === "imprimir" ? TEXTOS_DA_IMPRESSAO.computadorImprimeDesktop : textoDaEscolha(escolha, ehCel)}</Text>
       {/* p-161 (17/11/2026): só no computador que imprime. */}
-      {!ehCel && escolha === "imprimir" && (
+      {!ehCel && !desktop && escolha === "imprimir" && (
         <Pressable testID="impressao-ajuda-sem-janela" accessibilityRole="link" onPress={() => setAjuda(true)} style={s.ajuda}>
           <Text style={s.ajudaTxt}>{TEXTOS_DA_AJUDA.link}</Text>
         </Pressable>

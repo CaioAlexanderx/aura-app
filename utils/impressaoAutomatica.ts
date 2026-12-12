@@ -68,6 +68,10 @@ export function imprimeNesteAparelho(
 export const TEXTOS_DA_IMPRESSAO = {
   opcao: "Imprimir o cupom ao finalizar a venda",
   apoio: "Quando a venda é registrada, a impressão do cupom abre sozinha: é só confirmar com Enter. A nota fiscal continua sendo impressa por você.",
+  // ap-24 (12/12/2026): no app para PC o cupom vai direto para a impressora deste computador.
+  apoioDesktop: "Quando a venda é registrada, o cupom sai sozinho. Neste computador ele vai direto para a impressora, sem janela. A nota fiscal continua sendo impressa por você.",
+  tituloDesktop: "Imprimir sozinho neste computador",
+  computadorImprimeDesktop: "O cupom sai direto na impressora de Cupom escolhida em Neste computador, acima. Sem impressora escolhida, abre a janela de impressão.",
   tituloComputador: "Neste computador",
   tituloCelular: "Neste celular",
   imprimirAqui: "Imprimir aqui",

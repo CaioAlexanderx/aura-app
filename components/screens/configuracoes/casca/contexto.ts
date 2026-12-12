@@ -52,6 +52,8 @@ export type ContextoDeAcesso = {
   regime?: string | null;
   /** Plano atual (essencial, negocio, expansao...). */
   plano: string;
+  /** 12/12/2026 (ap-24): aberto no app da Aura para PC (lib/desktop.ts). Só lá aparecem as impressoras deste computador. */
+  desktop?: boolean;
 };
 
 /** Contexto "vazio": dono de uma loja só, sem dado carregado. Serve de base nos testes. */

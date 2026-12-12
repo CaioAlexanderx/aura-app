@@ -42,6 +42,7 @@ import { Platform } from "react-native";
 import { qtdComUnidade, ehMilheiro } from "@/utils/matconUnits";
 import { milheiroParaUnidades } from "@/components/screens/pdv/matconQty";
 import { CSS_ESCONDE_NA_IMPRESSAO, ONCLICK_IMPRIMIR, SCRIPT_IMPRIMIR_SEM_BARRA } from "@/utils/printBar";
+import { ligarBarraNoDesktop } from "@/lib/impressaoDesktop";
 
 /** Texto da coluna Quantidade do orçamento: "2 sacos", "12,5 m²",
  *  "1 milheiro (1.000 peças)". Sem unidade, o número como sempre saiu. */
@@ -247,6 +248,8 @@ export function openQuotePdf(data: QuoteData) {
     }
     win.document.write(html);
     win.document.close();
+    // ap-24c: no app para PC, "Imprimir" vai direto para a impressora A4.
+    ligarBarraNoDesktop(win);
     return;
   }
 

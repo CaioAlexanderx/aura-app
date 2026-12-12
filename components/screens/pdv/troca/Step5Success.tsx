@@ -228,7 +228,7 @@ export function Step5Success({
         return { ok: false as const, error: msg };
       }
       return { ok: true as const, html: await resp.text() };
-    }).then((r) => {
+    }, undefined, { tipoNoDesktop: "cupom" }).then((r) => { // ap-24a: direto no app para PC
       if (r === "blocked") window.alert("Pop-up bloqueado. Permita pop-ups para imprimir o cupom.");
     });
   }
