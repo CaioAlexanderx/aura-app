@@ -77,6 +77,7 @@ import { WarrantySaleActions } from "./WarrantySaleActions";
 import { openPrintWindow, type PrintOutcome } from "@/services/printWindow";
 import { imprimirNoQuadro, jaImprimiuSozinho, marcarImpressaSozinha, ehVendaDoServidor } from "@/services/impressaoNoQuadro";
 import { abrirGavetaUmaVezPorVenda } from "@/lib/impressaoDesktop";
+import { AvisoDaImpressoraDoCupom } from "./AvisoDaImpressoraDoCupom";
 import { imprimeNesteAparelho } from "@/utils/impressaoAutomatica";
 import { ehIphoneInstalado } from "@/services/instalarApp";
 import type { NfcePaymentEntry } from "@/services/nfceApi";
@@ -603,6 +604,8 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
             <EtiquetaDeTecla acao="novaVenda" inv />
           </Pressable>
         </View>
+        {/* ap-24 (12/12/2026): só no app para PC, sem impressora de cupom escolhida neste computador. */}
+        <AvisoDaImpressoraDoCupom imprimeSozinho={Platform.OS === "web" && imprimeNesteAparelho(pdvSettings as any, company?.id)} />
         {/* 17/11/2026 (p-147): bipar aqui começa a venda nova com o item. */}
         <View style={s.bipe} testID="venda-pode-bipar">
           <View style={s.bipePonto} />
