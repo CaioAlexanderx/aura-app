@@ -257,6 +257,6 @@ export async function printOs(companyId: string, osId: string, opts?: { via?: "c
     const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
     if (!resp.ok) return { ok: false as const, error: "Erro ao carregar a OS (" + resp.status + ")." };
     return { ok: true as const, html: await resp.text() };
-  });
+  }, undefined, { tipoNoDesktop: "a4" }); // ap-24c: A4 (@page A4) direto no app para PC
   if (outcome === "blocked") alert("Permita pop-ups para imprimir a ordem de serviço.");
 }

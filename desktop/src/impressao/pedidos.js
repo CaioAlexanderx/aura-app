@@ -15,10 +15,13 @@
 //   url    só https do servidor da Aura (o da API do app e o domínio
 //          próprio) ou app://aura. Sem usuário:senha na URL.
 //   copias 1 a 5 (opcional; sem = o da configuração)
+//   pagina só na etiqueta (ap-24c): { larguraMm, alturaMm } do modelo,
+//          10 a 330 mm de largura e 10 a 5000 mm de altura (pagina.js)
 // ============================================================
 "use strict";
 
 const { TIPOS, MAX_COPIAS, mesclar, configuracaoVazia } = require("./configuracao");
+const { paginaValida } = require("./pagina");
 
 const MAX_HTML = 2 * 1024 * 1024;
 const MAX_URL = 4096;
@@ -51,7 +54,7 @@ function urlPermitida(endereco, origens) {
 }
 
 /**
- * @returns {{ ok: true, pedido: { tipo, html?, url?, copias? } } | { ok: false, motivo: string }}
+ * @returns {{ ok: true, pedido: { tipo, html?, url?, copias?, pagina? } } | { ok: false, motivo: string }}
  */
 function validarPedido(entrada, origens) {
   if (!entrada || typeof entrada !== "object" || Array.isArray(entrada)) return { ok: false, motivo: "pedido vazio" };
@@ -72,6 +75,12 @@ function validarPedido(entrada, origens) {
     const n = Number(entrada.copias);
     if (!Number.isInteger(n) || n < 1 || n > MAX_COPIAS) return { ok: false, motivo: "cópias fora de 1 a " + MAX_COPIAS };
     pedido.copias = n;
+  }
+  if (entrada.pagina !== undefined && entrada.pagina !== null) {
+    if (tipo !== "etiqueta") return { ok: false, motivo: "página só na etiqueta" };
+    const pagina = paginaValida(entrada.pagina);
+    if (!pagina) return { ok: false, motivo: "página da etiqueta fora da medida" };
+    pedido.pagina = pagina;
   }
   return { ok: true, pedido };
 }

@@ -10,6 +10,7 @@ import { nfe55Api } from "@/services/nfe55Api";
 import { abrirDanfe, baixarXml } from "@/components/nfe55/nfe55Acoes";
 import { AcoesDeEventosNfe } from "@/components/nfe55/EventosNfe";
 import { toast } from "@/components/Toast";
+import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop";
 
 // Tipo legado mantido por componentes que ainda chamam nfeApi (a aba NFS-e vai
 // ser repointada num PR separado). Para a aba Documentos usamos NfceEmission.
@@ -222,8 +223,19 @@ export async function openDanfeTermica(companyId: string, nfceId: string, format
     return;
   }
   const token = useAuthStore.getState().token;
+  // ap-24c: no app para PC, direto na impressora do papel (bobina ou A4).
+  // Sem impressora escolhida neste computador, a janela de sempre (abaixo).
+  let pronto: string | null = null;
+  if (podeImprimirDireto()) {
+    const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
+    if (!resp.ok) throw new Error("Não foi possível gerar " + nome + " (" + resp.status + "). A nota precisa estar autorizada.");
+    pronto = await resp.text();
+    const desfecho = await tentarImprimirDireto({ tipo: formato === "a4" ? "a4" : "cupom", html: pronto });
+    if (desfecho !== "navegador") return;
+  }
   const win = window.open("", "_blank");
   if (!win) throw new Error("Permita pop-ups para imprimir " + nome + ".");
+  if (pronto !== null) { win.document.open(); win.document.write(pronto); win.document.close(); return; }
   win.document.write("<html><body style='font-family:sans-serif;padding:24px'>Gerando " + nome + "...</body></html>");
   try {
     const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });

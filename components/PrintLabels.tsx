@@ -10,6 +10,8 @@ import { lerConfigDoCartao, precoNoCartaoDoItem } from "@/utils/precoNoCartao";
 import { readMatconSettings } from "@/constants/matcon";
 import { ehIphoneInstalado } from "@/services/instalarApp";
 import { avisarImpressaoNoIphone } from "@/components/ImpressaoNoIphone";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { podeImprimirDireto, pedidoDeEtiqueta, imprimirEtiquetasDireto, precisaConfirmarEtiquetas } from "@/lib/impressaoDesktop";
 import { hexToName, nameToHex } from "@/utils/colorNames";
 import { nomeGravadoParaEtiqueta } from "@/utils/nomeDaCor";
 import {
@@ -212,6 +214,8 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
     }
   }
   var [sizeMenuOpen, setSizeMenuOpen] = useState(false);
+  // ap-24c: lote grande no app para PC espera a confirmação (ver abrirImpressao).
+  var [loteParaConfirmar, setLoteParaConfirmar] = useState<{ html: string; aviso: string; total: number } | null>(null);
   var [search, setSearch] = useState("");
   // 25/09/2026: filtros das etiquetas (utils/etiquetasFiltro). A ordem fica
   // lembrada no navegador; periodo/categoria/estoque recomecam a cada visita.
@@ -891,7 +895,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
       ? mostrarNomeDaLoja(null, medidaNova, mode)
       : showStoreName;
     var html = buildLabelHtml(items, { mode: mode, storeName: storeName, showStoreName: nomeLigado, labelSize: labelSize, offsetMm: labelOffsetMm, design: labelDesign, ...printerOpts, ...cOpts });
-    abrirImpressao(html, totalLabels + " etiqueta(s) abertas para impressão");
+    abrirImpressao(html, totalLabels + " etiqueta(s) abertas para impressão", totalLabels);
   }
 
   // 13/10/2026: linha de teste — produto de exemplo com marcas de calibracao,
@@ -902,7 +906,32 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
     abrirImpressao(html, (rows > 1 ? rows + " linhas" : "Linha") + " de teste aberta" + (rows > 1 ? "s" : "") + " para impressão");
   }
 
-  function abrirImpressao(html: string, aviso: string) {
+  // ap-24c (12/12/2026): no app para PC as etiquetas vão DIRETO para a
+  // impressora de etiqueta deste computador, na página exata do modelo
+  // (lib/impressaoDesktop: paginaDoCss do @page; folha A4 vai para a A4).
+  // A janela de "Setup conferido" existe para acertar papel, margem e escala
+  // na caixa de diálogo, e aqui quem acerta é o app. Revisão continua no
+  // "Ver tamanho real". Lote acima de ETIQUETAS_SEM_CONFIRMAR pede
+  // confirmação, com a opção de ver na janela antes. Sem impressora de
+  // etiqueta escolhida, a janela de sempre. No navegador nada muda.
+  function abrirImpressao(html: string, aviso: string, total?: number) {
+    if (isWeb && podeImprimirDireto() && pedidoDeEtiqueta(html)) {
+      if (total != null && precisaConfirmarEtiquetas(total)) { setLoteParaConfirmar({ html: html, aviso: aviso, total: total }); return; }
+      imprimirNoDesktop(html, aviso);
+      return;
+    }
+    abrirNaJanela(html, aviso);
+  }
+
+  function imprimirNoDesktop(html: string, aviso: string) {
+    imprimirEtiquetasDireto(html).then(function(desfecho) {
+      if (desfecho === "impresso") toast.success("Etiquetas enviadas para a impressora");
+      else if (desfecho === "navegador") abrirNaJanela(html, aviso);
+      // "erro": o aviso já saiu (impressora offline, não encontrada...).
+    });
+  }
+
+  function abrirNaJanela(html: string, aviso: string) {
     try {
       // 22/09/2026 (PWA Fase 2): no iPhone com a Aura instalada a janela de
       // impressão é morta; explica o caminho pelo Safari em vez de abrir nada.
@@ -1760,6 +1789,19 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
           celular (QA 375 px), a barra mora na vaga do shell, logo acima da
           barra de navegação de baixo (ver acharVagaDaBarraNoCelular). */}
       {vagaDaBarra ? require("react-dom").createPortal(barraDeImpressao, vagaDaBarra) : barraDeImpressao}
+
+      <ConfirmDialog
+        visible={!!loteParaConfirmar}
+        title={loteParaConfirmar ? "Imprimir " + loteParaConfirmar.total + " etiquetas?" : ""}
+        message="Elas vão direto para a impressora de etiquetas deste computador, sem a janela de impressão. Confira a quantidade: a sugestão vem do estoque."
+        confirmLabel={loteParaConfirmar ? "Imprimir " + loteParaConfirmar.total : "Imprimir"}
+        cancelLabel="Cancelar"
+        destructive={false}
+        secondaryLabel="Ver antes na janela de impressão"
+        onSecondary={function() { var l = loteParaConfirmar; setLoteParaConfirmar(null); if (l) abrirNaJanela(l.html, l.aviso); }}
+        onConfirm={function() { var l = loteParaConfirmar; setLoteParaConfirmar(null); if (l) imprimirNoDesktop(l.html, l.aviso); }}
+        onCancel={function() { setLoteParaConfirmar(null); }}
+      />
     </View>
   );
 }

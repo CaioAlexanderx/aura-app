@@ -12,7 +12,8 @@
     "start": "electron .",
     "dist:win": "npm run web && electron-builder --win nsis --x64",
     "dist:mac": "npm run web && electron-builder --mac dmg",
-    "fumaca:impressao": "electron scripts/fumaca-impressao.js"
+    "fumaca:impressao": "electron scripts/fumaca-impressao.js",
+    "fumaca:modelos": "electron scripts/fumaca-modelos.js"
   },
   "devDependencies": {
     "electron": "45.7.0",

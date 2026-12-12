@@ -307,8 +307,9 @@ export function SaleDetailModal({
         const resp = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
         if (!resp.ok) return { ok: false as const, error: "Não foi possível gerar a 2ª via (" + resp.status + ")." };
         return { ok: true as const, html: await resp.text() };
-      // ap-24a: a 2ª via em bobina vai direto no app para PC; a em A4 segue na janela.
-      }, undefined, formato === "a4" ? undefined : { tipoNoDesktop: "cupom" });
+      // ap-24a/ap-24c: no app para PC a 2ª via vai direto, a bobina para a
+      // impressora de cupom e a A4 (@page A4, margem 12 mm) para a de A4.
+      }, undefined, { tipoNoDesktop: formato === "a4" ? "a4" : "cupom" });
       if (outcome === "blocked") toast.error("Permita pop-ups para imprimir a 2ª via.");
     } finally {
       setPrint2via(false);
