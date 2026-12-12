@@ -12,8 +12,9 @@
     "principal": "tsc -p tsconfig.principal.json",
     "prestart": "npm run principal",
     "start": "electron .",
-    "dist:win": "npm run web && npm run principal && electron-builder --win nsis --x64",
-    "dist:mac": "npm run web && npm run principal && electron-builder --mac dmg",
+    "dist:win": "npm run web && npm run principal && electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "npm run web && npm run principal && electron-builder --mac --publish never",
+    "feed": "node scripts/preparar-feed.js",
     "fumaca:impressao": "electron scripts/fumaca-impressao.js",
     "fumaca:modelos": "electron scripts/fumaca-modelos.js"
   },
@@ -23,6 +24,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "better-sqlite3-multiple-ciphers": "13.2.0"
+    "better-sqlite3-multiple-ciphers": "13.2.0",
+    "electron-updater": "6.8.11"
   }
 }

@@ -140,6 +140,7 @@ import { useNfseAutomaticaConfig } from "@/hooks/useNfseAutomatica";
 import { avisoDasNotas, composicaoDaVenda, pedeTomador } from "@/utils/nfseAutomatica";
 import { dialogoAbertoNaTela } from "@/hooks/useAtalhosDoCaixa";
 import type { TextInput } from "react-native";
+import { marcarOcupado } from "@/lib/atualizacaoDesktop";
 
 const PAGE_SIZE = 12;
 
@@ -404,6 +405,12 @@ export function usePdvState() {
   const composicao = composicaoDaVenda(cart);
   const docPedido = pedeTomador({ temServico: composicao.temServico, nfseAtiva, nfseEmite });
   const docTomadorRef = useRef<TextInput | null>(null);
+
+  // ap-26 (12/12/2026): app para PC não reinicia para atualizar no meio da
+  // venda. Ocupado = carrinho com item (do primeiro item até finalizar,
+  // limpar ou cancelar); sair do Caixa libera. Fora do app para PC, nada.
+  useEffect(() => { marcarOcupado(cart.length > 0); }, [cart.length > 0]);
+  useEffect(() => () => marcarOcupado(false), []);
 
   // ── Matcon M1 — editar orçamento (07/10/2026) ───────────────────────────
   // "Editar" em /matcon/orcamentos abre o Caixa com ?quote=<id>&edit=1. O
