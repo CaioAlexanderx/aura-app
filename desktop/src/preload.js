@@ -16,7 +16,7 @@
 // ============================================================
 "use strict";
 
-const { contextBridge } = require("electron");
+const { contextBridge, ipcRenderer } = require("electron");
 
 function lerArgumento(nome) {
   const prefixo = "--" + nome + "=";
@@ -30,5 +30,18 @@ contextBridge.exposeInMainWorld(
     plataforma: process.platform,
     versao: lerArgumento("aura-versao") || "0.0.0",
     ehDesktop: true,
+    // ap-26: atualização que espera a venda (src/atualizacao.js).
+    atualizacao: Object.freeze({
+      marcarOcupado: (sim) => ipcRenderer.send("aura:app:ocupado", sim === true),
+      avisarSaudavel: () => ipcRenderer.send("aura:app:saudavel"),
+      reiniciarAgora: () => ipcRenderer.invoke("aura:atualizacao:reiniciar"),
+      consultar: () => ipcRenderer.invoke("aura:atualizacao:consultar"),
+      aoMudar: (fn) => {
+        if (typeof fn !== "function") return () => {};
+        const ouvir = (_e, vista) => fn(vista);
+        ipcRenderer.on("aura:atualizacao:estado", ouvir);
+        return () => ipcRenderer.removeListener("aura:atualizacao:estado", ouvir);
+      },
+    }),
   }),
 );

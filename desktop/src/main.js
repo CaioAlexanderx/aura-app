@@ -30,6 +30,7 @@ const fs = require("fs");
 const { app, BrowserWindow, protocol, session, shell } = require("electron");
 
 const { resolverArquivo } = require("./arquivosDoApp");
+const atualizacao = require("./atualizacao");
 const {
   ORIGEM_DO_APP,
   origensPermitidas,
@@ -181,13 +182,16 @@ function criarJanela() {
   janela.loadURL(ENDERECO_INICIAL);
 }
 
-function iniciar() {
+async function iniciar() {
   if (!URL_DE_DESENVOLVIMENTO && !fs.existsSync(path.join(PASTA_DO_PAINEL, "index.html"))) {
     console.error("[aura-desktop] Falta o painel em " + PASTA_DO_PAINEL + ". Rode: npm run web");
   }
   registrarProtocolo();
   registrarPermissoes();
   app.on("web-contents-created", (_e, wc) => protegerPagina(wc));
+  // ap-26: pode instalar uma versão pendente antes de abrir a janela.
+  await atualizacao.iniciar({ obterJanela: () => janela, desenvolvimento: !!URL_DE_DESENVOLVIMENTO })
+    .catch((e) => console.error("[aura-desktop] atualização:", e && e.message));
   criarJanela();
 }
 

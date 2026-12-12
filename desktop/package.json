@@ -10,8 +10,12 @@
     "web": "node scripts/copiar-web.js",
     "web:copiar": "node scripts/copiar-web.js --sem-export",
     "start": "electron .",
-    "dist:win": "npm run web && electron-builder --win nsis --x64",
-    "dist:mac": "npm run web && electron-builder --mac dmg"
+    "dist:win": "npm run web && electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "npm run web && electron-builder --mac --publish never",
+    "feed": "node scripts/preparar-feed.js"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   },
   "devDependencies": {
     "electron": "45.7.0",

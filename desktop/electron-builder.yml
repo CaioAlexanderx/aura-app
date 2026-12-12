@@ -10,7 +10,12 @@
 # o .dmg sem o botão direito → Abrir. Entram aqui: certificado do
 # Windows (win.signtoolOptions / azureSignOptions) e, no Mac,
 # mac.identity + notarize. Até lá: identity: null.
-# TODO(ap-26): bloco "publish" para a atualização automática.
+#
+# ap-26 (atualização automática, src/atualizacao.js): o bloco "publish"
+# faz o electron-builder gerar latest.yml / latest-mac.yml + .blockmap ao
+# lado do instalador e põe app-update.yml dentro do app. Nada é enviado
+# daqui (o upload para o bucket é do scripts/preparar-feed.js + Teo, ver
+# o PR do ap-26). O app usa este endereço; AURA_ATUALIZACAO_URL troca.
 # ============================================================
 appId: br.com.getaura.desktop
 productName: Aura
@@ -23,13 +28,17 @@ files:
   - app/**/*
   - package.json
 asar: true
+# Ícone da Aura (ap-26): desktop/build/icon.{png,ico,icns}, gerados de
+# assets/Icon.png por scripts/gerar-icones.py.
+icon: build/icon
+publish:
+  - provider: generic
+    url: https://downloads.getaura.com.br/desktop/
 win:
   target:
     - target: nsis
       arch: [x64]
-  # Sem ícone próprio ainda: o electron-builder usa o padrão do Electron.
-  # Para o ícone da Aura: build/icon.ico (256x256), gerado do
-  # public/aura-icone-512.png.
+  icon: build/icon.ico
 nsis:
   oneClick: false
   perMachine: false
@@ -37,11 +46,16 @@ nsis:
   createDesktopShortcut: always
   createStartMenuShortcut: true
   shortcutName: Aura
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
   artifactName: Aura-Setup-${version}.${ext}
 mac:
   target:
     - target: dmg
+    # O electron-updater do Mac atualiza pelo .zip (o .dmg é só a 1ª instalação).
+    - target: zip
   category: public.app-category.business
+  icon: build/icon.icns
   identity: null
 dmg:
   artifactName: Aura-${version}.${ext}

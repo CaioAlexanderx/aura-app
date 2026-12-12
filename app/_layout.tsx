@@ -15,6 +15,7 @@ import { LGPDConsent } from "@/components/LGPDConsent";
 import { StudioThemeProvider } from "@/contexts/StudioThemeMode";
 import { vaiParaOStudio } from "@/utils/personalizados";
 import { UpdateBanner } from "@/components/UpdateBanner";
+import { AvisoDeAtualizacaoDesktop } from "@/components/desktop/AvisoDeAtualizacaoDesktop";
 import { GlobalOverlays } from "@/components/GlobalOverlays";
 import { KarateLoginTransition } from "@/components/karate/KarateLoginTransition";
 import { useKarateIntro } from "@/stores/karateIntro";
@@ -394,6 +395,8 @@ export default function RootLayout() {
           <AuthGuard />
           <LGPDConsent />
           <UpdateBanner />
+          {/* ap-26: só no app para PC ("Nova versão pronta" + sinal de saúde). */}
+          <AvisoDeAtualizacaoDesktop />
           {/* 22/09/2026 (PWA Fase 2): aqui, e nao no _layout das abas, para
               alcancar Food, Odonto, Studio e Karate, que tem shell proprio. */}
           <GlobalOverlays />
