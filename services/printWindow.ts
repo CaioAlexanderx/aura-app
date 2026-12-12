@@ -27,10 +27,21 @@
 //
 // USO: chamar openPrintWindow() de forma SÍNCRONA no onPress (nunca
 // depois de um await) — o window.open acontece antes do primeiro await.
+//
+// 12/12/2026 (ap-24a, app para PC): quem passa `tipoNoDesktop` ("cupom",
+// "a4", "etiqueta") deixa o app para PC mandar o papel DIRETO para a
+// impressora escolhida neste computador, sem janela e sem caixa de
+// diálogo (lib/impressaoDesktop). Lá não há bloqueio de pop-up (o Electron
+// não tem), então a janela de sempre só abre depois do fetch, e só se o
+// computador ainda não escolheu impressora para o papel (SEM_IMPRESSORA).
+// Outro erro da impressora → toast, sem janela. No navegador NADA muda:
+// podeImprimirDireto() é false e o caminho é o de cima, byte a byte.
 // ============================================================
 import { Platform } from "react-native";
 import { ehIphoneInstalado } from "@/services/instalarApp";
 import { avisarImpressaoNoIphone } from "@/components/ImpressaoNoIphone";
+import { podeImprimirDireto, tentarImprimirDireto, type TipoDeImpressao } from "@/lib/impressaoDesktop";
+import { toast } from "@/components/Toast";
 
 export type PrintFetchResult =
   | { ok: true; html?: string; url?: string }
@@ -56,11 +67,44 @@ function writeDoc(win: Window, html: string) {
   } catch {}
 }
 
+export type OpcoesDaImpressao = {
+  /** App para PC: imprimir direto nesta impressora do computador (ap-24a). */
+  tipoNoDesktop?: TipoDeImpressao;
+};
+
+function mostrarErro(win: Window, erro?: string) {
+  const msg = String(erro || "Erro ao gerar impressão").replace(/</g, "&lt;");
+  writeDoc(win, `<!doctype html><html><head><meta charset="utf-8"><title>Erro</title></head>
+<body style="font-family:system-ui,sans-serif;padding:24px;color:#b00020;line-height:1.5">${msg}</body></html>`);
+}
+
+// Navegação real — nunca document.write pro conteúdo que imprime.
+function entregarNaJanela(win: Window, r: { html?: string; url?: string }): PrintOutcome {
+  const isBlob = !r.url;
+  const url = r.url ?? URL.createObjectURL(new Blob([r.html || ""], { type: "text/html" }));
+  try {
+    win.location.href = url;
+  } catch {
+    try { win.close(); } catch {}
+    if (isBlob) { try { URL.revokeObjectURL(url); } catch {} }
+    return "error";
+  }
+  if (isBlob) {
+    // A navegação consome a blob em ms; 60s é folga p/ máquina lenta.
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 60_000);
+  }
+  return "ok";
+}
+
 export async function openPrintWindow(
   fetchContent: () => Promise<PrintFetchResult>,
   features: string = "width=420,height=700,scrollbars=yes",
+  opcoes?: OpcoesDaImpressao,
 ): Promise<PrintOutcome> {
   if (Platform.OS !== "web" || typeof window === "undefined") return "error";
+  if (opcoes && opcoes.tipoNoDesktop && podeImprimirDireto()) {
+    return imprimirPeloDesktop(fetchContent, features, opcoes.tipoNoDesktop);
+  }
   if (ehIphoneInstalado()) { avisarImpressaoNoIphone(); return "iphone_app"; }
 
   // SÍNCRONO — ainda dentro da user activation do clique.
@@ -71,30 +115,48 @@ export async function openPrintWindow(
   try {
     const r = await fetchContent();
     if (!r.ok) {
-      const msg = String(r.error || "Erro ao gerar impressão").replace(/</g, "&lt;");
-      writeDoc(win, `<!doctype html><html><head><meta charset="utf-8"><title>Erro</title></head>
-<body style="font-family:system-ui,sans-serif;padding:24px;color:#b00020;line-height:1.5">${msg}</body></html>`);
+      mostrarErro(win, r.error);
       return "error";
     }
-    // Navegação real — nunca document.write pro conteúdo que imprime.
-    const isBlob = !r.url;
-    const url = r.url ?? URL.createObjectURL(new Blob([r.html || ""], { type: "text/html" }));
-    try {
-      win.location.href = url;
-    } catch {
-      try { win.close(); } catch {}
-      if (isBlob) { try { URL.revokeObjectURL(url); } catch {} }
-      return "error";
-    }
-    if (isBlob) {
-      // A navegação consome a blob em ms; 60s é folga p/ máquina lenta.
-      setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 60_000);
-    }
-    return "ok";
+    return entregarNaJanela(win, r);
   } catch {
     try { win.close(); } catch {}
     return "error";
   }
+}
+
+// App para PC (ap-24a): busca o papel e manda direto para a impressora.
+async function imprimirPeloDesktop(
+  fetchContent: () => Promise<PrintFetchResult>,
+  features: string,
+  tipo: TipoDeImpressao,
+): Promise<PrintOutcome> {
+  let r: PrintFetchResult;
+  try {
+    r = await fetchContent();
+  } catch {
+    toast.error("Erro ao gerar impressão");
+    return "error";
+  }
+  if (!r.ok) {
+    toast.error(String(r.error || "Erro ao gerar impressão"));
+    return "error";
+  }
+  let pedido: { tipo: TipoDeImpressao; html?: string; url?: string };
+  if (r.html !== undefined) pedido = { tipo, html: r.html };
+  else if (r.url && r.url.startsWith("blob:")) {
+    // A blob é desta página: o processo principal não a enxerga.
+    try { pedido = { tipo, html: await (await fetch(r.url)).text() }; } catch { pedido = { tipo, url: r.url }; }
+  } else pedido = { tipo, url: r.url };
+  const desfecho = pedido.html !== undefined || (pedido.url && !pedido.url.startsWith("blob:"))
+    ? await tentarImprimirDireto(pedido)
+    : "navegador";
+  if (desfecho === "impresso") return "ok";
+  if (desfecho === "erro") return "error";
+  // Sem impressora escolhida neste computador: a janela de sempre.
+  const win = window.open("", "_blank", features);
+  if (!win) return "blocked";
+  return entregarNaJanela(win, r);
 }
 
 export default openPrintWindow;
