@@ -84,7 +84,7 @@ export function DojosExportModal({ federationId, visible, onClose, initialStatus
   const handleExport = useCallback(async () => {
     setError(null);
     if (Platform.OS !== "web") {
-      Alert.alert("Use no computador", "A exportação de planilha funciona no Aura pelo navegador (desktop).");
+      Alert.alert("Use no computador", "A exportação de planilha funciona na Aura pelo navegador (desktop).");
       return;
     }
     if (busy) return;

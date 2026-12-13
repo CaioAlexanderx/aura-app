@@ -126,7 +126,7 @@ export default function StudioLayout() {
         <EmptyState
           icon="lock"
           title="Studio não incluído no seu plano"
-          subtitle="O Aura Studio (loja de personalizados, produção e loja digital) está disponível a partir do plano Negócio. Fale com a gente pra liberar no seu plano."
+          subtitle="A Aura Studio (loja de personalizados, produção e loja digital) está disponível a partir do plano Negócio. Fale com a gente pra liberar no seu plano."
         />
       </View>
     );
@@ -156,10 +156,10 @@ export default function StudioLayout() {
         <EmptyState
           icon="settings"
           title="Studio não habilitado"
-          subtitle="O Aura Studio é ativado pela equipe Aura. Fale com a gente pelo WhatsApp."
+          subtitle="A Aura Studio é ativada pela equipe Aura. Fale com a gente pelo WhatsApp."
         />
         <Pressable
-          onPress={() => { Linking.openURL(waAura("Quero ativar o Aura Studio")).catch(() => {}); }}
+          onPress={() => { Linking.openURL(waAura("Quero ativar a Aura Studio")).catch(() => {}); }}
           accessibilityRole="link"
           testID="studio-bloqueio-whatsapp"
           style={{ alignSelf: "center", marginTop: 8, paddingVertical: 10, paddingHorizontal: 18, borderRadius: 10, backgroundColor: tk.accent }}

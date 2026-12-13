@@ -41,7 +41,7 @@ export default function ConfiguracoesScreen() {
     <EmptyState
       icon="settings"
       title="Em breve"
-      subtitle="O painel de configurações do Aura Food chega na próxima atualização. Por ora, ajustes do modo restaurante ficam em Configurações › Caixa e vendas."
+      subtitle="O painel de configurações da Aura Food chega na próxima atualização. Por ora, ajustes do modo restaurante ficam em Configurações › Caixa e vendas."
     />
   );
 }

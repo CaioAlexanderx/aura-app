@@ -273,7 +273,7 @@ export default function PraticantesScreen() {
   // download via Blob (sem dependência nova).
   const handleExportPractitioners = useCallback(async () => {
     if (Platform.OS !== "web") {
-      Alert.alert("Use no computador", "A exportação de planilha funciona no Aura pelo navegador (desktop).");
+      Alert.alert("Use no computador", "A exportação de planilha funciona na Aura pelo navegador (desktop).");
       return;
     }
     if (exporting) return;

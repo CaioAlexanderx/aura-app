@@ -130,7 +130,7 @@ const SKIP_REASON_PT: Record<string, string> = {
   // Cada uma destas impediu uma mensagem PAGA de sair. Quem lê precisa
   // do motivo em português e do que fazer a respeito.
   template_nao_aprovado: "Esta mensagem fica pronta em algumas horas.",
-  addon_inativo: "O WhatsApp oficial não está liberado nesta conta — ele faz parte do plano Negócio e do Aura Dojô.",
+  addon_inativo: "O WhatsApp oficial não está liberado nesta conta — ele faz parte do plano Negócio e da Aura Dojô.",
   limite_diario: "Limite diário de mensagens atingido — o restante sai amanhã.",
   // Fase 8b — uso justo das mensagens de cobrança. É teto de mês, não de
   // dia: dizer "sai amanhã" aqui seria mentira.
@@ -308,7 +308,7 @@ export function mapWaError(e: any): WaMappedError {
     return {
       code,
       // Fase 8b: o WhatsApp oficial deixou de ser adicional — vem no Negócio e no Aura Dojô.
-      message: e?.data?.error || "O WhatsApp oficial faz parte do plano Negócio e do Aura Dojô. Fale com a Aura para migrar.",
+      message: e?.data?.error || "O WhatsApp oficial faz parte do plano Negócio e da Aura Dojô. Fale com a Aura para migrar.",
       detail,
     };
   }
@@ -545,7 +545,7 @@ export function waAutoBlockers(
       code: "ADDON",
       label: txt(
         "ADDON",
-        "O WhatsApp oficial faz parte do plano Negócio e do Aura Dojô. Fale com a Aura para migrar."
+        "O WhatsApp oficial faz parte do plano Negócio e da Aura Dojô. Fale com a Aura para migrar."
       ),
     });
   }
