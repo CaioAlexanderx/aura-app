@@ -36,10 +36,31 @@ export const TERMOS_RECEBE_AVISO_RASCUNHO =
 export const CLAUSULA_MODELO_ASAAS_PENDENTE = "[cláusula modelo da Asaas — inserir texto oficial]";
 
 /**
- * Texto oficial da cláusula modelo, quando o Caio passar o do playbook.
- * null = ainda não recebido (a tela mostra o marcador).
+ * Razão social da Aura no lugar de [NOME DA TOMADORA] da cláusula modelo.
+ * "Aura Ltda" é o nome da conta da Aura no painel da Asaas (11/12/2026);
+ * a revisão jurídica confirma a razão social exata.
  */
-export const CLAUSULA_MODELO_ASAAS: string | null = null;
+export const TOMADORA_RAZAO_SOCIAL = "AURA LTDA";
+
+/**
+ * Cláusula modelo OFICIAL da Asaas, copiada do Playbook de BaaS para clientes
+ * Asaas (slide "Telas de produto · Contrato"), recebido pelo Caio e conferido
+ * em 11/12/2026. O playbook proíbe alterar ou criar documento legal sobre o
+ * processamento de pagamentos: NÃO reescrever. Só [NOME DA TOMADORA] foi
+ * trocado. Os dois nomes da Asaas ("ASAAS GESTÃO FINANCEIRA INSTITUIÇÃO DE
+ * PAGAMENTOS S.A." e "ASAAS GESTÃO FINANCEIRA S.A.") estão como no playbook;
+ * a Asaas confirma qual vale.
+ */
+export const CLAUSULA_MODELO_ASAAS: string | null =
+  "Prestação de Serviços Financeiros. "
+  + "Os serviços financeiros e de pagamentos disponibilizados por meio da presente plataforma, incluindo abertura e "
+  + "manutenção de conta de pagamento, processamento de transações, emissão de boletos, transferências, pagamentos "
+  + "e demais movimentações de valores, são prestados pelo ASAAS GESTÃO FINANCEIRA INSTITUIÇÃO DE PAGAMENTOS S.A., "
+  + "instituição de pagamento autorizada a funcionar pelo Banco Central do Brasil. "
+  + `A ${TOMADORA_RAZAO_SOCIAL} atua exclusivamente como integradora tecnológica e distribuidora da experiência do produto, `
+  + "não sendo instituição financeira ou de pagamento, nem realizando intermediação financeira em nome próprio. "
+  + "O cliente declara ciência de que o relacionamento financeiro/ de pagamentos e a responsabilidade regulatória pelos "
+  + "serviços acima descritos são do ASAAS GESTÃO FINANCEIRA S.A., nos termos da regulamentação vigente.";
 
 // ── Canais de atendimento da Asaas ───────────────────────────
 // Fonte: https://docs.asaas.com/docs/entre-em-contato (consultada em
@@ -48,7 +69,7 @@ export const CLAUSULA_MODELO_ASAAS: string | null = null;
 // Recebe na Aura (09/11) cita os mesmos dois como os que o playbook manda
 // mostrar ao cliente final. Não incluir canal que não esteja confirmado.
 export type CanalAsaas = {
-  tipo: "whatsapp" | "email";
+  tipo: "telefone" | "whatsapp" | "email";
   rotulo: string;
   valor: string;
   /** Link que abre o canal. Só quando confirmado: o link do WhatsApp de um
@@ -57,13 +78,23 @@ export type CanalAsaas = {
   observacao?: string;
 };
 
+// 11/12/2026: o Playbook de BaaS (slide "Suporte ao cliente final") lista
+// três canais: 0800 009 0037 por telefone (somente Pessoa Jurídica), o mesmo
+// 0800 por mensagens, e contato@asaas.com.br. O telefone entrou.
 export const CANAIS_ASAAS: CanalAsaas[] = [
+  {
+    tipo: "telefone",
+    rotulo: "Telefone da Asaas",
+    valor: "0800 009 0037",
+    link: null,
+    observacao: "somente Pessoa Jurídica",
+  },
   {
     tipo: "whatsapp",
     rotulo: "WhatsApp da Asaas",
     valor: "0800 009 0037",
     link: null,
-    observacao: "24 horas",
+    observacao: "somente mensagens",
   },
   {
     tipo: "email",
@@ -76,12 +107,14 @@ export const CANAIS_ASAAS: CanalAsaas[] = [
 export const CANAIS_ASAAS_FONTE = {
   url: "https://docs.asaas.com/docs/entre-em-contato",
   consultadoEm: "2026-11-12",
+  /** Conferido também no Playbook de BaaS para clientes Asaas. */
+  playbookConferidoEm: "2026-12-11",
 };
 
 /** Frase fixa de responsabilidade que acompanha os canais nas telas. */
 export function avisoOperacaoAsaas(): string {
   return "A operação financeira é da Asaas. Dúvidas sobre saldo, saque e tarifa: "
-    + CANAIS_ASAAS.map((c) => c.valor).join(" ou ") + ".";
+    + Array.from(new Set(CANAIS_ASAAS.map((c) => c.valor))).join(" ou ") + ".";
 }
 
 // ── Cláusulas ─────────────────────────────────────────────────
