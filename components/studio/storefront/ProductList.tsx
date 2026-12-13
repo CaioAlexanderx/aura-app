@@ -26,6 +26,7 @@ import {
   FaixaDeAvisos, Hero, ComoFunciona, TiraDeCategorias,
   MaisPedidos, ArtesProntas, BlocoB2B, FaixaDeConfianca,
 } from "./HomeDaVitrine";
+import { temDescontoPorQuantidade } from "./loteDaVitrine";
 import { ORDENS, ordenarEntradas, mostrarControles, colunasComDensidade, modelosNasEntradas, rotuloDeModelos, type OrdemVitrine } from "./ordenacaoVitrine";
 import { Texto, useTipografia } from "./TipografiaVitrine";
 import { FaixaDaTemporada } from "./FaixaDaTemporada";
@@ -379,7 +380,7 @@ export function ProductList({ sf }: { sf: StorefrontState }) {
             levava ao WhatsApp, que era o caminho real enquanto o
             assistente nao existia. */}
         {blocos.mostrarB2B ? (
-          <BlocoB2B onAbrir={() => sf.goTo("lote")} />
+          <BlocoB2B onAbrir={() => sf.goTo("lote")} temDesconto={temDescontoPorQuantidade(store.products)} />
         ) : null}
 
         <FaixaDeConfianca numeros={blocos.confianca} />

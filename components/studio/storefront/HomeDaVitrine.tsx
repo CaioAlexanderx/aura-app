@@ -17,6 +17,7 @@ import type { StudioStoreProduct } from "./types";
 import { CapaProduto } from "./CapaProduto";
 import { SOBRE_FOTO } from "./theme";
 import { dinheiro } from "./moeda";
+import { fraseParaEmpresas } from "./loteDaVitrine";
 
 const LARGURA_MAX = 980;
 
@@ -319,7 +320,7 @@ export function ArtesProntas({ artes }: { artes: BlocosDaHome["artes"] }) {
 }
 
 // ── Bloco B2B ─────────────────────────────────────────────────
-export function BlocoB2B({ onAbrir }: { onAbrir: () => void }) {
+export function BlocoB2B({ onAbrir, temDesconto = false }: { onAbrir: () => void; temDesconto?: boolean }) {
   const T = usePaletaDaVitrine();
   const tema = useTemaDaVitrine();
   const tipo = useTipografia();
@@ -334,8 +335,7 @@ export function BlocoB2B({ onAbrir }: { onAbrir: () => void }) {
           50 canecas com o nome de cada convidado? Preço na hora.
         </Texto>
         <Texto style={{ fontSize: 13.5, lineHeight: 20, color: T.ink2, maxWidth: 520 }}>
-          Cole a lista de nomes. Cada linha vira uma peça personalizada, o desconto por
-          quantidade cai sozinho e você recebe um mockup por pessoa para aprovar.
+          {fraseParaEmpresas(temDesconto)}
         </Texto>
         <Pressable
           onPress={onAbrir}
