@@ -33,10 +33,10 @@ import {
   type MutableRefObject, type ReactNode,
 } from "react";
 import { Platform, Pressable, View } from "react-native";
-import { Slot, router, useLocalSearchParams, useSegments } from "expo-router";
+import { Slot, router, useLocalSearchParams, usePathname, useSegments } from "expo-router";
 import { CascaDaVitrine, ConteudoDaVitrine, categoriaAberta } from "./PaginaDaVitrine";
 import { useVitrine } from "./ContextoDaVitrine";
-import { slugDaVitrine } from "./slugDaVitrine";
+import { slugDaVitrine, saiDoAppNaLojaUnica, enderecoNaLojaDoServidor } from "./slugDaVitrine";
 import {
   caminhoDaTela, mesmaTela, telaDeEntradaProfunda, telaPronta,
   type ModoDeNavegar, type TelaDaVitrine,
@@ -122,6 +122,15 @@ export function LayoutDaVitrine() {
   // e não levam cabeçalho de loja, sacola nem busca (mockup da Fase 4).
   const segmentos = useSegments() as string[];
   const semCasca = ehPaginaSemCasca(segmentos);
+  // Loja única: fora das páginas do app, a loja é a do servidor. O destino
+  // vem da rota, e não de window.location: a barra do navegador só muda
+  // depois deste efeito, e recarregar voltaria à mesma página.
+  const caminho = usePathname();
+  const sair = Platform.OS === "web" && saiDoAppNaLojaUnica(segmentos);
+  useEffect(() => {
+    if (!sair || typeof window === "undefined") return;
+    window.location.assign(enderecoNaLojaDoServidor(caminho, slug, window.location.hostname));
+  }, [sair, caminho, slug]);
 
   const navegar = useCallback((tela: TelaDaVitrine, modo: ModoDeNavegar) => {
     const href = caminhoDaTela(slugDoCaminho, tela) as any;
@@ -131,6 +140,8 @@ export function LayoutDaVitrine() {
     // troca a atual por ela (popTo do React Navigation).
     else router.dismissTo(href);
   }, [slugDoCaminho]);
+
+  if (sair) return null;
 
   return (
     <ProvedorDaRota navegar={navegar}>
