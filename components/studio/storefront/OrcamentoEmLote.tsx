@@ -26,7 +26,7 @@ import { BarraDeCookies } from "./ConsentimentoDaVitrine";
 import {
   nomesDaLista, nomesIgnorados, proximoDegrau, pendenciaDoLote, dinheiro, fraseDoPrazo,
   dataMinimaDoLote, dataDoLoteLegivel, codigoDoOrcamento, mensagemDoOrcamento, fraseDeFaltamNomes,
-  type CotacaoDoLote,
+  temDescontoPorQuantidade, fraseDoLote, type CotacaoDoLote,
 } from "./loteDaVitrine";
 import { maskPhone, maskDateBr, brDateToIso } from "@/utils/masks";
 import { numeroWhatsApp } from "./AncoraWhatsApp";
@@ -319,8 +319,7 @@ export function OrcamentoEmLote({
               Um nome em cada peça. Um preço para o lote.
             </Texto>
             <Texto style={{ fontSize: 14, lineHeight: 20, color: T.ink2, maxWidth: 560 }}>
-              Cole a lista de convidados ou de colaboradores. Cada linha vira uma peça
-              personalizada e o desconto por quantidade cai sozinho.
+              {fraseDoLote(temDescontoPorQuantidade(produto ? [produto] : pecas))}
             </Texto>
           </View>
 

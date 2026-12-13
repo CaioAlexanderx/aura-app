@@ -211,9 +211,14 @@ export function resolverTela(
  * isso mandaria a cliente para o login ao abrir um produto. Nenhuma rota
  * do painel começa com "[slug]" — as estáticas aparecem com o próprio
  * nome — então a comparação do primeiro segmento basta.
+ *
+ * O `#...` da URL vem GRUDADO no último segmento (o roteador monta o
+ * caminho como `/[slug]#vista=todos` e só separa a consulta `?`). Na home
+ * o último é o primeiro: sem tirar a âncora, o link de banner aberto de
+ * fora caía no login da Aura.
  */
 export function ehVitrinePublica(segments: readonly string[] | null | undefined): boolean {
-  return !!segments && segments[0] === "[slug]";
+  return !!segments && String(segments[0] ?? "").split("#")[0] === "[slug]";
 }
 
 /**

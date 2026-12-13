@@ -295,7 +295,12 @@ export function arteGira(p: { total: number; pausado: boolean; reduzirMovimento:
 export function listaDeCategorias(nomes: string[]): string {
   const n = nomes.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 3).map((s) => s.toLowerCase());
   if (!n.length) return "";
-  const frase = n.length === 1 ? n[0] : n.slice(0, -1).join(", ") + " e " + n[n.length - 1];
+  // Categoria composta ("copos e garrafas") entre as duas últimas: com o
+  // "e" do fim sairia "camisetas e copos e garrafas". Aí só vírgula.
+  const composta = n.slice(-2).some((s) => /\se\s/.test(s));
+  const frase = n.length === 1 ? n[0]
+    : composta ? n.join(", ")
+    : n.slice(0, -1).join(", ") + " e " + n[n.length - 1];
   return frase.charAt(0).toUpperCase() + frase.slice(1);
 }
 

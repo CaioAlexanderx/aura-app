@@ -36,6 +36,7 @@ import { Botao, BotaoIcone, ROLAGEM_ESTAVEL, Rotulo, Selo, TITULO_EQUILIBRADO, s
 import { abrirCategoria, abrirEntrada, linkDoWhatsApp, useCamadas, CabecalhoDaVitrine, CamadasDaNavegacao } from "./NavegacaoDaVitrine";
 import { HeroDaPeca, HeroDeBanners } from "./HeroDaHome";
 import { useVitrine } from "../ContextoDaVitrine";
+import { fraseParaEmpresas } from "../loteDaVitrine";
 import {
   CONFERENCIA_DA_ROLAGEM_MS, ESPERA_PELA_GRADE_MS, alvoDaRolagem, chaveDaRolagem, concluirPedidoDaGrade, haPedidoDaGrade, rolagemEmpacou,
 } from "./rolagemDaVitrine";
@@ -360,7 +361,7 @@ function ParaEmpresas({ sf, desktop }: { sf: StorefrontState; desktop: boolean }
           <Rotulo cor={t.marcaTexto}>Para empresas e eventos</Rotulo>
           <Texto accessibilityRole="header" style={[{ fontFamily: tipo.display, fontSize: desktop ? 34 : 25, lineHeight: desktop ? 38 : 29, color: t.ink, letterSpacing: -0.3 }, TITULO_EQUILIBRADO]}>{b.titulo}</Texto>
           <Texto style={{ fontSize: 14, lineHeight: 21, color: t.ink2, maxWidth: 480 }}>
-            Cole a lista de nomes. Cada linha vira uma peça personalizada, o desconto por quantidade cai sozinho e você recebe um mockup por pessoa para aprovar.
+            {fraseParaEmpresas(b.degraus.length > 0)}
           </Texto>
           {b.degraus.length ? (
             <View style={{ flexDirection: "row", gap: 8, width: desktop ? undefined : "100%" }}>

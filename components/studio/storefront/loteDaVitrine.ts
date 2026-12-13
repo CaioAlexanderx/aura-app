@@ -210,3 +210,26 @@ export function dinheiro(n: number): string {
   // Uma conta so para a vitrine inteira (ver moeda.ts).
   return escreverDinheiro(n || 0);
 }
+
+// ── O que a loja pode prometer ───────────────────────────────
+
+/** Alguma destas peças tem faixa com desconto de verdade? */
+export function temDescontoPorQuantidade(
+  produtos: ReadonlyArray<{ qty_tiers?: Array<{ discount_pct?: number | string | null }> | null } | null | undefined> | null | undefined,
+): boolean {
+  return (produtos || []).some((p) => (p?.qty_tiers || []).some((t) => Number(t.discount_pct) > 0));
+}
+
+/** A chamada do orçamento em lote. Sem faixa, não promete desconto. */
+export function fraseDoLote(temDesconto: boolean): string {
+  const base = "Cole a lista de convidados ou de colaboradores. Cada linha vira uma peça personalizada";
+  return temDesconto ? `${base} e o desconto por quantidade cai sozinho.` : `${base}.`;
+}
+
+/** O texto do bloco "Para empresas e eventos" da home. */
+export function fraseParaEmpresas(temDesconto: boolean): string {
+  const inicio = "Cole a lista de nomes. Cada linha vira uma peça personalizada";
+  return temDesconto
+    ? `${inicio}, o desconto por quantidade cai sozinho e você recebe um mockup por pessoa para aprovar.`
+    : `${inicio} e você recebe um mockup por pessoa para aprovar.`;
+}
