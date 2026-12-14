@@ -34,7 +34,7 @@ import {
   type ResultadoImport,
   type ResumoImport,
 } from "@/utils/importPrevia";
-import { lerArquivoPlanilha, MAX_FILE_SIZE, MAX_ROWS } from "@/hooks/useServerImport";
+import { ACEITA_PLANILHA, lerArquivoPlanilha, MAX_FILE_SIZE, MAX_ROWS, PLANILHA_ILEGIVEL } from "@/hooks/useServerImport";
 // 20/11/2026 (A2, D14): em quais lojas o lote entra. Com 1 loja (ou sem o
 // campo), o corpo do import é o de hoje, byte a byte.
 import { useLojasDoLote } from "@/hooks/useLojasDoLote";
@@ -101,7 +101,7 @@ export function useImportProdutos(onComplete?: (resultado: ResultadoImport) => v
       leitura = await lerArquivoPlanilha(file);
     } catch {
       if (!ainda()) return;
-      toast.error("Não conseguimos ler essa planilha. Confira se é um arquivo do Excel (.xlsx) ou CSV.");
+      toast.error(PLANILHA_ILEGIVEL);
       reset();
       return;
     }
@@ -157,7 +157,7 @@ export function useImportProdutos(onComplete?: (resultado: ResultadoImport) => v
 
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".xlsx,.xls,.csv,.tsv,.txt";
+    input.accept = ACEITA_PLANILHA;
     input.onchange = () => {
       const file = input.files?.[0];
       if (!file) return;

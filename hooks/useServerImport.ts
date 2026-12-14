@@ -30,7 +30,7 @@ import { Platform } from "react-native";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
 import { BASE_URL } from "@/services/api";
-import { buildImportExtras, csvTextToMatrixComLinhas, escolherAba, rowsFromMatrix, type AbaPlanilha } from "@/utils/importPlanilha";
+import { ACEITA_PLANILHA, PLANILHA_ILEGIVEL, buildImportExtras, csvTextToMatrixComLinhas, ehPlanilhaBinaria, escolherAba, limparNumerosDaMatriz, rowsFromMatrix, type AbaPlanilha } from "@/utils/importPlanilha";
 
 export type ServerImportEntity = "products" | "customers" | "transactions";
 
@@ -54,9 +54,13 @@ export type LeituraPlanilha = {
   linhaDoArquivo: (i: number) => number;
 };
 
+// ACEITA_PLANILHA, PLANILHA_ILEGIVEL e ehPlanilhaBinaria moram em
+// utils/importPlanilha (puros, testáveis sem Toast/SVG); reexportados aqui.
+export { ACEITA_PLANILHA, PLANILHA_ILEGIVEL, ehPlanilhaBinaria };
+
 export async function lerArquivoPlanilha(file: File): Promise<LeituraPlanilha> {
-  const name = file.name.toLowerCase();
-  if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
+  const cabeca = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  if (ehPlanilhaBinaria(file.name, cabeca)) {
     const buf = await file.arrayBuffer();
     const xlsxLib = await import("xlsx");
     const wb = xlsxLib.read(buf, { type: "array" });
@@ -71,7 +75,8 @@ export async function lerArquivoPlanilha(file: File): Promise<LeituraPlanilha> {
       // "7,44" de texto formatado errado); defval:'' pra célula vazia
       // não sumir e a matriz manter o mesmo número de colunas em
       // toda linha.
-      matriz: xlsxLib.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: "" }) as unknown[][],
+      // limparNumerosDaMatriz: o .numbers traz 12.000000000000002 no lugar de 12.
+      matriz: limparNumerosDaMatriz(xlsxLib.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: "" }) as unknown[][]),
     }));
     const escolhida = escolherAba(abas);
     if (!escolhida) return { matrix: [], linhaDoArquivo: i => i + 1 };
@@ -112,7 +117,7 @@ export function useServerImport(entity: ServerImportEntity, onComplete?: (result
 
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".csv,.tsv,.txt,.xlsx,.xls";
+    input.accept = ACEITA_PLANILHA;
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
@@ -124,7 +129,7 @@ export function useServerImport(entity: ServerImportEntity, onComplete?: (result
         try {
           leitura = await lerArquivoPlanilha(file);
         } catch {
-          toast.error("Não conseguimos ler essa planilha. Confira se é um arquivo Excel (.xlsx) ou CSV válido.");
+          toast.error(PLANILHA_ILEGIVEL);
           return;
         }
 

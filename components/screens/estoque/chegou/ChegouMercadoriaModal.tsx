@@ -69,6 +69,7 @@ import { Passo3Digitar } from "./Passo3Digitar";
 import { conferirDigitadas, type LinhaDigitada } from "./digitarRegras";
 import { itensDaPlanilha, baixarModeloDeEntrada } from "./origemPlanilha";
 import { lerArquivoPlanilha } from "@/hooks/useServerImport";
+import { ACEITA_PLANILHA } from "@/utils/importPlanilha";
 import {
   itensDaConferencia, resolverVariantes, montarCorpos, gravarEntrada, errosPorLinha, deveRepetir,
   resumoDoPronto, csvDosQueFaltam, type RespostaDaEntrada, type ItemDaEntrada,
@@ -277,7 +278,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
 
   // ── A6 · planilha ──
   async function abrirPlanilha() {
-    const arquivo = await escolherArquivo(".xlsx,.xls,.csv,.tsv,.txt");
+    const arquivo = await escolherArquivo(ACEITA_PLANILHA);
     if (!arquivo) return;
     try {
       const leitura = await lerArquivoPlanilha(arquivo);

@@ -3,7 +3,7 @@
 //
 //   1. O arquivo existe em public/ e é um .xlsx de verdade.
 //   2. Ponto central: o arquivo passa pelo MESMO caminho da importação
-//      (lerArquivoPlanilha -> lerLinhasDaMatriz) e dá as 3 linhas de exemplo,
+//      (lerArquivoPlanilha -> lerLinhasDaMatriz) e dá as 5 linhas de exemplo (4 de grade + 1 simples),
 //      sem a linha de aviso; cada cabeçalho casa com o mapeamento automático
 //      do backend e a conferência não deixa coluna de fora.
 //   3. O botão aparece nos três lugares com o link certo (web: <a href
@@ -135,7 +135,8 @@ function lerModelo() {
   };
 }
 
-const CABECALHOS = ["Nome do produto", "Preço de venda", "Custo", "Estoque", "Categoria", "Código de barras", "Marca", "Unidade"];
+const CABECALHOS = ["Nome do produto", "Referência", "Cor", "Tamanho", "Preço de venda", "Custo", "Estoque", "Categoria", "Código de barras", "Marca", "Unidade"];
+const GRADE = ["Referência", "Cor", "Tamanho"];
 
 describe("arquivo do modelo", () => {
   test("existe em public/, com o nome do link, e é um .xlsx (zip)", () => {
@@ -146,43 +147,56 @@ describe("arquivo do modelo", () => {
     expect(cab).toBe("PK");
   });
 
-  test("passa pelo parser da importação: 3 linhas de exemplo, sem a linha de aviso", () => {
+  test("passa pelo parser da importação: 5 linhas de exemplo, sem a linha de aviso", () => {
     const leitura = lerModelo();
     expect(leitura.nomeAba).toBe("Produtos");
-    // a matriz tem o aviso, os cabeçalhos e os 3 exemplos...
-    expect(leitura.matrix).toHaveLength(5);
-    expect(String(leitura.matrix[0][0])).toBe("Uma linha por produto. Apague as linhas de exemplo. Cor e tamanho você cadastra depois no Estoque.");
+    // a matriz tem o aviso, os cabeçalhos e os 5 exemplos...
+    expect(leitura.matrix).toHaveLength(7);
+    expect(String(leitura.matrix[0][0])).toBe("Uma linha por produto. Produto com cores ou tamanhos: uma linha para cada combinação, com a mesma Referência. Apague as linhas de exemplo.");
 
     // ...e o parser acha o cabeçalho na linha 2 e entrega só os produtos.
     const lidas = lerLinhasDaMatriz(leitura.matrix, leitura.linhaDoArquivo);
     expect(lidas.linhaCabecalho).toBe(2);
     expect(lidas.cabecalho).toEqual(CABECALHOS);
-    expect(lidas.rows).toHaveLength(3);
-    expect(lidas.linhas).toEqual([3, 4, 5]);
-    expect(lidas.rows.map(r => r["Nome do produto"])).toEqual([
-      "Vestido midi floral (exemplo)",
-      "Camiseta básica algodão (exemplo)",
-      "Calça jeans reta (exemplo)",
-    ]);
+    expect(lidas.rows).toHaveLength(5);
+    expect(lidas.linhas).toEqual([3, 4, 5, 6, 7]);
+    // grade: o mesmo vestido em 2 cores x 2 tamanhos, mesma Referência
+    const vestido = lidas.rows.slice(0, 4);
+    vestido.forEach(r => {
+      expect(r["Nome do produto"]).toBe("Vestido midi floral (exemplo)");
+      expect(r["Referência"]).toBe("VES-001");
+    });
+    expect(vestido.map(r => `${r.Cor}|${r.Tamanho}`)).toEqual(["Preto|P", "Preto|M", "Rosa|P", "Rosa|M"]);
+    // cada variante com o seu código de barras
+    expect(new Set(vestido.map(r => r["Código de barras"])).size).toBe(4);
     // nada do aviso virou produto nem coluna
     expect(JSON.stringify(lidas.rows)).not.toContain("Uma linha por produto");
-    // todos os campos preenchidos, com o tipo certo para o backend
     expect(lidas.rows[0]).toEqual({
       "Nome do produto": "Vestido midi floral (exemplo)",
+      "Referência": "VES-001",
+      Cor: "Preto",
+      Tamanho: "P",
       "Preço de venda": "189.9",
       Custo: "95",
-      Estoque: "8",
+      Estoque: "3",
       Categoria: "Vestidos",
       "Código de barras": "7890000000017",
       Marca: "Marca exemplo",
       Unidade: "un",
     });
-    lidas.rows.forEach(r => CABECALHOS.forEach(c => expect(r[c]).not.toBe("")));
+    // produto simples: sem referência, cor nem tamanho; o resto preenchido
+    const calca = lidas.rows[4];
+    expect(calca["Nome do produto"]).toBe("Calça jeans reta (exemplo)");
+    GRADE.forEach(c => expect(calca[c]).toBe(""));
+    lidas.rows.forEach(r => CABECALHOS.filter(c => !GRADE.includes(c)).forEach(c => expect(r[c]).not.toBe("")));
   });
 
-  test("cada cabeçalho casa com o mapeamento automático do backend; Cor e Tamanho não estão no modelo", () => {
+  test("cada cabeçalho casa com o mapeamento automático do backend, Referência/Cor/Tamanho incluídos", () => {
     expect(suggestMapping(CABECALHOS)).toEqual({
       "Nome do produto": "name",
+      "Referência": "sku",
+      Cor: "color",
+      Tamanho: "size",
       "Preço de venda": "price",
       Custo: "cost_price",
       Estoque: "stock_qty",
@@ -191,11 +205,9 @@ describe("arquivo do modelo", () => {
       Marca: "brand",
       Unidade: "unit",
     });
-    expect(CABECALHOS.map(c => c.toLowerCase())).not.toContain("cor");
-    expect(CABECALHOS.map(c => c.toLowerCase())).not.toContain("tamanho");
   });
 
-  test("a conferência reconhece as 8 colunas, sem 'não usadas' nem campo obrigatório faltando", () => {
+  test("a conferência reconhece as 11 colunas, sem 'não usadas' nem campo obrigatório faltando", () => {
     const leitura = lerModelo();
     const lidas = lerLinhasDaMatriz(leitura.matrix, leitura.linhaDoArquivo);
     const mapa = suggestMapping(lidas.cabecalho);
@@ -206,8 +218,8 @@ describe("arquivo do modelo", () => {
     expect(resumo.colunas.map(c => c.coluna)).toEqual(CABECALHOS);
     expect(resumo.naoUsadas).toEqual([]);
     expect(resumo.faltando).toEqual([]);
-    expect(resumo.aImportar).toBe(3);
-    expect(resumo.totalLinhas).toBe(3);
+    expect(resumo.aImportar).toBe(5);
+    expect(resumo.totalLinhas).toBe(5);
   });
 });
 
