@@ -68,11 +68,11 @@ describe('abertura', () => {
     const { a } = abrirArquivo();
     await abrirBancoLocal(a);
     await a.executar(FILA, ['op-1']);
-    const v2: Migracao = { versao: 2, nome: 'teste', sql: 'ALTER TABLE produtos ADD COLUMN marca TEXT;' };
+    const v2: Migracao = { versao: VERSAO_ATUAL + 1, nome: 'teste', sql: 'ALTER TABLE produtos ADD COLUMN marca TEXT;' };
     const copiar = jest.fn();
     await abrirBancoLocal(a, { copiar, migracoes: [...MIGRACOES, v2] });
-    expect(copiar).toHaveBeenCalledWith(1);
-    expect(await a.um('PRAGMA user_version')).toEqual({ user_version: 2 });
+    expect(copiar).toHaveBeenCalledWith(VERSAO_ATUAL);
+    expect(await a.um('PRAGMA user_version')).toEqual({ user_version: VERSAO_ATUAL + 1 });
   });
 });
 

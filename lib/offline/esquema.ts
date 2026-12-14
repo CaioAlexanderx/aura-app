@@ -157,6 +157,17 @@ export const MIGRACOES: Migracao[] = [
       );
     `,
   },
+  {
+    versao: 2,
+    nome: 'busca sem acento no produto (ap-21) e indice de SKU da variante',
+    sql: `
+      -- Nome, SKU, marca e categoria sem acento e minusculos (buscaLocal.ts,
+      -- textoDeBusca). A descida (ap-19) preenche; linha antiga fica '' ate
+      -- o proximo upsert ou a proxima carga.
+      ALTER TABLE produtos ADD COLUMN busca TEXT NOT NULL DEFAULT '';
+      CREATE INDEX idx_variantes_sku ON variantes (sku);
+    `,
+  },
 ];
 
 export const VERSAO_ATUAL = MIGRACOES[MIGRACOES.length - 1].versao;
