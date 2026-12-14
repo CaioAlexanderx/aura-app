@@ -1,0 +1,347 @@
+// ============================================================
+// AURA. — Venda calculada no aparelho (card ap-20, 14/12/2026)
+//
+// Plano Apps Aura, núcleo offline. Sem servidor, o próprio PC decide o
+// preço de cada item (com a promoção que vale AGORA), soma a venda igual ao
+// servidor soma, mostra o saldo já descontando as vendas que ainda estão na
+// fila e grava a venda na fila (operação venda.criar do contrato,
+// Aura-backend docs/CONTRACT_SYNC_OFFLINE.md §3).
+//
+// REGRAS
+//   - Preço: a mesma regra do servidor (Aura-backend
+//     src/services/precoEfetivo.js), com o relógio do aparelho. Promoção só
+//     vale se promo_price > 0, menor que o preço normal e agora dentro de
+//     [promo_starts_at, promo_ends_at). Variante com preço próprio é item
+//     próprio; sem preço próprio segue o produto.
+//   - Total: igual ao handleSale do servidor. Linha = qtd × preço ao
+//     centavo; subtotal = soma; desconto manual (R$ ou %) ao centavo e nunca
+//     acima do subtotal. Pagamento diferente do total → o servidor marca
+//     PAGAMENTO_DIVERGENTE, então a venda só sai daqui fechando o total.
+//   - Saldo (D5): o do servidor menos as vendas ainda na fila. Pode ficar
+//     negativo; nunca trava a venda.
+//   - A venda é gravada na fila num lote só; a baixa não toca na tabela
+//     saldos (ela é a cópia do servidor e a descida reescreve).
+//   - Cupom não existe offline (D6). Crediário e cliente criado offline
+//     esperam o ap-12c e o ap-13a.
+// ============================================================
+
+import type { AdaptadorDoBanco } from './adaptador';
+import type { ProdutoLocal, VarianteLocal } from './buscaLocal';
+import { comandoDeEnfileirar, operacoesNaoConfirmadas, uuidV7 } from './fila';
+import { descontoEmReais, descontoPercentual, paraCentavos } from '../../utils/descontoManual';
+
+// ------------------------------------------------------------
+// Preço que vale agora (porte de precoEfetivo.js do servidor)
+// ------------------------------------------------------------
+
+function numero(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = typeof v === 'number' ? v : parseFloat(String(v));
+  return Number.isFinite(n) ? n : null;
+}
+
+function instante(v: unknown): Date | null {
+  if (v === null || v === undefined || v === '') return null;
+  const d = v instanceof Date ? v : new Date(String(v));
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+const centavos = (n: number) => Math.round(n * 100);
+
+interface Promo {
+  promo_price: number | null;
+  promo_starts_at: string | null;
+  promo_ends_at: string | null;
+}
+
+export interface PrecoDeAgora extends Promo {
+  em_promocao: boolean;
+  /** O preço que a venda usa agora. */
+  preco_efetivo: number;
+  /** O preço normal (o "De"). */
+  preco_normal: number;
+}
+
+function promoDe(row: any): Promo {
+  return {
+    promo_price: numero(row && row.promo_price),
+    promo_starts_at: (row && row.promo_starts_at) || null,
+    promo_ends_at: (row && row.promo_ends_at) || null,
+  };
+}
+
+/** A promoção vale agora para este preço base? */
+export function emPromocao(base: unknown, promo: Partial<Promo> | null, agora: Date): boolean {
+  const b = numero(base);
+  const p = numero(promo && promo.promo_price);
+  const ini = instante(promo && promo.promo_starts_at);
+  const fim = instante(promo && promo.promo_ends_at);
+  if (b === null || p === null || !ini || !fim) return false;
+  if (p <= 0 || centavos(p) >= centavos(b)) return false;
+  const t = agora.getTime();
+  return ini.getTime() <= t && fim.getTime() > t;
+}
+
+/** Preço de agora de um produto (dados como desceram do servidor). */
+export function precoDoProduto(dados: any, agora: Date): PrecoDeAgora {
+  const base = numero(dados && dados.price) || 0;
+  const promo = promoDe(dados);
+  const ativa = emPromocao(base, promo, agora);
+  return { ...promo, em_promocao: ativa, preco_efetivo: ativa ? (promo.promo_price as number) : base, preco_normal: base };
+}
+
+/** Preço de agora de uma variante, com o produto dela como referência. */
+export function precoDaVariante(variante: any, produto: any, agora: Date): PrecoDeAgora {
+  const override = numero(variante && variante.price_override);
+  const precoProduto = numero(produto && produto.price) || 0;
+  const base = override !== null ? override : precoProduto;
+  const propria = promoDe(variante);
+  if (emPromocao(base, propria, agora)) {
+    return { ...propria, em_promocao: true, preco_efetivo: propria.promo_price as number, preco_normal: base };
+  }
+  if (override === null) {
+    const doProduto = precoDoProduto(produto, agora);
+    if (doProduto.em_promocao || propria.promo_price === null) return doProduto;
+  }
+  return { ...propria, em_promocao: false, preco_efetivo: base, preco_normal: base };
+}
+
+/** Preço de agora do item (produto ou variante). */
+export function precoDoItem(produto: ProdutoLocal, variante: VarianteLocal | null | undefined, agora: Date): PrecoDeAgora {
+  return variante ? precoDaVariante(variante.dados, produto.dados, agora) : precoDoProduto(produto.dados, agora);
+}
+
+// ------------------------------------------------------------
+// Saldo com a fila
+// ------------------------------------------------------------
+
+/** Chave do saldo no aparelho: "<produto>|<variante ou vazio>". */
+export const chaveDoSaldo = (produtoId: string, varianteId?: string | null) => `${produtoId}|${varianteId || ''}`;
+
+/** Unidade de serviço não mexe em estoque (mesma regra do servidor, notaDoItem.ehUnidadeServico). */
+export const ehServico = (unit: unknown) => String(unit == null ? '' : unit).trim().toLowerCase() === 'srv';
+
+/** Quanto as vendas ainda na fila tiram de cada saldo. */
+export async function baixasNaFila(db: AdaptadorDoBanco): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  for (const op of await operacoesNaoConfirmadas(db, 'venda.criar')) {
+    let p: any;
+    try { p = JSON.parse(op.payload); } catch { continue; }
+    for (const it of Array.isArray(p && p.itens) ? p.itens : []) {
+      if (!it || !it.product_id || it.sem_estoque) continue;
+      const q = numero(it.quantidade);
+      if (q === null) continue;
+      const k = chaveDoSaldo(it.product_id, it.variant_id);
+      out.set(k, (out.get(k) ?? 0) + q);
+    }
+  }
+  return out;
+}
+
+/** Saldo que a tela mostra: o do servidor menos as vendas na fila. null = sem saldo conhecido. */
+export function saldoComFila(saldoDoServidor: number | null, baixas: Map<string, number>, produtoId: string, varianteId?: string | null): number | null {
+  if (saldoDoServidor === null || saldoDoServidor === undefined) return null;
+  const b = baixas.get(chaveDoSaldo(produtoId, varianteId)) ?? 0;
+  return Math.round((saldoDoServidor - b) * 1000) / 1000;
+}
+
+// ------------------------------------------------------------
+// A venda
+// ------------------------------------------------------------
+
+export type MetodoOffline = 'dinheiro' | 'pix' | 'cartao' | 'debito';
+export const METODOS_OFFLINE: MetodoOffline[] = ['dinheiro', 'pix', 'cartao', 'debito'];
+
+export interface ItemDaVenda {
+  produto: ProdutoLocal;
+  variante?: VarianteLocal | null;
+  quantidade: number;
+  /** Preço que o Caixa decidiu (lápis, preço no cartão). Sem ele: o preço de agora. */
+  precoUnit?: number | null;
+  /** Nome como a tela mostrou (vai no item, para o caso de o produto sumir no servidor). */
+  nome?: string | null;
+}
+
+export interface PagamentoDaVenda {
+  method: MetodoOffline;
+  value: number;
+  troco?: number;
+}
+
+export interface VendaDoCaixa {
+  /** Id da venda (vira sales.id). Padrão: UUID v7 novo. */
+  saleId?: string;
+  itens: ItemDaVenda[];
+  desconto?: { tipo: 'fixed' | 'percent'; valor: number } | null;
+  pagamentos: PagamentoDaVenda[];
+  customerId?: string | null;
+  sellerId?: string | null;
+  employeeId?: string | null;
+  notes?: string | null;
+  sessaoLocalId?: string | null;
+  userId?: string | null;
+}
+
+export interface LinhaCalculada {
+  product_id: string;
+  variant_id: string | null;
+  quantidade: number;
+  preco_unit: number;
+  preco_lista: number | null;
+  promocao: { id: null; valida_ate: string | null } | null;
+  nome: string;
+  total: number;
+  sem_estoque: boolean;
+}
+
+export interface ContaDaVenda {
+  linhas: LinhaCalculada[];
+  subtotal: number;
+  desconto: number;
+  total: number;
+  pago: number;
+  /** pago − total (positivo = sobra; o troco do dinheiro já fica fora de `value`). */
+  diferenca: number;
+}
+
+export class VendaInvalida extends Error {
+  constructor(public codigo: string, mensagem: string) {
+    super(mensagem);
+    this.name = 'VendaInvalida';
+  }
+}
+
+const ao2 = (n: number) => paraCentavos(n) / 100;
+
+function nomeDoItem(it: ItemDaVenda): string {
+  if (it.nome) return String(it.nome).slice(0, 200);
+  const base = String((it.produto.dados && it.produto.dados.name) || 'Produto');
+  if (!it.variante) return base;
+  const v = it.variante.dados || {};
+  const rotulo = [v.color_name, v.sku_suffix].filter(Boolean).join(' ');
+  return (rotulo ? `${base} (${rotulo})` : base).slice(0, 200);
+}
+
+/** A conta da venda, como o servidor vai fazer. */
+export function calcularVenda(venda: VendaDoCaixa, agora: Date): ContaDaVenda {
+  if (!Array.isArray(venda.itens) || !venda.itens.length) throw new VendaInvalida('SEM_ITENS', 'A venda precisa de ao menos um item.');
+  if (venda.itens.length > 500) throw new VendaInvalida('ITENS_DEMAIS', 'Até 500 itens por venda.');
+  const linhas: LinhaCalculada[] = venda.itens.map((it) => {
+    const q = Number(it.quantidade);
+    if (!Number.isFinite(q) || q <= 0) throw new VendaInvalida('QUANTIDADE', 'Quantidade deve ser maior que zero.');
+    const preco = precoDoItem(it.produto, it.variante, agora);
+    const unit = it.precoUnit != null ? Number(it.precoUnit) : preco.preco_efetivo;
+    if (!Number.isFinite(unit) || unit < 0) throw new VendaInvalida('PRECO', 'Preço inválido.');
+    const precoUnit = ao2(unit);
+    // Promoção vale para a linha se o preço cobrado é o da promoção.
+    const naPromo = preco.em_promocao && it.precoUnit == null;
+    return {
+      product_id: it.produto.id,
+      variant_id: it.variante ? it.variante.id : null,
+      quantidade: q,
+      preco_unit: precoUnit,
+      preco_lista: naPromo ? preco.preco_normal : null,
+      promocao: naPromo ? { id: null, valida_ate: preco.promo_ends_at } : null,
+      nome: nomeDoItem(it),
+      // handleSale: parseFloat((qty * unitPrice).toFixed(2)).
+      total: parseFloat((q * precoUnit).toFixed(2)),
+      sem_estoque: ehServico(it.produto.dados && it.produto.dados.unit),
+    };
+  });
+  let subtotal = 0;
+  for (const l of linhas) subtotal += l.total;
+  let manual = 0;
+  const d = venda.desconto;
+  if (d && Number(d.valor) > 0) {
+    if (d.tipo === 'percent') {
+      if (Number(d.valor) > 100) throw new VendaInvalida('DESCONTO', 'O desconto percentual não pode passar de 100%.');
+      manual = descontoPercentual(subtotal, Number(d.valor));
+    } else if (d.tipo === 'fixed') {
+      manual = descontoEmReais(subtotal, Number(d.valor));
+    } else {
+      throw new VendaInvalida('DESCONTO', 'Tipo de desconto inválido.');
+    }
+  }
+  const desconto = Math.min(parseFloat(manual.toFixed(2)), subtotal);
+  const total = Math.max(0, parseFloat((subtotal - desconto).toFixed(2)));
+  let pagoC = 0;
+  for (const p of venda.pagamentos || []) pagoC += paraCentavos(Number(p.value) || 0);
+  const pago = pagoC / 100;
+  return { linhas, subtotal: ao2(subtotal), desconto, total, pago, diferenca: (pagoC - paraCentavos(total)) / 100 };
+}
+
+/** O payload de venda.criar (contrato §3). */
+export function payloadDaVenda(venda: VendaDoCaixa, conta: ContaDaVenda, saleId: string): Record<string, unknown> {
+  return {
+    sale_id: saleId,
+    itens: conta.linhas.map((l) => ({
+      product_id: l.product_id,
+      variant_id: l.variant_id,
+      quantidade: l.quantidade,
+      preco_unit: l.preco_unit,
+      preco_lista: l.preco_lista,
+      nome: l.nome,
+      ...(l.promocao ? { promocao: l.promocao } : {}),
+      // Só para o aparelho (o servidor ignora): serviço não baixa saldo local.
+      ...(l.sem_estoque ? { sem_estoque: true } : {}),
+    })),
+    desconto_manual: venda.desconto && Number(venda.desconto.valor) > 0
+      ? { discount_type: venda.desconto.tipo, discount_value: Number(venda.desconto.valor) }
+      : null,
+    pagamentos: venda.pagamentos.map((p) => ({
+      method: p.method,
+      value: ao2(Number(p.value)),
+      ...(p.troco ? { troco: ao2(Number(p.troco)) } : {}),
+    })),
+    customer_id: venda.customerId ?? null,
+    seller_id: venda.sellerId ?? null,
+    employee_id: venda.employeeId ?? null,
+    notes: venda.notes ?? null,
+  };
+}
+
+export interface VendaGravada {
+  saleId: string;
+  opId: string;
+  deviceSeq: number;
+  conta: ContaDaVenda;
+}
+
+/**
+ * Confere e grava a venda na fila. Recusa (VendaInvalida) o que o servidor
+ * rejeitaria ou deixaria preso: sem item, forma de pagamento que não existe
+ * offline, pagamento que não fecha o total, UUID torto.
+ */
+export async function registrarVendaLocal(db: AdaptadorDoBanco, venda: VendaDoCaixa, agora: Date = new Date()): Promise<VendaGravada> {
+  if (!Array.isArray(venda.pagamentos) || !venda.pagamentos.length) throw new VendaInvalida('SEM_PAGAMENTO', 'Informe ao menos um pagamento.');
+  for (const p of venda.pagamentos) {
+    if (!METODOS_OFFLINE.includes(p.method)) throw new VendaInvalida('METODO_OFFLINE', `Forma de pagamento indisponível sem internet: ${String(p.method)}.`);
+    if (!(Number(p.value) >= 0)) throw new VendaInvalida('PAGAMENTO', 'Valor de pagamento inválido.');
+  }
+  const conta = calcularVenda(venda, agora);
+  if (Math.abs(conta.diferenca) > 0.001) {
+    throw new VendaInvalida('PAGAMENTO_NAO_FECHA', `Os pagamentos (R$ ${conta.pago.toFixed(2)}) não fecham o total (R$ ${conta.total.toFixed(2)}).`);
+  }
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const ids = [venda.customerId, venda.sellerId, venda.employeeId, ...conta.linhas.flatMap((l) => [l.product_id, l.variant_id])];
+  if (ids.some((x) => x != null && !UUID.test(String(x)))) throw new VendaInvalida('ID_INVALIDO', 'Id de produto, cliente ou vendedor inválido.');
+
+  const saleId = (venda.saleId || uuidV7(agora.getTime())).toLowerCase();
+  if (!UUID.test(saleId)) throw new VendaInvalida('ID_INVALIDO', 'sale_id inválido.');
+  // Mesma venda gravada de novo (duplo clique, tela que repetiu): devolve a
+  // que já está na fila em vez de criar outra operação com o mesmo sale_id.
+  const ja = await db.um<{ op_id: string; device_seq: number }>(
+    `SELECT op_id, device_seq FROM fila WHERE tipo = 'venda.criar' AND json_extract(payload, '$.sale_id') = ? LIMIT 1`,
+    [saleId],
+  );
+  if (ja) return { saleId, opId: ja.op_id, deviceSeq: Number(ja.device_seq), conta };
+  const { comando, opId } = comandoDeEnfileirar({
+    tipo: 'venda.criar',
+    payload: payloadDaVenda(venda, conta, saleId),
+    sessaoLocalId: venda.sessaoLocalId ?? null,
+    userId: venda.userId ?? null,
+    feitoEm: agora,
+  }, agora);
+  const [r] = await db.lote([comando]);
+  return { saleId, opId, deviceSeq: Number(r.ultimoId), conta };
+}
