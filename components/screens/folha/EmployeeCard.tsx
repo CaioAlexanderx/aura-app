@@ -2,7 +2,7 @@ import { View, Text, StyleSheet, Pressable } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import type { Employee } from "./types";
-import { STATUS_MAP, fmt } from "./types";
+import { STATUS_MAP, fmt, isClt, rotuloDoPagamentoFreelancer } from "./types";
 
 type Props = {
   emp: Employee;
@@ -20,19 +20,30 @@ type Props = {
 export function EmployeeCard({ emp, onCalc, onEdit, onDelete, onSuspend, onReactivate }: Props) {
   const st = STATUS_MAP[emp.status] || STATUS_MAP.active;
   const isDismissed = emp.status === "dismissed" || emp.is_active === false;
+  const freelancer = !isClt(emp);
   return (
     <View style={[s.card, isDismissed && s.cardDimmed]}>
       <View style={s.top}>
         <View style={s.avatar}><Text style={s.avatarText}>{emp.name.charAt(0)}</Text></View>
         <View style={s.info}><Text style={s.name}>{emp.name}</Text><Text style={s.role}>{emp.role}</Text></View>
+        {freelancer && (
+          <View style={[s.statusBadge, { backgroundColor: Colors.violetD }]} testID="badge-freelancer"><Text style={[s.statusText, { color: Colors.violet3 }]}>Freelancer</Text></View>
+        )}
         <View style={[s.statusBadge, { backgroundColor: st.c + "18" }]}><Text style={[s.statusText, { color: st.c }]}>{st.l}</Text></View>
       </View>
-      <View style={s.details}>
-        <View style={s.detail}><Text style={s.detailLabel}>Salário bruto</Text><Text style={s.detailValue}>{fmt(emp.salary)}</Text></View>
-        <View style={s.detail}><Text style={s.detailLabel}>Admissão</Text><Text style={s.detailValue}>{emp.admDate || "---"}</Text></View>
-      </View>
+      {freelancer ? (
+        <View style={s.details}>
+          <View style={s.detail}><Text style={s.detailLabel}>Recebe por</Text><Text style={s.detailValue}>{rotuloDoPagamentoFreelancer(emp)}</Text></View>
+          {emp.salary > 0 && <View style={s.detail}><Text style={s.detailLabel}>Fixo combinado</Text><Text style={s.detailValue}>{fmt(emp.salary)}</Text></View>}
+        </View>
+      ) : (
+        <View style={s.details}>
+          <View style={s.detail}><Text style={s.detailLabel}>Salário bruto</Text><Text style={s.detailValue}>{fmt(emp.salary)}</Text></View>
+          <View style={s.detail}><Text style={s.detailLabel}>Admissão</Text><Text style={s.detailValue}>{emp.admDate || "---"}</Text></View>
+        </View>
+      )}
       <View style={s.actions}>
-        {onCalc && (
+        {onCalc && !freelancer && (
           <Pressable onPress={onCalc} style={s.calcBtn}><Text style={s.calcText}>Ver holerite</Text></Pressable>
         )}
         {onEdit && (

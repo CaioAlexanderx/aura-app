@@ -17,7 +17,49 @@ export type Employee = {
   commission_rate?: number;
   user_id?: string | null;
   is_active?: boolean;
+  // 14/12/2026 (migration 505 do backend): vínculo. Sem o campo = CLT.
+  employment_type?: EmploymentType;
+  freelancer_pay_unit?: FreelancerPayUnit | null;
+  freelancer_rate?: number | null;
+  commission_period?: CommissionPeriod;
 };
+
+export type EmploymentType = "clt" | "freelancer";
+export type FreelancerPayUnit = "comissao" | "diaria" | "servico" | "hora";
+export type CommissionPeriod = "semanal" | "quinzenal" | "mensal" | "bimestral";
+
+export const EMPLOYMENT_OPTIONS: Array<{ key: EmploymentType; label: string; hint: string }> = [
+  { key: "clt", label: "CLT (carteira assinada)", hint: "Salário fixo, holerite, INSS, IRRF e FGTS." },
+  { key: "freelancer", label: "Freelancer / autônomo", hint: "Sem vínculo e sem salário fixo. Recebe por comissão, diária, serviço ou hora." },
+];
+
+export const PAY_UNIT_OPTIONS: Array<{ key: FreelancerPayUnit; label: string; valorLabel: string }> = [
+  { key: "comissao", label: "Só comissão", valorLabel: "" },
+  { key: "diaria", label: "Diária", valorLabel: "Valor da diária (R$)" },
+  { key: "servico", label: "Por serviço", valorLabel: "Valor por serviço (R$)" },
+  { key: "hora", label: "Por hora", valorLabel: "Valor da hora (R$)" },
+];
+
+export const COMMISSION_PERIOD_OPTIONS: Array<{ key: CommissionPeriod; label: string }> = [
+  { key: "semanal", label: "Semanal" },
+  { key: "quinzenal", label: "Quinzenal" },
+  { key: "mensal", label: "Mensal" },
+  { key: "bimestral", label: "Bimestral" },
+];
+
+/** Freelancer não entra em INSS/IRRF/FGTS nem em holerite CLT. */
+export function isClt(emp: Pick<Employee, "employment_type">): boolean {
+  return (emp.employment_type || "clt") === "clt";
+}
+
+/** "Diária de R$ 150,00", "Só comissão", "" quando não há nada a dizer. */
+export function rotuloDoPagamentoFreelancer(emp: Pick<Employee, "freelancer_pay_unit" | "freelancer_rate">): string {
+  const unit = emp.freelancer_pay_unit || "comissao";
+  const op = PAY_UNIT_OPTIONS.find(o => o.key === unit);
+  if (!op) return "";
+  if (unit === "comissao" || !emp.freelancer_rate) return op.label;
+  return op.label + " de " + fmt(emp.freelancer_rate);
+}
 
 export type PayrollCalc = { inss: number; irrf: number; fgts: number; liquid: number };
 export type PayslipType = "mensal" | "ferias" | "decimo_terceiro";
