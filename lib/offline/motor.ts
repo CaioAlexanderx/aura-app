@@ -1,0 +1,242 @@
+// ============================================================
+// AURA. — Motor da sincronização do app para PC (card ap-29b, 14/12/2026)
+//
+// Plano Apps Aura. Roda sozinho no app para PC, com a loja logada:
+//   1. cadastra o computador na loja uma vez (POST /sync/devices, ap-07) e
+//      guarda o device_id e a licença no banco local;
+//   2. sobe a fila (ap-18) e
+//   3. baixa as novidades (ap-19; a carga inteira na primeira vez).
+// A cada 30 s com tudo certo; depois de falha, espera cada vez mais (5 s,
+// 10 s, 20 s... teto de 5 min); volta na hora quando a rede volta.
+//
+// REGRAS
+//   - Um banco local é de UMA loja. Se a loja logada não é a do banco, o
+//     motor não mexe em nada (status "outra_loja"); trocar de loja no PC é
+//     do ap-33.
+//   - Sincronização desligada no servidor (423, ap-14) ou app velho (426):
+//     espera o teto e tenta de novo; a fila fica.
+//   - Computador bloqueado pelo dono (403 DEVICE_REVOKED): para.
+// ============================================================
+
+import type { AdaptadorDoBanco } from './adaptador';
+import { descidaPronta, sincronizarDescida, ServidorDaDescida, criarServidorDaDescida, ResultadoDaDescida, META_LICENCA } from './descida';
+import { enviarFila, ServidorDaFila, criarServidorDaFila, EnvioParado, esperaDepoisDeFalhas, resumoDaFila, ResumoDaFila, ResultadoDoEnvio } from './fila';
+
+export const META_DEVICE_ID = 'device_id';
+export const META_EMPRESA = 'company_id';
+export const META_LICENCA_EXPIRA = 'licenca_expira_em';
+export const META_CHAVE_SERVIDOR = 'chave_publica_servidor';
+
+export const INTERVALO_MS = 30_000;
+export const TETO_MS = 5 * 60_000;
+
+export type EstadoDoMotor =
+  | 'pronto'        // rodada terminou bem
+  | 'sem_conexao'   // servidor não respondeu; tenta de novo
+  | 'desligada'     // 423 SYNC_DISABLED / 426: espera o teto
+  | 'sem_plano'     // 403 PLAN_WITHOUT_CAIXA no cadastro
+  | 'bloqueado'     // 403 DEVICE_REVOKED: para
+  | 'outra_loja'    // banco local é de outra loja
+  | 'erro';
+
+export interface ResultadoDaRodada {
+  estado: EstadoDoMotor;
+  deviceId: string | null;
+  envio?: ResultadoDoEnvio;
+  descida?: ResultadoDaDescida;
+  fila: ResumoDaFila;
+  copiaPronta: boolean;
+  erro?: unknown;
+}
+
+export interface Cadastro {
+  device_id: string;
+  licenca?: string | null;
+  licenca_expira_em?: string | null;
+  chave_publica_servidor?: string | null;
+}
+
+/** O que o motor precisa do servidor. criarServidorDoMotor monta com o request() do app. */
+export interface ServidorDoMotor {
+  cadastrar(dados: { nome: string; plataforma: string; app_version: string | null; public_key_cliente: null }): Promise<Cadastro>;
+  descida(deviceId: string): ServidorDaDescida;
+  fila(): ServidorDaFila;
+}
+
+const gravarMeta = (chave: string, valor: string | null) => ({
+  sql: 'INSERT INTO meta (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor',
+  params: [chave, valor],
+});
+
+async function lerMeta(db: AdaptadorDoBanco, chave: string): Promise<string | null> {
+  const r = await db.um<{ valor: string | null }>('SELECT valor FROM meta WHERE chave = ?', [chave]);
+  return r ? r.valor : null;
+}
+
+/** windows / mac / linux, a partir do process.platform que a casca do PC conta. */
+export function plataformaDoPc(p: unknown): string {
+  const s = String(p || '').toLowerCase();
+  if (s.startsWith('win')) return 'windows';
+  if (s === 'darwin' || s.startsWith('mac')) return 'mac';
+  return 'linux';
+}
+
+const codigoDe = (e: any): string | null => (e && e.data && typeof e.data.code === 'string' && e.data.code) || null;
+const semServidor = (e: any) => !e || e.isNetworkError || !(Number(e.status) > 0) || Number(e.status) >= 500;
+
+/**
+ * O device_id deste PC nesta loja. Cadastra na primeira vez. null +
+ * estado quando não dá (outra loja, sem plano, sem conexão...).
+ */
+export async function garantirAparelho(
+  db: AdaptadorDoBanco,
+  servidor: ServidorDoMotor,
+  companyId: string,
+  info: { nome: string; plataforma: string; appVersion: string | null },
+): Promise<{ deviceId: string | null; estado?: EstadoDoMotor; erro?: unknown }> {
+  const empresa = await lerMeta(db, META_EMPRESA);
+  if (empresa && empresa !== companyId) return { deviceId: null, estado: 'outra_loja' };
+  const ja = await lerMeta(db, META_DEVICE_ID);
+  if (ja && empresa === companyId) return { deviceId: ja };
+  try {
+    const r = await servidor.cadastrar({ nome: info.nome, plataforma: info.plataforma, app_version: info.appVersion, public_key_cliente: null });
+    if (!r || typeof r.device_id !== 'string' || !r.device_id) throw new Error('Cadastro do aparelho sem device_id.');
+    await db.lote([
+      gravarMeta(META_EMPRESA, companyId),
+      gravarMeta(META_DEVICE_ID, r.device_id),
+      gravarMeta(META_LICENCA, r.licenca ?? null),
+      gravarMeta(META_LICENCA_EXPIRA, r.licenca_expira_em ?? null),
+      gravarMeta(META_CHAVE_SERVIDOR, r.chave_publica_servidor ?? null),
+    ]);
+    return { deviceId: r.device_id };
+  } catch (e) {
+    const codigo = codigoDe(e);
+    if (codigo === 'PLAN_WITHOUT_CAIXA') return { deviceId: null, estado: 'sem_plano', erro: e };
+    if (codigo === 'SYNC_DISABLED' || Number((e as any)?.status) === 423 || Number((e as any)?.status) === 426) return { deviceId: null, estado: 'desligada', erro: e };
+    if (semServidor(e)) return { deviceId: null, estado: 'sem_conexao', erro: e };
+    return { deviceId: null, estado: 'erro', erro: e };
+  }
+}
+
+/** Uma rodada: cadastro (se faltar), sobe a fila, baixa as novidades. */
+export async function rodadaDeSync(
+  db: AdaptadorDoBanco,
+  servidor: ServidorDoMotor,
+  companyId: string,
+  info: { nome: string; plataforma: string; appVersion: string | null },
+  agora: () => Date = () => new Date(),
+): Promise<ResultadoDaRodada> {
+  const fim = async (estado: EstadoDoMotor, extra: Partial<ResultadoDaRodada> = {}): Promise<ResultadoDaRodada> => ({
+    estado, deviceId: null, fila: await resumoDaFila(db), copiaPronta: await descidaPronta(db), ...extra,
+  });
+  const ap = await garantirAparelho(db, servidor, companyId, info);
+  if (!ap.deviceId) return fim(ap.estado ?? 'erro', { erro: ap.erro });
+  const deviceId = ap.deviceId;
+
+  let envio: ResultadoDoEnvio | undefined;
+  try {
+    envio = await enviarFila(db, servidor.fila(), deviceId, { agora });
+  } catch (e) {
+    const p = e instanceof EnvioParado ? e : null;
+    if (p && p.codigo === 'DEVICE_REVOKED') return fim('bloqueado', { deviceId, erro: e });
+    if (p && (p.codigo === 'SYNC_DISABLED' || p.codigo === 'CLIENT_TOO_OLD')) return fim('desligada', { deviceId, erro: e });
+    if (p && (p.codigo === 'SEM_CONEXAO' || p.codigo === 'ERRO_DO_SERVIDOR' || p.codigo === 'SESSAO' || p.codigo === 'SYNC_NAO_PRONTO')) return fim('sem_conexao', { deviceId, erro: e });
+    return fim('erro', { deviceId, erro: e });
+  }
+
+  let descida: ResultadoDaDescida | undefined;
+  try {
+    descida = await sincronizarDescida(db, servidor.descida(deviceId), { agora });
+  } catch (e) {
+    const codigo = codigoDe(e);
+    const status = Number((e as any)?.status) || 0;
+    if (codigo === 'DEVICE_REVOKED') return fim('bloqueado', { deviceId, envio, erro: e });
+    if (status === 423 || status === 426) return fim('desligada', { deviceId, envio, erro: e });
+    if (semServidor(e)) return fim('sem_conexao', { deviceId, envio, erro: e });
+    return fim('erro', { deviceId, envio, erro: e });
+  }
+  return fim('pronto', { deviceId, envio, descida });
+}
+
+/** Quanto esperar até a próxima rodada. */
+export function esperaDoMotor(r: ResultadoDaRodada, falhasSeguidas: number): number | null {
+  switch (r.estado) {
+    case 'pronto': return INTERVALO_MS;
+    case 'desligada':
+    case 'sem_plano': return TETO_MS;
+    case 'bloqueado':
+    case 'outra_loja': return null; // para
+    default: return Math.min(TETO_MS, esperaDepoisDeFalhas(falhasSeguidas));
+  }
+}
+
+export interface Motor {
+  /** Roda agora (fim de venda, botão "Sincronizar"). Se já está rodando, devolve a rodada em curso. */
+  agora(): Promise<ResultadoDaRodada>;
+  parar(): void;
+}
+
+/** Liga o motor. `aoRodar` recebe cada resultado (para a faixa de conexão). */
+export function iniciarMotor(
+  db: AdaptadorDoBanco,
+  servidor: ServidorDoMotor,
+  companyId: string,
+  info: { nome: string; plataforma: string; appVersion: string | null },
+  opts: { aoRodar?: (r: ResultadoDaRodada) => void; janela?: any; relogio?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } } = {},
+): Motor {
+  const rel = opts.relogio ?? { setTimeout, clearTimeout };
+  let parado = false;
+  let timer: any = null;
+  let falhas = 0;
+  let emCurso: Promise<ResultadoDaRodada> | null = null;
+
+  const agendar = (ms: number | null) => {
+    if (timer) rel.clearTimeout(timer);
+    timer = null;
+    if (parado || ms === null) return;
+    timer = rel.setTimeout(() => { void rodar(); }, ms);
+  };
+
+  function rodar(): Promise<ResultadoDaRodada> {
+    if (emCurso) return emCurso;
+    emCurso = rodadaDeSync(db, servidor, companyId, info)
+      .catch(async (erro) => ({ estado: 'erro' as const, deviceId: null, erro, fila: await resumoDaFila(db).catch(() => ({ aEnviar: 0, comPendencia: 0, rejeitadas: 0, maisAntiga: null })), copiaPronta: false }))
+      .then((r) => {
+        falhas = r.estado === 'pronto' ? 0 : falhas + 1;
+        if (opts.aoRodar) { try { opts.aoRodar(r); } catch { /* a tela não derruba o motor */ } }
+        agendar(esperaDoMotor(r, falhas));
+        return r;
+      })
+      .finally(() => { emCurso = null; });
+    return emCurso;
+  }
+
+  const janela = opts.janela !== undefined ? opts.janela : typeof window !== 'undefined' ? window : undefined;
+  const aoVoltarARede = () => { falhas = 0; void rodar(); };
+  if (janela && typeof janela.addEventListener === 'function') janela.addEventListener('online', aoVoltarARede);
+
+  void rodar();
+  return {
+    agora: rodar,
+    parar() {
+      parado = true;
+      agendar(null);
+      if (janela && typeof janela.removeEventListener === 'function') janela.removeEventListener('online', aoVoltarARede);
+    },
+  };
+}
+
+// ------------------------------------------------------------
+// Servidor de verdade (services/api)
+// ------------------------------------------------------------
+
+type Pedir = <T>(path: string, opts?: { method?: string; body?: unknown; headers?: Record<string, string>; retry?: number; timeout?: number }) => Promise<T>;
+
+export function criarServidorDoMotor(pedir: Pedir, companyId: string): ServidorDoMotor {
+  return {
+    cadastrar: (dados) =>
+      pedir<Cadastro>('/companies/' + encodeURIComponent(companyId) + '/sync/devices', { method: 'POST', body: dados, retry: 0, timeout: 30000 }),
+    descida: (deviceId) => criarServidorDaDescida(pedir as any, companyId, deviceId),
+    fila: () => criarServidorDaFila(pedir as any, companyId),
+  };
+}
