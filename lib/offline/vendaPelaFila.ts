@@ -1,0 +1,178 @@
+// ============================================================
+// AURA. — Caixa finaliza a venda pela fila quando a internet cai (ap-30, 14/12/2026)
+//
+// Plano Apps Aura, Caixa offline. O Caixa do app para PC tenta a venda
+// online como sempre (POST /pdv/sale com Idempotency-Key = chave do
+// carrinho). Se o servidor não respondeu (sem internet ou 5xx), a mesma
+// venda vai para a fila (venda.criar) com sale_id = a MESMA chave. Assim, se
+// a tentativa online chegou a gravar e só a resposta se perdeu, o servidor
+// reconhece a venda pela chave e não duplica (Aura-backend#1241).
+//
+// O QUE VAI PELA FILA (fase 1)
+//   Só a venda "de balcão": itens do cadastro, desconto manual, dinheiro /
+//   pix / cartão / débito (dividido também), cliente, vendedora. Qualquer
+//   outra coisa no corpo (cupom, crediário, crédito da cliente, frete,
+//   entrega, comanda, orçamento, condicional, lote, data retroativa, NFS-e)
+//   NÃO vai: o Caixa mostra o erro de conexão de sempre. A regra é por lista
+//   de campos PERMITIDOS: campo novo no POST fica fora até alguém liberar.
+//
+//   A conta é refeita com o dado local (vendaLocal.calcularVenda, a mesma do
+//   servidor) e precisa bater com o total que a tela mostrou. Não bateu: não
+//   vai pela fila (melhor o erro de conexão do que cobrar um valor e gravar
+//   outro).
+// ============================================================
+
+import type { AdaptadorDoBanco } from './adaptador';
+import { produtoPorId, variantesDoProduto, VarianteLocal } from './buscaLocal';
+import { META_EMPRESA, META_LICENCA_EXPIRA } from './motor';
+import {
+  calcularVenda, METODOS_OFFLINE, MetodoOffline, PagamentoDaVenda, registrarVendaLocal,
+  VendaDoCaixa, VendaGravada, ItemDaVenda,
+} from './vendaLocal';
+
+/** Campos do POST /pdv/sale que a venda pela fila sabe levar. */
+const CAMPOS_DA_VENDA = new Set([
+  'items', 'payment_method', 'payments', 'customer_id', 'employee_id', 'seller_name',
+  'discount_type', 'discount_value',
+]);
+/** Campos de cada item que a venda pela fila sabe levar. */
+const CAMPOS_DO_ITEM = new Set(['product_id', 'variant_id', 'quantity', 'unit_price', 'item_discount', 'product_name_snapshot']);
+
+const temValor = (v: unknown) => v !== undefined && v !== null && !(Array.isArray(v) && v.length === 0);
+const centavos = (n: number) => Math.round(n * 100);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export class ForaDaFila extends Error {
+  constructor(public motivo: string, mensagem: string) {
+    super(mensagem);
+    this.name = 'ForaDaFila';
+  }
+}
+
+/**
+ * Por que esta venda NÃO pode ir pela fila (null = pode). Só olha o corpo do
+ * POST; o banco local é conferido em `vendaDoCaixaPelaFila`.
+ */
+export function motivoParaNaoIrPelaFila(body: any): string | null {
+  if (!body || typeof body !== 'object') return 'CORPO';
+  for (const [k, v] of Object.entries(body)) {
+    if (!CAMPOS_DA_VENDA.has(k) && temValor(v)) return 'CAMPO:' + k;
+  }
+  const itens = body.items;
+  if (!Array.isArray(itens) || itens.length === 0) return 'SEM_ITENS';
+  for (const it of itens) {
+    if (!it || typeof it !== 'object') return 'ITEM';
+    for (const [k, v] of Object.entries(it)) {
+      if (!CAMPOS_DO_ITEM.has(k) && temValor(v)) return 'ITEM:' + k;
+    }
+    // Linha sem produto do cadastro (frete, avulso): não existe offline.
+    if (!it.product_id || !UUID.test(String(it.product_id))) return 'ITEM_SEM_PRODUTO';
+    if (it.variant_id != null && !UUID.test(String(it.variant_id))) return 'ITEM_VARIANTE';
+  }
+  const metodos: string[] = Array.isArray(body.payments) && body.payments.length
+    ? body.payments.map((p: any) => String(p && p.method))
+    : [String(body.payment_method)];
+  if (metodos.some((m) => !METODOS_OFFLINE.includes(m as MetodoOffline))) return 'METODO';
+  if (temValor(body.discount_type) && !['fixed', 'percent'].includes(body.discount_type)) return 'DESCONTO';
+  return null;
+}
+
+/** Preço unitário da linha com o desconto do item (lápis) já dentro, se fechar no centavo. */
+function precoDaLinha(it: any): number | null {
+  const q = Number(it.quantity);
+  const unit = Number(it.unit_price);
+  const desc = Number(it.item_discount) || 0;
+  if (!(q > 0) || !Number.isFinite(unit) || unit < 0 || desc < 0) return null;
+  const totalDaLinha = centavos(q * unit) - centavos(desc);
+  if (totalDaLinha < 0) return null;
+  if (desc === 0) return unit;
+  const preco = Math.round(totalDaLinha / q) / 100;
+  // O servidor faz quantidade × preço; com o desconto rateado, a linha tem
+  // que dar o mesmo total no centavo.
+  return centavos(q * preco) === totalDaLinha ? preco : null;
+}
+
+export interface VendaPelaFila {
+  saleId: string;
+  gravada: VendaGravada;
+}
+
+/**
+ * Monta a venda da fila a partir do corpo do POST /pdv/sale e grava. Lança
+ * ForaDaFila quando a venda não pode ir (o Caixa mostra o erro de sempre).
+ *
+ * @param totalDaTela o total que o Caixa mostrou ao cliente.
+ */
+export async function vendaDoCaixaPelaFila(
+  db: AdaptadorDoBanco,
+  body: any,
+  opts: { chave: string; companyId: string; totalDaTela: number; userId?: string | null; agora?: Date },
+): Promise<VendaPelaFila> {
+  const agora = opts.agora ?? new Date();
+  const motivo = motivoParaNaoIrPelaFila(body);
+  if (motivo) throw new ForaDaFila(motivo, 'Esta venda precisa de internet.');
+  if (!UUID.test(String(opts.chave))) throw new ForaDaFila('CHAVE', 'Chave da venda inválida.');
+
+  // A cópia local é desta loja? (PC que trocou de loja: o motor para.)
+  const meta = async (chave: string) => {
+    const r = await db.um<{ valor: string | null }>('SELECT valor FROM meta WHERE chave = ?', [chave]);
+    return r ? r.valor : null;
+  };
+  const empresa = await meta(META_EMPRESA);
+  if (empresa && empresa !== opts.companyId) throw new ForaDaFila('OUTRA_LOJA', 'Os dados deste computador são de outra loja.');
+  // Licença vencida (D4: 7 dias sem falar com o servidor): não vende offline.
+  const expira = await meta(META_LICENCA_EXPIRA);
+  if (expira && Date.parse(expira) < agora.getTime()) throw new ForaDaFila('LICENCA_VENCIDA', 'O modo sem internet venceu. Conecte o computador para renovar.');
+
+  const itens: ItemDaVenda[] = [];
+  const cacheDeVariantes = new Map<string, VarianteLocal[]>();
+  for (const it of body.items) {
+    const produto = await produtoPorId(db, String(it.product_id));
+    if (!produto) throw new ForaDaFila('PRODUTO_FORA_DA_COPIA', 'Produto que não está no computador.');
+    let variante: VarianteLocal | null = null;
+    if (it.variant_id) {
+      let vs = cacheDeVariantes.get(produto.id);
+      if (!vs) { vs = await variantesDoProduto(db, produto.id); cacheDeVariantes.set(produto.id, vs); }
+      variante = vs.find((v) => v.id === String(it.variant_id)) || null;
+      if (!variante) throw new ForaDaFila('VARIANTE_FORA_DA_COPIA', 'Variação que não está no computador.');
+    }
+    const preco = precoDaLinha(it);
+    if (preco === null) throw new ForaDaFila('PRECO_DA_LINHA', 'Desconto do item que não fecha no centavo.');
+    itens.push({ produto, variante, quantidade: Number(it.quantity), precoUnit: preco, nome: it.product_name_snapshot || null });
+  }
+
+  const desconto = temValor(body.discount_type) && Number(body.discount_value) > 0
+    ? { tipo: body.discount_type as 'fixed' | 'percent', valor: Number(body.discount_value) }
+    : null;
+  const base: VendaDoCaixa = {
+    saleId: String(opts.chave).toLowerCase(),
+    itens,
+    desconto,
+    pagamentos: [],
+    customerId: body.customer_id || null,
+    employeeId: body.employee_id || null,
+    sellerName: body.seller_name || null,
+    userId: opts.userId ?? null,
+  };
+  const conta = calcularVenda(base, agora);
+  if (Math.abs(centavos(conta.total) - centavos(Number(opts.totalDaTela))) > 1) {
+    throw new ForaDaFila('CONTA_DIFERENTE', `A conta do computador (R$ ${conta.total.toFixed(2)}) não bate com a da tela (R$ ${Number(opts.totalDaTela).toFixed(2)}).`);
+  }
+  let pagamentos: PagamentoDaVenda[];
+  if (Array.isArray(body.payments) && body.payments.length) {
+    pagamentos = body.payments.map((p: any) => ({
+      method: p.method as MetodoOffline,
+      value: Number(p.value) || 0,
+      ...(Number(p.change) > 0 ? { troco: Number(p.change) } : {}),
+    }));
+    // Dividido com 1 centavo de arredondamento a mais/menos: o último ajusta.
+    const soma = pagamentos.reduce((s, p) => s + centavos(p.value), 0);
+    const dif = centavos(conta.total) - soma;
+    if (dif !== 0 && Math.abs(dif) <= 1) pagamentos[pagamentos.length - 1].value = (centavos(pagamentos[pagamentos.length - 1].value) + dif) / 100;
+  } else {
+    pagamentos = [{ method: body.payment_method as MetodoOffline, value: conta.total }];
+  }
+
+  const gravada = await registrarVendaLocal(db, { ...base, pagamentos }, agora);
+  return { saleId: gravada.saleId, gravada };
+}

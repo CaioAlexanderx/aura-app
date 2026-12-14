@@ -199,6 +199,13 @@ function banco(): AdaptadorDoBanco | null {
 /** Esquece o banco aberto (testes; troca de loja). */
 export function esquecerBancoLocal() { bancoAberto = undefined; }
 
+/** O banco local, só se a cópia está completa (carga terminada). Senão null. */
+export async function bancoLocalPronto(): Promise<AdaptadorDoBanco | null> {
+  const db = banco();
+  if (!db) return null;
+  try { return (await descidaPronta(db)) ? db : null; } catch { return null; }
+}
+
 /**
  * Tenta o servidor; se ele não respondeu e o PC tem a cópia local pronta,
  * responde com ela. Qualquer outro erro (403, 404, 400...) sobe como sempre.

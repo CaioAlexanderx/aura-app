@@ -12,7 +12,7 @@ import { request } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
 import { ehDesktop, versaoDesktop } from "@/lib/desktop";
 import { abrirBancoDoDesktop } from "@/lib/offline/bancoDoDesktop";
-import { criarServidorDoMotor, iniciarMotor, plataformaDoPc, ResultadoDaRodada } from "@/lib/offline/motor";
+import { criarServidorDoMotor, definirMotorAtivo, iniciarMotor, plataformaDoPc, ResultadoDaRodada } from "@/lib/offline/motor";
 
 /** Último resultado do motor (para a faixa do ap-32 e para o suporte). */
 export let ultimaRodadaDoMotor: ResultadoDaRodada | null = null;
@@ -40,7 +40,8 @@ export function MotorOfflineDesktop() {
         },
       },
     );
-    return () => motor.parar();
+    definirMotorAtivo(motor);
+    return () => { definirMotorAtivo(null); motor.parar(); };
   }, [token, companyId, isDemo]);
 
   return null;
