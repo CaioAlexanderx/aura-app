@@ -19,7 +19,7 @@ import { caixaApi, type CaixaStatus } from "@/services/caixaApi";
 // gcTime grande pra cache nao ser coletado em sessoes longas.
 // ============================================================
 
-const QUERY_KEY = "caixa-status";
+export const QUERY_KEY = "caixa-status";
 
 export function useCaixa() {
   const { token, company } = useAuthStore();

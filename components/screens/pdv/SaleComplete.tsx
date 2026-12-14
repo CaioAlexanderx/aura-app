@@ -277,6 +277,9 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
   // é o que o lojista dita no balcão. Quando vier null (venda de ambiente não
   // migrado) caímos no UUID encurtado, que era o comportamento anterior.
   const hasSaleNumber = typeof sale.saleNumber === "number" && sale.saleNumber > 0;
+  // ap-30 (14/12/2026): venda guardada no PC sem internet. Ainda não existe
+  // no servidor: sem nota, OS, garantia nem cupom do servidor por enquanto.
+  const offline = !!sale.offline;
   const shortSaleId = String(sale.id || "").slice(0, 8).toUpperCase();
   const saleIdLabel = hasSaleNumber ? "Número da venda" : "Código da venda";
   const saleIdValue = hasSaleNumber
@@ -291,6 +294,9 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
 
   function handlePrint() {
     if (!company?.id) return;
+    // ap-30: a venda guardada no PC ainda não existe no servidor (o cupom
+    // vem de lá). Cupom offline é o ap-38.
+    if (offline) { toast.info("Esta venda ainda está só no computador: o cupom sai quando ela subir."); return; }
     const id = sale.id;
     openPrintReceipt(company.id, id, token, vendaEm, pdvSettings, imprimirPapel ? formatoDoPapel : null)
       .then((r) => { if (r === "ok") marcarCupom(id, "impresso"); });
@@ -325,7 +331,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const companyId = company?.id;
-    if (!companyId || !token || !ehVendaDoServidor(sale.id)) return;
+    if (!companyId || !token || !ehVendaDoServidor(sale.id) || sale.offline) return;
     if (jaImprimiuSozinho(sale.id)) return;
     if (!imprimeNesteAparelho(pdvSettings as any, companyId)) return;
     if (ehIphoneInstalado()) return;
@@ -470,7 +476,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
         {/* 14/11/2026 (NF-e 55, CP4b): a nota dos produtos escolhe NFC-e ou
             NF-e pelo documento do cliente (CNPJ → NF-e sugerida e a
             automática da NFC-e espera). Loja sem nota ativa: convite. */}
-        {company?.id && !duasNotas && (
+        {company?.id && !offline && !duasNotas && (
           <NotaDeProdutosDaVenda
             companyId={company.id}
             saleId={sale.id}
@@ -495,7 +501,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
         {/* 10/11/2026 (tela 4): as duas notas da venda com serviço. A NFC-e
             recebe a venda inteira (os pagamentos fecham com ela) e o backend
             deixa os serviços de fora. */}
-        {company?.id && duasNotas && (
+        {company?.id && !offline && duasNotas && (
           <View style={s.notas} testID="venda-duas-notas">
             {composicao.temProduto && (
               <View style={s.notaCard} testID="venda-nota-nfce">
@@ -541,6 +547,18 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
           </View>
         )}
 
+        {offline && (
+          <View style={s.notaCard} testID="venda-offline">
+            <View style={s.notaHead}>
+              <View style={s.notaIco}><Icon name="cloud-offline" size={15} color="#f0bf9a" /></View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.notaT}>Venda guardada no computador</Text>
+                <Text style={s.notaSub} numberOfLines={3}>Sem internet agora. A venda sobe sozinha quando a conexão voltar. Cupom e nota fiscal desta venda ainda não saem do computador.</Text>
+              </View>
+            </View>
+          </View>
+        )}
+
         {company?.id && notaEnviando && (
           <Text style={s.notaContinua} testID="venda-nota-continua">{TF.notaContinua}</Text>
         )}
@@ -548,13 +566,13 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
         {/* 31/08/2026 (OS): fecha o ciclo da OS na tela de sucesso — lista
             as OS PRONTAS do cliente e entrega vinculando esta venda. Nao
             renderiza nada sem toggle/cliente/OS pronta. */}
-        {company?.id && (
+        {company?.id && !offline && (
           <OsActions companyId={company.id} saleId={sale.id} customerId={sale.customerId} />
         )}
 
         {/* Garantia de produto (extensão da OS): emite o que foi escolhido
             no PDV e oferece imprimir. Silencioso sem rascunho. */}
-        {company?.id && !sale.daCondicional && (
+        {company?.id && !offline && !sale.daCondicional && (
           <WarrantySaleActions companyId={company.id} saleId={sale.id} saleKeys={(sale.items || []).map((i: any) => i.productId)} />
         )}
 
@@ -594,11 +612,13 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
         )}
 
         <View style={[s.actions, { marginTop: 14 }, imprimirPapel && estreito && s.actionsCol]}>
+          {!offline && (
           <Pressable onPress={handlePrint} style={[s.secondaryBtn, imprimirPapel && estreito && s.btnCheio]} testID="venda-imprimir">
             <Text style={s.secondaryText}>{imprimirPapel ? "Imprimir cupom e entrega" : "Imprimir cupom"}</Text>
             {/* 17/11/2026 (p-155): Ctrl+P (⌘P no Mac). */}
             <EtiquetaDeTecla acao="imprimir" />
           </Pressable>
+          )}
           <Pressable onPress={onNewSale} style={[s.primaryBtn, imprimirPapel && estreito && s.btnCheio]}>
             <Text style={s.primaryText}>Nova venda</Text>
             <EtiquetaDeTecla acao="novaVenda" inv />

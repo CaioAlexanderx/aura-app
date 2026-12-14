@@ -19,6 +19,10 @@ import { camposDaEntregaNaVenda, entregaValeParaACliente, type EntregaDaVenda } 
 import { enderecoDoCliente, type Endereco } from "@/components/endereco/endereco";
 import { mensagemErroCarneDaVenda } from "@/utils/crediarioCarne";
 import { novaChaveDaVenda } from "@/utils/chaveDaVenda";
+import { falhaDeConexao } from "@/utils/leituraRapida";
+import { finalizarPelaFila } from "@/lib/offline/caixaPelaFila";
+import { ehDesktop } from "@/lib/desktop";
+import { QUERY_KEY as CHAVE_DO_CAIXA } from "@/hooks/useCaixa";
 import { promoDoItem } from "@/utils/precoEfetivo";
 import { docValido, ehServico } from "@/utils/nfseAutomatica";
 import type { NotaFiscal } from "@/utils/notaDoItem";
@@ -143,6 +147,10 @@ export type ControleDaCondicional = {
 
 export type SaleResult = {
   id: string;
+  /** ap-30 (14/12/2026): venda guardada no PC (sem internet), na fila para
+   *  subir. `id` é o sale_id que o servidor vai gravar; ainda não tem número
+   *  nem nota. */
+  offline?: boolean;
   /** C12: venda que cobrou uma condicional (sem garantia de rascunho antigo). */
   daCondicional?: boolean;
   // 01/09/2026: sequencial legivel por empresa que o backend passou a devolver
@@ -1289,11 +1297,12 @@ export function useCart(
     }
 
     var daCondicional = !!(opcoes.condicional && opcoes.condicional.current && opcoes.condicional.current.naVenda);
-    function buildLastSale(saleId: string, saleNumber?: number | null, venda?: any, matcon?: any): SaleResult {
+    function buildLastSale(saleId: string, saleNumber?: number | null, venda?: any, matcon?: any, offline?: boolean): SaleResult {
       // Com a resposta do servidor, vale o que ele gravou.
       var conta = contaComOServidor(contaLocal, venda);
       return {
         id: String(saleId),
+        ...(offline ? { offline: true } : {}),
         ...(daCondicional ? { daCondicional: true } : {}),
         saleNumber: saleNumber ?? null,
         total: conta.total,
@@ -1333,58 +1342,43 @@ export function useCart(
           // sale_number pode vir null (venda de ambiente nao migrado) — o
           // recibo cai no UUID encurtado nesse caso.
           var saleNumber = typeof res?.sale?.sale_number === "number" ? res.sale.sale_number : null;
-          setLastSale(buildLastSale(String(saleId), saleNumber, res?.sale, res?.matcon));
-          if (opcoes.condicional && opcoes.condicional.current && opcoes.condicional.current.naVenda) { condVendaRef.current = true; opcoes.condicional.current.aoVender(); }
           tempos.aoResponder(true, res?.sale?.id || (res as any)?.id || null);
-          // tq-15: venda concluída — a próxima é outra venda, com outra chave.
-          setChaveDaVenda(novaChaveDaVenda());
-          finalizandoRef.current = false;
-          apagarGuarda();
-          setCart([]); setQuoteId(null); setComanda(null); setReferredProfessionalId(null); clearLotAllocations(); toast.success("Venda registrada!"); setIsProcessing(false); clearCoupon(); clearDiscount();
-          setFreteValor("");
-          setEntrega(null);
-          setSellerName("");
-          setCpfNaNota("");
-          setNomeNaNota("");
-          setCreditoPedido(0);
-          // QA 23/09/2026 (decisão do Caio): a próxima venda começa limpa —
-          // sem dividido e no PIX (antes herdava "0× SPLIT" e o método).
-          voltarAoPagamentoInicial();
+          concluirVenda(buildLastSale(String(saleId), saleNumber, res?.sale, res?.matcon), "Venda registrada!");
         },
         onError: function(err: any) {
           tempos.aoResponder(false, null);
-          // F3-3A (29/05/2026): trata 422 CREDIARIO_REQUIRES_CUSTOMER com mensagem acionavel.
-          // ApiError.data contem o body JSON do backend; .code eh o codigo do erro.
-          const errCode = err?.data?.code || err?.code;
-          // 10/10/2026: os dois 422 do carnê escolhido para juntar a venda.
-          const erroDoCarne = mensagemErroCarneDaVenda(errCode);
-          // tq-15: a chave deste carrinho já registrou uma venda com OUTROS
-          // itens (a aba velha que ficou com a chave e montou outra venda). A
-          // mensagem do servidor diz qual; a chave é trocada e o próximo
-          // "Finalizar" registra esta como venda nova.
-          if (errCode === "IDEMPOTENCY_KEY_REUSED") setChaveDaVenda(novaChaveDaVenda());
-          const condErro = opcoes.condicional && opcoes.condicional.current;
-          if (condErro && condErro.naVenda && ehErroDaCondicional(err)) {
-            // C12: a frase do servidor aparece na faixa do Caixa, com "Voltar à condicional".
-            condErro.aoErro(err);
-          } else if (errCode === "CREDIARIO_REQUIRES_CUSTOMER") {
-            toast.error("Selecione um cliente antes de finalizar no crediário.");
-          } else if (errCode === "DELIVERY_ADDRESS_REQUIRED") {
-            // 09/11/2026: o servidor conferiu e falta o endereço (o cadastro
-            // não tinha o que a lista mostrava). O próximo "Finalizar venda"
-            // pergunta de novo.
-            setEntrega(null);
-            if (opcoes.aoFaltarEntrega) opcoes.aoFaltarEntrega(selectedCustomerId || null);
-            toast.error("Falta o endereço da entrega. Toque em Finalizar venda para preencher ou seguir sem endereço.");
-          } else if (erroDoCarne) {
-            toast.error(erroDoCarne);
-          } else {
-            toast.error(textoDoErro(err, "Não deu para registrar a venda. Tente de novo."));
+          // ap-30 (14/12/2026): no app para PC, sem internet, a venda de
+          // balcão vai para a fila do computador com a MESMA chave da
+          // tentativa online (o servidor não duplica se ela chegou a gravar).
+          // Fora do PC, venda que não pode ir pela fila ou cópia local
+          // incompleta: o erro de sempre.
+          // (No navegador e no celular a decisão é na hora, sem esperar nada.)
+          if (falhaDeConexao(err) && companyId && ehDesktop()) {
+            var chaveDaTentativa = chaveDaVendaRef.current;
+            // A sessão do caixa aberta (a última que o Caixa leu do servidor).
+            var statusDoCaixa: any = typeof (qc as any).getQueryData === "function" ? (qc as any).getQueryData([CHAVE_DO_CAIXA, companyId]) : null;
+            var sessaoDoCaixa = statusDoCaixa && statusDoCaixa.sessao_ativa ? statusDoCaixa.sessao_ativa.id : null;
+            finalizarPelaFila(saleData, { chave: chaveDaTentativa, companyId: companyId, totalDaTela: contaLocal.total, userId: user?.id ?? null, sessaoLocalId: sessaoDoCaixa })
+              .catch(function() { return null; })
+              .then(function(pelaFila) {
+                if (!pelaFila) { erroDaVenda(err); return; }
+                // O estoque da tela baixa como na venda online.
+                var itensVendidos = Array.isArray(saleData.items) ? saleData.items : [];
+                if (typeof qc.setQueriesData === "function") {
+                  qc.setQueriesData({ queryKey: ["products", companyId] }, function(old: any) { return baixarEstoqueNoCache(old, itensVendidos); });
+                }
+                produtosComVarianteVendida(itensVendidos).forEach(function(pid) { esquecerVariacoes(companyId, pid); });
+                concluirVenda(buildLastSale(pelaFila.saleId, null, undefined, undefined, true), "Sem internet: venda guardada no computador. Ela sobe sozinha quando a conexão voltar.");
+              })
+              .catch(function(e) {
+                // Nunca deixa o Caixa preso em "processando".
+                console.warn("[venda pela fila]", e);
+                finalizandoRef.current = false;
+                setIsProcessing(false);
+              });
+            return;
           }
-          // A venda não saiu: o carrinho volta a ser guardado, já.
-          finalizandoRef.current = false;
-          guardarAgora();
-          setIsProcessing(false);
+          erroDaVenda(err);
         },
       });
     } else {
@@ -1396,6 +1390,62 @@ export function useCart(
       setEntrega(null);
       setCreditoPedido(0);
       voltarAoPagamentoInicial();
+    }
+
+    // Venda concluída (online, ou guardada no PC pelo ap-30).
+    function concluirVenda(resultado: SaleResult, aviso: string) {
+      setLastSale(resultado);
+      if (opcoes.condicional && opcoes.condicional.current && opcoes.condicional.current.naVenda) { condVendaRef.current = true; opcoes.condicional.current.aoVender(); }
+      // tq-15: venda concluída — a próxima é outra venda, com outra chave.
+      setChaveDaVenda(novaChaveDaVenda());
+      finalizandoRef.current = false;
+      apagarGuarda();
+      setCart([]); setQuoteId(null); setComanda(null); setReferredProfessionalId(null); clearLotAllocations(); toast.success(aviso); setIsProcessing(false); clearCoupon(); clearDiscount();
+      setFreteValor("");
+      setEntrega(null);
+      setSellerName("");
+      setCpfNaNota("");
+      setNomeNaNota("");
+      setCreditoPedido(0);
+      // QA 23/09/2026 (decisão do Caio): a próxima venda começa limpa —
+      // sem dividido e no PIX (antes herdava "0× SPLIT" e o método).
+      voltarAoPagamentoInicial();
+    }
+
+    // A venda não saiu: a mensagem certa e o carrinho guardado de novo.
+    function erroDaVenda(err: any) {
+      // F3-3A (29/05/2026): trata 422 CREDIARIO_REQUIRES_CUSTOMER com mensagem acionavel.
+      // ApiError.data contem o body JSON do backend; .code eh o codigo do erro.
+      const errCode = err?.data?.code || err?.code;
+      // 10/10/2026: os dois 422 do carnê escolhido para juntar a venda.
+      const erroDoCarne = mensagemErroCarneDaVenda(errCode);
+      // tq-15: a chave deste carrinho já registrou uma venda com OUTROS
+      // itens (a aba velha que ficou com a chave e montou outra venda). A
+      // mensagem do servidor diz qual; a chave é trocada e o próximo
+      // "Finalizar" registra esta como venda nova.
+      if (errCode === "IDEMPOTENCY_KEY_REUSED") setChaveDaVenda(novaChaveDaVenda());
+      const condErro = opcoes.condicional && opcoes.condicional.current;
+      if (condErro && condErro.naVenda && ehErroDaCondicional(err)) {
+        // C12: a frase do servidor aparece na faixa do Caixa, com "Voltar à condicional".
+        condErro.aoErro(err);
+      } else if (errCode === "CREDIARIO_REQUIRES_CUSTOMER") {
+        toast.error("Selecione um cliente antes de finalizar no crediário.");
+      } else if (errCode === "DELIVERY_ADDRESS_REQUIRED") {
+        // 09/11/2026: o servidor conferiu e falta o endereço (o cadastro
+        // não tinha o que a lista mostrava). O próximo "Finalizar venda"
+        // pergunta de novo.
+        setEntrega(null);
+        if (opcoes.aoFaltarEntrega) opcoes.aoFaltarEntrega(selectedCustomerId || null);
+        toast.error("Falta o endereço da entrega. Toque em Finalizar venda para preencher ou seguir sem endereço.");
+      } else if (erroDoCarne) {
+        toast.error(erroDoCarne);
+      } else {
+        toast.error(textoDoErro(err, "Não deu para registrar a venda. Tente de novo."));
+      }
+      // A venda não saiu: o carrinho volta a ser guardado, já.
+      finalizandoRef.current = false;
+      guardarAgora();
+      setIsProcessing(false);
     }
   }
 

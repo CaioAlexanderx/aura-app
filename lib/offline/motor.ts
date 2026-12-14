@@ -226,6 +226,16 @@ export function iniciarMotor(
   };
 }
 
+// O motor ligado agora (um por app): o Caixa pede uma rodada logo depois de
+// guardar uma venda na fila, sem esperar os 30 s.
+let motorAtivo: Motor | null = null;
+export function definirMotorAtivo(m: Motor | null) { motorAtivo = m; }
+/** Roda o motor agora, se ele está ligado. Nunca lança. */
+export function pedirSincronizacao(): void {
+  if (!motorAtivo) return;
+  try { void motorAtivo.agora().catch(() => undefined); } catch { /* nada */ }
+}
+
 // ------------------------------------------------------------
 // Servidor de verdade (services/api)
 // ------------------------------------------------------------

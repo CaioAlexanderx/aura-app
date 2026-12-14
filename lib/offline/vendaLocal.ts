@@ -177,6 +177,8 @@ export interface VendaDoCaixa {
   customerId?: string | null;
   sellerId?: string | null;
   employeeId?: string | null;
+  /** Nome de quem vendeu digitado no Caixa (seller_name, como na venda online). */
+  sellerName?: string | null;
   notes?: string | null;
   sessaoLocalId?: string | null;
   userId?: string | null;
@@ -298,6 +300,7 @@ export function payloadDaVenda(venda: VendaDoCaixa, conta: ContaDaVenda, saleId:
     customer_id: venda.customerId ?? null,
     seller_id: venda.sellerId ?? null,
     employee_id: venda.employeeId ?? null,
+    ...(venda.sellerName && venda.sellerName.trim() ? { seller_name: venda.sellerName.trim().slice(0, 120) } : {}),
     notes: venda.notes ?? null,
   };
 }
