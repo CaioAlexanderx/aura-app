@@ -14,7 +14,7 @@ import { vendaDoCaixaPelaFila, VendaPelaFila } from './vendaPelaFila';
 
 export async function finalizarPelaFila(
   body: any,
-  opts: { chave: string; companyId: string; totalDaTela: number; userId?: string | null },
+  opts: { chave: string; companyId: string; totalDaTela: number; userId?: string | null; sessaoLocalId?: string | null },
 ): Promise<VendaPelaFila | null> {
   if (!ehDesktop()) return null;
   const db = await bancoLocalPronto();

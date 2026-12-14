@@ -58,7 +58,7 @@ const corpo = (extra: Record<string, any> = {}) => ({
   comanda_id: undefined,
   ...extra,
 });
-const opts = (extra: Record<string, any> = {}) => ({ chave: CHAVE, companyId: LOJA, totalDaTela: 119.8, userId: u(60), agora: AGORA, ...extra });
+const opts = (extra: Record<string, any> = {}) => ({ chave: CHAVE, companyId: LOJA, totalDaTela: 119.8, userId: u(60), sessaoLocalId: u(70), agora: AGORA, ...extra });
 
 describe('o que pode ir pela fila', () => {
   test('venda de balcão (itens do cadastro, pix, vendedora, desconto manual) pode', () => {
@@ -106,6 +106,7 @@ describe('gravar a venda do Caixa na fila', () => {
       expect.objectContaining({ product_id: P2, variant_id: null, quantidade: 2, preco_unit: 19.9 }),
     ]);
     expect(op.user_id).toBe(u(60));
+    expect(op.sessao_local_id).toBe(u(70)); // a sessão do caixa aberta online
   });
 
   test('clicar de novo (mesma chave) não grava outra venda', async () => {
@@ -140,6 +141,8 @@ describe('gravar a venda do Caixa na fila', () => {
     const b = corpo({ discount_type: 'percent', discount_value: 10 });
     await vendaDoCaixaPelaFila(db, b, opts({ totalDaTela: 107.82 }));
     await expect(vendaDoCaixaPelaFila(db, b, opts({ chave: u(98), totalDaTela: 100 }))).rejects.toMatchObject({ motivo: 'CONTA_DIFERENTE' });
+    // Nem 1 centavo de folga: o que foi cobrado é o que vai.
+    await expect(vendaDoCaixaPelaFila(db, b, opts({ chave: u(97), totalDaTela: 107.83 }))).rejects.toMatchObject({ motivo: 'CONTA_DIFERENTE' });
   });
 
   test('produto que não está no PC, outra loja ou licença vencida: não vai', async () => {

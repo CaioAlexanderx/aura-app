@@ -294,6 +294,9 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
 
   function handlePrint() {
     if (!company?.id) return;
+    // ap-30: a venda guardada no PC ainda não existe no servidor (o cupom
+    // vem de lá). Cupom offline é o ap-38.
+    if (offline) { toast.info("Esta venda ainda está só no computador: o cupom sai quando ela subir."); return; }
     const id = sale.id;
     openPrintReceipt(company.id, id, token, vendaEm, pdvSettings, imprimirPapel ? formatoDoPapel : null)
       .then((r) => { if (r === "ok") marcarCupom(id, "impresso"); });
@@ -550,7 +553,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
               <View style={s.notaIco}><Icon name="cloud-offline" size={15} color="#f0bf9a" /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={s.notaT}>Venda guardada no computador</Text>
-                <Text style={s.notaSub} numberOfLines={3}>Sem internet agora. A venda sobe sozinha quando a conexão voltar; a nota fiscal sai depois disso.</Text>
+                <Text style={s.notaSub} numberOfLines={3}>Sem internet agora. A venda sobe sozinha quando a conexão voltar. Cupom e nota fiscal desta venda ainda não saem do computador.</Text>
               </View>
             </View>
           </View>
@@ -609,11 +612,13 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
         )}
 
         <View style={[s.actions, { marginTop: 14 }, imprimirPapel && estreito && s.actionsCol]}>
+          {!offline && (
           <Pressable onPress={handlePrint} style={[s.secondaryBtn, imprimirPapel && estreito && s.btnCheio]} testID="venda-imprimir">
             <Text style={s.secondaryText}>{imprimirPapel ? "Imprimir cupom e entrega" : "Imprimir cupom"}</Text>
             {/* 17/11/2026 (p-155): Ctrl+P (⌘P no Mac). */}
             <EtiquetaDeTecla acao="imprimir" />
           </Pressable>
+          )}
           <Pressable onPress={onNewSale} style={[s.primaryBtn, imprimirPapel && estreito && s.btnCheio]}>
             <Text style={s.primaryText}>Nova venda</Text>
             <EtiquetaDeTecla acao="novaVenda" inv />

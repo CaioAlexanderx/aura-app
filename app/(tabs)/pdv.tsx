@@ -231,7 +231,8 @@ function CaixaScreenInner() {
       return;
     }
     vendaNaTela.current = null;
-    if (anterior && company?.id) {
+    // ap-30: venda guardada só no PC não vira faixa (cupom e nota vêm do servidor).
+    if (anterior && company?.id && !anterior.sale.offline) {
       guardarVendaAnterior({
         companyId: company.id,
         saleId: anterior.sale.id,

@@ -37,7 +37,7 @@ jest.mock("@/services/api", () => ({
 // useMutation de verdade o bastante: chama o mutationFn do hook (é ele que
 // lê a chave) e devolve pelo onSuccess/onError do mutate.
 jest.mock("@tanstack/react-query", () => ({
-  useQueryClient: () => ({ invalidateQueries: jest.fn(), setQueriesData: jest.fn() }),
+  useQueryClient: () => ({ invalidateQueries: jest.fn(), setQueriesData: jest.fn(), getQueryData: (k: any[]) => (k[0] === "caixa-status" ? { sessao_ativa: { id: "sessao-aberta" } } : undefined) }),
   useMutation: (cfg: any) => ({
     mutate: (body: any, cbs: any) => {
       Promise.resolve()
@@ -97,7 +97,7 @@ describe("Caixa do PC: venda pela fila quando a internet cai", () => {
     expect(mockPelaFila).toHaveBeenCalledTimes(1);
     const [body, o] = mockPelaFila.mock.calls[0];
     expect(body).toBe(mockChamadas[0].body); // o mesmo corpo do POST
-    expect(o).toMatchObject({ chave, companyId: "empresa-1", totalDaTela: 64.8, userId: "user-1" });
+    expect(o).toMatchObject({ chave, companyId: "empresa-1", totalDaTela: 64.8, userId: "user-1", sessaoLocalId: "sessao-aberta" });
     expect(api.lastSale).toMatchObject({ id: chave, offline: true, saleNumber: null, total: 64.8 });
     expect(api.cart).toHaveLength(0);
     expect((toast.success as jest.Mock).mock.calls[0][0]).toMatch(/guardada no computador/);
@@ -108,6 +108,19 @@ describe("Caixa do PC: venda pela fila quando a internet cai", () => {
     await finalizar();
     expect(mockChamadas[1].opts.idempotencyKey).not.toBe(chave);
     expect(api.lastSale?.offline).toBeUndefined();
+    act(() => { t.unmount(); });
+  });
+
+  test("se a gravação quebrar no meio, o Caixa não fica preso em processando", async () => {
+    const t = montar();
+    act(() => { api.addToCart({ id: "piso", name: "Porcelanato", price: 64.8 }); });
+    mockRespostas.push({ erro: SEM_REDE });
+    mockPelaFila.mockResolvedValue({ saleId: "x" });
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    // concluirVenda lança se o carrinho virou algo estranho: simula pelo toast.
+    (toast.success as jest.Mock).mockImplementationOnce(() => { throw new Error("tela"); });
+    await finalizar();
+    expect(api.isProcessing).toBe(false);
     act(() => { t.unmount(); });
   });
 

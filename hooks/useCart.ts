@@ -22,6 +22,7 @@ import { novaChaveDaVenda } from "@/utils/chaveDaVenda";
 import { falhaDeConexao } from "@/utils/leituraRapida";
 import { finalizarPelaFila } from "@/lib/offline/caixaPelaFila";
 import { ehDesktop } from "@/lib/desktop";
+import { QUERY_KEY as CHAVE_DO_CAIXA } from "@/hooks/useCaixa";
 import { promoDoItem } from "@/utils/precoEfetivo";
 import { docValido, ehServico } from "@/utils/nfseAutomatica";
 import type { NotaFiscal } from "@/utils/notaDoItem";
@@ -1354,15 +1355,26 @@ export function useCart(
           // (No navegador e no celular a decisão é na hora, sem esperar nada.)
           if (falhaDeConexao(err) && companyId && ehDesktop()) {
             var chaveDaTentativa = chaveDaVendaRef.current;
-            finalizarPelaFila(saleData, { chave: chaveDaTentativa, companyId: companyId, totalDaTela: contaLocal.total, userId: user?.id ?? null })
+            // A sessão do caixa aberta (a última que o Caixa leu do servidor).
+            var statusDoCaixa: any = typeof (qc as any).getQueryData === "function" ? (qc as any).getQueryData([CHAVE_DO_CAIXA, companyId]) : null;
+            var sessaoDoCaixa = statusDoCaixa && statusDoCaixa.sessao_ativa ? statusDoCaixa.sessao_ativa.id : null;
+            finalizarPelaFila(saleData, { chave: chaveDaTentativa, companyId: companyId, totalDaTela: contaLocal.total, userId: user?.id ?? null, sessaoLocalId: sessaoDoCaixa })
               .catch(function() { return null; })
               .then(function(pelaFila) {
                 if (!pelaFila) { erroDaVenda(err); return; }
                 // O estoque da tela baixa como na venda online.
+                var itensVendidos = Array.isArray(saleData.items) ? saleData.items : [];
                 if (typeof qc.setQueriesData === "function") {
-                  qc.setQueriesData({ queryKey: ["products", companyId] }, function(old: any) { return baixarEstoqueNoCache(old, saleData.items); });
+                  qc.setQueriesData({ queryKey: ["products", companyId] }, function(old: any) { return baixarEstoqueNoCache(old, itensVendidos); });
                 }
+                produtosComVarianteVendida(itensVendidos).forEach(function(pid) { esquecerVariacoes(companyId, pid); });
                 concluirVenda(buildLastSale(pelaFila.saleId, null, undefined, undefined, true), "Sem internet: venda guardada no computador. Ela sobe sozinha quando a conexão voltar.");
+              })
+              .catch(function(e) {
+                // Nunca deixa o Caixa preso em "processando".
+                console.warn("[venda pela fila]", e);
+                finalizandoRef.current = false;
+                setIsProcessing(false);
               });
             return;
           }

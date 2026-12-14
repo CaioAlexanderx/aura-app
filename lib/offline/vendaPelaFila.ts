@@ -106,7 +106,7 @@ export interface VendaPelaFila {
 export async function vendaDoCaixaPelaFila(
   db: AdaptadorDoBanco,
   body: any,
-  opts: { chave: string; companyId: string; totalDaTela: number; userId?: string | null; agora?: Date },
+  opts: { chave: string; companyId: string; totalDaTela: number; userId?: string | null; sessaoLocalId?: string | null; agora?: Date },
 ): Promise<VendaPelaFila> {
   const agora = opts.agora ?? new Date();
   const motivo = motivoParaNaoIrPelaFila(body);
@@ -153,9 +153,13 @@ export async function vendaDoCaixaPelaFila(
     employeeId: body.employee_id || null,
     sellerName: body.seller_name || null,
     userId: opts.userId ?? null,
+    // Caixa aberto online antes de a internet cair: a venda entra nessa
+    // sessão no servidor (contrato §3) e conta no fechamento.
+    sessaoLocalId: opts.sessaoLocalId ?? null,
   };
   const conta = calcularVenda(base, agora);
-  if (Math.abs(centavos(conta.total) - centavos(Number(opts.totalDaTela))) > 1) {
+  // Igual ao centavo: o que foi cobrado é o que vai para o caixa.
+  if (centavos(conta.total) !== centavos(Number(opts.totalDaTela))) {
     throw new ForaDaFila('CONTA_DIFERENTE', `A conta do computador (R$ ${conta.total.toFixed(2)}) não bate com a da tela (R$ ${Number(opts.totalDaTela).toFixed(2)}).`);
   }
   let pagamentos: PagamentoDaVenda[];
