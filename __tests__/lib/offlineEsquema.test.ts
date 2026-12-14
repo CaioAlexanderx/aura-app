@@ -54,26 +54,26 @@ describe('fila', () => {
 });
 
 describe('atualização de um banco com dado', () => {
-  const v2: Migracao = { versao: 2, nome: 'teste', sql: 'ALTER TABLE produtos ADD COLUMN marca TEXT;' };
+  const v2: Migracao = { versao: VERSAO_ATUAL + 1, nome: 'teste', sql: 'ALTER TABLE produtos ADD COLUMN marca TEXT;' };
 
-  test('tira a cópia ANTES e sobe para a 2', async () => {
+  test('tira a cópia ANTES e sobe para a seguinte', async () => {
     const { db, ex } = abrir();
     await migrar(ex);
     db.exec(`INSERT INTO fila (op_id, tipo, feito_em, fuso, payload, criado_em) VALUES ('x', 'venda.criar', 'a', 'b', '{}', 'c')`);
     const ordem: string[] = [];
     const copiar = jest.fn((v: number) => { ordem.push(`copia v${v} com ${versao(db)}`); });
-    expect(await migrar(ex, { copiar, migracoes: [...MIGRACOES, v2] })).toEqual({ de: 1, para: 2, copiou: true });
-    expect(ordem).toEqual(['copia v1 com 1']);
-    expect(versao(db)).toBe(2);
+    expect(await migrar(ex, { copiar, migracoes: [...MIGRACOES, v2] })).toEqual({ de: VERSAO_ATUAL, para: VERSAO_ATUAL + 1, copiou: true });
+    expect(ordem).toEqual([`copia v${VERSAO_ATUAL} com ${VERSAO_ATUAL}`]);
+    expect(versao(db)).toBe(VERSAO_ATUAL + 1);
     expect(db.prepare('SELECT COUNT(*) AS n FROM fila').get().n).toBe(1);
   });
 
   test('migração que falha volta tudo: versão fica, tabela não muda, erro diz qual', async () => {
     const { db, ex } = abrir();
     await migrar(ex);
-    const ruim: Migracao = { versao: 2, nome: 'quebra', sql: 'ALTER TABLE produtos ADD COLUMN marca TEXT; SELECT * FROM tabela_que_nao_existe;' };
+    const ruim: Migracao = { versao: VERSAO_ATUAL + 1, nome: 'quebra', sql: 'ALTER TABLE produtos ADD COLUMN marca TEXT; SELECT * FROM tabela_que_nao_existe;' };
     await expect(migrar(ex, { copiar: () => {}, migracoes: [...MIGRACOES, ruim] })).rejects.toBeInstanceOf(MigracaoFalhou);
-    expect(versao(db)).toBe(1);
+    expect(versao(db)).toBe(VERSAO_ATUAL);
     const colunas = db.prepare(`PRAGMA table_info(produtos)`).all().map((c: any) => c.name);
     expect(colunas).not.toContain('marca');
   });
