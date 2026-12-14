@@ -1,4 +1,7 @@
 import { request } from "./api";
+// ap-29a (14/12/2026): no app para PC sem servidor, a lista e as variantes
+// vêm da cópia local (lib/offline/respostasLocais.ts). Online nada muda.
+import { comRespostaLocal, produtosNoFormatoDaApi, variantesNoFormatoDaApi } from "@/lib/offline/respostasLocais";
 
 export type CategoryType = "product" | "service";
 export type ProductCategoryRow = {
@@ -115,7 +118,12 @@ export var companiesApi = {
   // 20k). Acima disso o cliente precisa de busca server-side (futuro PR)
   // ou plano Expansão (limite cadastro ilimitado, ainda assim respeita
   // HARD_CAP da listagem).
-  products: function(companyId: string) { return request<any>("/companies/" + companyId + "/products?limit=20000"); },
+  products: function(companyId: string) {
+    return comRespostaLocal(
+      function() { return request<any>("/companies/" + companyId + "/products?limit=20000"); },
+      function(db) { return produtosNoFormatoDaApi(db); },
+    );
+  },
   createProduct: function(companyId: string, body: any) { return request<any>("/companies/" + companyId + "/products", { method: "POST", body: body }); },
   updateProduct: function(companyId: string, prodId: string, body: any) { return request<any>("/companies/" + companyId + "/products/" + prodId, { method: "PATCH", body: body }); },
   deleteProduct: function(companyId: string, prodId: string) { return request<any>("/companies/" + companyId + "/products/" + prodId, { method: "DELETE" }); },
@@ -129,7 +137,12 @@ export var companiesApi = {
   mergeAsVariants: function(companyId: string, body: { primary_id: string; attribute_name: string; variants: Array<{ product_id: string; value: string }> }) {
     return request<any>("/companies/" + companyId + "/products/merge-as-variants", { method: "POST", body: body, timeout: 30000 });
   },
-  variants: function(companyId: string, productId: string) { return request<any>("/companies/" + companyId + "/products/" + productId + "/variants"); },
+  variants: function(companyId: string, productId: string) {
+    return comRespostaLocal(
+      function() { return request<any>("/companies/" + companyId + "/products/" + productId + "/variants"); },
+      function(db) { return variantesNoFormatoDaApi(db, productId); },
+    );
+  },
   createVariant: function(companyId: string, productId: string, body: any) { return request<any>("/companies/" + companyId + "/products/" + productId + "/variants", { method: "POST", body: body }); },
   updateVariant: function(companyId: string, productId: string, variantId: string, body: any) { return request<any>("/companies/" + companyId + "/products/" + productId + "/variants/" + variantId, { method: "PATCH", body: body }); },
   deleteVariant: function(companyId: string, productId: string, variantId: string) { return request<any>("/companies/" + companyId + "/products/" + productId + "/variants/" + variantId, { method: "DELETE" }); },

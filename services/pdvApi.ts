@@ -1,4 +1,6 @@
 import { request } from "./api";
+// ap-29a (14/12/2026): bipe pela cópia local no app para PC sem servidor.
+import { comRespostaLocal, bipeNoFormatoDaApi } from "@/lib/offline/respostasLocais";
 
 export type PdvScanResult = {
   match: "exact" | "partial" | "none";
@@ -61,7 +63,10 @@ export var pdvApi = {
     return request<any>("/companies/" + companyId + "/pdv/sale-com-sinal", { method: "POST", body: body, headers: cabecalhoDaChave(opts?.idempotencyKey) });
   },
   scan: function(companyId: string, code: string) {
-    return request<PdvScanResult>("/companies/" + companyId + "/pdv/scan/" + encodeURIComponent(code), { retry: 0, timeout: 5000 });
+    return comRespostaLocal<PdvScanResult>(
+      function() { return request<PdvScanResult>("/companies/" + companyId + "/pdv/scan/" + encodeURIComponent(code), { retry: 0, timeout: 5000 }); },
+      function(db) { return bipeNoFormatoDaApi(db, code); },
+    );
   },
   getSale: function(companyId: string, saleId: string) {
     return request<PdvSaleDetail>("/companies/" + companyId + "/pdv/sale/" + saleId);
