@@ -216,3 +216,26 @@ export async function comRespostaLocal<T>(doServidor: () => Promise<T>, local: (
     return (await local(db)) as T;
   }
 }
+
+// ------------------------------------------------------------
+// Pessoas (ap-29b): vendedores e clientes
+// ------------------------------------------------------------
+
+/** GET /employees: as vendedoras que desceram. */
+export async function vendedoresNoFormatoDaApi(db: AdaptadorDoBanco) {
+  const linhas = await db.todos<{ id: string; dados: string }>('SELECT id, dados FROM vendedores');
+  const employees = linhas
+    .map((l) => ({ ...lerJson(l.dados), id: l.id }))
+    .map((e: any) => ({ ...e, role: e.role ?? e.role_title ?? null, is_active: true }))
+    .sort((a: any, b: any) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR'));
+  return { total: employees.length, employees, offline: true };
+}
+
+/** GET /customers: os clientes que desceram (e os criados no aparelho, marcados). */
+export async function clientesNoFormatoDaApi(db: AdaptadorDoBanco) {
+  const linhas = await db.todos<{ id: string; dados: string; local: number }>(
+    'SELECT id, dados, local FROM clientes ORDER BY nome COLLATE NOCASE',
+  );
+  const customers = linhas.map((l) => ({ ...lerJson(l.dados), id: l.id, ...(l.local ? { criado_offline: true } : {}) }));
+  return { customers, total: customers.length, offline: true };
+}

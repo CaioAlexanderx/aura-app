@@ -16,6 +16,7 @@ import { StudioThemeProvider } from "@/contexts/StudioThemeMode";
 import { vaiParaOStudio } from "@/utils/personalizados";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { AvisoDeAtualizacaoDesktop } from "@/components/desktop/AvisoDeAtualizacaoDesktop";
+import { MotorOfflineDesktop } from "@/components/desktop/MotorOfflineDesktop";
 import { GlobalOverlays } from "@/components/GlobalOverlays";
 import { KarateLoginTransition } from "@/components/karate/KarateLoginTransition";
 import { useKarateIntro } from "@/stores/karateIntro";
@@ -397,6 +398,8 @@ export default function RootLayout() {
           <UpdateBanner />
           {/* ap-26: só no app para PC ("Nova versão pronta" + sinal de saúde). */}
           <AvisoDeAtualizacaoDesktop />
+          {/* ap-29b: só no app para PC; cadastra o PC, sobe a fila e baixa a cópia local. */}
+          <MotorOfflineDesktop />
           {/* 22/09/2026 (PWA Fase 2): aqui, e nao no _layout das abas, para
               alcancar Food, Odonto, Studio e Karate, que tem shell proprio. */}
           <GlobalOverlays />

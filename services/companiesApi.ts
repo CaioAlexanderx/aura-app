@@ -1,7 +1,7 @@
 import { request } from "./api";
 // ap-29a (14/12/2026): no app para PC sem servidor, a lista e as variantes
 // vêm da cópia local (lib/offline/respostasLocais.ts). Online nada muda.
-import { comRespostaLocal, produtosNoFormatoDaApi, variantesNoFormatoDaApi } from "@/lib/offline/respostasLocais";
+import { comRespostaLocal, produtosNoFormatoDaApi, variantesNoFormatoDaApi, clientesNoFormatoDaApi } from "@/lib/offline/respostasLocais";
 
 export type CategoryType = "product" | "service";
 export type ProductCategoryRow = {
@@ -159,7 +159,12 @@ export var companiesApi = {
   deleteProductCategory: function(companyId: string, catId: string, moveTo?: string) {
     return request<any>("/companies/" + companyId + "/product-categories/" + catId + (moveTo ? "?move_to=" + encodeURIComponent(moveTo) : ""), { method: "DELETE" });
   },
-  customers: function(companyId: string) { return request<any>("/companies/" + companyId + "/customers"); },
+  customers: function(companyId: string) {
+    return comRespostaLocal(
+      function() { return request<any>("/companies/" + companyId + "/customers"); },
+      function(db) { return clientesNoFormatoDaApi(db); },
+    );
+  },
   createCustomer: function(companyId: string, body: any) { return request<any>("/companies/" + companyId + "/customers", { method: "POST", body: body }); },
   updateCustomer: function(companyId: string, custId: string, body: any) { return request<any>("/companies/" + companyId + "/customers/" + custId, { method: "PATCH", body: body }); },
   deleteCustomer: function(companyId: string, custId: string) { return request<any>("/companies/" + companyId + "/customers/" + custId, { method: "DELETE" }); },
