@@ -210,8 +210,12 @@ describe('envio', () => {
     const db = await banco();
     await enfileirar(db, venda(1), T0);
     const srv = servidorFalso();
-    srv.falhar = Object.assign(new Error('gap'), { status: 409, data: { code: 'SEQ_GAP', esperado_seq: 0 } });
+    await enfileirar(db, venda(2), T0);
+    // Linha 1 sumiu da fila local (o que a regra proíbe); o servidor quer desde a 1.
+    await db.executar('DELETE FROM fila WHERE device_seq = 1');
+    srv.setUltimo(0);
     await expect(enviarFila(db, srv, DEV, relogio())).rejects.toMatchObject({ codigo: 'SEQ_GAP', tentarDeNovo: false });
+    expect(srv.lotes).toHaveLength(1);
   });
 
   test('lote de até 100; 250 operações sobem em 3 lotes contíguos', async () => {
@@ -249,6 +253,25 @@ describe('envio', () => {
     const [a, b] = await Promise.all([enviar(db, srv, DEV, relogio()), enviar(db, srv, DEV, relogio())]);
     expect(a).toBe(b);
     expect(srv.lotes).toHaveLength(1);
+  });
+});
+
+describe('travas', () => {
+  test('hora de adiar marcada com o relógio adiantado não segura a fila para sempre', async () => {
+    const db = await banco();
+    await enfileirar(db, venda(1), T0);
+    // Marcada com o relógio um ano à frente.
+    await db.executar(`UPDATE fila SET status = 'adiar', proxima_em = '2027-12-14T15:00:00.000Z'`);
+    const r = await enviarFila(db, servidorFalso(), DEV, relogio());
+    expect(r.porStatus).toEqual({ aplicada: 1 });
+  });
+
+  test('resposta 200 sem resultados não tira nada da fila', async () => {
+    const db = await banco();
+    await enfileirar(db, venda(1), T0);
+    const srv: ServidorDaFila = { push: async () => (null as any) };
+    await expect(enviarFila(db, srv, DEV, relogio())).rejects.toMatchObject({ codigo: 'ERRO_DO_SERVIDOR', tentarDeNovo: true });
+    expect((await linhas(db))[0].status).toBe('pendente');
   });
 });
 

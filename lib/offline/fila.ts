@@ -9,6 +9,9 @@
 // REGRAS (as do contrato que valem aqui)
 //   - Cada operação nasce com op_id (UUID v7) e device_seq (AUTOINCREMENT da
 //     tabela fila: nunca se repete nem volta). Reenviar nunca duplica.
+//   - A numeração não pode ter buraco (o servidor responde SEQ_GAP e a fila
+//     para): nunca apagar linha da fila e nunca INSERT OR IGNORE/REPLACE nela.
+//     Só enfileirar/comandoDeEnfileirar escrevem linha nova.
 //   - Nada sai da fila por erro de rede, de login ou do lote inteiro. Só sai
 //     com resposta do servidor PARA AQUELA operação: aplicada, repetida,
 //     pendente (gravada com algo a conferir) ou rejeitada.
@@ -316,7 +319,11 @@ export async function enviarFila(db: AdaptadorDoBanco, servidor: ServidorDaFila,
     }
     if (!linhas.length) break;
     const primeira = linhas[0];
-    if (reenviarDe === null && primeira.status === 'adiar' && primeira.proxima_em && primeira.proxima_em > agora().toISOString()) {
+    // Hora marcada mais longe que a espera máxima = relógio do aparelho estava
+    // adiantado quando o servidor pediu para esperar: vale como vencida.
+    const limite = new Date(agora().getTime() + ESPERA_MAXIMA_S * 1000).toISOString();
+    if (reenviarDe === null && primeira.status === 'adiar' && primeira.proxima_em
+      && primeira.proxima_em > agora().toISOString() && primeira.proxima_em <= limite) {
       out.proximaEm = primeira.proxima_em;
       break;
     }
@@ -338,6 +345,10 @@ export async function enviarFila(db: AdaptadorDoBanco, servidor: ServidorDaFila,
       }
       throw parado;
     }
+    if (!resposta || typeof resposta !== 'object' || !Array.isArray(resposta.resultados)) {
+      // 200 sem corpo de resultados: nada sai da fila.
+      throw new EnvioParado('ERRO_DO_SERVIDOR', true, resposta);
+    }
     out.lotes++;
     reenviarDe = null;
 
@@ -346,7 +357,7 @@ export async function enviarFila(db: AdaptadorDoBanco, servidor: ServidorDaFila,
     const comandos: Comando[] = [];
     const agoraMs = agora().getTime();
     let adiou = false;
-    for (const r of Array.isArray(resposta && resposta.resultados) ? resposta.resultados : []) {
+    for (const r of resposta.resultados) {
       if (!r || typeof r.op_id !== 'string' || !doLote.has(r.op_id)) continue;
       doLote.delete(r.op_id);
       const final = STATUS_DO_SERVIDOR[r.status];
