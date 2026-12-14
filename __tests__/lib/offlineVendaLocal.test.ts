@@ -69,7 +69,7 @@ describe('conta da venda (igual ao handleSale)', () => {
   test('linha ao centavo, subtotal, promoção com "De" e validade', () => {
     const c = calcularVenda({ itens: [{ produto: camiseta, quantidade: 3 }, { produto: tenis, quantidade: 1 }], pagamentos: [{ method: 'pix', value: 139.7 }] }, AGORA);
     expect(c.linhas.map((l) => [l.preco_unit, l.total, l.preco_lista])).toEqual([[19.9, 59.7, null], [80, 80, 100]]);
-    expect(c.linhas[1].promocao).toEqual({ id: null, valida_ate: AMANHA });
+    expect(c.linhas[1].promocao).toEqual({ id: null, valida_ate: '2026-12-15T03:00:00.000Z' });
     expect([c.subtotal, c.desconto, c.total, c.diferenca]).toEqual([139.7, 0, 139.7, 0]);
   });
 
@@ -85,6 +85,12 @@ describe('conta da venda (igual ao handleSale)', () => {
     const c = calcularVenda({ itens: [{ produto: tenis, quantidade: 2.5, precoUnit: 33.333 }], pagamentos: [] }, AGORA);
     // 2,5 × 33,33 = 83,325 em ponto flutuante fica 83,3249…: o servidor (toFixed) dá 83,32, e aqui também.
     expect(c.linhas[0]).toMatchObject({ preco_unit: 33.33, total: 83.32, preco_lista: null, promocao: null });
+  });
+
+  test('preço explícito igual ao da promoção mantém a marcação; validade sai em ISO com fuso', () => {
+    const esquisito = prod(u(3), { name: 'X', price: 100, promo_price: 80, promo_starts_at: '2026-12-13', promo_ends_at: '2026-12-15 03:00:00+00' });
+    const c = calcularVenda({ itens: [{ produto: esquisito, quantidade: 1, precoUnit: 80 }], pagamentos: [] }, AGORA);
+    expect(c.linhas[0]).toMatchObject({ preco_lista: 100, promocao: { id: null, valida_ate: '2026-12-15T03:00:00.000Z' } });
   });
 
   test('quantidade zero ou preço negativo não passam', () => {
@@ -138,7 +144,7 @@ describe('venda na fila e saldo com a fila', () => {
       pagamentos: [{ method: 'dinheiro', value: 100 }, { method: 'cartao', value: 95 }],
       seller_id: u(99), customer_id: null,
     });
-    expect(payload.itens[0]).toMatchObject({ product_id: P1, variant_id: V1, quantidade: 2, preco_unit: 80, preco_lista: 100, nome: 'Tênis (40)', promocao: { valida_ate: AMANHA } });
+    expect(payload.itens[0]).toMatchObject({ product_id: P1, variant_id: V1, quantidade: 2, preco_unit: 80, preco_lista: 100, nome: 'Tênis (40)', promocao: { valida_ate: '2026-12-15T03:00:00.000Z' } });
     expect(payload.itens[2]).toMatchObject({ sem_estoque: true });
 
     const baixas = await baixasNaFila(db);
@@ -161,7 +167,16 @@ describe('venda na fila e saldo com a fila', () => {
     const a = await registrarVendaLocal(db, venda, AGORA);
     const b = await registrarVendaLocal(db, venda, AGORA);
     expect(b.opId).toBe(a.opId);
-    expect((await db.um<{ n: number }>('SELECT COUNT(*) AS n FROM fila'))!.n).toBe(1);
+    expect([a.jaEstavaNaFila, b.jaEstavaNaFila]).toEqual([false, true]);
+    // Duplo clique de verdade: as duas ao mesmo tempo.
+    const [c, d] = await Promise.all([
+      registrarVendaLocal(db, { ...venda, saleId: u(501) }, AGORA),
+      registrarVendaLocal(db, { ...venda, saleId: u(501) }, AGORA),
+    ]);
+    expect(c.opId).toBe(d.opId);
+    expect((await db.um<{ n: number }>('SELECT COUNT(*) AS n FROM fila'))!.n).toBe(2);
+    const plano = await db.todos<any>(`EXPLAIN QUERY PLAN SELECT 1 FROM fila WHERE tipo = 'venda.criar' AND json_extract(payload, '$.sale_id') = ?`, ['x']);
+    expect(JSON.stringify(plano)).toContain('idx_fila_sale_id');
   });
 
   test('recusa o que o servidor rejeitaria ou deixaria preso', async () => {

@@ -234,14 +234,16 @@ export function calcularVenda(venda: VendaDoCaixa, agora: Date): ContaDaVenda {
     if (!Number.isFinite(unit) || unit < 0) throw new VendaInvalida('PRECO', 'Preço inválido.');
     const precoUnit = ao2(unit);
     // Promoção vale para a linha se o preço cobrado é o da promoção.
-    const naPromo = preco.em_promocao && it.precoUnit == null;
+    const naPromo = preco.em_promocao && centavos(precoUnit) === centavos(preco.preco_efetivo);
+    // O servidor só aceita a validade em ISO com fuso.
+    const fim = naPromo ? instante(preco.promo_ends_at) : null;
     return {
       product_id: it.produto.id,
       variant_id: it.variante ? it.variante.id : null,
       quantidade: q,
       preco_unit: precoUnit,
       preco_lista: naPromo ? preco.preco_normal : null,
-      promocao: naPromo ? { id: null, valida_ate: preco.promo_ends_at } : null,
+      promocao: naPromo ? { id: null, valida_ate: fim ? fim.toISOString() : null } : null,
       nome: nomeDoItem(it),
       // handleSale: parseFloat((qty * unitPrice).toFixed(2)).
       total: parseFloat((q * precoUnit).toFixed(2)),
@@ -305,6 +307,8 @@ export interface VendaGravada {
   opId: string;
   deviceSeq: number;
   conta: ContaDaVenda;
+  /** A venda já estava na fila (mesmo saleId): nada novo foi gravado. */
+  jaEstavaNaFila: boolean;
 }
 
 /**
@@ -328,13 +332,6 @@ export async function registrarVendaLocal(db: AdaptadorDoBanco, venda: VendaDoCa
 
   const saleId = (venda.saleId || uuidV7(agora.getTime())).toLowerCase();
   if (!UUID.test(saleId)) throw new VendaInvalida('ID_INVALIDO', 'sale_id inválido.');
-  // Mesma venda gravada de novo (duplo clique, tela que repetiu): devolve a
-  // que já está na fila em vez de criar outra operação com o mesmo sale_id.
-  const ja = await db.um<{ op_id: string; device_seq: number }>(
-    `SELECT op_id, device_seq FROM fila WHERE tipo = 'venda.criar' AND json_extract(payload, '$.sale_id') = ? LIMIT 1`,
-    [saleId],
-  );
-  if (ja) return { saleId, opId: ja.op_id, deviceSeq: Number(ja.device_seq), conta };
   const { comando, opId } = comandoDeEnfileirar({
     tipo: 'venda.criar',
     payload: payloadDaVenda(venda, conta, saleId),
@@ -342,6 +339,20 @@ export async function registrarVendaLocal(db: AdaptadorDoBanco, venda: VendaDoCa
     userId: venda.userId ?? null,
     feitoEm: agora,
   }, agora);
-  const [r] = await db.lote([comando]);
-  return { saleId, opId, deviceSeq: Number(r.ultimoId), conta };
+  // Mesma venda gravada de novo (duplo clique, tela que repetiu com o mesmo
+  // saleId): o INSERT só acontece se o sale_id ainda não está na fila, na
+  // mesma instrução (atômico; o adaptador roda um lote por vez).
+  const sql = comando.sql.replace(/VALUES\s*\(([^)]*)\)\s*$/, (_m, v) =>
+    `SELECT ${v} WHERE NOT EXISTS (SELECT 1 FROM fila WHERE tipo = 'venda.criar' AND json_extract(payload, '$.sale_id') = ?)`);
+  if (sql === comando.sql) throw new Error('comandoDeEnfileirar mudou de formato.');
+  const [r] = await db.lote([{ sql, params: [...(comando.params || []), saleId] }]);
+  if (r.alteradas === 0) {
+    const ja = await db.um<{ op_id: string; device_seq: number }>(
+      `SELECT op_id, device_seq FROM fila WHERE tipo = 'venda.criar' AND json_extract(payload, '$.sale_id') = ? LIMIT 1`,
+      [saleId],
+    );
+    if (!ja) throw new Error('Venda não gravada na fila.');
+    return { saleId, opId: ja.op_id, deviceSeq: Number(ja.device_seq), conta, jaEstavaNaFila: true };
+  }
+  return { saleId, opId, deviceSeq: Number(r.ultimoId), conta, jaEstavaNaFila: false };
 }
