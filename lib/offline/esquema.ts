@@ -168,6 +168,16 @@ export const MIGRACOES: Migracao[] = [
       CREATE INDEX idx_variantes_sku ON variantes (sku);
     `,
   },
+  {
+    versao: 3,
+    nome: 'indice do sale_id da venda na fila (ap-20)',
+    sql: `
+      -- registrarVendaLocal confere se o sale_id ja esta na fila antes de
+      -- gravar (duplo clique). Sem o indice, cada venda leria o JSON de
+      -- todas as operacoes (a fila nunca apaga linha).
+      CREATE INDEX idx_fila_sale_id ON fila (json_extract(payload, '$.sale_id')) WHERE tipo = 'venda.criar';
+    `,
+  },
 ];
 
 export const VERSAO_ATUAL = MIGRACOES[MIGRACOES.length - 1].versao;
