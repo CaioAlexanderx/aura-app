@@ -76,6 +76,9 @@ type Props = {
   // Texto do modal quando havia cor/tamanho gravado no próprio produto
   // (sem variação). Só aparece no modo "Por cor e tamanho".
   avisoDoPai?: string | null;
+  // 15/12/2026: produto simples com cor/tamanho no cadastro. Só aparece em
+  // "Quantidade única" e explica como virar variação (ofertaDoPai).
+  ofertaDoPai?: string | null;
   // 22/09/2026 (perfil de cadastro) — tudo opcional, default = a seção de
   // hoje. Só o perfil Matcon lê o que vem abaixo.
   perfil?: PerfilDoCadastro;
@@ -446,7 +449,15 @@ export function SecaoEstoque(p: Props) {
           </Text>
         </View>
       ) : p.stockMode === "single" ? (
-        lojas ? estoquePorLoja(lojas) : matcon ? (
+        <View>
+        {p.ofertaDoPai ? (
+          <View style={{ marginBottom: 12 }} testID="estoque-oferta-do-pai">
+            <Nota>
+              <Text style={s.notaTxt}>{p.ofertaDoPai}</Text>
+            </Nota>
+          </View>
+        ) : null}
+        {lojas ? estoquePorLoja(lojas) : matcon ? (
           // Perfil Matcon: a frase do mockup em qualquer unidade — com
           // vírgula nas fracionadas (m², kg…), inteira no saco e na barra.
           <View style={{ marginBottom: 12 }}>
@@ -497,7 +508,8 @@ export function SecaoEstoque(p: Props) {
             <Text style={s.hint}>Estoque mínimo. Aparece na aba Alertas.</Text>
           </Campo>
         </View>
-        )
+        )}
+        </View>
       ) : (
         <View>
           {p.avisoDoPai ? (
