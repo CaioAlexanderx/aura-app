@@ -233,7 +233,7 @@ export const TEXTOS_CHEGOU = {
   // ── Passo 2 e 3 · origem "Planilha" (A6) ───────────────────
   passoFeitoPlanilha: "Planilha",
   planilhaIlegivelTitulo: "Não conseguimos ler esta planilha.",
-  planilhaIlegivelTexto: "Salve como Excel (.xlsx) ou CSV e tente de novo. Se preferir, use o nosso modelo.",
+  planilhaIlegivelTexto: "Salve como Excel (.xlsx), Numbers ou CSV e tente de novo. Se preferir, use o nosso modelo.",
   escolherDeNovo: "Escolher de novo",
   // NOVO (fora do mockup): a planilha escolhida, já lida, no passo 2.
   planilhaLida: (nome: string, itens: number) => "Planilha " + nome + " · " + itens + " " + plural(itens, "item", "itens"),

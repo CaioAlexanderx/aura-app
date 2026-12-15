@@ -872,7 +872,7 @@ export function ImportAlunosModal({ visible, federationId, onClose, onDone }: Pr
     setErr(null);
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".csv,.xlsx,.xls";
+    input.accept = ".csv,.xlsx,.xls,.numbers";
     input.onchange = async (e: any) => {
       const file = e.target.files?.[0];
       if (!file) return;
