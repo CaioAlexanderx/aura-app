@@ -771,6 +771,34 @@ export type MesclaDoPai = {
 };
 
 /**
+ * 15/12/2026 (Lulume): produto SEM variação com cor/tamanho no próprio
+ * cadastro não vira grade sozinho ao abrir. Antes, o formulário mesclava o
+ * pai na grade e trocava para "Por cor e tamanho": o campo de quantidade
+ * sumia e o Salvar ignorava o que a lojista digitava. Agora ele abre em
+ * "Quantidade única" e este texto explica como transformar, se ela quiser.
+ * null quando não há cor nem tamanho no produto.
+ */
+export function ofertaDoPai(o: {
+  paiCor: string | null | undefined;
+  paiTamanho: string | null | undefined;
+  hexParaNome: (hex: string) => string | null;
+  rotuloDaGrade: string;
+}): string | null {
+  const corBruta = String(o.paiCor || "").trim();
+  const tam = String(o.paiTamanho || "").trim();
+  if (!corBruta && !tam) return null;
+  const nomeCor = corBruta
+    ? (/^#?[0-9A-Fa-f]{6}$/.test(corBruta) ? (o.hexParaNome(corBruta.startsWith("#") ? corBruta : "#" + corBruta) || corBruta) : corBruta)
+    : null;
+  const partes = [nomeCor ? "cor " + nomeCor : null, tam ? "tamanho " + tam : null].filter(Boolean) as string[];
+  const rotulo = partes.join(" · ");
+  return rotulo.charAt(0).toUpperCase() + rotulo.slice(1)
+    + (partes.length > 1 ? " estão" : " está")
+    + " no cadastro deste produto, que tem quantidade única. Para controlar o estoque por variação, escolha \u201c"
+    + o.rotuloDaGrade + "\u201d acima.";
+}
+
+/**
  * Leva a cor e o tamanho gravados no produto para a grade local.
  *
  * - Cor em nome ("Preto") passa por nomeParaHex; cor irreconhecível fica

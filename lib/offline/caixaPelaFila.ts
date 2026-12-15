@@ -5,6 +5,8 @@
 // conexão. Fora do app para PC, sem cópia local pronta ou com venda que não
 // pode ir pela fila: devolve null e o Caixa segue com o erro de sempre.
 // Gravou: pede uma rodada do motor na hora (a venda sobe assim que der).
+// ap-33: `aoRecusar` conta o motivo (ex.: LICENCA_VENCIDA) para o Caixa
+// mostrar a frase certa em vez do erro de conexão.
 // ============================================================
 
 import { ehDesktop } from '../desktop';
@@ -14,7 +16,10 @@ import { vendaDoCaixaPelaFila, VendaPelaFila } from './vendaPelaFila';
 
 export async function finalizarPelaFila(
   body: any,
-  opts: { chave: string; companyId: string; totalDaTela: number; userId?: string | null; sessaoLocalId?: string | null },
+  opts: {
+    chave: string; companyId: string; totalDaTela: number; userId?: string | null; sessaoLocalId?: string | null;
+    aoRecusar?: (motivo: string, mensagem: string) => void;
+  },
 ): Promise<VendaPelaFila | null> {
   if (!ehDesktop()) return null;
   const db = await bancoLocalPronto();
@@ -25,6 +30,9 @@ export async function finalizarPelaFila(
     return r;
   } catch (e: any) {
     console.warn('[venda pela fila] não foi:', e && (e.motivo || e.codigo || e.message));
+    if (opts.aoRecusar && e && typeof e.motivo === 'string') {
+      try { opts.aoRecusar(e.motivo, String(e.message || '')); } catch { /* nada */ }
+    }
     return null;
   }
 }

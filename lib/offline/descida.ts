@@ -28,6 +28,7 @@
 
 import type { AdaptadorDoBanco, Comando } from './adaptador';
 import { textoDeBusca } from './buscaLocal';
+import { comandosDaLicencaNova, META_LICENCA_TEXTO } from './licencaLocal';
 
 // ------------------------------------------------------------
 // O que vem do servidor
@@ -82,7 +83,7 @@ export interface ServidorDaDescida {
 export const META_CURSOR = 'descida.cursor';
 export const META_CARGA_EM_ANDAMENTO = 'descida.carga_em_andamento';
 export const META_ULTIMA_DESCIDA = 'descida.ultima_em';
-export const META_LICENCA = 'licenca';
+export const META_LICENCA = META_LICENCA_TEXTO;
 
 const gravarMeta = (chave: string, valor: string | null): Comando => ({
   sql: 'INSERT INTO meta (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor',
@@ -342,7 +343,8 @@ export async function puxarMudancas(db: AdaptadorDoBanco, servidor: ServidorDaDe
     const comandos = mudancas.flatMap(comandosDaMudanca);
     comandos.push(gravarMeta(META_CURSOR, r.cursor), gravarMeta(META_ULTIMA_DESCIDA, agora().toISOString()));
     if (typeof r.licenca === 'string' && r.licenca) {
-      comandos.push(gravarMeta(META_LICENCA, r.licenca));
+      // ap-33: o texto e a validade nova juntos (antes só o texto).
+      comandos.push(...comandosDaLicencaNova(r.licenca));
       licencaNova = true;
     }
     // Mudanças e cursor no mesmo lote: ou grava tudo, ou o próximo pull repete.

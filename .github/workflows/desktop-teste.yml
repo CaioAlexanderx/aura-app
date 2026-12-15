@@ -1,0 +1,42 @@
+name: App para PC (instalador de teste)
+
+# Monta o instalador próprio (NSIS, .exe) do app para PC num Windows do
+# GitHub, para o 1º teste offline (14/12/2026). Só roda à mão (Actions →
+# "App para PC (instalador de teste)" → Run workflow) e o .exe fica em
+# Artifacts da execução. Sem assinatura: o Windows mostra o aviso do
+# SmartScreen ("Mais informações" → "Executar assim mesmo"). A versão que
+# vai para as lojas é a da Microsoft Store (desktop-loja.yml).
+
+on:
+  workflow_dispatch:
+
+jobs:
+  nsis:
+    name: nsis
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Dependências do painel
+        run: npm ci --no-audit --no-fund
+
+      - name: Dependências do app para PC
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+
+      - name: Montar o instalador
+        working-directory: desktop
+        run: npm run dist:win
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aura-instalador-teste
+          path: desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 14

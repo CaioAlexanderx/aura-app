@@ -172,7 +172,8 @@ export const GRUPOS: GrupoDef[] = [
     descricao: "Os computadores com o app da Aura para PC: licença, último contato e bloqueio.",
     frase: "Só o dono (ou um admin) bloqueia um computador.",
     alcance: "loja",
-    secoes: [{ id: "computadores", nome: "Computadores com o app" }],
+    // ap-33: "PIN do Caixa" só no app para PC (a seção some sem o ajuste visível).
+    secoes: [{ id: "computadores", nome: "Computadores com o app" }, { id: "pin-do-caixa", nome: "PIN do Caixa" }],
   },
   {
     chave: "equipe",

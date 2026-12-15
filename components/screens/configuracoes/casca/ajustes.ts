@@ -205,6 +205,13 @@ export const AJUSTES: AjusteDef[] = [
     dica: "Veja os computadores da loja e bloqueie o que sumiu.",
     quando: (c) => c.modulos.has("aparelhos"),
   },
+  {
+    // ap-33: o PIN de 4 números do operador do Caixa. Só no app para PC e numa loja (o PIN é de cada loja).
+    id: "pin-do-caixa", nome: "PIN do Caixa", grupo: "aparelhos", secao: "pin-do-caixa",
+    palavras: "pin senha operador vendedora caixa trocar entrar offline computador",
+    dica: "Cada vendedora entra no Caixa do computador com um PIN de 4 números.",
+    quando: (c) => c.modulos.has("aparelhos") && !c.consolidado && c.desktop === true,
+  },
 
   // ── Equipe ──
   {

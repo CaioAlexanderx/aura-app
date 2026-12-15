@@ -6,6 +6,7 @@
 //   funcoes   a grade de cartões de Funções da loja
 //   impressao Neste computador (só no app para PC, impressorasDoComputador.tsx), Cupom e Desenho da etiqueta
 //   aparelhos Computadores com o app para PC (aparelhos.tsx, ap-35; no consolidado, uma seção por loja)
+//             e PIN do Caixa (pinDoCaixa.tsx, ap-33; só no app para PC)
 //   equipe    MembersSection (a regra de capacidade é calculada na casca)
 //   avisos    E-mails (Para onde vão, Relatório, Outros) e Avisos no celular
 //   conta     Mensalidade em aberto (mensalidade.tsx, só quando há), Plano, Indique e ganhe, Minhas lojas, Conexões com IA (conexoesIa.tsx), Seu acesso e Este aparelho (conta.tsx)
@@ -34,6 +35,7 @@ import { BlocoContato, BlocoDocumento, BlocoFrente, BlocoLogoENome, CarregandoPe
 import { BlocoAcesso, BlocoAparelho, BlocoIndique, BlocoLojas, BlocoPlano, DuasColunas } from "./conta";
 import { BlocoConexoesIa } from "./conexoesIa";
 import { BlocoAparelhos } from "./aparelhos";
+import { BlocoPinDoCaixa } from "./pinDoCaixa";
 import { BlocoMensalidadeEmAberto } from "./mensalidade";
 import { EscolhaDaLoja } from "./EscolhaDaLoja";
 import { BlocoSolido, PeSalvaSozinho } from "./pecas";
@@ -168,7 +170,8 @@ export function ConteudoDoGrupo({ chave }: { chave: ChaveGrupo }) {
     case "caixa": corpo = <ConteudoCaixa />; break;
     case "funcoes": corpo = <FuncoesDaLoja />; break;
     case "impressao": corpo = <ConteudoImpressao />; break;
-    case "aparelhos": corpo = <BlocoAparelhos />; break;
+    // ap-33: o PIN do Caixa só aparece no app para PC (o bloco decide).
+    case "aparelhos": corpo = <><BlocoAparelhos /><BlocoPinDoCaixa /></>; break;
     case "equipe": corpo = <ConteudoEquipe />; break;
     case "avisos": corpo = <ConteudoAvisos />; break;
     case "conta": corpo = <ConteudoConta />; break;
