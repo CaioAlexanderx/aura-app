@@ -155,5 +155,9 @@ function mapEmployee(raw: any): Employee {
     commission_rate: parseFloat(raw.commission_rate) || 0,
     user_id: raw.user_id || null,
     is_active: raw.is_active !== false,
+    employment_type: raw.employment_type === "freelancer" ? "freelancer" : "clt",
+    freelancer_pay_unit: raw.freelancer_pay_unit || null,
+    freelancer_rate: raw.freelancer_rate != null ? parseFloat(raw.freelancer_rate) : null,
+    commission_period: raw.commission_period || "mensal",
   };
 }

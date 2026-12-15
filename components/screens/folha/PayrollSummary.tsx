@@ -1,14 +1,17 @@
 import { View, Text, StyleSheet, Dimensions } from "react-native";
 import { Colors } from "@/constants/colors";
 import type { Employee, PayrollCalc } from "./types";
-import { fmt, calcPayroll, FGTS_RATE } from "./types";
+import { fmt, calcPayroll, FGTS_RATE, isClt } from "./types";
 
 const IS_WIDE = (typeof window !== "undefined" ? window.innerWidth : Dimensions.get("window").width) > 768;
 
 type Props = { employees: Employee[]; totals: { inss: number; irrf: number; fgts: number; liquid: number }; totalBruto: number };
 
 export function PayrollSummary({ employees, totals, totalBruto }: Props) {
-  const active = employees.filter(e => e.status === "active");
+  // 14/12/2026: a folha CLT (INSS, IRRF, FGTS) é só de quem tem carteira.
+  // Freelancer recebe pela aba Comissões / combinado dele e aparece à parte.
+  const active = employees.filter(e => e.status === "active" && isClt(e));
+  const freelancers = employees.filter(e => e.status === "active" && !isClt(e));
   return (
     <View>
       <View style={s.card}>
@@ -22,6 +25,11 @@ export function PayrollSummary({ employees, totals, totalBruto }: Props) {
           <View style={s.item}><Text style={s.label}>FGTS a depositar</Text><Text style={s.value}>{fmt(totals.fgts)}</Text></View>
         </View>
         <View style={s.costRow}><Text style={s.costLabel}>Custo total para a empresa</Text><Text style={s.costValue}>{fmt(totalBruto + totals.fgts)}</Text></View>
+        {freelancers.length > 0 && (
+          <Text style={s.freeNote}>
+            {freelancers.length === 1 ? "1 freelancer fica" : freelancers.length + " freelancers ficam"} fora desta conta: sem salário fixo, INSS, IRRF ou FGTS. A comissão deles está na aba Comissões.
+          </Text>
+        )}
       </View>
 
       <Text style={s.detailTitle}>Detalhamento por funcionario</Text>
@@ -48,6 +56,7 @@ const s = StyleSheet.create({
   costRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, backgroundColor: Colors.violetD, borderRadius: 10, padding: 14, borderWidth: 1, borderColor: Colors.border2 },
   costLabel: { fontSize: 13, color: Colors.ink3, fontWeight: "500" },
   costValue: { fontSize: 18, color: Colors.violet3, fontWeight: "700" },
+  freeNote: { fontSize: 11, color: Colors.ink3, marginTop: 12, lineHeight: 16 },
   detailTitle: { fontSize: 15, color: Colors.ink, fontWeight: "700", marginBottom: 12 },
   empRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: Colors.bg3, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: Colors.border, marginBottom: 6 },
   empInfo: { gap: 2 },

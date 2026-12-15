@@ -10,7 +10,8 @@ import { PayrollSummary } from "@/components/screens/folha/PayrollSummary";
 import { PayrollHistory } from "@/components/screens/folha/PayrollHistory";
 import { TabMetas } from "@/components/screens/folha/TabMetas";
 import { TabComissoes } from "@/components/screens/folha/TabComissoes";
-import { TABS, fmt, FGTS_RATE } from "@/components/screens/folha/types";
+import { TABS, fmt, FGTS_RATE, EMPLOYMENT_OPTIONS, PAY_UNIT_OPTIONS } from "@/components/screens/folha/types";
+import type { EmploymentType, FreelancerPayUnit } from "@/components/screens/folha/types";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { useConfirmModal } from "@/components/ConfirmModal";
@@ -36,8 +37,14 @@ const PLAN_LABEL: Record<string, string> = {
   expansao: "Plano Expansão",
 };
 
-type FormData = { name: string; role: string; salary: string; admDate: string; cpf: string; phone: string; email: string };
-const emptyForm: FormData = { name: "", role: "", salary: "", admDate: "", cpf: "", phone: "", email: "" };
+// 14/12/2026: + vínculo (CLT x freelancer). Freelancer não tem salário fixo,
+// CPF nem admissão obrigatórios, e diz como recebe (comissão/diária/serviço/hora).
+type FormData = {
+  name: string; role: string; salary: string; admDate: string; cpf: string; phone: string; email: string;
+  employmentType: EmploymentType; payUnit: FreelancerPayUnit; rate: string;
+};
+const emptyForm: FormData = { name: "", role: "", salary: "", admDate: "", cpf: "", phone: "", email: "", employmentType: "clt", payUnit: "comissao", rate: "" };
+type FormErrors = Partial<Record<keyof FormData, string>>;
 
 function maskCPF(v: string): string {
   const d = v.replace(/\D/g, "").slice(0, 11);
@@ -158,10 +165,10 @@ function FolhaScreenInner() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormData>(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [errors, setErrors] = useState<Partial<FormData>>({});
+  const [errors, setErrors] = useState<FormErrors>({});
   const scrollRef = useRef<any>(null);
 
-  const { employees, active, totalBruto, totalFgts, totals, isLoading, isDemo, createEmployee, updateEmployee, deleteEmployee, suspendEmployee, reactivateEmployee, plan, planLimit } = usePayroll();
+  const { employees, active, activeFreelancers, totalBruto, totalFgts, totals, isLoading, isDemo, createEmployee, updateEmployee, deleteEmployee, suspendEmployee, reactivateEmployee, plan, planLimit } = usePayroll();
   const { confirm, modal } = useConfirmModal();
 
   // PLAN-02: Essencial ve form simples (so nome+cargo+contato) e nao tem
@@ -183,6 +190,9 @@ function FolhaScreenInner() {
       cpf: emp.cpf ? maskCPF(emp.cpf) : "",
       phone: emp.phone ? maskPhone(emp.phone) : "",
       email: emp.email || "",
+      employmentType: emp.employment_type === "freelancer" ? "freelancer" : "clt",
+      payUnit: (emp.freelancer_pay_unit as FreelancerPayUnit) || "comissao",
+      rate: emp.freelancer_rate ? String(emp.freelancer_rate).replace(".", ",") : "",
     });
     setEditingId(emp.id); setErrors({}); setShowForm(true);
   }
@@ -191,10 +201,20 @@ function FolhaScreenInner() {
   // Essencial: so nome obrigatorio.
   // Negocio+: nome + salario + CPF (11 digitos) + data admissao (dd/mm/aaaa).
   function validate(): boolean {
-    const e: Partial<FormData> = {};
+    const e: FormErrors = {};
     if (!form.name.trim()) e.name = "Nome obrigatório";
+    const isFreelancer = form.employmentType === "freelancer";
 
-    if (!isEssencial) {
+    if (isFreelancer) {
+      // Freelancer: só o nome é obrigatório. O resto, se vier, tem de estar certo.
+      const cpfDigits = form.cpf.replace(/\D/g, "");
+      if (cpfDigits.length > 0 && cpfDigits.length !== 11) e.cpf = "CPF deve ter 11 dígitos quando preenchido";
+      if (form.admDate.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(normalizeDate(form.admDate))) e.admDate = "Use formato dd/mm/aaaa";
+      if (form.payUnit !== "comissao" && form.rate.trim()) {
+        const n = parseFloat(form.rate.replace(",", "."));
+        if (isNaN(n) || n < 0) e.rate = "Valor inválido";
+      }
+    } else if (!isEssencial) {
       // Validacoes de folha real (Negocio+)
       if (!form.salary || parseFloat(form.salary.replace(",", ".")) <= 0) e.salary = "Salário obrigatório";
       const cpfDigits = form.cpf.replace(/\D/g, "");
@@ -236,6 +256,13 @@ function FolhaScreenInner() {
       if (form.cpf.replace(/\D/g, "")) body.cpf = form.cpf.replace(/\D/g, "");
       if (form.phone) body.phone = form.phone;
       if (form.email) body.email = form.email;
+      body.employment_type = form.employmentType;
+      if (form.employmentType === "freelancer") {
+        body.freelancer_pay_unit = form.payUnit;
+        body.freelancer_rate = form.payUnit !== "comissao" && form.rate.trim()
+          ? parseFloat(form.rate.replace(",", "."))
+          : null;
+      }
       if (editingId) { await updateEmployee(editingId, body); }
       else { await createEmployee(body); }
       setShowForm(false); setForm(emptyForm); setEditingId(null); setErrors({});
@@ -303,7 +330,8 @@ function FolhaScreenInner() {
     )
     : (
       <>
-        {pluralize(active.length, "funcionário ativo", "funcionários ativos")} ·{" "}
+        {pluralize(active.length, "pessoa ativa", "pessoas ativas")}
+        {activeFreelancers.length > 0 ? " (" + pluralize(activeFreelancers.length, "freelancer", "freelancers") + ")" : ""} ·{" "}
         {fmt(totalBruto)} de folha bruta ·{" "}
         <Text style={{ color: Colors.amber, fontWeight: "600" }}>{fmt(totalFgts)} de FGTS no mês</Text>
       </>
@@ -373,6 +401,48 @@ function FolhaScreenInner() {
               : (isEssencial ? "Novo membro" : "Novo funcionário")}
           </Text>
 
+          {/* 14/12/2026: tipo de vínculo — vale para os dois planos. */}
+          <FormField label="Tipo de vínculo" hint={EMPLOYMENT_OPTIONS.find(o => o.key === form.employmentType)?.hint}>
+            <View style={s.chipRow} testID="folha-vinculo">
+              {EMPLOYMENT_OPTIONS.map(o => (
+                <Pressable
+                  key={o.key}
+                  onPress={() => setForm(f => ({ ...f, employmentType: o.key }))}
+                  style={[s.chip, form.employmentType === o.key && s.chipOn]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: form.employmentType === o.key }}
+                >
+                  <Text style={[s.chipText, form.employmentType === o.key && s.chipTextOn]}>{o.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </FormField>
+
+          {form.employmentType === "freelancer" && (
+            <View style={s.formRow}>
+              <FormField label="Recebe por">
+                <View style={s.chipRow} testID="folha-recebe-por">
+                  {PAY_UNIT_OPTIONS.map(o => (
+                    <Pressable
+                      key={o.key}
+                      onPress={() => setForm(f => ({ ...f, payUnit: o.key }))}
+                      style={[s.chip, form.payUnit === o.key && s.chipOn]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: form.payUnit === o.key }}
+                    >
+                      <Text style={[s.chipText, form.payUnit === o.key && s.chipTextOn]}>{o.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </FormField>
+              {form.payUnit !== "comissao" && (
+                <FormField label={PAY_UNIT_OPTIONS.find(o => o.key === form.payUnit)?.valorLabel || "Valor (R$)"} hint="Opcional — só para referência" error={errors.rate}>
+                  <TextInput style={[s.formInput, errors.rate && s.formInputError]} value={form.rate} onChangeText={v => setForm(f => ({ ...f, rate: maskCurrency(v) }))} placeholder="150,00" placeholderTextColor={Colors.ink3} keyboardType="decimal-pad" />
+                </FormField>
+              )}
+            </View>
+          )}
+
           {/* PLAN-02: form ENXUTO pro Essencial (so nome+cargo+contato).
               Folha real (CPF, admissao, salario, PIS) so no Negocio+. */}
           {isEssencial ? (
@@ -411,15 +481,15 @@ function FolhaScreenInner() {
                 </FormField>
               </View>
               <View style={s.formRow}>
-                <FormField label="Salário bruto (R$)" required error={errors.salary} hint="Valor mensal bruto">
+                <FormField label={form.employmentType === "freelancer" ? "Fixo combinado (R$)" : "Salário bruto (R$)"} required={form.employmentType !== "freelancer"} error={errors.salary} hint={form.employmentType === "freelancer" ? "Opcional — freelancer não tem salário fixo" : "Valor mensal bruto"}>
                   <TextInput style={[s.formInput, errors.salary && s.formInputError]} value={form.salary} onChangeText={v => setForm(f => ({ ...f, salary: maskCurrency(v) }))} placeholder="1800,00" placeholderTextColor={Colors.ink3} keyboardType="decimal-pad" />
                 </FormField>
-                <FormField label="Data de admissão" required error={errors.admDate} hint="Formato: dd/mm/aaaa">
+                <FormField label={form.employmentType === "freelancer" ? "Início" : "Data de admissão"} required={form.employmentType !== "freelancer"} error={errors.admDate} hint="Formato: dd/mm/aaaa">
                   <TextInput style={[s.formInput, errors.admDate && s.formInputError]} value={form.admDate} onChangeText={v => setForm(f => ({ ...f, admDate: maskDate(v) }))} placeholder="01/04/2026" placeholderTextColor={Colors.ink3} keyboardType="number-pad" maxLength={10} />
                 </FormField>
               </View>
               <View style={s.formRow}>
-                <FormField label="CPF" required error={errors.cpf}>
+                <FormField label="CPF" required={form.employmentType !== "freelancer"} error={errors.cpf} hint={form.employmentType === "freelancer" ? "Opcional" : undefined}>
                   <TextInput style={[s.formInput, errors.cpf && s.formInputError]} value={form.cpf} onChangeText={v => setForm(f => ({ ...f, cpf: maskCPF(v) }))} placeholder="000.000.000-00" placeholderTextColor={Colors.ink3} keyboardType="number-pad" maxLength={14} />
                 </FormField>
                 <FormField label="Telefone" hint="Opcional" error={errors.phone || erroDoTelefone(form.phone) || undefined}>
@@ -535,9 +605,9 @@ function FolhaScreenInner() {
           title="Comissões automáticas"
           description="Configure regras de comissão por vendedor ou produto."
           features={[
-            "Comissão em % sobre venda",
+            "Comissão em % sobre venda (crediário conta quando a cliente paga)",
             "Cálculo automático ao fechar a venda",
-            "Relatório mensal para fechamento",
+            "Fechamento por semana, quinzena ou mês",
           ]}
         />
       ) : <TabComissoes />)}
@@ -591,6 +661,12 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: Colors.border,
   },
   essencialHintText: { fontSize: 11, color: Colors.ink3, flex: 1, lineHeight: 15 },
+  // 14/12/2026: escolha de vínculo / forma de pagamento do freelancer
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: { borderRadius: 999, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg, paddingHorizontal: 14, paddingVertical: 8, minHeight: 36, justifyContent: "center" },
+  chipOn: { borderColor: Colors.violet, backgroundColor: Colors.violetD },
+  chipText: { fontSize: 13, color: Colors.ink3, fontWeight: "600" },
+  chipTextOn: { color: Colors.violet3 },
   nearLimitBanner: {
     flexDirection: "row",
     gap: 10,
