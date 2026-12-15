@@ -8,6 +8,7 @@
 //   2. erro de conexão + fila recusou (fora do PC, cópia incompleta, venda
 //      com cupom...): o erro de sempre, carrinho fica
 //   3. erro do servidor que não é de conexão (4xx): nem tenta a fila
+//   4. (ap-33) fila recusou por licença vencida: a frase própria
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -134,6 +135,19 @@ describe("Caixa do PC: venda pela fila quando a internet cai", () => {
     expect(api.cart).toHaveLength(1);
     expect(api.lastSale).toBeNull();
     expect(toast.error).toHaveBeenCalled();
+    expect(api.isProcessing).toBe(false);
+    act(() => { t.unmount(); });
+  });
+
+  test("ap-33: licença offline vencida: a frase própria, não o erro de conexão; carrinho fica", async () => {
+    const t = montar();
+    act(() => { api.addToCart({ id: "piso", name: "Porcelanato", price: 64.8 }); });
+    mockRespostas.push({ erro: SEM_REDE });
+    mockPelaFila.mockImplementation(async (_body: any, o: any) => { o.aoRecusar("LICENCA_VENCIDA", "venceu"); return null; });
+    await finalizar();
+    expect(api.cart).toHaveLength(1);
+    expect(api.lastSale).toBeNull();
+    expect((toast.error as jest.Mock).mock.calls[0][0]).toMatch(/modo sem internet deste computador venceu/);
     expect(api.isProcessing).toBe(false);
     act(() => { t.unmount(); });
   });

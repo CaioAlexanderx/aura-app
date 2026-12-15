@@ -20,11 +20,13 @@
 
 import type { AdaptadorDoBanco } from './adaptador';
 import { descidaPronta, sincronizarDescida, ServidorDaDescida, criarServidorDaDescida, ResultadoDaDescida, META_LICENCA } from './descida';
+import { META_LICENCA_EXPIRA } from './licencaLocal';
 import { enviarFila, ServidorDaFila, criarServidorDaFila, EnvioParado, esperaDepoisDeFalhas, resumoDaFila, ResumoDaFila, ResultadoDoEnvio } from './fila';
 
 export const META_DEVICE_ID = 'device_id';
 export const META_EMPRESA = 'company_id';
-export const META_LICENCA_EXPIRA = 'licenca_expira_em';
+// ap-33: mora em licencaLocal.ts (a descida e a fila também gravam a validade).
+export { META_LICENCA_EXPIRA };
 export const META_CHAVE_SERVIDOR = 'chave_publica_servidor';
 
 export const INTERVALO_MS = 30_000;

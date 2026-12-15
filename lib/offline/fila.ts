@@ -23,6 +23,7 @@
 // ============================================================
 
 import type { AdaptadorDoBanco, Comando } from './adaptador';
+import { comandosDaLicencaNova } from './licencaLocal';
 
 // ------------------------------------------------------------
 // Tipos
@@ -386,10 +387,8 @@ export async function enviarFila(db: AdaptadorDoBanco, servidor: ServidorDaFila,
       }
     }
     if (typeof resposta.licenca === 'string' && resposta.licenca) {
-      comandos.push({
-        sql: 'INSERT INTO meta (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor',
-        params: ['licenca', resposta.licenca],
-      });
+      // ap-33: o texto e a validade nova juntos (antes só o texto).
+      comandos.push(...comandosDaLicencaNova(resposta.licenca));
       out.licencaNova = true;
     }
     if (resposta.pull_sugerido) out.pullSugerido = true;

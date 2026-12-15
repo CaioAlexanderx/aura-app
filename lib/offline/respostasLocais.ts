@@ -233,7 +233,8 @@ export async function vendedoresNoFormatoDaApi(db: AdaptadorDoBanco) {
   const linhas = await db.todos<{ id: string; dados: string }>('SELECT id, dados FROM vendedores');
   const employees = linhas
     .map((l) => ({ ...lerJson(l.dados), id: l.id }))
-    .map((e: any) => ({ ...e, role: e.role ?? e.role_title ?? null, is_active: true }))
+    // ap-33: o verificador do PIN fica no banco local, fora das telas.
+    .map(({ pin: _pin, ...e }: any) => ({ ...e, role: e.role ?? e.role_title ?? null, is_active: true }))
     .sort((a: any, b: any) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR'));
   return { total: employees.length, employees, offline: true };
 }
