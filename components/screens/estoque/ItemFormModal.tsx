@@ -122,7 +122,7 @@ import {
 } from "./item-form/lojasDoCadastro";
 import {
   capaDa, chaveDaCor, duracaoParaMinutos, gerarCodigoServico,
-  lerDuracaoDoServico, mascaraDeValor, matrizDaGrade, gravacaoDaDuracao, mesclarPaiNaGrade, motivosQueBloqueiam, normalizarMapaDaGrade, temProgressoAlemDoNome, totalDaMatriz,
+  lerDuracaoDoServico, mascaraDeValor, matrizDaGrade, gravacaoDaDuracao, mesclarPaiNaGrade, motivosQueBloqueiam, ofertaDoPai, normalizarMapaDaGrade, temProgressoAlemDoNome, totalDaMatriz,
   nomeDoTipo, ordenarFilaDeFotos, preservarValores, resumoDoItem, rotuloDoBotaoSalvar,
   rotuloDoProgresso, subtituloDoModal, textoDeEdicao, textoDoBloqueio, tituloDoModal,
   usaDuasColunas, valorDaMascara, novaLinhaDeLote, lotesParaGravar, totalDosLotes,
@@ -279,6 +279,10 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // grava a grade mesmo sem a lojista ter mexido nela.
   const [migrarPai, setMigrarPai] = useState(false);
   const [avisoPai, setAvisoPai] = useState<string | null>(null);
+  // 15/12/2026 (Lulume): produto sem variação com cor/tamanho no próprio
+  // cadastro abre em "Quantidade única". paiPendente = há cor/tamanho que
+  // só vira grade se a lojista escolher "Por cor e tamanho".
+  const [paiPendente, setPaiPendente] = useState(false);
 
   const [selecao, setSelecao] = useState<CategorySelection>(VAZIO);
   const [legado, setLegado] = useState("");
@@ -536,6 +540,18 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     Object.keys(matriz).forEach((k) => { cel[k] = String(matriz[k] ?? 0); });
     gradeLidaRef.current = { pid: String(alvo.id), matriz: { ...matriz } };
     const temVariacoes = cs.length > 0 || zs.length > 0;
+    // 15/12/2026 (Lulume): sem variação no servidor, cor/tamanho do produto
+    // NÃO vira grade sozinho. Antes, abrir um produto simples com "M" no
+    // tamanho trocava para a grade: o campo de quantidade sumia e o que a
+    // lojista digitava não gravava. A conversão agora é escolha dela
+    // (onStockMode("variants") -> converterPaiEmGrade).
+    if (!temVariacoes) {
+      setPaiPendente(!!(String(alvo.color || "").trim() || String(alvo.size || "").trim()));
+      setMigrarPai(false);
+      setAvisoPai(null);
+      return;
+    }
+    setPaiPendente(false);
     const m = mesclarPaiNaGrade({
       cores: cs, tamanhos: zs, celulas: cel,
       paiCor: alvo.color, paiTamanho: alvo.size,
@@ -636,6 +652,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     gradeTocadaRef.current = false;
     setMigrarPai(false);
     setAvisoPai(null);
+    setPaiPendente(false);
     setSemente((n) => n + 1);
     setDuplicatas([]);
     setDupDispensada(false);
@@ -718,6 +735,29 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     ? [...motivosQueBloqueiam({ nome, preco: precoNum, ncm, isProduto }), ...bloqueiosDaNfse(nfse, MOSTRAR_ALIQUOTA_ISS)]
     : motivosQueBloqueiam({ nome, preco: precoNum, ncm, isProduto });
   const podeSalvar = bloqueios.length === 0 && !salvando;
+
+  function converterPaiEmGrade() {
+    if (!alvo) return;
+    const m = mesclarPaiNaGrade({
+      cores: [], tamanhos: [], celulas: {},
+      paiCor: alvo.color, paiTamanho: alvo.size,
+      // A quantidade que está no campo agora, não a de quando abriu.
+      paiEstoque: parseInt(estoqueTxt || "0", 10) || 0,
+      nomeParaHex: nameToHex,
+      hexParaNome: (h) => hexToName(h) || h,
+      keyFn: matrixKey,
+    });
+    gradeTocadaRef.current = true;
+    setCores(m.cores);
+    setTamanhos(ordenarTamanhos(m.tamanhos));
+    setCelulas(m.celulas);
+    setStockMode("variants");
+    setMigrarPai(m.mesclou);
+    setAvisoPai(m.aviso);
+    setPaiPendente(false);
+    setGradeSuja(true);
+    setSujo(true);
+  }
 
   // ── montar o corpo do produto ────────────────────────────
   function montarProduto(id: string): Product {
@@ -1498,11 +1538,20 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       nomeDoProduto={nome}
       modoEdicao={modoEdicao}
       avisoDoPai={stockMode === "variants" ? avisoPai : null}
+      ofertaDoPai={stockMode === "single" && paiPendente && alvo
+        ? ofertaDoPai({ paiCor: alvo.color, paiTamanho: alvo.size, hexParaNome: (h) => hexToName(h) || null, rotuloDaGrade: perfil.estoque.rotuloDaGrade })
+        : null}
       unidade={unidade} onUnidade={mudarUnidade}
       stockMode={stockMode} onStockMode={(v) => {
         if (v === stockMode) return;
         if (v !== "variants" && modoEdicao && servidorTemVariacoes && (cores.length > 0 || tamanhos.length > 0)) {
           toast.info("Para voltar à quantidade única, remova antes as cores e os " + perfil.estoque.rotuloDosTamanhos.toLowerCase() + ".");
+          return;
+        }
+        // 15/12/2026: "Por cor e tamanho" num produto simples com cor/tamanho
+        // no cadastro leva esses dados (e a quantidade de agora) para a grade.
+        if (v === "variants" && paiPendente && cores.length === 0 && tamanhos.length === 0) {
+          converterPaiEmGrade();
           return;
         }
         // Por lote: nasce com uma linha em branco para a primeira pilha.
