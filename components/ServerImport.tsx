@@ -63,6 +63,7 @@ function ServerImportProdutos({ onComplete }: { onComplete?: (result: ServerImpo
           onImportar={imp.importar}
           onFechar={imp.fechar}
           onBaixarProblemas={imp.baixarProblemas}
+          variacoes={imp.variacoes}
         />
       </WebPortal>
     </>
