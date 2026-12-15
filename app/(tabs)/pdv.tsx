@@ -153,6 +153,10 @@ function CaixaScreenInner() {
       vendedoraDaVenda={st.selectedEmployeeId ?? null}
       carrinhoVazio={cartProps.items.length === 0}
       aoTrocar={(op) => { selectEmployee(op.id, op.nome); setSellerName(op.nome); }}
+      aoSair={(op) => {
+        // Saiu do Caixa: a venda em aberto deixa de ir no nome dela.
+        if (st.selectedEmployeeId === op.id) { selectEmployee(null, null); setSellerName(""); }
+      }}
     />
   );
   // 22/09/2026 (Matcon M3): chip "Indicado por" — st.referral vem de

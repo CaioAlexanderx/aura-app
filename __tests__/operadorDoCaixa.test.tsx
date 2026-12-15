@@ -69,6 +69,7 @@ async function bancoComVendedoras(expira: string | null) {
   const db = await abrirBancoLocal(criarAdaptadorSincrono(new DatabaseSync(":memory:")));
   await db.lote([
     { sql: `INSERT INTO meta (chave, valor) VALUES ('device_id', ?)`, params: [DEVICE] },
+    { sql: `INSERT INTO meta (chave, valor) VALUES ('company_id', 'c1')` },
     ...(expira ? [{ sql: `INSERT INTO meta (chave, valor) VALUES ('licenca_expira_em', ?)`, params: [expira] }] : []),
     { sql: "INSERT INTO vendedores (id, dados, atualizado_em) VALUES (?, ?, ?)", params: [ANA, JSON.stringify({ name: "Ana Souza", pin: pinDoServidor("2580", ANA) }), "x"] },
     { sql: "INSERT INTO vendedores (id, dados, atualizado_em) VALUES (?, ?, ?)", params: [BIA, JSON.stringify({ name: "Bia", pin: null }), "x"] },
@@ -179,6 +180,24 @@ describe("Caixa do PC: operador por PIN e licença", () => {
     await act(async () => { t.update(<OperadorDoCaixa vendedoraDaVenda={null} carrinhoVazio aoTrocar={aoTrocar} />); });
     expect(aoTrocar).toHaveBeenCalledWith({ id: ANA, nome: "Ana Souza" });
     act(() => { t.unmount(); });
+  });
+
+  test("cópia de outra loja ou visão consolidada: nada aparece e a operadora não vai na venda", async () => {
+    mockDb = await bancoComVendedoras(null);
+    await mockDb.lote([
+      { sql: `INSERT INTO meta (chave, valor) VALUES ('operador.employee_id', ?)`, params: [ANA] },
+      { sql: `INSERT INTO meta (chave, valor) VALUES ('operador.nome', 'Ana Souza')` },
+    ]);
+    for (const auth of [{ token: "t", company: { id: "outra" }, consolidatedView: false }, { token: "t", company: { id: "c1" }, consolidatedView: true }]) {
+      mockAuth = auth;
+      const aoTrocar = jest.fn();
+      let t!: renderer.ReactTestRenderer;
+      await act(async () => { t = renderer.create(<OperadorDoCaixa vendedoraDaVenda={null} carrinhoVazio aoTrocar={aoTrocar} />); });
+      await assentar(3);
+      expect(t.toJSON()).toBeNull();
+      expect(aoTrocar).not.toHaveBeenCalled();
+      act(() => { t.unmount(); });
+    }
   });
 });
 

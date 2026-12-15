@@ -18,6 +18,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 import { ehDesktop } from "@/lib/desktop";
+import { useAuthStore } from "@/stores/auth";
 import { abrirBancoDoDesktop } from "@/lib/offline/bancoDoDesktop";
 import {
   criarTravaDoPin, definirOperadorAtual, entrarComPin, iniciais, lerOperadorAtual, operadoresDoComputador,
@@ -44,18 +45,26 @@ export type PropsDoOperador = {
   carrinhoVazio: boolean;
   /** O Caixa põe a operadora como vendedora da venda. */
   aoTrocar: (op: Operador) => void;
+  /** Saiu do Caixa: o Caixa tira a operadora da venda em aberto. */
+  aoSair?: (op: Operador) => void;
 };
 
 function useDadosDoComputador() {
   const [ops, setOps] = useState<OperadorLocal[]>([]);
   const [atual, setAtual] = useState<Operador | null>(null);
   const [licenca, setLicenca] = useState<SituacaoDaLicencaLocal | null>(null);
+  // Loja da cópia local (meta company_id): só vale para a loja ativa.
+  const [lojaDaCopia, setLojaDaCopia] = useState<string | null | undefined>(undefined);
   const db = useRef(ehDesktop() ? abrirBancoDoDesktop() : null).current;
 
   const recarregar = useCallback(async () => {
     if (!db) return;
     try {
-      const [o, a, e] = await Promise.all([operadoresDoComputador(db), lerOperadorAtual(db), lerExpiraDaLicenca(db)]);
+      const [o, a, e, loja] = await Promise.all([
+        operadoresDoComputador(db), lerOperadorAtual(db), lerExpiraDaLicenca(db),
+        db.um<{ valor: string | null }>("SELECT valor FROM meta WHERE chave = 'company_id'", []),
+      ]);
+      setLojaDaCopia(loja ? loja.valor : null);
       setOps(o);
       setAtual(a ? { id: a.id, nome: a.nome } : null);
       setLicenca(situacaoDaLicencaLocal(e));
@@ -70,7 +79,7 @@ function useDadosDoComputador() {
     return () => clearInterval(t);
   }, [db, recarregar]);
 
-  return { db, ops, atual, setAtual, licenca, recarregar };
+  return { db, ops, atual, setAtual, licenca, recarregar, lojaDaCopia };
 }
 
 export function FaixaDaLicenca({ licenca }: { licenca: SituacaoDaLicencaLocal | null }) {
@@ -267,9 +276,14 @@ export function TecladoDoPin({ aberto, ops, atualId, licenca, aoEntrar, aoFechar
 }
 
 /** Faixa da licença + "Vendendo: Ana · Trocar" no topo do Caixa do app para PC. */
-export function OperadorDoCaixa({ vendedoraDaVenda, carrinhoVazio, aoTrocar }: PropsDoOperador) {
+export function OperadorDoCaixa({ vendedoraDaVenda, carrinhoVazio, aoTrocar, aoSair }: PropsDoOperador) {
   useWaFontes();
-  const { db, ops, atual, setAtual, licenca, recarregar } = useDadosDoComputador();
+  const { db, ops, atual, setAtual, licenca, recarregar, lojaDaCopia } = useDadosDoComputador();
+  const lojaAtiva = useAuthStore((s: any) => s.company?.id ?? null);
+  const consolidada = useAuthStore((s: any) => !!s.consolidatedView);
+  // Cópia de outra loja (PC que trocou de loja) ou visão consolidada: a
+  // operadora do PIN não vale aqui (o servidor recusaria o employee_id).
+  const valeNestaLoja = !consolidada && !!lojaAtiva && lojaDaCopia === lojaAtiva;
   const [aberto, setAberto] = useState(false);
   const trava = useRef(criarTravaDoPin()).current;
   const aoTrocarRef = useRef(aoTrocar);
@@ -277,8 +291,8 @@ export function OperadorDoCaixa({ vendedoraDaVenda, carrinhoVazio, aoTrocar }: P
 
   // Venda nova (carrinho vazio, sem vendedora): a operadora volta a ser a vendedora.
   useEffect(() => {
-    if (atual && carrinhoVazio && !vendedoraDaVenda) aoTrocarRef.current(atual);
-  }, [atual, carrinhoVazio, vendedoraDaVenda]);
+    if (valeNestaLoja && atual && carrinhoVazio && !vendedoraDaVenda) aoTrocarRef.current(atual);
+  }, [valeNestaLoja, atual, carrinhoVazio, vendedoraDaVenda]);
 
   const conferir = useCallback(async (op: OperadorLocal, pin: string) => {
     if (!db) return { ok: false, mensagem: "O banco deste computador não abriu." };
@@ -293,7 +307,7 @@ export function OperadorDoCaixa({ vendedoraDaVenda, carrinhoVazio, aoTrocar }: P
     return { ok: false, mensagem: "Essa vendedora não tem PIN." };
   }, [db, trava]);
 
-  if (!db) return null;
+  if (!db || !valeNestaLoja) return null;
   const temAlguemComPin = ops.some((o) => o.temPin);
 
   return (
@@ -320,7 +334,7 @@ export function OperadorDoCaixa({ vendedoraDaVenda, carrinhoVazio, aoTrocar }: P
         licenca={licenca}
         conferir={conferir}
         aoEntrar={(op) => { setAtual(op); setAberto(false); aoTrocarRef.current(op); }}
-        aoSemOperador={() => { void definirOperadorAtual(db, null).then(recarregar); setAtual(null); setAberto(false); }}
+        aoSemOperador={() => { const saiu = atual; void definirOperadorAtual(db, null).then(recarregar); setAtual(null); setAberto(false); if (saiu && aoSair) aoSair(saiu); }}
         aoFechar={() => setAberto(false)}
       />
     </View>
