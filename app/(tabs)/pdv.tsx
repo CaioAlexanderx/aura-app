@@ -99,6 +99,8 @@ import { FaixaDaVendaAnterior, imprimirCupomDaFaixa } from "@/components/screens
 import { useVendaAnterior, guardarVendaAnterior, aoRegistrarVenda, notaPrende } from "@/stores/vendaAnterior";
 import { faixasVisiveis, rotuloDaVenda } from "@/utils/faixaDaVendaAnterior";
 import { semAssinatura, avisoDeAtraso, estadoDaLoja, temCaixaVivo } from "@/utils/muroDeAssinatura";
+// 14/12/2026 (ap-33): só no app para PC — operador por PIN e a licença offline.
+import { OperadorDoCaixa } from "@/components/desktop/OperadorDoCaixa";
 
 const PAGE_SIZE = 12;
 
@@ -144,6 +146,15 @@ function CaixaScreenInner() {
   const { handleScan, handleSearchSubmit, handleAddProduct, handleVariantSelected, handleValidateCoupon } = st;
   const { selectEmployee, setSellerName } = st;
   const { cartProps, cartHeadRef, orderLabel } = st;
+  // ap-33: no app para PC, quem entrou por PIN é a vendedora de cada venda
+  // nova (o componente não desenha nada fora do PC).
+  const operadorDoCaixa = (
+    <OperadorDoCaixa
+      vendedoraDaVenda={st.selectedEmployeeId ?? null}
+      carrinhoVazio={cartProps.items.length === 0}
+      aoTrocar={(op) => { selectEmployee(op.id, op.nome); setSellerName(op.nome); }}
+    />
+  );
   // 22/09/2026 (Matcon M3): chip "Indicado por" — st.referral vem de
   // useMatconReferral (busca/seleção do profissional); referral.active já
   // é matcon_enabled && matcon_club_enabled (única leitura do toggle, em
@@ -537,6 +548,7 @@ function CaixaScreenInner() {
               {!auth.isDemo && <ConviteDeAvisos />}
               {faixaDaCondicional}
               {blocoDasFaixas}
+              {operadorDoCaixa}
 
               {/* Cabeçalho: a logo do lojista abre a tela, em 48px. Sem logo
                   (ou plano sem direito a ela) entra o tile violeta com a
@@ -685,6 +697,7 @@ function CaixaScreenInner() {
         )}
         {faixaDaCondicional}
         {blocoDasFaixas}
+        {operadorDoCaixa}
         <View style={s.topRowMobile}>
           <MerchantLogo size={44} />
           <View style={{ flex: 1, minWidth: 0 }}>

@@ -1358,10 +1358,15 @@ export function useCart(
             // A sessão do caixa aberta (a última que o Caixa leu do servidor).
             var statusDoCaixa: any = typeof (qc as any).getQueryData === "function" ? (qc as any).getQueryData([CHAVE_DO_CAIXA, companyId]) : null;
             var sessaoDoCaixa = statusDoCaixa && statusDoCaixa.sessao_ativa ? statusDoCaixa.sessao_ativa.id : null;
-            finalizarPelaFila(saleData, { chave: chaveDaTentativa, companyId: companyId, totalDaTela: contaLocal.total, userId: user?.id ?? null, sessaoLocalId: sessaoDoCaixa })
+            // ap-33: o motivo da recusa (licença vencida tem frase própria).
+            var motivoDaFila: string | null = null;
+            finalizarPelaFila(saleData, {
+              chave: chaveDaTentativa, companyId: companyId, totalDaTela: contaLocal.total, userId: user?.id ?? null, sessaoLocalId: sessaoDoCaixa,
+              aoRecusar: function(motivo: string) { motivoDaFila = motivo; },
+            })
               .catch(function() { return null; })
               .then(function(pelaFila) {
-                if (!pelaFila) { erroDaVenda(err); return; }
+                if (!pelaFila) { erroDaVenda(motivoDaFila === "LICENCA_VENCIDA" ? { code: "LICENCA_VENCIDA" } : err); return; }
                 // O estoque da tela baixa como na venda online.
                 var itensVendidos = Array.isArray(saleData.items) ? saleData.items : [];
                 if (typeof qc.setQueriesData === "function") {
@@ -1439,6 +1444,9 @@ export function useCart(
         toast.error("Falta o endereço da entrega. Toque em Finalizar venda para preencher ou seguir sem endereço.");
       } else if (erroDoCarne) {
         toast.error(erroDoCarne);
+      } else if (errCode === "LICENCA_VENCIDA") {
+        // ap-33: sem internet e a licença offline deste computador venceu (7 dias).
+        toast.error("Sem internet, e o modo sem internet deste computador venceu. Conecte o computador para vender: com internet o Caixa funciona normal.");
       } else {
         toast.error(textoDoErro(err, "Não deu para registrar a venda. Tente de novo."));
       }

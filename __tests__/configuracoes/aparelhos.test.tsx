@@ -263,6 +263,9 @@ describe("módulo e casca", () => {
     expect(grupoVisivel("aparelhos", sem)).toBe(false);
     expect(gruposVisiveis(com).map((g) => g.chave)).toContain("aparelhos");
     expect(secoesVisiveis("aparelhos", com).map((s) => s.id)).toEqual(["computadores"]);
+    // ap-33: o PIN do Caixa só no app para PC e numa loja.
+    expect(secoesVisiveis("aparelhos", { ...com, desktop: true }).map((s) => s.id)).toEqual(["computadores", "pin-do-caixa"]);
+    expect(secoesVisiveis("aparelhos", { ...com, desktop: true, consolidado: true }).map((s) => s.id)).toEqual(["computadores"]);
     const cons = contextoBase({ consolidado: true, lojas: 2, modulos: new Set(["aparelhos"]) });
     expect(grupoVisivel("aparelhos", cons)).toBe(true);
     expect(grupoVisivel("aparelhos", { ...cons, modulos: new Set() })).toBe(false);
