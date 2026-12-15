@@ -37,6 +37,10 @@ export interface DojoBirthdayStudent {
   birth_date: string;
   /** Dia do mês (1..31). */
   day: number;
+  /** Foto do aluno (karate_photo_url, fallback photo_url). Ausente em backend antigo. */
+  photo_url?: string | null;
+  /** Aniversário HOJE (fuso de SP, calculado no backend). Ausente em backend antigo. */
+  is_today?: boolean;
 }
 
 /** Linha do ranking de assiduidade do MÊS (presenças no mês corrente). */
