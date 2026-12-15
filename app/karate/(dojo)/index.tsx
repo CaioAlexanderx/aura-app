@@ -52,6 +52,7 @@ import { agruparPiramidePorFaixa } from "@/components/karate/dojoAlunos/helpers"
 import { Skeleton } from "@/components/karate/Skeleton";
 import { DojoLogo } from "@/components/karate/DojoLogo";
 import { BaixaFrequenciaCard } from "@/components/karate/dojoAssiduidade/BaixaFrequenciaCard";
+import { AniversariantesLista } from "@/components/karate/dojoPainel/Aniversariantes";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
@@ -232,7 +233,6 @@ export default function DojoPainel() {
   const birthdays = dashboard?.birthdays ?? null;
   const ranking = dashboard?.attendance_ranking ?? null;
   const evasaoList = (evasao?.students ?? []).slice(0, 5);
-  const birthdaysList = (birthdays?.students ?? []).slice(0, 5);
   const rankingList = (ranking?.students ?? []).slice(0, 5);
 
   // QA véspera: "Ninguém em evasão" só é boa notícia se EXISTIR presença
@@ -440,21 +440,7 @@ export default function DojoPainel() {
                 <Text style={styles.bigNum}>{birthdays.count}</Text>
                 <Text style={styles.bigSub}>neste mês</Text>
               </View>
-              {birthdaysList.length > 0 ? (
-                <View style={{ gap: 6, marginTop: 4 }}>
-                  {birthdaysList.map((s) => (
-                    <View key={s.id} style={styles.reqRow}>
-                      <Text style={styles.reqNome} numberOfLines={1}>{s.full_name}</Text>
-                      <Text style={styles.reqStatus}>dia {s.day}</Text>
-                    </View>
-                  ))}
-                  {birthdays.count > birthdaysList.length && (
-                    <Text style={styles.cardMore}>+{birthdays.count - birthdaysList.length} mais</Text>
-                  )}
-                </View>
-              ) : (
-                <Text style={styles.cardEmpty}>Nenhum aniversariante este mês.</Text>
-              )}
+              <AniversariantesLista students={birthdays.students} count={birthdays.count} />
             </View>
           )}
 
