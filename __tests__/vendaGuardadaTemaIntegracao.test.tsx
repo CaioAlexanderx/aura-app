@@ -52,6 +52,8 @@ jest.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
   useMutation: () => ({ mutate: jest.fn() }),
 }));
+// 16/12/2026 (ap-34): o número do "Para conferir" no menu não faz parte daqui.
+jest.mock("@/hooks/useParaConferir", () => ({ useAbertasNoMenu: () => 0 }));
 // Auth de verdade o bastante: um store zustand, para a empresa poder
 // "chegar depois" (o /auth/me da abertura) e re-renderizar o Caixa.
 jest.mock("@/stores/auth", () => {
