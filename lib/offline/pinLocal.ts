@@ -200,13 +200,15 @@ export type TravaDoPin = ReturnType<typeof criarTravaDoPin>;
 /**
  * Confere o PIN da vendedora e, se bater, grava como operadora deste
  * computador. Tudo local: funciona sem internet.
+ * `soConferir`: só confere (com a mesma trava), sem trocar a operadora — é a
+ * escolha da vendedora na lista do Caixa, que vale só para a venda.
  */
 export async function entrarComPin(
   db: AdaptadorDoBanco,
   operador: OperadorLocal,
   pin: string,
   trava: TravaDoPin,
-  opts: { subtle?: SubtleCrypto | null; agora?: Date } = {},
+  opts: { subtle?: SubtleCrypto | null; agora?: Date; soConferir?: boolean } = {},
 ): Promise<ResultadoDoPin> {
   const liberaEm = trava.travadoAte(operador.id);
   if (liberaEm) return { ok: false, motivo: 'TRAVADO', liberaEm };
@@ -219,7 +221,7 @@ export async function entrarComPin(
     return e.restam === 0 ? { ok: false, motivo: 'TRAVADO', liberaEm: e.ate } : { ok: false, motivo: 'PIN_ERRADO', restam: e.restam };
   }
   trava.acertou(operador.id);
-  await definirOperadorAtual(db, { id: operador.id, nome: operador.nome }, opts.agora);
+  if (!opts.soConferir) await definirOperadorAtual(db, { id: operador.id, nome: operador.nome }, opts.agora);
   return { ok: true, operador: { id: operador.id, nome: operador.nome } };
 }
 

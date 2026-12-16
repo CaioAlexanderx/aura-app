@@ -8,6 +8,9 @@
 //      PIN" abre "Quem vai vender"; PIN errado avisa; PIN certo (teclado na
 //      tela ou físico) vira a operadora e a vendedora da venda
 //   3. venda nova (carrinho vazio, sem vendedora): a operadora volta sozinha
+//   5. lista de vendedoras do Caixa (useEscolhaComPin): no PC, quem tem PIN
+//      só é escolhida com o PIN dela (sem trocar a operadora); sem PIN, a
+//      própria operadora e fora do PC escolhem direto; a trava é a mesma
 //   4. Configurações: a vendedora define o próprio PIN (dois campos iguais),
 //      erro do servidor no cartão; dono apaga com confirmação
 // Banco local de verdade (node:sqlite) e o verificador calculado como o
@@ -40,9 +43,9 @@ const mockSync = jest.fn();
 jest.mock("@/lib/offline/motor", () => ({ pedirSincronizacao: () => mockSync() }));
 
 import { criarAdaptadorSincrono, abrirBancoLocal } from "@/lib/offline/adaptador";
-import { OperadorDoCaixa } from "@/components/desktop/OperadorDoCaixa";
+import { OperadorDoCaixa, useEscolhaComPin } from "@/components/desktop/OperadorDoCaixa";
 import { BlocoPinDoCaixa } from "@/components/screens/configuracoes/casca/pinDoCaixa";
-import { lerOperadorAtual } from "@/lib/offline/pinLocal";
+import { lerOperadorAtual, ERROS_ATE_TRAVAR } from "@/lib/offline/pinLocal";
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const nodeCrypto = require("crypto");
@@ -198,6 +201,106 @@ describe("Caixa do PC: operador por PIN e licença", () => {
       expect(aoTrocar).not.toHaveBeenCalled();
       act(() => { t.unmount(); });
     }
+  });
+});
+
+describe("Caixa do PC: escolher na lista de vendedoras pede o PIN", () => {
+  let escolha: ReturnType<typeof useEscolhaComPin>;
+  function Lista() {
+    escolha = useEscolhaComPin();
+    return <>{escolha.teclado}</>;
+  }
+  async function montar() {
+    let t!: renderer.ReactTestRenderer;
+    await act(async () => { t = renderer.create(<Lista />); });
+    return t;
+  }
+  const escolher = async (id: string, nome: string, aoConfirmar: () => void) => {
+    await act(async () => { await escolha.escolher({ id, nome }, aoConfirmar); });
+    await assentar(2);
+  };
+  const pin = async (t: renderer.ReactTestRenderer, p: string) => {
+    for (const k of p.split("")) await apertar(t, "pin-tecla-" + k);
+    await assentar();
+  };
+
+  test("com PIN: só escolhe com o PIN certo, e não troca a operadora", async () => {
+    mockDb = await bancoComVendedoras(null);
+    const t = await montar();
+    const ok = jest.fn();
+    await escolher(ANA, "Ana Souza", ok);
+    expect(tem(t, "pin-teclado")).toBe(true);
+    expect(tem(t, "pin-quem-" + ANA)).toBe(true);
+    expect(ok).not.toHaveBeenCalled();
+    await pin(t, "1111");
+    expect(tudo(t)).toContain("PIN errado.");
+    expect(ok).not.toHaveBeenCalled();
+    await pin(t, "2580");
+    expect(ok).toHaveBeenCalledTimes(1);
+    expect(tem(t, "pin-teclado")).toBe(false);
+    expect(await lerOperadorAtual(mockDb)).toBeNull();
+    act(() => { t.unmount(); });
+  });
+
+  test("fechar o teclado não escolhe ninguém", async () => {
+    mockDb = await bancoComVendedoras(null);
+    const t = await montar();
+    const ok = jest.fn();
+    await escolher(ANA, "Ana Souza", ok);
+    await apertar(t, "pin-fechar");
+    expect(tem(t, "pin-teclado")).toBe(false);
+    expect(ok).not.toHaveBeenCalled();
+    act(() => { t.unmount(); });
+  });
+
+  test("sem PIN, a própria operadora e fora do PC: escolhe direto", async () => {
+    mockDb = await bancoComVendedoras(null);
+    let t = await montar();
+    const bia = jest.fn();
+    await escolher(BIA, "Bia", bia);
+    expect(bia).toHaveBeenCalledTimes(1);
+    expect(tem(t, "pin-teclado")).toBe(false);
+    // Ana já entrou por PIN neste computador: não pede de novo.
+    await mockDb.lote([
+      { sql: `INSERT INTO meta (chave, valor) VALUES ('operador.employee_id', ?)`, params: [ANA] },
+      { sql: `INSERT INTO meta (chave, valor) VALUES ('operador.nome', 'Ana Souza')` },
+    ]);
+    const ana = jest.fn();
+    await escolher(ANA, "Ana Souza", ana);
+    expect(ana).toHaveBeenCalledTimes(1);
+    act(() => { t.unmount(); });
+    // Navegador e celular: como antes.
+    mockNoPc = false;
+    t = await montar();
+    expect(t.toJSON()).toBeNull();
+    const fora = jest.fn();
+    await escolher(ANA, "Ana Souza", fora);
+    expect(fora).toHaveBeenCalledTimes(1);
+    act(() => { t.unmount(); });
+  });
+
+  test("a trava é a mesma do Trocar: erros seguidos travam a vendedora", async () => {
+    mockDb = await bancoComVendedoras(null);
+    const t = await montar();
+    const ok = jest.fn();
+    await escolher(ANA, "Ana Souza", ok);
+    for (let i = 0; i < ERROS_ATE_TRAVAR; i++) await pin(t, "1111");
+    expect(tudo(t)).toMatch(/Muitas tentativas\. Espere \d+ s\./);
+    await pin(t, "2580");
+    expect(ok).not.toHaveBeenCalled();
+    expect(tudo(t)).toContain("Muitas tentativas");
+    act(() => { t.unmount(); });
+    // No "Trocar" a Ana também está travada.
+    const aoTrocar = jest.fn();
+    let o!: renderer.ReactTestRenderer;
+    await act(async () => { o = renderer.create(<OperadorDoCaixa vendedoraDaVenda={null} carrinhoVazio={false} aoTrocar={aoTrocar} />); });
+    await assentar(3);
+    await apertar(o, "operador-trocar");
+    await assentar(2);
+    await pin(o, "2580");
+    expect(aoTrocar).not.toHaveBeenCalled();
+    expect(tudo(o)).toContain("Muitas tentativas");
+    act(() => { o.unmount(); });
   });
 });
 
