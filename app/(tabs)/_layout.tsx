@@ -30,9 +30,10 @@ import { CompanySwitcher } from "@/components/CompanySwitcher"; // M1-06: Multi-
 import { NotificationBell } from "@/components/NotificationBell";
 import { SuporteButton } from "@/components/SuporteButton";
 import { tourTarget } from "@/utils/tourTarget";
+import { useAbertasNoMenu } from "@/hooks/useParaConferir";
 
 const LOGO_SVG="https://cdn.jsdelivr.net/gh/CaioAlexanderx/aura-app@main/assets/Icon.png";
-type NavItem = { r: string; l: string; ic: string; soon?: boolean; plan?: string; mod?: string; staff?: boolean; osToggle?: boolean; oticaToggle?: boolean; matconToggle?: boolean; personalizadosToggle?: boolean; temporada?: boolean };
+type NavItem = { r: string; l: string; ic: string; soon?: boolean; plan?: string; mod?: string; staff?: boolean; osToggle?: boolean; oticaToggle?: boolean; matconToggle?: boolean; personalizadosToggle?: boolean; temporada?: boolean; soComPendencia?: boolean };
 type NavSection = { s: string; i: NavItem[] };
 
 // ============================================================
@@ -108,7 +109,13 @@ const NAV: NavSection[] = [
   // "conferencia_estoque" (regra 3: MODULE_PLAN_MAP e PERM_TO_MODULES).
   // 12/11/2026 (Caio): saiu do menu lateral; a entrada e o botao
   // "Conferir estoque" da tela de Estoque.
-  { s: "Vendas", i: [{ r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },{ r: "/vendas", l: "Vendas", ic: "receipt", mod: "vendas" },{ r: "/cupons", l: "Cupons", ic: "tag", mod: "cupons" },{ r: "/crediario", l: "Crediário", ic: "percent", mod: "crediario" },{ r: "/os", l: "Ordem de Serviço", ic: "tool", mod: "os", osToggle: true },{ r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },{ r: "/fornecedores", l: "Fornecedores", ic: "truck", mod: "fornecedores" }]},
+  // 16/12/2026 (ap-34): "Para conferir" (pendencias das vendas feitas sem
+  // internet no app para PC), logo abaixo de Vendas. Chave PROPRIA
+  // "para_conferir" (regra 3, em MODULE_PLAN_MAP e PERM_TO_MODULES).
+  // `soComPendencia`: o item so aparece com algo aberto (ou com a tela
+  // aberta), com o numero ao lado; loja que nao vende offline nao ganha item
+  // vazio. Filtrado em buildRawNav.
+  { s: "Vendas", i: [{ r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },{ r: "/vendas", l: "Vendas", ic: "receipt", mod: "vendas" },{ r: "/para-conferir", l: "Para conferir", ic: "clipboard", mod: "para_conferir", soComPendencia: true },{ r: "/cupons", l: "Cupons", ic: "tag", mod: "cupons" },{ r: "/crediario", l: "Crediário", ic: "percent", mod: "crediario" },{ r: "/os", l: "Ordem de Serviço", ic: "tool", mod: "os", osToggle: true },{ r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },{ r: "/fornecedores", l: "Fornecedores", ic: "truck", mod: "fornecedores" }]},
   // 16/11/2026 (p-128) — Personalizados: a frente Studio dentro do shell
   // Negocio (decisao do Caio de 16/11: deixam de nascer empresas no /studio).
   // Desenho: mockup p-131 aprovado (secao logo depois de Vendas, com
@@ -294,7 +301,7 @@ function isA(p: string, r: string) {
 // Usado tanto na renderizacao (depois aplica layout) quanto pra
 // passar como baseNav pro SidebarEditor (cliente ve TUDO no editor).
 // ============================================================
-function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical: string | null | undefined, osEnabled?: boolean, oticaEnabled?: boolean, matconEnabled?: boolean, blackFridayOn?: boolean, personalizadosOn?: boolean): NavSection[] {
+function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical: string | null | undefined, osEnabled?: boolean, oticaEnabled?: boolean, matconEnabled?: boolean, blackFridayOn?: boolean, personalizadosOn?: boolean, paraConferirNoMenu?: boolean): NavSection[] {
   const base = NAV.map(section => ({
     ...section,
     i: section.i.filter(item => {
@@ -318,6 +325,8 @@ function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical:
       // ate 02/02/2027) e, por enquanto, para quem nao e conta de teste
       // (BLACK_FRIDAY_LIBERADA_PARA_TODOS, constants/blackFriday.ts).
       if (item.temporada && blackFridayOn !== true) return false;
+      // 16/12/2026 (ap-34) — Para conferir: so com pendencia aberta (ou na tela).
+      if (item.soComPendencia && paraConferirNoMenu !== true) return false;
       // 21/09/2026 — feature que ainda nao esta operante fica fora do
       // menu (constants/modulosOcultos.ts). Filtro de APRESENTACAO: o
       // item segue declarado no NAV e o plano/permissao dele continuam
@@ -604,9 +613,12 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
 
   // rawFilteredNav: NAV cru (so plano/staff/vertical), passado pro editor pra
   // cliente ver TUDO disponivel.
+  // 16/12/2026 (ap-34): numero de pendencias abertas das vendas offline.
+  const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
+  const paraConferirNoMenu = abertasParaConferir > 0 || isA(p || "", "/para-conferir");
   const rawFilteredNav = useMemo(
-    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu),
-    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu]
+    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu),
+    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu]
   );
 
   // filteredNav: rawFilteredNav + customizacoes do cliente aplicadas.
@@ -767,7 +779,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
               )}
               {collapsed && <div style={{ height: 1, background: C.border, margin: "8px 4px" } as any} />}
               {s.i.map(i => (
-                <NavItemRow key={i.r} l={i.l} ic={i.ic} a={isA(p, i.r)} onP={() => ro.push(i.r as any)} soon={i.soon} C={C} collapsed={collapsed} pl={i.r === "/whatsapp" && ((co as any)?.whatsapp_loja?.liberado === true || consolidatedView) ? null : planoExigidoSeBloqueado(i.mod, planoAtual)} isDark={isDark} tour={i.r === "/whatsapp" ? "nav.whatsapp" : undefined} badge={i.r === "/whatsapp" && seloNovoWhatsapp(co, vistosWa) ? "novo" : undefined} />
+                <NavItemRow key={i.r} l={i.l} ic={i.ic} a={isA(p, i.r)} onP={() => ro.push(i.r as any)} soon={i.soon} C={C} collapsed={collapsed} pl={i.r === "/whatsapp" && ((co as any)?.whatsapp_loja?.liberado === true || consolidatedView) ? null : planoExigidoSeBloqueado(i.mod, planoAtual)} isDark={isDark} tour={i.r === "/whatsapp" ? "nav.whatsapp" : undefined} badge={i.r === "/whatsapp" && seloNovoWhatsapp(co, vistosWa) ? "novo" : i.r === "/para-conferir" && abertasParaConferir > 0 ? String(abertasParaConferir) : undefined} />
               ))}
             </div>
           ))}
@@ -891,9 +903,12 @@ function MBar() {
   const fixedTabKeys = new Set(MTABS.map(t => t.r));
 
   // rawFilteredNav: mesma logica do desktop, base unica de items disponiveis.
+  // 16/12/2026 (ap-34): numero de pendencias abertas das vendas offline.
+  const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
+  const paraConferirNoMenu = abertasParaConferir > 0 || isA(p || "", "/para-conferir");
   const rawFilteredNav = useMemo(
-    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu),
-    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu]
+    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu),
+    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu]
   );
 
   // filteredNav: aplica layout custom do cliente.
