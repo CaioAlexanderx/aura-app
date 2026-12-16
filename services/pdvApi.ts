@@ -47,7 +47,12 @@ function cabecalhoDaChave(idempotencyKey?: string | null): Record<string, string
 // 10 s: a pessoa via "demorou demais" com a venda gravada. O tempo limite não
 // gera nova tentativa (AbortError sai direto), e a chave de idempotência cobre
 // o segundo clique. Só nesta chamada: o resto do app segue com 10 s.
-var TEMPO_LIMITE_DA_VENDA_MS = 30000;
+// 16/12/2026: 30 s → 20 s. Com a internet caída no meio da conexão o fetch não
+// falha sozinho, e o Caixa ficava meio minuto em "Finalizando a venda…" antes
+// de a venda ir para a fila do PC (ou do aviso no navegador). 20 s ainda é o
+// dobro do p99 visto; a venda que estourar o prazo com o servidor gravando é
+// coberta pela chave de idempotência (a fila do PC usa a mesma chave).
+var TEMPO_LIMITE_DA_VENDA_MS = 20000;
 
 export var pdvApi = {
   createSale: function(companyId: string, body: any, opts?: { idempotencyKey?: string | null }) {

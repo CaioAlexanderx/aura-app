@@ -237,6 +237,12 @@ try {
   }
 } catch { /* sem window */ }
 
+// navigator.onLine === false é certeza de que não há rede (true não garante
+// nada). Fora do navegador, ou sem a informação: false.
+function semRedeNoAparelho(): boolean {
+  try { return typeof navigator !== "undefined" && navigator.onLine === false; } catch { return false; }
+}
+
 export async function request<T>(path: string, opts: RequestOpts = {}): Promise<T> {
   var { method = "GET", body, retry = 2, timeout = 10000 } = opts;
   var explicitToken = opts.token !== undefined;
@@ -266,8 +272,15 @@ export async function request<T>(path: string, opts: RequestOpts = {}): Promise<
       var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       var timer = controller ? setTimeout(function() { controller!.abort(); }, timeout) : null;
       var res = await fetch(BASE_URL + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined, signal: controller?.signal });
-      if (timer) clearTimeout(timer);
-      var data = await res.json().catch(function() { return {}; });
+      // 16/12/2026: o prazo vale também para ler a resposta. A conexão que
+      // cai no meio do corpo deixava o res.json() esperando sem fim (o timer
+      // já tinha sido limpo). Abortado aqui = timeout, nunca "resposta vazia".
+      var data: any;
+      try {
+        data = await res.json().catch(function(e: any) { if (e && e.name === "AbortError") throw e; return {}; });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
 
       if (res.status === 401 && !explicitToken) {
         // Um refresh por chamada (antes: só na tentativa 0 -- um 401 depois
@@ -334,7 +347,10 @@ export async function request<T>(path: string, opts: RequestOpts = {}): Promise<
         anotarFalhaDeConexao({ method: method, path: path, code: "timeout", attempts: attempt + 1 });
         throw new ApiError(MSG_DEMOROU_DEMAIS, 0, null, true, "timeout");
       }
-      if (attempt < retry) { await new Promise(function(r) { setTimeout(r, 800 * (attempt + 1)); }); continue; }
+      // 16/12/2026: o aparelho diz que está sem rede: não adianta esperar e
+      // repetir (eram 2,4 s a mais em cada ação sem internet).
+      if (attempt < retry && !semRedeNoAparelho()) { await new Promise(function(r) { setTimeout(r, 800 * (attempt + 1)); }); continue; }
+      if (attempt < retry) break;
     }
   }
   // Só chega aqui quem esgotou as tentativas sem resposta do servidor (o fetch
