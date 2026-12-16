@@ -27,6 +27,12 @@
 // (`parcial` na comanda), "Cobrar tudo" também manda os ids que estavam na
 // tela: item lançado por outro caixa nesse meio tempo fica na comanda em vez
 // de ser fechado sem ter sido cobrado.
+//
+// 16/12/2026 (Adegas e Bares fase 0): lançar leva uma chave de idempotência
+// por envio. A chave nasce na primeira tentativa e é a mesma enquanto o
+// envio for o mesmo (número, itens e nome): a lojista que toca de novo
+// depois de um "demorou demais" não lança em dobro, porque o servidor
+// devolve o primeiro envio. Deu certo, ou o carrinho mudou: chave nova.
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -34,6 +40,7 @@ import { toast } from "@/components/Toast";
 import { comandaApi } from "@/services/comandaApi";
 import { chaveDasComandas } from "@/components/screens/pdv/ComandaModals";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
+import { novaChaveDaVenda } from "@/utils/chaveDaVenda";
 import {
   itensParaAComanda, linhasParaOCarrinho, nomeDaComanda, rotuloDaComanda, cobraEmPartes, comandaSoComOsItens, itensCobrados,
   type Comanda, type ItemDoCarrinho, type OpcoesDaCobranca, type ParteDaConta,
@@ -75,6 +82,8 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
   const [showPainel, setShowPainel] = useState(false);
   const [numeroParaLancar, setNumeroParaLancar] = useState<number | null>(null);
   const [numeroParaCobrar, setNumeroParaCobrar] = useState<number | null>(null);
+  // A chave do envio em curso e o que ela cobre (número, itens e nome).
+  const envioRef = useRef<{ chave: string; conteudo: string } | null>(null);
 
   function recarregarAbertas() {
     if (p.companyId) qc.invalidateQueries({ queryKey: chaveDasComandas(p.companyId) });
@@ -132,9 +141,16 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
     const itens = itensParaAComanda(p.cart);
     if (itens.length === 0) return;
     const n = nomeDaComanda(nome);
+    // Mesmo envio de antes (nova tentativa): a mesma chave. Senão, outra.
+    const conteudo = JSON.stringify([numero, itens, n]);
+    if (!envioRef.current || envioRef.current.conteudo !== conteudo) {
+      envioRef.current = { chave: novaChaveDaVenda(), conteudo: conteudo };
+    }
+    const chave = envioRef.current.chave;
     setLancando(true);
-    (n ? comandaApi.addItems(p.companyId, numero, itens, n) : comandaApi.addItems(p.companyId, numero, itens))
+    comandaApi.addItems(p.companyId, numero, itens, n || undefined, chave)
       .then(function (r) {
+        envioRef.current = null;
         // backend antigo devolve sem name: o aviso fica só com o número
         const rotulo = rotuloDaComanda(numero, r.comanda?.name);
         toast.success(
@@ -146,6 +162,8 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
         recarregarAbertas();
       })
       .catch(function (e: any) {
+        // A chave já lançou OUTRO envio: o próximo toque é um envio novo.
+        if (e?.data?.code === "IDEMPOTENCY_KEY_REUSED") envioRef.current = null;
         toast.error(e?.data?.code === "COMANDA_DISABLED"
           ? "As comandas estão desligadas nas configurações do Caixa."
           : textoDoErro(e, "Não deu para lançar na comanda. Tente de novo."));

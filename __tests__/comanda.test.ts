@@ -2,6 +2,7 @@
 import {
   numeroDaComanda, itensParaAComanda, linhasParaOCarrinho, taxaDeServico, htmlDoConsumo,
   lerComandaEnabled, ehIdDeCatalogo, chaveDaTaxa, nomeDaComanda, rotuloDaComanda, type Comanda,
+  motivoDoCancelamento, textoDoCancelado,
 } from "../utils/comanda";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
@@ -144,5 +145,20 @@ describe("nome da comanda (17/10, tc-01)", () => {
     expect(com).toContain("COMANDA 12 · João &lt;3");
     const sem = htmlDoConsumo({ comanda: COMANDA, loja: "Adega", taxaPct: 0 });
     expect(sem).toContain("COMANDA 12</div>");
+  });
+});
+
+// 16/12/2026 (Adegas e Bares fase 0, backend migration 511).
+describe("motivoDoCancelamento / textoDoCancelado", () => {
+  it("o motivo vai aparado, com espaços colapsados, até 200", () => {
+    expect(motivoDoCancelamento("  Lançado   por engano ")).toBe("Lançado por engano");
+    expect(motivoDoCancelamento("   ")).toBe("");
+    expect(motivoDoCancelamento(null)).toBe("");
+    expect(motivoDoCancelamento("x".repeat(250))).toHaveLength(200);
+  });
+  it("a linha do cancelado: motivo e quem; sem motivo (app antigo), só Cancelado", () => {
+    expect(textoDoCancelado({ cancel_reason: "Cliente desistiu", cancelled_by_name: "Ana" })).toBe("Cancelado: Cliente desistiu · Ana");
+    expect(textoDoCancelado({ cancel_reason: null, cancelled_by_name: "Ana" })).toBe("Cancelado · Ana");
+    expect(textoDoCancelado({ cancel_reason: null, cancelled_by_name: null })).toBe("Cancelado");
   });
 });

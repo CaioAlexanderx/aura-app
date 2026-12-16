@@ -15,7 +15,11 @@
 //   · taxaDeServico          — 10% do consumo, em centavos certos;
 //   · nomeDaComanda /
 //     rotuloDaComanda        — o nome opcional (17/10, tc-01) e o "12 · João";
-//   · htmlDoConsumo          — o cupom de conferência (não é venda).
+//   · htmlDoConsumo          — o cupom de conferência (não é venda);
+//   · motivoDoCancelamento /
+//     textoDoCancelado       — o motivo de cancelar item/comanda como o
+//                              backend grava, e a linha do item cancelado
+//                              (16/12, migration 511).
 // ============================================================
 
 /** Taxa de serviço oferecida no fechamento. */
@@ -103,6 +107,15 @@ export type ItemDaComanda = {
   total: number;
 };
 
+/** Item cancelado na comanda (16/12/2026, backend migration 511): fica
+ *  registrado, fora do total e da cobrança. */
+export type ItemCancelado = ItemDaComanda & {
+  cancelled_at: string;
+  /** null = cancelado pelo app antigo, sem motivo. */
+  cancel_reason: string | null;
+  cancelled_by_name: string | null;
+};
+
 export type Comanda = {
   id: string;
   number: number;
@@ -120,7 +133,28 @@ export type Comanda = {
   parcial?: boolean;
   /** Consumo já cobrado (backend 392). */
   paid_subtotal?: number;
+  /** 16/12/2026 (backend 511): os itens cancelados, com motivo e quem
+   *  cancelou. Fora de `items` e do `subtotal`. Ausente = backend antigo. */
+  cancelled_items?: ItemCancelado[];
 };
+
+/** Até quantos caracteres vai o motivo do cancelamento (o backend corta igual). */
+export const MAX_MOTIVO_DO_CANCELAMENTO = 200;
+
+/** O motivo digitado como o backend grava: aparado, espaços colapsados, até
+ *  200 caracteres. Vazio → "" (o app não deixa cancelar sem motivo). */
+export function motivoDoCancelamento(texto: string | null | undefined): string {
+  const s = String(texto == null ? "" : texto).replace(/\s+/g, " ").trim();
+  return Array.from(s).slice(0, MAX_MOTIVO_DO_CANCELAMENTO).join("").trim();
+}
+
+/** A linha de baixo do item cancelado: "Cancelado: Lançado por engano ·
+ *  Ana". Sem motivo (app antigo) fica só "Cancelado", com quem cancelou. */
+export function textoDoCancelado(it: Pick<ItemCancelado, "cancel_reason" | "cancelled_by_name">): string {
+  const motivo = motivoDoCancelamento(it.cancel_reason);
+  const quem = String(it.cancelled_by_name || "").trim();
+  return (motivo ? "Cancelado: " + motivo : "Cancelado") + (quem ? " · " + quem : "");
+}
 
 /** Valor da taxa de serviço sobre o consumo. */
 export function taxaDeServico(subtotal: number, pct: number): number {

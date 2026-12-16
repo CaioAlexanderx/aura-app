@@ -7,7 +7,9 @@
 //  2. Fechar: buscar lista o consumo e soma; a taxa de 10% entra só quando
 //     marcada; "Cobrar" devolve a comanda e o percentual escolhido.
 //  3. Fechar: comanda que não existe mostra o aviso e não libera "Cobrar".
-//  4. Fechar: cancelar a comanda pede o segundo toque.
+//  4. Fechar: cancelar a comanda pede o motivo (16/12) e manda ao servidor.
+//  5. Fechar: cancelar item pede o motivo; o cancelado fica riscado, com o
+//     motivo e quem cancelou.
 //
 // Mesmo padrão de appointmentDetailModal.test.tsx: react-native mockado com
 // tags simples e asserção por testID.
@@ -197,7 +199,7 @@ describe("FecharComandaModal", () => {
     expect(texto(porId(tree, "fechar-comanda-erro"))).toBe("Digite o número da comanda.");
   });
 
-  it("cancelar a comanda pede o segundo toque", async () => {
+  it("cancelar a comanda pede o motivo e manda junto", async () => {
     mockApi.get.mockResolvedValue({ comanda: COMANDA });
     mockApi.cancel.mockResolvedValue({ ok: true, number: 12 });
     const { tree } = montar();
@@ -205,10 +207,60 @@ describe("FecharComandaModal", () => {
     await esperar();
     act(() => { porId(tree, "fechar-comanda-cancelar").props.onPress(); });
     expect(mockApi.cancel).not.toHaveBeenCalled();
-    expect(texto(porId(tree, "fechar-comanda-cancelar"))).toBe("Toque de novo para cancelar");
+    expect(texto(porId(tree, "motivo-comanda"))).toContain("Por que cancelar a comanda 12?");
+    // sem motivo não cancela
+    expect(porId(tree, "motivo-comanda-confirmar").props.disabled).toBe(true);
+    act(() => { porId(tree, "motivo-comanda-confirmar").props.onPress(); });
+    expect(mockApi.cancel).not.toHaveBeenCalled();
+    // "Não cancelar" fecha a caixa e a comanda fica
+    act(() => { porId(tree, "motivo-comanda-voltar").props.onPress(); });
+    expect(porId(tree, "motivo-comanda")).toBeUndefined();
+
     act(() => { porId(tree, "fechar-comanda-cancelar").props.onPress(); });
+    act(() => { porId(tree, "motivo-comanda-pronto-1").props.onPress(); });
+    expect(porId(tree, "motivo-comanda-texto").props.value).toBe("Cliente desistiu");
+    act(() => { porId(tree, "motivo-comanda-confirmar").props.onPress(); });
     await esperar();
-    expect(mockApi.cancel).toHaveBeenCalledWith("e1", 12);
+    expect(mockApi.cancel).toHaveBeenCalledWith("e1", 12, "Cliente desistiu");
     expect(porId(tree, "fechar-comanda-consumo")).toBeUndefined();
+  });
+
+  it("cancelar item pede o motivo; o cancelado fica riscado com motivo e autor", async () => {
+    mockApi.get.mockResolvedValue({ comanda: COMANDA });
+    const depois = {
+      ...COMANDA, items_count: 1, subtotal: 50, items: [COMANDA.items[0]],
+      cancelled_items: [{ ...COMANDA.items[1], cancelled_at: "2026-12-16T22:00:00Z", cancel_reason: "Pedido em dobro", cancelled_by_name: "Ana" }],
+    };
+    mockApi.removeItem.mockResolvedValue({ comanda: depois });
+    const { tree } = montar();
+    act(() => { porId(tree, "comanda-aberta-12").props.onPress(); });
+    await esperar();
+
+    act(() => { porId(tree, "fechar-comanda-tirar-i2").props.onPress(); });
+    expect(mockApi.removeItem).not.toHaveBeenCalled();
+    expect(texto(porId(tree, "motivo-item"))).toContain("Por que cancelar 2x Cerveja 600 ml?");
+    act(() => { porId(tree, "motivo-item-texto").props.onChangeText("  Pedido   em dobro "); });
+    act(() => { porId(tree, "motivo-item-confirmar").props.onPress(); });
+    await esperar();
+    expect(mockApi.removeItem).toHaveBeenCalledWith("e1", 12, "i2", "Pedido em dobro");
+    expect(porId(tree, "motivo-item")).toBeUndefined();
+    expect(texto(porId(tree, "fechar-comanda-total"))).toBe("R$ 50,00");
+    expect(texto(porId(tree, "cancelado-i2"))).toContain("Cerveja 600 ml");
+    expect(texto(porId(tree, "cancelado-motivo-i2"))).toBe("Cancelado: Pedido em dobro · Ana");
+  });
+
+  it("só gerente: o aviso do servidor vai para a tela e nada muda", async () => {
+    mockApi.get.mockResolvedValue({ comanda: COMANDA });
+    mockApi.removeItem.mockRejectedValue({ status: 403, data: { code: "COMANDA_CANCEL_SO_GERENTE", error: "Nesta loja, só o dono ou o gerente cancela." } });
+    const { tree } = montar();
+    act(() => { porId(tree, "comanda-aberta-12").props.onPress(); });
+    await esperar();
+    act(() => { porId(tree, "fechar-comanda-tirar-i1").props.onPress(); });
+    act(() => { porId(tree, "motivo-item-pronto-0").props.onPress(); });
+    act(() => { porId(tree, "motivo-item-confirmar").props.onPress(); });
+    await esperar();
+    expect(mockApi.removeItem).toHaveBeenCalledWith("e1", 12, "i1", "Lançado por engano");
+    expect(mockToast.error).toHaveBeenCalled();
+    expect(texto(porId(tree, "fechar-comanda-total"))).toBe("R$ 74,00");
   });
 });
