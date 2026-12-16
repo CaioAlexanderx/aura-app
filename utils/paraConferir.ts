@@ -1,0 +1,362 @@
+// ============================================================
+// AURA. — Regras puras da tela Para conferir (ap-34)
+//
+// Sem React e sem rede: em que aba cada pendência entra, o texto de cada
+// cartão (título, detalhe, ícone, ação) e a linha de baixo da venda
+// ("Venda nº 4.812 · Caixa 1 · hoje 15:04 · Loja Centro").
+//
+// Os códigos vêm do servidor (sync_ops.pendencias, contrato do modo offline,
+// seções 3 e 5). Código que esta versão do app não conhece vira um cartão
+// genérico ("Algo para conferir nesta venda"), nunca some nem quebra a tela.
+//
+// Um cartão é uma OPERAÇÃO (uma venda que chegou do computador do caixa), com
+// uma ou mais pendências; o "Conferido" vale para a operação inteira.
+// ============================================================
+import type { ItemParaConferir, Pendencia } from "@/services/paraConferirApi";
+
+export type Categoria = "estoque" | "preco" | "pagamento" | "crediario" | "clientes" | "produtos" | "outros" | "nao_enviadas";
+export type Aba = "todos" | Categoria | "conferidos";
+export type Tom = "aviso" | "erro" | "acento" | "sync";
+
+export type TextoDaPendencia = {
+  titulo: string;
+  detalhe: string | null;
+  /** Texto curto do quadradinho à esquerda ("−1", "R$", "C", "!"). */
+  icone: string;
+  tom: Tom;
+  /** Instrução que pede ação de alguém (fica em destaque no cartão). */
+  instrucao: string | null;
+  /** Atalho para a tela que resolve. */
+  acao: { rotulo: string; rota: string } | null;
+};
+
+const CATEGORIA: Record<string, Categoria> = {
+  ESTOQUE_NEGATIVO: "estoque",
+  PRECO_DIVERGENTE: "preco",
+  PROMOCAO_VENCIDA: "preco",
+  PAGAMENTO_DIVERGENTE: "pagamento",
+  LIMITE_CREDIARIO: "crediario",
+  CLIENTE_BLOQUEADO: "crediario",
+  CREDITO_A_FAVOR_NAO_USADO: "crediario",
+  PARCELAS_ACIMA_DO_MAXIMO: "crediario",
+  CREDIARIO_SEM_CLIENTE: "crediario",
+  CLIENTE_APAGADO: "clientes",
+  CLIENTE_INDISPONIVEL: "clientes",
+  CLIENTE_JUNTADO: "clientes",
+  PRODUTO_APAGADO: "produtos",
+  PRODUTO_INDISPONIVEL: "produtos",
+  VARIANTE_APAGADA: "produtos",
+  FUNCIONARIO_APAGADO: "outros",
+  FUNCIONARIO_INDISPONIVEL: "outros",
+  VENDA_ONLINE_PARECIDA: "outros",
+  RELOGIO: "outros",
+  REJEITADA: "nao_enviadas",
+};
+
+/** Ordem das abas (as de categoria só aparecem com algo dentro). */
+export const ABAS: { aba: Aba; rotulo: string }[] = [
+  { aba: "todos", rotulo: "Todos" },
+  { aba: "estoque", rotulo: "Estoque negativo" },
+  { aba: "preco", rotulo: "Preço" },
+  { aba: "pagamento", rotulo: "Pagamento" },
+  { aba: "crediario", rotulo: "Crediário" },
+  { aba: "clientes", rotulo: "Clientes" },
+  { aba: "produtos", rotulo: "Produtos apagados" },
+  { aba: "outros", rotulo: "Outros" },
+  { aba: "nao_enviadas", rotulo: "Não enviadas" },
+  { aba: "conferidos", rotulo: "Conferidos" },
+];
+
+/** O que pede ação de alguém vem primeiro no cartão. */
+const PRIORIDADE = [
+  "REJEITADA", "CREDIARIO_SEM_CLIENTE", "PAGAMENTO_DIVERGENTE", "LIMITE_CREDIARIO", "CLIENTE_BLOQUEADO",
+  "CREDITO_A_FAVOR_NAO_USADO", "PARCELAS_ACIMA_DO_MAXIMO", "ESTOQUE_NEGATIVO", "PRECO_DIVERGENTE", "PROMOCAO_VENCIDA",
+  "VENDA_ONLINE_PARECIDA", "PRODUTO_APAGADO", "VARIANTE_APAGADA", "PRODUTO_INDISPONIVEL",
+];
+
+export function categoriaDe(tipo: string): Categoria {
+  return CATEGORIA[tipo] || "outros";
+}
+
+export function categoriasDoItem(item: ItemParaConferir): Set<Categoria> {
+  const s = new Set<Categoria>();
+  for (const p of item.pendencias || []) s.add(categoriaDe(p.tipo));
+  if (s.size === 0) s.add(item.status === "rejeitada" ? "nao_enviadas" : "outros");
+  return s;
+}
+
+export function ordenarPendencias(lista: Pendencia[]): Pendencia[] {
+  const peso = (t: string) => { const i = PRIORIDADE.indexOf(t); return i < 0 ? PRIORIDADE.length : i; };
+  return (lista || []).slice().sort((a, b) => peso(a.tipo) - peso(b.tipo));
+}
+
+/**
+ * As pendências do cartão, na ordem. O "crediário sem cliente" já explica que
+ * a cliente sumiu: a linha "cliente apagada" da mesma venda sai (repetiria).
+ */
+export function pendenciasParaMostrar(item: ItemParaConferir): Pendencia[] {
+  let lista = (item.pendencias || []).slice();
+  if (lista.length === 0) lista = [{ tipo: item.status === "rejeitada" ? "REJEITADA" : "?" }];
+  if (lista.some((p) => p.tipo === "CREDIARIO_SEM_CLIENTE")) {
+    lista = lista.filter((p) => p.tipo !== "CLIENTE_APAGADO" && p.tipo !== "CLIENTE_INDISPONIVEL");
+  }
+  return ordenarPendencias(lista);
+}
+
+/** Contagem por aba a partir da contagem por tipo do servidor (uma operação conta uma vez por tipo). */
+export function contagemPorAba(porTipo: Record<string, number> | null | undefined): Partial<Record<Categoria, number>> {
+  const out: Partial<Record<Categoria, number>> = {};
+  for (const [tipo, n] of Object.entries(porTipo || {})) {
+    const c = categoriaDe(tipo);
+    out[c] = (out[c] || 0) + (Number(n) || 0);
+  }
+  return out;
+}
+
+export function itemNaAba(item: ItemParaConferir, aba: Aba): boolean {
+  if (aba === "todos" || aba === "conferidos") return true;
+  return categoriasDoItem(item).has(aba);
+}
+
+// ── formatos ────────────────────────────────────────────────────────
+export function brl(n: unknown): string {
+  const v = Number(n);
+  return "R$ " + (Number.isFinite(v) ? v : 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Quantidade sem ",000": 2, 1,5. Negativo com o sinal de menos tipográfico. */
+export function qtd(n: unknown): string {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return "—";
+  const s = Math.abs(v).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+  return v < 0 ? "−" + s : s;
+}
+
+export function numeroDaVenda(n: number | null | undefined): string | null {
+  if (n == null || !Number.isFinite(Number(n))) return null;
+  return Number(n).toLocaleString("pt-BR");
+}
+
+const HORA = 60 * 60 * 1000;
+const FUSO_SP = -3 * HORA;
+
+function partesSP(t: number) {
+  const d = new Date(t + FUSO_SP);
+  return { dia: d.getUTCDate(), mes: d.getUTCMonth() + 1, ano: d.getUTCFullYear(), h: d.getUTCHours(), m: d.getUTCMinutes() };
+}
+
+/** "hoje 15:04", "ontem 18:10", "12/12 14:41" (horário de São Paulo). */
+export function quando(iso: string | null | undefined, agora: number = Date.now()): string {
+  const t = iso ? new Date(iso).getTime() : NaN;
+  if (!Number.isFinite(t)) return "—";
+  const p = partesSP(t);
+  const hoje = partesSP(agora);
+  const ontem = partesSP(agora - 24 * HORA);
+  const hm = String(p.h).padStart(2, "0") + ":" + String(p.m).padStart(2, "0");
+  const mesmo = (a: any) => a.dia === p.dia && a.mes === p.mes && a.ano === p.ano;
+  if (mesmo(hoje)) return "hoje " + hm;
+  if (mesmo(ontem)) return "ontem " + hm;
+  return String(p.dia).padStart(2, "0") + "/" + String(p.mes).padStart(2, "0") + " " + hm;
+}
+
+// ── textos ──────────────────────────────────────────────────────────
+const MOTIVOS_DA_RECUSA: Record<string, string> = {
+  PRODUTO_INVALIDO: "Tinha um produto que não é desta loja",
+  VARIANTE_INVALIDA: "Tinha uma variação que não é do produto",
+  CUPOM_OFFLINE: "Usou cupom de desconto sem internet",
+  OP_ID_REUSED: "O computador mandou duas vendas diferentes com o mesmo código",
+  PAYLOAD_INVALIDO: "A venda chegou incompleta do computador",
+  CLIENTE_INVALIDO: "A cliente não é desta loja",
+};
+
+const ROTA_ESTOQUE = "/estoque";
+const ROTA_CREDIARIO = "/crediario";
+const ROTA_CAIXA = "/pdv";
+
+function nomeDoProduto(p: Pendencia): string {
+  return (typeof p.nome === "string" && p.nome.trim()) || "Um produto";
+}
+function nomeDaCliente(p: Pendencia, item?: ItemParaConferir): string {
+  return (typeof p.cliente_nome === "string" && p.cliente_nome.trim())
+    || (item && item.venda && item.venda.cliente_nome) || "A cliente";
+}
+
+export function textoDaPendencia(p: Pendencia, item?: ItemParaConferir, agora: number = Date.now()): TextoDaPendencia {
+  const base = { detalhe: null, instrucao: null, acao: null } as const;
+  switch (p.tipo) {
+    case "ESTOQUE_NEGATIVO":
+      return {
+        ...base,
+        titulo: nomeDoProduto(p) + " ficou com estoque " + qtd(p.saldo_depois),
+        detalhe: (Number(p.quantidade) === 1 ? "Saiu 1" : "Saíram " + qtd(p.quantidade)) + " nesta venda; tinha " + qtd(p.saldo_antes) + " quando ela chegou. Lance a entrada ou conte a prateleira.",
+        icone: qtd(p.saldo_depois), tom: "aviso",
+        acao: { rotulo: "Abrir estoque", rota: ROTA_ESTOQUE },
+      };
+    case "PRECO_DIVERGENTE": {
+      const vendido = p.preco_venda ?? p.preco_unit ?? p.vendido_por;
+      const cadastro = p.preco_cadastro ?? p.preco_atual;
+      return {
+        ...base,
+        titulo: vendido != null && cadastro != null
+          ? nomeDoProduto(p) + " vendido por " + brl(vendido) + "; o cadastro diz " + brl(cadastro)
+          : nomeDoProduto(p) + " foi vendido com preço diferente do cadastro",
+        detalhe: "O preço mudou enquanto o computador estava sem internet. A venda ficou com o preço que a cliente viu.",
+        icone: "R$", tom: "aviso",
+      };
+    }
+    case "PROMOCAO_VENCIDA":
+      return { ...base, titulo: nomeDoProduto(p) + " saiu com uma promoção já vencida", detalhe: "A venda ficou com o preço da promoção.", icone: "%", tom: "aviso" };
+    case "PAGAMENTO_DIVERGENTE": {
+      const dif = Number(p.diferenca) || 0;
+      return {
+        ...base,
+        titulo: "Pagamento de " + brl(p.pago) + " para uma venda de " + brl(p.total),
+        detalhe: "Diferença de " + brl(Math.abs(dif)) + (dif > 0 ? " a mais" : " a menos") + ". Confira o caixa com o Financeiro.",
+        icone: "R$", tom: "aviso",
+      };
+    }
+    case "LIMITE_CREDIARIO":
+      return {
+        ...base,
+        titulo: nomeDaCliente(p, item) + " passou " + brl(p.excedente) + " do limite do crediário",
+        detalhe: "Limite " + brl(p.limite) + " · compra a prazo de " + brl(p.valor) + " · deve " + brl(p.saldo_depois) + " agora. O computador usava o limite que tinha guardado.",
+        icone: "C", tom: "acento",
+        acao: { rotulo: "Abrir crediário", rota: ROTA_CREDIARIO },
+      };
+    case "CLIENTE_BLOQUEADO":
+      return {
+        ...base,
+        titulo: nomeDaCliente(p, item) + " comprou a prazo com o crédito bloqueado",
+        detalhe: (p.motivo ? "Motivo do bloqueio: " + p.motivo + ". " : "") + "O crediário foi lançado; decida se mantém.",
+        icone: "C", tom: "acento",
+        acao: { rotulo: "Abrir crediário", rota: ROTA_CREDIARIO },
+      };
+    case "CREDITO_A_FAVOR_NAO_USADO":
+      return {
+        ...base,
+        titulo: nomeDaCliente(p, item) + " tinha " + brl(p.saldo_a_favor) + " de crédito a favor e comprou a prazo",
+        detalhe: "A compra de " + brl(p.valor_crediario) + " foi para o crediário sem usar o crédito. Veja se vale abater.",
+        icone: "C", tom: "acento",
+        acao: { rotulo: "Abrir crediário", rota: ROTA_CREDIARIO },
+      };
+    case "PARCELAS_ACIMA_DO_MAXIMO":
+      return {
+        ...base,
+        titulo: "Venda em " + (p.parcelas ?? "?") + "× passou do máximo de " + (p.maximo ?? "?") + "× da loja",
+        detalhe: "As parcelas foram gravadas como foram combinadas no caixa.",
+        icone: "C", tom: "acento",
+        acao: { rotulo: "Abrir crediário", rota: ROTA_CREDIARIO },
+      };
+    case "CREDIARIO_SEM_CLIENTE": {
+      const parc = Number(p.parcelas) > 1 ? " em " + p.parcelas + "×" : "";
+      return {
+        titulo: "Crediário de " + brl(p.valor) + " ficou sem cliente",
+        detalhe: "A cliente desta venda não existe mais no sistema (ou a venda chegou sem cliente). A venda entrou, mas o valor a prazo não foi lançado em ficha nenhuma.",
+        instrucao: "Alguém precisa lançar à mão os " + brl(p.valor) + parc + " no crediário da cliente certa. Até isso ser feito, esse valor não está sendo cobrado de ninguém.",
+        icone: "!", tom: "erro",
+        acao: { rotulo: "Abrir crediário", rota: ROTA_CREDIARIO },
+      };
+    }
+    case "CLIENTE_APAGADO":
+      return { ...base, titulo: "A cliente desta venda foi apagada antes de a venda chegar", detalhe: "A venda entrou sem cliente.", icone: "C?", tom: "sync" };
+    case "CLIENTE_INDISPONIVEL":
+      return { ...base, titulo: "A cliente desta venda não está mais disponível nesta loja", detalhe: "Era de outra loja do grupo, que deixou de compartilhar. A venda entrou sem cliente.", icone: "C?", tom: "sync" };
+    case "CLIENTE_JUNTADO":
+      return {
+        ...base,
+        titulo: "Cliente cadastrada sem internet foi juntada com " + (p.cliente_nome ? "“" + p.cliente_nome + "”" : "uma que já existia"),
+        detalhe: p.telefone ? "Mesmo telefone " + p.telefone + "." : null,
+        icone: "2→1", tom: "sync",
+      };
+    case "PRODUTO_APAGADO":
+      return {
+        ...base,
+        titulo: nomeDoProduto(p) + " foi apagado antes de a venda chegar",
+        detalhe: (p.quantidade != null ? qtd(p.quantidade) + "× entrou" : "Entrou") + " na venda sem ligação com o cadastro, sem baixar estoque.",
+        icone: "!", tom: "aviso",
+      };
+    case "PRODUTO_INDISPONIVEL":
+      return {
+        ...base,
+        titulo: nomeDoProduto(p) + " não está mais disponível nesta loja",
+        detalhe: "Era de outra loja do grupo, que deixou de compartilhar. Entrou na venda sem baixar estoque.",
+        icone: "!", tom: "aviso",
+      };
+    case "VARIANTE_APAGADA":
+      return {
+        ...base,
+        titulo: "A variação vendida de " + nomeDoProduto(p) + " foi apagada antes de a venda chegar",
+        detalhe: "Entrou na venda sem baixar estoque.",
+        icone: "!", tom: "aviso",
+      };
+    case "FUNCIONARIO_APAGADO":
+    case "FUNCIONARIO_INDISPONIVEL":
+      return {
+        ...base,
+        titulo: p.tipo === "FUNCIONARIO_APAGADO" ? "A vendedora desta venda foi apagada" : "A vendedora desta venda foi para outra loja",
+        detalhe: "A venda entrou sem vendedora: confira a comissão.",
+        icone: "V?", tom: "sync",
+      };
+    case "VENDA_ONLINE_PARECIDA": {
+      const n = numeroDaVenda(p.sale_number);
+      return {
+        ...base,
+        titulo: "Parecida com " + (n ? "a venda nº " + n : "uma venda") + " feita com internet",
+        detalhe: "As duas entraram. Veja se não é a mesma venda registrada duas vezes.",
+        icone: "2×", tom: "sync",
+      };
+    }
+    case "RELOGIO":
+      return {
+        ...base,
+        titulo: "O relógio do computador estava errado",
+        detalhe: "A venda ficou com a hora em que chegou (" + quando(p.recebido_em, agora) + "), não com a do computador (" + quando(p.feito_em, agora) + ").",
+        icone: "h", tom: "sync",
+      };
+    case "REJEITADA": {
+      const total = item && item.resumo && item.resumo.total != null ? " de " + brl(item.resumo.total) : "";
+      const motivo = (p.code && MOTIVOS_DA_RECUSA[p.code]) || p.mensagem || (p.code ? "Código " + p.code : null);
+      const itens = item && item.resumo && item.resumo.itens.length
+        ? "Itens: " + item.resumo.itens.map((i) => qtd(i.quantidade ?? 1) + "× " + (i.nome || "produto")).join(", ") + "."
+        : null;
+      return {
+        titulo: "Venda" + total + " não pôde ser gravada",
+        detalhe: [motivo ? motivo + "." : null, itens].filter(Boolean).join(" ") || null,
+        instrucao: "Se a venda aconteceu, registre de novo no Caixa. Depois marque como conferido.",
+        icone: "!", tom: "erro",
+        acao: { rotulo: "Abrir o Caixa", rota: ROTA_CAIXA },
+      };
+    }
+    default:
+      return {
+        ...base,
+        titulo: "Algo para conferir nesta venda",
+        detalhe: "Esta versão do app ainda não sabe descrever este aviso (" + String(p.tipo || "sem código") + "). Abra a venda para conferir.",
+        icone: "?", tom: "sync",
+      };
+  }
+}
+
+/** Linha de baixo do cartão: "Venda nº 4.812 · Caixa 1 · hoje 15:04 (sem internet) · Loja Centro". */
+export function linhaDaVenda(item: ItemParaConferir, loja?: string | null, agora: number = Date.now()): string {
+  const partes: string[] = [];
+  const n = item.venda ? numeroDaVenda(item.venda.numero) : null;
+  if (n) partes.push("Venda nº " + n);
+  else if (item.status === "rejeitada") partes.push("Não gravada");
+  if (item.venda && item.venda.total != null && !n) partes.push(brl(item.venda.total));
+  if (item.aparelho && item.aparelho.nome) partes.push(item.aparelho.nome);
+  partes.push(quando(item.feito_em || item.recebido_em, agora) + " (sem internet)");
+  if (loja) partes.push(loja);
+  return partes.join(" · ");
+}
+
+/** Quem pode marcar como conferido (o mesmo do backend): dono, admin ou Estoque. */
+export const QUEM_CONFERE = "Só o dono, um admin ou quem tem a permissão de Estoque marca como conferido.";
+
+export function mensagemDoErroAoConferir(err: any): string {
+  const code = err && err.data && err.data.code;
+  if (code === "SEM_PERMISSAO") return QUEM_CONFERE;
+  if (code === "MIGRATION_PENDENTE") return "A conferência ainda não está disponível. Tente de novo em alguns minutos.";
+  if (err && err.status === 404) return "Esta pendência não existe mais. Atualize a lista.";
+  return "Não deu para marcar agora. Tente de novo.";
+}

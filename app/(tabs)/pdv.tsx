@@ -100,7 +100,7 @@ import { useVendaAnterior, guardarVendaAnterior, aoRegistrarVenda, notaPrende } 
 import { faixasVisiveis, rotuloDaVenda } from "@/utils/faixaDaVendaAnterior";
 import { semAssinatura, avisoDeAtraso, estadoDaLoja, temCaixaVivo } from "@/utils/muroDeAssinatura";
 // 14/12/2026 (ap-33): só no app para PC — operador por PIN e a licença offline.
-import { OperadorDoCaixa } from "@/components/desktop/OperadorDoCaixa";
+import { OperadorDoCaixa, useEscolhaComPin } from "@/components/desktop/OperadorDoCaixa";
 // 16/12/2026 (ap-32): só no app para PC — faixa de conexão (online, sem
 // internet, enviando) e o que fica desligado sem internet (cupom, troca).
 import { FaixaDeConexao, useConexaoDoCaixa } from "@/components/desktop/FaixaDeConexao";
@@ -160,9 +160,13 @@ function CaixaScreenInner() {
   const { handleScan, handleSearchSubmit, handleAddProduct, handleVariantSelected, handleValidateCoupon } = st;
   const { selectEmployee, setSellerName } = st;
   const { cartProps, cartHeadRef, orderLabel } = st;
+  // ap-33 (16/12/2026): no PC, escolher na lista uma vendedora com PIN pede o
+  // PIN dela (o mesmo teclado do operador). Tirar a vendedora segue livre.
+  const escolhaComPin = useEscolhaComPin();
   // ap-33: no app para PC, quem entrou por PIN é a vendedora de cada venda
   // nova (o componente não desenha nada fora do PC).
   const operadorDoCaixa = (
+    <>
     <OperadorDoCaixa
       vendedoraDaVenda={st.selectedEmployeeId ?? null}
       carrinhoVazio={cartProps.items.length === 0}
@@ -172,6 +176,8 @@ function CaixaScreenInner() {
         if (st.selectedEmployeeId === op.id) { selectEmployee(null, null); setSellerName(""); }
       }}
     />
+    {escolhaComPin.teclado}
+    </>
   );
   // 22/09/2026 (Matcon M3): chip "Indicado por" — st.referral vem de
   // useMatconReferral (busca/seleção do profissional); referral.active já
@@ -642,7 +648,7 @@ function CaixaScreenInner() {
                   onChange={v => {
                     if (!v) { selectEmployee(null, null); setSellerName(""); return; }
                     if (v.id.startsWith("__free__")) { selectEmployee(null, null); setSellerName(v.name); }
-                    else { selectEmployee(v.id, v.name); setSellerName(v.name); }
+                    else void escolhaComPin.escolher({ id: v.id, nome: v.name }, () => { selectEmployee(v.id, v.name); setSellerName(v.name); });
                   }}
                   options={employees}
                   required={precisaVendedora}
@@ -774,7 +780,7 @@ function CaixaScreenInner() {
             onChange={v => {
               if (!v) { selectEmployee(null, null); setSellerName(""); return; }
               if (v.id.startsWith("__free__")) { selectEmployee(null, null); setSellerName(v.name); }
-              else { selectEmployee(v.id, v.name); setSellerName(v.name); }
+              else void escolhaComPin.escolher({ id: v.id, nome: v.name }, () => { selectEmployee(v.id, v.name); setSellerName(v.name); });
             }}
             options={employees}
             required={precisaVendedora}

@@ -11,6 +11,11 @@
 // aviso nos 4 últimos dias, vencida). "Este computador" quando a tela abre no
 // app para PC cadastrado. Bloqueados no fim, esmaecidos.
 //
+// ap-15 (16/12/2026): para o dono/admin, uma linha de saúde em cada
+// computador, no mesmo Vidro: resumo (em dia / atenção / travado), quando
+// sincronizou, quantas operações esperam na fila (e desde quando) e as
+// pendências e recusas dos últimos 7 dias (Aura-backend, migration 508).
+//
 // Bloquear pede confirmação DENTRO do cartão (o mesmo jeito das Conexões com
 // IA, nada de alert/confirm) e explica o efeito: para de sincronizar na hora e
 // de vender quando a licença vencer, em até 7 dias. O botão fica sempre à
@@ -26,7 +31,7 @@ import { useAuthStore } from "@/stores/auth";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import {
   deviceIdDesteComputador, diaEMes, mensagemDoBloqueio, ordenarAparelhos, plataformaDoAparelho,
-  podeBloquear, situacaoDaLicenca, tempoDesde,
+  podeBloquear, situacaoDaLicenca, situacaoDaSaude, tempoDesde, textoDaFila, textoDasPendencias,
 } from "@/utils/aparelhos";
 import { useAparelhosDasLojas, useBloquearAparelho, type AparelhosDaLoja, type LojaDosAparelhos } from "@/hooks/useAparelhos";
 import type { Aparelho } from "@/services/aparelhosApi";
@@ -49,6 +54,7 @@ const ICONE_CELULAR: PrimitivaDeIcone[] = [
 ];
 
 const COR_DA_LICENCA = { ok: C.ok, aviso: C.warn, vencida: C.erro, sem: C.ink3 } as const;
+const COR_DA_SAUDE = { ok: C.ok, aviso: C.warn, alerta: C.erro, sem: C.ink3 } as const;
 
 type EstadoDoCartao = "normal" | "perguntando" | "bloqueando";
 
@@ -121,6 +127,9 @@ function CartaoDoAparelho({ aparelho, loja, compacto, esteId }: {
   const bloqueado = !!aparelho.bloqueado;
   const licenca = situacaoDaLicenca(aparelho.licenca_expira_em);
   const pode = !bloqueado && podeBloquear(loja.papel);
+  // ap-15: saúde só vem para dono/admin; bloqueado não precisa.
+  const saude = !bloqueado && aparelho.saude ? aparelho.saude : null;
+  const saudeResumo = saude ? situacaoDaSaude(saude) : null;
 
   // Foco como nas Conexões com IA: abriu a pergunta, vai para "Manter"; fechou, volta ao "Bloquear".
   useEffect(() => {
@@ -192,6 +201,20 @@ function CartaoDoAparelho({ aparelho, loja, compacto, esteId }: {
             <Campo rotulo="Versão" valor={aparelho.app_version || "—"} />
             <Campo rotulo="Cadastrado por" valor={aparelho.cadastrado_por || "—"} />
           </View>
+          {saude ? (
+            <View
+              testID={"aparelho-saude-" + id}
+              style={[
+                { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line, flexDirection: "row", flexWrap: "wrap", rowGap: 10, columnGap: 18 } as any,
+                WEB ? ({ display: "grid", gridTemplateColumns: compacto ? "repeat(2,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))", gap: "10px 18px" } as any) : null,
+              ]}
+            >
+              <Campo rotulo="Saúde" valor={saudeResumo!.texto} cor={COR_DA_SAUDE[saudeResumo!.tipo]} ponto testID={"aparelho-saude-resumo-" + id} />
+              <Campo rotulo="Sincronizou" valor={tempoDesde(saude.ultima_sincronizacao_em)} testID={"aparelho-sincronizou-" + id} />
+              <Campo rotulo="Na fila" valor={textoDaFila(saude)} testID={"aparelho-fila-" + id} />
+              <Campo rotulo="Últimos 7 dias" valor={textoDasPendencias(saude)} testID={"aparelho-pendencias-" + id} />
+            </View>
+          ) : null}
         </View>
       </View>
 

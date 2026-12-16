@@ -229,6 +229,13 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // cadastro sem o modulo pdv). O backend (services/modules.js) ainda NAO
   // conhece a chave (mesmo caso de 'conferencia_estoque').
   aparelhos: 'essencial',
+  // 16/12/2026 -- Para conferir (ap-34): pendencias das vendas feitas sem
+  // internet no app para PC (estoque negativo, crediario, pagamento...) e o
+  // "Conferido". Item proprio no NAV (Vendas), chave PROPRIA (regra 3). Mesmo
+  // plano do pdv: o offline vale para todo plano que tem Caixa (D4). O backend
+  // (services/modules.js) ainda NAO conhece a chave (mesmo caso de
+  // 'aparelhos'); as rotas conferem a permissao (Aura-backend#1250).
+  para_conferir: 'essencial',
   'personalizados.producao':   'negocio',
   'personalizados.orcamentos': 'negocio',
   'personalizados.insumos':    'negocio',
@@ -253,7 +260,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
   // 25/11/2026 -- a aba Condicionais (vendas.condicionais) tambem.
-  vendas:        ['vendas', 'crediario', 'crediario.config', 'vendas.pedidos', 'vendas.condicionais'],
+  vendas:        ['vendas', 'crediario', 'crediario.config', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir'],
   // 13/10/2026 -- a pagina Black Friday acompanha quem decide a compra
   // (estoque) e quem monta a loja (configuracoes: assento e vale-troca).
   // Nao existe permissao propria no backend; cada secao da pagina checa o
@@ -263,7 +270,11 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // conferido na propria tela e no backend (permissao de editar). Quem so
   // consulta (estoque_consulta) nao entra: o backend nega /estoque a esse
   // perfil (negarEmConsultaSemCustoNoResto) e a diferenca mostra custo.
-  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque'],
+  // 16/12/2026 -- Para conferir (ap-34): quem tem Estoque ve e marca como
+  // conferido (decisao do mockup aprovado); Vendas e Financeiro so veem (o
+  // backend devolve pode_conferir=false). Estoque so consulta nao entra: a
+  // lista tem valores de venda.
+  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir'],
   // 30/10/2026 -- Estoque so consulta: mesma tela, mesmo modulo, sem mod novo
   // porque e variacao da tela (utils/estoqueConsulta.ts). So o modulo estoque:
   // Black Friday e Fornecedores mostram valores e nao entram.
@@ -287,7 +298,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 13/11/2026 -- a aba Relatorios do Financeiro (p-115a) acompanha quem ve
   // o Financeiro. Quem nao ve custo continua vendo a aba, sem as colunas e
   // os modelos de custo (a tela e o backend cortam).
-  financeiro:    ['financeiro', 'nfe', 'financeiro.relatorios'],
+  financeiro:    ['financeiro', 'nfe', 'financeiro.relatorios', 'para_conferir'],
   relatorios:    ['contabilidade', 'suporte'],
   folha:         ['folha', 'agendamento'],
   // 05/10/2026 -- primeiros passos entram na permissao de configuracoes: quem
@@ -355,6 +366,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   // 12/12/2026 -- aparelhos (ap-35): sem Caixa nao ha venda offline (o backend
   // recusa o cadastro sem o modulo pdv), entao pdv:false tambem esconde.
   aparelhos: 'pdv',
+  // 16/12/2026 -- para_conferir (ap-34): mesma razao (venda offline e do Caixa).
+  para_conferir: 'pdv',
 };
 
 /**

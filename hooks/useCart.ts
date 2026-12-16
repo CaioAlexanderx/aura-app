@@ -21,6 +21,8 @@ import { mensagemErroCarneDaVenda } from "@/utils/crediarioCarne";
 import { novaChaveDaVenda } from "@/utils/chaveDaVenda";
 import { falhaDeConexao } from "@/utils/leituraRapida";
 import { finalizarPelaFila } from "@/lib/offline/caixaPelaFila";
+import { mensagemDaVendaSemConexao, mensagemDaFilaRecusada } from "@/components/screens/pdv/vendaSemInternet";
+
 import { ehDesktop } from "@/lib/desktop";
 import { QUERY_KEY as CHAVE_DO_CAIXA } from "@/hooks/useCaixa";
 import { promoDoItem } from "@/utils/precoEfetivo";
@@ -32,6 +34,9 @@ import {
   type ConfigDoCartao, type ContaDaVenda, type DescontosDaVenda, type LinhaDoPayload, type PrecosDaLinha, type RegraDoCupom,
 } from "@/utils/precoNoCartao";
 import { aoCentavo, mensagemDaConfirmacao, resolverDescontoManual, type DescontoManual } from "@/utils/descontoManual";
+
+// 16/12/2026: quanto o Caixa espera a fila do PC guardar a venda sem internet.
+const PRAZO_DA_FILA_MS = 15000;
 
 // 22/09/2026 (Matcon M0): o item carrega a unidade de venda do produto e,
 // quando existe, a unidade de compra + o fator (caixa de 2,32 m²). Tudo
@@ -599,6 +604,11 @@ export function useCart(
 
   const saleMutation = useMutation({
     mutationFn: (body: any) => pdvApi.createSale(companyId!, body, { idempotencyKey: chaveDaVendaRef.current }),
+    // 16/12/2026: sem isto o React Query PAUSAVA a venda quando o navegador
+    // avisava "offline": nenhum POST, nenhum onError, e o Caixa preso em
+    // "Finalizando a venda…" até a internet voltar. A venda tem de sair e
+    // falhar na hora: no PC vai para a fila; no navegador, o aviso.
+    networkMode: "always",
     onSuccess: (_res: any, body: any) => {
       // 17/11/2026 (p-149): antes o catálogo inteiro descia de novo a cada
       // venda. Agora o estoque dos itens vendidos baixa no cache na hora e a
@@ -1360,26 +1370,57 @@ export function useCart(
             var sessaoDoCaixa = statusDoCaixa && statusDoCaixa.sessao_ativa ? statusDoCaixa.sessao_ativa.id : null;
             // ap-33: o motivo da recusa (licença vencida tem frase própria).
             var motivoDaFila: string | null = null;
-            finalizarPelaFila(saleData, {
-              chave: chaveDaTentativa, companyId: companyId, totalDaTela: contaLocal.total, userId: user?.id ?? null, sessaoLocalId: sessaoDoCaixa,
-              aoRecusar: function(motivo: string) { motivoDaFila = motivo; },
-            })
-              .catch(function() { return null; })
-              .then(function(pelaFila) {
-                if (!pelaFila) { erroDaVenda(motivoDaFila === "LICENCA_VENCIDA" ? { code: "LICENCA_VENCIDA" } : err); return; }
-                // O estoque da tela baixa como na venda online.
-                var itensVendidos = Array.isArray(saleData.items) ? saleData.items : [];
-                if (typeof qc.setQueriesData === "function") {
-                  qc.setQueriesData({ queryKey: ["products", companyId] }, function(old: any) { return baixarEstoqueNoCache(old, itensVendidos); });
+            // 16/12/2026: a fila que não responde não prende o Caixa. Se a
+            // gravação terminar depois do prazo, a venda fica na fila com a
+            // MESMA chave do carrinho (que não muda no erro): finalizar de
+            // novo não duplica, nem no computador nem no servidor.
+            // Revisão: a gravação que termina DEPOIS do prazo é venda feita
+            // (ela sobe sozinha). Sem avisar, a tela dizia "não foi
+            // concluída" com a venda na fila: carrinho mexido ou abandonado
+            // virava venda que ninguém viu, ou recibo diferente do gravado.
+            // Então, se o Caixa ainda está nesta mesma venda e parado, ela
+            // conclui na hora em que a fila responde.
+            var prazoDaFila: ReturnType<typeof setTimeout> | null = null;
+            var prazoVenceu = false;
+            var vendaFoiParaAFila = function(pelaFila: any) {
+              // O estoque da tela baixa como na venda online.
+              var itensVendidos = Array.isArray(saleData.items) ? saleData.items : [];
+              if (typeof qc.setQueriesData === "function") {
+                qc.setQueriesData({ queryKey: ["products", companyId] }, function(old: any) { return baixarEstoqueNoCache(old, itensVendidos); });
+              }
+              produtosComVarianteVendida(itensVendidos).forEach(function(pid) { esquecerVariacoes(companyId, pid); });
+              concluirVenda(buildLastSale(pelaFila.saleId, null, undefined, undefined, true), "Sem internet: venda guardada no computador. Ela sobe sozinha quando a conexão voltar.");
+            };
+            var filaComPrazo = new Promise<any>(function(resolve) {
+              prazoDaFila = setTimeout(function() { prazoVenceu = true; motivoDaFila = motivoDaFila || "FILA_SEM_RESPOSTA"; resolve(null); }, PRAZO_DA_FILA_MS);
+              finalizarPelaFila(saleData, {
+                chave: chaveDaTentativa, companyId: companyId, totalDaTela: contaLocal.total, userId: user?.id ?? null, sessaoLocalId: sessaoDoCaixa,
+                aoRecusar: function(motivo: string) { motivoDaFila = motivo; },
+              }).then(function(pelaFila) {
+                // Outra tentativa em andamento (mesma chave: ela mesma acha a
+                // venda na fila) ou a venda já concluiu/trocou de chave: nada.
+                if (prazoVenceu && pelaFila && !finalizandoRef.current && chaveDaVendaRef.current === chaveDaTentativa) {
+                  try { vendaFoiParaAFila(pelaFila); } catch (e) { console.warn("[venda pela fila, depois do prazo]", e); }
                 }
-                produtosComVarianteVendida(itensVendidos).forEach(function(pid) { esquecerVariacoes(companyId, pid); });
-                concluirVenda(buildLastSale(pelaFila.saleId, null, undefined, undefined, true), "Sem internet: venda guardada no computador. Ela sobe sozinha quando a conexão voltar.");
+                resolve(pelaFila);
+              }, function() { resolve(null); });
+            });
+            filaComPrazo
+              .then(function(pelaFila) {
+                if (prazoDaFila) clearTimeout(prazoDaFila);
+                if (!pelaFila) {
+                  if (motivoDaFila === "LICENCA_VENCIDA") { erroDaVenda({ code: "LICENCA_VENCIDA" }); return; }
+                  erroDaVenda(err, mensagemDaFilaRecusada(motivoDaFila, err));
+                  return;
+                }
+                vendaFoiParaAFila(pelaFila);
               })
               .catch(function(e) {
                 // Nunca deixa o Caixa preso em "processando".
                 console.warn("[venda pela fila]", e);
                 finalizandoRef.current = false;
                 setIsProcessing(false);
+                try { guardarAgora(); } catch { /* melhor esforço */ }
               });
             return;
           }
@@ -1418,7 +1459,7 @@ export function useCart(
     }
 
     // A venda não saiu: a mensagem certa e o carrinho guardado de novo.
-    function erroDaVenda(err: any) {
+    function erroDaVenda(err: any, textoPronto?: string) {
       // F3-3A (29/05/2026): trata 422 CREDIARIO_REQUIRES_CUSTOMER com mensagem acionavel.
       // ApiError.data contem o body JSON do backend; .code eh o codigo do erro.
       const errCode = err?.data?.code || err?.code;
@@ -1447,8 +1488,11 @@ export function useCart(
       } else if (errCode === "LICENCA_VENCIDA") {
         // ap-33: sem internet e a licença offline deste computador venceu (7 dias).
         toast.error("Sem internet, e o modo sem internet deste computador venceu. Conecte o computador para vender: com internet o Caixa funciona normal.");
+      } else if (textoPronto) {
+        toast.error(textoPronto);
       } else {
-        toast.error(textoDoErro(err, "Não deu para registrar a venda. Tente de novo."));
+        // 16/12/2026: sem internet (ou sem resposta), a frase diz isso.
+        toast.error(mensagemDaVendaSemConexao(err) || textoDoErro(err, "Não deu para registrar a venda. Tente de novo."));
       }
       // A venda não saiu: o carrinho volta a ser guardado, já.
       finalizandoRef.current = false;

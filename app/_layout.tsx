@@ -32,7 +32,12 @@ import { useEmpresaPeloLink } from "@/hooks/useEmpresaPeloLink";
 import { ehEquipeAura } from "@/utils/equipeAura";
 import { guardarOrigemDaEntrada } from "@/utils/origemDoCadastro";
 
-const queryClient = new QueryClient();
+// 16/12/2026: ação (mutation) nunca fica pausada esperando a internet. Com o
+// padrão do React Query ("online"), o evento "offline" do navegador pausava a
+// mutation sem erro nem resposta: a venda do Caixa ficou em "Finalizando a
+// venda…" para sempre. Com "always" o pedido sai, falha na hora e a tela
+// decide (fila do PC ou aviso). As consultas (queries) seguem como antes.
+const queryClient = new QueryClient({ defaultOptions: { mutations: { networkMode: "always" } } });
 
 // b-mk-33 (17/11/2026): origem do cadastro guardada ANTES de o router montar.
 // O AuthGuard troca "/" pelo login com router.replace e a query (utm_* e

@@ -33,6 +33,7 @@ const erro = (status: number, code?: string) => Object.assign(new Error(code || 
 
 function servidorFalso(over: Partial<{ cadastrar: any; snapshot: any; pull: any; push: any }> = {}) {
   const chamadas: string[] = [];
+  const contagens: any[] = [];
   const descida: ServidorDaDescida = {
     snapshot: over.snapshot ?? (async (entidade: any) => {
       chamadas.push('snapshot ' + entidade);
@@ -48,10 +49,10 @@ function servidorFalso(over: Partial<{ cadastrar: any; snapshot: any; pull: any;
   const s: ServidorDoMotor & { chamadas: string[] } = {
     chamadas,
     cadastrar: over.cadastrar ?? (async () => { chamadas.push('cadastrar'); return { device_id: DEV, licenca: 'LIC', licenca_expira_em: '2026-12-21T12:00:00-03:00', chave_publica_servidor: 'ed25519:x' }; }),
-    descida: () => descida,
+    descida: (_d: string, contagem?: any) => { contagens.push(contagem); return descida; },
     fila: () => fila,
   };
-  return s;
+  return Object.assign(s, { contagens });
 }
 
 describe('cadastro do PC', () => {
@@ -96,6 +97,8 @@ describe('rodada', () => {
     srv.chamadas.length = 0;
     expect((await rodadaDeSync(db, srv, EMP, INFO)).estado).toBe('pronto');
     expect(srv.chamadas).toEqual(['pull']);
+    // ap-15: a descida leva a fila que sobrou depois da subida.
+    expect(srv.contagens.slice(-1)[0]).toEqual({ fila: 0, fila_desde: null });
   });
 
   test('vendedoras e clientes saem no formato da API', async () => {

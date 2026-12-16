@@ -6,6 +6,8 @@
 //      guarda o device_id e a licença no banco local;
 //   2. sobe a fila (ap-18) e
 //   3. baixa as novidades (ap-19; a carga inteira na primeira vez).
+// ap-15: o push e o pull levam a fila do aparelho (`fila`, `fila_desde`) para
+// o painel de saúde da tela Aparelhos; a versão vai no X-Aura-App de sempre.
 // A cada 30 s com tudo certo; depois de falha, espera cada vez mais (5 s,
 // 10 s, 20 s... teto de 5 min); volta na hora quando a rede volta.
 //
@@ -19,9 +21,9 @@
 // ============================================================
 
 import type { AdaptadorDoBanco } from './adaptador';
-import { descidaPronta, sincronizarDescida, ServidorDaDescida, criarServidorDaDescida, ResultadoDaDescida, META_LICENCA } from './descida';
+import { descidaPronta, sincronizarDescida, ServidorDaDescida, criarServidorDaDescida, ResultadoDaDescida, META_LICENCA, ContagemDaFila } from './descida';
 import { META_LICENCA_EXPIRA } from './licencaLocal';
-import { enviarFila, ServidorDaFila, criarServidorDaFila, EnvioParado, esperaDepoisDeFalhas, resumoDaFila, ResumoDaFila, ResultadoDoEnvio } from './fila';
+import { enviarFila, ServidorDaFila, criarServidorDaFila, EnvioParado, esperaDepoisDeFalhas, resumoDaFila, ResumoDaFila, ResultadoDoEnvio, contagemParaOServidor } from './fila';
 
 export const META_DEVICE_ID = 'device_id';
 export const META_EMPRESA = 'company_id';
@@ -61,7 +63,8 @@ export interface Cadastro {
 /** O que o motor precisa do servidor. criarServidorDoMotor monta com o request() do app. */
 export interface ServidorDoMotor {
   cadastrar(dados: { nome: string; plataforma: string; app_version: string | null; public_key_cliente: null }): Promise<Cadastro>;
-  descida(deviceId: string): ServidorDaDescida;
+  /** `contagem` (ap-15): a fila depois da subida, para o painel de saúde do servidor. */
+  descida(deviceId: string, contagem?: ContagemDaFila | null): ServidorDaDescida;
   fila(): ServidorDaFila;
 }
 
@@ -163,7 +166,8 @@ export async function rodadaDeSync(
 
   let descida: ResultadoDaDescida | undefined;
   try {
-    descida = await sincronizarDescida(db, servidor.descida(deviceId), { agora });
+    // ap-15: a fila que sobrou depois da subida vai junto do pull (painel de saúde).
+    descida = await sincronizarDescida(db, servidor.descida(deviceId, await contagemParaOServidor(db)), { agora });
   } catch (e) {
     const codigo = codigoDe(e);
     const status = Number((e as any)?.status) || 0;
@@ -263,7 +267,7 @@ export function criarServidorDoMotor(pedir: Pedir, companyId: string): ServidorD
   return {
     cadastrar: (dados) =>
       pedir<Cadastro>('/companies/' + encodeURIComponent(companyId) + '/sync/devices', { method: 'POST', body: dados, retry: 0, timeout: 30000 }),
-    descida: (deviceId) => criarServidorDaDescida(pedir as any, companyId, deviceId),
+    descida: (deviceId, contagem) => criarServidorDaDescida(pedir as any, companyId, deviceId, contagem),
     fila: () => criarServidorDaFila(pedir as any, companyId),
   };
 }

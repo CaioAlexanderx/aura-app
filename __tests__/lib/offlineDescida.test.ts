@@ -7,7 +7,7 @@
 import { criarAdaptadorSincrono, abrirBancoLocal, AdaptadorLocal } from '@/lib/offline/adaptador';
 import {
   sincronizarDescida, carregarTudo, puxarMudancas, descidaPronta, descidaUmaPorVez, criarServidorDaDescida,
-  lerIdDoSaldo, ServidorDaDescida, EntidadeDaCarga, ItemDaCarga, RespostaDoPull, META_CURSOR, META_LICENCA,
+  lerIdDoSaldo, parametrosDaFila, ServidorDaDescida, EntidadeDaCarga, ItemDaCarga, RespostaDoPull, META_CURSOR, META_LICENCA,
 } from '@/lib/offline/descida';
 import { bipar, buscarPorTexto, variantesDoProduto, normalizar, variacoesDoCodigo, produtoPorId } from '@/lib/offline/buscaLocal';
 
@@ -223,6 +223,22 @@ describe('servidor de verdade (rotas)', () => {
       ['/companies/emp%201/sync/snapshot?entidade=produtos&limite=500&pagina=tok%2F%3D', { 'X-Aura-Device': 'dev_X' }],
       ['/companies/emp%201/sync/pull?cursor=cur%2B1&limite=300', { 'X-Aura-Device': 'dev_X' }],
     ]);
+  });
+
+  test('ap-15: a fila do aparelho vai na query (opcional)', async () => {
+    const pedidos: string[] = [];
+    const pedir: any = async (path: string) => { pedidos.push(path); return {}; };
+    const s = criarServidorDaDescida(pedir, 'e', 'dev_X', { fila: 2, fila_desde: '2026-12-15T12:00:00.000Z' });
+    await s.pull('c', 500);
+    await s.snapshot('produtos', null, 500);
+    expect(pedidos).toEqual([
+      '/companies/e/sync/pull?cursor=c&limite=500&fila=2&fila_desde=2026-12-15T12%3A00%3A00.000Z',
+      '/companies/e/sync/snapshot?entidade=produtos&limite=500&fila=2&fila_desde=2026-12-15T12%3A00%3A00.000Z',
+    ]);
+    expect(parametrosDaFila({ fila: 0, fila_desde: null })).toBe('&fila=0');
+    expect(parametrosDaFila({})).toBe('');
+    expect(parametrosDaFila(null)).toBe('');
+    expect(parametrosDaFila({ fila: -1 })).toBe('');
   });
 
   test('id do saldo', () => {

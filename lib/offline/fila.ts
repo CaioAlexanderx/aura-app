@@ -102,6 +102,13 @@ export interface OperacaoDoLote {
 export interface LoteDoPush {
   device_id: string;
   ops: OperacaoDoLote[];
+  /**
+   * ap-15 (Aura-backend, migration 508): quantas operações esperam para subir,
+   * contadas antes do lote, e a hora da mais velha. Opcionais: o servidor só
+   * guarda para o painel de saúde (tela Aparelhos); não entram no hash.
+   */
+  fila?: number;
+  fila_desde?: string | null;
 }
 
 /** Quem fala com o servidor. Erro do lote inteiro: lançar objeto com `status` e `data.code` (ApiError do app). */
@@ -331,10 +338,11 @@ export async function enviarFila(db: AdaptadorDoBanco, servidor: ServidorDaFila,
       break;
     }
     const ops = montarLote(linhas);
+    const contagem = await contagemParaOServidor(db);
 
     let resposta: RespostaDoPush;
     try {
-      resposta = await servidor.push({ device_id: deviceId, ops });
+      resposta = await servidor.push({ device_id: deviceId, ops, ...contagem });
     } catch (e) {
       const parado = classificarErroDoLote(e);
       const esperado = Number(parado.detalhes && (parado.detalhes as any).esperado_seq);
@@ -445,6 +453,19 @@ export async function resumoDaFila(db: AdaptadorDoBanco): Promise<ResumoDaFila> 
      FROM fila`,
   );
   return { aEnviar: Number(r?.a ?? 0), vendasAEnviar: Number(r?.v ?? 0), comPendencia: Number(r?.p ?? 0), rejeitadas: Number(r?.r ?? 0), maisAntiga: r?.m ?? null };
+}
+
+/**
+ * ap-15: a fila como o servidor guarda no painel de saúde ({ fila, fila_desde }).
+ * Falhou a contagem: {} (o push e o pull seguem sem ela).
+ */
+export async function contagemParaOServidor(db: AdaptadorDoBanco): Promise<{ fila?: number; fila_desde?: string | null }> {
+  try {
+    const r = await resumoDaFila(db);
+    return { fila: r.aEnviar, fila_desde: r.aEnviar > 0 ? r.maisAntiga : null };
+  } catch {
+    return {};
+  }
 }
 
 /** Operações ainda não confirmadas (o ap-20 soma o estoque delas ao saldo que desceu). */

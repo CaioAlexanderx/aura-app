@@ -586,6 +586,7 @@ describe("Estoque", () => {
     expect(MODULE_PLAN_MAP["estoque.ruptura"]).toBeUndefined();
     expect(LAYOUT).not.toContain("estoque/ruptura");
     // 11/11/2026 (p-108): a conferência de estoque entrou na mesma permissão.
-    expect(PERM_TO_MODULES["estoque"]).toEqual(["estoque", BLACK_FRIDAY_MOD, "fornecedores", "conferencia_estoque"]);
+    // 16/12/2026 (ap-34): e o Para conferir (pendências da venda offline).
+    expect(PERM_TO_MODULES["estoque"]).toEqual(["estoque", BLACK_FRIDAY_MOD, "fornecedores", "conferencia_estoque", "para_conferir"]);
   });
 });
