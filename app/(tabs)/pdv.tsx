@@ -101,6 +101,11 @@ import { faixasVisiveis, rotuloDaVenda } from "@/utils/faixaDaVendaAnterior";
 import { semAssinatura, avisoDeAtraso, estadoDaLoja, temCaixaVivo } from "@/utils/muroDeAssinatura";
 // 14/12/2026 (ap-33): só no app para PC — operador por PIN e a licença offline.
 import { OperadorDoCaixa, useEscolhaComPin } from "@/components/desktop/OperadorDoCaixa";
+// 16/12/2026 (ap-32): só no app para PC — faixa de conexão (online, sem
+// internet, enviando) e o que fica desligado sem internet (cupom, troca).
+import { FaixaDeConexao, useConexaoDoCaixa } from "@/components/desktop/FaixaDeConexao";
+import { precisaDeInternet } from "@/lib/offline/conexaoDoCaixa";
+import { toast } from "@/components/Toast";
 
 const PAGE_SIZE = 12;
 
@@ -113,13 +118,22 @@ const CONTENT_H = `calc(100vh - ${TOPBAR_H}px)`;
 
 function CaixaScreenInner() {
   const st = usePdvState();
+  // ap-32: sem internet (só no app para PC) troca e cupom ficam desligados.
+  const conexao = useConexaoDoCaixa();
+  const semInternet = precisaDeInternet(conexao);
+  const semInternetRef = useRef(semInternet);
+  semInternetRef.current = semInternet;
+  const abrirTroca = () => {
+    if (semInternetRef.current) { toast.info("Troca e devolução precisam de internet."); return; }
+    st.openTroca();
+  };
 
   // 16/09/2026: "Trocar tamanho ou produto" do Editar lançamento chega aqui
   // com ?troca=1 e já abre a Troca (caso MHT / Karina Quadros).
   const params = useLocalSearchParams<{ troca?: string }>();
   useEffect(() => {
     if (!querAbrirTroca(params.troca)) return;
-    st.openTroca();
+    abrirTroca();
     try { router.setParams({ troca: undefined } as any); } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.troca]);
@@ -329,12 +343,14 @@ function CaixaScreenInner() {
         case "vendedora": sellerPickerRef.current?.alternar(); return true;
         case "cliente":   customerPickerRef.current?.alternar(); return true;
         case "cupom":
+          // ap-32: sem internet o F4 só avisa (o botão já diz "Precisa de internet").
+          if (semInternetRef.current && !couponApplied) { toast.info("Cupom de desconto precisa de internet."); return true; }
           if (cupomRef.current) cupomRef.current.alternar();
           else maisRef.current?.abrir();
           return true;
         case "troca":
           maisRef.current?.fechar();
-          st.openTroca();
+          abrirTroca();
           return true;
         case "busca": buscaRef.current?.focar(); return true;
         case "legenda": setLegendaAberta(v => !v); return true;
@@ -558,6 +574,7 @@ function CaixaScreenInner() {
               {!auth.isDemo && <ConviteDeAvisos />}
               {faixaDaCondicional}
               {blocoDasFaixas}
+              <FaixaDeConexao />
               {operadorDoCaixa}
 
               {/* Cabeçalho: a logo do lojista abre a tela, em 48px. Sem logo
@@ -645,8 +662,9 @@ function CaixaScreenInner() {
                   value={couponApplied}
                   onChange={v => { if (v) setCouponApplied(v); else clearCoupon(); }}
                   onValidate={handleValidateCoupon}
+                  semInternet={semInternet}
                 />
-                <ActTroca onOpen={st.openTroca} />
+                <ActTroca onOpen={abrirTroca} semInternet={semInternet} />
                 <View style={{ flex: 1, minWidth: 8 }} />
                 <ActBarcode ref={codigoManualRef} onScan={handleScan} listening={scannerListening} lastCode={lastScannedCode} />
               </View>
@@ -707,6 +725,7 @@ function CaixaScreenInner() {
         )}
         {faixaDaCondicional}
         {blocoDasFaixas}
+        <FaixaDeConexao />
         {operadorDoCaixa}
         <View style={s.topRowMobile}>
           <MerchantLogo size={44} />
@@ -776,7 +795,8 @@ function CaixaScreenInner() {
             coupon={couponApplied}
             onCouponChange={v => { if (v) setCouponApplied(v); else clearCoupon(); }}
             onValidateCoupon={handleValidateCoupon}
-            onTroca={st.openTroca}
+            onTroca={abrirTroca}
+            semInternet={semInternet}
             onScan={handleScan}
             listening={scannerListening}
             lastCode={lastScannedCode}

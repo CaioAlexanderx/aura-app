@@ -7,9 +7,11 @@
 // Gravou: pede uma rodada do motor na hora (a venda sobe assim que der).
 // ap-33: `aoRecusar` conta o motivo (ex.: LICENCA_VENCIDA) para o Caixa
 // mostrar a frase certa em vez do erro de conexão.
+// ap-32: gravou na fila = o servidor não respondeu; a faixa de conexão sabe na hora.
 // ============================================================
 
 import { ehDesktop } from '../desktop';
+import { conexaoDoCaixa } from './conexaoDoCaixa';
 import { pedirSincronizacao } from './motor';
 import { bancoLocalPronto } from './respostasLocais';
 import { vendaDoCaixaPelaFila, VendaPelaFila } from './vendaPelaFila';
@@ -44,6 +46,9 @@ export async function finalizarPelaFila(
   }
   try {
     const r = await vendaDoCaixaPelaFila(db, body, opts);
+    // ap-32: a faixa vira "Sem internet" na hora (a rodada pedida abaixo
+    // traz a conta das vendas guardadas).
+    conexaoDoCaixa.semConexao();
     pedirSincronizacao();
     return r;
   } catch (e: any) {

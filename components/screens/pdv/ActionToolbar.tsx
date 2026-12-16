@@ -47,6 +47,8 @@ import { Icon } from "@/components/Icon";
 import { IS_WEB, webOnly } from "./types";
 import { EtiquetaDeTecla } from "./EtiquetaDeTecla";
 import type { AcaoDoCaixa } from "@/utils/atalhosDoCaixa";
+// ap-32: sem internet (app para PC) cupom e troca ficam desligados com o motivo escrito.
+import { MOTIVO_SEM_INTERNET } from "@/lib/offline/conexaoDoCaixa";
 
 // ─── Rótulos ─────────────────────────────────────────────────
 // `curto` é o que aparece escrito no botão (largura natural, nunca trunca);
@@ -75,7 +77,7 @@ export function a11yDoBotao(longo: string, atalho?: string | null, valor?: strin
 
 // ─── Shell do botão de texto ─────────────────────────────────
 function ActBtn({
-  rotulo, valor, pendente, acao, onClick, disabled, a11y, ativo, discreto,
+  rotulo, valor, pendente, acao, onClick, disabled, a11y, ativo, discreto, motivo, testID,
 }: {
   rotulo: string;
   valor?: string | null;
@@ -90,6 +92,9 @@ function ActBtn({
   ativo?: boolean;
   /** Ação secundária (entrada manual do leitor): sem preenchimento. */
   discreto?: boolean;
+  /** ap-32: por que está desligado, escrito embaixo do rótulo (sem hover). */
+  motivo?: string | null;
+  testID?: string;
 }) {
   const temValor = !!String(valor || "").trim();
   const webBox = webOnly({
@@ -100,18 +105,22 @@ function ActBtn({
     transition: "all 0.18s cubic-bezier(0.4,0,0.2,1)",
     cursor: disabled ? "not-allowed" : "pointer",
     whiteSpace: "nowrap",
+    ...(motivo ? { borderStyle: "dashed" } : null),
   });
 
   return (
     <Pressable
       onPress={() => { if (!disabled && onClick) onClick(); }}
-      accessibilityLabel={a11y}
+      accessibilityLabel={motivo ? a11y + ". " + motivo : a11y}
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      testID={testID}
       // RNW repassa className; a regra @media (hover: none) que neutraliza o
       // realce de hover em touch vive no CaixaDesignStyle (regra 7 do CLAUDE.md).
       {...(IS_WEB ? ({ className: "caixa-chip" } as any) : {})}
       style={[
         s.btn,
+        motivo && s.btnComMotivo,
         disabled && s.btnDisabled,
         Platform.OS === "web"
           ? (webBox as any)
@@ -130,9 +139,16 @@ function ActBtn({
           )}
         </View>
       )}
-      <Text style={[s.rotulo, temValor && s.rotuloComValor, discreto && s.rotuloDiscreto]}>
-        {temValor ? rotulo + ":" : rotulo}
-      </Text>
+      {motivo ? (
+        <View>
+          <Text style={[s.rotulo, temValor && s.rotuloComValor]}>{temValor ? rotulo + ":" : rotulo}</Text>
+          <Text style={s.motivo}>{motivo}</Text>
+        </View>
+      ) : (
+        <Text style={[s.rotulo, temValor && s.rotuloComValor, discreto && s.rotuloDiscreto]}>
+          {temValor ? rotulo + ":" : rotulo}
+        </Text>
+      )}
       {temValor && (
         <Text numberOfLines={1} style={s.valor}>{String(valor).trim()}</Text>
       )}
@@ -477,9 +493,11 @@ type CupomProps = {
   onValidate: (code: string) => Promise<{ ok: boolean; code?: string; discount?: number; error?: string }>;
   loading?: boolean;
   onDone?: () => void;
+  /** ap-32: sem internet só dá para tirar o cupom já aplicado. */
+  semInternet?: boolean;
 };
 
-function CupomForm({ value, onChange, onValidate, loading, onDone }: CupomProps) {
+function CupomForm({ value, onChange, onValidate, loading, onDone, semInternet }: CupomProps) {
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -502,7 +520,12 @@ function CupomForm({ value, onChange, onValidate, loading, onDone }: CupomProps)
 
   return (
     <>
-      <Text style={popS.title}>Aplicar cupom de desconto</Text>
+      <Text style={popS.title}>{semInternet ? "Cupom precisa de internet" : "Aplicar cupom de desconto"}</Text>
+      {semInternet ? (
+        <Text testID="cupom-sem-internet" style={popS.hint}>
+          Sem internet o cupom não é conferido e a venda com cupom não é guardada. Tire o cupom para continuar vendendo.
+        </Text>
+      ) : (
       <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
         <TextInput autoFocus value={code}
           onChangeText={v => { setCode(v.toUpperCase()); setErr(""); }}
@@ -514,6 +537,7 @@ function CupomForm({ value, onChange, onValidate, loading, onDone }: CupomProps)
           {busy || loading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={popS.applyWideTxt}>Aplicar</Text>}
         </Pressable>
       </View>
+      )}
       {err ? <Text style={[popS.hint, { color: Colors.red }]}>{err}</Text> : null}
       {value && (
         <Pressable onPress={() => { onChange(null); onDone?.(); }} style={popS.removeBtn}>
@@ -525,14 +549,20 @@ function CupomForm({ value, onChange, onValidate, loading, onDone }: CupomProps)
 }
 
 // ═══════════ 3) Cupom ═══════════
-export const ActCoupon = forwardRef<AlternarHandle, CupomProps>(function ActCoupon({ value, onChange, onValidate, loading }, handleRef) {
+export const ActCoupon = forwardRef<AlternarHandle, CupomProps & { semInternet?: boolean }>(function ActCoupon({ value, onChange, onValidate, loading, semInternet }, handleRef) {
   const [open, setOpen] = useState(false);
   const ref = useRef<any>(null);
+  // ap-32: sem internet o cupom não é conferido (nem vai pela fila). Com um
+  // cupom já aplicado o botão segue abrindo, só para tirar o cupom.
+  const desligado = !!semInternet && !value;
+  const desligadoRef = useRef(desligado);
+  desligadoRef.current = desligado;
+  useEffect(() => { if (desligado) setOpen(false); }, [desligado]);
   // 17/11/2026 (p-153): F4 vem do listener único da tela; o Esc (p-154) fecha.
   const abertoRef = useRef(open);
   abertoRef.current = open;
   useImperativeHandle(handleRef, () => ({
-    alternar: () => setOpen(o => !o),
+    alternar: () => { if (!desligadoRef.current) setOpen(o => !o); },
     fechar: () => { const estava = abertoRef.current; setOpen(false); return estava; },
   }), []);
 
@@ -554,12 +584,16 @@ export const ActCoupon = forwardRef<AlternarHandle, CupomProps>(function ActCoup
         valor={value ? value.code : null}
         acao="cupom"
         ativo={open}
+        disabled={desligado}
+        motivo={semInternet ? MOTIVO_SEM_INTERNET : null}
+        testID="caixa-acao-cupom"
         onClick={() => setOpen(o => !o)}
         a11y={a11yDoBotao(ACT_LABELS.cupom.longo, "F4", value ? value.code : null)}
       />
-      {open && (
+      {open && !desligado && (
         <PopShell align="left">
           <CupomForm value={value} onChange={onChange} onValidate={onValidate} loading={loading}
+            semInternet={semInternet}
             onDone={() => setOpen(false)} />
         </PopShell>
       )}
@@ -569,11 +603,14 @@ export const ActCoupon = forwardRef<AlternarHandle, CupomProps>(function ActCoup
 
 // ═══════════ 4) Troca / Devolução ═══════════
 // 17/11/2026 (p-153): F5 vem do listener único da tela (abre a Troca direto).
-export function ActTroca({ onOpen }: { onOpen: () => void }) {
+export function ActTroca({ onOpen, semInternet }: { onOpen: () => void; semInternet?: boolean }) {
   return (
     <ActBtn
       rotulo={ACT_LABELS.troca.curto}
       acao="troca"
+      disabled={!!semInternet}
+      motivo={semInternet ? MOTIVO_SEM_INTERNET : null}
+      testID="caixa-acao-troca"
       onClick={onOpen}
       a11y={a11yDoBotao(ACT_LABELS.troca.longo, "F5")}
     />
@@ -600,8 +637,10 @@ export const ActMais = forwardRef<MaisHandle, {
   onScan: (code: string) => void;
   listening?: boolean;
   lastCode?: string | null;
+  /** ap-32: sem internet (app para PC) cupom e troca ficam desligados. */
+  semInternet?: boolean;
 }>(function ActMais({
-  coupon, onCouponChange, onValidateCoupon, onTroca, onScan, listening, lastCode,
+  coupon, onCouponChange, onValidateCoupon, onTroca, onScan, listening, lastCode, semInternet,
 }, handleRef) {
   const [open, setOpen] = useState(false);
   const ref = useRef<any>(null);
@@ -635,14 +674,29 @@ export const ActMais = forwardRef<MaisHandle, {
       />
       {open && (
         <PopShell align="right">
-          <CupomForm value={coupon} onChange={onCouponChange} onValidate={onValidateCoupon}
-            onDone={() => setOpen(false)} />
+          {semInternet && !coupon ? (
+            <View testID="mais-cupom-sem-internet" style={{ opacity: 0.55 }}>
+              <Text style={popS.maisTxt}>{ACT_LABELS.cupom.curto}</Text>
+              <Text style={s.motivo}>{MOTIVO_SEM_INTERNET}</Text>
+            </View>
+          ) : (
+            <CupomForm value={coupon} onChange={onCouponChange} onValidate={onValidateCoupon}
+              semInternet={semInternet}
+              onDone={() => setOpen(false)} />
+          )}
           <Pressable
-            onPress={() => { setOpen(false); onTroca(); }}
-            style={popS.maisRow}
-            accessibilityLabel={a11yDoBotao(ACT_LABELS.troca.longo, "F5")}
+            onPress={() => { if (semInternet) return; setOpen(false); onTroca(); }}
+            disabled={!!semInternet}
+            testID="mais-troca"
+            style={[popS.maisRow, semInternet && { opacity: 0.55 }]}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !!semInternet }}
+            accessibilityLabel={a11yDoBotao(ACT_LABELS.troca.longo, "F5") + (semInternet ? ". " + MOTIVO_SEM_INTERNET : "")}
           >
-            <Text style={popS.maisTxt}>{ACT_LABELS.troca.curto}</Text>
+            <View>
+              <Text style={popS.maisTxt}>{ACT_LABELS.troca.curto}</Text>
+              {semInternet ? <Text style={s.motivo}>{MOTIVO_SEM_INTERNET}</Text> : null}
+            </View>
             <EtiquetaDeTecla acao="troca" />
           </Pressable>
           <View style={popS.maisRow}>
@@ -685,6 +739,9 @@ const s = StyleSheet.create({
     alignSelf: "flex-start",
   },
   btnDisabled: { opacity: 0.55 },
+  // ap-32: com o motivo embaixo o botão cresce (o rótulo nunca corta).
+  btnComMotivo: { height: "auto" as any, minHeight: 40, paddingVertical: 4 },
+  motivo: { fontSize: 11, color: Colors.ink3, fontWeight: "500" },
   pendente: {
     width: 7, height: 7, borderRadius: 4,
     backgroundColor: Colors.amber, position: "relative", flexShrink: 0,

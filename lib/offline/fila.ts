@@ -229,6 +229,8 @@ export interface OpcoesDoEnvio {
   agora?: () => Date;
   /** Teto de lotes numa chamada. Padrão 20 (2.000 operações). */
   maxLotes?: number;
+  /** ap-32: depois de cada lote gravado, quantas saíram da fila até agora (faixa "3 de 7"). */
+  aoLote?: (enviadasAteAgora: number) => void;
 }
 
 export interface ResultadoDoEnvio {
@@ -401,6 +403,7 @@ export async function enviarFila(db: AdaptadorDoBanco, servidor: ServidorDaFila,
     }
     if (resposta.pull_sugerido) out.pullSugerido = true;
     if (comandos.length) await db.lote(comandos);
+    if (opts.aoLote) { try { opts.aoLote(out.enviadas); } catch { /* a tela não derruba o envio */ } }
     // Operação do lote sem resposta fica como estava; a ordem segura as seguintes.
     for (const id of jaFinal) doLote.delete(id);
     if (adiou || doLote.size) {
@@ -429,6 +432,8 @@ export function envioUmPorVez() {
 export interface ResumoDaFila {
   /** Esperando subir (pendente + adiar). */
   aEnviar: number;
+  /** ap-32: destas, quantas são vendas (venda.criar), para a faixa dizer "7 vendas guardadas". */
+  vendasAEnviar: number;
   /** Subiram com algo para conferir. */
   comPendencia: number;
   /** O servidor recusou (lista "Não enviadas"). */
@@ -438,15 +443,16 @@ export interface ResumoDaFila {
 }
 
 export async function resumoDaFila(db: AdaptadorDoBanco): Promise<ResumoDaFila> {
-  const r = await db.um<{ a: number; p: number; r: number; m: string | null }>(
+  const r = await db.um<{ a: number; v: number; p: number; r: number; m: string | null }>(
     `SELECT
        SUM(CASE WHEN status IN ('pendente', 'adiar') THEN 1 ELSE 0 END) AS a,
+       SUM(CASE WHEN status IN ('pendente', 'adiar') AND tipo = 'venda.criar' THEN 1 ELSE 0 END) AS v,
        SUM(CASE WHEN status = 'pendencia' THEN 1 ELSE 0 END) AS p,
        SUM(CASE WHEN status = 'rejeitada' THEN 1 ELSE 0 END) AS r,
        MIN(CASE WHEN status IN ('pendente', 'adiar') THEN criado_em END) AS m
      FROM fila`,
   );
-  return { aEnviar: Number(r?.a ?? 0), comPendencia: Number(r?.p ?? 0), rejeitadas: Number(r?.r ?? 0), maisAntiga: r?.m ?? null };
+  return { aEnviar: Number(r?.a ?? 0), vendasAEnviar: Number(r?.v ?? 0), comPendencia: Number(r?.p ?? 0), rejeitadas: Number(r?.r ?? 0), maisAntiga: r?.m ?? null };
 }
 
 /**
