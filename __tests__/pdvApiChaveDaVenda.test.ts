@@ -25,10 +25,10 @@ test("sem chave (Studio, Ótica, Financeiro): sem cabeçalho", async () => {
   expect(req.mock.calls[1][1].headers).toBeUndefined();
 });
 
-// 17/11/2026 (p-145): a venda espera 30 s; as outras chamadas do Caixa não mudam.
-test("a venda espera até 30 s pela resposta", async () => {
+// 17/11/2026 (p-145): a venda espera mais que o padrão (30 s; 20 s desde 16/12/2026); as outras chamadas do Caixa não mudam.
+test("a venda espera até 20 s pela resposta (16/12/2026: era 30 s)", async () => {
   await pdvApi.createSale("empresa-1", { items: [] });
-  expect(req.mock.calls[0][1].timeout).toBe(30000);
+  expect(req.mock.calls[0][1].timeout).toBe(20000);
 });
 
 test("só a venda: scan segue em 5 s e getSale no padrão", async () => {

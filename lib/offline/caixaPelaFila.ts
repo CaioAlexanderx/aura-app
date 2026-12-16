@@ -14,6 +14,16 @@ import { pedirSincronizacao } from './motor';
 import { bancoLocalPronto } from './respostasLocais';
 import { vendaDoCaixaPelaFila, VendaPelaFila } from './vendaPelaFila';
 
+/** Quanto o Caixa espera o banco local dizer se a cópia está pronta. */
+export const PRAZO_DO_BANCO_MS = 5000;
+
+function comPrazo<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => resolve(null), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
 export async function finalizarPelaFila(
   body: any,
   opts: {
@@ -22,8 +32,16 @@ export async function finalizarPelaFila(
   },
 ): Promise<VendaPelaFila | null> {
   if (!ehDesktop()) return null;
-  const db = await bancoLocalPronto();
-  if (!db) return null;
+  // 16/12/2026: PC sem a cópia da loja (aparelho não registrado, carga que
+  // nunca terminou) ou banco local que não responde: o Caixa diz o motivo
+  // em vez do erro de conexão genérico.
+  const db = await comPrazo(bancoLocalPronto(), PRAZO_DO_BANCO_MS).catch(() => null);
+  if (!db) {
+    if (opts.aoRecusar) {
+      try { opts.aoRecusar('SEM_COPIA', 'Este computador ainda não tem a cópia da loja para vender sem internet.'); } catch { /* nada */ }
+    }
+    return null;
+  }
   try {
     const r = await vendaDoCaixaPelaFila(db, body, opts);
     pedirSincronizacao();
