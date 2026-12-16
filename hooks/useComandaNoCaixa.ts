@@ -84,6 +84,14 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
   const [numeroParaCobrar, setNumeroParaCobrar] = useState<number | null>(null);
   // A chave do envio em curso e o que ela cobre (número, itens e nome).
   const envioRef = useRef<{ chave: string; conteudo: string } | null>(null);
+  // Carrinho vazio: a tentativa em curso acabou (a lojista desistiu ou o
+  // lançamento entrou sem a resposta chegar). Os mesmos itens lançados
+  // depois são uma rodada nova, com chave nova — senão o servidor a
+  // trataria como repetição e ela sumiria.
+  const carrinhoVazio = p.cart.length === 0;
+  useEffect(function () {
+    if (carrinhoVazio) envioRef.current = null;
+  }, [carrinhoVazio]);
 
   function recarregarAbertas() {
     if (p.companyId) qc.invalidateQueries({ queryKey: chaveDasComandas(p.companyId) });
@@ -153,8 +161,12 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
         envioRef.current = null;
         // backend antigo devolve sem name: o aviso fica só com o número
         const rotulo = rotuloDaComanda(numero, r.comanda?.name);
+        // repeated: a tentativa anterior já tinha entrado (a resposta se
+        // perdeu). Nada foi lançado de novo, e o aviso diz isso.
         toast.success(
-          (r.opened ? "Comanda " + rotulo + " aberta" : "Lançado na comanda " + rotulo) +
+          (r.repeated
+            ? "Este lançamento já estava na comanda " + rotulo
+            : r.opened ? "Comanda " + rotulo + " aberta" : "Lançado na comanda " + rotulo) +
           " · total " + fmt(r.comanda.subtotal)
         );
         setShowAdicionar(false);

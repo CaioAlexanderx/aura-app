@@ -245,6 +245,7 @@ test("6. reenvio: a nova tentativa do mesmo envio leva a mesma chave; outro envi
   await esperar();
   expect(mockAddItems.mock.calls[1][4]).toBe(chave1);
   expect(cart.cart).toEqual([]);
+  expect(toast.success).toHaveBeenLastCalledWith("Este lançamento já estava na comanda 12 · total R$ 25,00");
 
   // Deu certo: o próximo envio, mesmo igual, é outro.
   act(() => { cart.addToCart({ id: GIN, name: "Copão Gin", price: 25 }); });
@@ -267,5 +268,29 @@ test("6. reenvio: a nova tentativa do mesmo envio leva a mesma chave; outro envi
   act(() => { comandas.lancar(12); });
   await esperar();
   expect(mockAddItems.mock.calls[4][4]).not.toBe(chave4);
+  tree.unmount();
+});
+
+test("7. resposta perdida e carrinho esvaziado: a mesma rodada lançada depois leva chave nova", async () => {
+  const tree = montar();
+  act(() => { cart.addToCart({ id: CERVEJA, name: "Cerveja", price: 12 }); });
+
+  // O servidor gravou, mas a resposta se perdeu.
+  mockAddItems.mockRejectedValueOnce({ isNetworkError: true, code: "timeout" });
+  act(() => { comandas.lancar(12); });
+  await esperar();
+  const chave1 = mockAddItems.mock.calls[0][4];
+
+  // A lojista esvazia o balcão (confere a comanda e vê que entrou).
+  act(() => { cart.newSale(); });
+  expect(cart.cart).toEqual([]);
+
+  // Mais tarde, "mais duas cervejas": os mesmos itens, na mesma comanda.
+  act(() => { cart.addToCart({ id: CERVEJA, name: "Cerveja", price: 12 }); });
+  mockAddItems.mockResolvedValueOnce({ comanda: { ...COMANDA, subtotal: 24 }, opened: false, added: 1 });
+  act(() => { comandas.lancar(12); });
+  await esperar();
+  expect(mockAddItems.mock.calls[1][4]).not.toBe(chave1);
+  expect(toast.success).toHaveBeenLastCalledWith("Lançado na comanda 12 · total R$ 24,00");
   tree.unmount();
 });
