@@ -5,8 +5,8 @@
 //   1) Identificação — PF/PJ, documento, contato, faturamento/renda
 //   2) Endereço      — CEP, logradouro, número, complemento, bairro
 //
-// Sem lookup automático de CEP (zero dependência nova) — o dojô digita
-// o endereço completo. Validação local antes de qualquer POST; erros
+// CEP busca logradouro e bairro no ViaCEP (#1489, hooks/useCepAutofill);
+// tudo continua editável e, se a busca falhar, o dojô digita. Validação local antes de qualquer POST; erros
 // 422 da API mapeados heuristicamente pro campo pela mensagem (mesmo
 // padrão de PlanoFormModal), com fallback pra um banner geral.
 //
@@ -15,6 +15,7 @@
 // editável, nunca bloqueia o preenchimento manual.
 // ============================================================
 import React, { useEffect, useState } from "react";
+import { useCepAutofill } from "@/hooks/useCepAutofill";
 import {
   Modal, View, Text, TouchableOpacity, Pressable, ScrollView, StyleSheet, ViewStyle, TextStyle,
 } from "react-native";
@@ -86,6 +87,16 @@ export function ContaAuraWizardModal({ visible, federationId, onClose, onActivat
   const [addressErr, setAddressErr] = useState<string | null>(null);
   const [addressNumberErr, setAddressNumberErr] = useState<string | null>(null);
   const [provinceErr, setProvinceErr] = useState<string | null>(null);
+
+  // #1489: CEP preenche logradouro e bairro (a Conta Aura não pede
+  // cidade/UF — o provedor tira do CEP).
+  const cepBusca = useCepAutofill({
+    campos: { street: address, neighborhood: province, city: "", state: "" },
+    aplicar: (p) => {
+      if (p.street !== undefined) setAddress(p.street);
+      if (p.neighborhood !== undefined) setProvince(p.neighborhood);
+    },
+  });
 
   useEffect(() => {
     if (!visible) return;
@@ -330,10 +341,11 @@ export function ContaAuraWizardModal({ visible, federationId, onClose, onActivat
                   label="CEP"
                   required
                   value={postalCode}
-                  onChangeText={(v) => setPostalCode(maskCep(v))}
+                  onChangeText={(v) => { const m = maskCep(v); setPostalCode(m); cepBusca.aoMudarCep(m); }}
                   keyboardType="number-pad"
                   placeholder="00000-000"
-                  error={postalCodeErr ?? undefined}
+                  error={postalCodeErr ?? cepBusca.erro}
+                  hint={cepBusca.hint}
                 />
                 <FormField
                   label="Logradouro"
@@ -367,7 +379,6 @@ export function ContaAuraWizardModal({ visible, federationId, onClose, onActivat
                   onChangeText={setProvince}
                   error={provinceErr ?? undefined}
                 />
-                <Text style={s.hint}>Sem busca automática por CEP — preencha o endereço manualmente.</Text>
               </>
             )}
           </ScrollView>
