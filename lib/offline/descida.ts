@@ -387,17 +387,30 @@ export function descidaUmaPorVez() {
 
 type Pedir = <T>(path: string, opts?: { headers?: Record<string, string>; retry?: number; timeout?: number }) => Promise<T>;
 
-/** As duas rotas, com o X-Aura-Device do aparelho. `pedir` é o request() de services/api. */
-export function criarServidorDaDescida(pedir: Pedir, companyId: string, deviceId: string): ServidorDaDescida {
+/** ap-15: a fila deste aparelho, para o painel de saúde do servidor (opcional). */
+export type ContagemDaFila = { fila?: number; fila_desde?: string | null };
+
+/** "&fila=3&fila_desde=..." (ap-15); vazio sem contagem. */
+export function parametrosDaFila(c?: ContagemDaFila | null): string {
+  if (!c || !Number.isSafeInteger(c.fila) || (c.fila as number) < 0) return '';
+  return `&fila=${c.fila}` + (c.fila_desde ? `&fila_desde=${encodeURIComponent(c.fila_desde)}` : '');
+}
+
+/**
+ * As duas rotas, com o X-Aura-Device do aparelho. `pedir` é o request() de services/api.
+ * `contagem` (ap-15, opcional) vai junto como ?fila=&fila_desde= para o painel de saúde.
+ */
+export function criarServidorDaDescida(pedir: Pedir, companyId: string, deviceId: string, contagem?: ContagemDaFila | null): ServidorDaDescida {
   const base = '/companies/' + encodeURIComponent(companyId) + '/sync';
   const headers = { 'X-Aura-Device': deviceId };
+  const extra = parametrosDaFila(contagem);
   return {
     snapshot: (entidade, pagina, limite) =>
       pedir<PaginaDaCarga>(
-        `${base}/snapshot?entidade=${encodeURIComponent(entidade)}&limite=${limite}` + (pagina ? `&pagina=${encodeURIComponent(pagina)}` : ''),
+        `${base}/snapshot?entidade=${encodeURIComponent(entidade)}&limite=${limite}` + (pagina ? `&pagina=${encodeURIComponent(pagina)}` : '') + extra,
         { headers, retry: 1, timeout: 60000 },
       ),
     pull: (cursor, limite) =>
-      pedir<RespostaDoPull>(`${base}/pull?cursor=${encodeURIComponent(cursor)}&limite=${limite}`, { headers, retry: 1, timeout: 30000 }),
+      pedir<RespostaDoPull>(`${base}/pull?cursor=${encodeURIComponent(cursor)}&limite=${limite}` + extra, { headers, retry: 1, timeout: 30000 }),
   };
 }

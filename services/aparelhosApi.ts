@@ -5,6 +5,7 @@
 // src/routes/syncDevices.js), sempre em /companies/:id:
 //
 //   GET    /sync/devices            { aparelhos: [...] }: os computadores com o app instalado
+//                                   (dono/admin: cada um com `saude`, ap-15)
 //   DELETE /sync/devices/:deviceId  { device_id, bloqueado: true, bloqueado_em }
 //                                   só dono ou admin (403 code SOMENTE_DONO)
 //
@@ -31,6 +32,31 @@ export type Aparelho = {
   licenca_expira_em: string | null;
   bloqueado: boolean;
   bloqueado_em: string | null;
+  /** ap-15: só para dono ou admin. */
+  saude?: SaudeDoAparelho;
+};
+
+/**
+ * Saúde do aparelho (ap-15, Aura-backend migration 508). Só vem para dono ou
+ * admin; backend sem a 508 manda só as contagens de `operacoes`.
+ */
+export type SaudeDoAparelho = {
+  ultimo_push_em: string | null;
+  ultimo_pull_em: string | null;
+  /** O mais recente entre subida e descida. */
+  ultima_sincronizacao_em: string | null;
+  /** Operações esperando para subir, como o aparelho contou. null = nunca contou (app antigo). */
+  fila_reportada: number | null;
+  fila_reportada_em: string | null;
+  /** Hora da operação mais velha ainda na fila. */
+  fila_mais_antiga_em: string | null;
+  ultimo_lote: Record<string, number> | null;
+  /** Último lote recusado inteiro, só se for mais novo que o último envio bom. */
+  ultimo_erro: { code: string; em: string } | null;
+  operacoes: {
+    aplicadas: number; pendentes: number; rejeitadas: number;
+    pendentes_7d: number; rejeitadas_7d: number; ultima_em: string | null;
+  };
 };
 
 export type RespostaDoBloqueio = { device_id: string; bloqueado: true; bloqueado_em: string | null };
