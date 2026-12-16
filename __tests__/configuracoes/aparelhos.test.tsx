@@ -10,7 +10,9 @@
 //   4. consolidado: uma seção por loja;
 //   5. "Este computador" no app para PC;
 //   6. módulo próprio "aparelhos" nos mapas e o grupo na casca de Configurações;
-//   7. as regras puras (último contato, licença, ordem, papel).
+//   7. as regras puras (último contato, licença, ordem, papel);
+//   8. saúde (ap-15): linha de saúde para o dono, fila e pendências; sem
+//      `saude` (outros papéis, backend antigo) a linha não aparece.
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -48,6 +50,7 @@ import { MODULE_PLAN_MAP, PERM_TO_MODULES, computeVisibleModules } from "@/hooks
 import { ApiError } from "@/services/api";
 import {
   deviceIdDesteComputador, mensagemDoBloqueio, ordenarAparelhos, plataformaDoAparelho, podeBloquear, situacaoDaLicenca, tempoDesde,
+  situacaoDaSaude, textoDaFila, textoDasPendencias,
 } from "@/utils/aparelhos";
 
 const AGORA = new Date("2026-12-12T15:00:00Z").getTime();
@@ -301,5 +304,57 @@ describe("regras puras", () => {
     expect(deviceIdDesteComputador({})).toBeNull();
     expect(deviceIdDesteComputador({ auraDesktop: { ehDesktop: true, versao: "1.0.0", device_id: ID1 } })).toBe(ID1);
     expect(deviceIdDesteComputador({ auraDesktop: { ehDesktop: true, versao: "1.0.0" } })).toBeNull();
+  });
+});
+
+const SAUDE = {
+  ultimo_push_em: "2026-12-12T14:58:00Z", ultimo_pull_em: "2026-12-12T14:59:30Z", ultima_sincronizacao_em: "2026-12-12T14:59:30Z",
+  fila_reportada: 0, fila_reportada_em: "2026-12-12T14:59:30Z", fila_mais_antiga_em: null,
+  ultimo_lote: { aplicada: 2, repetida: 0, pendente: 0, rejeitada: 0, adiar: 0 }, ultimo_erro: null,
+  operacoes: { aplicadas: 40, pendentes: 3, rejeitadas: 1, pendentes_7d: 0, rejeitadas_7d: 0, ultima_em: "2026-12-12T14:58:00Z" },
+};
+const txtDe = (t: renderer.ReactTestRenderer, id: string) => tudo({ toJSON: () => achar(t, id)[0] } as any);
+
+describe("saúde (ap-15)", () => {
+  test("dono vê a linha de saúde: em dia, sincronizou, fila e semana", async () => {
+    const parado = { ...SAUDE, fila_reportada: 4, fila_mais_antiga_em: "2026-12-12T12:00:00Z", operacoes: { ...SAUDE.operacoes, pendentes_7d: 2, rejeitadas_7d: 1 } };
+    backend({ c1: [{ ...CAIXA1, saude: SAUDE }, { ...CAIXA2, saude: parado }, { ...VELHO, saude: SAUDE }] });
+    const t = await montar();
+    expect(txtDe(t, "aparelho-saude-resumo-" + ID1)).toBe("Em dia");
+    expect(txtDe(t, "aparelho-sincronizou-" + ID1)).toBe("agora");
+    expect(txtDe(t, "aparelho-fila-" + ID1)).toBe("Vazia");
+    expect(txtDe(t, "aparelho-pendencias-" + ID1)).toBe("Nada");
+    expect(txtDe(t, "aparelho-saude-resumo-" + ID2)).toBe("Vendas paradas há 3 h");
+    expect(txtDe(t, "aparelho-fila-" + ID2)).toBe("4 a enviar · há 3 h");
+    expect(txtDe(t, "aparelho-pendencias-" + ID2)).toBe("2 para conferir · 1 recusada");
+    // Bloqueado não mostra saúde.
+    expect(achar(t, "aparelho-saude-" + ID3).length).toBe(0);
+  });
+
+  test("sem `saude` (vendedor ou backend antes da 508): a linha não aparece", async () => {
+    backend({ c1: [CAIXA1] });
+    const t = await montar();
+    expect(achar(t, "aparelho-saude-" + ID1).length).toBe(0);
+    expect(achar(t, "aparelho-" + ID1).length).toBe(1);
+  });
+
+  test("regras: resumo do mais grave ao mais leve", () => {
+    expect(situacaoDaSaude(undefined, AGORA).tipo).toBe("sem");
+    expect(situacaoDaSaude({ ...SAUDE, ultimo_erro: { code: "SEQ_GAP", em: "2026-12-12T14:00:00Z" } } as any, AGORA))
+      .toEqual({ tipo: "alerta", texto: "Envio fora de ordem" });
+    expect(situacaoDaSaude({ ...SAUDE, ultimo_erro: { code: "XPTO", em: "x" } } as any, AGORA).texto).toBe("Envio com erro");
+    // Fila recente (menos de 1 h) não alarma.
+    expect(situacaoDaSaude({ ...SAUDE, fila_reportada: 2, fila_mais_antiga_em: "2026-12-12T14:30:00Z" } as any, AGORA).tipo).toBe("ok");
+    expect(situacaoDaSaude({ ...SAUDE, ultima_sincronizacao_em: null } as any, AGORA)).toEqual({ tipo: "sem", texto: "Ainda não sincronizou" });
+    expect(situacaoDaSaude({ ...SAUDE, ultima_sincronizacao_em: "2026-12-08T15:00:00Z" } as any, AGORA))
+      .toEqual({ tipo: "aviso", texto: "Sem sincronizar há 4 dias" });
+    // Fim de semana com a loja fechada (2 dias) não alarma.
+    expect(situacaoDaSaude({ ...SAUDE, ultima_sincronizacao_em: "2026-12-10T15:00:00Z" } as any, AGORA).tipo).toBe("ok");
+    expect(situacaoDaSaude({ ...SAUDE, operacoes: { ...SAUDE.operacoes, rejeitadas_7d: 2 } } as any, AGORA).texto).toBe("2 vendas recusadas");
+    expect(situacaoDaSaude({ ...SAUDE, operacoes: { ...SAUDE.operacoes, pendentes_7d: 1 } } as any, AGORA).texto).toBe("1 venda para conferir");
+    expect(textoDaFila({ ...SAUDE, fila_reportada: null } as any, AGORA)).toBe("—");
+    expect(textoDaFila({ ...SAUDE, fila_reportada: 3 } as any, AGORA)).toBe("3 a enviar");
+    expect(textoDasPendencias(undefined)).toBe("—");
+    expect(textoDasPendencias({ ...SAUDE, operacoes: { ...SAUDE.operacoes, rejeitadas_7d: 3 } } as any)).toBe("3 recusadas");
   });
 });

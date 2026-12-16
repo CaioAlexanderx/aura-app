@@ -8,6 +8,7 @@ import { criarAdaptadorSincrono, abrirBancoLocal, AdaptadorLocal } from '@/lib/o
 import {
   enfileirar, comandoDeEnfileirar, enviarFila, envioUmPorVez, resumoDaFila, operacoesNaoConfirmadas, uuidV7, horaComFuso,
   classificarErroDoLote, esperaDepoisDeFalhas, criarServidorDaFila, EnvioParado, LoteDoPush, RespostaDoPush, ServidorDaFila,
+  contagemParaOServidor,
   OperacaoNaFila, MAX_OPS_POR_LOTE,
 } from '@/lib/offline/fila';
 
@@ -105,6 +106,18 @@ describe('enfileirar', () => {
   });
 });
 
+describe('contagem para o servidor (ap-15)', () => {
+  test('fila vazia: 0 e sem data; com fila: a mais velha; banco com erro: nada', async () => {
+    const db = await banco();
+    expect(await contagemParaOServidor(db)).toEqual({ fila: 0, fila_desde: null });
+    await enfileirar(db, venda(1), T0);
+    await enfileirar(db, venda(2), new Date(T0.getTime() + 60000));
+    expect(await contagemParaOServidor(db)).toEqual({ fila: 2, fila_desde: T0.toISOString() });
+    const quebrado: any = { um: async () => { throw new Error('banco fechado'); } };
+    expect(await contagemParaOServidor(quebrado)).toEqual({});
+  });
+});
+
 describe('envio', () => {
   test('tudo aplicado sai da fila; licença guardada; pull sugerido', async () => {
     const db = await banco();
@@ -113,6 +126,8 @@ describe('envio', () => {
     const r = await enviarFila(db, srv, DEV, relogio());
     expect(r).toMatchObject({ enviadas: 3, porStatus: { aplicada: 3 }, lotes: 1, licencaNova: true, pullSugerido: true, proximaEm: null });
     expect(srv.lotes[0]).toMatchObject({ device_id: DEV, ops: [{ device_seq: 1, payload: { n: 1 } }, { device_seq: 2 }, { device_seq: 3 }] });
+    // ap-15: a fila antes do lote vai junto, para o painel de saúde do servidor.
+    expect(srv.lotes[0]).toMatchObject({ fila: 3, fila_desde: T0.toISOString() });
     expect((await linhas(db)).map((l) => [l.status, l.server_id])).toEqual([['aplicada', 'srv-1'], ['aplicada', 'srv-2'], ['aplicada', 'srv-3']]);
     expect((await db.um<any>(`SELECT valor FROM meta WHERE chave = 'licenca'`)).valor).toBe('LIC');
     expect(await enviarFila(db, srv, DEV, relogio())).toMatchObject({ enviadas: 0, lotes: 0 });
