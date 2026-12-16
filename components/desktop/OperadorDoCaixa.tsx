@@ -12,6 +12,9 @@
 //     computador (lib/offline/pinLocal.ts), sem internet.
 //   - A operadora vira a vendedora de cada venda nova (o Caixa limpa a
 //     vendedora no fim da venda; aqui ela volta sozinha com o carrinho vazio).
+//   - Lista de vendedoras do Caixa (ap-33, 16/12/2026): no PC, escolher na
+//     lista uma vendedora que tem PIN abre o mesmo teclado e só escolhe com o
+//     PIN certo (useEscolhaComPin). Sem PIN, escolhe como antes.
 //
 // Fora do app para PC (navegador, celular) não desenha nada.
 // ============================================================
@@ -20,6 +23,7 @@ import { Modal, Pressable, Text, View } from "react-native";
 import { ehDesktop } from "@/lib/desktop";
 import { useAuthStore } from "@/stores/auth";
 import { abrirBancoDoDesktop } from "@/lib/offline/bancoDoDesktop";
+import type { AdaptadorDoBanco } from "@/lib/offline/adaptador";
 import {
   criarTravaDoPin, definirOperadorAtual, entrarComPin, iniciais, lerOperadorAtual, operadoresDoComputador,
   type OperadorLocal,
@@ -38,6 +42,25 @@ const RUIM = ESCURO
   : { tinta: "#b42318", fundo: "rgba(180,35,24,.08)", linha: "rgba(180,35,24,.35)" };
 
 type Operador = { id: string; nome: string };
+
+// Uma trava só para o balcão: os erros do "Trocar" e os da lista de
+// vendedoras contam juntos (alternar entre os dois não zera a contagem).
+const travaDoBalcao = criarTravaDoPin();
+
+async function conferirNoBalcao(
+  db: AdaptadorDoBanco | null, op: OperadorLocal, pin: string, soConferir = false,
+): Promise<{ ok: boolean; mensagem?: string; operador?: Operador }> {
+  if (!db) return { ok: false, mensagem: "O banco deste computador não abriu." };
+  const r = await entrarComPin(db, op, pin, travaDoBalcao, { soConferir });
+  if (r.ok) return { ok: true, operador: r.operador };
+  if (r.motivo === "TRAVADO") {
+    const s = Math.max(1, Math.ceil((r.liberaEm - Date.now()) / 1000));
+    return { ok: false, mensagem: "Muitas tentativas. Espere " + s + " s." };
+  }
+  if (r.motivo === "PIN_ERRADO") return { ok: false, mensagem: r.restam === 1 ? "PIN errado. Mais 1 tentativa." : "PIN errado." };
+  if (r.motivo === "SEM_APARELHO") return { ok: false, mensagem: "Este computador ainda não foi cadastrado. Conecte à internet." };
+  return { ok: false, mensagem: "Essa vendedora não tem PIN." };
+}
 
 export type PropsDoOperador = {
   /** A vendedora escolhida na venda atual (employee_id), ou null. */
@@ -285,7 +308,6 @@ export function OperadorDoCaixa({ vendedoraDaVenda, carrinhoVazio, aoTrocar, aoS
   // operadora do PIN não vale aqui (o servidor recusaria o employee_id).
   const valeNestaLoja = !consolidada && !!lojaAtiva && lojaDaCopia === lojaAtiva;
   const [aberto, setAberto] = useState(false);
-  const trava = useRef(criarTravaDoPin()).current;
   const aoTrocarRef = useRef(aoTrocar);
   aoTrocarRef.current = aoTrocar;
 
@@ -294,18 +316,7 @@ export function OperadorDoCaixa({ vendedoraDaVenda, carrinhoVazio, aoTrocar, aoS
     if (valeNestaLoja && atual && carrinhoVazio && !vendedoraDaVenda) aoTrocarRef.current(atual);
   }, [valeNestaLoja, atual, carrinhoVazio, vendedoraDaVenda]);
 
-  const conferir = useCallback(async (op: OperadorLocal, pin: string) => {
-    if (!db) return { ok: false, mensagem: "O banco deste computador não abriu." };
-    const r = await entrarComPin(db, op, pin, trava);
-    if (r.ok) return { ok: true, operador: r.operador };
-    if (r.motivo === "TRAVADO") {
-      const s = Math.max(1, Math.ceil((r.liberaEm - Date.now()) / 1000));
-      return { ok: false, mensagem: "Muitas tentativas. Espere " + s + " s." };
-    }
-    if (r.motivo === "PIN_ERRADO") return { ok: false, mensagem: r.restam === 1 ? "PIN errado. Mais 1 tentativa." : "PIN errado." };
-    if (r.motivo === "SEM_APARELHO") return { ok: false, mensagem: "Este computador ainda não foi cadastrado. Conecte à internet." };
-    return { ok: false, mensagem: "Essa vendedora não tem PIN." };
-  }, [db, trava]);
+  const conferir = useCallback((op: OperadorLocal, pin: string) => conferirNoBalcao(db, op, pin), [db]);
 
   if (!db || !valeNestaLoja) return null;
   const temAlguemComPin = ops.some((o) => o.temPin);
@@ -339,4 +350,48 @@ export function OperadorDoCaixa({ vendedoraDaVenda, carrinhoVazio, aoTrocar, aoS
       />
     </View>
   );
+}
+
+/**
+ * Lista de vendedoras do Caixa no app para PC: quem tem PIN neste computador
+ * só é escolhida com o PIN dela (o mesmo teclado do "Trocar"). Sem PIN, a
+ * operadora que já entrou por PIN, navegador e celular: escolhe direto.
+ * Desenhe `teclado` uma vez na tela; chame `escolher` no lugar de escolher.
+ */
+export function useEscolhaComPin() {
+  const db = useRef(ehDesktop() ? abrirBancoDoDesktop() : null).current;
+  const [pedido, setPedido] = useState<{ op: OperadorLocal; aoConfirmar: () => void } | null>(null);
+  const [licenca, setLicenca] = useState<SituacaoDaLicencaLocal | null>(null);
+
+  const escolher = useCallback(async (v: { id: string; nome: string }, aoConfirmar: () => void) => {
+    if (!db) { aoConfirmar(); return; }
+    let op: OperadorLocal | undefined;
+    let atual: { id: string } | null = null;
+    try {
+      const [ops, a, e] = await Promise.all([operadoresDoComputador(db), lerOperadorAtual(db), lerExpiraDaLicenca(db)]);
+      op = ops.find((o) => o.id === v.id && o.temPin);
+      atual = a;
+      setLicenca(situacaoDaLicencaLocal(e));
+    } catch { /* banco não abriu: sem PIN para conferir, escolhe como antes */ }
+    // Sem PIN neste computador, ou é a própria operadora (já entrou por PIN).
+    if (!op || (atual && atual.id === v.id)) { aoConfirmar(); return; }
+    setPedido({ op, aoConfirmar });
+  }, [db]);
+
+  const conferir = useCallback((op: OperadorLocal, pin: string) => conferirNoBalcao(db, op, pin, true), [db]);
+
+  const teclado = db ? (
+    <TecladoDoPin
+      aberto={!!pedido}
+      ops={pedido ? [pedido.op] : []}
+      atualId={null}
+      licenca={licenca}
+      conferir={conferir}
+      aoEntrar={() => { const p = pedido; setPedido(null); if (p) p.aoConfirmar(); }}
+      aoSemOperador={() => setPedido(null)}
+      aoFechar={() => setPedido(null)}
+    />
+  ) : null;
+
+  return { escolher, teclado };
 }
