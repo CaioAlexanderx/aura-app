@@ -130,7 +130,7 @@ describe('envio', () => {
     expect(ls.map((l) => l.status)).toEqual(['aplicada', 'pendencia', 'rejeitada']);
     expect(JSON.parse(ls[1].resposta!).pendencias).toEqual([{ tipo: 'ESTOQUE_NEGATIVO' }]);
     expect(JSON.parse(ls[2].resposta!).erro.code).toBe('PAYLOAD_INVALIDO');
-    expect(await resumoDaFila(db)).toEqual({ aEnviar: 0, comPendencia: 1, rejeitadas: 1, maisAntiga: null });
+    expect(await resumoDaFila(db)).toEqual({ aEnviar: 0, vendasAEnviar: 0, comPendencia: 1, rejeitadas: 1, maisAntiga: null });
   });
 
   test('adiar segura as seguintes até a hora; depois sobe em ordem', async () => {

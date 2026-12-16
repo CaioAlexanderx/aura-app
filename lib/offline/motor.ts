@@ -120,6 +120,17 @@ export async function garantirAparelho(
   }
 }
 
+/**
+ * ap-32: o que a faixa de conexão do Caixa ouve no meio da rodada (o
+ * resultado do fim chega por `aoRodar`).
+ */
+export interface OuvintesDaRodada {
+  /** Começo da rodada, com a fila como está (o total do "3 de 7"). */
+  aoComecar?: (fila: ResumoDaFila) => void;
+  /** Depois de cada lote que subiu: quantas saíram da fila nesta rodada. */
+  aoLote?: (enviadas: number) => void;
+}
+
 /** Uma rodada: cadastro (se faltar), sobe a fila, baixa as novidades. */
 export async function rodadaDeSync(
   db: AdaptadorDoBanco,
@@ -127,17 +138,21 @@ export async function rodadaDeSync(
   companyId: string,
   info: { nome: string; plataforma: string; appVersion: string | null },
   agora: () => Date = () => new Date(),
+  ouvintes: OuvintesDaRodada = {},
 ): Promise<ResultadoDaRodada> {
   const fim = async (estado: EstadoDoMotor, extra: Partial<ResultadoDaRodada> = {}): Promise<ResultadoDaRodada> => ({
     estado, deviceId: null, fila: await resumoDaFila(db), copiaPronta: await descidaPronta(db), ...extra,
   });
+  if (ouvintes.aoComecar) {
+    try { ouvintes.aoComecar(await resumoDaFila(db)); } catch { /* a tela não derruba a rodada */ }
+  }
   const ap = await garantirAparelho(db, servidor, companyId, info);
   if (!ap.deviceId) return fim(ap.estado ?? 'erro', { erro: ap.erro });
   const deviceId = ap.deviceId;
 
   let envio: ResultadoDoEnvio | undefined;
   try {
-    envio = await enviarFila(db, servidor.fila(), deviceId, { agora });
+    envio = await enviarFila(db, servidor.fila(), deviceId, { agora, aoLote: ouvintes.aoLote });
   } catch (e) {
     const p = e instanceof EnvioParado ? e : null;
     if (p && p.codigo === 'DEVICE_REVOKED') return fim('bloqueado', { deviceId, erro: e });
@@ -184,7 +199,7 @@ export function iniciarMotor(
   servidor: ServidorDoMotor,
   companyId: string,
   info: { nome: string; plataforma: string; appVersion: string | null },
-  opts: { aoRodar?: (r: ResultadoDaRodada) => void; janela?: any; relogio?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } } = {},
+  opts: { aoRodar?: (r: ResultadoDaRodada) => void; janela?: any; relogio?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } } & OuvintesDaRodada = {},
 ): Motor {
   const rel = opts.relogio ?? { setTimeout, clearTimeout };
   let parado = false;
@@ -201,8 +216,8 @@ export function iniciarMotor(
 
   function rodar(): Promise<ResultadoDaRodada> {
     if (emCurso) return emCurso;
-    emCurso = rodadaDeSync(db, servidor, companyId, info)
-      .catch(async (erro) => ({ estado: 'erro' as const, deviceId: null, erro, fila: await resumoDaFila(db).catch(() => ({ aEnviar: 0, comPendencia: 0, rejeitadas: 0, maisAntiga: null })), copiaPronta: false }))
+    emCurso = rodadaDeSync(db, servidor, companyId, info, undefined, { aoComecar: opts.aoComecar, aoLote: opts.aoLote })
+      .catch(async (erro) => ({ estado: 'erro' as const, deviceId: null, erro, fila: await resumoDaFila(db).catch(() => ({ aEnviar: 0, vendasAEnviar: 0, comPendencia: 0, rejeitadas: 0, maisAntiga: null })), copiaPronta: false }))
       .then((r) => {
         falhas = r.estado === 'pronto' ? 0 : falhas + 1;
         if (opts.aoRodar) { try { opts.aoRodar(r); } catch { /* a tela não derruba o motor */ } }
