@@ -243,6 +243,10 @@ function semRedeNoAparelho(): boolean {
   try { return typeof navigator !== "undefined" && navigator.onLine === false; } catch { return false; }
 }
 
+// Quanto um GET pode levar para BAIXAR a resposta depois que o servidor
+// começou a responder (ver o comentário de 16/12/2026 no request).
+export var PRAZO_DO_CORPO_DO_GET_MS = 60000;
+
 export async function request<T>(path: string, opts: RequestOpts = {}): Promise<T> {
   var { method = "GET", body, retry = 2, timeout = 10000 } = opts;
   var explicitToken = opts.token !== undefined;
@@ -275,6 +279,17 @@ export async function request<T>(path: string, opts: RequestOpts = {}): Promise<
       // 16/12/2026: o prazo vale também para ler a resposta. A conexão que
       // cai no meio do corpo deixava o res.json() esperando sem fim (o timer
       // já tinha sido limpo). Abortado aqui = timeout, nunca "resposta vazia".
+      // Só que consulta (GET) pode trazer corpo grande: o catálogo vem inteiro
+      // (/products?limit=20000) com o prazo padrão de 10 s, que até aqui só
+      // contava até o servidor começar a responder. Com o MESMO relógio para
+      // o corpo, loja grande em internet lenta passava a ficar sem a lista.
+      // Então o servidor respondeu = a leitura do GET ganha um prazo próprio
+      // (PRAZO_DO_CORPO_DO_GET_MS). Ação (POST/PATCH…) tem resposta pequena e
+      // segue no prazo único: a venda não espera mais que o prazo dela.
+      if (timer && method === "GET") {
+        clearTimeout(timer);
+        timer = setTimeout(function() { controller!.abort(); }, Math.max(timeout, PRAZO_DO_CORPO_DO_GET_MS));
+      }
       var data: any;
       try {
         data = await res.json().catch(function(e: any) { if (e && e.name === "AbortError") throw e; return {}; });

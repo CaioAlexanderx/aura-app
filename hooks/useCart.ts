@@ -1374,13 +1374,36 @@ export function useCart(
             // gravação terminar depois do prazo, a venda fica na fila com a
             // MESMA chave do carrinho (que não muda no erro): finalizar de
             // novo não duplica, nem no computador nem no servidor.
+            // Revisão: a gravação que termina DEPOIS do prazo é venda feita
+            // (ela sobe sozinha). Sem avisar, a tela dizia "não foi
+            // concluída" com a venda na fila: carrinho mexido ou abandonado
+            // virava venda que ninguém viu, ou recibo diferente do gravado.
+            // Então, se o Caixa ainda está nesta mesma venda e parado, ela
+            // conclui na hora em que a fila responde.
             var prazoDaFila: ReturnType<typeof setTimeout> | null = null;
+            var prazoVenceu = false;
+            var vendaFoiParaAFila = function(pelaFila: any) {
+              // O estoque da tela baixa como na venda online.
+              var itensVendidos = Array.isArray(saleData.items) ? saleData.items : [];
+              if (typeof qc.setQueriesData === "function") {
+                qc.setQueriesData({ queryKey: ["products", companyId] }, function(old: any) { return baixarEstoqueNoCache(old, itensVendidos); });
+              }
+              produtosComVarianteVendida(itensVendidos).forEach(function(pid) { esquecerVariacoes(companyId, pid); });
+              concluirVenda(buildLastSale(pelaFila.saleId, null, undefined, undefined, true), "Sem internet: venda guardada no computador. Ela sobe sozinha quando a conexão voltar.");
+            };
             var filaComPrazo = new Promise<any>(function(resolve) {
-              prazoDaFila = setTimeout(function() { motivoDaFila = motivoDaFila || "FILA_SEM_RESPOSTA"; resolve(null); }, PRAZO_DA_FILA_MS);
+              prazoDaFila = setTimeout(function() { prazoVenceu = true; motivoDaFila = motivoDaFila || "FILA_SEM_RESPOSTA"; resolve(null); }, PRAZO_DA_FILA_MS);
               finalizarPelaFila(saleData, {
                 chave: chaveDaTentativa, companyId: companyId, totalDaTela: contaLocal.total, userId: user?.id ?? null, sessaoLocalId: sessaoDoCaixa,
                 aoRecusar: function(motivo: string) { motivoDaFila = motivo; },
-              }).then(resolve, function() { resolve(null); });
+              }).then(function(pelaFila) {
+                // Outra tentativa em andamento (mesma chave: ela mesma acha a
+                // venda na fila) ou a venda já concluiu/trocou de chave: nada.
+                if (prazoVenceu && pelaFila && !finalizandoRef.current && chaveDaVendaRef.current === chaveDaTentativa) {
+                  try { vendaFoiParaAFila(pelaFila); } catch (e) { console.warn("[venda pela fila, depois do prazo]", e); }
+                }
+                resolve(pelaFila);
+              }, function() { resolve(null); });
             });
             filaComPrazo
               .then(function(pelaFila) {
@@ -1390,13 +1413,7 @@ export function useCart(
                   erroDaVenda(err, mensagemDaFilaRecusada(motivoDaFila, err));
                   return;
                 }
-                // O estoque da tela baixa como na venda online.
-                var itensVendidos = Array.isArray(saleData.items) ? saleData.items : [];
-                if (typeof qc.setQueriesData === "function") {
-                  qc.setQueriesData({ queryKey: ["products", companyId] }, function(old: any) { return baixarEstoqueNoCache(old, itensVendidos); });
-                }
-                produtosComVarianteVendida(itensVendidos).forEach(function(pid) { esquecerVariacoes(companyId, pid); });
-                concluirVenda(buildLastSale(pelaFila.saleId, null, undefined, undefined, true), "Sem internet: venda guardada no computador. Ela sobe sozinha quando a conexão voltar.");
+                vendaFoiParaAFila(pelaFila);
               })
               .catch(function(e) {
                 // Nunca deixa o Caixa preso em "processando".

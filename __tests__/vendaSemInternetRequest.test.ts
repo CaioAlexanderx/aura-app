@@ -7,7 +7,7 @@
 //   3. aparelho sem rede (navigator.onLine false): não repete nem espera
 //   4. fila do PC sem a cópia da loja: avisa o motivo SEM_COPIA
 //   5. banco local que não responde: SEM_COPIA depois do prazo, sem travar
-import { request, ApiError } from "@/services/api";
+import { request, ApiError, PRAZO_DO_CORPO_DO_GET_MS } from "@/services/api";
 
 jest.mock("@/lib/desktop", () => ({ ...jest.requireActual("@/lib/desktop"), ehDesktop: () => true }));
 let mockBanco: () => Promise<any> = async () => null;
@@ -52,6 +52,51 @@ describe("request() da venda sem internet", () => {
   it("resposta que para no meio do corpo: timeout, não venda vazia", async () => {
     jest.useFakeTimers();
     global.fetch = fetchQueRespeitaOAbort(() => true) as any;
+    const p = request("/companies/x/pdv/sale", { method: "POST", body: {}, timeout: 20000, token: "t" }).then(() => "resolveu", (e) => e);
+    await jest.advanceTimersByTimeAsync(20000);
+    const err: any = await p;
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.code).toBe("timeout");
+  });
+
+  // Revisão do PR: o prazo único (cabeçalho + corpo) cortava o GET de corpo
+  // grande em internet lenta — o catálogo inteiro (/products?limit=20000)
+  // usa o prazo padrão de 10 s, que antes só contava até o servidor responder.
+  function fetchComCorpoLento(msDoCorpo: number) {
+    return jest.fn((_url: string, init: any) => Promise.resolve({
+      status: 200, ok: true,
+      json: () => new Promise((res, rej) => {
+        const t = setTimeout(() => res({ products: [1, 2, 3] }), msDoCorpo);
+        init.signal.addEventListener("abort", () => { clearTimeout(t); const e: any = new Error("aborted"); e.name = "AbortError"; rej(e); });
+      }),
+    }));
+  }
+
+  it("GET de corpo grande em internet lenta: baixar além do prazo não é timeout", async () => {
+    jest.useFakeTimers();
+    global.fetch = fetchComCorpoLento(25000) as any;
+    const p = request("/companies/x/products?limit=20000", { token: "t" }).then((d) => d, (e) => e);
+    await jest.advanceTimersByTimeAsync(25000);
+    expect(await p).toEqual({ products: [1, 2, 3] });
+  });
+
+  it("GET cujo corpo para de vez: timeout no prazo do corpo, não espera sem fim", async () => {
+    jest.useFakeTimers();
+    global.fetch = fetchQueRespeitaOAbort(() => true) as any;
+    const p = request("/companies/x/products?limit=20000", { token: "t" }).then(() => "resolveu", (e) => e);
+    await jest.advanceTimersByTimeAsync(PRAZO_DO_CORPO_DO_GET_MS - 1);
+    let saiu = false; p.then(() => { saiu = true; });
+    await Promise.resolve();
+    expect(saiu).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    const err: any = await p;
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.code).toBe("timeout");
+  });
+
+  it("ação (POST) com corpo lento segue no prazo único: a venda não espera além dele", async () => {
+    jest.useFakeTimers();
+    global.fetch = fetchComCorpoLento(25000) as any;
     const p = request("/companies/x/pdv/sale", { method: "POST", body: {}, timeout: 20000, token: "t" }).then(() => "resolveu", (e) => e);
     await jest.advanceTimersByTimeAsync(20000);
     const err: any = await p;

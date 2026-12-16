@@ -161,4 +161,55 @@ describe("venda sem internet nunca prende o Caixa", () => {
     expect(toast.error).toHaveBeenCalled();
     act(() => { t.unmount(); });
   });
+  // Revisão do PR: a fila que responde DEPOIS do prazo gravou a venda (ela
+  // sobe sozinha). A tela não pode seguir dizendo que a venda não saiu.
+  test("PC: a fila que grava depois do prazo conclui a venda na tela", async () => {
+    mockNoPc = true;
+    const t = montar();
+    act(() => { api.addToCart({ id: "piso", name: "Porcelanato", price: 64.8 }); });
+    mockCreateSale.mockRejectedValue(SEM_REDE);
+    let gravar!: (v: any) => void;
+    let chave = "";
+    mockPelaFila.mockImplementation((_b: any, o: any) => { chave = o.chave; return new Promise((r) => { gravar = r; }); });
+    await finalizar();
+    await esperar(15000);
+    expect(api.isProcessing).toBe(false);
+    expect(api.cart).toHaveLength(1);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    await act(async () => { gravar({ saleId: chave }); });
+    await esperar();
+    expect(api.lastSale).toMatchObject({ offline: true, id: chave });
+    expect(api.cart).toHaveLength(0);
+    expect(api.isProcessing).toBe(false);
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    act(() => { t.unmount(); });
+  });
+
+  test("PC: fila atrasada com nova tentativa em andamento não conclui duas vezes", async () => {
+    mockNoPc = true;
+    const t = montar();
+    act(() => { api.addToCart({ id: "piso", name: "Porcelanato", price: 64.8 }); });
+    mockCreateSale.mockRejectedValue(SEM_REDE);
+    const gravar: Array<(v: any) => void> = [];
+    const chaves: string[] = [];
+    mockPelaFila.mockImplementation((_b: any, o: any) => { chaves.push(o.chave); return new Promise((r) => { gravar.push(r); }); });
+    await finalizar();
+    await esperar(15000);
+    expect(api.isProcessing).toBe(false);
+    await finalizar();
+    expect(api.isProcessing).toBe(true);
+    // A segunda tentativa usa a MESMA chave (a fila do PC não duplica).
+    expect(chaves).toHaveLength(2);
+    expect(chaves[1]).toBe(chaves[0]);
+    await act(async () => { gravar[0]({ saleId: chaves[0] }); });
+    await esperar();
+    expect(toast.success).not.toHaveBeenCalled();
+    await act(async () => { gravar[1]({ saleId: chaves[1] }); });
+    await esperar();
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(api.lastSale).toMatchObject({ offline: true, id: chaves[0] });
+    expect(api.cart).toHaveLength(0);
+    expect(api.isProcessing).toBe(false);
+    act(() => { t.unmount(); });
+  });
 });
