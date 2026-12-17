@@ -112,6 +112,10 @@ export function useGlobalBarcodeScanner({
         bufferRef.current = "";
         if (code.length >= minLength || (curta !== null && curta === code && !!aceitaCurtoRef.current?.(code))) {
           e.preventDefault();
+          // O Enter do leitor não pode chegar ao botão que ficou com o foco
+          // (o "+" do item, a lixeira, um produto da grade): o Pressable do
+          // react-native-web trata Enter como clique.
+          e.stopPropagation();
           onScanRef.current(code);
         }
         return;
@@ -127,9 +131,9 @@ export function useGlobalBarcodeScanner({
       }
     }
 
-    window.addEventListener("keydown", handler);
+    window.addEventListener("keydown", handler, true);
     return () => {
-      window.removeEventListener("keydown", handler);
+      window.removeEventListener("keydown", handler, true);
       if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
       detectorRef.current.reset();
     };
