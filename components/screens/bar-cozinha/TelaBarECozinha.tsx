@@ -79,6 +79,10 @@ export function TelaBarECozinha() {
     enabled: !!companyId && !isDemo,
     staleTime: 0,
     refetchInterval: ATUALIZA_PREPARO_MS,
+    // Wi-Fi caiu: com o navegador offline o react-query pausaria a consulta
+    // sem erro e a faixa "Sem atualizar" nunca apareceria. "always" tenta
+    // assim mesmo, falha e a faixa avisa.
+    networkMode: "always",
     retry: function (n: number, e: any) { return !preparoIndisponivel(e) && n < 1; },
   });
   const dados = q.data as RespostaDoPreparo | undefined;
