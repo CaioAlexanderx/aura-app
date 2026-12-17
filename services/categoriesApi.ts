@@ -26,6 +26,10 @@ export type Category = {
   seo_title: string | null;
   seo_description: string | null;
   product_count: number;
+  // 17/12/2026 (Bar e cozinha, fase 2, migration 513): para onde vai o
+  // pedido do produto desta categoria. null/ausente = 'direto' (padrao,
+  // nao aparece na tela do bar) ou backend sem a fase 2.
+  preparo_setor?: "bar" | "cozinha" | "direto" | null;
   // presentes apenas em GET /tree (contrato secao 4)
   product_count_total?: number;
   children?: Category[];
@@ -215,6 +219,19 @@ export const categoriesApi = {
 
   update: (companyId: string, catId: string, body: UpdateCategoryBody) =>
     request<Category>(base(companyId) + "/" + catId, { method: "PATCH", body }),
+
+  // 17/12/2026 (Bar e cozinha, fase 2): o setor de preparo da categoria.
+  // Contrato: o PATCH de sempre aceita `preparo_setor`; se o backend tiver
+  // preferido a rota propria (PUT /:catId/preparo-setor), o PATCH sem o
+  // campo novo responde 400 "Nenhum campo para atualizar" e vamos por ela.
+  setPreparoSetor: async (companyId: string, catId: string, setor: "bar" | "cozinha" | "direto") => {
+    try {
+      return await request<Category>(base(companyId) + "/" + catId, { method: "PATCH", body: { preparo_setor: setor }, retry: 0 });
+    } catch (e: any) {
+      if (e?.status !== 400) throw e;
+      return request<Category>(base(companyId) + "/" + catId + "/preparo-setor", { method: "PUT", body: { preparo_setor: setor }, retry: 0 });
+    }
+  },
 
   // `path` e `slug` NÃO são enviados: o trigger os recalcula (contrato §3).
   remove: (companyId: string, catId: string, params?: DeleteCategoryParams) => {
