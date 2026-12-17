@@ -68,8 +68,10 @@ describe("perfilDoCadastro — perfumaria", () => {
     expect(PERFIL_PERFUMARIA.descricao.subRotulos).toBe(true);
     expect(PERFIL_PERFUMARIA.vendoPorNoPreco).toBe(false);
     expect(PERFIL_PERFUMARIA.estoque.apresentacoes).toBe(true);
-    expect(PERFIL_PERFUMARIA.estoque.rotuloDaGrade).toBe("Por apresentação");
-    expect(PERFIL_PERFUMARIA.estoque.botaoDeTamanho).toBe("Nova apresentação");
+    // A outra opção (revisão da Nina): Cor e tamanho, com os textos de sempre.
+    expect(PERFIL_PERFUMARIA.estoque.rotuloDaGrade).toBe("Cor e tamanho");
+    expect(PERFIL_PERFUMARIA.estoque.rotuloDosTamanhos).toBe(PERFIL_PADRAO.estoque.rotuloDosTamanhos);
+    expect(PERFIL_PERFUMARIA.estoque.botaoDeTamanho).toBe(PERFIL_PADRAO.estoque.botaoDeTamanho);
   });
 });
 
@@ -183,6 +185,7 @@ function apresentacao(extra: Record<string, any> = {}) {
     precos: {}, custos: {}, naoVende: {},
     precoDoProduto: 300, custoDoProduto: 150, semCusto: false,
     onPreco: jest.fn(), onCusto: jest.fn(), onNaoVende: jest.fn(),
+    ativa: true, onModo: jest.fn(),
     ...extra,
   };
 }
@@ -233,7 +236,8 @@ describe("SecaoEstoque — grade de apresentação", () => {
     expect(porId(tree, "nao-vende-Tester · Eau de Parfum 100 ml")[0].props.accessibilityState).toEqual({ checked: true });
     // Sem cores nem a grade de um eixo de hoje.
     expect(textoDe(tree.root)).not.toContain("Cores");
-    expect(textoDe(tree.root)).toContain("Por apresentação");
+    expect(textoDe(tree.root)).toContain("Apresentação");
+    expect(textoDe(tree.root)).toContain("Cor e tamanho");
     expect(textoDe(tree.root)).toContain("Preço vazio usa o preço do produto.");
   });
 
@@ -261,10 +265,57 @@ describe("SecaoEstoque — grade de apresentação", () => {
     expect(t).not.toContain("Margem");
   });
 
+  it("perfumaria: escolher Cor e tamanho dá a grade de sempre, com P/M/G", () => {
+    const onModo = jest.fn();
+    const onTamanhos = jest.fn();
+    const tree = montarSecao({
+      perfil: PERFIL_PERFUMARIA,
+      onTamanhos,
+      apresentacao: apresentacao({ ativa: false, onModo }),
+    });
+    expect(porId(tree, "grade-apresentacao")).toHaveLength(0);
+    const t = textoDe(tree.root);
+    expect(t).toContain("Cores");
+    expect(t).toContain("Tamanhos");
+    expect(t).toContain("Preço é o mesmo para todas.");
+    // O atalho P M G GG da grade de sempre.
+    const atalho = tree.root.findAll((n: any) => n.type === Pressable && n.props.accessibilityLabel === "Adicionar P, M, G e GG")[0];
+    act(() => { atalho.props.onPress(); });
+    expect(onTamanhos).toHaveBeenCalledWith(["P", "M", "G", "GG"]);
+    // Os rádios trocam o modo.
+    const radio = (titulo: string) => tree.root.findAll((n: any) => n.type === Pressable && textoDe(n) === titulo)[0];
+    act(() => { radio("Apresentação").props.onPress(); });
+    expect(onModo).toHaveBeenLastCalledWith(true);
+    act(() => { radio("Cor e tamanho").props.onPress(); });
+    expect(onModo).toHaveBeenLastCalledWith(false);
+  });
+
+  it("tester na grade de cor e tamanho: o controle aparece só para a variante marcada e desmarca", () => {
+    const onNaoVende = jest.fn();
+    const tree = montarSecao({
+      cores: [{ hex: "#EF4444", name: "Vermelho" }],
+      tamanhos: ["P", "M"],
+      testers: { marcadas: ["#EF4444|P"], naoVende: { "#EF4444|P": true }, onNaoVende },
+    });
+    const bloco = porId(tree, "grade-testers")[0];
+    expect(textoDe(bloco)).toContain("Vermelho · P");
+    expect(textoDe(bloco)).not.toContain("Vermelho · M");
+    const marca = porId(tree, "tester-nao-vende-#EF4444|P")[0];
+    expect(marca.props.accessibilityState).toEqual({ checked: true });
+    act(() => { marca.props.onPress(); });
+    expect(onNaoVende).toHaveBeenCalledWith("#EF4444|P", false);
+  });
+
+  it("sem tester marcado, o controle não aparece", () => {
+    const tree = montarSecao({ cores: [{ hex: "#EF4444", name: "Vermelho" }], tamanhos: ["P"], testers: null });
+    expect(porId(tree, "grade-testers")).toHaveLength(0);
+  });
+
   it("perfil padrão: a seção de hoje, sem grade de apresentação", () => {
     const tree = montarSecao({ tamanhos: ["P", "M"] });
     expect(porId(tree, "grade-apresentacao")).toHaveLength(0);
     expect(textoDe(tree.root)).toContain("Por cor e tamanho");
+    expect(textoDe(tree.root)).not.toContain("Apresentação");
     expect(textoDe(tree.root)).toContain("Cores");
     expect(textoDe(tree.root)).toContain("Preço é o mesmo para todas.");
   });

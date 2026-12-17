@@ -22,7 +22,8 @@
 // e sem Matcon (Matcon ligado continua vencendo). Mostra a Marca e troca a
 // grade de cor e tamanho pela grade de APRESENTAÇÃO: concentração e
 // tamanho em ml, cada uma com estoque, código, custo, preço e "Não vende"
-// (tester). O preço da apresentação é sempre digitado pela lojista; vazio
+// (tester). Revisão da Nina: a grade de Cor e tamanho continua disponível
+// (cosmético) e a Apresentação é o padrão no produto novo. O preço da apresentação é sempre digitado pela lojista; vazio
 // usa o do produto (a Aura nunca preenche preço).
 // ============================================================
 import { readMatconSettings, type MatconSettings } from "@/constants/matcon";
@@ -195,11 +196,14 @@ export const PERFIL_PERFUMARIA: PerfilDoCadastro = {
   vendoPorNoPreco: false,
   estoque: {
     fraseDoEstoque: false,
-    rotuloDaGrade: "Por apresentação",
-    rotuloDosTamanhos: "Apresentações",
-    botaoDeTamanho: "Nova apresentação",
-    exemploDeTamanho: "100",
-    abreviacaoDoTamanho: "apres.",
+    // A outra opção da grade, ao lado de "Apresentação" (revisão da Nina,
+    // 17/12/2026: cosmético tem cor e tamanho). Os textos dela são os de
+    // sempre; os da Apresentação moram em apresentacao.ts.
+    rotuloDaGrade: "Cor e tamanho",
+    rotuloDosTamanhos: "Tamanhos",
+    botaoDeTamanho: "+ Tamanho",
+    exemploDeTamanho: "P, M, G, 38, 500ml…",
+    abreviacaoDoTamanho: "tam.",
     lotes: false,
     apresentacoes: true,
   },

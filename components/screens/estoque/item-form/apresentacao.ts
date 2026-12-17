@@ -17,6 +17,12 @@
 import { maskCurrency } from "@/utils/masks";
 import { mascaraDeValor, valorDaMascara } from "./types";
 
+// Textos da grade de Apresentação (mockup perfumaria.html, tela 1). Na
+// perfumaria, a grade de "Cor e tamanho" usa os textos de sempre do perfil.
+export const ROTULO_APRESENTACOES = "Apresentações";
+export const BOTAO_NOVA_APRESENTACAO = "Nova apresentação";
+export const EXEMPLO_DO_ML = "100";
+
 export const CONCENTRACOES = [
   "Eau de Cologne",
   "Eau de Toilette",

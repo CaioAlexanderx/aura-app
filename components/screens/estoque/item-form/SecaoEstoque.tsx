@@ -33,6 +33,10 @@
 // tamanhos. Produto que já tem cor gravada segue na grade de hoje, para
 // nunca esconder o que está gravado. Os códigos de barras usam a mesma
 // lista recolhida da grade cor × tamanho.
+// Revisão da Nina (17/12/2026): na perfumaria o rádio tem três opções,
+// "Quantidade única", "Apresentação" e "Cor e tamanho" (cosmético: batom,
+// esmalte, P/M/G). `testers`: em qualquer grade de cor e tamanho, a
+// variante já marcada "Não vende" ganha um controle para desmarcar.
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, useWindowDimensions } from "react-native";
@@ -54,7 +58,7 @@ import { dividirTamanhos, juntarTamanhos } from "@/utils/dividirTamanhos";
 import { rotuloDaLojaNaGrade, rotuloDoMinimo } from "./lojasDoCadastro";
 import { RolagemComSetas } from "./RolagemComSetas";
 import { GradeDeApresentacao, type ApresentacaoDaGrade } from "./GradeDeApresentacao";
-import { seloDasApresentacoes } from "./apresentacao";
+import { seloDasApresentacoes, BOTAO_NOVA_APRESENTACAO, ROTULO_APRESENTACOES, EXEMPLO_DO_ML } from "./apresentacao";
 
 
 // Nome da cor parado à esquerda enquanto a grade rola (só web: sticky).
@@ -109,6 +113,10 @@ type Props = {
   // 17/12/2026 (perfumaria): custo, preço e "Não vende" por apresentação.
   // Ausente (todas as outras frentes): a seção é a de hoje.
   apresentacao?: ApresentacaoDaGrade | null;
+  // Variantes que o GET trouxe marcadas "Não vende" (chaves do matrix).
+  // Fora da grade de Apresentação, cada uma ganha o controle "Não vende".
+  // Ausente ou vazio: nada aparece.
+  testers?: { marcadas: string[]; naoVende: Record<string, boolean>; onNaoVende: (chave: string, v: boolean) => void } | null;
 };
 
 export type EstoqueDasLojas = {
@@ -181,7 +189,7 @@ export function SecaoEstoque(p: Props) {
   const matriz = C.length > 0 && Z.length > 0;
   const umEixo = !matriz && (C.length > 0 || Z.length > 0);
   // Perfumaria: a grade é de apresentação (só o eixo de tamanho).
-  const modoApr = !!p.apresentacao && perfil.estoque.apresentacoes && C.length === 0;
+  const modoApr = !!p.apresentacao && p.apresentacao.ativa && perfil.estoque.apresentacoes && C.length === 0;
 
   // Uma linha por combinação cor × tamanho, na ordem da grade. Na
   // perfumaria, uma por apresentação (sem amostra de cor).
@@ -210,6 +218,13 @@ export function SecaoEstoque(p: Props) {
                 : Z.map((z) => ({ k: matrixKey(null, z), nome: z, hex: null as string | null })))
     : [];
   const faltamUmEixo = linhasUmEixo.filter((r) => !(p.barras[r.k] ?? "").trim()).length;
+
+  // Testers da grade de cor e tamanho: só as variantes que vieram marcadas.
+  const nomesDaGrade: Record<string, string> = {};
+  (matriz ? combos : linhasUmEixo).forEach((r) => { nomesDaGrade[r.k] = r.nome; });
+  const testersNaGrade = p.testers && !modoApr
+    ? p.testers.marcadas.filter((k) => nomesDaGrade[k] !== undefined)
+    : [];
 
   // Bipou, o leitor manda Enter: pula pro próximo código, pra bipar a
   // grade inteira sem tocar na tela. Só web — o Entrada não repassa ref
@@ -375,7 +390,14 @@ export function SecaoEstoque(p: Props) {
         ) : (
           <View style={[fr.radios, p.narrow && { flexDirection: "column" }]}>
             <Radio ativo={p.stockMode === "single"} titulo="Quantidade única" onPress={() => p.onStockMode("single")} />
-            <Radio ativo={p.stockMode === "variants"} titulo={perfil.estoque.rotuloDaGrade} onPress={() => p.onStockMode("variants")} />
+            {p.apresentacao && perfil.estoque.apresentacoes ? (
+              <Radio ativo={p.stockMode === "variants" && modoApr} titulo="Apresentação" onPress={() => p.apresentacao?.onModo(true)} />
+            ) : null}
+            <Radio
+              ativo={p.stockMode === "variants" && !modoApr}
+              titulo={perfil.estoque.rotuloDaGrade}
+              onPress={() => (p.apresentacao && perfil.estoque.apresentacoes ? p.apresentacao.onModo(false) : p.onStockMode("variants"))}
+            />
           </View>
         )}
       </Campo>
@@ -538,14 +560,14 @@ export function SecaoEstoque(p: Props) {
           ) : null}
 
           {modoApr && p.apresentacao ? (
-            <Campo label={perfil.estoque.rotuloDosTamanhos}>
+            <Campo label={ROTULO_APRESENTACOES}>
               <GradeDeApresentacao
                 narrow={p.narrow}
                 tamanhos={Z} onTamanhos={p.onTamanhos}
                 celulas={p.celulas} onCelula={p.onCelula}
                 apresentacao={p.apresentacao}
-                botao={perfil.estoque.botaoDeTamanho}
-                exemploDoMl={perfil.estoque.exemploDeTamanho}
+                botao={BOTAO_NOVA_APRESENTACAO}
+                exemploDoMl={EXEMPLO_DO_ML}
               />
             </Campo>
           ) : (
@@ -773,6 +795,35 @@ export function SecaoEstoque(p: Props) {
             </View>
           )}
 
+          {testersNaGrade.length > 0 && p.testers ? (
+            <View style={[st.grade, { marginTop: 8 }]} testID="grade-testers">
+              <View style={[st.linha, st.linhaCab]}>
+                <Text style={[st.cab, { flex: 1 }]}>Tester</Text>
+                <Text style={st.cab}>Não vende</Text>
+              </View>
+              {testersNaGrade.map((k) => {
+                const on = p.testers!.naoVende[k] === true;
+                return (
+                  <View key={k} style={st.linha}>
+                    <Text style={[st.nomeCel, { flex: 1 }]} numberOfLines={1}>{nomesDaGrade[k]}</Text>
+                    <Pressable
+                      onPress={() => p.testers!.onNaoVende(k, !on)}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: on }}
+                      accessibilityLabel={"Não vende: " + nomesDaGrade[k]}
+                      testID={"tester-nao-vende-" + k}
+                      style={st.testerMarca}
+                    >
+                      <View style={[st.testerCaixa, on && st.testerCaixaOn]}>
+                        {on ? <Icon name="check" size={11} color="#fff" /> : null}
+                      </View>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+
           <Text style={s.hint}>
             {(modoApr ? "Preço vazio usa o preço do produto. " : "Preço é o mesmo para todas. ") +
               (p.modoEdicao ? "A grade vai junto no Salvar." : "A grade é criada junto com o produto.")}
@@ -965,6 +1016,13 @@ const st = {
     width: 40, borderRadius: 9, backgroundColor: Colors.violet,
     alignItems: "center" as const, justifyContent: "center" as const,
   },
+  // Controle "Não vende" dos testers na grade de cor e tamanho.
+  testerMarca: { minHeight: 32, minWidth: 32, alignItems: "center" as const, justifyContent: "center" as const },
+  testerCaixa: {
+    width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderColor: Colors.border2,
+    alignItems: "center" as const, justifyContent: "center" as const,
+  },
+  testerCaixaOn: { backgroundColor: Colors.violet, borderColor: Colors.violet },
   // Dica do campo de tamanho: ink2 em vez do ink3 da dica comum, para ler
   // bem no tema escuro (token do tema, troca sozinho no claro).
   dicaTam: { color: Colors.ink2 },

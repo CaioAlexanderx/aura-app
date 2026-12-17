@@ -39,6 +39,9 @@ export type ApresentacaoDaGrade = {
   onPreco: (chave: string, v: string) => void;
   onCusto: (chave: string, v: string) => void;
   onNaoVende: (chave: string, v: boolean) => void;
+  /** Revisão da Nina: true = grade de Apresentação; false = Cor e tamanho. */
+  ativa: boolean;
+  onModo: (apresentacao: boolean) => void;
 };
 
 type Props = {

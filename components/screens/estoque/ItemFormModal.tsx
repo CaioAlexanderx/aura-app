@@ -278,6 +278,15 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   const [precosApr, setPrecosApr] = useState<Record<string, string>>({});
   const [custosApr, setCustosApr] = useState<Record<string, string>>({});
   const [naoVendeApr, setNaoVendeApr] = useState<Record<string, boolean>>({});
+  // 17/12/2026 (revisão da Nina): na perfumaria a grade pode ser de
+  // Apresentação (padrão no produto novo) ou de Cor e tamanho (cosmético:
+  // batom, esmalte, P/M/G). Produto com cor gravada abre em Cor e tamanho.
+  const [modoApresentacao, setModoApresentacao] = useState(true);
+  // "Não vende" mexido fora da grade de Apresentação: o PUT leva só o
+  // nao_vende. Testers lidos do GET: o controle mínimo da grade de cor e
+  // tamanho só aparece para eles (em qualquer frente).
+  const [naoVendeSujo, setNaoVendeSujo] = useState(false);
+  const [testersLidos, setTestersLidos] = useState<string[]>([]);
   const [gradeSuja, setGradeSuja] = useState(false);
   // Cada abertura do modal ganha um número. A hidratação da grade depende
   // dele: o modal nunca desmonta, então reabrir o MESMO produto trazia a
@@ -382,6 +391,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   const isProduto = type === "product";
   // O perfil é de produto: serviço usa sempre o padrão.
   const perfil = isProduto ? perfilDaLoja : PERFIL_PADRAO;
+  // Perfumaria no modo Apresentação (grade sem cor).
+  const gradeDeApresentacao = perfil.estoque.apresentacoes && modoApresentacao && cores.length === 0;
   // "Por lote e tonalidade": perfil Matcon + lote ligado na config + m²/m³,
   // e só no cadastro (depois, o lote entra pela nota do fornecedor).
   const lotesDisponiveis = isProduto && !modoEdicao && perfil.estoque.lotes && usaLote(matcon, unidade);
@@ -586,6 +597,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     setPrecosApr(apr.precos);
     setCustosApr(apr.custos);
     setNaoVendeApr(apr.naoVende);
+    setTestersLidos(Object.keys(apr.naoVende));
+    setNaoVendeSujo(false);
+    setModoApresentacao(m.cores.length === 0);
     setStockMode("variants");
     setGradeSuja(false);
     setMigrarPai(m.mesclou);
@@ -662,8 +676,13 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     setPrecosApr({});
     setCustosApr({});
     setNaoVendeApr({});
+    setTestersLidos([]);
+    setNaoVendeSujo(false);
+    setModoApresentacao(true);
     setGradeSuja(false);
-    setStockMode(prod?.has_variants ? "variants" : "single");
+    // Perfumaria: produto novo já abre na grade de Apresentação.
+    const aprNoNovo = !prod && t === "product" && perfilDaLoja.estoque.apresentacoes;
+    setStockMode(prod?.has_variants || aprNoNovo ? "variants" : "single");
     gradeTocadaRef.current = false;
     setMigrarPai(false);
     setAvisoPai(null);
@@ -700,7 +719,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       setLegado(herdar ? herdar.legado : "");
       setUltimaUsada(!!herdar && (!!herdar.selecao.primaryCategoryId || !!herdar.legado));
     }
-  }, [company?.id, matcon.matcon_enabled]);
+  }, [company?.id, matcon.matcon_enabled, perfilDaLoja]);
 
   useEffect(() => {
     if (!visible) return;
@@ -909,7 +928,11 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         barcodes: { ...guardados, ...doForm },
         // 17/12/2026: só o perfil perfumaria manda os mapas. Sem eles (as
         // outras frentes), o servidor mantém o que está gravado.
-        ...(perfil.estoque.apresentacoes ? mapasDaApresentacao(chaves, precosApr, custosApr, naoVendeApr, { semCusto }) : {}),
+        // Revisão da Nina: só no modo Apresentação. Na grade de cor e
+        // tamanho vai só o nao_vende, e só se ele foi mexido.
+        ...(gradeDeApresentacao
+          ? mapasDaApresentacao(chaves, precosApr, custosApr, naoVendeApr, { semCusto })
+          : naoVendeSujo ? { nao_vende: mapasDaApresentacao(chaves, {}, {}, naoVendeApr).nao_vende } : {}),
         ...(lida ? { matrix_lida: lida } : {}),
         ...(confirmouRemocao ? { confirmar_remocao_com_estoque: true } : {}),
       });
@@ -1411,7 +1434,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
           nome, preco: precoNum, isProduto, stockMode, cores, tamanhos,
           minutos: duracaoParaMinutos(duracao),
           abreviacaoDoTamanho: perfil.estoque.abreviacaoDoTamanho,
-          apresentacoes: perfil.estoque.apresentacoes,
+          apresentacoes: gradeDeApresentacao,
         }));
   const atalho = modoEdicao ? "Ctrl+Enter" : "Enter";
   // A1 (mockup a, b e f): com o campo de lojas à vista, o rodapé diz em
@@ -1551,6 +1574,48 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     </View>
   ) : null;
 
+  function mudarStockMode(v: StockMode) {
+    if (v === stockMode) return;
+    if (v !== "variants" && modoEdicao && servidorTemVariacoes && (cores.length > 0 || tamanhos.length > 0)) {
+      toast.info(gradeDeApresentacao
+        ? "Para voltar à quantidade única, remova antes as apresentações."
+        : "Para voltar à quantidade única, remova antes as cores e os " + perfil.estoque.rotuloDosTamanhos.toLowerCase() + ".");
+      return;
+    }
+    // 15/12/2026: "Por cor e tamanho" num produto simples com cor/tamanho
+    // no cadastro leva esses dados (e a quantidade de agora) para a grade.
+    if (v === "variants" && paiPendente && cores.length === 0 && tamanhos.length === 0) {
+      converterPaiEmGrade();
+      return;
+    }
+    // Por lote: nasce com uma linha em branco para a primeira pilha.
+    if (v === "lots") {
+      if (lotes.length === 0) setLotes([novaLinhaDeLote()]);
+      setStockMode(v); setSujo(true);
+      return;
+    }
+    setStockMode(v); setSujo(true); gradeTocadaRef.current = true; setGradeSuja(true);
+  }
+
+  // Perfumaria (revisão da Nina): "Apresentação" ou "Cor e tamanho".
+  function escolherGradeDaPerfumaria(apr: boolean) {
+    if (apr && cores.length > 0) {
+      toast.info("Para usar Apresentação, remova antes as cores.");
+      return;
+    }
+    if (stockMode === "variants" && apr === modoApresentacao) return;
+    setModoApresentacao(apr);
+    if (stockMode !== "variants" && !apr) { mudarStockMode("variants"); return; }
+    // Apresentação não leva a cor do próprio produto para a grade.
+    setStockMode("variants"); setSujo(true); gradeTocadaRef.current = true; setGradeSuja(true);
+  }
+
+  function mudarNaoVende(k: string, v: boolean) {
+    setNaoVendeApr((m) => ({ ...m, [k]: v }));
+    setNaoVendeSujo(true);
+    gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true);
+  }
+
   const secEstoque = isProduto ? (
     <SecaoEstoque
       narrow={narrow}
@@ -1561,28 +1626,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         ? ofertaDoPai({ paiCor: alvo.color, paiTamanho: alvo.size, hexParaNome: (h) => hexToName(h) || null, rotuloDaGrade: perfil.estoque.rotuloDaGrade })
         : null}
       unidade={unidade} onUnidade={mudarUnidade}
-      stockMode={stockMode} onStockMode={(v) => {
-        if (v === stockMode) return;
-        if (v !== "variants" && modoEdicao && servidorTemVariacoes && (cores.length > 0 || tamanhos.length > 0)) {
-          toast.info(perfil.estoque.apresentacoes
-            ? "Para voltar à quantidade única, remova antes as apresentações."
-            : "Para voltar à quantidade única, remova antes as cores e os " + perfil.estoque.rotuloDosTamanhos.toLowerCase() + ".");
-          return;
-        }
-        // 15/12/2026: "Por cor e tamanho" num produto simples com cor/tamanho
-        // no cadastro leva esses dados (e a quantidade de agora) para a grade.
-        if (v === "variants" && paiPendente && cores.length === 0 && tamanhos.length === 0) {
-          converterPaiEmGrade();
-          return;
-        }
-        // Por lote: nasce com uma linha em branco para a primeira pilha.
-        if (v === "lots") {
-          if (lotes.length === 0) setLotes([novaLinhaDeLote()]);
-          setStockMode(v); setSujo(true);
-          return;
-        }
-        setStockMode(v); setSujo(true); gradeTocadaRef.current = true; setGradeSuja(true);
-      }}
+      stockMode={stockMode} onStockMode={mudarStockMode}
       estoque={estoqueTxt} onEstoque={(v) => { setEstoqueTxt(v); setSujo(true); }}
       minimo={minimoTxt} onMinimo={(v) => { setMinimoTxt(v); setSujo(true); }}
       cores={cores} onCores={(v) => { setCores(v); gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true); }}
@@ -1630,8 +1674,11 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         semCusto,
         onPreco: (k, v) => { setPrecosApr((m) => ({ ...m, [k]: v })); gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true); },
         onCusto: (k, v) => { setCustosApr((m) => ({ ...m, [k]: v })); gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true); },
-        onNaoVende: (k, v) => { setNaoVendeApr((m) => ({ ...m, [k]: v })); gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true); },
+        onNaoVende: mudarNaoVende,
+        ativa: modoApresentacao,
+        onModo: escolherGradeDaPerfumaria,
       } : null}
+      testers={testersLidos.length > 0 ? { marcadas: testersLidos, naoVende: naoVendeApr, onNaoVende: mudarNaoVende } : null}
     />
   ) : null;
 

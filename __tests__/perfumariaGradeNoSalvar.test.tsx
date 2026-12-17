@@ -19,7 +19,7 @@ jest.mock("@/components/BarcodeQRSection", () => ({ BarcodeQRSection: () => null
 jest.mock("@/components/catalog/CategoryTreePicker", () => ({ CategoryTreePicker: () => null }));
 jest.mock("@/components/ProductImageUpload", () => ({ ProductImageUpload: () => null }));
 
-const mockVariacoes = {
+const VARIACOES_PERFUME = {
   product_id: "p-1",
   product_name: "Noite de Âmbar",
   colors: [],
@@ -33,6 +33,7 @@ const mockVariacoes = {
   mode: "size",
   total_variants: 2,
 };
+let mockVariacoes: any = VARIACOES_PERFUME;
 jest.mock("@tanstack/react-query", () => ({
   useQuery: (o: any) => {
     if (o.queryKey && o.queryKey[0] === "productVariations" && o.enabled) {
@@ -50,11 +51,12 @@ jest.mock("@/hooks/usePdvSettings", () => ({
   usePdvSettings: () => ({ settings: {}, isLoading: false, error: null, invalidate: jest.fn() }),
 }));
 const mockUpdateProduct = jest.fn();
+const mockAddProduct = jest.fn();
 jest.mock("@/hooks/useProducts", () => {
   const real = jest.requireActual("@/hooks/useProducts");
   return {
     camposNfseDoCorpo: real.camposNfseDoCorpo,
-    useProducts: () => ({ products: [], addProduct: jest.fn(), updateProduct: mockUpdateProduct }),
+    useProducts: () => ({ products: [], addProduct: mockAddProduct, updateProduct: mockUpdateProduct }),
   };
 });
 jest.mock("@/hooks/useCategories", () => ({
@@ -104,6 +106,8 @@ const PERFUME: any = {
 };
 
 beforeEach(() => {
+  mockVariacoes = VARIACOES_PERFUME;
+  mockAddProduct.mockReset().mockResolvedValue({ id: "p-novo" });
   mockUpdateProduct.mockReset().mockResolvedValue(true);
   mockSave.mockReset().mockResolvedValue({});
 });
@@ -155,5 +159,90 @@ test("empresa sem frente gravada: igual a hoje, sem os mapas", async () => {
   await act(async () => { await botao(tree, "Salvar alterações").props.onPress(); });
   const corpo = mockSave.mock.calls[0][2];
   expect("prices" in corpo).toBe(false);
+  tree.unmount();
+});
+
+// ── Revisão da Nina: Apresentação ou Cor e tamanho ───────────
+const BATOM = {
+  product_id: "p-1",
+  product_name: "Batom",
+  colors: [{ hex: "#C0392B", name: "Vermelho" }],
+  sizes: ["P", "M"],
+  matrix: { "#C0392B|P": 2, "#C0392B|M": 1 },
+  barcodes: {},
+  images: {},
+  // GET esparso: só a chave marcada.
+  nao_vende: { "#C0392B|P": true },
+  mode: "matrix",
+  total_variants: 2,
+};
+function inputPorPlaceholder(tree: any, ph: string): any {
+  return tree.root.findAll((n: any) => n.props && n.props.placeholder === ph && typeof n.props.onChangeText === "function")[0];
+}
+
+test("perfumaria: produto novo abre em Apresentação", async () => {
+  mockSegment = "perfumaria";
+  const tree = await montar(<ItemFormModal visible onClose={jest.fn()} />);
+  expect(secao(tree).props.stockMode).toBe("variants");
+  expect(secao(tree).props.apresentacao.ativa).toBe(true);
+  expect(tree.root.findAll((n: any) => n.props && n.props.testID === "grade-apresentacao", { deep: false })).toHaveLength(1);
+  tree.unmount();
+});
+
+test("perfumaria: escolhe Cor e tamanho e cadastra P/M/G, sem os mapas da Apresentação", async () => {
+  mockSegment = "perfumaria";
+  const tree = await montar(<ItemFormModal visible onClose={jest.fn()} />);
+  act(() => { inputPorPlaceholder(tree, "Ex.: Noite de Âmbar").props.onChangeText("Esmalte cremoso"); });
+  act(() => { inputPorPlaceholder(tree, "0,00").props.onChangeText("1990"); });
+  act(() => { secao(tree).props.apresentacao.onModo(false); });
+  expect(secao(tree).props.apresentacao.ativa).toBe(false);
+  expect(tree.root.findAll((n: any) => n.props && n.props.testID === "grade-apresentacao", { deep: false })).toHaveLength(0);
+  act(() => { secao(tree).props.onTamanhos(["P", "M", "G"]); });
+  act(() => { secao(tree).props.onCelula("|P", "3"); });
+  await act(async () => { await botao(tree, "Salvar produto").props.onPress(); await new Promise((x) => setTimeout(x, 0)); });
+
+  expect(mockAddProduct).toHaveBeenCalledTimes(1);
+  expect(mockSave).toHaveBeenCalledTimes(1);
+  const corpo = mockSave.mock.calls[0][2];
+  expect(corpo.sizes).toEqual(["P", "M", "G"]);
+  expect(corpo.matrix).toEqual({ "|P": 3, "|M": 0, "|G": 0 });
+  expect("prices" in corpo).toBe(false);
+  expect("costs" in corpo).toBe(false);
+  expect("nao_vende" in corpo).toBe(false);
+  tree.unmount();
+});
+
+test("perfumaria: produto com cor abre em Cor e tamanho; Apresentação pede tirar as cores", async () => {
+  mockSegment = "perfumaria";
+  mockVariacoes = BATOM;
+  const tree = await montar(<ItemFormModal visible onClose={jest.fn()} editProduct={PERFUME} />);
+  expect(secao(tree).props.apresentacao.ativa).toBe(false);
+  act(() => { secao(tree).props.apresentacao.onModo(true); });
+  expect(secao(tree).props.apresentacao.ativa).toBe(false);
+  tree.unmount();
+});
+
+test("tester desmarcado na grade de cor e tamanho (outra frente): o PUT leva só o nao_vende", async () => {
+  mockSegment = "varejo";
+  mockVariacoes = BATOM;
+  const tree = await montar(<ItemFormModal visible onClose={jest.fn()} editProduct={PERFUME} />);
+  const testers = secao(tree).props.testers;
+  expect(testers.marcadas).toEqual(["#C0392B|P"]);
+  act(() => { secao(tree).props.testers.onNaoVende("#C0392B|P", false); });
+  await act(async () => { await botao(tree, "Salvar alterações").props.onPress(); });
+  expect(mockSave).toHaveBeenCalledTimes(1);
+  const corpo = mockSave.mock.calls[0][2];
+  expect(corpo.nao_vende).toEqual({ "#C0392B|P": false, "#C0392B|M": false });
+  expect("prices" in corpo).toBe(false);
+  expect("costs" in corpo).toBe(false);
+  tree.unmount();
+});
+
+test("outra frente: produto novo abre como hoje, sem Apresentação nem controle de tester", async () => {
+  mockSegment = "varejo";
+  const tree = await montar(<ItemFormModal visible onClose={jest.fn()} />);
+  expect(secao(tree).props.stockMode).toBe("single");
+  expect(secao(tree).props.apresentacao).toBeNull();
+  expect(secao(tree).props.testers).toBeNull();
   tree.unmount();
 });
