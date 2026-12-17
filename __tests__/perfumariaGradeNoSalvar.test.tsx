@@ -79,6 +79,7 @@ jest.mock("@/services/matconApi", () => ({ matconApi: { createLot: jest.fn() } }
 
 import { ItemFormModal } from "@/components/screens/estoque/ItemFormModal";
 import { SecaoEstoque } from "@/components/screens/estoque/item-form/SecaoEstoque";
+import { SecaoCodigos } from "@/components/screens/estoque/item-form/SecaoCodigos";
 
 function textoDe(node: any): string {
   return node.findAllByType(Text).map((t: any) => {
@@ -244,5 +245,19 @@ test("outra frente: produto novo abre como hoje, sem Apresentação nem controle
   expect(secao(tree).props.stockMode).toBe("single");
   expect(secao(tree).props.apresentacao).toBeNull();
   expect(secao(tree).props.testers).toBeNull();
+  tree.unmount();
+});
+
+test("card Códigos segue o modo escolhido: Cor e tamanho só com tamanhos não fala em apresentação", async () => {
+  mockSegment = "perfumaria";
+  const tree = await montar(<ItemFormModal visible onClose={jest.fn()} />);
+  act(() => { secao(tree).props.onTamanhos(["P", "M", "G"]); });
+  const codigos = () => tree.root.findByType(SecaoCodigos);
+  expect(codigos().props.gradeDeApresentacao).toBe(true);
+  expect(textoDe(codigos())).toContain("Cada apresentação tem o seu.");
+  act(() => { secao(tree).props.apresentacao.onModo(false); });
+  expect(codigos().props.gradeDeApresentacao).toBe(false);
+  expect(textoDe(codigos())).not.toContain("Cada apresentação tem o seu.");
+  expect(textoDe(codigos())).toContain("Com cores e tamanhos, cada combinação tem o seu.");
   tree.unmount();
 });

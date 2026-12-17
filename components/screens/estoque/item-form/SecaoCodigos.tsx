@@ -57,6 +57,9 @@ type Props = {
   // 22/09/2026 (perfil de cadastro): com `notaFiscalSeparada`, o card vira
   // "Códigos" (barras + interno) e o fiscal vai para SecaoNotaFiscal.
   perfil?: PerfilDoCadastro;
+  // 17/12/2026 (perfumaria): a grade está no modo Apresentação? Ausente ou
+  // false = o texto de cores e tamanhos de sempre.
+  gradeDeApresentacao?: boolean;
 };
 
 // Selo do NCM/CEST dentro do campo: "✓ OK", "5/8", "vazio".
@@ -106,7 +109,7 @@ export function SecaoCodigos(p: Props) {
         {temVariantes ? (
           <Nota>
             <Text style={s.hint}>
-              {perfil.estoque.apresentacoes && p.cores.length === 0 ? "Cada apresentação tem o seu." : "Com cores e tamanhos, cada combinação tem o seu."}
+              {p.gradeDeApresentacao ? "Cada apresentação tem o seu." : "Com cores e tamanhos, cada combinação tem o seu."}
               {" "}Preencha na grade em <Text style={{ color: Colors.ink, fontWeight: "700" }}>Estoque</Text>.
             </Text>
           </Nota>

@@ -1744,6 +1744,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       material={material}
       cores={stockMode === "variants" ? cores : []}
       tamanhos={stockMode === "variants" ? tamanhos : []}
+      gradeDeApresentacao={stockMode === "variants" && gradeDeApresentacao}
       sku={sku} onSku={(v) => { setSku(v); setSujo(true); }}
       barcode={barcode} onBarcode={(v) => { setBarcode(v); setSujo(true); }}
       ncm={ncm} onNcm={(v) => { setNcm(v); setSujo(true); }}
