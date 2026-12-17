@@ -11,6 +11,8 @@
 //  3. Desistir de cobrar e esvaziar o carrinho na mão soltam a comanda — a
 //     próxima venda não pode fechar comanda nenhuma.
 //  4. Carrinho que já é uma comanda não é lançado de novo.
+//  6. Reenvio (16/12): lançar leva uma chave; a nova tentativa do MESMO
+//     envio leva a mesma; deu certo ou o carrinho mudou, chave nova.
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -104,7 +106,7 @@ test("1. lançar manda o carrinho para a comanda e limpa o balcão", async () =>
   expect(mockAddItems).toHaveBeenCalledWith("empresa-1", 12, [
     { product_id: GIN, variant_id: null, name: "Copão Gin", unit: null, quantity: 2, unit_price: 25 },
     { product_id: CERVEJA, variant_id: ML600, name: "Cerveja (600 ml)", unit: null, quantity: 1, unit_price: 12 },
-  ]);
+  ], undefined, expect.any(String));
   expect(cart.cart).toEqual([]);
   expect(comandas.showAdicionar).toBe(false);
   expect(toast.success).toHaveBeenCalledWith("Comanda 12 aberta · total R$ 62,00");
@@ -201,7 +203,7 @@ test("5. nome (17/10, tc-01): lançar com nome manda o nome; cobrar leva o nome 
   await esperar();
   expect(mockAddItems).toHaveBeenCalledWith("empresa-1", 12, [
     { product_id: GIN, variant_id: null, name: "Copão Gin", unit: null, quantity: 1, unit_price: 25 },
-  ], "João");
+  ], "João", expect.any(String));
   expect(toast.success).toHaveBeenCalledWith("Comanda 12 · João aberta · total R$ 25,00");
 
   // nome em branco: o POST é o de sempre (o nome que a comanda tinha fica)
@@ -209,7 +211,7 @@ test("5. nome (17/10, tc-01): lançar com nome manda o nome; cobrar leva o nome 
   act(() => { cart.addToCart({ id: GIN, name: "Copão Gin", price: 25 }); });
   act(() => { comandas.lancar(12, "   "); });
   await esperar();
-  expect(mockAddItems.mock.calls[0]).toHaveLength(3);
+  expect(mockAddItems.mock.calls[0][3]).toBeUndefined();
 
   act(() => { comandas.cobrar({ ...COMANDA, name: "João" }, 0); });
   expect(cart.comanda).toEqual({ id: COMANDA.id, number: 12, feePct: 0, name: "João" });
@@ -221,5 +223,74 @@ test("5. nome (17/10, tc-01): lançar com nome manda o nome; cobrar leva o nome 
   act(() => { cart.finalizeSale(); });
   expect(mockBodies[0].comanda_id).toBe(COMANDA.id);
   expect(JSON.stringify(mockBodies[0])).not.toContain("João");
+  tree.unmount();
+});
+
+test("6. reenvio: a nova tentativa do mesmo envio leva a mesma chave; outro envio, outra", async () => {
+  const tree = montar();
+  act(() => { cart.addToCart({ id: GIN, name: "Copão Gin", price: 25 }); });
+
+  // 1ª tentativa: demorou demais (o servidor pode ter gravado).
+  mockAddItems.mockRejectedValueOnce({ isNetworkError: true, code: "timeout" });
+  act(() => { comandas.lancar(12); });
+  await esperar();
+  const chave1 = mockAddItems.mock.calls[0][4];
+  expect(typeof chave1).toBe("string");
+  expect(chave1.length).toBeGreaterThanOrEqual(8);
+  expect(cart.cart).toHaveLength(1); // o balcão continua, para tentar de novo
+
+  // Tocar de novo: o mesmo envio, a mesma chave.
+  mockAddItems.mockResolvedValueOnce({ comanda: { ...COMANDA, subtotal: 25 }, opened: true, added: 1, repeated: true });
+  act(() => { comandas.lancar(12); });
+  await esperar();
+  expect(mockAddItems.mock.calls[1][4]).toBe(chave1);
+  expect(cart.cart).toEqual([]);
+  expect(toast.success).toHaveBeenLastCalledWith("Este lançamento já estava na comanda 12 · total R$ 25,00");
+
+  // Deu certo: o próximo envio, mesmo igual, é outro.
+  act(() => { cart.addToCart({ id: GIN, name: "Copão Gin", price: 25 }); });
+  mockAddItems.mockRejectedValueOnce({ isNetworkError: true, code: "network" });
+  act(() => { comandas.lancar(12); });
+  await esperar();
+  const chave3 = mockAddItems.mock.calls[2][4];
+  expect(chave3).not.toBe(chave1);
+
+  // O carrinho mudou depois da falha: outro envio, outra chave.
+  act(() => { cart.addToCart({ id: CERVEJA, name: "Cerveja", price: 12 }); });
+  mockAddItems.mockRejectedValueOnce({ data: { code: "IDEMPOTENCY_KEY_REUSED", error: "x" } });
+  act(() => { comandas.lancar(12); });
+  await esperar();
+  const chave4 = mockAddItems.mock.calls[3][4];
+  expect(chave4).not.toBe(chave3);
+
+  // A chave já lançou outro envio: a próxima tentativa troca a chave.
+  mockAddItems.mockResolvedValueOnce({ comanda: { ...COMANDA, subtotal: 37 }, opened: false, added: 2 });
+  act(() => { comandas.lancar(12); });
+  await esperar();
+  expect(mockAddItems.mock.calls[4][4]).not.toBe(chave4);
+  tree.unmount();
+});
+
+test("7. resposta perdida e carrinho esvaziado: a mesma rodada lançada depois leva chave nova", async () => {
+  const tree = montar();
+  act(() => { cart.addToCart({ id: CERVEJA, name: "Cerveja", price: 12 }); });
+
+  // O servidor gravou, mas a resposta se perdeu.
+  mockAddItems.mockRejectedValueOnce({ isNetworkError: true, code: "timeout" });
+  act(() => { comandas.lancar(12); });
+  await esperar();
+  const chave1 = mockAddItems.mock.calls[0][4];
+
+  // A lojista esvazia o balcão (confere a comanda e vê que entrou).
+  act(() => { cart.newSale(); });
+  expect(cart.cart).toEqual([]);
+
+  // Mais tarde, "mais duas cervejas": os mesmos itens, na mesma comanda.
+  act(() => { cart.addToCart({ id: CERVEJA, name: "Cerveja", price: 12 }); });
+  mockAddItems.mockResolvedValueOnce({ comanda: { ...COMANDA, subtotal: 24 }, opened: false, added: 1 });
+  act(() => { comandas.lancar(12); });
+  await esperar();
+  expect(mockAddItems.mock.calls[1][4]).not.toBe(chave1);
+  expect(toast.success).toHaveBeenLastCalledWith("Lançado na comanda 12 · total R$ 24,00");
   tree.unmount();
 });

@@ -17,6 +17,11 @@
 //     marca o que a pessoa consumiu (nas linhas com mais de uma unidade,
 //     ajusta a quantidade); a taxa sai sobre o que está sendo cobrado; a
 //     comanda continua aberta com o resto até não sobrar item.
+//     16/12/2026 (Adegas e Bares fase 0, backend migration 511): tirar um
+//     item e cancelar a comanda pedem o motivo (caixa de motivo logo abaixo,
+//     com dois motivos prontos) e o servidor grava quem cancelou. O item
+//     cancelado não some: fica riscado no fim da lista, com o motivo. Com a
+//     loja em "só gerente cancela", o aviso do servidor vai para a tela.
 //
 // Nenhum dos dois faz conta: número, taxa e cupom vêm de utils/comanda.
 // A venda em si é a de sempre — o modal só devolve a comanda para o Caixa
@@ -38,6 +43,7 @@ import {
   PESSOAS_NA_DIVISAO, FORMAS_NA_DIVISAO, partesIguais, somaDasPartes, diferencaDaDivisao, divisaoConfere,
   valorDigitado, valorNoCampo, type OpcoesDaCobranca,
   cobraEmPartes, temPasso, totalDaSelecao, type SelecaoDeItens, type ItemDaComanda,
+  motivoDoCancelamento, textoDoCancelado, MAX_MOTIVO_DO_CANCELAMENTO,
 } from "@/utils/comanda";
 
 function fmt(v: number): string {
@@ -227,6 +233,74 @@ export function AdicionarAComandaModal(props: AdicionarProps) {
   );
 }
 
+// ── Motivo do cancelamento (16/12/2026) ──────────────────────
+
+/** Motivos prontos: um toque preenche o campo (dá para editar depois). */
+export const MOTIVOS_PRONTOS = ["Lançado por engano", "Cliente desistiu"];
+
+type CaixaDoMotivoProps = {
+  testID: string;
+  titulo: string;
+  /** Texto do botão que confirma ("Cancelar item", "Cancelar comanda"). */
+  acao: string;
+  motivo: string;
+  onMotivo: (v: string) => void;
+  onConfirmar: () => void;
+  onVoltar: () => void;
+  ocupado: boolean;
+};
+
+/** Pede o motivo antes de cancelar. Sem motivo o botão não libera. */
+function CaixaDoMotivo(props: CaixaDoMotivoProps) {
+  const { testID, titulo, acao, motivo, onMotivo, onConfirmar, onVoltar, ocupado } = props;
+  const pronto = !!motivoDoCancelamento(motivo) && !ocupado;
+  return (
+    <View style={s.motivoBox} testID={testID}>
+      <Text style={s.motivoTitulo}>{titulo}</Text>
+      <View style={s.chips}>
+        {MOTIVOS_PRONTOS.map(function (m) {
+          const on = motivoDoCancelamento(motivo) === m;
+          return (
+            <Pressable
+              key={m}
+              testID={testID + "-pronto-" + MOTIVOS_PRONTOS.indexOf(m)}
+              onPress={function () { onMotivo(m); }}
+              style={[s.motivoChip, on && s.chipOn]}
+              accessibilityRole="button"
+            >
+              <Text style={[s.motivoChipTxt, on && { color: "#fff" }]}>{m}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <TextInput
+        testID={testID + "-texto"}
+        value={motivo}
+        onChangeText={function (v) { onMotivo(v.slice(0, MAX_MOTIVO_DO_CANCELAMENTO)); }}
+        onSubmitEditing={function () { if (pronto) onConfirmar(); }}
+        maxLength={MAX_MOTIVO_DO_CANCELAMENTO}
+        placeholder="Ou escreva o motivo"
+        placeholderTextColor={Colors.ink3}
+        style={s.inputNome}
+      />
+      <View style={s.secundarias}>
+        <Pressable testID={testID + "-voltar"} onPress={onVoltar} style={s.ghost}>
+          <Text style={s.ghostTxt}>Não cancelar</Text>
+        </Pressable>
+        <Pressable
+          testID={testID + "-confirmar"}
+          onPress={function () { if (pronto) onConfirmar(); }}
+          disabled={!pronto}
+          style={[s.ghost, s.motivoConfirmar, !pronto && { opacity: 0.5 }]}
+          accessibilityState={{ disabled: !pronto }}
+        >
+          <Text style={[s.ghostTxt, { color: "#fff" }]}>{acao}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 // ── Fechar comanda ───────────────────────────────────────────
 
 type FecharProps = {
@@ -259,6 +333,10 @@ export function FecharComandaModal(props: FecharProps) {
   const [comTaxa, setComTaxa] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [confirmaCancelar, setConfirmaCancelar] = useState(false);
+  // 16/12: o item que está pedindo motivo para sair, e o motivo digitado
+  // (o mesmo campo serve para o item e para a comanda inteira).
+  const [cancelandoItem, setCancelandoItem] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
   // tc-04: modo e a divisão (uma linha por pessoa: valor digitado e forma).
   const [modo, setModo] = useState<ModoDeCobrar>("tudo");
   const [pessoas, setPessoas] = useState(PESSOAS_PADRAO);
@@ -276,6 +354,7 @@ export function FecharComandaModal(props: FecharProps) {
   useEffect(function () {
     if (!visible) return;
     setTexto(""); setComanda(null); setErro(null); setComTaxa(false); setConfirmaCancelar(false);
+    setCancelandoItem(null); setMotivo("");
     setModo("tudo"); setPessoas(PESSOAS_PADRAO); setSel({});
     if (numeroInicial) {
       setTexto(String(numeroInicial));
@@ -290,6 +369,7 @@ export function FecharComandaModal(props: FecharProps) {
     if (n == null) { setErro("Digite o número da comanda."); return; }
     const vez = ++buscaRef.current;
     setBuscando(true); setErro(null); setComanda(null); setConfirmaCancelar(false); setModo("tudo"); setSel({});
+    setCancelandoItem(null); setMotivo("");
     comandaApi.get(companyId, n)
       .then(function (r) {
         if (vez !== buscaRef.current) return;
@@ -305,28 +385,45 @@ export function FecharComandaModal(props: FecharProps) {
       .finally(function () { if (vez === buscaRef.current) setBuscando(false); });
   }
 
+  /** O "x" do item: abre a caixa do motivo logo abaixo dele. */
   function tirar(itemId: string) {
     if (!comanda || ocupado) return;
+    setCancelandoItem(itemId); setConfirmaCancelar(false); setMotivo("");
+  }
+
+  function confirmarTirar() {
+    const m = motivoDoCancelamento(motivo);
+    if (!comanda || ocupado || !cancelandoItem || !m) return;
     setOcupado(true);
-    comandaApi.removeItem(companyId, comanda.number, itemId)
-      .then(function (r) { setComanda(r.comanda); abertas.refetch(); onMudou?.(); })
-      .catch(function (e: any) { toast.error(textoDoErro(e, "Não deu para tirar o item.")); })
+    comandaApi.removeItem(companyId, comanda.number, cancelandoItem, m)
+      .then(function (r) {
+        setComanda(r.comanda); setCancelandoItem(null); setMotivo("");
+        abertas.refetch(); onMudou?.();
+      })
+      .catch(function (e: any) { toast.error(textoDoErro(e, "Não deu para cancelar o item.")); })
       .finally(function () { setOcupado(false); });
   }
 
+  /** "Cancelar comanda": abre a caixa do motivo; quem cancela é ela. */
   function cancelarComanda() {
     if (!comanda || ocupado) return;
-    if (!confirmaCancelar) { setConfirmaCancelar(true); return; }
+    if (!confirmaCancelar) { setConfirmaCancelar(true); setCancelandoItem(null); setMotivo(""); return; }
+    const m = motivoDoCancelamento(motivo);
+    if (!m) return;
     setOcupado(true);
     const n = comanda.number;
-    comandaApi.cancel(companyId, n)
+    comandaApi.cancel(companyId, n, m)
       .then(function () {
         toast.success("Comanda " + n + " cancelada");
-        setComanda(null); setTexto(""); setConfirmaCancelar(false);
+        setComanda(null); setTexto(""); setConfirmaCancelar(false); setMotivo("");
         abertas.refetch(); onMudou?.();
       })
       .catch(function (e: any) { toast.error(textoDoErro(e, "Não deu para cancelar a comanda.")); })
       .finally(function () { setOcupado(false); });
+  }
+
+  function desistirDeCancelar() {
+    setCancelandoItem(null); setConfirmaCancelar(false); setMotivo("");
   }
 
   const taxaPct = comTaxa ? TAXA_DE_SERVICO_PCT : 0;
@@ -484,7 +581,7 @@ export function FecharComandaModal(props: FecharProps) {
                         <Pressable
                           key={k}
                           testID={"fechar-comanda-modo-" + k}
-                          onPress={function () { setModo(k); setConfirmaCancelar(false); }}
+                          onPress={function () { setModo(k); setConfirmaCancelar(false); setCancelandoItem(null); }}
                           style={[s.segBtn, on && s.segOn]}
                           accessibilityRole="button"
                           accessibilityState={{ selected: on }}
@@ -540,19 +637,46 @@ export function FecharComandaModal(props: FecharProps) {
                 })}
                 {modo === "tudo" && comanda.items.map(function (it) {
                   return (
-                    <View key={it.id} style={s.linha}>
-                      <Text style={s.linhaQtd}>{fmtQtd(it.quantity)}x</Text>
-                      <Text style={s.linhaNome} numberOfLines={2}>{it.name}</Text>
-                      <Text style={s.linhaVal}>{fmt(it.total)}</Text>
-                      <Pressable
-                        onPress={function () { tirar(it.id); }}
-                        disabled={ocupado}
-                        hitSlop={8}
-                        style={s.linhaX}
-                        accessibilityLabel={"Tirar " + it.name + " da comanda"}
-                      >
-                        <Icon name="x" size={13} color={Colors.ink3} />
-                      </Pressable>
+                    <View key={it.id}>
+                      <View style={s.linha}>
+                        <Text style={s.linhaQtd}>{fmtQtd(it.quantity)}x</Text>
+                        <Text style={s.linhaNome} numberOfLines={2}>{it.name}</Text>
+                        <Text style={s.linhaVal}>{fmt(it.total)}</Text>
+                        <Pressable
+                          testID={"fechar-comanda-tirar-" + it.id}
+                          onPress={function () { tirar(it.id); }}
+                          disabled={ocupado}
+                          hitSlop={8}
+                          style={s.linhaX}
+                          accessibilityLabel={"Cancelar " + it.name + " da comanda"}
+                        >
+                          <Icon name="x" size={13} color={Colors.ink3} />
+                        </Pressable>
+                      </View>
+                      {cancelandoItem === it.id && (
+                        <CaixaDoMotivo
+                          testID="motivo-item"
+                          titulo={"Por que cancelar " + fmtQtd(it.quantity) + "x " + it.name + "?"}
+                          acao="Cancelar item"
+                          motivo={motivo}
+                          onMotivo={setMotivo}
+                          onConfirmar={confirmarTirar}
+                          onVoltar={desistirDeCancelar}
+                          ocupado={ocupado}
+                        />
+                      )}
+                    </View>
+                  );
+                })}
+                {modo === "tudo" && (comanda.cancelled_items || []).map(function (it) {
+                  return (
+                    <View key={it.id} style={s.linha} testID={"cancelado-" + it.id}>
+                      <Text style={[s.linhaQtd, s.riscado]}>{fmtQtd(it.quantity)}x</Text>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[s.linhaNome, s.riscado]} numberOfLines={2}>{it.name}</Text>
+                        <Text style={s.linhaSub} testID={"cancelado-motivo-" + it.id}>{textoDoCancelado(it)}</Text>
+                      </View>
+                      <Text style={[s.linhaVal, s.riscado]}>{fmt(it.total)}</Text>
                     </View>
                   );
                 })}
@@ -615,14 +739,24 @@ export function FecharComandaModal(props: FecharProps) {
                     <Icon name="file_text" size={13} color={Colors.ink} />
                     <Text style={s.ghostTxt}>Imprimir consumo</Text>
                   </Pressable>
-                  {modo === "tudo" && (
+                  {modo === "tudo" && !confirmaCancelar && (
                     <Pressable testID="fechar-comanda-cancelar" onPress={cancelarComanda} disabled={ocupado} style={s.ghost}>
-                      <Text style={[s.ghostTxt, { color: Colors.red }]}>
-                        {confirmaCancelar ? "Toque de novo para cancelar" : "Cancelar comanda"}
-                      </Text>
+                      <Text style={[s.ghostTxt, { color: Colors.red }]}>Cancelar comanda</Text>
                     </Pressable>
                   )}
                 </View>
+                {modo === "tudo" && confirmaCancelar && (
+                  <CaixaDoMotivo
+                    testID="motivo-comanda"
+                    titulo={"Por que cancelar a comanda " + rotuloDaComanda(comanda.number, comanda.name) + "?"}
+                    acao="Cancelar comanda"
+                    motivo={motivo}
+                    onMotivo={setMotivo}
+                    onConfirmar={cancelarComanda}
+                    onVoltar={desistirDeCancelar}
+                    ocupado={ocupado}
+                  />
+                )}
               </View>
             )}
           </ScrollView>
@@ -808,6 +942,19 @@ const s = StyleSheet.create({
   passoTxt: { fontSize: 16, fontWeight: "700", color: Colors.violet3 },
   passoQtd: { minWidth: 18, textAlign: "center", fontSize: 14, fontWeight: "700", color: Colors.ink },
   linhaX: { width: 24, height: 24, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: Colors.bg4 },
+  // 16/12: item cancelado (fica na lista, riscado) e a caixa do motivo.
+  riscado: { textDecorationLine: "line-through", color: Colors.ink3 },
+  motivoBox: {
+    marginTop: 8, marginBottom: 4, padding: 12, gap: 10, borderRadius: 12,
+    backgroundColor: Colors.redD, borderWidth: 1, borderColor: Colors.border2,
+  },
+  motivoTitulo: { fontSize: 13, color: Colors.ink, fontWeight: "700" },
+  motivoChip: {
+    paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999,
+    backgroundColor: Colors.bg4, borderWidth: 1, borderColor: Colors.border,
+  },
+  motivoChipTxt: { fontSize: 12, color: Colors.ink, fontWeight: "600" },
+  motivoConfirmar: { backgroundColor: Colors.red, borderColor: Colors.red },
   resumo: { marginTop: 10, gap: 2 },
   resumoRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 7 },
   resumoLbl: { fontSize: 13, color: Colors.ink2 },

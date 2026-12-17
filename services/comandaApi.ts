@@ -10,6 +10,15 @@
 // alguns itens (comanda_item_ids / comanda_item_qty); a comanda fecha quando
 // não sobra item. As leituras passam a trazer só o que falta cobrar, com
 // `parcial` e `paid_subtotal`.
+//
+// 16/12/2026 (Adegas e Bares fase 0, Aura-backend migration 511):
+//   · cancelar item e comanda levam o motivo (`reason`) e o servidor grava
+//     quem cancelou. O item cancelado não some: vem em `cancelled_items`.
+//     Sem motivo, as rotas de antes (o app antigo continua funcionando).
+//   · addItems leva uma chave de idempotência (cabeçalho Idempotency-Key),
+//     gerada uma vez por envio e reaproveitada nas novas tentativas do
+//     mesmo envio: o servidor devolve o primeiro envio (`repeated: true`)
+//     em vez de lançar de novo.
 // ============================================================
 import { request } from "./api";
 import type { Comanda, ItemParaAComanda } from "@/utils/comanda";
@@ -44,17 +53,31 @@ export const comandaApi = {
   },
   /** Lança consumo. Abre a comanda se o número ainda não estiver aberto.
    *  `name` (opcional, 17/10): grava na abertura; com a comanda já aberta,
-   *  troca o nome. Sem `name` o corpo é o de sempre e o nome fica como está. */
-  addItems: function (companyId: string, number: number, items: ItemParaAComanda[], name?: string) {
-    return request<{ comanda: Comanda; opened: boolean; added: number }>(
+   *  troca o nome. Sem `name` o corpo é o de sempre e o nome fica como está.
+   *  `chave` (16/12): a mesma em toda nova tentativa deste envio. */
+  addItems: function (companyId: string, number: number, items: ItemParaAComanda[], name?: string, chave?: string) {
+    return request<{ comanda: Comanda; opened: boolean; added: number; repeated?: boolean }>(
       base(companyId) + "/" + number + "/items",
-      { method: "POST", body: name ? { items: items, name: name } : { items: items }, retry: 0 }
+      {
+        method: "POST",
+        body: name ? { items: items, name: name } : { items: items },
+        retry: 0,
+        ...(chave ? { headers: { "Idempotency-Key": chave } } : {}),
+      }
     );
   },
-  removeItem: function (companyId: string, number: number, itemId: string) {
-    return request<{ comanda: Comanda }>(base(companyId) + "/" + number + "/items/" + itemId, { method: "DELETE", retry: 0 });
+  /** Cancela um item (16/12: com motivo; o item fica registrado como
+   *  cancelado). Sem motivo, o DELETE de antes. */
+  removeItem: function (companyId: string, number: number, itemId: string, motivo?: string) {
+    const url = base(companyId) + "/" + number + "/items/" + itemId;
+    return motivo
+      ? request<{ comanda: Comanda }>(url + "/cancel", { method: "POST", body: { reason: motivo }, retry: 0 })
+      : request<{ comanda: Comanda }>(url, { method: "DELETE", retry: 0 });
   },
-  cancel: function (companyId: string, number: number) {
-    return request<{ ok: boolean; number: number }>(base(companyId) + "/" + number + "/cancel", { method: "POST", retry: 0 });
+  cancel: function (companyId: string, number: number, motivo?: string) {
+    return request<{ ok: boolean; number: number }>(
+      base(companyId) + "/" + number + "/cancel",
+      { method: "POST", retry: 0, ...(motivo ? { body: { reason: motivo } } : {}) }
+    );
   },
 };
