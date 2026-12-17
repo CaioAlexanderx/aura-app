@@ -101,6 +101,9 @@ export interface PdvModalsProps {
     numeroParaCobrar: number | null;
     lancarMais: (c: { number: number }) => void;
     cobrarDoPainel: (c: { number: number }) => void;
+    /** Salão (16/12/2026): o modal de cobrar aberto pela conta da mesa
+     *  ("Dividir") já vem no modo e com o 10% de lá. */
+    inicioDaCobranca?: { taxa: boolean; modo: "tudo" | "dividir" } | null;
   };
   cartItemCount?: number;
   cartTotal?: number;
@@ -226,6 +229,8 @@ export function PdvModals({
             onCobrar={comandas.cobrar}
             onMudou={comandas.recarregarAbertas}
             numeroInicial={comandas.numeroParaCobrar}
+            taxaInicial={comandas.inicioDaCobranca ? comandas.inicioDaCobranca.taxa : undefined}
+            modoInicial={comandas.inicioDaCobranca ? comandas.inicioDaCobranca.modo : undefined}
           />
           <ComandasAbertasPanel
             visible={comandas.showPainel}

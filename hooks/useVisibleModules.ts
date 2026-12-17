@@ -236,10 +236,23 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // (services/modules.js) ainda NAO conhece a chave (mesmo caso de
   // 'aparelhos'); as rotas conferem a permissao (Aura-backend#1250).
   para_conferir: 'essencial',
+  // 16/12/2026 -- Salao (Adegas e Bares, fase 1): mesas, a conta da mesa e
+  // a rodada do garcom no celular, em cima da comanda do Caixa. Chaves
+  // PROPRIAS (regra 3): 'salao' (item do NAV, so com comanda_enabled) e
+  // 'salao.rodada' (subtela do garcom, sem item no NAV). Negocio: as rotas
+  // novas do backend exigem o Negocio (no Essencial a comanda simples segue
+  // no Caixa e o Salao some, sem cadeado). O backend (services/modules.js)
+  // ainda NAO conhece as chaves (mesmo caso de 'para_conferir').
+  salao: 'negocio',
+  'salao.rodada': 'negocio',
+  // 17/12/2026 -- Bar e cozinha (Adegas e Bares, fase 2): a tela de preparo
+  // para TV/tablet (cartoes por setor, pronto, entregue, impressao por
+  // setor). Chave PROPRIA (regra 3), item do NAV logo abaixo do Salao, so
+  // com comanda_enabled. Negocio, como o Salao (o backend confere o plano
+  // pelo mesmo assertSalao, lido do banco).
+  bar_cozinha: 'negocio',
   // 16/12/2026 -- Noites (Adegas e Bares, fase 3): agenda de musica ao vivo,
-  // couvert, cache e resultado da noite. Item proprio no NAV (Vendas, so com
-  // a comanda ligada), chave PROPRIA (regra 3). Plano Negocio (a comanda
-  // simples segue no Essencial). O backend confere plano e comanda_enabled.
+  // couvert, cache e resultado da noite. Chave PROPRIA (regra 3), Negocio.
   noites: 'negocio',
   'personalizados.producao':   'negocio',
   'personalizados.orcamentos': 'negocio',
@@ -260,8 +273,13 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // quando ela usava mod "pdv". Permissao granular propria fica pra quando o
   // produto pedir (e exige chave nova em MembersSection + backend).
   // 14/09/2026 -- "cupons" entra pelo mesmo motivo (usava mod "pdv").
-  // 16/12/2026 -- "noites" (fase 3 de Adegas e Bares) acompanha quem usa o Caixa.
-  pdv:           ['pdv', 'os', 'cupons', 'noites'],
+  // 16/12/2026 -- "salao" e "salao.rodada" (Adegas e Bares, fase 1) vem com
+  // a permissao do Caixa: quem lanca e cobra comanda no Caixa e quem atende
+  // as mesas (garcom). A cobranca continua acontecendo no Caixa.
+  // 17/12/2026 -- "bar_cozinha" (fase 2) tambem: quem prepara e quem leva
+  // o pedido e a mesma equipe do Caixa e do salao.
+  // 16/12/2026 -- "noites" (fase 3) acompanha quem usa o Caixa.
+  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada', 'bar_cozinha', 'noites'],
   // 15/05/2026 -- chave "vendas" controla /vendas + /crediario (nao herda mais do pdv).
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
@@ -374,7 +392,14 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   aparelhos: 'pdv',
   // 16/12/2026 -- para_conferir (ap-34): mesma razao (venda offline e do Caixa).
   para_conferir: 'pdv',
-  // 16/12/2026 -- noites (Adegas e Bares, fase 3): a noite e da comanda do Caixa.
+  // 16/12/2026 -- Salao (fase 1): a conta da mesa e cobrada no Caixa; sem
+  // Caixa, o Salao some junto.
+  salao: 'pdv',
+  'salao.rodada': 'pdv',
+  // 17/12/2026 -- Bar e cozinha (fase 2): os cartoes nascem da comanda do
+  // Caixa; sem Caixa, some junto.
+  bar_cozinha: 'pdv',
+  // 16/12/2026 -- noites (fase 3): a noite e da comanda do Caixa.
   noites: 'pdv',
 };
 

@@ -22,6 +22,11 @@
 //     com dois motivos prontos) e o servidor grava quem cancelou. O item
 //     cancelado não some: fica riscado no fim da lista, com o motivo. Com a
 //     loja em "só gerente cancela", o aviso do servidor vai para a tela.
+//     16/12/2026 (Salão, fase 1, migration 512): a comanda com couvert mostra
+//     a linha "Couvert artístico (4 × R$ 15,00)" e o total soma o couvert
+//     (o 10% continua só sobre o consumo). Cobrando só alguns itens, o
+//     couvert fica para a cobrança do resto. Aberto pela conta da mesa
+//     ("Dividir"), o modal já vem no modo e com o 10% de lá.
 //
 // Nenhum dos dois faz conta: número, taxa e cupom vêm de utils/comanda.
 // A venda em si é a de sempre — o modal só devolve a comanda para o Caixa
@@ -38,6 +43,7 @@ import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop";
 import {
   numeroDaComanda, taxaDeServico, htmlDoConsumo, TAXA_DE_SERVICO_PCT, type Comanda,
+  valorDoCouvert, nomeDaLinhaDoCouvert, selecaoEhAComandaToda, couvertPago,
   nomeDaComanda, rotuloDaComanda, MAX_NOME_DA_COMANDA,
   minutosAberta, tempoDaComanda,
   PESSOAS_NA_DIVISAO, FORMAS_NA_DIVISAO, partesIguais, somaDasPartes, diferencaDaDivisao, divisaoConfere,
@@ -301,6 +307,34 @@ function CaixaDoMotivo(props: CaixaDoMotivoProps) {
   );
 }
 
+/** Abre o cupom de conferência para imprimir (bobina 80 mm). Também usado
+ *  pelo "Imprimir conta" da conta da mesa (Salão, 16/12/2026). */
+export function imprimirOConsumo(html: string) {
+  // ap-24c: no app para PC, o consumo (bobina 80 mm) vai direto para a
+  // impressora de cupom; sem ela escolhida, a janela de sempre.
+  if (Platform.OS === "web" && typeof window !== "undefined" && podeImprimirDireto()) {
+    void tentarImprimirDireto({ tipo: "cupom", html: html }).then(function (desfecho) {
+      if (desfecho !== "navegador") return;
+      const win = window.open("", "_blank");
+      if (!win) { toast.error("Não deu para abrir a janela de impressão."); return; }
+      win.document.write(html);
+      win.document.close();
+    });
+    return;
+  }
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    const win = window.open("", "_blank");
+    if (!win) {
+      toast.error("O navegador bloqueou a janela de impressão. Permita janelas novas para este site.");
+      return;
+    }
+    win.document.write(html);
+    win.document.close();
+    return;
+  }
+  toast.info("A impressão do consumo funciona no navegador do computador.");
+}
+
 // ── Fechar comanda ───────────────────────────────────────────
 
 type FecharProps = {
@@ -317,6 +351,10 @@ type FecharProps = {
   /** "Cobrar" do painel das abertas (17/10, tc-02): abre já buscando esta
    *  comanda, direto na conferência. */
   numeroInicial?: number | null;
+  /** Salão (16/12/2026): o 10% e o modo com que o modal abre. Ausentes =
+   *  sem taxa e "Cobrar tudo", como sempre. */
+  taxaInicial?: boolean;
+  modoInicial?: ModoDeCobrar;
 };
 
 /** Os modos do modal de cobrar (mockup tc-04). */
@@ -325,7 +363,7 @@ export type ModoDeCobrar = "tudo" | "dividir" | "itens";
 const PESSOAS_PADRAO = 3;
 
 export function FecharComandaModal(props: FecharProps) {
-  const { visible, companyId, loja, onClose, onCobrar, onMudou, numeroInicial } = props;
+  const { visible, companyId, loja, onClose, onCobrar, onMudou, numeroInicial, taxaInicial, modoInicial } = props;
   const [texto, setTexto] = useState("");
   const [comanda, setComanda] = useState<Comanda | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -353,19 +391,19 @@ export function FecharComandaModal(props: FecharProps) {
 
   useEffect(function () {
     if (!visible) return;
-    setTexto(""); setComanda(null); setErro(null); setComTaxa(false); setConfirmaCancelar(false);
+    setTexto(""); setComanda(null); setErro(null); setComTaxa(taxaInicial === true); setConfirmaCancelar(false);
     setCancelandoItem(null); setMotivo("");
     setModo("tudo"); setPessoas(PESSOAS_PADRAO); setSel({});
     if (numeroInicial) {
       setTexto(String(numeroInicial));
-      buscar(numeroInicial);
+      buscar(numeroInicial, modoInicial);
       return;
     }
     const t = focar(inputRef);
     return function () { clearTimeout(t); };
   }, [visible]);
 
-  function buscar(n: number | null) {
+  function buscar(n: number | null, modoAoAbrir?: ModoDeCobrar) {
     if (n == null) { setErro("Digite o número da comanda."); return; }
     const vez = ++buscaRef.current;
     setBuscando(true); setErro(null); setComanda(null); setConfirmaCancelar(false); setModo("tudo"); setSel({});
@@ -374,6 +412,7 @@ export function FecharComandaModal(props: FecharProps) {
       .then(function (r) {
         if (vez !== buscaRef.current) return;
         setComanda(r.comanda);
+        if (modoAoAbrir && modoAoAbrir !== "itens") setModo(modoAoAbrir);
       })
       .catch(function (e: any) {
         if (vez !== buscaRef.current) return;
@@ -433,7 +472,13 @@ export function FecharComandaModal(props: FecharProps) {
   const porItens = modo === "itens" && emPartes;
   const base = comanda ? (porItens ? totalDaSelecao(comanda, sel) : comanda.subtotal) : 0;
   const taxa = comanda ? taxaDeServico(base, taxaPct) : 0;
-  const totalFinal = comanda ? Math.round((base + taxa) * 100) / 100 : 0;
+  // Salão: o couvert vai com a comanda inteira e fica fora da base do 10%.
+  // "Alguns itens" com tudo marcado É a comanda inteira (o carrinho leva o
+  // couvert, useComandaNoCaixa.cobrar): o total do botão tem de bater.
+  // Couvert já pago vale 0 (valorDoCouvert).
+  const soUmaParte = porItens && !!comanda && !selecaoEhAComandaToda(comanda, sel);
+  const couvert = comanda && !soUmaParte ? valorDoCouvert(comanda.couvert) : 0;
+  const totalFinal = comanda ? Math.round((base + taxa + couvert) * 100) / 100 : 0;
   const ficaNaComanda = comanda ? Math.round((comanda.subtotal - base) * 100) / 100 : 0;
   const temConsumo = !!comanda && comanda.items.length > 0;
 
@@ -486,30 +531,7 @@ export function FecharComandaModal(props: FecharProps) {
 
   function imprimir() {
     if (!comanda) return;
-    const html = htmlDoConsumo({ comanda: comanda, loja: loja, taxaPct: taxaPct });
-    // ap-24c: no app para PC, o consumo (bobina 80 mm) vai direto para a
-    // impressora de cupom; sem ela escolhida, a janela de sempre.
-    if (Platform.OS === "web" && typeof window !== "undefined" && podeImprimirDireto()) {
-      void tentarImprimirDireto({ tipo: "cupom", html: html }).then(function (desfecho) {
-        if (desfecho !== "navegador") return;
-        const win = window.open("", "_blank");
-        if (!win) { toast.error("Não deu para abrir a janela de impressão."); return; }
-        win.document.write(html);
-        win.document.close();
-      });
-      return;
-    }
-    if (Platform.OS === "web" && typeof window !== "undefined") {
-      const win = window.open("", "_blank");
-      if (!win) {
-        toast.error("O navegador bloqueou a janela de impressão. Permita janelas novas para este site.");
-        return;
-      }
-      win.document.write(html);
-      win.document.close();
-      return;
-    }
-    toast.info("A impressão do consumo funciona no navegador do computador.");
+    imprimirOConsumo(htmlDoConsumo({ comanda: comanda, loja: loja, taxaPct: taxaPct }));
   }
 
   return (
@@ -701,6 +723,17 @@ export function FecharComandaModal(props: FecharProps) {
                     </View>
                     <Text style={s.resumoVal}>{comTaxa ? fmt(taxa) : "—"}</Text>
                   </Pressable>
+                  {couvert > 0 && comanda.couvert && (
+                    <View style={s.resumoRow} testID="fechar-comanda-couvert">
+                      <Text style={s.resumoLbl}>{nomeDaLinhaDoCouvert(comanda.couvert)}</Text>
+                      <Text style={s.resumoVal}>{fmt(couvert)}</Text>
+                    </View>
+                  )}
+                  {couvertPago(comanda.couvert) && (
+                    <View style={s.resumoRow} testID="fechar-comanda-couvert-pago">
+                      <Text style={[s.resumoLbl, { color: Colors.ink3 }]}>Couvert pago</Text>
+                    </View>
+                  )}
                   <View style={[s.resumoRow, s.totalRow]}>
                     <Text style={s.totalLbl}>Total</Text>
                     <Text style={s.totalVal} testID="fechar-comanda-total">{fmt(totalFinal)}</Text>

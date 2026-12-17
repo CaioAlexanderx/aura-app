@@ -20,6 +20,11 @@
 //     textoDoCancelado       — o motivo de cancelar item/comanda como o
 //                              backend grava, e a linha do item cancelado
 //                              (16/12, migration 511).
+//   · valorDoCouvert /
+//     nomeDaLinhaDoCouvert   — o couvert artístico da comanda (Salão, fase 1,
+//                              migration 512): entra no carrinho como uma
+//                              linha sem produto, igual à taxa de serviço, e
+//                              nunca entra na base dos 10%.
 // ============================================================
 
 /** Taxa de serviço oferecida no fechamento. */
@@ -77,7 +82,21 @@ export type ItemParaAComanda = {
   unit: string | null;
   quantity: number;
   unit_price: number;
+  /** 17/12/2026 (Bar e cozinha, fase 2, migration 513): observação do item
+   *  ("1 sem açúcar"), até 80 caracteres. Vai só quando preenchida. */
+  obs?: string;
 };
+
+/** Até quantos caracteres vai a observação do item (17/12/2026, fase 2;
+ *  o backend corta igual). */
+export const MAX_OBS_DO_ITEM = 80;
+
+/** A observação digitada como o backend grava: aparada, espaços colapsados,
+ *  até 80 caracteres. Vazia → "" (não manda `obs`). */
+export function obsDoItem(texto: string | null | undefined): string {
+  const s = String(texto == null ? "" : texto).replace(/\s+/g, " ").trim();
+  return Array.from(s).slice(0, MAX_OBS_DO_ITEM).join("").trim();
+}
 
 /** Carrinho → corpo do lançamento. A chave do carrinho é "produto__variação". */
 export function itensParaAComanda(cart: ItemDoCarrinho[]): ItemParaAComanda[] {
@@ -105,6 +124,28 @@ export type ItemDaComanda = {
   quantity: number;
   unit_price: number;
   total: number;
+  /** 16/12/2026 (Salão, migration 512): cada lançamento é uma rodada.
+   *  null/ausente = item lançado antes das rodadas (backend antigo). */
+  rodada?: number | null;
+  created_at?: string | null;
+  /** 17/12/2026 (Bar e cozinha, fase 2, migration 513): a observação do
+   *  item e o estado de preparo. `preparo` null = vai direto (sem bar nem
+   *  cozinha); ausente = backend sem a fase 2. */
+  obs?: string | null;
+  preparo?: { setor: "bar" | "cozinha"; status: "novo" | "pronto" | "entregue" } | null;
+};
+
+/** A mesa da comanda (Salão, migration 512). */
+export type MesaDaComanda = { id: string; numero: number; nome?: string | null };
+
+/** O couvert artístico da comanda: valor por pessoa × pessoas (migration
+ *  512). Não é produto nem estoque. `total` vem do servidor. */
+export type CouvertDaComanda = {
+  unit: number; pessoas: number; total?: number | null; motivo?: string | null;
+  /** true = o couvert já foi cobrado numa venda (cobrança parcial que
+   *  levou a comanda inteira de couvert). Aí ele não entra mais em total,
+   *  divisão nem carrinho — a conta mostra "Couvert pago". */
+  pago?: boolean | null;
 };
 
 /** Item cancelado na comanda (16/12/2026, backend migration 511): fica
@@ -136,6 +177,11 @@ export type Comanda = {
   /** 16/12/2026 (backend 511): os itens cancelados, com motivo e quem
    *  cancelou. Fora de `items` e do `subtotal`. Ausente = backend antigo. */
   cancelled_items?: ItemCancelado[];
+  /** 16/12/2026 (Salão, migration 512). Ausentes = backend sem o Salão
+   *  (a comanda continua do jeito de antes). null = balcão / sem couvert. */
+  mesa?: MesaDaComanda | null;
+  pessoas?: number | null;
+  couvert?: CouvertDaComanda | null;
 };
 
 /** Até quantos caracteres vai o motivo do cancelamento (o backend corta igual). */
@@ -163,6 +209,32 @@ export function taxaDeServico(subtotal: number, pct: number): number {
 }
 
 export type LinhaDoCarrinho = { key: string; name: string; price: number; qty: number; unit?: string };
+
+/** Quanto vale o couvert da comanda (0 sem couvert). Vale o `total` do
+ *  servidor; sem ele, valor por pessoa × pessoas, em centavos certos. */
+export function valorDoCouvert(cv: CouvertDaComanda | null | undefined): number {
+  // Couvert já cobrado vale 0 daqui em diante: nada de cobrar duas vezes.
+  if (!cv || cv.pago === true) return 0;
+  const doServidor = Number(cv.total);
+  const v = cv.total != null && isFinite(doServidor)
+    ? round2(doServidor)
+    : round2((Number(cv.unit) || 0) * (Number(cv.pessoas) || 0));
+  return v > 0 ? v : 0;
+}
+
+/** O couvert desta comanda já foi cobrado numa venda. */
+export function couvertPago(cv: CouvertDaComanda | null | undefined): boolean {
+  return !!cv && cv.pago === true;
+}
+
+/** A linha do couvert no carrinho e no cupom: "Couvert artístico (4 × R$ 15,00)". */
+export function nomeDaLinhaDoCouvert(cv: CouvertDaComanda): string {
+  return "Couvert artístico (" + (Number(cv.pessoas) || 0) + " × " + brl(Number(cv.unit) || 0) + ")";
+}
+
+export function chaveDoCouvert(comandaId: string): string {
+  return "comanda-couvert-" + comandaId;
+}
 
 /**
  * Comanda → linhas do carrinho. O mesmo produto lançado três vezes ao longo
@@ -196,6 +268,12 @@ export function linhasParaOCarrinho(comanda: Comanda, taxaPct: number = 0): Linh
   if (taxa > 0) {
     linhas.push({ key: chaveDaTaxa(comanda.id), name: `Taxa de serviço (${taxaPct}%)`, price: taxa, qty: 1 });
   }
+  // Salão (16/12/2026): o couvert entra como linha sem produto, pelo mesmo
+  // caminho da taxa. A taxa acima sai só do consumo, nunca do couvert.
+  const couvert = valorDoCouvert(comanda.couvert);
+  if (couvert > 0 && comanda.couvert) {
+    linhas.push({ key: chaveDoCouvert(comanda.id), name: nomeDaLinhaDoCouvert(comanda.couvert), price: couvert, qty: 1 });
+  }
   return linhas;
 }
 
@@ -224,7 +302,8 @@ function qtd(n: number): string {
 export function htmlDoConsumo(opts: { comanda: Comanda; loja: string; taxaPct: number; agora?: Date }): string {
   const { comanda, loja, taxaPct } = opts;
   const taxa = taxaDeServico(comanda.subtotal, taxaPct);
-  const total = round2(comanda.subtotal + taxa);
+  const couvert = valorDoCouvert(comanda.couvert);
+  const total = round2(comanda.subtotal + taxa + couvert);
   const quando = (opts.agora || new Date()).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const linhas = (comanda.items || []).map((it) =>
     "<tr><td>" + qtd(it.quantity) + "x " + esc(it.name) + "</td><td class=\"v\">" + brl(it.total) + "</td></tr>"
@@ -234,10 +313,14 @@ export function htmlDoConsumo(opts: { comanda: Comanda; loja: string; taxaPct: n
     "h1{font-size:15px;margin:0 0 2px;text-align:center}.c{text-align:center}.l{border-top:1px solid #000;margin:6px 0}" +
     "table{width:100%;border-collapse:collapse}td{padding:2px 0;vertical-align:top}.v{text-align:right;white-space:nowrap;padding-left:6px}" +
     ".t td{font-weight:700;font-size:14px;padding-top:4px}.n{font-size:10px;text-align:center;margin-top:8px}</style></head><body>" +
-    "<h1>" + esc(loja) + "</h1><div class=\"c\">COMANDA " + esc(rotuloDaComanda(comanda.number, comanda.name)) + "</div><div class=\"c\">" + esc(quando) + "</div>" +
+    "<h1>" + esc(loja) + "</h1><div class=\"c\">COMANDA " + esc(rotuloDaComanda(comanda.number, comanda.name)) + "</div>" +
+    (comanda.mesa ? "<div class=\"c\">MESA " + esc(String(comanda.mesa.numero).padStart(2, "0")) + "</div>" : "") +
+    "<div class=\"c\">" + esc(quando) + "</div>" +
     "<div class=\"l\"></div><table>" + linhas + "</table><div class=\"l\"></div><table>" +
     "<tr><td>Consumo</td><td class=\"v\">" + brl(comanda.subtotal) + "</td></tr>" +
     (taxa > 0 ? "<tr><td>Taxa de serviço (" + taxaPct + "%)</td><td class=\"v\">" + brl(taxa) + "</td></tr>" : "") +
+    (couvert > 0 && comanda.couvert ? "<tr><td>" + esc(nomeDaLinhaDoCouvert(comanda.couvert)) + "</td><td class=\"v\">" + brl(couvert) + "</td></tr>" : "") +
+    (couvertPago(comanda.couvert) ? "<tr><td>Couvert pago</td><td class=\"v\"></td></tr>" : "") +
     "<tr class=\"t\"><td>TOTAL</td><td class=\"v\">" + brl(total) + "</td></tr></table>" +
     "<div class=\"n\">Conferência de consumo. Não é documento fiscal.</div>" +
     "<script>window.onload=function(){window.print();}</script></body></html>";
@@ -376,7 +459,11 @@ export function comandaSoComOsItens(c: Comanda, sel: SelecaoDeItens): Comanda {
     const q = qtdNaSelecao(it, sel);
     return { ...it, quantity: q, total: round2(q * (Number(it.unit_price) || 0)) };
   });
-  return { ...c, items: items, items_count: items.length, subtotal: round2(items.reduce(function (s, it) { return s + it.total; }, 0)) };
+  // O couvert vai com a cobrança da comanda inteira, nunca com uma parte.
+  return {
+    ...c, items: items, items_count: items.length, subtotal: round2(items.reduce(function (s, it) { return s + it.total; }, 0)),
+    ...(c.couvert ? { couvert: null } : {}),
+  };
 }
 
 /** O que vai no POST da venda: os ids cobrados e, só para a linha cobrada
@@ -391,6 +478,14 @@ export function itensCobrados(c: Comanda, sel: SelecaoDeItens): { ids: string[];
     if (q < (Number(it.quantity) || 0)) qtd[it.id] = q;
   }
   return { ids: ids, qtd: qtd };
+}
+
+/** A seleção cobre a comanda inteira (todos os itens, cada um na quantidade
+ *  toda)? Aí "Alguns itens" é a comanda toda e leva o couvert — o total do
+ *  botão e o carrinho usam esta mesma regra. */
+export function selecaoEhAComandaToda(c: Comanda, sel: SelecaoDeItens): boolean {
+  const r = itensCobrados(c, sel);
+  return r.ids.length > 0 && r.ids.length === (c.items || []).length && Object.keys(r.qtd).length === 0;
 }
 
 /** O total em `n` partes iguais, em centavos certos. Os centavos que sobram
