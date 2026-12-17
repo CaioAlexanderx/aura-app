@@ -236,6 +236,15 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // (services/modules.js) ainda NAO conhece a chave (mesmo caso de
   // 'aparelhos'); as rotas conferem a permissao (Aura-backend#1250).
   para_conferir: 'essencial',
+  // 16/12/2026 -- Salao (Adegas e Bares, fase 1): mesas, a conta da mesa e
+  // a rodada do garcom no celular, em cima da comanda do Caixa. Chaves
+  // PROPRIAS (regra 3): 'salao' (item do NAV, so com comanda_enabled) e
+  // 'salao.rodada' (subtela do garcom, sem item no NAV). Negocio: as rotas
+  // novas do backend exigem o Negocio (no Essencial a comanda simples segue
+  // no Caixa e o Salao some, sem cadeado). O backend (services/modules.js)
+  // ainda NAO conhece as chaves (mesmo caso de 'para_conferir').
+  salao: 'negocio',
+  'salao.rodada': 'negocio',
   'personalizados.producao':   'negocio',
   'personalizados.orcamentos': 'negocio',
   'personalizados.insumos':    'negocio',
@@ -255,7 +264,10 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // quando ela usava mod "pdv". Permissao granular propria fica pra quando o
   // produto pedir (e exige chave nova em MembersSection + backend).
   // 14/09/2026 -- "cupons" entra pelo mesmo motivo (usava mod "pdv").
-  pdv:           ['pdv', 'os', 'cupons'],
+  // 16/12/2026 -- "salao" e "salao.rodada" (Adegas e Bares, fase 1) vem com
+  // a permissao do Caixa: quem lanca e cobra comanda no Caixa e quem atende
+  // as mesas (garcom). A cobranca continua acontecendo no Caixa.
+  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada'],
   // 15/05/2026 -- chave "vendas" controla /vendas + /crediario (nao herda mais do pdv).
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
@@ -368,6 +380,10 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   aparelhos: 'pdv',
   // 16/12/2026 -- para_conferir (ap-34): mesma razao (venda offline e do Caixa).
   para_conferir: 'pdv',
+  // 16/12/2026 -- Salao (fase 1): a conta da mesa e cobrada no Caixa; sem
+  // Caixa, o Salao some junto.
+  salao: 'pdv',
+  'salao.rodada': 'pdv',
 };
 
 /**
