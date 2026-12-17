@@ -1370,6 +1370,8 @@ export function usePdvState() {
     },
     enabled: scannerListening,
     aceitaCurto: codigoNaLoja,
+    // 17/12/2026: com um aviso aberto, o Enter do bipe não aperta o botão dele.
+    seguraEnterDesligado: true,
   });
 
   // ── Janela por cima do Caixa (17/11/2026, p-153) ────────────────────────
