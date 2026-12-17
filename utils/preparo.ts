@@ -12,17 +12,17 @@
 //                           "Para o garçom levar", com minutos e atraso;
 //   · cartaoAtrasado      — novo há mais de 10 min no bar / 20 na cozinha;
 //   · comMarca            — a marca otimista (pronto, entregue, desfazer);
-//   · chavesParaImprimir  — os cartões novos ainda não impressos dos setores
-//                           com "Imprimir os pedidos" ligado;
-//   · htmlDoPreparo       — o papel de 80 mm do pedido (molde do consumo);
 //   · estadoDaRodada /
 //     estadoDaMesa        — o que o Salão mostra (Preparando, Pronto,
 //                           Entregue, Pronto para levar, Atrasado...);
 //   · obsDoItem           — a observação do item como o backend grava.
 // Visual: index.html da pasta adegas-bares-16-12, tela 3 e os estados das
 // telas 1 e 2.
+//
+// 18/12/2026 (revisão): a impressão por setor saiu desta fase (fica para
+// janeiro). Nada aqui imprime nem marca cartão como impresso.
 // ============================================================
-import { CSS_DO_PAPEL_80MM, esc, obsDoItem, MAX_OBS_DO_ITEM, type ItemDaComanda } from "@/utils/comanda";
+import { obsDoItem, MAX_OBS_DO_ITEM, type ItemDaComanda } from "@/utils/comanda";
 import { numeroDaMesa, tempoNaMesa } from "@/utils/salao";
 
 export type SetorDePreparo = "bar" | "cozinha";
@@ -52,7 +52,9 @@ export type Cartao = {
 
 export type AtrasoPorSetor = { bar: number; cozinha: number };
 
-export type RespostaDoPreparo = { cartoes: Cartao[]; atraso_min?: Partial<AtrasoPorSetor> | null; agora?: string | null };
+/** `carregado_em`: quando ESTE aparelho recebeu a resposta (ms), posto pelo
+ *  app ao carregar — a hora da faixa "Sem atualizar desde…". */
+export type RespostaDoPreparo = { cartoes: Cartao[]; atraso_min?: Partial<AtrasoPorSetor> | null; agora?: string | null; carregado_em?: number | null };
 
 /** Os limites do contrato, caso a resposta não traga os dela. */
 export const ATRASO_PADRAO: AtrasoPorSetor = { bar: 10, cozinha: 20 };
@@ -199,66 +201,6 @@ export function comMarca(r: RespostaDoPreparo | null | undefined, chave: string,
   };
 }
 
-// ── Impressão por setor ──────────────────────────────────────
-
-export type ImpressaoLigada = { bar: boolean; cozinha: boolean };
-
-/** Os cartões novos, ainda não impressos, dos setores com a impressão
- *  ligada neste aparelho, que este aparelho ainda não pediu. */
-export function chavesParaImprimir(cartoes: Cartao[] | null | undefined, ligada: ImpressaoLigada, jaPedidas: Set<string>): string[] {
-  return (cartoes || []).filter(function (c) {
-    return !!c && ligada[c.setor] === true && c.status === "novo" && c.impresso !== true && !jaPedidas.has(c.chave);
-  }).map(function (c) { return c.chave; });
-}
-
-/** As chaves que o POST /preparo/impresso devolveu como marcadas POR ESTE
- *  pedido (as que outro aparelho já imprimiu ficam fora). Aceita `{ chaves }`
- *  ou a lista pura; só vale o que foi pedido. */
-export function chavesMarcadas(resposta: any, pedidas: string[]): string[] {
-  const lista: any[] = Array.isArray(resposta) ? resposta
-    : resposta && Array.isArray(resposta.chaves) ? resposta.chaves
-    : resposta && Array.isArray(resposta.marcadas) ? resposta.marcadas
-    : [];
-  const pedidasSet = new Set(pedidas);
-  const vistas = new Set<string>();
-  return lista.map(String).filter(function (k) {
-    if (!pedidasSet.has(k) || vistas.has(k)) return false;
-    vistas.add(k);
-    return true;
-  });
-}
-
-function dataEHora(iso: string): string {
-  const t = Date.parse(iso);
-  if (!isFinite(t)) return "";
-  return new Date(t).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-}
-
-/**
- * O papel do pedido (80 mm, mesmo molde do cupom de consumo): o setor, a
- * mesa ou o balcão em letra grande, a comanda e a rodada, a hora do pedido,
- * os itens com a quantidade e, embaixo de cada um, a observação.
- */
-export function htmlDoPreparo(opts: { cartao: Cartao; loja: string }): string {
-  const c = opts.cartao;
-  const comanda = "Comanda " + c.comanda_number + (String(c.comanda_name || "").trim() ? " · " + String(c.comanda_name).trim() : "") + " · Rodada " + c.rodada;
-  const quando = dataEHora(c.desde);
-  const linhas = (c.itens || []).map(function (it) {
-    const obs = obsDoItem(it.obs);
-    return "<tr class=\"t\"><td>" + esc(quantidade(it.quantidade) + "x " + String(it.nome || "").trim()) + "</td></tr>" +
-      (obs ? "<tr><td class=\"o\">&gt; " + esc(obs) + "</td></tr>" : "");
-  }).join("");
-  return "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>" + esc(nomeDoSetor(c.setor) + " · " + rotuloDoCartao(c)) + "</title>" +
-    "<style>" + CSS_DO_PAPEL_80MM + ".g{font-size:22px;font-weight:700;text-align:center;margin:2px 0}.o{padding-left:12px;font-size:13px}</style></head><body>" +
-    "<h1>" + esc(nomeDoSetor(c.setor).toUpperCase()) + "</h1>" +
-    "<div class=\"g\">" + esc(rotuloDoCartao(c).toUpperCase()) + "</div>" +
-    "<div class=\"c\">" + esc(comanda) + "</div>" +
-    (quando ? "<div class=\"c\">Pedido às " + esc(quando) + "</div>" : "") +
-    "<div class=\"l\"></div><table>" + linhas + "</table><div class=\"l\"></div>" +
-    (String(opts.loja || "").trim() ? "<div class=\"n\">" + esc(String(opts.loja).trim()) + "</div>" : "") +
-    "<script>window.onload=function(){window.print();}</script></body></html>";
-}
-
 // ── O Salão (telas 1 e 2) ────────────────────────────────────
 
 export type EstadoDaRodada = "preparando" | "pronto" | "entregue";
@@ -295,9 +237,9 @@ export function estadoDaMesa(m: { pronto_para_levar?: boolean | null; atrasado?:
 
 // ── O que fica no aparelho ───────────────────────────────────
 
-export type PreferenciasDoAparelho = { filtro: FiltroDeSetor; imprimir: ImpressaoLigada };
+export type PreferenciasDoAparelho = { filtro: FiltroDeSetor };
 
-export const PREFERENCIAS_PADRAO: PreferenciasDoAparelho = { filtro: "todos", imprimir: { bar: false, cozinha: false } };
+export const PREFERENCIAS_PADRAO: PreferenciasDoAparelho = { filtro: "todos" };
 
 function armazenamento(): Storage | null {
   try {
@@ -312,7 +254,7 @@ export function chaveDasPreferencias(companyId: string): string {
   return "aura_bar_cozinha:" + companyId;
 }
 
-/** O filtro e a impressão lembrados NESTE aparelho para a loja (a TV do bar
+/** O filtro lembrado NESTE aparelho para a loja (a TV do bar
  *  volta só com o bar depois de recarregar). Sem armazenamento → padrão. */
 export function lerPreferencias(companyId: string): PreferenciasDoAparelho {
   const st = armazenamento();
@@ -322,7 +264,7 @@ export function lerPreferencias(companyId: string): PreferenciasDoAparelho {
     if (!raw) return PREFERENCIAS_PADRAO;
     const p = JSON.parse(raw) || {};
     const filtro: FiltroDeSetor = p.filtro === "bar" || p.filtro === "cozinha" ? p.filtro : "todos";
-    return { filtro: filtro, imprimir: { bar: !!(p.imprimir && p.imprimir.bar === true), cozinha: !!(p.imprimir && p.imprimir.cozinha === true) } };
+    return { filtro: filtro };
   } catch {
     return PREFERENCIAS_PADRAO;
   }

@@ -10,10 +10,10 @@
 //  3. Tocar no cartão pronto marca entregue (sai da tela); "Desfazer" volta
 //     para pronto (desfazer + pronto).
 //  4. Filtro por setor: a TV só da cozinha, lembrado no aparelho.
-//  5. Impressão: ligada no bar, pede só os novos não impressos do bar e
-//     imprime SÓ o que o servidor devolveu como marcado por este pedido.
+//  5. Sem impressão nesta fase (revisão de 18/12): nenhuma opção, nenhuma rota.
 //  6. Backend sem a fase 2 (404): aviso curto, sem quebrar. Erro ao marcar:
-//     aviso e o cartão volta pelo recarregar.
+//     aviso e o cartão volta pelo recarregar. Falha depois de carregar:
+//     quadro fica, com "Sem atualizar desde 21:05. Tentando de novo…".
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -38,17 +38,15 @@ jest.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ company: { id: "empresa-1", trade_name: "Adega de Teste" }, isDemo: false }),
 }));
 
-const mockImprimir = jest.fn((_html: string) => Promise.resolve());
-jest.mock("@/components/screens/bar-cozinha/imprimirPedido", () => ({
-  imprimirPedido: (html: string) => mockImprimir(html),
-  impressaoDoPedidoSuportada: () => true,
-}));
-
-const mockApi = { listar: jest.fn(), pronto: jest.fn(), desfazer: jest.fn(), entregue: jest.fn(), impresso: jest.fn() };
+const mockApi = { listar: jest.fn(), pronto: jest.fn(), desfazer: jest.fn(), entregue: jest.fn() };
+// Qualquer outra chamada ao preparoApi (ex.: a rota de impresso) cai aqui.
+const mockOutrasRotas = jest.fn();
 jest.mock("@/services/preparoApi", () => {
   const real = jest.requireActual("@/services/preparoApi");
   const m: any = { chaveDoPreparo: real.chaveDoPreparo, preparoIndisponivel: real.preparoIndisponivel };
-  Object.defineProperty(m, "preparoApi", { get: () => mockApi });
+  Object.defineProperty(m, "preparoApi", {
+    get: () => new Proxy(mockApi, { get: (t: any, k: string) => (k in t ? t[k] : (...a: any[]) => mockOutrasRotas(k, ...a)) }),
+  });
   return m;
 });
 
@@ -133,7 +131,6 @@ beforeEach(() => {
   mockApi.pronto.mockResolvedValue({ ok: true });
   mockApi.desfazer.mockResolvedValue({ ok: true });
   mockApi.entregue.mockResolvedValue({ ok: true });
-  mockApi.impresso.mockResolvedValue({ chaves: [] });
 });
 afterEach(() => {
   arvores.forEach((t) => act(() => { t.unmount(); }));
@@ -243,50 +240,37 @@ describe("Tela 3 — Bar e cozinha", () => {
     expect(porId(outra, "preparo-levar-k8")).toBeUndefined();
   });
 
-  it("imprimir os pedidos do bar: pede só os novos não impressos e imprime só os devolvidos", async () => {
-    mockDados[CHAVE].data.cartoes.push(cartao({ chave: "b5", comanda_id: "c5", mesa: { numero: 5 }, itens: [{ item_id: "i7", nome: "Gin tônica", quantidade: 1 }] }));
-    // b5 já saiu em outro aparelho: o servidor devolve só b7.
-    mockApi.impresso.mockResolvedValue({ chaves: ["b7"] });
+  it("sem impressão nesta fase: nenhuma opção na tela e a rota de impresso nunca é chamada", async () => {
+    // Aparelho que tinha ligado a impressão antes da revisão.
+    window.localStorage.setItem("aura_bar_cozinha:empresa-1", JSON.stringify({ filtro: "todos", imprimir: { bar: true, cozinha: true } }));
     const tree = montar();
-    expect(mockApi.impresso).not.toHaveBeenCalled();
-    await act(async () => { porId(tree, "preparo-imprimir-bar").props.onPress(); });
     await esperar();
-    expect(mockApi.impresso).toHaveBeenCalledTimes(1);
-    expect(mockApi.impresso.mock.calls[0][0]).toBe("empresa-1");
-    expect(mockApi.impresso.mock.calls[0][1].sort()).toEqual(["b5", "b7"]);
-    expect(mockImprimir).toHaveBeenCalledTimes(1);
-    const html = mockImprimir.mock.calls[0][0];
-    expect(html).toContain("<h1>BAR</h1>");
-    expect(html).toContain("MESA 07");
-    expect(html).toContain("2x Caipirinha");
-    expect(html).toContain("&gt; 1 sem açúcar");
-    expect(JSON.parse(window.localStorage.getItem("aura_bar_cozinha:empresa-1") || "{}").imprimir).toEqual({ bar: true, cozinha: false });
-
-    // Nova atualização com os mesmos cartões: não pede de novo.
-    await act(async () => {
-      mockDados[CHAVE] = { data: { ...mockDados[CHAVE].data, cartoes: mockDados[CHAVE].data.cartoes.slice() } };
-      mockOuvintes.forEach((l) => l());
-    });
-    await esperar();
-    expect(mockApi.impresso).toHaveBeenCalledTimes(1);
+    const tudo = texto(tree.toJSON());
+    expect(tudo).not.toContain("Imprimir");
+    expect(porId(tree, "preparo-imprimir-bar")).toBeUndefined();
+    expect(porId(tree, "preparo-imprimir-cozinha")).toBeUndefined();
+    expect(jest.requireActual("@/services/preparoApi").preparoApi.impresso).toBeUndefined();
+    expect(mockOutrasRotas).not.toHaveBeenCalled();
   });
 
-  it("impressão que falhou na rede: tenta de novo na próxima atualização", async () => {
-    window.localStorage.setItem("aura_bar_cozinha:empresa-1", JSON.stringify({ filtro: "todos", imprimir: { bar: false, cozinha: true } }));
-    mockApi.impresso.mockRejectedValueOnce({ status: 0 }).mockResolvedValueOnce({ chaves: ["k10"] });
+  it("falhou depois de carregar: o quadro fica, com a faixa da última carga boa; some quando volta", async () => {
+    const boa = { ...resposta(), carregado_em: Date.parse("2026-12-19T00:05:00Z") }; // 21:05
+    mockDados[CHAVE] = { data: boa };
     const tree = montar();
-    await esperar();
-    expect(mockApi.impresso).toHaveBeenCalledWith("empresa-1", ["k10"]);
-    expect(mockImprimir).not.toHaveBeenCalled();
+    expect(porId(tree, "preparo-sem-atualizar")).toBeUndefined();
     await act(async () => {
-      mockDados[CHAVE] = { data: { ...mockDados[CHAVE].data } };
+      mockDados[CHAVE] = { data: boa, error: { status: 0, isNetworkError: true } };
       mockOuvintes.forEach((l) => l());
     });
-    await esperar();
-    expect(mockApi.impresso).toHaveBeenCalledTimes(2);
-    expect(mockImprimir).toHaveBeenCalledTimes(1);
-    expect(mockImprimir.mock.calls[0][0]).toContain("<h1>COZINHA</h1>");
-    expect(porId(tree, "preparo-imprimir-cozinha").props.accessibilityState).toEqual({ checked: true });
+    expect(texto(porId(tree, "preparo-sem-atualizar"))).toBe("Sem atualizar desde 21:05. Tentando de novo…");
+    // O quadro velho continua.
+    expect(porId(tree, "preparo-cartao-b7")).toBeTruthy();
+    expect(porId(tree, "preparo-erro")).toBeUndefined();
+    await act(async () => {
+      mockDados[CHAVE] = { data: { ...resposta(), carregado_em: AGORA } };
+      mockOuvintes.forEach((l) => l());
+    });
+    expect(porId(tree, "preparo-sem-atualizar")).toBeUndefined();
   });
 
   it("backend sem a fase 2 (404): aviso curto, sem quebrar", () => {

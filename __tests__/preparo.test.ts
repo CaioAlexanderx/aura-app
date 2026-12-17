@@ -6,15 +6,13 @@
 //     entregue fica fora; N conta só os novos; o mais antigo primeiro.
 //  2. Atraso: novo há MAIS de 10 min no bar / 20 na cozinha (ou o servidor
 //     já disse); pronto nunca está atrasado. Minutos pelo relógio do servidor.
-//  3. Impressão: só os novos, não impressos, dos setores ligados e ainda
-//     não pedidos; só o que o servidor devolveu como marcado vai ao papel.
-//  4. O papel: setor, mesa/balcão, comanda e rodada, itens e observação.
-//  5. O Salão: estado da rodada e o selo da mesa.
-//  6. A observação do item e a rodada do garçom levando `obs`.
+//  3. O Salão: estado da rodada e o selo da mesa.
+//  4. A observação do item e a rodada do garçom levando `obs`.
+//  (18/12/2026: a impressão por setor saiu desta fase.)
 // ============================================================
 import {
   quadroDoPreparo, cartaoAtrasado, minutosDoCartao, desvioDoRelogio, atrasoDaResposta, comMarca,
-  chavesParaImprimir, chavesMarcadas, htmlDoPreparo, rotuloDoCartao, textoDoItem, linhaDoPronto,
+  rotuloDoCartao, textoDoItem, linhaDoPronto,
   estadoDaRodada, textoDoEstadoDaRodada, estadoDaMesa, obsDoItem, relogio, tempoDoCartao,
   lerPreferencias, gravarPreferencias, ATRASO_PADRAO, type Cartao,
 } from "@/utils/preparo";
@@ -119,46 +117,6 @@ describe("comMarca (otimista)", () => {
   });
 });
 
-describe("impressão por setor", () => {
-  const cartoes = [
-    cartao({ chave: "b1", setor: "bar" }),
-    cartao({ chave: "b2", setor: "bar", impresso: true }),
-    cartao({ chave: "b3", setor: "bar", status: "pronto" }),
-    cartao({ chave: "c1", setor: "cozinha" }),
-  ];
-  it("só novos, não impressos, dos setores ligados, ainda não pedidos", () => {
-    expect(chavesParaImprimir(cartoes, { bar: true, cozinha: false }, new Set())).toEqual(["b1"]);
-    expect(chavesParaImprimir(cartoes, { bar: true, cozinha: true }, new Set(["b1"]))).toEqual(["c1"]);
-    expect(chavesParaImprimir(cartoes, { bar: false, cozinha: false }, new Set())).toEqual([]);
-  });
-  it("só o que o servidor marcou e foi pedido", () => {
-    expect(chavesMarcadas({ chaves: ["c1", "x", "c1"] }, ["b1", "c1"])).toEqual(["c1"]);
-    expect(chavesMarcadas(["b1"], ["b1"])).toEqual(["b1"]);
-    expect(chavesMarcadas({}, ["b1"])).toEqual([]);
-    expect(chavesMarcadas(null, ["b1"])).toEqual([]);
-  });
-});
-
-describe("htmlDoPreparo (o papel)", () => {
-  it("setor, mesa, comanda e rodada, itens com observação, molde de 80 mm", () => {
-    const html = htmlDoPreparo({ cartao: cartao({ setor: "cozinha", rodada: 2, comanda_name: "João <3>" }), loja: "Adega de Teste" });
-    expect(html).toContain("<h1>COZINHA</h1>");
-    expect(html).toContain("MESA 07");
-    expect(html).toContain("Comanda 14 · João &lt;3&gt; · Rodada 2");
-    expect(html).toContain("Pedido às 18/12, 21:05");
-    expect(html).toContain("2x Caipirinha");
-    expect(html).toContain("&gt; 1 sem açúcar");
-    expect(html).toContain("size:80mm auto");
-    expect(html).toContain("window.print()");
-    expect(html).toContain("Adega de Teste");
-  });
-  it("balcão e item sem observação", () => {
-    const html = htmlDoPreparo({ cartao: cartao({ mesa: null, itens: [{ item_id: "x", nome: "Chope", quantidade: 1 }] }), loja: "" });
-    expect(html).toContain("BALCÃO 14");
-    expect(html).not.toContain("&gt; ");
-  });
-});
-
 describe("o Salão", () => {
   it("estado da rodada pelos itens de bar e cozinha", () => {
     expect(estadoDaRodada([{ preparo: null }, {}])).toBeNull();
@@ -194,13 +152,16 @@ describe("observação do item", () => {
 });
 
 describe("preferências do aparelho", () => {
-  it("lembra filtro e impressão por loja; sem nada, o padrão", () => {
-    const mem: Record<string, string> = {};
-    (global as any).window = { localStorage: { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; } } };
-    expect(lerPreferencias("loja-1")).toEqual({ filtro: "todos", imprimir: { bar: false, cozinha: false } });
-    gravarPreferencias("loja-1", { filtro: "bar", imprimir: { bar: true, cozinha: false } });
-    expect(lerPreferencias("loja-1")).toEqual({ filtro: "bar", imprimir: { bar: true, cozinha: false } });
+  it("lembra o filtro por loja; sem nada, o padrão", () => {
+    // jsdom: o localStorage de verdade da janela de teste.
+    window.localStorage.clear();
+    expect(lerPreferencias("loja-1")).toEqual({ filtro: "todos" });
+    gravarPreferencias("loja-1", { filtro: "bar" });
+    expect(lerPreferencias("loja-1")).toEqual({ filtro: "bar" });
+    // Aparelho que guardou a impressão antes da revisão: ela é ignorada.
+    window.localStorage.setItem("aura_bar_cozinha:loja-3", JSON.stringify({ filtro: "cozinha", imprimir: { bar: true, cozinha: true } }));
+    expect(lerPreferencias("loja-3")).toEqual({ filtro: "cozinha" });
     expect(lerPreferencias("loja-2").filtro).toBe("todos");
-    delete (global as any).window;
+    window.localStorage.clear();
   });
 });

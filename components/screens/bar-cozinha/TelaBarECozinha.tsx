@@ -10,11 +10,13 @@
 //     mais de 10 min no bar / 20 na cozinha: "Atrasado", em vermelho;
 //   · tocar no cartão novo marca pronto; tocar no cartão de "Para o garçom
 //     levar" marca entregue. Depois de marcar, "Desfazer" por alguns segundos;
-//   · filtro por setor (uma TV só do bar ou só da cozinha) e "Imprimir os
-//     pedidos" por setor, os dois lembrados neste aparelho. Com a impressão
-//     ligada, cada cartão novo do setor sai uma vez na impressora: o
-//     servidor marca como impresso e devolve só o que ESTE pedido marcou
-//     (dois aparelhos ou um recarregar não imprimem de novo).
+//   · filtro por setor (uma TV só do bar ou só da cozinha), lembrado neste
+//     aparelho;
+//   · a consulta falhou depois de a tela já ter carregado: o quadro fica,
+//     com a faixa "Sem atualizar desde 21:05. Tentando de novo…" (a hora da
+//     última carga boa), que some na próxima carga que der certo.
+// 18/12/2026 (revisão): a impressão por setor saiu desta fase (fica para
+// janeiro); esta tela não imprime nem marca cartão como impresso.
 //
 // Tudo sai do GET /preparo da loja ativa, a cada 15 s (multi-CNPJ: rota por
 // company_id; no consolidado a porta pede a loja antes). Backend sem a fase
@@ -27,16 +29,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Colors } from "@/constants/colors";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
-import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { preparoApi, chaveDoPreparo, preparoIndisponivel, type AlvoDoCartao } from "@/services/preparoApi";
 import {
   ATUALIZA_PREPARO_MS, DESFAZER_MS, quadroDoPreparo, atrasoDaResposta, desvioDoRelogio, comMarca,
-  chavesParaImprimir, chavesMarcadas, htmlDoPreparo, rotuloDoCartao, nomeDoSetor, textoDoItem, obsDoItem,
+  rotuloDoCartao, textoDoItem, obsDoItem,
   tempoDoCartao, linhaDoPronto, relogio, lerPreferencias, gravarPreferencias,
-  type Cartao, type CartaoNaTela, type FiltroDeSetor, type SetorDePreparo, type PreferenciasDoAparelho,
+  type Cartao, type CartaoNaTela, type FiltroDeSetor, type PreferenciasDoAparelho,
   type RespostaDoPreparo, type MarcaDoPreparo,
 } from "@/utils/preparo";
-import { imprimirPedido, impressaoDoPedidoSuportada } from "@/components/screens/bar-cozinha/imprimirPedido";
 
 type UltimaMarca = { cartao: Cartao; marca: "pronto" | "entregue"; id: number };
 
@@ -53,12 +53,11 @@ function alvoDe(c: Cartao): AlvoDoCartao {
 export function TelaBarECozinha() {
   const { company, isDemo } = useAuthStore();
   const companyId = company?.id || "";
-  const loja = company ? nomeDaLojaDe(company as any) : "";
   const qc = useQueryClient();
   const { width } = useWindowDimensions();
   const estreita = width < 700;
 
-  // Filtro e impressão: lembrados neste aparelho, por loja.
+  // Filtro: lembrado neste aparelho, por loja.
   const [pref, setPref] = useState<PreferenciasDoAparelho>(function () { return lerPreferencias(companyId); });
   useEffect(function () { setPref(lerPreferencias(companyId)); }, [companyId]);
   function mudarPref(p: PreferenciasDoAparelho) {
@@ -67,12 +66,16 @@ export function TelaBarECozinha() {
   }
   const filtro = pref.filtro;
 
-  // Sempre todos os setores: o filtro é da tela, e a impressão de um setor
-  // vale mesmo com a TV mostrando só o outro.
+  // Sempre todos os setores: o filtro é da tela (trocar não espera a rede).
+  // Cada resposta leva a hora em que chegou (`carregado_em`): é a hora da
+  // faixa "Sem atualizar desde…" — a marca otimista não a muda.
   const chave = chaveDoPreparo(companyId, "todos");
   const q = useQuery({
     queryKey: chave,
-    queryFn: () => preparoApi.listar(companyId, "todos"),
+    queryFn: async () => {
+      const r = await preparoApi.listar(companyId, "todos");
+      return { ...r, carregado_em: Date.now() } as RespostaDoPreparo;
+    },
     enabled: !!companyId && !isDemo,
     staleTime: 0,
     refetchInterval: ATUALIZA_PREPARO_MS,
@@ -157,36 +160,6 @@ export function TelaBarECozinha() {
     }
   }
 
-  // ── Impressão por setor ──
-  const podeImprimir = impressaoDoPedidoSuportada();
-  const pedidas = useRef<Set<string>>(new Set());
-  const [impressaoFora, setImpressaoFora] = useState(false);
-  useEffect(function () {
-    if (!podeImprimir || impressaoFora || !companyId || !dados || !Array.isArray(dados.cartoes)) return;
-    if (!pref.imprimir.bar && !pref.imprimir.cozinha) return;
-    const chaves = chavesParaImprimir(dados.cartoes, pref.imprimir, pedidas.current);
-    if (chaves.length === 0) return;
-    chaves.forEach(function (k) { pedidas.current.add(k); });
-    const porChave = new Map(dados.cartoes.map(function (c) { return [c.chave, c] as const; }));
-    preparoApi.impresso(companyId, chaves)
-      .then(async function (r) {
-        // Só o que o servidor marcou para ESTE pedido vai para o papel.
-        for (const k of chavesMarcadas(r, chaves)) {
-          const c = porChave.get(k);
-          if (c) await imprimirPedido(htmlDoPreparo({ cartao: c, loja: loja }));
-        }
-      })
-      .catch(function (e: any) {
-        // Não marcou: tenta de novo na próxima atualização.
-        chaves.forEach(function (k) { pedidas.current.delete(k); });
-        if (preparoIndisponivel(e)) setImpressaoFora(true);
-      });
-  }, [dados, pref.imprimir.bar, pref.imprimir.cozinha, impressaoFora, companyId, podeImprimir, loja]);
-
-  function ligarImpressao(setor: SetorDePreparo) {
-    mudarPref({ ...pref, imprimir: { ...pref.imprimir, [setor]: !pref.imprimir[setor] } });
-  }
-
   // ── Topo ──
   const topo = (
     <View style={[s.kh, estreita && s.khEstreita]}>
@@ -218,29 +191,18 @@ export function TelaBarECozinha() {
           );
         })}
       </View>
-      {podeImprimir && !impressaoFora && (
-        <View style={s.grupoImp}>
-          <Text style={s.impRot}>Imprimir os pedidos</Text>
-          {(["bar", "cozinha"] as SetorDePreparo[]).map(function (setor) {
-            const on = pref.imprimir[setor];
-            return (
-              <Pressable
-                key={setor}
-                onPress={function () { ligarImpressao(setor); }}
-                style={[s.seg, s.segSolto, on && s.segOn]}
-                testID={"preparo-imprimir-" + setor}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={"Imprimir os pedidos do " + (setor === "bar" ? "bar" : "da cozinha")}
-              >
-                <Text style={[s.segTxt, on && s.segTxtOn]}>{(on ? "✓ " : "") + nomeDoSetor(setor)}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
     </View>
   );
+
+  // A consulta falhou com o quadro já na tela: o quadro fica, com o aviso.
+  const cargaBoa = dados ? (Number(dados.carregado_em) || q.dataUpdatedAt || 0) : 0;
+  const semAtualizar = q.isError && !!dados && !isDemo ? (
+    <View style={s.semAtualizar} testID="preparo-sem-atualizar" accessibilityRole={"alert" as any}>
+      <Text style={s.semAtualizarTxt}>
+        {(cargaBoa ? "Sem atualizar desde " + relogio(cargaBoa + desvio) + "." : "Sem atualizar.") + " Tentando de novo…"}
+      </Text>
+    </View>
+  ) : null;
 
   let corpo: React.ReactNode;
   if (isDemo) {
@@ -288,6 +250,7 @@ export function TelaBarECozinha() {
       <ScrollView contentContainerStyle={[s.conteudo, estreita && s.conteudoEstreito]}>
         {topo}
         {controles}
+        {semAtualizar}
         {corpo}
       </ScrollView>
       {!!ultima && (
@@ -390,10 +353,9 @@ const s = StyleSheet.create({
   controles: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 14, paddingHorizontal: 10, paddingTop: 12 },
   controlesEstreita: { gap: 10 },
   grupo: { flexDirection: "row", gap: 6 },
-  grupoImp: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
-  impRot: { fontSize: 13, fontWeight: "600", color: Colors.ink2, marginRight: 2 },
   seg: { minHeight: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, borderColor: Colors.border2, justifyContent: "center" },
-  segSolto: {},
+  semAtualizar: { marginTop: 12, marginHorizontal: 10, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 12, backgroundColor: Colors.amberD, borderWidth: 1, borderColor: Colors.amber, alignSelf: "flex-start" },
+  semAtualizarTxt: { fontSize: 14, fontWeight: "600", color: Colors.amber },
   segOn: { backgroundColor: Colors.violet, borderColor: Colors.violet },
   segTxt: { fontSize: 14, fontWeight: "700", color: Colors.ink },
   segTxtOn: { color: "#fff" },

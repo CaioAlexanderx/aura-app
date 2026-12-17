@@ -6,6 +6,9 @@
 // loja nunca aparece em outra). Plano Negócio e `comanda_enabled`, como o
 // Salão.
 //
+// 18/12/2026 (revisão): a impressão por setor (POST /preparo/impresso) saiu
+// desta fase e fica para janeiro; o app não chama a rota.
+//
 // Backend sem a fase 2: o GET /preparo devolve 404 (ou 503) e a tela mostra
 // um aviso curto, sem quebrar; o Salão segue como na fase 1.
 // ============================================================
@@ -33,11 +36,6 @@ export const preparoApi = {
   /** O garçom levou (idempotente). */
   entregue: function (companyId: string, alvo: AlvoDoCartao) {
     return request<{ ok?: boolean }>(base(companyId) + "/entregue", { method: "POST", body: alvo, retry: 0 });
-  },
-  /** Marca os cartões como impressos e devolve só os que ESTE pedido marcou
-   *  (dois aparelhos nunca imprimem o mesmo). */
-  impresso: function (companyId: string, chaves: string[]) {
-    return request<{ chaves: string[] }>(base(companyId) + "/impresso", { method: "POST", body: { chaves: chaves }, retry: 0 });
   },
 };
 
