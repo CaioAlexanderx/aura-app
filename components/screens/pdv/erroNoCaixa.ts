@@ -7,7 +7,11 @@
 // (rota, rede, servidor, inglês) vira o texto neutro de quem chamou; a
 // mensagem que o backend escreveu para o lojista ("Cupom expirado",
 // "Valor mínimo: R$ 50,00") passa como veio.
+//
+// 17/12/2026 (perfumaria, fase 0): o 409 APRESENTACAO_NAO_VENDE traz a
+// frase em `message` (não em `error`), então é lido antes da regra geral.
 // ============================================================
+import { mensagemDoTester } from "@/utils/testerNoCaixa";
 
 const TEXTO_DE_SISTEMA = /rota n[aã]o encontrada|not found|failed to fetch|network|internal server|timeout|unexpected token|json|undefined|null/i;
 
@@ -20,6 +24,8 @@ export function ehRotaAusente(err: any): boolean {
  *  lojista; senão, `padrao`. */
 export function textoDoErro(err: any, padrao: string): string {
   if (!err || ehRotaAusente(err) || err.isNetworkError) return padrao;
+  const doTester = mensagemDoTester(err);
+  if (doTester) return doTester;
   const bruto = String(err?.data?.error || err?.message || "").trim();
   if (!bruto || TEXTO_DE_SISTEMA.test(bruto)) return padrao;
   return bruto;

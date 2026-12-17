@@ -36,6 +36,10 @@
 // 01/12/2026: codigo gravado em mais de um tamanho nao marca nenhum (marcava
 // o primeiro e o Enter vendia o tamanho errado). E o bipe de codigo curto
 // ("43") com o seletor aberto conta como bipe, nao so como Enter.
+// 17/12/2026 (perfumaria, fase 0): variante com `nao_vende` (o tester) fica
+// sempre desabilitada, com "Tester · não vende", em qualquer uso do seletor.
+// O bipe do codigo de um tester nao marca nada: avisa (toast) e chama
+// `onTesterBipado` (o Caixa fecha o seletor). Variante sem o campo: igual.
 // ============================================================
 import { useState, useEffect, useRef } from "react";
 import { View, Text, Modal, Pressable, ScrollView, StyleSheet, ActivityIndicator, Platform } from "react-native";
@@ -48,6 +52,8 @@ import { criarDetector, OCIOSO_MS, CONFIRMA_OCIOSO_MS } from "@/utils/leituraRap
 import { ordenarVariantes, type ChaveDeVariante } from "@/utils/ordemDeTamanhos";
 import { precoDaVariante } from "@/utils/precoEfetivo";
 import { variacoesEmCache, guardarVariacoes, mesmasVariacoes } from "@/utils/cacheDeVariacoes";
+import { varianteNaoVende, MSG_TESTER_NAO_VENDE, ROTULO_TESTER_NO_SELETOR } from "@/utils/testerNoCaixa";
+import { toast } from "@/components/Toast";
 
 /** Tempo em que o Enter e ignorado logo depois de o seletor marcar o tamanho
  *  bipado: leitor que manda Enter duas vezes (CR+LF) nao confirma sozinho. */
@@ -125,7 +131,7 @@ function getColor(v: any, parentColor?: string): string | null {
 
 export function VariantPickerModal({
   visible, product, onSelect, onClose, blockOutOfStock = false,
-  keyboard = false, preselectVariantId = null, preselectBarcode = null, onScanAgain, aceitaCurto,
+  keyboard = false, preselectVariantId = null, preselectBarcode = null, onScanAgain, aceitaCurto, onTesterBipado,
 }: {
   visible: boolean;
   product: { id: string; name: string; price: number; color?: string; size?: string; stock?: number; emPromocao?: boolean; precoEfetivo?: number | null } | null;
@@ -142,6 +148,8 @@ export function VariantPickerModal({
   onScanAgain?: (code: string) => void;
   /** A loja tem este codigo curto? (ver useGlobalBarcodeScanner) */
   aceitaCurto?: (code: string) => boolean;
+  /** O bipe caiu num tester (nao vende): o aviso ja saiu; quem usa decide o resto. */
+  onTesterBipado?: () => void;
 }) {
   var { company } = useAuthStore();
   var [variants, setVariants] = useState<any[]>([]);
@@ -206,6 +214,7 @@ export function VariantPickerModal({
     return { id: v.id, label: getLabel(v, parentColor, parentSize), price: pv.price, stock: parseInt(v.stock_qty) || 0, barcode: v.barcode, ...(pv.promoDe != null ? { promoDe: pv.promoDe } : {}) };
   }
   function bloqueada(v: any): boolean {
+    if (varianteNaoVende(v)) return true;
     return blockOutOfStock && (parseInt(v.stock_qty) || 0) <= 0;
   }
 
@@ -222,6 +231,14 @@ export function VariantPickerModal({
     }
     var alvo = (preselectVariantId ? activeVariants.find(function(v: any) { return v.id === preselectVariantId; }) : null)
       || comOCodigo[0] || null;
+    // Tester bipado: nao marca, avisa e nao entra no carrinho.
+    if (alvo && varianteNaoVende(alvo)) {
+      setSelId(null);
+      setBipadoId(null);
+      toast.error(MSG_TESTER_NAO_VENDE);
+      if (onTesterBipado) onTesterBipado();
+      return;
+    }
     if (alvo && bloqueada(alvo)) alvo = null;
     setSelId(alvo ? alvo.id : null);
     setBipadoId(alvo ? alvo.id : null);
@@ -337,7 +354,8 @@ export function VariantPickerModal({
                 var effectivePrice = pv.price;
                 var stock = parseInt(v.stock_qty) || 0;
                 var hex = getColor(v, parentColor);
-                var disabled = blockOutOfStock && stock <= 0;
+                var tester = varianteNaoVende(v);
+                var disabled = tester || (blockOutOfStock && stock <= 0);
                 var marcadaAqui = selId === v.id;
                 return (
                   <Pressable
@@ -365,7 +383,9 @@ export function VariantPickerModal({
                         {v.barcode ? " · ..." + String(v.barcode).slice(-4) : ""}
                       </Text>
                     </View>
-                    {disabled ? (
+                    {tester ? (
+                      <View style={s.testerBadge} testID={"tester-" + v.id}><Text style={s.testerText}>{ROTULO_TESTER_NO_SELETOR}</Text></View>
+                    ) : disabled ? (
                       <View style={s.esgotadoBadge}><Text style={s.esgotadoText}>Esgotado</Text></View>
                     ) : (
                       <View style={[s.stockBadge, stock < 3 && { backgroundColor: Colors.redD }]}>
@@ -441,6 +461,12 @@ var s = StyleSheet.create({
     borderWidth: 1, borderColor: "rgba(248,113,113,0.3)",
   },
   esgotadoText: { fontSize: 10, color: Colors.red, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.5 },
+  testerBadge: {
+    backgroundColor: Colors.bg3, borderRadius: 999,
+    paddingHorizontal: 10, height: 26, alignItems: "center", justifyContent: "center",
+    borderWidth: 1, borderColor: Colors.border2,
+  },
+  testerText: { fontSize: 11, color: Colors.ink3, fontWeight: "700" },
 });
 
 export default VariantPickerModal;
