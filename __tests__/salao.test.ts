@@ -11,13 +11,19 @@
 //  5. As rodadas agrupadas e na ordem, com a hora.
 //  6. A rodada em montagem vira os itens do lançamento, com total e unidades.
 //  7. Número livre, formatos e o aviso de estoque depois da venda.
+//  8. Revisão de 16/12: couvert pago (`couvert.pago`) não entra em total,
+//     divisão, carrinho nem indicador; "Alguns itens" com tudo marcado é a
+//     comanda inteira; o preço da rodada segue o De/Por do Caixa.
 // ============================================================
 import {
   contaDaComanda, resumoDoSalao, rodadasDaComanda, mudarNaRodada, itensDaRodada, resumoDaRodada,
   proximoNumeroLivre, numerosAbertos, reaisCurto, numeroDaMesa, tempoNaMesa, rotuloDoBalcao, textoDoCouvert,
-  avisoDeEstoque, filtrarProdutosDaRodada, numeroDeMesaDigitado, horaCurta, type DadosDoSalao,
+  avisoDeEstoque, filtrarProdutosDaRodada, numeroDeMesaDigitado, horaCurta, produtosDaRodada, type DadosDoSalao,
 } from "@/utils/salao";
-import { linhasParaOCarrinho, comandaSoComOsItens, valorDoCouvert, nomeDaLinhaDoCouvert, htmlDoConsumo, type Comanda } from "@/utils/comanda";
+import {
+  linhasParaOCarrinho, comandaSoComOsItens, valorDoCouvert, nomeDaLinhaDoCouvert, htmlDoConsumo, couvertPago,
+  selecaoEhAComandaToda, type Comanda,
+} from "@/utils/comanda";
 
 const LONG = "11111111-1111-4111-8111-111111111111";
 const AGUA = "22222222-2222-4222-8222-222222222222";
@@ -176,4 +182,52 @@ test("7. número livre, mesa digitada e o aviso de estoque", () => {
   expect(avisoDeEstoque([
     { nome: "A", faltou: 1 }, { nome: "B", faltou: 0.5 }, { nome: "C", faltou: 2 }, { nome: "D", faltou: 1 },
   ])).toBe("Venda feita. O estoque ficou negativo em A (faltou 1), B (faltou 0,5), C (faltou 2) e mais 1.");
+});
+
+test("8. couvert pago: fora do total, da divisão, do carrinho e da conta impressa", () => {
+  const paga: Comanda = { ...MESA7, couvert: { unit: 15, pessoas: 4, total: 60, pago: true } };
+  expect(couvertPago(paga.couvert)).toBe(true);
+  expect(couvertPago(MESA7.couvert)).toBe(false);
+  expect(valorDoCouvert(paga.couvert)).toBe(0);
+  // 198 + 19,80, dividido pelas 4 pessoas da comanda
+  expect(contaDaComanda(paga, true)).toEqual({ consumo: 198, servico: 19.8, couvert: 0, total: 217.8, pessoas: 4, porPessoa: 54.45 });
+  const linhas = linhasParaOCarrinho(paga, 10);
+  expect(linhas.map((l) => l.name)).not.toContain("Couvert artístico (4 × R$ 15,00)");
+  expect(linhas.reduce((t, l) => t + l.price * l.qty, 0)).toBeCloseTo(217.8, 2);
+  const html = htmlDoConsumo({ comanda: paga, loja: "Adega de Teste", taxaPct: 10, agora: new Date("2026-12-19T00:12:00Z") });
+  expect(html).toContain("Couvert pago");
+  expect(html).not.toContain("Couvert artístico");
+  expect(html).toContain("R$ 217,80");
+});
+
+test("8b. o indicador de couvert do salão deixa de fora a comanda com couvert pago", () => {
+  const dados: DadosDoSalao = {
+    mesas: [{ id: "m1", numero: 1, comandas: [
+      { id: "a", number: 3, pessoas: 2, subtotal: 50, items_count: 1, opened_at: "2026-12-18T23:24:00Z", couvert_total: 30 },
+      { id: "b", number: 4, pessoas: 2, subtotal: 50, items_count: 1, opened_at: "2026-12-18T23:24:00Z", couvert_total: 30, couvert_pago: true },
+      { id: "c", number: 5, pessoas: 2, subtotal: 50, items_count: 1, opened_at: "2026-12-18T23:24:00Z", couvert_total: 30, couvert: { pago: true } },
+    ] }],
+    balcao: [],
+  };
+  expect(resumoDoSalao(dados, AGORA).couvert).toBe(30);
+});
+
+test("8c. \"Alguns itens\" com tudo marcado é a comanda inteira; faltando um item ou uma unidade, é parte", () => {
+  expect(selecaoEhAComandaToda(MESA7, { i1: 1, i2: 1, i3: 2, i4: 1 })).toBe(true);
+  expect(selecaoEhAComandaToda(MESA7, { i1: 1, i2: 1, i3: 1, i4: 1 })).toBe(false);
+  expect(selecaoEhAComandaToda(MESA7, { i1: 1, i2: 1, i3: 2 })).toBe(false);
+  expect(selecaoEhAComandaToda(MESA7, {})).toBe(false);
+});
+
+test("8d. preço da rodada: o mesmo do Caixa (De/Por vale o Por; promoção estranha vale o normal)", () => {
+  const ps = produtosDaRodada([
+    { id: LONG, name: "Long neck", price: 12, emPromocao: true, precoEfetivo: 9.9 },
+    { id: AGUA, name: "Água", price: 5, em_promocao: true, preco_efetivo: 6 },
+    { id: "33333333-3333-4333-8333-333333333333", name: "Camiseta", price: 50, has_variants: true },
+    { id: "44444444-4444-4444-8444-444444444444", name: "Gelo", price: "8.5", emPromocao: false, precoEfetivo: 4 },
+  ]);
+  expect(ps.map((p) => [p.name, p.price])).toEqual([["Água", 5], ["Gelo", 8.5], ["Long neck", 9.9]]);
+  expect(itensDaRodada({ [LONG]: 2 }, ps)).toEqual([
+    { product_id: LONG, variant_id: null, name: "Long neck", unit: null, quantity: 2, unit_price: 9.9 },
+  ]);
 });

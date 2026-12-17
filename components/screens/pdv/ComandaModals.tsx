@@ -43,7 +43,7 @@ import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop";
 import {
   numeroDaComanda, taxaDeServico, htmlDoConsumo, TAXA_DE_SERVICO_PCT, type Comanda,
-  valorDoCouvert, nomeDaLinhaDoCouvert,
+  valorDoCouvert, nomeDaLinhaDoCouvert, selecaoEhAComandaToda, couvertPago,
   nomeDaComanda, rotuloDaComanda, MAX_NOME_DA_COMANDA,
   minutosAberta, tempoDaComanda,
   PESSOAS_NA_DIVISAO, FORMAS_NA_DIVISAO, partesIguais, somaDasPartes, diferencaDaDivisao, divisaoConfere,
@@ -472,9 +472,12 @@ export function FecharComandaModal(props: FecharProps) {
   const porItens = modo === "itens" && emPartes;
   const base = comanda ? (porItens ? totalDaSelecao(comanda, sel) : comanda.subtotal) : 0;
   const taxa = comanda ? taxaDeServico(base, taxaPct) : 0;
-  // Salão: o couvert vai com a comanda inteira (nunca com "Alguns itens") e
-  // fica fora da base do 10%.
-  const couvert = comanda && !porItens ? valorDoCouvert(comanda.couvert) : 0;
+  // Salão: o couvert vai com a comanda inteira e fica fora da base do 10%.
+  // "Alguns itens" com tudo marcado É a comanda inteira (o carrinho leva o
+  // couvert, useComandaNoCaixa.cobrar): o total do botão tem de bater.
+  // Couvert já pago vale 0 (valorDoCouvert).
+  const soUmaParte = porItens && !!comanda && !selecaoEhAComandaToda(comanda, sel);
+  const couvert = comanda && !soUmaParte ? valorDoCouvert(comanda.couvert) : 0;
   const totalFinal = comanda ? Math.round((base + taxa + couvert) * 100) / 100 : 0;
   const ficaNaComanda = comanda ? Math.round((comanda.subtotal - base) * 100) / 100 : 0;
   const temConsumo = !!comanda && comanda.items.length > 0;
@@ -724,6 +727,11 @@ export function FecharComandaModal(props: FecharProps) {
                     <View style={s.resumoRow} testID="fechar-comanda-couvert">
                       <Text style={s.resumoLbl}>{nomeDaLinhaDoCouvert(comanda.couvert)}</Text>
                       <Text style={s.resumoVal}>{fmt(couvert)}</Text>
+                    </View>
+                  )}
+                  {couvertPago(comanda.couvert) && (
+                    <View style={s.resumoRow} testID="fechar-comanda-couvert-pago">
+                      <Text style={[s.resumoLbl, { color: Colors.ink3 }]}>Couvert pago</Text>
                     </View>
                   )}
                   <View style={[s.resumoRow, s.totalRow]}>

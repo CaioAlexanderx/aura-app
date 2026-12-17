@@ -183,6 +183,28 @@ describe("FecharComandaModal — Alguns itens", () => {
     expect(onCobrar).toHaveBeenCalledWith(COMANDA, 10, { itens: { i1: 2, i3: 2, i4: 2 } });
   });
 
+  it("Salão: tudo marcado é a comanda inteira — o total do botão leva o couvert, como o carrinho", async () => {
+    const comCouvert = { ...COMANDA, couvert: { unit: 15, pessoas: 4, total: 60 } };
+    const { tree, onCobrar } = await abrir(comCouvert);
+    act(() => { porId(tree, "fechar-comanda-modo-itens").props.onPress(); });
+    ["i1", "i2", "i3", "i4"].forEach((id) => act(() => { porId(tree, "itens-marcar-" + id).props.onPress(); }));
+    expect(texto(porId(tree, "fechar-comanda-total"))).toBe("R$ 220,00");
+    expect(texto(porId(tree, "fechar-comanda-cobrar"))).toBe("Cobrar R$ 220,00");
+    act(() => { porId(tree, "fechar-comanda-cobrar").props.onPress(); });
+    expect(onCobrar).toHaveBeenCalledWith(comCouvert, 0, { itens: { i1: 4, i2: 1, i3: 3, i4: 2 } });
+    // uma unidade a menos: é parte, o couvert fica para depois
+    act(() => { porId(tree, "itens-menos-i1").props.onPress(); });
+    expect(texto(porId(tree, "fechar-comanda-total"))).toBe("R$ 146,00");
+    expect(porId(tree, "fechar-comanda-couvert")).toBeUndefined();
+  });
+
+  it("Salão: couvert pago fica fora do total, com \"Couvert pago\" no resumo", async () => {
+    const { tree } = await abrir({ ...COMANDA, couvert: { unit: 15, pessoas: 4, total: 60, pago: true } });
+    expect(texto(porId(tree, "fechar-comanda-total"))).toBe("R$ 160,00");
+    expect(texto(porId(tree, "fechar-comanda-couvert-pago"))).toBe("Couvert pago");
+    expect(porId(tree, "fechar-comanda-couvert")).toBeUndefined();
+  });
+
   it("comanda já parcial avisa o que foi cobrado", async () => {
     const { tree } = await abrir({ ...COMANDA, parcial: true, paid_subtotal: 66 });
     expect(texto(porId(tree, "fechar-comanda-ja-pago"))).toBe("Parte já cobrada: R$ 66,00. Aqui está só o que falta.");

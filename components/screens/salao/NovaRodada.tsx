@@ -12,6 +12,11 @@
 //     comanda N na mesa (sem mesa = balcão). Antes do primeiro envio o app
 //     confere que o número não está aberto: senão a rodada cairia na comanda
 //     de outra pessoa.
+// Quem garante é o servidor (revisão de 16/12): a rodada nova vai com
+// `abrir: true` (409 COMANDA_JA_ABERTA se o número já abriu) e a rodada numa
+// comanda aberta vai com o `comanda_id` que a tela mostra (409 COMANDA_MUDOU
+// se ela fechou ou virou outra). Nos dois casos o app não reenvia.
+// Preço: o mesmo do Caixa (De/Por vale o "Por"), via produtosDaRodada.
 // Cada envio leva uma Idempotency-Key, nascida na primeira tentativa e a
 // mesma nas novas tentativas do MESMO envio (padrão do addItems do Caixa):
 // o servidor não cria rodada de novo. Deu certo, ou a rodada mudou: chave nova.
@@ -37,7 +42,7 @@ import { comandaApi } from "@/services/comandaApi";
 import { salaoApi, chaveDoSalao, chaveDaComandaNoSalao, type ExtrasDaRodada } from "@/services/salaoApi";
 import { numeroDaComanda, nomeDaComanda, rotuloDaComanda, MAX_OBS_DO_ITEM } from "@/utils/comanda";
 import {
-  mudarNaRodada, itensDaRodada, resumoDaRodada, filtrarProdutosDaRodada, textoDeItens, reais,
+  mudarNaRodada, itensDaRodada, resumoDaRodada, filtrarProdutosDaRodada, textoDeItens, reais, produtosDaRodada,
   rotuloDaMesa, textoDePessoas, quantidadeDePessoas, type RodadaEmMontagem, type ProdutoDaRodada, type ObsDaRodada,
 } from "@/utils/salao";
 
@@ -64,6 +69,16 @@ export function lerParamsDaRodada(p: ParamsDaRodada): {
   };
 }
 
+/** 409 COMANDA_JA_ABERTA (e a conferência antes do envio). */
+export function textoDaComandaJaAberta(numero: number): string {
+  return "A comanda " + numero + " já está aberta. Volte e escolha outro número.";
+}
+
+/** 409 COMANDA_MUDOU: a comanda da tela fechou ou virou outra. */
+export function textoDaComandaQueMudou(numero: number): string {
+  return "A comanda " + numero + " fechou ou mudou. Volte ao salão e confira.";
+}
+
 export function NovaRodada(props: { params: ParamsDaRodada }) {
   const { company, isDemo } = useAuthStore();
   const companyId = company?.id || "";
@@ -86,12 +101,7 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
   const fechada = !!alvo.existente && !!erroDaComanda && (erroDaComanda.status === 404 || erroDaComanda?.data?.code === "COMANDA_NOT_FOUND");
 
   const { products, isLoading: carregandoProdutos } = useProducts();
-  const produtos: ProdutoDaRodada[] = useMemo(function () {
-    return ((products || []) as any[])
-      .filter(function (p) { return p && p.id && !p.has_variants; })
-      .map(function (p) { return { id: String(p.id), name: String(p.name || ""), price: Number(p.price) || 0, unit: p.unit || null }; })
-      .sort(function (a, b) { return a.name.localeCompare(b.name, "pt-BR"); });
-  }, [products]);
+  const produtos: ProdutoDaRodada[] = useMemo(function () { return produtosDaRodada(products as any[]); }, [products]);
 
   const [busca, setBusca] = useState("");
   const [rodada, setRodada] = useState<RodadaEmMontagem>({});
@@ -107,6 +117,9 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
     }
   }
   const [enviando, setEnviando] = useState(false);
+  // 409 COMANDA_MUDOU: a comanda desta tela fechou ou virou outra. Daqui
+  // não se lança mais nada; o garçom volta ao salão.
+  const [mudou, setMudou] = useState(false);
   // A chave do envio em curso, o que ela cobre e se o número já foi conferido.
   const envioRef = useRef<{ chave: string; conteudo: string; conferido: boolean } | null>(null);
 
@@ -141,12 +154,16 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
   async function enviar() {
     if (!companyId || enviando || !numero) return;
     if (isDemo) { toast.info("O Salão não funciona na conta de demonstração."); return; }
+    if (mudou) { toast.error(textoDaComandaQueMudou(numero)); return; }
     if (fechada) { toast.error("A comanda " + numero + " não está mais aberta."); return; }
+    // Rodada numa comanda aberta só sai com o id dela na mão (o servidor
+    // confere que ainda é a mesma).
+    if (alvo.existente && !existente) return;
     const itens = itensDaRodada(rodada, produtos, obs);
     if (itens.length === 0) return;
     const extras: ExtrasDaRodada = alvo.nova
-      ? { mesa_id: alvo.nova.mesaId, pessoas: alvo.nova.pessoas, name: alvo.nova.nome || null }
-      : {};
+      ? { mesa_id: alvo.nova.mesaId, pessoas: alvo.nova.pessoas, name: alvo.nova.nome || null, abrir: true }
+      : { comanda_id: existente ? existente.id : null };
     const conteudo = JSON.stringify([numero, itens, extras]);
     if (!envioRef.current || envioRef.current.conteudo !== conteudo) {
       envioRef.current = { chave: novaChaveDaVenda(), conteudo: conteudo, conferido: false };
@@ -164,7 +181,7 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
         }
         if (jaAberta) {
           envioRef.current = null;
-          toast.error("A comanda " + numero + " já está aberta. Volte e escolha outro número.");
+          toast.error(textoDaComandaJaAberta(numero));
           return;
         }
         envio.conferido = true;
@@ -179,9 +196,23 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
       qc.invalidateQueries({ queryKey: chaveDasComandas(companyId) });
       voltar();
     } catch (e: any) {
+      const code = e?.data?.code;
       // A chave já lançou OUTRO envio: o próximo toque é um envio novo.
-      if (e?.data?.code === "IDEMPOTENCY_KEY_REUSED") envioRef.current = null;
-      toast.error(e?.data?.code === "COMANDA_DISABLED"
+      if (code === "IDEMPOTENCY_KEY_REUSED") envioRef.current = null;
+      if (code === "COMANDA_MUDOU") {
+        // Não reenvia: a rodada fica na tela e o garçom confere no salão.
+        envioRef.current = null;
+        setMudou(true);
+        qc.invalidateQueries({ queryKey: chaveDoSalao(companyId) });
+        toast.error(textoDaComandaQueMudou(numero));
+        return;
+      }
+      if (code === "COMANDA_JA_ABERTA") {
+        envioRef.current = null;
+        toast.error(textoDaComandaJaAberta(numero));
+        return;
+      }
+      toast.error(code === "COMANDA_DISABLED"
         ? "As comandas estão desligadas nas configurações do Caixa."
         : textoDoErro(e, "Não deu para enviar a rodada. Tente de novo."));
     } finally {
@@ -200,6 +231,8 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
     );
   }
 
+  // Comanda aberta ainda carregando (sem o id dela) ou que mudou: não envia.
+  const bloqueada = mudou || (!!alvo.existente && !existente);
   const colunas = width >= 900 ? 4 : width >= 600 ? 3 : 2;
   const largura = "calc(" + (100 / colunas) + "% - " + ((10 * (colunas - 1)) / colunas) + "px)";
 
@@ -282,8 +315,8 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
           </View>
           <Pressable
             onPress={enviar}
-            disabled={enviando || resumo.unidades === 0}
-            style={[s.go, (enviando || resumo.unidades === 0) && { opacity: 0.5 }]}
+            disabled={enviando || resumo.unidades === 0 || bloqueada}
+            style={[s.go, (enviando || resumo.unidades === 0 || bloqueada) && { opacity: 0.5 }]}
             testID="rodada-enviar"
             accessibilityRole="button"
           >

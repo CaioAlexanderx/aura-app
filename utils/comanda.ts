@@ -140,7 +140,13 @@ export type MesaDaComanda = { id: string; numero: number; nome?: string | null }
 
 /** O couvert artístico da comanda: valor por pessoa × pessoas (migration
  *  512). Não é produto nem estoque. `total` vem do servidor. */
-export type CouvertDaComanda = { unit: number; pessoas: number; total?: number | null; motivo?: string | null };
+export type CouvertDaComanda = {
+  unit: number; pessoas: number; total?: number | null; motivo?: string | null;
+  /** true = o couvert já foi cobrado numa venda (cobrança parcial que
+   *  levou a comanda inteira de couvert). Aí ele não entra mais em total,
+   *  divisão nem carrinho — a conta mostra "Couvert pago". */
+  pago?: boolean | null;
+};
 
 /** Item cancelado na comanda (16/12/2026, backend migration 511): fica
  *  registrado, fora do total e da cobrança. */
@@ -207,12 +213,18 @@ export type LinhaDoCarrinho = { key: string; name: string; price: number; qty: n
 /** Quanto vale o couvert da comanda (0 sem couvert). Vale o `total` do
  *  servidor; sem ele, valor por pessoa × pessoas, em centavos certos. */
 export function valorDoCouvert(cv: CouvertDaComanda | null | undefined): number {
-  if (!cv) return 0;
+  // Couvert já cobrado vale 0 daqui em diante: nada de cobrar duas vezes.
+  if (!cv || cv.pago === true) return 0;
   const doServidor = Number(cv.total);
   const v = cv.total != null && isFinite(doServidor)
     ? round2(doServidor)
     : round2((Number(cv.unit) || 0) * (Number(cv.pessoas) || 0));
   return v > 0 ? v : 0;
+}
+
+/** O couvert desta comanda já foi cobrado numa venda. */
+export function couvertPago(cv: CouvertDaComanda | null | undefined): boolean {
+  return !!cv && cv.pago === true;
 }
 
 /** A linha do couvert no carrinho e no cupom: "Couvert artístico (4 × R$ 15,00)". */
@@ -314,6 +326,7 @@ export function htmlDoConsumo(opts: { comanda: Comanda; loja: string; taxaPct: n
     "<tr><td>Consumo</td><td class=\"v\">" + brl(comanda.subtotal) + "</td></tr>" +
     (taxa > 0 ? "<tr><td>Taxa de serviço (" + taxaPct + "%)</td><td class=\"v\">" + brl(taxa) + "</td></tr>" : "") +
     (couvert > 0 && comanda.couvert ? "<tr><td>" + esc(nomeDaLinhaDoCouvert(comanda.couvert)) + "</td><td class=\"v\">" + brl(couvert) + "</td></tr>" : "") +
+    (couvertPago(comanda.couvert) ? "<tr><td>Couvert pago</td><td class=\"v\"></td></tr>" : "") +
     "<tr class=\"t\"><td>TOTAL</td><td class=\"v\">" + brl(total) + "</td></tr></table>" +
     "<div class=\"n\">Conferência de consumo. Não é documento fiscal.</div>" +
     "<script>window.onload=function(){window.print();}</script></body></html>";
@@ -471,6 +484,14 @@ export function itensCobrados(c: Comanda, sel: SelecaoDeItens): { ids: string[];
     if (q < (Number(it.quantity) || 0)) qtd[it.id] = q;
   }
   return { ids: ids, qtd: qtd };
+}
+
+/** A seleção cobre a comanda inteira (todos os itens, cada um na quantidade
+ *  toda)? Aí "Alguns itens" é a comanda toda e leva o couvert — o total do
+ *  botão e o carrinho usam esta mesma regra. */
+export function selecaoEhAComandaToda(c: Comanda, sel: SelecaoDeItens): boolean {
+  const r = itensCobrados(c, sel);
+  return r.ids.length > 0 && r.ids.length === (c.items || []).length && Object.keys(r.qtd).length === 0;
 }
 
 /** O total em `n` partes iguais, em centavos certos. Os centavos que sobram

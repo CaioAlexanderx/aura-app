@@ -1490,6 +1490,10 @@ export function useCart(
         toast.error("Falta o endereço da entrega. Toque em Finalizar venda para preencher ou seguir sem endereço.");
       } else if (erroDoCarne) {
         toast.error(erroDoCarne);
+      } else if (errCode === "COUVERT_JA_COBRADO") {
+        // Salão (16/12/2026): o couvert desta comanda já saiu numa venda
+        // anterior. Vale a frase do servidor; a venda não sai.
+        toast.error(String(err?.data?.error || "").trim() || "O couvert desta comanda já foi cobrado. Abra a comanda de novo para conferir.");
       } else if (errCode === "LICENCA_VENCIDA") {
         // ap-33: sem internet e a licença offline deste computador venceu (7 dias).
         toast.error("Sem internet, e o modo sem internet deste computador venceu. Conecte o computador para vender: com internet o Caixa funciona normal.");
