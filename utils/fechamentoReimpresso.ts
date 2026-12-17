@@ -40,6 +40,7 @@ export type SessaoParaRelatorio = Partial<CaixaSessaoHistorico> & {
   sales_count?: number | null;
   new_customers_count?: number | null;
   total_vendas?: number | string | null;
+  total_taxa_servico?: number | string | null;
   total_devolucoes?: number | string | null;
   trocas?: CaixaTrocaDaSessao[];
   trocas_resumo?: CaixaTrocasResumo;
@@ -65,6 +66,7 @@ export function dadosDoFechamentoReimpresso(s: SessaoParaRelatorio, loja: LojaDo
     grossRevenue: s.total_vendas != null ? toNum(s.total_vendas) : toNum(s.total_geral),
     entradasTotal: toNum(s.total_geral),
     devolucoes: toNum(s.total_devolucoes),
+    taxaServico: toNum(s.total_taxa_servico),
     trocoInicial: toNum(s.troco_inicial),
     vendasEmDinheiro: toNum(s.total_dinheiro),
     suprimentos: toNum(s.total_suprimentos),
