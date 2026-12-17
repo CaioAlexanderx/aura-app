@@ -245,6 +245,12 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // ainda NAO conhece as chaves (mesmo caso de 'para_conferir').
   salao: 'negocio',
   'salao.rodada': 'negocio',
+  // 17/12/2026 -- Bar e cozinha (Adegas e Bares, fase 2): a tela de preparo
+  // para TV/tablet (cartoes por setor, pronto, entregue, impressao por
+  // setor). Chave PROPRIA (regra 3), item do NAV logo abaixo do Salao, so
+  // com comanda_enabled. Negocio, como o Salao (o backend confere o plano
+  // pelo mesmo assertSalao, lido do banco).
+  bar_cozinha: 'negocio',
   'personalizados.producao':   'negocio',
   'personalizados.orcamentos': 'negocio',
   'personalizados.insumos':    'negocio',
@@ -267,7 +273,9 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 16/12/2026 -- "salao" e "salao.rodada" (Adegas e Bares, fase 1) vem com
   // a permissao do Caixa: quem lanca e cobra comanda no Caixa e quem atende
   // as mesas (garcom). A cobranca continua acontecendo no Caixa.
-  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada'],
+  // 17/12/2026 -- "bar_cozinha" (fase 2) tambem: quem prepara e quem leva
+  // o pedido e a mesma equipe do Caixa e do salao.
+  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada', 'bar_cozinha'],
   // 15/05/2026 -- chave "vendas" controla /vendas + /crediario (nao herda mais do pdv).
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
@@ -384,6 +392,9 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   // Caixa, o Salao some junto.
   salao: 'pdv',
   'salao.rodada': 'pdv',
+  // 17/12/2026 -- Bar e cozinha (fase 2): os cartoes nascem da comanda do
+  // Caixa; sem Caixa, some junto.
+  bar_cozinha: 'pdv',
 };
 
 /**

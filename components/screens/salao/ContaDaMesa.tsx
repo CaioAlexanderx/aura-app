@@ -14,7 +14,10 @@
 //   · mesa com várias comandas: uma aba por comanda e "Juntar" (rota juntar)
 //     antes de cobrar a mesa inteira;
 //   · "Mudar": trocar de mesa (ou ir para o balcão) e o número de pessoas.
-// Fora desta fase: os estados de preparo da rodada (fase 2) e o garçom.
+// 17/12/2026 (fase 2, Bar e cozinha): cada rodada ganha o selo do preparo
+// ("Preparando", "Pronto", "Entregue", pelos itens que vão para o bar ou a
+// cozinha) e cada item mostra a observação. Backend sem a fase 2: sem selo.
+// A conta se atualiza a cada 15 s.
 // ============================================================
 import { useEffect, useMemo, useState } from "react";
 import { Modal, View, Text, StyleSheet, Pressable, TextInput, Platform, ScrollView, ActivityIndicator, useWindowDimensions } from "react-native";
@@ -36,6 +39,7 @@ import {
   contaDaComanda, rodadasDaComanda, reais, rotuloDaMesa, numeroDaMesa, textoDePessoas, horaCurta, textoDoCouvert,
   type MesaDoSalao, type ComandaNoSalao,
 } from "@/utils/salao";
+import { estadoDaRodada, textoDoEstadoDaRodada, obsDoItem, ATUALIZA_PREPARO_MS } from "@/utils/preparo";
 
 export type AlvoDaConta = { mesa: MesaDoSalao } | { comanda: ComandaNoSalao };
 
@@ -89,7 +93,7 @@ export function ContaDaMesa(props: Props) {
     queryFn: () => comandaApi.get(companyId, sel),
     enabled: !!companyId && sel > 0,
     staleTime: 0,
-    refetchInterval: 30000,
+    refetchInterval: ATUALIZA_PREPARO_MS,
   });
   const c: Comanda | null = q.data?.comanda || null;
 
@@ -329,14 +333,27 @@ export function ContaDaMesa(props: Props) {
 
         {rodadas.length === 0 && <Text style={s.nota}>Nenhum item lançado ainda.</Text>}
         {rodadas.map(function (r, idx) {
+          const estado = estadoDaRodada(r.itens);
+          const rid = r.rodada == null ? "antes" : String(r.rodada);
           return (
-            <View key={String(r.rodada) + "-" + idx} style={s.box} testID={"conta-rodada-" + (r.rodada == null ? "antes" : r.rodada)}>
-              <Text style={s.hd}>{r.rodada == null ? "Itens" : "Rodada " + r.rodada + (r.hora ? " · " + r.hora : "")}</Text>
+            <View key={String(r.rodada) + "-" + idx} style={s.box} testID={"conta-rodada-" + rid}>
+              <View style={s.row}>
+                <Text style={[s.hd, { flex: 1 }]}>{r.rodada == null ? "Itens" : "Rodada " + r.rodada + (r.hora ? " · " + r.hora : "")}</Text>
+                {estado && (
+                  <View style={[s.selo, estado === "preparando" ? s.seloWt : s.seloOk]} testID={"conta-rodada-estado-" + rid}>
+                    <Text style={[s.seloTxt, { color: estado === "preparando" ? Colors.amber : Colors.green }]}>{textoDoEstadoDaRodada(estado)}</Text>
+                  </View>
+                )}
+              </View>
               {r.itens.map(function (it) {
+                const obs = obsDoItem(it.obs);
                 return (
-                  <View key={it.id} style={s.row}>
-                    <Text style={s.rowTxt} numberOfLines={2}>{String(it.quantity).replace(".", ",")}× {it.name}</Text>
-                    <Text style={s.rowVal}>{reais(it.total)}</Text>
+                  <View key={it.id}>
+                    <View style={s.row}>
+                      <Text style={s.rowTxt} numberOfLines={2}>{String(it.quantity).replace(".", ",")}× {it.name}</Text>
+                      <Text style={s.rowVal}>{reais(it.total)}</Text>
+                    </View>
+                    {!!obs && <Text style={s.obs} testID={"conta-item-obs-" + it.id}>{obs}</Text>}
                   </View>
                 );
               })}
@@ -506,6 +523,11 @@ const s = StyleSheet.create({
   rowTxt: { flex: 1, minWidth: 0, fontSize: 14, color: Colors.ink },
   rowVal: { fontSize: 14, fontWeight: "700", color: Colors.ink, marginLeft: "auto" as any },
   totLbl: { flexShrink: 1, fontSize: 14, color: Colors.ink2 },
+  selo: { height: 22, paddingHorizontal: 9, borderRadius: 999, borderWidth: 1.5, justifyContent: "center" },
+  seloOk: { borderColor: Colors.green },
+  seloWt: { borderColor: Colors.amber },
+  seloTxt: { fontSize: 11, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase" },
+  obs: { fontSize: 12.5, color: Colors.amber, fontWeight: "600", marginTop: -4, marginBottom: 2 },
   tg: { height: 30, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1.5, borderColor: Colors.border2, justifyContent: "center" },
   tgTxt: { fontSize: 11, fontWeight: "700", letterSpacing: 0.7, textTransform: "uppercase", color: Colors.ink2 },
   rowTotal: { borderTopWidth: 1, borderTopColor: Colors.border, marginTop: 6, paddingTop: 8 },

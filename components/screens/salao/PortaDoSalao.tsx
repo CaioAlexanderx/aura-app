@@ -9,6 +9,8 @@
 //    de uma loja (a mesa de uma loja nunca aparece em outra).
 // 4. Com as comandas desligadas na loja, um aviso curto (o item do menu
 //    nem aparece; aqui é quem chegou pela URL).
+// 17/12/2026 (fase 2): a mesma porta serve a tela Bar e cozinha (módulo
+// `bar_cozinha`), com a pergunta da loja e o aviso dela.
 // ============================================================
 import type { ReactNode } from "react";
 import { View, Text, StyleSheet } from "react-native";
@@ -22,27 +24,41 @@ import { lerComandaEnabled } from "@/utils/comanda";
 
 export const MOD_SALAO = "salao";
 export const MOD_SALAO_RODADA = "salao.rodada";
+export const MOD_BAR_COZINHA = "bar_cozinha";
 
-export function PortaDoSalao({ mod, children }: { mod: string; children: ReactNode }) {
+const AVISO_DO_SALAO = "O Salão usa as comandas do Caixa. Ligue as comandas nas configurações do Caixa para abrir as mesas.";
+
+type PropsDaPorta = {
+  mod: string;
+  children: ReactNode;
+  /** Contexto lembrado da escolha da loja no consolidado (padrão: o do Salão). */
+  escopo?: string;
+  /** "Para <acao>, é preciso escolher uma empresa." */
+  acao?: string;
+  /** O aviso de quem chegou com as comandas desligadas. */
+  avisoSemComanda?: string;
+};
+
+export function PortaDoSalao({ mod, children, escopo, acao, avisoSemComanda }: PropsDaPorta) {
   const meAtualizado = useMeAtualizado();
   const prontos = useVisibleModulesProntos();
   const visiveis = useVisibleModules();
   if (!meAtualizado || !prontos) return null;
   if (!visiveis.has(mod)) return <Redirect href={"/" as any} />;
   return (
-    <RequireCompanyScope context={MOD_SALAO} actionLabel="abrir o salão">
-      <ComComandaLigada>{children}</ComComandaLigada>
+    <RequireCompanyScope context={escopo || MOD_SALAO} actionLabel={acao || "abrir o salão"}>
+      <ComComandaLigada aviso={avisoSemComanda || AVISO_DO_SALAO}>{children}</ComComandaLigada>
     </RequireCompanyScope>
   );
 }
 
-function ComComandaLigada({ children }: { children: ReactNode }) {
+function ComComandaLigada({ children, aviso }: { children: ReactNode; aviso: string }) {
   const { settings, isLoading } = usePdvSettings();
   if (isLoading) return null;
   if (!lerComandaEnabled(settings)) {
     return (
       <View style={s.aviso} testID="salao-comanda-desligada">
-        <Text style={s.txt}>O Salão usa as comandas do Caixa. Ligue as comandas nas configurações do Caixa para abrir as mesas.</Text>
+        <Text style={s.txt}>{aviso}</Text>
       </View>
     );
   }

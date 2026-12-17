@@ -82,7 +82,21 @@ export type ItemParaAComanda = {
   unit: string | null;
   quantity: number;
   unit_price: number;
+  /** 17/12/2026 (Bar e cozinha, fase 2, migration 513): observação do item
+   *  ("1 sem açúcar"), até 80 caracteres. Vai só quando preenchida. */
+  obs?: string;
 };
+
+/** Até quantos caracteres vai a observação do item (17/12/2026, fase 2;
+ *  o backend corta igual). */
+export const MAX_OBS_DO_ITEM = 80;
+
+/** A observação digitada como o backend grava: aparada, espaços colapsados,
+ *  até 80 caracteres. Vazia → "" (não manda `obs`). */
+export function obsDoItem(texto: string | null | undefined): string {
+  const s = String(texto == null ? "" : texto).replace(/\s+/g, " ").trim();
+  return Array.from(s).slice(0, MAX_OBS_DO_ITEM).join("").trim();
+}
 
 /** Carrinho → corpo do lançamento. A chave do carrinho é "produto__variação". */
 export function itensParaAComanda(cart: ItemDoCarrinho[]): ItemParaAComanda[] {
@@ -114,6 +128,11 @@ export type ItemDaComanda = {
    *  null/ausente = item lançado antes das rodadas (backend antigo). */
   rodada?: number | null;
   created_at?: string | null;
+  /** 17/12/2026 (Bar e cozinha, fase 2, migration 513): a observação do
+   *  item e o estado de preparo. `preparo` null = vai direto (sem bar nem
+   *  cozinha); ausente = backend sem a fase 2. */
+  obs?: string | null;
+  preparo?: { setor: "bar" | "cozinha"; status: "novo" | "pronto" | "entregue" } | null;
 };
 
 /** A mesa da comanda (Salão, migration 512). */

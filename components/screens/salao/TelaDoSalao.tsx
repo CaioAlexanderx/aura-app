@@ -2,8 +2,12 @@
 // AURA. — Salão (Adegas e Bares, fase 1, 16/12/2026): a tela 1
 //
 // Visual aprovado: index.html da pasta adegas-bares-16-12, tela 1 ("Salão
-// numa sexta à noite"). Ficam de fora desta fase: o selo "Ao vivo" (fase 3),
-// "Pedidos saindo" e os estados de preparo das mesas (fase 2), "Reservada".
+// numa sexta à noite"). Ficam de fora: o selo "Ao vivo" (fase 3) e
+// "Reservada".
+// 17/12/2026 (fase 2, Bar e cozinha): "Pedidos saindo" (cartões não
+// entregues) e o selo da mesa — "Pronto para levar" (borda verde) ou
+// "Atrasado na cozinha/no bar" — no lugar da linha de pessoas e tempo.
+// Backend sem a fase 2: nada disso aparece. Atualiza a cada 15 s.
 //
 //   · indicadores: mesas ocupadas X de Y, pessoas nas mesas, couvert nas mesas;
 //   · grade de mesas: livre (tracejada, com os lugares) ou ocupada (pessoas,
@@ -30,12 +34,14 @@ import {
   resumoDoSalao, numeroDaMesa, reaisCurto, rotuloDoBalcao, numerosAbertos, proximoNumeroLivre,
   type MesaDoSalao, type ComandaNoSalao, type CartaoDaMesa,
 } from "@/utils/salao";
+import { estadoDaMesa, ATUALIZA_PREPARO_MS } from "@/utils/preparo";
 import { ContaDaMesa } from "@/components/screens/salao/ContaDaMesa";
 import { AbrirMesaModal } from "@/components/screens/salao/AbrirMesaModal";
 import { CadastroDeMesas } from "@/components/screens/salao/CadastroDeMesas";
 
-/** O salão se atualiza sozinho neste intervalo (o garçom lança do celular). */
-export const ATUALIZA_SALAO_MS = 30000;
+/** O salão se atualiza sozinho neste intervalo (o garçom lança do celular;
+ *  17/12, fase 2: o bar marca pronto, 15 s como a tela do bar). */
+export const ATUALIZA_SALAO_MS = ATUALIZA_PREPARO_MS;
 
 type ContaAberta = { mesaId: string } | { comandaId: string };
 
@@ -157,6 +163,9 @@ export function TelaDoSalao() {
           <Kpi rotulo="Mesas ocupadas" valor={resumo.ocupadas + " de " + resumo.totalDeMesas} testID="salao-kpi-ocupadas" />
           <Kpi rotulo="Pessoas nas mesas" valor={String(resumo.pessoas)} testID="salao-kpi-pessoas" />
           <Kpi rotulo="Couvert nas mesas" valor={reaisCurto(resumo.couvert)} testID="salao-kpi-couvert" />
+          {typeof q.data?.pedidos_saindo === "number" && (
+            <Kpi rotulo="Pedidos saindo" valor={String(q.data.pedidos_saindo)} testID="salao-kpi-saindo" />
+          )}
         </View>
         <View style={s.grade}>
           {resumo.cartoes.map(function (c) {
@@ -216,20 +225,28 @@ function CartaoMesa(props: { c: CartaoDaMesa; colunas: number; onPress: (c: Cart
   const { c, colunas } = props;
   const largura = "calc(" + (100 / colunas) + "% - " + ((12 * (colunas - 1)) / colunas) + "px)";
   const nome = String(c.mesa.nome || "").trim();
+  // Fase 2: o selo do preparo toma o lugar da linha (mockup, mesas 08 e 10).
+  const estado = c.ocupada ? estadoDaMesa(c.mesa) : null;
   return (
     <Pressable
       onPress={function () { props.onPress(c); }}
-      style={[s.mesa, { width: largura as any }, c.ocupada ? s.mesaOcupada : s.mesaLivre]}
+      style={[s.mesa, { width: largura as any }, c.ocupada ? s.mesaOcupada : s.mesaLivre, estado && estado.tipo === "pronto" && s.mesaPronta]}
       testID={"salao-mesa-" + c.mesa.numero}
       accessibilityRole="button"
-      accessibilityLabel={"Mesa " + numeroDaMesa(c.mesa.numero) + (nome ? " " + nome : "") + ", " + c.linha + (c.ocupada ? ", " + reaisCurto(c.total) : "")}
+      accessibilityLabel={"Mesa " + numeroDaMesa(c.mesa.numero) + (nome ? " " + nome : "") + ", " + (estado ? estado.texto + ", " : "") + c.linha + (c.ocupada ? ", " + reaisCurto(c.total) : "")}
     >
       <View style={s.mesaTopo}>
         <Text style={[s.mesaNum, c.ocupada && s.mesaNumOcupada]}>{numeroDaMesa(c.mesa.numero)}</Text>
         {!!nome && <Text style={s.mesaNome} numberOfLines={1}>{nome}</Text>}
       </View>
       <View style={s.mesaPe}>
-        <Text style={s.mesaLinha} numberOfLines={1} testID={"salao-mesa-linha-" + c.mesa.numero}>{c.linha}</Text>
+        {estado ? (
+          <View style={[s.selo, estado.tipo === "pronto" ? s.seloOk : s.seloWt]} testID={"salao-mesa-estado-" + c.mesa.numero}>
+            <Text style={[s.seloTxt, { color: estado.tipo === "pronto" ? Colors.green : Colors.amber }]} numberOfLines={1}>{estado.texto}</Text>
+          </View>
+        ) : (
+          <Text style={s.mesaLinha} numberOfLines={1} testID={"salao-mesa-linha-" + c.mesa.numero}>{c.linha}</Text>
+        )}
         {c.ocupada && <Text style={s.mesaValor} testID={"salao-mesa-total-" + c.mesa.numero}>{reaisCurto(c.total)}</Text>}
       </View>
     </Pressable>
@@ -289,6 +306,11 @@ const s = StyleSheet.create({
   mesa: { minHeight: 112, paddingVertical: 12, paddingHorizontal: 15, borderRadius: 18, justifyContent: "space-between", gap: 8 },
   mesaLivre: { borderWidth: 1.5, borderStyle: "dashed", borderColor: Colors.border2 },
   mesaOcupada: { borderWidth: 1.5, borderColor: Colors.border2, backgroundColor: Colors.bg4 },
+  mesaPronta: { borderWidth: 2, borderColor: Colors.green },
+  selo: { flexShrink: 1, height: 22, paddingHorizontal: 9, borderRadius: 999, borderWidth: 1.5, justifyContent: "center" },
+  seloOk: { borderColor: Colors.green },
+  seloWt: { borderColor: Colors.amber },
+  seloTxt: { fontSize: 11, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase" },
   mesaTopo: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   mesaNum: { fontSize: 30, fontWeight: "800", letterSpacing: -1.2, color: Colors.ink2 },
   mesaNumOcupada: { color: Colors.ink },
