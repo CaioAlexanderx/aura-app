@@ -217,6 +217,22 @@ export function seloAoVivo(n: { atracao?: string | null; hora?: string | null; c
   return { titulo: "Ao vivo: " + atracao, linha: [horaCurta(n.hora), couvert].filter(Boolean).join(" · ") };
 }
 
+// ── cancelar a noite ─────────────────────────────────────────────────
+
+/** A confirmação de "Cancelar noite": o backend tira o couvert da noite das comandas abertas. */
+export const CONFIRMA_CANCELAR_NOITE = "Cancelar esta noite? Ela sai da agenda, e as comandas abertas que receberam o couvert dela ficam sem couvert.";
+
+/**
+ * O toast depois de cancelar. `comandas_sem_couvert` (resposta do DELETE)
+ * maior que zero diz quantas comandas perderam o couvert; sem o campo (backend
+ * de antes) ou zero, o toast de sempre.
+ */
+export function toastDoCancelamento(resposta: { comandas_sem_couvert?: unknown } | null | undefined): string {
+  const n = Math.floor(num(resposta && resposta.comandas_sem_couvert));
+  if (n <= 0) return "Noite cancelada.";
+  return n === 1 ? "Noite cancelada. 1 comanda ficou sem couvert." : "Noite cancelada. " + milhar(n) + " comandas ficaram sem couvert.";
+}
+
 // ── resultado ────────────────────────────────────────────────────────
 
 /** "Como foi a sexta, 11/12 · Trio Marambaia" */
@@ -296,23 +312,27 @@ export function valorNoCampo(v: unknown): string {
 }
 
 /**
- * "18/12/2026" → "2026-12-18". Sem o ano ("18/12"), vale o ano de hoje; se
- * a data já passou, o do ano que vem (a agenda é para a frente).
+ * "18/12/2026" → "2026-12-18". Sem o ano ("18/12"): a data de ontem em diante
+ * fica no ano de ontem; só uma data anterior a ontem vai para o ano seguinte
+ * (a agenda é para a frente). Ontem, e não hoje, porque o show de ontem ainda
+ * acontece de madrugada: "31/12" digitado às 0h30 de 01/01 é o 31/12 de
+ * ontem, não o do ano que vem (revisão do PR #1576).
  */
 export function lerData(texto: string | null | undefined, agora: number = Date.now()): string | null {
   const m = /^\s*(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2}|\d{4}))?\s*$/.exec(String(texto || ""));
   if (!m) return null;
   const d = Number(m[1]), me = Number(m[2]);
-  const hoje = hojeNaLoja(agora);
-  let a = m[3] ? Number(m[3].length === 2 ? "20" + m[3] : m[3]) : Number(hoje.slice(0, 4));
+  const ontem = somarDias(hojeNaLoja(agora), -1);
+  let a = m[3] ? Number(m[3].length === 2 ? "20" + m[3] : m[3]) : Number(ontem.slice(0, 4));
   const montar = (ano: number) => ano + "-" + String(me).padStart(2, "0") + "-" + String(d).padStart(2, "0");
   const valida = (iso: string) => {
     const dt = new Date(iso + "T00:00:00Z");
     return !Number.isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === iso;
   };
   let iso = montar(a);
-  if (!valida(iso)) return null;
-  if (!m[3] && iso < hoje) { a += 1; iso = montar(a); if (!valida(iso)) return null; }
+  if (m[3]) return valida(iso) ? iso : null;
+  // Sem ano: anterior a ontem (ou 29/02 fora de ano bissexto) vai para o ano seguinte.
+  if (!valida(iso) || iso < ontem) { a += 1; iso = montar(a); if (!valida(iso)) return null; }
   return iso;
 }
 

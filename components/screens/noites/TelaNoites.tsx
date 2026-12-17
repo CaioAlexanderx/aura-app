@@ -23,7 +23,7 @@ import { toast } from "@/components/Toast";
 import { copyText } from "@/utils/clipboard";
 import { useGravarNoite, useListaDeNoites, useResultadoDaNoite } from "@/hooks/useNoites";
 import {
-  fraseDoSaldo, linhaDaNoite, linhasDoResultado, num, quadradoDaData, saldoGrande, separarNoites, textoDaAgenda, tituloDoResultado,
+  fraseDoSaldo, toastDoCancelamento, linhaDaNoite, linhasDoResultado, num, quadradoDaData, saldoGrande, separarNoites, textoDaAgenda, tituloDoResultado,
   type Noite, type NoiteParaGravar,
 } from "@/utils/noites";
 import { C, ESCURO, WEB, estiloSpot, superficie, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
@@ -170,9 +170,9 @@ export function TelaNoites({ agora }: { agora?: number } = {}) {
   async function aoCancelarNoite(n: Noite) {
     setErroDoServidor(null);
     try {
-      await cancelar.mutateAsync(n.id);
+      const r = await cancelar.mutateAsync(n.id);
       fechar();
-      toast.success("Noite cancelada.");
+      toast.success(toastDoCancelamento(r));
     } catch (e) {
       setErroDoServidor(mensagemDoErro(e));
     }

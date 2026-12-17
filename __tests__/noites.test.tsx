@@ -56,7 +56,7 @@ import { MODULE_PLAN_MAP, PERM_TO_MODULES, computeVisibleModules } from "@/hooks
 import { ApiError } from "@/services/api";
 import {
   brl, brlCurto, fraseDoSaldo, horaCurta, lerData, lerFormulario, lerHora, lerValor, linhaDaAgenda, linhaDaNoite, linhasDoResultado,
-  noiteAcabou, quadradoDaData, seloAoVivo, saldoGrande, separarNoites, textoDaAgenda, tituloDoResultado, camposDaNoite, type Noite,
+  noiteAcabou, quadradoDaData, seloAoVivo, toastDoCancelamento, CONFIRMA_CANCELAR_NOITE, saldoGrande, separarNoites, textoDaAgenda, tituloDoResultado, camposDaNoite, type Noite,
 } from "@/utils/noites";
 
 // Quarta, 16/12/2026, 15:30 em Brasília.
@@ -170,6 +170,15 @@ describe("regras puras", () => {
     expect(seloAoVivo({ atracao: " ", hora: "21:00" })).toBeNull();
   });
 
+  test("cancelar: confirmação e toast com as comandas que perderam o couvert", () => {
+    expect(CONFIRMA_CANCELAR_NOITE).toBe("Cancelar esta noite? Ela sai da agenda, e as comandas abertas que receberam o couvert dela ficam sem couvert.");
+    expect(toastDoCancelamento({ comandas_sem_couvert: 3 })).toBe("Noite cancelada. 3 comandas ficaram sem couvert.");
+    expect(toastDoCancelamento({ comandas_sem_couvert: 1 })).toBe("Noite cancelada. 1 comanda ficou sem couvert.");
+    expect(toastDoCancelamento({ comandas_sem_couvert: 0 })).toBe("Noite cancelada.");
+    expect(toastDoCancelamento({ ok: true } as any)).toBe("Noite cancelada.");
+    expect(toastDoCancelamento(undefined)).toBe("Noite cancelada.");
+  });
+
   test("título, saldo e frases do resultado", () => {
     expect(tituloDoResultado(PASSADA)).toBe("Como foi a sexta, 11/12 · Trio Marambaia");
     expect(tituloDoResultado({ ...PASSADA, data: "2026-12-12" })).toBe("Como foi o sábado, 12/12 · Trio Marambaia");
@@ -205,6 +214,16 @@ describe("regras puras", () => {
     expect(lerData("10/12", AGORA)).toBe("2027-12-10"); // já passou: o ano que vem
     expect(lerData("02/01/27", AGORA)).toBe("2027-01-02");
     expect(lerData("31/02/2027", AGORA)).toBeNull();
+    // De ontem em diante fica no ano corrente; só antes de ontem vai para o ano seguinte.
+    expect(lerData("15/12", AGORA)).toBe("2026-12-15"); // ontem
+    expect(lerData("14/12", AGORA)).toBe("2027-12-14"); // anteontem
+    // Virada: 0h30 de 01/01/2027 em Brasília (03h30 UTC). "31/12" é o de ontem.
+    const virada = new Date("2027-01-01T03:30:00Z").getTime();
+    expect(lerData("31/12", virada)).toBe("2026-12-31");
+    expect(lerData("01/01", virada)).toBe("2027-01-01");
+    expect(lerData("30/12", virada)).toBe("2027-12-30");
+    // 29/02 sem ano em ano comum: o próximo ano bissexto só se for o seguinte.
+    expect(lerData("29/02", new Date("2027-03-10T15:00:00Z").getTime())).toBe("2028-02-29");
     expect(lerHora("21")).toBe("21:00");
     expect(lerHora("21h30")).toBe("21:30");
     expect(lerHora("2130")).toBe("21:30");
@@ -348,10 +367,21 @@ describe("a tela", () => {
     await apertar(t, "noite-n1");
     await apertar(t, "noite-cancelar");
     expect(achar(t, "noite-confirma-cancelar").length).toBe(1);
+    expect(tudo(t)).toContain(CONFIRMA_CANCELAR_NOITE);
     await apertar(t, "noite-cancelar-sim");
     await esperar();
     expect(mockRequest).toHaveBeenCalledWith("/companies/c1/noites/n1", { method: "DELETE", retry: 0 });
     expect(mockToast.success).toHaveBeenCalledWith("Noite cancelada.");
+  });
+
+  test("cancelar com comandas_sem_couvert na resposta: o toast diz quantas", async () => {
+    backend({ noites: [SEXTA] }, RESULTADO, (_p, o) => Promise.resolve(o.method === "DELETE" ? { ok: true, noite: SEXTA, comandas_sem_couvert: 2 } : { noite: SEXTA }));
+    const t = await montar();
+    await apertar(t, "noite-n1");
+    await apertar(t, "noite-cancelar");
+    await apertar(t, "noite-cancelar-sim");
+    await esperar();
+    expect(mockToast.success).toHaveBeenCalledWith("Noite cancelada. 2 comandas ficaram sem couvert.");
   });
 
   test("erro do servidor ao salvar fica no formulário", async () => {

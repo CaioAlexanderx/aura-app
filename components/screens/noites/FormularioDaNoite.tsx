@@ -14,7 +14,7 @@ import React, { useEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { C, WEB, alvo, superficie, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Interruptor, RotuloDoCampo } from "@/components/screens/configuracoes/casca/pecas";
-import { camposDaNoite, camposVazios, lerFormulario, type CamposDaNoite, type Noite, type NoiteParaGravar } from "@/utils/noites";
+import { CONFIRMA_CANCELAR_NOITE, camposDaNoite, camposVazios, lerFormulario, type CamposDaNoite, type Noite, type NoiteParaGravar } from "@/utils/noites";
 
 export const BOTAO_GRADIENTE = "linear-gradient(135deg,#8b5cf6,#7c3aed 45%,#6d28d9)";
 
@@ -132,7 +132,7 @@ export function FormularioDaNoite({ aberto, noite, salvando, cancelando, erroDoS
 
               {confirmando && noite ? (
                 <View testID="noite-confirma-cancelar" style={[superficie("dry", 16), { padding: 14, gap: 10 }]}>
-                  <Text style={tx(15, C.ink, "600")}>Cancelar esta noite? Ela sai da agenda.</Text>
+                  <Text style={tx(15, C.ink, "600")}>{CONFIRMA_CANCELAR_NOITE}</Text>
                   <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
                     <BotaoDaNoite perigo onPress={() => aoCancelarNoite(noite)} desligado={cancelando} testID="noite-cancelar-sim">Sim, cancelar</BotaoDaNoite>
                     <BotaoDaNoite onPress={() => setConfirmando(false)} testID="noite-cancelar-nao">Não</BotaoDaNoite>

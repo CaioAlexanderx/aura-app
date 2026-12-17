@@ -27,7 +27,8 @@ export const noitesApi = {
     return request<{ noite: Noite }>(base(companyId) + "/" + noiteId, { method: "PATCH", body: corpo, retry: 0 });
   },
   cancelar: function (companyId: string, noiteId: string) {
-    return request<{ ok: boolean; noite: Noite }>(base(companyId) + "/" + noiteId, { method: "DELETE", retry: 0 });
+    // comandas_sem_couvert: quantas comandas abertas perderam o couvert da noite (ausente = backend de antes).
+    return request<{ ok: boolean; noite: Noite; comandas_sem_couvert?: number }>(base(companyId) + "/" + noiteId, { method: "DELETE", retry: 0 });
   },
   resultado: function (companyId: string, noiteId: string) {
     return request<ResultadoDaNoite>(base(companyId) + "/" + noiteId + "/resultado", { retry: 1 });
