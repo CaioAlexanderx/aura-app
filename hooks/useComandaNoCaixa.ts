@@ -49,7 +49,7 @@ import { chaveDasComandas } from "@/components/screens/pdv/ComandaModals";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { novaChaveDaVenda } from "@/utils/chaveDaVenda";
 import {
-  itensParaAComanda, linhasParaOCarrinho, nomeDaComanda, rotuloDaComanda, cobraEmPartes, comandaSoComOsItens, itensCobrados,
+  itensParaAComanda, linhasParaOCarrinho, nomeDaComanda, rotuloDaComanda, cobraEmPartes, comandaSoComOsItens, itensCobrados, selecaoEhAComandaToda,
   type Comanda, type ItemDoCarrinho, type OpcoesDaCobranca, type ParteDaConta,
 } from "@/utils/comanda";
 import type { ComandaNoCarrinho } from "@/hooks/useCart";
@@ -227,7 +227,8 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
     // tudo" manda os que estavam na tela.
     const ids = sel ? sel.ids : (cobraEmPartes(c) ? (c.items || []).map(function (it) { return it.id; }) : []);
     const qtd = sel ? sel.qtd : {};
-    const ehParte = !!sel && (sel.ids.length < (c.items || []).length || Object.keys(sel.qtd).length > 0);
+    // Mesma regra do total do botão (FecharComandaModal): tudo marcado = a comanda inteira.
+    const ehParte = !!sel && !!opcoes && !!opcoes.itens && !selecaoEhAComandaToda(c, opcoes.itens);
 
     p.limpar();
     // A comanda inteira (mesmo pelo "Alguns itens" com tudo marcado) leva o

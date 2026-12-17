@@ -9,6 +9,8 @@
 //  3. "Dividir" abre o modal de cobrar já na comanda, no modo dividir e com
 //     o 10% como estava na mesa.
 //  4. Cobrando só alguns itens, o couvert não vai.
+//  5. Couvert pago (`couvert.pago`) não entra no carrinho; 409
+//     COUVERT_JA_COBRADO na venda mostra a frase do servidor.
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -33,12 +35,14 @@ jest.mock("@/services/comandaApi", () => ({
 
 const mockBodies: any[] = [];
 let mockResposta: any = { sale: { id: "venda-1", sale_number: 9 } };
+let mockErroDaVenda: any = null;
 jest.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
   useMutation: () => ({
     mutate: (body: any, cb: any) => {
       mockBodies.push(body);
-      cb?.onSuccess?.(mockResposta);
+      if (mockErroDaVenda) cb?.onError?.(mockErroDaVenda);
+      else cb?.onSuccess?.(mockResposta);
     },
   }),
 }));
@@ -83,6 +87,7 @@ const MESA: Comanda = {
 beforeEach(() => {
   mockBodies.length = 0;
   mockResposta = { sale: { id: "venda-1", sale_number: 9 } };
+  mockErroDaVenda = null;
   jest.clearAllMocks();
 });
 
@@ -155,5 +160,28 @@ test("4. alguns itens: o couvert fica para a cobrança do resto; tudo marcado le
   expect(cart.cart.map((i) => i.name)).toEqual(["Porção", "Taxa de serviço (10%)"]);
   act(() => { comandas.cobrar({ ...MESA, parcial: false }, 0, { itens: { i1: 5, i2: 1 } }); });
   expect(cart.cart.map((i) => i.name)).toEqual(["Long neck", "Porção", "Couvert artístico (4 × R$ 15,00)"]);
+  tree.unmount();
+});
+
+test("5. couvert pago não vai para o carrinho (nem com a comanda inteira)", async () => {
+  mockGet.mockResolvedValue({ comanda: { ...MESA, couvert: { unit: 15, pessoas: 4, total: 60, pago: true } } });
+  const tree = montar();
+  act(() => { comandas.cobrarDaMesa(14, 10, "tudo"); });
+  await esperar();
+  expect(cart.cart.map((i) => i.name)).toEqual(["Long neck", "Porção", "Taxa de serviço (10%)"]);
+  expect(cart.total).toBe(110);
+  tree.unmount();
+});
+
+test("5b. 409 COUVERT_JA_COBRADO na venda: a frase do servidor, a venda não sai", async () => {
+  mockGet.mockResolvedValue({ comanda: MESA });
+  const tree = montar();
+  act(() => { comandas.cobrarDaMesa(14, 0, "tudo"); });
+  await esperar();
+  mockErroDaVenda = { status: 409, data: { code: "COUVERT_JA_COBRADO", error: "O couvert da comanda 14 já foi cobrado." } };
+  act(() => { cart.finalizeSale(); });
+  expect(toast.error).toHaveBeenCalledWith("O couvert da comanda 14 já foi cobrado.");
+  expect(toast.success).not.toHaveBeenCalledWith("Venda registrada!");
+  expect(cart.cart.length).toBe(3);
   tree.unmount();
 });

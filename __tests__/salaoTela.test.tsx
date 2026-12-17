@@ -179,6 +179,13 @@ describe("Tela 1 — o salão", () => {
     expect(mockPush).toHaveBeenCalledWith("/pdv");
   });
 
+  it("503 SALAO_UNAVAILABLE: o mesmo aviso do 404, não o erro de carregar", () => {
+    mockDados[JSON.stringify(["salao", "empresa-1"])] = { error: { status: 503, data: { code: "SALAO_UNAVAILABLE", error: "Indisponível" } } };
+    const tree = montar(<TelaDoSalao />);
+    expect(texto(porId(tree, "salao-indisponivel"))).toContain("O Salão ainda não está disponível nesta loja.");
+    expect(porId(tree, "salao-erro")).toBeUndefined();
+  });
+
   it("outro erro: tentar de novo (não confunde com o 404)", () => {
     mockDados[JSON.stringify(["salao", "empresa-1"])] = { error: { status: 500 } };
     const tree = montar(<TelaDoSalao />);
@@ -213,6 +220,30 @@ describe("Tela 2 — a conta da mesa", () => {
 
     act(() => { porId(tree, "conta-cobrar").props.onPress(); });
     expect(mockPush).toHaveBeenCalledWith("/pdv?comanda=14&taxa=0");
+  });
+
+  it("couvert pago: \"Couvert pago\" no lugar, fora do total e do por pessoa, sem Ajustar", () => {
+    mockDados[JSON.stringify(["salao-comanda", "empresa-1", 14])] = {
+      data: { comanda: { ...COMANDA14, couvert: { unit: 15, pessoas: 4, total: 60, pago: true } } },
+    };
+    const tree = abrirMesa7();
+    expect(texto(porId(tree, "conta-couvert-pago"))).toBe("Couvert pago");
+    expect(porId(tree, "conta-couvert")).toBeUndefined();
+    expect(porId(tree, "conta-couvert-valor")).toBeUndefined();
+    expect(texto(porId(tree, "conta-total"))).toBe("R$ 217,80");
+    expect(texto(porId(tree, "conta-por-pessoa"))).toBe("R$ 54,45");
+  });
+
+  it("409 COUVERT_JA_COBRADO ao salvar o couvert: a frase do servidor e a conta recarrega", async () => {
+    mockSalao.couvert.mockRejectedValue({ status: 409, data: { code: "COUVERT_JA_COBRADO", error: "O couvert desta comanda já foi cobrado na venda 31." } });
+    const tree = abrirMesa7();
+    act(() => { porId(tree, "conta-couvert").props.onPress(); });
+    act(() => { porId(tree, "conta-couvert-motivo").props.onChangeText("Um saiu antes do show"); });
+    act(() => { porId(tree, "conta-couvert-salvar").props.onPress(); });
+    await esperar();
+    expect(mockToast.error).toHaveBeenCalledWith("O couvert desta comanda já foi cobrado na venda 31.");
+    expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["salao-comanda", "empresa-1", 14] });
+    expect(porId(tree, "conta-couvert-painel")).toBeUndefined();
   });
 
   it("Dividir leva ao Caixa no modo dividir, com o 10%", () => {
@@ -312,7 +343,8 @@ describe("Tela 4 — a rodada do garçom", () => {
       { product_id: LONG, variant_id: null, name: "Long neck", unit: null, quantity: 4, unit_price: 12 },
       { product_id: AGUA, variant_id: null, name: "Água", unit: null, quantity: 1, unit_price: 5 },
     ]);
-    expect(extras).toEqual({ mesa_id: "m2", pessoas: 4, name: null });
+    // a rodada nova pede para ABRIR: se o número já abriu, o servidor recusa (409)
+    expect(extras).toEqual({ mesa_id: "m2", pessoas: 4, name: null, abrir: true });
     expect(typeof chave).toBe("string");
 
     // 2ª tentativa do MESMO envio: a mesma chave, sem conferir de novo
@@ -333,7 +365,7 @@ describe("Tela 4 — a rodada do garçom", () => {
     expect(mockToast.error).toHaveBeenCalledWith("A comanda 1 já está aberta. Volte e escolha outro número.");
   });
 
-  it("comanda aberta: a rodada vai sem mesa nem pessoas e não confere o número", async () => {
+  it("comanda aberta: a rodada vai com o id da comanda, sem mesa nem pessoas, e não confere o número", async () => {
     mockProdutos = [{ id: LONG, name: "Long neck", price: 12 }];
     mockSalao.lancarRodada.mockResolvedValue({ comanda: COMANDA14, opened: false, added: 1 });
     const tree = montar(<NovaRodada params={{ comanda: "14" }} />);
@@ -342,7 +374,56 @@ describe("Tela 4 — a rodada do garçom", () => {
     await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
     expect(mockComandaGet).not.toHaveBeenCalled();
     expect(mockSalao.lancarRodada.mock.calls[0].slice(0, 4)).toEqual([
-      "empresa-1", 14, [{ product_id: LONG, variant_id: null, name: "Long neck", unit: null, quantity: 1, unit_price: 12 }], {},
+      "empresa-1", 14, [{ product_id: LONG, variant_id: null, name: "Long neck", unit: null, quantity: 1, unit_price: 12 }], { comanda_id: "c7" },
     ]);
+  });
+
+  it("comanda aberta ainda carregando: não envia sem o id dela", async () => {
+    mockProdutos = [{ id: LONG, name: "Long neck", price: 12 }];
+    delete mockDados[JSON.stringify(["salao-comanda", "empresa-1", 14])];
+    const tree = montar(<NovaRodada params={{ comanda: "14" }} />);
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    expect(porId(tree, "rodada-enviar").props.disabled).toBe(true);
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockSalao.lancarRodada).not.toHaveBeenCalled();
+  });
+
+  it("409 COMANDA_MUDOU: avisa e não reenvia", async () => {
+    mockProdutos = [{ id: LONG, name: "Long neck", price: 12 }];
+    mockSalao.lancarRodada.mockRejectedValue({ status: 409, data: { code: "COMANDA_MUDOU" } });
+    const tree = montar(<NovaRodada params={{ comanda: "14" }} />);
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockToast.error).toHaveBeenCalledWith("A comanda 14 fechou ou mudou. Volte ao salão e confira.");
+    expect(porId(tree, "rodada-enviar").props.disabled).toBe(true);
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockSalao.lancarRodada).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("409 COMANDA_JA_ABERTA do servidor: o mesmo aviso da conferência; o próximo envio é novo", async () => {
+    mockProdutos = [{ id: LONG, name: "Long neck", price: 12 }];
+    mockComandaGet.mockRejectedValue({ status: 404, data: { code: "COMANDA_NOT_FOUND" } });
+    mockSalao.lancarRodada.mockRejectedValue({ status: 409, data: { code: "COMANDA_JA_ABERTA" } });
+    const tree = montar(<NovaRodada params={{ numero: "1", mesa: "m2", m: "2", pessoas: "2" }} />);
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockToast.error).toHaveBeenCalledWith("A comanda 1 já está aberta. Volte e escolha outro número.");
+    const chave1 = mockSalao.lancarRodada.mock.calls[0][4];
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    // confere de novo e vai com outra chave
+    expect(mockComandaGet).toHaveBeenCalledTimes(2);
+    expect(mockSalao.lancarRodada.mock.calls[1][4]).not.toBe(chave1);
+  });
+
+  it("produto em De/Por entra pelo Por, como no Caixa", async () => {
+    mockProdutos = [{ id: LONG, name: "Long neck", price: 12, emPromocao: true, precoEfetivo: 9.9 }];
+    mockSalao.lancarRodada.mockResolvedValue({ comanda: COMANDA14, opened: false, added: 1 });
+    const tree = montar(<NovaRodada params={{ comanda: "14" }} />);
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    expect(texto(porId(tree, "rodada-total"))).toBe("R$ 19,80");
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockSalao.lancarRodada.mock.calls[0][2][0].unit_price).toBe(9.9);
   });
 });

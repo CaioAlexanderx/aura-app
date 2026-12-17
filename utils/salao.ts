@@ -19,6 +19,7 @@ import {
   taxaDeServico, valorDoCouvert, TAXA_DE_SERVICO_PCT, ehIdDeCatalogo,
   type Comanda, type CouvertDaComanda, type ItemDaComanda, type ItemParaAComanda,
 } from "@/utils/comanda";
+import { promoDoItem } from "@/utils/precoEfetivo";
 
 const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -156,6 +157,9 @@ export type ComandaNoSalao = {
   items_count: number;
   opened_at: string;
   couvert_total?: number | null;
+  /** Couvert já cobrado numa venda: fica fora do indicador "Couvert nas mesas". */
+  couvert_pago?: boolean | null;
+  couvert?: { pago?: boolean | null } | null;
 };
 
 export type MesaDoSalao = {
@@ -207,7 +211,7 @@ export function resumoDoSalao(dados: DadosDoSalao | null | undefined, agora: num
     ocupadas++;
     const p = m.pessoas != null ? Math.floor(Number(m.pessoas) || 0) : somaDasComandas(cs, "pessoas");
     pessoas += p;
-    couvert += somaDasComandas(cs, "couvert_total");
+    couvert += somaDasComandas(cs.filter(function (c) { return c.couvert_pago !== true && c.couvert?.pago !== true; }), "couvert_total");
     const desde = m.aberta_desde || cs.reduce(function (a: string | null, c) {
       return !a || Date.parse(c.opened_at) < Date.parse(a) ? c.opened_at : a;
     }, null);
@@ -268,6 +272,20 @@ export function quantidadeDePessoas(texto: string | number | null | undefined): 
 export type RodadaEmMontagem = Record<string, number>;
 
 export type ProdutoDaRodada = { id: string; name: string; price: number; unit?: string | null };
+
+/** O catálogo (useProducts) → os produtos da rodada, pela mesma regra de
+ *  preço do Caixa (useCart.addToCart): produto em promoção (De/Por) vale o
+ *  "Por"; senão, o preço normal. Sem variação (escolher a variação é do
+ *  Caixa). Em ordem alfabética. */
+export function produtosDaRodada(products: any[] | null | undefined): ProdutoDaRodada[] {
+  return (products || [])
+    .filter(function (p) { return p && p.id && !p.has_variants; })
+    .map(function (p) {
+      const promo = promoDoItem(p);
+      return { id: String(p.id), name: String(p.name || ""), price: promo ? promo.por : (Number(p.price) || 0), unit: p.unit || null };
+    })
+    .sort(function (a, b) { return a.name.localeCompare(b.name, "pt-BR"); });
+}
 
 /** Soma `d` (±1) ao produto; chegando a zero, ele sai da rodada. */
 export function mudarNaRodada(r: RodadaEmMontagem, id: string, d: number): RodadaEmMontagem {

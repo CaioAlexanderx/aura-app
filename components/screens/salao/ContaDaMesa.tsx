@@ -30,7 +30,7 @@ import { comandaApi } from "@/services/comandaApi";
 import { salaoApi, chaveDaComandaNoSalao } from "@/services/salaoApi";
 import {
   htmlDoConsumo, rotuloDaComanda, TAXA_DE_SERVICO_PCT, valorDigitado, valorNoCampo,
-  motivoDoCancelamento, MAX_MOTIVO_DO_CANCELAMENTO, type Comanda,
+  motivoDoCancelamento, MAX_MOTIVO_DO_CANCELAMENTO, couvertPago, type Comanda,
 } from "@/utils/comanda";
 import {
   contaDaComanda, rodadasDaComanda, reais, rotuloDaMesa, numeroDaMesa, textoDePessoas, horaCurta, textoDoCouvert,
@@ -117,7 +117,10 @@ export function ContaDaMesa(props: Props) {
 
   const conta = c ? contaDaComanda(c, comServico) : null;
   const rodadas = c ? rodadasDaComanda(c.items) : [];
-  const temCouvert = !!c && !!c.couvert && (Number(c.couvert.unit) || 0) > 0;
+  // Couvert já cobrado numa venda (`couvert.pago`): fica fora do total e da
+  // divisão (contaDaComanda já dá 0) e não se ajusta mais.
+  const cvPago = !!c && couvertPago(c.couvert);
+  const temCouvert = !!c && !cvPago && !!c.couvert && (Number(c.couvert.unit) || 0) > 0;
   const podeCobrar = !!conta && (conta.consumo > 0 || conta.couvert > 0);
 
   function atualizou(nova?: Comanda) {
@@ -144,7 +147,16 @@ export function ContaDaMesa(props: Props) {
     salaoApi.couvert(companyId, c.number, { unit: unit || 0, pessoas: pessoasCv, ...(m ? { motivo: m } : {}) })
       .then(function (r) { setPainel(null); atualizou(r.comanda); toast.success(tirar ? "Couvert tirado" : "Couvert salvo"); })
       .catch(function (e: any) {
-        setErro(e?.data?.code === "COUVERT_SEM_MOTIVO" ? "Diga o motivo do ajuste." : textoDoErro(e, "Não deu para salvar o couvert."));
+        const code = e?.data?.code;
+        if (code === "COUVERT_JA_COBRADO") {
+          // Alguém cobrou o couvert enquanto a conta estava aberta: a frase
+          // é a do servidor e a conta recarrega (passa a mostrar "Couvert pago").
+          setPainel(null);
+          atualizou();
+          toast.error(String(e?.data?.error || "").trim() || "O couvert desta comanda já foi cobrado.");
+          return;
+        }
+        setErro(code === "COUVERT_SEM_MOTIVO" ? "Diga o motivo do ajuste." : textoDoErro(e, "Não deu para salvar o couvert."));
       })
       .finally(function () { setOcupado(false); });
   }
@@ -345,6 +357,11 @@ export function ContaDaMesa(props: Props) {
               </Pressable>
               <Text style={s.rowVal} testID="conta-servico-valor">{comServico ? reais(conta.servico) : "—"}</Text>
             </View>
+            {cvPago ? (
+              <View style={s.row} testID="conta-couvert-pago">
+                <Text style={[s.totLbl, { color: Colors.ink3 }]}>Couvert pago</Text>
+              </View>
+            ) : (
             <View style={s.row}>
               <Text style={s.totLbl}>Couvert artístico{temCouvert && c.couvert ? " · " + textoDoCouvert(c.couvert) : ""}</Text>
               <Pressable onPress={painel === "couvert" ? function () { setPainel(null); } : abrirCouvert} style={s.tg} testID="conta-couvert" accessibilityRole="button">
@@ -352,7 +369,8 @@ export function ContaDaMesa(props: Props) {
               </Pressable>
               <Text style={s.rowVal} testID="conta-couvert-valor">{temCouvert ? reais(conta.couvert) : "—"}</Text>
             </View>
-            {painel === "couvert" && (
+            )}
+            {painel === "couvert" && !cvPago && (
               <View style={s.cvBox} testID="conta-couvert-painel">
                 <View style={s.cvLinha}>
                   <View style={{ flex: 1 }}>

@@ -17,8 +17,15 @@ export type Mesa = { id: string; numero: number; nome?: string | null; lugares?:
 
 export type DadosDaMesa = { numero?: number; nome?: string | null; lugares?: number | null };
 
-/** O que a rodada leva além dos itens (só na abertura, ou para atualizar). */
-export type ExtrasDaRodada = { mesa_id?: string | null; pessoas?: number | null; name?: string | null };
+/** O que a rodada leva além dos itens (só na abertura, ou para atualizar).
+ *  `comanda_id`: a comanda que a tela mostrava — se ela fechou ou virou
+ *  outra, o servidor responde 409 COMANDA_MUDOU em vez de lançar nela.
+ *  `abrir`: a rodada abre comanda nova — se o número já estiver aberto, o
+ *  servidor responde 409 COMANDA_JA_ABERTA em vez de juntar na de outro. */
+export type ExtrasDaRodada = {
+  mesa_id?: string | null; pessoas?: number | null; name?: string | null;
+  comanda_id?: string | null; abrir?: boolean;
+};
 
 const base = (companyId: string) => "/companies/" + companyId;
 
@@ -45,6 +52,8 @@ export const salaoApi = {
     if (extras.mesa_id) body.mesa_id = extras.mesa_id;
     if (extras.pessoas) body.pessoas = extras.pessoas;
     if (extras.name) body.name = extras.name;
+    if (extras.comanda_id) body.comanda_id = extras.comanda_id;
+    if (extras.abrir === true) body.abrir = true;
     return request<{ comanda: Comanda; opened: boolean; added: number; repeated?: boolean }>(
       base(companyId) + "/comandas/" + number + "/items",
       { method: "POST", body: body, retry: 0, headers: { "Idempotency-Key": chave } }
@@ -74,7 +83,12 @@ export function chaveDaComandaNoSalao(companyId: string, number: number) {
   return ["salao-comanda", companyId, number] as const;
 }
 
-/** O backend ainda não tem o Salão (rota nova inexistente)? */
+/** O backend ainda não tem o Salão (rota nova inexistente) ou o desligou
+ *  nesta loja (503 SALAO_UNAVAILABLE)? A tela mostra o aviso de "ainda não
+ *  está disponível", não o erro de carregar. */
 export function salaoIndisponivel(e: any): boolean {
-  return !!e && (e.status === 404 || e?.data?.code === "NOT_FOUND") && !e?.data?.code?.startsWith?.("COMANDA");
+  if (!e) return false;
+  const code = e?.data?.code;
+  if (code === "SALAO_UNAVAILABLE") return true;
+  return (e.status === 404 || code === "NOT_FOUND") && !code?.startsWith?.("COMANDA");
 }
