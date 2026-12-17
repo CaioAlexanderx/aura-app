@@ -90,7 +90,9 @@ export function SecaoDescricao(p: Props) {
 
   // Prévia do preço: "R$ 54,90 / m² · R$ 127,37 a caixa" no Matcon.
   let precoDaPrevia = fmtBRL(p.preco);
-  if (matcon) {
+  // 17/12/2026: a ficha com rótulos também vale na perfumaria (Marca); o
+  // "/ m²" da prévia continua só de quem vende por unidade de medida.
+  if (isProduto && perfil.vendoPorNoPreco) {
     precoDaPrevia += " / " + unidade;
     const fator = p.purchaseFactor && p.purchaseFactor.trim() ? parseQtyInput(p.purchaseFactor) : null;
     if (fator && p.preco > 0) {

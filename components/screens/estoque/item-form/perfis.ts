@@ -16,6 +16,14 @@
 // DESEMPATE (decisão do Caio, 22/09/2026): loja com Matcon e Ótica ligados
 // usa o perfil Matcon no cadastro de produto — a Ótica não customiza este
 // modal. Serviço usa sempre o padrão (o perfil é de produto).
+//
+// 17/12/2026 — PERFIL PERFUMARIA (frente perfumaria, fase 0; mockup
+// perfumaria.html, tela 1). Vale para a empresa com segment 'perfumaria'
+// e sem Matcon (Matcon ligado continua vencendo). Mostra a Marca e troca a
+// grade de cor e tamanho pela grade de APRESENTAÇÃO: concentração e
+// tamanho em ml, cada uma com estoque, código, custo, preço e "Não vende"
+// (tester). O preço da apresentação é sempre digitado pela lojista; vazio
+// usa o do produto (a Aura nunca preenche preço).
 // ============================================================
 import { readMatconSettings, type MatconSettings } from "@/constants/matcon";
 
@@ -31,7 +39,7 @@ export type LinhaDaFicha = {
 };
 
 export type PerfilDoCadastro = {
-  id: "padrao" | "matcon";
+  id: "padrao" | "matcon" | "perfumaria";
   /** Etiqueta ao lado do título do modal. null = nenhuma. */
   etiqueta: string | null;
   item: {
@@ -56,6 +64,9 @@ export type PerfilDoCadastro = {
     abreviacaoDoTamanho: string;
     /** "Por lote e tonalidade" em m²/m³ quando a loja liga o lote. */
     lotes: boolean;
+    /** Perfumaria: a grade é de apresentação (sem cor), com custo, preço,
+     *  margem e "Não vende" por apresentação. false = a grade de hoje. */
+    apresentacoes: boolean;
   };
   /** Card "Entrega" com o peso (weight_kg). */
   entrega: boolean;
@@ -100,6 +111,7 @@ export const PERFIL_PADRAO: PerfilDoCadastro = {
     exemploDeTamanho: "P, M, G, 38, 500ml…",
     abreviacaoDoTamanho: "tam.",
     lotes: false,
+    apresentacoes: false,
   },
   entrega: false,
   notaFiscalSeparada: false,
@@ -143,6 +155,7 @@ export const PERFIL_MATCON: PerfilDoCadastro = {
     exemploDeTamanho: "1,5 mm, 2,5 mm, 20 mm, ½\"…",
     abreviacaoDoTamanho: "med.",
     lotes: true,
+    apresentacoes: false,
   },
   entrega: true,
   notaFiscalSeparada: true,
@@ -170,15 +183,65 @@ export const PERFIL_MATCON: PerfilDoCadastro = {
   manterNoProximo: true,
 };
 
+export const PERFIL_PERFUMARIA: PerfilDoCadastro = {
+  id: "perfumaria",
+  etiqueta: "perfumaria",
+  item: {
+    exemploDoNome: "Ex.: Noite de Âmbar",
+    dicaDoNome: "O nome da fragrância. Os tamanhos e as versões entram no Estoque, como apresentação.",
+    eixoDaDuplicata: "apresentação",
+    categoriasSugeridas: [],
+  },
+  vendoPorNoPreco: false,
+  estoque: {
+    fraseDoEstoque: false,
+    rotuloDaGrade: "Por apresentação",
+    rotuloDosTamanhos: "Apresentações",
+    botaoDeTamanho: "Nova apresentação",
+    exemploDeTamanho: "100",
+    abreviacaoDoTamanho: "apres.",
+    lotes: false,
+    apresentacoes: true,
+  },
+  entrega: false,
+  notaFiscalSeparada: false,
+  fotos: {
+    lojaOnline: true,
+    aviso: null,
+    dica: null,
+  },
+  descricao: {
+    placeholder: "Como é a fragrância e como usar.",
+    ficha: [
+      { campo: "brand", rotulo: "Marca", placeholder: "Marca" },
+      { campo: "material", rotulo: "Material", placeholder: "Material" },
+      { campo: "medidas", rotulo: "Medidas", placeholder: "Medidas" },
+      { campo: "cuidados", rotulo: "Cuidados", placeholder: "Cuidados" },
+    ],
+    // Rótulo acima de cada campo: é o jeito de a ficha mostrar a Marca
+    // (o desenho sem rótulos só tem material, medidas e cuidados).
+    subRotulos: true,
+    dicaDaFicha: null,
+    fichaAutomatica: false,
+  },
+  manterNoProximo: false,
+};
+
 /**
  * O perfil do cadastro de produto da empresa ativa, pelo pdv_settings dela.
  * Sem Matcon devolve PERFIL_PADRAO — o mesmo objeto, nunca uma cópia.
  * `otica_enabled` não entra na conta: com os dois ligados, vale o Matcon.
+ *
+ * 17/12/2026: `segment` é a frente da empresa ativa (company.segment).
+ * 'perfumaria' sem Matcon usa PERFIL_PERFUMARIA. Sem o segundo argumento,
+ * ou com qualquer outra frente, o resultado é o de antes.
  */
 export function perfilDoCadastro(
-  pdvSettings: Partial<MatconSettings> | Record<string, unknown> | null | undefined
+  pdvSettings: Partial<MatconSettings> | Record<string, unknown> | null | undefined,
+  segment?: string | null
 ): PerfilDoCadastro {
-  return readMatconSettings(pdvSettings as Partial<MatconSettings>).matcon_enabled ? PERFIL_MATCON : PERFIL_PADRAO;
+  if (readMatconSettings(pdvSettings as Partial<MatconSettings>).matcon_enabled) return PERFIL_MATCON;
+  return segment === "perfumaria" ? PERFIL_PERFUMARIA : PERFIL_PADRAO;
 }
 
 // ── embalagem de compra ("Compro por cx de 2,32 m²") ─────────

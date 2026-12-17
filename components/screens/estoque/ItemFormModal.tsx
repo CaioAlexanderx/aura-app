@@ -86,6 +86,7 @@ import {
 import { CategoriaSheet, useBreadcrumbLabel } from "./item-form/CategorySelector";
 import { useGaleriaDoProduto } from "./item-form/GaleriaDeFotos";
 import { PERFIL_PADRAO, perfilDoCadastro } from "./item-form/perfis";
+import { apresentacoesDoServidor, mapasDaApresentacao } from "./item-form/apresentacao";
 import { usaLote } from "@/utils/matconLots";
 // 03/11/2026 — custo oculto (utils/estoqueConsulta.ts, podeVerCusto).
 import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
@@ -211,7 +212,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // 22/09/2026 — perfil de cadastro (item-form/perfis.ts). Loja sem Matcon:
   // PERFIL_PADRAO, e o modal é o de hoje. Vem do pdv_settings da empresa
   // ativa (usePdvSettings), então no multi-CNPJ cada loja tem a sua cara.
-  const perfilDaLoja = perfilDoCadastro(pdvSettings);
+  // 17/12/2026: a frente perfumaria (company.segment) liga a ficha de
+  // perfumaria; Matcon ligado continua vencendo.
+  const perfilDaLoja = perfilDoCadastro(pdvSettings, (company as any)?.segment ?? null);
   // 22/09/2026 (preço no cartão, docs/mockups/preco-no-cartao.html tela 2).
   // Desligada: `cartaoCfg.enabled` false, a seção Preço é a de hoje e o
   // Salvar nem manda card_price (undefined some do PATCH).
@@ -270,6 +273,11 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   const [tamanhos, setTamanhos] = useState<string[]>([]);
   const [celulas, setCelulas] = useState<Record<string, string>>({});
   const [barras, setBarras] = useState<Record<string, string>>({});
+  // 17/12/2026 (perfumaria): preço, custo e "Não vende" por apresentação,
+  // com a chave do matrix. Só o perfil perfumaria mostra e grava.
+  const [precosApr, setPrecosApr] = useState<Record<string, string>>({});
+  const [custosApr, setCustosApr] = useState<Record<string, string>>({});
+  const [naoVendeApr, setNaoVendeApr] = useState<Record<string, boolean>>({});
   const [gradeSuja, setGradeSuja] = useState(false);
   // Cada abertura do modal ganha um número. A hidratação da grade depende
   // dele: o modal nunca desmonta, então reabrir o MESMO produto trazia a
@@ -574,6 +582,10 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     // o Salvar a manda de volta.
     setCelulas(m.celulas);
     setBarras(normalizarMapaDaGrade<string>(variacoes.barcodes));
+    const apr = apresentacoesDoServidor(variacoes, normalizarMapaDaGrade);
+    setPrecosApr(apr.precos);
+    setCustosApr(apr.custos);
+    setNaoVendeApr(apr.naoVende);
     setStockMode("variants");
     setGradeSuja(false);
     setMigrarPai(m.mesclou);
@@ -647,6 +659,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     setTamanhos([]);
     setCelulas({});
     setBarras({});
+    setPrecosApr({});
+    setCustosApr({});
+    setNaoVendeApr({});
     setGradeSuja(false);
     setStockMode(prod?.has_variants ? "variants" : "single");
     gradeTocadaRef.current = false;
@@ -892,6 +907,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         sizes: tamanhos,
         matrix: matriz,
         barcodes: { ...guardados, ...doForm },
+        // 17/12/2026: só o perfil perfumaria manda os mapas. Sem eles (as
+        // outras frentes), o servidor mantém o que está gravado.
+        ...(perfil.estoque.apresentacoes ? mapasDaApresentacao(chaves, precosApr, custosApr, naoVendeApr, { semCusto }) : {}),
         ...(lida ? { matrix_lida: lida } : {}),
         ...(confirmouRemocao ? { confirmar_remocao_com_estoque: true } : {}),
       });
@@ -1393,6 +1411,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
           nome, preco: precoNum, isProduto, stockMode, cores, tamanhos,
           minutos: duracaoParaMinutos(duracao),
           abreviacaoDoTamanho: perfil.estoque.abreviacaoDoTamanho,
+          apresentacoes: perfil.estoque.apresentacoes,
         }));
   const atalho = modoEdicao ? "Ctrl+Enter" : "Enter";
   // A1 (mockup a, b e f): com o campo de lojas à vista, o rodapé diz em
@@ -1545,7 +1564,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       stockMode={stockMode} onStockMode={(v) => {
         if (v === stockMode) return;
         if (v !== "variants" && modoEdicao && servidorTemVariacoes && (cores.length > 0 || tamanhos.length > 0)) {
-          toast.info("Para voltar à quantidade única, remova antes as cores e os " + perfil.estoque.rotuloDosTamanhos.toLowerCase() + ".");
+          toast.info(perfil.estoque.apresentacoes
+            ? "Para voltar à quantidade única, remova antes as apresentações."
+            : "Para voltar à quantidade única, remova antes as cores e os " + perfil.estoque.rotuloDosTamanhos.toLowerCase() + ".");
           return;
         }
         // 15/12/2026: "Por cor e tamanho" num produto simples com cor/tamanho
@@ -1599,6 +1620,17 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
           const id = String(l.company_id);
           return [id, totalDaMatriz(matrizDaGrade(cores, tamanhos, celulasDaLoja(id), null, matrixKey))];
         })),
+      } : null}
+      apresentacao={perfil.estoque.apresentacoes ? {
+        precos: precosApr,
+        custos: custosApr,
+        naoVende: naoVendeApr,
+        precoDoProduto: precoNum,
+        custoDoProduto: valorDaMascara(custo),
+        semCusto,
+        onPreco: (k, v) => { setPrecosApr((m) => ({ ...m, [k]: v })); gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true); },
+        onCusto: (k, v) => { setCustosApr((m) => ({ ...m, [k]: v })); gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true); },
+        onNaoVende: (k, v) => { setNaoVendeApr((m) => ({ ...m, [k]: v })); gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true); },
       } : null}
     />
   ) : null;

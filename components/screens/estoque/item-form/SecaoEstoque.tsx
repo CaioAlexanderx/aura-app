@@ -26,6 +26,13 @@
 // pilhas que já estão na prateleira); o resto → "Por cor e medida" (a
 // grade de hoje, com outro nome). Sem lote ligado, a opção de lote nem
 // aparece. Sem o perfil, a seção é a de hoje.
+//
+// 17/12/2026 — PERFIL PERFUMARIA (mockup perfumaria.html, tela 1). Com
+// `apresentacao` (só o perfil perfumaria manda) e nenhuma cor na grade, o
+// "Por apresentação" mostra a GradeDeApresentacao no lugar de cores e
+// tamanhos. Produto que já tem cor gravada segue na grade de hoje, para
+// nunca esconder o que está gravado. Os códigos de barras usam a mesma
+// lista recolhida da grade cor × tamanho.
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, useWindowDimensions } from "react-native";
@@ -46,6 +53,8 @@ import { estoqueEmDecimal, parseQtyInput, toPackages, rotuloEmbalagem, fmtQty, n
 import { dividirTamanhos, juntarTamanhos } from "@/utils/dividirTamanhos";
 import { rotuloDaLojaNaGrade, rotuloDoMinimo } from "./lojasDoCadastro";
 import { RolagemComSetas } from "./RolagemComSetas";
+import { GradeDeApresentacao, type ApresentacaoDaGrade } from "./GradeDeApresentacao";
+import { seloDasApresentacoes } from "./apresentacao";
 
 
 // Nome da cor parado à esquerda enquanto a grade rola (só web: sticky).
@@ -97,6 +106,9 @@ type Props = {
   // ganha o seletor "Quantidades de qual loja?". Ausente (o caso de quase
   // todo mundo): a seção é a de hoje, sem mudar nada.
   lojas?: EstoqueDasLojas | null;
+  // 17/12/2026 (perfumaria): custo, preço e "Não vende" por apresentação.
+  // Ausente (todas as outras frentes): a seção é a de hoje.
+  apresentacao?: ApresentacaoDaGrade | null;
 };
 
 export type EstoqueDasLojas = {
@@ -168,11 +180,14 @@ export function SecaoEstoque(p: Props) {
   const Z = p.tamanhos;
   const matriz = C.length > 0 && Z.length > 0;
   const umEixo = !matriz && (C.length > 0 || Z.length > 0);
+  // Perfumaria: a grade é de apresentação (só o eixo de tamanho).
+  const modoApr = !!p.apresentacao && perfil.estoque.apresentacoes && C.length === 0;
 
-  // Uma linha por combinação cor × tamanho, na ordem da grade.
-  const combos = matriz
-    ? C.flatMap((c) => Z.map((z) => ({ k: matrixKey(c.hex, z), hex: c.hex, nome: (c.name || c.hex) + " · " + z })))
-    : [];
+  // Uma linha por combinação cor × tamanho, na ordem da grade. Na
+  // perfumaria, uma por apresentação (sem amostra de cor).
+  const combos: Array<{ k: string; hex: string | null; nome: string }> = matriz
+    ? C.flatMap((c) => Z.map((z) => ({ k: matrixKey(c.hex, z), hex: c.hex as string | null, nome: (c.name || c.hex) + " · " + z })))
+    : modoApr ? Z.map((z) => ({ k: matrixKey(null, z), hex: null, nome: z })) : [];
   const barrasPreenchidas = combos.filter((r) => (p.barras[r.k] ?? "").trim() !== "").length;
 
   // Gerar código de barras (um ou todos os que faltam). Os códigos já na
@@ -326,7 +341,9 @@ export function SecaoEstoque(p: Props) {
     <Secao
       icon="box"
       titulo="Estoque"
-      selo={matcon
+      selo={modoApr && p.stockMode === "variants"
+        ? seloDasApresentacoes(Z.length)
+        : matcon
         ? statusEstoque(p.stockMode, C, Z, p.estoque, {
             tamanhos: perfil.estoque.rotuloDosTamanhos.toLowerCase(),
             abreviacao: perfil.estoque.abreviacaoDoTamanho,
@@ -358,7 +375,7 @@ export function SecaoEstoque(p: Props) {
         ) : (
           <View style={[fr.radios, p.narrow && { flexDirection: "column" }]}>
             <Radio ativo={p.stockMode === "single"} titulo="Quantidade única" onPress={() => p.onStockMode("single")} />
-            <Radio ativo={p.stockMode === "variants"} titulo="Por cor e tamanho" onPress={() => p.onStockMode("variants")} />
+            <Radio ativo={p.stockMode === "variants"} titulo={perfil.estoque.rotuloDaGrade} onPress={() => p.onStockMode("variants")} />
           </View>
         )}
       </Campo>
@@ -520,6 +537,18 @@ export function SecaoEstoque(p: Props) {
             </View>
           ) : null}
 
+          {modoApr && p.apresentacao ? (
+            <Campo label={perfil.estoque.rotuloDosTamanhos}>
+              <GradeDeApresentacao
+                narrow={p.narrow}
+                tamanhos={Z} onTamanhos={p.onTamanhos}
+                celulas={p.celulas} onCelula={p.onCelula}
+                apresentacao={p.apresentacao}
+                botao={perfil.estoque.botaoDeTamanho}
+                exemploDoMl={perfil.estoque.exemploDeTamanho}
+              />
+            </Campo>
+          ) : (
           <View style={[s.linha2, p.narrow && { flexDirection: "column", gap: 0 }]}>
             <Campo label="Cores" style={{ flex: 1 }}>
               {/* 14/11/2026 (CP4a): paleta com nome e busca, nome próprio com
@@ -577,6 +606,7 @@ export function SecaoEstoque(p: Props) {
               )}
             </Campo>
           </View>
+          )}
 
           {seletorDaGrade}
 
@@ -631,7 +661,7 @@ export function SecaoEstoque(p: Props) {
               cabem ao lado do estoque; o editor antigo tinha esta lista e
               ela tinha sumido. Fechada por padrão (a maioria não usa), com
               a contagem no cabeçalho pra dizer o que falta sem abrir. */}
-          {matriz && (
+          {(matriz || (modoApr && Z.length > 0)) && (
             <View style={[st.grade, { marginTop: 8 }]}>
               <View style={[st.linha, st.linhaCab, !abrirBarras && { borderBottomWidth: 0 }]}>
                 <Pressable
@@ -659,7 +689,7 @@ export function SecaoEstoque(p: Props) {
               {abrirBarras && combos.map((r, i) => (
                 <View key={r.k} style={[st.linha, p.narrow && st.linhaEmPe]}>
                   <View style={[p.narrow ? null : st.colBarraNome, { flexDirection: "row", alignItems: "center", gap: 6 }]}>
-                    <View style={[st.sw, { backgroundColor: r.hex }]} />
+                    {r.hex ? <View style={[st.sw, { backgroundColor: r.hex }]} /> : null}
                     <Text style={st.nomeCel} numberOfLines={1}>{r.nome}</Text>
                   </View>
                   <View style={[st.barraComGerar, p.narrow ? { alignSelf: "stretch" as const } : { flex: 1 }]}>
@@ -687,12 +717,14 @@ export function SecaoEstoque(p: Props) {
           {!matriz && !umEixo && (
             <View style={st.semGrade} testID="estoque-sem-grade">
               <Text style={s.hint}>
-                {"Adicione as cores e " + (matcon ? "as medidas" : "os tamanhos") + " acima para preencher o estoque de cada variação."}
+                {modoApr
+                  ? "Adicione a primeira apresentação: a concentração e o tamanho em ml."
+                  : "Adicione as cores e " + (matcon ? "as medidas" : "os tamanhos") + " acima para preencher o estoque de cada variação."}
               </Text>
             </View>
           )}
 
-          {umEixo && (
+          {umEixo && !modoApr && (
             <View style={st.grade}>
               <View style={[st.linha, st.linhaCab]}>
                 <Text style={[st.cab, { flex: 1 }]}>{C.length ? "Cor" : (matcon ? "Medida" : "Tamanho")}</Text>
@@ -742,12 +774,12 @@ export function SecaoEstoque(p: Props) {
           )}
 
           <Text style={s.hint}>
-            {"Preço é o mesmo para todas. " +
+            {(modoApr ? "Preço vazio usa o preço do produto. " : "Preço é o mesmo para todas. ") +
               (p.modoEdicao ? "A grade vai junto no Salvar." : "A grade é criada junto com o produto.")}
           </Text>
           {lojas ? (
             <Text style={s.hint} testID="grade-nota-das-lojas">
-              {"As cores e os tamanhos são os mesmos " + (lojas.linhas.length === 2 ? "nas duas lojas" : "nas " + lojas.linhas.length + " lojas") + ". Só a quantidade muda."}
+              {(modoApr ? "As apresentações são as mesmas " : "As cores e os tamanhos são os mesmos ") + (lojas.linhas.length === 2 ? "nas duas lojas" : "nas " + lojas.linhas.length + " lojas") + ". Só a quantidade muda."}
             </Text>
           ) : null}
         </View>
