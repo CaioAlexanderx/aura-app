@@ -33,6 +33,13 @@
 // envio for o mesmo (número, itens e nome): a lojista que toca de novo
 // depois de um "demorou demais" não lança em dobro, porque o servidor
 // devolve o primeiro envio. Deu certo, ou o carrinho mudou: chave nova.
+//
+// 16/12/2026 (Salão, fase 1): "Cobrar no Caixa" e "Dividir" da conta da
+// mesa abrem o Caixa com ?comanda=N&taxa=10|0 (e &modo=dividir). Cobrar
+// busca a comanda e chama o mesmo `cobrar` daqui; Dividir abre o modal de
+// sempre já na comanda, no modo "Dividir a conta" e com o 10% como estava
+// na mesa. O couvert entra no carrinho como linha sem produto
+// (linhasParaOCarrinho), só na cobrança da comanda inteira.
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,10 +49,13 @@ import { chaveDasComandas } from "@/components/screens/pdv/ComandaModals";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { novaChaveDaVenda } from "@/utils/chaveDaVenda";
 import {
-  itensParaAComanda, linhasParaOCarrinho, nomeDaComanda, rotuloDaComanda, cobraEmPartes, comandaSoComOsItens, itensCobrados,
+  itensParaAComanda, linhasParaOCarrinho, nomeDaComanda, rotuloDaComanda, cobraEmPartes, comandaSoComOsItens, itensCobrados, selecaoEhAComandaToda,
   type Comanda, type ItemDoCarrinho, type OpcoesDaCobranca, type ParteDaConta,
 } from "@/utils/comanda";
 import type { ComandaNoCarrinho } from "@/hooks/useCart";
+
+/** Como o modal de cobrar abre quando vem da conta da mesa (Salão). */
+export type InicioDaCobranca = { taxa: boolean; modo: "tudo" | "dividir" };
 
 type ProdutoDoCatalogo = { id: string; price: number; cardPrice?: number | null };
 
@@ -82,6 +92,7 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
   const [showPainel, setShowPainel] = useState(false);
   const [numeroParaLancar, setNumeroParaLancar] = useState<number | null>(null);
   const [numeroParaCobrar, setNumeroParaCobrar] = useState<number | null>(null);
+  const [inicioDaCobranca, setInicioDaCobranca] = useState<InicioDaCobranca | null>(null);
   // A chave do envio em curso e o que ela cobre (número, itens e nome).
   const envioRef = useRef<{ chave: string; conteudo: string } | null>(null);
   // Carrinho vazio: a tentativa em curso acabou (a lojista desistiu ou o
@@ -137,8 +148,30 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
    *  item), já com esta comanda. De lá o "Cobrar" chama `cobrar`. */
   function cobrarDoPainel(c: { number: number }) {
     setShowPainel(false);
+    setInicioDaCobranca(null);
     setNumeroParaCobrar(c.number);
     setShowFechar(true);
+  }
+
+  /** Salão: "Cobrar no Caixa" (busca e já põe no carrinho) ou "Dividir"
+   *  (abre o modal de cobrar no modo dividir). `taxaPct` é 0 ou 10, como
+   *  estava na conta da mesa. */
+  function cobrarDaMesa(numero: number, taxaPct: number, modo: "tudo" | "dividir") {
+    if (!p.companyId) return;
+    if (modo === "dividir") {
+      setShowPainel(false);
+      setInicioDaCobranca({ taxa: taxaPct > 0, modo: "dividir" });
+      setNumeroParaCobrar(numero);
+      setShowFechar(true);
+      return;
+    }
+    comandaApi.get(p.companyId, numero)
+      .then(function (r) { cobrar(r.comanda, taxaPct); })
+      .catch(function (e: any) {
+        toast.error(e?.data?.code === "COMANDA_NOT_FOUND" || e?.status === 404
+          ? "Não há comanda " + numero + " aberta."
+          : textoDoErro(e, "Não deu para buscar a comanda. Tente de novo."));
+      });
   }
 
   /** `nome` (17/10, tc-01) é opcional: vazio não manda nada e o nome que a
@@ -194,10 +227,13 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
     // tudo" manda os que estavam na tela.
     const ids = sel ? sel.ids : (cobraEmPartes(c) ? (c.items || []).map(function (it) { return it.id; }) : []);
     const qtd = sel ? sel.qtd : {};
-    const ehParte = !!sel && (sel.ids.length < (c.items || []).length || Object.keys(sel.qtd).length > 0);
+    // Mesma regra do total do botão (FecharComandaModal): tudo marcado = a comanda inteira.
+    const ehParte = !!sel && !!opcoes && !!opcoes.itens && !selecaoEhAComandaToda(c, opcoes.itens);
 
     p.limpar();
-    linhasParaOCarrinho(parte, taxaPct).forEach(function (l) {
+    // A comanda inteira (mesmo pelo "Alguns itens" com tudo marcado) leva o
+    // couvert; uma parte, não.
+    linhasParaOCarrinho(ehParte ? parte : c, taxaPct).forEach(function (l) {
       const doCatalogo = p.products.find(function (x) { return x.id === l.key.split("__")[0]; });
       p.addToCart({
         id: l.key, name: l.name, price: l.price, unit: l.unit,
@@ -240,9 +276,9 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
   return {
     enabled: p.enabled,
     showAdicionar, abrirAdicionar, fecharAdicionar: () => setShowAdicionar(false),
-    showFechar, abrirFechar: () => { setNumeroParaCobrar(null); setShowFechar(true); }, fecharFechar: () => setShowFechar(false),
+    showFechar, abrirFechar: () => { setNumeroParaCobrar(null); setInicioDaCobranca(null); setShowFechar(true); }, fecharFechar: () => setShowFechar(false),
     showPainel, abrirPainel: () => setShowPainel(true), fecharPainel: () => setShowPainel(false),
-    numeroParaLancar, numeroParaCobrar, lancarMais, cobrarDoPainel,
+    numeroParaLancar, numeroParaCobrar, lancarMais, cobrarDoPainel, cobrarDaMesa, inicioDaCobranca,
     lancando, lancar, cobrar, cancelarCobranca, recarregarAbertas,
   };
 }

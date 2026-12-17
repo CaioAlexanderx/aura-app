@@ -1,0 +1,429 @@
+// ============================================================
+// Salão (Adegas e Bares, fase 1, 16/12/2026) — as telas com a API mockada.
+//
+// O que estes testes seguram (mockup: telas 1, 2 e 4):
+//  1. Tela 1: indicadores (ocupadas X de Y, pessoas, couvert), cartões das
+//     mesas (livre com lugares; ocupada com pessoas, tempo e total) e o
+//     balcão. Sem "Ao vivo" nem "Pedidos saindo" (fases 2 e 3).
+//  2. Backend sem o Salão (404): aviso curto e o caminho do Caixa, sem quebrar.
+//  3. Tela 2: a conta da mesa com rodadas, 10% com "Tirar", couvert, total e
+//     por pessoa; "Cobrar no Caixa" leva a comanda ao Caixa com o 10% como
+//     ficou; mesa com duas comandas tem abas e "Juntar" chama a rota juntar.
+//  4. Couvert: ajustar um que já existia pede o motivo.
+//  5. Mesa livre: "Abrir mesa" vai para a rodada com mesa, pessoas e o
+//     primeiro número livre.
+//  6. Tela 4: a rodada nova confere o número, manda mesa e pessoas e leva
+//     uma Idempotency-Key; a nova tentativa do mesmo envio usa a mesma chave
+//     e não confere de novo.
+// ============================================================
+import React from "react";
+import renderer, { act } from "react-test-renderer";
+
+let mockLargura = 1280;
+jest.mock("react-native", () => ({
+  View: "View",
+  Text: "Text",
+  TextInput: "TextInput",
+  Pressable: "Pressable",
+  ScrollView: "ScrollView",
+  Modal: ({ visible, children }: any) => (visible ? children : null),
+  ActivityIndicator: "ActivityIndicator",
+  StyleSheet: { create: (s: any) => s },
+  Platform: { OS: "web", select: (o: any) => o.web ?? o.default },
+  useWindowDimensions: () => ({ width: mockLargura, height: 800 }),
+}));
+jest.mock("@/components/Icon", () => ({ Icon: () => null }));
+jest.mock("@/constants/colors", () => ({ Colors: new Proxy({}, { get: (_t, k) => String(k) }) }));
+jest.mock("@/components/WebPortal", () => ({ WebPortal: ({ active, children }: any) => (active ? children : null) }));
+
+const mockToast = { success: jest.fn(), error: jest.fn(), info: jest.fn(), warning: jest.fn() };
+jest.mock("@/components/Toast", () => ({ get toast() { return mockToast; } }));
+jest.mock("@/components/screens/pdv/erroNoCaixa", () => ({ textoDoErro: (_e: any, padrao: string) => padrao }));
+const mockImprimir = jest.fn();
+jest.mock("@/components/screens/pdv/ComandaModals", () => ({
+  chaveDasComandas: (id: string) => ["comandas-abertas", id],
+  imprimirOConsumo: (...a: any[]) => mockImprimir(...a),
+}));
+
+const mockPush = jest.fn();
+const mockReplace = jest.fn();
+jest.mock("expo-router", () => ({ router: { push: (...a: any[]) => mockPush(...a), replace: (...a: any[]) => mockReplace(...a) } }));
+
+jest.mock("@/stores/auth", () => ({
+  useAuthStore: () => ({ company: { id: "empresa-1", trade_name: "Adega de Teste" }, isDemo: false }),
+}));
+
+const mockSalao = {
+  listar: jest.fn(), criarMesa: jest.fn(), editarMesa: jest.fn(), tirarMesa: jest.fn(),
+  lancarRodada: jest.fn(), mudarComanda: jest.fn(), juntar: jest.fn(), couvert: jest.fn(),
+};
+// As chaves e o "indisponível" são os de verdade; só a rede é mockada. (Sem
+// spread: o spread do babel leria o getter antes de mockSalao existir.)
+jest.mock("@/services/salaoApi", () => {
+  const real = jest.requireActual("@/services/salaoApi");
+  const m: any = { chaveDoSalao: real.chaveDoSalao, chaveDaComandaNoSalao: real.chaveDaComandaNoSalao, salaoIndisponivel: real.salaoIndisponivel };
+  Object.defineProperty(m, "salaoApi", { get: () => mockSalao });
+  return m;
+});
+const mockComandaGet = jest.fn();
+jest.mock("@/services/comandaApi", () => ({ comandaApi: { get: (...a: any[]) => mockComandaGet(...a) } }));
+
+let mockProdutos: any[] = [];
+jest.mock("@/hooks/useProducts", () => ({ useProducts: () => ({ products: mockProdutos, isLoading: false }) }));
+
+// react-query: cada chave devolve o que o teste preparou.
+let mockDados: Record<string, { data?: any; error?: any }> = {};
+const mockInvalidate = jest.fn();
+const mockSetQueryData = jest.fn();
+jest.mock("@tanstack/react-query", () => ({
+  useQuery: (o: any) => {
+    const r = mockDados[JSON.stringify(o.queryKey)] || {};
+    return {
+      data: r.data, error: r.error || null, isError: !!r.error, isLoading: false,
+      refetch: jest.fn(), dataUpdatedAt: Date.now(),
+    };
+  },
+  useQueryClient: () => ({ invalidateQueries: mockInvalidate, setQueryData: mockSetQueryData }),
+}));
+
+import { TelaDoSalao } from "@/components/screens/salao/TelaDoSalao";
+import { NovaRodada } from "@/components/screens/salao/NovaRodada";
+import type { Comanda } from "@/utils/comanda";
+
+const AGORA = Date.parse("2026-12-19T00:12:00Z");
+const SALAO = {
+  mesas: [
+    { id: "m1", numero: 1, lugares: 4, pessoas: 4, total: 164, aberta_desde: "2026-12-18T23:24:00Z",
+      comandas: [{ id: "a", number: 3, pessoas: 4, subtotal: 164, items_count: 5, opened_at: "2026-12-18T23:24:00Z", couvert_total: 60 }] },
+    { id: "m2", numero: 2, lugares: 2, comandas: [] },
+    { id: "m7", numero: 7, lugares: 6, pessoas: 4, total: 198, aberta_desde: "2026-12-18T23:00:00Z", comandas: [
+      { id: "c7", number: 14, pessoas: 4, subtotal: 198, items_count: 4, opened_at: "2026-12-18T23:00:00Z", couvert_total: 60 },
+      { id: "c8", number: 15, pessoas: null, subtotal: 18, items_count: 1, opened_at: "2026-12-18T23:30:00Z", couvert_total: null },
+    ] },
+  ],
+  balcao: [{ id: "d", number: 22, name: "João", subtotal: 32, items_count: 2, opened_at: "2026-12-19T00:00:00Z" }],
+};
+const COMANDA14: Comanda = {
+  id: "c7", number: 14, status: "open", opened_at: "2026-12-18T23:00:00Z", items_count: 4, subtotal: 198,
+  pessoas: 4, mesa: { id: "m7", numero: 7 }, couvert: { unit: 15, pessoas: 4, total: 60, motivo: null },
+  items: [
+    { id: "i1", product_id: null, variant_id: null, name: "Balde com 5 long necks", unit: null, quantity: 1, unit_price: 54, total: 54, rodada: 1, created_at: "2026-12-18T23:14:00Z" },
+    { id: "i2", product_id: null, variant_id: null, name: "Frango a passarinho", unit: null, quantity: 1, unit_price: 42, total: 42, rodada: 1, created_at: "2026-12-18T23:14:00Z" },
+    { id: "i3", product_id: null, variant_id: null, name: "Caipirinha", unit: null, quantity: 2, unit_price: 22, total: 44, rodada: 2, created_at: "2026-12-19T00:05:00Z" },
+    { id: "i4", product_id: null, variant_id: null, name: "Tábua de frios", unit: null, quantity: 1, unit_price: 58, total: 58, rodada: 2, created_at: "2026-12-19T00:05:00Z" },
+  ],
+};
+
+function porId(tree: renderer.ReactTestRenderer, id: string) {
+  return tree.root.findAll((n) => n.props.testID === id, { deep: false })[0];
+}
+function texto(node: any): string {
+  if (node == null) return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  return (node.children || []).map(texto).join("");
+}
+async function esperar() {
+  await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
+}
+
+let arvores: renderer.ReactTestRenderer[] = [];
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.spyOn(Date, "now").mockReturnValue(AGORA);
+  mockLargura = 1280;
+  mockProdutos = [];
+  mockDados = {
+    [JSON.stringify(["salao", "empresa-1"])]: { data: SALAO },
+    [JSON.stringify(["salao-comanda", "empresa-1", 14])]: { data: { comanda: COMANDA14 } },
+  };
+});
+afterEach(() => {
+  arvores.forEach((t) => act(() => { t.unmount(); }));
+  arvores = [];
+  (Date.now as any).mockRestore?.();
+});
+
+function montar(el: React.ReactElement) {
+  let tree!: renderer.ReactTestRenderer;
+  act(() => { tree = renderer.create(el); });
+  arvores.push(tree);
+  return tree;
+}
+
+describe("Tela 1 — o salão", () => {
+  it("indicadores, cartões e balcão; sem Ao vivo nem Pedidos saindo", () => {
+    const tree = montar(<TelaDoSalao />);
+    expect(texto(porId(tree, "salao-kpi-ocupadas"))).toBe("Mesas ocupadas2 de 3");
+    expect(texto(porId(tree, "salao-kpi-pessoas"))).toBe("Pessoas nas mesas8");
+    expect(texto(porId(tree, "salao-kpi-couvert"))).toBe("Couvert nas mesasR$ 120");
+    expect(texto(porId(tree, "salao-mesa-linha-1"))).toBe("4 pessoas · 48 min");
+    expect(texto(porId(tree, "salao-mesa-total-1"))).toBe("R$ 164");
+    expect(texto(porId(tree, "salao-mesa-linha-2"))).toBe("Livre · 2 lugares");
+    expect(porId(tree, "salao-mesa-total-2")).toBeUndefined();
+    expect(texto(porId(tree, "salao-mesa-linha-7"))).toBe("4 pessoas · 1h12 · 2 comandas");
+    expect(texto(porId(tree, "salao-balcao-22"))).toBe("Nº 22 · João · R$ 32");
+    const tudo = texto(tree.toJSON());
+    expect(tudo).not.toContain("Ao vivo");
+    expect(tudo).not.toContain("Pedidos saindo");
+    expect(tudo).not.toContain("Reservada");
+  });
+
+  it("backend sem o Salão (404): aviso curto e o caminho do Caixa", () => {
+    mockDados[JSON.stringify(["salao", "empresa-1"])] = { error: { status: 404, data: { error: "Not found" } } };
+    const tree = montar(<TelaDoSalao />);
+    const aviso = porId(tree, "salao-indisponivel");
+    expect(texto(aviso)).toContain("O Salão ainda não está disponível nesta loja.");
+    expect(porId(tree, "salao-indicadores")).toBeUndefined();
+    const botao = aviso.findAll((n: any) => n.type === "Pressable")[0];
+    act(() => { botao.props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith("/pdv");
+  });
+
+  it("503 SALAO_UNAVAILABLE: o mesmo aviso do 404, não o erro de carregar", () => {
+    mockDados[JSON.stringify(["salao", "empresa-1"])] = { error: { status: 503, data: { code: "SALAO_UNAVAILABLE", error: "Indisponível" } } };
+    const tree = montar(<TelaDoSalao />);
+    expect(texto(porId(tree, "salao-indisponivel"))).toContain("O Salão ainda não está disponível nesta loja.");
+    expect(porId(tree, "salao-erro")).toBeUndefined();
+  });
+
+  it("outro erro: tentar de novo (não confunde com o 404)", () => {
+    mockDados[JSON.stringify(["salao", "empresa-1"])] = { error: { status: 500 } };
+    const tree = montar(<TelaDoSalao />);
+    expect(porId(tree, "salao-erro")).toBeTruthy();
+    expect(porId(tree, "salao-indisponivel")).toBeUndefined();
+  });
+});
+
+describe("Tela 2 — a conta da mesa", () => {
+  function abrirMesa7() {
+    const tree = montar(<TelaDoSalao />);
+    act(() => { porId(tree, "salao-mesa-7").props.onPress(); });
+    return tree;
+  }
+
+  it("rodadas, 10% com Tirar, couvert, total e por pessoa", () => {
+    const tree = abrirMesa7();
+    expect(texto(porId(tree, "conta-titulo"))).toBe("Mesa 07 · 4 pessoas");
+    expect(texto(porId(tree, "conta-rodada-1"))).toContain("Rodada 1 · 20h14");
+    expect(texto(porId(tree, "conta-rodada-2"))).toContain("2× Caipirinha");
+    expect(texto(porId(tree, "conta-consumo"))).toBe("R$ 198,00");
+    expect(texto(porId(tree, "conta-totais"))).toContain("Serviço 10% · opcional, só sobre o consumo");
+    expect(texto(porId(tree, "conta-servico-valor"))).toBe("R$ 19,80");
+    expect(texto(porId(tree, "conta-totais"))).toContain("Couvert artístico · 4 × R$ 15");
+    expect(texto(porId(tree, "conta-couvert-valor"))).toBe("R$ 60,00");
+    expect(texto(porId(tree, "conta-total"))).toBe("R$ 277,80");
+    expect(texto(porId(tree, "conta-por-pessoa"))).toBe("R$ 69,45");
+
+    act(() => { porId(tree, "conta-servico").props.onPress(); });
+    expect(texto(porId(tree, "conta-servico-valor"))).toBe("—");
+    expect(texto(porId(tree, "conta-total"))).toBe("R$ 258,00");
+
+    act(() => { porId(tree, "conta-cobrar").props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith("/pdv?comanda=14&taxa=0");
+  });
+
+  it("couvert pago: \"Couvert pago\" no lugar, fora do total e do por pessoa, sem Ajustar", () => {
+    mockDados[JSON.stringify(["salao-comanda", "empresa-1", 14])] = {
+      data: { comanda: { ...COMANDA14, couvert: { unit: 15, pessoas: 4, total: 60, pago: true } } },
+    };
+    const tree = abrirMesa7();
+    expect(texto(porId(tree, "conta-couvert-pago"))).toBe("Couvert pago");
+    expect(porId(tree, "conta-couvert")).toBeUndefined();
+    expect(porId(tree, "conta-couvert-valor")).toBeUndefined();
+    expect(texto(porId(tree, "conta-total"))).toBe("R$ 217,80");
+    expect(texto(porId(tree, "conta-por-pessoa"))).toBe("R$ 54,45");
+  });
+
+  it("409 COUVERT_JA_COBRADO ao salvar o couvert: a frase do servidor e a conta recarrega", async () => {
+    mockSalao.couvert.mockRejectedValue({ status: 409, data: { code: "COUVERT_JA_COBRADO", error: "O couvert desta comanda já foi cobrado na venda 31." } });
+    const tree = abrirMesa7();
+    act(() => { porId(tree, "conta-couvert").props.onPress(); });
+    act(() => { porId(tree, "conta-couvert-motivo").props.onChangeText("Um saiu antes do show"); });
+    act(() => { porId(tree, "conta-couvert-salvar").props.onPress(); });
+    await esperar();
+    expect(mockToast.error).toHaveBeenCalledWith("O couvert desta comanda já foi cobrado na venda 31.");
+    expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["salao-comanda", "empresa-1", 14] });
+    expect(porId(tree, "conta-couvert-painel")).toBeUndefined();
+  });
+
+  it("Dividir leva ao Caixa no modo dividir, com o 10%", () => {
+    const tree = abrirMesa7();
+    act(() => { porId(tree, "conta-dividir").props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith("/pdv?comanda=14&taxa=10&modo=dividir");
+  });
+
+  it("duas comandas: abas e Juntar chama a rota juntar para a comanda da aba", async () => {
+    mockSalao.juntar.mockResolvedValue({ comanda: { ...COMANDA14, subtotal: 216 } });
+    const tree = abrirMesa7();
+    expect(porId(tree, "conta-abas")).toBeTruthy();
+    expect(texto(porId(tree, "conta-aba-14"))).toBe("Comanda 14");
+    act(() => { porId(tree, "conta-juntar").props.onPress(); });
+    expect(texto(porId(tree, "conta-juntar-confirma"))).toContain("Juntar a comanda 15 na 14?");
+    act(() => { porId(tree, "conta-juntar-ok").props.onPress(); });
+    await esperar();
+    expect(mockSalao.juntar).toHaveBeenCalledWith("empresa-1", 15, 14);
+    expect(mockToast.success).toHaveBeenCalledWith("Comandas juntadas na 14");
+  });
+
+  it("juntar recusado por couvert diferente: a tela diz o porquê", async () => {
+    mockSalao.juntar.mockRejectedValue({ status: 409, data: { code: "COUVERT_DIFERENTE" } });
+    const tree = abrirMesa7();
+    act(() => { porId(tree, "conta-juntar").props.onPress(); });
+    act(() => { porId(tree, "conta-juntar-ok").props.onPress(); });
+    await esperar();
+    expect(texto(porId(tree, "conta-erro-msg"))).toBe("As comandas têm couvert de valor diferente. Ajuste o couvert antes de juntar.");
+  });
+
+  it("ajustar o couvert que já existia pede o motivo", async () => {
+    mockSalao.couvert.mockResolvedValue({ comanda: { ...COMANDA14, couvert: { unit: 15, pessoas: 3, total: 45 } } });
+    const tree = abrirMesa7();
+    act(() => { porId(tree, "conta-couvert").props.onPress(); });
+    expect(porId(tree, "conta-couvert-painel")).toBeTruthy();
+    act(() => { porId(tree, "conta-couvert-salvar").props.onPress(); });
+    expect(texto(porId(tree, "conta-erro-msg"))).toBe("Diga o motivo do ajuste.");
+    expect(mockSalao.couvert).not.toHaveBeenCalled();
+    act(() => { porId(tree, "conta-couvert-motivo").props.onChangeText("Um saiu antes do show"); });
+    act(() => { porId(tree, "conta-couvert-salvar").props.onPress(); });
+    await esperar();
+    expect(mockSalao.couvert).toHaveBeenCalledWith("empresa-1", 14, { unit: 15, pessoas: 4, motivo: "Um saiu antes do show" });
+  });
+});
+
+describe("Abrir mesa", () => {
+  it("mesa livre vai para a rodada com mesa, pessoas e o primeiro número livre", () => {
+    const tree = montar(<TelaDoSalao />);
+    act(() => { porId(tree, "salao-mesa-2").props.onPress(); });
+    expect(porId(tree, "modal-abrir-mesa")).toBeTruthy();
+    expect(porId(tree, "abrir-mesa-numero").props.value).toBe("1");
+    expect(texto(porId(tree, "abrir-mesa-pessoas"))).toBe("2");
+    act(() => { porId(tree, "abrir-mesa-seguir").props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith("/salao/rodada?numero=1&mesa=m2&m=2&pessoas=2");
+  });
+
+  it("comanda no balcão: sem mesa nem pessoas, com o nome", () => {
+    const tree = montar(<TelaDoSalao />);
+    act(() => { porId(tree, "salao-balcao").props.onPress(); });
+    act(() => { porId(tree, "abrir-mesa-nome").props.onChangeText("Ana"); });
+    act(() => { porId(tree, "abrir-mesa-seguir").props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith("/salao/rodada?numero=1&nome=Ana");
+  });
+});
+
+describe("Tela 4 — a rodada do garçom", () => {
+  const LONG = "11111111-1111-4111-8111-111111111111";
+  const AGUA = "22222222-2222-4222-8222-222222222222";
+
+  it("monta a rodada, confere o número e envia com mesa, pessoas e a chave", async () => {
+    mockProdutos = [
+      { id: LONG, name: "Long neck", price: 12 },
+      { id: AGUA, name: "Água", price: 5 },
+      { id: "33333333-3333-4333-8333-333333333333", name: "Camiseta", price: 50, has_variants: true },
+    ];
+    mockComandaGet.mockRejectedValue({ status: 404, data: { code: "COMANDA_NOT_FOUND" } });
+    mockSalao.lancarRodada
+      .mockRejectedValueOnce({ isNetworkError: true })
+      .mockResolvedValueOnce({ comanda: { ...COMANDA14, number: 1 }, opened: true, added: 2 });
+    const tree = montar(<NovaRodada params={{ numero: "1", mesa: "m2", m: "2", pessoas: "4" }} />);
+
+    expect(texto(porId(tree, "rodada-topo"))).toBe("Mesa 02 · 4 pessoas");
+    // produto com variação fica de fora
+    expect(porId(tree, "rodada-produto-33333333-3333-4333-8333-333333333333")).toBeUndefined();
+    for (let i = 0; i < 4; i++) act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    act(() => { porId(tree, "rodada-produto-" + AGUA).props.onPress(); });
+    expect(texto(porId(tree, "rodada-itens"))).toBe("5 itens");
+    expect(texto(porId(tree, "rodada-total"))).toBe("R$ 53,00");
+
+    // 1ª tentativa: confere o número e cai na rede
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockComandaGet).toHaveBeenCalledTimes(1);
+    expect(mockSalao.lancarRodada).toHaveBeenCalledTimes(1);
+    const [emp, num, itens, extras, chave] = mockSalao.lancarRodada.mock.calls[0];
+    expect([emp, num]).toEqual(["empresa-1", 1]);
+    expect(itens).toEqual([
+      { product_id: LONG, variant_id: null, name: "Long neck", unit: null, quantity: 4, unit_price: 12 },
+      { product_id: AGUA, variant_id: null, name: "Água", unit: null, quantity: 1, unit_price: 5 },
+    ]);
+    // a rodada nova pede para ABRIR: se o número já abriu, o servidor recusa (409)
+    expect(extras).toEqual({ mesa_id: "m2", pessoas: 4, name: null, abrir: true });
+    expect(typeof chave).toBe("string");
+
+    // 2ª tentativa do MESMO envio: a mesma chave, sem conferir de novo
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockComandaGet).toHaveBeenCalledTimes(1);
+    expect(mockSalao.lancarRodada.mock.calls[1][4]).toBe(chave);
+    expect(mockToast.success).toHaveBeenCalledWith("Rodada enviada · Mesa 02");
+    expect(mockReplace).toHaveBeenCalledWith("/salao");
+  });
+
+  it("número já aberto: não lança (a rodada cairia na comanda de outra pessoa)", async () => {
+    mockProdutos = [{ id: LONG, name: "Long neck", price: 12 }];
+    mockComandaGet.mockResolvedValue({ comanda: { ...COMANDA14, number: 1 } });
+    const tree = montar(<NovaRodada params={{ numero: "1", mesa: "m2", m: "2", pessoas: "2" }} />);
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockSalao.lancarRodada).not.toHaveBeenCalled();
+    expect(mockToast.error).toHaveBeenCalledWith("A comanda 1 já está aberta. Volte e escolha outro número.");
+  });
+
+  it("comanda aberta: a rodada vai com o id da comanda, sem mesa nem pessoas, e não confere o número", async () => {
+    mockProdutos = [{ id: LONG, name: "Long neck", price: 12 }];
+    mockSalao.lancarRodada.mockResolvedValue({ comanda: COMANDA14, opened: false, added: 1 });
+    const tree = montar(<NovaRodada params={{ comanda: "14" }} />);
+    expect(texto(porId(tree, "rodada-topo"))).toBe("Mesa 07 · 4 pessoas");
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockComandaGet).not.toHaveBeenCalled();
+    expect(mockSalao.lancarRodada.mock.calls[0].slice(0, 4)).toEqual([
+      "empresa-1", 14, [{ product_id: LONG, variant_id: null, name: "Long neck", unit: null, quantity: 1, unit_price: 12 }], { comanda_id: "c7" },
+    ]);
+  });
+
+  it("comanda aberta ainda carregando: não envia sem o id dela", async () => {
+    mockProdutos = [{ id: LONG, name: "Long neck", price: 12 }];
+    delete mockDados[JSON.stringify(["salao-comanda", "empresa-1", 14])];
+    const tree = montar(<NovaRodada params={{ comanda: "14" }} />);
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    expect(porId(tree, "rodada-enviar").props.disabled).toBe(true);
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockSalao.lancarRodada).not.toHaveBeenCalled();
+  });
+
+  it("409 COMANDA_MUDOU: avisa e não reenvia", async () => {
+    mockProdutos = [{ id: LONG, name: "Long neck", price: 12 }];
+    mockSalao.lancarRodada.mockRejectedValue({ status: 409, data: { code: "COMANDA_MUDOU" } });
+    const tree = montar(<NovaRodada params={{ comanda: "14" }} />);
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockToast.error).toHaveBeenCalledWith("A comanda 14 fechou ou mudou. Volte ao salão e confira.");
+    expect(porId(tree, "rodada-enviar").props.disabled).toBe(true);
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockSalao.lancarRodada).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("409 COMANDA_JA_ABERTA do servidor: o mesmo aviso da conferência; o próximo envio é novo", async () => {
+    mockProdutos = [{ id: LONG, name: "Long neck", price: 12 }];
+    mockComandaGet.mockRejectedValue({ status: 404, data: { code: "COMANDA_NOT_FOUND" } });
+    mockSalao.lancarRodada.mockRejectedValue({ status: 409, data: { code: "COMANDA_JA_ABERTA" } });
+    const tree = montar(<NovaRodada params={{ numero: "1", mesa: "m2", m: "2", pessoas: "2" }} />);
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockToast.error).toHaveBeenCalledWith("A comanda 1 já está aberta. Volte e escolha outro número.");
+    const chave1 = mockSalao.lancarRodada.mock.calls[0][4];
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    // confere de novo e vai com outra chave
+    expect(mockComandaGet).toHaveBeenCalledTimes(2);
+    expect(mockSalao.lancarRodada.mock.calls[1][4]).not.toBe(chave1);
+  });
+
+  it("produto em De/Por entra pelo Por, como no Caixa", async () => {
+    mockProdutos = [{ id: LONG, name: "Long neck", price: 12, emPromocao: true, precoEfetivo: 9.9 }];
+    mockSalao.lancarRodada.mockResolvedValue({ comanda: COMANDA14, opened: false, added: 1 });
+    const tree = montar(<NovaRodada params={{ comanda: "14" }} />);
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    expect(texto(porId(tree, "rodada-total"))).toBe("R$ 19,80");
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockSalao.lancarRodada.mock.calls[0][2][0].unit_price).toBe(9.9);
+  });
+});

@@ -10,6 +10,7 @@ import type { MatconDaVenda } from "@/components/screens/pdv/matconDaVenda";
 import type { LotAllocation } from "@/services/matconApi";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/components/Toast";
+import { avisoDeEstoque } from "@/utils/salao";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { aoRecarregar, apagarVendaGuardada, guardarVenda, recuperarVenda } from "@/utils/vendaGuardada";
 import { ehIdDeCatalogo } from "@/utils/comanda";
@@ -1354,6 +1355,10 @@ export function useCart(
           var saleNumber = typeof res?.sale?.sale_number === "number" ? res.sale.sale_number : null;
           tempos.aoResponder(true, res?.sale?.id || (res as any)?.id || null);
           concluirVenda(buildLastSale(String(saleId), saleNumber, res?.sale, res?.matcon), "Venda registrada!");
+          // Salão (16/12/2026): a venda da comanda passa mesmo sem estoque;
+          // o aviso vem depois, curto.
+          var avisoDoEstoque = avisoDeEstoque(res?.avisos_estoque);
+          if (avisoDoEstoque) toast.warning(avisoDoEstoque);
         },
         onError: function(err: any) {
           tempos.aoResponder(false, null);
@@ -1485,6 +1490,10 @@ export function useCart(
         toast.error("Falta o endereço da entrega. Toque em Finalizar venda para preencher ou seguir sem endereço.");
       } else if (erroDoCarne) {
         toast.error(erroDoCarne);
+      } else if (errCode === "COUVERT_JA_COBRADO") {
+        // Salão (16/12/2026): o couvert desta comanda já saiu numa venda
+        // anterior. Vale a frase do servidor; a venda não sai.
+        toast.error(String(err?.data?.error || "").trim() || "O couvert desta comanda já foi cobrado. Abra a comanda de novo para conferir.");
       } else if (errCode === "LICENCA_VENCIDA") {
         // ap-33: sem internet e a licença offline deste computador venceu (7 dias).
         toast.error("Sem internet, e o modo sem internet deste computador venceu. Conecte o computador para vender: com internet o Caixa funciona normal.");
