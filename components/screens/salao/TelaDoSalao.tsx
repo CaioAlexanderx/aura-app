@@ -2,8 +2,12 @@
 // AURA. — Salão (Adegas e Bares, fase 1, 16/12/2026): a tela 1
 //
 // Visual aprovado: index.html da pasta adegas-bares-16-12, tela 1 ("Salão
-// numa sexta à noite"). Ficam de fora: o selo "Ao vivo" (fase 3) e
-// "Reservada".
+// numa sexta à noite"). Fica de fora: "Reservada".
+// 17/12/2026 (fase 3, Noites): o selo "Ao vivo: atração" abaixo do topo,
+// com a hora e o couvert por pessoa, quando o GET /mesas traz `noite_agora`.
+// Sem o campo (ou null), a tela fica como antes. O couvert da noite já vem
+// na comanda aberta (o backend preenche): a conta e o Caixa cobram pelo
+// mesmo caminho do couvert digitado (utils/comanda.ts).
 // 17/12/2026 (fase 2, Bar e cozinha): "Pedidos saindo" (cartões não
 // entregues) e o selo da mesa — "Pronto para levar" (borda verde) ou
 // "Atrasado na cozinha/no bar" — no lugar da linha de pessoas e tempo.
@@ -35,6 +39,7 @@ import {
   type MesaDoSalao, type ComandaNoSalao, type CartaoDaMesa,
 } from "@/utils/salao";
 import { estadoDaMesa, ATUALIZA_PREPARO_MS } from "@/utils/preparo";
+import { seloAoVivo } from "@/utils/noites";
 import { ContaDaMesa } from "@/components/screens/salao/ContaDaMesa";
 import { AbrirMesaModal } from "@/components/screens/salao/AbrirMesaModal";
 import { CadastroDeMesas } from "@/components/screens/salao/CadastroDeMesas";
@@ -128,6 +133,16 @@ export function TelaDoSalao() {
     </View>
   );
 
+  // Fase 3: a noite com música ao vivo de agora (só com o salão carregado).
+  const aoVivo = !isDemo ? seloAoVivo(q.data?.noite_agora) : null;
+  const selo = aoVivo ? (
+    <View style={s.live} testID="salao-ao-vivo" accessibilityLabel={aoVivo.titulo + ", " + aoVivo.linha}>
+      <View style={s.liveDot} />
+      <Text style={s.liveTitulo}>{aoVivo.titulo}</Text>
+      <Text style={s.liveLinha}>{aoVivo.linha}</Text>
+    </View>
+  ) : null;
+
   let corpo: React.ReactNode;
   if (isDemo) {
     corpo = <Aviso texto="O Salão não funciona na conta de demonstração." />;
@@ -181,6 +196,7 @@ export function TelaDoSalao() {
     <View style={s.tela} testID="tela-salao">
       <ScrollView contentContainerStyle={[s.conteudo, estreita && s.conteudoEstreito]}>
         {topo}
+        {selo}
         {corpo}
       </ScrollView>
       {alvoDaConta && (
@@ -298,6 +314,11 @@ const s = StyleSheet.create({
   btnGh: { borderWidth: 1.5, borderColor: Colors.border2 },
   btnGhTxt: { color: Colors.ink, fontWeight: "700", fontSize: 15 },
   btnOff: { opacity: 0.5 },
+  // Selo "Ao vivo" (.live do mockup): faixa violeta, ponto âmbar com halo.
+  live: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 4, marginTop: 16, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 18, backgroundColor: "rgba(139,92,246,0.17)", borderWidth: 1, borderColor: Colors.border2 },
+  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.amber, boxShadow: "0 0 0 5px rgba(255,195,107,0.2)" } as any,
+  liveTitulo: { fontSize: 17, fontWeight: "700", color: Colors.ink },
+  liveLinha: { fontSize: 14, color: Colors.ink2 },
   kpis: { flexDirection: "row", flexWrap: "wrap", gap: 14, marginTop: 16 },
   kpi: { flexGrow: 1, flexBasis: 180, paddingVertical: 13, paddingHorizontal: 16, borderRadius: 16, backgroundColor: Colors.bg3, borderWidth: 1, borderColor: Colors.border },
   kpiRot: { fontSize: 13, fontWeight: "600", color: Colors.ink2 },

@@ -202,6 +202,21 @@ export function textoDaAgenda(noites: Noite[]): string {
   return ordenarNoites(noites.filter((n) => !n.cancelada_em)).map(linhaDaAgenda).join("\n");
 }
 
+// ── selo "Ao vivo" no Salão (passo 2 da fase 3) ──────────────────────
+
+/**
+ * O selo do topo do Salão (tela 1 do mockup): em destaque "Ao vivo: Trio
+ * Marambaia"; ao lado "21h · couvert R$ 15 por pessoa" ou "21h · sem
+ * couvert". Sem a noite (campo ausente ou null), null: não há selo.
+ */
+export function seloAoVivo(n: { atracao?: string | null; hora?: string | null; couvert?: unknown } | null | undefined): { titulo: string; linha: string } | null {
+  if (!n || typeof n !== "object") return null;
+  const atracao = String(n.atracao || "").trim();
+  if (!atracao) return null;
+  const couvert = num(n.couvert) > 0 ? "couvert " + brlCurto(n.couvert) + " por pessoa" : "sem couvert";
+  return { titulo: "Ao vivo: " + atracao, linha: [horaCurta(n.hora), couvert].filter(Boolean).join(" · ") };
+}
+
 // ── resultado ────────────────────────────────────────────────────────
 
 /** "Como foi a sexta, 11/12 · Trio Marambaia" */

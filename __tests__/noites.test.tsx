@@ -56,7 +56,7 @@ import { MODULE_PLAN_MAP, PERM_TO_MODULES, computeVisibleModules } from "@/hooks
 import { ApiError } from "@/services/api";
 import {
   brl, brlCurto, fraseDoSaldo, horaCurta, lerData, lerFormulario, lerHora, lerValor, linhaDaAgenda, linhaDaNoite, linhasDoResultado,
-  noiteAcabou, quadradoDaData, saldoGrande, separarNoites, textoDaAgenda, tituloDoResultado, camposDaNoite, type Noite,
+  noiteAcabou, quadradoDaData, seloAoVivo, saldoGrande, separarNoites, textoDaAgenda, tituloDoResultado, camposDaNoite, type Noite,
 } from "@/utils/noites";
 
 // Quarta, 16/12/2026, 15:30 em Brasília.
@@ -159,6 +159,15 @@ describe("regras puras", () => {
     const { proximas, ultima } = separarNoites([QUARTA, PASSADA, SABADO, SEXTA, { ...SEXTA, id: "c", cancelada_em: "x" }], AGORA);
     expect(proximas.map((n) => n.id)).toEqual(["n1", "n2", "n3"]);
     expect(ultima && ultima.id).toBe("n0");
+  });
+
+  test("selo Ao vivo do Salão", () => {
+    expect(seloAoVivo({ atracao: "Trio Marambaia", hora: "21:00:00", couvert: "15.00" })).toEqual({ titulo: "Ao vivo: Trio Marambaia", linha: "21h · couvert R$ 15 por pessoa" });
+    expect(seloAoVivo({ atracao: "Roda de samba", hora: "19:30", couvert: 0 })).toEqual({ titulo: "Ao vivo: Roda de samba", linha: "19h30 · sem couvert" });
+    expect(seloAoVivo({ atracao: "DJ", hora: "22:00", couvert: 12.5 })!.linha).toBe("22h · couvert R$ 12,50 por pessoa");
+    expect(seloAoVivo(null)).toBeNull();
+    expect(seloAoVivo(undefined)).toBeNull();
+    expect(seloAoVivo({ atracao: " ", hora: "21:00" })).toBeNull();
   });
 
   test("título, saldo e frases do resultado", () => {

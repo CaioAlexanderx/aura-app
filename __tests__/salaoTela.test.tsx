@@ -15,6 +15,9 @@
 //  6. Tela 4: a rodada nova confere o número, manda mesa e pessoas e leva
 //     uma Idempotency-Key; a nova tentativa do mesmo envio usa a mesma chave
 //     e não confere de novo.
+//  7. Fase 3 (Noites): o selo "Ao vivo" com couvert, sem couvert e sem
+//     `noite_agora`; a comanda aberta numa noite (couvert vindo do backend)
+//     aparece na conta e vai ao Caixa como a linha "Couvert artístico".
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -88,7 +91,7 @@ jest.mock("@tanstack/react-query", () => ({
 
 import { TelaDoSalao } from "@/components/screens/salao/TelaDoSalao";
 import { NovaRodada } from "@/components/screens/salao/NovaRodada";
-import type { Comanda } from "@/utils/comanda";
+import { linhasParaOCarrinho, type Comanda } from "@/utils/comanda";
 
 const AGORA = Date.parse("2026-12-19T00:12:00Z");
 const SALAO = {
@@ -507,5 +510,49 @@ describe("Fase 2 — o preparo no Salão", () => {
       { product_id: LONG, variant_id: null, name: "Caipirinha", unit: null, quantity: 2, unit_price: 22, obs: "1 sem açúcar" },
       { product_id: AGUA, variant_id: null, name: "Água", unit: null, quantity: 1, unit_price: 5 },
     ]);
+  });
+});
+
+describe("Fase 3 — Ao vivo e o couvert da noite", () => {
+  const chave = JSON.stringify(["salao", "empresa-1"]);
+
+  it("selo Ao vivo com a atração, a hora e o couvert por pessoa", () => {
+    mockDados[chave] = { data: { ...SALAO, noite_agora: { id: "n1", atracao: "Trio Marambaia", hora: "21:00:00", couvert: "15.00" } } };
+    const tree = montar(<TelaDoSalao />);
+    expect(texto(porId(tree, "salao-ao-vivo"))).toBe("Ao vivo: Trio Marambaia21h · couvert R$ 15 por pessoa");
+    // O resto da tela continua igual.
+    expect(texto(porId(tree, "salao-kpi-ocupadas"))).toBe("Mesas ocupadas2 de 3");
+  });
+
+  it("noite sem couvert: \"sem couvert\"", () => {
+    mockDados[chave] = { data: { ...SALAO, noite_agora: { id: "n3", atracao: "Roda de samba", hora: "19:30", couvert: 0 } } };
+    const tree = montar(<TelaDoSalao />);
+    expect(texto(porId(tree, "salao-ao-vivo"))).toBe("Ao vivo: Roda de samba19h30 · sem couvert");
+  });
+
+  it("sem noite_agora (ausente ou null): sem selo", () => {
+    mockDados[chave] = { data: { ...SALAO, noite_agora: null } };
+    let tree = montar(<TelaDoSalao />);
+    expect(porId(tree, "salao-ao-vivo")).toBeUndefined();
+    expect(texto(tree.toJSON())).not.toContain("Ao vivo");
+    mockDados[chave] = { data: SALAO };
+    tree = montar(<TelaDoSalao />);
+    expect(porId(tree, "salao-ao-vivo")).toBeUndefined();
+  });
+
+  it("comanda aberta na noite: o couvert do backend entra na conta e vai ao Caixa como \"Couvert artístico\"", () => {
+    // O backend abre a comanda com noite_id, couvert_unit = couvert da noite e
+    // couvert_pessoas = pessoas; o app recebe o mesmo `couvert` de sempre.
+    const daNoite: any = { ...COMANDA14, noite_id: "n1", couvert: { unit: 15, pessoas: 4, total: 60, motivo: null } };
+    mockDados[JSON.stringify(["salao-comanda", "empresa-1", 14])] = { data: { comanda: daNoite } };
+    const tree = montar(<TelaDoSalao />);
+    act(() => { porId(tree, "salao-mesa-7").props.onPress(); });
+    expect(texto(porId(tree, "conta-totais"))).toContain("Couvert artístico · 4 × R$ 15");
+    expect(texto(porId(tree, "conta-couvert-valor"))).toBe("R$ 60,00");
+    expect(texto(porId(tree, "conta-total"))).toBe("R$ 277,80");
+    // No Caixa: linha sem produto que começa com "Couvert artístico" — é o
+    // prefixo que o resultado da noite soma como couvert cobrado.
+    const linha = linhasParaOCarrinho(daNoite).find((l) => l.name.startsWith("Couvert artístico"));
+    expect(linha).toEqual(expect.objectContaining({ name: "Couvert artístico (4 × R$ 15,00)", price: 60, qty: 1 }));
   });
 });
