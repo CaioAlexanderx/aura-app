@@ -276,6 +276,9 @@ export function VariantPickerModal({
         // preventDefault tambem impede o Enter de "clicar" o botao que ficou
         // com o foco atras do seletor.
         e.preventDefault();
+        // E nao chega ao "x" do seletor, que recebe o foco quando ele abre:
+        // o Enter do bipe seguinte fechava o seletor do item novo.
+        e.stopPropagation();
         if (timer) { clearTimeout(timer); timer = null; }
         if (det.leitura()) { bipeNovo(); return; }
         var curto = det.curta();

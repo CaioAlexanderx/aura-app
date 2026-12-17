@@ -390,10 +390,11 @@ describe("useAtalhosDoCaixa", () => {
     act(() => { t.unmount(); });
   });
 
-  test("tela final, listener do leitor religado depois do dos atalhos: os dois ouvem o Enter do bipe", () => {
-    // O leitor religa quando uma janela fecha (o troco). Aí os atalhos ouvem
-    // primeiro e "Nova venda" sai junto com o bipe; quem garante uma venda
-    // nova só é o usePdvState (lastSaleRef, ver __tests__/bipeNaTelaFinal).
+  test("tela final, listener do leitor religado depois do dos atalhos: o Enter do bipe continua só do leitor", () => {
+    // O leitor religa quando uma janela fecha (o troco). Desde 17/12/2026 ele
+    // ouve em captura e segura o Enter da rajada, então a ordem de registro
+    // não importa: o bipe não vira "Nova venda" (quem abre a venda nova é o
+    // usePdvState, lastSaleRef, ver __tests__/bipeNaTelaFinal).
     const executar = jest.fn();
     const onScan = jest.fn();
     function TelaInvertida() {
@@ -406,7 +407,7 @@ describe("useAtalhosDoCaixa", () => {
     for (const ch of "7890000000028") { disparar({ key: ch }); agora += 8; }
     disparar({ key: "Enter", code: "Enter" });
     expect(onScan).toHaveBeenCalledWith("7890000000028");
-    expect(executar).toHaveBeenCalledWith("novaVenda");
+    expect(executar).not.toHaveBeenCalled();
     act(() => { t.unmount(); });
   });
 });
