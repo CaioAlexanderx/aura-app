@@ -504,6 +504,9 @@ export type PdvSaleResponse = {
     account_created?: boolean;
     [k: string]: any;
   };
+  /** 16/12/2026 (Salão, fase 1): venda com comanda_id nunca trava por
+   *  estoque; quando a baixa deixa saldo negativo, vem a lista. */
+  avisos_estoque?: Array<{ product_id?: string | null; nome?: string | null; faltou?: number | null }>;
   [k: string]: any;
 };
 

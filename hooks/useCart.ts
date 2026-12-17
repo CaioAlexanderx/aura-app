@@ -10,6 +10,7 @@ import type { MatconDaVenda } from "@/components/screens/pdv/matconDaVenda";
 import type { LotAllocation } from "@/services/matconApi";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/components/Toast";
+import { avisoDeEstoque } from "@/utils/salao";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { aoRecarregar, apagarVendaGuardada, guardarVenda, recuperarVenda } from "@/utils/vendaGuardada";
 import { ehIdDeCatalogo } from "@/utils/comanda";
@@ -1354,6 +1355,10 @@ export function useCart(
           var saleNumber = typeof res?.sale?.sale_number === "number" ? res.sale.sale_number : null;
           tempos.aoResponder(true, res?.sale?.id || (res as any)?.id || null);
           concluirVenda(buildLastSale(String(saleId), saleNumber, res?.sale, res?.matcon), "Venda registrada!");
+          // Salão (16/12/2026): a venda da comanda passa mesmo sem estoque;
+          // o aviso vem depois, curto.
+          var avisoDoEstoque = avisoDeEstoque(res?.avisos_estoque);
+          if (avisoDoEstoque) toast.warning(avisoDoEstoque);
         },
         onError: function(err: any) {
           tempos.aoResponder(false, null);

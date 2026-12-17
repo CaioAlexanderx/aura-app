@@ -59,7 +59,7 @@ import { decisaoDoEnter, indiceDoDestaque, moverDestaque } from "@/utils/destaqu
 import { marcarEntrada } from "@/services/temposDaVenda";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { useAuthStore } from "@/stores/auth";
 import { useProducts } from "@/hooks/useProducts";
@@ -91,7 +91,7 @@ import { useOrcamentoNoCaixa, chaveDoOrcamento } from "@/hooks/useOrcamentoNoCai
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useComandaNoCaixa } from "@/hooks/useComandaNoCaixa";
 import { useComandasAbertas } from "@/components/screens/pdv/ComandasAbertasPanel";
-import { lerComandaEnabled, ehIdDeCatalogo } from "@/utils/comanda";
+import { lerComandaEnabled, ehIdDeCatalogo, numeroDaComanda, TAXA_DE_SERVICO_PCT } from "@/utils/comanda";
 import { lerFreteEnabled } from "@/utils/frete";
 import {
   precisaPedirEntrega, entregaValeParaACliente,
@@ -329,7 +329,7 @@ export function usePdvState() {
   // restaura a venda guardada por cima (o useCart decide isso só na
   // montagem). Os parâmetros sobem para cá; a esteira do orçamento (mais
   // abaixo) lê os mesmos.
-  const quoteRouteParams = useLocalSearchParams<{ quote?: string; edit?: string; condicional?: string; loja?: string; itens?: string }>();
+  const quoteRouteParams = useLocalSearchParams<{ quote?: string; edit?: string; condicional?: string; loja?: string; itens?: string; comanda?: string; taxa?: string; modo?: string }>();
   // C12: Caixa aberto por "Cobrar no Caixa". Sem a trava os parâmetros não
   // valem nada (condNaUrl null) e o Caixa abre como sempre.
   const condNaUrl = comClientesLiberado ? condicionalDaUrl(quoteRouteParams) : null;
@@ -566,6 +566,24 @@ export function usePdvState() {
   // rodapé. Mesma chave do painel e dos modais.
   const comandasAbertas = useComandasAbertas(company?.id, comandaEnabled && !isDemo);
   const comandasAbertasCount = comandasAbertas.data?.comandas?.length ?? 0;
+
+  // ── Salão (16/12/2026, Adegas e Bares fase 1) ──────────────────────────
+  // A conta da mesa abre o Caixa com ?comanda=N&taxa=10|0 ("Cobrar no
+  // Caixa") ou &modo=dividir ("Dividir"). Uma vez por número: depois a URL
+  // fica limpa, para o voltar/recarregar não cobrar de novo. Sem comandas
+  // ligadas, o parâmetro não vale nada.
+  const comandaDaMesa = numeroDaComanda(quoteRouteParams.comanda);
+  const comandaDaMesaFeita = useRef<string | null>(null);
+  useEffect(() => {
+    if (!comandaDaMesa || !comandaEnabled || !company?.id || isDemo) return;
+    const marca = company.id + ":" + comandaDaMesa + ":" + (quoteRouteParams.taxa || "") + ":" + (quoteRouteParams.modo || "");
+    if (comandaDaMesaFeita.current === marca) return;
+    comandaDaMesaFeita.current = marca;
+    const taxaPct = quoteRouteParams.taxa === String(TAXA_DE_SERVICO_PCT) ? TAXA_DE_SERVICO_PCT : 0;
+    comandas.cobrarDaMesa(comandaDaMesa, taxaPct, quoteRouteParams.modo === "dividir" ? "dividir" : "tudo");
+    try { router.setParams({ comanda: undefined, taxa: undefined, modo: undefined } as any); } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comandaDaMesa, comandaEnabled, company?.id, isDemo]);
 
   // ── Frete no Caixa (30/10/2026, utils/frete) ────────────────────────────
   // Só com pdv_settings.frete_enabled. A seção abre pelo atalho "Frete" (ou
