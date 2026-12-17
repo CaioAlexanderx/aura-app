@@ -82,7 +82,21 @@ export type ItemParaAComanda = {
   unit: string | null;
   quantity: number;
   unit_price: number;
+  /** 17/12/2026 (Bar e cozinha, fase 2, migration 513): observação do item
+   *  ("1 sem açúcar"), até 80 caracteres. Vai só quando preenchida. */
+  obs?: string;
 };
+
+/** Até quantos caracteres vai a observação do item (17/12/2026, fase 2;
+ *  o backend corta igual). */
+export const MAX_OBS_DO_ITEM = 80;
+
+/** A observação digitada como o backend grava: aparada, espaços colapsados,
+ *  até 80 caracteres. Vazia → "" (não manda `obs`). */
+export function obsDoItem(texto: string | null | undefined): string {
+  const s = String(texto == null ? "" : texto).replace(/\s+/g, " ").trim();
+  return Array.from(s).slice(0, MAX_OBS_DO_ITEM).join("").trim();
+}
 
 /** Carrinho → corpo do lançamento. A chave do carrinho é "produto__variação". */
 export function itensParaAComanda(cart: ItemDoCarrinho[]): ItemParaAComanda[] {
@@ -114,6 +128,11 @@ export type ItemDaComanda = {
    *  null/ausente = item lançado antes das rodadas (backend antigo). */
   rodada?: number | null;
   created_at?: string | null;
+  /** 17/12/2026 (Bar e cozinha, fase 2, migration 513): a observação do
+   *  item e o estado de preparo. `preparo` null = vai direto (sem bar nem
+   *  cozinha); ausente = backend sem a fase 2. */
+  obs?: string | null;
+  preparo?: { setor: "bar" | "cozinha"; status: "novo" | "pronto" | "entregue" } | null;
 };
 
 /** A mesa da comanda (Salão, migration 512). */
@@ -250,7 +269,8 @@ export function chaveDaTaxa(comandaId: string): string {
   return "comanda-taxa-" + comandaId;
 }
 
-function esc(s: string): string {
+/** Escapa texto para o HTML do papel. */
+export function esc(s: string): string {
   return String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -268,6 +288,14 @@ function qtd(n: number): string {
  * cliente confere antes de pagar. Fonte de sistema e traço cheio — fonte fina
  * some na térmica.
  */
+/** O molde do papel de 80 mm (cupom de consumo e pedido do bar/cozinha,
+ *  17/12/2026): fonte de sistema e traço cheio. */
+export const CSS_DO_PAPEL_80MM =
+  "@page{size:80mm auto;margin:4mm}body{font-family:Consolas,'Lucida Console',monospace;font-size:12px;color:#000;margin:0;width:72mm}" +
+  "h1{font-size:15px;margin:0 0 2px;text-align:center}.c{text-align:center}.l{border-top:1px solid #000;margin:6px 0}" +
+  "table{width:100%;border-collapse:collapse}td{padding:2px 0;vertical-align:top}.v{text-align:right;white-space:nowrap;padding-left:6px}" +
+  ".t td{font-weight:700;font-size:14px;padding-top:4px}.n{font-size:10px;text-align:center;margin-top:8px}";
+
 export function htmlDoConsumo(opts: { comanda: Comanda; loja: string; taxaPct: number; agora?: Date }): string {
   const { comanda, loja, taxaPct } = opts;
   const taxa = taxaDeServico(comanda.subtotal, taxaPct);
@@ -278,10 +306,7 @@ export function htmlDoConsumo(opts: { comanda: Comanda; loja: string; taxaPct: n
     "<tr><td>" + qtd(it.quantity) + "x " + esc(it.name) + "</td><td class=\"v\">" + brl(it.total) + "</td></tr>"
   ).join("");
   return "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>Comanda " + comanda.number + "</title>" +
-    "<style>@page{size:80mm auto;margin:4mm}body{font-family:Consolas,'Lucida Console',monospace;font-size:12px;color:#000;margin:0;width:72mm}" +
-    "h1{font-size:15px;margin:0 0 2px;text-align:center}.c{text-align:center}.l{border-top:1px solid #000;margin:6px 0}" +
-    "table{width:100%;border-collapse:collapse}td{padding:2px 0;vertical-align:top}.v{text-align:right;white-space:nowrap;padding-left:6px}" +
-    ".t td{font-weight:700;font-size:14px;padding-top:4px}.n{font-size:10px;text-align:center;margin-top:8px}</style></head><body>" +
+    "<style>" + CSS_DO_PAPEL_80MM + "</style></head><body>" +
     "<h1>" + esc(loja) + "</h1><div class=\"c\">COMANDA " + esc(rotuloDaComanda(comanda.number, comanda.name)) + "</div>" +
     (comanda.mesa ? "<div class=\"c\">MESA " + esc(String(comanda.mesa.numero).padStart(2, "0")) + "</div>" : "") +
     "<div class=\"c\">" + esc(quando) + "</div>" +

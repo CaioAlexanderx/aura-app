@@ -16,7 +16,7 @@
 // Visual: index.html da pasta adegas-bares-16-12, telas 1, 2 e 4.
 // ============================================================
 import {
-  taxaDeServico, valorDoCouvert, TAXA_DE_SERVICO_PCT, ehIdDeCatalogo,
+  taxaDeServico, valorDoCouvert, TAXA_DE_SERVICO_PCT, ehIdDeCatalogo, obsDoItem,
   type Comanda, type CouvertDaComanda, type ItemDaComanda, type ItemParaAComanda,
 } from "@/utils/comanda";
 
@@ -167,9 +167,16 @@ export type MesaDoSalao = {
   pessoas?: number | null;
   total?: number | null;
   aberta_desde?: string | null;
+  /** 17/12/2026 (Bar e cozinha, fase 2): algum cartão da mesa está pronto
+   *  para o garçom levar; algum está atrasado (e em qual setor). Ausentes =
+   *  backend sem a fase 2 (a mesa fica como na fase 1). */
+  pronto_para_levar?: boolean | null;
+  atrasado?: "bar" | "cozinha" | null;
 };
 
-export type DadosDoSalao = { mesas: MesaDoSalao[]; balcao: ComandaNoSalao[] };
+/** `pedidos_saindo` (fase 2): cartões ainda não entregues. Ausente = backend
+ *  sem a fase 2 (o indicador não aparece). */
+export type DadosDoSalao = { mesas: MesaDoSalao[]; balcao: ComandaNoSalao[]; pedidos_saindo?: number | null };
 
 export type CartaoDaMesa = {
   mesa: MesaDoSalao;
@@ -277,15 +284,20 @@ export function mudarNaRodada(r: RodadaEmMontagem, id: string, d: number): Rodad
   return novo;
 }
 
+/** id do produto → observação digitada (17/12/2026, fase 2). */
+export type ObsDaRodada = Record<string, string>;
+
 /** A rodada → itens do POST /comandas/:n/items (preço do dinheiro, como o
- *  Caixa manda). Produto que sumiu do catálogo não vai. */
-export function itensDaRodada(r: RodadaEmMontagem, produtos: ProdutoDaRodada[]): ItemParaAComanda[] {
+ *  Caixa manda). Produto que sumiu do catálogo não vai. A observação vai
+ *  como `obs` só quando preenchida (fase 2: "1 sem açúcar"). */
+export function itensDaRodada(r: RodadaEmMontagem, produtos: ProdutoDaRodada[], obs?: ObsDaRodada): ItemParaAComanda[] {
   const porId = new Map(produtos.map(function (p) { return [p.id, p] as const; }));
   const itens: ItemParaAComanda[] = [];
   Object.keys(r).forEach(function (id) {
     const q = Number(r[id]) || 0;
     const p = porId.get(id);
     if (!p || q <= 0) return;
+    const o = obsDoItem(obs ? obs[id] : "");
     itens.push({
       product_id: ehIdDeCatalogo(p.id) ? p.id : null,
       variant_id: null,
@@ -293,6 +305,7 @@ export function itensDaRodada(r: RodadaEmMontagem, produtos: ProdutoDaRodada[]):
       unit: p.unit || null,
       quantity: q,
       unit_price: round2(p.price),
+      ...(o ? { obs: o } : {}),
     });
   });
   return itens;

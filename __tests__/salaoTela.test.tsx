@@ -346,3 +346,85 @@ describe("Tela 4 — a rodada do garçom", () => {
     ]);
   });
 });
+
+// ── Fase 2 (Bar e cozinha, 17/12/2026): os estados de preparo no Salão ──
+describe("Fase 2 — o preparo no Salão", () => {
+  const LONG = "11111111-1111-4111-8111-111111111111";
+  const AGUA = "22222222-2222-4222-8222-222222222222";
+
+  it("Pedidos saindo e o selo da mesa (pronto para levar, atrasado)", () => {
+    mockDados[JSON.stringify(["salao", "empresa-1"])] = {
+      data: {
+        ...SALAO,
+        pedidos_saindo: 5,
+        mesas: [
+          { ...SALAO.mesas[0], pronto_para_levar: true, atrasado: null },
+          SALAO.mesas[1],
+          { ...SALAO.mesas[2], pronto_para_levar: false, atrasado: "cozinha" },
+        ],
+      },
+    };
+    const tree = montar(<TelaDoSalao />);
+    expect(texto(porId(tree, "salao-kpi-saindo"))).toBe("Pedidos saindo5");
+    expect(texto(porId(tree, "salao-mesa-estado-1"))).toBe("Pronto para levar");
+    expect(porId(tree, "salao-mesa-linha-1")).toBeUndefined();
+    expect(texto(porId(tree, "salao-mesa-total-1"))).toBe("R$ 164");
+    expect(texto(porId(tree, "salao-mesa-estado-7"))).toBe("Atrasado na cozinha");
+    // mesa livre nunca ganha selo
+    expect(porId(tree, "salao-mesa-estado-2")).toBeUndefined();
+    expect(texto(porId(tree, "salao-mesa-linha-2"))).toBe("Livre · 2 lugares");
+  });
+
+  it("a conta mostra Preparando / Entregue por rodada e a observação do item", () => {
+    mockDados[JSON.stringify(["salao-comanda", "empresa-1", 14])] = {
+      data: {
+        comanda: {
+          ...COMANDA14,
+          items: [
+            { ...COMANDA14.items[0], preparo: null },
+            { ...COMANDA14.items[1], preparo: { setor: "cozinha", status: "entregue" } },
+            { ...COMANDA14.items[2], obs: "1 sem açúcar", preparo: { setor: "bar", status: "novo" } },
+            { ...COMANDA14.items[3], preparo: { setor: "cozinha", status: "pronto" } },
+          ],
+        },
+      },
+    };
+    const tree = montar(<TelaDoSalao />);
+    act(() => { porId(tree, "salao-mesa-7").props.onPress(); });
+    expect(texto(porId(tree, "conta-rodada-estado-1"))).toBe("Entregue");
+    expect(texto(porId(tree, "conta-rodada-estado-2"))).toBe("Preparando");
+    expect(texto(porId(tree, "conta-item-obs-i3"))).toBe("1 sem açúcar");
+  });
+
+  it("backend sem a fase 2: sem selos nem Pedidos saindo", () => {
+    const tree = montar(<TelaDoSalao />);
+    act(() => { porId(tree, "salao-mesa-7").props.onPress(); });
+    expect(porId(tree, "salao-kpi-saindo")).toBeUndefined();
+    expect(porId(tree, "salao-mesa-estado-1")).toBeUndefined();
+    expect(porId(tree, "conta-rodada-estado-1")).toBeUndefined();
+    expect(porId(tree, "conta-rodada-estado-2")).toBeUndefined();
+  });
+
+  it("o garçom escreve a observação do item, que vai como obs (e some ao tirar o item)", async () => {
+    mockProdutos = [{ id: LONG, name: "Caipirinha", price: 22 }, { id: AGUA, name: "Água", price: 5 }];
+    mockSalao.lancarRodada.mockResolvedValue({ comanda: COMANDA14, opened: false, added: 2 });
+    const tree = montar(<NovaRodada params={{ comanda: "14" }} />);
+    expect(porId(tree, "rodada-obs-" + LONG)).toBeUndefined();
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    act(() => { porId(tree, "rodada-produto-" + LONG).props.onPress(); });
+    act(() => { porId(tree, "rodada-produto-" + AGUA).props.onPress(); });
+    const campo = porId(tree, "rodada-obs-" + LONG);
+    expect(campo.props.maxLength).toBe(80);
+    act(() => { campo.props.onChangeText("  1  sem açúcar "); });
+    act(() => { porId(tree, "rodada-obs-" + AGUA).props.onChangeText("gelada"); });
+    // Tirar a água apaga a observação dela.
+    act(() => { porId(tree, "rodada-menos-" + AGUA).props.onPress(); });
+    act(() => { porId(tree, "rodada-produto-" + AGUA).props.onPress(); });
+    expect(porId(tree, "rodada-obs-" + AGUA).props.value).toBe("");
+    await act(async () => { await porId(tree, "rodada-enviar").props.onPress(); });
+    expect(mockSalao.lancarRodada.mock.calls[0][2]).toEqual([
+      { product_id: LONG, variant_id: null, name: "Caipirinha", unit: null, quantity: 2, unit_price: 22, obs: "1 sem açúcar" },
+      { product_id: AGUA, variant_id: null, name: "Água", unit: null, quantity: 1, unit_price: 5 },
+    ]);
+  });
+});

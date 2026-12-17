@@ -16,6 +16,10 @@
 // mesma nas novas tentativas do MESMO envio (padrão do addItems do Caixa):
 // o servidor não cria rodada de novo. Deu certo, ou a rodada mudou: chave nova.
 // Produto com variação fica de fora (escolher a variação é do Caixa).
+// 17/12/2026 (fase 2, Bar e cozinha): cada produto escolhido ganha um campo
+// de observação opcional ("1 sem açúcar", até 80 caracteres), que vai como
+// `obs` no item e aparece no cartão do bar/cozinha e no papel. Tirar o
+// produto da rodada apaga a observação dele.
 // ============================================================
 import { useMemo, useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput, Platform, ScrollView, ActivityIndicator, useWindowDimensions } from "react-native";
@@ -31,10 +35,10 @@ import { chaveDasComandas } from "@/components/screens/pdv/ComandaModals";
 import { novaChaveDaVenda } from "@/utils/chaveDaVenda";
 import { comandaApi } from "@/services/comandaApi";
 import { salaoApi, chaveDoSalao, chaveDaComandaNoSalao, type ExtrasDaRodada } from "@/services/salaoApi";
-import { numeroDaComanda, nomeDaComanda, rotuloDaComanda } from "@/utils/comanda";
+import { numeroDaComanda, nomeDaComanda, rotuloDaComanda, MAX_OBS_DO_ITEM } from "@/utils/comanda";
 import {
   mudarNaRodada, itensDaRodada, resumoDaRodada, filtrarProdutosDaRodada, textoDeItens, reais,
-  rotuloDaMesa, textoDePessoas, quantidadeDePessoas, type RodadaEmMontagem, type ProdutoDaRodada,
+  rotuloDaMesa, textoDePessoas, quantidadeDePessoas, type RodadaEmMontagem, type ProdutoDaRodada, type ObsDaRodada,
 } from "@/utils/salao";
 
 /** Parâmetros da rota /salao/rodada. */
@@ -91,6 +95,17 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
 
   const [busca, setBusca] = useState("");
   const [rodada, setRodada] = useState<RodadaEmMontagem>({});
+  const [obs, setObs] = useState<ObsDaRodada>({});
+  function mudar(id: string, d: number) {
+    const nova = mudarNaRodada(rodada, id, d);
+    setRodada(nova);
+    // Saiu da rodada: a observação vai junto.
+    if (!nova[id] && obs[id] != null) {
+      const o = { ...obs };
+      delete o[id];
+      setObs(o);
+    }
+  }
   const [enviando, setEnviando] = useState(false);
   // A chave do envio em curso, o que ela cobre e se o número já foi conferido.
   const envioRef = useRef<{ chave: string; conteudo: string; conferido: boolean } | null>(null);
@@ -127,7 +142,7 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
     if (!companyId || enviando || !numero) return;
     if (isDemo) { toast.info("O Salão não funciona na conta de demonstração."); return; }
     if (fechada) { toast.error("A comanda " + numero + " não está mais aberta."); return; }
-    const itens = itensDaRodada(rodada, produtos);
+    const itens = itensDaRodada(rodada, produtos, obs);
     if (itens.length === 0) return;
     const extras: ExtrasDaRodada = alvo.nova
       ? { mesa_id: alvo.nova.mesaId, pessoas: alvo.nova.pessoas, name: alvo.nova.nome || null }
@@ -158,6 +173,7 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
       envioRef.current = null;
       toast.success((r.repeated ? "Esta rodada já tinha entrado · " : "Rodada enviada · ") + rotuloDoAviso);
       setRodada({});
+      setObs({});
       qc.invalidateQueries({ queryKey: chaveDoSalao(companyId) });
       qc.invalidateQueries({ queryKey: chaveDaComandaNoSalao(companyId, numero) });
       qc.invalidateQueries({ queryKey: chaveDasComandas(companyId) });
@@ -222,7 +238,7 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
                 return (
                   <View key={p.id} style={[s.pd, { width: largura as any }, q2 > 0 && s.pdSel]}>
                     <Pressable
-                      onPress={function () { setRodada(mudarNaRodada(rodada, p.id, 1)); }}
+                      onPress={function () { mudar(p.id, 1); }}
                       style={s.pdToque}
                       testID={"rodada-produto-" + p.id}
                       accessibilityRole="button"
@@ -232,8 +248,20 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
                       <Text style={s.pdPreco}>{reais(p.price)}</Text>
                     </Pressable>
                     {q2 > 0 && (
+                      <TextInput
+                        value={obs[p.id] || ""}
+                        onChangeText={function (t) { setObs({ ...obs, [p.id]: t.slice(0, MAX_OBS_DO_ITEM) }); }}
+                        maxLength={MAX_OBS_DO_ITEM}
+                        placeholder="Observação"
+                        placeholderTextColor={Colors.ink3}
+                        style={s.obs}
+                        testID={"rodada-obs-" + p.id}
+                        accessibilityLabel={"Observação de " + p.name}
+                      />
+                    )}
+                    {q2 > 0 && (
                       <Pressable
-                        onPress={function () { setRodada(mudarNaRodada(rodada, p.id, -1)); }}
+                        onPress={function () { mudar(p.id, -1); }}
                         style={s.menos}
                         testID={"rodada-menos-" + p.id}
                         accessibilityLabel={"Tirar um " + p.name}
@@ -289,6 +317,11 @@ const s = StyleSheet.create({
   pdToque: { flex: 1, padding: 12, justifyContent: "space-between", gap: 6, minHeight: 88 },
   pdNome: { fontSize: 14, fontWeight: "600", color: Colors.ink, paddingRight: 34 },
   pdPreco: { fontSize: 14, fontWeight: "700", color: Colors.amber },
+  obs: {
+    marginHorizontal: 8, marginBottom: 8, height: 36, borderRadius: 10, borderWidth: 1, borderColor: Colors.border2,
+    backgroundColor: Colors.bg2, paddingHorizontal: 10, fontSize: 13, color: Colors.ink,
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
+  },
   menos: {
     position: "absolute", top: 6, right: 6, width: 34, height: 34, borderRadius: 10,
     backgroundColor: Colors.bg2, borderWidth: 1, borderColor: Colors.border2, alignItems: "center", justifyContent: "center",
