@@ -236,6 +236,11 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // (services/modules.js) ainda NAO conhece a chave (mesmo caso de
   // 'aparelhos'); as rotas conferem a permissao (Aura-backend#1250).
   para_conferir: 'essencial',
+  // 16/12/2026 -- Noites (Adegas e Bares, fase 3): agenda de musica ao vivo,
+  // couvert, cache e resultado da noite. Item proprio no NAV (Vendas, so com
+  // a comanda ligada), chave PROPRIA (regra 3). Plano Negocio (a comanda
+  // simples segue no Essencial). O backend confere plano e comanda_enabled.
+  noites: 'negocio',
   'personalizados.producao':   'negocio',
   'personalizados.orcamentos': 'negocio',
   'personalizados.insumos':    'negocio',
@@ -255,7 +260,8 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // quando ela usava mod "pdv". Permissao granular propria fica pra quando o
   // produto pedir (e exige chave nova em MembersSection + backend).
   // 14/09/2026 -- "cupons" entra pelo mesmo motivo (usava mod "pdv").
-  pdv:           ['pdv', 'os', 'cupons'],
+  // 16/12/2026 -- "noites" (fase 3 de Adegas e Bares) acompanha quem usa o Caixa.
+  pdv:           ['pdv', 'os', 'cupons', 'noites'],
   // 15/05/2026 -- chave "vendas" controla /vendas + /crediario (nao herda mais do pdv).
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
@@ -368,6 +374,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   aparelhos: 'pdv',
   // 16/12/2026 -- para_conferir (ap-34): mesma razao (venda offline e do Caixa).
   para_conferir: 'pdv',
+  // 16/12/2026 -- noites (Adegas e Bares, fase 3): a noite e da comanda do Caixa.
+  noites: 'pdv',
 };
 
 /**

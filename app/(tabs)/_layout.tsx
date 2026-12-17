@@ -16,6 +16,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useModules } from "@/hooks/useModules";
 import { useVerticalTheme } from "@/hooks/useVerticalTheme";
 import { useVisibleModules, MODULE_PLAN_MAP, PLAN_LEVEL } from "@/hooks/useVisibleModules";
+import { lerComandaEnabled } from "@/utils/comanda";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { useSidebarLayout, applyLayoutToNav } from "@/hooks/useSidebarLayout";
 import { moduloEstaOculto } from "@/constants/modulosOcultos";
@@ -33,7 +34,7 @@ import { tourTarget } from "@/utils/tourTarget";
 import { useAbertasNoMenu } from "@/hooks/useParaConferir";
 
 const LOGO_SVG="https://cdn.jsdelivr.net/gh/CaioAlexanderx/aura-app@main/assets/Icon.png";
-type NavItem = { r: string; l: string; ic: string; soon?: boolean; plan?: string; mod?: string; staff?: boolean; osToggle?: boolean; oticaToggle?: boolean; matconToggle?: boolean; personalizadosToggle?: boolean; temporada?: boolean; soComPendencia?: boolean };
+type NavItem = { r: string; l: string; ic: string; soon?: boolean; plan?: string; mod?: string; staff?: boolean; osToggle?: boolean; oticaToggle?: boolean; matconToggle?: boolean; personalizadosToggle?: boolean; temporada?: boolean; soComPendencia?: boolean; comandaToggle?: boolean };
 type NavSection = { s: string; i: NavItem[] };
 
 // ============================================================
@@ -115,7 +116,11 @@ const NAV: NavSection[] = [
   // `soComPendencia`: o item so aparece com algo aberto (ou com a tela
   // aberta), com o numero ao lado; loja que nao vende offline nao ganha item
   // vazio. Filtrado em buildRawNav.
-  { s: "Vendas", i: [{ r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },{ r: "/vendas", l: "Vendas", ic: "receipt", mod: "vendas" },{ r: "/para-conferir", l: "Para conferir", ic: "clipboard", mod: "para_conferir", soComPendencia: true },{ r: "/cupons", l: "Cupons", ic: "tag", mod: "cupons" },{ r: "/crediario", l: "Crediário", ic: "percent", mod: "crediario" },{ r: "/os", l: "Ordem de Serviço", ic: "tool", mod: "os", osToggle: true },{ r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },{ r: "/fornecedores", l: "Fornecedores", ic: "truck", mod: "fornecedores" }]},
+  // 16/12/2026 (Adegas e Bares, fase 3): "Noites" (agenda de musica ao vivo,
+  // couvert, cache e resultado da noite), logo abaixo do Caixa. Chave PROPRIA
+  // "noites" (regra 3, em MODULE_PLAN_MAP e PERM_TO_MODULES). `comandaToggle`:
+  // so aparece com pdv_settings.comanda_enabled ligado. Filtrado em buildRawNav.
+  { s: "Vendas", i: [{ r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },{ r: "/noites", l: "Noites", ic: "moon", mod: "noites", comandaToggle: true },{ r: "/vendas", l: "Vendas", ic: "receipt", mod: "vendas" },{ r: "/para-conferir", l: "Para conferir", ic: "clipboard", mod: "para_conferir", soComPendencia: true },{ r: "/cupons", l: "Cupons", ic: "tag", mod: "cupons" },{ r: "/crediario", l: "Crediário", ic: "percent", mod: "crediario" },{ r: "/os", l: "Ordem de Serviço", ic: "tool", mod: "os", osToggle: true },{ r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },{ r: "/fornecedores", l: "Fornecedores", ic: "truck", mod: "fornecedores" }]},
   // 16/11/2026 (p-128) — Personalizados: a frente Studio dentro do shell
   // Negocio (decisao do Caio de 16/11: deixam de nascer empresas no /studio).
   // Desenho: mockup p-131 aprovado (secao logo depois de Vendas, com
@@ -301,7 +306,7 @@ function isA(p: string, r: string) {
 // Usado tanto na renderizacao (depois aplica layout) quanto pra
 // passar como baseNav pro SidebarEditor (cliente ve TUDO no editor).
 // ============================================================
-function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical: string | null | undefined, osEnabled?: boolean, oticaEnabled?: boolean, matconEnabled?: boolean, blackFridayOn?: boolean, personalizadosOn?: boolean, paraConferirNoMenu?: boolean): NavSection[] {
+function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical: string | null | undefined, osEnabled?: boolean, oticaEnabled?: boolean, matconEnabled?: boolean, blackFridayOn?: boolean, personalizadosOn?: boolean, paraConferirNoMenu?: boolean, comandaEnabled?: boolean): NavSection[] {
   const base = NAV.map(section => ({
     ...section,
     i: section.i.filter(item => {
@@ -327,6 +332,8 @@ function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical:
       if (item.temporada && blackFridayOn !== true) return false;
       // 16/12/2026 (ap-34) — Para conferir: so com pendencia aberta (ou na tela).
       if (item.soComPendencia && paraConferirNoMenu !== true) return false;
+      // 16/12/2026 (Adegas e Bares, fase 3) — Noites: so com a comanda ligada.
+      if (item.comandaToggle && comandaEnabled !== true) return false;
       // 21/09/2026 — feature que ainda nao esta operante fica fora do
       // menu (constants/modulosOcultos.ts). Filtro de APRESENTACAO: o
       // item segue declarado no NAV e o plano/permissao dele continuam
@@ -600,6 +607,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   const osEnabled = pdvSettingsNav.os_enabled === true;
   const oticaEnabled = pdvSettingsNav.otica_enabled === true;
   const matconEnabled = pdvSettingsNav.matcon_enabled === true;
+  const comandaEnabled = lerComandaEnabled(pdvSettingsNav);
   const blackFridayOn = useBlackFridayLiberada();
   const activeVertical = (co as any)?.vertical_active as string | null | undefined;
   // p-188: trava geral OU empresa de teste (reage quando o /auth/me chega).
@@ -617,8 +625,8 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
   const paraConferirNoMenu = abertasParaConferir > 0 || isA(p || "", "/para-conferir");
   const rawFilteredNav = useMemo(
-    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu),
-    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu]
+    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabled),
+    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabled]
   );
 
   // filteredNav: rawFilteredNav + customizacoes do cliente aplicadas.
@@ -882,6 +890,7 @@ function MBar() {
   const osEnabled = pdvSettingsNav.os_enabled === true;
   const oticaEnabled = pdvSettingsNav.otica_enabled === true;
   const matconEnabled = pdvSettingsNav.matcon_enabled === true;
+  const comandaEnabled = lerComandaEnabled(pdvSettingsNav);
   const blackFridayOn = useBlackFridayLiberada();
   const activeVertical = (co as any)?.vertical_active as string | null | undefined;
   // p-188: trava geral OU empresa de teste (reage quando o /auth/me chega).
@@ -907,8 +916,8 @@ function MBar() {
   const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
   const paraConferirNoMenu = abertasParaConferir > 0 || isA(p || "", "/para-conferir");
   const rawFilteredNav = useMemo(
-    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu),
-    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu]
+    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabled),
+    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabled]
   );
 
   // filteredNav: aplica layout custom do cliente.

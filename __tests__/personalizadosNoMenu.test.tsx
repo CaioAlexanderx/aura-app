@@ -152,7 +152,8 @@ describe("NAV: seção Personalizados, um mod por item", () => {
     const noMenu = LAYOUT.match(/const personalizadosNoMenu = personalizadosOn \|\| lojasComPersonalizados\.ligadas\.size > 0;/g) || [];
     expect(noMenu.length).toBe(2);
     // 16/12/2026 (ap-34): + paraConferirNoMenu (o item Para conferir só com pendência aberta).
-    const chamadas = LAYOUT.match(/buildRawNav\(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu\)/g) || [];
+    // 16/12/2026 (Adegas e Bares, fase 3): + comandaEnabled (o item Noites só com a comanda ligada).
+    const chamadas = LAYOUT.match(/buildRawNav\(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabled\)/g) || [];
     expect(chamadas.length).toBe(2);
   });
 
