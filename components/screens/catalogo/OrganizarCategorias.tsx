@@ -51,7 +51,7 @@ import { useAuthStore } from "@/stores/auth";
 import { computeVisibleModules } from "@/hooks/useVisibleModules";
 import { SPECS } from "@/components/screens/canal/specsDeImagem";
 import type { Category } from "@/services/categoriesApi";
-import { PreparoDaCategoria } from "@/components/screens/catalogo/PreparoDaCategoria";
+import { PreparoDaCategoria, herancaParaFilhos, type SetorHerdado } from "@/components/screens/catalogo/PreparoDaCategoria";
 
 type PendenteExclusao = { cat: Category; productCount: number } | null;
 
@@ -181,7 +181,9 @@ export function OrganizarCategorias({ onAbrirMigracao }: Props) {
     );
   }
 
-  function renderNo(cat: Category, nivel: number) {
+  // `herdado`: o setor de preparo que vem da mãe mais próxima que tem um
+  // (18/12/2026, Bar e cozinha); desce pela própria árvore.
+  function renderNo(cat: Category, nivel: number, herdado: SetorHerdado | null = null) {
     const filhos = cat.children || [];
     const aberto = abertos[cat.id] ?? nivel === 0;
     const total = cat.product_count_total ?? cat.product_count;
@@ -279,12 +281,12 @@ export function OrganizarCategorias({ onAbrirMigracao }: Props) {
           </View>
           {/* 17/12/2026 (Bar e cozinha): "Preparo: Bar / Cozinha / Direto",
               só no Negócio com as comandas ligadas (ver o componente). */}
-          <PreparoDaCategoria cat={cat} />
+          <PreparoDaCategoria cat={cat} herdado={herdado} />
         </View>
 
         {criandoEm === cat.id ? campoCriar(cat.id, `Nova subcategoria em ${cat.name}`) : null}
 
-        {aberto ? filhos.map((f) => renderNo(f, nivel + 1)) : null}
+        {aberto ? filhos.map((f) => renderNo(f, nivel + 1, herancaParaFilhos(cat, herdado))) : null}
       </View>
     );
   }
@@ -402,7 +404,7 @@ export function OrganizarCategorias({ onAbrirMigracao }: Props) {
       ) : null}
 
       <View style={{ gap: 8 }}>
-        {tree.map((c: Category) => renderNo(c, 0))}
+        {tree.map((c: Category) => renderNo(c, 0, null))}
       </View>
 
       {criandoEm === "raiz" ? (

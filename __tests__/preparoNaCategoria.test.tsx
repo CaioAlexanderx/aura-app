@@ -6,8 +6,10 @@
 //  1. Aparece só no Negócio (override de módulo antes do plano) E com as
 //     comandas ligadas; sem QueryClient (os testes antigos de "Organizar
 //     categorias") não aparece nem quebra.
-//  2. Sem setor gravado = Direto. Escolher grava pela rota de categorias e
-//     recarrega a lista; erro volta a escolha e avisa.
+//  2. Herança (revisão 18/12): sem setor gravado vale o da mãe mais próxima
+//     (marcado de leve, "da categoria Bebidas"); ninguém acima → Direto
+//     ("padrão"). "Direto" grava de verdade e corta a herança; tocar de novo
+//     na opção gravada manda null e volta a herdar. Erro volta e avisa.
 //  3. categoriesApi.setPreparoSetor: o PATCH de sempre; se o backend não
 //     aceitar o campo no PATCH (400), a rota própria PUT /preparo-setor.
 // ============================================================
@@ -35,7 +37,9 @@ const mockRequest = jest.fn();
 jest.mock("@/services/api", () => ({ request: (...a: any[]) => mockRequest(...a) }));
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { PreparoDaCategoria, setorDaCategoria } from "@/components/screens/catalogo/PreparoDaCategoria";
+import {
+  PreparoDaCategoria, setorGravado, herancaParaFilhos, setorQueVale, proximoSetor, type SetorHerdado,
+} from "@/components/screens/catalogo/PreparoDaCategoria";
 import { categoriesApi, type Category } from "@/services/categoriesApi";
 
 const CAT = { id: "cat-1", name: "Drinks", preparo_setor: null } as unknown as Category;
@@ -46,12 +50,12 @@ function porId(tree: renderer.ReactTestRenderer, id: string) {
 
 let qc: QueryClient;
 let arvores: renderer.ReactTestRenderer[] = [];
-function montar(cat: Category = CAT, comCliente = true) {
+function montar(cat: Category = CAT, comCliente = true, herdado: SetorHerdado | null = null) {
   let tree!: renderer.ReactTestRenderer;
   act(() => {
     tree = renderer.create(comCliente
-      ? <QueryClientProvider client={qc}><PreparoDaCategoria cat={cat} /></QueryClientProvider>
-      : <PreparoDaCategoria cat={cat} />);
+      ? <QueryClientProvider client={qc}><PreparoDaCategoria cat={cat} herdado={herdado} /></QueryClientProvider>
+      : <PreparoDaCategoria cat={cat} herdado={herdado} />);
   });
   arvores.push(tree);
   return tree;
@@ -72,13 +76,41 @@ afterEach(() => {
 });
 
 describe("Preparo na categoria", () => {
-  it("Negócio com comandas: três opções, sem setor = Direto", () => {
+  function estado(tree: renderer.ReactTestRenderer, v: string) {
+    const n = porId(tree, "preparo-categoria-cat-1-" + v);
+    const estilo = [].concat(...[n.props.style]).filter(Boolean);
+    return {
+      selected: n.props.accessibilityState.selected,
+      cheia: estilo.some((x: any) => x && x.backgroundColor === "violet"),
+      herdada: estilo.some((x: any) => x && x.borderStyle === "dashed"),
+    };
+  }
+  function legenda(tree: renderer.ReactTestRenderer) {
+    const n = porId(tree, "preparo-categoria-cat-1-legenda");
+    return n ? n.props.children : undefined;
+  }
+
+  it("raiz sem setor: Direto marcado de leve, legenda 'padrão'", () => {
     const tree = montar();
-    expect(porId(tree, "preparo-categoria-cat-1")).toBeTruthy();
     expect(porId(tree, "preparo-categoria-cat-1-bar")).toBeTruthy();
     expect(porId(tree, "preparo-categoria-cat-1-cozinha")).toBeTruthy();
-    expect(porId(tree, "preparo-categoria-cat-1-direto").props.accessibilityState).toEqual({ selected: true });
-    expect(porId(tree, "preparo-categoria-cat-1-bar").props.accessibilityState).toEqual({ selected: false });
+    expect(estado(tree, "direto")).toEqual({ selected: true, cheia: false, herdada: true });
+    expect(estado(tree, "bar")).toEqual({ selected: false, cheia: false, herdada: false });
+    expect(legenda(tree)).toBe("padrão");
+  });
+
+  it("subcategoria sem setor mostra o herdado da mãe, de leve, com a legenda", () => {
+    const tree = montar(CAT, true, { setor: "bar", de: "Bebidas" });
+    expect(estado(tree, "bar")).toEqual({ selected: true, cheia: false, herdada: true });
+    expect(estado(tree, "direto")).toEqual({ selected: false, cheia: false, herdada: false });
+    expect(legenda(tree)).toBe("da categoria Bebidas");
+  });
+
+  it("setor gravado: opção cheia, sem legenda (vale mais que o herdado)", () => {
+    const tree = montar({ ...CAT, preparo_setor: "cozinha" } as Category, true, { setor: "bar", de: "Bebidas" });
+    expect(estado(tree, "cozinha")).toEqual({ selected: true, cheia: true, herdada: false });
+    expect(estado(tree, "bar").selected).toBe(false);
+    expect(legenda(tree)).toBeUndefined();
   });
 
   it("some no Essencial, sem comandas ou sem QueryClient", () => {
@@ -96,35 +128,74 @@ describe("Preparo na categoria", () => {
     expect(montar().toJSON()).toBeNull();
   });
 
-  it("escolher grava e recarrega as categorias", async () => {
+  it("'Direto' grava de verdade, mesmo sendo o que já vale (corta a herança)", async () => {
     const espiao = jest.spyOn(categoriesApi, "setPreparoSetor").mockResolvedValue({} as any);
     const inval = jest.spyOn(qc, "invalidateQueries");
-    const tree = montar({ ...CAT, preparo_setor: "bar" } as Category);
-    expect(porId(tree, "preparo-categoria-cat-1-bar").props.accessibilityState).toEqual({ selected: true });
-    await act(async () => { porId(tree, "preparo-categoria-cat-1-cozinha").props.onPress(); });
+    const tree = montar();
+    await act(async () => { porId(tree, "preparo-categoria-cat-1-direto").props.onPress(); });
     await esperar();
-    expect(espiao).toHaveBeenCalledWith("loja-1", "cat-1", "cozinha");
+    expect(espiao).toHaveBeenCalledWith("loja-1", "cat-1", "direto");
     expect(inval).toHaveBeenCalledWith({ queryKey: ["categories", "loja-1"] });
-    expect(porId(tree, "preparo-categoria-cat-1-cozinha").props.accessibilityState).toEqual({ selected: true });
+    expect(estado(tree, "direto")).toEqual({ selected: true, cheia: true, herdada: false });
+    expect(legenda(tree)).toBeUndefined();
     espiao.mockRestore();
   });
 
-  it("erro ao gravar: volta a escolha e avisa", async () => {
+  it("tocar de novo na opção gravada manda null e volta a herdar", async () => {
+    const espiao = jest.spyOn(categoriesApi, "setPreparoSetor").mockResolvedValue({} as any);
+    const tree = montar({ ...CAT, preparo_setor: "direto" } as Category, true, { setor: "bar", de: "Bebidas" });
+    await act(async () => { porId(tree, "preparo-categoria-cat-1-direto").props.onPress(); });
+    await esperar();
+    expect(espiao).toHaveBeenCalledWith("loja-1", "cat-1", null);
+    expect(estado(tree, "bar")).toEqual({ selected: true, cheia: false, herdada: true });
+    expect(legenda(tree)).toBe("da categoria Bebidas");
+    espiao.mockRestore();
+  });
+
+  it("escolher outro setor grava", async () => {
+    const espiao = jest.spyOn(categoriesApi, "setPreparoSetor").mockResolvedValue({} as any);
+    const tree = montar({ ...CAT, preparo_setor: "bar" } as Category);
+    await act(async () => { porId(tree, "preparo-categoria-cat-1-cozinha").props.onPress(); });
+    await esperar();
+    expect(espiao).toHaveBeenCalledWith("loja-1", "cat-1", "cozinha");
+    expect(estado(tree, "cozinha").cheia).toBe(true);
+    espiao.mockRestore();
+  });
+
+  it("erro ao gravar: volta como estava e avisa", async () => {
     const espiao = jest.spyOn(categoriesApi, "setPreparoSetor").mockRejectedValue({ status: 500 });
     const tree = montar();
     await act(async () => { porId(tree, "preparo-categoria-cat-1-bar").props.onPress(); });
     await esperar();
-    expect(porId(tree, "preparo-categoria-cat-1-direto").props.accessibilityState).toEqual({ selected: true });
+    expect(estado(tree, "direto")).toEqual({ selected: true, cheia: false, herdada: true });
     expect(mockToast.error).toHaveBeenCalledWith("Não deu para salvar o preparo de Drinks.");
     espiao.mockRestore();
   });
+});
 
-  it("setorDaCategoria: só bar e cozinha; o resto é direto", () => {
-    expect(setorDaCategoria({ preparo_setor: "bar" })).toBe("bar");
-    expect(setorDaCategoria({ preparo_setor: "cozinha" })).toBe("cozinha");
-    expect(setorDaCategoria({ preparo_setor: null })).toBe("direto");
-    expect(setorDaCategoria({ preparo_setor: "x" as any })).toBe("direto");
-    expect(setorDaCategoria(null)).toBe("direto");
+describe("herança pela árvore (contas puras)", () => {
+  it("setorGravado: bar, cozinha e direto valem; o resto é null (herda)", () => {
+    expect(setorGravado({ preparo_setor: "bar" })).toBe("bar");
+    expect(setorGravado({ preparo_setor: "direto" })).toBe("direto");
+    expect(setorGravado({ preparo_setor: null })).toBeNull();
+    expect(setorGravado({ preparo_setor: "x" as any })).toBeNull();
+    expect(setorGravado(null)).toBeNull();
+  });
+  it("Bebidas (bar) > Destilados (sem) > Cachaças (sem): as duas herdam de Bebidas; Direto corta", () => {
+    const deBebidas = herancaParaFilhos({ name: "Bebidas", preparo_setor: "bar" }, null);
+    expect(deBebidas).toEqual({ setor: "bar", de: "Bebidas" });
+    const deDestilados = herancaParaFilhos({ name: "Destilados", preparo_setor: null }, deBebidas);
+    expect(deDestilados).toEqual({ setor: "bar", de: "Bebidas" });
+    expect(setorQueVale(null, deDestilados)).toBe("bar");
+    const deLongNeck = herancaParaFilhos({ name: "Long neck", preparo_setor: "direto" }, deBebidas);
+    expect(deLongNeck).toEqual({ setor: "direto", de: "Long neck" });
+    expect(setorQueVale(null, null)).toBe("direto");
+    expect(setorQueVale("cozinha", deBebidas)).toBe("cozinha");
+  });
+  it("proximoSetor: a mesma volta a herdar; outra (inclusive Direto) grava", () => {
+    expect(proximoSetor("bar", "bar")).toBeNull();
+    expect(proximoSetor(null, "direto")).toBe("direto");
+    expect(proximoSetor("bar", "direto")).toBe("direto");
   });
 });
 

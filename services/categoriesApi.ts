@@ -224,7 +224,9 @@ export const categoriesApi = {
   // Contrato: o PATCH de sempre aceita `preparo_setor`; se o backend tiver
   // preferido a rota propria (PUT /:catId/preparo-setor), o PATCH sem o
   // campo novo responde 400 "Nenhum campo para atualizar" e vamos por ela.
-  setPreparoSetor: async (companyId: string, catId: string, setor: "bar" | "cozinha" | "direto") => {
+  // 18/12/2026: `null` apaga o setor gravado e a categoria volta a herdar o
+  // da mae; "direto" grava e corta a heranca.
+  setPreparoSetor: async (companyId: string, catId: string, setor: "bar" | "cozinha" | "direto" | null) => {
     try {
       return await request<Category>(base(companyId) + "/" + catId, { method: "PATCH", body: { preparo_setor: setor }, retry: 0 });
     } catch (e: any) {
