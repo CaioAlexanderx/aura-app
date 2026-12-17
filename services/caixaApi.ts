@@ -81,6 +81,9 @@ export type CaixaFechamentoFull = {
    * divergem por design. Opcional: backend antigo não envia.
    */
   total_vendas?:        number;
+  /** 16/12/2026 (Adegas e Bares): soma da linha "Taxa de serviço (10%)" das
+   *  vendas do período. Já está dentro de total_vendas. Ausente = backend antigo. */
+  total_taxa_servico?:  number;
   /** Reembolsos de troca pagos ao cliente que saíram do caixa na sessão. */
   total_devolucoes?:    number;
   /** 30/10/2026 (422): retiradas e reforços da sessão. dinheiro_esperado já
@@ -179,6 +182,7 @@ export type CaixaSessaoDetalhe = CaixaSessaoHistorico & {
   sales_count?:         number;
   new_customers_count?: number;
   total_vendas?:        number;
+  total_taxa_servico?:  number;
   total_devolucoes?:    number;
   trocas?:              CaixaTrocaDaSessao[];
   trocas_resumo?:       CaixaTrocasResumo;

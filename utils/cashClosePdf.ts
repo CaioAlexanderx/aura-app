@@ -72,6 +72,9 @@ export type CashCloseData = {
   entradasTotal?: number;
   /** Reembolsos de troca pagos ao cliente (saíram do caixa na sessão). */
   devolucoes?: number;
+  /** 16/12/2026: soma da linha "Taxa de serviço (10%)" das vendas do período
+   *  (já dentro de grossRevenue). Só vira quadro quando > 0. */
+  taxaServico?: number;
 
   // Conferência de caixa
   trocoInicial: number;
@@ -326,6 +329,9 @@ export function buildCashClosePdfHtml(data: CashCloseData): string {
     '<div class="kpi"><div class="l">Vendas do periodo</div><div class="v">' + fmt(data.grossRevenue) + "</div></div>" +
     '<div class="kpi"><div class="l">Entradas no caixa</div><div class="v violet">' + fmt(entradas) + "</div></div>" +
     '<div class="kpi"><div class="l">Ticket medio</div><div class="v">' + fmt(ticket) + "</div></div>" +
+    (data.taxaServico && data.taxaServico > 0
+      ? '<div class="kpi"><div class="l">Taxa de serviço (10%)</div><div class="v">' + fmt(data.taxaServico) + "</div></div>"
+      : "") +
     "</div>" +
     (trocas ? contaHtml(data.grossRevenue, entradas, trocas, data.trocasResumo) : "") +
     '<div style="font-size:10px; color:#6a608e; margin-top:8px; line-height:1.5;">' +

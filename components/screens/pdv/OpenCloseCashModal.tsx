@@ -315,6 +315,7 @@ export function OpenCloseCashModal({
       grossRevenue: closeResult.total_vendas != null ? toNum(closeResult.total_vendas) : toNum(closeResult.total_geral),
       entradasTotal: toNum(closeResult.total_geral),
       devolucoes: toNum(closeResult.total_devolucoes),
+      taxaServico: toNum(closeResult.total_taxa_servico),
       trocoInicial, vendasEmDinheiro,
       suprimentos: closeResult.total_suprimentos != null ? toNum(closeResult.total_suprimentos) : suprimentos,
       sangrias: closeResult.total_sangrias != null ? toNum(closeResult.total_sangrias) : sangrias,
@@ -358,6 +359,9 @@ export function OpenCloseCashModal({
     ? (closeResult.total_vendas != null ? toNum(closeResult.total_vendas) : toNum(closeResult.total_geral))
     : 0;
   const resultSales     = closeResult ? toNum(closeResult.sales_count) : 0;
+  // 16/12/2026 (Adegas e Bares): o 10% das comandas, já dentro das vendas do
+  // período. Só aparece quando houve (backend antigo não envia: 0).
+  const resultTaxa      = closeResult ? toNum(closeResult.total_taxa_servico) : 0;
   // 16/11/2026: trocas da sessão (backend novo). Sem troca: null, e a tela
   // de resultado fica como sempre.
   const resultTrocas    = closeResult && temTrocas(closeResult.trocas) ? closeResult.trocas : null;
@@ -689,6 +693,12 @@ export function OpenCloseCashModal({
               {resultDiferenca === 0 ? "Exato" : (resultDiferenca > 0 ? "+ " : "- ") + fmt(Math.abs(resultDiferenca))}
             </Text>
           </View>
+          {resultTaxa > 0 && (
+            <View style={s.kpi} testID="fechamento-taxa-servico">
+              <Text style={s.kpiL}>Taxa de serviço (10%)</Text>
+              <Text style={s.kpiV}>{fmt(resultTaxa)}</Text>
+            </View>
+          )}
         </View>
         <VendasDeOutraData itens={closeResult.vendas_outras_datas} />
         {resultTrocas && (
