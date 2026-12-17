@@ -179,8 +179,16 @@ export type MesaDoSalao = {
 };
 
 /** `pedidos_saindo` (fase 2): cartões ainda não entregues. Ausente = backend
- *  sem a fase 2 (o indicador não aparece). */
-export type DadosDoSalao = { mesas: MesaDoSalao[]; balcao: ComandaNoSalao[]; pedidos_saindo?: number | null };
+ *  sem a fase 2 (o indicador não aparece).
+ *  `noite_agora` (fase 3, Noites): a noite com música ao vivo cuja janela
+ *  cobre agora. Ausente ou null = sem selo "Ao vivo" (a tela fica como antes). */
+export type DadosDoSalao = {
+  mesas: MesaDoSalao[]; balcao: ComandaNoSalao[]; pedidos_saindo?: number | null;
+  noite_agora?: NoiteAgora | null;
+};
+
+/** A noite de agora no GET /mesas (fase 3). Numeric pode vir como texto. */
+export type NoiteAgora = { id: string; atracao: string; hora: string; couvert?: number | string | null };
 
 export type CartaoDaMesa = {
   mesa: MesaDoSalao;

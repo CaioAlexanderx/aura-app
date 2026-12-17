@@ -123,7 +123,9 @@ const NAV: NavSection[] = [
   // 17/12/2026 (fase 2): "Bar e cozinha" logo abaixo do Salao — a tela de
   // preparo para TV/tablet. Chave PROPRIA "bar_cozinha" (Negocio, permissao
   // do Caixa), tambem so com as comandas ligadas.
-  { s: "Vendas", i: [{ r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },{ r: "/salao", l: "Salão", ic: "grid", mod: "salao", comandaToggle: true },{ r: "/bar-cozinha", l: "Bar e cozinha", ic: "utensils", mod: "bar_cozinha", comandaToggle: true },{ r: "/vendas", l: "Vendas", ic: "receipt", mod: "vendas" },{ r: "/para-conferir", l: "Para conferir", ic: "clipboard", mod: "para_conferir", soComPendencia: true },{ r: "/cupons", l: "Cupons", ic: "tag", mod: "cupons" },{ r: "/crediario", l: "Crediário", ic: "percent", mod: "crediario" },{ r: "/os", l: "Ordem de Serviço", ic: "tool", mod: "os", osToggle: true },{ r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },{ r: "/fornecedores", l: "Fornecedores", ic: "truck", mod: "fornecedores" }]},
+  // 16/12/2026 (fase 3): "Noites" logo abaixo do Bar e cozinha, chave PROPRIA
+  // "noites", tambem so com as comandas ligadas.
+  { s: "Vendas", i: [{ r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },{ r: "/salao", l: "Salão", ic: "grid", mod: "salao", comandaToggle: true },{ r: "/bar-cozinha", l: "Bar e cozinha", ic: "utensils", mod: "bar_cozinha", comandaToggle: true },{ r: "/noites", l: "Noites", ic: "moon", mod: "noites", comandaToggle: true },{ r: "/vendas", l: "Vendas", ic: "receipt", mod: "vendas" },{ r: "/para-conferir", l: "Para conferir", ic: "clipboard", mod: "para_conferir", soComPendencia: true },{ r: "/cupons", l: "Cupons", ic: "tag", mod: "cupons" },{ r: "/crediario", l: "Crediário", ic: "percent", mod: "crediario" },{ r: "/os", l: "Ordem de Serviço", ic: "tool", mod: "os", osToggle: true },{ r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },{ r: "/fornecedores", l: "Fornecedores", ic: "truck", mod: "fornecedores" }]},
   // 16/11/2026 (p-128) — Personalizados: a frente Studio dentro do shell
   // Negocio (decisao do Caio de 16/11: deixam de nascer empresas no /studio).
   // Desenho: mockup p-131 aprovado (secao logo depois de Vendas, com
@@ -326,7 +328,7 @@ function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical:
       // os dois itens marcados `matconToggle: true`: loja sem o toggle nao
       // ve secao nenhuma.
       if (item.matconToggle && matconEnabled !== true) return false;
-      // 16/12/2026 — Salao: so com as comandas ligadas (pdv_settings.comanda_enabled).
+      // 16/12/2026 — Salao, Bar e cozinha e Noites: so com as comandas ligadas (pdv_settings.comanda_enabled).
       if (item.comandaToggle && comandaEnabled !== true) return false;
       // 16/11/2026 (p-128) — Personalizados: studio_enabled ligado E empresa
       // sem vertical_active (a conta decidida em utils/personalizados.ts).

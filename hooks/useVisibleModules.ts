@@ -251,6 +251,9 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // com comanda_enabled. Negocio, como o Salao (o backend confere o plano
   // pelo mesmo assertSalao, lido do banco).
   bar_cozinha: 'negocio',
+  // 16/12/2026 -- Noites (Adegas e Bares, fase 3): agenda de musica ao vivo,
+  // couvert, cache e resultado da noite. Chave PROPRIA (regra 3), Negocio.
+  noites: 'negocio',
   'personalizados.producao':   'negocio',
   'personalizados.orcamentos': 'negocio',
   'personalizados.insumos':    'negocio',
@@ -275,7 +278,8 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // as mesas (garcom). A cobranca continua acontecendo no Caixa.
   // 17/12/2026 -- "bar_cozinha" (fase 2) tambem: quem prepara e quem leva
   // o pedido e a mesma equipe do Caixa e do salao.
-  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada', 'bar_cozinha'],
+  // 16/12/2026 -- "noites" (fase 3) acompanha quem usa o Caixa.
+  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada', 'bar_cozinha', 'noites'],
   // 15/05/2026 -- chave "vendas" controla /vendas + /crediario (nao herda mais do pdv).
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
@@ -395,6 +399,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   // 17/12/2026 -- Bar e cozinha (fase 2): os cartoes nascem da comanda do
   // Caixa; sem Caixa, some junto.
   bar_cozinha: 'pdv',
+  // 16/12/2026 -- noites (fase 3): a noite e da comanda do Caixa.
+  noites: 'pdv',
 };
 
 /**

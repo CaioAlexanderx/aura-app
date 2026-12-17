@@ -108,6 +108,9 @@ export function ContaDaMesa(props: Props) {
   // Mudar
   const [destino, setDestino] = useState<string | null>(null);
   const [pessoasM, setPessoasM] = useState(1);
+  // O número de pessoas que o painel "Mudar" mostrou ao abrir. Só vai no
+  // PATCH se o garçom mexeu nele (comanda sem pessoas abre com 1 na tela).
+  const [pessoasNaAbertura, setPessoasNaAbertura] = useState(1);
 
   useEffect(function () { setPainel(null); setErro(null); }, [sel]);
 
@@ -170,7 +173,9 @@ export function ContaDaMesa(props: Props) {
   function abrirMudar() {
     if (!c) return;
     setDestino(c.mesa ? c.mesa.id : (daMesa ? daMesa.id : null));
-    setPessoasM(Math.max(1, Number(c.pessoas) || 1));
+    const iniciais = Math.max(1, Number(c.pessoas) || 1);
+    setPessoasM(iniciais);
+    setPessoasNaAbertura(iniciais);
     setErro(null); setPainel("mudar");
   }
   function salvarMudar() {
@@ -178,7 +183,10 @@ export function ContaDaMesa(props: Props) {
     const atual = c.mesa ? c.mesa.id : (daMesa ? daMesa.id : null);
     const dados: { mesa_id?: string | null; pessoas?: number } = {};
     if (destino !== atual) dados.mesa_id = destino;
-    if (pessoasM !== (Number(c.pessoas) || 0)) dados.pessoas = pessoasM;
+    // Revisão da fase 3: o PATCH leva só o que o garçom mudou. Comparar com
+    // c.pessoas mandava `pessoas: 1` na troca de mesa de comanda sem pessoas
+    // (juntadas), o que derrubava o couvert dela.
+    if (pessoasM !== pessoasNaAbertura) dados.pessoas = pessoasM;
     if (Object.keys(dados).length === 0) { setPainel(null); return; }
     setOcupado(true); setErro(null);
     salaoApi.mudarComanda(companyId, c.number, dados)
