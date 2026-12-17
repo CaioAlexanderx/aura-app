@@ -32,6 +32,10 @@ type Options = {
   /** 01/12/2026: leitura menor que minLength (etiqueta "43") só vale quando
    *  veio colada, com Enter, e a loja tem este código. Ausente = não vale. */
   aceitaCurto?: (code: string) => boolean;
+  /** 17/12/2026: com o leitor desligado (um aviso aberto por cima do Caixa),
+   *  ainda segura o Enter de uma rajada do leitor para ele não "clicar" o
+   *  botão do aviso que está com o foco. O código é descartado. */
+  seguraEnterDesligado?: boolean;
 };
 
 const IS_WEB = Platform.OS === "web";
@@ -52,6 +56,7 @@ export function useGlobalBarcodeScanner({
   minLength = 3,
   idleMs = 500,
   aceitaCurto,
+  seguraEnterDesligado = false,
 }: Options) {
   const bufferRef = useRef<string>("");
   const lastKeyAtRef = useRef<number>(0);
@@ -138,6 +143,37 @@ export function useGlobalBarcodeScanner({
       detectorRef.current.reset();
     };
   }, [enabled, minLength, idleMs]);
+
+  // 17/12/2026: leitor desligado por um aviso (reserva, escolha do código,
+  // troco…). O bipe não entra em lugar nenhum, mas o Enter do fim dele chegava
+  // ao botão focado do aviso, que o Pressable do react-native-web trata como
+  // clique. Aqui só se segura esse Enter; campo de texto e Enter digitado à
+  // mão (sem rajada antes) passam como sempre.
+  const guardaRef = useRef(criarDetector());
+  useEffect(() => {
+    if (!IS_WEB || enabled || !seguraEnterDesligado || typeof window === "undefined") return;
+    const det = guardaRef.current;
+    det.reset();
+    function guarda(e: KeyboardEvent) {
+      if (isEditableTarget(e.target)) { det.reset(); return; }
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key === "Enter") {
+        const doLeitor = !!det.leitura() || det.confirmada();
+        det.reset();
+        if (doLeitor) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
+      if (e.key && e.key.length === 1) det.tecla(e.key, e.timeStamp || Date.now());
+    }
+    window.addEventListener("keydown", guarda, true);
+    return () => {
+      window.removeEventListener("keydown", guarda, true);
+      det.reset();
+    };
+  }, [enabled, seguraEnterDesligado]);
 }
 
 export default useGlobalBarcodeScanner;
