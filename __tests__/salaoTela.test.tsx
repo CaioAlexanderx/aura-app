@@ -18,6 +18,8 @@
 //  7. Fase 3 (Noites): o selo "Ao vivo" com couvert, sem couvert e sem
 //     `noite_agora`; a comanda aberta numa noite (couvert vindo do backend)
 //     aparece na conta e vai ao Caixa como a linha "Couvert artístico".
+//  8. "Mudar mesa ou pessoas" manda no PATCH só o que o garçom mudou (a
+//     comanda juntada sem pessoas não ganha `pessoas: 1` ao trocar de mesa).
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -554,5 +556,54 @@ describe("Fase 3 — Ao vivo e o couvert da noite", () => {
     // prefixo que o resultado da noite soma como couvert cobrado.
     const linha = linhasParaOCarrinho(daNoite).find((l) => l.name.startsWith("Couvert artístico"));
     expect(linha).toEqual(expect.objectContaining({ name: "Couvert artístico (4 × R$ 15,00)", price: 60, qty: 1 }));
+  });
+});
+
+describe("Mudar mesa ou pessoas: o PATCH leva só o que mudou", () => {
+  // Comanda juntada sem pessoas (null): o painel abre mostrando 1.
+  function abrirPainel(pessoas: number | null) {
+    mockDados[JSON.stringify(["salao-comanda", "empresa-1", 14])] = { data: { comanda: { ...COMANDA14, pessoas } } };
+    mockSalao.mudarComanda.mockResolvedValue({ comanda: { ...COMANDA14, pessoas } });
+    const tree = montar(<TelaDoSalao />);
+    act(() => { porId(tree, "salao-mesa-7").props.onPress(); });
+    act(() => { porId(tree, "conta-mudar").props.onPress(); });
+    return tree;
+  }
+  function passo(tree: renderer.ReactTestRenderer, rotulo: string) {
+    const b = tree.root.findAll((n) => n.props.accessibilityLabel === rotulo && typeof n.props.onPress === "function")[0];
+    act(() => { b.props.onPress(); });
+  }
+  async function salvar(tree: renderer.ReactTestRenderer) {
+    await act(async () => { porId(tree, "conta-mudar-salvar").props.onPress(); });
+    await esperar();
+  }
+
+  it("só trocou a mesa: vai só mesa_id (sem pessoas, mesmo com a comanda sem pessoas)", async () => {
+    const tree = abrirPainel(null);
+    act(() => { porId(tree, "conta-mudar-mesa-2").props.onPress(); });
+    await salvar(tree);
+    expect(mockSalao.mudarComanda).toHaveBeenCalledTimes(1);
+    expect(mockSalao.mudarComanda).toHaveBeenCalledWith("empresa-1", 14, { mesa_id: "m2" });
+  });
+
+  it("só mudou as pessoas: vai só pessoas", async () => {
+    const tree = abrirPainel(4);
+    passo(tree, "Mais uma pessoa");
+    await salvar(tree);
+    expect(mockSalao.mudarComanda).toHaveBeenCalledWith("empresa-1", 14, { pessoas: 5 });
+  });
+
+  it("mudou os dois: vão mesa_id e pessoas", async () => {
+    const tree = abrirPainel(null);
+    act(() => { porId(tree, "conta-mudar-mesa-2").props.onPress(); });
+    passo(tree, "Mais uma pessoa");
+    await salvar(tree);
+    expect(mockSalao.mudarComanda).toHaveBeenCalledWith("empresa-1", 14, { mesa_id: "m2", pessoas: 2 });
+  });
+
+  it("não mudou nada: não chama o PATCH", async () => {
+    const tree = abrirPainel(null);
+    await salvar(tree);
+    expect(mockSalao.mudarComanda).not.toHaveBeenCalled();
   });
 });
