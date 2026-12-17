@@ -151,6 +151,15 @@ describe("mapas do PUT e leitura do GET", () => {
     expect(r).toEqual({ precos: { "|A": "749,00" }, custos: { "|A": "420,00" }, naoVende: { "|B": true } });
     expect(apresentacoesDoServidor({}, normalizarMapaDaGrade)).toEqual({ precos: {}, custos: {}, naoVende: {} });
   });
+  it("mapas esparsos do GET: chave ausente é vazio / false, e o PUT a manda como null / false", () => {
+    const r = apresentacoesDoServidor({ prices: { "|A": 10 }, costs: {}, nao_vende: { "|B": true } }, normalizarMapaDaGrade);
+    expect(r.precos["|B"]).toBeUndefined();
+    expect(r.naoVende["|A"]).toBeUndefined();
+    const m = mapasDaApresentacao(["|A", "|B"], r.precos, r.custos, r.naoVende);
+    expect(m.prices).toEqual({ "|A": 10, "|B": null });
+    expect(m.costs).toEqual({ "|A": null, "|B": null });
+    expect(m.nao_vende).toEqual({ "|A": false, "|B": true });
+  });
   it("o rodapé diz \"3 apresentações\" só na perfumaria", () => {
     const base = { nome: "Noite", preco: 10, isProduto: true, stockMode: "variants" as const, cores: [], tamanhos: ["a", "b", "c"], minutos: null };
     expect(resumoDoItem({ ...base, apresentacoes: true })).toBe("Noite · R$ 10,00 · 3 apresentações");
