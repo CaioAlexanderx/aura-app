@@ -1530,6 +1530,16 @@ export default function EstoqueScreen() {
         editProduct={editProduct}
         onSaved={aposSalvarItem}
         cadastrarVarios={acoesCadastrarVarios}
+        // 18/12/2026 (Joias, fase 0): "Imprimir etiquetas" da ficha da peça abre
+        // a aba Etiquetas com o produto marcado (o caminho do p-53). Sem a aba
+        // (estoque só consulta), o botão não aparece.
+        onImprimirEtiquetas={consulta ? undefined : (id) => {
+          setFormOpen(false);
+          setEditProduct(null);
+          setLabelSelection([id]);
+          setEtiquetasDoReajuste([id]);
+          handleTabSelect(TABS.indexOf("Etiquetas"));
+        }}
       />
     </View>
   );

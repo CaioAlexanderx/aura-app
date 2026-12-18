@@ -113,7 +113,7 @@ describe("regra pura", () => {
 
   test("mesmas frentes do cartão 'Sua frente'; Personalizados só com plano que tem Studio", () => {
     expect(opcoesDeFrente("negocio")).toEqual(SEGMENTOS);
-    expect(opcoesDeFrente("essencial")).toEqual(["varejo", "matcon", "otica", "assistencia", "perfumaria", "adega", "outro"]);
+    expect(opcoesDeFrente("essencial")).toEqual(["varejo", "matcon", "otica", "assistencia", "perfumaria", "joias", "adega", "outro"]);
     expect(opcoesDeFrente(undefined)).not.toContain("studio");
   });
 });

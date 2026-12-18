@@ -25,6 +25,13 @@
 // (tester). Revisão da Nina: a grade de Cor e tamanho continua disponível
 // (cosmético) e a Apresentação é o padrão no produto novo. O preço da apresentação é sempre digitado pela lojista; vazio
 // usa o do produto (a Aura nunca preenche preço).
+//
+// 18/12/2026 — PERFIL JOIAS (frente joias, fase 0; mockup joias.html, tela 1;
+// contrato joias-fase0-contrato.md). Vale para a empresa com segment 'joias'
+// e sem Matcon. A ficha da peça (tipo, material, banho, pedra…) é o card
+// "Peça" (SecaoPeca.tsx); a Descrição fica só com "Como cuidar". A grade é a
+// de cor e tamanho de sempre, com o eixo (aro, comprimento ou tamanho)
+// escolhido na própria grade (item-form/joia.ts).
 // ============================================================
 import { readMatconSettings, type MatconSettings } from "@/constants/matcon";
 
@@ -40,7 +47,7 @@ export type LinhaDaFicha = {
 };
 
 export type PerfilDoCadastro = {
-  id: "padrao" | "matcon" | "perfumaria";
+  id: "padrao" | "matcon" | "perfumaria" | "joias";
   /** Etiqueta ao lado do título do modal. null = nenhuma. */
   etiqueta: string | null;
   item: {
@@ -231,6 +238,49 @@ export const PERFIL_PERFUMARIA: PerfilDoCadastro = {
   manterNoProximo: false,
 };
 
+export const PERFIL_JOIAS: PerfilDoCadastro = {
+  id: "joias",
+  etiqueta: "joias e semijoias",
+  item: {
+    exemploDoNome: "Ex.: Anel Solitário Aurora",
+    dicaDoNome: null,
+    eixoDaDuplicata: "aro, comprimento ou cor",
+    categoriasSugeridas: [],
+  },
+  vendoPorNoPreco: false,
+  estoque: {
+    fraseDoEstoque: false,
+    // Sem eixo escolhido, os textos de sempre (joia.ts troca por aro ou
+    // comprimento quando a lojista escolhe).
+    rotuloDaGrade: "Por aro, comprimento ou cor",
+    rotuloDosTamanhos: "Tamanhos",
+    botaoDeTamanho: "+ Tamanho",
+    exemploDeTamanho: "P, M, G, 38, 500ml…",
+    abreviacaoDoTamanho: "tam.",
+    lotes: false,
+    apresentacoes: false,
+  },
+  entrega: false,
+  notaFiscalSeparada: false,
+  fotos: {
+    lojaOnline: true,
+    aviso: null,
+    dica: null,
+  },
+  descricao: {
+    placeholder: "Como é a peça e como usar.",
+    // Material e dimensões estão no card Peça (as mesmas colunas
+    // products.material e products.medidas): aqui fica só o cuidado.
+    ficha: [
+      { campo: "cuidados", rotulo: "Como cuidar", placeholder: "Ex.: evite perfume, cloro e água do mar" },
+    ],
+    subRotulos: true,
+    dicaDaFicha: null,
+    fichaAutomatica: false,
+  },
+  manterNoProximo: false,
+};
+
 /**
  * O perfil do cadastro de produto da empresa ativa, pelo pdv_settings dela.
  * Sem Matcon devolve PERFIL_PADRAO — o mesmo objeto, nunca uma cópia.
@@ -239,13 +289,15 @@ export const PERFIL_PERFUMARIA: PerfilDoCadastro = {
  * 17/12/2026: `segment` é a frente da empresa ativa (company.segment).
  * 'perfumaria' sem Matcon usa PERFIL_PERFUMARIA. Sem o segundo argumento,
  * ou com qualquer outra frente, o resultado é o de antes.
+ * 18/12/2026: 'joias' sem Matcon usa PERFIL_JOIAS.
  */
 export function perfilDoCadastro(
   pdvSettings: Partial<MatconSettings> | Record<string, unknown> | null | undefined,
   segment?: string | null
 ): PerfilDoCadastro {
   if (readMatconSettings(pdvSettings as Partial<MatconSettings>).matcon_enabled) return PERFIL_MATCON;
-  return segment === "perfumaria" ? PERFIL_PERFUMARIA : PERFIL_PADRAO;
+  if (segment === "perfumaria") return PERFIL_PERFUMARIA;
+  return segment === "joias" ? PERFIL_JOIAS : PERFIL_PADRAO;
 }
 
 // ── embalagem de compra ("Compro por cx de 2,32 m²") ─────────
