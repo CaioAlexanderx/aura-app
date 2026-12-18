@@ -107,7 +107,8 @@ describe("as contas", () => {
     expect(pct(null)).toBe("—");
     // A lista aceita a margem do servidor em fração ou em percentual.
     expect(pct(margemNaLista({ preco: "169.00", custo: "91.00", margem: 0.461538 }))).toBe("46,2%");
-    expect(pct(margemNaLista({ preco: "169.00", custo: "91.00", margem: "46.1538" }))).toBe("46,2%");
+    // O servidor manda sempre fração: margem muito negativa não vira percentual.
+    expect(margemNaLista({ preco: "10.00", custo: "30.00", margem: -2 })).toBe(-2);
     expect(pct(margemNaLista({ preco: "169.00", custo: "91.00", margem: null }))).toBe("46,2%");
   });
 
@@ -215,12 +216,12 @@ describe("módulo próprio (regra 3)", () => {
     expect(computeVisibleModules("essencial", { kits: false }, null).has("kits")).toBe(false);
   });
 
-  test("item no NAV com mod própria, logo depois de Estoque e Fornecedores, só com Vender kits ligado (nos dois menus)", () => {
+  test("item no NAV com mod própria, depois de Estoque, Fornecedores e Validades, só com Vender kits ligado (nos dois menus)", () => {
     const layout = fs.readFileSync(path.join(__dirname, "..", "app/(tabs)/_layout.tsx"), "utf8");
-    expect(layout).toContain('{ r: "/fornecedores", l: "Fornecedores", ic: "truck", mod: "fornecedores" },{ r: "/kits", l: "Kits", ic: "layers", mod: "kits", kitsToggle: true }');
+    expect(layout).toContain('{ r: "/fornecedores", l: "Fornecedores", ic: "truck", mod: "fornecedores" },{ r: "/validades", l: "Validades", ic: "calendar", mod: "validades", loteToggle: true },{ r: "/kits", l: "Kits", ic: "layers", mod: "kits", kitsToggle: true }');
     expect(layout).toContain("if (item.kitsToggle && kitsEnabled !== true) return false;");
     expect(layout.split("const kitsEnabledNav = lerKitsEnabled(pdvSettingsNav, (co as any)?.segment);").length - 1).toBe(2);
-    expect(layout.split("paraConferirNoMenu, comandaEnabledNav, kitsEnabledNav),").length - 1).toBe(2);
+    expect(layout.split("paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav),").length - 1).toBe(2);
   });
 
   test("a rota refaz o /auth/me, pede a loja no consolidado e confere a chave", () => {

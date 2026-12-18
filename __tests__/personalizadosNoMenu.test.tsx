@@ -156,7 +156,7 @@ describe("NAV: seção Personalizados, um mod por item", () => {
     // lido do mesmo jeito nos dois menus.
     const comanda = LAYOUT.match(/const comandaEnabledNav = pdvSettingsNav\.comanda_enabled === true;/g) || [];
     expect(comanda.length).toBe(2);
-    const chamadas = LAYOUT.match(/buildRawNav\(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, kitsEnabledNav\)/g) || [];
+    const chamadas = LAYOUT.match(/buildRawNav\(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav\)/g) || [];
     expect(chamadas.length).toBe(2);
   });
 

@@ -16,11 +16,12 @@
 // Sem número de clientes ou condicionais (pediria rota nova).
 // ============================================================
 import React from "react";
-import { View } from "react-native";
+import { View, Text } from "react-native";
 import { useAuthStore } from "@/stores/auth";
 import type { PdvSettings } from "@/services/api";
 import { lerComandaEnabled } from "@/utils/comanda";
 import { lerFreteEnabled } from "@/utils/frete";
+import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
 import { lerKitsEnabled } from "@/utils/kits";
 import { CondicionalNasPoliticas } from "@/components/screens/configuracoes/CondicionalNasPoliticas";
 import { WarrantyTermsEditor } from "@/components/screens/configuracoes/WarrantyTermsEditor";
@@ -29,7 +30,8 @@ import { ICONES_DAS_FUNCOES as I } from "./iconesDasFuncoes";
 import { usePdvDaCasca } from "./pdv";
 import { useCascaSeHouver } from "./cascaContext";
 import { prefixoDoBloco } from "./Bloco";
-import { BlocoSolido, CartaoDaFuncao, LinkSeta, Salvo, TextoMiudo, useSalvos } from "./pecas";
+import { BlocoSolido, CartaoDaFuncao, LinkSeta, PilulaEscolha, Salvo, TextoMiudo, useSalvos } from "./pecas";
+import { C, tx } from "./cfgVisual";
 import { tourTarget } from "@/utils/tourTarget";
 
 export function FuncoesDaLoja() {
@@ -40,7 +42,7 @@ export function FuncoesDaLoja() {
   const cel = !!casca && casca.modo === "celular";
   // Os módulos que a pessoa vê, já lidos pela casca (sem consulta nova). Fora da casca, nenhum.
   const modulos: ReadonlySet<string> = casca ? casca.ctx.modulos : new Set<string>();
-  const gravar = (chave: keyof PdvSettings, valor: boolean) => marcar(String(chave), salvar(chave, valor));
+  const gravar = (chave: keyof PdvSettings, valor: boolean | string) => marcar(String(chave), salvar(chave, valor as any));
 
   const papel = company?.member_role || "owner";
   const podeTrocarFrente = !!company?.id && (!!isStaff || papel === "owner" || papel === "admin");
@@ -48,6 +50,9 @@ export function FuncoesDaLoja() {
   const os = display.os_enabled === true;
   const otica = display.otica_enabled === true;
   const matcon = display.matcon_enabled === true;
+  // 18/12/2026 (perfumaria, fase 1): ausente = ligado só na frente perfumaria.
+  const lote = loteValidadeLigado(display, company?.segment ?? null);
+  const vencido = modoVencidoNoCaixa(display);
   const kits = lerKitsEnabled(display, company?.segment);
 
   const grade: any = WEB
@@ -105,6 +110,34 @@ export function FuncoesDaLoja() {
         onValueChange={(v) => { gravar("comanda_enabled", v); }}
         salvo={<Salvo visivel={salvo("comanda_enabled")} />}
         rodape={<TextoMiudo>No Caixa aparecem “Adicionar à comanda” e “Comandas”, com as abertas.{matcon ? " O Orçamento fica, e as comandas viram o atalho ao lado de “Adicionar à comanda”." : ""}</TextoMiudo>}
+      />
+
+      {/* 18/12/2026 (perfumaria, fase 1): lote e validade. Vale para qualquer frente; vem ligado só na perfumaria. */}
+      <CartaoDaFuncao
+        ajuste="lote-e-validade"
+        idDoInterruptor="toggle-lote-validade"
+        icone={I.validade}
+        titulo="Controlar lote e validade"
+        texto="Lote e validade na entrada da mercadoria, a tela Validades e o aviso de produto vencido no Caixa."
+        ligado={lote}
+        onValueChange={(v) => { gravar("lote_validade", v); }}
+        salvo={<Salvo visivel={salvo("lote_validade") || salvo("vencido_no_caixa")} />}
+        rodape={lote ? (
+          <>
+            <View style={{ gap: 8, flexBasis: "100%", paddingVertical: 8 } as any} testID="cfg-vencido-no-caixa">
+              <Text style={tx(13, C.ink2, "600")}>Produto vencido no Caixa</Text>
+              <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <PilulaEscolha ligada={vencido === "avisa"} onPress={() => { if (vencido !== "avisa") gravar("vencido_no_caixa", "avisa"); }} testID="vencido-no-caixa-avisa">Só avisar</PilulaEscolha>
+                <PilulaEscolha ligada={vencido === "trava"} onPress={() => { if (vencido !== "trava") gravar("vencido_no_caixa", "trava"); }} testID="vencido-no-caixa-trava">Não deixar vender</PilulaEscolha>
+              </View>
+              {/* 18/12/2026: parecer fiscal (Célia) — o lote da venda é estimado. */}
+              <Text testID="vencido-no-caixa-estimado" style={tx(12.5, C.ink3, "400", { lineHeight: 18 })}>A Aura estima o lote de cada venda. Vale a data impressa na embalagem.</Text>
+            </View>
+            {modulos.has("validades") ? <LinkSeta href="/validades" testID="link-ver-validades">Ver validades</LinkSeta> : null}
+          </>
+        ) : (
+          <TextoMiudo>Desligar não apaga nada: os lotes já lançados ficam guardados.</TextoMiudo>
+        )}
       />
 
       {/* 18/12/2026 (Perfumaria, fase 2): Vender kits (pdv_settings.kits). Ausente = ligado só na

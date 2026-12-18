@@ -142,6 +142,9 @@ import { avisoDasNotas, composicaoDaVenda, pedeTomador } from "@/utils/nfseAutom
 import { dialogoAbertoNaTela } from "@/hooks/useAtalhosDoCaixa";
 import type { TextInput } from "react-native";
 import { marcarOcupado } from "@/lib/atualizacaoDesktop";
+import { validadesApi } from "@/services/validadesApi";
+import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
+import { chaveDoVencido, limparConferidos, mapaDoVencido, noCarrinhoDe, precisaPerguntar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
 
 const PAGE_SIZE = 12;
 
@@ -291,6 +294,14 @@ export function usePdvState() {
   // servidor; sem eles a reserva é 0 e o toque e o bipe são os de sempre.
   const reservaLiberada = pedidoLiberado(user);
   const [avisoReserva, setAvisoReserva] = useState<(AvisoDeReservaDados & { vender: () => void }) | null>(null);
+  // Perfumaria, fase 1 (18/12/2026): "Produto vencido" ao lançar item cujo
+  // próximo lote do carrinho já venceu (utils/vencidoNoCaixa). Só com o
+  // controle de lote e validade ligado; desligado, nenhuma chamada nova.
+  const [avisoVencido, setAvisoVencido] = useState<(AvisoDeVencidoDados & { chave: string; vender: () => void }) | null>(null);
+  // "Só avisar": a resposta "A embalagem está no prazo" vale para o produto
+  // (ou a apresentação) até o carrinho esvaziar ou o item sair dele — não
+  // pergunta a cada unidade. "Não deixar vender" não guarda nada.
+  const vencidoConferido = useRef<Set<string>>(new Set());
   // C13 (Venda condicional): selo "N com clientes" e o aviso ao bipar peça que
   // consta com cliente. Trava CONDICIONAL_LIBERADA (ou equipe Aura) e os campos
   // out_qty do servidor; sem eles, o toque e o bipe são os de sempre.
@@ -630,6 +641,39 @@ export function usePdvState() {
     if (lastSale && lastSale.entrega) qc.invalidateQueries({ queryKey: ["customers"] });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastSale]);
+
+  // ── Produto vencido (perfumaria, fase 1, 18/12/2026) ──────────────────
+  // Lê a rota do Caixa ao abrir e de novo depois de cada venda (a venda
+  // consome os lotes). Controle desligado: a query nem existe.
+  const loteNoCaixa = loteValidadeLigado(pdvSettings as any, (company as any)?.segment ?? null);
+  const modoDoVencido = modoVencidoNoCaixa(pdvSettings as any);
+  const vencidosDoCaixa = useQuery({
+    queryKey: ["validades-caixa", company?.id],
+    queryFn: () => validadesApi.doCaixa(company!.id),
+    enabled: loteNoCaixa && !!company?.id && !isDemo && !consolidatedView,
+    staleTime: 60000,
+    refetchOnMount: "always",
+    retry: 1,
+  });
+  const mapaVencidos = useMemo(() => mapaDoVencido(loteNoCaixa ? vencidosDoCaixa.data : null), [loteNoCaixa, vencidosDoCaixa.data]);
+  useEffect(function() {
+    if (!lastSale || !loteNoCaixa || !company?.id) return;
+    qc.invalidateQueries({ queryKey: ["validades-caixa", company.id] });
+    qc.invalidateQueries({ queryKey: ["validades"] });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastSale]);
+  // Item que saiu do carrinho (ou carrinho vazio) volta a perguntar.
+  useEffect(function() { limparConferidos(vencidoConferido.current, cart as any); }, [cart]);
+  /** Lançar mais uma unidade pega lote vencido? Abre o aviso e devolve true
+   *  (quem chama para; "A embalagem está no prazo" segue com `vender`). */
+  function perguntarSeVencido(productId: string, variantId: string | null, nome: string, vender: () => void): boolean {
+    if (!loteNoCaixa || mapaVencidos.size === 0) return false;
+    const chave = chaveDoVencido(String(productId), variantId);
+    const item = mapaVencidos.get(chave);
+    if (!precisaPerguntar({ modo: modoDoVencido, conferidos: vencidoConferido.current, chave, item, noCarrinho: noCarrinhoDe(cart as any, chave) })) return false;
+    setAvisoVencido({ nome: nome || "", lote: item!.lote || null, validade: item!.validade || null, modo: modoDoVencido, chave, vender });
+    return true;
+  }
   function confirmarEntrega(e: EntregaDaVenda, cliente?: { id: string; name: string; phone?: string | null } | null) {
     if (cliente) selectCustomer(cliente.id, cliente.name, cliente.phone || null);
     if (cliente && cadastroSemEndereco === cliente.id) setCadastroSemEndereco(null);
@@ -1006,8 +1050,13 @@ export function usePdvState() {
         abrirVendaNova();
         // A4: peça separada em pedido pergunta antes (o bipe devolve reserved_qty).
         const lancarBp = () => { addToCart(bp); toast.success(bp.name); };
-        if (perguntarSeReservado({ ...bp, ...camposDaReserva(cru), ...camposDeComClientes(cru) }, null, parseFloat(cru.stock_qty) || 0, lancarBp)) return true;
-        lancarBp();
+        const seguirBp = () => {
+          if (perguntarSeReservado({ ...bp, ...camposDaReserva(cru), ...camposDeComClientes(cru) }, null, parseFloat(cru.stock_qty) || 0, lancarBp)) return;
+          lancarBp();
+        };
+        // 18/12/2026 (perfumaria, fase 1): lote vencido pergunta antes.
+        if (perguntarSeVencido(bp.id, null, bp.name, seguirBp)) return true;
+        seguirBp();
         return true;
       }
       return naoAchou();
@@ -1048,6 +1097,8 @@ export function usePdvState() {
     if (condTravada) { avisarTravada(); return; }
     marcarEntrada(origem); // p-152
     if (p.has_variants) { setPendingBipe(null); setPendingProduct(p); return; }
+    // 18/12/2026 (perfumaria, fase 1): lote vencido pergunta antes de tudo.
+    if (perguntarSeVencido(p.id, null, p.name, () => { if (perguntarSeReservado(p, null, p.stock, () => addToCart(p))) return; addToCart(p); })) return;
     // 17/11/2026 (Pedido, A4): peça separada em pedido pergunta antes.
     if (perguntarSeReservado(p, null, p.stock, () => addToCart(p))) return;
     addToCart(p);
@@ -1070,10 +1121,15 @@ export function usePdvState() {
     const produto = pendingProduct;
     setPendingProduct(null);
     setPendingBipe(null);
-    // 17/11/2026 (Pedido, A4): o tamanho separado em pedido pergunta antes.
-    if (variant.id && perguntarSeReservado(produto, variant.id, variant.stock, () => addToCart(produto, variant))) return;
-    if (!variant.id) { addToCart(produto); }
-    else             { addToCart(produto, variant); }
+    const lancar = () => {
+      // 17/11/2026 (Pedido, A4): o tamanho separado em pedido pergunta antes.
+      if (variant.id && perguntarSeReservado(produto, variant.id, variant.stock, () => addToCart(produto, variant))) return;
+      if (!variant.id) { addToCart(produto); }
+      else             { addToCart(produto, variant); }
+    };
+    // 18/12/2026 (perfumaria, fase 1): lote vencido do tamanho pergunta antes.
+    if (perguntarSeVencido(produto.id, variant.id || null, produto.name + (variant.label ? " · " + variant.label : ""), lancar)) return;
+    lancar();
   }
 
   function handleFinalize() {
@@ -1365,6 +1421,8 @@ export function usePdvState() {
     !showPedido &&
     !avisoReserva &&
     !avisoComClientes &&
+    // 18/12/2026: "Produto vencido" aberto segura o leitor (e o Enter do bipe).
+    !avisoVencido &&
     !escolhaDoCodigo &&
     // Número de comanda é digitado: o leitor não pode engolir as teclas.
     !comandas.showAdicionar &&
@@ -1402,6 +1460,7 @@ export function usePdvState() {
     showPedido ||
     !!avisoReserva ||
     !!avisoComClientes ||
+    !!avisoVencido ||
     !!escolhaDoCodigo;
 
   // ── Dados derivados para renderização ────────────────────────────────────────────
@@ -1796,6 +1855,16 @@ export function usePdvState() {
     avisoReserva,
     naoVenderReservado: () => setAvisoReserva(null),
     venderReservado: () => { const a = avisoReserva; setAvisoReserva(null); a?.vender(); },
+    // Perfumaria, fase 1: "Produto vencido" (no modo trava não há "vender").
+    avisoVencido,
+    naoVenderVencido: () => setAvisoVencido(null),
+    venderVencido: () => {
+      const a = avisoVencido;
+      setAvisoVencido(null);
+      if (!a || a.modo === "trava") return;
+      vencidoConferido.current.add(a.chave);
+      a.vender();
+    },
     closePedido: () => setShowPedido(false),
     // A2: o que o Novo pedido recebe (PdvModals). null = nada montado.
     pedidoModal: pedidoAtivo

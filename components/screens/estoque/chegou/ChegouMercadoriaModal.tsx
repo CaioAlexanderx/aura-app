@@ -51,6 +51,7 @@ import { estoqueEntradasApi } from "@/services/estoqueEntradasApi";
 import { companiesApi } from "@/services/api";
 import { toast } from "@/components/Toast";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
+import { useLoteValidade } from "@/hooks/useLoteValidade";
 import { readMatconSettings } from "@/constants/matcon";
 import { DanfeImportModal } from "@/components/screens/estoque/DanfeImportModal";
 import type { Product } from "@/components/screens/estoque/types";
@@ -78,7 +79,7 @@ import { lerNota, type NotaLida } from "./lerNota";
 import { escolherArquivo, lerTextoDoArquivo, ACEITA_NOTA } from "./escolherArquivo";
 import {
   novaChaveDaEntrada, conferirEmitente, nomeDaEscolha, consultaDaNota, entradaAnteriorDaNota,
-  indexarProdutos, conferirLinha, resumirConferencia, motivoDoRodape, decisaoDeNovo, diaMes,
+  indexarProdutos, conferirLinha, resumirConferencia, motivoDoRodape, decisaoDeNovo, diaMes, algumLoteComErro,
   aplicarMargemAosNovos, MARGEM_PADRAO_DOS_NOVOS, marcarRepetidasDaLista, itensParaLigar,
   type EscolhaDoFornecedor, type FornecedorDaLista, type DecisaoDaLinha, type AjusteDaLinha, type ItemParaConferir,
 } from "./chegouRegras";
@@ -238,6 +239,8 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   // Pendência 4: no Matcon a nota segue pelo DanfeImportModal (custo da nota).
   const { settings: pdvDaLoja } = usePdvSettings();
   const matcon = readMatconSettings(pdvDaLoja as any).matcon_enabled;
+  // Perfumaria, fase 1: "Lote" e "Validade" por linha, só com o controle ligado.
+  const loteLigado = useLoteValidade().ligado;
   const matconRef = useRef(matcon);
   matconRef.current = matcon;
 
@@ -353,6 +356,8 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   const fornecedorId = escolha && escolha.tipo === "existente" ? escolha.fornecedor.id : null;
   // F2 (pendência 7): planilha sem quantidade + fornecedor = só ligar.
   const soLigar = ehPlanilha && !!planilha!.semQuantidade && !!fornecedorId;
+  // "Só ligar" não mexe no estoque: sem lote.
+  const comLote = loteLigado && !soLigar;
   const { data: dadosCodigos, isLoading: carregandoCodigos } = useQuery({
     queryKey: ["supplier-codes", companyId, fornecedorId],
     queryFn: () => estoqueEntradasApi.codigosDoFornecedor(companyId, fornecedorId!),
@@ -376,13 +381,13 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   const motivo = motivoDoRodape(linhas, resumo);
   // A5: a lista digitada.
   const ehDigitar = origem === "digitar";
-  const digitada = useMemo(() => conferirDigitadas(digitadas, indice.porId, semCusto), [digitadas, indice, semCusto]);
-  const podeDarEntrada = ehDigitar ? digitada.podeDarEntrada : resumo.podeDarEntrada;
+  const digitada = useMemo(() => conferirDigitadas(digitadas, indice.porId, semCusto, comLote), [digitadas, indice, semCusto, comLote]);
+  const podeDarEntrada = ehDigitar ? digitada.podeDarEntrada : resumo.podeDarEntrada && !(comLote && algumLoteComErro(linhas));
   // A2: a entrada é sempre na loja ativa; os produtos novos podem nascer
   // também nas outras lojas do grupo, sem estoque.
   const lojasDoLote = useLojasDoLote(companyId, visible);
   const novosNaEntrada = passo === 3 && !soLigar && lojasDoLote.campo.modo === "escolha"
-    ? (ehDigitar ? digitada.itens : itensDaConferencia(linhas, semCusto)).filter((i) => !!i.novo).length
+    ? (ehDigitar ? digitada.itens : itensDaConferencia(linhas, semCusto, comLote)).filter((i) => !!i.novo).length
     : 0;
   const quantasEntram = ehDigitar ? digitada.itens.length : resumo.entram;
 
@@ -420,7 +425,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   async function darEntrada() {
     if (!podeDarEntrada || gravando) return;
     setErrosDasLinhas({});
-    let itens = ehDigitar ? digitada.itens : itensDaConferencia(linhas, semCusto);
+    let itens = ehDigitar ? digitada.itens : itensDaConferencia(linhas, semCusto, comLote);
     if (!itens.length) return;
     setGravando({ feitos: 0, total: itens.length });
     const rv = await resolverVariantes(itens, (pid) => companiesApi.variants(companyId, pid));
@@ -807,6 +812,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
                 numeroDaNota={numeroDigitado}
                 onNumeroDaNota={setNumeroDigitado}
                 errosDasLinhas={errosDasLinhas}
+                comLote={comLote}
               />
             )}
             {passo === 3 && !ehDigitar && (ehPlanilha || nota) && !gravando && ligando === null && (
@@ -833,6 +839,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
                 errosDasLinhas={errosDasLinhas}
                 novoPara={(l) => decisaoDeNovo({ ...l.item, custoUnitario: l.custo }, semCusto, margemDosNovos)}
                 soLigar={soLigar ? { fornecedor: nomeFornecedor || "" } : null}
+                comLote={comLote}
               />
             )}
             {passo === 2 && (

@@ -8,6 +8,7 @@
 import type { Supplier } from "@/services/suppliersApi";
 import type { Product } from "@/components/screens/estoque/types";
 import { previaDaEntrada, custoMuitoAcima, type PreviaDaEntrada } from "@/utils/entradaDeMercadoria";
+import { textoDaValidade, loteComErro, type LoteDigitado } from "@/utils/loteValidade";
 
 // ── Chave contra entrar em dobro ─────────────────────────────
 // Criada UMA vez ao abrir o wizard (padrão TrocaModal). O backend
@@ -222,6 +223,9 @@ export type ItemParaConferir = {
   quantidade: number;
   custoUnitario: number;
   total: number;
+  /** 18/12/2026 (perfumaria, fase 1): grupo `rastro` da nota (nLote, dVal "aaaa-mm-dd"). */
+  lote?: string | null;
+  validade?: string | null;
 };
 
 export type ProdutoDaLoja = Pick<Product, "id" | "name" | "barcode" | "code" | "stock" | "cost" | "price" | "unit"> &
@@ -317,7 +321,18 @@ export type AjusteDaLinha = {
   variantes?: Record<string, number>;
   /** A7: o código de barras da variante não achou a variante; pede a grade. */
   forcarGrade?: boolean;
+  /** 18/12/2026 (perfumaria, fase 1): lote e validade digitados (controle ligado). */
+  lote?: LoteDigitado;
+  /** Idem, por linha da grade: variant_id -> lote e validade. */
+  lotesDaGrade?: Record<string, LoteDigitado>;
 };
+
+/** O lote da linha: o digitado, ou o que veio no `rastro` da nota. Sem nada, null. */
+export function loteDaLinha(item: ItemParaConferir, ajuste?: AjusteDaLinha | null): LoteDigitado | null {
+  if (ajuste && ajuste.lote) return ajuste.lote;
+  if (item.lote || item.validade) return { lote: item.lote || "", validade: textoDaValidade(item.validade) };
+  return null;
+}
 
 /** Soma da grade escolhida (0 sem grade). */
 export function somaDaGrade(v: Record<string, number> | null | undefined): number {
@@ -354,6 +369,9 @@ export type LinhaConferida = {
   variantes: Record<string, number> | null;
   /** F2 (só ligar): o mesmo produto já está numa linha anterior (n dela). */
   repetidaDe?: number;
+  /** Perfumaria, fase 1: lote e validade da linha (só quando há algum). */
+  lote?: LoteDigitado;
+  lotesDaGrade?: Record<string, LoteDigitado>;
 };
 
 export const MARGEM_PADRAO_DOS_NOVOS = 100;
@@ -427,6 +445,10 @@ export function conferirLinha(
   const custo = ajuste.custo !== undefined ? ajuste.custo : item.custoUnitario;
   const variantes = !soLigar && ajuste.variantes && somaDaGrade(ajuste.variantes) > 0 ? ajuste.variantes : null;
   const base = { item, quantidade, custo, decisao, variantes, par: null as ParDaLinha | null, produto: null as ProdutoDaLoja | null, previa: null as PreviaDaEntrada | null };
+  // Perfumaria, fase 1: as chaves só existem quando a linha tem lote (o resto fica igual).
+  const lote = loteDaLinha(item, ajuste);
+  if (lote) (base as any).lote = lote;
+  if (ajuste.lotesDaGrade) (base as any).lotesDaGrade = ajuste.lotesDaGrade;
 
   if (!soLigar && !(quantidade > 0)) return { ...base, estado: "erro", falta: false, entra: false };
   if (decisao && decisao.tipo === "fora") return { ...base, estado: "fora", falta: false, entra: false };
@@ -607,4 +629,16 @@ export function buscarProdutos(produtos: ProdutoDaLoja[], busca: string, max = 6
     || (!!p.code && normalizarNome(p.code).includes(q))
     || (!!b && (normalizarBarras(p.barcode) === b || (p.variant_barcodes || []).some((v) => normalizarBarras(v) === b))),
   ).slice(0, max);
+}
+
+// ── Perfumaria, fase 1 · lote e validade ─────────────────────
+/** Alguma linha que entra tem validade inválida (ou lote longo)? Trava o "Dar entrada". */
+export function algumLoteComErro(linhas: LinhaConferida[]): boolean {
+  return linhas.some((l) => {
+    if (!l.entra) return false;
+    if (l.variantes && l.lotesDaGrade) {
+      return Object.keys(l.variantes).some((k) => l.variantes![k] > 0 && loteComErro(l.lotesDaGrade![k]));
+    }
+    return loteComErro(l.lote);
+  });
 }

@@ -204,9 +204,9 @@ export function estoqueNaLista(k: Pick<KitResumo, "kit_modo" | "da_para_montar" 
 /** Margem da lista: a do servidor; sem ela, a conta com preço e custo. */
 export function margemNaLista(k: Pick<KitResumo, "preco" | "custo" | "margem">): number | null {
   if (k.margem != null && k.margem !== "") {
-    const m = num(k.margem);
-    // O servidor pode mandar fração (0,462) ou percentual (46,2).
-    return Math.abs(m) > 1.5 ? m / 100 : m;
+    // O servidor manda fração com 4 casas (0,4615 = 46,15%), inclusive
+    // negativa quando o kit sai abaixo do custo (-2 = -200%).
+    return num(k.margem);
   }
   return margemDoKit(num(k.preco), num(k.custo));
 }

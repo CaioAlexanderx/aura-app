@@ -72,12 +72,12 @@ const porId = (t: renderer.ReactTestRenderer, id: string) => t.root.findAllByPro
 const marcadores = (t: renderer.ReactTestRenderer) => t.root.findAll((n) => typeof n.type === "string" && !!(n.props as any)["data-tour"]).map((n) => (n.props as any)["data-tour"]);
 const hrefs = (t: renderer.ReactTestRenderer) => t.root.findAll((n) => n.type === "a").map((n) => (n.props as any).href);
 
-type Opcoes = { food?: boolean; staff?: boolean; papel?: string; acesso?: boolean; modulos?: string[]; qr?: boolean; celular?: boolean };
+type Opcoes = { food?: boolean; staff?: boolean; papel?: string; acesso?: boolean; modulos?: string[]; qr?: boolean; celular?: boolean; segmento?: string };
 
 async function montar(blocos: React.ReactElement, settings: any = {}, o: Opcoes = {}) {
   mockAuth = {
     token: "t", isStaff: !!o.staff, isDemo: false, consolidatedView: false, user: { id: "u1" },
-    company: { id: LOJA, name: "Lume Moda", trade_name: "Lume Moda", member_role: o.papel || "owner", vertical_active: o.food ? "food" : null, segment: mockAuthSegmento },
+    company: { id: LOJA, name: "Lume Moda", trade_name: "Lume Moda", member_role: o.papel || "owner", vertical_active: o.food ? "food" : null, ...((o.segmento || mockAuthSegmento) ? { segment: o.segmento || mockAuthSegmento } : {}) },
   };
   mockAcessoCondicional = o.acesso !== false;
   api.get.mockResolvedValue({ settings });
@@ -294,13 +294,53 @@ describe("Caixa e vendas", () => {
   });
 });
 
+// ── Perfumaria, fase 1 (18/12/2026): "Controlar lote e validade" ──────
+describe("Funções da loja: Controlar lote e validade", () => {
+  const interruptor = (t: renderer.ReactTestRenderer) => porId(t, "toggle-lote-validade")[0];
+
+  it("fora da perfumaria vem desligado, sem a escolha do Caixa; ligar grava lote_validade", async () => {
+    const tree = await montar(<FuncoesDaLoja />, { crediario_enabled: true });
+    expect(interruptor(tree).props.value).toBe(false);
+    expect(tem(tree, "cfg-vencido-no-caixa")).toBe(false);
+    expect(todoTexto(tree)).toContain("Desligar não apaga nada: os lotes já lançados ficam guardados.");
+    await act(async () => { interruptor(tree).props.onValueChange(true); });
+    await flush();
+    expect(api.save).toHaveBeenCalled();
+    expect(api.save.mock.calls[api.save.mock.calls.length - 1][1]).toMatchObject({ lote_validade: true });
+    tree.unmount();
+  });
+
+  it("na perfumaria, sem a chave, vem ligado com Só avisar; Não deixar vender grava vencido_no_caixa=trava; o texto da Célia aparece", async () => {
+    const tree = await montar(<FuncoesDaLoja />, {}, { segmento: "perfumaria", modulos: ["validades"] });
+    expect(interruptor(tree).props.value).toBe(true);
+    expect(tem(tree, "cfg-vencido-no-caixa")).toBe(true);
+    const t = todoTexto(tree);
+    expect(t).toContain("Produto vencido no Caixa");
+    expect(t).toContain("A Aura estima o lote de cada venda. Vale a data impressa na embalagem.");
+    expect(porId(tree, "vencido-no-caixa-avisa")[0].props.ligada).toBe(true);
+    expect(tem(tree, "link-ver-validades")).toBe(true);
+    await act(async () => { porId(tree, "vencido-no-caixa-trava")[0].props.onPress(); });
+    await flush();
+    expect(api.save.mock.calls[api.save.mock.calls.length - 1][1]).toMatchObject({ vencido_no_caixa: "trava" });
+    tree.unmount();
+  });
+
+  it("perfumaria com lote_validade=false: desligado (o valor salvo vale mais que a frente)", async () => {
+    const tree = await montar(<FuncoesDaLoja />, { lote_validade: false }, { segmento: "perfumaria" });
+    expect(interruptor(tree).props.value).toBe(false);
+    expect(tem(tree, "cfg-vencido-no-caixa")).toBe(false);
+    tree.unmount();
+  });
+});
+
 // ── Funções da loja: cartões por perfil ──────────────────────────────
 describe("Funções da loja: cartões por perfil", () => {
   const cartoes = (t: renderer.ReactTestRenderer) => ids(t).filter((i) => i.indexOf("cartao-") === 0);
 
   it("dono de loja comum: Crediário, Venda condicional, Frete, Comandas e Vender kits; sem Ótica, Materiais ou OS", async () => {
     const tree = await montar(<FuncoesDaLoja />, { crediario_enabled: true });
-    expect(cartoes(tree)).toEqual(["cartao-toggle-crediario", "cartao-toggle-condicional", "cartao-toggle-frete", "cartao-toggle-comandas", "cartao-toggle-kits"]);
+    // 18/12/2026 (perfumaria, fase 1): "Controlar lote e validade" vale para qualquer frente (contrato, item 5): desligado, nada muda.
+    expect(cartoes(tree)).toEqual(["cartao-toggle-crediario", "cartao-toggle-condicional", "cartao-toggle-frete", "cartao-toggle-comandas", "cartao-toggle-lote-validade", "cartao-toggle-kits"]);
     expect(tem(tree, "politica-condicional")).toBe(true);
     const t = todoTexto(tree);
     expect(t).not.toContain("Materiais de construção");

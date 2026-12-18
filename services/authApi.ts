@@ -244,6 +244,11 @@ export type PdvSettings = {
   matcon_points_per_100?: number;
   matcon_points_to_coupon?: number;
   matcon_coupon_value?: number;
+  // 18/12/2026 (perfumaria, fase 1, migration 516 do backend): lote e validade.
+  // Ausente = ligado só na frente perfumaria. vencido_no_caixa: 'avisa'
+  // (padrão) ou 'trava'. Leitura só por utils/loteValidade.
+  lote_validade?: boolean;
+  vencido_no_caixa?: "avisa" | "trava";
 };
 
 export var authApi = {
