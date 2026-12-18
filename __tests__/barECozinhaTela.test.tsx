@@ -304,3 +304,66 @@ describe("Tela 3 — Bar e cozinha", () => {
     expect(texto(porId(tree, "preparo-dica"))).toContain("Organizar categorias");
   });
 });
+
+// 18/12/2026 (pedido do Caio): item cancelado fica riscado, com "Cancelado".
+describe("Bar e cozinha — item cancelado", () => {
+  function comCancelados(): RespostaDoPreparo {
+    const r = resposta();
+    r.cartoes = [
+      // Cartão com um ativo e um cancelado.
+      cartao({ chave: "b7", comanda_id: "c7", rodada: 2, itens: [
+        { item_id: "i1", nome: "Caipirinha", quantidade: 2, obs: "1 sem açúcar", pronto: false },
+        { item_id: "i2", nome: "Chope", quantidade: 1, obs: null, pronto: false, cancelado: true },
+      ] }),
+      // Cartão só com cancelados.
+      cartao({ chave: "x5", comanda_id: "c5", status: "cancelado", mesa: { numero: 5 }, impresso: true, itens: [
+        { item_id: "i3", nome: "Gin tônica", quantidade: 1, obs: null, pronto: false, cancelado: true },
+      ] }),
+      // Mesmo item: 2 seguem (cobrados) e 2 foram cancelados.
+      cartao({ chave: "k9", comanda_id: "c9", setor: "cozinha", mesa: { numero: 9 }, itens: [
+        { item_id: "i4", nome: "Batata frita", quantidade: 2, obs: null, pronto: false },
+        { item_id: "i4", nome: "Batata frita", quantidade: 2, obs: null, pronto: false, cancelado: true },
+      ] }),
+    ];
+    return r;
+  }
+
+  it("o item cancelado aparece riscado, apagado, com a palavra Cancelado", () => {
+    mockDados[CHAVE] = { data: comCancelados() };
+    const tree = montar();
+    const b7 = porId(tree, "preparo-cartao-b7");
+    expect(texto(b7)).toContain("2× Caipirinha");
+    const linha = tree.root.findAll((n) => n.props.testID === "preparo-item-cancelado-i2", { deep: false })[0];
+    expect(texto(linha)).toBe("1× ChopeCancelado");
+    expect(linha.props.accessibilityLabel).toBe("1× Chope, item cancelado");
+    const nome = linha.findAll((n) => (n.type as any) === "Text", { deep: false })[0];
+    const estilo = Object.assign({}, ...[].concat(nome.props.style).filter(Boolean));
+    expect(estilo.textDecorationLine).toBe("line-through");
+    expect(estilo.color).toBe("ink3");
+    // O ativo segue com "Pronto" e a observação.
+    expect(texto(b7)).toContain("1 sem açúcar");
+    expect(texto(b7)).toContain("Pronto");
+  });
+
+  it("cartão só com cancelados: na coluna do setor, com a etiqueta, sem Pronto e fora do número", () => {
+    mockDados[CHAVE] = { data: comCancelados() };
+    const tree = montar();
+    const x5 = porId(tree, "preparo-cancelado-x5");
+    expect(x5).toBeTruthy();
+    expect(x5.type).toBe("View"); // não é Pressable: não marca nada
+    expect(x5.props.accessibilityLabel).toBe("Mesa 05: pedido cancelado");
+    expect(texto(x5)).toContain("Cancelado");
+    expect(texto(x5)).not.toContain("Pronto");
+    expect(porId(tree, "preparo-cartao-x5")).toBeUndefined();
+    expect(texto(porId(tree, "preparo-titulo-bar"))).toBe("Bar · 1");
+    expect(mockApi.pronto).not.toHaveBeenCalled();
+  });
+
+  it("o mesmo item ativo e cancelado no cartão não se confunde", () => {
+    mockDados[CHAVE] = { data: comCancelados() };
+    const tree = montar();
+    const k9 = texto(porId(tree, "preparo-cartao-k9"));
+    expect(k9).toContain("2× Batata frita2× Batata fritaCancelado");
+    expect(texto(porId(tree, "preparo-titulo-cozinha"))).toBe("Cozinha · 1");
+  });
+});
