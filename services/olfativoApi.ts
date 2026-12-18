@@ -13,6 +13,15 @@ import { corpoDoPutDaFicha, corpoDoPutDasPreferencias, type FichaDoProduto, type
 
 const base = (companyId: string) => "/companies/" + companyId + "/olfativo";
 
+/**
+ * Perfumaria, fase 5: GET /olfativo/recomendar. Sem preço: o Caixa mostra o
+ * preço do cadastro. 403 PLANO_SEM_RECOMENDADOR / RECOMENDADOR_SO_PERFUMARIA
+ * = a loja não tem a função (o servidor lê plano e frente do banco).
+ */
+export type ItemRecomendado = { product_id: string; nome: string; pontos: number; motivo: string };
+export type ItemJunto = { product_id: string; nome: string; vezes: number; motivo: string };
+export type Recomendacao = { base: string | null; parecidos: ItemRecomendado[]; junto: ItemJunto[] };
+
 export const olfativoApi = {
   /** Fichas dos produtos que a loja vê (filtro e busca do Caixa). */
   fichas: function (companyId: string) {
@@ -26,6 +35,13 @@ export const olfativoApi = {
   },
   cliente: function (companyId: string, customerId: string) {
     return request<{ preferencias: PreferenciasOlfativas | null; levou: LevouPorFamilia[] }>(base(companyId) + "/clientes/" + customerId, { retry: 1 });
+  },
+  /** `signal`: a leitura anterior é cancelada quando o carrinho muda. */
+  recomendar: function (companyId: string, o: { produtos: string[]; cliente?: string | null; signal?: AbortSignal }) {
+    const qs: string[] = [];
+    if (o.produtos.length) qs.push("produtos=" + encodeURIComponent(o.produtos.join(",")));
+    if (o.cliente) qs.push("cliente=" + encodeURIComponent(o.cliente));
+    return request<Recomendacao>(base(companyId) + "/recomendar" + (qs.length ? "?" + qs.join("&") : ""), o.signal ? { retry: 0, signal: o.signal } : { retry: 0 });
   },
   gravarCliente: function (companyId: string, customerId: string, preferencias: PreferenciasOlfativas) {
     return request<{ preferencias: PreferenciasOlfativas | null }>(base(companyId) + "/clientes/" + customerId, { method: "PUT", body: corpoDoPutDasPreferencias(preferencias), retry: 0 });
