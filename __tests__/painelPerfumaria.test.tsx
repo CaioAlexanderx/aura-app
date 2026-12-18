@@ -41,7 +41,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TelaPainelPerfumaria } from "@/components/screens/painelPerfumaria/TelaPainelPerfumaria";
 import { MODULE_PLAN_MAP, PERM_TO_MODULES, computeVisibleModules } from "@/hooks/useVisibleModules";
 import {
-  aCusto, emDias, etiquetaDoPeriodo, fragrancias, nomeDaMarca, painelNaFrente, pctDoServidor, reais, semVender,
+  aCusto, comSemCusto, emDias, etiquetaDoPeriodo, fragrancias, mostrandoDe, nomeDaMarca, painelNaFrente, pctDoServidor, reais,
+  repetirPainel, semVender,
 } from "@/utils/painelPerfumaria";
 
 jest.setTimeout(40000);
@@ -125,6 +126,24 @@ describe("contas de exibição", () => {
     expect(nomeDaMarca({ marca: null, outras: true })).toBe("Outras marcas");
     expect(etiquetaDoPeriodo("90")).toBe("Últimos 90 dias");
     expect(etiquetaDoPeriodo("mes")).toBe("Este mês");
+  });
+
+  test("sem custo: tudo sem custo nunca vira R$ 0; parcial avisa quantos", () => {
+    expect(comSemCusto(0, 19, 19, aCusto)).toBe("sem custo cadastrado");
+    expect(comSemCusto(null, 2, 2, reais)).toBe("sem custo cadastrado");
+    expect(comSemCusto(4960, 2, 19, aCusto)).toBe("R$ 4.960 a custo + 2 sem custo");
+    expect(comSemCusto(210, 0, 3, reais)).toBe("R$ 210");
+    expect(comSemCusto(null, null, 3, reais)).toBeNull();
+    expect(mostrandoDe(30, 45)).toBe("Mostrando 30 de 45");
+    expect(mostrandoDe(12, 12)).toBeNull();
+  });
+
+  test("retry: 4xx volta na hora; resto tenta 1 vez a mais", () => {
+    expect(repetirPainel(0, { status: 403 })).toBe(false);
+    expect(repetirPainel(0, { status: 400 })).toBe(false);
+    expect(repetirPainel(0, { status: 500 })).toBe(true);
+    expect(repetirPainel(0, new Error("rede"))).toBe(true);
+    expect(repetirPainel(1, new Error("rede"))).toBe(false);
   });
 });
 
@@ -248,17 +267,34 @@ describe("tela Como vai a perfumaria", () => {
     tree.unmount();
   });
 
-  it("lote e tester todos sem custo: valor em branco, nunca R$ 0", async () => {
+  it("sem custo cadastrado: nunca R$ 0; parcial avisa quantos; lista cortada diz quantos mostra", async () => {
     mockDoPainel.mockResolvedValue({
       ...RESPOSTA,
+      parados: { ...RESPOSTA.parados, valor_custo: 4960, sem_custo: 2, itens: 45 },
       validade: { controle: true, vencidos: { unidades: 3, valor_custo: null, sem_custo: 3 }, ate_60: { unidades: 12, valor_custo: 1380.5, sem_custo: 1 } },
       testers: { unidades: 2, valor_custo: null, sem_custo: 2 },
     });
     const tree = await montar();
-    const t = todoTexto(tree);
+    let t = todoTexto(tree);
     expect(t).not.toContain("R$ 0");
-    expect(t).not.toContain("R$ 210");
-    expect(t).toContain("3 un.");
+    expect(t).toContain("R$ 4.960 a custo + 2 sem custo");
+    expect(t).toContain("R$ 1.380,50 + 1 sem custo");
+    expect(t.split("sem custo cadastrado").length - 1).toBe(2); // vencidos e testers
+    await act(async () => { porId(tree, "painel-ver-parados").props.onPress(); });
+    t = todoTexto(tree);
+    expect(t).toContain("Mostrando 2 de 45");
+    tree.unmount();
+  });
+
+  it("parados todos sem custo: \"sem custo cadastrado\" no lugar de R$ 0 a custo", async () => {
+    mockDoPainel.mockResolvedValue({
+      ...RESPOSTA,
+      parados: { ...RESPOSTA.parados, valor_custo: 0, sem_custo: 19, lista: RESPOSTA.parados.lista.map((x) => ({ ...x, valor_custo: null })) },
+    });
+    const tree = await montar();
+    const t = todoTexto(tree);
+    expect(t).not.toContain("R$ 0 a custo");
+    expect(t).toContain("sem custo cadastrado");
     tree.unmount();
   });
 
@@ -291,8 +327,17 @@ describe("tela Como vai a perfumaria", () => {
     tree.unmount();
   });
 
+  it("403: a mensagem do servidor na hora, sem ficar repetindo", async () => {
+    mockDoPainel.mockRejectedValue(Object.assign(new Error("Você não tem acesso ao Painel desta loja."), { status: 403 }));
+    const tree = await montar();
+    expect(todoTexto(tree)).toContain("Você não tem acesso ao Painel desta loja.");
+    expect(mockDoPainel).toHaveBeenCalledTimes(1);
+    tree.unmount();
+  });
+
   it("erro: mensagem e Tentar de novo", async () => {
-    mockDoPainel.mockRejectedValue(new Error("x"));
+    // 4xx sem repetir (a query tem retry próprio; um 5xx tentaria mais 1 vez).
+    mockDoPainel.mockRejectedValue(Object.assign(new Error("x"), { status: 400 }));
     const tree = await montar();
     expect(tem(tree, "painel-perfumaria-erro")).toBe(true);
     expect(todoTexto(tree)).toContain("Não conseguimos montar o painel agora.");

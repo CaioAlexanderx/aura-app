@@ -27,7 +27,8 @@ import { lerKitsEnabled } from "@/utils/kits";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { painelPerfumariaApi, type PeriodoDoPainel, type RespostaPainelPerfumaria } from "@/services/painelPerfumariaApi";
 import {
-  PERIODOS, TEXTOS_PAINEL as T, aCusto, emDias, etiquetaDoPeriodo, fragrancias, nomeDaMarca, pctDoServidor, reais,
+  PERIODOS, TEXTOS_PAINEL as T, aCusto, comSemCusto, emDias, etiquetaDoPeriodo, fragrancias, mostrandoDe, nomeDaMarca, pctDoServidor, reais,
+  repetirPainel,
   semVender, unidades, vendidos,
 } from "@/utils/painelPerfumaria";
 import { C, ESCURO, MONO, WEB, alvo, estiloSpot, superficie, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
@@ -144,7 +145,7 @@ function Paineis({ d, base, comKits, comValidades }: { d: RespostaPainelPerfumar
         <Cabeca>{T.parados}</Cabeca>
         {d.parados.produtos === 0 ? <Vazio>{T.semParados}</Vazio> : (
           <>
-            <Linha nome={fragrancias(d.parados.produtos)} valor={aCusto(d.parados.valor_custo)} ultima />
+            <Linha nome={fragrancias(d.parados.produtos)} valor={custo ? comSemCusto(d.parados.valor_custo, d.parados.sem_custo, d.parados.itens, aCusto) : null} ultima />
             <Acao onPress={() => setVerParados((v) => !v)} testID="painel-ver-parados">{verParados ? T.esconderLista : T.verLista}</Acao>
             {verParados ? (
               <View testID="painel-lista-parados" style={{ marginTop: 4 }}>
@@ -155,6 +156,9 @@ function Paineis({ d, base, comKits, comValidades }: { d: RespostaPainelPerfumar
                     valor={custo ? reais(x.valor_custo) : null}
                     ultima={ultimas(d.parados.lista, i)} />
                 ))}
+                {mostrandoDe(d.parados.lista.length, d.parados.itens) ? (
+                  <Text testID="painel-parados-mostrando" style={tx(12, C.ink3, "400", { paddingTop: 6 })}>{mostrandoDe(d.parados.lista.length, d.parados.itens)}</Text>
+                ) : null}
               </View>
             ) : null}
           </>
@@ -165,12 +169,12 @@ function Paineis({ d, base, comKits, comValidades }: { d: RespostaPainelPerfumar
         <Cabeca>{T.validadeETesters}</Cabeca>
         {d.validade.controle ? (
           <>
-            <Linha nome={T.vencidos} sub={unidades(d.validade.vencidos.unidades)} valor={custo ? reais(d.validade.vencidos.valor_custo) : null}
+            <Linha nome={T.vencidos} sub={unidades(d.validade.vencidos.unidades)} valor={custo ? comSemCusto(d.validade.vencidos.valor_custo, d.validade.vencidos.sem_custo, d.validade.vencidos.unidades, reais) : null}
               tom={d.validade.vencidos.unidades > 0 ? "erro" : undefined} />
-            <Linha nome={T.vencem60} sub={unidades(d.validade.ate_60.unidades)} valor={custo ? reais(d.validade.ate_60.valor_custo) : null} />
+            <Linha nome={T.vencem60} sub={unidades(d.validade.ate_60.unidades)} valor={custo ? comSemCusto(d.validade.ate_60.valor_custo, d.validade.ate_60.sem_custo, d.validade.ate_60.unidades, reais) : null} />
           </>
         ) : <Vazio testID="painel-sem-lote">{T.semLote}</Vazio>}
-        <Linha nome={T.testersAbertos} sub={unidades(d.testers.unidades)} valor={custo ? reais(d.testers.valor_custo) : null} ultima />
+        <Linha nome={T.testersAbertos} sub={unidades(d.testers.unidades)} valor={custo ? comSemCusto(d.testers.valor_custo, d.testers.sem_custo, d.testers.unidades, reais) : null} ultima />
         {comValidades && d.validade.controle ? <Acao onPress={() => router.push("/validades" as any)} testID="painel-abrir-validades">{T.abrirValidades}</Acao> : null}
       </Painel>
 
@@ -220,6 +224,7 @@ export function TelaPainelPerfumaria() {
     queryFn: () => painelPerfumariaApi.doPainel(cid as string, periodo, grupo),
     enabled: !!token && !!cid,
     staleTime: 60000,
+    retry: repetirPainel,
   });
 
   const comKits = modulos.has("kits") && lerKitsEnabled(settings as any, company ? company.segment : null);

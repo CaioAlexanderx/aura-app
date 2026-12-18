@@ -52,6 +52,7 @@ export const TEXTOS_PAINEL = {
   semLote: "Ligue \"Controlar lote e validade\" em Configurações para ver aqui.",
   erroAoCarregar: "Não conseguimos montar o painel agora.",
   tentarDeNovo: "Tentar de novo",
+  semCustoCadastrado: "sem custo cadastrado",
   rodape: "Os números vêm das vendas, do estoque e das baixas da loja. Preço e promoção são sempre decisão da loja.",
 };
 
@@ -121,4 +122,35 @@ export function semVender(d: number | null | undefined): string {
 export function aCusto(v: number | null | undefined): string | null {
   const r = reais(v);
   return r == null ? null : r + " a custo";
+}
+
+/**
+ * Valor a custo com o que está sem custo (revisão do app#1583): tudo sem
+ * custo → "sem custo cadastrado" (nunca "R$ 0"); parte sem custo →
+ * "R$ 4.960 a custo + 2 sem custo". `total`: a partir de quantos sem custo
+ * é "tudo" (parados: itens; validade e testers: unidades).
+ */
+export function comSemCusto(
+  valor: number | null | undefined,
+  semCusto: number | null | undefined,
+  total: number,
+  formatar: (v: number | null | undefined) => string | null,
+): string | null {
+  const sc = num(semCusto);
+  if (semCusto == null || !(sc > 0)) return formatar(valor);
+  if (valor == null || sc >= num(total)) return TEXTOS_PAINEL.semCustoCadastrado;
+  const base = formatar(valor);
+  return base == null ? null : base + " + " + qtd(sc) + " sem custo";
+}
+
+/** "Mostrando 30 de 45" quando a lista de parados vem cortada; senão null. */
+export function mostrandoDe(mostrados: number, total: number): string | null {
+  return num(total) > mostrados ? "Mostrando " + mostrados + " de " + qtd(num(total)) : null;
+}
+
+/** Sem repetir erro 4xx (403 de plano/permissão volta na hora); 1 tentativa a mais no resto. */
+export function repetirPainel(falhas: number, erro: unknown): boolean {
+  const st = erro && typeof erro === "object" ? (erro as { status?: unknown }).status : undefined;
+  if (typeof st === "number" && st >= 400 && st < 500) return false;
+  return falhas < 1;
 }
