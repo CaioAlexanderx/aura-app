@@ -100,6 +100,9 @@ export type Product = {
   // filtro e o selo "Loja" do Estoque e das Etiquetas (utils/lojaDona).
   // O GET /products manda `stock_company_id`; null = backend não mandou.
   lojaDonaId?: string | null;
+  // 18/12/2026 (Perfumaria, fase 2, migration 517): products.kit_modo. Só
+  // existe no kit ("na_hora" ou "pronto"); produto comum não tem a chave.
+  kitModo?: "na_hora" | "pronto";
   // 17/11/2026 (Pedido, A4): peças separadas em pedido do balcão (GET /products,
   // Aura-backend#1072). Ausentes = backend sem a trava: nada muda.
   reservedQty?: number;
