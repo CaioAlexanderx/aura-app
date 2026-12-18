@@ -265,6 +265,13 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // 16/12/2026 -- Noites (Adegas e Bares, fase 3): agenda de musica ao vivo,
   // couvert, cache e resultado da noite. Chave PROPRIA (regra 3), Negocio.
   noites: 'negocio',
+  // 18/12/2026 -- Painel da perfumaria (Perfumaria, fase 6): chave PROPRIA
+  // (regra 3). Negocio (decisao 5 do resumo: "painel no Negocio"); no
+  // Essencial o item some. O menu so mostra na frente perfumaria ou com o
+  // override true da equipe (utils/painelPerfumaria.painelNaFrente). O
+  // backend (services/modules.js) conhece a chave: a rota
+  // /companies/:id/perfumaria/painel le plano e override do banco.
+  painel_perfumaria: 'negocio',
   'personalizados.producao':   'negocio',
   'personalizados.orcamentos': 'negocio',
   'personalizados.insumos':    'negocio',
@@ -279,7 +286,8 @@ var PLAN_LEVEL: Record<string, number> = { essencial: 0, negocio: 1, expansao: 2
 // Mapeamento: chave de permissao do toggle -> modulos do sidebar
 // REGRA: toda nova tela/modulo deve ter entrada aqui E em MODULE_PLAN_MAP.
 var PERM_TO_MODULES: Record<string, string[]> = {
-  painel:        ['painel'],
+  // 18/12/2026 -- o Painel da perfumaria (fase 6) acompanha quem ve o Painel.
+  painel:        ['painel', 'painel_perfumaria'],
   // 14/09/2026 -- "os" entra na permissao pdv: e exatamente quem via a OS
   // quando ela usava mod "pdv". Permissao granular propria fica pra quando o
   // produto pedir (e exige chave nova em MembersSection + backend).
@@ -407,6 +415,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   validades: 'estoque',
   // 18/12/2026 -- kits (fase 2): o kit e produto do Estoque; sem Estoque, some junto.
   kits: 'estoque',
+  // 18/12/2026 -- painel_perfumaria (fase 6): sem o Painel, some junto.
+  painel_perfumaria: 'painel',
   // 12/12/2026 -- aparelhos (ap-35): sem Caixa nao ha venda offline (o backend
   // recusa o cadastro sem o modulo pdv), entao pdv:false tambem esconde.
   aparelhos: 'pdv',
@@ -478,8 +488,14 @@ export function computeVisibleModules(
     // FIX: painel is NO LONGER hardcoded -- controlled by permissions.painel
     // If painel permission is not explicitly set, default to true for backward compat
     var painelPerm = permData.permissions.painel;
+    // 18/12/2026 -- o que acompanha o Painel (painel_perfumaria) vem junto;
+    // "estoque so consulta" nao ve o painel da perfumaria (o backend nega:
+    // ele mostra faturamento e valores).
     if (painelPerm === undefined || painelPerm === true) {
-      allowed.add('painel');
+      PERM_TO_MODULES['painel'].forEach(function(m) {
+        if (m === 'painel_perfumaria' && estaEmConsulta(permData)) return;
+        allowed.add(m);
+      });
     }
 
     for (var permKey of Object.keys(PERM_TO_MODULES)) {

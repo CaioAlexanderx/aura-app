@@ -9,7 +9,8 @@
 // lado tira do outro (utils/olfativo.marcarFamilia / marcarNota). Tudo é
 // toque; nada depende de hover.
 // ============================================================
-import { View, StyleSheet } from "react-native";
+import { View, StyleSheet, Text } from "react-native";
+import { Colors } from "@/constants/colors";
 import { Chip, Entrada } from "@/components/screens/estoque/item-form/ui";
 import { EscolhaVarias, NotasDaCamada, RotuloOlfativo } from "./CamposOlfativos";
 import {
@@ -22,6 +23,9 @@ type Props = {
   onChange: (p: PreferenciasOlfativas) => void;
   testID?: string;
 };
+
+/** A observação não é lugar de dado de saúde (LGPD: dado sensível). */
+export const DICA_SEM_SAUDE = "Não anote dados de saúde, como alergias ou remédios.";
 
 export function PreferenciasOlfativasEditor({ value, onChange, testID }: Props) {
   const p = value;
@@ -84,12 +88,14 @@ export function PreferenciasOlfativasEditor({ value, onChange, testID }: Props) 
         maxLength={MAX_OBSERVACAO}
         testID={testID ? testID + "-observacao" : undefined}
       />
+      <Text style={st.dica} testID={testID ? testID + "-dica-saude" : undefined}>{DICA_SEM_SAUDE}</Text>
     </View>
   );
 }
 
 const st = StyleSheet.create({
   linha: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  dica: { fontSize: 11, color: Colors.ink3, marginTop: 4 },
 });
 
 export default PreferenciasOlfativasEditor;

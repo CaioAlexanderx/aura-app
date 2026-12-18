@@ -292,10 +292,17 @@ function PerfumeQueGosta({ companyId, customerId, onGravar }: {
   return (
     <View style={s.bloco} testID="cliente-perfume">
       <Text style={s.blocoTitulo}>Perfume que gosta</Text>
-      {q.isLoading ? (
+      {/* `!q.data` e não `isLoading`: a leitura pausada (sem internet) não
+          conta como carregada, e editar sem ela sobrescreveria o gravado. */}
+      {q.isError && !q.data ? (
+        <>
+          <Text style={s.hint}>Não deu para abrir o perfume que gosta agora. O resto do cadastro salva normalmente.</Text>
+          <Pressable onPress={() => { void q.refetch(); }} style={s.tentar} accessibilityRole="button" testID="cliente-perfume-tentar">
+            <Text style={s.tentarTxt}>Tentar de novo</Text>
+          </Pressable>
+        </>
+      ) : !q.data ? (
         <Text style={s.hint}>Carregando…</Text>
-      ) : q.isError ? (
-        <Text style={s.hint}>Não deu para abrir o perfume que gosta agora. O resto do cadastro salva normalmente.</Text>
       ) : (
         <PreferenciasOlfativasEditor
           value={prefs}
@@ -319,6 +326,8 @@ const s = StyleSheet.create({
   row2: { flexDirection: IS_WIDE ? "row" : "column", gap: IS_WIDE ? 12 : 0 },
   aviso: { fontFamily: Fonts.body, color: Colors.amber, fontSize: 12, marginTop: 4, lineHeight: 17 },
   bloco: { borderWidth: 1, borderColor: Colors.border, borderRadius: 14, padding: 14, marginBottom: 16 },
+  tentar: { alignSelf: "flex-start", marginTop: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: Colors.border },
+  tentarTxt: { fontFamily: Fonts.body, fontSize: 12, color: Colors.violet3, fontWeight: "600" },
   blocoTitulo: { fontFamily: Fonts.body, fontSize: 13, color: Colors.ink, fontWeight: "700" },
   idade: { fontFamily: Fonts.body, color: Colors.ink3, fontSize: 12, marginTop: 4 },
   footer: { flexDirection: "row", gap: 10, justifyContent: "flex-end", marginTop: 16 },
