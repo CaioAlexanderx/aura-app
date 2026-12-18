@@ -149,6 +149,10 @@ export type PdvSettings = {
   // 18/12/2026 (Perfumaria, fase 2, migration 517): "Vender kits". Ausente =
   // ligado só na frente perfumaria. Leitura só por utils/kits.lerKitsEnabled.
   kits?: boolean;
+  // 18/12/2026 (Perfumaria, fase 3, migration 519): decants. Só `true` liga;
+  // ausente = desligado em qualquer frente. O servidor só grava pela rota
+  // PUT /decants/ligado (dona, com aceite); o PUT /pdv-settings preserva.
+  decants?: boolean;
   // 30/10/2026 (Frete no Caixa): liga o atalho "Frete" no carrinho — a loja
   // cobra a entrega na própria venda. Leitura só por utils/frete.lerFreteEnabled.
   frete_enabled?: boolean;
