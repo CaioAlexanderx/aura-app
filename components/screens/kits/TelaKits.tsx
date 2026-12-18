@@ -13,7 +13,8 @@ import React, { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useAuthStore } from "@/stores/auth";
 import { useListaDeKits } from "@/hooks/useKits";
-import { brl, estoqueNaLista, margemNaLista, pct, type KitResumo } from "@/utils/kits";
+import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
+import { brl, custoAusente, estoqueNaLista, margemNaLista, pct, type KitResumo } from "@/utils/kits";
 import { C, WEB, estiloSpot, superficie, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { TituloCfg } from "@/components/screens/configuracoes/casca/cfgUi";
 import { AMBAR, Botao, Rotulo } from "./pecas";
@@ -21,8 +22,10 @@ import { EditorDoKit } from "./EditorDoKit";
 
 export const AVISO_SEM_ROTA_KITS = "Os kits ainda estão chegando nesta conta. Assim que estiverem no ar, eles aparecem aqui.";
 const COLUNAS = "minmax(0,1fr) 130px 90px 170px";
+// Sem custo (quem não vê custo): sem a coluna Margem.
+const COLUNAS_SEM_CUSTO = "minmax(0,1fr) 130px 170px";
 
-function LinhaDoKit({ k, compacto, aoAbrir }: { k: KitResumo; compacto: boolean; aoAbrir: (id: string) => void }) {
+function LinhaDoKit({ k, compacto, semCusto, aoAbrir }: { k: KitResumo; compacto: boolean; semCusto: boolean; aoAbrir: (id: string) => void }) {
   const margem = margemNaLista(k);
   const corDaMargem = margem == null ? C.ink3 : margem < 0 ? C.erro : C.ok;
   return (
@@ -35,7 +38,7 @@ function LinhaDoKit({ k, compacto, aoAbrir }: { k: KitResumo; compacto: boolean;
         compacto
           ? [superficie("solid", 16), { padding: 14, gap: 6, marginBottom: 10, ...(hovered ? { borderColor: C.selb } : null) }]
           : [{ minHeight: 56, alignItems: "center", borderBottomWidth: 1, borderBottomColor: C.line, paddingHorizontal: 6, backgroundColor: hovered ? C.sel : "transparent" } as any,
-            WEB ? ({ display: "grid", gridTemplateColumns: COLUNAS, columnGap: 12 } as any) : { flexDirection: "row" }],
+            WEB ? ({ display: "grid", gridTemplateColumns: semCusto ? COLUNAS_SEM_CUSTO : COLUNAS, columnGap: 12 } as any) : { flexDirection: "row" }],
       ]}
     >
       {compacto ? (
@@ -46,14 +49,14 @@ function LinhaDoKit({ k, compacto, aoAbrir }: { k: KitResumo; compacto: boolean;
           </View>
           <View style={{ flexDirection: "row", columnGap: 16, flexWrap: "wrap" }}>
             <Text style={tx(13, C.ink2, "400", { fontVariant: ["tabular-nums"] })}>{estoqueNaLista(k)}</Text>
-            <Text style={tx(13, C.ink2, "400", { fontVariant: ["tabular-nums"] })}>Margem <Text style={{ fontWeight: "700", color: corDaMargem }}>{pct(margem)}</Text></Text>
+            {semCusto ? null : <Text style={tx(13, C.ink2, "400", { fontVariant: ["tabular-nums"] })}>Margem <Text style={{ fontWeight: "700", color: corDaMargem }}>{pct(margem)}</Text></Text>}
           </View>
         </>
       ) : (
         <>
           <Text style={tx(15, C.ink, "700")} numberOfLines={1}>{k.nome}</Text>
           <Text style={tx(15, AMBAR, "700", { textAlign: "right", fontVariant: ["tabular-nums"] })}>{brl(k.preco)}</Text>
-          <Text style={tx(15, corDaMargem, "700", { textAlign: "right", fontVariant: ["tabular-nums"] })}>{pct(margem)}</Text>
+          {semCusto ? null : <Text style={tx(15, corDaMargem, "700", { textAlign: "right", fontVariant: ["tabular-nums"] })}>{pct(margem)}</Text>}
           <Text style={tx(15, C.ink2, "400", { textAlign: "right", fontVariant: ["tabular-nums"] })}>{estoqueNaLista(k)}</Text>
         </>
       )}
@@ -74,6 +77,10 @@ export function TelaKits() {
   const [aberto, setAberto] = useState<string | null>(null);
 
   const kits = lista.data ? lista.data.kits : [];
+  // B1 (revisão do #1582): quem não vê custo não vê margem. Vale a permissão
+  // (o mesmo useEstoqueConsulta do cadastro) e também a resposta sem custo.
+  const { semCusto: semCustoDaPermissao } = useEstoqueConsulta();
+  const semCusto = semCustoDaPermissao || (kits.length > 0 && kits.every((k) => custoAusente(k.custo) && custoAusente(k.margem)));
 
   return (
     <ScrollView testID="kits" style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : {})}>
@@ -88,7 +95,7 @@ export function TelaKits() {
         ) : null}
 
         {aberto !== null && companyId ? (
-          <EditorDoKit key={aberto || "novo"} companyId={companyId} kitId={aberto || null} compacto={compacto} aoVoltar={() => setAberto(null)} />
+          <EditorDoKit key={aberto || "novo"} companyId={companyId} kitId={aberto || null} compacto={compacto} semCustoDaPermissao={semCustoDaPermissao} aoVoltar={() => setAberto(null)} />
         ) : (
           <>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
@@ -116,17 +123,17 @@ export function TelaKits() {
               </View>
             ) : compacto ? (
               <View style={{ marginTop: 18 }}>
-                {kits.map((k) => <LinhaDoKit key={k.id} k={k} compacto aoAbrir={setAberto} />)}
+                {kits.map((k) => <LinhaDoKit key={k.id} k={k} compacto semCusto={semCusto} aoAbrir={setAberto} />)}
               </View>
             ) : (
               <View style={[superficie("dry", 20), { marginTop: 18, paddingHorizontal: 18, paddingVertical: 6 }]}>
-                <View style={[{ minHeight: 44, alignItems: "center", borderBottomWidth: 1, borderBottomColor: C.line, paddingHorizontal: 6 } as any, WEB ? ({ display: "grid", gridTemplateColumns: COLUNAS, columnGap: 12 } as any) : { flexDirection: "row" }]}>
+                <View style={[{ minHeight: 44, alignItems: "center", borderBottomWidth: 1, borderBottomColor: C.line, paddingHorizontal: 6 } as any, WEB ? ({ display: "grid", gridTemplateColumns: semCusto ? COLUNAS_SEM_CUSTO : COLUNAS, columnGap: 12 } as any) : { flexDirection: "row" }]}>
                   <Rotulo>Kit</Rotulo>
                   <Rotulo style={{ textAlign: "right" }}>Preço</Rotulo>
-                  <Rotulo style={{ textAlign: "right" }}>Margem</Rotulo>
+                  {semCusto ? null : <Rotulo style={{ textAlign: "right" }}>Margem</Rotulo>}
                   <Rotulo style={{ textAlign: "right" }}>Estoque</Rotulo>
                 </View>
-                {kits.map((k) => <LinhaDoKit key={k.id} k={k} compacto={false} aoAbrir={setAberto} />)}
+                {kits.map((k) => <LinhaDoKit key={k.id} k={k} compacto={false} semCusto={semCusto} aoAbrir={setAberto} />)}
               </View>
             )}
           </>

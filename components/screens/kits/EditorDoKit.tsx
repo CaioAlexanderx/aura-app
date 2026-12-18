@@ -19,7 +19,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
 import { toast } from "@/components/Toast";
 import { useGravarKit, useKit } from "@/hooks/useKits";
 import {
-  MSG_QUANTIDADE, brl, camposDoKit, camposVazios, custoDoKit, daParaMontar, juntarItem, lerFormularioDoKit, lerPreco, lerQuantidade,
+  MSG_QUANTIDADE, brl, camposDoKit, custoAusente, camposVazios, custoDoKit, daParaMontar, juntarItem, lerFormularioDoKit, lerPreco, lerQuantidade,
   lerQuantosKits, margemDoKit, mensagemDoErro, num, pct, qtd, somaSeparados, textoDaBaixa, type CamposDoKit, type ItemNoEditor, type KitModo,
 } from "@/utils/kits";
 import { C, WEB, alvo, superficie, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
@@ -27,6 +27,9 @@ import { AMBAR, Botao, Entrada, Rotulo } from "./pecas";
 import { BuscaDeComponente } from "./BuscaDeComponente";
 
 const COLUNAS = "minmax(0,1fr) 96px 110px 120px 140px 72px";
+// Sem custo (quem não vê custo): sem a coluna Custo.
+const COLUNAS_SEM_CUSTO = "minmax(0,1fr) 96px 110px 140px 72px";
+export const TEXTO_BAIXA_DO_PRONTO = "Ao vender, sai o kit montado do estoque.";
 
 function Selo({ children, testID }: { children: React.ReactNode; testID?: string }) {
   return (
@@ -81,8 +84,8 @@ function LinhaDoTotal({ rotulo, valor, testID, ultimo, cor, grande }: { rotulo: 
   );
 }
 
-export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, aoVoltar }: {
-  companyId: string; kitId: string | null; compacto: boolean; aoVoltar: () => void;
+export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, semCustoDaPermissao, aoVoltar }: {
+  companyId: string; kitId: string | null; compacto: boolean; semCustoDaPermissao?: boolean; aoVoltar: () => void;
 }) {
   const [kitId, setKitId] = useState<string | null>(kitIdInicial);
   const leitura = useKit(companyId, kitId);
@@ -109,6 +112,10 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, aoVoltar
   const preco = lerPreco(campos.preco);
   const margem = margemDoKit(preco, custo);
   const salvo = leitura.data && leitura.data.kit ? leitura.data.kit : null;
+  // B1 (revisão do #1582): quem não vê custo não vê Custo, Custo total nem
+  // Margem. Vale a permissão e também o kit que chega sem custo do servidor.
+  const semCusto = !!semCustoDaPermissao || (!!salvo && custoAusente(salvo.custo));
+  const colunas = semCusto ? COLUNAS_SEM_CUSTO : COLUNAS;
 
   const mudar = <K extends keyof CamposDoKit>(k: K, v: CamposDoKit[K]) => { setCampos((c) => ({ ...c, [k]: v })); setErro(null); };
   const mudarItem = (idx: number, q: number) => mudar("itens", campos.itens.map((i, n) => (n === idx ? { ...i, quantidade: q } : i)));
@@ -203,11 +210,11 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, aoVoltar
       {/* O que vai no kit */}
       <View style={[superficie("dry", 20), { padding: compacto ? 12 : 6, paddingHorizontal: compacto ? 12 : 18, gap: compacto ? 10 : 0 }]}>
         {!compacto ? (
-          <View style={[{ minHeight: 44, alignItems: "center", borderBottomWidth: 1, borderBottomColor: C.line } as any, WEB ? ({ display: "grid", gridTemplateColumns: COLUNAS, columnGap: 12 } as any) : { flexDirection: "row" }]}>
+          <View style={[{ minHeight: 44, alignItems: "center", borderBottomWidth: 1, borderBottomColor: C.line } as any, WEB ? ({ display: "grid", gridTemplateColumns: colunas, columnGap: 12 } as any) : { flexDirection: "row" }]}>
             <Rotulo>O que vai no kit</Rotulo>
             <Rotulo style={{ textAlign: "right" }}>Quantidade</Rotulo>
             <Rotulo style={{ textAlign: "right" }}>Em estoque</Rotulo>
-            <Rotulo style={{ textAlign: "right" }}>Custo</Rotulo>
+            {semCusto ? null : <Rotulo style={{ textAlign: "right" }}>Custo</Rotulo>}
             <Rotulo style={{ textAlign: "right" }}>Preço sozinho</Rotulo>
             <View />
           </View>
@@ -228,7 +235,7 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, aoVoltar
             </View>
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4 }}>
               <Text style={tx(13, C.ink2, "400", { fontVariant: ["tabular-nums"] })}>Em estoque <Text style={{ fontWeight: "700", color: C.ink }}>{qtd(i.estoque)}</Text></Text>
-              <Text style={tx(13, C.ink2, "400", { fontVariant: ["tabular-nums"] })}>Custo <Text style={{ fontWeight: "700", color: C.ink }}>{brl(i.custo)}</Text></Text>
+              {semCusto ? null : <Text style={tx(13, C.ink2, "400", { fontVariant: ["tabular-nums"] })}>Custo <Text style={{ fontWeight: "700", color: C.ink }}>{brl(i.custo)}</Text></Text>}
               <Text style={tx(13, C.ink2, "400", { fontVariant: ["tabular-nums"] })}>Preço sozinho <Text style={{ fontWeight: "700", color: C.ink }}>{brl(i.preco_sozinho)}</Text></Text>
             </View>
             <View style={{ flexDirection: "row" }}><Botao pequeno onPress={() => tirarItem(idx)} testID={"kit-item-tirar-" + idx} label={"Tirar " + i.nome + " do kit"}>Tirar</Botao></View>
@@ -237,7 +244,7 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, aoVoltar
           <View
             key={i.product_id + (i.variant_id || "")}
             testID={"kit-item-" + idx}
-            style={[{ minHeight: 56, alignItems: "center", borderBottomWidth: 1, borderBottomColor: C.line } as any, WEB ? ({ display: "grid", gridTemplateColumns: COLUNAS, columnGap: 12 } as any) : { flexDirection: "row" }]}
+            style={[{ minHeight: 56, alignItems: "center", borderBottomWidth: 1, borderBottomColor: C.line } as any, WEB ? ({ display: "grid", gridTemplateColumns: colunas, columnGap: 12 } as any) : { flexDirection: "row" }]}
           >
             <View style={{ minWidth: 0, paddingVertical: 8 }}>
               <Text style={tx(15, C.ink, "700")} numberOfLines={1}>{i.nome}</Text>
@@ -245,7 +252,7 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, aoVoltar
             </View>
             <View style={{ alignItems: "flex-end" }}><CampoQuantidade item={i} aoMudar={(q) => mudarItem(idx, q)} testID={"kit-item-qtd-" + idx} /></View>
             <Text style={tx(15, C.ink2, "400", { textAlign: "right", fontVariant: ["tabular-nums"] })}>{qtd(i.estoque)}</Text>
-            <Text style={tx(15, C.ink2, "400", { textAlign: "right", fontVariant: ["tabular-nums"] })}>{brl(i.custo)}</Text>
+            {semCusto ? null : <Text style={tx(15, C.ink2, "400", { textAlign: "right", fontVariant: ["tabular-nums"] })}>{brl(i.custo)}</Text>}
             <Text style={tx(15, C.ink2, "400", { textAlign: "right", fontVariant: ["tabular-nums"] })}>{brl(i.preco_sozinho)}</Text>
             <View style={{ alignItems: "flex-end" }}><Botao pequeno onPress={() => tirarItem(idx)} testID={"kit-item-tirar-" + idx} label={"Tirar " + i.nome + " do kit"}>Tirar</Botao></View>
           </View>
@@ -259,9 +266,15 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, aoVoltar
       {/* As contas e o preço */}
       <View style={{ flexDirection: compacto ? "column" : "row", gap: 18 }}>
         <View style={[superficie("solid", 20), { flex: 1, paddingHorizontal: 22, paddingVertical: 8 }]}>
-          <LinhaDoTotal rotulo="Custo total dos componentes" valor={brl(custo)} testID="kit-custo" />
+          {semCusto ? null : <LinhaDoTotal rotulo="Custo total dos componentes" valor={brl(custo)} testID="kit-custo" />}
           <LinhaDoTotal rotulo="Vendidos separados somam" valor={brl(separados)} testID="kit-separados" />
-          <LinhaDoTotal rotulo="Ao vender, baixa do estoque" valor={textoDaBaixa(campos.itens)} testID="kit-baixa" ultimo />
+          {campos.kit_modo === "na_hora" ? (
+            <LinhaDoTotal rotulo="Ao vender, baixa do estoque" valor={textoDaBaixa(campos.itens)} testID="kit-baixa" ultimo />
+          ) : (
+            <View style={{ minHeight: 48, justifyContent: "center" }}>
+              <Text testID="kit-baixa-pronto" style={tx(15, C.ink2, "400")}>{TEXTO_BAIXA_DO_PRONTO}</Text>
+            </View>
+          )}
         </View>
         <View style={[superficie("solid", 20), { flex: 1, padding: 22, paddingBottom: 8, gap: 8 }]}>
           <Text style={tx(13, C.ink2, "700")}>Preço do kit (você decide)</Text>
@@ -274,14 +287,16 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, aoVoltar
             maximo={14}
             estilo={{ minHeight: 56, fontSize: 24, fontWeight: "800", color: AMBAR }}
           />
-          <LinhaDoTotal
-            rotulo="Margem do kit com este preço"
-            valor={pct(margem)}
-            testID="kit-margem"
-            ultimo
-            grande
-            cor={margem == null ? C.ink3 : margem < 0 ? C.erro : C.ok}
-          />
+          {semCusto ? null : (
+            <LinhaDoTotal
+              rotulo="Margem do kit com este preço"
+              valor={pct(margem)}
+              testID="kit-margem"
+              ultimo
+              grande
+              cor={margem == null ? C.ink3 : margem < 0 ? C.erro : C.ok}
+            />
+          )}
         </View>
       </View>
 

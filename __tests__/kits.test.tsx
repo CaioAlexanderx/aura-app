@@ -275,9 +275,14 @@ const DETALHE = {
 const DETALHE_PRONTO = { kit: { ...LISTA.kits[1], barcode: "789", itens: DETALHE.itens } };
 
 type Escrita = (p: string, o: any) => any;
+// /auth/my-permissions (useEstoqueConsulta). null = dono, vê custo.
+let permissoes: any = null;
+let detalhe: any = null;
 function backend(lista: any, escrita?: Escrita) {
   mockRequest.mockImplementation((p: string, o: any = {}) => {
     if (o.method && o.method !== "GET") return escrita ? escrita(p, o) : Promise.resolve({ kit: { id: "novo" } });
+    if (p === "/auth/my-permissions") return Promise.resolve(permissoes);
+    if (detalhe && p === "/companies/c1/kits/k1") return Promise.resolve(detalhe);
     if (p === "/companies/c1/kits/k1") return Promise.resolve(DETALHE);
     if (p === "/companies/c1/kits/k2") return Promise.resolve(DETALHE_PRONTO);
     return lista instanceof Error ? Promise.reject(lista) : Promise.resolve(lista);
@@ -297,6 +302,8 @@ function largura(w: number) { mockLargura = w; }
 beforeEach(() => {
   jest.clearAllMocks();
   largura(1440);
+  permissoes = null;
+  detalhe = null;
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   mockAuth = { token: "t", company: { id: "c1", name: "Perfumaria de Exemplo", segment: "perfumaria" }, availableCompanies: [], consolidatedView: false };
   mockProdutos.mockResolvedValue({
@@ -486,6 +493,78 @@ describe("a tela", () => {
     await apertar(t, "kit-apagar");
     await apertar(t, "kit-apagar-sim");
     expect(mockToast.success).toHaveBeenCalledWith("Kit tirado da lista. As vendas dele continuam no histórico.");
+  });
+
+  test("baixa do estoque: na hora lista os itens; pronto diz que sai o kit montado", async () => {
+    backend(LISTA);
+    const t = await montar();
+    await apertar(t, "kit-k1");
+    expect(textoDe(t, "kit-baixa")).toBe("1 de cada item");
+    expect(tudo(t)).toContain("Ao vender, baixa do estoque");
+    expect(achar(t, "kit-baixa-pronto").length).toBe(0);
+    await apertar(t, "kit-modo-pronto");
+    expect(achar(t, "kit-baixa").length).toBe(0);
+    expect(tudo(t)).not.toContain("Ao vender, baixa do estoque");
+    expect(textoDe(t, "kit-baixa-pronto")).toBe("Ao vender, sai o kit montado do estoque.");
+  });
+});
+
+// ── 4b. quem não vê custo (revisão B1 do #1582) ──────────────────────
+describe("sem custo", () => {
+  // O servidor tira custo e margem (semCustoEmConsulta) de quem não vê custo.
+  const SEM = (k: any) => { const c = { ...k }; delete c.custo; delete c.margem; return c; };
+  const LISTA_SEM = { kits: LISTA.kits.map(SEM) };
+  const DETALHE_SEM = { kit: SEM(DETALHE.kit), itens: DETALHE.itens.map(SEM) };
+
+  test("margemNaLista sem custo e sem margem é null, nunca 100%", () => {
+    expect(margemNaLista({ preco: "169.00" } as any)).toBeNull();
+    expect(margemNaLista({ preco: "169.00", custo: null, margem: null })).toBeNull();
+    expect(margemNaLista({ preco: "169.00", custo: "", margem: "" } as any)).toBeNull();
+    expect(margemNaLista({ preco: "169.00", custo: "0.00", margem: null })).toBe(1);
+  });
+
+  test("funcionário sem custo: lista sem Margem e editor sem Custo, Custo total e Margem", async () => {
+    mockAuth = { ...mockAuth, company: { ...mockAuth.company, member_role: "funcionario" } };
+    permissoes = { is_owner: false, role: "member", permissions: { estoque: true, painel: true, custos: false } };
+    detalhe = DETALHE_SEM;
+    backend(LISTA_SEM);
+    const t = await montar();
+    let txt = tudo(t);
+    expect(txt).toContain("Kit|Preço|Estoque");
+    expect(txt).not.toContain("Margem");
+    expect(txt).toContain("Kit Dia das Mães|R$ 169,00|Dá para montar 6");
+    expect(txt).not.toMatch(/%/);
+    await apertar(t, "kit-k1");
+    txt = tudo(t);
+    expect(achar(t, "kit-custo").length).toBe(0);
+    expect(achar(t, "kit-margem").length).toBe(0);
+    expect(txt).not.toContain("Custo");
+    expect(txt).not.toContain("R$ 0,00");
+    expect(txt).not.toContain("100,0%");
+    expect(achar(t, "kit-separados").length).toBe(1);
+  });
+
+  test("resposta sem custo esconde a margem mesmo sem a permissão carregada", async () => {
+    detalhe = DETALHE_SEM;
+    backend(LISTA_SEM);
+    const t = await montar();
+    expect(tudo(t)).not.toContain("Margem");
+    await apertar(t, "kit-k1");
+    expect(achar(t, "kit-custo").length).toBe(0);
+    expect(achar(t, "kit-margem").length).toBe(0);
+    expect(tudo(t)).not.toContain("R$ 0,00");
+  });
+
+  test("celular sem custo: o cartão não mostra Margem nem Custo", async () => {
+    largura(390);
+    permissoes = { is_owner: false, role: "member", permissions: { estoque: true, painel: true, custos: false } };
+    mockAuth = { ...mockAuth, company: { ...mockAuth.company, member_role: "funcionario" } };
+    detalhe = DETALHE_SEM;
+    backend(LISTA_SEM);
+    const t = await montar();
+    expect(tudo(t)).not.toContain("Margem");
+    await apertar(t, "kit-k1");
+    expect(tudo(t)).not.toContain("Custo");
   });
 });
 

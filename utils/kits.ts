@@ -201,13 +201,19 @@ export function estoqueNaLista(k: Pick<KitResumo, "kit_modo" | "da_para_montar" 
   return "Dá para montar " + qtd(num(k.da_para_montar));
 }
 
-/** Margem da lista: a do servidor; sem ela, a conta com preço e custo. */
+/** O servidor tirou o custo (quem não vê custo: semCustoEmConsulta)? */
+export function custoAusente(v: unknown): boolean {
+  return v === undefined || v === null || v === "";
+}
+
+/** Margem da lista: a do servidor; sem ela, a conta com preço e custo. Sem custo, nada (nunca 100%). */
 export function margemNaLista(k: Pick<KitResumo, "preco" | "custo" | "margem">): number | null {
   if (k.margem != null && k.margem !== "") {
     // O servidor manda fração com 4 casas (0,4615 = 46,15%), inclusive
     // negativa quando o kit sai abaixo do custo (-2 = -200%).
     return num(k.margem);
   }
+  if (custoAusente(k.custo)) return null;
   return margemDoKit(num(k.preco), num(k.custo));
 }
 

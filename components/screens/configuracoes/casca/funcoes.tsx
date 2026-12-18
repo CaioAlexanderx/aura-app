@@ -146,7 +146,7 @@ export function FuncoesDaLoja() {
         idDoInterruptor="toggle-kits"
         icone={I.kits}
         titulo="Vender kits"
-        texto="Junta produtos num kit com preço próprio. Ao vender, sai do estoque o que vai dentro."
+        texto="Junta produtos num kit com preço próprio, montado na hora da venda ou antes. O estoque dos itens acompanha."
         ligado={kits}
         onValueChange={(v) => { gravar("kits", v); }}
         salvo={<Salvo visivel={salvo("kits")} />}
