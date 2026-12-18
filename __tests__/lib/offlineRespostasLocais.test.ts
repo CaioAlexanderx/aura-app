@@ -6,7 +6,7 @@
 // entram quando o servidor não respondeu e a cópia local está pronta.
 import { criarAdaptadorSincrono, abrirBancoLocal, AdaptadorLocal } from '@/lib/offline/adaptador';
 import { carregarTudo, ServidorDaDescida } from '@/lib/offline/descida';
-import { registrarVendaLocal } from '@/lib/offline/vendaLocal';
+import { registrarVendaLocal, baixasNaFila, componentesDoKitNaHora, daParaMontarLocal } from '@/lib/offline/vendaLocal';
 import { produtoPorId } from '@/lib/offline/buscaLocal';
 import {
   produtosNoFormatoDaApi, variantesNoFormatoDaApi, bipeNoFormatoDaApi, comRespostaLocal, definirBancoLocal, esquecerBancoLocal, semServidor,
@@ -134,5 +134,87 @@ describe('quando a resposta local entra', () => {
 
   test('semServidor', () => {
     expect([semServidor(null), semServidor({ status: 0 }), semServidor({ status: 503 }), semServidor({ status: 404 })]).toEqual([true, true, true, false]);
+  });
+});
+
+// Perfumaria fase 2 (517): kit montado na hora no PC offline. Desce com
+// kit_modo e kit_componentes (Aura-backend services/sync/descida.js); o
+// estoque que a tela mostra é o "dá para montar" pelos componentes, e a
+// venda na fila baixa os componentes, nunca o kit.
+describe('kit montado na hora offline', () => {
+  const PERFUME = u(21), LOCAO = u(22), COLONIA = u(23), V50 = u(31), KIT = u(41), KIT_V = u(42), PRONTO = u(43);
+
+  async function lojaComKit() {
+    const db = await banco();
+    const srv: ServidorDaDescida = {
+      async snapshot(entidade) {
+        const itens = entidade === 'produtos'
+          ? [
+            { id: PERFUME, dados: { company_id: u(99), name: 'Perfume Cedro', barcode: '111', price: 120, stock_qty: 5 } },
+            { id: LOCAO, dados: { company_id: u(99), name: 'Loção Cedro', barcode: '112', price: 40, stock_qty: 3 } },
+            { id: COLONIA, dados: { company_id: u(99), name: 'Colônia Brisa', price: 90, stock_qty: 0 } },
+            { id: KIT, dados: { company_id: u(99), name: 'Kit Cedro', barcode: '999', price: 150, stock_qty: 0, kit_modo: 'na_hora',
+              kit_componentes: [{ product_id: PERFUME, variant_id: null, quantidade: 1 }, { product_id: LOCAO, variant_id: null, quantidade: 1 }] } },
+            { id: KIT_V, dados: { company_id: u(99), name: 'Kit Brisa', price: 100, stock_qty: 0, kit_modo: 'na_hora',
+              kit_componentes: [{ product_id: COLONIA, variant_id: V50, quantidade: 2 }] } },
+            { id: PRONTO, dados: { company_id: u(99), name: 'Kit Pronto', barcode: '998', price: 50, stock_qty: 2, kit_modo: 'pronto', kit_componentes: [] } },
+          ]
+          : entidade === 'variantes'
+            ? [{ id: V50, dados: { product_id: COLONIA, sku_suffix: '50 ml', stock_qty: 5 } }]
+            : [];
+        return { entidade, itens, proxima_pagina: null, cursor: 'c0' };
+      },
+      async pull(cursor) { return { mudancas: [], cursor, tem_mais: false }; },
+    };
+    await carregarTudo(db, srv);
+    return db;
+  }
+  const estoque = async (db: any, id: string) =>
+    ((await produtosNoFormatoDaApi(db, AGORA)).products.find((p: any) => p.id === id) as any).stock_qty;
+
+  test('contas: só o kit na hora tem componentes; dá para montar = menor saldo ÷ quantidade', () => {
+    expect(componentesDoKitNaHora({ kit_modo: 'pronto', kit_componentes: [] })).toBeNull();
+    expect(componentesDoKitNaHora({ name: 'Meia' })).toBeNull();
+    expect(componentesDoKitNaHora({ kit_modo: 'na_hora', kit_componentes: [] })).toBeNull();
+    const comps = [{ product_id: 'a', variant_id: null, quantidade: 1 }, { product_id: 'b', variant_id: null, quantidade: 0.1 }];
+    const saldos: Record<string, number | null> = { a: 7, b: 0.3 };
+    expect(daParaMontarLocal(comps, (p) => saldos[p] ?? null)).toBe(3);
+    expect(daParaMontarLocal(comps, (p) => (p === 'a' ? -2 : 1))).toBe(0);
+    expect(daParaMontarLocal(comps, () => null)).toBe(0);
+  });
+
+  test('lista e bipe: o kit na hora aparece com o dá para montar, não com 0; o pronto com o próprio saldo', async () => {
+    const db = await lojaComKit();
+    expect(await estoque(db, KIT)).toBe(3);
+    expect(await estoque(db, KIT_V)).toBe(2);
+    expect(await estoque(db, PRONTO)).toBe(2);
+    expect(await estoque(db, PERFUME)).toBe(5);
+    expect(await bipeNoFormatoDaApi(db, '999', AGORA)).toMatchObject({ match: 'exact', product: { id: KIT, stock_qty: 3, kit_modo: 'na_hora' } });
+    expect(await bipeNoFormatoDaApi(db, '998', AGORA)).toMatchObject({ match: 'exact', product: { id: PRONTO, stock_qty: 2 } });
+  });
+
+  test('venda na fila: baixa os componentes (não o kit) e o dá para montar acompanha', async () => {
+    const db = await lojaComKit();
+    const kit = (await produtoPorId(db, KIT))!;
+    const g = await registrarVendaLocal(db, { itens: [{ produto: kit, quantidade: 2 }], pagamentos: [{ method: 'pix', value: 300 }] }, AGORA);
+    expect(g.conta.linhas[0]).toMatchObject({ product_id: KIT, quantidade: 2, sem_estoque: false });
+    const baixas = await baixasNaFila(db);
+    expect(baixas.get(`${PERFUME}|`)).toBe(2);
+    expect(baixas.get(`${LOCAO}|`)).toBe(2);
+    expect(baixas.has(`${KIT}|`)).toBe(false);
+    expect(await estoque(db, PERFUME)).toBe(3);
+    expect(await estoque(db, LOCAO)).toBe(1);
+    expect(await estoque(db, KIT)).toBe(1);
+    expect(await bipeNoFormatoDaApi(db, '999', AGORA)).toMatchObject({ product: { id: KIT, stock_qty: 1 } });
+
+    const kitV = (await produtoPorId(db, KIT_V))!;
+    await registrarVendaLocal(db, { itens: [{ produto: kitV, quantidade: 1 }], pagamentos: [{ method: 'pix', value: 100 }] }, AGORA);
+    expect((await baixasNaFila(db)).get(`${COLONIA}|${V50}`)).toBe(2);
+    expect(await estoque(db, KIT_V)).toBe(1);
+
+    // Kit pronto: produto comum, baixa o próprio saldo.
+    const pronto = (await produtoPorId(db, PRONTO))!;
+    await registrarVendaLocal(db, { itens: [{ produto: pronto, quantidade: 1 }], pagamentos: [{ method: 'pix', value: 50 }] }, AGORA);
+    expect(await estoque(db, PRONTO)).toBe(1);
   });
 });

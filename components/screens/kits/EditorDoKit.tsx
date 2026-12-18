@@ -20,7 +20,7 @@ import { toast } from "@/components/Toast";
 import { useGravarKit, useKit } from "@/hooks/useKits";
 import {
   MSG_QUANTIDADE, brl, camposDoKit, custoAusente, camposVazios, custoDoKit, daParaMontar, juntarItem, lerFormularioDoKit, lerPreco, lerQuantidade,
-  lerQuantosKits, margemDoKit, mensagemDoErro, num, pct, qtd, somaSeparados, textoDaBaixa, type CamposDoKit, type ItemNoEditor, type KitModo,
+  avisoDoComponente, lerQuantosKits, margemDoKit, mensagemDoErro, num, pct, qtd, somaSeparados, textoDaBaixa, type CamposDoKit, type ItemNoEditor, type KitModo,
 } from "@/utils/kits";
 import { C, WEB, alvo, superficie, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { AMBAR, Botao, Entrada, Rotulo } from "./pecas";
@@ -230,6 +230,7 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, semCusto
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={tx(15, C.ink, "700")}>{i.nome}</Text>
                 {i.apresentacao ? <Text style={tx(13, C.ink3, "400")}>{i.apresentacao}</Text> : null}
+                {avisoDoComponente(i) ? <Text testID={"kit-item-aviso-" + idx} style={tx(13, C.erro, "600")}>{avisoDoComponente(i)}</Text> : null}
               </View>
               <CampoQuantidade item={i} aoMudar={(q) => mudarItem(idx, q)} testID={"kit-item-qtd-" + idx} />
             </View>
@@ -249,6 +250,7 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, semCusto
             <View style={{ minWidth: 0, paddingVertical: 8 }}>
               <Text style={tx(15, C.ink, "700")} numberOfLines={1}>{i.nome}</Text>
               {i.apresentacao ? <Text style={tx(13, C.ink3, "400")} numberOfLines={1}>{i.apresentacao}</Text> : null}
+              {avisoDoComponente(i) ? <Text testID={"kit-item-aviso-" + idx} style={tx(13, C.erro, "600")}>{avisoDoComponente(i)}</Text> : null}
             </View>
             <View style={{ alignItems: "flex-end" }}><CampoQuantidade item={i} aoMudar={(q) => mudarItem(idx, q)} testID={"kit-item-qtd-" + idx} /></View>
             <Text style={tx(15, C.ink2, "400", { textAlign: "right", fontVariant: ["tabular-nums"] })}>{qtd(i.estoque)}</Text>

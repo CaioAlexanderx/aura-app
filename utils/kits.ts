@@ -43,7 +43,11 @@ export type ItemDoKitApi = {
   estoque?: number | string | null;
   custo?: number | string | null;
   preco_sozinho?: number | string | null;
+  /** Arquivado ou virou tester depois de entrar no kit (o servidor manda só nesse caso). */
+  fora_de_venda?: ForaDeVenda | null;
 };
+
+export type ForaDeVenda = "arquivado" | "tester";
 
 /** Um componente no editor (números já lidos). */
 export type ItemNoEditor = {
@@ -55,6 +59,7 @@ export type ItemNoEditor = {
   estoque: number;
   custo: number;
   preco_sozinho: number;
+  fora_de_venda?: ForaDeVenda | null;
 };
 
 /** O corpo de POST /kits e PUT /kits/:kitId. */
@@ -247,7 +252,19 @@ export function itemDaApi(i: ItemDoKitApi): ItemNoEditor {
     estoque: num(i.estoque),
     custo: num(i.custo),
     preco_sozinho: num(i.preco_sozinho),
+    ...(i.fora_de_venda === "arquivado" || i.fora_de_venda === "tester" ? { fora_de_venda: i.fora_de_venda } : {}),
   };
+}
+
+/**
+ * Item que foi arquivado ou virou tester depois de entrar no kit: o kit
+ * montado na hora não vende assim (409 KIT_COMPONENTE_FORA_DE_VENDA) e o
+ * kit não salva com ele. null = item normal.
+ */
+export function avisoDoComponente(i: Pick<ItemNoEditor, "fora_de_venda">): string | null {
+  if (i.fora_de_venda === "arquivado") return "Está arquivado e não entra mais no kit. Tire este item.";
+  if (i.fora_de_venda === "tester") return "Virou tester e não entra mais no kit. Tire este item.";
+  return null;
 }
 
 export function camposDoKit(kit: KitDetalhe, itens: ItemDoKitApi[]): CamposDoKit {
