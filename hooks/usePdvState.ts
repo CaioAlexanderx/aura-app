@@ -59,6 +59,9 @@ import { decisaoDoEnter, indiceDoDestaque, moverDestaque } from "@/utils/destaqu
 import { marcarEntrada } from "@/services/temposDaVenda";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+// 18/12/2026 (Perfumaria, fase 4): filtro por família e busca pela nota.
+import { olfativoApi } from "@/services/olfativoApi";
+import { familiasComProduto, mapaDasFichas, mapaOlfativoLigado, textoDaBusca } from "@/utils/olfativo";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useAuthStore } from "@/stores/auth";
@@ -794,6 +797,8 @@ export function usePdvState() {
   const [query,          setQuery]          = useState("");
   const [cat,            setCat]            = useState<string>("all");
   const [showOutOfStock, setShowOutOfStock] = useState(false);
+  // 18/12/2026 (Perfumaria, fase 4): família escolhida nos chips ("all" = todas).
+  const [familia, setFamilia] = useState<string>("all");
 
   // ── Estados de modais ────────────────────────────────────────────────────────
   const [showNewCustomer, setShowNewCustomer] = useState(false);
@@ -830,12 +835,43 @@ export function usePdvState() {
     [products, vendeSemEstoque],
   );
 
+  // ── Mapa olfativo (Perfumaria, fase 4) ──────────────────────────────────────
+  // Só a frente perfumaria lê as fichas (uma chamada ao abrir o Caixa). Outras
+  // frentes: a query nem existe, a busca e o filtro ficam como sempre.
+  const olfativoNoCaixa = mapaOlfativoLigado((company as any)?.segment ?? null) && !isDemo && !consolidatedView;
+  const fichasQuery = useQuery({
+    queryKey: ["olfativo-fichas", company?.id],
+    queryFn: () => olfativoApi.fichas(company!.id),
+    enabled: olfativoNoCaixa && !!company?.id,
+    staleTime: 60000,
+    retry: 1,
+  });
+  const fichasOlfativas = useMemo(
+    () => (olfativoNoCaixa ? mapaDasFichas(fichasQuery.data?.produtos) : {}),
+    [olfativoNoCaixa, fichasQuery.data],
+  );
+  // Chips de família: só as famílias com produto; null = a linha não aparece.
+  const familiasDoCaixa = useMemo(() => {
+    if (!olfativoNoCaixa) return null;
+    const lista = familiasComProduto(fichasOlfativas, products.map((p: any) => String(p.id)));
+    if (lista.length === 0) return null;
+    return [{ id: "all", label: "Todas", count: products.length }, ...lista];
+  }, [olfativoNoCaixa, fichasOlfativas, products]);
+  // A família escolhida sumiu (ficha mudou, loja trocou): volta para todas.
+  useEffect(() => {
+    if (familia !== "all" && !(familiasDoCaixa || []).some((f) => f.id === familia)) setFamilia("all");
+  }, [familiasDoCaixa, familia]);
+
   // ── Índice de busca ────────────────────────────────────────────────────────────
+  // Perfumaria: a família e as notas da ficha entram no texto ("cedro" acha a linha).
   const productIndex = useMemo(() => {
     const idx = new Map<string, string>();
-    for (const p of products) idx.set((p as any).id, buildProductHaystack(p));
+    for (const p of products) {
+      const extra = textoDaBusca(fichasOlfativas[(p as any).id]);
+      idx.set((p as any).id, extra ? buildProductHaystack(p) + " " + extra : buildProductHaystack(p));
+    }
     return idx;
-  }, [products]);
+  }, [products, fichasOlfativas]);
 
   // D2 (F0): filtro de categoria hierarquico. Escolher "Feminino" no PDV
   // tem que trazer o que esta em "Feminino > Calcados > Botas" -- senao a
@@ -854,18 +890,19 @@ export function usePdvState() {
       return (
         matchesQuery(haystack, normQuery) &&
         (catsAceitas.length === 0 || catsAceitas.includes(p.category)) &&
+        (familia === "all" || fichasOlfativas[(p as any).id]?.familia === familia) &&
         apareceParaVender(p, { mostrarZerados: showOutOfStock, vendeSemEstoque })
       );
     });
-  }, [products, productIndex, query, catsAceitas, showOutOfStock, vendeSemEstoque]);
+  }, [products, productIndex, query, catsAceitas, familia, fichasOlfativas, showOutOfStock, vendeSemEstoque]);
 
   const { paginated, page, totalPages, total: filteredTotal, goTo } =
-    usePagination(filtered, PAGE_SIZE, query + cat + (showOutOfStock ? "1" : "0"));
+    usePagination(filtered, PAGE_SIZE, query + cat + (showOutOfStock ? "1" : "0") + (familia === "all" ? "" : "|" + familia));
 
   // 17/11/2026 (p-156): com texto na busca, o primeiro resultado da página
   // fica destacado; ↑ ↓ trocam; Enter coloca ele na venda.
   const [destaque, setDestaque] = useState(0);
-  useEffect(() => { setDestaque(0); }, [query, cat, page, showOutOfStock]);
+  useEffect(() => { setDestaque(0); }, [query, cat, familia, page, showOutOfStock]);
   const idxDestaque = query.trim() ? indiceDoDestaque(destaque, paginated.length) : -1;
   const destaqueId = idxDestaque >= 0 ? paginated[idxDestaque]?.id ?? null : null;
   function moverDestaqueDaBusca(passo: number) {
@@ -1780,6 +1817,9 @@ export function usePdvState() {
     // Produtos / busca
     products, query, setQuery, cat, setCat, showOutOfStock, setShowOutOfStock,
     categories, outOfStockCount, paginated, page, totalPages, filteredTotal, goTo, qtyById,
+    // 18/12/2026 (Perfumaria, fase 4): chips de família (null = sem a linha) e
+    // se a caixa "Do que o cliente gosta" aparece.
+    familia, setFamilia, familiasDoCaixa, olfativoNoCaixa,
     // 17/11/2026 (p-156): destaque da busca.
     destaqueId, moverDestaqueDaBusca,
     // Modais (openers/closers nomeados)

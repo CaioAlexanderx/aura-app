@@ -10,6 +10,8 @@ import { Pagination } from "@/components/Pagination";
 import { usePagination } from "@/hooks/usePagination";
 import { AddCustomerForm } from "@/components/screens/clientes/AddCustomerForm";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
+// 18/12/2026 (Perfumaria, fase 4): "Perfume que gosta" no Editar cliente.
+import { mapaOlfativoLigado } from "@/utils/olfativo";
 import { CustomerRow } from "@/components/screens/clientes/CustomerRow";
 import { contextoDaBase } from "@/components/screens/clientes/segmentos";
 import { RankingTab } from "@/components/screens/clientes/RankingTab";
@@ -152,6 +154,11 @@ export default function ClientesScreen() {
   const [editTarget, setEditTarget] = useState<Customer | null>(null);
   const pdvDoForm = usePdvSettings(editTarget?.company_id || null);
   const oticaLigada = pdvDoForm.settings.otica_enabled === true;
+  // Perfumaria (frente da loja ativa): o cliente é do dono, então qualquer
+  // loja dele grava; vai a do cadastro do cliente, ou a ativa.
+  const olfativoDoForm = mapaOlfativoLigado((company as any)?.segment ?? null) && !isDemo && editTarget
+    ? { companyId: String(editTarget.company_id || company?.id || "") }
+    : null;
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   const [bulkMode, setBulkMode] = useState(false);
@@ -646,6 +653,7 @@ export default function ClientesScreen() {
                   onCancel={closeFormModal}
                   dadosCompletos={oticaLigada}
                   camposExtras={camposExtras}
+                  olfativo={olfativoDoForm && olfativoDoForm.companyId ? olfativoDoForm : null}
                 />
               )}
             </ScrollView>

@@ -105,6 +105,10 @@ import { personalizadosAtivo } from "@/utils/personalizados";
 import { SecaoPersonalizacao } from "./item-form/SecaoPersonalizacao";
 // 17/11/2026 (p-178): a ficha técnica (composição) do Studio, mesma trava.
 import { SecaoComposicao } from "./item-form/SecaoComposicao";
+// 18/12/2026 (Perfumaria, fase 4): card "Acordes" (mockup perfumaria.html, tela 1).
+import { SecaoAcordes } from "./item-form/SecaoAcordes";
+import { olfativoApi } from "@/services/olfativoApi";
+import { FICHA_VAZIA, fichaDoServidor, type FichaOlfativa } from "@/utils/olfativo";
 import { avisoDePromocaoNoCadastro } from "@/components/screens/blackfriday/dePor/regrasDePor";
 // 17/11/2026 (E2, estoque-portas-mockup-17-11.html, partes 2 e 3): a faixa
 // "Cadastrar vários" no cadastro novo de produto. Só existe quando o pai
@@ -203,7 +207,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   const { products, addProduct, updateProduct } = useProducts();
   const { byId: categoriaPorId, assignProductCategories, assignProductCategoriesAsync } = useCategories() as ReturnType<typeof useCategories>;
   const breadcrumbLabel = useBreadcrumbLabel();
-  const { semCusto } = useEstoqueConsulta();
+  const { semCusto, consulta: soConsulta } = useEstoqueConsulta();
   // 22/09/2026 (Matcon M0): única leitura das configs do módulo neste
   // modal. Loja sem o toggle recebe o perfil padrão e as seções
   // renderizam exatamente como antes do Matcon.
@@ -373,6 +377,41 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       codigo: f.supplier_code || "", principal: f.is_main,
     })));
   }, [fornDoServidor, fornSujos]);
+
+  // 18/12/2026 (Perfumaria, fase 4): acordes da linha (família, notas,
+  // fixação...). Mesmo jeito dos fornecedores: estado local, gravado no
+  // Salvar depois do produto. Só o perfil perfumaria, produto, fora da visão
+  // "Todas as lojas". Outras frentes: nem a leitura acontece.
+  const [acordes, setAcordes] = useState<FichaOlfativa>(FICHA_VAZIA);
+  const [acordesSujos, setAcordesSujos] = useState(false);
+  const comAcordes = perfilDaLoja.id === "perfumaria" && type === "product" && !consolidatedView && !!company?.id;
+  const { data: acordesDoServidor, isLoading: acordesCarregando } = useQuery({
+    queryKey: ["olfativo-ficha", company?.id, alvo?.id],
+    queryFn: () => olfativoApi.ficha(company!.id, alvo!.id),
+    enabled: visible && comAcordes && !!alvo?.id && !isDemo,
+    staleTime: 30_000,
+    retry: 1,
+  });
+  useEffect(() => {
+    if (acordesSujos) return;
+    setAcordes(fichaDoServidor(acordesDoServidor?.ficha));
+    // `semente`: reabrir o MESMO produto traz o cache com a mesma referência.
+  }, [acordesDoServidor, acordesSujos, semente]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Falha não desfaz o produto (já gravado): avisa e deixa o modal aberto.
+  async function salvarAcordes(id: string, ficha: FichaOlfativa = acordes): Promise<boolean> {
+    if (!acordesSujos || !comAcordes || !company?.id) return true;
+    try {
+      await olfativoApi.gravarFicha(company.id, id, ficha);
+      qc.invalidateQueries({ queryKey: ["olfativo-ficha", company.id, id] });
+      qc.invalidateQueries({ queryKey: ["olfativo-fichas", company.id] });
+      setAcordesSujos(false);
+      return true;
+    } catch (err: any) {
+      toast.error(err?.message || "O produto foi salvo, mas os acordes não. Salve de novo.");
+      return false;
+    }
+  }
 
   // Falha aqui não desfaz o produto (já gravado): avisa e deixa o modal
   // aberto para tentar de novo.
@@ -628,6 +667,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     setType(t);
     setFornLinhas([]);
     setFornSujos(false);
+    setAcordes(FICHA_VAZIA);
+    setAcordesSujos(false);
     setNome(prod?.name || "");
     setPreco(prod ? mascaraDeValor(prod.price) : "");
     const cardPrice = prod && prod.cardPrice != null && prod.cardPrice > 0 ? prod.cardPrice : null;
@@ -1136,6 +1177,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
           if (!okVar) return;
         }
         if (!(await salvarFornecedores(alvo!.id))) return;
+        if (!(await salvarAcordes(alvo!.id))) return;
         // Fotos de cores que só passaram a existir neste Salvar esperaram na
         // fila: sobem agora que a grade foi gravada. Quem sai sem salvar não
         // deixa foto gravada para uma cor que não existe (suporte 10/09).
@@ -1191,6 +1233,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         if (copia) await salvarFornecedores(String(criado.id));
         else void salvarFornecedores(String(criado.id));
       }
+      // Perfumaria, fase 4: os acordes também (falhar avisa e não desfaz).
+      void salvarAcordes(String(criado.id), acordes);
 
       // Foto de uma cor que saiu da grade antes do Salvar não sobe órfã.
       const coresVivas = isProduto && stockMode === "variants" ? cores.map((c) => chaveDaCor(c.hex)) : [];
@@ -1579,6 +1623,16 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     </View>
   ) : null;
 
+  // 18/12/2026 (Perfumaria, fase 4): o painel "Acordes" do mockup.
+  const secAcordes = comAcordes ? (
+    <SecaoAcordes
+      ficha={acordes}
+      onFicha={(f) => { setAcordes(f); setAcordesSujos(true); setSujo(true); }}
+      carregando={!!alvo && acordesCarregando}
+      soLeitura={soConsulta}
+    />
+  ) : null;
+
   function mudarStockMode(v: StockMode) {
     if (v === stockMode) return;
     if (v !== "variants" && modoEdicao && servidorTemVariacoes && (cores.length > 0 || tamanhos.length > 0)) {
@@ -1921,6 +1975,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
                   {secEstoque}
                   {secEntrega}
                   {secDescricao}
+                  {secAcordes}
                 </View>
                 <View style={s.colDir}>
                   {secSaiEm}
@@ -1948,6 +2003,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
                 {secPersonalizacao}
                 {secComposicao}
                 {secDescricao}
+                {secAcordes}
               </View>
             )
           ) : duasColunas ? (
@@ -1959,6 +2015,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
                 {secFornecedores}
                 {secEstoque}
                 {secDescricao}
+                {secAcordes}
               </View>
               <View style={s.colDir}>
                 {secSaiEm}
@@ -1980,6 +2037,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
               {secPersonalizacao}
               {secComposicao}
               {secDescricao}
+              {secAcordes}
               {secSaiEm}
               {secNfse}
               {secCodigos}
