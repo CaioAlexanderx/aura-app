@@ -26,6 +26,7 @@ import { useLocalSearchParams } from "expo-router";
 import { querAbaCertificado } from "@/utils/checkinDestino";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { contaSemCnpj, MSG_NOTA_PRECISA_CNPJ } from "@/utils/documentoEmpresa";
+import { RelatorioNotasModal } from "@/components/screens/nfe/RelatorioNotasModal";
 
 // IS_NARROW: breakpoint para KPI cards compactos em telas estreitas (<500px)
 const IS_NARROW = typeof window !== "undefined" ? window.innerWidth < 500 : false;
@@ -72,6 +73,8 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
   const [cancelReason, setCancelReason] = useState("");
   const [tipoFilter, setTipoFilter] = useState<"all" | "nfce" | "nfe">("all");
   const [statusFilter, setStatusFilter] = useState<"all" | NfceStatus>("all");
+  // 18/12/2026: relatório de notas (PDF ou .zip de XML) da loja ativa.
+  const [relatorioAberto, setRelatorioAberto] = useState(false);
 
   // Estado anterior pra calcular refetchInterval com base nos dados
   const [hasProcessing, setHasProcessing] = useState(false);
@@ -251,6 +254,22 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
     </Pressable>
   );
 
+  // 18/12/2026: "Relatório" no fim da linha de filtros da aba Documentos.
+  // Sempre à mão na aba: sem NFC-e/NF-e emitida a lista fica vazia, mas o
+  // relatório cobre NFS-e também, então o botão aparece acima do vazio.
+  var relatorioBtn = company?.id && !isDemo ? (
+    <Pressable
+      onPress={() => setRelatorioAberto(true)}
+      style={[ns.chip, s.relatorioBtn]}
+      accessibilityRole="button"
+      accessibilityLabel="Gerar relatório de notas fiscais"
+      testID="nfe-relatorio-btn"
+    >
+      <Icon name="download" size={13} color={Colors.violet3} />
+      <Text style={[ns.chipText, s.relatorioBtnText]}>Relatório</Text>
+    </Pressable>
+  ) : null;
+
   return (
     <ScrollView style={s.scr} contentContainerStyle={s.cnt}>
       {/* 01/09/2026 (QA onda 2 — cabeçalho unificado): o "Notas fiscais" plano
@@ -347,6 +366,9 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
 
       {tab === 0 && !isLoading && (
         <View>
+          {emissions.length === 0 && relatorioBtn ? (
+            <View style={s.relatorioSozinho}>{relatorioBtn}</View>
+          ) : null}
           {emissions.length === 0 ? (
             /* 01/09/2026 (QA onda 2): o texto apontava pra cima ("use as abas
                acima") em vez de levar. Agora o estado vazio tem a saída dentro
@@ -379,6 +401,7 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
                     </Text>
                   </Pressable>
                 ))}
+                {relatorioBtn}
               </View>
               <View style={ns.listCard}>
                 {filtered.map(e => (
@@ -441,6 +464,10 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
       {tab === TAB_CERTIFICADO && company?.id && (
         <TabCertificado key={company.id} companyId={company.id} onEmitir={() => setTab(2)} />
       )}
+
+      {relatorioAberto && company?.id ? (
+        <RelatorioNotasModal key={company.id} companyId={company.id} onFechar={() => setRelatorioAberto(false)} />
+      ) : null}
 
       {/* Modal inline de cancelamento (com input para motivo, regra SEFAZ ≥ 15 chars) */}
       {cancelTarget && (
@@ -544,6 +571,9 @@ const s = StyleSheet.create({
     backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.border2,
   },
   clearFilterText: { fontSize: 11, color: Colors.violet3, fontWeight: "600" },
+  relatorioBtn: { flexDirection: "row", alignItems: "center", gap: 6, borderColor: Colors.border2 },
+  relatorioBtnText: { color: Colors.violet3, fontWeight: "700" },
+  relatorioSozinho: { flexDirection: "row", justifyContent: "flex-end", marginBottom: 12 },
 
   modalOverlay: {
     position: (Platform.OS === "web" ? "fixed" : "absolute") as any,
