@@ -15,6 +15,10 @@ import { lerKitsEnabled } from "@/utils/kits";
 import { loteValidadeLigado } from "@/utils/loteValidade";
 import { mapaOlfativoLigado } from "@/utils/olfativo";
 import { ordenarTamanhos } from "@/utils/ordemDeTamanhos";
+import { joiaApi } from "@/services/joiaApi";
+
+const mockRequest = jest.fn();
+jest.mock("@/services/api", () => ({ request: (...a: any[]) => mockRequest(...a) }));
 
 describe("perfil do cadastro", () => {
   it("'joias' sem Matcon usa PERFIL_JOIAS; Matcon continua vencendo", () => {
@@ -123,5 +127,23 @@ describe("frente Joias e semijoias", () => {
     expect(lerKitsEnabled({}, "joias")).toBe(false);
     expect(loteValidadeLigado({}, "joias")).toBe(false);
     expect(mapaOlfativoLigado("joias")).toBe(false);
+  });
+});
+
+describe("joiaApi.gravarFicha", () => {
+  beforeEach(() => mockRequest.mockReset().mockResolvedValue({ ficha: null }));
+  it("ficha toda em branco: o PUT leva exatamente { limpar: true } (o servidor responde 400 a corpo em branco sem limpar)", async () => {
+    await joiaApi.gravarFicha("empresa-1", "p-7", { ...FICHA_DA_PECA_VAZIA, banho: "  ", pedra: "" });
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    const [url, opcoes] = mockRequest.mock.calls[0];
+    expect(url).toBe("/companies/empresa-1/joia/produtos/p-7");
+    expect(opcoes.method).toBe("PUT");
+    expect(opcoes.body).toStrictEqual({ limpar: true });
+  });
+  it("com algum campo: a ficha inteira, sem limpar", async () => {
+    await joiaApi.gravarFicha("empresa-1", "p-7", { ...FICHA_DA_PECA_VAZIA, eixo: "aro" });
+    const corpo = mockRequest.mock.calls[0][1].body;
+    expect(corpo.limpar).toBeUndefined();
+    expect(corpo.grade_eixo).toBe("aro");
   });
 });
