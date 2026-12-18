@@ -27,6 +27,8 @@ import { AdicionarAComandaModal, FecharComandaModal } from "@/components/screens
 import { ComandasAbertasPanel } from "@/components/screens/pdv/ComandasAbertasPanel";
 import { PedidoModal } from "@/components/screens/pdv/pedido/PedidoModal";
 import { AvisoDeReserva, type AvisoDeReservaDados } from "@/components/screens/pdv/AvisoDeReserva";
+import { AvisoDeVencido } from "@/components/screens/pdv/AvisoDeVencido";
+import type { AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
 import { AvisoDeCondicional, type AvisoDeCondicionalDados } from "@/components/screens/pdv/AvisoDeCondicional";
 import { EscolhaDoCodigo, type EscolhaDoCodigoDados } from "@/components/screens/pdv/EscolhaDoCodigo";
 import type { LinhaDoCarrinho } from "@/components/screens/pdv/pedido/corpoDoPedido";
@@ -125,6 +127,10 @@ export interface PdvModalsProps {
   avisoComClientes?: AvisoDeCondicionalDados | null;
   onNaoVenderComClientes?: () => void;
   onVenderComClientes?: () => void;
+  // ── Perfumaria, fase 1 (18/12/2026): "Produto vencido".
+  avisoVencido?: AvisoDeVencidoDados | null;
+  onNaoVenderVencido?: () => void;
+  onVenderVencido?: () => void;
 }
 
 export function PdvModals({
@@ -138,6 +144,7 @@ export function PdvModals({
   comandas, cartItemCount, cartTotal, pedido,
   avisoReserva, onNaoVenderReservado, onVenderReservado,
   avisoComClientes, onNaoVenderComClientes, onVenderComClientes,
+  avisoVencido, onNaoVenderVencido, onVenderVencido,
 }: PdvModalsProps) {
   return (
     <>
@@ -164,6 +171,9 @@ export function PdvModals({
       )}
       {avisoReserva && onNaoVenderReservado && onVenderReservado && (
         <AvisoDeReserva aviso={avisoReserva} onNaoVender={onNaoVenderReservado} onVender={onVenderReservado} />
+      )}
+      {avisoVencido && onNaoVenderVencido && onVenderVencido && (
+        <AvisoDeVencido aviso={avisoVencido} onNaoVender={onNaoVenderVencido} onVender={onVenderVencido} />
       )}
       {avisoComClientes && onNaoVenderComClientes && onVenderComClientes && (
         <AvisoDeCondicional aviso={avisoComClientes} onNaoVender={onNaoVenderComClientes} onVender={onVenderComClientes} />

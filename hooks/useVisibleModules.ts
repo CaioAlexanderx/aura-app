@@ -22,6 +22,13 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // backend (services/modules.js) ainda NAO conhece a chave (mesmo caso de
   // "fornecedores"), entao ela fica fora do catalogo do ClientsAdmin por ora.
   conferencia_estoque: 'essencial',
+  // 18/12/2026 -- Validades (perfumaria, fase 1): lotes vencidos e a vencer,
+  // "Tirar do estoque" e o aviso no Caixa. Chave PROPRIA (regra 3), mesmo
+  // plano do Estoque. O item do NAV so aparece com o controle de lote e
+  // validade ligado (`loteToggle`, filtrado no _layout). O backend
+  // (services/modules.js) ainda NAO conhece a chave (mesmo caso de
+  // 'conferencia_estoque'); as rotas conferem a permissao de Estoque.
+  validades: 'essencial',
   // 13/10/2026 -- pagina "Black Friday" (/black-friday): funcoes da temporada
   // de fim de ano reunidas (o que vai faltar, assento de temporada, vale-troca
   // no cupom). Chave PROPRIA (regra 3), mesmo plano do Estoque
@@ -298,11 +305,14 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // conferido (decisao do mockup aprovado); Vendas e Financeiro so veem (o
   // backend devolve pode_conferir=false). Estoque so consulta nao entra: a
   // lista tem valores de venda.
-  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir'],
+  // 18/12/2026 -- Validades (perfumaria, fase 1) acompanha o Estoque.
+  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades'],
   // 30/10/2026 -- Estoque so consulta: mesma tela, mesmo modulo, sem mod novo
   // porque e variacao da tela (utils/estoqueConsulta.ts). So o modulo estoque:
   // Black Friday e Fornecedores mostram valores e nao entram.
-  estoque_consulta: ['estoque'],
+  // 18/12/2026 -- Validades tambem: a lista nao tem custo nem valor e o GET
+  // aceita quem so consulta; "Tirar do estoque" some na tela (o backend nega).
+  estoque_consulta: ['estoque', 'validades'],
   // 16/09/2026 -- o grupo "Clientes e WhatsApp" do menu passa a ser a casa das
   // quatro telas de relacionamento. "whatsapp" ja tinha plano em
   // MODULE_PLAN_MAP mas NAO tinha permissao aqui: na pratica, membro nao-dono
@@ -387,6 +397,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   cupons: 'pdv',
   // 30/10/2026 -- mesmo racional: /fornecedores saiu de dentro do estoque.
   fornecedores: 'estoque',
+  // 18/12/2026 -- validades (perfumaria, fase 1): a tela e do Estoque.
+  validades: 'estoque',
   // 12/12/2026 -- aparelhos (ap-35): sem Caixa nao ha venda offline (o backend
   // recusa o cadastro sem o modulo pdv), entao pdv:false tambem esconde.
   aparelhos: 'pdv',

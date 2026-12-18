@@ -7,6 +7,7 @@
 // ============================================================
 import type { ItemDaEntrada } from "./gravarEntrada";
 import type { ProdutoDaLoja } from "./chegouRegras";
+import { camposDoLote, type LoteDigitado } from "@/utils/loteValidade";
 
 export type LinhaDigitada = {
   /** Estável na lista (chave do React). */
@@ -18,6 +19,10 @@ export type LinhaDigitada = {
   /** Grade: variant_id -> quantidade. */
   grade: Record<string, number> | null;
   custo: number | null;
+  /** 18/12/2026 (perfumaria, fase 1): lote e validade (só com o controle ligado). */
+  lote?: LoteDigitado;
+  /** Idem, por linha da grade: variant_id -> lote e validade. */
+  lotesDaGrade?: Record<string, LoteDigitado>;
 };
 
 let seq = 0;
@@ -52,6 +57,8 @@ export function conferirDigitadas(
   linhas: LinhaDigitada[],
   porId: Map<string, ProdutoDaLoja>,
   semCusto: boolean,
+  /** Perfumaria, fase 1: manda lote e validade; validade inválida conta como "falta". */
+  comLote = false,
 ): ConferenciaDigitada {
   const itens: ItemDaEntrada[] = [];
   let faltam = 0;
@@ -61,20 +68,37 @@ export function conferirDigitadas(
     const produto = l.produtoId ? porId.get(l.produtoId) : undefined;
     const q = quantidadeDaLinha(l, produto);
     const custo = semCusto || !(Number(l.custo) > 0) ? null : Number(l.custo);
+    const temGrade = !l.novo && !!produto && !!produto.has_variants;
+    // Lote da linha (sem grade). Com erro, a linha ainda falta.
+    let doLote: { lote?: string; validade?: string } = {};
+    if (comLote && !temGrade && l.lote) {
+      const c = camposDoLote(l.lote);
+      if ("erro" in c) { faltam++; return; }
+      doLote = c.campos;
+    }
     if (l.novo) {
       if (!(q > 0) || !l.novo.nome.trim() || !(Number(l.novo.preco) > 0)) { faltam++; return; }
       itens.push({
         n, descricao: l.novo.nome.trim(), produtoId: null, novo: { name: l.novo.nome.trim(), price: Number(l.novo.preco) },
-        quantidade: q, variantes: null, codigoDaVariante: null, custo, codigoFornecedor: null,
+        quantidade: q, variantes: null, codigoDaVariante: null, custo, codigoFornecedor: null, ...doLote,
       });
     } else {
       if (!produto || !(q > 0)) { faltam++; return; }
+      let loteComErro = false;
       const variantes = produto.has_variants
-        ? Object.keys(l.grade || {}).filter((k) => Number(l.grade![k]) > 0).map((k) => ({ variant_id: k, quantity: r3(Number(l.grade![k])) }))
+        ? Object.keys(l.grade || {}).filter((k) => Number(l.grade![k]) > 0).map((k) => {
+          const v: { variant_id: string; quantity: number; lote?: string; validade?: string } = { variant_id: k, quantity: r3(Number(l.grade![k])) };
+          if (comLote && l.lotesDaGrade && l.lotesDaGrade[k]) {
+            const c = camposDoLote(l.lotesDaGrade[k]);
+            if ("erro" in c) loteComErro = true; else Object.assign(v, c.campos);
+          }
+          return v;
+        })
         : null;
+      if (loteComErro) { faltam++; return; }
       itens.push({
         n, descricao: produto.name, produtoId: produto.id, novo: null,
-        quantidade: q, variantes: variantes && variantes.length ? variantes : null, codigoDaVariante: null, custo, codigoFornecedor: null,
+        quantidade: q, variantes: variantes && variantes.length ? variantes : null, codigoDaVariante: null, custo, codigoFornecedor: null, ...doLote,
       });
     }
     if (custo) total += q * custo;

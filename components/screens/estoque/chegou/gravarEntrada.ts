@@ -19,6 +19,10 @@
 // ============================================================
 import type { ApiError } from "@/services/api";
 import { normalizarBarras, type LinhaConferida } from "./chegouRegras";
+import { camposDoLote } from "@/utils/loteValidade";
+
+/** Perfumaria, fase 1: lote e validade ("aaaa-mm-dd") de uma linha, ao lado da quantidade. */
+export type CamposDoLoteNoCorpo = { lote?: string; validade?: string };
 
 export const MAX_LINHAS_POR_PARTE = 300;
 
@@ -39,17 +43,27 @@ export type ItemDaEntrada = {
   produtoId: string | null;
   novo: ProdutoNovoDaEntrada | null;
   quantidade: number;
-  /** Grade: variant_id -> quantidade. */
-  variantes: Array<{ variant_id: string; quantity: number }> | null;
+  /** Grade: variant_id -> quantidade (e o lote da linha, com o controle ligado). */
+  variantes: Array<{ variant_id: string; quantity: number } & CamposDoLoteNoCorpo> | null;
   /** Casou pelo código de barras de uma variante: o A7 acha o variant_id. */
   codigoDaVariante: string | null;
   custo: number | null;
   codigoFornecedor: string | null;
+  /** Perfumaria, fase 1: só com o controle de lote e validade ligado. */
+  lote?: string;
+  validade?: string;
 };
+
+/** Os campos válidos do lote (o que tem erro já travou o "Dar entrada"). */
+function lido(l: any): CamposDoLoteNoCorpo {
+  if (!l) return {};
+  const c = camposDoLote(l);
+  return "erro" in c ? {} : c.campos;
+}
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-export function itensDaConferencia(linhas: LinhaConferida[], semCusto: boolean): ItemDaEntrada[] {
+export function itensDaConferencia(linhas: LinhaConferida[], semCusto: boolean, comLote = false): ItemDaEntrada[] {
   const itens: ItemDaEntrada[] = [];
   for (const l of linhas) {
     if (!l.entra) continue;
@@ -65,19 +79,24 @@ export function itensDaConferencia(linhas: LinhaConferida[], semCusto: boolean):
       if (l.decisao.categoria && l.decisao.categoria.trim()) novo.category = l.decisao.categoria.trim();
       if (l.item.ncm) novo.ncm = l.item.ncm;
       if (l.item.codigoBarras) novo.barcode = l.item.codigoBarras;
-      itens.push({ ...base, produtoId: null, novo, variantes: null, codigoDaVariante: null });
+      itens.push({ ...base, produtoId: null, novo, variantes: null, codigoDaVariante: null, ...(comLote ? lido(l.lote) : {}) });
       continue;
     }
     if (!l.produto) continue;
     const variantes = l.variantes
-      ? Object.keys(l.variantes).filter((k) => l.variantes![k] > 0).map((k) => ({ variant_id: k, quantity: r3(l.variantes![k]) }))
+      ? Object.keys(l.variantes).filter((k) => l.variantes![k] > 0).map((k) => ({
+        variant_id: k, quantity: r3(l.variantes![k]),
+        ...(comLote && l.lotesDaGrade ? lido(l.lotesDaGrade[k]) : {}),
+      }))
       : null;
+    const comGrade = !!(variantes && variantes.length);
     itens.push({
       ...base,
       produtoId: l.produto.id,
       novo: null,
-      variantes: variantes && variantes.length ? variantes : null,
+      variantes: comGrade ? variantes : null,
       codigoDaVariante: !variantes && l.par && l.par.daVariante ? l.item.codigoBarras : null,
+      ...(comLote && !comGrade ? lido(l.lote) : {}),
     });
   }
   return itens;
@@ -108,7 +127,12 @@ export async function resolverVariantes(
     const alvo = normalizarBarras(i.codigoDaVariante);
     const v = (porProduto.get(i.produtoId) || []).find((x) => normalizarBarras(x && x.barcode) === alvo);
     if (!v) { semVariante.push(i.n); return i; }
-    return { ...i, variantes: [{ variant_id: String(v.id), quantity: i.quantidade }], codigoDaVariante: null };
+    // O lote da linha vai junto da quantidade da variante achada.
+    const { lote, validade, ...resto } = i;
+    const doLote: CamposDoLoteNoCorpo = {};
+    if (lote) doLote.lote = lote;
+    if (validade) doLote.validade = validade;
+    return { ...resto, variantes: [{ variant_id: String(v.id), quantity: i.quantidade, ...doLote }], codigoDaVariante: null };
   });
   return { itens: prontos, semVariante };
 }
@@ -137,7 +161,12 @@ function itemDoCorpo(i: ItemDaEntrada, comFornecedor: boolean): Record<string, u
   if (i.novo) it.new_product = i.novo;
   else it.product_id = i.produtoId;
   if (i.variantes && i.variantes.length) it.variants = i.variantes;
-  else it.quantity = i.quantidade;
+  else {
+    it.quantity = i.quantidade;
+    // Perfumaria, fase 1: no mesmo nível da quantidade.
+    if (i.lote) it.lote = i.lote;
+    if (i.validade) it.validade = i.validade;
+  }
   if (i.custo !== null && i.custo > 0) it.unit_cost = i.custo;
   if (comFornecedor && i.codigoFornecedor) it.supplier_code = i.codigoFornecedor;
   return it;

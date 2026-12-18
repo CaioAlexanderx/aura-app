@@ -16,6 +16,9 @@
 // Contas puras em utils/entradaDeMercadoria.ts (mesma regra do backend).
 // 17/11/2026: a grade ("Quantas chegaram de cada?") saiu para GradeDaEntrada,
 // que o "Chegou mercadoria" também usa. Mesma tela.
+// 18/12/2026 (perfumaria, fase 1): com o controle de lote e validade ligado,
+// "Lote" e "Validade" ao lado da quantidade (e em cada linha da grade). Sem o
+// controle, nada muda: nem campo, nem corpo.
 // ============================================================
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput, Modal, ScrollView, ActivityIndicator, useWindowDimensions } from "react-native";
@@ -29,6 +32,9 @@ import { suppliersApi, fornecedoresDoProdutoApi, type Supplier } from "@/service
 import { maskCurrency, maskPhone } from "@/utils/masks";
 import { fmtQty } from "@/utils/matconUnits";
 import { GradeDaEntrada } from "./GradeDaEntrada";
+import { CamposDoLote } from "./CamposDoLote";
+import { useLoteValidade } from "@/hooks/useLoteValidade";
+import { LOTE_VAZIO, type LoteDigitado } from "@/utils/loteValidade";
 import {
   previaDaEntrada, custoMuitoAcima, corpoDaEntrada, numeroPositivo,
   type FornecedorDaEntrada,
@@ -74,6 +80,10 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
   const [usarMedio, setUsarMedio] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [confirmarCusto, setConfirmarCusto] = useState(false);
+  // Perfumaria, fase 1: lote e validade (só com o controle ligado).
+  const comLote = useLoteValidade().ligado;
+  const [lote, setLote] = useState<LoteDigitado>(LOTE_VAZIO);
+  const [lotesDaGrade, setLotesDaGrade] = useState<Record<string, LoteDigitado>>({});
 
   useEffect(() => {
     if (!visible) { setProdutoEscolhido(null); setBuscaProduto(""); }
@@ -81,6 +91,7 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
 
   useEffect(() => {
     if (!visible) return;
+    setLote(LOTE_VAZIO); setLotesDaGrade({});
     setBusca(""); setEscolhido(null); setNovo(null); setQtd(""); setGrade({});
     setCusto(""); setNota(""); setUsarMedio(true); setSalvando(false); setConfirmarCusto(false);
   }, [visible, produto?.id]);
@@ -176,8 +187,11 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
   const montado = corpoDaEntrada({
     fornecedor,
     quantidade: qtd,
-    grade: temGrade ? variantes.map((v) => ({ variant_id: v.id, quantidade: grade[v.id] || "" })) : undefined,
+    grade: temGrade
+      ? variantes.map((v) => ({ variant_id: v.id, quantidade: grade[v.id] || "", ...(comLote ? { lote: lotesDaGrade[v.id] || null } : {}) }))
+      : undefined,
     custo, nota, usarCustoMedio: usarMedio, semCusto,
+    ...(comLote && !temGrade ? { lote } : {}),
   });
   const pronto = !("erro" in montado);
   const unidade = produto.unit && produto.unit !== "un" ? produto.unit : "un";
@@ -275,7 +289,10 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
             ) : temGrade ? (
               <>
                 <Text style={s.label}>Quantas chegaram de cada?</Text>
-                <GradeDaEntrada variantes={variantes} grade={grade} onChange={setGrade} />
+                <GradeDaEntrada
+                  variantes={variantes} grade={grade} onChange={setGrade}
+                  {...(comLote ? { lotes: lotesDaGrade, onLotes: setLotesDaGrade, testIDPrefixo: "entrada-grade-" } : {})}
+                />
               </>
             ) : null}
 
@@ -304,6 +321,7 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
                 </View>
               ) : null}
             </View>
+            {comLote && !temGrade ? <CamposDoLote valor={lote} onChange={setLote} testIDPrefixo="entrada" /> : null}
             {acima ? (
               <Text style={s.aviso} testID="entrada-aviso-custo">
                 Confere? {brl(custoNum)} está bem acima do que você costuma pagar ({brl(custoMedio)}).

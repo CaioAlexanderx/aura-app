@@ -18,6 +18,7 @@ import { lerFreteEnabled } from "@/utils/frete";
 import { lerCondicionalEnabled } from "@/utils/condicionalDoCaixa";
 import { lerValeTrocaLigado, lerPrazoDoValeEmDias } from "@/utils/valeTroca";
 import { lerImpressaoAutomaticaLigada } from "@/utils/impressaoAutomatica";
+import { loteValidadeLigado } from "@/utils/loteValidade";
 
 export type AjusteDef = {
   /** Chave de foco: vai em ?foco=<id> (minúsculas, sem acento). */
@@ -145,6 +146,12 @@ export const AJUSTES: AjusteDef[] = [
     id: "frete-e-entrega", nome: "Frete e entrega", grupo: "funcoes", secao: "funcoes", palavras: "entrega motoboy",
     dica: "Cobra a entrega na própria venda.", quando: daLoja,
     estado: (c) => liga(c.pdv ? lerFreteEnabled(c.pdv as any) : null, c),
+  },
+  {
+    // 18/12/2026 (perfumaria, fase 1): qualquer frente liga; só a perfumaria vem ligada (`frente` é o nome, "Perfumaria").
+    id: "lote-e-validade", nome: "Controlar lote e validade", grupo: "funcoes", secao: "funcoes", palavras: "lote validade vencido vencimento perfumaria farmacia",
+    dica: "Lote e validade na entrada da mercadoria e o aviso de produto vencido no Caixa.", quando: daLoja,
+    estado: (c) => liga(c.pdv ? loteValidadeLigado(c.pdv, c.frente === "Perfumaria" ? "perfumaria" : null) : null, c),
   },
   {
     // Hoje: a equipe Aura tem o interruptor; a loja só vê a OS ligada.

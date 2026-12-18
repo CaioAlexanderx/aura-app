@@ -496,6 +496,9 @@ function CaixaScreenInner() {
       onVenderComClientes={st.venderComClientes}
       onNaoVenderReservado={st.naoVenderReservado}
       onVenderReservado={st.venderReservado}
+      avisoVencido={st.avisoVencido}
+      onNaoVenderVencido={st.naoVenderVencido}
+      onVenderVencido={st.venderVencido}
     />
     {/* 29/11/2026 — Opções › Condicional: a "Nova condicional" com a cliente e as peças do carrinho. */}
     {!!st.condicionalDoCaixa?.ativo && st.condicionalDoCaixa.visible && (
