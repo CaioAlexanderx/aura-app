@@ -42,7 +42,7 @@ import renderer, { act } from "react-test-renderer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   periodoDoPreset, validarPeriodo, alternar, montarQuery, nomePadraoDoArquivo, nomeDoContentDisposition,
-  avisoSemXml, diasNoPeriodo, TIPOS_PADRAO, STATUS_PADRAO, FORMATO_PADRAO, PRESET_PADRAO,
+  avisoSemXml, avisoAcimaDoLimite, LIMITE_ZIP, diasNoPeriodo, TIPOS_PADRAO, STATUS_PADRAO, FORMATO_PADRAO, PRESET_PADRAO,
   MSG_DE_DEPOIS_DE_ATE, MSG_PERIODO_LONGO, MSG_ZERO_NOTAS, MSG_RELATORIO_GRANDE, MSG_SEM_XML,
 } from "@/utils/relatorioNotas";
 import { notasRelatorioApi, lerResumo } from "@/services/notasRelatorioApi";
@@ -263,6 +263,42 @@ describe("RelatorioNotasModal", () => {
     await abrir();
     expect(texto("relatorio-zero")).toBe(MSG_ZERO_NOTAS);
     expect(byId("relatorio-baixar").props.disabled).toBe(true);
+  });
+
+  const total = (q: number) => resumoFake({ total: { quantidade: q, valor: 1 } });
+
+  test("PDF com 5001 notas (limite_pdf 5000): botão travado e aviso", async () => {
+    mockRequest.mockImplementation(async () => total(5001));
+    await abrir();
+    expect(byId("relatorio-baixar").props.disabled).toBe(true);
+    expect(texto("relatorio-acima-do-limite")).toBe("Período com muitas notas para um PDF (até 5.000). Escolha um período menor.");
+  });
+
+  test("PDF com 5000 notas: botão liberado, sem aviso", async () => {
+    mockRequest.mockImplementation(async () => total(5000));
+    await abrir();
+    expect(byId("relatorio-baixar").props.disabled).toBe(false);
+    expect(existe("relatorio-acima-do-limite")).toBe(false);
+  });
+
+  test("limite_pdf do /resumo manda (e 5000 quando não vem)", async () => {
+    expect(lerResumo({ limite_pdf: 200 }).limite_pdf).toBe(200);
+    expect(lerResumo({}).limite_pdf).toBe(5000);
+    mockRequest.mockImplementation(async () => resumoFake({ total: { quantidade: 201, valor: 1 }, limite_pdf: 200 }));
+    await abrir();
+    expect(byId("relatorio-baixar").props.disabled).toBe(true);
+    expect(texto("relatorio-acima-do-limite")).toContain("(até 200)");
+  });
+
+  test("XML com 3001 notas: botão travado (até 3.000); 3000 passa", async () => {
+    mockRequest.mockImplementation(async () => total(3001));
+    await abrir();
+    expect(byId("relatorio-baixar").props.disabled).toBe(false); // PDF cabe
+    await press("relatorio-formato-xml");
+    expect(byId("relatorio-baixar").props.disabled).toBe(true);
+    expect(texto("relatorio-acima-do-limite")).toBe("Período com muitas notas para o pacote de XML (até 3.000). Escolha um período menor.");
+    expect(avisoAcimaDoLimite(3000, "xml")).toBeNull();
+    expect(LIMITE_ZIP).toBe(3000);
   });
 
   test("XML: aviso das notas sem XML só no formato XML", async () => {

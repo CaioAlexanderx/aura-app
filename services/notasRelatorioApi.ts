@@ -12,7 +12,7 @@
 // ============================================================
 import { request, BASE_URL, ApiError, renovarToken, valorDoXAuraApp } from "./api";
 import {
-  montarQuery, nomeDoContentDisposition, nomePadraoDoArquivo, MSG_RELATORIO_GRANDE, MSG_SEM_XML,
+  montarQuery, nomeDoContentDisposition, nomePadraoDoArquivo, MSG_RELATORIO_GRANDE, MSG_SEM_XML, LIMITE_PDF_PADRAO,
   type FiltrosRelatorio, type FormatoRelatorio, type TipoNota, type StatusNota,
 } from "@/utils/relatorioNotas";
 import { MSG_SEM_CONEXAO, MSG_ERRO_NOSSO, MSG_ERRO_SEM_EXPLICACAO } from "@/utils/mensagensDoApp";
@@ -26,6 +26,8 @@ export type ResumoRelatorio = {
   por_status: Record<StatusNota, ParcelaDoResumo>;
   /** Notas do filtro sem XML autorizado guardado (vão no LEIA-ME do .zip). */
   sem_xml: number;
+  /** Teto de notas do PDF (acima disso, 422 RELATORIO_GRANDE). 5000 quando não vem. */
+  limite_pdf: number;
 };
 
 export type ArquivoDoRelatorio = { blob: Blob; nome: string };
@@ -49,6 +51,7 @@ export function lerResumo(res: any): ResumoRelatorio {
       rejeitada: parcela(ps.rejeitada), pendente: parcela(ps.pendente),
     },
     sem_xml: Number(res?.sem_xml ?? res?.total?.sem_xml) || 0,
+    limite_pdf: Number(res?.limite_pdf) > 0 ? Number(res.limite_pdf) : LIMITE_PDF_PADRAO,
   };
 }
 

@@ -29,7 +29,7 @@ import { fmt, ns } from "@/components/screens/nfe/shared";
 import { notasRelatorioApi } from "@/services/notasRelatorioApi";
 import {
   TIPOS, STATUS, PRESETS, FORMATOS, TIPOS_PADRAO, STATUS_PADRAO, FORMATO_PADRAO, PRESET_PADRAO, MSG_ZERO_NOTAS,
-  periodoDoPreset, validarPeriodo, alternar, normalizarFiltros, avisoSemXml,
+  periodoDoPreset, validarPeriodo, alternar, normalizarFiltros, avisoSemXml, avisoAcimaDoLimite,
   type TipoNota, type StatusNota, type FormatoRelatorio, type PresetPeriodo, type FiltrosRelatorio,
 } from "@/utils/relatorioNotas";
 
@@ -75,7 +75,10 @@ export function RelatorioNotasModal({ companyId, onFechar, hoje }: {
   const quantidade = resumo?.total.quantidade ?? 0;
   const carregando = !!filtros && (resumoQ.isLoading || resumoQ.isFetching);
   const semNotas = !!resumo && !resumoQ.isFetching && quantidade === 0;
-  const podeBaixar = !!filtros && !!resumo && !carregando && !resumoQ.isError && quantidade > 0 && !baixando;
+  // PDF até limite_pdf notas, .zip até LIMITE_ZIP: acima disso o backend
+  // recusa (422 RELATORIO_GRANDE), então o botão trava antes.
+  const acimaDoLimite = resumo && !semNotas ? avisoAcimaDoLimite(quantidade, formato, resumo.limite_pdf) : null;
+  const podeBaixar = !!filtros && !!resumo && !carregando && !resumoQ.isError && quantidade > 0 && !acimaDoLimite && !baixando;
 
   function escolherPreset(p: PresetPeriodo) {
     if (p === "personalizado" && preset !== "personalizado") {
@@ -222,6 +225,9 @@ export function RelatorioNotasModal({ companyId, onFechar, hoje }: {
                       )}
                       {resumoQ.isFetching ? <ActivityIndicator size="small" color={Colors.violet3} /> : null}
                     </View>
+                    {acimaDoLimite ? (
+                      <Text style={m.erro} testID="relatorio-acima-do-limite">{acimaDoLimite}</Text>
+                    ) : null}
                     {!semNotas && formato === "xml" && avisoSemXml(resumo.sem_xml) ? (
                       <Text style={m.avisoXml} testID="relatorio-sem-xml">{avisoSemXml(resumo.sem_xml)}</Text>
                     ) : null}

@@ -45,6 +45,24 @@ export const STATUS_PADRAO: StatusNota[] = ["autorizada", "cancelada"];
 export const FORMATO_PADRAO: FormatoRelatorio = "pdf";
 export const PRESET_PADRAO: PresetPeriodo = "este_mes";
 
+/** Teto de notas do PDF quando o /resumo não traz `limite_pdf`. */
+export const LIMITE_PDF_PADRAO = 5000;
+/** Teto de notas do .zip de XML (o /resumo não devolve; acima disso, 422 RELATORIO_GRANDE). */
+export const LIMITE_ZIP = 3000;
+
+/**
+ * Aviso de período grande demais para o formato, ou null se cabe.
+ * Acima do teto o backend devolve 422 RELATORIO_GRANDE; aqui o botão trava antes.
+ */
+export function avisoAcimaDoLimite(quantidade: number, formato: FormatoRelatorio, limitePdf: number = LIMITE_PDF_PADRAO): string | null {
+  const limite = formato === "xml" ? LIMITE_ZIP : (Number(limitePdf) > 0 ? Number(limitePdf) : LIMITE_PDF_PADRAO);
+  if (!(Number(quantidade) > limite)) return null;
+  const n = limite.toLocaleString("pt-BR");
+  return formato === "xml"
+    ? "Período com muitas notas para o pacote de XML (até " + n + "). Escolha um período menor."
+    : "Período com muitas notas para um PDF (até " + n + "). Escolha um período menor.";
+}
+
 /** Maior período aceito, em dias contados de ponta a ponta (de e até inclusos). */
 export const MAX_DIAS = 366;
 
