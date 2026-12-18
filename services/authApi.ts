@@ -146,6 +146,9 @@ export type PdvSettings = {
   // 09/10/2026 (Comandas do Caixa, migration 368): liga "Adicionar à comanda"
   // e "Fechar comanda" no Caixa. Leitura só por utils/comanda.lerComandaEnabled.
   comanda_enabled?: boolean;
+  // 18/12/2026 (Perfumaria, fase 2, migration 517): "Vender kits". Ausente =
+  // ligado só na frente perfumaria. Leitura só por utils/kits.lerKitsEnabled.
+  kits?: boolean;
   // 30/10/2026 (Frete no Caixa): liga o atalho "Frete" no carrinho — a loja
   // cobra a entrega na própria venda. Leitura só por utils/frete.lerFreteEnabled.
   frete_enabled?: boolean;

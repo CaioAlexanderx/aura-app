@@ -22,6 +22,10 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // backend (services/modules.js) ainda NAO conhece a chave (mesmo caso de
   // "fornecedores"), entao ela fica fora do catalogo do ClientsAdmin por ora.
   conferencia_estoque: 'essencial',
+  // 18/12/2026 -- Kits e presentes (Perfumaria, fase 2): chave PROPRIA (regra
+  // 3), mesmo plano do Estoque. O menu so mostra com "Vender kits" ligado
+  // (pdv_settings.kits; ausente = so a frente perfumaria).
+  kits: 'essencial',
   // 13/10/2026 -- pagina "Black Friday" (/black-friday): funcoes da temporada
   // de fim de ano reunidas (o que vai faltar, assento de temporada, vale-troca
   // no cupom). Chave PROPRIA (regra 3), mesmo plano do Estoque
@@ -298,7 +302,9 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // conferido (decisao do mockup aprovado); Vendas e Financeiro so veem (o
   // backend devolve pode_conferir=false). Estoque so consulta nao entra: a
   // lista tem valores de venda.
-  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir'],
+  // 18/12/2026 -- Kits (Perfumaria, fase 2): quem cuida do Estoque monta os
+  // kits. Estoque so consulta nao entra: a tela mostra custo e margem.
+  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'kits'],
   // 30/10/2026 -- Estoque so consulta: mesma tela, mesmo modulo, sem mod novo
   // porque e variacao da tela (utils/estoqueConsulta.ts). So o modulo estoque:
   // Black Friday e Fornecedores mostram valores e nao entram.
@@ -387,6 +393,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   cupons: 'pdv',
   // 30/10/2026 -- mesmo racional: /fornecedores saiu de dentro do estoque.
   fornecedores: 'estoque',
+  // 18/12/2026 -- kits (fase 2): o kit e produto do Estoque; sem Estoque, some junto.
+  kits: 'estoque',
   // 12/12/2026 -- aparelhos (ap-35): sem Caixa nao ha venda offline (o backend
   // recusa o cadastro sem o modulo pdv), entao pdv:false tambem esconde.
   aparelhos: 'pdv',
