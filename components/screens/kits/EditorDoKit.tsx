@@ -131,8 +131,9 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, aoVoltar
   async function aoApagar() {
     if (!kitId) return;
     try {
-      await apagar.mutateAsync(kitId);
-      toast.success("Kit apagado.");
+      const r: any = await apagar.mutateAsync(kitId);
+      // Kit com vendas o servidor só arquiva (some da lista, o histórico fica).
+      toast.success(r && r.archived ? "Kit tirado da lista. As vendas dele continuam no histórico." : "Kit apagado.");
       aoVoltar();
     } catch (e) {
       setConfirmaApagar(false);

@@ -478,6 +478,15 @@ describe("a tela", () => {
     expect(mockToast.success).toHaveBeenCalledWith("Kit apagado.");
     expect(achar(t, "kit-editor").length).toBe(0);
   });
+
+  test("kit com vendas: o servidor arquiva e o aviso diz que o histórico fica", async () => {
+    backend(LISTA, () => Promise.resolve({ deleted: true, archived: true, id: "k1" }));
+    const t = await montar();
+    await apertar(t, "kit-k1");
+    await apertar(t, "kit-apagar");
+    await apertar(t, "kit-apagar-sim");
+    expect(mockToast.success).toHaveBeenCalledWith("Kit tirado da lista. As vendas dele continuam no histórico.");
+  });
 });
 
 // ── 5. o Caixa ───────────────────────────────────────────────────────
