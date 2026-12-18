@@ -36,11 +36,12 @@ export const olfativoApi = {
   cliente: function (companyId: string, customerId: string) {
     return request<{ preferencias: PreferenciasOlfativas | null; levou: LevouPorFamilia[] }>(base(companyId) + "/clientes/" + customerId, { retry: 1 });
   },
-  recomendar: function (companyId: string, o: { produtos: string[]; cliente?: string | null }) {
+  /** `signal`: a leitura anterior é cancelada quando o carrinho muda. */
+  recomendar: function (companyId: string, o: { produtos: string[]; cliente?: string | null; signal?: AbortSignal }) {
     const qs: string[] = [];
     if (o.produtos.length) qs.push("produtos=" + encodeURIComponent(o.produtos.join(",")));
     if (o.cliente) qs.push("cliente=" + encodeURIComponent(o.cliente));
-    return request<Recomendacao>(base(companyId) + "/recomendar" + (qs.length ? "?" + qs.join("&") : ""), { retry: 0 });
+    return request<Recomendacao>(base(companyId) + "/recomendar" + (qs.length ? "?" + qs.join("&") : ""), o.signal ? { retry: 0, signal: o.signal } : { retry: 0 });
   },
   gravarCliente: function (companyId: string, customerId: string, preferencias: PreferenciasOlfativas) {
     return request<{ preferencias: PreferenciasOlfativas | null }>(base(companyId) + "/clientes/" + customerId, { method: "PUT", body: corpoDoPutDasPreferencias(preferencias), retry: 0 });

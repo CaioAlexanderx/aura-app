@@ -6,7 +6,8 @@
 //   2. produto que o Caixa não tem não aparece; listas vazias = nada
 //   3. sem cliente e sem carrinho: nenhuma chamada
 //   4. 403 de plano/frente: a caixa some e a loja não é mais consultada
-//   5. a API monta a URL com produtos e cliente
+//   5. a API monta a URL com produtos e cliente e leva o signal (cancela a
+//      leitura anterior); a chave espera o carrinho assentar
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -160,11 +161,31 @@ describe("Caixa: pode gostar", () => {
       <PodeGostarBox companyId="loja-1" customerId="cli-1" carrinho={[NOITE, DESO]} produtos={PRODUTOS} onAdd={jest.fn()} />,
     );
     mockRequest.mockResolvedValue({ base: null, parecidos: [], junto: [] });
-    await mockQueryFn();
+    const ctl = new AbortController();
+    await mockQueryFn({ signal: ctl.signal });
+    // o signal do React Query vai junto: a leitura velha é cancelada quando o carrinho muda
     expect(mockRequest).toHaveBeenCalledWith(
       "/companies/loja-1/olfativo/recomendar?produtos=" + encodeURIComponent(NOITE + "," + DESO) + "&cliente=cli-1",
-      { retry: 0 },
+      { retry: 0, signal: ctl.signal },
     );
+  });
+
+  test("carrinho mudando: espera assentar e a chave segue o carrinho", async () => {
+    mockResposta = { error: null, data: { base: null, parecidos: [], junto: [] } };
+    let tree: any;
+    await act(async () => {
+      tree = renderer.create(<PodeGostarBox companyId="loja-1" customerId={null} carrinho={[NOITE]} produtos={PRODUTOS} onAdd={jest.fn()} />);
+    });
+    await act(async () => { jest.advanceTimersByTime(500); });
+    mockLeituras.length = 0;
+    await act(async () => {
+      tree.update(<PodeGostarBox companyId="loja-1" customerId={null} carrinho={[NOITE, DESO]} produtos={PRODUTOS} onAdd={jest.fn()} />);
+    });
+    await act(async () => { jest.advanceTimersByTime(100); });
+    // ainda não assentou: a chave é a do carrinho anterior
+    expect(mockLeituras[mockLeituras.length - 1].chave).toBe("olfativo-recomendar|loja-1||" + NOITE);
+    await act(async () => { jest.advanceTimersByTime(400); });
+    expect(mockLeituras[mockLeituras.length - 1].chave).toBe("olfativo-recomendar|loja-1||" + NOITE + "," + DESO);
   });
 });
 
@@ -175,3 +196,4 @@ describe("API", () => {
     expect(mockRequest).toHaveBeenCalledWith("/companies/loja-1/olfativo/recomendar", { retry: 0 });
   });
 });
+

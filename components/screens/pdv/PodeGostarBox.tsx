@@ -11,6 +11,7 @@
 //
 // PREÇO: o servidor não manda preço. O que aparece é o preço do cadastro, o
 // mesmo da grade (com a promoção que a própria loja lançou, se houver).
+// Carrinho mudando: espera ~400 ms e cancela a leitura anterior (signal).
 // Tocar põe no carrinho pelo mesmo caminho da grade (apresentação, tester,
 // lote e reserva valem igual). Nada sugere preço ou desconto.
 //
@@ -75,9 +76,12 @@ export function PodeGostarBox({ companyId, customerId, carrinho, produtos, disab
 
   const { data, error } = useQuery<Recomendacao>({
     queryKey: ["olfativo-recomendar", companyId, customerId || "", chaveDoCarrinho],
-    queryFn: () => olfativoApi.recomendar(companyId, {
+    // O React Query aborta o `signal` quando a chave muda (carrinho ou
+    // cliente novo) ou a caixa sai da tela: a leitura velha é cancelada.
+    queryFn: ({ signal }) => olfativoApi.recomendar(companyId, {
       produtos: chaveDoCarrinho ? chaveDoCarrinho.split(",") : [],
       cliente: customerId,
+      signal,
     }),
     enabled: ligado,
     staleTime: 30_000,
