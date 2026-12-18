@@ -21,6 +21,7 @@ const mockPush = jest.fn();
 jest.mock("expo-router", () => ({ router: { push: (...a: any[]) => mockPush(...a) }, useRouter: () => ({ push: (...a: any[]) => mockPush(...a) }) }));
 
 let mockAuth: any = {};
+let mockAuthSegmento: string | null = null;
 jest.mock("@/stores/auth", () => {
   const useAuthStore: any = (sel?: any) => (typeof sel === "function" ? sel(mockAuth) : mockAuth);
   useAuthStore.getState = () => mockAuth;
@@ -76,7 +77,7 @@ type Opcoes = { food?: boolean; staff?: boolean; papel?: string; acesso?: boolea
 async function montar(blocos: React.ReactElement, settings: any = {}, o: Opcoes = {}) {
   mockAuth = {
     token: "t", isStaff: !!o.staff, isDemo: false, consolidatedView: false, user: { id: "u1" },
-    company: { id: LOJA, name: "Lume Moda", trade_name: "Lume Moda", member_role: o.papel || "owner", vertical_active: o.food ? "food" : null, ...(o.segmento ? { segment: o.segmento } : {}) },
+    company: { id: LOJA, name: "Lume Moda", trade_name: "Lume Moda", member_role: o.papel || "owner", vertical_active: o.food ? "food" : null, ...((o.segmento || mockAuthSegmento) ? { segment: o.segmento || mockAuthSegmento } : {}) },
   };
   mockAcessoCondicional = o.acesso !== false;
   api.get.mockResolvedValue({ settings });
@@ -336,10 +337,10 @@ describe("Funções da loja: Controlar lote e validade", () => {
 describe("Funções da loja: cartões por perfil", () => {
   const cartoes = (t: renderer.ReactTestRenderer) => ids(t).filter((i) => i.indexOf("cartao-") === 0);
 
-  it("dono de loja comum: Crediário, Venda condicional, Frete e Comandas; sem Ótica, Materiais ou OS", async () => {
+  it("dono de loja comum: Crediário, Venda condicional, Frete, Comandas e Vender kits; sem Ótica, Materiais ou OS", async () => {
     const tree = await montar(<FuncoesDaLoja />, { crediario_enabled: true });
     // 18/12/2026 (perfumaria, fase 1): "Controlar lote e validade" vale para qualquer frente (contrato, item 5): desligado, nada muda.
-    expect(cartoes(tree)).toEqual(["cartao-toggle-crediario", "cartao-toggle-condicional", "cartao-toggle-frete", "cartao-toggle-comandas", "cartao-toggle-lote-validade"]);
+    expect(cartoes(tree)).toEqual(["cartao-toggle-crediario", "cartao-toggle-condicional", "cartao-toggle-frete", "cartao-toggle-comandas", "cartao-toggle-lote-validade", "cartao-toggle-kits"]);
     expect(tem(tree, "politica-condicional")).toBe(true);
     const t = todoTexto(tree);
     expect(t).not.toContain("Materiais de construção");
@@ -404,6 +405,30 @@ describe("Funções da loja: cartões por perfil", () => {
     expect(tem(sem, "politica-condicional")).toBe(false);
     expect(todoTexto(sem)).not.toContain("Venda condicional");
     sem.unmount();
+  });
+
+  // 18/12/2026 (Perfumaria, fase 2): Vender kits (pdv_settings.kits).
+  it("Vender kits: ausente, ligado só na perfumaria; o interruptor grava `kits`", async () => {
+    const comum = await montar(<FuncoesDaLoja />, {});
+    const chave = () => comum.root.findAll((n) => n.type === "button" && (n.props as any)["data-testid"] === "toggle-kits")[0];
+    expect((chave().props as any)["aria-checked"]).toBe(false);
+    expect(todoTexto(comum)).toContain("Desligar só tira o menu Kits. Os kits já criados continuam vendendo no Caixa.");
+    await act(async () => { (chave().props as any).onClick(); });
+    await flush();
+    expect(api.save).toHaveBeenCalledWith(LOJA, expect.objectContaining({ kits: true }));
+    comum.unmount();
+
+    mockAuthSegmento = "perfumaria";
+    const perf = await montar(<FuncoesDaLoja />, {}, { modulos: ["kits"] });
+    const chaveP = perf.root.findAll((n) => n.type === "button" && (n.props as any)["data-testid"] === "toggle-kits")[0];
+    expect((chaveP.props as any)["aria-checked"]).toBe(true);
+    expect(hrefs(perf)).toContain("/kits");
+    perf.unmount();
+
+    const desligada = await montar(<FuncoesDaLoja />, { kits: false });
+    expect(hrefs(desligada)).not.toContain("/kits");
+    desligada.unmount();
+    mockAuthSegmento = null;
   });
 
   it("Comandas usa os rótulos reais do Caixa", async () => {

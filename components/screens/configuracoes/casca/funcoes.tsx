@@ -7,6 +7,7 @@
 //   Crediário        sempre; "Ajustar" só com o módulo crediario.config
 //   Venda condicional só com o acesso (trava + módulo): CondicionalNasPoliticas
 //   Frete e entrega, Comandas   sempre
+//   Vender kits      sempre (18/12/2026, Perfumaria fase 2)
 //   Ordem de serviço o interruptor é só da equipe Aura; o dono liga pela
 //                    Frente da loja (Sua loja). Desligada e sem poder trocar a
 //                    frente, o cartão não aparece
@@ -21,6 +22,7 @@ import type { PdvSettings } from "@/services/api";
 import { lerComandaEnabled } from "@/utils/comanda";
 import { lerFreteEnabled } from "@/utils/frete";
 import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
+import { lerKitsEnabled } from "@/utils/kits";
 import { CondicionalNasPoliticas } from "@/components/screens/configuracoes/CondicionalNasPoliticas";
 import { WarrantyTermsEditor } from "@/components/screens/configuracoes/WarrantyTermsEditor";
 import { WEB } from "./cfgVisual";
@@ -51,6 +53,7 @@ export function FuncoesDaLoja() {
   // 18/12/2026 (perfumaria, fase 1): ausente = ligado só na frente perfumaria.
   const lote = loteValidadeLigado(display, company?.segment ?? null);
   const vencido = modoVencidoNoCaixa(display);
+  const kits = lerKitsEnabled(display, company?.segment);
 
   const grade: any = WEB
     ? { display: "grid", gridTemplateColumns: cel ? "minmax(0,1fr)" : "repeat(2,minmax(0,1fr))", gap: 16 }
@@ -134,6 +137,23 @@ export function FuncoesDaLoja() {
           </>
         ) : (
           <TextoMiudo>Desligar não apaga nada: os lotes já lançados ficam guardados.</TextoMiudo>
+        )}
+      />
+
+      {/* 18/12/2026 (Perfumaria, fase 2): Vender kits (pdv_settings.kits). Ausente = ligado só na
+          frente perfumaria. Desligado, o menu Kits some e os kits já criados continuam vendendo. */}
+      <CartaoDaFuncao
+        idDoInterruptor="toggle-kits"
+        icone={I.kits}
+        titulo="Vender kits"
+        texto="Junta produtos num kit com preço próprio, montado na hora da venda ou antes. O estoque dos itens acompanha."
+        ligado={kits}
+        onValueChange={(v) => { gravar("kits", v); }}
+        salvo={<Salvo visivel={salvo("kits")} />}
+        rodape={kits ? (
+          modulos.has("kits") ? <LinkSeta href="/kits" testID="link-ver-kits">Ver os kits</LinkSeta> : undefined
+        ) : (
+          <TextoMiudo>Desligar só tira o menu Kits. Os kits já criados continuam vendendo no Caixa.</TextoMiudo>
         )}
       />
 

@@ -38,7 +38,16 @@ export function mapApiProduct(p: any): Product {
   // (docs/CONTRACT_MATCON.md §2). A exibição decide se mostra decimais.
   const rawStock = parseFloat(p.stock_qty ?? p.stock_quantity ?? p.stock) || 0;
   const variantsStock = parseFloat(p.variants_stock_total) || 0;
-  const stock = hasVariants ? variantsStock : rawStock;
+  // 18/12/2026 (Perfumaria, fase 2): o kit "na_hora" não tem estoque
+  // próprio; o catálogo manda o "dá para montar" como estoque (contrato).
+  // Se vier também o campo `da_para_montar`, é ele que vale. Produto comum
+  // (sem kit_modo) segue exatamente como antes.
+  const kitModo = p.kit_modo === "na_hora" || p.kit_modo === "pronto" ? p.kit_modo : null;
+  const stock = hasVariants
+    ? variantsStock
+    : kitModo === "na_hora" && p.da_para_montar !== undefined && p.da_para_montar !== null
+      ? (parseFloat(p.da_para_montar) || 0)
+      : rawStock;
 
   return {
     id: p.id || p.product_id || String(Math.random()),
@@ -124,6 +133,8 @@ export function mapApiProduct(p: any): Product {
     // 18/11/2026 (INC-2026-11-18-01): a listagem manda a loja dona como
     // stock_company_id (products.company_id). Só o filtro/selo "Loja" lê.
     lojaDonaId: p.stock_company_id ? String(p.stock_company_id) : (p.company_id ? String(p.company_id) : null),
+    // 18/12/2026 (Perfumaria, fase 2): só o kit ganha a chave.
+    ...(kitModo ? { kitModo } : {}),
     // 17/11/2026 (Pedido, A4): reserva do pedido do balcão. Só entra quando o
     // backend mandou (trava ligada); ausente, o objeto é o de antes.
     ...camposDaReserva(p),

@@ -11,4 +11,6 @@ export const ICONES_DAS_FUNCOES = {
   matcon: [{ t: "path", d: "M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6" }] as PrimitivaDeIcone[],
   // 18/12/2026 (perfumaria, fase 1): calendário da validade.
   validade: [{ t: "rect", x: 3, y: 5, w: 18, h: 16, rx: 2 }, { t: "path", d: "M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4" }] as PrimitivaDeIcone[],
+  // 18/12/2026 (Perfumaria, fase 2): caixa de presente.
+  kits: [{ t: "rect", x: 3, y: 8, w: 18, h: 5, rx: 1 }, { t: "path", d: "M5 13v8h14v-8M12 8v13M12 8C10 4 7 4 7 6.5S10 8 12 8zM12 8c2-4 5-4 5-1.5S14 8 12 8z" }] as PrimitivaDeIcone[],
 };

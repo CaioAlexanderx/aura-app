@@ -117,7 +117,13 @@ type Props = {
   // Fora da grade de Apresentação, cada uma ganha o controle "Não vende".
   // Ausente ou vazio: nada aparece.
   testers?: { marcadas: string[]; naoVende: Record<string, boolean>; onNaoVende: (chave: string, v: boolean) => void } | null;
+  // 18/12/2026 (Perfumaria, fase 2): o item é um kit. O estoque dele vem dos
+  // itens (na hora) ou do Montar kits (pronto): o campo fica travado e o
+  // cadastro não grava estoque. Ausente: a seção de sempre.
+  estoqueDoKit?: boolean;
 };
+
+export const TEXTO_ESTOQUE_DO_KIT = "Vem dos itens do kit. Gerencie em Kits.";
 
 export type EstoqueDasLojas = {
   /** A loja ativa primeiro. `qtd` é o texto do campo daquela loja. */
@@ -351,6 +357,37 @@ export function SecaoEstoque(p: Props) {
       </View>
     </Campo>
   ) : null;
+
+  if (p.estoqueDoKit) {
+    return (
+      <Secao icon="box" titulo="Estoque" selo={statusEstoque("single", C, Z, p.estoque)}>
+        <View testID="estoque-do-kit" style={[s.linha2, p.narrow && { flexDirection: "column", gap: 0 }]}>
+          <Campo label="Quantidade atual" style={{ flex: 1, marginBottom: 0 }}>
+            <Entrada
+              testID="estoque-do-kit-qtd"
+              value={p.estoque}
+              editable={false}
+              accessibilityLabel="Quantidade atual"
+              accessibilityState={{ disabled: true }}
+              placeholder="0"
+              style={{ opacity: 0.6 }}
+            />
+            <Text style={s.hint}>{TEXTO_ESTOQUE_DO_KIT}</Text>
+          </Campo>
+          <Campo label="Avisar quando chegar em" style={{ flex: 1, marginBottom: 0 }}>
+            <Entrada
+              value={p.minimo}
+              onChangeText={(v: string) => p.onMinimo(v.replace(/\D/g, ""))}
+              onSubmitEditing={p.onSubmit}
+              placeholder="0"
+              keyboardType="number-pad"
+            />
+            <Text style={s.hint}>Estoque mínimo. Aparece na aba Alertas.</Text>
+          </Campo>
+        </View>
+      </Secao>
+    );
+  }
 
   return (
     <Secao

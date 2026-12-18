@@ -137,7 +137,9 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
   if (!produto) {
     if (!produtos) return null;
     const q = semAcento(buscaProduto.trim());
-    const achados = (q ? produtos.filter((p) => semAcento(p.name).includes(q)) : produtos).slice(0, 8);
+    // 18/12/2026 (Perfumaria, fase 2): kit não recebe mercadoria; entra pelos itens dele.
+    const semKit = produtos.filter((p) => !(p as any).kitModo);
+    const achados = (q ? semKit.filter((p) => semAcento(p.name).includes(q)) : semKit).slice(0, 8);
     return (
       <Modal visible transparent animationType="fade" onRequestClose={onClose}>
         <Pressable style={[s.scrim, estreito && s.scrimEstreito]} onPress={onClose}>

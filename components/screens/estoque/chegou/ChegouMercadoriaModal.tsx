@@ -366,7 +366,9 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
     retry: false,
   });
   const codigos = fornecedorId ? (dadosCodigos?.map || null) : null;
-  const indice = useMemo(() => indexarProdutos(products), [products]);
+  // 18/12/2026 (Perfumaria, fase 2): kit não recebe mercadoria; entra pelos itens dele.
+  const produtosSemKit = useMemo(() => products.filter((p) => !p.kitModo), [products]);
+  const indice = useMemo(() => indexarProdutos(produtosSemKit), [produtosSemKit]);
   const linhas = useMemo(
     () => {
       const itens = ehPlanilha ? planilha!.itens : nota ? nota.itens : [];
@@ -805,7 +807,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
                 estreito={estreito}
                 semCusto={semCusto}
                 companyId={companyId}
-                produtos={products}
+                produtos={produtosSemKit}
                 porId={indice.porId}
                 linhas={digitadas}
                 onMudar={(ls) => { setDigitadas(ls); setErrosDasLinhas({}); }}
@@ -823,7 +825,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
                 titulo={ehPlanilha ? T.planilhaLida(planilha!.nome, planilha!.itens.length) : T.resumoNota(nota!.numero || "—", diaMes(nota!.emitidaEm))}
                 totalEsperado={ehPlanilha ? null : nota!.totalDosProdutos}
                 fonte={ehPlanilha ? "planilha" : "nota"}
-                produtos={products}
+                produtos={produtosSemKit}
                 comFornecedor={!!fornecedorId}
                 margemDosNovos={margemDosNovos}
                 onAplicarMargem={aplicarMargem}
