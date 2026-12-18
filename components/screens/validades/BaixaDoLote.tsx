@@ -22,7 +22,18 @@ type Props = {
   companyId: string;
   onFechar: () => void;
   onFeito: (quantidade: number) => void;
+  /** A lista pode ter mudado (409 LOTE_SEM_QUANTIDADE ou sem resposta, quando
+   *  o POST pode ter gravado): a tela recarrega com o modal aberto. */
+  onRecarregar?: () => void;
 };
+
+/** A lista mudou por baixo (ou não se sabe): recarregar antes de tentar de novo. */
+export function baixaPedeRecarregar(e: any): boolean {
+  const code = e && e.data && e.data.code;
+  if (e && e.status === 409 && code === "LOTE_SEM_QUANTIDADE") return true;
+  // Sem resposta do servidor: o POST pode ter gravado.
+  return !!e && (!!e.isNetworkError || !e.status || e.status >= 500);
+}
 
 /** A frase do servidor (409 e outros), ou a frase padrão. */
 export function mensagemDaBaixa(e: any): string {
@@ -33,7 +44,7 @@ export function mensagemDaBaixa(e: any): string {
   return T.baixaErro;
 }
 
-export function BaixaDoLote({ lote, companyId, onFechar, onFeito }: Props) {
+export function BaixaDoLote({ lote, companyId, onFechar, onFeito, onRecarregar }: Props) {
   const resta = num(lote.quantidade);
   const [qtd, setQtd] = useState(fmtQty(resta));
   const [motivo, setMotivo] = useState<MotivoDaBaixa>("vencido");
@@ -64,6 +75,7 @@ export function BaixaDoLote({ lote, companyId, onFechar, onFeito }: Props) {
       onFeito(conferida.quantidade);
     } catch (e: any) {
       setErro(mensagemDaBaixa(e));
+      if (onRecarregar && baixaPedeRecarregar(e)) onRecarregar();
     } finally {
       setGravando(false);
     }

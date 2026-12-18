@@ -587,6 +587,7 @@ describe("Estoque", () => {
     expect(LAYOUT).not.toContain("estoque/ruptura");
     // 11/11/2026 (p-108): a conferência de estoque entrou na mesma permissão.
     // 16/12/2026 (ap-34): e o Para conferir (pendências da venda offline).
-    expect(PERM_TO_MODULES["estoque"]).toEqual(["estoque", BLACK_FRIDAY_MOD, "fornecedores", "conferencia_estoque", "para_conferir"]);
+    // 18/12/2026 (perfumaria, fase 1): e a tela Validades.
+    expect(PERM_TO_MODULES["estoque"]).toEqual(["estoque", BLACK_FRIDAY_MOD, "fornecedores", "conferencia_estoque", "para_conferir", "validades"]);
   });
 });

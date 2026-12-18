@@ -8,8 +8,10 @@
 //   - vencido: "Tirar do estoque" (modal BaixaDoLote);
 //   - vence em até 60 dias: "Fazer promoção" — o assistente De/Por que já
 //     existe (CriarPromocaoModal), aberto com o produto marcado.
-// "Chegou mercadoria" abre o mesmo wizard do Estoque. "Todas as lojas"
-// (consolidado ou quem tem mais de uma loja) lê GET /me/validades e mostra
+// "Chegou mercadoria" abre o mesmo wizard do Estoque. A tela é sempre de
+// uma loja escolhida (no consolidado a rota pede a loja antes, com
+// RequireCompanyScope). Quem tem mais de uma loja ganha a escolha
+// "[loja] / Todas as lojas": "Todas as lojas" lê GET /me/validades e mostra
 // a coluna Loja; a baixa vai para a loja da linha.
 //
 // Sem hover-reveal: as ações ficam sempre à vista (regra 7). Abaixo de
@@ -161,14 +163,13 @@ export function TelaValidades() {
   const token = useAuthStore((s: any) => s.token);
   const company = useAuthStore((s: any) => s.company);
   const disponiveis = useAuthStore((s: any) => s.availableCompanies) || [];
-  const consolidado = !!useAuthStore((s: any) => s.consolidatedView);
   const isDemo = !!useAuthStore((s: any) => s.isDemo);
   const modulos = useVisibleModules();
   const { consulta, semCusto } = useEstoqueConsulta();
 
-  const variasLojas = consolidado || (Array.isArray(disponiveis) && disponiveis.length > 1);
-  const [todas, setTodas] = useState<boolean>(consolidado);
-  const doGrupo = consolidado || (variasLojas && todas);
+  const variasLojas = Array.isArray(disponiveis) && disponiveis.length > 1;
+  const [todas, setTodas] = useState<boolean>(false);
+  const doGrupo = variasLojas && todas;
   const cid: string | undefined = company?.id ? String(company.id) : undefined;
   const escopo = doGrupo ? "grupo" : "loja:" + (cid || "");
 
@@ -193,8 +194,8 @@ export function TelaValidades() {
   const podeTirar = !consulta && !isDemo;
   // De/Por: o assistente usa os produtos da loja aberta; no "Todas as lojas"
   // só a linha da loja aberta oferece a promoção.
-  const podePromoNa = (l: Linha) => !consulta && !isDemo && !consolidado && modulos.has("black_friday") && (!doGrupo || l.lojaId === cid);
-  const podeChegou = !isDemo && !consolidado && !consulta && !!cid;
+  const podePromoNa = (l: Linha) => !consulta && !isDemo && modulos.has("black_friday") && (!doGrupo || l.lojaId === cid);
+  const podeChegou = !isDemo && !consulta && !!cid;
   const comLoja = doGrupo;
 
   function recarregar() {
@@ -218,7 +219,7 @@ export function TelaValidades() {
           {podeChegou ? <Botao primario onPress={() => setChegou(true)} testID="validades-chegou">{T.chegou}</Botao> : null}
         </View>
 
-        {variasLojas && !consolidado ? (
+        {variasLojas ? (
           <View accessibilityRole="radiogroup" accessibilityLabel={T.colLoja} style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", marginTop: 16 }} testID="validades-escopo">
             <PilulaEscolha ligada={!todas} onPress={() => setTodas(false)} testID="validades-esta-loja">{nomeDaLojaDe(company) || "Sua loja"}</PilulaEscolha>
             <PilulaEscolha ligada={todas} onPress={() => setTodas(true)} testID="validades-todas">{T.todasAsLojas}</PilulaEscolha>
@@ -265,6 +266,7 @@ export function TelaValidades() {
           companyId={baixa.lojaId}
           onFechar={() => setBaixa(null)}
           onFeito={(n) => { setBaixa(null); setAviso(T.baixaFeita(fmtQty(n))); recarregar(); }}
+          onRecarregar={recarregar}
         />
       ) : null}
 

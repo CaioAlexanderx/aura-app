@@ -144,7 +144,7 @@ import type { TextInput } from "react-native";
 import { marcarOcupado } from "@/lib/atualizacaoDesktop";
 import { validadesApi } from "@/services/validadesApi";
 import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
-import { chaveDoVencido, entraVencido, mapaDoVencido, noCarrinhoDe, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
+import { chaveDoVencido, limparConferidos, mapaDoVencido, noCarrinhoDe, precisaPerguntar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
 
 const PAGE_SIZE = 12;
 
@@ -297,7 +297,11 @@ export function usePdvState() {
   // Perfumaria, fase 1 (18/12/2026): "Produto vencido" ao lançar item cujo
   // próximo lote do carrinho já venceu (utils/vencidoNoCaixa). Só com o
   // controle de lote e validade ligado; desligado, nenhuma chamada nova.
-  const [avisoVencido, setAvisoVencido] = useState<(AvisoDeVencidoDados & { vender: () => void }) | null>(null);
+  const [avisoVencido, setAvisoVencido] = useState<(AvisoDeVencidoDados & { chave: string; vender: () => void }) | null>(null);
+  // "Só avisar": a resposta "A embalagem está no prazo" vale para o produto
+  // (ou a apresentação) até o carrinho esvaziar ou o item sair dele — não
+  // pergunta a cada unidade. "Não deixar vender" não guarda nada.
+  const vencidoConferido = useRef<Set<string>>(new Set());
   // C13 (Venda condicional): selo "N com clientes" e o aviso ao bipar peça que
   // consta com cliente. Trava CONDICIONAL_LIBERADA (ou equipe Aura) e os campos
   // out_qty do servidor; sem eles, o toque e o bipe são os de sempre.
@@ -658,14 +662,16 @@ export function usePdvState() {
     qc.invalidateQueries({ queryKey: ["validades"] });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastSale]);
+  // Item que saiu do carrinho (ou carrinho vazio) volta a perguntar.
+  useEffect(function() { limparConferidos(vencidoConferido.current, cart as any); }, [cart]);
   /** Lançar mais uma unidade pega lote vencido? Abre o aviso e devolve true
    *  (quem chama para; "A embalagem está no prazo" segue com `vender`). */
   function perguntarSeVencido(productId: string, variantId: string | null, nome: string, vender: () => void): boolean {
     if (!loteNoCaixa || mapaVencidos.size === 0) return false;
     const chave = chaveDoVencido(String(productId), variantId);
     const item = mapaVencidos.get(chave);
-    if (!entraVencido(item, noCarrinhoDe(cart as any, chave))) return false;
-    setAvisoVencido({ nome: nome || "", lote: item!.lote || null, validade: item!.validade || null, modo: modoDoVencido, vender });
+    if (!precisaPerguntar({ modo: modoDoVencido, conferidos: vencidoConferido.current, chave, item, noCarrinho: noCarrinhoDe(cart as any, chave) })) return false;
+    setAvisoVencido({ nome: nome || "", lote: item!.lote || null, validade: item!.validade || null, modo: modoDoVencido, chave, vender });
     return true;
   }
   function confirmarEntrega(e: EntregaDaVenda, cliente?: { id: string; name: string; phone?: string | null } | null) {
@@ -1852,7 +1858,13 @@ export function usePdvState() {
     // Perfumaria, fase 1: "Produto vencido" (no modo trava não há "vender").
     avisoVencido,
     naoVenderVencido: () => setAvisoVencido(null),
-    venderVencido: () => { const a = avisoVencido; setAvisoVencido(null); if (a && a.modo !== "trava") a.vender(); },
+    venderVencido: () => {
+      const a = avisoVencido;
+      setAvisoVencido(null);
+      if (!a || a.modo === "trava") return;
+      vencidoConferido.current.add(a.chave);
+      a.vender();
+    },
     closePedido: () => setShowPedido(false),
     // A2: o que o Novo pedido recebe (PdvModals). null = nada montado.
     pedidoModal: pedidoAtivo

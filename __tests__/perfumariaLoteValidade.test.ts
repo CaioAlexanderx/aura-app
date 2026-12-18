@@ -24,6 +24,7 @@ import {
 } from "@/utils/validades";
 import {
   chaveDoVencido, entraVencido, mapaDoVencido, mensagemDoVencido, noCarrinhoDe, TEXTOS_DO_VENCIDO, comPrefixoDoLote,
+  precisaPerguntar, limparConferidos,
 } from "@/utils/vencidoNoCaixa";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({}) }));
@@ -193,6 +194,31 @@ describe("Caixa: produto vencido", () => {
     expect(entraVencido(m.get("p3"), 10)).toBe(false);
     expect(noCarrinhoDe([{ productId: "p1", qty: 1 }, { productId: "p1~c2", qty: 1 }, { productId: "p9", qty: 3 }], "p1")).toBe(2);
   });
+  test("Só avisar pergunta uma vez por produto e apresentação, até o item sair do carrinho", () => {
+    const m = mapaDoVencido(resp);
+    const chave = chaveDoVencido("p1");
+    const item = m.get(chave);
+    const conferidos = new Set<string>();
+    // 3 unidades: só a que passa do antes_do_vencido pergunta; respondida, as outras entram.
+    expect(precisaPerguntar({ modo: "avisa", conferidos, chave, item, noCarrinho: 1 })).toBe(false);
+    expect(precisaPerguntar({ modo: "avisa", conferidos, chave, item, noCarrinho: 2 })).toBe(true);
+    conferidos.add(chave); // "A embalagem está no prazo"
+    expect(precisaPerguntar({ modo: "avisa", conferidos, chave, item, noCarrinho: 3 })).toBe(false);
+    expect(precisaPerguntar({ modo: "avisa", conferidos, chave, item, noCarrinho: 4 })).toBe(false);
+    // Outra apresentação do mesmo produto pergunta de novo.
+    const outra = chaveDoVencido("p2", "v1");
+    expect(precisaPerguntar({ modo: "avisa", conferidos, chave: outra, item: m.get(outra), noCarrinho: 0 })).toBe(true);
+    // Não deixar vender: pergunta sempre.
+    expect(precisaPerguntar({ modo: "trava", conferidos, chave, item, noCarrinho: 3 })).toBe(true);
+    // Item ainda no carrinho (linha ~c2 conta): fica; saiu ou carrinho vazio: volta a perguntar.
+    limparConferidos(conferidos, [{ productId: "p1~c2" }]);
+    expect(conferidos.has(chave)).toBe(true);
+    limparConferidos(conferidos, [{ productId: "p9" }]);
+    expect(conferidos.has(chave)).toBe(false);
+    conferidos.add(chave);
+    limparConferidos(conferidos, []);
+    expect(conferidos.size).toBe(0);
+  });
   test("controle desligado no servidor: mapa vazio", () => {
     expect(mapaDoVencido({ ...resp, controle: false }).size).toBe(0);
     expect(mapaDoVencido(null).size).toBe(0);
@@ -219,8 +245,10 @@ describe("Caixa: produto vencido", () => {
     // O aviso aberto desliga o leitor (e o Enter fica segurado).
     expect(src).toMatch(/!avisoVencido &&/);
     expect(src).toMatch(/seguraEnterDesligado: true/);
-    // "Não deixar vender" nunca lança, mesmo que alguém chame venderVencido.
-    expect(src).toMatch(/if \(a && a\.modo !== "trava"\) a\.vender\(\);/);
+    // "Não deixar vender" nunca lança; "A embalagem está no prazo" guarda a resposta.
+    expect(src).toMatch(/if \(!a \|\| a\.modo === "trava"\) return;\s+vencidoConferido\.current\.add\(a\.chave\);\s+a\.vender\(\);/);
+    expect(src).toMatch(/precisaPerguntar\(\{ modo: modoDoVencido, conferidos: vencidoConferido\.current/);
+    expect(src).toMatch(/useEffect\(function\(\) \{ limparConferidos\(vencidoConferido\.current, cart as any\); \}, \[cart\]\);/);
   });
 });
 
@@ -244,6 +272,9 @@ describe("nav, plano e permissão", () => {
     expect((src.match(/const loteValidadeNav = loteValidadeLigado\(pdvSettingsNav, \(co as any\)\?\.segment \?\? null\);/g) || []).length).toBe(2);
     const rota = fs.readFileSync(path.join(__dirname, "..", "app", "(tabs)", "validades.tsx"), "utf8");
     expect(rota).toContain("useMeAtualizado()");
-    expect(rota).toContain('if (!visiveis.has(MOD_VALIDADES) || !ligado) return <Redirect href={"/" as any} />;');
+    expect(rota).toContain('if (!visiveis.has(MOD_VALIDADES)) return <Redirect href={"/" as any} />;');
+    // Consolidado (company null): pede a loja antes, como a Conferência.
+    expect(rota).toContain('<RequireCompanyScope context={MOD_VALIDADES} actionLabel="ver as validades">');
+    expect(rota).toContain('if (!ligado) return <Redirect href={"/" as any} />;');
   });
 });

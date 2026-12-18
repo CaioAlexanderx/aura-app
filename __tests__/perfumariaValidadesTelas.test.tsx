@@ -102,7 +102,7 @@ describe("tela Validades", () => {
     const t = todoTexto(tree);
     for (const s of ["Validades", "Vencidos na prateleira", "7 unidades", "Vencem em 30 dias", "12 unidades", "Vencem em 60 dias", "31 unidades", "Testers abertos", "14",
       "Produto", "Lote", "Validade", "Qtd.", "O que fazer", "Venceu 30/11", "28/12", "Tirar do estoque", "Fazer promoção", "Chegou mercadoria",
-      "No Caixa, sai primeiro o lote que vence primeiro. Produto vencido avisa antes de vender; a loja escolhe se só avisa ou se trava."]) {
+      "No Caixa, o lote que vence primeiro é o estimado para sair. Produto vencido avisa antes de vender; a loja escolhe se só avisa ou se trava."]) {
       expect(t).toContain(s);
     }
     expect(t).toContain("Hidratante Flor de Algodão · 200 ml");
@@ -152,34 +152,37 @@ describe("tela Validades", () => {
     tree.unmount();
   });
 
-  it("Todas as lojas (consolidado): /me/validades, coluna Loja e a baixa na loja da linha", async () => {
-    auth({ consolidado: true, lojas: 2 });
+  it("mais de uma loja: a escolha Loja 1 / Todas as lojas; Todas lê /me/validades, mostra a Loja e a baixa vai para a loja da linha", async () => {
+    auth({ lojas: 2 });
     mockDoGrupo.mockResolvedValue({ controle: true, vencido_no_caixa: "avisa", resumo: RESUMO, lotes: [{ ...LOTES[1], loja: { id: "c2", nome: "Loja Centro" } }] });
     mockBaixa.mockResolvedValue({ lote: {} });
     const tree = await montar();
+    expect(tem(tree, "validades-escopo")).toBe(true);
+    expect(mockDaLoja).toHaveBeenCalledWith("c1", 60);
+    expect(mockDoGrupo).not.toHaveBeenCalled();
+    await act(async () => { porId(tree, "validades-todas").props.onPress(); });
+    await flush();
     expect(mockDoGrupo).toHaveBeenCalled();
-    expect(mockDaLoja).not.toHaveBeenCalled();
     const t = todoTexto(tree);
     expect(t).toContain("Loja");
     expect(t).toContain("Loja Centro");
-    // No consolidado o De/Por e o Chegou não abrem (são da loja aberta).
-    expect(tem(tree, "validades-chegou")).toBe(false);
     await act(async () => { porId(tree, "validades-tirar-l1").props.onPress(); });
     await flush();
     await act(async () => { porId(tree, "validades-baixa-confirmar").props.onPress(); });
     expect(mockBaixa).toHaveBeenCalledWith("c2", "l1", { quantidade: 4, motivo: "vencido" });
     tree.unmount();
   });
+});
 
-  it("mais de uma loja, fora do consolidado: a escolha Loja 1 / Todas as lojas", async () => {
-    auth({ lojas: 2 });
-    mockDoGrupo.mockResolvedValue({ controle: true, vencido_no_caixa: "avisa", resumo: RESUMO, lotes: [] });
-    const tree = await montar();
-    expect(tem(tree, "validades-escopo")).toBe(true);
-    expect(mockDaLoja).toHaveBeenCalled();
-    await act(async () => { porId(tree, "validades-todas").props.onPress(); });
-    await flush();
-    expect(mockDoGrupo).toHaveBeenCalled();
+describe("rota /validades no consolidado (multi-CNPJ)", () => {
+  it("sem loja aberta (company null) pede a loja antes e não chama a API", async () => {
+    mockAuth = { token: "t", isDemo: false, consolidatedView: true, company: null, user: { id: "u1" }, availableCompanies: [{ id: "c1" }, { id: "c2" }], refreshMe: jest.fn(async () => {}), switchCompany: jest.fn(async () => {}) };
+    const Rota = require("@/app/(tabs)/validades").default;
+    const tree = await montar(<Rota />);
+    expect(todoTexto(tree)).toContain("Esta tela é por empresa");
+    expect(tem(tree, "validades")).toBe(false);
+    expect(mockDaLoja).not.toHaveBeenCalled();
+    expect(mockDoGrupo).not.toHaveBeenCalled();
     tree.unmount();
   });
 });
@@ -194,7 +197,7 @@ describe("Tirar do estoque", () => {
     const t = todoTexto(tree);
     for (const s of ["Vencido", "Avariado", "Tester", "Outro", "Observação (opcional)", "Lote H2207 · venceu em 30/11/2026"]) expect(t).toContain(s);
     // Simples Nacional: o texto da nota de baixa aparece.
-    expect(t).toContain("Baixa por vencimento ou avaria pode pedir nota fiscal de baixa. A Aura ainda não emite essa nota: passe a lista de baixas ao seu contador.");
+    expect(t).toContain("Baixa por vencimento ou avaria pode pedir nota fiscal de baixa. A Aura ainda não emite essa nota. A baixa fica registrada no histórico de estoque.");
     await act(async () => { porId(tree, "validades-baixa-quantidade").props.onChangeText("3"); });
     await act(async () => { porId(tree, "validades-baixa-motivo-tester").props.onPress(); });
     await act(async () => { porId(tree, "validades-baixa-observacao").props.onChangeText(" aberto para teste "); });
@@ -232,6 +235,34 @@ describe("Tirar do estoque", () => {
     await flush();
     expect(todoTexto(tree)).toContain("Neste lote restam 2.");
     expect(tem(tree, "validades-baixa")).toBe(true);
+    tree.unmount();
+  });
+
+  it("409 LOTE_SEM_QUANTIDADE: a frase do servidor e a lista recarrega", async () => {
+    mockBaixa.mockRejectedValue({ status: 409, data: { code: "LOTE_SEM_QUANTIDADE", message: "Este lote não tem mais unidades." } });
+    const tree = await montar();
+    await act(async () => { porId(tree, "validades-tirar-l1").props.onPress(); });
+    await flush();
+    const antes = mockDaLoja.mock.calls.length;
+    await act(async () => { porId(tree, "validades-baixa-confirmar").props.onPress(); });
+    await flush();
+    expect(todoTexto(tree)).toContain("Este lote não tem mais unidades.");
+    expect(mockDaLoja.mock.calls.length).toBeGreaterThan(antes);
+    tree.unmount();
+  });
+
+  it("sem resposta (timeout): não diz que nada foi gravado e recarrega a lista", async () => {
+    mockBaixa.mockRejectedValue({ isNetworkError: true, message: "timeout" });
+    const tree = await montar();
+    await act(async () => { porId(tree, "validades-tirar-l1").props.onPress(); });
+    await flush();
+    const antes = mockDaLoja.mock.calls.length;
+    await act(async () => { porId(tree, "validades-baixa-confirmar").props.onPress(); });
+    await flush();
+    const t = todoTexto(tree);
+    expect(t).toContain("Não deu para confirmar. Confira a lista antes de tentar de novo.");
+    expect(t).not.toContain("Nada foi gravado");
+    expect(mockDaLoja.mock.calls.length).toBeGreaterThan(antes);
     tree.unmount();
   });
 });

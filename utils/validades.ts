@@ -25,7 +25,9 @@ export const TEXTOS_VALIDADES = {
   colAcao: "O que fazer", // (mockup)
   tirar: "Tirar do estoque", // (mockup)
   promocao: "Fazer promoção", // (mockup)
-  rodape: "No Caixa, sai primeiro o lote que vence primeiro. Produto vencido avisa antes de vender; a loja escolhe se só avisa ou se trava.", // (mockup)
+  // 18/12/2026 (revisão, parecer da Célia): o lote da venda é estimado.
+  // Mockup: "No Caixa, sai primeiro o lote que vence primeiro. ..."
+  rodape: "No Caixa, o lote que vence primeiro é o estimado para sair. Produto vencido avisa antes de vender; a loja escolhe se só avisa ou se trava.",
   vazioTitulo: "Nenhum lote vencido ou vencendo nos próximos 60 dias.",
   vazioTexto: "Os lotes entram com a validade em Chegou mercadoria ou na entrada de um produto.",
   erroAoCarregar: "Não deu para carregar as validades agora.",
@@ -43,10 +45,11 @@ export const TEXTOS_VALIDADES = {
   baixaConfirmar: "Tirar do estoque",
   baixaPassou: (n: string) => "Neste lote restam " + n + ".",
   baixaQtdInvalida: "Diga quantas saem do estoque.",
-  baixaErro: "Não conseguimos tirar do estoque agora. Nada foi gravado; tente de novo.",
+  // Sem resposta (timeout, rede) o POST pode ter gravado: nunca dizer que não gravou.
+  baixaErro: "Não deu para confirmar. Confira a lista antes de tentar de novo.",
   baixaFeita: (n: string) => n + " un. saíram do estoque.",
   // 18/12/2026 (parecer da Célia): só para loja que não é MEI.
-  baixaNotaFiscal: "Baixa por vencimento ou avaria pode pedir nota fiscal de baixa. A Aura ainda não emite essa nota: passe a lista de baixas ao seu contador.",
+  baixaNotaFiscal: "Baixa por vencimento ou avaria pode pedir nota fiscal de baixa. A Aura ainda não emite essa nota. A baixa fica registrada no histórico de estoque.",
 };
 
 export const MOTIVOS_DA_BAIXA: Array<{ motivo: MotivoDaBaixa; rotulo: string }> = [

@@ -101,6 +101,30 @@ export function entraVencido(item: ItemVencidoNoCaixa | null | undefined, noCarr
   return (Number(noCarrinho) || 0) + entra > antes + 1e-9;
 }
 
+/**
+ * Abre o aviso? "Só avisar" pergunta UMA vez por produto (ou apresentação)
+ * por carrinho: depois de "A embalagem está no prazo" (`conferidos`), as
+ * unidades seguintes entram sem perguntar. "Não deixar vender" pergunta
+ * sempre.
+ */
+export function precisaPerguntar(a: {
+  modo: ModoVencidoNoCaixa;
+  conferidos: Set<string>;
+  chave: string;
+  item: ItemVencidoNoCaixa | null | undefined;
+  noCarrinho: number;
+}): boolean {
+  if (a.modo !== "trava" && a.conferidos.has(a.chave)) return false;
+  return entraVencido(a.item, a.noCarrinho);
+}
+
+/** Tira dos conferidos o que saiu do carrinho (carrinho vazio limpa tudo). */
+export function limparConferidos(conferidos: Set<string>, cart: Array<{ productId: string }>): void {
+  if (conferidos.size === 0) return;
+  const noCarrinho = new Set((cart || []).map((i) => String(i.productId || "").replace(/~c[0-9]+$/, "")));
+  Array.from(conferidos).forEach((chave) => { if (!noCarrinho.has(chave)) conferidos.delete(chave); });
+}
+
 /** 409 PRODUTO_VENCIDO: a frase do servidor (ou a padrão). Outro erro: null. */
 export function mensagemDoVencido(err: any): string | null {
   const data = err && err.data;
