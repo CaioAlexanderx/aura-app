@@ -169,7 +169,34 @@ describe("Caixa da perfumaria", () => {
   });
 });
 
+describe("Caixa da perfumaria: carrinho para o recomendador (fase 5)", () => {
+  it("ids do carrinho na ordem, sem repetir; perfume com ficha liga o recomendador", async () => {
+    await abrirCaixa();
+    expect(st.idsDoCarrinho).toEqual([]);
+    expect(st.perfumeNoCarrinho).toBe(false);
+    await act(async () => { st.handleAddProduct(mockProdutos[2] as any); });
+    await esperar();
+    expect(st.idsDoCarrinho).toEqual(["sabonete"]);
+    expect(st.perfumeNoCarrinho).toBe(false);
+    await act(async () => { st.handleAddProduct(mockProdutos[0] as any); });
+    await esperar();
+    await act(async () => { st.handleAddProduct(mockProdutos[2] as any); });
+    await esperar();
+    expect(st.idsDoCarrinho).toEqual(["sabonete", "noite"]);
+    expect(st.perfumeNoCarrinho).toBe(true);
+  });
+});
+
 describe("outras frentes", () => {
+  it("o carrinho não alimenta o recomendador", async () => {
+    mockEstado.company = { id: "co-1", plan: "negocio", segment: "varejo" };
+    await abrirCaixa();
+    await act(async () => { st.handleAddProduct(mockProdutos[0] as any); });
+    await esperar();
+    expect(st.idsDoCarrinho).toEqual([]);
+    expect(st.perfumeNoCarrinho).toBe(false);
+  });
+
   it("nem a leitura das fichas acontece; sem linha de família; a busca é a de sempre", async () => {
     mockEstado.company = { id: "co-1", plan: "essencial", segment: "varejo" };
     await abrirCaixa();
