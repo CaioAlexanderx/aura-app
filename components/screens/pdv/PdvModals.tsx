@@ -156,6 +156,8 @@ export function PdvModals({
         preselectBarcode={pendingBipe?.code || null}
         onScanAgain={onScanAgain}
         aceitaCurto={aceitaCurto}
+        // Perfumaria (17/12/2026): bipe de tester avisa e o seletor fecha.
+        onTesterBipado={onClosePendingProduct}
       />
       {escolhaDoCodigo && onEscolherDoCodigo && onFecharEscolha && (
         <EscolhaDoCodigo escolha={escolhaDoCodigo} onEscolher={onEscolherDoCodigo} onFechar={onFecharEscolha} />

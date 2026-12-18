@@ -209,6 +209,15 @@ export const FRENTES: Record<Segmento, FrenteConfig> = {
     prontoMods: [],
     passos: VAREJO_PASSOS,
   },
+  // Perfumaria (17/12/2026, fase 0): mesmos passos do varejo, sem módulo,
+  // plano ou menu novo. Liga só a ficha de perfumaria no cadastro de produto
+  // (components/screens/estoque/item-form/perfis.ts).
+  perfumaria: {
+    nome: "perfumaria",
+    pronto: null,
+    prontoMods: [],
+    passos: VAREJO_PASSOS,
+  },
   outro: {
     nome: null,
     pronto: null,
@@ -236,13 +245,14 @@ export const SEGMENT_LABEL: Record<Segmento, string> = {
   assistencia: "Assistência técnica",
   studio: "Personalizados (Aura Studio)",
   adega: "Adega e bar",
+  perfumaria: "Perfumaria",
   outro: "Outro",
 };
 
 /** 409 STUDIO_PLAN_REQUIRED (Gestão Aura e Configurações). */
 export const STUDIO_PLAN_MSG = "Studio exige plano Negócio ou superior";
 
-export const SEGMENTOS: Segmento[] = ["varejo", "matcon", "otica", "assistencia", "studio", "adega", "outro"];
+export const SEGMENTOS: Segmento[] = ["varejo", "matcon", "otica", "assistencia", "studio", "perfumaria", "adega", "outro"];
 
 /** Planos que podem ter a frente Personalizados (Studio); espelha o
  *  STUDIO_PLANS do backend (services/segment.js). No Essencial ela some. */

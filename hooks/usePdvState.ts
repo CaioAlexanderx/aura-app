@@ -101,6 +101,7 @@ import { algumPrecoMudou } from "@/utils/vendaRecuperada";
 import { promoDoItem } from "@/utils/precoEfetivo";
 
 import { toast } from "@/components/Toast";
+import { MSG_TESTER_NAO_VENDE } from "@/utils/testerNoCaixa";
 import { flyToCart } from "@/components/screens/pdv/flyToCart";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { fraseDoCupomAplicado } from "@/components/screens/pdv/rotulosDoCaixa";
@@ -942,6 +943,13 @@ export function usePdvState() {
     try {
       const result = await pdvApi.scan(company.id, cleaned);
       if (result.match === "exact" && result.source === "variant_barcode" && result.product && result.variant_id) {
+        // 17/12/2026 (perfumaria, fase 0): código de um tester. O servidor
+        // manda variant_nao_vende (e o aviso); não abre o seletor nem põe
+        // nada no carrinho. Backend antigo (sem o campo): segue como antes.
+        if ((result as any).variant_nao_vende === true) {
+          toast.error(String((result as any).aviso || "").trim() || MSG_TESTER_NAO_VENDE);
+          return false;
+        }
         const parentLocal  = products.find(p => p.id === result.product.id);
         const suffix       = (result.product as any).sku_suffix || "Variante";
         const parentName   = parentLocal?.name || (result.product as any).name || "Produto";

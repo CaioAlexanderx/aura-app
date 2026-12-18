@@ -528,12 +528,16 @@ export function resumoDoItem(o: {
   minutos: number | null;
   // 22/09/2026 (perfil de cadastro): "med." no Matcon; sem ele, "tam.".
   abreviacaoDoTamanho?: string;
+  // 17/12/2026 (perfumaria): grade sem cor diz "3 apresentações".
+  apresentacoes?: boolean;
 }): string {
   const partes = [(o.nome || "").trim(), fmtBRL(o.preco)];
   if (o.isProduto) {
     const nc = (o.cores || []).length;
     const nz = (o.tamanhos || []).length;
-    if (o.stockMode === "variants" && nc + nz > 0) {
+    if (o.stockMode === "variants" && o.apresentacoes && nc === 0 && nz > 0) {
+      partes.push(nz + (nz === 1 ? " apresentação" : " apresentações"));
+    } else if (o.stockMode === "variants" && nc + nz > 0) {
       partes.push(nc + (nc === 1 ? " cor" : " cores") + " · " + nz + " " + (o.abreviacaoDoTamanho || "tam."));
     }
   } else {

@@ -51,6 +51,12 @@ export type BarcodesMap = Record<string, string>;
 // 23/05/2026: images usa a mesma chave: { "hex|size": "https://r2..." }
 export type ImagesMap = Record<string, string>;
 
+// 17/12/2026 (perfumaria, fase 0, migration 515 do backend): preço
+// (price_override), custo (cost_override) e "Não vende" (tester) por
+// combinação, com a mesma chave do matrix. null = usa o do produto.
+export type ValoresMap = Record<string, number | null>;
+export type NaoVendeMap = Record<string, boolean>;
+
 export type VariationsMode = 'none' | 'color' | 'size' | 'matrix';
 
 export type GetVariationsResponse = {
@@ -61,6 +67,10 @@ export type GetVariationsResponse = {
   matrix: MatrixMap;
   barcodes: BarcodesMap;   // 21/05/2026: barcode por combinacao
   images: ImagesMap;        // 23/05/2026: foto por combinacao (URL R2)
+  // 17/12/2026: backend antigo nao manda (o app trata como vazio).
+  prices?: ValoresMap;
+  costs?: ValoresMap;
+  nao_vende?: NaoVendeMap;
   mode: VariationsMode;
   total_variants: number;
 };
@@ -70,6 +80,11 @@ export type SaveVariationsBody = {
   sizes: string[];
   matrix: MatrixMap;
   barcodes?: BarcodesMap;   // 21/05/2026: opcional (omitir = nao altera barcodes existentes nao)
+  // 17/12/2026 (perfumaria): so o perfil perfumaria manda. Mapa ausente =
+  // o servidor mantem o que esta gravado (as outras frentes nao mandam).
+  prices?: ValoresMap;
+  costs?: ValoresMap;
+  nao_vende?: NaoVendeMap;
   // 10/11/2026 (fix estoque preso): a matriz que o editor leu ao abrir.
   // Celula com o mesmo valor dela nao foi mexida e o backend mantem o
   // estoque do banco (venda feita com o editor aberto nao volta).
