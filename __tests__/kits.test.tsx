@@ -270,7 +270,8 @@ const DETALHE = {
   kit: { ...LISTA.kits[0], barcode: null },
   itens: ITENS.map((i) => ({ ...i, quantidade: String(i.quantidade), custo: String(i.custo), preco_sozinho: String(i.preco_sozinho) })),
 };
-const DETALHE_PRONTO = { kit: { ...LISTA.kits[1], barcode: "789" }, itens: DETALHE.itens };
+// Forma real do servidor (Aura-backend fase 2): os itens vêm dentro de kit.
+const DETALHE_PRONTO = { kit: { ...LISTA.kits[1], barcode: "789", itens: DETALHE.itens } };
 
 type Escrita = (p: string, o: any) => any;
 function backend(lista: any, escrita?: Escrita) {

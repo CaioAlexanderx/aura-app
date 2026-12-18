@@ -45,7 +45,7 @@ export function useListaDeKits(companyId: string | null | undefined) {
 }
 
 export function useKit(companyId: string | null | undefined, kitId: string | null | undefined) {
-  return useQuery<{ kit: KitDetalhe; itens: ItemDoKitApi[] }>({
+  return useQuery<{ kit: KitDetalhe & { itens?: ItemDoKitApi[] }; itens?: ItemDoKitApi[] }>({
     queryKey: [KIT_QUERY_KEY, companyId, kitId],
     queryFn: () => kitsApi.abrir(String(companyId), String(kitId)),
     enabled: !!companyId && !!kitId,

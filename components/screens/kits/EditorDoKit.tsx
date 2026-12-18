@@ -97,7 +97,8 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, aoVoltar
   // O kit gravado chega: o editor mostra o que o servidor tem (o preço é o que a lojista já digitou).
   useEffect(() => {
     if (leitura.data && leitura.data.kit) {
-      setCampos(camposDoKit(leitura.data.kit, leitura.data.itens || []));
+      // O servidor manda os itens dentro do kit (kit.itens); aceita também fora.
+      setCampos(camposDoKit(leitura.data.kit, leitura.data.itens || (leitura.data.kit as any)?.itens || []));
       setCarregado(true);
     }
   }, [leitura.data]);

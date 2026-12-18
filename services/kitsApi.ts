@@ -17,7 +17,7 @@ export const kitsApi = {
     return request<{ kits: KitResumo[] }>(base(companyId), { retry: 1 });
   },
   abrir: function (companyId: string, kitId: string) {
-    return request<{ kit: KitDetalhe; itens: ItemDoKitApi[] }>(base(companyId) + "/" + kitId, { retry: 1 });
+    return request<{ kit: KitDetalhe & { itens?: ItemDoKitApi[] }; itens?: ItemDoKitApi[] }>(base(companyId) + "/" + kitId, { retry: 1 });
   },
   criar: function (companyId: string, corpo: KitParaGravar) {
     return request<{ kit: KitDetalhe }>(base(companyId), { method: "POST", body: corpo, retry: 0 });
