@@ -16,7 +16,10 @@ import {
 export var TETO_DO_ARQUIVO = 5000;
 export var AVISO_TRUNCADO = "Mostrando as primeiras 5.000 linhas";
 export var RODAPE_LEGAL = "Documento gerado pela Aura. Não substitui documento fiscal.";
-export var SITE = "getaura.com.br";
+// 18/12/2026: no PDF, quem diz "emitido pela Aura" é a assinatura
+// (utils/assinaturaAura.ts); o rodapé da esquerda fica só com o aviso.
+// A planilha segue com RODAPE_LEGAL na última linha.
+export var AVISO_FISCAL = "Não substitui documento fiscal.";
 
 /** Query do arquivo: a da tela, sem página, com todas=1. */
 export function queryDoArquivo(

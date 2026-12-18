@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import { CSS_ESCONDE_NA_IMPRESSAO, ONCLICK_IMPRIMIR, SCRIPT_IMPRIMIR_SEM_BARRA } from "@/utils/printBar";
 import { ligarBarraNoDesktop } from "@/lib/impressaoDesktop";
+import { assinaturaRodapeHtml, assinaturaTopoHtml, cssAssinaturaHtml } from "@/utils/assinaturaAura";
 import {
   contaDoFechamento, linhasDaDiferenca, nomeComQuantidade, resumoDasTrocas, temTrocas,
   valorDaDiferenca, valorDaLinhaDaConta, valorDoDevolvido, valorDoLevado,
@@ -24,6 +25,10 @@ import {
 //   - Entradas no caixa por forma de pagamento (barras horizontais)
 //   - Trocas e devoluções da sessão (16/11/2026, só quando houve troca)
 //   - Footer com identidade Aura
+//
+// 18/12/2026: a assinatura "Documento emitido pela Aura - www.getaura.com.br"
+// (utils/assinaturaAura.ts) no canto do cabeçalho e no rodapé de cada folha
+// impressa, acima do "Página X de Y"; substitui o "Gerado por Aura".
 //
 // 16/11/2026 (mockup docs/mockups/fechamento-trocas.html): com troca na
 // sessão, o relatório ganha a conta de Vendas do período até Entradas no
@@ -294,7 +299,7 @@ export function buildCashClosePdfHtml(data: CashCloseData): string {
     ".pay-pct { font-size: 11px; color: #6a608e; width: 56px; text-align: right; font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }" +
     ".pay-val { font-size: 11px; color: #18172b; width: 96px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }" +
     ".foot { padding: 14px 28px; border-top: 1px solid #ece8f5; background: #faf9fd; font-size: 10px; color: #6a608e; display: flex; justify-content: space-between; gap: 16px; align-items: center; }" +
-    ".foot .brand { color: #6d28d9; font-weight: 700; }" +
+    ".foot .aura-assin-fim { margin-top: 0; }" +
     (trocas ? CSS_TROCAS : "") +
     // 07/10/2026: a barra só tem aparência na tela; na impressão, some
     // (ver utils/printBar.ts — no orçamento, `.actions { display: flex }`
@@ -305,6 +310,7 @@ export function buildCashClosePdfHtml(data: CashCloseData): string {
     ".actions button:hover { background: #5b21b6; }" +
     "}" +
     CSS_ESCONDE_NA_IMPRESSAO +
+    cssAssinaturaHtml({ margemDaFolha: "10mm 10mm 14mm 10mm" }) +
     "@media print { body { padding: 0; } .head { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .bar { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }" +
     "</style>" +
     "</head>" +
@@ -317,6 +323,7 @@ export function buildCashClosePdfHtml(data: CashCloseData): string {
     '<div class="sub">' + escapeHtml(data.companyName) + (data.companyCnpj ? " - CNPJ " + escapeHtml(data.companyCnpj) : "") + "</div>" +
     "</div>" +
     '<div class="meta">' +
+    assinaturaTopoHtml("rgba(255,255,255,0.9)") +
     (data.sessaoLabel ? "<div><b>" + escapeHtml(data.sessaoLabel) + "</b></div>" : "") +
     "<div>" + fmtDateTime(data.openedAtIso).split(" ")[0] + "</div>" +
     "<div>" + fmtTime(data.openedAtIso) + " -> " + fmtTime(data.closedAtIso) + "</div>" +
@@ -376,8 +383,8 @@ export function buildCashClosePdfHtml(data: CashCloseData): string {
     (trocas ? trocasHtml(trocas, data.trocasResumo) : "") +
     "</div>" +
     '<div class="foot">' +
-    '<span>Gerado por <span class="brand">Aura</span> - getaura.com.br</span>' +
     "<span>" + fmtDateTime(data.closedAtIso) + (data.sessaoLabel ? " - sessão " + escapeHtml(data.sessaoLabel) : "") + "</span>" +
+    assinaturaRodapeHtml() +
     "</div>" +
     SCRIPT_IMPRIMIR_SEM_BARRA +
     "</body>" +

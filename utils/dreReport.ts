@@ -17,6 +17,7 @@ import { Platform } from "react-native";
 import type { Transaction } from "@/components/screens/financeiro/types";
 import { CSS_ESCONDE_NA_IMPRESSAO, ONCLICK_IMPRIMIR, SCRIPT_IMPRIMIR_SEM_BARRA } from "@/utils/printBar";
 import { agruparPorCategoria } from "@/utils/categoriasFinanceiro";
+import { assinaturaRodapeHtml, assinaturaTopoHtml, cssAssinaturaHtml } from "@/utils/assinaturaAura";
 
 function round2(n: number): number { return Math.round((n + Number.EPSILON) * 100) / 100; }
 
@@ -148,12 +149,9 @@ export type DreReportOpts = {
   transactions: Transaction[];
 };
 
-// Monta o HTML completo e abre a janela de impressão. Retorna false se bloqueado.
-export function exportDreReport(opts: DreReportOpts): boolean {
-  if (Platform.OS !== "web" || typeof window === "undefined") return false;
-
+// Monta o HTML completo do relatório (separado para o jest conferir).
+export function buildDreReportHtml(opts: DreReportOpts, now: Date = new Date()): string {
   var model = buildDreModel(opts.transactions);
-  var now = new Date();
   var emitido = now.toLocaleDateString("pt-BR") + " " + now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
   // Seção por empresa (consolidado): agrupa transações por company_name.
@@ -218,20 +216,31 @@ export function exportDreReport(opts: DreReportOpts): boolean {
     "}" +
     "@media print { .noprint { display: none !important; } }" +
     CSS_ESCONDE_NA_IMPRESSAO +
+    // 18/12/2026: assinatura no canto do cabeçalho e no rodapé de cada folha
+    // (com "Página X de Y"), na margem de 16 mm, sem cobrir conteúdo.
+    cssAssinaturaHtml() +
     "</style></head><body>" +
     '<div class="noprint no-print"><button type="button" onclick="' + ONCLICK_IMPRIMIR + '">Imprimir / Salvar PDF</button></div>' +
     '<div class="head">' +
     '<div><div class="brand">Aura.<small>FINANCEIRO</small></div></div>' +
-    '<div class="meta"><b>' + esc(opts.companyLabel) + "</b><br>Período: <b>" + esc(opts.periodLabel) + "</b><br>Emitido em " + esc(emitido) + "</div>" +
+    '<div class="meta">' + assinaturaTopoHtml() + '<b>' + esc(opts.companyLabel) + "</b><br>Período: <b>" + esc(opts.periodLabel) + "</b><br>Emitido em " + esc(emitido) + "</div>" +
     "</div>" +
     "<h1>Demonstrativo de Resultados (DRE gerencial)</h1>" +
     dreTableHtml(model) +
     perCompany +
     annexHtml(opts.transactions, opts.consolidated) +
-    '<div class="foot">Relatório gerencial gerado pela Aura · não substitui a contabilidade oficial.</div>' +
+    '<div class="foot">Relatório gerencial · não substitui a contabilidade oficial.</div>' +
+    assinaturaRodapeHtml() +
     "<script>window.onload=function(){setTimeout(function(){window.print();},350);};</script>" +
     SCRIPT_IMPRIMIR_SEM_BARRA +
     "</body></html>";
+  return html;
+}
+
+// Monta o HTML completo e abre a janela de impressão. Retorna false se bloqueado.
+export function exportDreReport(opts: DreReportOpts): boolean {
+  if (Platform.OS !== "web" || typeof window === "undefined") return false;
+  var html = buildDreReportHtml(opts);
 
   var w = window.open("", "_blank");
   if (!w) return false;
