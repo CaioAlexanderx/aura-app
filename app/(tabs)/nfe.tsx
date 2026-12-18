@@ -257,7 +257,7 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
   // 18/12/2026: "Relatório" no fim da linha de filtros da aba Documentos.
   // Sempre à mão na aba: sem NFC-e/NF-e emitida a lista fica vazia, mas o
   // relatório cobre NFS-e também, então o botão aparece acima do vazio.
-  var relatorioBtn = company?.id && !isDemo ? (
+  const relatorioBtn = company?.id && !isDemo ? (
     <Pressable
       onPress={() => setRelatorioAberto(true)}
       style={[ns.chip, s.relatorioBtn]}
