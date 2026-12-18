@@ -7,6 +7,7 @@
 //   Crediário        sempre; "Ajustar" só com o módulo crediario.config
 //   Venda condicional só com o acesso (trava + módulo): CondicionalNasPoliticas
 //   Frete e entrega, Comandas   sempre
+//   Vender kits      sempre (18/12/2026, Perfumaria fase 2)
 //   Ordem de serviço o interruptor é só da equipe Aura; o dono liga pela
 //                    Frente da loja (Sua loja). Desligada e sem poder trocar a
 //                    frente, o cartão não aparece
@@ -20,6 +21,7 @@ import { useAuthStore } from "@/stores/auth";
 import type { PdvSettings } from "@/services/api";
 import { lerComandaEnabled } from "@/utils/comanda";
 import { lerFreteEnabled } from "@/utils/frete";
+import { lerKitsEnabled } from "@/utils/kits";
 import { CondicionalNasPoliticas } from "@/components/screens/configuracoes/CondicionalNasPoliticas";
 import { WarrantyTermsEditor } from "@/components/screens/configuracoes/WarrantyTermsEditor";
 import { WEB } from "./cfgVisual";
@@ -46,6 +48,7 @@ export function FuncoesDaLoja() {
   const os = display.os_enabled === true;
   const otica = display.otica_enabled === true;
   const matcon = display.matcon_enabled === true;
+  const kits = lerKitsEnabled(display, company?.segment);
 
   const grade: any = WEB
     ? { display: "grid", gridTemplateColumns: cel ? "minmax(0,1fr)" : "repeat(2,minmax(0,1fr))", gap: 16 }
@@ -102,6 +105,23 @@ export function FuncoesDaLoja() {
         onValueChange={(v) => { gravar("comanda_enabled", v); }}
         salvo={<Salvo visivel={salvo("comanda_enabled")} />}
         rodape={<TextoMiudo>No Caixa aparecem “Adicionar à comanda” e “Comandas”, com as abertas.{matcon ? " O Orçamento fica, e as comandas viram o atalho ao lado de “Adicionar à comanda”." : ""}</TextoMiudo>}
+      />
+
+      {/* 18/12/2026 (Perfumaria, fase 2): Vender kits (pdv_settings.kits). Ausente = ligado só na
+          frente perfumaria. Desligado, o menu Kits some e os kits já criados continuam vendendo. */}
+      <CartaoDaFuncao
+        idDoInterruptor="toggle-kits"
+        icone={I.kits}
+        titulo="Vender kits"
+        texto="Junta produtos num kit com preço próprio. Ao vender, sai do estoque o que vai dentro."
+        ligado={kits}
+        onValueChange={(v) => { gravar("kits", v); }}
+        salvo={<Salvo visivel={salvo("kits")} />}
+        rodape={kits ? (
+          modulos.has("kits") ? <LinkSeta href="/kits" testID="link-ver-kits">Ver os kits</LinkSeta> : undefined
+        ) : (
+          <TextoMiudo>Desligar só tira o menu Kits. Os kits já criados continuam vendendo no Caixa.</TextoMiudo>
+        )}
       />
 
       {/* 31/08/2026: Ordem de Serviço (migration 313). Opt-in: nem toda loja emite OS; desligado,
