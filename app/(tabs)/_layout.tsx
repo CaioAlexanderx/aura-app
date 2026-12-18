@@ -17,6 +17,7 @@ import { useModules } from "@/hooks/useModules";
 import { useVerticalTheme } from "@/hooks/useVerticalTheme";
 import { useVisibleModules, MODULE_PLAN_MAP, PLAN_LEVEL } from "@/hooks/useVisibleModules";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
+import { loteValidadeLigado } from "@/utils/loteValidade";
 import { useSidebarLayout, applyLayoutToNav } from "@/hooks/useSidebarLayout";
 import { moduloEstaOculto } from "@/constants/modulosOcultos";
 import { modulosDoMenu } from "@/utils/whatsappConsolidado";
@@ -33,7 +34,7 @@ import { tourTarget } from "@/utils/tourTarget";
 import { useAbertasNoMenu } from "@/hooks/useParaConferir";
 
 const LOGO_SVG="https://cdn.jsdelivr.net/gh/CaioAlexanderx/aura-app@main/assets/Icon.png";
-type NavItem = { r: string; l: string; ic: string; soon?: boolean; plan?: string; mod?: string; staff?: boolean; osToggle?: boolean; oticaToggle?: boolean; matconToggle?: boolean; comandaToggle?: boolean; personalizadosToggle?: boolean; temporada?: boolean; soComPendencia?: boolean };
+type NavItem = { r: string; l: string; ic: string; soon?: boolean; plan?: string; mod?: string; staff?: boolean; osToggle?: boolean; oticaToggle?: boolean; matconToggle?: boolean; comandaToggle?: boolean; personalizadosToggle?: boolean; temporada?: boolean; soComPendencia?: boolean; loteToggle?: boolean };
 type NavSection = { s: string; i: NavItem[] };
 
 // ============================================================
@@ -125,7 +126,16 @@ const NAV: NavSection[] = [
   // do Caixa), tambem so com as comandas ligadas.
   // 16/12/2026 (fase 3): "Noites" logo abaixo do Bar e cozinha, chave PROPRIA
   // "noites", tambem so com as comandas ligadas.
-  { s: "Vendas", i: [{ r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },{ r: "/salao", l: "Salão", ic: "grid", mod: "salao", comandaToggle: true },{ r: "/bar-cozinha", l: "Bar e cozinha", ic: "utensils", mod: "bar_cozinha", comandaToggle: true },{ r: "/noites", l: "Noites", ic: "moon", mod: "noites", comandaToggle: true },{ r: "/vendas", l: "Vendas", ic: "receipt", mod: "vendas" },{ r: "/para-conferir", l: "Para conferir", ic: "clipboard", mod: "para_conferir", soComPendencia: true },{ r: "/cupons", l: "Cupons", ic: "tag", mod: "cupons" },{ r: "/crediario", l: "Crediário", ic: "percent", mod: "crediario" },{ r: "/os", l: "Ordem de Serviço", ic: "tool", mod: "os", osToggle: true },{ r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },{ r: "/fornecedores", l: "Fornecedores", ic: "truck", mod: "fornecedores" }]},
+  // 18/12/2026 (perfumaria, fase 1): "Validades" depois de Fornecedores (que
+  // fica colado no Estoque, matconNav.test) — lotes
+  // vencidos e a vencer, com "Tirar do estoque". Chave PROPRIA "validades"
+  // (regra 3, em MODULE_PLAN_MAP com o plano do Estoque e em PERM_TO_MODULES
+  // junto do estoque). `loteToggle`: so com o controle de lote e validade
+  // ligado (pdv_settings.lote_validade; ausente = so na frente perfumaria),
+  // filtrado em buildRawNav. No consolidado (sem loja aberta) o item some,
+  // como os outros que dependem do pdv_settings da loja (Comandas); a rota
+  // aberta pelo endereco pede a loja (RequireCompanyScope).
+  { s: "Vendas", i: [{ r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },{ r: "/salao", l: "Salão", ic: "grid", mod: "salao", comandaToggle: true },{ r: "/bar-cozinha", l: "Bar e cozinha", ic: "utensils", mod: "bar_cozinha", comandaToggle: true },{ r: "/noites", l: "Noites", ic: "moon", mod: "noites", comandaToggle: true },{ r: "/vendas", l: "Vendas", ic: "receipt", mod: "vendas" },{ r: "/para-conferir", l: "Para conferir", ic: "clipboard", mod: "para_conferir", soComPendencia: true },{ r: "/cupons", l: "Cupons", ic: "tag", mod: "cupons" },{ r: "/crediario", l: "Crediário", ic: "percent", mod: "crediario" },{ r: "/os", l: "Ordem de Serviço", ic: "tool", mod: "os", osToggle: true },{ r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },{ r: "/fornecedores", l: "Fornecedores", ic: "truck", mod: "fornecedores" },{ r: "/validades", l: "Validades", ic: "calendar", mod: "validades", loteToggle: true }]},
   // 16/11/2026 (p-128) — Personalizados: a frente Studio dentro do shell
   // Negocio (decisao do Caio de 16/11: deixam de nascer empresas no /studio).
   // Desenho: mockup p-131 aprovado (secao logo depois de Vendas, com
@@ -311,7 +321,7 @@ function isA(p: string, r: string) {
 // Usado tanto na renderizacao (depois aplica layout) quanto pra
 // passar como baseNav pro SidebarEditor (cliente ve TUDO no editor).
 // ============================================================
-function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical: string | null | undefined, osEnabled?: boolean, oticaEnabled?: boolean, matconEnabled?: boolean, blackFridayOn?: boolean, personalizadosOn?: boolean, paraConferirNoMenu?: boolean, comandaEnabled?: boolean): NavSection[] {
+function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical: string | null | undefined, osEnabled?: boolean, oticaEnabled?: boolean, matconEnabled?: boolean, blackFridayOn?: boolean, personalizadosOn?: boolean, paraConferirNoMenu?: boolean, comandaEnabled?: boolean, loteValidadeOn?: boolean): NavSection[] {
   const base = NAV.map(section => ({
     ...section,
     i: section.i.filter(item => {
@@ -330,6 +340,8 @@ function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical:
       if (item.matconToggle && matconEnabled !== true) return false;
       // 16/12/2026 — Salao, Bar e cozinha e Noites: so com as comandas ligadas (pdv_settings.comanda_enabled).
       if (item.comandaToggle && comandaEnabled !== true) return false;
+      // 18/12/2026 — Validades: so com o controle de lote e validade ligado.
+      if (item.loteToggle && loteValidadeOn !== true) return false;
       // 16/11/2026 (p-128) — Personalizados: studio_enabled ligado E empresa
       // sem vertical_active (a conta decidida em utils/personalizados.ts).
       if (item.personalizadosToggle && personalizadosOn !== true) return false;
@@ -613,6 +625,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   const oticaEnabled = pdvSettingsNav.otica_enabled === true;
   const matconEnabled = pdvSettingsNav.matcon_enabled === true;
   const comandaEnabledNav = pdvSettingsNav.comanda_enabled === true;
+  const loteValidadeNav = loteValidadeLigado(pdvSettingsNav, (co as any)?.segment ?? null);
   const blackFridayOn = useBlackFridayLiberada();
   const activeVertical = (co as any)?.vertical_active as string | null | undefined;
   // p-188: trava geral OU empresa de teste (reage quando o /auth/me chega).
@@ -630,8 +643,8 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
   const paraConferirNoMenu = abertasParaConferir > 0 || isA(p || "", "/para-conferir");
   const rawFilteredNav = useMemo(
-    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav),
-    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav]
+    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav),
+    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav]
   );
 
   // filteredNav: rawFilteredNav + customizacoes do cliente aplicadas.
@@ -896,6 +909,7 @@ function MBar() {
   const oticaEnabled = pdvSettingsNav.otica_enabled === true;
   const matconEnabled = pdvSettingsNav.matcon_enabled === true;
   const comandaEnabledNav = pdvSettingsNav.comanda_enabled === true;
+  const loteValidadeNav = loteValidadeLigado(pdvSettingsNav, (co as any)?.segment ?? null);
   const blackFridayOn = useBlackFridayLiberada();
   const activeVertical = (co as any)?.vertical_active as string | null | undefined;
   // p-188: trava geral OU empresa de teste (reage quando o /auth/me chega).
@@ -921,8 +935,8 @@ function MBar() {
   const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
   const paraConferirNoMenu = abertasParaConferir > 0 || isA(p || "", "/para-conferir");
   const rawFilteredNav = useMemo(
-    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav),
-    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav]
+    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav),
+    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav]
   );
 
   // filteredNav: aplica layout custom do cliente.

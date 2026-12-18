@@ -10,8 +10,10 @@
 //
 // 17/12/2026 (perfumaria, fase 0): o 409 APRESENTACAO_NAO_VENDE traz a
 // frase em `message` (não em `error`), então é lido antes da regra geral.
+// 18/12/2026 (perfumaria, fase 1): o 409 PRODUTO_VENCIDO, do mesmo jeito.
 // ============================================================
 import { mensagemDoTester } from "@/utils/testerNoCaixa";
+import { mensagemDoVencido } from "@/utils/vencidoNoCaixa";
 
 const TEXTO_DE_SISTEMA = /rota n[aã]o encontrada|not found|failed to fetch|network|internal server|timeout|unexpected token|json|undefined|null/i;
 
@@ -26,6 +28,9 @@ export function textoDoErro(err: any, padrao: string): string {
   if (!err || ehRotaAusente(err) || err.isNetworkError) return padrao;
   const doTester = mensagemDoTester(err);
   if (doTester) return doTester;
+  // 18/12/2026 (perfumaria, fase 1): 409 PRODUTO_VENCIDO, frase em `message`.
+  const doVencido = mensagemDoVencido(err);
+  if (doVencido) return doVencido;
   const bruto = String(err?.data?.error || err?.message || "").trim();
   if (!bruto || TEXTO_DE_SISTEMA.test(bruto)) return padrao;
   return bruto;

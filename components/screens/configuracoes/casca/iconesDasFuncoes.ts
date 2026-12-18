@@ -9,4 +9,6 @@ export const ICONES_DAS_FUNCOES = {
   os: [{ t: "path", d: "M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5 2.5-2.5z" }] as PrimitivaDeIcone[],
   otica: [{ t: "circle", cx: 6.5, cy: 14, r: 3.5 }, { t: "circle", cx: 17.5, cy: 14, r: 3.5 }, { t: "path", d: "M10 14h4M3 14l1.5-6M21 14l-1.5-6" }] as PrimitivaDeIcone[],
   matcon: [{ t: "path", d: "M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6" }] as PrimitivaDeIcone[],
+  // 18/12/2026 (perfumaria, fase 1): calendário da validade.
+  validade: [{ t: "rect", x: 3, y: 5, w: 18, h: 16, rx: 2 }, { t: "path", d: "M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4" }] as PrimitivaDeIcone[],
 };

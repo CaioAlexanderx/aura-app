@@ -12,6 +12,7 @@
 //
 // Puro (sem React/RN/store): o jest carrega direto.
 // ============================================================
+import { camposDoLote, type LoteDigitado } from "./loteValidade";
 
 const round = (n: number, casas: number) => {
   const f = 10 ** casas;
@@ -160,18 +161,31 @@ export type FornecedorDaEntrada =
 export function corpoDaEntrada(a: {
   fornecedor: FornecedorDaEntrada | null;
   quantidade?: string | number;
-  grade?: Array<{ variant_id: string; quantidade: string | number }>;
+  grade?: Array<{ variant_id: string; quantidade: string | number; lote?: LoteDigitado | null }>;
   custo: string | number | null;
   nota?: string;
   usarCustoMedio: boolean;
   semCusto: boolean;
+  /** 18/12/2026 (perfumaria, fase 1): lote e validade do produto sem grade, só
+   *  com o controle ligado. Ausente = o corpo de sempre. */
+  lote?: LoteDigitado | null;
 }): { erro: string } | { corpo: Record<string, unknown>; total: number } {
   const corpo: Record<string, unknown> = {};
   let total = 0;
   if (a.grade && a.grade.length) {
-    const items = a.grade
-      .map((g) => ({ variant_id: g.variant_id, quantity: numeroPositivo(g.quantidade) }))
-      .filter((g) => g.quantity);
+    const items: Array<Record<string, unknown>> = [];
+    for (const g of a.grade) {
+      const quantity = numeroPositivo(g.quantidade);
+      if (!quantity) continue;
+      const item: Record<string, unknown> = { variant_id: g.variant_id, quantity };
+      // Lote e validade no mesmo nível da quantidade da linha.
+      if (g.lote) {
+        const c = camposDoLote(g.lote);
+        if ("erro" in c) return { erro: c.erro };
+        Object.assign(item, c.campos);
+      }
+      items.push(item);
+    }
     if (!items.length) return { erro: "Diga quantas chegaram de cada" };
     corpo.items = items;
     total = items.reduce((s, i) => s + (i.quantity as number), 0);
@@ -180,6 +194,11 @@ export function corpoDaEntrada(a: {
     if (!q) return { erro: "Diga quantas chegaram" };
     corpo.quantity = q;
     total = q;
+    if (a.lote) {
+      const c = camposDoLote(a.lote);
+      if ("erro" in c) return { erro: c.erro };
+      Object.assign(corpo, c.campos);
+    }
   }
   if (a.fornecedor?.tipo === "existente") corpo.supplier_id = a.fornecedor.id;
   else if (a.fornecedor?.tipo === "novo") {

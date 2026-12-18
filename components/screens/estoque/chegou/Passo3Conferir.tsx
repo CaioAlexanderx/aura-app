@@ -31,6 +31,8 @@ import { maskCurrency } from "@/utils/masks";
 import { fmtQty } from "@/utils/matconUnits";
 import { numeroPositivo } from "@/utils/entradaDeMercadoria";
 import { GradeDaEntrada } from "@/components/screens/estoque/GradeDaEntrada";
+import { CamposDoLote } from "@/components/screens/estoque/CamposDoLote";
+import { LOTE_VAZIO } from "@/utils/loteValidade";
 import { TEXTOS_CHEGOU as T } from "./textosChegou";
 import {
   linhasVisiveis, margemSobreCusto, somaDaGrade, buscarProdutos,
@@ -80,6 +82,8 @@ type Props = {
    * custo dela: sem quantidade, sem estoque, sem grade, sem custo médio.
    */
   soLigar?: { fornecedor: string } | null;
+  /** 18/12/2026 (perfumaria, fase 1): controle de lote e validade ligado ("Lote" e "Validade" por linha). */
+  comLote?: boolean;
 };
 
 export function Passo3Conferir(p: Props) {
@@ -427,7 +431,16 @@ function LinhaDaConferencia(props: Props & { l: LinhaConferida }) {
       ) : null}
 
       {usaGrade && l.produto ? (
-        <PainelGrade l={l} companyId={props.companyId} produtoId={l.produto.id} onAjustar={onAjustar} />
+        <PainelGrade l={l} companyId={props.companyId} produtoId={l.produto.id} onAjustar={onAjustar} comLote={!!props.comLote} />
+      ) : null}
+
+      {/* Perfumaria, fase 1: lote e validade da linha que entra (a grade tem os dela). */}
+      {props.comLote && !soLigar && !usaGrade && (l.estado === "pronta" || l.estado === "confere" || l.estado === "novo") ? (
+        <CamposDoLote
+          valor={l.lote || LOTE_VAZIO}
+          onChange={(v) => onAjustar(n, { lote: v })}
+          testIDPrefixo={"chegou-linha-" + n}
+        />
       ) : null}
 
       {l.estado === "erro" && soLigar ? (
@@ -600,11 +613,12 @@ function PainelLigar({ l, produtos, semCusto, comFornecedor, onEscolher, onCance
 }
 
 // ── Grade (cores e tamanhos) ─────────────────────────────────
-function PainelGrade({ l, companyId, produtoId, onAjustar }: {
+function PainelGrade({ l, companyId, produtoId, onAjustar, comLote }: {
   l: LinhaConferida;
   companyId: string;
   produtoId: string;
   onAjustar: (n: number, a: Partial<AjusteDaLinha>) => void;
+  comLote?: boolean;
 }) {
   const n = l.item.n;
   // Mesma chave do EntradaMercadoriaModal: o cache é o mesmo.
@@ -638,6 +652,7 @@ function PainelGrade({ l, companyId, produtoId, onAjustar }: {
             for (const k of Object.keys(g)) { const q = numeroPositivo(g[k]); if (q) v[k] = q; }
             onAjustar(n, { variantes: v });
           }}
+          {...(comLote ? { lotes: l.lotesDaGrade || {}, onLotes: (x: any) => onAjustar(n, { lotesDaGrade: x }) } : {})}
         />
       )}
       {soma > 0 && l.item.quantidade > 0 && Math.abs(soma - l.item.quantidade) > 0.0005 ? (

@@ -27,6 +27,10 @@ export type ItemDaNota = {
   custoUnitario: number;
   /** vProd − vDesc do item. */
   total: number;
+  /** 18/12/2026 (perfumaria, fase 1): grupo `rastro` do item (o primeiro).
+   *  nLote e dVal ("aaaa-mm-dd"); ausentes quando a nota não traz. */
+  lote?: string;
+  validade?: string;
 };
 
 export type NotaLida = {
@@ -102,6 +106,15 @@ export function lerNota(xml: string, nomeDoArquivo?: string | null): LeituraDaNo
     const vUn = num(texto(prod, ["vUnCom"]));
     const custoUnitario = quantidade > 0 && vDesc > 0 ? Math.round((total / quantidade) * 10000) / 10000 : vUn;
     const nItem = parseInt(det.getAttribute("nItem") || "", 10);
+    // Perfumaria, fase 1: lote e validade do fornecedor (rastro), quando vierem.
+    const rastro = prod.querySelector("rastro");
+    const doRastro: { lote?: string; validade?: string } = {};
+    if (rastro) {
+      const nLote = texto(rastro, ["nLote"]).slice(0, 40);
+      const dVal = texto(rastro, ["dVal"]);
+      if (nLote) doRastro.lote = nLote;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dVal)) doRastro.validade = dVal;
+    }
     itens.push({
       n: Number.isFinite(nItem) ? nItem : i + 1,
       descricao,
@@ -112,6 +125,7 @@ export function lerNota(xml: string, nomeDoArquivo?: string | null): LeituraDaNo
       quantidade,
       custoUnitario,
       total,
+      ...doRastro,
     });
   });
   if (!itens.length) return { ok: false, motivo: "nao_e_nota" };

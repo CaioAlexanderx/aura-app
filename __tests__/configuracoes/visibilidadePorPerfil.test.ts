@@ -160,7 +160,7 @@ describe("contagens e etiquetas só com dado carregado", () => {
     expect(resumoDoGrupo(grupoDaChave("funcoes")!, c)).toBe("2 ligadas");
     expect(resumoDoGrupo(grupoDaChave("equipe")!, c)).toBe("3 acessos");
     expect(resumoDoGrupo(grupoDaChave("avisos")!, c)).toBe("Relatório às segundas");
-    expect(etiquetasDoGrupo("funcoes", c)).toEqual([{ texto: "Crediário" }, { texto: "Frete" }, { texto: "+2 desligadas", desligado: true }]);
+    expect(etiquetasDoGrupo("funcoes", c)).toEqual([{ texto: "Crediário" }, { texto: "Frete" }, { texto: "+3 desligadas", desligado: true }]); // 18/12/2026: + lote e validade (desligado fora da perfumaria)
     expect(etiquetasDoGrupo("avisos", c)).toEqual([{ texto: "Relatório às segundas, 8h" }]);
   });
   test("Plano e conta: plano e lojas", () => {

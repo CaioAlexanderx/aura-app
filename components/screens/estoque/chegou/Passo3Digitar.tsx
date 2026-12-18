@@ -19,6 +19,8 @@ import { maskCurrency } from "@/utils/masks";
 import { fmtQty } from "@/utils/matconUnits";
 import { numeroPositivo, previaDaEntrada } from "@/utils/entradaDeMercadoria";
 import { GradeDaEntrada } from "@/components/screens/estoque/GradeDaEntrada";
+import { CamposDoLote } from "@/components/screens/estoque/CamposDoLote";
+import { LOTE_VAZIO } from "@/utils/loteValidade";
 import { TEXTOS_CHEGOU as T } from "./textosChegou";
 import { buscarProdutos, type ProdutoDaLoja } from "./chegouRegras";
 import { novaLinhaDigitada, quantidadeDaLinha, type LinhaDigitada } from "./digitarRegras";
@@ -41,6 +43,8 @@ type Props = {
   onNumeroDaNota: (v: string) => void;
   /** Recusas do servidor por linha (n = posição na lista, a partir de 1). */
   errosDasLinhas?: Record<number, string>;
+  /** 18/12/2026 (perfumaria, fase 1): controle de lote e validade ligado. */
+  comLote?: boolean;
 };
 
 export function Passo3Digitar(p: Props) {
@@ -68,6 +72,7 @@ export function Passo3Digitar(p: Props) {
           estreito={p.estreito}
           companyId={p.companyId}
           erro={p.errosDasLinhas ? p.errosDasLinhas[i + 1] : undefined}
+          comLote={!!p.comLote}
           onMudar={(d) => mudar(l.id, d)}
           onTirar={() => p.onMudar(p.linhas.filter((x) => x.id !== l.id))}
         />
@@ -134,7 +139,7 @@ export function Passo3Digitar(p: Props) {
   );
 }
 
-function LinhaDigitadaView({ n, l, produto, semCusto, estreito, companyId, erro, onMudar, onTirar }: {
+function LinhaDigitadaView({ n, l, produto, semCusto, estreito, companyId, erro, onMudar, onTirar, comLote }: {
   n: number;
   l: LinhaDigitada;
   produto: ProdutoDaLoja | undefined;
@@ -144,6 +149,7 @@ function LinhaDigitadaView({ n, l, produto, semCusto, estreito, companyId, erro,
   erro?: string;
   onMudar: (d: Partial<LinhaDigitada>) => void;
   onTirar: () => void;
+  comLote?: boolean;
 }) {
   const [qtdTxt, setQtdTxt] = useState(l.quantidade ? fmtQty(l.quantidade) : "");
   const [custoTxt, setCustoTxt] = useState(paraCampo(l.custo));
@@ -221,6 +227,7 @@ function LinhaDigitadaView({ n, l, produto, semCusto, estreito, companyId, erro,
               for (const k of Object.keys(g)) { const x = numeroPositivo(g[k]); if (x) v[k] = x; }
               onMudar({ grade: v });
             }}
+            {...(comLote ? { lotes: l.lotesDaGrade || {}, onLotes: (x: any) => onMudar({ lotesDaGrade: x }) } : {})}
           />
         </View>
       ) : null}
@@ -257,6 +264,9 @@ function LinhaDigitadaView({ n, l, produto, semCusto, estreito, companyId, erro,
           </View>
         ) : null}
       </View>
+      {comLote && !temGrade ? (
+        <CamposDoLote valor={l.lote || LOTE_VAZIO} onChange={(v) => onMudar({ lote: v })} testIDPrefixo={"chegou-digitar-linha-" + n} />
+      ) : null}
       {erro ? <Text style={s.erro} testID={"chegou-digitar-linha-" + n + "-erro"}>{erro}</Text> : null}
     </View>
   );
