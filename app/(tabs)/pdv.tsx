@@ -69,6 +69,8 @@ import { ProductGrid, type GridProduct } from "@/components/screens/pdv/ProductG
 import { CartPanel } from "@/components/screens/pdv/CartPanel";
 import { CreditoDaClienteBox } from "@/components/screens/pdv/CreditoDaClienteBox";
 import { OculosDoClienteBox } from "@/components/screens/pdv/OculosDoClienteBox";
+// 18/12/2026 (Perfumaria, fase 4): "Do que o cliente gosta" e os chips de família.
+import { GostoDoClienteBox } from "@/components/screens/pdv/GostoDoClienteBox";
 import { WarrantyBox } from "@/components/screens/pdv/WarrantyBox";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { CaixaButton } from "@/components/screens/pdv/CaixaButton";
@@ -220,7 +222,19 @@ function CaixaScreenInner() {
       onLancarNoCarrinho={st.lancarOsNoCarrinho}
     />
   ) : null;
-  const creditoSlot = oticaNoCaixa || creditoDaCliente ? <>{oticaNoCaixa}{creditoDaCliente}</> : null;
+  // 18/12/2026 (Perfumaria, fase 4): do que o cliente gosta. Só na frente
+  // perfumaria e com cliente na venda; tocar numa família filtra a grade.
+  const gostoDoCliente = st.olfativoNoCaixa && !!company?.id && !!st.selectedCustomerId && !(st.condicional && st.condicional.ativa) ? (
+    <GostoDoClienteBox
+      key={"gosto-" + st.selectedCustomerId}
+      companyId={company.id}
+      customerId={st.selectedCustomerId}
+      customerName={st.selectedCustomerName}
+      disabled={st.isProcessing}
+      onFiltrarFamilia={(f) => { st.setCat("all"); st.setFamilia(f); }}
+    />
+  ) : null;
+  const creditoSlot = oticaNoCaixa || creditoDaCliente || gostoDoCliente ? <>{gostoDoCliente}{oticaNoCaixa}{creditoDaCliente}</> : null;
   const pdvPayMethods = crediarioEnabled
     ? cartProps.payMethods
     : cartProps.payMethods.filter((m: any) => m.key !== "crediario");
@@ -681,6 +695,12 @@ function CaixaScreenInner() {
                 </View>
                 <StockToggle count={outOfStockCount} mostrando={showOutOfStock} onAlternar={alternarZerados} />
               </View>
+              {/* Perfumaria, fase 4: uma linha de família (só as que têm produto). */}
+              {st.familiasDoCaixa ? (
+                <View testID="caixa-familias">
+                  <CategoryChips items={st.familiasDoCaixa} active={st.familia} onSelect={st.setFamilia} />
+                </View>
+              ) : null}
 
               <ProductSection {...gradeProps} columns={st.productCols} minCard={productMinCard} />
 
@@ -813,6 +833,11 @@ function CaixaScreenInner() {
           </View>
           <StockToggle count={outOfStockCount} mostrando={showOutOfStock} onAlternar={alternarZerados} />
         </View>
+        {st.familiasDoCaixa ? (
+          <View testID="caixa-familias">
+            <CategoryChips items={st.familiasDoCaixa} active={st.familia} onSelect={st.setFamilia} />
+          </View>
+        ) : null}
 
         <ProductSection {...gradeProps} columns={2} dense />
 

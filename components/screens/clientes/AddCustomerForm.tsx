@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { View, Text, StyleSheet, Pressable, TextInput, Dimensions } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -16,6 +17,10 @@ import { DadosCompletosDoCliente, type CampoDeDocumento, type DadosCompletos, ty
 import { avisoDoNascimento, erroDoCpf, idadeEmAnos, nascimentoParaGravar, nascimentoParaOCampo, precisaDosDocumentosInteiros, temMascara, type CampoExtra } from "@/utils/clienteDadosCompletos";
 // 24/11/2026: a lista manda CPF e RG mascarados; o inteiro vem do GET /:cid.
 import { useDocumentosDoCliente } from "@/hooks/useDocumentosDoCliente";
+// 18/12/2026 (Perfumaria, fase 4): "Perfume que gosta", só na edição e só na frente perfumaria.
+import { PreferenciasOlfativasEditor } from "@/components/olfativo/PreferenciasOlfativas";
+import { olfativoApi } from "@/services/olfativoApi";
+import { PREFERENCIAS_VAZIAS, corpoDasPreferencias, mesmasPreferencias, preferenciasDoServidor, type PreferenciasOlfativas } from "@/utils/olfativo";
 
 const IS_WIDE = (typeof window !== "undefined" ? window.innerWidth : Dimensions.get("window").width) > 768;
 
@@ -43,11 +48,15 @@ type Props = {
   dadosCompletos?: boolean;
   /** RG, sexo e profissão que o servidor avisou aceitar (useCustomers). */
   camposExtras?: CampoExtra[];
+  /** 18/12/2026 (Perfumaria, fase 4): a loja de onde gravar as preferências
+   *  olfativas. Só a frente perfumaria passa; o bloco "Perfume que gosta"
+   *  aparece só na edição (o cliente novo ainda não existe). */
+  olfativo?: { companyId: string } | null;
 };
 
 const SEM_EXTRAS: CampoExtra[] = [];
 
-export function AddCustomerForm({ onSave, onCancel, initialData, focoNoTelefone = false, onEditou, dadosCompletos: dadosCompletosAgora = false, camposExtras = SEM_EXTRAS }: Props) {
+export function AddCustomerForm({ onSave, onCancel, initialData, focoNoTelefone = false, onEditou, dadosCompletos: dadosCompletosAgora = false, camposExtras = SEM_EXTRAS, olfativo = null }: Props) {
   // A decisão "com ou sem Dados completos" vale a de quando o formulário
   // abriu. Se as configurações da loja chegassem no meio da edição, o
   // formulário mudaria de cara e passaria a contar como "mexido" sem ninguém
@@ -111,7 +120,14 @@ export function AddCustomerForm({ onSave, onCancel, initialData, focoNoTelefone 
     if (temMascara(completosIniciais[campo]) && !completos[campo].trim()) return false;
     return true;
   }
-  const editou = name !== (initialData?.name || "") || phone !== (initialData?.phone || "")
+  // Perfumaria, fase 4: preferências olfativas, gravadas à parte no Salvar
+  // (PUT /olfativo/clientes/:cid). O bloco (e a leitura) só existe na frente
+  // perfumaria; ele devolve como gravar quando algo mudou, e só isso vai.
+  const comOlfativo = !!olfativo && isEdit && !!initialData?.id;
+  const [gravarPreferencias, setGravarPreferencias] = useState<null | (() => Promise<void>)>(null);
+  const prefsMudaram = comOlfativo && !!gravarPreferencias;
+
+  const editou = prefsMudaram || name !== (initialData?.name || "") || phone !== (initialData?.phone || "")
     || email !== (initialData?.email || "") || instagram !== (initialData?.instagram || "")
     || birthday !== birthdayInicial || notes !== (initialData?.notes || "")
     || JSON.stringify(endereco) !== JSON.stringify(initialData?.endereco || ENDERECO_VAZIO)
@@ -140,6 +156,7 @@ export function AddCustomerForm({ onSave, onCancel, initialData, focoNoTelefone 
         if (campo === "rg" ? documentoMexido("rg") : completos[campo] !== completosIniciais[campo]) mexidos[campo] = completos[campo];
       }
     }
+    if (prefsMudaram && gravarPreferencias) void gravarPreferencias();
     onSave({
       id: initialData?.id || Date.now().toString(),
       name: name.trim(),
@@ -214,6 +231,14 @@ export function AddCustomerForm({ onSave, onCancel, initialData, focoNoTelefone 
 
       <SecaoEndereco value={endereco} onChange={setEndereco} testID="cliente-form-endereco" />
 
+      {comOlfativo && (
+        <PerfumeQueGosta
+          companyId={olfativo!.companyId}
+          customerId={initialData!.id}
+          onGravar={(f) => setGravarPreferencias(() => f)}
+        />
+      )}
+
       <Text style={s.label}>Observações</Text>
       <TextInput style={[s.input, { minHeight: 70, textAlignVertical: "top" }]} value={notes} onChangeText={setNotes} placeholder="Preferências, alergias..." placeholderTextColor={Colors.ink3} multiline numberOfLines={3} />
 
@@ -223,6 +248,68 @@ export function AddCustomerForm({ onSave, onCancel, initialData, focoNoTelefone 
           <Text style={s.saveText}>{isEdit ? "Salvar alterações" : "Salvar cliente"}</Text>
         </Pressable>
       </View>
+    </View>
+  );
+}
+
+/** Perfumaria, fase 4: o bloco "Perfume que gosta" do Editar cliente. Lê as
+ *  preferências e devolve ao formulário como gravá-las (null = nada mudou). */
+function PerfumeQueGosta({ companyId, customerId, onGravar }: {
+  companyId: string;
+  customerId: string;
+  onGravar: (gravar: null | (() => Promise<void>)) => void;
+}) {
+  const qc = useQueryClient();
+  const chave = ["olfativo-cliente", companyId, customerId];
+  const q = useQuery({
+    queryKey: chave,
+    queryFn: () => olfativoApi.cliente(companyId, customerId),
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const [prefs, setPrefs] = useState<PreferenciasOlfativas>(PREFERENCIAS_VAZIAS);
+  const [mexidas, setMexidas] = useState(false);
+  useEffect(() => {
+    if (!mexidas && q.data) setPrefs(preferenciasDoServidor(q.data.preferencias));
+  }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const iniciais = preferenciasDoServidor(q.data?.preferencias);
+  const mudou = mexidas && !mesmasPreferencias(prefs, iniciais);
+  useEffect(() => {
+    if (!mudou) { onGravar(null); return; }
+    const corpo = corpoDasPreferencias(prefs);
+    onGravar(async () => {
+      try {
+        const r = await olfativoApi.gravarCliente(companyId, customerId, corpo);
+        qc.setQueryData(chave, (antes: any) => ({ levou: antes?.levou || [], preferencias: r.preferencias }));
+        qc.invalidateQueries({ queryKey: ["olfativo-cliente"] });
+      } catch (err: any) {
+        toast.error(err?.message || "O cliente foi salvo, mas o perfume que gosta não. Abra e salve de novo.");
+      }
+    });
+  }, [mudou, prefs]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <View style={s.bloco} testID="cliente-perfume">
+      <Text style={s.blocoTitulo}>Perfume que gosta</Text>
+      {/* `!q.data` e não `isLoading`: a leitura pausada (sem internet) não
+          conta como carregada, e editar sem ela sobrescreveria o gravado. */}
+      {q.isError && !q.data ? (
+        <>
+          <Text style={s.hint}>Não deu para abrir o perfume que gosta agora. O resto do cadastro salva normalmente.</Text>
+          <Pressable onPress={() => { void q.refetch(); }} style={s.tentar} accessibilityRole="button" testID="cliente-perfume-tentar">
+            <Text style={s.tentarTxt}>Tentar de novo</Text>
+          </Pressable>
+        </>
+      ) : !q.data ? (
+        <Text style={s.hint}>Carregando…</Text>
+      ) : (
+        <PreferenciasOlfativasEditor
+          value={prefs}
+          onChange={(p) => { setPrefs(p); setMexidas(true); }}
+          testID="cliente-perfume-editor"
+        />
+      )}
     </View>
   );
 }
@@ -238,6 +325,10 @@ const s = StyleSheet.create({
   input: { fontFamily: Fonts.body, backgroundColor: Colors.bg4, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 14, paddingVertical: 11, fontSize: 13, color: Colors.ink },
   row2: { flexDirection: IS_WIDE ? "row" : "column", gap: IS_WIDE ? 12 : 0 },
   aviso: { fontFamily: Fonts.body, color: Colors.amber, fontSize: 12, marginTop: 4, lineHeight: 17 },
+  bloco: { borderWidth: 1, borderColor: Colors.border, borderRadius: 14, padding: 14, marginBottom: 16 },
+  tentar: { alignSelf: "flex-start", marginTop: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: Colors.border },
+  tentarTxt: { fontFamily: Fonts.body, fontSize: 12, color: Colors.violet3, fontWeight: "600" },
+  blocoTitulo: { fontFamily: Fonts.body, fontSize: 13, color: Colors.ink, fontWeight: "700" },
   idade: { fontFamily: Fonts.body, color: Colors.ink3, fontSize: 12, marginTop: 4 },
   footer: { flexDirection: "row", gap: 10, justifyContent: "flex-end", marginTop: 16 },
   cancelBtn: { paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: Colors.border },
