@@ -19,6 +19,7 @@ import { useVisibleModules, MODULE_PLAN_MAP, PLAN_LEVEL } from "@/hooks/useVisib
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { loteValidadeLigado } from "@/utils/loteValidade";
 import { lerKitsEnabled } from "@/utils/kits";
+import { painelNaFrente } from "@/utils/painelPerfumaria";
 import { useSidebarLayout, applyLayoutToNav } from "@/hooks/useSidebarLayout";
 import { moduloEstaOculto } from "@/constants/modulosOcultos";
 import { modulosDoMenu } from "@/utils/whatsappConsolidado";
@@ -35,7 +36,7 @@ import { tourTarget } from "@/utils/tourTarget";
 import { useAbertasNoMenu } from "@/hooks/useParaConferir";
 
 const LOGO_SVG="https://cdn.jsdelivr.net/gh/CaioAlexanderx/aura-app@main/assets/Icon.png";
-type NavItem = { r: string; l: string; ic: string; soon?: boolean; plan?: string; mod?: string; staff?: boolean; osToggle?: boolean; oticaToggle?: boolean; matconToggle?: boolean; comandaToggle?: boolean; personalizadosToggle?: boolean; temporada?: boolean; soComPendencia?: boolean; loteToggle?: boolean; kitsToggle?: boolean };
+type NavItem = { r: string; l: string; ic: string; soon?: boolean; plan?: string; mod?: string; staff?: boolean; osToggle?: boolean; oticaToggle?: boolean; matconToggle?: boolean; comandaToggle?: boolean; personalizadosToggle?: boolean; temporada?: boolean; soComPendencia?: boolean; loteToggle?: boolean; kitsToggle?: boolean; perfumariaToggle?: boolean };
 type NavSection = { s: string; i: NavItem[] };
 
 // ============================================================
@@ -91,7 +92,13 @@ const NAV: NavSection[] = [
   // "black_friday" (regra 3, ja em MODULE_PLAN_MAP/PERM_TO_MODULES). `temporada`
   // esconde o item fora do periodo (constants/blackFriday.ts), como os toggles
   // escondem OS/Otica/Matcon — filtrado em buildRawNav.
-  { s: "Principal", i: [{ r: "/", l: "Painel", ic: "dashboard", mod: "painel" },{ r: "/black-friday", l: "Black Friday", ic: "tag", mod: "black_friday", temporada: true },{ r: "/financeiro", l: "Financeiro", ic: "wallet", mod: "financeiro" },{ r: "/nfe", l: "NF-e", ic: "file_text", mod: "nfe" }]},
+  // 18/12/2026 (Perfumaria, fase 6): "Painel da perfumaria" logo abaixo de
+  // Painel (depois da Black Friday, que so aparece na temporada) — marcas,
+  // margem, mais vendidos, parados, validade/testers e kits.
+  // Chave PROPRIA "painel_perfumaria" (regra 3: MODULE_PLAN_MAP como Negocio e
+  // PERM_TO_MODULES junto do painel). `perfumariaToggle`: so na frente
+  // perfumaria ou com o override true da equipe (utils/painelPerfumaria).
+  { s: "Principal", i: [{ r: "/", l: "Painel", ic: "dashboard", mod: "painel" },{ r: "/black-friday", l: "Black Friday", ic: "tag", mod: "black_friday", temporada: true },{ r: "/painel-perfumaria", l: "Painel da perfumaria", ic: "bar_chart", mod: "painel_perfumaria", perfumariaToggle: true },{ r: "/financeiro", l: "Financeiro", ic: "wallet", mod: "financeiro" },{ r: "/nfe", l: "NF-e", ic: "file_text", mod: "nfe" }]},
   // 26/11/2026 (Caio): a secao "Contabil" (Contabilidade + Seu Analista) saiu
   // da sidebar. As rotas /contabilidade e /suporte seguem existindo; o Suporte
   // virou o botao SuporteButton ao lado do sino (mod "suporte").
@@ -324,7 +331,7 @@ function isA(p: string, r: string) {
 // Usado tanto na renderizacao (depois aplica layout) quanto pra
 // passar como baseNav pro SidebarEditor (cliente ve TUDO no editor).
 // ============================================================
-function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical: string | null | undefined, osEnabled?: boolean, oticaEnabled?: boolean, matconEnabled?: boolean, blackFridayOn?: boolean, personalizadosOn?: boolean, paraConferirNoMenu?: boolean, comandaEnabled?: boolean, loteValidadeOn?: boolean, kitsEnabled?: boolean): NavSection[] {
+function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical: string | null | undefined, osEnabled?: boolean, oticaEnabled?: boolean, matconEnabled?: boolean, blackFridayOn?: boolean, personalizadosOn?: boolean, paraConferirNoMenu?: boolean, comandaEnabled?: boolean, loteValidadeOn?: boolean, kitsEnabled?: boolean, painelPerfumariaOn?: boolean): NavSection[] {
   const base = NAV.map(section => ({
     ...section,
     i: section.i.filter(item => {
@@ -347,6 +354,8 @@ function buildRawNav(visibleMods: Set<string>, isStaff: boolean, activeVertical:
       if (item.loteToggle && loteValidadeOn !== true) return false;
       // 18/12/2026 — Kits: so com "Vender kits" efetivo (utils/kits.lerKitsEnabled).
       if (item.kitsToggle && kitsEnabled !== true) return false;
+      // 18/12/2026 — Painel da perfumaria: so na frente perfumaria (ou override true).
+      if (item.perfumariaToggle && painelPerfumariaOn !== true) return false;
       // 16/11/2026 (p-128) — Personalizados: studio_enabled ligado E empresa
       // sem vertical_active (a conta decidida em utils/personalizados.ts).
       if (item.personalizadosToggle && personalizadosOn !== true) return false;
@@ -632,6 +641,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   const comandaEnabledNav = pdvSettingsNav.comanda_enabled === true;
   const loteValidadeNav = loteValidadeLigado(pdvSettingsNav, (co as any)?.segment ?? null);
   const kitsEnabledNav = lerKitsEnabled(pdvSettingsNav, (co as any)?.segment);
+  const painelPerfumariaNav = painelNaFrente(co as any);
   const blackFridayOn = useBlackFridayLiberada();
   const activeVertical = (co as any)?.vertical_active as string | null | undefined;
   // p-188: trava geral OU empresa de teste (reage quando o /auth/me chega).
@@ -649,8 +659,8 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
   const paraConferirNoMenu = abertasParaConferir > 0 || isA(p || "", "/para-conferir");
   const rawFilteredNav = useMemo(
-    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav),
-    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav]
+    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav),
+    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav]
   );
 
   // filteredNav: rawFilteredNav + customizacoes do cliente aplicadas.
@@ -917,6 +927,7 @@ function MBar() {
   const comandaEnabledNav = pdvSettingsNav.comanda_enabled === true;
   const loteValidadeNav = loteValidadeLigado(pdvSettingsNav, (co as any)?.segment ?? null);
   const kitsEnabledNav = lerKitsEnabled(pdvSettingsNav, (co as any)?.segment);
+  const painelPerfumariaNav = painelNaFrente(co as any);
   const blackFridayOn = useBlackFridayLiberada();
   const activeVertical = (co as any)?.vertical_active as string | null | undefined;
   // p-188: trava geral OU empresa de teste (reage quando o /auth/me chega).
@@ -942,8 +953,8 @@ function MBar() {
   const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
   const paraConferirNoMenu = abertasParaConferir > 0 || isA(p || "", "/para-conferir");
   const rawFilteredNav = useMemo(
-    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav),
-    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav]
+    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav),
+    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav]
   );
 
   // filteredNav: aplica layout custom do cliente.
