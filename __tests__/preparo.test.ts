@@ -165,3 +165,28 @@ describe("preferências do aparelho", () => {
     window.localStorage.clear();
   });
 });
+
+
+// 18/12/2026: cartão cancelado e item cancelado.
+describe("item cancelado (18/12)", () => {
+  const { quadroDoPreparo, itemCancelado, TEXTO_CANCELADO } = require("@/utils/preparo");
+  const base = { comanda_id: "c", comanda_number: 1, rodada: 1, desde: "2026-12-19T00:05:00Z", itens: [] };
+  it("o cartão cancelado fica na coluna do setor, sem contar, nunca atrasado", () => {
+    const q = quadroDoPreparo([
+      { ...base, chave: "a", setor: "bar", status: "novo" },
+      { ...base, chave: "b", setor: "bar", status: "cancelado", atrasado: true },
+      { ...base, chave: "c", setor: "cozinha", status: "cancelado" },
+    ], "todos", Date.parse("2026-12-19T01:00:00Z"), { bar: 10, cozinha: 20 });
+    expect(q.bar.map((c: any) => c.chave).sort()).toEqual(["a", "b"]);
+    expect(q.cozinha.map((c: any) => c.chave)).toEqual(["c"]);
+    expect(q.contagem).toEqual({ bar: 1, cozinha: 0 });
+    expect(q.bar.find((c: any) => c.chave === "b").atrasadoAgora).toBe(false);
+    expect(q.levar).toEqual([]);
+  });
+  it("itemCancelado só com cancelado: true (backend antigo = ativo)", () => {
+    expect(itemCancelado({ cancelado: true })).toBe(true);
+    expect(itemCancelado({})).toBe(false);
+    expect(itemCancelado(null)).toBe(false);
+    expect(TEXTO_CANCELADO).toBe("Cancelado");
+  });
+});

@@ -21,6 +21,12 @@
 //
 // 18/12/2026 (revisão): a impressão por setor saiu desta fase (fica para
 // janeiro). Nada aqui imprime nem marca cartão como impresso.
+//
+// 18/12/2026 (pedido do Caio): item cancelado não some mais do cartão. O
+// servidor manda o item cancelado nos últimos 10 min com `cancelado: true`
+// (fica riscado, com "Cancelado") e o cartão em que só sobraram cancelados
+// com status "cancelado": fica na coluna do setor, sem "Pronto" e fora do
+// número "Bar · N". Backend antigo (sem o campo) continua igual.
 // ============================================================
 import { obsDoItem, MAX_OBS_DO_ITEM, type ItemDaComanda } from "@/utils/comanda";
 import { numeroDaMesa, tempoNaMesa } from "@/utils/salao";
@@ -28,10 +34,18 @@ import { numeroDaMesa, tempoNaMesa } from "@/utils/salao";
 export type SetorDePreparo = "bar" | "cozinha";
 /** O setor da categoria: `direto` (padrão) não aparece na tela. */
 export type SetorDaCategoria = SetorDePreparo | "direto";
-export type StatusDoCartao = "novo" | "pronto" | "entregue";
+export type StatusDoCartao = "novo" | "pronto" | "entregue" | "cancelado";
 export type FiltroDeSetor = "todos" | SetorDePreparo;
 
-export type ItemDoCartao = { item_id: string; nome: string; quantidade: number; obs?: string | null; pronto?: boolean };
+export type ItemDoCartao = { item_id: string; nome: string; quantidade: number; obs?: string | null; pronto?: boolean; cancelado?: boolean };
+
+/** A palavra ao lado do item riscado e a etiqueta do cartão cancelado. */
+export const TEXTO_CANCELADO = "Cancelado";
+
+/** Item cancelado na comanda (vem riscado no cartão). */
+export function itemCancelado(it: Pick<ItemDoCartao, "cancelado"> | null | undefined): boolean {
+  return !!it && it.cancelado === true;
+}
 
 /** Cartão do GET /preparo (contrato da fase 2). */
 export type Cartao = {
@@ -163,7 +177,8 @@ function antigoPrimeiro(a: CartaoNaTela, b: CartaoNaTela): number {
 }
 
 /** Os cartões nas colunas. Entregues ficam fora (só o "Desfazer" os
- *  mostra); setor fora do filtro também. Mais antigo primeiro. */
+ *  mostra); setor fora do filtro também. Mais antigo primeiro. O cartão
+ *  cancelado fica na coluna do setor, mas não conta no número dela. */
 export function quadroDoPreparo(
   cartoes: Cartao[] | null | undefined, filtro: FiltroDeSetor, agoraDoServidor: number, atraso: AtrasoPorSetor,
 ): QuadroDoPreparo {
@@ -176,6 +191,7 @@ export function quadroDoPreparo(
     const n: CartaoNaTela = { ...c, min: min, atrasadoAgora: cartaoAtrasado(c, min, atraso) };
     if (c.status === "pronto") { q.levar.push(n); return; }
     q[c.setor].push(n);
+    if (c.status === "cancelado") return;
     q.contagem[c.setor]++;
   });
   q.bar.sort(antigoPrimeiro);

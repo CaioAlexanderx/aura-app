@@ -32,7 +32,7 @@ import { useAuthStore } from "@/stores/auth";
 import { preparoApi, chaveDoPreparo, preparoIndisponivel, type AlvoDoCartao } from "@/services/preparoApi";
 import {
   ATUALIZA_PREPARO_MS, DESFAZER_MS, quadroDoPreparo, atrasoDaResposta, desvioDoRelogio, comMarca,
-  rotuloDoCartao, textoDoItem, obsDoItem,
+  rotuloDoCartao, textoDoItem, obsDoItem, itemCancelado, TEXTO_CANCELADO,
   tempoDoCartao, linhaDoPronto, relogio, lerPreferencias, gravarPreferencias,
   type Cartao, type CartaoNaTela, type FiltroDeSetor, type PreferenciasDoAparelho,
   type RespostaDoPreparo, type MarcaDoPreparo,
@@ -232,6 +232,7 @@ export function TelaBarECozinha() {
                 <Text style={s.colTtl} testID={"preparo-titulo-" + col.chave}>{col.titulo}</Text>
                 {col.lista.length === 0 && <Text style={s.colVazia}>Nenhum pedido</Text>}
                 {col.lista.map(function (c) {
+                  if (c.status === "cancelado") return <CartaoCancelado key={c.chave} c={c} />;
                   return col.levar
                     ? <CartaoPronto key={c.chave} c={c} onPress={function () { marcar(c, "entregue"); }} />
                     : <CartaoNovo key={c.chave} c={c} onPress={function () { marcar(c, "pronto"); }} />;
@@ -275,6 +276,22 @@ function Itens(props: { c: CartaoNaTela }) {
   return (
     <>
       {props.c.itens.map(function (it) {
+        if (itemCancelado(it)) {
+          // Cancelado: riscado e apagado, com a palavra ao lado, sem a
+          // observação em destaque (a cozinha para de fazer).
+          return (
+            <View
+              key={it.item_id + ":cancelado"}
+              style={s.itemLinha}
+              testID={"preparo-item-cancelado-" + it.item_id}
+              accessible
+              accessibilityLabel={textoDoItem(it) + ", item cancelado"}
+            >
+              <Text style={[s.item, s.itemCancelado]}>{textoDoItem(it)}</Text>
+              <Text style={s.itemCanceladoTxt}>{TEXTO_CANCELADO}</Text>
+            </View>
+          );
+        }
         const obs = obsDoItem(it.obs);
         return (
           <View key={it.item_id}>
@@ -306,6 +323,27 @@ function CartaoNovo(props: { c: CartaoNaTela; onPress: () => void }) {
       <Itens c={c} />
       <View style={s.done}><Text style={s.doneTxt}>Pronto</Text></View>
     </Pressable>
+  );
+}
+
+/** Cartão em que todos os itens foram cancelados: fica na coluna do setor
+ *  (some sozinho em 10 min), sem "Pronto" e sem toque. */
+function CartaoCancelado(props: { c: CartaoNaTela }) {
+  const { c } = props;
+  const rotulo = rotuloDoCartao(c);
+  return (
+    <View
+      style={[s.tk, s.tkCancelado]}
+      testID={"preparo-cancelado-" + c.chave}
+      accessible
+      accessibilityLabel={rotulo + ": pedido cancelado"}
+    >
+      <View style={s.tkTopo}>
+        <Text style={s.tkRot} numberOfLines={1}>{rotulo}</Text>
+        <View style={s.tgLt}><Text style={s.tgLtTxt}>{TEXTO_CANCELADO}</Text></View>
+      </View>
+      <Itens c={c} />
+    </View>
   );
 }
 
@@ -380,6 +418,10 @@ const s = StyleSheet.create({
   tgOk: { height: 22, paddingHorizontal: 9, borderRadius: 999, borderWidth: 1.5, borderColor: Colors.green, justifyContent: "center" },
   tgOkTxt: { fontSize: 11, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase", color: Colors.green },
   item: { fontSize: 20, fontWeight: "600", color: Colors.ink, marginTop: 7 },
+  itemLinha: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: 10 },
+  itemCancelado: { color: Colors.ink3, textDecorationLine: "line-through" },
+  itemCanceladoTxt: { fontSize: 13, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase", color: Colors.red },
+  tkCancelado: { opacity: 0.85 },
   obs: { fontSize: 15, fontWeight: "700", color: Colors.amber },
   done: { marginTop: 11, height: 46, borderRadius: 12, backgroundColor: Colors.violet, alignItems: "center", justifyContent: "center" },
   doneTxt: { fontSize: 18, fontWeight: "800", color: "#fff" },
