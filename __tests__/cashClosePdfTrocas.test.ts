@@ -15,11 +15,13 @@ import path from "path";
 import { buildCashClosePdfHtml, type CashCloseData } from "@/utils/cashClosePdf";
 import { contaDoFechamento, type TrocaDoFechamento } from "@/utils/trocasDoFechamento";
 import { ENTRADAS_SEM_TROCA } from "./__fixtures__/cashClose/entradasSemTroca";
+import { comAssinatura } from "./__fixtures__/cashClose/comAssinatura";
 
 const FIX_DIR = path.join(__dirname, "__fixtures__", "cashClose");
 
 function fixture(nome: string): string {
-  return fs.readFileSync(path.join(FIX_DIR, nome + ".html"), "utf8");
+  // 18/12/2026: o gravado + a assinatura da Aura (única mudança desde então).
+  return comAssinatura(fs.readFileSync(path.join(FIX_DIR, nome + ".html"), "utf8"));
 }
 
 describe("regra de ouro: sem troca, byte a byte igual", () => {
