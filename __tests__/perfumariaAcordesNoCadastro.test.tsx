@@ -27,6 +27,8 @@ const mockFichaDoServidor = {
   fixacao: "longa", projecao: "forte", ocasioes: ["noite"], classificacao: "masculino",
 };
 const mockRespostaDaFicha = { ficha: mockFichaDoServidor };
+const mockModoDaFicha = { valor: "ok" as "ok" | "lento" | "erro" };
+const mockRecarregar = jest.fn();
 const mockGravarFicha = jest.fn();
 jest.mock("@/services/olfativoApi", () => ({
   olfativoApi: { ficha: jest.fn(), gravarFicha: (...a: any[]) => mockGravarFicha(...a) },
@@ -51,8 +53,12 @@ jest.mock("@tanstack/react-query", () => ({
     }
     if (o.queryKey && o.queryKey[0] === "olfativo-ficha") {
       mockLeiturasDaFicha.push(!!o.enabled);
+      if (!o.enabled) return { data: undefined, isLoading: false, isError: false, refetch: mockRecarregar };
+      // GET lento (ou pausado, sem internet: isLoading false e sem data) e GET com erro.
+      if (mockModoDaFicha.valor === "lento") return { data: undefined, isLoading: false, isError: false, refetch: mockRecarregar };
+      if (mockModoDaFicha.valor === "erro") return { data: undefined, isLoading: false, isError: true, refetch: mockRecarregar };
       // Mesma referência a cada render, como o react-query devolve.
-      return o.enabled ? { data: mockRespostaDaFicha, isLoading: false } : { data: undefined, isLoading: false };
+      return { data: mockRespostaDaFicha, isLoading: false, isError: false, refetch: mockRecarregar };
     }
     return { data: undefined, isLoading: false };
   },
@@ -89,7 +95,7 @@ jest.mock("@/services/productsVariationsApi", () => ({
 jest.mock("@/services/matconApi", () => ({ matconApi: { createLot: jest.fn() } }));
 
 import { ItemFormModal } from "@/components/screens/estoque/ItemFormModal";
-import { SecaoAcordes } from "@/components/screens/estoque/item-form/SecaoAcordes";
+import { SecaoAcordes, TEXTO_ACORDES_CARREGANDO, TEXTO_ACORDES_ERRO } from "@/components/screens/estoque/item-form/SecaoAcordes";
 
 function textoDe(node: any): string {
   return node.findAllByType(Text).map((t: any) => {
@@ -115,6 +121,8 @@ const PRODUTO: any = {
 
 beforeEach(() => {
   mockSegmento.valor = "perfumaria";
+  mockModoDaFicha.valor = "ok";
+  mockRecarregar.mockReset();
   mockLeiturasDaFicha.length = 0;
   mockUpdateProduct.mockReset().mockResolvedValue(true);
   mockSave.mockReset().mockResolvedValue({});
@@ -173,5 +181,54 @@ test("outras frentes: sem card e sem leitura da ficha", async () => {
   expect(mockLeiturasDaFicha.some(Boolean)).toBe(false);
   await act(async () => { await botao(tree, "Salvar alterações").props.onPress(); await new Promise((x) => setTimeout(x, 0)); });
   expect(mockGravarFicha).not.toHaveBeenCalled();
+  tree.unmount();
+});
+
+// Revisão do #1584: o PUT troca a ficha inteira. Sem a ficha do servidor,
+// mexer em "Longa" e salvar apagaria a família e as notas gravadas.
+function porId(tree: any, id: string): any[] {
+  return tree.root.findAll((n: any) => n.props && n.props.testID === id, { deep: false });
+}
+
+test("GET lento (ou pausado): o card não deixa mexer e o Salvar não grava os acordes", async () => {
+  mockModoDaFicha.valor = "lento";
+  const tree = await montar(<ItemFormModal visible onClose={jest.fn()} editProduct={PRODUTO} />);
+  const card = tree.root.findByType(SecaoAcordes);
+  expect(card.props.estado).toBe("carregando");
+  expect(textoDe(card)).toContain(TEXTO_ACORDES_CARREGANDO);
+  expect(TEXTO_ACORDES_CARREGANDO).toBe("Carregando os acordes…");
+  // os campos não aparecem: nada de "Longa" para tocar
+  expect(textoDe(card)).not.toContain("Longa · 8 h ou mais");
+  expect(botao({ root: card }, "Longa")).toBeUndefined();
+  // mesmo que alguém chame o onFicha, o card não repassa
+  act(() => { card.props.onFicha({ ...card.props.ficha, fixacao: "longa" }); });
+  await act(async () => { await botao(tree, "Salvar alterações").props.onPress(); await new Promise((x) => setTimeout(x, 0)); });
+  expect(mockUpdateProduct).toHaveBeenCalledTimes(1);
+  expect(mockGravarFicha).not.toHaveBeenCalled();
+  tree.unmount();
+});
+
+test("GET com erro: aviso, Tentar de novo relê, e nada de acordes no Salvar", async () => {
+  mockModoDaFicha.valor = "erro";
+  const tree = await montar(<ItemFormModal visible onClose={jest.fn()} editProduct={PRODUTO} />);
+  const card = tree.root.findByType(SecaoAcordes);
+  expect(card.props.estado).toBe("erro");
+  expect(textoDe(porId(tree, "acordes-erro")[0])).toBe(TEXTO_ACORDES_ERRO);
+  expect(TEXTO_ACORDES_ERRO).toBe("Não deu para abrir os acordes agora. O resto do produto salva normalmente.");
+  expect(botao({ root: card }, "Floral")).toBeUndefined();
+  act(() => { porId(tree, "acordes-tentar-de-novo")[0].props.onPress(); });
+  expect(mockRecarregar).toHaveBeenCalledTimes(1);
+  act(() => { card.props.onFicha({ ...card.props.ficha, fixacao: "longa" }); });
+  await act(async () => { await botao(tree, "Salvar alterações").props.onPress(); await new Promise((x) => setTimeout(x, 0)); });
+  expect(mockUpdateProduct).toHaveBeenCalledTimes(1);
+  expect(mockGravarFicha).not.toHaveBeenCalled();
+  tree.unmount();
+});
+
+test("a ficha chega: mexer em Longa e salvar leva a família e as notas junto", async () => {
+  const tree = await montar(<ItemFormModal visible onClose={jest.fn()} editProduct={PRODUTO} />);
+  act(() => { botao({ root: tree.root.findByType(SecaoAcordes) }, "Curta").props.onPress(); });
+  await act(async () => { await botao(tree, "Salvar alterações").props.onPress(); await new Promise((x) => setTimeout(x, 0)); });
+  expect(mockGravarFicha.mock.calls[0][2]).toMatchObject({ familia: "amadeirado", notas_saida: ["Bergamota"], notas_fundo: ["Âmbar"], fixacao: "curta" });
   tree.unmount();
 });

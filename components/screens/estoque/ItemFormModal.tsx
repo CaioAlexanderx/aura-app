@@ -385,13 +385,20 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   const [acordes, setAcordes] = useState<FichaOlfativa>(FICHA_VAZIA);
   const [acordesSujos, setAcordesSujos] = useState(false);
   const comAcordes = perfilDaLoja.id === "perfumaria" && type === "product" && !consolidatedView && !!company?.id;
-  const { data: acordesDoServidor, isLoading: acordesCarregando } = useQuery({
+  const { data: acordesDoServidor, isError: acordesFalhou, refetch: recarregarAcordes } = useQuery({
     queryKey: ["olfativo-ficha", company?.id, alvo?.id],
     queryFn: () => olfativoApi.ficha(company!.id, alvo!.id),
     enabled: visible && comAcordes && !!alvo?.id && !isDemo,
     staleTime: 30_000,
     retry: 1,
   });
+  // O PUT troca a ficha inteira: editar sem a ficha do servidor apagaria a
+  // família e as notas gravadas. Produto já salvo: o card só abre (e só
+  // grava) depois que a ficha chegou. `!data` e não `isLoading`: a leitura
+  // pausada (sem internet) não conta como carregada. Produto novo: não há
+  // ficha a esperar.
+  const acordesProntos = !alvo?.id || isDemo || acordesDoServidor !== undefined;
+  const estadoDosAcordes: "pronto" | "carregando" | "erro" = acordesProntos ? "pronto" : acordesFalhou ? "erro" : "carregando";
   useEffect(() => {
     if (acordesSujos) return;
     setAcordes(fichaDoServidor(acordesDoServidor?.ficha));
@@ -400,7 +407,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
 
   // Falha não desfaz o produto (já gravado): avisa e deixa o modal aberto.
   async function salvarAcordes(id: string, ficha: FichaOlfativa = acordes): Promise<boolean> {
-    if (!acordesSujos || !comAcordes || !company?.id) return true;
+    if (!acordesSujos || !comAcordes || !company?.id || !acordesProntos) return true;
     try {
       await olfativoApi.gravarFicha(company.id, id, ficha);
       qc.invalidateQueries({ queryKey: ["olfativo-ficha", company.id, id] });
@@ -1628,7 +1635,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     <SecaoAcordes
       ficha={acordes}
       onFicha={(f) => { setAcordes(f); setAcordesSujos(true); setSujo(true); }}
-      carregando={!!alvo && acordesCarregando}
+      estado={estadoDosAcordes}
+      onTentarDeNovo={() => { void recarregarAcordes(); }}
       soLeitura={soConsulta}
     />
   ) : null;

@@ -43,7 +43,7 @@ export function primeiroNome(nome: string | null | undefined): string {
 export function GostoDoClienteBox({ companyId, customerId, customerName, disabled, onFiltrarFamilia }: Props) {
   const qc = useQueryClient();
   const chave = ["olfativo-cliente", companyId, customerId];
-  const { data, isLoading, isError } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: chave,
     queryFn: () => olfativoApi.cliente(companyId, customerId),
     staleTime: 30_000,
@@ -55,7 +55,11 @@ export function GostoDoClienteBox({ companyId, customerId, customerName, disable
   const levou = textoDoLevou(data?.levou);
   const vazia = preferenciasVazias(pref);
 
-  if (isError) return null; // a venda segue; a caixa é ajuda, não trava
+  // `!data` e não `isLoading`: a leitura pausada (sem internet) não conta
+  // como carregada. Sem os dados não diz "ainda não anotamos" nem deixa
+  // editar (salvar sobrescreveria o que está gravado).
+  const carregando = !data;
+  if (isError && !data) return null; // a venda segue; a caixa é ajuda, não trava
 
   return (
     <View style={s.box} testID="gosto-do-cliente">
@@ -67,7 +71,7 @@ export function GostoDoClienteBox({ companyId, customerId, customerName, disable
         </View>
         <Pressable
           onPress={() => setEditando(true)}
-          disabled={disabled || isLoading}
+          disabled={disabled || carregando}
           style={s.editar}
           accessibilityLabel={vazia ? "Anotar do que o cliente gosta" : "Editar do que o cliente gosta"}
           testID="gosto-editar"
@@ -76,7 +80,7 @@ export function GostoDoClienteBox({ companyId, customerId, customerName, disable
         </Pressable>
       </View>
 
-      {isLoading ? <ActivityIndicator size="small" color={Colors.violet3} style={{ marginTop: 6 }} /> : vazia ? (
+      {carregando ? <ActivityIndicator size="small" color={Colors.violet3} style={{ marginTop: 6 }} /> : vazia ? (
         <Text style={s.vazio}>Ainda não anotamos do que {nome} gosta. Pergunte e anote: na próxima visita aparece aqui.</Text>
       ) : (
         <View style={{ gap: 6, marginTop: 6 }}>

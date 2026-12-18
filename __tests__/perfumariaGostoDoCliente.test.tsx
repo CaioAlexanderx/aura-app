@@ -25,14 +25,18 @@ jest.mock("@/components/Toast", () => ({
 }));
 
 const mockRespostas: Record<string, any> = {};
+const mockErro = { valor: false };
+const mockRecarregar = jest.fn();
 const mockLeituras: Array<{ chave: string; enabled: boolean }> = [];
 jest.mock("@tanstack/react-query", () => ({
   useQuery: (o: any) => {
     const chave = (o.queryKey || []).join("|");
     const enabled = o.enabled !== false;
     mockLeituras.push({ chave, enabled });
-    if (!enabled) return { data: undefined, isLoading: false, isError: false };
-    return { data: mockRespostas[o.queryKey[0]], isLoading: false, isError: false };
+    if (!enabled) return { data: undefined, isLoading: false, isError: false, refetch: mockRecarregar };
+    // Sem resposta = leitura pausada (sem internet): isLoading false e sem data.
+    const erro = mockErro.valor;
+    return { data: erro ? undefined : mockRespostas[o.queryKey[0]], isLoading: false, isError: erro, refetch: mockRecarregar };
   },
   useQueryClient: () => ({ invalidateQueries: jest.fn(), setQueryData: jest.fn() }),
 }));
@@ -45,7 +49,7 @@ jest.mock("@/components/endereco/SecaoEndereco", () => ({ SecaoEndereco: () => n
 
 import { GostoDoClienteBox, primeiroNome } from "@/components/screens/pdv/GostoDoClienteBox";
 import { AddCustomerForm } from "@/components/screens/clientes/AddCustomerForm";
-import { PreferenciasOlfativasEditor } from "@/components/olfativo/PreferenciasOlfativas";
+import { DICA_SEM_SAUDE, PreferenciasOlfativasEditor } from "@/components/olfativo/PreferenciasOlfativas";
 
 function textoDe(node: any): string {
   return node.findAllByType(Text).map((t: any) => {
@@ -74,6 +78,8 @@ const PREF = {
 beforeEach(() => {
   for (const k of Object.keys(mockRespostas)) delete mockRespostas[k];
   mockLeituras.length = 0;
+  mockErro.valor = false;
+  mockRecarregar.mockReset();
   mockGravarCliente.mockReset().mockResolvedValue({ preferencias: PREF });
 });
 
@@ -174,6 +180,41 @@ describe("Editar cliente: Perfume que gosta", () => {
     const tree = await montar(<AddCustomerForm onSave={jest.fn()} onCancel={jest.fn()} olfativo={{ companyId: "co-1" }} />);
     expect(porId(tree, "cliente-perfume")).toHaveLength(0);
     expect(mockLeituras.filter((l) => l.chave.startsWith("olfativo") && l.enabled)).toHaveLength(0);
+    tree.unmount();
+  });
+});
+
+// Revisão do #1584: leitura pausada (sem internet) não conta como carregada,
+// e a observação avisa para não anotar dado de saúde.
+describe("sem os dados ainda", () => {
+  test("Caixa: leitura pausada não diz 'Ainda não anotamos' nem deixa editar", async () => {
+    const tree = await montar(<GostoDoClienteBox companyId="co-1" customerId="cli-1" customerName="Ana" />);
+    expect(textoDe(tree.root)).not.toContain("Ainda não anotamos");
+    expect(porId(tree, "gosto-editar")[0].props.disabled).toBe(true);
+    tree.unmount();
+  });
+
+  test("Editar cliente: leitura pausada mostra Carregando e não o editor", async () => {
+    const tree = await montar(<AddCustomerForm initialData={{ id: "cli-1", name: "Ana" } as any} onSave={jest.fn()} onCancel={jest.fn()} olfativo={{ companyId: "co-1" }} />);
+    expect(textoDe(porId(tree, "cliente-perfume")[0])).toContain("Carregando…");
+    expect(tree.root.findAllByType(PreferenciasOlfativasEditor)).toHaveLength(0);
+    tree.unmount();
+  });
+
+  test("Editar cliente: erro mostra o aviso e Tentar de novo relê", async () => {
+    mockErro.valor = true;
+    const tree = await montar(<AddCustomerForm initialData={{ id: "cli-1", name: "Ana" } as any} onSave={jest.fn()} onCancel={jest.fn()} olfativo={{ companyId: "co-1" }} />);
+    expect(textoDe(porId(tree, "cliente-perfume")[0])).toContain("Não deu para abrir o perfume que gosta agora.");
+    expect(tree.root.findAllByType(PreferenciasOlfativasEditor)).toHaveLength(0);
+    act(() => { porId(tree, "cliente-perfume-tentar")[0].props.onPress(); });
+    expect(mockRecarregar).toHaveBeenCalledTimes(1);
+    tree.unmount();
+  });
+
+  test("observação: dica para não anotar dado de saúde", async () => {
+    const tree = await montar(<PreferenciasOlfativasEditor value={{ gosta_familias: [], evita_familias: [], gosta_notas: [], evita_notas: [], tamanho_ml: null, observacao: null }} onChange={jest.fn()} testID="ed" />);
+    expect(textoDe(porId(tree, "ed-dica-saude")[0])).toBe(DICA_SEM_SAUDE);
+    expect(DICA_SEM_SAUDE).toBe("Não anote dados de saúde, como alergias ou remédios.");
     tree.unmount();
   });
 });
