@@ -23,6 +23,10 @@
 //     saldos (ela é a cópia do servidor e a descida reescreve).
 //   - Cupom não existe offline (D6). Crediário e cliente criado offline
 //     esperam o ap-12c e o ap-13a.
+//   - Kit montado na hora (Perfumaria fase 2, 517): não tem saldo próprio.
+//     Desce com `kit_componentes`; o "dá para montar" sai dos saldos dos
+//     componentes (com a fila) e a venda na fila baixa os componentes, nunca
+//     o kit. O kit pronto é produto comum.
 // ============================================================
 
 import type { AdaptadorDoBanco } from './adaptador';
@@ -121,9 +125,50 @@ export const chaveDoSaldo = (produtoId: string, varianteId?: string | null) => `
 /** Unidade de serviço não mexe em estoque (mesma regra do servidor, notaDoItem.ehUnidadeServico). */
 export const ehServico = (unit: unknown) => String(unit == null ? '' : unit).trim().toLowerCase() === 'srv';
 
-/** Quanto as vendas ainda na fila tiram de cada saldo. */
+// ------------------------------------------------------------
+// Kit montado na hora (517)
+// ------------------------------------------------------------
+
+export interface ComponenteDoKit {
+  product_id: string;
+  variant_id: string | null;
+  /** Quanto vai em UM kit. */
+  quantidade: number;
+}
+
+/** Componentes do kit montado na hora, como desceram (dados.kit_componentes). Outro produto: null. */
+export function componentesDoKitNaHora(dados: any): ComponenteDoKit[] | null {
+  if (!dados || dados.kit_modo !== 'na_hora' || !Array.isArray(dados.kit_componentes)) return null;
+  const out: ComponenteDoKit[] = [];
+  for (const c of dados.kit_componentes) {
+    const q = numero(c && c.quantidade);
+    if (!c || !c.product_id || q === null || q <= 0) continue;
+    out.push({ product_id: String(c.product_id), variant_id: c.variant_id ? String(c.variant_id) : null, quantidade: q });
+  }
+  return out.length ? out : null;
+}
+
+/**
+ * "Dá para montar" (a mesma conta do servidor, services/kits.js): o menor
+ * (saldo do componente ÷ quantidade no kit), para baixo, nunca negativo.
+ * Componente sem saldo no aparelho (arquivado, de outra loja) conta 0.
+ */
+export function daParaMontarLocal(comps: ComponenteDoKit[], saldoDe: (produtoId: string, varianteId: string | null) => number | null): number {
+  let menor = Infinity;
+  for (const c of comps) {
+    if (!(c.quantidade > 0)) continue;
+    const s = saldoDe(c.product_id, c.variant_id) ?? 0;
+    // 1e-9: 0,3 / 0,1 = 2,9999999999999996 em ponto flutuante.
+    const n = Math.floor(s / c.quantidade + 1e-9);
+    if (n < menor) menor = n;
+  }
+  return menor === Infinity ? 0 : Math.max(0, menor);
+}
+
+/** Quanto as vendas ainda na fila tiram de cada saldo. Kit na hora: dos componentes. */
 export async function baixasNaFila(db: AdaptadorDoBanco): Promise<Map<string, number>> {
   const out = new Map<string, number>();
+  const somar = (k: string, q: number) => out.set(k, Math.round(((out.get(k) ?? 0) + q) * 1000) / 1000);
   for (const op of await operacoesNaoConfirmadas(db, 'venda.criar')) {
     let p: any;
     try { p = JSON.parse(op.payload); } catch { continue; }
@@ -131,8 +176,15 @@ export async function baixasNaFila(db: AdaptadorDoBanco): Promise<Map<string, nu
       if (!it || !it.product_id || it.sem_estoque) continue;
       const q = numero(it.quantidade);
       if (q === null) continue;
-      const k = chaveDoSaldo(it.product_id, it.variant_id);
-      out.set(k, (out.get(k) ?? 0) + q);
+      if (Array.isArray(it.kit_componentes) && it.kit_componentes.length) {
+        for (const c of it.kit_componentes) {
+          const qc = numero(c && c.quantidade);
+          if (!c || !c.product_id || qc === null) continue;
+          somar(chaveDoSaldo(c.product_id, c.variant_id), q * qc);
+        }
+        continue;
+      }
+      somar(chaveDoSaldo(it.product_id, it.variant_id), q);
     }
   }
   return out;
@@ -194,6 +246,8 @@ export interface LinhaCalculada {
   nome: string;
   total: number;
   sem_estoque: boolean;
+  /** Kit montado na hora: o que sai de cada componente por kit (só o aparelho usa). */
+  kit_componentes?: ComponenteDoKit[];
 }
 
 export interface ContaDaVenda {
@@ -232,6 +286,7 @@ export function calcularVenda(venda: VendaDoCaixa, agora: Date): ContaDaVenda {
     const q = Number(it.quantidade);
     if (!Number.isFinite(q) || q <= 0) throw new VendaInvalida('QUANTIDADE', 'Quantidade deve ser maior que zero.');
     const preco = precoDoItem(it.produto, it.variante, agora);
+    const kit = componentesDoKitNaHora(it.produto.dados);
     const unit = it.precoUnit != null ? Number(it.precoUnit) : preco.preco_efetivo;
     if (!Number.isFinite(unit) || unit < 0) throw new VendaInvalida('PRECO', 'Preço inválido.');
     const precoUnit = ao2(unit);
@@ -250,6 +305,7 @@ export function calcularVenda(venda: VendaDoCaixa, agora: Date): ContaDaVenda {
       // handleSale: parseFloat((qty * unitPrice).toFixed(2)).
       total: parseFloat((q * precoUnit).toFixed(2)),
       sem_estoque: ehServico(it.produto.dados && it.produto.dados.unit),
+      ...(kit && !it.variante ? { kit_componentes: kit } : {}),
     };
   });
   let subtotal = 0;
@@ -288,6 +344,9 @@ export function payloadDaVenda(venda: VendaDoCaixa, conta: ContaDaVenda, saleId:
       ...(l.promocao ? { promocao: l.promocao } : {}),
       // Só para o aparelho (o servidor ignora): serviço não baixa saldo local.
       ...(l.sem_estoque ? { sem_estoque: true } : {}),
+      // Só para o aparelho (o servidor lê os componentes do kit): o kit na
+      // hora baixa os componentes no saldo local, não o kit.
+      ...(l.kit_componentes ? { kit_componentes: l.kit_componentes } : {}),
     })),
     desconto_manual: venda.desconto && Number(venda.desconto.valor) > 0
       ? { discount_type: venda.desconto.tipo, discount_value: Number(venda.desconto.valor) }

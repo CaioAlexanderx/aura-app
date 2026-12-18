@@ -389,6 +389,20 @@ describe("a tela", () => {
     expect(mockToast.success).toHaveBeenCalledWith("Kit salvo.");
   });
 
+  test("item arquivado ou que virou tester depois de entrar no kit: o editor avisa no item", async () => {
+    detalhe = { ...DETALHE, itens: DETALHE.itens.map((i: any, n: number) => (n === 0 ? { ...i, fora_de_venda: "tester" } : n === 1 ? { ...i, fora_de_venda: "arquivado" } : i)) };
+    try {
+      backend(LISTA);
+      const t = await montar();
+      await apertar(t, "kit-k1");
+      expect(textoDe(t, "kit-item-aviso-0")).toBe("Virou tester e não entra mais no kit. Tire este item.");
+      expect(textoDe(t, "kit-item-aviso-1")).toBe("Está arquivado e não entra mais no kit. Tire este item.");
+      expect(achar(t, "kit-item-aviso-2")).toHaveLength(0);
+    } finally {
+      detalhe = null;
+    }
+  });
+
   test("Novo kit: o preço nasce vazio; sem preço não salva; a busca põe produto e apresentação (sem kit nem tester)", async () => {
     backend(LISTA);
     const t = await montar();

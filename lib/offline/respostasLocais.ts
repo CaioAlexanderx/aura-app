@@ -19,13 +19,17 @@
 //     saldo = servidor − vendas ainda na fila (D5: pode ser negativo).
 //   - Só produto da própria loja vai para o PC (contrato §4): compartilhado
 //     de outra loja do grupo não aparece offline.
+//   - Kit montado na hora (517): o estoque que a tela mostra é o "dá para
+//     montar" pelos saldos dos componentes (com a fila), como no servidor.
 // ============================================================
 
 import type { AdaptadorDoBanco } from './adaptador';
 import { abrirBancoDoDesktop } from './bancoDoDesktop';
 import { bipar, buscarPorTexto, ProdutoLocal, VarianteLocal } from './buscaLocal';
 import { descidaPronta } from './descida';
-import { baixasNaFila, precoDaVariante, precoDoProduto, saldoComFila } from './vendaLocal';
+import {
+  baixasNaFila, chaveDoSaldo, componentesDoKitNaHora, daParaMontarLocal, precoDaVariante, precoDoProduto, saldoComFila,
+} from './vendaLocal';
 
 // ------------------------------------------------------------
 // Formatos
@@ -89,6 +93,11 @@ export async function produtosNoFormatoDaApi(db: AdaptadorDoBanco, agora: Date =
     baixasNaFila(db),
   ]);
   const porProduto = new Map<string, { total: number; codigos: string[]; cores: string[] }>();
+  // Saldo de cada produto/variante com a fila: o "dá para montar" do kit.
+  const saldos = new Map<string, number | null>();
+  for (const p of produtos) saldos.set(chaveDoSaldo(p.id, null), saldoComFila(p.saldo, baixas, p.id));
+  for (const v of variantes) saldos.set(chaveDoSaldo(v.produto_id, v.id), saldoComFila(v.saldo, baixas, v.produto_id, v.id));
+  const saldoDe = (pid: string, vid: string | null) => saldos.get(chaveDoSaldo(pid, vid)) ?? null;
   for (const v of variantes) {
     const g = porProduto.get(v.produto_id) ?? { total: 0, codigos: [], cores: [] };
     g.total += saldoComFila(v.saldo, baixas, v.produto_id, v.id) ?? 0;
@@ -100,8 +109,10 @@ export async function produtosNoFormatoDaApi(db: AdaptadorDoBanco, agora: Date =
   return {
     products: produtos.map((p) => {
       const g = porProduto.get(p.id);
-      return produtoNaApi(p.id, lerJson(p.dados), {
-        stock_qty: saldoComFila(p.saldo, baixas, p.id) ?? 0,
+      const dados = lerJson(p.dados);
+      const kit = componentesDoKitNaHora(dados);
+      return produtoNaApi(p.id, dados, {
+        stock_qty: kit ? daParaMontarLocal(kit, saldoDe) : (saldoComFila(p.saldo, baixas, p.id) ?? 0),
         has_variants: !!g,
         variants_stock_total: g ? Math.round(g.total * 1000) / 1000 : 0,
         variant_barcodes: g ? g.codigos : [],
@@ -134,12 +145,33 @@ export async function variantesNoFormatoDaApi(db: AdaptadorDoBanco, produtoId: s
   };
 }
 
+/**
+ * "Dá para montar" dos kits montados na hora entre `produtos`, pelos saldos
+ * dos componentes no aparelho (com a fila). Sem kit: nenhuma consulta.
+ */
+async function estoqueDosKits(db: AdaptadorDoBanco, produtos: ProdutoLocal[], baixas: Map<string, number>): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const kits = produtos.map((p) => ({ p, comps: componentesDoKitNaHora(p.dados) })).filter((k) => k.comps);
+  if (!kits.length) return out;
+  const ids = Array.from(new Set(kits.flatMap((k) => k.comps!.map((c) => c.product_id))));
+  const linhas = await db.todos<{ produto_id: string; variante_id: string; stock_qty: number | null }>(
+    `SELECT produto_id, variante_id, stock_qty FROM saldos WHERE produto_id IN (${ids.map(() => '?').join(', ')})`,
+    ids,
+  );
+  const saldos = new Map<string, number | null>();
+  for (const l of linhas) saldos.set(chaveDoSaldo(l.produto_id, l.variante_id), saldoComFila(l.stock_qty, baixas, l.produto_id, l.variante_id));
+  const saldoDe = (pid: string, vid: string | null) => saldos.get(chaveDoSaldo(pid, vid)) ?? null;
+  for (const k of kits) out.set(k.p.id, daParaMontarLocal(k.comps!, saldoDe));
+  return out;
+}
+
 /** O bipe do Caixa, no formato do GET /pdv/scan/:code (PdvScanResult). */
 export async function bipeNoFormatoDaApi(db: AdaptadorDoBanco, codigo: string, agora: Date = new Date()) {
   const r = await bipar(db, codigo);
   const baixas = await baixasNaFila(db);
+  const kits = await estoqueDosKits(db, r.tipo === 'exato' ? [r.produto] : r.tipo === 'sugestoes' ? r.sugestoes : [], baixas);
   const comoProduto = (p: ProdutoLocal) =>
-    produtoNaApi(p.id, p.dados, { stock_qty: saldoComFila(p.saldo, baixas, p.id) ?? 0 }, agora);
+    produtoNaApi(p.id, p.dados, { stock_qty: kits.get(p.id) ?? saldoComFila(p.saldo, baixas, p.id) ?? 0 }, agora);
   if (r.tipo === 'exato' && r.variante) {
     const preco = precoDaVariante(r.variante.dados, r.produto.dados, agora);
     return {
