@@ -121,7 +121,7 @@ describe("Caixa: pode gostar", () => {
     expect(textoDe(tree.root)).toContain("Pode gostar");
     expect(textoDe(tree.root)).toContain("gosta de Amadeirado");
     expect(textoDe(tree.root)).not.toContain("Combina com a compra");
-    expect(mockLeituras.some((l) => l.enabled && l.chave === "olfativo-recomendar|loja-1|cli-1|")).toBe(true);
+    expect(mockLeituras.some((l) => l.enabled && l.chave === "olfativo-recomendar|loja-1|cli-1||")).toBe(true);
   });
 
   test("listas vazias: nada aparece", async () => {
@@ -183,9 +183,9 @@ describe("Caixa: pode gostar", () => {
     });
     await act(async () => { jest.advanceTimersByTime(100); });
     // ainda não assentou: a chave é a do carrinho anterior
-    expect(mockLeituras[mockLeituras.length - 1].chave).toBe("olfativo-recomendar|loja-1||" + NOITE);
+    expect(mockLeituras[mockLeituras.length - 1].chave).toBe("olfativo-recomendar|loja-1||" + NOITE + "|");
     await act(async () => { jest.advanceTimersByTime(400); });
-    expect(mockLeituras[mockLeituras.length - 1].chave).toBe("olfativo-recomendar|loja-1||" + NOITE + "," + DESO);
+    expect(mockLeituras[mockLeituras.length - 1].chave).toBe("olfativo-recomendar|loja-1||" + NOITE + "," + DESO + "|");
   });
 });
 

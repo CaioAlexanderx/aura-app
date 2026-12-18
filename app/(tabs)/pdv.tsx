@@ -241,7 +241,9 @@ function CaixaScreenInner() {
   // (Negócio) e a frente; com 403 a caixa some. Tocar = tocar na grade.
   const podeGostar = st.olfativoNoCaixa && !!company?.id && (!!st.selectedCustomerId || st.perfumeNoCarrinho) && !(st.condicional && st.condicional.ativa) ? (
     <PodeGostarBox
+      key={"pode-gostar-" + company.id}
       companyId={company.id}
+      userId={auth.user?.id ?? null}
       customerId={st.selectedCustomerId || null}
       carrinho={st.idsDoCarrinho}
       produtos={st.products as any[]}

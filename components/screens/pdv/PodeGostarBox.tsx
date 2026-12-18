@@ -17,10 +17,11 @@
 //
 // PLANO: o servidor decide (lê plano e frente do banco). Com 403 de plano
 // ou de frente a caixa some e a loja não é mais consultada nesta sessão.
+// 403 ESTOQUE_SO_CONSULTA é da pessoa: some só para ela, naquela loja.
 // ============================================================
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { olfativoApi, type Recomendacao } from "@/services/olfativoApi";
@@ -31,6 +32,8 @@ type ProdutoDoCaixa = { id: string; name?: string; price?: number | string | nul
 
 type Props = {
   companyId: string;
+  /** Quem está no Caixa: "estoque só consulta" é por pessoa, não por loja. */
+  userId?: string | null;
   customerId: string | null;
   /** Ids dos produtos do carrinho, na ordem em que entraram. */
   carrinho: string[];
@@ -43,8 +46,13 @@ type Props = {
 // Lojas em que o servidor disse "não é do plano/frente": não pergunta de novo.
 const lojasSemRecomendador = new Set<string>();
 const CODIGOS_FORA = ["PLANO_SEM_RECOMENDADOR", "RECOMENDADOR_SO_PERFUMARIA"];
+// "Estoque só consulta" é da PESSOA naquela loja: lembra por usuário + loja
+// (outra pessoa no mesmo Caixa continua vendo).
+const pessoasEmConsulta = new Set<string>();
+const CODIGO_CONSULTA = "ESTOQUE_SO_CONSULTA";
+const chaveDaPessoa = (userId: string | null | undefined, companyId: string) => (userId || "?") + "|" + companyId;
 /** Só para os testes. */
-export function _esquecerLojasSemRecomendador() { lojasSemRecomendador.clear(); }
+export function _esquecerLojasSemRecomendador() { lojasSemRecomendador.clear(); pessoasEmConsulta.clear(); }
 
 /** Preço do cadastro, como a grade mostra (com a promoção da loja, se houver). */
 export function precoDoCadastro(p: ProdutoDoCaixa): number {
@@ -69,13 +77,16 @@ function useAssentado<T>(valor: T, ms: number): T {
   return v;
 }
 
-export function PodeGostarBox({ companyId, customerId, carrinho, produtos, disabled, onAdd }: Props) {
+export function PodeGostarBox({ companyId, userId, customerId, carrinho, produtos, disabled, onAdd }: Props) {
   const chaveDoCarrinho = useAssentado(carrinho.join(","), 400);
-  const [fora, setFora] = useState(lojasSemRecomendador.has(companyId));
+  // Lido a cada render da loja ATUAL (trocar de loja não herda o "fora" da
+  // anterior); o contador só força o render depois de anotar um 403.
+  const [, setAnotado] = useState(0);
+  const fora = lojasSemRecomendador.has(companyId) || pessoasEmConsulta.has(chaveDaPessoa(userId, companyId));
   const ligado = !fora && (!!customerId || chaveDoCarrinho.length > 0);
 
   const { data, error } = useQuery<Recomendacao>({
-    queryKey: ["olfativo-recomendar", companyId, customerId || "", chaveDoCarrinho],
+    queryKey: ["olfativo-recomendar", companyId, customerId || "", chaveDoCarrinho, userId || ""],
     // O React Query aborta o `signal` quando a chave muda (carrinho ou
     // cliente novo) ou a caixa sai da tela: a leitura velha é cancelada.
     queryFn: ({ signal }) => olfativoApi.recomendar(companyId, {
@@ -85,6 +96,10 @@ export function PodeGostarBox({ companyId, customerId, carrinho, produtos, disab
     }),
     enabled: ligado,
     staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    // Trocar o carrinho não pisca a caixa: a lista anterior fica até a nova
+    // chegar (sem isso o Pagamento/Finalizar pulava para cima e para baixo).
+    placeholderData: keepPreviousData,
     retry: (n: number, err: any) => n < 1 && !(err && (err.status === 403 || err.status === 404)),
   });
 
@@ -92,13 +107,17 @@ export function PodeGostarBox({ companyId, customerId, carrinho, produtos, disab
     const code = (error as any)?.code || (error as any)?.data?.code;
     if (code && CODIGOS_FORA.includes(code)) {
       lojasSemRecomendador.add(companyId);
-      setFora(true);
+      setAnotado((n) => n + 1);
+    } else if (code === CODIGO_CONSULTA) {
+      pessoasEmConsulta.add(chaveDaPessoa(userId, companyId));
+      setAnotado((n) => n + 1);
     }
-  }, [error, companyId]);
+  }, [error, companyId, userId]);
+
+  const porId = useMemo(() => new Map(produtos.map((p) => [String(p.id), p])), [produtos]);
 
   if (!ligado || !data) return null; // a venda segue; a lista é ajuda, não trava
 
-  const porId = new Map(produtos.map((p) => [String(p.id), p]));
   const parecidos = (data.parecidos || []).map((i) => ({ ...i, p: porId.get(i.product_id) })).filter((i) => !!i.p);
   const junto = (data.junto || []).map((i) => ({ ...i, p: porId.get(i.product_id) })).filter((i) => !!i.p);
   if (parecidos.length === 0 && junto.length === 0) return null;
