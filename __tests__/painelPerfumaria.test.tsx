@@ -63,8 +63,8 @@ const RESPOSTA = {
     dias: 90, produtos: 17, itens: 19, valor_custo: 4960, sem_custo: 0,
     lista: [{ nome: "Cedro & Sal · 50 ml", estoque: 6, dias_sem_vender: 120, valor_custo: 540 }, { nome: "Colônia Antiga", estoque: 2, dias_sem_vender: null, valor_custo: 80 }],
   },
-  validade: { controle: true, vencidos: { unidades: 3, valor_custo: 210 }, ate_60: { unidades: 12, valor_custo: 1380.5 } },
-  testers: { unidades: 2, valor_custo: 190 },
+  validade: { controle: true, vencidos: { unidades: 3, valor_custo: 210, sem_custo: 0 }, ate_60: { unidades: 12, valor_custo: 1380.5, sem_custo: 1 } },
+  testers: { unidades: 2, valor_custo: 190, sem_custo: 0 },
   kits: { vendidos: 9, faturamento: 1521, margem: 44.7, top: [{ nome: "Kit Dia das Mães", vendidos: 6, faturamento: 1014 }] },
 };
 
@@ -231,9 +231,9 @@ describe("tela Como vai a perfumaria", () => {
   it("sem custo: some o painel de margem e os reais a custo; contagens e vendas ficam", async () => {
     mockDoPainel.mockResolvedValue({
       ...RESPOSTA, pode_ver_custo: false, marcas_margem: [],
-      parados: { ...RESPOSTA.parados, valor_custo: null, lista: RESPOSTA.parados.lista.map((x) => ({ ...x, valor_custo: null })) },
-      validade: { controle: true, vencidos: { unidades: 3, valor_custo: null }, ate_60: { unidades: 12, valor_custo: null } },
-      testers: { unidades: 2, valor_custo: null },
+      parados: { ...RESPOSTA.parados, valor_custo: null, sem_custo: null, lista: RESPOSTA.parados.lista.map((x) => ({ ...x, valor_custo: null })) },
+      validade: { controle: true, vencidos: { unidades: 3, valor_custo: null, sem_custo: null }, ate_60: { unidades: 12, valor_custo: null, sem_custo: null } },
+      testers: { unidades: 2, valor_custo: null, sem_custo: null },
       kits: { ...RESPOSTA.kits, margem: null },
     });
     const tree = await montar();
@@ -245,6 +245,20 @@ describe("tela Como vai a perfumaria", () => {
     expect(t).toContain("17 fragrâncias");
     expect(t).toContain("3 un.");
     expect(t).toContain("R$ 1.521");
+    tree.unmount();
+  });
+
+  it("lote e tester todos sem custo: valor em branco, nunca R$ 0", async () => {
+    mockDoPainel.mockResolvedValue({
+      ...RESPOSTA,
+      validade: { controle: true, vencidos: { unidades: 3, valor_custo: null, sem_custo: 3 }, ate_60: { unidades: 12, valor_custo: 1380.5, sem_custo: 1 } },
+      testers: { unidades: 2, valor_custo: null, sem_custo: 2 },
+    });
+    const tree = await montar();
+    const t = todoTexto(tree);
+    expect(t).not.toContain("R$ 0");
+    expect(t).not.toContain("R$ 210");
+    expect(t).toContain("3 un.");
     tree.unmount();
   });
 
