@@ -237,6 +237,21 @@ export function mesmasPreferencias(a: PreferenciasOlfativas, b: PreferenciasOlfa
   return JSON.stringify(corpoDasPreferencias(a)) === JSON.stringify(corpoDasPreferencias(b));
 }
 
+// ── corpo dos PUTs ─────────────────────────────────────────
+// O servidor não apaga com corpo vazio nem com tudo em branco (400): apagar
+// tudo é só com { limpar: true }. Tirar tudo na tela e salvar manda isso.
+export type PedidoDeLimpar = { limpar: true };
+
+export function corpoDoPutDaFicha(f: FichaOlfativa): FichaOlfativa | PedidoDeLimpar {
+  const ficha = fichaDoServidor(f);
+  return fichaVazia(ficha) ? { limpar: true } : ficha;
+}
+
+export function corpoDoPutDasPreferencias(p: PreferenciasOlfativas): PreferenciasOlfativas | PedidoDeLimpar {
+  const corpo = corpoDasPreferencias(p);
+  return preferenciasVazias(corpo) ? { limpar: true } : corpo;
+}
+
 /** Gostar e não gostar da mesma família não combina: marcar um lado tira do outro. */
 export function marcarFamilia(p: PreferenciasOlfativas, lado: "gosta" | "evita", f: Familia): PreferenciasOlfativas {
   if (lado === "gosta") {

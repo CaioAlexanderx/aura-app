@@ -4,9 +4,11 @@
 // (Aura-backend services/olfativo.js), notas sem repetir, o que vai no PUT,
 // "já levou N amadeirados", texto da busca e chips de família do Caixa.
 // ============================================================
+jest.mock("@/services/api", () => ({ request: jest.fn() }));
+
 import {
   CLASSIFICACOES, FAMILIAS, FIXACOES, OCASIOES, PROJECOES, FICHA_VAZIA, FRASE_DA_FICHA,
-  alternarNota, corpoDasPreferencias, familiasComProduto, fichaDoServidor, fichaVazia,
+  alternarNota, corpoDasPreferencias, corpoDoPutDaFicha, corpoDoPutDasPreferencias, familiasComProduto, fichaDoServidor, fichaVazia,
   mapaDasFichas, mapaOlfativoLigado, marcarFamilia, marcarNota, mesmaFicha, mesmasPreferencias,
   normalizarNota, preferenciasDoServidor, preferenciasVazias, quantasDaFamilia, textoDaBusca, textoDoLevou,
   PREFERENCIAS_VAZIAS,
@@ -118,5 +120,30 @@ describe("já levou (mockup tela 5)", () => {
     ])).toBe("já levou 3 amadeirados e 1 cítrico");
     expect(textoDoLevou([])).toBe("");
     expect(textoDoLevou(null)).toBe("");
+  });
+});
+
+// Revisão do PR backend#1264: o servidor não apaga com corpo vazio nem com
+// tudo em branco; apagar é só com { limpar: true }.
+describe("corpo dos PUTs (limpar: true)", () => {
+  test("ficha: em branco vira limpar; com algo, a ficha inteira", () => {
+    expect(corpoDoPutDaFicha(FICHA_VAZIA)).toEqual({ limpar: true });
+    expect(corpoDoPutDaFicha(fichaDoServidor({ familia: "floral" }))).toEqual({ ...FICHA_VAZIA, familia: "floral" });
+  });
+  test("preferências: em branco (até observação só com espaço) vira limpar", () => {
+    expect(corpoDoPutDasPreferencias(PREFERENCIAS_VAZIAS)).toEqual({ limpar: true });
+    expect(corpoDoPutDasPreferencias({ ...PREFERENCIAS_VAZIAS, observacao: "   " })).toEqual({ limpar: true });
+    expect(corpoDoPutDasPreferencias({ ...PREFERENCIAS_VAZIAS, tamanho_ml: 50 })).toEqual({ ...PREFERENCIAS_VAZIAS, tamanho_ml: 50 });
+  });
+  test("a API manda esse corpo no PUT", async () => {
+    const api = jest.requireMock("@/services/api") as { request: jest.Mock };
+    const { olfativoApi } = require("@/services/olfativoApi");
+    api.request.mockResolvedValue({});
+    await olfativoApi.gravarFicha("co-1", "p-1", FICHA_VAZIA);
+    expect(api.request).toHaveBeenLastCalledWith("/companies/co-1/olfativo/produtos/p-1", { method: "PUT", body: { limpar: true }, retry: 0 });
+    await olfativoApi.gravarCliente("co-1", "c-1", { ...PREFERENCIAS_VAZIAS, gosta_familias: ["floral"] });
+    expect(api.request.mock.calls[1][1].body).toEqual({ ...PREFERENCIAS_VAZIAS, gosta_familias: ["floral"] });
+    await olfativoApi.gravarCliente("co-1", "c-1", PREFERENCIAS_VAZIAS);
+    expect(api.request.mock.calls[2][1].body).toEqual({ limpar: true });
   });
 });
