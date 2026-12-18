@@ -71,6 +71,8 @@ import { CreditoDaClienteBox } from "@/components/screens/pdv/CreditoDaClienteBo
 import { OculosDoClienteBox } from "@/components/screens/pdv/OculosDoClienteBox";
 // 18/12/2026 (Perfumaria, fase 4): "Do que o cliente gosta" e os chips de família.
 import { GostoDoClienteBox } from "@/components/screens/pdv/GostoDoClienteBox";
+// 18/12/2026 (Perfumaria, fase 5): "Parecido com" / "Pode gostar" e "Combina com a compra".
+import { PodeGostarBox } from "@/components/screens/pdv/PodeGostarBox";
 import { WarrantyBox } from "@/components/screens/pdv/WarrantyBox";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { CaixaButton } from "@/components/screens/pdv/CaixaButton";
@@ -234,7 +236,22 @@ function CaixaScreenInner() {
       onFiltrarFamilia={(f) => { st.setCat("all"); st.setFamilia(f); }}
     />
   ) : null;
-  const creditoSlot = oticaNoCaixa || creditoDaCliente || gostoDoCliente ? <>{gostoDoCliente}{oticaNoCaixa}{creditoDaCliente}</> : null;
+  // 18/12/2026 (Perfumaria, fase 5): logo abaixo do gosto, com cliente na
+  // venda ou perfume com ficha no carrinho. O servidor decide o plano
+  // (Negócio) e a frente; com 403 a caixa some. Tocar = tocar na grade.
+  const podeGostar = st.olfativoNoCaixa && !!company?.id && (!!st.selectedCustomerId || st.perfumeNoCarrinho) && !(st.condicional && st.condicional.ativa) ? (
+    <PodeGostarBox
+      key={"pode-gostar-" + company.id}
+      companyId={company.id}
+      userId={auth.user?.id ?? null}
+      customerId={st.selectedCustomerId || null}
+      carrinho={st.idsDoCarrinho}
+      produtos={st.products as any[]}
+      disabled={st.isProcessing}
+      onAdd={(p) => handleAddProduct(p)}
+    />
+  ) : null;
+  const creditoSlot = oticaNoCaixa || creditoDaCliente || gostoDoCliente || podeGostar ? <>{gostoDoCliente}{podeGostar}{oticaNoCaixa}{creditoDaCliente}</> : null;
   const pdvPayMethods = crediarioEnabled
     ? cartProps.payMethods
     : cartProps.payMethods.filter((m: any) => m.key !== "crediario");

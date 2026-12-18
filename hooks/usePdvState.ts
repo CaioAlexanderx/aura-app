@@ -918,6 +918,21 @@ export function usePdvState() {
     return m;
   }, [cart]);
 
+  // 18/12/2026 (Perfumaria, fase 5): ids do carrinho na ordem em que
+  // entraram (sem repetir) para o "Parecido com" / "Combina com a compra", e
+  // se algum tem ficha olfativa. Fora da perfumaria fica vazio.
+  const idsDoCarrinho = useMemo(() => {
+    if (!olfativoNoCaixa) return [] as string[];
+    const out: string[] = [];
+    const vistos = new Set<string>();
+    for (const it of cart) {
+      const b = String(it.productId).split("__")[0].replace(/~c[0-9]+$/, "");
+      if (!vistos.has(b)) { vistos.add(b); out.push(b); }
+    }
+    return out;
+  }, [olfativoNoCaixa, cart]);
+  const perfumeNoCarrinho = idsDoCarrinho.some((id) => !!fichasOlfativas[id]);
+
   // ── Handlers ────────────────────────────────────────────────────────────────
 
   function pickCustomerWithPhone(v: { id: string; name: string } | null) {
@@ -1820,6 +1835,8 @@ export function usePdvState() {
     // 18/12/2026 (Perfumaria, fase 4): chips de família (null = sem a linha) e
     // se a caixa "Do que o cliente gosta" aparece.
     familia, setFamilia, familiasDoCaixa, olfativoNoCaixa,
+    // 18/12/2026 (Perfumaria, fase 5): o carrinho para o recomendador.
+    idsDoCarrinho, perfumeNoCarrinho,
     // 17/11/2026 (p-156): destaque da busca.
     destaqueId, moverDestaqueDaBusca,
     // Modais (openers/closers nomeados)

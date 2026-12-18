@@ -43,7 +43,11 @@ type RefreshResult = { status: "ok"; token: string } | { status: "invalid" } | {
 // A3-FE: headers?: Record<string, string> added so callers can pass Idempotency-Key
 // without touching the Authorization flow. Spread happens BEFORE the token assignment
 // so Authorization always wins (a caller cannot accidentally clobber Bearer).
-export type RequestOpts = { method?: string; body?: unknown; token?: string | null; retry?: number; timeout?: number; headers?: Record<string, string> };
+// 18/12/2026 (Perfumaria, fase 5): `signal` opcional = quem chamou pode
+// cancelar (o AbortSignal da queryFn do React Query). Cancelado não é
+// timeout nem falha de rede: sai o próprio AbortError, sem nova tentativa e
+// sem anotar falha de conexão. Sem `signal`, nada muda.
+export type RequestOpts = { method?: string; body?: unknown; token?: string | null; retry?: number; timeout?: number; headers?: Record<string, string>; signal?: AbortSignal };
 
 // ─── Refresh JWT singleton (race-safe) ───────────────────────────────────────
 // Múltiplas requisições paralelas que recebem 401 devem compartilhar a MESMA
@@ -247,6 +251,12 @@ function semRedeNoAparelho(): boolean {
 // começou a responder (ver o comentário de 16/12/2026 no request).
 export var PRAZO_DO_CORPO_DO_GET_MS = 60000;
 
+function criarAbortError(): Error {
+  var e = new Error("Cancelado");
+  e.name = "AbortError";
+  return e;
+}
+
 export async function request<T>(path: string, opts: RequestOpts = {}): Promise<T> {
   var { method = "GET", body, retry = 2, timeout = 10000 } = opts;
   var explicitToken = opts.token !== undefined;
@@ -272,8 +282,16 @@ export async function request<T>(path: string, opts: RequestOpts = {}): Promise<
     var appInstalado = valorDoXAuraApp();
     if (appInstalado) (headers as Record<string, string>)["X-Aura-App"] = appInstalado;
 
+    var externo = opts.signal;
+    var cancelado = false;
+    var aoCancelar: (() => void) | null = null;
     try {
       var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      if (externo) {
+        if (externo.aborted) { cancelado = true; throw criarAbortError(); }
+        aoCancelar = function() { cancelado = true; controller?.abort(); };
+        externo.addEventListener("abort", aoCancelar);
+      }
       var timer = controller ? setTimeout(function() { controller!.abort(); }, timeout) : null;
       var res = await fetch(BASE_URL + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined, signal: controller?.signal });
       // 16/12/2026: o prazo vale também para ler a resposta. A conexão que
@@ -350,6 +368,8 @@ export async function request<T>(path: string, opts: RequestOpts = {}): Promise<
     } catch (err: any) {
       lastError = err;
       if (err instanceof ApiError) throw err;
+      // Cancelado por quem chamou: não é timeout nem rede.
+      if (cancelado) throw err && err.name === "AbortError" ? err : criarAbortError();
       // AbortError = o NOSSO AbortController abortou porque o `timeout`
       // configurado estourou. É um timeout de verdade do lado do cliente
       // (não é um 5xx mal classificado — aquele caminho está tratado acima,
@@ -366,6 +386,8 @@ export async function request<T>(path: string, opts: RequestOpts = {}): Promise<
       // repetir (eram 2,4 s a mais em cada ação sem internet).
       if (attempt < retry && !semRedeNoAparelho()) { await new Promise(function(r) { setTimeout(r, 800 * (attempt + 1)); }); continue; }
       if (attempt < retry) break;
+    } finally {
+      if (externo && aoCancelar) externo.removeEventListener("abort", aoCancelar);
     }
   }
   // Só chega aqui quem esgotou as tentativas sem resposta do servidor (o fetch

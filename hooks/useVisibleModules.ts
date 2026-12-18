@@ -272,6 +272,12 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // backend (services/modules.js) conhece a chave: a rota
   // /companies/:id/perfumaria/painel le plano e override do banco.
   painel_perfumaria: 'negocio',
+  // 18/12/2026 -- Recomendador da perfumaria (fase 5): "Parecido com" /
+  // "Pode gostar" e "Combina com a compra" no Caixa. Chave PROPRIA (regra 3),
+  // Negocio, igual a services/modules.js do backend. Nao e item de menu: a
+  // caixa do Caixa pergunta ao servidor, que le plano, override e frente do
+  // banco. A chave existe para o override por empresa e para a coerencia.
+  recomendador_perfumaria: 'negocio',
   'personalizados.producao':   'negocio',
   'personalizados.orcamentos': 'negocio',
   'personalizados.insumos':    'negocio',
@@ -298,7 +304,8 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 17/12/2026 -- "bar_cozinha" (fase 2) tambem: quem prepara e quem leva
   // o pedido e a mesma equipe do Caixa e do salao.
   // 16/12/2026 -- "noites" (fase 3) acompanha quem usa o Caixa.
-  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada', 'bar_cozinha', 'noites'],
+  // 18/12/2026 -- "recomendador_perfumaria" (fase 5) mora no Caixa.
+  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada', 'bar_cozinha', 'noites', 'recomendador_perfumaria'],
   // 15/05/2026 -- chave "vendas" controla /vendas + /crediario (nao herda mais do pdv).
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
@@ -417,6 +424,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   kits: 'estoque',
   // 18/12/2026 -- painel_perfumaria (fase 6): sem o Painel, some junto.
   painel_perfumaria: 'painel',
+  // 18/12/2026 -- recomendador_perfumaria (fase 5): mora no Caixa; sem Caixa, some junto.
+  recomendador_perfumaria: 'pdv',
   // 12/12/2026 -- aparelhos (ap-35): sem Caixa nao ha venda offline (o backend
   // recusa o cadastro sem o modulo pdv), entao pdv:false tambem esconde.
   aparelhos: 'pdv',
@@ -504,7 +513,12 @@ export function computeVisibleModules(
       if (permKey === 'estoque' && estaEmConsulta(permData)) continue;
       if (permData.permissions[permKey]) {
         var modules = PERM_TO_MODULES[permKey];
-        modules.forEach(function(m) { allowed.add(m); });
+        modules.forEach(function(m) {
+          // 18/12/2026 -- "estoque so consulta" nao usa o recomendador (o
+          // backend nega: "Saiu junto em N vendas" e volume de venda).
+          if (m === 'recomendador_perfumaria' && estaEmConsulta(permData)) return;
+          allowed.add(m);
+        });
       }
     }
 
