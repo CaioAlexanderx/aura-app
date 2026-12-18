@@ -98,7 +98,7 @@ export function SecaoCodigos(p: Props) {
         </View>
       )}
 
-      <Campo label="Código interno (SKU)">
+      <Campo label={perfil.id === "mecanica" ? "Código da marca" : "Código interno (SKU)"}>
         <View style={s.linha2}>
           <Entrada value={p.sku} onChangeText={p.onSku} placeholder="VES-001" style={{ flex: 1 }} />
           <MiniBtn label="Gerar" onPress={() => p.onSku(gerarSku(p.nome))} />

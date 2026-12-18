@@ -62,6 +62,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 // 18/12/2026 (Perfumaria, fase 4): filtro por família e busca pela nota.
 import { olfativoApi } from "@/services/olfativoApi";
 import { familiasComProduto, mapaDasFichas, mapaOlfativoLigado, textoDaBusca } from "@/utils/olfativo";
+// 18/12/2026 (Mecânica e Autopeças, fase 2): a busca "pastilha gol 2015" e os
+// códigos original/similares da peça. Só a frente mecânica lê o índice.
+import { useIndiceDePecas } from "@/hooks/useIndiceDePecas";
+import { filtroDaBusca, textoExtraDaPeca } from "@/utils/aplicacoes";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useAuthStore } from "@/stores/auth";
@@ -864,14 +868,20 @@ export function usePdvState() {
 
   // ── Índice de busca ────────────────────────────────────────────────────────────
   // Perfumaria: a família e as notas da ficha entram no texto ("cedro" acha a linha).
+  // Mecânica (fase 2): os códigos original e similares também (índice lido
+  // uma vez; com 20 mil peças o mapa sobe em ~30 ms no computador, uma vez).
+  const pecasDoCaixa = useIndiceDePecas({ query });
+  const indiceDePecas = pecasDoCaixa.ligado ? pecasDoCaixa.indice : null;
   const productIndex = useMemo(() => {
     const idx = new Map<string, string>();
     for (const p of products) {
-      const extra = textoDaBusca(fichasOlfativas[(p as any).id]);
+      const olf = textoDaBusca(fichasOlfativas[(p as any).id]);
+      const cod = indiceDePecas ? textoExtraDaPeca(indiceDePecas, String((p as any).id)) : "";
+      const extra = olf && cod ? olf + " " + cod : olf || cod;
       idx.set((p as any).id, extra ? buildProductHaystack(p) + " " + extra : buildProductHaystack(p));
     }
     return idx;
-  }, [products, fichasOlfativas]);
+  }, [products, fichasOlfativas, indiceDePecas]);
 
   // D2 (F0): filtro de categoria hierarquico. Escolher "Feminino" no PDV
   // tem que trazer o que esta em "Feminino > Calcados > Botas" -- senao a
@@ -885,16 +895,21 @@ export function usePdvState() {
 
   const filtered = useMemo(() => {
     const normQuery = normalizeText(query);
+    // Busca com carro: uma conta por busca (não por peça). null = a de sempre.
+    const filtro = indiceDePecas ? filtroDaBusca(indiceDePecas, query) : null;
     return products.filter(p => {
       const haystack = productIndex.get((p as any).id) ?? buildProductHaystack(p);
+      const casaBusca = filtro
+        ? matchesQuery(haystack, filtro.resto) && (filtro.ids.has(String((p as any).id)) || matchesQuery(haystack, filtro.termos))
+        : matchesQuery(haystack, normQuery);
       return (
-        matchesQuery(haystack, normQuery) &&
+        casaBusca &&
         (catsAceitas.length === 0 || catsAceitas.includes(p.category)) &&
         (familia === "all" || fichasOlfativas[(p as any).id]?.familia === familia) &&
         apareceParaVender(p, { mostrarZerados: showOutOfStock, vendeSemEstoque })
       );
     });
-  }, [products, productIndex, query, catsAceitas, familia, fichasOlfativas, showOutOfStock, vendeSemEstoque]);
+  }, [products, productIndex, query, catsAceitas, familia, fichasOlfativas, showOutOfStock, vendeSemEstoque, indiceDePecas]);
 
   const { paginated, page, totalPages, total: filteredTotal, goTo } =
     usePagination(filtered, PAGE_SIZE, query + cat + (showOutOfStock ? "1" : "0") + (familia === "all" ? "" : "|" + familia));

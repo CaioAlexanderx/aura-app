@@ -40,7 +40,7 @@ export type LinhaDaFicha = {
 };
 
 export type PerfilDoCadastro = {
-  id: "padrao" | "matcon" | "perfumaria";
+  id: "padrao" | "matcon" | "perfumaria" | "mecanica";
   /** Etiqueta ao lado do título do modal. null = nenhuma. */
   etiqueta: string | null;
   item: {
@@ -232,12 +232,41 @@ export const PERFIL_PERFUMARIA: PerfilDoCadastro = {
 };
 
 /**
+ * 18/12/2026 (Mecânica e Autopeças, fase 2; mockup index.html, tela 5):
+ * a peça. Etiqueta "autopeças", a Marca da peça na ficha e as categorias do
+ * ramo. Os códigos (original e similares) e os veículos em que a peça serve
+ * são cards próprios (SecaoCodigosDaPeca e SecaoAplicacoes), não do perfil.
+ */
+export const PERFIL_MECANICA: PerfilDoCadastro = {
+  ...PERFIL_PADRAO,
+  id: "mecanica",
+  etiqueta: "autopeças",
+  item: {
+    exemploDoNome: "Ex.: Pastilha de freio dianteira",
+    dicaDoNome: null,
+    eixoDaDuplicata: "versão",
+    categoriasSugeridas: ["Freios", "Suspensão", "Motor", "Filtros", "Elétrica", "Arrefecimento", "Transmissão", "Óleos e fluidos"],
+  },
+  fotos: { lojaOnline: true, aviso: null, dica: null },
+  descricao: {
+    placeholder: "Para que serve, o que vem no jogo, cuidados na instalação.",
+    ficha: [
+      { campo: "brand", rotulo: "Marca da peça", placeholder: "Ex.: Freiomax" },
+      { campo: "medidas", rotulo: "Medidas", placeholder: "Medidas" },
+    ],
+    subRotulos: true,
+    dicaDaFicha: null,
+    fichaAutomatica: false,
+  },
+};
+
+/**
  * O perfil do cadastro de produto da empresa ativa, pelo pdv_settings dela.
  * Sem Matcon devolve PERFIL_PADRAO — o mesmo objeto, nunca uma cópia.
  * `otica_enabled` não entra na conta: com os dois ligados, vale o Matcon.
  *
  * 17/12/2026: `segment` é a frente da empresa ativa (company.segment).
- * 'perfumaria' sem Matcon usa PERFIL_PERFUMARIA. Sem o segundo argumento,
+ * 'perfumaria' sem Matcon usa PERFIL_PERFUMARIA; 'mecanica', PERFIL_MECANICA (18/12). Sem o segundo argumento,
  * ou com qualquer outra frente, o resultado é o de antes.
  */
 export function perfilDoCadastro(
@@ -245,7 +274,8 @@ export function perfilDoCadastro(
   segment?: string | null
 ): PerfilDoCadastro {
   if (readMatconSettings(pdvSettings as Partial<MatconSettings>).matcon_enabled) return PERFIL_MATCON;
-  return segment === "perfumaria" ? PERFIL_PERFUMARIA : PERFIL_PADRAO;
+  if (segment === "perfumaria") return PERFIL_PERFUMARIA;
+  return segment === "mecanica" ? PERFIL_MECANICA : PERFIL_PADRAO;
 }
 
 // ── embalagem de compra ("Compro por cx de 2,32 m²") ─────────

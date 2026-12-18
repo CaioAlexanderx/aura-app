@@ -109,6 +109,13 @@ import { SecaoComposicao } from "./item-form/SecaoComposicao";
 import { SecaoAcordes } from "./item-form/SecaoAcordes";
 import { olfativoApi } from "@/services/olfativoApi";
 import { FICHA_VAZIA, fichaDoServidor, type FichaOlfativa } from "@/utils/olfativo";
+// 18/12/2026 (Mecânica e Autopeças, fase 2): os códigos que acham a peça e
+// os veículos em que ela serve (mockup index.html, tela 5).
+import { SecaoCodigosDaPeca } from "./item-form/SecaoCodigosDaPeca";
+import { SecaoAplicacoes } from "./item-form/SecaoAplicacoes";
+import { aplicacoesApi } from "@/services/aplicacoesApi";
+import { CHAVE_DO_INDICE } from "@/hooks/useIndiceDePecas";
+import { FICHA_DA_PECA_VAZIA, fichaDaPecaDoServidor, type FichaDaPeca } from "@/utils/aplicacoes";
 import { avisoDePromocaoNoCadastro } from "@/components/screens/blackfriday/dePor/regrasDePor";
 // 17/11/2026 (E2, estoque-portas-mockup-17-11.html, partes 2 e 3): a faixa
 // "Cadastrar vários" no cadastro novo de produto. Só existe quando o pai
@@ -420,6 +427,43 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     }
   }
 
+  // 18/12/2026 (Mecânica e Autopeças, fase 2): a ficha da peça (códigos e
+  // veículos). Mesmo jeito dos acordes: estado local, gravado no Salvar
+  // depois do produto; só o perfil mecânica, produto, fora da visão "Todas
+  // as lojas". O PUT troca a lista inteira: só grava depois que a ficha do
+  // servidor chegou (produto novo não tem o que esperar).
+  const [fichaDaPeca, setFichaDaPeca] = useState<FichaDaPeca>(FICHA_DA_PECA_VAZIA);
+  const [fichaDaPecaSuja, setFichaDaPecaSuja] = useState(false);
+  const comFichaDaPeca = perfilDaLoja.id === "mecanica" && type === "product" && !consolidatedView && !!company?.id;
+  const { data: fichaDaPecaDoServidor_, isError: fichaDaPecaFalhou, refetch: recarregarFichaDaPeca } = useQuery({
+    queryKey: ["aplicacoes-peca", company?.id, alvo?.id],
+    queryFn: () => aplicacoesApi.ficha(company!.id, alvo!.id),
+    enabled: visible && comFichaDaPeca && !!alvo?.id && !isDemo,
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const fichaDaPecaPronta = !alvo?.id || isDemo || fichaDaPecaDoServidor_ !== undefined;
+  const estadoDaFichaDaPeca: "pronto" | "carregando" | "erro" = fichaDaPecaPronta ? "pronto" : fichaDaPecaFalhou ? "erro" : "carregando";
+  useEffect(() => {
+    if (fichaDaPecaSuja) return;
+    setFichaDaPeca(fichaDaPecaDoServidor_ ? fichaDaPecaDoServidor(fichaDaPecaDoServidor_) : FICHA_DA_PECA_VAZIA);
+  }, [fichaDaPecaDoServidor_, fichaDaPecaSuja, semente]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function salvarFichaDaPeca(id: string, ficha: FichaDaPeca = fichaDaPeca): Promise<boolean> {
+    if (!fichaDaPecaSuja || !comFichaDaPeca || !company?.id || !fichaDaPecaPronta) return true;
+    try {
+      const gravada = await aplicacoesApi.gravarFicha(company.id, id, ficha);
+      qc.setQueryData(["aplicacoes-peca", company.id, id], gravada);
+      qc.invalidateQueries({ queryKey: [CHAVE_DO_INDICE] });
+      qc.invalidateQueries({ queryKey: ["aplicacoes-catalogo", company.id] });
+      setFichaDaPecaSuja(false);
+      return true;
+    } catch (err: any) {
+      toast.error(err?.message || "A peça foi salva, mas os veículos e códigos não. Salve de novo.");
+      return false;
+    }
+  }
+
   // Falha aqui não desfaz o produto (já gravado): avisa e deixa o modal
   // aberto para tentar de novo.
   async function salvarFornecedores(id: string): Promise<boolean> {
@@ -676,6 +720,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     setFornSujos(false);
     setAcordes(FICHA_VAZIA);
     setAcordesSujos(false);
+    setFichaDaPeca(FICHA_DA_PECA_VAZIA);
+    setFichaDaPecaSuja(false);
     setNome(prod?.name || "");
     setPreco(prod ? mascaraDeValor(prod.price) : "");
     const cardPrice = prod && prod.cardPrice != null && prod.cardPrice > 0 ? prod.cardPrice : null;
@@ -1185,6 +1231,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         }
         if (!(await salvarFornecedores(alvo!.id))) return;
         if (!(await salvarAcordes(alvo!.id))) return;
+        if (!(await salvarFichaDaPeca(alvo!.id))) return;
         // Fotos de cores que só passaram a existir neste Salvar esperaram na
         // fila: sobem agora que a grade foi gravada. Quem sai sem salvar não
         // deixa foto gravada para uma cor que não existe (suporte 10/09).
@@ -1242,6 +1289,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       }
       // Perfumaria, fase 4: os acordes também (falhar avisa e não desfaz).
       void salvarAcordes(String(criado.id), acordes);
+      // Mecânica, fase 2: os veículos e códigos da peça (idem).
+      void salvarFichaDaPeca(String(criado.id), fichaDaPeca);
 
       // Foto de uma cor que saiu da grade antes do Salvar não sobe órfã.
       const coresVivas = isProduto && stockMode === "variants" ? cores.map((c) => chaveDaCor(c.hex)) : [];
@@ -1641,6 +1690,33 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     />
   ) : null;
 
+  // 18/12/2026 (Mecânica e Autopeças, fase 2): os cards da tela 5.
+  const mudarFichaDaPeca = (parte: Partial<FichaDaPeca>) => {
+    setFichaDaPeca((f) => ({ ...f, ...parte }));
+    setFichaDaPecaSuja(true);
+    setSujo(true);
+  };
+  const secCodigosDaPeca = comFichaDaPeca ? (
+    <SecaoCodigosDaPeca
+      codigos={fichaDaPeca.codigos}
+      onCodigos={(c) => mudarFichaDaPeca({ codigos: c })}
+      soLeitura={soConsulta || estadoDaFichaDaPeca !== "pronto"}
+      carregando={estadoDaFichaDaPeca === "carregando"}
+    />
+  ) : null;
+  const secAplicacoes = comFichaDaPeca ? (
+    <SecaoAplicacoes
+      companyId={company!.id}
+      productId={alvo?.id ? String(alvo.id) : null}
+      qualquerCarro={fichaDaPeca.qualquer_carro}
+      aplicacoes={fichaDaPeca.aplicacoes}
+      onMudar={(m) => mudarFichaDaPeca(m)}
+      soLeitura={soConsulta}
+      estado={estadoDaFichaDaPeca}
+      onTentarDeNovo={() => { void recarregarFichaDaPeca(); }}
+    />
+  ) : null;
+
   function mudarStockMode(v: StockMode) {
     if (v === stockMode) return;
     if (v !== "variants" && modoEdicao && servidorTemVariacoes && (cores.length > 0 || tamanhos.length > 0)) {
@@ -2018,6 +2094,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
             <View style={s.cols}>
               <View style={s.colEsq}>
                 {secItem}
+                {secCodigosDaPeca}
+                {secAplicacoes}
                 {secLojas}
                 {secPrecoComAviso}
                 {secFornecedores}
@@ -2037,6 +2115,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
           ) : (
             <View style={{ gap: 12 }}>
               {secItem}
+              {secCodigosDaPeca}
+              {secAplicacoes}
               {secLojas}
               {secPrecoComAviso}
               {secFornecedores}

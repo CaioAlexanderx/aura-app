@@ -59,9 +59,11 @@ type Props = {
   comClientesLiberado?: boolean;
   // 18/11/2026 (INC-2026-11-18-01): loja dona no grupo. Ausente = sem selo.
   nomeDaLojaDe?: (p: Product) => string | null;
+  /** 18/12/2026 (Mecânica, fase 2): "Freiomax · cód. FM-1042 · serve em 6 veículos" no lugar da marca. */
+  linhaDaPecaDe?: (p: Product) => string | null;
 };
 
-export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, consulta, semCusto, onEntrada, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLojaDe }: Props) {
+export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, consulta, semCusto, onEntrada, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLojaDe, linhaDaPecaDe }: Props) {
   const C = useColors();
   const { isDark } = useThemeStore();
   const { m } = useValoresOcultos();
@@ -186,7 +188,9 @@ export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bul
                         )}
                         {nomeDaLojaDe ? <SeloDaLoja nome={nomeDaLojaDe(p)} testID={"estoque-loja-do-" + p.id} /> : null}
                       </div>
-                      {p.brand && (
+                      {linhaDaPecaDe ? (
+                        linhaDaPecaDe(p) ? <div data-testid={"linha-da-peca-" + p.id} style={{ fontSize: 11, color: C.ink3, marginTop: 2 } as any}>{linhaDaPecaDe(p)}</div> : null
+                      ) : p.brand && (
                         <div style={{ fontSize: 11, color: C.ink3, marginTop: 2 } as any}>{p.brand}</div>
                       )}
                     </div>

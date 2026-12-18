@@ -1,0 +1,85 @@
+{
+  "_leia": "Tabela de casos das regras de aplicacao (Mecanica fase 2). O MESMO arquivo vive no aura-app (__tests__/__fixtures__/aplicacoesCasos.json): mudar aqui = mudar la. Dados ficticios.",
+  "normalizarMotor": [
+    ["1.6", "1.6"], ["1,6", "1.6"], ["1.6L", "1.6"], ["1.6 16v", "1.6"], ["2", "2.0"], [" 1.0 ", "1.0"],
+    ["turbo", null], ["10.5", null], ["", null]
+  ],
+  "chaveDoCodigo": [
+    ["5U0 698 151", "5U0698151"], ["fm-1042", "FM1042"], ["PD/1042", "PD1042"], ["  ", ""], ["Ção-1", "CAO1"]
+  ],
+  "chaveDoNome": [
+    ["Citroën  C3", "citroen c3"], ["  GOL ", "gol"], ["Mercedes-Benz", "mercedes-benz"]
+  ],
+  "serveNoCarro": [
+    { "nome": "sem nenhuma linha", "aplicacoes": [], "carro": { "montadora_id": "vw", "modelo_chave": "gol", "ano": 2015 }, "esperado": "sem_marcacao" },
+    { "nome": "modelo e ano dentro", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": "gol", "ano_de": 2009, "ano_ate": 2016, "motores": ["1.0", "1.6"] }], "carro": { "montadora_id": "vw", "modelo_chave": "gol", "ano": 2015 }, "esperado": "serve" },
+    { "nome": "ano fora", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": "gol", "ano_de": 2009, "ano_ate": 2012, "motores": [] }], "carro": { "montadora_id": "vw", "modelo_chave": "gol", "ano": 2015 }, "esperado": "nao_marcada" },
+    { "nome": "lado de cima aberto", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": "gol", "ano_de": 2009, "ano_ate": null, "motores": [] }], "carro": { "montadora_id": "vw", "modelo_chave": "gol", "ano": 2023 }, "esperado": "serve" },
+    { "nome": "lado de baixo aberto", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": "gol", "ano_de": null, "ano_ate": 2012, "motores": [] }], "carro": { "montadora_id": "vw", "modelo_chave": "gol", "ano": 2001 }, "esperado": "serve" },
+    { "nome": "motor que nao esta na lista", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": "gol", "ano_de": null, "ano_ate": null, "motores": ["1.0"] }], "carro": { "montadora_id": "vw", "modelo_chave": "gol", "motor": "1.6" }, "esperado": "nao_marcada" },
+    { "nome": "lista de motores vazia = qualquer motor", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": "gol", "ano_de": null, "ano_ate": null, "motores": [] }], "carro": { "montadora_id": "vw", "modelo_chave": "gol", "motor": "1,6" }, "esperado": "serve" },
+    { "nome": "carro sem ano informado", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": "gol", "ano_de": 2009, "ano_ate": 2012, "motores": [] }], "carro": { "montadora_id": "vw", "modelo_chave": "gol" }, "esperado": "serve" },
+    { "nome": "modelo nulo = todos da montadora", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": null, "ano_de": null, "ano_ate": null, "motores": [] }], "carro": { "montadora_id": "vw", "modelo_chave": "polo" }, "esperado": "serve" },
+    { "nome": "outro modelo", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": "gol", "ano_de": null, "ano_ate": null, "motores": [] }], "carro": { "montadora_id": "vw", "modelo_chave": "polo" }, "esperado": "nao_marcada" },
+    { "nome": "carro sem modelo e peca de um modelo", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": "gol", "ano_de": null, "ano_ate": null, "motores": [] }], "carro": { "montadora_id": "vw" }, "esperado": "nao_marcada" },
+    { "nome": "outra montadora", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": null, "ano_de": null, "ano_ate": null, "motores": [] }], "carro": { "montadora_id": "fiat", "modelo_chave": "uno" }, "esperado": "nao_marcada" },
+    { "nome": "serve em qualquer carro", "aplicacoes": [{ "montadora_id": null, "modelo_chave": null, "ano_de": null, "ano_ate": null, "motores": [] }], "carro": { "montadora_id": "fiat", "modelo_chave": "uno" }, "esperado": "qualquer_carro" },
+    { "nome": "serve marcado vence o qualquer carro", "aplicacoes": [{ "montadora_id": null, "modelo_chave": null, "ano_de": null, "ano_ate": null, "motores": [] }, { "montadora_id": "fiat", "modelo_chave": "uno", "ano_de": null, "ano_ate": null, "motores": [] }], "carro": { "montadora_id": "fiat", "modelo_chave": "uno" }, "esperado": "serve" }
+  ],
+  "faixasDeAno": [
+    { "nome": "sem ano", "aplicacoes": [{ "ano_de": null, "ano_ate": null }], "esperado": [] },
+    { "nome": "duas faixas que se cruzam e uma depois", "aplicacoes": [{ "ano_de": 2009, "ano_ate": 2016 }, { "ano_de": 2013, "ano_ate": 2016 }, { "ano_de": 2017, "ano_ate": 2023 }], "esperado": [{ "de": 2009, "ate": 2012 }, { "de": 2013, "ate": 2016 }, { "de": 2017, "ate": 2023 }] },
+    { "nome": "buraco sem peca nao vira chip", "aplicacoes": [{ "ano_de": 2000, "ano_ate": 2004 }, { "ano_de": 2010, "ano_ate": 2012 }], "esperado": [{ "de": 2000, "ate": 2004 }, { "de": 2010, "ate": 2012 }] },
+    { "nome": "lados abertos", "aplicacoes": [{ "ano_de": null, "ano_ate": 2012 }, { "ano_de": 2013, "ano_ate": null }], "esperado": [{ "de": null, "ate": 2012 }, { "de": 2013, "ate": null }] },
+    { "nome": "ano unico", "aplicacoes": [{ "ano_de": 2015, "ano_ate": 2015 }], "esperado": [{ "de": 2015, "ate": 2015 }] },
+    { "nome": "mais de 8 chips vira campo de ano", "aplicacoes": [{ "ano_de": 2000, "ano_ate": 2000 }, { "ano_de": 2001, "ano_ate": 2001 }, { "ano_de": 2002, "ano_ate": 2002 }, { "ano_de": 2003, "ano_ate": 2003 }, { "ano_de": 2004, "ano_ate": 2004 }, { "ano_de": 2005, "ano_ate": 2005 }, { "ano_de": 2006, "ano_ate": 2006 }, { "ano_de": 2007, "ano_ate": 2007 }, { "ano_de": 2008, "ano_ate": 2008 }], "esperado": [] }
+  ],
+  "textoDaFaixa": [
+    [2009, 2012, "2009 a 2012"], [2015, 2015, "2015"], [null, 2012, "até 2012"], [2017, null, "2017 em diante"], [null, null, "todos os anos"]
+  ],
+  "busca": {
+    "catalogo": {
+      "montadoras": [
+        { "id": "vw", "chave": "volkswagen", "apelidos": ["vw"] },
+        { "id": "fiat", "chave": "fiat", "apelidos": [] },
+        { "id": "lr", "chave": "land rover", "apelidos": [] }
+      ],
+      "modelos": [
+        { "montadora_id": "vw", "chave": "gol" },
+        { "montadora_id": "vw", "chave": "up" },
+        { "montadora_id": "fiat", "chave": "uno" },
+        { "montadora_id": "fiat", "chave": "grand siena" },
+        { "montadora_id": "lr", "chave": "defender" }
+      ]
+    },
+    "pecas": [
+      { "id": "pastilha-gol", "texto": "pastilha de freio dianteira freiomax fm-1042 5u0698151", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": "gol", "ano_de": 2009, "ano_ate": 2016, "motores": ["1.0", "1.6"] }] },
+      { "id": "pastilha-uno", "texto": "pastilha de freio dianteira trava forte tf-220", "aplicacoes": [{ "montadora_id": "fiat", "modelo_chave": "uno", "ano_de": 2010, "ano_ate": 2021, "motores": [] }] },
+      { "id": "pastilha-gol-antiga", "texto": "pastilha de freio gol bola", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": "gol", "ano_de": 1995, "ano_ate": 2005, "motores": [] }] },
+      { "id": "aditivo", "texto": "aditivo de radiador", "aplicacoes": [{ "montadora_id": null, "modelo_chave": null, "ano_de": null, "ano_ate": null, "motores": [] }] },
+      { "id": "filtro-2000", "texto": "filtro 2000 de oleo", "aplicacoes": [] },
+      { "id": "sku-2015", "texto": "correia sku 2015-a", "aplicacoes": [] },
+      { "id": "filtro-siena", "texto": "filtro de ar", "aplicacoes": [{ "montadora_id": "fiat", "modelo_chave": "grand siena", "ano_de": 2012, "ano_ate": null, "motores": ["1.4"] }] },
+      { "id": "vela-vw", "texto": "vela de ignicao", "aplicacoes": [{ "montadora_id": "vw", "modelo_chave": null, "ano_de": null, "ano_ate": null, "motores": ["1.6"] }] }
+    ],
+    "consultas": [
+      { "q": "pastilha gol 2015", "esperado": ["pastilha-gol"] },
+      { "q": "pastilha gol", "esperado": ["pastilha-gol", "pastilha-gol-antiga"] },
+      { "q": "pastilha vw", "esperado": ["pastilha-gol", "pastilha-gol-antiga"] },
+      { "q": "pastilha gol 2001", "esperado": ["pastilha-gol-antiga"] },
+      { "q": "pastilha", "esperado": ["pastilha-gol", "pastilha-uno", "pastilha-gol-antiga"] },
+      { "q": "filtro 2000", "esperado": ["filtro-2000"] },
+      { "q": "2015", "esperado": ["sku-2015"] },
+      { "q": "2015-a", "esperado": ["sku-2015"] },
+      { "q": "aditivo uno", "esperado": ["aditivo"] },
+      { "q": "filtro grand siena 2014", "esperado": ["filtro-siena"] },
+      { "q": "filtro grand siena 1.6", "esperado": [] },
+      { "q": "vela gol 1.6", "esperado": ["vela-vw"] },
+      { "q": "vela gol 1.0", "esperado": [] },
+      { "q": "5u0 698", "esperado": ["pastilha-gol"] },
+      { "q": "5u0698151", "esperado": ["pastilha-gol"] },
+      { "q": "fm-1042", "esperado": ["pastilha-gol"] },
+      { "q": "defender", "esperado": ["aditivo"] }
+    ]
+  }
+}

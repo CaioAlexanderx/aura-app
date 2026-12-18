@@ -46,7 +46,7 @@ function isServiceProduct(p: Product) {
 
 export function ProductRow({
   product, onDelete, onEdit, onLink,
-  isSelected, onSelect, consulta, semCusto, onEntrada, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLoja = null,
+  isSelected, onSelect, consulta, semCusto, onEntrada, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLoja = null, linhaDaPeca = null,
 }: {
   product: Product;
   onDelete?: (id: string) => void;
@@ -70,6 +70,8 @@ export function ProductRow({
   comClientesLiberado?: boolean;
   // 18/11/2026 (INC-2026-11-18-01): loja dona no grupo; null = sem selo.
   nomeDaLoja?: string | null;
+  /** 18/12/2026 (Mecânica, fase 2): "Freiomax · cód. FM-1042 · serve em 6 veículos" no lugar de código / categoria. */
+  linhaDaPeca?: string | null;
 }) {
   const [hovered, setHovered] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -133,7 +135,11 @@ export function ProductRow({
               {!isService && product.size ? <View style={s.sizeBadge}><Text style={s.sizeBadgeText}>{product.size}</Text></View> : null}
               <SeloDaLoja nome={nomeDaLoja} testID={"estoque-loja-do-" + product.id} />
             </View>
-            <Text style={s.meta}>{product.code} / {product.category}</Text>
+            {linhaDaPeca ? (
+              <Text style={s.meta} numberOfLines={1}>{linhaDaPeca}</Text>
+            ) : (
+              <Text style={s.meta}>{product.code} / {product.category}</Text>
+            )}
             {faltaCodigoNfse(product, !!emiteNfse) ? (
               <View style={s.seloNfse} testID="selo-falta-nfse">
                 <Text style={s.seloNfseTxt}>{SELO_FALTA_NFSE}</Text>
