@@ -224,6 +224,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // Alvo da edição: vem da prop, mas o banner de duplicata pode TROCAR
   // pra edição do produto que já existe sem fechar o modal.
   const [alvo, setAlvo] = useState<Product | null>(null);
+  // 18/12/2026 (Perfumaria, fase 2): o item aberto é um kit? O estoque dele vem de Kits.
+  const ehKit = !!(alvo && alvo.kitModo);
   const [salvando, setSalvando] = useState(false);
   const [sujo, setSujo] = useState(false);
 
@@ -839,7 +841,10 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       // Com variações e grade que NÃO vai ser gravada, stock fica undefined
       // e some do JSON: o PATCH não toca no estoque do pai, que é a soma
       // das variações gravada pelo último PUT (auditoria 10/09).
-      stock: !isProduto ? 0 : (temVariantes ? (vaiGravarGrade ? estoqueDaGrade : (undefined as any)) : (porLote ? estoqueDosLotes : estoqueSimples)),
+      // 18/12/2026 (Perfumaria, fase 2): kit (kitModo) nunca grava estoque
+      // aqui. No "na hora" o número da tela é o "dá para montar"; no pronto
+      // quem mexe é o Montar kits / Desmontar. undefined some do PATCH.
+      stock: !isProduto ? 0 : (ehKit ? (undefined as any) : temVariantes ? (vaiGravarGrade ? estoqueDaGrade : (undefined as any)) : (porLote ? estoqueDosLotes : estoqueSimples)),
       minStock: isProduto ? minimoSimples : 0,
       unit: isProduto ? unidade : "srv",
       // 22/09/2026 (Matcon M0): "Compro por [x] de [n] u." — fator vazio
@@ -1619,6 +1624,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   const secEstoque = isProduto ? (
     <SecaoEstoque
       narrow={narrow}
+      estoqueDoKit={ehKit}
       nomeDoProduto={nome}
       modoEdicao={modoEdicao}
       avisoDoPai={stockMode === "variants" ? avisoPai : null}

@@ -145,6 +145,8 @@ export type ProdutoContavel = {
   has_variants?: boolean;
   variant_barcodes?: string[];
   isGroupShared?: boolean;
+  /** 18/12/2026 (Perfumaria, fase 2): kit ("na_hora"/"pronto"); não entra na contagem. */
+  kitModo?: string | null;
 };
 
 export type CodigoResolvido =
@@ -159,9 +161,9 @@ function temSku(p: ProdutoContavel): boolean {
   return !!p.code && p.code !== "---";
 }
 
-/** Serviço não tem estoque para contar. */
+/** Serviço não tem estoque para contar. Kit também não: conta-se o que vai dentro dele. */
 export function eContavel(p: ProdutoContavel): boolean {
-  return p.unit !== "srv";
+  return p.unit !== "srv" && !p.kitModo;
 }
 
 /**
