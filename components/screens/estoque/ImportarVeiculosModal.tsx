@@ -19,7 +19,7 @@ import { lerArquivoPlanilha } from "@/hooks/useServerImport";
 import { aplicacoesApi, type ResultadoDaImportacao } from "@/services/aplicacoesApi";
 import { CHAVE_DO_INDICE } from "@/hooks/useIndiceDePecas";
 import {
-  MAX_LINHAS_DA_PLANILHA, linhaProntaNaPrevia, linhasDaPlanilhaDeVeiculos, textoDaPrevia, textoDoResultado,
+  MAX_LINHAS_DA_PLANILHA, linhaProntaNaPrevia, linhasDaPlanilhaDeVeiculos, problemaNaPrevia, textoDaPrevia, textoDoResultado,
   type LinhaDeVeiculo,
 } from "@/utils/aplicacoes";
 
@@ -48,12 +48,16 @@ function Botao({ label, onPress, primario, disabled, testID }: { label: string; 
   );
 }
 
-export function ImportarVeiculosModal({ companyId, onFechar }: { companyId: string; onFechar: () => void }) {
+export function ImportarVeiculosModal({ companyId, onFechar, estadoInicial }: {
+  companyId: string; onFechar: () => void;
+  /** Prévia ou resultado já prontos (testes e capturas de tela). */
+  estadoInicial?: { linhas?: LinhaDeVeiculo[]; resultado?: ResultadoDaImportacao };
+}) {
   const qc = useQueryClient();
-  const [linhas, setLinhas] = useState<LinhaDeVeiculo[] | null>(null);
+  const [linhas, setLinhas] = useState<LinhaDeVeiculo[] | null>(estadoInicial?.linhas || null);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [resultado, setResultado] = useState<ResultadoDaImportacao | null>(null);
+  const [resultado, setResultado] = useState<ResultadoDaImportacao | null>(estadoInicial?.resultado || null);
   const [desfeita, setDesfeita] = useState(false);
   const prontas = linhas ? linhas.filter(linhaProntaNaPrevia).length : 0;
 
@@ -128,6 +132,11 @@ export function ImportarVeiculosModal({ companyId, onFechar }: { companyId: stri
           {linhas && !resultado ? (
             <Text style={{ fontSize: 14, color: Colors.ink, fontWeight: "600" }} testID="importar-veiculos-previa">{textoDaPrevia(linhas.length, prontas)}</Text>
           ) : null}
+          {linhas && !resultado && prontas < linhas.length
+            ? linhas.filter((l) => !linhaProntaNaPrevia(l)).slice(0, 8).map((l) => (
+              <Text key={l.linha} style={{ fontSize: 12, color: Colors.ink2 }}>{`Linha ${l.linha}: ${problemaNaPrevia(l)}`}</Text>
+            ))
+            : null}
           {resultado ? (
             <>
               <Text style={{ fontSize: 14, color: Colors.ink, fontWeight: "600" }} testID="importar-veiculos-resultado">

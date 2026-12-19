@@ -151,6 +151,13 @@ describe("planilha de veículos", () => {
     expect(r.linhas).toHaveLength(2);
     expect(r.linhas[0]).toEqual({ linha: 2, codigo: "FM-1042", montadora: "VW", modelo: "Gol", ano_de: "2009", ano_ate: "2016", motor: "1.0 / 1.6" });
     expect(r.linhas.map(linhaProntaNaPrevia)).toEqual([true, false]);
+    const { problemaNaPrevia } = require("@/utils/aplicacoes");
+    const base = { linha: 2, codigo: "FM-1", montadora: "VW", modelo: "", ano_de: "", ano_ate: "", motor: "" };
+    expect(problemaNaPrevia(base)).toBeNull();
+    expect(problemaNaPrevia({ ...base, codigo: "" })).toBe("Falta o código da peça");
+    expect(problemaNaPrevia({ ...base, montadora: "" })).toBe("Falta a montadora");
+    expect(problemaNaPrevia({ ...base, ano_de: "15" })).toBe("Ano inválido");
+    expect(problemaNaPrevia({ ...base, ano_de: "2016", ano_ate: "2009" })).toBe("Ano inválido");
     expect(linhasDaPlanilhaDeVeiculos([{ Nome: "x" }], [2]).faltam).toEqual(["código", "montadora"]);
   });
   test("textos", () => {

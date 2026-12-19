@@ -69,7 +69,7 @@ function Botao({ label, onPress, primario, disabled, testID }: { label: string; 
 }
 
 // ─── folha "Adicionar veículo" ──────────────────────────────
-function FolhaAdicionarVeiculo({ companyId, onFechar, onAdicionar }: {
+export function FolhaAdicionarVeiculo({ companyId, onFechar, onAdicionar }: {
   companyId: string; onFechar: () => void; onAdicionar: (a: AplicacaoDaFicha) => void;
 }) {
   const qc = useQueryClient();

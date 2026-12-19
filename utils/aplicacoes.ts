@@ -605,10 +605,18 @@ export function linhasDaPlanilhaDeVeiculos(rows: Record<string, string>[], linha
 }
 
 /** Prévia: a conta que o servidor refaz (código e montadora presentes, ano de 4 dígitos). */
-export function linhaProntaNaPrevia(l: LinhaDeVeiculo): boolean {
+/** O que a prévia já sabe que está errado na linha (null = pronta). O resto
+ *  (código que não acha peça, montadora desconhecida) só o servidor diz. */
+export function problemaNaPrevia(l: LinhaDeVeiculo): string | null {
   const ano = (s: string) => !s || (/^\d{4}$/.test(s) && Number(s) >= 1900 && Number(s) <= 2100);
-  if (!l.codigo || !l.montadora || !ano(l.ano_de) || !ano(l.ano_ate)) return false;
-  return !(l.ano_de && l.ano_ate && Number(l.ano_de) > Number(l.ano_ate));
+  if (!l.codigo) return "Falta o código da peça";
+  if (!l.montadora) return "Falta a montadora";
+  if (!ano(l.ano_de) || !ano(l.ano_ate)) return "Ano inválido";
+  if (l.ano_de && l.ano_ate && Number(l.ano_de) > Number(l.ano_ate)) return "Ano inválido";
+  return null;
+}
+export function linhaProntaNaPrevia(l: LinhaDeVeiculo): boolean {
+  return problemaNaPrevia(l) === null;
 }
 
 /** "312 linhas: 298 prontas, 14 com problema". */
