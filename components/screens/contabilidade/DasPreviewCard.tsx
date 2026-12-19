@@ -10,7 +10,7 @@ var isWeb = Platform.OS === "web";
 
 type AutoPreview = {
   regime: string;
-  das: { total?: number; estimated_das?: number; effective_rate_pct?: number; nominal_rate_pct?: number; label?: string };
+  das: { total?: number | null; estimated_das?: number; effective_rate_pct?: number; nominal_rate_pct?: number; label?: string; ano?: number; boleto_confirmado?: boolean };
   limit_check?: { annual_revenue: number; annual_limit: number; used_pct: number; remaining: number; alert_level: string | null; alert_message: string | null };
   current_revenue?: number;
   revenue_12m?: number;
@@ -36,6 +36,10 @@ export function DasPreviewCard() {
 
   var isMei = data.regime === "mei";
   var dasTotal = isMei ? (data.das.total || 0) : (data.das.estimated_das || 0);
+  // F1-1 (reforma 2027): INSS do ano ainda sem valor (salário mínimo a
+  // confirmar). O servidor manda total null: a tela diz "a confirmar" em vez
+  // de mostrar R$ 0,00. Backend antigo (sem o campo): como antes.
+  var meiSemValor = isMei && (data.das.boleto_confirmado === false || data.das.total === null);
   var dueLabel = data.due_date ? new Date(data.due_date + "T12:00:00").toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "dia 20";
   var limit = data.limit_check;
 
@@ -49,8 +53,12 @@ export function DasPreviewCard() {
             <Text style={s.subtitle}>Estimativa do mes | Vence {dueLabel}</Text>
           </View>
         </View>
-        <Text style={s.amount}>{fmt(dasTotal)}</Text>
+        <Text style={s.amount}>{meiSemValor ? "a confirmar" : fmt(dasTotal)}</Text>
       </View>
+
+      {meiSemValor && (
+        <Text style={s.semValor}>O INSS{data.das.ano ? " de " + data.das.ano : ""} depende do novo salário mínimo. Confira o valor no portal do MEI antes de pagar.</Text>
+      )}
 
       {!isMei && data.das.effective_rate_pct != null && (
         <View style={s.rateRow}>
@@ -98,6 +106,7 @@ var s = StyleSheet.create({
   title: { fontSize: 14, color: Colors.ink, fontWeight: "700" },
   subtitle: { fontSize: 10, color: Colors.ink3, marginTop: 1 },
   amount: { fontSize: 22, fontWeight: "800", color: Colors.ink },
+  semValor: { fontSize: 11, color: Colors.ink3, marginTop: 8, lineHeight: 16 },
   rateRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: Colors.border },
   rateLabel: { fontSize: 10, color: Colors.ink3 },
   rateVal: { fontSize: 13, color: Colors.violet3, fontWeight: "700" },

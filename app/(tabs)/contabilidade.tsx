@@ -11,7 +11,7 @@ import { AuraAutoSection } from "@/components/screens/contabilidade/AuraAutoSect
 import { Guide } from "@/components/screens/contabilidade/Guide";
 import { GuidesList } from "@/components/screens/contabilidade/GuidesList";
 import { HistoryTab } from "@/components/screens/contabilidade/HistoryTab";
-import { TABS, AURA_AUTO_FEATURES } from "@/components/screens/contabilidade/types";
+import { TABS, autoFeaturesDoRegime } from "@/components/screens/contabilidade/types";
 import { AgentBanner } from "@/components/AgentBanner";
 import { ScreenHero, ScreenTabs } from "@/components/ScreenHero";
 import { pluralize } from "@/utils/plural";
@@ -38,10 +38,11 @@ export default function ContabilidadeScreen({ embedded }: { embedded?: boolean }
   const [guideCode, setGuideCode] = useState<string | null>(null);
   const scrollRef = useRef<any>(null);
 
-  const { obligations, regime, regimeLabel, total, done, pending, overdue, auraResolve, voceFaz, isLoading, isDemo, completeCheckpoint } = useObligations();
+  const { obligations, regime, regimeLabel, total, done, pending, overdue, auraResolve, voceFaz, isLoading, isDemo, completeCheckpoint, mei } = useObligations();
 
   const selectedObl = guideCode ? obligations.find(o => o.code === guideCode) : null;
-  const autoFeatures = AURA_AUTO_FEATURES[regime === "mei" ? "mei" : "simples"] || [];
+  // F1-1: o monitor do MEI mostra o limite do ano lido do servidor.
+  const autoFeatures = autoFeaturesDoRegime(regime, mei);
   const timelinePending = obligations.filter(o => o.status !== "done" && o.status !== "future").sort((a, b) => (a.days_until_due ?? 999) - (b.days_until_due ?? 999));
   const timelineDone = obligations.filter(o => o.status === "done");
   const timelineFuture = obligations.filter(o => o.status === "future");

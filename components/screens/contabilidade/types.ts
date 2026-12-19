@@ -1,4 +1,5 @@
 import { Colors } from "@/constants/colors";
+import { MEI_PADRAO, textoMonitorMei, type MeiResumo } from "@/utils/meiNumeros";
 
 export type ObligationStatus = "done" | "progress" | "pending" | "overdue" | "future";
 export type FilterLabel = "aura_resolve" | "voce_faz";
@@ -41,9 +42,11 @@ export type CalendarResponse = {
 
 export type AutoFeature = { name: string; desc: string; icon: string };
 
+// F1-1 (reforma 2027): o texto do monitor do MEI leva o limite do ano lido
+// do servidor (autoFeaturesDoRegime). Sem servidor, o texto de antes.
 export const AURA_AUTO_FEATURES: Record<string, AutoFeature[]> = {
   mei: [
-    { name: "Monitor de faturamento", desc: "Acompanha seu faturamento vs limite de R$ 81 mil/ano e alerta se ultrapassar 80%.", icon: "$" },
+    { name: "Monitor de faturamento", desc: textoMonitorMei(MEI_PADRAO), icon: "$" },
     { name: "Alertas de vencimento", desc: "Notificações automáticas 15, 7 e 3 dias antes de cada vencimento.", icon: "!" },
     { name: "Resumo gerencial", desc: "Relatório mensal gerado automaticamente com receitas, despesas e resultado.", icon: "#" },
   ],
@@ -53,6 +56,11 @@ export const AURA_AUTO_FEATURES: Record<string, AutoFeature[]> = {
     { name: "Monitor Fator R", desc: "Acompanha pro-labore vs receita para manter enquadramento no Anexo III.", icon: "F" },
   ],
 };
+
+export function autoFeaturesDoRegime(regime: string, mei: MeiResumo = MEI_PADRAO): AutoFeature[] {
+  if (regime !== "mei") return AURA_AUTO_FEATURES.simples;
+  return AURA_AUTO_FEATURES.mei.map(function(f, i) { return i === 0 ? { ...f, desc: textoMonitorMei(mei) } : f; });
+}
 
 export const TABS = ["Visao Geral", "Obrigações", "Guias", "Histórico"];
 
@@ -87,7 +95,9 @@ const PORTALS = {
   regularize:{ url: "https://www.regularize.pgfn.gov.br/", label: "Regularize PGFN" },
 };
 
-export function getMEIObligations(): Obligation[] {
+// mei: números do ano lidos do servidor (useMeiNumeros). INSS do ano ainda
+// sem valor: estimated_amount null (a tela não inventa o boleto).
+export function getMEIObligations(mei: MeiResumo = MEI_PADRAO): Obligation[] {
   const dasDue = nextDay(20); const dasDays = daysUntil(dasDue);
   const dasnDue = new Date(new Date().getFullYear(), 4, 31).toISOString(); const dasnDays = daysUntil(dasnDue);
   return [
@@ -100,7 +110,7 @@ export function getMEIObligations(): Obligation[] {
       aura_action: "O DAS MEI tem valor fixo. A Aura gera o QR Code para você pagar em segundos.",
       user_action: "Escanear o QR Code e pagar pelo app do banco",
       status: "pending", checkpoint_done: 0, checkpoint_total: 2,
-      alert_level: alertFor(dasDays), days_until_due: dasDays, estimated_amount: 75.90,
+      alert_level: alertFor(dasDays), days_until_due: dasDays, estimated_amount: mei.boletoTotal,
       steps: [
         {
           text: "Aura gera o QR Code do DAS",

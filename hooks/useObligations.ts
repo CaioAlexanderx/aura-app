@@ -5,6 +5,7 @@ import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/components/Toast";
 import type { Obligation, CalendarResponse } from "@/components/screens/contabilidade/types";
 import { getMEIObligations, getSNObligations } from "@/components/screens/contabilidade/types";
+import { useMeiNumeros } from "@/hooks/useMeiNumeros";
 
 const STORAGE_KEY = "aura_obl_completed";
 
@@ -67,6 +68,11 @@ export function useObligations() {
 
   const isLoading = calendarLoading || profileLoading;
 
+  // F1-1: boleto do MEI do ano lido do servidor, para o calendário de reserva
+  // (quando o backend não manda o calendário). Só busca para MEI.
+  const regimeBruto = calendarData?.company?.tax_regime || profileData?.tax_regime || (company as any)?.tax_regime || null;
+  const mei = useMeiNumeros(normalizeRegime(regimeBruto) === 'mei');
+
   const result = useMemo(() => {
     const rawRegime =
       calendarData?.company?.tax_regime ||
@@ -86,7 +92,7 @@ export function useObligations() {
       // Fallback hardcoded so cobre MEI e Simples. Pra Presumido/Real/PF, sem fallback -
       // se backend nao responder, lista fica vazia (esperado, pois nao temos hardcode pra esses).
       // PR36 TODO: remover fallback completamente apos validar backend resolver.
-      if (regime === 'mei') obligations = getMEIObligations();
+      if (regime === 'mei') obligations = getMEIObligations(mei);
       else if (regime === 'simples') obligations = getSNObligations(hasEmployee);
       else obligations = []; // Lucro Presumido/Real/PF: depende do backend
     }
@@ -107,8 +113,8 @@ export function useObligations() {
     const auraResolve = obligations.filter(o => o.filter_label === "aura_resolve");
     const voceFaz    = obligations.filter(o => o.filter_label === "voce_faz");
 
-    return { obligations, regime, regimeLabel, hasEmployee, total, done, pending, overdue, urgent, auraResolve, voceFaz, isDemo: isDemo || false };
-  }, [calendarData, profileData, company, isDemo, localCompleted]);
+    return { obligations, regime, regimeLabel, hasEmployee, total, done, pending, overdue, urgent, auraResolve, voceFaz, isDemo: isDemo || false, mei };
+  }, [calendarData, profileData, company, isDemo, localCompleted, mei]);
 
   const completeCheckpoint = useCallback((oblCode: string) => {
     setLocalCompleted(prev => {

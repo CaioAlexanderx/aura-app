@@ -10,21 +10,37 @@ type Props = {
   completed: boolean;
 };
 
+type AutoLines = { lines: { label: string; value: string }[]; note?: string };
+
+// F1-1 (reforma 2027): boleto do MEI do ano. O servidor manda o INSS como
+// null (boleto_confirmado false) enquanto o salário mínimo do ano não sai:
+// a tela mostra "a confirmar" em vez de inventar um valor. "CBS + IBS"
+// aparece quando o ano tem (R$ 1,00 a partir de 2027). Backend antigo, sem
+// esses campos: as mesmas linhas de antes.
+var A_CONFIRMAR = "a confirmar";
+export function linhasDoDasMei(d: any): AutoLines {
+  var das = (d && d.das) || {};
+  var semInss = das.boleto_confirmado === false || das.inss === null;
+  var lines = [
+    { label: "INSS", value: semInss ? A_CONFIRMAR : fmt(das.inss || 0) },
+    { label: "ICMS", value: fmt(das.icms || 0) },
+    { label: "ISS", value: fmt(das.iss || 0) },
+  ];
+  if (typeof das.cbs_ibs === "number" && das.cbs_ibs > 0) lines.push({ label: "CBS + IBS", value: fmt(das.cbs_ibs) });
+  lines.push({ label: "Total DAS-MEI", value: semInss || das.total === null ? A_CONFIRMAR : fmt(das.total || 0) });
+  var note = semInss
+    ? "O INSS" + (das.ano ? " de " + das.ano : "") + " depende do novo salário mínimo. Confira o valor no portal do MEI antes de pagar."
+    : undefined;
+  return { lines: lines, note: note };
+}
+
 // C4-04: Mostra dados calculados inline nos steps auto=true
 // Mapeia obligation code + step → dados a mostrar
-var AUTO_STEP_MAP: Record<string, { step: number; label: string; endpoint: string; formatter: (d: any) => { lines: { label: string; value: string }[] } }[]> = {
+var AUTO_STEP_MAP: Record<string, { step: number; label: string; endpoint: string; formatter: (d: any) => AutoLines }[]> = {
   das_mei: [{
     step: 0, label: "Valor calculado",
     endpoint: "/obligations/das/auto-preview",
-    formatter: function(d: any) {
-      var das = d.das || {};
-      return { lines: [
-        { label: "INSS", value: fmt(das.inss || 0) },
-        { label: "ICMS", value: fmt(das.icms || 0) },
-        { label: "ISS", value: fmt(das.iss || 0) },
-        { label: "Total DAS-MEI", value: fmt(das.total || 0) },
-      ]};
-    },
+    formatter: linhasDoDasMei,
   }],
   das_sn: [{
     step: 0, label: "Receita apurada",
@@ -94,6 +110,7 @@ export function StepAutoData({ obligationCode, stepIndex, completed }: Props) {
           );
         })}
       </View>
+      {formatted.note ? <Text style={s.note}>{formatted.note}</Text> : null}
     </View>
   );
 }
@@ -107,6 +124,7 @@ var s = StyleSheet.create({
   dataRowLast: { borderBottomWidth: 0, paddingTop: 6, marginTop: 2, borderTopWidth: 1, borderTopColor: Colors.border },
   dataLabel: { fontSize: 10, color: Colors.ink3 },
   dataValue: { fontSize: 11, color: Colors.ink, fontWeight: "600", fontFamily: "monospace" },
+  note: { fontSize: 10, color: Colors.ink3, lineHeight: 15, width: "100%" },
 });
 
 export default StepAutoData;
