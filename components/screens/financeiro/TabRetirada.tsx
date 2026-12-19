@@ -19,7 +19,7 @@ type Regime = "mei" | "simples";
 var r2 = function(n: number) { return Math.round(n * 100) / 100; };
 
 // F1-1 (reforma 2027): o DAS e o limite do MEI vêm do servidor
-// (useMeiNumeros); sem resposta, os valores de antes (R$ 75,90 e R$ 81.000).
+// (useMeiNumeros); sem resposta, R$ 81.000 e o boleto de 2026 do serviço (R$ 86,05).
 var REGIME_CONFIG = {
   mei: { label: "MEI", dasRate: 0, needsProLabore: false },
   simples: { label: "Simples Nacional", dasFixed: 0, dasRate: 0.06, needsProLabore: true, revenueLimit: 4800000 },

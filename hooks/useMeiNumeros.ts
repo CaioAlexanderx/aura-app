@@ -10,7 +10,7 @@ import { meiDoServidor, type MeiResumo } from "@/utils/meiNumeros";
  * números, então a chave do cache é o id da empresa.
  *
  * `ativo` = só busca quando a tela é de MEI. Sem resposta (backend antigo,
- * erro, demo), devolve o comportamento de antes (utils/meiNumeros.ts).
+ * erro, demo), devolve MEI_PADRAO (utils/meiNumeros.ts).
  */
 export function useMeiNumeros(ativo: boolean = true): MeiResumo {
   const { company, token, isDemo } = useAuthStore();

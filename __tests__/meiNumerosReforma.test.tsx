@@ -1,8 +1,8 @@
 // Números do MEI por ano (reforma 2027, F1-1, 19/12/2026)
 //
 // O limite e o boleto do MEI vêm do servidor (GET /obligations/mei). Sem
-// resposta (backend antigo, erro), as telas ficam como eram: R$ 81.000 e
-// R$ 75,90. INSS do ano ainda sem valor (2027): "a confirmar", nunca um
+// resposta (backend antigo, erro): R$ 81.000 e o boleto de 2026 do serviço,
+// R$ 86,05 (INSS 81,05 = 5% de R$ 1.621, Decreto 12.797/2025). INSS do ano ainda sem valor (2027): "a confirmar", nunca um
 // número inventado; o boleto ganha a linha "CBS + IBS".
 
 import React from "react";
@@ -34,11 +34,11 @@ function resposta(ano: number, over: any = {}) {
   var r2027 = ano >= 2027;
   return {
     company_id: "empresa-1", e_mei: true, ano: ano, hoje: ano + "-01-10",
-    numeros: { ano: ano, limite: r2027 ? 110000 : 81000, inss: r2027 ? null : 75.9, cbs_ibs: r2027 ? 1 : 0 },
+    numeros: { ano: ano, limite: r2027 ? 110000 : 81000, inss: r2027 ? null : 81.05, cbs_ibs: r2027 ? 1 : 0 },
     atividade: "comercio", atividade_origem: "cnae",
     boleto: r2027
       ? { ano: ano, atividade: "comercio", inss: null, icms: 1, iss: 0, cbs_ibs: 1, parte_conhecida: 2, total: null, boleto_confirmado: false }
-      : { ano: ano, atividade: "comercio", inss: 75.9, icms: 1, iss: 0, cbs_ibs: 0, parte_conhecida: 1, total: 76.9, boleto_confirmado: true },
+      : { ano: ano, atividade: "comercio", inss: 81.05, icms: 1, iss: 0, cbs_ibs: 0, parte_conhecida: 1, total: 82.05, boleto_confirmado: true },
     limite: { valor: r2027 ? 110000 : 81000, anual: r2027 ? 110000 : 81000, proporcional: false, meses_de_atividade: 12, alertas_pct: [60, 80, 100] },
     faturamento_do_ano: 66000,
     situacao: { used_pct: r2027 ? 60 : 81.5, faixa: "dentro_do_limite", mensagem: r2027 ? "Você já usou 60% do limite do MEI deste ano." : null },
@@ -50,14 +50,14 @@ describe("meiDoServidor", () => {
   test("sem resposta (backend antigo): o comportamento de antes", () => {
     expect(meiDoServidor(undefined)).toBe(MEI_PADRAO);
     expect(meiDoServidor({ regime: "mei" })).toBe(MEI_PADRAO);
-    expect(MEI_PADRAO).toMatchObject({ limite: 81000, boletoTotal: 75.9, boletoConfirmado: true });
-    expect(dasParaConta(MEI_PADRAO)).toBe(75.9);
+    expect(MEI_PADRAO).toMatchObject({ limite: 81000, inss: 81.05, boletoTotal: 86.05, boletoConfirmado: true });
+    expect(dasParaConta(MEI_PADRAO)).toBe(86.05);
     expect(partesDoBoleto(MEI_PADRAO)).toBe("INSS + ISS/ICMS");
   });
 
   test("2026 pelo servidor: boleto do comércio e limite de R$ 81 mil", () => {
     var m = meiDoServidor(resposta(2026));
-    expect(m).toMatchObject({ doServidor: true, ano: 2026, limite: 81000, boletoTotal: 76.9, boletoConfirmado: true, atividade: "comercio" });
+    expect(m).toMatchObject({ doServidor: true, ano: 2026, limite: 81000, boletoTotal: 82.05, boletoConfirmado: true, atividade: "comercio" });
     expect(partesDoBoleto(m)).toBe("INSS + ICMS");
   });
 
@@ -72,9 +72,9 @@ describe("meiDoServidor", () => {
 
 describe("boleto no passo da Contabilidade (StepAutoData)", () => {
   test("backend antigo: as quatro linhas de antes", () => {
-    var r = linhasDoDasMei({ das: { inss: 75.9, icms: 0, iss: 5, total: 80.9 } });
+    var r = linhasDoDasMei({ das: { inss: 81.05, icms: 0, iss: 5, total: 86.05 } });
     expect(r.lines.map(function (l) { return l.label; })).toEqual(["INSS", "ICMS", "ISS", "Total DAS-MEI"]);
-    expect(r.lines[3].value).toBe("R$ 80,90");
+    expect(r.lines[3].value).toBe("R$ 86,05");
     expect(r.note).toBeUndefined();
   });
 
@@ -97,10 +97,10 @@ describe("boleto no passo da Contabilidade (StepAutoData)", () => {
 });
 
 describe("Contabilidade (reserva do calendário e monitor)", () => {
-  test("DAS do calendário: 75,90 sem servidor; sem valor quando o INSS não saiu", () => {
-    expect(getMEIObligations()[0].estimated_amount).toBe(75.9);
+  test("DAS do calendário: 86,05 sem servidor; sem valor quando o INSS não saiu", () => {
+    expect(getMEIObligations()[0].estimated_amount).toBe(86.05);
     expect(getMEIObligations(meiDoServidor(resposta(2027)))[0].estimated_amount).toBeNull();
-    expect(getMEIObligations(meiDoServidor(resposta(2026)))[0].estimated_amount).toBe(76.9);
+    expect(getMEIObligations(meiDoServidor(resposta(2026)))[0].estimated_amount).toBe(82.05);
   });
 
   test("monitor do MEI com o limite do ano; Simples sem mudança", () => {
@@ -140,9 +140,9 @@ describe("cartão do DAS na Contabilidade (DasPreviewCard)", () => {
   });
 
   test("backend antigo: o total como antes", async () => {
-    mockResposta = { regime: "mei", das: { inss: 75.9, icms: 0, iss: 5, total: 80.9 }, limit_check: limite };
+    mockResposta = { regime: "mei", das: { inss: 81.05, icms: 0, iss: 5, total: 86.05 }, limit_check: limite };
     var t = await montarTexto(<DasPreviewCard />);
-    expect(t).toContain("R$ 80,90");
+    expect(t).toContain("R$ 86,05");
     expect(t).not.toContain("a confirmar");
   });
 });
@@ -162,7 +162,8 @@ describe("Quanto posso retirar (TabRetirada)", () => {
   test("servidor fora: os números de antes", async () => {
     mockResposta = new Error("404");
     var t = await montarRetirada();
-    expect(t).toContain("DAS fixo de R$ 75,90 por mês.");
+    expect(t).toContain("DAS fixo de R$ 86,05 por mês.");
+    expect(t).not.toContain("75,90");
     expect(t).toContain("R$ 81.000,00/ano");
   });
 

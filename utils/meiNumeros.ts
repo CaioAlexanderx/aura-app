@@ -3,11 +3,12 @@
 //
 // O limite do MEI e o boleto (DAS-MEI) vêm do servidor:
 //   GET /companies/:id/obligations/mei   (backend: services/meiAnual.js)
-// Antes ficavam fixos no app (R$ 81.000 e R$ 75,90).
+// Antes ficavam fixos no app (R$ 81.000 e R$ 75,90, o INSS de 2025).
 //
 // Este arquivo só lê a resposta e devolve um resumo pronto para a tela.
-// Sem resposta (backend antigo, erro, demo): o comportamento de antes —
-// limite de R$ 81.000 e DAS de R$ 75,90.
+// Sem resposta (backend antigo, erro, demo): limite de R$ 81.000 e o boleto
+// de 2026 do serviço (o padrão do backend), R$ 86,05: INSS de R$ 81,05 (5%
+// do salário mínimo de R$ 1.621, Decreto 12.797/2025) + ISS de R$ 5,00.
 //
 // INSS desconhecido no ano (2027 até sair o salário mínimo): o servidor
 // manda `inss: null` e `boleto_confirmado: false`. A tela mostra "a
@@ -42,7 +43,7 @@ export type MeiResumo = {
   mensagem: string | null;
 };
 
-// O comportamento de antes, quando o servidor não responde.
+// Quando o servidor não responde: limite e boleto de 2026 (serviço).
 export const MEI_PADRAO: MeiResumo = {
   doServidor: false,
   ano: null,
@@ -50,13 +51,13 @@ export const MEI_PADRAO: MeiResumo = {
   limiteAnual: 81000,
   proporcional: false,
   atividade: null,
-  inss: 75.9,
+  inss: 81.05,
   icms: null,
   iss: null,
   cbsIbs: 0,
-  boletoTotal: 75.9,
+  boletoTotal: 86.05,
   boletoConfirmado: true,
-  parteConhecida: 0,
+  parteConhecida: 5,
   faturamentoDoAno: null,
   usadoPct: null,
   mensagem: null,
