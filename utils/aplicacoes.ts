@@ -554,6 +554,20 @@ export function textoDosMotores(motores: string[]): string {
   return motores.length ? motores.join(" · ") : "—";
 }
 
+/** Os limites do servidor (PUT /aplicacoes/pecas/:pid), checados antes de
+ *  gravar o produto: assim uma peça nova não nasce sem os veículos. */
+export function erroDaFichaDaPeca(f: FichaDaPeca): string | null {
+  if (f.aplicacoes.length > 300) return "No máximo 300 veículos por peça.";
+  if (f.aplicacoes.some((a) => a.motores.length > 8)) return "No máximo 8 motores por veículo.";
+  const codigos = [...f.codigos.original, ...f.codigos.similares];
+  if (codigos.length > 30) return "No máximo 30 códigos por peça.";
+  const ruim = codigos.find((c) => !chaveDoCodigo(c));
+  if (ruim !== undefined) return `Código "${ruim}" sem letras nem números.`;
+  const longo = codigos.find((c) => String(c).trim().length > 40);
+  if (longo !== undefined) return "Código com até 40 caracteres.";
+  return null;
+}
+
 export function fichaDaPecaDoServidor(raw: any): FichaDaPeca {
   if (!raw || typeof raw !== "object") return FICHA_DA_PECA_VAZIA;
   return {

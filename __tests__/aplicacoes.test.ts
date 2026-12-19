@@ -151,7 +151,13 @@ describe("planilha de veículos", () => {
     expect(r.linhas).toHaveLength(2);
     expect(r.linhas[0]).toEqual({ linha: 2, codigo: "FM-1042", montadora: "VW", modelo: "Gol", ano_de: "2009", ano_ate: "2016", motor: "1.0 / 1.6" });
     expect(r.linhas.map(linhaProntaNaPrevia)).toEqual([true, false]);
-    const { problemaNaPrevia } = require("@/utils/aplicacoes");
+    const { problemaNaPrevia, erroDaFichaDaPeca, FICHA_DA_PECA_VAZIA } = require("@/utils/aplicacoes");
+    const ap = { montadora: { id: "m", nome: "VW" }, modelo: null, ano_de: null, ano_ate: null, motores: [] as string[], observacao: null };
+    expect(erroDaFichaDaPeca(FICHA_DA_PECA_VAZIA)).toBeNull();
+    expect(erroDaFichaDaPeca({ ...FICHA_DA_PECA_VAZIA, aplicacoes: Array(301).fill(ap) })).toBe("No máximo 300 veículos por peça.");
+    expect(erroDaFichaDaPeca({ ...FICHA_DA_PECA_VAZIA, aplicacoes: [{ ...ap, motores: ["1.0", "1.3", "1.4", "1.5", "1.6", "1.8", "2.0", "2.4", "3.0"] }] })).toBe("No máximo 8 motores por veículo.");
+    expect(erroDaFichaDaPeca({ ...FICHA_DA_PECA_VAZIA, codigos: { original: ["---"], similares: [] } })).toBe('Código "---" sem letras nem números.');
+    expect(erroDaFichaDaPeca({ ...FICHA_DA_PECA_VAZIA, codigos: { original: ["5U0 698 151"], similares: ["TF-220"] } })).toBeNull();
     const base = { linha: 2, codigo: "FM-1", montadora: "VW", modelo: "", ano_de: "", ano_ate: "", motor: "" };
     expect(problemaNaPrevia(base)).toBeNull();
     expect(problemaNaPrevia({ ...base, codigo: "" })).toBe("Falta o código da peça");

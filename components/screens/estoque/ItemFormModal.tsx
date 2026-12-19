@@ -115,7 +115,7 @@ import { SecaoCodigosDaPeca } from "./item-form/SecaoCodigosDaPeca";
 import { SecaoAplicacoes } from "./item-form/SecaoAplicacoes";
 import { aplicacoesApi } from "@/services/aplicacoesApi";
 import { CHAVE_DO_INDICE } from "@/hooks/useIndiceDePecas";
-import { FICHA_DA_PECA_VAZIA as APLICACOES_VAZIAS, fichaDaPecaDoServidor as aplicacoesDoServidor, type FichaDaPeca as FichaDeAplicacoes } from "@/utils/aplicacoes";
+import { FICHA_DA_PECA_VAZIA as APLICACOES_VAZIAS, erroDaFichaDaPeca, fichaDaPecaDoServidor as aplicacoesDoServidor, type FichaDaPeca as FichaDeAplicacoes } from "@/utils/aplicacoes";
 // 18/12/2026 (Joias e semijoias, fase 0): card "Peça", garantia do banho e o
 // eixo da grade (mockup joias.html, tela 1; contrato joias-fase0-contrato.md).
 import { SecaoPeca, BlocoGarantiaDoBanho } from "./item-form/SecaoPeca";
@@ -499,7 +499,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     setFichaDaPeca(fichaDaPecaDoServidor_ ? aplicacoesDoServidor(fichaDaPecaDoServidor_) : APLICACOES_VAZIAS);
   }, [fichaDaPecaDoServidor_, fichaDaPecaSuja, semente]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function salvarFichaDaPeca(id: string, ficha: FichaDeAplicacoes = fichaDaPeca): Promise<boolean> {
+  async function salvarFichaDaPeca(id: string, ficha: FichaDeAplicacoes = fichaDaPeca, nova = false): Promise<boolean> {
     if (!fichaDaPecaSuja || !comFichaDaPeca || !company?.id || !fichaDaPecaPronta) return true;
     try {
       const gravada = await aplicacoesApi.gravarFicha(company.id, id, ficha);
@@ -509,7 +509,11 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       setFichaDaPecaSuja(false);
       return true;
     } catch (err: any) {
-      toast.error(err?.message || "A peça foi salva, mas os veículos e códigos não. Salve de novo.");
+      // Peça nova: o modal já fechou, então "salve de novo" não serve.
+      const motivo = err?.message ? ` (${String(err.message).replace(/\.$/, "")})` : "";
+      toast.error(nova
+        ? `A peça foi criada, mas os veículos e códigos não foram gravados${motivo}. Abra a peça e adicione de novo.`
+        : `Os veículos e códigos não foram gravados${motivo}. O resto da peça foi salvo; salve de novo.`);
       return false;
     }
   }
@@ -1250,6 +1254,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
 
   async function salvar(cadastrarOutro: boolean) {
     if (!podeSalvar || salvandoRef.current) return;
+    // Mecânica: os limites dos veículos e códigos antes de gravar qualquer coisa.
+    const erroDaFicha = comFichaDaPeca && fichaDaPecaSuja ? erroDaFichaDaPeca(fichaDaPeca) : null;
+    if (erroDaFicha) { toast.error(erroDaFicha); return; }
     salvandoRef.current = true;
     setSalvando(true);
     // A confirmação vale para ESTE Salvar só.
@@ -1344,7 +1351,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       // Perfumaria, fase 4: os acordes também (falhar avisa e não desfaz).
       void salvarAcordes(String(criado.id), acordes);
       // Mecânica, fase 2: os veículos e códigos da peça (idem).
-      void salvarFichaDaPeca(String(criado.id), fichaDaPeca);
+      void salvarFichaDaPeca(String(criado.id), fichaDaPeca, true);
       // Joias, fase 0: a ficha da peça também (falhar avisa e não desfaz).
       void salvarPeca(String(criado.id), peca);
 
