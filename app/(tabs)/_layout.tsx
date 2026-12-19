@@ -20,7 +20,7 @@ import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { loteValidadeLigado } from "@/utils/loteValidade";
 import { lerKitsEnabled } from "@/utils/kits";
 import { painelNaFrente } from "@/utils/painelPerfumaria";
-import { frenteMecanica } from "@/utils/frenteMecanica";
+import { useFrenteMecanica } from "@/hooks/useFrenteMecanica";
 import { useSidebarLayout, applyLayoutToNav } from "@/hooks/useSidebarLayout";
 import { moduloEstaOculto } from "@/constants/modulosOcultos";
 import { modulosDoMenu } from "@/utils/whatsappConsolidado";
@@ -645,7 +645,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   const loteValidadeNav = loteValidadeLigado(pdvSettingsNav, (co as any)?.segment ?? null);
   const kitsEnabledNav = lerKitsEnabled(pdvSettingsNav, (co as any)?.segment);
   const painelPerfumariaNav = painelNaFrente(co as any);
-  const mecanicaNav = frenteMecanica((co as any)?.segment ?? null);
+  const mecanicaNav = useFrenteMecanica();
   const blackFridayOn = useBlackFridayLiberada();
   const activeVertical = (co as any)?.vertical_active as string | null | undefined;
   // p-188: trava geral OU empresa de teste (reage quando o /auth/me chega).
@@ -932,7 +932,7 @@ function MBar() {
   const loteValidadeNav = loteValidadeLigado(pdvSettingsNav, (co as any)?.segment ?? null);
   const kitsEnabledNav = lerKitsEnabled(pdvSettingsNav, (co as any)?.segment);
   const painelPerfumariaNav = painelNaFrente(co as any);
-  const mecanicaNav = frenteMecanica((co as any)?.segment ?? null);
+  const mecanicaNav = useFrenteMecanica();
   const blackFridayOn = useBlackFridayLiberada();
   const activeVertical = (co as any)?.vertical_active as string | null | undefined;
   // p-188: trava geral OU empresa de teste (reage quando o /auth/me chega).

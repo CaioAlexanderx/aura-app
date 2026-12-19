@@ -23,6 +23,8 @@ import { ReceberPagamentoModal } from "./ReceberPagamentoModal";
 import { HistoricoComprasModal } from "./HistoricoComprasModal";
 import { readMatconSettings } from "@/constants/matcon";
 import { MarcarProfissionalModal } from "@/components/matcon/MarcarProfissionalModal";
+import { GaragemDoCliente } from "@/components/screens/veiculos/GaragemDoCliente";
+import { useFrenteMecanica } from "@/hooks/useFrenteMecanica";
 import { TRADE_LABELS, type Professional, type ProfessionalTrade } from "@/services/matconApi";
 // 09/11/2026 — "Endereço para entrega" na ficha (mockup aprovado, seção A).
 import { EnderecoNaFicha } from "@/components/endereco/EnderecoNaFicha";
@@ -115,6 +117,8 @@ export function CustomerRow({
     : `última compra há ${pluralize(diasUltimaCompra, "dia")}`;
   const { settings: pdvSettings } = usePdvSettings();
   const oticaEnabled = pdvSettings.otica_enabled === true;
+  // 19/12/2026 (Mecânica, fase 1): "Veículos" e a garagem na ficha aberta.
+  const mecanicaOn = useFrenteMecanica();
   // 22/09/2026 (Matcon M3): "Marcar como parceiro" e a linha
   // "Parceiro · ..." só existem com matcon_club_enabled ligado — ele
   // desliga só os parceiros sem desligar o resto do Matcon (docs/CONTRACT_MATCON.md).
@@ -233,6 +237,7 @@ export function CustomerRow({
               </View>
             )}
           </View>
+          {mecanicaOn && !!targetCompanyId && <GaragemDoCliente companyId={targetCompanyId} customerId={c.id} />}
           {/* 22/09/2026 — Matcon M3: `c.professional` vem do GET
               /companies/:id/customers com matcon_club_enabled ligado (docs/CONTRACT_MATCON.md,
               "Venda indicada") — sem chamada extra. referrals_count é opcional
@@ -295,6 +300,12 @@ export function CustomerRow({
             {oticaEnabled && (
               <Pressable onPress={() => router.push(("/otica/receitas?customer_id=" + c.id) as any)} style={s.actionBtn} testID={`cliente-receitas-${c.id}`}>
                 <Text style={s.actionText}>Receitas (ótica)</Text>
+              </Pressable>
+            )}
+            {/* 19/12/2026 — Mecânica: a garagem é do cliente (pelo id, nunca a placa). */}
+            {mecanicaOn && (
+              <Pressable onPress={() => router.push(("/veiculos?customer_id=" + c.id) as any)} style={s.actionBtn} testID={`cliente-veiculos-${c.id}`}>
+                <Text style={s.actionText}>Veículos</Text>
               </Pressable>
             )}
             {/* 22/09/2026 — Matcon M3: profissional é um cliente marcado, não
