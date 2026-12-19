@@ -126,6 +126,12 @@ const PERMISSOES_SEM_TOGGLE: Record<string, string> = {
   "karate_dojo.access": "shell do dojô ainda não lê a chave (DojoShell, F2b)",
 };
 
+// 19/12/2026 (Mecânica, fase 1): telas que só existem numa frente não
+// justificam, sozinhas, mostrar uma chave. "veiculos" está em pdv e em
+// clientes (PERM_TO_MODULES) e é Essencial: sem este corte, uma loja que
+// escondeu o Caixa (override pdv/os/cupons) voltava a ver a chave "Caixa".
+const TELAS_SO_DE_FRENTE = new Set<string>(["veiculos"]);
+
 // Filtro puro do que o seletor mostra. peloPlano = computeVisibleModules(
 // plano, module_overrides, null), o mesmo conjunto que decide o menu do
 // dono. A chave aparece se ao menos uma tela que ela abre está no plano;
@@ -138,7 +144,7 @@ function togglesVisiveis(peloPlano: Set<string>, frentes: Record<string, boolean
         .filter(m => !m.onlyWhen || frentes[m.onlyWhen] === true)
         .filter(m => {
           const telas = PERM_TO_MODULES[m.key];
-          return !telas || telas.some(t => peloPlano.has(t));
+          return !telas || telas.some(t => !TELAS_SO_DE_FRENTE.has(t) && peloPlano.has(t));
         })
         .map(m => (m.hintSe && peloPlano.has(m.hintSe.mod) ? { ...m, hint: m.hintSe.hint } : m)),
     }))

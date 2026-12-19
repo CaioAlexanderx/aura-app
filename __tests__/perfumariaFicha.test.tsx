@@ -40,7 +40,8 @@ describe("frente Perfumaria", () => {
 
   it("as frentes que já existiam continuam iguais", () => {
     // 18/12/2026: "joias" (Joias fase 0) também entrou depois.
-    expect(SEGMENTOS.filter((s) => s !== "perfumaria" && s !== "joias")).toEqual(["varejo", "matcon", "otica", "assistencia", "studio", "adega", "outro"]);
+    // 19/12/2026: "mecanica" (Mecânica fase 1) também.
+    expect(SEGMENTOS.filter((s) => s !== "perfumaria" && s !== "joias" && s !== "mecanica")).toEqual(["varejo", "matcon", "otica", "assistencia", "studio", "adega", "outro"]);
     expect(SEGMENTOS.indexOf("adega")).toBe(SEGMENTOS.indexOf("outro") - 1);
   });
 });
