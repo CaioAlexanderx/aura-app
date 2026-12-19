@@ -11,6 +11,7 @@
 // ============================================================
 
 import { ehDesktop } from '../desktop';
+import { ClienteLocalCriada, ClienteNovaOffline, criarClienteLocal } from './clienteLocal';
 import { conexaoDoCaixa } from './conexaoDoCaixa';
 import { pedirSincronizacao } from './motor';
 import { bancoLocalPronto } from './respostasLocais';
@@ -56,6 +57,41 @@ export async function finalizarPelaFila(
     if (opts.aoRecusar && e && typeof e.motivo === 'string') {
       try { opts.aoRecusar(e.motivo, String(e.message || '')); } catch { /* nada */ }
     }
+    return null;
+  }
+}
+
+/**
+ * ap-13a: o cadastro rápido de cliente do Caixa falhou por conexão. No app
+ * para PC, com a cópia desta loja pronta, a cliente é criada no computador
+ * (local = 1) e o cliente.criar entra na fila antes de qualquer venda dela.
+ * Fora do PC, sem cópia ou recusada (outra loja, licença vencida): null, e a
+ * tela mostra o erro de sempre (com o motivo em `aoRecusar`).
+ */
+export async function cadastrarClientePelaFila(
+  cliente: ClienteNovaOffline,
+  opts: {
+    companyId: string; userId?: string | null;
+    aoRecusar?: (motivo: string, mensagem: string) => void;
+  },
+): Promise<ClienteLocalCriada | null> {
+  if (!ehDesktop()) return null;
+  const recusar = (motivo: string, mensagem: string) => {
+    if (opts.aoRecusar) { try { opts.aoRecusar(motivo, mensagem); } catch { /* nada */ } }
+  };
+  const db = await comPrazo(bancoLocalPronto(), PRAZO_DO_BANCO_MS).catch(() => null);
+  if (!db) {
+    recusar('SEM_COPIA', 'Este computador ainda não tem a cópia da loja para cadastrar sem internet.');
+    return null;
+  }
+  try {
+    const r = await criarClienteLocal(db, cliente, { companyId: opts.companyId, userId: opts.userId ?? null });
+    conexaoDoCaixa.semConexao();
+    pedirSincronizacao();
+    return r;
+  } catch (e: any) {
+    console.warn('[cliente pela fila] não foi:', e && (e.motivo || e.message));
+    if (e && typeof e.motivo === 'string') recusar(e.motivo, String(e.message || ''));
     return null;
   }
 }

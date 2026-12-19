@@ -28,6 +28,7 @@
 
 import type { AdaptadorDoBanco, Comando } from './adaptador';
 import { textoDeBusca } from './buscaLocal';
+import { comandosDosIdsLocais } from './clienteLocal';
 import { comandosDaLicencaNova, META_LICENCA_TEXTO } from './licencaLocal';
 
 // ------------------------------------------------------------
@@ -182,6 +183,10 @@ function comandosDoUpsert(entidade: string, id: string, dados: Record<string, an
     }
     case 'cliente':
     case 'clientes':
+      // ap-13a: a cliente criada neste aparelho sem internet (local = 1) que
+      // virou esta (dados.ids_locais) sai; o servidor é a verdade. Cliente
+      // nova fica com o mesmo id e o upsert abaixo a marca local = 0.
+      out.push(...comandosDosIdsLocais(id, dados));
       out.push({
         sql: `INSERT INTO clientes (id, company_id, nome, telefone, cpf, local, dados, atualizado_em)
               VALUES (?, ?, ?, ?, ?, 0, ?, ?)
@@ -269,7 +274,9 @@ const LIMPAR_CADASTRO: Comando[] = [
   { sql: 'DELETE FROM variantes' },
   { sql: 'DELETE FROM produtos' },
   { sql: 'DELETE FROM categorias' },
-  // Cliente criado no aparelho ainda sem id do servidor fica.
+  // Cliente criada no aparelho (local = 1) fica: a que já virou cliente do
+  // servidor sai quando ela descer com ids_locais (ap-13a); a que foi
+  // juntada com cliente de outra loja nunca desce e continua aqui.
   { sql: 'DELETE FROM clientes WHERE local = 0' },
   { sql: 'DELETE FROM vendedores' },
 ];

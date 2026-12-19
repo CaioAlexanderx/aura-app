@@ -271,10 +271,18 @@ export async function vendedoresNoFormatoDaApi(db: AdaptadorDoBanco) {
   return { total: employees.length, employees, offline: true };
 }
 
-/** GET /customers: os clientes que desceram (e os criados no aparelho, marcados). */
+/**
+ * GET /customers: os clientes que desceram (e os criados no aparelho, marcados).
+ * ap-13a: a criada aqui que o servidor juntou com uma que já desceu (server_id
+ * de outra linha) sai da lista: a cliente é a do servidor. A juntada com
+ * cliente de outra loja (que nunca desce) continua, para o Caixa achar.
+ */
 export async function clientesNoFormatoDaApi(db: AdaptadorDoBanco) {
   const linhas = await db.todos<{ id: string; dados: string; local: number }>(
-    'SELECT id, dados, local FROM clientes ORDER BY nome COLLATE NOCASE',
+    `SELECT c.id, c.dados, c.local FROM clientes c
+      WHERE NOT (c.local = 1 AND EXISTS (
+        SELECT 1 FROM clientes s WHERE s.local = 0 AND s.id <> c.id AND s.id = json_extract(c.dados, '$.server_id')))
+      ORDER BY c.nome COLLATE NOCASE`,
   );
   const customers = linhas.map((l) => ({ ...lerJson(l.dados), id: l.id, ...(l.local ? { criado_offline: true } : {}) }));
   return { customers, total: customers.length, offline: true };

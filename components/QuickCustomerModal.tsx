@@ -12,6 +12,10 @@ import { validarCadastroRapido, nomeValido } from "@/utils/cadastroRapidoCliente
 import { acharClienteRepetido, type ClienteRepetido } from "@/utils/clienteRepetido";
 // 09/11/2026 — endereço opcional, recolhido (mockup "Entrega no Caixa").
 import { SecaoEndereco } from "@/components/endereco/SecaoEndereco";
+// ap-13a (19/12/2026): sem internet, no app para PC, a cliente nasce no computador.
+import { falhaDeConexao } from "@/utils/leituraRapida";
+import { ehDesktop } from "@/lib/desktop";
+import { cadastrarClientePelaFila } from "@/lib/offline/caixaPelaFila";
 import {
   ENDERECO_VAZIO, enderecoComecado, enderecoParaApi, erroDoEndereco, type Endereco,
 } from "@/components/endereco/endereco";
@@ -35,7 +39,7 @@ type Props = {
  *   • "Criar assim mesmo" → ignora aviso e prossegue com o cadastro
  */
 export function QuickCustomerModal({ visible, onClose, onCustomerCreated }: Props) {
-  const { company } = useAuthStore();
+  const { company, user } = useAuthStore();
   const qc = useQueryClient();
   const [name, setName] = useState('');
   const [birthDate, setBirthDate] = useState('');
@@ -97,6 +101,34 @@ export function QuickCustomerModal({ visible, onClose, onCustomerCreated }: Prop
       setDupWarning(null);
       onClose();
     } catch (err: any) {
+      // ap-13a: sem internet, no app para PC, a cliente fica guardada no
+      // computador e sobe antes das vendas dela (cliente.criar na fila).
+      if (falhaDeConexao(err) && ehDesktop()) {
+        let motivo: string | null = null;
+        const local = await cadastrarClientePelaFila(
+          { nome: v.body.name, telefone: v.body.phone, nascimento: v.body.birth_date },
+          { companyId: company.id, userId: user?.id ?? null, aoRecusar: (m, msg) => { motivo = msg || m; } },
+        );
+        if (local) {
+          const extras = instagram.trim() || enderecoComecado(endereco);
+          toast.success(`Sem internet: ${v.body.name} guardado no computador. Sobe sozinho quando a conexão voltar.`
+            + (extras ? ' Instagram e endereço não foram salvos; complete depois em Clientes.' : ''));
+          // A lista do Caixa (a da cópia local) passa a ter a cliente nova.
+          qc.setQueriesData({ queryKey: ['customers', company.id] }, (old: any) => {
+            if (!old || !Array.isArray(old.customers)) return old;
+            if (old.customers.some((c: any) => c && c.id === local.id)) return old;
+            return { ...old, customers: [local.cliente, ...old.customers], total: (Number(old.total) || old.customers.length) + 1 };
+          });
+          onCustomerCreated({ id: local.id, name: v.body.name, phone: v.body.phone || phone });
+          setName(''); setBirthDate(''); setPhone(''); setInstagram(''); setFollowsUs(false);
+          setEndereco(ENDERECO_VAZIO);
+          setDupWarning(null);
+          onClose();
+          return;
+        }
+        toast.error(motivo || err?.message || 'Erro ao cadastrar cliente');
+        return;
+      }
       toast.error(err?.message || 'Erro ao cadastrar cliente');
     } finally { setSaving(false); }
   }

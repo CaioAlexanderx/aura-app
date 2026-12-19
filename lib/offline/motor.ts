@@ -257,6 +257,16 @@ export function pedirSincronizacao(): void {
   try { void motorAtivo.agora().catch(() => undefined); } catch { /* nada */ }
 }
 
+/**
+ * Roda o motor agora e espera a rodada terminar (ap-13a: a venda online de
+ * uma cliente criada aqui precisa do cliente.criar no servidor antes).
+ * Sem motor ligado, false. Nunca lança.
+ */
+export async function sincronizarAgora(): Promise<boolean> {
+  if (!motorAtivo) return false;
+  try { await motorAtivo.agora(); return true; } catch { return false; }
+}
+
 // ------------------------------------------------------------
 // Servidor de verdade (services/api)
 // ------------------------------------------------------------
