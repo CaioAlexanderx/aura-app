@@ -35,13 +35,14 @@ jest.mock("@/services/api", () => ({ request: jest.fn(), employeesApi: { list: j
 
 // react-query simulado: cada tela recebe o dado pela primeira chave.
 var mockDados: Record<string, any> = {};
+const mockInvalidate = jest.fn();
 const mockQueryFns: Record<string, any> = {};
 jest.mock("@tanstack/react-query", () => ({
   useQuery: (o: any) => {
     mockQueryFns[o.queryKey[0]] = o.queryFn;
     return { data: mockDados[o.queryKey[0]], isLoading: false, isError: false, refetch: jest.fn() };
   },
-  useQueryClient: () => ({ invalidateQueries: jest.fn(), setQueryData: jest.fn() }),
+  useQueryClient: () => ({ invalidateQueries: mockInvalidate, setQueryData: jest.fn() }),
 }));
 
 const mockGet = jest.fn();
@@ -72,7 +73,8 @@ import { CarrosDoClienteBox } from "@/components/screens/pdv/CarrosDoClienteBox"
 import { OsActions } from "@/components/screens/pdv/OsActions";
 import { FichaDaOs } from "@/components/screens/os/veiculo/FichaDaOs";
 import { ListaDeVeiculos } from "@/components/screens/veiculos/ListaDeVeiculos";
-import { FichaDoVeiculo } from "@/components/screens/veiculos/FichaDoVeiculo";
+import { FichaDoVeiculo, tituloDaOrdem } from "@/components/screens/veiculos/FichaDoVeiculo";
+import { fmtData } from "@/utils/veiculos";
 
 const porId = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n: any) => n.props?.testID === id && n.props.onPress)[0];
 const tem = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n: any) => n.props?.testID === id).length > 0;
@@ -214,9 +216,55 @@ describe("ficha da OS do carro", () => {
     expect(txt).toContain("Feito fora, na Oficina Parceira");
     expect(tem(t, "os-selo-aguardando-pecas")).toBe(true);
     expect(tem(t, "os-etapa-3-agora")).toBe(true);
-    expect(txt).toContain(PECA_DIGITADA);
+    // na tela do mecânico, sem NCM nem Sefaz (revisão do app#1592)
+    expect(txt).toContain("Sem o código fiscal da peça, a nota fiscal será recusada.");
+    expect(txt).not.toMatch(/NCM|Sefaz/);
     expect(textoDe(porId(t, "os-etapa-principal"))).toBe("A peça chegou");
     expect(txt).not.toMatch(/RENAVAM|Chassi/);
+  });
+});
+
+describe("ficha da OS do carro: revisão do app#1592", () => {
+  function montar(order: any) {
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<FichaDaOs data={{ ...RESPOSTA, order: { ...ORDEM_PRONTA, ...order } } as any} companyId="loja-1" />); });
+    return t;
+  }
+
+  test("editando os serviços, a aprovação some (não aprova o orçamento antigo)", () => {
+    const t = montar({ status: "aberta", etapa_veiculo: "aguardando_aprovacao", approved_at: null });
+    expect(tem(t, "os-aprovar")).toBe(true);
+    act(() => { porId(t, "os-editar-servicos").props.onPress(); });
+    expect(tem(t, "os-aprovar")).toBe(false);
+    expect(tem(t, "os-etapa-principal")).toBe(false);
+  });
+
+  test("409 (ETAPA_INVALIDA, OS_MUDOU, OS_FECHADA) recarrega a ordem", async () => {
+    for (const code of ["ETAPA_INVALIDA", "OS_MUDOU", "OS_FECHADA"]) {
+      mockInvalidate.mockClear();
+      mockEtapa.mockRejectedValueOnce({ status: 409, data: { code, error: "A ordem mudou." } });
+      const t = montar({ status: "aberta", etapa_veiculo: "aguardando_aprovacao", approved_at: "2026-12-19T12:58:00Z" });
+      await act(async () => { await porId(t, "os-etapa-principal").props.onPress(); });
+      expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["service-order", "loja-1", "os-carro-1"] });
+      act(() => { t.unmount(); });
+    }
+  });
+
+  test("pronto para retirada: Voltar para execução é botão secundário, sem principal", () => {
+    const t = montar({ status: "pronta", etapa_veiculo: "pronto_retirada", approved_at: "2026-12-19T12:58:00Z" });
+    expect(tem(t, "os-etapa-principal")).toBe(false);
+    expect(textoDe(porId(t, "os-etapa-em_execucao"))).toBe("Voltar para execução");
+  });
+});
+
+describe("datas no dia local (não no dia UTC)", () => {
+  test("22h30 de 18/12 em São Paulo é 18/12, não 19/12", () => {
+    const noite = new Date(2026, 11, 18, 22, 30).toISOString();
+    expect(noite.slice(0, 10)).toBe("2026-12-19");
+    expect(fmtData(noite)).toBe("18/12/2026");
+    expect(fmtData("2026-06-10")).toBe("10/06/2026");
+    expect(tituloDaOrdem({ criado_em: noite, os_number: 9, km_entrada: null } as any, "2026-12-18")).toBe("Hoje · ordem 9");
+    expect(tituloDaOrdem({ criado_em: noite, os_number: 9, km_entrada: null } as any, "2026-12-19")).toBe("18/12/2026 · ordem 9");
   });
 });
 

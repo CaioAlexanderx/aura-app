@@ -8,8 +8,8 @@
 // serviço; o total e a aprovação; um botão principal pela etapa.
 //
 // "Começar o serviço" fica travado até o cliente aprovar (o servidor também
-// recusa: 409 ORCAMENTO_NAO_APROVADO). Os avisos de nota que a Sefaz vai
-// recusar (peça sem NCM) aparecem aqui, antes de chegar ao Caixa.
+// recusa: 409 ORCAMENTO_NAO_APROVADO). O aviso de nota que vai ser recusada
+// (peça sem código fiscal) aparece aqui, curto, antes de chegar ao Caixa.
 //
 // Sem RENAVAM e chassi (só na ficha do veículo).
 // ============================================================
@@ -25,7 +25,7 @@ import { employeesApi } from "@/services/api";
 import { serviceOrdersApi, printOs, type RespostaDaOs, type ServiceOrderItem } from "@/services/serviceOrdersApi";
 import { Placa } from "@/components/screens/veiculos/Placa";
 import {
-  avisosDaOrdem, botoesDaEtapa, contaDoServico, erroDosServicos, estadoDosPassos, fmtKm, fmtReais, nomeComAno,
+  avisosNaOficina, botoesDaEtapa, contaDoServico, erroDosServicos, estadoDosPassos, fmtKm, fmtReais, nomeComAno,
   PASSOS_DA_BARRA, rascunhoDaOs, servicosDoCorpo, totalDaOrdem, type EtapaVeiculo, type ServicoRascunho,
 } from "@/utils/veiculos";
 import { ServicosDaOs } from "./ServicosDaOs";
@@ -96,8 +96,13 @@ export function FichaDaOs({ data, companyId }: Props) {
   const fechada = os.status === "entregue" || os.status === "cancelada";
   const aprovado = !!os.approved_at;
   const passos = estadoDosPassos(etapa, os.status === "entregue");
-  const botoes = fechada ? [] : botoesDaEtapa(etapa, aprovado);
-  const avisos = fechada ? [] : avisosDaOrdem(data.caixa);
+  // Editando os serviços, nada de aprovar nem mudar de etapa: aprovaria o
+  // orçamento antigo, ainda sem as mudanças.
+  const botoes = fechada || editando ? [] : botoesDaEtapa(etapa, aprovado);
+  const principal = botoes.find((b) => !b.secundario) || null;
+  const secundarios = botoes.filter((b) => b !== principal);
+  // Na tela do mecânico o aviso é curto, sem NCM nem Sefaz.
+  const avisos = fechada ? [] : avisosNaOficina(data.caixa);
   const total = totalDaOrdem(items as any);
 
   function invalidar(r?: RespostaDaOs) {
@@ -116,6 +121,12 @@ export function FichaDaOs({ data, companyId }: Props) {
       return true;
     } catch (err: any) {
       toast.error(err?.data?.error || "Erro ao atualizar a ordem de serviço");
+      // 409: a ordem mudou por outra tela (etapa, fechada, serviços). Relê
+      // para os botões mostrarem o estado de agora.
+      const code = err?.data?.code;
+      if (err?.status === 409 || code === "OS_MUDOU" || code === "ETAPA_INVALIDA" || code === "OS_FECHADA") {
+        qc.invalidateQueries({ queryKey: ["service-order", companyId, os.id] });
+      }
       return false;
     } finally {
       setBusy(false);
@@ -236,7 +247,7 @@ export function FichaDaOs({ data, companyId }: Props) {
             </View>
             {aprovado ? (
               <Text style={st.small} testID="os-aprovado-em">{textoDaAprovacao(os.approved_at)}</Text>
-            ) : !fechada ? (
+            ) : !fechada && !editando ? (
               <Pressable onPress={() => run(() => serviceOrdersApi.approve(companyId, os.id), "Orçamento aprovado")} style={[st.gh, { alignSelf: "flex-start", marginTop: 6 }]} disabled={busy} testID="os-aprovar">
                 <Text style={st.ghT}>Cliente aprovou o orçamento</Text>
               </Pressable>
@@ -266,19 +277,19 @@ export function FichaDaOs({ data, companyId }: Props) {
           {!fechada && !cancelando && (
             <Pressable onPress={() => setCancelando(true)} style={st.gh} testID="os-cancelar"><Text style={st.ghT}>Cancelar ordem</Text></Pressable>
           )}
-          {botoes.slice(1).map((b) => (
+          {secundarios.map((b) => (
             <Pressable key={b.para} onPress={() => !b.travado && run(() => serviceOrdersApi.etapa(companyId, os.id, b.para))} style={[st.gh, b.travado && st.off]} disabled={busy || !!b.travado} testID={"os-etapa-" + b.para}>
               <Text style={st.ghT}>{b.label}</Text>
             </Pressable>
           ))}
-          {botoes[0] && (
+          {principal && (
             <Pressable
-              onPress={() => !botoes[0].travado && run(() => serviceOrdersApi.etapa(companyId, os.id, botoes[0].para))}
-              style={[st.go, { flex: 1 }, (busy || botoes[0].travado) && st.off]}
-              disabled={busy || !!botoes[0].travado}
+              onPress={() => !principal.travado && run(() => serviceOrdersApi.etapa(companyId, os.id, principal.para))}
+              style={[st.go, { flex: 1 }, (busy || principal.travado) && st.off]}
+              disabled={busy || !!principal.travado}
               testID={"os-etapa-principal"}
             >
-              {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={st.goT}>{botoes[0].label}</Text>}
+              {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={st.goT}>{principal.label}</Text>}
             </Pressable>
           )}
         </View>

@@ -135,6 +135,8 @@ describe("etapas: o botão principal e a trava da aprovação", () => {
     expect(botoesDaEtapa("aguardando_pecas", true).map((x) => x.label)).toEqual(["A peça chegou"]);
     expect(botoesDaEtapa("finalizado", true).map((x) => x.label)).toEqual(["Liberar para retirada", "Voltar para execução"]);
     expect(botoesDaEtapa("pronto_retirada", true).map((x) => x.label)).toEqual(["Voltar para execução"]);
+    expect(botoesDaEtapa("pronto_retirada", true)[0].secundario).toBe(true);
+    expect(botoesDaEtapa("finalizado", true)[0].secundario).toBeUndefined();
   });
 
   test("a barra: Aguardando peças fica em Execução; entregue marca tudo", () => {

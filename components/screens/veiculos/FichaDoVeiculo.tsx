@@ -19,7 +19,7 @@ import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
 import { useViewport } from "@/hooks/useViewport";
 import { veiculosApi, type FichaDoVeiculo as Ficha, type OrdemNoHistorico } from "@/services/veiculosApi";
-import { ETAPA_LABEL, fmtData, fmtKm, fmtReais, fmtReaisCurto, nomeDoVeiculo, chipDaGaragem, rotuloDoCombustivel, type EtapaVeiculo } from "@/utils/veiculos";
+import { ETAPA_LABEL, diaLocal, fmtData, fmtKm, fmtReais, fmtReaisCurto, nomeDoVeiculo, chipDaGaragem, rotuloDoCombustivel, type EtapaVeiculo } from "@/utils/veiculos";
 import { Placa } from "./Placa";
 import { FormularioDoVeiculo } from "./FormularioDoVeiculo";
 
@@ -33,7 +33,7 @@ function hojeISO(): string {
 
 /** "Hoje · ordem 214 · 62.480 km" / "12/03/2026 · ordem 131 · 54.900 km" */
 export function tituloDaOrdem(o: OrdemNoHistorico, hoje = hojeISO()): string {
-  const dia = String(o.criado_em || "").slice(0, 10);
+  const dia = diaLocal(o.criado_em);
   const quando = dia === hoje ? "Hoje" : fmtData(o.criado_em);
   return [quando, o.os_number != null ? "ordem " + o.os_number : null, o.km_entrada != null ? fmtKm(o.km_entrada) + " km" : null]
     .filter(Boolean).join(" · ");

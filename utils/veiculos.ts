@@ -189,8 +189,22 @@ export function fmtReaisCurto(n: number | string | null | undefined): string {
     : fmtReais(v);
 }
 
+/**
+ * O dia local (AAAA-MM-DD). Data pura ("2026-06-10", coluna date) fica como
+ * veio; data com hora é convertida para o fuso do aparelho. Cortar o ISO
+ * em UTC punha a ordem das 22h no dia seguinte.
+ */
+export function diaLocal(iso: string | null | undefined): string {
+  const s = String(iso || "");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (!s || isNaN(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+
 export function fmtData(iso: string | null | undefined): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(diaLocal(iso));
   return m ? m[3] + "/" + m[2] + "/" + m[1] : "";
 }
 
@@ -284,7 +298,7 @@ export function estadoDosPassos(etapa: EtapaVeiculo | null | undefined, encerrad
 
 export const TEXTO_SEM_APROVACAO = "O cliente ainda não aprovou o orçamento. Marque a aprovação antes de começar o serviço.";
 
-export type BotaoDaEtapa = { label: string; para: EtapaVeiculo; travado?: boolean; motivo?: string };
+export type BotaoDaEtapa = { label: string; para: EtapaVeiculo; travado?: boolean; motivo?: string; secundario?: boolean };
 
 const ROTULO_DO_BOTAO: Partial<Record<EtapaVeiculo, string>> = {
   em_diagnostico: "Começar diagnóstico",
@@ -320,7 +334,8 @@ const PRINCIPAL: Record<EtapaVeiculo, EtapaVeiculo[]> = {
 /**
  * Os botões da etapa: [0] é o principal. Entrar em execução sem a aprovação
  * do cliente fica travado (o servidor também recusa: 409 ORCAMENTO_NAO_APROVADO).
- * Na retirada, o principal é cobrar no Caixa: aqui só sobra voltar.
+ * Na retirada, o principal é cobrar no Caixa: aqui só sobra voltar, como
+ * botão secundário (sem principal na tela).
  */
 export function botoesDaEtapa(etapa: EtapaVeiculo | null | undefined, aprovado: boolean): BotaoDaEtapa[] {
   if (!etapa || !PRINCIPAL[etapa]) return [];
@@ -329,6 +344,7 @@ export function botoesDaEtapa(etapa: EtapaVeiculo | null | undefined, aprovado: 
     .map((para) => {
       const b: BotaoDaEtapa = { label: rotuloDoBotao(etapa, para), para };
       if (para === "em_execucao" && !aprovado) { b.travado = true; b.motivo = TEXTO_SEM_APROVACAO; }
+      if (etapa === "pronto_retirada") b.secundario = true;
       return b;
     });
 }
@@ -426,6 +442,15 @@ export function avisosDaOrdem(caixa: { avisos?: AvisoDoCaixa[] | null; nfce_vai_
   return Array.from(new Set(textos));
 }
 
+/**
+ * Na tela do mecânico (a OS), o aviso de nota é um só, sem NCM nem Sefaz.
+ * O texto do servidor, com o detalhe, fica para o Caixa.
+ */
+export const TEXTO_AVISO_FISCAL_OFICINA = "Sem o código fiscal da peça, a nota fiscal será recusada.";
+export function avisosNaOficina(caixa: Parameters<typeof avisosDaOrdem>[0]): string[] {
+  return avisosDaOrdem(caixa).length ? [TEXTO_AVISO_FISCAL_OFICINA] : [];
+}
+
 export const TEXTO_NFCE_VAI_RECUSAR = "Esta ordem tem peça sem NCM: a nota fiscal do Caixa vai ser recusada pela Sefaz. Acerte o cadastro da peça antes de cobrar.";
 export const TEXTO_PECA_DO_CLIENTE_FORA = "A peça trazida pelo cliente não entra na cobrança.";
 
@@ -455,7 +480,8 @@ export function novoServico(): ServicoRascunho {
   return { _key: novaChave("s"), titulo: "", mechanic_id: null, linhas: [] };
 }
 
-export const TEXTO_PECA_DIGITADA = "Peça digitada sem cadastro no estoque vai na nota fiscal sem NCM e a Sefaz recusa a nota. Cadastre a peça no estoque (com NCM) antes de cobrar no Caixa.";
+// A peça digitada sem cadastro, na tela do mecânico: o mesmo aviso curto.
+export const TEXTO_PECA_DIGITADA = TEXTO_AVISO_FISCAL_OFICINA;
 
 export function textoPecaNaoMarcada(modelo: string | null | undefined, ano: number | null | undefined): string {
   const carro = [modelo, ano].filter((x) => x != null && String(x).trim() !== "").join(" ") || "este carro";
