@@ -229,6 +229,32 @@ export const ETAPA_LABEL: Record<EtapaVeiculo, string> = {
   pronto_retirada: "Disponível para retirada",
 };
 
+/** O status que acompanha cada etapa (aura-backend services/osVeiculo.js). */
+export const STATUS_DA_ETAPA: Record<EtapaVeiculo, "aberta" | "em_execucao" | "pronta"> = {
+  recebido: "aberta",
+  em_diagnostico: "aberta",
+  aguardando_aprovacao: "aberta",
+  em_execucao: "em_execucao",
+  aguardando_pecas: "em_execucao",
+  finalizado: "em_execucao",
+  pronto_retirada: "pronta",
+};
+
+export type ChipDaListaDoCarro = EtapaVeiculo | "todas" | "entregue" | "cancelada";
+
+/**
+ * O filtro do servidor para cada chip da lista de OS do carro. A etapa pede
+ * o status do grupo e a tela separa a etapa; o prazo e o limite são os
+ * maiores que o servidor aceita (730 dias, 500), senão um carro antigo
+ * parado em "Aguardando peças" some da lista. Entregues e canceladas
+ * ficam no padrão do servidor (as mais recentes).
+ */
+export function filtroDaListaDoCarro(chip: ChipDaListaDoCarro): { status?: "aberta" | "em_execucao" | "pronta" | "entregue" | "cancelada"; days: number; limit: number } {
+  if (chip === "entregue" || chip === "cancelada") return { status: chip, days: 180, limit: 100 };
+  if (chip === "todas") return { status: undefined, days: 730, limit: 500 };
+  return { status: STATUS_DA_ETAPA[chip], days: 730, limit: 500 };
+}
+
 export const ETAPA_TRANSICOES: Record<EtapaVeiculo, EtapaVeiculo[]> = {
   recebido: ["em_diagnostico", "aguardando_aprovacao", "em_execucao"],
   em_diagnostico: ["aguardando_aprovacao", "em_execucao"],

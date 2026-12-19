@@ -22,14 +22,14 @@ import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { GarantiasPanel } from "@/components/screens/os/GarantiasPanel";
 import { serviceOrdersApi, OS_STATUS_LABEL, type OsStatus, type ServiceOrder } from "@/services/serviceOrdersApi";
 import { osDeVeiculoLigada } from "@/utils/frenteMecanica";
-import { ETAPAS, ETAPA_LABEL, type EtapaVeiculo } from "@/utils/veiculos";
+import { ETAPAS, ETAPA_LABEL, filtroDaListaDoCarro, type ChipDaListaDoCarro } from "@/utils/veiculos";
 import { Placa } from "@/components/screens/veiculos/Placa";
 
 // 19/12/2026 (Mecânica e Autopeças, fase 1): na frente mecanica a lista é a
 // das ordens de carro, com chips por etapa (rótulo que o cliente entende).
 // A etapa filtra na tela (o servidor filtra pelo status); entregue e
 // cancelada continuam pelo status.
-type ChipVeiculo = EtapaVeiculo | "todas" | "entregue" | "cancelada";
+type ChipVeiculo = ChipDaListaDoCarro;
 const CHIPS_VEICULO: Array<{ key: ChipVeiculo; label: string }> = [
   { key: "todas", label: "Todas" },
   ...ETAPAS.map((e) => ({ key: e as ChipVeiculo, label: ETAPA_LABEL[e] })),
@@ -80,8 +80,9 @@ export default function OsListScreen() {
   const [status, setStatus] = useState<OsStatus | "todas">("todas");
   const doCarro = osDeVeiculoLigada((company as any)?.segment ?? null, settings.os_enabled);
   const [chipCarro, setChipCarro] = useState<ChipVeiculo>("todas");
-  const statusDaBusca: OsStatus | undefined = doCarro
-    ? (chipCarro === "entregue" || chipCarro === "cancelada" ? chipCarro : undefined)
+  const filtroDoCarro = doCarro ? filtroDaListaDoCarro(chipCarro) : null;
+  const statusDaBusca: OsStatus | undefined = filtroDoCarro
+    ? filtroDoCarro.status
     : (status === "todas" ? undefined : status);
   const [busca, setBusca] = useState("");
   // q só vai pro backend no submit — digitar não dispara uma request por tecla.
@@ -97,6 +98,7 @@ export default function OsListScreen() {
         // Só reparo: os óculos têm tela própria (/otica), com etapa de
         // laboratório e sinal. Sem isto uma loja mista veria os dois juntos.
         kind: doCarro ? "veiculo" : "reparo",
+        ...(filtroDoCarro ? { days: filtroDoCarro.days, limit: filtroDoCarro.limit } : {}),
       });
     },
     enabled: !!company?.id,
