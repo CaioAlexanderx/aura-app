@@ -406,12 +406,13 @@ export function ClienteCrediarioModal({
   const detail = detailQ.data;
   const profile = profileQ.data;
   const accounts: CreditAccount[] = detail?.accounts || [];
-  const hasAccounts = accounts.length > 0;
   const balance = detail?.balance ?? 0;
 
-  const totalBalance = hasAccounts
-    ? accounts.reduce((s, a) => s + (a.balance || 0), 0)
-    : balance;
+  // 28/11/2026: o topo da ficha é a CONTA do cliente que o backend calcula
+  // (`balance`, view customer_credit_conta). Antes somava `accounts[].balance`
+  // — o razão por carnê, sem os carnês escondidos e sem o que os carnês cobram
+  // acima do razão — e podia divergir da lista e do impresso.
+  const totalBalance = balance;
   const overdueAccounts = accounts.filter(a => a.overdue);
 
   const openInst = useMemo(
