@@ -208,7 +208,7 @@ export type CustomSubscriptionDetail = {
 
 export type SetSegmentBody = {
   // 18/12/2026: adega, perfumaria e joias faltavam no tipo (o servidor aceita as 9).
-  segment: "varejo" | "matcon" | "otica" | "assistencia" | "studio" | "adega" | "perfumaria" | "joias" | "outro";
+  segment: "varejo" | "matcon" | "otica" | "assistencia" | "studio" | "adega" | "perfumaria" | "joias" | "mecanica" | "outro";
   extras?: "os"[];
   disable?: ("matcon" | "otica" | "os")[];
 };

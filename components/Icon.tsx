@@ -97,6 +97,8 @@ const PATHS: Record<string, string> = {
   // Caixa 3D (mantido para retrocompatibilidade) — Feather \"box\"
   box:            "M21 8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z M3.27 6.96L12 12.01l8.73-5.05 M12 22.08V12",
   // Caminhao de entrega — logistica/frete no storefront
+  // 19/12/2026 — Carro (Veiculos, Mecanica fase 1): carroceria, vidro e rodas.
+  car:            "M5 17H3v-5l2-5h11l3 5h2v5h-2 M5 12h14 M7.5 19.5a2 2 0 100-4 2 2 0 000 4z M16.5 19.5a2 2 0 100-4 2 2 0 000 4z M9.5 17h5",
   truck:          "M1 3h15v13H1z M16 8h4l3 3v5h-7V8z M5.5 18.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z M18.5 18.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z",
   // Redimensionar / expand — usado em previews e modais de galeria
   resize:         "M15 3h6v6 M9 21H3v-6 M21 3l-7 7 M3 21l7-7",
