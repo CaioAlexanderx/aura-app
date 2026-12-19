@@ -35,6 +35,8 @@ export type FrenteConfig = {
   pronto: string | null;
   /** Módulos citados na linha "Pronto:"; se algum não estiver visível, a linha some. */
   prontoMods: string[];
+  /** 19/12/2026 (mecanica): a linha "Pronto:" só com a Ordem de Serviço ligada. */
+  prontoExigeOs?: boolean;
   passos: Record<string, PassoConfig>;
 };
 
@@ -67,6 +69,25 @@ const VAREJO_PASSOS: Record<string, PassoConfig> = {
     targets: [t("clientes.novo")],
     tip: { title: "Seu primeiro cliente", body: "Toque aqui e preencha nome e WhatsApp. O resto pode ficar pra depois." },
   },
+};
+
+// Passos da assistência que a oficina (mecanica) também usa.
+const ASSISTENCIA_TERMO: PassoConfig = {
+  title: "Escreva seu termo de garantia",
+  desc: "Sai impresso junto com a OS.",
+  // 29/11/2026: o termo mora em Configurações › Funções da loja.
+  path: "/configuracoes/funcoes",
+  mod: "configuracoes",
+  targets: [t("config.termo_garantia")],
+  tip: { title: "Seu termo de garantia", body: "Toque aqui e escreva as regras da sua garantia. Elas saem impressas junto com a OS." },
+};
+const ASSISTENCIA_PECAS: PassoConfig = {
+  title: "Cadastre peças e serviços",
+  desc: "Pra somar na OS e dar baixa no estoque.",
+  path: "/estoque",
+  mod: "estoque",
+  targets: [t("estoque.novo_produto")],
+  tip: { title: "Peças e serviços", body: "Toque em + Produto pra cadastrar uma peça ou um serviço. Na OS, eles somam no total e saem do estoque." },
 };
 
 export const FRENTES: Record<Segmento, FrenteConfig> = {
@@ -148,23 +169,8 @@ export const FRENTES: Record<Segmento, FrenteConfig> = {
         targets: [t("os.nova_titulo")],
         tip: { title: "Sua primeira OS", body: "Preencha cliente, aparelho e defeito. O orçamento pode ficar pra depois, na bancada." },
       },
-      termo_de_garantia_preenchido: {
-        title: "Escreva seu termo de garantia",
-        desc: "Sai impresso junto com a OS.",
-        // 29/11/2026: o termo mora em Configurações › Funções da loja.
-        path: "/configuracoes/funcoes",
-        mod: "configuracoes",
-        targets: [t("config.termo_garantia")],
-        tip: { title: "Seu termo de garantia", body: "Toque aqui e escreva as regras da sua garantia. Elas saem impressas junto com a OS." },
-      },
-      pecas_ou_servicos_cadastrados: {
-        title: "Cadastre peças e serviços",
-        desc: "Pra somar na OS e dar baixa no estoque.",
-        path: "/estoque",
-        mod: "estoque",
-        targets: [t("estoque.novo_produto")],
-        tip: { title: "Peças e serviços", body: "Toque em + Produto pra cadastrar uma peça ou um serviço. Na OS, eles somam no total e saem do estoque." },
-      },
+      termo_de_garantia_preenchido: ASSISTENCIA_TERMO,
+      pecas_ou_servicos_cadastrados: ASSISTENCIA_PECAS,
     },
   },
   studio: {
@@ -227,6 +233,29 @@ export const FRENTES: Record<Segmento, FrenteConfig> = {
     prontoMods: [],
     passos: VAREJO_PASSOS,
   },
+  // Mecânica e Autopeças (19/12/2026, fase 1): oficina e loja de peças numa
+  // frente só. Com a Ordem de Serviço ligada, os passos da assistência (o
+  // servidor escolhe quais); sem ela, os do varejo. A linha "Pronto:" só
+  // aparece com a OS ligada (prontoExigeOs).
+  mecanica: {
+    nome: "oficina e autopeças",
+    pronto: "Veículos e Ordem de Serviço já estão no seu menu.",
+    prontoMods: ["os", "veiculos"],
+    prontoExigeOs: true,
+    passos: {
+      ...VAREJO_PASSOS,
+      primeira_os: {
+        title: "Abra a primeira ordem de serviço",
+        desc: "Carro, km e o que o cliente contou.",
+        path: "/os/nova",
+        mod: "os",
+        targets: [t("os.nova_titulo")],
+        tip: { title: "Sua primeira OS", body: "Escolha o cliente e o carro, anote o km e o que ele contou. Os serviços podem ficar para depois do diagnóstico." },
+      },
+      termo_de_garantia_preenchido: ASSISTENCIA_TERMO,
+      pecas_ou_servicos_cadastrados: ASSISTENCIA_PECAS,
+    },
+  },
   outro: {
     nome: null,
     pronto: null,
@@ -256,13 +285,14 @@ export const SEGMENT_LABEL: Record<Segmento, string> = {
   adega: "Adega e bar",
   perfumaria: "Perfumaria",
   joias: "Joias e semijoias",
+  mecanica: "Mecânica e Autopeças",
   outro: "Outro",
 };
 
 /** 409 STUDIO_PLAN_REQUIRED (Gestão Aura e Configurações). */
 export const STUDIO_PLAN_MSG = "Studio exige plano Negócio ou superior";
 
-export const SEGMENTOS: Segmento[] = ["varejo", "matcon", "otica", "assistencia", "studio", "perfumaria", "joias", "adega", "outro"];
+export const SEGMENTOS: Segmento[] = ["varejo", "matcon", "otica", "assistencia", "studio", "perfumaria", "joias", "mecanica", "adega", "outro"];
 
 /** Planos que podem ter a frente Personalizados (Studio); espelha o
  *  STUDIO_PLANS do backend (services/segment.js). No Essencial ela some. */

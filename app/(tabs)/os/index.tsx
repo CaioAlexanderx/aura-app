@@ -21,6 +21,26 @@ import { useAuthStore } from "@/stores/auth";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { GarantiasPanel } from "@/components/screens/os/GarantiasPanel";
 import { serviceOrdersApi, OS_STATUS_LABEL, type OsStatus, type ServiceOrder } from "@/services/serviceOrdersApi";
+import { osDeVeiculoLigada } from "@/utils/frenteMecanica";
+import { ETAPAS, ETAPA_LABEL, filtroDaListaDoCarro, type ChipDaListaDoCarro } from "@/utils/veiculos";
+import { Placa } from "@/components/screens/veiculos/Placa";
+
+// 19/12/2026 (Mecânica e Autopeças, fase 1): na frente mecanica a lista é a
+// das ordens de carro, com chips por etapa (rótulo que o cliente entende).
+// A etapa filtra na tela (o servidor filtra pelo status); entregue e
+// cancelada continuam pelo status.
+type ChipVeiculo = ChipDaListaDoCarro;
+const CHIPS_VEICULO: Array<{ key: ChipVeiculo; label: string }> = [
+  { key: "todas", label: "Todas" },
+  ...ETAPAS.map((e) => ({ key: e as ChipVeiculo, label: ETAPA_LABEL[e] })),
+  { key: "entregue", label: "Entregues" },
+  { key: "cancelada", label: "Canceladas" },
+];
+
+function filtrarPorEtapa(orders: ServiceOrder[], chip: ChipVeiculo): ServiceOrder[] {
+  if (chip === "todas" || chip === "entregue" || chip === "cancelada") return orders;
+  return orders.filter((o) => o.etapa_veiculo === chip && o.status !== "entregue" && o.status !== "cancelada");
+}
 
 const fmt = (n: number | string) => `R$ ${Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
 
@@ -58,27 +78,34 @@ export default function OsListScreen() {
   const [aba, setAba] = useState<"ordens" | "garantias">(params.tab === "garantias" ? "garantias" : "ordens");
   const abaAtiva = settings.os_enabled === true ? aba : "ordens";
   const [status, setStatus] = useState<OsStatus | "todas">("todas");
+  const doCarro = osDeVeiculoLigada((company as any)?.segment ?? null, settings.os_enabled);
+  const [chipCarro, setChipCarro] = useState<ChipVeiculo>("todas");
+  const filtroDoCarro = doCarro ? filtroDaListaDoCarro(chipCarro) : null;
+  const statusDaBusca: OsStatus | undefined = filtroDoCarro
+    ? filtroDoCarro.status
+    : (status === "todas" ? undefined : status);
   const [busca, setBusca] = useState("");
   // q só vai pro backend no submit — digitar não dispara uma request por tecla.
   const [q, setQ] = useState("");
 
   const { data, isLoading, refetch, isFetching } = useQuery({
-    queryKey: ["service-orders", company?.id, status, q],
+    queryKey: ["service-orders", company?.id, doCarro ? "veiculo" : "reparo", statusDaBusca || "todas", q],
     queryFn: function () {
       if (!company?.id) throw new Error("no company");
       return serviceOrdersApi.list(company.id, {
-        status: status === "todas" ? undefined : status,
+        status: statusDaBusca,
         q: q || undefined,
         // Só reparo: os óculos têm tela própria (/otica), com etapa de
         // laboratório e sinal. Sem isto uma loja mista veria os dois juntos.
-        kind: "reparo",
+        kind: doCarro ? "veiculo" : "reparo",
+        ...(filtroDoCarro ? { days: filtroDoCarro.days, limit: filtroDoCarro.limit } : {}),
       });
     },
     enabled: !!company?.id,
     staleTime: 30_000,
   });
 
-  const orders: ServiceOrder[] = data?.orders || [];
+  const orders: ServiceOrder[] = doCarro ? filtrarPorEtapa(data?.orders || [], chipCarro) : (data?.orders || []);
 
   return (
     <ScrollView style={st.screen} contentContainerStyle={st.content}>
@@ -140,7 +167,16 @@ export default function OsListScreen() {
 
       {/* Chips de status */}
       <View style={st.chips}>
-        {CHIPS.map((c) => (
+        {doCarro ? CHIPS_VEICULO.map((c) => (
+          <Pressable
+            key={c.key}
+            onPress={() => setChipCarro(c.key)}
+            style={[st.chip, chipCarro === c.key && st.chipOn]}
+            testID={`os-chip-${c.key}`}
+          >
+            <Text style={[st.chipText, chipCarro === c.key && st.chipTextOn]}>{c.label}</Text>
+          </Pressable>
+        )) : CHIPS.map((c) => (
           <Pressable
             key={c.key}
             onPress={() => setStatus(c.key)}
@@ -176,13 +212,24 @@ export default function OsListScreen() {
               <View style={st.cardTop}>
                 <Text style={st.osNumber}>#{os.os_number ?? "—"}</Text>
                 <View style={[st.badge, { borderColor: STATUS_COLOR[os.status] }]}>
-                  <Text style={[st.badgeText, { color: STATUS_COLOR[os.status] }]}>{OS_STATUS_LABEL[os.status]}</Text>
+                  <Text style={[st.badgeText, { color: STATUS_COLOR[os.status] }]}>
+                    {os.kind === "veiculo" && os.etapa_veiculo && os.status !== "entregue" && os.status !== "cancelada"
+                      ? ETAPA_LABEL[os.etapa_veiculo]
+                      : OS_STATUS_LABEL[os.status]}
+                  </Text>
                 </View>
               </View>
               <Text style={st.customer}>{os.customer_name || "Cliente"}</Text>
+              {os.kind === "veiculo" ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={[st.equipment, { flexShrink: 1 }]} numberOfLines={1}>{os.equipment_model || os.reported_issue}</Text>
+                  <Placa placa={os.equipment_serial} />
+                </View>
+              ) : (
               <Text style={st.equipment} numberOfLines={1}>
                 {[os.equipment_type, os.equipment_brand, os.equipment_model].filter(Boolean).join(" · ") || os.reported_issue}
               </Text>
+              )}
               <View style={st.cardBottom}>
                 <Text style={st.date}>{fmtDate(os.created_at)}</Text>
                 <Text style={st.amount}>{fmt(os.estimated_amount)}</Text>

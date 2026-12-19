@@ -272,6 +272,11 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // backend (services/modules.js) conhece a chave: a rota
   // /companies/:id/perfumaria/painel le plano e override do banco.
   painel_perfumaria: 'negocio',
+  // 19/12/2026 -- Veiculos (Mecanica e Autopecas, fase 1): lista e ficha do
+  // veiculo do cliente. Chave PROPRIA (regra 3), Essencial. O menu so mostra
+  // na frente 'mecanica' (company.segment, utils/frenteMecanica). O backend
+  // (services/modules.js) conhece a chave.
+  veiculos: 'essencial',
   // 18/12/2026 -- Recomendador da perfumaria (fase 5): "Parecido com" /
   // "Pode gostar" e "Combina com a compra" no Caixa. Chave PROPRIA (regra 3),
   // Negocio, igual a services/modules.js do backend. Nao e item de menu: a
@@ -305,7 +310,8 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // o pedido e a mesma equipe do Caixa e do salao.
   // 16/12/2026 -- "noites" (fase 3) acompanha quem usa o Caixa.
   // 18/12/2026 -- "recomendador_perfumaria" (fase 5) mora no Caixa.
-  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada', 'bar_cozinha', 'noites', 'recomendador_perfumaria'],
+  // 19/12/2026 -- "veiculos" (Mecanica, fase 1): quem abre a OS escolhe o carro.
+  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada', 'bar_cozinha', 'noites', 'recomendador_perfumaria', 'veiculos'],
   // 15/05/2026 -- chave "vendas" controla /vendas + /crediario (nao herda mais do pdv).
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
@@ -349,7 +355,8 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // clientes: quem atende o cliente nao precisa da permissao Agentes. O plano
   // segue mandando (MODULE_PLAN_MAP.hub_social + overrides) -- sem hub_social
   // na empresa, a permissao sozinha nao mostra as Conversas.
-  clientes:      ['clientes', 'whatsapp', 'clientes.reativacao', 'canal', 'black_friday.loja_online', 'hub_social'],
+  // 19/12/2026 -- "veiculos" (Mecanica, fase 1): a garagem e do cliente.
+  clientes:      ['clientes', 'whatsapp', 'clientes.reativacao', 'canal', 'black_friday.loja_online', 'hub_social', 'veiculos'],
   // 13/11/2026 -- a aba Relatorios do Financeiro (p-115a) acompanha quem ve
   // o Financeiro. Quem nao ve custo continua vendo a aba, sem as colunas e
   // os modelos de custo (a tela e o backend cortam).

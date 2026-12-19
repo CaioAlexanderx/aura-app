@@ -183,6 +183,15 @@ describe("c. só aparece o que o plano da loja tem", () => {
   });
 });
 
+describe("c2. tela só de frente não reabre a chave (Mecânica, 19/12/2026)", () => {
+  test("veiculos (Essencial) não faz a chave Caixa voltar quando a loja escondeu o Caixa", () => {
+    const visiveis = chavesVisiveis("essencial", FRENTES_DESLIGADAS, { pdv: false, os: false, cupons: false });
+    expect(visiveis).not.toContain("pdv");
+    // clientes segue aparecendo pelas telas dele, não por veiculos
+    expect(visiveis).toContain("clientes");
+  });
+});
+
 describe("d. onlyWhen continua filtrando as frentes", () => {
   test("Ótica e Matcon só com a frente ligada", () => {
     expect(chavesVisiveis("essencial")).not.toContain("otica.access");

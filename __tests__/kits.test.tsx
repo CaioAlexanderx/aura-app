@@ -222,7 +222,7 @@ describe("módulo próprio (regra 3)", () => {
     expect(layout).toContain("if (item.kitsToggle && kitsEnabled !== true) return false;");
     expect(layout.split("const kitsEnabledNav = lerKitsEnabled(pdvSettingsNav, (co as any)?.segment);").length - 1).toBe(2);
     // 18/12/2026 (fase 6): o painel da perfumaria entrou depois, como argumento a mais.
-    expect(layout.split("paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav),").length - 1).toBe(2);
+    expect(layout.split("paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav, mecanicaNav),").length - 1).toBe(2);
   });
 
   test("a rota refaz o /auth/me, pede a loja no consolidado e confere a chave", () => {

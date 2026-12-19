@@ -102,7 +102,11 @@ export function PrimeirosPassosCard({ palette = AURA_PASSOS_PALETTE }: { palette
   if (!podeVer || !data || data.dismissed || !data.segment) return null;
   if (passos.length === 0 || passos.every((p) => p.done)) return null;
 
-  const mostrarPronto = !!frente.pronto && frente.prontoMods.every((m) => visible.has(m));
+  // 19/12/2026 (mecanica): o servidor só manda os passos de oficina
+  // (primeira_os) com a Ordem de Serviço ligada; sem eles, a linha some.
+  const osNosPassos = (data.steps || []).some((s) => s.key === "primeira_os");
+  const mostrarPronto = !!frente.pronto && frente.prontoMods.every((m) => visible.has(m))
+    && (!frente.prontoExigeOs || osNosPassos);
   const primeiroNome = String(user?.name || "").trim().split(/\s+/)[0] || "";
 
   function abrir(p: PassoVisivel) {

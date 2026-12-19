@@ -21,6 +21,7 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
 import { NfseDaOrigem } from "@/components/nfse/NfseDaOrigem";
+import { FichaDaOs } from "@/components/screens/os/veiculo/FichaDaOs";
 import {
   serviceOrdersApi, printOs, OS_STATUS_LABEL, OS_TRANSICOES,
   type OsStatus, type ServiceOrderItem,
@@ -63,7 +64,7 @@ export default function OsDetailScreen() {
   const [diagnosis, setDiagnosis] = useState<string | null>(null);
   const [solution, setSolution] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["service-order", company?.id, id],
     queryFn: () => serviceOrdersApi.get(company!.id, String(id)),
     enabled: !!company?.id && !!id,
@@ -106,12 +107,43 @@ export default function OsDetailScreen() {
     printOs(company.id, os.id);
   }
 
+  // 19/12/2026 (revisão do app#1592): a ficha do veículo abre ordens de
+  // qualquer loja do dono. Sem loja ativa ("Todas as lojas") a leitura nem
+  // sai; com outra loja ativa o servidor responde 404. Antes a tela girava
+  // para sempre.
+  if (!company?.id) {
+    return (
+      <View style={[st.screen, { justifyContent: "center", alignItems: "center", padding: 24 }]}>
+        <Text style={{ color: Colors.ink2, fontSize: 14, textAlign: "center", lineHeight: 20 }}>
+          Escolha a loja da ordem de serviço no seletor de lojas para abrir esta ordem.
+        </Text>
+      </View>
+    );
+  }
+  if (isError && !os) {
+    return (
+      <View style={[st.screen, { justifyContent: "center", alignItems: "center", padding: 24, gap: 10 }]}>
+        <Text style={{ color: Colors.ink2, fontSize: 14, textAlign: "center", lineHeight: 20 }}>
+          Não foi possível abrir esta ordem de serviço. Se ela for de outra loja, troque a loja no seletor.
+        </Text>
+        <Pressable onPress={() => refetch()} testID="os-tentar-de-novo">
+          <Text style={{ color: Colors.violet3, fontWeight: "700", fontSize: 14 }}>Tentar de novo</Text>
+        </Pressable>
+      </View>
+    );
+  }
   if (isLoading || !os) {
     return (
       <View style={[st.screen, { justifyContent: "center", alignItems: "center" }]}>
         <ActivityIndicator color={Colors.violet3} />
       </View>
     );
+  }
+  // 19/12/2026 (Mecânica e Autopeças, fase 1): a ordem do carro tem tela
+  // própria (etapas da oficina, serviços com mecânico, aprovação que trava
+  // o "Começar o serviço"). Decide pelo dado da ordem, não pelo plano.
+  if ((os as any).kind === "veiculo" && company?.id) {
+    return <FichaDaOs data={data as any} companyId={company.id} />;
   }
 
   const fechada = os.status === "entregue" || os.status === "cancelada";

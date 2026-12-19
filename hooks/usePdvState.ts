@@ -66,6 +66,7 @@ import { familiasComProduto, mapaDasFichas, mapaOlfativoLigado, textoDaBusca } f
 // códigos original/similares da peça. Só a frente mecânica lê o índice.
 import { useIndiceDePecas } from "@/hooks/useIndiceDePecas";
 import { filtroDaBusca, textoExtraDaPeca } from "@/utils/aplicacoes";
+import type { NotaFiscal } from "@/utils/notaDoItem";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useAuthStore } from "@/stores/auth";
@@ -765,7 +766,13 @@ export function usePdvState() {
   // baixa o estoque agora; lente e montagem entram como item avulso, com
   // chave sintética (mesmo idioma do orçamento acima). A OS COM sinal nunca
   // passa por aqui: o saldo dela é recebido na faixa, sem venda nova.
-  function lancarOsNoCarrinho(osId: string, itens: { description: string; product_id?: string | null; quantity: number | string; unit_price: number | string }[]) {
+  //
+  // 19/12/2026 (Mecânica, fase 1): a OS de veículo manda as linhas já como o
+  // Caixa cobra (caixa.itens do servidor, utils/veiculos.linhasDoCarrinho):
+  // mão de obra e feito fora chegam com unit 'srv' e nota 'nfse' e saem da
+  // NFC-e; a peça do cliente nem chega. Sem os dois campos (ótica), igual a
+  // antes: a nota vem do cadastro.
+  function lancarOsNoCarrinho(osId: string, itens: { description: string; product_id?: string | null; quantity: number | string; unit_price: number | string; unit?: string | null; notaFiscal?: NotaFiscal | null }[]) {
     if (condTravada) { avisarTravada(); return; }
     itens.forEach((it, idx) => {
       const key = it.product_id || ("os-" + osId + "-" + idx);
@@ -774,7 +781,8 @@ export function usePdvState() {
         id: key, name: it.description, price: Number(it.unit_price) || 0,
         cardPrice: doCatalogo?.cardPrice ?? null,
         refPrice: doCatalogo ? doCatalogo.price : undefined,
-        notaFiscal: doCatalogo?.notaFiscal ?? null,
+        unit: it.product_id ? undefined : (it.unit || undefined),
+        notaFiscal: doCatalogo?.notaFiscal ?? (it.product_id ? null : (it.notaFiscal ?? null)),
       });
       setQty(key, Number(it.quantity) || 1);
     });

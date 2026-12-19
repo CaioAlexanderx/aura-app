@@ -58,6 +58,7 @@
 // (botão ou automático) fica marcado para a faixa.
 // ============================================================
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
+import { camposFiscaisDaLinhaAvulsa } from "@/utils/linhaAvulsaNaNota";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, Platform } from "react-native";
 import { Colors } from "@/constants/colors";
@@ -253,6 +254,9 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
     product_name: i.name,
     quantity: i.qty,
     unit_price: i.price,
+    // 19/12/2026 (Mecânica): mão de obra da OS (item avulso) sai da NFC-e.
+    // Produto do catálogo nunca leva unit/nota_fiscal no corpo.
+    ...camposFiscaisDaLinhaAvulsa(i.productId, i.unit, i.notaFiscal),
   }));
   // O frete foi uma linha da venda: vai na nota também, senão a soma dos
   // pagamentos não fecha com os itens.

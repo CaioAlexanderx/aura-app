@@ -14,10 +14,10 @@
 //               baixa estoque é a VENDA no fechamento, nunca a OS, senão
 //               a peça sairia duas vezes.
 // ============================================================
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { tourTarget } from "@/utils/tourTarget";
 import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -27,6 +27,10 @@ import { useCustomers } from "@/hooks/useCustomers";
 import { useProducts } from "@/hooks/useProducts";
 import { employeesApi } from "@/services/api";
 import { serviceOrdersApi, type ServiceOrderItem } from "@/services/serviceOrdersApi";
+import { usePdvSettings } from "@/hooks/usePdvSettings";
+import { osDeVeiculoLigada } from "@/utils/frenteMecanica";
+import { RequireCompanyScope } from "@/components/RequireCompanyScope";
+import { NovaOsVeiculo } from "@/components/screens/os/veiculo/NovaOsVeiculo";
 
 const fmt = (n: number) => `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
 
@@ -46,7 +50,28 @@ function parsePrazo(s: string): string | null {
 type DraftItem = ServiceOrderItem & { _key: string };
 let keySeq = 0;
 
+// 19/12/2026 (Mecânica e Autopeças, fase 1): na frente mecanica com a Ordem
+// de Serviço ligada, a nova OS é a do carro (components/screens/os/veiculo).
+// O segment vem do banco: o /auth/me é refeito no mount (armadilha 1).
+// Outras frentes: a tela de sempre, sem consulta nova.
 export default function OsNovaScreen() {
+  const { company, consolidatedView } = useAuthStore();
+  const refreshMe = useAuthStore((s: any) => s.refreshMe);
+  useEffect(() => { if (typeof refreshMe === "function") Promise.resolve().then(() => refreshMe()).catch(() => {}); }, [refreshMe]);
+  const { settings } = usePdvSettings();
+  const params = useLocalSearchParams<{ vehicle_id?: string; customer_id?: string }>();
+  const vehicleId = typeof params.vehicle_id === "string" && params.vehicle_id ? params.vehicle_id : null;
+  if (osDeVeiculoLigada((company as any)?.segment ?? null, settings.os_enabled) || (consolidatedView && vehicleId)) {
+    return (
+      <RequireCompanyScope context="os" actionLabel="abrir uma ordem de serviço">
+        <NovaOsVeiculo vehicleId={vehicleId} customerIdInicial={typeof params.customer_id === "string" ? params.customer_id : null} />
+      </RequireCompanyScope>
+    );
+  }
+  return <OsNovaReparo />;
+}
+
+function OsNovaReparo() {
   const { company } = useAuthStore();
   const qc = useQueryClient();
   const { customers } = useCustomers();

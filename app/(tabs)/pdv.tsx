@@ -69,6 +69,8 @@ import { ProductGrid, type GridProduct } from "@/components/screens/pdv/ProductG
 import { CartPanel } from "@/components/screens/pdv/CartPanel";
 import { CreditoDaClienteBox } from "@/components/screens/pdv/CreditoDaClienteBox";
 import { OculosDoClienteBox } from "@/components/screens/pdv/OculosDoClienteBox";
+import { CarrosDoClienteBox } from "@/components/screens/pdv/CarrosDoClienteBox";
+import { osDeVeiculoLigada } from "@/utils/frenteMecanica";
 // 18/12/2026 (Perfumaria, fase 4): "Do que o cliente gosta" e os chips de família.
 import { GostoDoClienteBox } from "@/components/screens/pdv/GostoDoClienteBox";
 // 18/12/2026 (Perfumaria, fase 5): "Parecido com" / "Pode gostar" e "Combina com a compra".
@@ -224,6 +226,18 @@ function CaixaScreenInner() {
       onLancarNoCarrinho={st.lancarOsNoCarrinho}
     />
   ) : null;
+  // 19/12/2026 (Mecânica, fase 1): o carro pronto no Caixa, "Carros deste
+  // cliente". Só na frente mecanica com a Ordem de Serviço ligada e cliente
+  // na venda; outras frentes não fazem consulta nenhuma.
+  const carrosNoCaixa = osDeVeiculoLigada((company as any)?.segment ?? null, pdvSettingsGarantia.os_enabled) && !!company?.id && !!st.selectedCustomerId && !st.isDemo && !(st.condicional && st.condicional.ativa) ? (
+    <CarrosDoClienteBox
+      key={"carros-" + st.selectedCustomerId}
+      companyId={company.id}
+      customerId={st.selectedCustomerId}
+      disabled={st.isProcessing}
+      onLancarNoCarrinho={st.lancarOsNoCarrinho}
+    />
+  ) : null;
   // 18/12/2026 (Perfumaria, fase 4): do que o cliente gosta. Só na frente
   // perfumaria e com cliente na venda; tocar numa família filtra a grade.
   const gostoDoCliente = st.olfativoNoCaixa && !!company?.id && !!st.selectedCustomerId && !(st.condicional && st.condicional.ativa) ? (
@@ -251,7 +265,7 @@ function CaixaScreenInner() {
       onAdd={(p) => handleAddProduct(p)}
     />
   ) : null;
-  const creditoSlot = oticaNoCaixa || creditoDaCliente || gostoDoCliente || podeGostar ? <>{gostoDoCliente}{podeGostar}{oticaNoCaixa}{creditoDaCliente}</> : null;
+  const creditoSlot = oticaNoCaixa || carrosNoCaixa || creditoDaCliente || gostoDoCliente || podeGostar ? <>{gostoDoCliente}{podeGostar}{oticaNoCaixa}{carrosNoCaixa}{creditoDaCliente}</> : null;
   const pdvPayMethods = crediarioEnabled
     ? cartProps.payMethods
     : cartProps.payMethods.filter((m: any) => m.key !== "crediario");

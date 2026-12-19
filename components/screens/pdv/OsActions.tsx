@@ -57,6 +57,11 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
   const orders: ServiceOrder[] = (data?.orders || []).filter((o: any) => {
     const kind = o.kind || "reparo";
     if (kind === "reparo") return reparoOn;
+    // 19/12/2026 (Mecânica, fase 1): o carro "Disponível para retirada"
+    // (status pronta) cobrado agora entrega vinculando esta venda. O
+    // servidor confere a etapa e o cliente da venda (409 VEICULO_NAO_PRONTO
+    // e VENDA_DE_OUTRO_CLIENTE).
+    if (kind === "veiculo") return reparoOn && !o.sale_id;
     return oticaOn && kind === "otica" && !o.deposit_sale_id && !o.sale_id;
   });
   if (!isLoading && orders.length === 0 && Object.keys(delivered).length === 0) return null;
@@ -94,7 +99,9 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
               <View style={{ flex: 1 }}>
                 <Text style={st.osLabel}>#{os.os_number} · {fmt(os.estimated_amount)}</Text>
                 <Text style={st.osMeta} numberOfLines={1}>
-                  {[os.equipment_type, os.equipment_brand, os.equipment_model].filter(Boolean).join(" ") || os.reported_issue}
+                  {(os as any).kind === "veiculo"
+                    ? [os.equipment_model, os.equipment_serial].filter(Boolean).join(" · ") || os.reported_issue
+                    : [os.equipment_type, os.equipment_brand, os.equipment_model].filter(Boolean).join(" ") || os.reported_issue}
                 </Text>
               </View>
               {done ? (

@@ -16,6 +16,10 @@
 import { request, BASE_URL } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
 import { openPrintWindow } from "@/services/printWindow";
+import type { EtapaVeiculo, ItemDoCaixa, AvisoDoCaixa, TipoDeLinha } from "@/utils/veiculos";
+
+export type { EtapaVeiculo } from "@/utils/veiculos";
+export { ETAPA_LABEL } from "@/utils/veiculos";
 
 export type OsStatus = "aberta" | "em_execucao" | "pronta" | "entregue" | "cancelada";
 
@@ -41,7 +45,13 @@ export const OS_STATUS_LABEL: Record<OsStatus, string> = {
 
 export type ServiceOrderItem = {
   id?: string;
-  kind: "servico" | "peca";
+  // 19/12/2026 (Mecânica, fase 1): a OS de veículo tem mais dois tipos.
+  kind: "servico" | "peca" | TipoDeLinha;
+  /** OS de veículo: o serviço (job) desta linha. */
+  job_id?: string | null;
+  /** Feito fora: a oficina parceira e o que ela cobrou (opcional). */
+  terceiro?: string | null;
+  unit_cost?: number | string | null;
   description: string;
   product_id?: string | null;
   quantity: number;
@@ -78,7 +88,41 @@ export type ServiceOrder = {
   cancel_reason?: string | null;
   notes?: string | null;
   created_at: string;
+  // 19/12/2026 (Mecânica, fase 1, migration 522).
+  kind?: "reparo" | "otica" | "veiculo";
+  vehicle_id?: string | null;
+  km_entrada?: number | null;
+  etapa_veiculo?: EtapaVeiculo | null;
 };
+
+/** Um serviço da OS de veículo (título + mecânico). */
+export type ServicoDaOs = { id?: string; titulo: string; mechanic_id?: string | null; mechanic_name?: string | null; sort_order?: number };
+
+/** O veículo na resposta da OS (sem RENAVAM e chassi). */
+export type VeiculoDaOs = {
+  id: string; customer_id: string; tipo: string; placa: string | null; montadora: string | null; modelo: string | null;
+  versao: string | null; ano_fabricacao: number | null; ano_modelo: number | null; motor: string | null;
+  combustivel: string | null; km_atual: number | null; arquivado?: boolean;
+};
+
+export type CaixaDaOs = { itens: ItemDoCaixa[]; avisos: AvisoDoCaixa[]; nfce_vai_recusar: boolean };
+
+/** GET/POST/PUT da OS: a de veículo vem com jobs, veiculo, caixa e etapa_label. */
+export type RespostaDaOs = {
+  order: ServiceOrder;
+  items: ServiceOrderItem[];
+  jobs?: ServicoDaOs[];
+  veiculo?: VeiculoDaOs | null;
+  caixa?: CaixaDaOs;
+  etapa_label?: string | null;
+};
+
+/** Linha do corpo da OS de veículo (POST e PUT /items). */
+export type LinhaDoCorpo = {
+  kind: TipoDeLinha; description: string; product_id?: string | null;
+  quantity: number; unit_price: number; unit_cost?: number | null; terceiro?: string | null;
+};
+export type ServicoDoCorpo = { titulo: string; mechanic_id?: string | null; itens: LinhaDoCorpo[] };
 
 export type CreateOsBody = {
   customer_id: string;
@@ -86,12 +130,19 @@ export type CreateOsBody = {
   reported_issue?: string;
   // 15/09/2026 — OS genérica com kind. 'otica' leva receita congelada,
   // armação, lente e laboratório em `optical` (ver services/oticaApi.ts).
-  kind?: "reparo" | "otica";
+  // 19/12/2026 — 'veiculo' (Mecânica, fase 1): vehicle_id, km_entrada e os
+  // serviços em `jobs` (cada um com as linhas). 409 KM_MENOR pede
+  // confirmar_km_menor.
+  kind?: "reparo" | "otica" | "veiculo";
+  vehicle_id?: string;
+  km_entrada?: number | null;
+  confirmar_km_menor?: boolean;
+  jobs?: ServicoDoCorpo[];
   optical?: any;
   lab_id?: string | null;
   lab_order_ref?: string | null;
   deposit_sale_id?: string | null;
-  items?: ServiceOrderItem[];
+  items?: Array<ServiceOrderItem | LinhaDoCorpo>;
   equipment_type?: string;
   equipment_brand?: string;
   equipment_model?: string;
@@ -149,8 +200,10 @@ export type OsListFilters = {
   // 15/09/2026 — a lista de /os mostra só reparo; o Laboratório da ótica só
   // kind='otica'. Sem o filtro, uma loja mista veria os óculos entre os
   // notebooks.
-  kind?: "reparo" | "otica";
+  kind?: "reparo" | "otica" | "veiculo";
   lab_status?: string;
+  /** As ordens de um veículo (pelo id; a placa nunca vai na URL). */
+  vehicle_id?: string;
 };
 
 function qs(filters: OsListFilters): string {
@@ -158,6 +211,7 @@ function qs(filters: OsListFilters): string {
   if (filters.status) parts.push("status=" + filters.status);
   if (filters.kind) parts.push("kind=" + filters.kind);
   if (filters.lab_status) parts.push("lab_status=" + filters.lab_status);
+  if (filters.vehicle_id) parts.push("vehicle_id=" + encodeURIComponent(filters.vehicle_id));
   if (filters.customer_id) parts.push("customer_id=" + filters.customer_id);
   if (filters.q) parts.push("q=" + encodeURIComponent(filters.q));
   if (filters.days) parts.push("days=" + filters.days);
@@ -172,12 +226,12 @@ export var serviceOrdersApi = {
   },
 
   get: function (companyId: string, osId: string) {
-    return request<{ order: ServiceOrder; items: ServiceOrderItem[] }>(
+    return request<RespostaDaOs>(
       "/companies/" + companyId + "/service-orders/" + osId, { retry: 1 });
   },
 
   create: function (companyId: string, body: CreateOsBody) {
-    return request<{ order: ServiceOrder; items: ServiceOrderItem[] }>(
+    return request<RespostaDaOs>(
       "/companies/" + companyId + "/service-orders", { method: "POST", body: body, retry: 0 });
   },
 
@@ -197,9 +251,25 @@ export var serviceOrdersApi = {
   },
 
   approve: function (companyId: string, osId: string, note?: string) {
-    return request<{ order: ServiceOrder; items: ServiceOrderItem[] }>(
+    return request<RespostaDaOs>(
       "/companies/" + companyId + "/service-orders/" + osId + "/approve",
       { method: "POST", body: { note: note }, retry: 0 });
+  },
+
+  // 19/12/2026 (Mecânica, fase 1): OS de veículo troca as linhas com os
+  // serviços juntos. 409 ORCAMENTO_APROVADO depois do aceite.
+  putServicos: function (companyId: string, osId: string, jobs: ServicoDoCorpo[], items: LinhaDoCorpo[] = []) {
+    return request<RespostaDaOs>(
+      "/companies/" + companyId + "/service-orders/" + osId + "/items",
+      { method: "PUT", body: { jobs: jobs, items: items }, retry: 0 });
+  },
+
+  // A etapa da oficina (só OS de veículo). 409 ETAPA_INVALIDA (com
+  // `permitidas`), ORCAMENTO_NAO_APROVADO, OS_FECHADA, OS_MUDOU.
+  etapa: function (companyId: string, osId: string, etapa: EtapaVeiculo) {
+    return request<RespostaDaOs>(
+      "/companies/" + companyId + "/service-orders/" + osId + "/etapa",
+      { method: "POST", body: { etapa: etapa }, retry: 0 });
   },
 
   // sale_id só em 'entregue' e é OPCIONAL: existe entrega sem venda
