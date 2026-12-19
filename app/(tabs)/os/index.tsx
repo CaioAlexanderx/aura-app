@@ -37,7 +37,7 @@ const CHIPS_VEICULO: Array<{ key: ChipVeiculo; label: string }> = [
   { key: "cancelada", label: "Canceladas" },
 ];
 
-export function filtrarPorEtapa(orders: ServiceOrder[], chip: ChipVeiculo): ServiceOrder[] {
+function filtrarPorEtapa(orders: ServiceOrder[], chip: ChipVeiculo): ServiceOrder[] {
   if (chip === "todas" || chip === "entregue" || chip === "cancelada") return orders;
   return orders.filter((o) => o.etapa_veiculo === chip && o.status !== "entregue" && o.status !== "cancelada");
 }
