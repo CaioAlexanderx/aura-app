@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
 import { request } from "@/services/api";
+import { notaDoBoleto } from "@/utils/meiNumeros";
 
 type Props = {
   obligationCode: string;
@@ -28,9 +29,7 @@ export function linhasDoDasMei(d: any): AutoLines {
   ];
   if (typeof das.cbs_ibs === "number" && das.cbs_ibs > 0) lines.push({ label: "CBS + IBS", value: fmt(das.cbs_ibs) });
   lines.push({ label: "Total DAS-MEI", value: semInss || das.total === null ? A_CONFIRMAR : fmt(das.total || 0) });
-  var note = semInss
-    ? "O INSS" + (das.ano ? " de " + das.ano : "") + " depende do novo salário mínimo. Confira o valor no portal do MEI antes de pagar."
-    : undefined;
+  var note = notaDoBoleto({ semInss: semInss, ano: das.ano, atividadeIncerta: das.atividade_confirmada === false });
   return { lines: lines, note: note };
 }
 

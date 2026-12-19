@@ -5,7 +5,7 @@ import { useAuthStore } from "@/stores/auth";
 import type { Transaction } from "./types";
 import { fmt } from "./types";
 import { useMeiNumeros } from "@/hooks/useMeiNumeros";
-import { dasParaConta, partesDoBoleto } from "@/utils/meiNumeros";
+import { dasParaConta, partesDoBoleto, AVISO_ATIVIDADE } from "@/utils/meiNumeros";
 
 type Props = {
   transactions: Transaction[];
@@ -173,6 +173,7 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
               )}
               <Text style={s.meiInfoText}>{"•"} Receita anual estimada: {fmt(r2(rev * 12))} {rev * 12 > meiLimite ? "(ACIMA DO LIMITE!)" : "(dentro do limite)"}</Text>
               {mei.mensagem && <Text style={s.meiInfoText}>{"•"} {mei.mensagem}</Text>}
+              {!mei.atividadeConfirmada && <Text style={s.meiInfoText}>{"•"} {AVISO_ATIVIDADE}</Text>}
             </View>
           )}
 

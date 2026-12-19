@@ -177,3 +177,36 @@ describe("Quanto posso retirar (TabRetirada)", () => {
     expect(t).not.toContain("75,90");
   });
 });
+
+describe("atividade não confirmada (CNAE de indústria, 45, 49, 56 ou sem CNAE)", () => {
+  var AVISO = "O valor de ICMS ou ISS depende da atividade da loja. Confira no portal do MEI antes de pagar.";
+
+  test("resumo do servidor leva o sinal; backend antigo sem o campo conta como confirmada", () => {
+    expect(meiDoServidor(resposta(2026, { atividade_confirmada: false })).atividadeConfirmada).toBe(false);
+    expect(meiDoServidor(resposta(2026)).atividadeConfirmada).toBe(true);
+    expect(MEI_PADRAO.atividadeConfirmada).toBe(true);
+  });
+
+  test("passo do DAS: aviso da atividade; com o INSS também sem valor, uma frase só", () => {
+    var r = linhasDoDasMei({ das: { inss: 81.05, icms: 0, iss: 5, total: 86.05, boleto_confirmado: true, atividade_confirmada: false } });
+    expect(r.lines[3].value).toBe("R$ 86,05");
+    expect(r.note).toBe(AVISO);
+    var r27 = linhasDoDasMei({ das: { ano: 2027, inss: null, icms: 0, iss: 5, cbs_ibs: 1, total: null, boleto_confirmado: false, atividade_confirmada: false } });
+    expect(r27.note).toBe("O INSS de 2027 depende do novo salário mínimo, e o ICMS ou ISS, da atividade da loja. Confira o valor no portal do MEI antes de pagar.");
+  });
+
+  test("cartão do DAS mostra o aviso", async () => {
+    mockResposta = { regime: "mei", das: { inss: 81.05, icms: 0, iss: 5, total: 86.05, boleto_confirmado: true, atividade_confirmada: false }, limit_check: { annual_revenue: 1000, annual_limit: 81000, used_pct: 1, remaining: 80000, alert_level: null, alert_message: null } };
+    var t = await montarTexto(<DasPreviewCard />);
+    expect(t).toContain("R$ 86,05");
+    expect(t).toContain(AVISO);
+  });
+
+  test("Quanto posso retirar mostra o aviso", async () => {
+    mockResposta = resposta(2026, { atividade_confirmada: false });
+    var t = await montarRetirada();
+    expect(t).toContain(AVISO);
+    mockResposta = resposta(2026);
+    expect(await montarRetirada()).not.toContain(AVISO);
+  });
+});

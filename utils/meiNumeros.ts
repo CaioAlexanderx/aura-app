@@ -35,6 +35,9 @@ export type MeiResumo = {
   /** Total do boleto; null quando o INSS do ano ainda não saiu. */
   boletoTotal: number | null;
   boletoConfirmado: boolean;
+  /** false quando o servidor não sabe se a loja paga ICMS, ISS ou os dois
+   *  (CNAE de indústria, 45, 49, 56 ou sem CNAE): a tela avisa. */
+  atividadeConfirmada: boolean;
   /** O que já se sabe do boleto (sem o INSS). */
   parteConhecida: number;
   /** Vendas do ano até hoje (null sem servidor). */
@@ -57,6 +60,7 @@ export const MEI_PADRAO: MeiResumo = {
   cbsIbs: 0,
   boletoTotal: 86.05,
   boletoConfirmado: true,
+  atividadeConfirmada: true,
   parteConhecida: 5,
   faturamentoDoAno: null,
   usadoPct: null,
@@ -99,6 +103,8 @@ export function meiDoServidor(raw: any): MeiResumo {
     cbsIbs,
     boletoTotal: confirmado ? total : null,
     boletoConfirmado: confirmado,
+    // Backend antigo, sem o campo: como antes (sem aviso).
+    atividadeConfirmada: raw.atividade_confirmada !== false && boleto.atividade_confirmada !== false,
     parteConhecida: Math.round(parte * 100) / 100,
     faturamentoDoAno: numero(raw.faturamento_do_ano),
     usadoPct: numero(situacao?.used_pct),
@@ -134,6 +140,21 @@ export function textoMonitorMei(m: MeiResumo): string {
   if (!m.doServidor) return "Acompanha seu faturamento vs limite de R$ 81 mil/ano e alerta se ultrapassar 80%.";
   const doAno = m.ano ? " de " + m.ano : "";
   return "Acompanha as vendas do ano contra o limite" + doAno + " (" + limiteEmMil(m.limite) + ") e avisa em 60%, 80% e 100%.";
+}
+
+/** Aviso quando a atividade da loja (ICMS ou ISS) não está confirmada. */
+export const AVISO_ATIVIDADE = "O valor de ICMS ou ISS depende da atividade da loja. Confira no portal do MEI antes de pagar.";
+
+/**
+ * Nota do boleto: INSS sem valor no ano e/ou atividade não confirmada.
+ * Com os dois, uma frase só. Sem nenhum, undefined.
+ */
+export function notaDoBoleto(o: { semInss: boolean; ano?: number | null; atividadeIncerta: boolean }): string | undefined {
+  var ano = o.ano ? " de " + o.ano : "";
+  if (o.semInss && o.atividadeIncerta) return "O INSS" + ano + " depende do novo salário mínimo, e o ICMS ou ISS, da atividade da loja. Confira o valor no portal do MEI antes de pagar.";
+  if (o.semInss) return "O INSS" + ano + " depende do novo salário mínimo. Confira o valor no portal do MEI antes de pagar.";
+  if (o.atividadeIncerta) return AVISO_ATIVIDADE;
+  return undefined;
 }
 
 /** Linha do INSS ainda sem valor, com o ano. */

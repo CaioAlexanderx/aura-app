@@ -5,12 +5,13 @@ import { useAuthStore } from "@/stores/auth";
 import { useQuery } from "@tanstack/react-query";
 import { request } from "@/services/api";
 import { ListSkeleton } from "@/components/ListSkeleton";
+import { notaDoBoleto } from "@/utils/meiNumeros";
 
 var isWeb = Platform.OS === "web";
 
 type AutoPreview = {
   regime: string;
-  das: { total?: number | null; estimated_das?: number; effective_rate_pct?: number; nominal_rate_pct?: number; label?: string; ano?: number; boleto_confirmado?: boolean };
+  das: { total?: number | null; estimated_das?: number; effective_rate_pct?: number; nominal_rate_pct?: number; label?: string; ano?: number; boleto_confirmado?: boolean; atividade_confirmada?: boolean };
   limit_check?: { annual_revenue: number; annual_limit: number; used_pct: number; remaining: number; alert_level: string | null; alert_message: string | null };
   current_revenue?: number;
   revenue_12m?: number;
@@ -40,6 +41,8 @@ export function DasPreviewCard() {
   // confirmar). O servidor manda total null: a tela diz "a confirmar" em vez
   // de mostrar R$ 0,00. Backend antigo (sem o campo): como antes.
   var meiSemValor = isMei && (data.das.boleto_confirmado === false || data.das.total === null);
+  // Atividade da loja não confirmada (CNAE incerto): ICMS ou ISS pode mudar.
+  var notaMei = isMei ? notaDoBoleto({ semInss: meiSemValor, ano: data.das.ano, atividadeIncerta: data.das.atividade_confirmada === false }) : undefined;
   var dueLabel = data.due_date ? new Date(data.due_date + "T12:00:00").toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "dia 20";
   var limit = data.limit_check;
 
@@ -56,9 +59,7 @@ export function DasPreviewCard() {
         <Text style={s.amount}>{meiSemValor ? "a confirmar" : fmt(dasTotal)}</Text>
       </View>
 
-      {meiSemValor && (
-        <Text style={s.semValor}>O INSS{data.das.ano ? " de " + data.das.ano : ""} depende do novo salário mínimo. Confira o valor no portal do MEI antes de pagar.</Text>
-      )}
+      {notaMei && <Text style={s.semValor}>{notaMei}</Text>}
 
       {!isMei && data.das.effective_rate_pct != null && (
         <View style={s.rateRow}>
