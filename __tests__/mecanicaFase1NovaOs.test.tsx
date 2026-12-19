@@ -138,3 +138,37 @@ test("409 KM_MENOR: pergunta e grava com a confirmação", async () => {
   await act(async () => { await porId(t, "os-km-confirmar").props.onPress(); });
   expect(mockCreate.mock.calls[1][1]).toMatchObject({ km_entrada: 50000, confirmar_km_menor: true });
 });
+
+// Revisão do app#1592: quantidade fracionada. O campo era controlado por
+// String(quantity) e reparseado a cada tecla: "0,5" virava 5, "1,5" virava 15.
+test("quantidade fracionada: digitar 0,5 e 1,5 tecla a tecla", async () => {
+  const t = montar();
+  act(() => { porId(t, "os-contou", "onChangeText").props.onChangeText("revisão"); });
+  act(() => { porId(t, "os-add-servico-veiculo").props.onPress(); });
+  act(() => { porId(t, "servico-titulo-0", "onChangeText").props.onChangeText("Óleo"); });
+  act(() => { porId(t, "servico-0-add-servico").props.onPress(); });
+  act(() => { porId(t, "servico-0-linha-0-desc", "onChangeText").props.onChangeText("Mão de obra"); });
+  act(() => { porId(t, "servico-0-linha-0-preco", "onChangeText").props.onChangeText("100"); });
+  act(() => { porId(t, "servico-0-add-servico").props.onPress(); });
+  act(() => { porId(t, "servico-0-linha-1-desc", "onChangeText").props.onChangeText("Outra"); });
+  act(() => { porId(t, "servico-0-linha-1-preco", "onChangeText").props.onChangeText("10"); });
+  const digitar = (k: number, txt: string) => {
+    let atual = "";
+    for (const ch of txt) {
+      const campo = porId(t, "servico-0-linha-" + k + "-qtd", "onChangeText");
+      atual = atual + ch;
+      act(() => { campo.props.onChangeText(atual); });
+      expect(porId(t, "servico-0-linha-" + k + "-qtd", "onChangeText").props.value).toBe(atual);
+    }
+    act(() => { porId(t, "servico-0-linha-" + k + "-qtd", "onChangeText").props.onBlur?.(); });
+  };
+  digitar(0, "0,5");
+  digitar(1, "1,5");
+  expect(porId(t, "servico-0-linha-0-qtd", "onChangeText").props.value).toBe("0,5");
+  expect(texto(t.toJSON())).toContain("R$ 65,00");
+  mockCreate.mockResolvedValueOnce({ order: { id: "os-3", os_number: 216 }, items: [] });
+  await act(async () => { await porId(t, "os-salvar").props.onPress(); });
+  const itens = mockCreate.mock.calls[0][1].jobs[0].itens;
+  expect(itens[0].quantity).toBe(0.5);
+  expect(itens[1].quantity).toBe(1.5);
+});

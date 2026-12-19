@@ -19,7 +19,7 @@
 //
 // Toque: o × da linha e do serviço ficam sempre visíveis (sem hover).
 // ============================================================
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -46,6 +46,29 @@ type Props = {
 function parseNumero(s: string): number {
   const n = parseFloat(String(s).replace(/\./g, "").replace(",", "."));
   return isFinite(n) && n >= 0 ? n : 0;
+}
+
+const fmtQtd = (n: number) => String(n).replace(".", ",");
+
+// A quantidade aceita fração ("0,5" litro, "1,5" m). O texto digitado fica
+// aqui; o número vai para a linha a cada tecla (o total acompanha) e o
+// texto só é normalizado ao sair do campo. Reparsear o texto a cada tecla
+// comia a vírgula: "0,5" virava 5.
+function CampoQuantidade({ valor, onChange, testID }: { valor: number; onChange: (n: number) => void; testID: string }) {
+  const [texto, setTexto] = useState(fmtQtd(valor));
+  const [focado, setFocado] = useState(false);
+  useEffect(() => { if (!focado && parseNumero(texto) !== valor) setTexto(fmtQtd(valor)); }, [valor, focado]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <TextInput
+      style={st.input}
+      value={texto}
+      keyboardType="decimal-pad"
+      onFocus={() => setFocado(true)}
+      onChangeText={(v) => { setTexto(v); onChange(parseNumero(v)); }}
+      onBlur={() => { setFocado(false); setTexto(fmtQtd(parseNumero(texto))); }}
+      testID={testID}
+    />
+  );
 }
 
 const semAcento = (s: unknown) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -168,8 +191,7 @@ export function ServicosDaOs({ servicos, onChange, mecanicos, produtos, carro }:
                 <View style={[st.row, { marginTop: 8 }]}>
                   <View style={{ width: 80 }}>
                     <Text style={st.lbl}>Qtd</Text>
-                    <TextInput style={st.input} value={String(l.quantity)} keyboardType="numeric"
-                      onChangeText={(v) => mudarLinha(s._key, l._key, { quantity: parseNumero(v) })} testID={`servico-${i}-linha-${k}-qtd`} />
+                    <CampoQuantidade valor={l.quantity} onChange={(q) => mudarLinha(s._key, l._key, { quantity: q })} testID={`servico-${i}-linha-${k}-qtd`} />
                   </View>
                   {l.kind !== "peca_do_cliente" ? (
                     <View style={{ flex: 1 }}>
