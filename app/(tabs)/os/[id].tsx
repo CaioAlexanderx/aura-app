@@ -21,6 +21,7 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
 import { NfseDaOrigem } from "@/components/nfse/NfseDaOrigem";
+import { FichaDaOs } from "@/components/screens/os/veiculo/FichaDaOs";
 import {
   serviceOrdersApi, printOs, OS_STATUS_LABEL, OS_TRANSICOES,
   type OsStatus, type ServiceOrderItem,
@@ -112,6 +113,12 @@ export default function OsDetailScreen() {
         <ActivityIndicator color={Colors.violet3} />
       </View>
     );
+  }
+  // 19/12/2026 (Mecânica e Autopeças, fase 1): a ordem do carro tem tela
+  // própria (etapas da oficina, serviços com mecânico, aprovação que trava
+  // o "Começar o serviço"). Decide pelo dado da ordem, não pelo plano.
+  if ((os as any).kind === "veiculo" && company?.id) {
+    return <FichaDaOs data={data as any} companyId={company.id} />;
   }
 
   const fechada = os.status === "entregue" || os.status === "cancelada";

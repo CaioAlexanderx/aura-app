@@ -402,3 +402,95 @@ export function avisosDaOrdem(caixa: { avisos?: AvisoDoCaixa[] | null; nfce_vai_
 
 export const TEXTO_NFCE_VAI_RECUSAR = "Esta ordem tem peça sem NCM: a nota fiscal do Caixa vai ser recusada pela Sefaz. Acerte o cadastro da peça antes de cobrar.";
 export const TEXTO_PECA_DO_CLIENTE_FORA = "A peça trazida pelo cliente não entra na cobrança.";
+
+// ─── rascunho dos serviços (nova OS e edição antes da aprovação) ─────
+
+export type LinhaRascunho = {
+  _key: string;
+  kind: TipoDeLinha;
+  description: string;
+  product_id?: string | null;
+  quantity: number;
+  unit_price: number;
+  unit_cost?: number | null;
+  terceiro?: string;
+  /** Aviso em âmbar da linha (peça não marcada para o carro, peça sem cadastro). Nunca trava. */
+  aviso?: string | null;
+};
+export type ServicoRascunho = { _key: string; titulo: string; mechanic_id: string | null; linhas: LinhaRascunho[] };
+
+let seq = 0;
+export const novaChave = (p = "k") => p + String(++seq);
+
+export function novaLinha(kind: TipoDeLinha, extra: Partial<LinhaRascunho> = {}): LinhaRascunho {
+  return { _key: novaChave("l"), kind, description: "", quantity: 1, unit_price: 0, ...extra };
+}
+export function novoServico(): ServicoRascunho {
+  return { _key: novaChave("s"), titulo: "", mechanic_id: null, linhas: [] };
+}
+
+export const TEXTO_PECA_DIGITADA = "Peça digitada sem cadastro no estoque vai na nota fiscal sem NCM e a Sefaz recusa a nota. Cadastre a peça no estoque (com NCM) antes de cobrar no Caixa.";
+
+export function textoPecaNaoMarcada(modelo: string | null | undefined, ano: number | null | undefined): string {
+  const carro = [modelo, ano].filter((x) => x != null && String(x).trim() !== "").join(" ") || "este carro";
+  return "Esta peça não está marcada para " + carro + ". Confira antes de aplicar.";
+}
+
+/** Confere o rascunho antes de gravar; null = pode gravar. */
+export function erroDosServicos(servicos: ServicoRascunho[]): string | null {
+  if (servicos.length > 50) return "Uma ordem tem no máximo 50 serviços.";
+  let linhas = 0;
+  for (const s of servicos) {
+    if (!s.titulo.trim()) return "Todo serviço precisa de um nome (ex.: Troca de pastilhas).";
+    for (const l of s.linhas) {
+      linhas += 1;
+      if (!l.description.trim()) return "Toda linha do serviço precisa de descrição.";
+      if (!(Number(l.quantity) > 0)) return "Confira a quantidade: tem que ser maior que zero.";
+    }
+  }
+  if (linhas > 300) return "Uma ordem tem no máximo 300 linhas.";
+  return null;
+}
+
+/** O rascunho no formato do corpo (jobs com as linhas). */
+export function servicosDoCorpo(servicos: ServicoRascunho[]) {
+  return servicos.map((s) => ({
+    titulo: s.titulo.trim(),
+    mechanic_id: s.mechanic_id || null,
+    itens: s.linhas.map((l) => ({
+      kind: l.kind,
+      description: l.description.trim(),
+      product_id: l.kind === "peca" ? (l.product_id || null) : null,
+      quantity: Number(l.quantity) || 1,
+      unit_price: l.kind === "peca_do_cliente" ? 0 : Number(l.unit_price) || 0,
+      ...(l.kind === "feito_fora" ? { terceiro: (l.terceiro || "").trim() || null, unit_cost: l.unit_cost != null && l.unit_cost > 0 ? l.unit_cost : null } : {}),
+    })),
+  }));
+}
+
+/** A resposta da OS (jobs + items) de volta para rascunho (edição). */
+export function rascunhoDaOs(
+  jobs: { id?: string; titulo: string; mechanic_id?: string | null }[] | null | undefined,
+  items: { kind: string; description: string; product_id?: string | null; quantity: number | string; unit_price: number | string; unit_cost?: number | string | null; terceiro?: string | null; job_id?: string | null }[] | null | undefined,
+): ServicoRascunho[] {
+  const lista = (jobs || []).map((j) => ({
+    _key: novaChave("s"), id: j.id, titulo: j.titulo || "", mechanic_id: j.mechanic_id || null, linhas: [] as LinhaRascunho[],
+  }));
+  const porId = new Map(lista.map((s) => [String(s.id), s]));
+  let soltos: (typeof lista)[number] | null = null;
+  for (const it of items || []) {
+    const kind = (["servico", "peca", "peca_do_cliente", "feito_fora"].includes(it.kind) ? it.kind : "servico") as TipoDeLinha;
+    const l: LinhaRascunho = {
+      _key: novaChave("l"), kind, description: it.description || "", product_id: it.product_id || null,
+      quantity: Number(it.quantity) || 1, unit_price: Number(it.unit_price) || 0,
+      ...(kind === "feito_fora" ? { terceiro: it.terceiro || "", unit_cost: it.unit_cost != null ? Number(it.unit_cost) : null } : {}),
+    };
+    const dono = it.job_id ? porId.get(String(it.job_id)) : null;
+    if (dono) dono.linhas.push(l);
+    else {
+      if (!soltos) { soltos = { _key: novaChave("s"), id: undefined, titulo: "Outros itens", mechanic_id: null, linhas: [] }; lista.push(soltos); }
+      soltos.linhas.push(l);
+    }
+  }
+  return lista.map(({ id: _id, ...s }) => s);
+}
