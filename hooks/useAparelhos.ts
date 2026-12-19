@@ -12,9 +12,9 @@
 // Bloquear (DELETE) atualiza o cache na hora: o computador desce para o fim,
 // esmaecido, sem esperar a lista voltar.
 // ============================================================
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/services/api";
-import { aparelhosApi, type Aparelho, type RespostaDoBloqueio } from "@/services/aparelhosApi";
+import { aparelhosApi, type Aparelho, type GuiaRudfto, type RespostaDoBloqueio } from "@/services/aparelhosApi";
 
 export const APARELHOS_QUERY_KEY = "sync-devices";
 
@@ -76,4 +76,20 @@ export function useBloquearAparelho() {
             : a));
     },
   });
+}
+
+/** ap-54a: guia do termo no RUDFTO de uma loja. Só busca quando a pessoa abre o guia. */
+export function useGuiaRudfto(companyId: string, ligado: boolean) {
+  return useQuery<GuiaRudfto>({
+    queryKey: [APARELHOS_QUERY_KEY, companyId, "guia-rudfto"],
+    queryFn: () => aparelhosApi.guiaRudfto(companyId),
+    enabled: ligado && !!companyId,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+/** ap-54a: a loja emite NFC-e quando algum computador dela tem série. */
+export function lojaComSerieNfce(aparelhos: Aparelho[]): boolean {
+  return (aparelhos || []).some((a) => a && a.nfce_serie != null);
 }

@@ -8,6 +8,10 @@
 //                                   (dono/admin: cada um com `saude`, ap-15)
 //   DELETE /sync/devices/:deviceId  { device_id, bloqueado: true, bloqueado_em }
 //                                   só dono ou admin (403 code SOMENTE_DONO)
+//   GET    /sync/devices/nfce/guia-rudfto  guia do termo no livro RUDFTO (ap-54a)
+//
+// ap-54a (Aura-backend, migration 526): cada computador de loja que emite
+// NFC-e tem uma série só dele (`nfce_serie`). Backend sem a 526: null.
 //
 // O cadastro (POST) e a renovação da licença são do próprio app para PC
 // (ap-33), não desta tela. Erros trazem `code` no corpo (ApiError.data.code).
@@ -34,6 +38,21 @@ export type Aparelho = {
   bloqueado_em: string | null;
   /** ap-15: só para dono ou admin. */
   saude?: SaudeDoAparelho;
+  /** ap-54a: série de NFC-e deste computador (null = sem série; a loja não emite NFC-e). */
+  nfce_serie?: number | null;
+};
+
+/** ap-54a: guia do termo no livro RUDFTO, com os dados da loja. */
+export type GuiaRudfto = {
+  titulo: string;
+  uf: string;
+  /** Só as regras de SP estão confirmadas. */
+  confirmado_para_uf: boolean;
+  introducao: string[];
+  passos: string[];
+  /** Modelo do termo, pronto para copiar. */
+  termo: string;
+  avisos: string[];
 };
 
 /**
@@ -70,6 +89,8 @@ export const aparelhosApi = {
     const r = await request<{ aparelhos?: Aparelho[] }>(rota(companyId), { retry: 1 });
     return Array.isArray(r && r.aparelhos) ? (r.aparelhos as Aparelho[]) : [];
   },
+  guiaRudfto: (companyId: string): Promise<GuiaRudfto> =>
+    request<GuiaRudfto>(rota(companyId, "/nfce/guia-rudfto"), { retry: 1 }),
   /** Bloquear não se repete sozinho: uma tentativa, a pessoa decide se tenta de novo. */
   bloquear: (companyId: string, deviceId: string): Promise<RespostaDoBloqueio> =>
     request<RespostaDoBloqueio>(rota(companyId, "/" + encodeURIComponent(deviceId)), { method: "DELETE", retry: 0 }),
