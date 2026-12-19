@@ -171,6 +171,52 @@ export async function clienteDaVenda(
   return { customerId: s, customerLocalId: null };
 }
 
+/**
+ * Para a venda ONLINE (POST /pdv/sale): o carrinho pode estar com o id local
+ * de uma cliente criada aqui sem internet. O servidor só conhece esse id se
+ * a cliente entrou como nova; juntada com uma que já existia (ou ainda na
+ * fila), o POST daria 404 CUSTOMER_NOT_FOUND e a venda travaria no balcão.
+ *   - serverId: o id que o servidor conhece (mapa_ids da resposta do push, ou
+ *     a cliente que desceu com este id em ids_locais);
+ *   - pendente: o cliente.criar ainda não subiu (o servidor não a conhece);
+ *   - os dois vazios: não é cliente criada aqui (o id vai como está).
+ * Nunca lança.
+ */
+export async function clienteLocalNoServidor(
+  db: AdaptadorDoBanco,
+  id: string | null | undefined,
+): Promise<{ serverId: string | null; pendente: boolean }> {
+  const nada = { serverId: null, pendente: false };
+  const s = texto(id);
+  if (!s || !UUID.test(s)) return nada;
+  const s2 = s.toLowerCase();
+  try {
+    const linha = await db.um<{ local: number }>('SELECT local FROM clientes WHERE id = ?', [s]);
+    // Cliente do servidor (inclusive a criada aqui que entrou como nova e já desceu).
+    if (linha && Number(linha.local) !== 1) return nada;
+    const mapa = await db.um<{ server_id: string }>(
+      `SELECT server_id FROM mapa_ids WHERE entidade = 'cliente' AND lower(local_id) = ? LIMIT 1`, [s2],
+    );
+    if (mapa && texto(mapa.server_id)) return { serverId: String(mapa.server_id), pendente: false };
+    if (!linha) {
+      const desceu = await db.um<{ id: string }>(
+        `SELECT c.id FROM clientes c WHERE c.local = 0
+           AND EXISTS (SELECT 1 FROM json_each(c.dados, '$.ids_locais') j WHERE lower(j.value) = ?) LIMIT 1`,
+        [s2],
+      );
+      if (desceu) return { serverId: desceu.id, pendente: false };
+    }
+    const naFila = await db.um<{ op_id: string }>(
+      `SELECT op_id FROM fila WHERE tipo = 'cliente.criar' AND status IN ('pendente', 'adiar')
+          AND lower(json_extract(payload, '$.customer_local_id')) = ? LIMIT 1`,
+      [s2],
+    );
+    return { serverId: null, pendente: !!naFila };
+  } catch {
+    return nada;
+  }
+}
+
 // A resposta do push (local → server_id) é gravada em fila.ts
 // (comandosDoClienteCriado), no mesmo lote da resposta.
 
