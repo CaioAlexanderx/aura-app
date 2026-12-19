@@ -253,6 +253,9 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
     product_name: i.name,
     quantity: i.qty,
     unit_price: i.price,
+    // 19/12/2026 (Mecânica): mão de obra da OS (item avulso) sai da NFC-e.
+    ...(i.unit === "srv" ? { unit: "srv" } : {}),
+    ...(i.notaFiscal ? { nota_fiscal: i.notaFiscal } : {}),
   }));
   // O frete foi uma linha da venda: vai na nota também, senão a soma dos
   // pagamentos não fecha com os itens.

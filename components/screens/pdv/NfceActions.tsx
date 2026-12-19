@@ -57,6 +57,10 @@ export type NfceActionsItem = {
   unit_price: number;
   /** 29/10/2026 (tq-39): desconto do item no total da linha (vDesc). */
   discount?: number;
+  /** 19/12/2026 (Mecânica, fase 1): mão de obra avulsa da OS. Só "srv" viaja:
+   *  o servidor tira da NFC-e (nfceSemServico.js); o resto segue o cadastro. */
+  unit?: string;
+  nota_fiscal?: "nfce" | "nfse" | null;
 };
 
 export type NfceActionsProps = {
@@ -186,6 +190,8 @@ export function NfceActions({
         quantity: i.quantity,
         unit_price: i.unit_price,
         ...(i.discount && i.discount > 0 ? { discount: i.discount } : {}),
+        ...(i.unit === "srv" ? { unit: "srv" } : {}),
+        ...(i.nota_fiscal ? { nota_fiscal: i.nota_fiscal } : {}),
       })),
       sale_id: saleId,
       customer_cpf: customerCpf || undefined,
