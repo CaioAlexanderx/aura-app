@@ -91,7 +91,7 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
         )}
         <View style={s.regimeInfo}>
           <View style={s.regimeBadge}><Text style={s.regimeText}>{cfg.label}</Text></View>
-          <Text style={s.regimeHint}>{regime === "mei" ? (meiDasConfirmado ? "DAS fixo de " + fmt(das) + " por mês. Sem obrigação de pró-labore." : "DAS de " + mei.ano + ": o INSS sai com o novo salário mínimo. Sem obrigação de pró-labore.") : "DAS de 6% sobre a receita."}</Text>
+          <Text style={s.regimeHint}>{regime === "mei" ? (meiDasConfirmado ? "DAS fixo de " + fmt(das) + " por mês. Sem obrigação de pró-labore." : "DAS de " + mei.boletoAno + ": o INSS sai com o novo salário mínimo. Sem obrigação de pró-labore.") : "DAS de 6% sobre a receita."}</Text>
         </View>
         {regime === "simples" && (
           <View style={s.proLaboreToggle}>
@@ -165,7 +165,7 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
               {meiDasConfirmado ? (
                 <Text style={s.meiInfoText}>{"•"} DAS fixo de {fmt(das)}/mes ({partesDoBoleto(mei)})</Text>
               ) : (
-                <Text style={s.meiInfoText}>{"•"} DAS de {mei.ano}: o INSS ainda vai sair com o novo salário mínimo; o resto soma {fmt(das)} ({partesDoBoleto(mei, { comInss: false })})</Text>
+                <Text style={s.meiInfoText}>{"•"} DAS de {mei.boletoAno}: o INSS ainda vai sair com o novo salário mínimo; o resto soma {fmt(das)} ({partesDoBoleto(mei, { comInss: false })})</Text>
               )}
               <Text style={s.meiInfoText}>{"•"} Limite{mei.ano ? " de " + mei.ano : ""}: {fmt(meiLimite)}/ano ({fmt(r2(mei.limiteAnual / 12))})/mes</Text>
               {mei.faturamentoDoAno !== null && (

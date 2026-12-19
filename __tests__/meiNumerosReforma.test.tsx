@@ -210,3 +210,19 @@ describe("atividade não confirmada (CNAE de indústria, 45, 49, 56 ou sem CNAE)
     expect(await montarRetirada()).not.toContain(AVISO);
   });
 });
+
+describe("ano do boleto pela competência (Célia, D1)", () => {
+  test("jan/2028: limite de 2028, boleto da competência dez/2027 sem INSS — o texto fala de 2027", async () => {
+    mockResposta = resposta(2028, {
+      numeros: { ano: 2028, limite: 140000, inss: null, cbs_ibs: 1 },
+      limite: { valor: 140000, anual: 140000, proporcional: false, meses_de_atividade: 12, alertas_pct: [60, 80, 100] },
+      competencia: { ano: 2027, mes: 12, vencimento: "2028-01-20" },
+      boleto: { ano: 2027, atividade: "comercio", inss: null, icms: 1, iss: 0, cbs_ibs: 1, parte_conhecida: 2, total: null, boleto_confirmado: false },
+    });
+    expect(meiDoServidor(mockResposta).boletoAno).toBe(2027);
+    var t = await montarRetirada();
+    expect(t).toContain("DAS de 2027: o INSS sai com o novo salário mínimo.");
+    expect(t).toContain("Limite de 2028: R$ 140.000,00/ano");
+  });
+});
+

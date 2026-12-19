@@ -22,6 +22,8 @@ export type MeiResumo = {
   /** true quando os números vieram do servidor. */
   doServidor: boolean;
   ano: number | null;
+  /** Ano do boleto do mês: o da COMPETÊNCIA (o de 20/01/2027 é de dez/2026). */
+  boletoAno: number | null;
   /** Limite do ano (proporcional no ano da abertura). */
   limite: number;
   /** Limite cheio do ano, para a conta por mês. */
@@ -50,6 +52,7 @@ export type MeiResumo = {
 export const MEI_PADRAO: MeiResumo = {
   doServidor: false,
   ano: null,
+  boletoAno: null,
   limite: 81000,
   limiteAnual: 81000,
   proporcional: false,
@@ -93,6 +96,7 @@ export function meiDoServidor(raw: any): MeiResumo {
   return {
     doServidor: true,
     ano: numero(raw.ano),
+    boletoAno: numero(boleto.ano) ?? numero(raw.ano),
     limite,
     limiteAnual: numero(lim?.anual) ?? limite,
     proporcional: lim?.proporcional === true,
