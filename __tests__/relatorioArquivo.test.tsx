@@ -22,9 +22,10 @@ jest.mock("@/services/api", () => {
 import { estadoDoModelo, estadoInicial, estadoReducer, type LinhaRelatorio, type RespostaRelatorio } from "@/utils/relatorioProdutos";
 import {
   montarDadosDoArquivo, textoDosFiltros, nomeDoArquivo, queryDoArquivo, colunasDoArquivo, paraWinAnsi, valorDoArquivo,
-  AVISO_TRUNCADO, RODAPE_LEGAL, type Empresa,
+  AVISO_TRUNCADO, AVISO_FISCAL, type Empresa,
 } from "@/utils/relatorioArquivo";
 import { carregarImagem, gerarPdf } from "@/utils/relatorioPdf";
+import { ASSINATURA_TEXTO, ASSINATURA_URL } from "@/utils/assinaturaAura";
 import { montarPlanilha, abaProdutos, celulaDaPlanilha, FORMATO_MOEDA, FORMATO_PCT } from "@/utils/relatorioXlsx";
 import { BaixarRelatorio, MSG_ERRO_ARQUIVO } from "@/components/screens/financeiro/relatorios/BaixarRelatorio";
 
@@ -127,7 +128,7 @@ describe("texto dos filtros", () => {
 
 // ── jsPDF falso ─────────────────────────────────────────────────────────
 function jsPdfFalso() {
-  var registro: { textos: string[]; imagens: number; salvo: string | null; tabela: any } = { textos: [], imagens: 0, salvo: null, tabela: null };
+  var registro: { textos: string[]; imagens: number; salvo: string | null; tabela: any; links: any[] } = { textos: [], imagens: 0, salvo: null, tabela: null, links: [] };
   class Doc {
     internal = { pageSize: { getWidth: () => 297, getHeight: () => 210 } };
     text(t: any) { (Array.isArray(t) ? t : [t]).forEach((x) => registro.textos.push(String(x))); return this; }
@@ -138,6 +139,7 @@ function jsPdfFalso() {
     save(n: string) { registro.salvo = n; }
     setFont() { return this; } setFontSize() { return this; } setTextColor() { return this; }
     setDrawColor() { return this; } setLineWidth() { return this; } line() { return this; } setPage() { return this; }
+    link(_x: number, _y: number, _w: number, _h: number, o: any) { registro.links.push(o); return this; }
   }
   return { registro, deps: { jsPDF: Doc as any, autoTable: (_d: any, o: any) => { registro.tabela = o; o.didDrawPage({ pageNumber: 2 }); } } };
 }
@@ -160,9 +162,21 @@ describe("PDF", () => {
     var normal: any = { section: "body", column: { index: 4 }, row: { index: 0 }, cell: { styles: {} } };
     f.registro.tabela.didParseCell(normal);
     expect(normal.cell.styles.textColor).toBeUndefined();
-    expect(f.registro.textos).toContain(RODAPE_LEGAL);
-    expect(f.registro.textos).toContain("getaura.com.br · Página 1 de 2");
-    expect(f.registro.textos).toContain("getaura.com.br · Página 2 de 2");
+    expect(f.registro.textos).toContain(AVISO_FISCAL);
+    expect(f.registro.textos).toContain("Página 1 de 2");
+    expect(f.registro.textos).toContain("Página 2 de 2");
+    expect(f.registro.textos.join("\n")).not.toMatch(/gerado pela Aura/i);
+  });
+
+  it("assinatura: canto do cabeçalho (1ª página) e rodapé de cada página, com link", () => {
+    var f = jsPdfFalso();
+    gerarPdf(dadosBase(), f.deps, { aura: null, loja: null });
+    var assin = f.registro.textos.filter((t) => t === ASSINATURA_TEXTO);
+    expect(assin).toHaveLength(3); // 1 no cabeçalho + 2 páginas
+    expect(f.registro.links).toEqual([{ url: ASSINATURA_URL }, { url: ASSINATURA_URL }, { url: ASSINATURA_URL }]);
+    // no rodapé, logo antes do "Página N de M"
+    var i = f.registro.textos.indexOf("Página 1 de 2");
+    expect(f.registro.textos.slice(i - 2, i)).toEqual([ASSINATURA_TEXTO, AVISO_FISCAL]);
   });
 
   it("plano B: sem logo do lojista, só o nome (nenhuma imagem a mais)", () => {
@@ -181,7 +195,7 @@ describe("PDF", () => {
     var f = jsPdfFalso();
     gerarPdf(d, f.deps, { aura: null, loja: null });
     expect(f.registro.textos).toContain(AVISO_TRUNCADO + " de 7.400.");
-    expect(f.registro.textos).toContain(RODAPE_LEGAL + " " + AVISO_TRUNCADO + ".");
+    expect(f.registro.textos).toContain(AVISO_FISCAL + " " + AVISO_TRUNCADO + ".");
   });
 
   it("carregarImagem: qualquer falha vira null (plano B)", async () => {

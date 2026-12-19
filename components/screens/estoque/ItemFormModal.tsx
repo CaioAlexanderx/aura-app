@@ -115,7 +115,15 @@ import { SecaoCodigosDaPeca } from "./item-form/SecaoCodigosDaPeca";
 import { SecaoAplicacoes } from "./item-form/SecaoAplicacoes";
 import { aplicacoesApi } from "@/services/aplicacoesApi";
 import { CHAVE_DO_INDICE } from "@/hooks/useIndiceDePecas";
-import { FICHA_DA_PECA_VAZIA, fichaDaPecaDoServidor, type FichaDaPeca } from "@/utils/aplicacoes";
+import { FICHA_DA_PECA_VAZIA as APLICACOES_VAZIAS, fichaDaPecaDoServidor as aplicacoesDoServidor, type FichaDaPeca as FichaDeAplicacoes } from "@/utils/aplicacoes";
+// 18/12/2026 (Joias e semijoias, fase 0): card "Peça", garantia do banho e o
+// eixo da grade (mockup joias.html, tela 1; contrato joias-fase0-contrato.md).
+import { SecaoPeca, BlocoGarantiaDoBanho } from "./item-form/SecaoPeca";
+import { joiaApi } from "@/services/joiaApi";
+import {
+  FICHA_DA_PECA_VAZIA, TEXTO_PECA_NAO_SALVOU, TEXTO_SALVE_ANTES_DE_IMPRIMIR,
+  etiquetaDaPeca, fichaDaPecaDoServidor, perfilComEixo, type FichaDaPeca,
+} from "./item-form/joia";
 import { avisoDePromocaoNoCadastro } from "@/components/screens/blackfriday/dePor/regrasDePor";
 // 17/11/2026 (E2, estoque-portas-mockup-17-11.html, partes 2 e 3): a faixa
 // "Cadastrar vários" no cadastro novo de produto. Só existe quando o pai
@@ -202,9 +210,13 @@ type Props = {
   onSaved?: () => void;
   /** E2: com isto, o cadastro novo de produto ganha a faixa "Cadastrar vários". */
   cadastrarVarios?: AcoesCadastrarVarios;
+  /** 18/12/2026 (Joias, fase 0): "Imprimir etiquetas" no topo da ficha da
+   *  peça abre a aba Etiquetas com o produto marcado (caminho do p-53).
+   *  Ausente: o botão não aparece. */
+  onImprimirEtiquetas?: (productId: string) => void;
 };
 
-export function ItemFormModal({ visible, onClose, initialType = "product", editProduct, onSaved, cadastrarVarios }: Props) {
+export function ItemFormModal({ visible, onClose, initialType = "product", editProduct, onSaved, cadastrarVarios, onImprimirEtiquetas }: Props) {
   const largura = useLarguraDaJanela();
   const duasColunas = usaDuasColunas(largura, IS_WEB);
   const narrow = !duasColunas;
@@ -412,6 +424,44 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     // `semente`: reabrir o MESMO produto traz o cache com a mesma referência.
   }, [acordesDoServidor, acordesSujos, semente]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 18/12/2026 (Joias e semijoias, fase 0): a ficha da peça (tipo, banho,
+  // pedra, peso, eixo da grade…). Mesmo jeito dos acordes: estado local,
+  // gravado no Salvar depois do produto (PUT /joia/produtos/:pid). Só o perfil
+  // joias, produto, fora da visão "Todas as lojas". Outras frentes: nem a
+  // leitura acontece. Material e dimensões vão com o produto.
+  const [peca, setPeca] = useState<FichaDaPeca>(FICHA_DA_PECA_VAZIA);
+  const [pecaSuja, setPecaSuja] = useState(false);
+  const comPeca = perfilDaLoja.id === "joias" && type === "product" && !consolidatedView && !!company?.id;
+  const { data: pecaDoServidor, isError: pecaFalhou, refetch: recarregarPeca } = useQuery({
+    queryKey: ["joia-ficha", company?.id, alvo?.id],
+    queryFn: () => joiaApi.ficha(company!.id, alvo!.id),
+    enabled: visible && comPeca && !!alvo?.id && !isDemo,
+    staleTime: 30_000,
+    retry: 1,
+  });
+  // O PUT troca a ficha inteira: produto já salvo só abre (e só grava) a
+  // ficha depois que ela chegou. Produto novo: não há ficha a esperar.
+  const pecaPronta = !alvo?.id || isDemo || pecaDoServidor !== undefined;
+  const estadoDaPeca: "pronto" | "carregando" | "erro" = pecaPronta ? "pronto" : pecaFalhou ? "erro" : "carregando";
+  useEffect(() => {
+    if (pecaSuja) return;
+    setPeca(fichaDaPecaDoServidor(pecaDoServidor?.ficha));
+  }, [pecaDoServidor, pecaSuja, semente]); // eslint-disable-line react-hooks/exhaustive-deps
+  function mudarPeca(f: FichaDaPeca) { setPeca(f); setPecaSuja(true); setSujo(true); }
+
+  async function salvarPeca(id: string, ficha: FichaDaPeca = peca): Promise<boolean> {
+    if (!pecaSuja || !comPeca || !company?.id || !pecaPronta || isDemo) return true;
+    try {
+      await joiaApi.gravarFicha(company.id, id, ficha);
+      qc.invalidateQueries({ queryKey: ["joia-ficha", company.id, id] });
+      setPecaSuja(false);
+      return true;
+    } catch (err: any) {
+      toast.error(err?.message || TEXTO_PECA_NAO_SALVOU);
+      return false;
+    }
+  }
+
   // Falha não desfaz o produto (já gravado): avisa e deixa o modal aberto.
   async function salvarAcordes(id: string, ficha: FichaOlfativa = acordes): Promise<boolean> {
     if (!acordesSujos || !comAcordes || !company?.id || !acordesProntos) return true;
@@ -432,7 +482,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // depois do produto; só o perfil mecânica, produto, fora da visão "Todas
   // as lojas". O PUT troca a lista inteira: só grava depois que a ficha do
   // servidor chegou (produto novo não tem o que esperar).
-  const [fichaDaPeca, setFichaDaPeca] = useState<FichaDaPeca>(FICHA_DA_PECA_VAZIA);
+  const [fichaDaPeca, setFichaDaPeca] = useState<FichaDeAplicacoes>(APLICACOES_VAZIAS);
   const [fichaDaPecaSuja, setFichaDaPecaSuja] = useState(false);
   const comFichaDaPeca = perfilDaLoja.id === "mecanica" && type === "product" && !consolidatedView && !!company?.id;
   const { data: fichaDaPecaDoServidor_, isError: fichaDaPecaFalhou, refetch: recarregarFichaDaPeca } = useQuery({
@@ -446,10 +496,10 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   const estadoDaFichaDaPeca: "pronto" | "carregando" | "erro" = fichaDaPecaPronta ? "pronto" : fichaDaPecaFalhou ? "erro" : "carregando";
   useEffect(() => {
     if (fichaDaPecaSuja) return;
-    setFichaDaPeca(fichaDaPecaDoServidor_ ? fichaDaPecaDoServidor(fichaDaPecaDoServidor_) : FICHA_DA_PECA_VAZIA);
+    setFichaDaPeca(fichaDaPecaDoServidor_ ? aplicacoesDoServidor(fichaDaPecaDoServidor_) : APLICACOES_VAZIAS);
   }, [fichaDaPecaDoServidor_, fichaDaPecaSuja, semente]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function salvarFichaDaPeca(id: string, ficha: FichaDaPeca = fichaDaPeca): Promise<boolean> {
+  async function salvarFichaDaPeca(id: string, ficha: FichaDeAplicacoes = fichaDaPeca): Promise<boolean> {
     if (!fichaDaPecaSuja || !comFichaDaPeca || !company?.id || !fichaDaPecaPronta) return true;
     try {
       const gravada = await aplicacoesApi.gravarFicha(company.id, id, ficha);
@@ -482,7 +532,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   const productId = alvo?.id || null;
   const isProduto = type === "product";
   // O perfil é de produto: serviço usa sempre o padrão.
-  const perfil = isProduto ? perfilDaLoja : PERFIL_PADRAO;
+  // Joias: os textos da grade seguem o eixo escolhido (aro, comprimento).
+  const perfil = isProduto ? perfilComEixo(perfilDaLoja, comPeca && estadoDaPeca === "pronto" ? peca.eixo : null) : PERFIL_PADRAO;
   // Perfumaria no modo Apresentação (grade sem cor).
   const gradeDeApresentacao = perfil.estoque.apresentacoes && modoApresentacao && cores.length === 0;
   // "Por lote e tonalidade": perfil Matcon + lote ligado na config + m²/m³,
@@ -720,8 +771,10 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     setFornSujos(false);
     setAcordes(FICHA_VAZIA);
     setAcordesSujos(false);
-    setFichaDaPeca(FICHA_DA_PECA_VAZIA);
+    setFichaDaPeca(APLICACOES_VAZIAS);
     setFichaDaPecaSuja(false);
+    setPeca(FICHA_DA_PECA_VAZIA);
+    setPecaSuja(false);
     setNome(prod?.name || "");
     setPreco(prod ? mascaraDeValor(prod.price) : "");
     const cardPrice = prod && prod.cardPrice != null && prod.cardPrice > 0 ? prod.cardPrice : null;
@@ -1232,6 +1285,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         if (!(await salvarFornecedores(alvo!.id))) return;
         if (!(await salvarAcordes(alvo!.id))) return;
         if (!(await salvarFichaDaPeca(alvo!.id))) return;
+        if (!(await salvarPeca(alvo!.id))) return;
         // Fotos de cores que só passaram a existir neste Salvar esperaram na
         // fila: sobem agora que a grade foi gravada. Quem sai sem salvar não
         // deixa foto gravada para uma cor que não existe (suporte 10/09).
@@ -1291,6 +1345,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       void salvarAcordes(String(criado.id), acordes);
       // Mecânica, fase 2: os veículos e códigos da peça (idem).
       void salvarFichaDaPeca(String(criado.id), fichaDaPeca);
+      // Joias, fase 0: a ficha da peça também (falhar avisa e não desfaz).
+      void salvarPeca(String(criado.id), peca);
 
       // Foto de uma cor que saiu da grade antes do Salvar não sobe órfã.
       const coresVivas = isProduto && stockMode === "variants" ? cores.map((c) => chaveDaCor(c.hex)) : [];
@@ -1691,7 +1747,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   ) : null;
 
   // 18/12/2026 (Mecânica e Autopeças, fase 2): os cards da tela 5.
-  const mudarFichaDaPeca = (parte: Partial<FichaDaPeca>) => {
+  const mudarFichaDaPeca = (parte: Partial<FichaDeAplicacoes>) => {
     setFichaDaPeca((f) => ({ ...f, ...parte }));
     setFichaDaPecaSuja(true);
     setSujo(true);
@@ -1716,6 +1772,28 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       onTentarDeNovo={() => { void recarregarFichaDaPeca(); }}
     />
   ) : null;
+  // 18/12/2026 (Joias, fase 0): o card "Peça" e a garantia do banho do mockup.
+  const secPeca = comPeca ? (
+    <SecaoPeca
+      ficha={peca}
+      onFicha={mudarPeca}
+      material={material} onMaterial={(v) => { setMaterial(v); setSujo(true); }}
+      medidas={medidas} onMedidas={(v) => { setMedidas(v); setSujo(true); }}
+      estado={estadoDaPeca}
+      onTentarDeNovo={() => { void recarregarPeca(); }}
+      soLeitura={soConsulta}
+      narrow={narrow}
+    />
+  ) : null;
+  const secGarantia = comPeca ? (
+    <BlocoGarantiaDoBanho ficha={peca} onFicha={mudarPeca} estado={estadoDaPeca} soLeitura={soConsulta} />
+  ) : null;
+  const podeImprimirEtiquetas = comPeca && !!alvo?.id && !isDemo && !!onImprimirEtiquetas;
+  function imprimirEtiquetas() {
+    if (!alvo?.id || !onImprimirEtiquetas) return;
+    if (sujo) { toast.info(TEXTO_SALVE_ANTES_DE_IMPRIMIR); return; }
+    onImprimirEtiquetas(alvo.id);
+  }
 
   function mudarStockMode(v: StockMode) {
     if (v === stockMode) return;
@@ -1788,6 +1866,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       barras={barras} onBarra={(k, v) => { setBarras((b) => ({ ...b, [k]: v })); gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true); }}
       onSubmit={() => { if (!modoEdicao) salvar(false); }}
       perfil={perfil}
+      joia={comPeca && estadoDaPeca === "pronto" ? { eixo: peca.eixo, onEixo: (e) => mudarPeca({ ...peca, eixo: e }) } : null}
       purchaseUnit={purchaseUnit}
       purchaseFactor={purchaseFactorTxt}
       lotesDisponiveis={lotesDisponiveis}
@@ -2006,7 +2085,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
               {perfil.etiqueta ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <Text style={s.headerTitle} numberOfLines={1}>{tituloDoModal(type, modoEdicao)}</Text>
-                  <View style={s.etiqueta}><Text style={s.etiquetaTxt}>{perfil.etiqueta}</Text></View>
+                  <View style={s.etiqueta} testID="item-form-etiqueta"><Text style={s.etiquetaTxt}>{comPeca ? etiquetaDaPeca(peca.tipo) : perfil.etiqueta}</Text></View>
                 </View>
               ) : (
                 <Text style={s.headerTitle} numberOfLines={1}>{tituloDoModal(type, modoEdicao)}</Text>
@@ -2014,6 +2093,13 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
               <Text style={s.headerSub} numberOfLines={narrow ? 2 : 1}>{subtituloDoModal(modoEdicao)}</Text>
             </View>
           </View>
+
+          {podeImprimirEtiquetas ? (
+            <Pressable onPress={imprimirEtiquetas} style={s.imprimirBtn} accessibilityRole="button" testID="peca-imprimir-etiquetas">
+              <Icon name="printer" size={14} color={Colors.violet3} />
+              {!narrow ? <Text style={s.imprimirTxt}>Imprimir etiquetas</Text> : null}
+            </Pressable>
+          ) : null}
 
           {!narrow && (
             <View style={s.tipo}>
@@ -2053,10 +2139,12 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
               <View style={s.cols}>
                 <View style={s.colEsq}>
                   {secItem}
+                  {secPeca}
                   {secLojas}
                   {secPrecoComAviso}
                   {secFornecedores}
                   {secEstoque}
+                  {secGarantia}
                   {secEntrega}
                   {secDescricao}
                   {secAcordes}
@@ -2074,10 +2162,12 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
             ) : (
               <View style={{ gap: 12 }}>
                 {secItem}
+                {secPeca}
                 {secLojas}
                 {secPrecoComAviso}
                 {secFornecedores}
                 {secEstoque}
+                {secGarantia}
                 {secEntrega}
                 {secSaiEm}
                 {secNfse}
@@ -2096,10 +2186,12 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
                 {secItem}
                 {secCodigosDaPeca}
                 {secAplicacoes}
+                {secPeca}
                 {secLojas}
                 {secPrecoComAviso}
                 {secFornecedores}
                 {secEstoque}
+                {secGarantia}
                 {secDescricao}
                 {secAcordes}
               </View>
@@ -2117,10 +2209,12 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
               {secItem}
               {secCodigosDaPeca}
               {secAplicacoes}
+              {secPeca}
               {secLojas}
               {secPrecoComAviso}
               {secFornecedores}
               {secEstoque}
+              {secGarantia}
               {secFotos}
               {secPersonalizacao}
               {secComposicao}
@@ -2342,6 +2436,9 @@ const s = StyleSheet.create({
     borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2,
     backgroundColor: "rgba(124,58,237,0.14)", borderWidth: 1, borderColor: "rgba(124,58,237,0.3)",
   },
+  // 18/12/2026 (joias): "Imprimir etiquetas" no topo da ficha da peça.
+  imprimirBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, marginRight: 8 },
+  imprimirTxt: { fontSize: 12.5, color: Colors.violet3, fontWeight: "600" },
   etiquetaTxt: { fontSize: 10, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase", color: Colors.violet3 },
   // Tipo: um segmentado pequeno no cabeçalho, não dois cartões grandes.
   tipo: {

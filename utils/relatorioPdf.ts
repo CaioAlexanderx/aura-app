@@ -6,14 +6,18 @@
 // falsos. Layout da pré-visualização aprovada (docHtml do mockup): A4 na
 // horizontal, faixa com a marca da Aura e a do lojista, título, quem emitiu,
 // filtros, tabela com linhas alternadas e cabeçalho em toda página, linha
-// de total e o rodapé "Documento gerado pela Aura..." com "Página N de M".
+// de total e o rodapé "Não substitui documento fiscal." com "Página N de M".
+// 18/12/2026: a assinatura "Documento emitido pela Aura - www.getaura.com.br"
+// (utils/assinaturaAura.ts) no canto do cabeçalho da 1ª página e no rodapé
+// de todas, logo acima do "Página N de M".
 //
 // Logo do lojista: fetch → canvas → dataURL. O R2 (r2.getaura.com.br)
 // responde Access-Control-Allow-Origin: *, então funciona em produção. Se a
 // imagem falhar (outro host sem CORS, arquivo quebrado, demora), plano B:
 // só o nome da empresa, sem quadro vazio.
 // ============================================================
-import { paraWinAnsi, RODAPE_LEGAL, SITE, AVISO_TRUNCADO, type DadosDoArquivo, type ValorDoArquivo } from "@/utils/relatorioArquivo";
+import { paraWinAnsi, AVISO_FISCAL, AVISO_TRUNCADO, type DadosDoArquivo, type ValorDoArquivo } from "@/utils/relatorioArquivo";
+import { desenharAssinaturaPdf } from "@/utils/assinaturaAura";
 
 export type Imagem = { dataUrl: string; largura: number; altura: number };
 
@@ -136,6 +140,8 @@ export function gerarPdf(dados: DadosDoArquivo, deps: GerarPdfDeps, logos: { aur
   }
 
   var y = faixa() + 8;
+  // Canto do cabeçalho principal (só a 1ª página), acima da faixa.
+  desenharAssinaturaPdf(doc, W - M, M - 4.5);
   doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(TINTA[0], TINTA[1], TINTA[2]);
   doc.text(T(dados.titulo), M, y);
   y += 6;
@@ -213,11 +219,13 @@ export function gerarPdf(dados: DadosDoArquivo, deps: GerarPdfDeps, logos: { aur
   for (var i = 1; i <= total; i++) {
     doc.setPage(i);
     doc.setDrawColor(217, 214, 230); doc.setLineWidth(0.2);
-    doc.line(M, H - 10, W - M, H - 10);
+    doc.line(M, H - 12, W - M, H - 12);
+    // Assinatura logo acima do número da página (a tabela para em H - 16).
+    desenharAssinaturaPdf(doc, W - M, H - 9);
     doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(106, 102, 138);
-    var esq = RODAPE_LEGAL + (dados.truncado ? " " + AVISO_TRUNCADO + "." : "");
+    var esq = AVISO_FISCAL + (dados.truncado ? " " + AVISO_TRUNCADO + "." : "");
     doc.text(T(esq), M, H - 6);
-    doc.text(T(SITE + " · Página " + i + " de " + total), W - M, H - 6, { align: "right" });
+    doc.text(T("Página " + i + " de " + total), W - M, H - 6, { align: "right" });
   }
   return doc;
 }

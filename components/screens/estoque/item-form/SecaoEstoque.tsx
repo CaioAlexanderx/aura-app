@@ -37,6 +37,12 @@
 // "Quantidade única", "Apresentação" e "Cor e tamanho" (cosmético: batom,
 // esmalte, P/M/G). `testers`: em qualquer grade de cor e tamanho, a
 // variante já marcada "Não vende" ganha um controle para desmarcar.
+//
+// 18/12/2026 — JOIAS (fase 0; mockup joias.html, tela 1). Com `joia` (só o
+// perfil joias manda), a grade ganha o eixo: "Numeração do aro",
+// "Comprimento" ou "Tamanho" (item-form/joia.ts). No aro a linha diz
+// "Aro 16" (grava "16"); no comprimento "45" vira "45 cm". Cada linha ganha
+// o selo "Em falta" (0) ou "Último" (1). Sem `joia`, nada disto aparece.
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, useWindowDimensions } from "react-native";
@@ -59,6 +65,7 @@ import { rotuloDaLojaNaGrade, rotuloDoMinimo } from "./lojasDoCadastro";
 import { RolagemComSetas } from "./RolagemComSetas";
 import { GradeDeApresentacao, type ApresentacaoDaGrade } from "./GradeDeApresentacao";
 import { seloDasApresentacoes, BOTAO_NOVA_APRESENTACAO, ROTULO_APRESENTACOES, EXEMPLO_DO_ML } from "./apresentacao";
+import { EIXOS_DA_GRADE, cabecalhoDaGrade, normalizarTamanhoDoEixo, rotuloDaLinha, seloDaLinha, type EixoDaGrade } from "./joia";
 
 
 // Nome da cor parado à esquerda enquanto a grade rola (só web: sticky).
@@ -121,7 +128,22 @@ type Props = {
   // itens (na hora) ou do Montar kits (pronto): o campo fica travado e o
   // cadastro não grava estoque. Ausente: a seção de sempre.
   estoqueDoKit?: boolean;
+  // 18/12/2026 (Joias, fase 0): o eixo da grade (aro, comprimento ou
+  // tamanho). Ausente (todas as outras frentes): a seção de sempre.
+  joia?: { eixo: EixoDaGrade; onEixo: (e: EixoDaGrade) => void } | null;
 };
+
+/** "Em falta" / "Último" ao lado da linha (joias). */
+function SeloDaLinha({ qtd, mini }: { qtd: string | undefined; mini?: boolean }) {
+  const selo = seloDaLinha(qtd);
+  if (!selo) return null;
+  const falta = selo === "Em falta";
+  return (
+    <View style={[st.seloLinha, falta ? st.seloFalta : st.seloUltimo, mini && st.seloMini]} testID={"selo-linha-" + (falta ? "falta" : "ultimo")}>
+      <Text style={[st.seloLinhaTxt, { color: falta ? Colors.red : Colors.amber }, mini && { fontSize: 9 }]} numberOfLines={1}>{selo}</Text>
+    </View>
+  );
+}
 
 export const TEXTO_ESTOQUE_DO_KIT = "Vem dos itens do kit. Gerencie em Kits.";
 
@@ -151,7 +173,8 @@ export function SecaoEstoque(p: Props) {
   // G... O campo NÃO fecha: quem cadastra grade digita vários seguidos
   // (como a paleta de cor). Quem fecha é o "+ Tamanho".
   function addTam() {
-    const novos = dividirTamanhos(novoTam, perfil.id === "matcon" ? "matcon" : "padrao");
+    const divididos = dividirTamanhos(novoTam, perfil.id === "matcon" ? "matcon" : "padrao");
+    const novos = p.joia ? divididos.map((t) => normalizarTamanhoDoEixo(p.joia!.eixo, t)) : divididos;
     setNovoTam("");
     focarNovoTam();
     if (!novos.length) return;
@@ -401,6 +424,12 @@ export function SecaoEstoque(p: Props) {
             abreviacao: perfil.estoque.abreviacaoDoTamanho,
             lotes: lotesValidos.length,
           })
+        : p.joia && p.joia.eixo
+        // Joias: "0 cores · 5 aros" / "1 cor · 3 comp." (e não "tam.").
+        ? statusEstoque(p.stockMode, C, Z, p.estoque, {
+            tamanhos: perfil.estoque.rotuloDosTamanhos.toLowerCase(),
+            abreviacao: p.joia.eixo === "aro" ? (Z.length === 1 ? "aro" : "aros") : perfil.estoque.abreviacaoDoTamanho,
+          })
         : statusEstoque(p.stockMode, C, Z, p.estoque)}
     >
       {!matcon && (
@@ -596,6 +625,16 @@ export function SecaoEstoque(p: Props) {
             </View>
           ) : null}
 
+          {p.joia && !modoApr ? (
+            <Campo label={cabecalhoDaGrade(p.joia.eixo)}>
+              <View style={s.chips} testID="grade-eixo">
+                {EIXOS_DA_GRADE.map((e) => (
+                  <Chip key={e.rotulo} label={e.rotulo} active={p.joia!.eixo === e.id} onPress={() => p.joia!.onEixo(e.id)} />
+                ))}
+              </View>
+            </Campo>
+          ) : null}
+
           {modoApr && p.apresentacao ? (
             <Campo label={ROTULO_APRESENTACOES}>
               <GradeDeApresentacao
@@ -621,13 +660,13 @@ export function SecaoEstoque(p: Props) {
             <Campo label={perfil.estoque.rotuloDosTamanhos} style={{ flex: 1 }}>
               <View style={s.chips}>
                 {Z.map((z) => (
-                  <Chip key={z} valor label={z} onRemove={() => p.onTamanhos(Z.filter((x) => x !== z))} removeLabel={"Remover " + z} />
+                  <Chip key={z} valor label={p.joia ? rotuloDaLinha(p.joia.eixo, z) : z} onRemove={() => p.onTamanhos(Z.filter((x) => x !== z))} removeLabel={"Remover " + z} />
                 ))}
                 <Chip label={perfil.estoque.botaoDeTamanho} dashed onPress={() => setAbrirTam(!abrirTam)} />
                 {/* 18/10/2026 (p-35): grades prontas num toque, mescladas com o
                    que já existe. Fora do Matcon (lá são medidas). Some quando
                    todos os tamanhos do atalho já estão na lista. */}
-                {!matcon && ATALHOS_DE_TAMANHO.map((a) => (
+                {!matcon && !(p.joia && p.joia.eixo) && ATALHOS_DE_TAMANHO.map((a) => (
                   faltaAlgum(a.tamanhos) ? (
                     <Chip
                       key={a.rotulo}
@@ -686,7 +725,7 @@ export function SecaoEstoque(p: Props) {
               <View>
                 <View style={[st.linha, st.linhaCab]}>
                   <Text style={[st.cab, st.colNome, NOME_FIXO, { backgroundColor: Colors.bg4 }]}>Estoque</Text>
-                  {Z.map((z) => <Text key={z} style={[st.cab, st.colCelula]}>{z}</Text>)}
+                  {Z.map((z) => <Text key={z} style={[st.cab, st.colCelula]} numberOfLines={1}>{p.joia ? rotuloDaLinha(p.joia.eixo, z) : z}</Text>)}
                 </View>
                 {C.map((c) => (
                   <View key={c.hex} style={st.linha}>
@@ -696,7 +735,7 @@ export function SecaoEstoque(p: Props) {
                     </View>
                     {Z.map((z) => {
                       const k = matrixKey(c.hex, z);
-                      return (
+                      const celula = (
                         <Entrada
                           key={k}
                           value={p.celulas[k] ?? ""}
@@ -706,9 +745,16 @@ export function SecaoEstoque(p: Props) {
                           selectTextOnFocus
                           accessibilityLabel={"Estoque de " + (c.name || c.hex) + " " + z}
                           dataSet={ENTER_LOCAL}
-                          style={[st.colCelula, st.celula]}
+                          style={p.joia ? st.celula : [st.colCelula, st.celula]}
                         />
                       );
+                      // Joias: o selo cabe embaixo da célula, pequeno.
+                      return p.joia ? (
+                        <View key={k} style={st.colCelula}>
+                          {celula}
+                          <SeloDaLinha qtd={p.celulas[k]} mini />
+                        </View>
+                      ) : celula;
                     })}
                   </View>
                 ))}
@@ -778,7 +824,7 @@ export function SecaoEstoque(p: Props) {
               <Text style={s.hint}>
                 {modoApr
                   ? "Adicione a primeira apresentação: a concentração e o tamanho em ml."
-                  : "Adicione as cores e " + (matcon ? "as medidas" : "os tamanhos") + " acima para preencher o estoque de cada variação."}
+                  : "Adicione as cores e " + (matcon ? "as medidas" : p.joia ? "os " + perfil.estoque.rotuloDosTamanhos.toLowerCase() : "os tamanhos") + " acima para preencher o estoque de cada variação."}
               </Text>
             </View>
           )}
@@ -786,7 +832,7 @@ export function SecaoEstoque(p: Props) {
           {umEixo && !modoApr && (
             <View style={st.grade}>
               <View style={[st.linha, st.linhaCab]}>
-                <Text style={[st.cab, { flex: 1 }]}>{C.length ? "Cor" : (matcon ? "Medida" : "Tamanho")}</Text>
+                <Text style={[st.cab, { flex: 1 }]}>{C.length ? "Cor" : (matcon ? "Medida" : p.joia && p.joia.eixo === "aro" ? "Aro" : p.joia && p.joia.eixo === "comprimento" ? "Comprimento" : "Tamanho")}</Text>
                 <Text style={[st.cab, { width: 72 }]}>Estoque</Text>
                 {!p.narrow && <Text style={[st.cab, { flex: 1 }]}>Cód. barras</Text>}
                 {faltamUmEixo > 0 && (
@@ -802,7 +848,8 @@ export function SecaoEstoque(p: Props) {
                 <View key={r.k} style={[st.linha, p.narrow && { flexWrap: "wrap" as const }]}>
                   <View style={{ flex: 1, minWidth: 90, flexDirection: "row", alignItems: "center", gap: 6 }}>
                     {r.hex ? <View style={[st.sw, { backgroundColor: r.hex }]} /> : null}
-                    <Text style={st.nomeCel} numberOfLines={1}>{r.nome}</Text>
+                    <Text style={st.nomeCel} numberOfLines={1}>{p.joia && !r.hex ? rotuloDaLinha(p.joia.eixo, r.nome) : r.nome}</Text>
+                    {p.joia ? <SeloDaLinha qtd={p.celulas[r.k]} /> : null}
                   </View>
                   <Entrada
                     value={p.celulas[r.k] ?? ""}
@@ -1054,6 +1101,12 @@ const st = {
     alignItems: "center" as const, justifyContent: "center" as const,
   },
   // Controle "Não vende" dos testers na grade de cor e tamanho.
+  // 18/12/2026 (joias): "Em falta" / "Último" na linha da grade.
+  seloLinha: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1 },
+  seloFalta: { backgroundColor: Colors.redD, borderColor: Colors.red },
+  seloUltimo: { backgroundColor: Colors.amberD, borderColor: Colors.amber },
+  seloMini: { alignSelf: "center" as const, marginTop: 3, paddingHorizontal: 4, paddingVertical: 0 },
+  seloLinhaTxt: { fontSize: 10.5, fontWeight: "700" as const },
   testerMarca: { minHeight: 32, minWidth: 32, alignItems: "center" as const, justifyContent: "center" as const },
   testerCaixa: {
     width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderColor: Colors.border2,

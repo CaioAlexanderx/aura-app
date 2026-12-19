@@ -13,10 +13,12 @@ import path from "path";
 import { buildCashClosePdfHtml } from "@/utils/cashClosePdf";
 import { dadosDoFechamentoReimpresso } from "@/utils/fechamentoReimpresso";
 import { ENTRADAS_SEM_TROCA } from "./__fixtures__/cashClose/entradasSemTroca";
+import { comAssinatura } from "./__fixtures__/cashClose/comAssinatura";
 
 const FIX_DIR = path.join(__dirname, "__fixtures__", "cashClose");
 const { nome, data } = ENTRADAS_SEM_TROCA[0];
-const antes = fs.readFileSync(path.join(FIX_DIR, nome + ".html"), "utf8");
+// 18/12/2026: o gravado + a assinatura da Aura (única mudança desde então).
+const antes = comAssinatura(fs.readFileSync(path.join(FIX_DIR, nome + ".html"), "utf8"));
 
 test("sem taxa: igual ao relatório de antes", () => {
   expect(buildCashClosePdfHtml({ ...data, taxaServico: 0 })).toBe(antes);
