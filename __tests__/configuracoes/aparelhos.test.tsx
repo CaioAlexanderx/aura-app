@@ -13,6 +13,9 @@
 //   7. as regras puras (último contato, licença, ordem, papel);
 //   8. saúde (ap-15): linha de saúde para o dono, fila e pendências; sem
 //      `saude` (outros papéis, backend antigo) a linha não aparece.
+//   9. série de NFC-e (ap-54a): chip da série em cada computador e o guia do
+//      RUDFTO só para loja que emite NFC-e; guia abre no bloco, com o termo
+//      e o aviso de fora de SP.
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -356,5 +359,57 @@ describe("saúde (ap-15)", () => {
     expect(textoDaFila({ ...SAUDE, fila_reportada: 3 } as any, AGORA)).toBe("3 a enviar");
     expect(textoDasPendencias(undefined)).toBe("—");
     expect(textoDasPendencias({ ...SAUDE, operacoes: { ...SAUDE.operacoes, rejeitadas_7d: 3 } } as any)).toBe("3 recusadas");
+  });
+});
+
+describe("série de NFC-e e guia do RUDFTO (ap-54a)", () => {
+  const GUIA = {
+    titulo: "Como registrar no livro RUDFTO a série de cada computador",
+    uf: "SP", confirmado_para_uf: true,
+    introducao: ["Em São Paulo, a Resolução Conjunta SEFAZ-SP 32.727/2025 permite usar uma série por ponto de venda."],
+    passos: ["Abra o livro RUDFTO da loja."],
+    termo: "TERMO DE OCORRÊNCIA\n- Série 3: computador \"Caixa 1\"",
+    avisos: ["O texto é um modelo. Confirme a redação com o seu contador antes de escrever no livro.", "Regra confirmada só para São Paulo."],
+  };
+  function comGuia(aparelhos: any[], guia: any = GUIA) {
+    mockRequest.mockImplementation((path: string) => {
+      if (path.endsWith("/nfce/guia-rudfto")) return Promise.resolve(guia);
+      return Promise.resolve({ aparelhos, nfce: { emite_nfce: true } });
+    });
+  }
+
+  test("loja que emite NFC-e: chip da série e o guia abre no bloco", async () => {
+    comGuia([{ ...CAIXA1, nfce_serie: 3 }, { ...CAIXA2, nfce_serie: 4 }]);
+    const t = await montar();
+    expect(textos(achar(t, "aparelho-serie-" + ID1)[0]).join("")).toBe("NFC-e série 3");
+    expect(textos(achar(t, "aparelho-serie-" + ID2)[0]).join("")).toBe("NFC-e série 4");
+    expect(achar(t, "aparelhos-rudfto-guia-c1").length).toBe(0);
+    expect(mockRequest).not.toHaveBeenCalledWith("/companies/c1/sync/devices/nfce/guia-rudfto", expect.anything());
+    await apertar(t, "aparelhos-rudfto-abrir-c1");
+    await esperar();
+    expect(mockRequest).toHaveBeenCalledWith("/companies/c1/sync/devices/nfce/guia-rudfto", expect.anything());
+    const txt = textos(achar(t, "aparelhos-rudfto-guia-c1")[0]).join("");
+    expect(txt).toContain("32.727/2025");
+    expect(txt).toContain("Série 3: computador");
+    expect(txt).toContain("contador");
+    await apertar(t, "aparelhos-rudfto-abrir-c1");
+    expect(achar(t, "aparelhos-rudfto-guia-c1").length).toBe(0);
+  });
+
+  test("loja sem NFC-e (ou backend sem a 526): sem chip e sem guia", async () => {
+    backend({ c1: [CAIXA1, { ...CAIXA2, nfce_serie: null }] });
+    const t = await montar();
+    expect(achar(t, "aparelho-serie-" + ID1).length).toBe(0);
+    expect(achar(t, "aparelho-serie-" + ID2).length).toBe(0);
+    expect(achar(t, "aparelhos-rudfto-c1").length).toBe(0);
+  });
+
+  test("fora de SP: o aviso de confirmar com o contador aparece", async () => {
+    comGuia([{ ...CAIXA1, nfce_serie: 3 }], { ...GUIA, uf: "MG", confirmado_para_uf: false,
+      avisos: ["O texto é um modelo.", "Sua loja está em MG: ... Confirmar com o contador antes de usar."] });
+    const t = await montar();
+    await apertar(t, "aparelhos-rudfto-abrir-c1");
+    await esperar();
+    expect(textos(achar(t, "aparelhos-rudfto-aviso-1")[0]).join("")).toContain("Confirmar com o contador");
   });
 });
