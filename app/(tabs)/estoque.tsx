@@ -674,6 +674,11 @@ export default function EstoqueScreen() {
   }, [vistaPecas, resumoVeiculo, marcaSel, filtered]);
   const linhaDaPecaDe = pecas.ligado ? (p: Product) => (p.unit === "srv" ? null : linhaDaPeca(p, indiceDePecas.pecas.get(String(p.id)))) : undefined;
   const buscaComCarroVazia = pecas.ligado && filtradoNaVista.length === 0 && !!filtroDaBusca(indiceDePecas, (search || "").trim());
+  // Montadora ou marca escolhida e nenhuma peça no recorte.
+  const recorteVazio = pecas.ligado && !buscaComCarroVazia && filtradoNaVista.length === 0 && filtered.length > 0
+    && ((vistaPecas === "veiculo" && !!selVeiculo.montadora) || (vistaPecas === "marca" && !!marcaSel));
+  // Trocar o recorte limpa a seleção: nada marcado fica fora da tela.
+  useEffect(() => { setBulkSelected(new Set()); }, [vistaPecas, selVeiculo, marcaSel]);
 
   const ordemVista = consulta ? ordemSemPreco(sortOrder, "recent") : sortOrder;
   const sorted = useMemo(() => ordenarProdutos(filtradoNaVista, ordemVista), [filtradoNaVista, ordemVista]);
@@ -853,8 +858,9 @@ export default function EstoqueScreen() {
   }
 
   function handleSelectAll() {
-    if (bulkSelected.size === filtered.length) setBulkSelected(new Set());
-    else setBulkSelected(new Set(filtered.map(p => p.id)));
+    // Só o que a tela mostra: na vista "Por veículo"/"Por marca" é o recorte.
+    if (bulkSelected.size === filtradoNaVista.length) setBulkSelected(new Set());
+    else setBulkSelected(new Set(filtradoNaVista.map(p => p.id)));
   }
 
   function exitBulkMode() { setBulkMode(false); setBulkSelected(new Set()); }
@@ -969,13 +975,13 @@ export default function EstoqueScreen() {
   // handlers ja existentes (handleSelectAll, setShowBulkConfirm, exitBulkMode).
   const BulkActionBar = () => {
     if (!bulkMode) return null;
-    const allSelected = filtered.length > 0 && bulkSelected.size === filtered.length;
+    const allSelected = filtradoNaVista.length > 0 && bulkSelected.size === filtradoNaVista.length;
     return (
       <View style={s.bulkBar}>
         <Text style={s.bulkCount}>
-          {bulkSelected.size} de {filtered.length} selecionado{bulkSelected.size === 1 ? "" : "s"}
+          {bulkSelected.size} de {filtradoNaVista.length} selecionado{bulkSelected.size === 1 ? "" : "s"}
         </Text>
-        <Pressable onPress={handleSelectAll} style={s.bulkAction} disabled={filtered.length === 0}>
+        <Pressable onPress={handleSelectAll} style={s.bulkAction} disabled={filtradoNaVista.length === 0}>
           <Text style={s.bulkActionText}>
             {allSelected ? "Limpar seleção" : "Selecionar todos"}
           </Text>
@@ -1400,6 +1406,13 @@ export default function EstoqueScreen() {
             {buscaComCarroVazia ? (
               <Text style={{ fontSize: 13, color: Colors.ink3, marginBottom: 8 }} testID="estoque-busca-carro-vazia">
                 {textoDaBuscaVazia(resumoPorVeiculo(indiceDePecas, products.filter((p) => p.unit !== "srv").map((p) => String(p.id)), SELECAO_VAZIA).semVeiculo)}
+              </Text>
+            ) : null}
+            {recorteVazio ? (
+              <Text style={{ fontSize: 13, color: Colors.ink3, marginBottom: 8 }} testID="estoque-recorte-vazio">
+                {vistaPecas === "marca"
+                  ? "Nenhuma peça desta marca na busca."
+                  : textoDaBuscaVazia(resumoPorVeiculo(indiceDePecas, products.filter((p) => p.unit !== "srv").map((p) => String(p.id)), SELECAO_VAZIA).semVeiculo)}
               </Text>
             ) : null}
             {/* List view: ProductTableWeb / ProductGridWeb (wide) ou ProductRow (narrow) */}

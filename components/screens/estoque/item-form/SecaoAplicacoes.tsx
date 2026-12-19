@@ -247,7 +247,7 @@ function FolhaCopiar({ companyId, productId, onFechar, onCopiar }: {
       .filter((p) => String(p.id) !== String(productId) && p.unit !== "srv" && matchesQuery(buildProductHaystack(p), q))
       .slice(0, 8);
   }, [products, busca, productId]);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["aplicacoes-peca", companyId, escolhida?.id],
     queryFn: () => aplicacoesApi.ficha(companyId, escolhida!.id),
     enabled: !!escolhida,
@@ -277,7 +277,8 @@ function FolhaCopiar({ companyId, productId, onFechar, onCopiar }: {
         <>
           <Chip label={escolhida.name} active onRemove={() => setEscolhida(null)} removeLabel="Escolher outra peça" />
           {isLoading ? <Text style={{ fontSize: 12, color: Colors.ink3, marginTop: 8 }}>Carregando…</Text> : null}
-          {!isLoading && n === 0 ? <Text style={{ fontSize: 12, color: Colors.ink3, marginTop: 8 }}>Esta peça ainda não tem veículo ligado.</Text> : null}
+          {!isLoading && isError ? <Text style={{ fontSize: 12, color: Colors.red, marginTop: 8 }} testID="aplic-copiar-erro">Não deu para abrir os veículos desta peça agora.</Text> : null}
+          {!isLoading && !isError && n === 0 ? <Text style={{ fontSize: 12, color: Colors.ink3, marginTop: 8 }}>Esta peça ainda não tem veículo ligado.</Text> : null}
           {linhas.map((a, i) => (
             <Text key={i} style={{ fontSize: 13, color: Colors.ink2, marginTop: 6 }}>
               {[a.montadora.nome, a.modelo?.nome, textoDosAnos(a), a.motores.length ? textoDosMotores(a.motores) : null].filter(Boolean).join(" · ")}
