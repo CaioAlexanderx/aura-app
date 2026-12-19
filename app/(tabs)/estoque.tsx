@@ -37,7 +37,16 @@ import { usePagination } from "@/hooks/usePagination";
 import { TABS, DEFAULT_CATEGORIES, fmt } from "@/components/screens/estoque/types";
 import type { Product } from "@/components/screens/estoque/types";
 import { arrayToCSV, downloadCSV, PRODUCT_COLUMNS } from "@/utils/csv";
-import { productMatchesSearch } from "@/utils/productSearch";
+import { productMatchesSearch, buildProductHaystack, matchesQuery, normalizeText } from "@/utils/productSearch";
+// 18/12/2026 (Mecânica e Autopeças, fase 2; mockup index.html, tela 4): o
+// estoque por veículo e por marca da peça, e a busca "pastilha gol 2015".
+import { useIndiceDePecas } from "@/hooks/useIndiceDePecas";
+import { SegmentadoDasPecas, PaineisPorVeiculo, PainelPorMarca, lerVistaSalva, salvarVista, type VistaDasPecas } from "@/components/screens/estoque/PecasPorVeiculo";
+import { ImportarVeiculosModal } from "@/components/screens/estoque/ImportarVeiculosModal";
+import {
+  SELECAO_VAZIA, filtroDaBusca, linhaDaPeca, marcasDaLista, naMarca, resumoPorVeiculo, textoDaBuscaVazia, textoExtraDaPeca,
+  type SelecaoDoVeiculo,
+} from "@/utils/aplicacoes";
 import { resumoValorEstoque, legendaValorEstoque } from "@/utils/valorEstoque";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
@@ -614,22 +623,69 @@ export default function EstoqueScreen() {
   // usa os dois na mesma tela; com o mesmo nome a tela quebrava ao abrir).
   const seloDaLojaDe = ctxLojas ? (p: Product) => nomeDaLojaDona(ctxLojas, lojaDonaDoProduto(p)) : undefined;
 
+  // 18/12/2026 (Mecânica e Autopeças, fase 2): só a frente mecânica lê o
+  // índice das peças; nas outras, `pecas.ligado` é false e nada muda.
+  const [vistaEscolhida, setVistaEscolhida] = useState<VistaDasPecas | null>(lerVistaSalva);
+  const [selVeiculo, setSelVeiculo] = useState<SelecaoDoVeiculo>(SELECAO_VAZIA);
+  const [marcaSel, setMarcaSel] = useState<string | null>(null);
+  const [importarVeiculos, setImportarVeiculos] = useState(false);
+  const pecas = useIndiceDePecas({ query: search, montadoraEscolhida: selVeiculo.montadora });
+  const indiceDePecas = pecas.indice;
+  // Abre em "Por veículo" quando alguma peça tem veículo; senão em "Tudo".
+  const vistaPecas: VistaDasPecas = !pecas.ligado ? "tudo" : (vistaEscolhida || (indiceDePecas.pecas.size > 0 || !indiceDePecas.completo ? "veiculo" : "tudo"));
+  const mudarVista = (v: VistaDasPecas) => { setVistaEscolhida(v); salvarVista(v); };
+
   const filtered = useMemo(() => {
     const q = (search || "").trim();
+    // Busca com carro ("pastilha gol 2015"): calculada uma vez, não por peça.
+    const filtro = pecas.ligado ? filtroDaBusca(indiceDePecas, q) : null;
+    const nq = normalizeText(q);
     return filtrarPorLoja(products, ctxLojas, lojaEstoque, lojaDonaDoProduto).filter(p => {
-      const matchSearch = productMatchesSearch(p, q);
+      let matchSearch: boolean;
+      if (!pecas.ligado) matchSearch = productMatchesSearch(p, q);
+      else {
+        // Os códigos original e similares entram no texto da peça.
+        const extra = textoExtraDaPeca(indiceDePecas, String(p.id));
+        const h = extra ? buildProductHaystack(p) + " " + extra : buildProductHaystack(p);
+        matchSearch = filtro
+          ? matchesQuery(h, filtro.resto) && (filtro.ids.has(String(p.id)) || matchesQuery(h, filtro.termos))
+          : matchesQuery(h, nq);
+      }
       const matchCat = effectiveCats.length === 0 || effectiveCats.includes(p.category);
       const matchNfse = !filtroNfseAtivo || faltaCodigoNfse(p, true);
       return matchSearch && matchCat && matchNfse;
     });
-  }, [products, search, effectiveCats, filtroNfseAtivo, ctxLojas, lojaEstoque]);
+  }, [products, search, effectiveCats, filtroNfseAtivo, ctxLojas, lojaEstoque, pecas.ligado, indiceDePecas]);
+
+  // Vista "Por veículo" e "Por marca da peça": contagens só de produtos
+  // (serviço fica fora), sobre a lista já filtrada (busca, categoria, loja).
+  const resumoVeiculo = useMemo(
+    () => (vistaPecas === "veiculo" ? resumoPorVeiculo(indiceDePecas, filtered.filter((p) => p.unit !== "srv").map((p) => String(p.id)), selVeiculo) : null),
+    [vistaPecas, indiceDePecas, filtered, selVeiculo],
+  );
+  const marcasDaVista = useMemo(() => (vistaPecas === "marca" ? marcasDaLista(filtered) : []), [vistaPecas, filtered]);
+  const filtradoNaVista = useMemo(() => {
+    if (vistaPecas === "veiculo" && resumoVeiculo && resumoVeiculo.ids) {
+      const ids = resumoVeiculo.ids;
+      return filtered.filter((p) => ids.has(String(p.id)));
+    }
+    if (vistaPecas === "marca" && marcaSel) return filtered.filter((p) => p.unit !== "srv" && naMarca(p, marcaSel));
+    return filtered;
+  }, [vistaPecas, resumoVeiculo, marcaSel, filtered]);
+  const linhaDaPecaDe = pecas.ligado ? (p: Product) => (p.unit === "srv" ? null : linhaDaPeca(p, indiceDePecas.pecas.get(String(p.id)))) : undefined;
+  const buscaComCarroVazia = pecas.ligado && filtradoNaVista.length === 0 && !!filtroDaBusca(indiceDePecas, (search || "").trim());
+  // Montadora ou marca escolhida e nenhuma peça no recorte.
+  const recorteVazio = pecas.ligado && !buscaComCarroVazia && filtradoNaVista.length === 0 && filtered.length > 0
+    && ((vistaPecas === "veiculo" && !!selVeiculo.montadora) || (vistaPecas === "marca" && !!marcaSel));
+  // Trocar o recorte limpa a seleção: nada marcado fica fora da tela.
+  useEffect(() => { setBulkSelected(new Set()); }, [vistaPecas, selVeiculo, marcaSel]);
 
   const ordemVista = consulta ? ordemSemPreco(sortOrder, "recent") : sortOrder;
-  const sorted = useMemo(() => ordenarProdutos(filtered, ordemVista), [filtered, ordemVista]);
+  const sorted = useMemo(() => ordenarProdutos(filtradoNaVista, ordemVista), [filtradoNaVista, ordemVista]);
 
   // Pagination key inclui catsMulti pra resetar página quando user
   // troca categorias no wide layout (multi-select dropdown).
-  const { paginated, page, totalPages, total: filteredTotal, goTo } = usePagination(sorted, PAGE_SIZE, search + catFilter + catsMulti.join(",") + sortOrder + (filtroNfseAtivo ? "|nfse" : "") + "|loja:" + lojaEstoque);
+  const { paginated, page, totalPages, total: filteredTotal, goTo } = usePagination(sorted, PAGE_SIZE, search + catFilter + catsMulti.join(",") + sortOrder + (filtroNfseAtivo ? "|nfse" : "") + "|loja:" + lojaEstoque + "|vista:" + vistaPecas + JSON.stringify(selVeiculo) + (marcaSel || ""));
   const lowStock = products.filter(p => p.stock <= p.minStock && p.unit !== "srv");
   const valorEstoque = resumoValorEstoque(products);
   const totalItems = products.reduce((acc, p) => acc + p.stock, 0);
@@ -802,8 +858,9 @@ export default function EstoqueScreen() {
   }
 
   function handleSelectAll() {
-    if (bulkSelected.size === filtered.length) setBulkSelected(new Set());
-    else setBulkSelected(new Set(filtered.map(p => p.id)));
+    // Só o que a tela mostra: na vista "Por veículo"/"Por marca" é o recorte.
+    if (bulkSelected.size === filtradoNaVista.length) setBulkSelected(new Set());
+    else setBulkSelected(new Set(filtradoNaVista.map(p => p.id)));
   }
 
   function exitBulkMode() { setBulkMode(false); setBulkSelected(new Set()); }
@@ -902,7 +959,7 @@ export default function EstoqueScreen() {
     <Pressable onPress={() => abrirCadastro("product")} style={[s.addBtn, isMobileNarrow && s.produtoCelular]}
       accessibilityRole="button" testID="estoque-novo-produto" {...tourTarget("estoque.novo_produto")}>
       <Icon name={isMobileNarrow ? "plus" : "package"} size={14} color="#fff" />
-      <Text style={s.addBtnText}>{isMobileNarrow ? TEXTOS_CHEGOU.produtoCelular : "+ Produto"}</Text>
+      <Text style={s.addBtnText}>{isMobileNarrow ? TEXTOS_CHEGOU.produtoCelular : pecas.ligado ? "+ Peça" : "+ Produto"}</Text>
     </Pressable>
   );
   const ActionButtons = () => (
@@ -918,13 +975,13 @@ export default function EstoqueScreen() {
   // handlers ja existentes (handleSelectAll, setShowBulkConfirm, exitBulkMode).
   const BulkActionBar = () => {
     if (!bulkMode) return null;
-    const allSelected = filtered.length > 0 && bulkSelected.size === filtered.length;
+    const allSelected = filtradoNaVista.length > 0 && bulkSelected.size === filtradoNaVista.length;
     return (
       <View style={s.bulkBar}>
         <Text style={s.bulkCount}>
-          {bulkSelected.size} de {filtered.length} selecionado{bulkSelected.size === 1 ? "" : "s"}
+          {bulkSelected.size} de {filtradoNaVista.length} selecionado{bulkSelected.size === 1 ? "" : "s"}
         </Text>
-        <Pressable onPress={handleSelectAll} style={s.bulkAction} disabled={filtered.length === 0}>
+        <Pressable onPress={handleSelectAll} style={s.bulkAction} disabled={filtradoNaVista.length === 0}>
           <Text style={s.bulkActionText}>
             {allSelected ? "Limpar seleção" : "Selecionar todos"}
           </Text>
@@ -1192,7 +1249,7 @@ export default function EstoqueScreen() {
             <View style={s.searchRow} ref={scanRef as any}>
               <TextInput
                 style={s.searchInput}
-                placeholder="Buscar por nome, código, SKU ou código de barras..."
+                placeholder={pecas.ligado ? "Buscar por nome, código ou carro: “pastilha gol 2015”" : "Buscar por nome, código, SKU ou código de barras..."}
                 placeholderTextColor={Colors.ink3}
                 value={search}
                 onChangeText={setSearch}
@@ -1322,6 +1379,42 @@ export default function EstoqueScreen() {
             {/* 12/05/2026: barra de acoes em lote — visivel apenas quando bulkMode=true */}
             <BulkActionBar />
 
+            {/* 18/12/2026 (Mecânica, fase 2): Por veículo · Por marca da peça · Tudo */}
+            {pecas.ligado && (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 12 } as any}>
+                <SegmentadoDasPecas vista={vistaPecas} onVista={mudarVista} />
+                {!consulta && !consolidatedView && company?.id ? (
+                  <Pressable onPress={() => setImportarVeiculos(true)} accessibilityRole="button" testID="estoque-importar-veiculos"
+                    style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: Colors.border2 }}>
+                    <Text style={{ fontSize: 12, fontWeight: "600", color: Colors.violet3 }}>Importar veículos das peças</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            )}
+            {importarVeiculos && company?.id ? <ImportarVeiculosModal companyId={company.id} onFechar={() => setImportarVeiculos(false)} /> : null}
+            <View style={pecas.ligado && vistaPecas !== "tudo" && isWebWide ? ({ flexDirection: "row", gap: 12, alignItems: "flex-start" } as any) : undefined}>
+            {pecas.ligado && vistaPecas === "veiculo" && resumoVeiculo ? (
+              <PaineisPorVeiculo indice={indiceDePecas} resumo={resumoVeiculo} sel={selVeiculo} onSel={setSelVeiculo} largo={isWebWide} carregando={pecas.carregando} />
+            ) : null}
+            {pecas.ligado && vistaPecas === "marca" ? (
+              <PainelPorMarca marcas={marcasDaVista} marca={marcaSel} onMarca={setMarcaSel} largo={isWebWide} />
+            ) : null}
+            <View style={pecas.ligado && vistaPecas !== "tudo" && isWebWide ? ({ flex: 1, minWidth: 0 } as any) : undefined}>
+            {pecas.ligado && vistaPecas === "veiculo" && resumoVeiculo?.titulo ? (
+              <Text style={{ fontSize: 15, fontWeight: "700", color: Colors.ink, marginBottom: 8 }} testID="veiculo-titulo">{resumoVeiculo.titulo}</Text>
+            ) : null}
+            {buscaComCarroVazia ? (
+              <Text style={{ fontSize: 13, color: Colors.ink3, marginBottom: 8 }} testID="estoque-busca-carro-vazia">
+                {textoDaBuscaVazia(resumoPorVeiculo(indiceDePecas, products.filter((p) => p.unit !== "srv").map((p) => String(p.id)), SELECAO_VAZIA).semVeiculo)}
+              </Text>
+            ) : null}
+            {recorteVazio ? (
+              <Text style={{ fontSize: 13, color: Colors.ink3, marginBottom: 8 }} testID="estoque-recorte-vazio">
+                {vistaPecas === "marca"
+                  ? "Nenhuma peça desta marca na busca."
+                  : textoDaBuscaVazia(resumoPorVeiculo(indiceDePecas, products.filter((p) => p.unit !== "srv").map((p) => String(p.id)), SELECAO_VAZIA).semVeiculo)}
+              </Text>
+            ) : null}
             {/* List view: ProductTableWeb / ProductGridWeb (wide) ou ProductRow (narrow) */}
             {isWebWide ? (
               <View style={{ marginBottom: 12 } as any}>
@@ -1342,6 +1435,7 @@ export default function EstoqueScreen() {
                     reservaLiberada={reservaLiberada}
                     comClientesLiberado={comClientesLiberado}
                     nomeDaLojaDe={seloDaLojaDe}
+                    linhaDaPecaDe={linhaDaPecaDe}
                   />
                 ) : (
                   <ProductGridWeb
@@ -1376,12 +1470,15 @@ export default function EstoqueScreen() {
                     reservaLiberada={reservaLiberada}
                     comClientesLiberado={comClientesLiberado}
                     nomeDaLoja={seloDaLojaDe ? seloDaLojaDe(p) : null}
+                    linhaDaPeca={linhaDaPecaDe ? linhaDaPecaDe(p) : null}
                   />
                 ))}
                 {filtered.length === 0 && <View style={{ alignItems: "center", paddingVertical: 40 }}><Text style={{ fontSize: 13, color: Colors.ink3 }}>Nenhum produto encontrado</Text></View>}
               </View>
             )}
             <Pagination page={page} totalPages={totalPages} total={filteredTotal} pageSize={PAGE_SIZE} onPage={goTo} />
+            </View>
+            </View>
           </View>
         )}
 
