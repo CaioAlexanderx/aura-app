@@ -227,6 +227,8 @@ export interface VendaDoCaixa {
   desconto?: { tipo: 'fixed' | 'percent'; valor: number } | null;
   pagamentos: PagamentoDaVenda[];
   customerId?: string | null;
+  /** ap-13a: cliente criada neste aparelho sem internet (o servidor troca pelo cadastro dele). */
+  customerLocalId?: string | null;
   sellerId?: string | null;
   employeeId?: string | null;
   /** Nome de quem vendeu digitado no Caixa (seller_name, como na venda online). */
@@ -357,6 +359,8 @@ export function payloadDaVenda(venda: VendaDoCaixa, conta: ContaDaVenda, saleId:
       ...(p.troco ? { troco: ao2(Number(p.troco)) } : {}),
     })),
     customer_id: venda.customerId ?? null,
+    // Só quando há: a venda sem cliente local fica com o mesmo payload de antes.
+    ...(venda.customerLocalId ? { customer_local_id: String(venda.customerLocalId).toLowerCase() } : {}),
     seller_id: venda.sellerId ?? null,
     employee_id: venda.employeeId ?? null,
     ...(venda.sellerName && venda.sellerName.trim() ? { seller_name: venda.sellerName.trim().slice(0, 120) } : {}),
@@ -389,7 +393,7 @@ export async function registrarVendaLocal(db: AdaptadorDoBanco, venda: VendaDoCa
     throw new VendaInvalida('PAGAMENTO_NAO_FECHA', `Os pagamentos (R$ ${conta.pago.toFixed(2)}) não fecham o total (R$ ${conta.total.toFixed(2)}).`);
   }
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const ids = [venda.customerId, venda.sellerId, venda.employeeId, ...conta.linhas.flatMap((l) => [l.product_id, l.variant_id])];
+  const ids = [venda.customerId, venda.customerLocalId, venda.sellerId, venda.employeeId, ...conta.linhas.flatMap((l) => [l.product_id, l.variant_id])];
   if (ids.some((x) => x != null && !UUID.test(String(x)))) throw new VendaInvalida('ID_INVALIDO', 'Id de produto, cliente ou vendedor inválido.');
 
   const saleId = (venda.saleId || uuidV7(agora.getTime())).toLowerCase();

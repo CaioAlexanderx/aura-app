@@ -380,6 +380,14 @@ export async function enviarFila(db: AdaptadorDoBanco, servidor: ServidorDaFila,
                 WHERE op_id = ? AND status IN ('pendente', 'adiar')`,
           params: [final, r.server_id ?? null, guardar, r.op_id],
         });
+        // ap-13a: cliente criada aqui ganhou o id do servidor (mesmo se a
+        // linha já era final: reenvio por SEQ_GAP devolve o mesmo server_id).
+        const op = ops.find((o) => o.op_id === r.op_id);
+        const localId = op && op.tipo === 'cliente.criar' && op.payload && typeof op.payload === 'object'
+          ? (op.payload as any).customer_local_id : null;
+        if (final !== 'rejeitada' && typeof localId === 'string' && localId && typeof r.server_id === 'string' && r.server_id) {
+          comandos.push(...comandosDoClienteCriado(localId, r.server_id));
+        }
         if (!jaFinal.has(r.op_id)) {
           out.porStatus[final] = (out.porStatus[final] ?? 0) + 1;
           out.enviadas++;
@@ -413,6 +421,32 @@ export async function enviarFila(db: AdaptadorDoBanco, servidor: ServidorDaFila,
     }
   }
   return out;
+}
+
+// ------------------------------------------------------------
+// Cliente criada no aparelho (ap-13a)
+// ------------------------------------------------------------
+
+/**
+ * Resposta do push para um cliente.criar (aplicada, repetida ou pendente):
+ * guarda local → server_id no mapa e na cópia local. A linha local NÃO é
+ * apagada aqui: quem a troca pela do servidor é a descida (ids_locais). Se a
+ * cliente foi juntada com uma de outra loja do mesmo dono, ela nunca desce, e
+ * a cópia local fica, já com o server_id.
+ */
+export function comandosDoClienteCriado(localId: string, serverId: string): Comando[] {
+  const juntado = serverId.toLowerCase() !== localId.toLowerCase() ? 1 : 0;
+  return [
+    {
+      sql: `INSERT INTO mapa_ids (local_id, entidade, server_id, juntado) VALUES (?, 'cliente', ?, ?)
+            ON CONFLICT (local_id) DO UPDATE SET server_id = excluded.server_id, juntado = excluded.juntado`,
+      params: [localId, serverId, juntado],
+    },
+    {
+      sql: `UPDATE clientes SET dados = json_set(dados, '$.server_id', ?, '$.juntado', json(?)) WHERE id = ? AND local = 1`,
+      params: [serverId, juntado ? 'true' : 'false', localId],
+    },
+  ];
 }
 
 /** Evita dois envios ao mesmo tempo (timer, botão "Enviar agora", fim da venda). */

@@ -147,6 +147,35 @@ describe("regras puras", () => {
     expect(p.detalhe).toBe("Diferença de R$ 10,00 a menos. Confira o caixa com o Financeiro.");
   });
 
+  // ap-13a: payloads reais de Aura-backend src/services/sync/clienteOffline.js.
+  test("cliente criada sem internet: juntada, parecida, dado inválido, venda antes do cadastro", () => {
+    for (const t of ["CLIENTE_JUNTADO", "CLIENTE_PARECIDO", "CLIENTE_DADO_INVALIDO", "CLIENTE_LOCAL_DESCONHECIDO"]) expect(categoriaDe(t)).toBe("clientes");
+    const j = textoDaPendencia({
+      tipo: "CLIENTE_JUNTADO", customer_local_id: "l1", customer_id: "c9", criterio: "cpf_cnpj", cliente_nome: "Maria Souza",
+      diferencas: [{ campo: "telefone", aparelho: "11 98888-0002", servidor: "(11) 99999-0001" }, { campo: "email", aparelho: "m@ex.com", servidor: null }],
+    });
+    expect(j.titulo).toBe("Cliente cadastrada sem internet foi juntada com “Maria Souza”");
+    expect(j.detalhe).toBe("Mesmo CPF/CNPJ. Diferente do cadastro: telefone: no computador “11 98888-0002”, no cadastro “(11) 99999-0001”; e-mail: no computador “m@ex.com”, no cadastro vazio. O cadastro não foi mudado; corrija à mão se o do computador estiver certo.");
+    expect(j.acao).toEqual({ rotulo: "Abrir clientes", rota: "/clientes" });
+    const pa = textoDaPendencia({ tipo: "CLIENTE_PARECIDO", customer_local_id: "l1", customer_id: "c10", parecido_com: "c9", criterio: "telefone", cliente_nome: "Joana" });
+    expect(pa.titulo).toBe("“Joana” parece com uma cliente que já existia");
+    expect(pa.detalhe).toContain("Mesmo telefone, mas não deu para ter certeza");
+    expect(pa.detalhe).toContain("Clientes > duplicados");
+    const d = textoDaPendencia({ tipo: "CLIENTE_DADO_INVALIDO", customer_local_id: "l1", campo: "cpf", valor: "123", motivo: "CPF inválido." });
+    expect(d.titulo).toBe("O CPF/CNPJ da cliente cadastrada sem internet não foi aceito");
+    expect(d.detalhe).toBe("Veio “123” (CPF inválido). A cliente foi cadastrada sem esse dado.");
+    const n = textoDaPendencia({ tipo: "CLIENTE_DADO_INVALIDO", customer_local_id: "l1", campo: "nome", valor: "", motivo: "Nome vazio." });
+    expect(n.titulo).toBe("Cliente cadastrada sem internet chegou sem nome");
+    const ld = textoDaPendencia({ tipo: "CLIENTE_LOCAL_DESCONHECIDO", customer_local_id: "l1" });
+    expect(ld.titulo).toBe("A venda chegou antes do cadastro da cliente feito sem internet");
+    expect(ld.detalhe).toContain("ligada sozinha");
+    const lr = textoDaPendencia({ tipo: "CLIENTE_LOCAL_DESCONHECIDO", customer_local_id: "l1", customer_id: "c9", resolvida_em: "2026-12-16T18:00:00Z", cliente_nome: "Maria" });
+    expect(lr.titulo).toBe("A venda chegou antes do cadastro da cliente “Maria”");
+    expect(lr.detalhe).toBe("O cadastro chegou depois e a venda já foi ligada a ela.");
+    const rc = textoDaPendencia({ tipo: "REJEITADA", code: "PAYLOAD_INVALIDO" }, { ...ESTOQUE, tipo: "cliente.criar", status: "rejeitada", venda: null, resumo: null } as any);
+    expect(rc.titulo).toBe("Cliente cadastrada sem internet não pôde ser gravada");
+  });
+
   test("ordem, quantidade, quando e linha da venda", () => {
     expect(ordenarPendencias(SEM_CLIENTE.pendencias as any).map((p) => p.tipo)).toEqual(["CREDIARIO_SEM_CLIENTE", "CLIENTE_APAGADO"]);
     // No cartão, o "cliente apagada" sai: o crediário sem cliente já explica.
