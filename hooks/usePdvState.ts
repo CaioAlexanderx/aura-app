@@ -140,6 +140,9 @@ import { openQuotePdf, type QuoteItem } from "@/utils/quotePdf";
 import { descontoDoCupom, lerConfigDoCartao, precoNoCartaoNaGrade, type RefDoProdutoNaGrade } from "@/utils/precoNoCartao";
 import { normalizeText, buildProductHaystack, matchesQuery } from "@/utils/productSearch";
 import { apareceParaVender, lerVendaSemEstoque, produtoTemEstoque } from "@/utils/vendaSemEstoque";
+import { comEstoqueDosDecants, lerDecantsLigados } from "@/utils/decants";
+import { decantsApi } from "@/services/decantsApi";
+import { DECANTS_CAIXA_KEY } from "@/hooks/useDecants";
 import { warrantiesApi } from "@/services/warrantiesApi";
 import { useWarrantyDraft, diasValidos } from "@/stores/warrantyDraft";
 import { resumoDoEndereco } from "@/components/endereco/endereco";
@@ -194,12 +197,27 @@ export function usePdvState() {
   const qc = useQueryClient();
   const companyLogo = useAuthStore(s => s.companyLogo);
   const perfilDaEmpresa = useCompanyProfile();
-  const { products } = useProducts();
+  const { products: produtosDoCatalogo } = useProducts();
   // D2 (F0): arvore para expandir o filtro de categoria na subarvore.
   const { flattened: categoriasFlat } = useCategories();
   // ?sort=recent: o seletor de cliente do balcão abre pelo último atendido.
   const { customers } = useCustomers({ sort: "recent" });
   const { settings: pdvSettings } = usePdvSettings();
+  // ── Decants (perfumaria, fase 3, 18/12/2026) ──────────────────────────
+  // O decant não tem estoque: no Caixa o saldo dele é o "dá para fazer" dos
+  // frascos abertos (GET /decants/caixa). Só com pdv_settings.decants === true
+  // (ausente = desligado): loja sem decant não faz consulta nenhuma a mais.
+  const decantsNoCaixa = lerDecantsLigados(pdvSettings as any) && !!company?.id && !isDemo && !consolidatedView;
+  const decantsDoCaixa = useQuery({
+    queryKey: [DECANTS_CAIXA_KEY, company?.id],
+    queryFn: () => decantsApi.caixa(company!.id),
+    enabled: decantsNoCaixa,
+    staleTime: 60000,
+    refetchOnMount: "always",
+    retry: 1,
+  });
+  const itensDecant = decantsNoCaixa && decantsDoCaixa.data ? decantsDoCaixa.data.itens : null;
+  const products = useMemo(() => comEstoqueDosDecants(produtosDoCatalogo as any[], itensDecant), [produtosDoCatalogo, itensDecant]) as typeof produtosDoCatalogo;
   // 22/09/2026 (Matcon M1): única leitura do toggle neste hook — "Salvar
   // orçamento" e o `?quote=` abaixo dependem só de matcon.matcon_enabled.
   const matcon = useMemo(() => readMatconSettings(pdvSettings), [pdvSettings]);
@@ -667,6 +685,12 @@ export function usePdvState() {
     if (!lastSale || !loteNoCaixa || !company?.id) return;
     qc.invalidateQueries({ queryKey: ["validades-caixa", company.id] });
     qc.invalidateQueries({ queryKey: ["validades"] });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastSale]);
+  // A venda consome os ml dos frascos: o "dá para fazer" é lido de novo.
+  useEffect(function() {
+    if (!lastSale || !decantsNoCaixa || !company?.id) return;
+    qc.invalidateQueries({ queryKey: [DECANTS_CAIXA_KEY, company.id] });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastSale]);
   // Item que saiu do carrinho (ou carrinho vazio) volta a perguntar.

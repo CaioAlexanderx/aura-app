@@ -4,6 +4,8 @@ import Svg, { Path } from "react-native-svg";
 const PATHS: Record<string, string> = {
   // Migrados de Feather (Studio ficha tecnica)
   layers:         "M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5",
+  // 18/12/2026 (Perfumaria, fase 3): gota do menu Decants (Feather droplet).
+  droplet:        "M12 2.69l5.66 5.66a8 8 0 11-11.31 0z",
   inbox:          "M22 12h-6l-2 3h-4l-2-3H2 M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z",
   save:           "M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z M17 21v-8H7v8 M7 3v5h8",
   plus_circle:    "M12 22a10 10 0 100-20 10 10 0 000 20z M12 8v8 M8 12h8",

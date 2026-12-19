@@ -8,6 +8,8 @@
 //   Venda condicional só com o acesso (trava + módulo): CondicionalNasPoliticas
 //   Frete e entrega, Comandas   sempre
 //   Vender kits      sempre (18/12/2026, Perfumaria fase 2)
+//   Decants          frente perfumaria + módulo decants; só a dona liga, com
+//                    aceite (18/12/2026, Perfumaria fase 3)
 //   Ordem de serviço o interruptor é só da equipe Aura; o dono liga pela
 //                    Frente da loja (Sua loja). Desligada e sem poder trocar a
 //                    frente, o cartão não aparece
@@ -23,6 +25,7 @@ import { lerComandaEnabled } from "@/utils/comanda";
 import { lerFreteEnabled } from "@/utils/frete";
 import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
 import { lerKitsEnabled } from "@/utils/kits";
+import { CartaoDosDecants } from "@/components/screens/decants/CartaoDosDecants";
 import { CondicionalNasPoliticas } from "@/components/screens/configuracoes/CondicionalNasPoliticas";
 import { WarrantyTermsEditor } from "@/components/screens/configuracoes/WarrantyTermsEditor";
 import { WEB } from "./cfgVisual";
@@ -156,6 +159,9 @@ export function FuncoesDaLoja() {
           <TextoMiudo>Desligar só tira o menu Kits. Os kits já criados continuam vendendo no Caixa.</TextoMiudo>
         )}
       />
+
+      {/* 18/12/2026 (Perfumaria, fase 3): Decants. Ausente = desligado; liga pela rota da dona, com aceite. */}
+      <CartaoDosDecants companyId={company?.id ? String(company.id) : null} segmento={company?.segment} modulos={modulos} />
 
       {/* 31/08/2026: Ordem de Serviço (migration 313). Opt-in: nem toda loja emite OS; desligado,
           o módulo inteiro fica invisível. O dono liga pela Frente da loja; o interruptor é da equipe Aura. */}
