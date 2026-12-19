@@ -143,7 +143,8 @@ export function limiteEmMil(n: number): string {
 export function textoMonitorMei(m: MeiResumo): string {
   if (!m.doServidor) return "Acompanha seu faturamento vs limite de R$ 81 mil/ano e alerta se ultrapassar 80%.";
   const doAno = m.ano ? " de " + m.ano : "";
-  return "Acompanha as vendas do ano contra o limite" + doAno + " (" + limiteEmMil(m.limite) + ") e avisa em 60%, 80% e 100%.";
+  // Texto da Célia (MEI_LIMIT, migration 525), com o limite do ano.
+  return "Acompanha as vendas do ano e compara com o limite" + doAno + " (" + limiteEmMil(m.limite) + ").";
 }
 
 /** Aviso quando a atividade da loja (ICMS ou ISS) não está confirmada. */

@@ -66,7 +66,7 @@ describe("meiDoServidor", () => {
     expect(m).toMatchObject({ limite: 110000, inss: null, boletoTotal: null, boletoConfirmado: false, parteConhecida: 2, cbsIbs: 1 });
     expect(dasParaConta(m)).toBe(2);
     expect(partesDoBoleto(m, { comInss: false })).toBe("ICMS + CBS/IBS");
-    expect(textoMonitorMei(m)).toBe("Acompanha as vendas do ano contra o limite de 2027 (R$ 110 mil) e avisa em 60%, 80% e 100%.");
+    expect(textoMonitorMei(m)).toBe("Acompanha as vendas do ano e compara com o limite de 2027 (R$ 110 mil).");
   });
 });
 
@@ -104,7 +104,7 @@ describe("Contabilidade (reserva do calendário e monitor)", () => {
   });
 
   test("monitor do MEI com o limite do ano; Simples sem mudança", () => {
-    expect(autoFeaturesDoRegime("mei", meiDoServidor(resposta(2027)))[0].desc).toMatch(/R\$ 110 mil/);
+    expect(autoFeaturesDoRegime("mei", meiDoServidor(resposta(2027)))[0].desc).toBe("Acompanha as vendas do ano e compara com o limite de 2027 (R$ 110 mil).");
     expect(autoFeaturesDoRegime("mei")[0].desc).toBe("Acompanha seu faturamento vs limite de R$ 81 mil/ano e alerta se ultrapassar 80%.");
     expect(autoFeaturesDoRegime("simples")[2].name).toBe("Monitor Fator R");
   });
