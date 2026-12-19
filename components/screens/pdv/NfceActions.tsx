@@ -35,6 +35,7 @@
 // "Emitir NFC-e" que falhava ao tocar; a automática não dispara.
 // ============================================================
 import { useEffect, useRef } from "react";
+import { camposFiscaisDaLinhaAvulsa } from "@/utils/linhaAvulsaNaNota";
 import { View, Text, StyleSheet, Pressable, Platform, ActivityIndicator } from "react-native";
 import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
@@ -190,8 +191,9 @@ export function NfceActions({
         quantity: i.quantity,
         unit_price: i.unit_price,
         ...(i.discount && i.discount > 0 ? { discount: i.discount } : {}),
-        ...(i.unit === "srv" ? { unit: "srv" } : {}),
-        ...(i.nota_fiscal ? { nota_fiscal: i.nota_fiscal } : {}),
+        // Só a linha avulsa (mão de obra da OS) leva unit/nota_fiscal;
+        // produto do catálogo vai pelo cadastro (uCom/uTrib da nota real).
+        ...camposFiscaisDaLinhaAvulsa(i.product_id, i.unit, i.nota_fiscal),
       })),
       sale_id: saleId,
       customer_cpf: customerCpf || undefined,
