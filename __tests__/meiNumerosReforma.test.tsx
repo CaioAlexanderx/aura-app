@@ -226,3 +226,10 @@ describe("ano do boleto pela competência (Célia, D1)", () => {
   });
 });
 
+describe("percentual do limite truncado, como no servidor (revisão M3)", () => {
+  test("99,9% aparece como 99%, nunca 100%", async () => {
+    mockResposta = resposta(2027, { situacao: { used_pct: 99.9, faixa: "dentro_do_limite", mensagem: null } });
+    var t = await montarRetirada();
+    expect(t).toContain("(99% do limite)");
+  });
+});

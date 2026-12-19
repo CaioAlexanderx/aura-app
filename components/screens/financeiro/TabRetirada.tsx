@@ -169,7 +169,7 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
               )}
               <Text style={s.meiInfoText}>{"•"} Limite{mei.ano ? " de " + mei.ano : ""}: {fmt(meiLimite)}/ano ({fmt(r2(mei.limiteAnual / 12))})/mes</Text>
               {mei.faturamentoDoAno !== null && (
-                <Text style={s.meiInfoText}>{"•"} Vendas de {mei.ano} até hoje: {fmt(mei.faturamentoDoAno)}{mei.usadoPct !== null ? " (" + Math.round(mei.usadoPct) + "% do limite)" : ""}</Text>
+                <Text style={s.meiInfoText}>{"•"} Vendas de {mei.ano} até hoje: {fmt(mei.faturamentoDoAno)}{mei.usadoPct !== null ? " (" + Math.floor(mei.usadoPct) + "% do limite)" : ""}</Text>
               )}
               <Text style={s.meiInfoText}>{"•"} Receita anual estimada: {fmt(r2(rev * 12))} {rev * 12 > meiLimite ? "(ACIMA DO LIMITE!)" : "(dentro do limite)"}</Text>
               {mei.mensagem && <Text style={s.meiInfoText}>{"•"} {mei.mensagem}</Text>}
