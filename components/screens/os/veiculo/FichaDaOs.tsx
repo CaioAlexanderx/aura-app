@@ -55,7 +55,7 @@ export function textoDaAprovacao(approvedAt: string | null | undefined): string 
 /** "Peças R$ 585,00 · mão de obra R$ 260,00 · mecânico Beto" (com peça do cliente e feito fora). */
 export function linhaDoServico(linhas: ServiceOrderItem[], mecanico: string | null | undefined): string {
   const partes: string[] = [];
-  for (const l of linhas) if (l.kind === "peca_do_cliente") partes.push(l.description + " trazida pelo cliente");
+  for (const l of linhas) if (l.kind === "peca_do_cliente") partes.push(l.description + ", peça trazida pelo cliente");
   for (const l of linhas) if (l.kind === "feito_fora") partes.push(l.terceiro ? "Feito fora, na " + l.terceiro : "Feito fora");
   const c = contaDoServico(linhas as any);
   const nPecas = linhas.filter((l) => l.kind === "peca").length;

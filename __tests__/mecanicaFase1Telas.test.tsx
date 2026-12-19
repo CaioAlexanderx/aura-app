@@ -208,7 +208,7 @@ describe("ficha da OS do carro", () => {
     expect(txt).toContain("Cliente Teste · 62.480 km");
     expect(txt).toContain("Contou: “freio fazendo barulho”");
     expect(txt).toContain("Peças R$ 195,00 · mão de obra R$ 260,00 · mecânico Beto");
-    expect(txt).toContain("Óleo trazida pelo cliente");
+    expect(txt).toContain("Óleo, peça trazida pelo cliente");
     expect(txt).toContain("Feito fora, na Oficina Parceira");
     expect(tem(t, "os-selo-aguardando-pecas")).toBe(true);
     expect(tem(t, "os-etapa-3-agora")).toBe(true);
