@@ -3,8 +3,8 @@
 //
 // Contrato mecanica-fase1-contrato.md. Busca "Buscar por placa, modelo ou
 // cliente"; chips "Todos" · "Sem voltar há mais de 6 meses"; linhas com
-// modelo e ano, placa, cliente, última visita e km. "+ Veículo" abre o
-// formulário. Na visão "Todas as lojas", /me/veiculos com a coluna Loja.
+// modelo e ano, placa, cliente, última visita e km. "+ Veículo" (só na
+// garagem de um cliente) abre o formulário. Na visão "Todas as lojas", /me/veiculos com a coluna Loja.
 // Celular: cartões.
 //
 // PRIVACIDADE: a lista não tem RENAVAM nem chassi (o servidor nem manda). A
@@ -60,7 +60,10 @@ export function ListaDeVeiculos() {
       <View style={st.top}>
         <Text style={st.h}>Veículos</Text>
         <View style={{ flex: 1 }} />
-        {!consolidatedView && (
+        {/* Só na garagem de um cliente: o veículo sempre tem dono, e sem ele o
+            servidor recusa depois de tudo preenchido. A lista vazia já
+            aponta para a ficha do cliente. */}
+        {!consolidatedView && !!customerId && (
           <Pressable onPress={() => setNovo(true)} style={st.go} testID="veiculos-novo">
             <Text style={st.goT}>+ Veículo</Text>
           </Pressable>
@@ -136,11 +139,11 @@ export function ListaDeVeiculos() {
         <Text style={st.meta}>Mostrando os {LIMITE_DA_LISTA} veículos mais recentes.</Text>
       )}
 
-      {!consolidatedView && !!company?.id && (
+      {!consolidatedView && !!company?.id && !!customerId && (
         <FormularioDoVeiculo
           visible={novo}
           companyId={company.id}
-          customerId={customerId || null}
+          customerId={customerId}
           onClose={() => setNovo(false)}
           onSaved={(ficha) => {
             setNovo(false);

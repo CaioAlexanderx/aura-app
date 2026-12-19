@@ -21,8 +21,9 @@ jest.mock("@/components/Toast", () => ({ toast: { success: jest.fn(), info: jest
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
   router: { push: (...a: any[]) => mockPush(...a), replace: jest.fn(), back: jest.fn() },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
 }));
+var mockParams: any = {};
 var mockAuth: any = { company: { id: "loja-1", segment: "mecanica" }, consolidatedView: false };
 jest.mock("@/stores/auth", () => ({ useAuthStore: Object.assign((sel?: any) => (typeof sel === "function" ? sel(mockAuth) : mockAuth), { getState: () => mockAuth }) }));
 var mockSettings: any = { os_enabled: true };
@@ -121,6 +122,7 @@ beforeEach(() => {
   mockDados = {};
   mockAuth = { company: { id: "loja-1", segment: "mecanica" }, consolidatedView: false };
   mockSettings = { os_enabled: true };
+  mockParams = {};
 });
 
 describe("Caixa: Carros deste cliente", () => {
@@ -245,6 +247,19 @@ describe("lista de veículos", () => {
     await mockQueryFns["veiculos"]();
     expect(mockListar).toHaveBeenCalledWith("loja-1", { customer_id: undefined, sem_voltar_meses: undefined, limit: 500 });
     expect(JSON.stringify(mockListar.mock.calls)).not.toContain("ABC1D23");
+  });
+
+  // Revisão do app#1592: sem cliente o servidor só recusava (404) depois de
+  // tudo preenchido. O botão aparece só na garagem de um cliente.
+  test("+ Veículo só com o cliente (?customer_id=)", () => {
+    mockDados["veiculos"] = { veiculos: [LINHA] };
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<ListaDeVeiculos />); });
+    expect(tem(t, "veiculos-novo")).toBe(false);
+    act(() => { t.unmount(); });
+    mockParams = { customer_id: "cli-1" };
+    act(() => { t = renderer.create(<ListaDeVeiculos />); });
+    expect(tem(t, "veiculos-novo")).toBe(true);
   });
 
   test("vazia: o texto do contrato", () => {
