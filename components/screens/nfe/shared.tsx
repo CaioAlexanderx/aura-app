@@ -27,6 +27,7 @@ export type NfeDoc = {
 // abas (setTab(1), setTab(2) em app/(tabs)/nfe.tsx) não mudam.
 export const TABS = ["Documentos", "Emitir NFS-e", "Emitir NFC-e", "Certificado A1"];
 export const TAB_CERTIFICADO = TABS.indexOf("Certificado A1");
+export const TAB_NFCE = TABS.indexOf("Emitir NFC-e");
 
 export const fmt = (n: number) => `R$ ${Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
 

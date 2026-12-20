@@ -3,7 +3,8 @@
 // Venda concluída numa loja sem a nota fiscal ativa (mockup "Venda
 // concluída: notas", caso 4): convite, nunca bloqueio. Antes, esta loja
 // via "Emitir NFC-e" e uma falha ao tocar (o NfceActions não olhava
-// is_active). "Ligar a nota fiscal" leva a Notas › Certificado A1.
+// is_active). "Ligar a nota fiscal" leva a Notas ›
+// Emitir NFC-e, onde a própria loja liga a emissão (F1-8, 20/12/2026).
 // ============================================================
 import React, { useState } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
@@ -13,7 +14,7 @@ import { Colors } from "@/constants/colors";
 const PASSOS = [
   ["1 · Certificado digital", "O arquivo A1 que o contador usa."],
   ["2 · Código da Sefaz (CSC)", "Pedido no site da Sefaz, a gente mostra onde."],
-  ["3 · Teste", "Uma nota de teste, sem valor, para conferir."],
+  ["3 · Teste", "Uma pergunta rápida à Sefaz, sem emitir nota."],
 ];
 
 export function ConviteNotaFiscal({ testID = "convite-nota-fiscal" }: { testID?: string }) {
@@ -29,7 +30,7 @@ export function ConviteNotaFiscal({ testID = "convite-nota-fiscal" }: { testID?:
         ))}
       </View>
       <View style={c.acoes}>
-        <Pressable style={[c.btn, c.btnPri]} onPress={() => router.push("/nfe?tab=certificado" as any)} accessibilityRole="button" testID={testID + "-ligar"}>
+        <Pressable style={[c.btn, c.btnPri]} onPress={() => router.push("/nfe?tab=nfce" as any)} accessibilityRole="button" testID={testID + "-ligar"}>
           <Text style={c.btnPriT}>Ligar a nota fiscal</Text>
         </Pressable>
         <Pressable style={c.btn} onPress={() => setFechado(true)} accessibilityRole="button" testID={testID + "-agora-nao"}>

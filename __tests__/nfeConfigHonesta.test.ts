@@ -3,7 +3,8 @@
 //
 //  1. Depois de enviar o A1, a tela não diz mais que a empresa "já pode
 //     emitir notas fiscais": sem CSC e inscrição estadual a nota não sai, e
-//     quem termina essa parte é a equipe da Aura.
+//     desde 20/12/2026 (F1-8) é a própria loja que termina essa parte, na
+//     aba "Emitir NFC-e".
 //  2. O RegimeFiscal (Matcon) lê o regime do topo da resposta de
 //     GET /nfce/config — o backend o tira de companies.tax_regime e o devolve
 //     também para empresa sem nfce_config — e continua salvando só
@@ -22,8 +23,9 @@ describe("certificado enviado: sem promessa", () => {
     expect(aba).not.toMatch(/já pode emitir notas/);
   });
 
-  it("diz que o certificado foi salvo e o que ainda falta", () => {
-    expect(aba).toMatch(/texto="Certificado salvo\. Para emitir notas, ainda falta a equipe da Aura terminar a configuração fiscal da sua empresa \(código CSC e inscrição estadual\)\. A senha não ficou salva\."/);
+  it("diz que o certificado foi salvo e onde a loja termina o resto", () => {
+    expect(aba).toMatch(/texto="Certificado salvo\. O próximo passo está na aba Emitir NFC-e: lá você vê o que falta para o cupom fiscal sair\. A senha não ficou salva\."/);
+    expect(aba).not.toMatch(/falta a equipe da Aura terminar/);
   });
 });
 

@@ -103,7 +103,7 @@ describe("caso 4 · loja sem nota ativa", () => {
     expect(mockNfce).not.toHaveBeenCalled();
     expect(porId(t, "venda-emitir-nfe")).toHaveLength(0);
     act(() => { porId(t, "convite-nota-fiscal-ligar")[0].props.onPress(); });
-    expect(router.push).toHaveBeenCalledWith("/nfe?tab=certificado");
+    expect(router.push).toHaveBeenCalledWith("/nfe?tab=nfce");
     act(() => { porId(t, "convite-nota-fiscal-agora-nao")[0].props.onPress(); });
     expect(porId(t, "convite-nota-fiscal")).toHaveLength(0);
   });

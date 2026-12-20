@@ -17,7 +17,7 @@
 // fechar aba). Botao "Editar" no picker permite limpar e sempre perguntar.
 
 import { useEffect, useState } from "react";
-import { View, Text, StyleSheet, Pressable, Platform } from "react-native";
+import { View, Text, StyleSheet, Pressable, Platform, ScrollView } from "react-native";
 import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
 import { CompanyPickerModal, getRememberedCompanyId } from "./CompanyPickerModal";
@@ -29,6 +29,7 @@ export function RequireCompanyScope({
   titulo,
   descricao,
   rotuloDoBotao,
+  abaixo,
   children,
 }: {
   /** identificador unico do contexto (ex: "pdv", "nfe", "folha", "config") */
@@ -41,6 +42,9 @@ export function RequireCompanyScope({
   titulo?: string;
   descricao?: string;
   rotuloDoBotao?: string;
+  /** 20/12/2026 (F1-8): conteúdo do grupo mostrado abaixo do recado, para a
+   *  tela que tem algo a dizer de todas as empresas. */
+  abaixo?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { consolidatedView, company, switchCompany, user } = useAuthStore();
@@ -91,7 +95,7 @@ export function RequireCompanyScope({
   }
 
   // Modo consolidado: bloqueia ate user escolher
-  return (
+  const recado = (
     <View style={s.gate}>
       <View style={s.iconCircle}>
         <Icon name="bag" size={28} color="#7c3aed" />
@@ -112,9 +116,17 @@ export function RequireCompanyScope({
       />
     </View>
   );
+  if (!abaixo) return recado;
+  return (
+    <ScrollView contentContainerStyle={s.comAbaixo}>
+      {recado}
+      {abaixo}
+    </ScrollView>
+  );
 }
 
 const s = StyleSheet.create({
+  comAbaixo: { padding: 20, paddingBottom: 48, width: "100%", maxWidth: 960, alignSelf: "center" },
   gate: {
     flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 14,
     backgroundColor: "transparent", minHeight: 400,

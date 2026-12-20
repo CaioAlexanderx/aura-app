@@ -11,7 +11,7 @@ import { toast } from "@/components/Toast";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { pluralize } from "@/utils/plural";
 import { Icon } from "@/components/Icon";
-import { TABS, TAB_CERTIFICADO, STATUS_MAP, EmissionRow, fmt, ns, openDanfeTermica, isFailedStatus } from "@/components/screens/nfe/shared";
+import { TABS, TAB_CERTIFICADO, TAB_NFCE, STATUS_MAP, EmissionRow, fmt, ns, openDanfeTermica, isFailedStatus } from "@/components/screens/nfe/shared";
 import { TabCertificado, useFiscalCertificate } from "@/components/screens/nfe/TabCertificado";
 import { estadoDoCertificado, pontoDaAba } from "@/utils/certificadoA1";
 import { AbaEmitirNfse } from "@/components/screens/nfe/AbaEmitirNfse";
@@ -23,8 +23,12 @@ import { RequireCompanyScope } from "@/components/RequireCompanyScope";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { readMatconSettings, type MatconSettings } from "@/constants/matcon";
 import { useLocalSearchParams } from "expo-router";
-import { querAbaCertificado } from "@/utils/checkinDestino";
+import { querAbaCertificado, querAbaNfce } from "@/utils/checkinDestino";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
+import { AbaEmitirNfce } from "@/components/screens/nfe/AbaEmitirNfce";
+import { CupomNasEmpresas } from "@/components/nfce/ativacao/CupomNasEmpresas";
+import { useNfceAtivacao } from "@/hooks/useNfceAtivacao";
+import { pontoDaAbaNfce } from "@/utils/nfceAtivacao";
 import { contaSemCnpj, MSG_NOTA_PRECISA_CNPJ } from "@/utils/documentoEmpresa";
 import { RelatorioNotasModal } from "@/components/screens/nfe/RelatorioNotasModal";
 
@@ -57,9 +61,11 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
   // 19/10/2026 (tq-31): quem escolheu "Emitir nota fiscal" no check-in chega
   // com ?tab=certificado e abre direto na aba "Certificado A1".
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState(() => (querAbaCertificado(params.tab) ? TAB_CERTIFICADO : 0));
+  // 20/12/2026 (F1-8): ?tab=nfce abre direto no "Pronto para emitir?".
+  const [tab, setTab] = useState(() => (querAbaNfce(params.tab) ? TAB_NFCE : querAbaCertificado(params.tab) ? TAB_CERTIFICADO : 0));
   useEffect(() => {
     if (querAbaCertificado(params.tab)) setTab(TAB_CERTIFICADO);
+    else if (querAbaNfce(params.tab)) setTab(TAB_NFCE);
   }, [params.tab]);
 
   // 22/09/2026 (Matcon M2 — fiscal do Simples, docs/CONTRACT_MATCON.md
@@ -109,6 +115,12 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
   const pontoNfse = pontoDaAbaNfse(situacaoDe(nfseCfg.config.data || null));
   const nfseDot = pontoNfse ? { ok: Colors.green, aviso: Colors.amber, erro: Colors.red }[pontoNfse] : undefined;
   const TAB_NFSE = TABS.indexOf("Emitir NFS-e");
+
+  // 20/12/2026 (F1-8): ponto da aba "Emitir NFC-e" (verde emitindo, âmbar
+  // faltando passo). Servidor sem a rota = sem ponto, nada quebra.
+  const ativacaoNfce = useNfceAtivacao(!isDemo ? company?.id : null);
+  const pontoNfce = pontoDaAbaNfce(ativacaoNfce.consulta.data);
+  const nfceDot = pontoNfce ? { ok: Colors.green, aviso: Colors.amber }[pontoNfce] : undefined;
 
   // Atualiza flag hasProcessing quando emissions mudam
   useEffect(() => {
@@ -357,7 +369,7 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
       )}
 
       <ScreenTabs
-        tabs={TABS.map((t, i) => ({ key: t, label: t, dot: i === TAB_CERTIFICADO ? certDot : i === TAB_NFSE ? nfseDot : undefined }))}
+        tabs={TABS.map((t, i) => ({ key: t, label: t, dot: i === TAB_CERTIFICADO ? certDot : i === TAB_NFSE ? nfseDot : i === TAB_NFCE ? nfceDot : undefined }))}
         active={TABS[tab]}
         onSelect={(k) => setTab(TABS.indexOf(k))}
       />
@@ -447,22 +459,26 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
           <RegimeFiscal companyId={company.id} />
         </View>
       )}
-      {tab === 2 && company?.id && (
-        <EmitNfceForm
-          // key força remount quando o usuário inicia outra reemissão,
-          // garantindo que o useState do form re-leia o prefill novo.
-          key={reemitPrefill?.rejectedFromId || "fresh"}
-          companyId={company.id}
-          prefill={reemitPrefill}
-          onClearPrefill={() => setReemitPrefill(null)}
-        />
+      {/* 20/12/2026 (F1-8): "Pronto para emitir?" em cima; a emissão avulsa
+          de hoje fica embaixo, travada até a loja ligar a própria NFC-e. */}
+      {tab === TAB_NFCE && company?.id && (
+        <AbaEmitirNfce key={company.id} companyId={company.id} semCnpj={semCnpj} onIrParaCertificado={() => setTab(TAB_CERTIFICADO)} onSair={() => setTab(0)}>
+          <EmitNfceForm
+            // key força remount quando o usuário inicia outra reemissão,
+            // garantindo que o useState do form re-leia o prefill novo.
+            key={reemitPrefill?.rejectedFromId || "fresh"}
+            companyId={company.id}
+            prefill={reemitPrefill}
+            onClearPrefill={() => setReemitPrefill(null)}
+          />
+        </AbaEmitirNfce>
       )}
 
       {/* 14/10/2026: o dono cadastra o próprio certificado A1 (ou pede ajuda da
           Aura). `key` por empresa: trocar de empresa remonta e descarta senha
           e arquivo digitados. Não é módulo novo: herda o gate do NF-e. */}
       {tab === TAB_CERTIFICADO && company?.id && (
-        <TabCertificado key={company.id} companyId={company.id} onEmitir={() => setTab(2)} />
+        <TabCertificado key={company.id} companyId={company.id} onEmitir={() => setTab(TAB_NFCE)} />
       )}
 
       {relatorioAberto && company?.id ? (
@@ -515,7 +531,7 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
 
 export default function NfeScreen({ embedded }: { embedded?: boolean } = {}) {
   return (
-    <RequireCompanyScope context="nfe" actionLabel="emitir nota fiscal">
+    <RequireCompanyScope context="nfe" actionLabel="emitir nota fiscal" abaixo={<CupomNasEmpresas />}>
       <NfeScreenInner embedded={embedded} />
     </RequireCompanyScope>
   );

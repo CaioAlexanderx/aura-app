@@ -121,14 +121,14 @@ export function dasParaConta(m: MeiResumo): number {
   return m.boletoTotal !== null ? m.boletoTotal : m.parteConhecida;
 }
 
-/** Partes do boleto em texto: "INSS + ICMS + CBS/IBS". */
+/** Partes do boleto em texto: "INSS + ICMS + CBS + IBS". */
 export function partesDoBoleto(m: MeiResumo, { comInss = true }: { comInss?: boolean } = {}): string {
   if (!m.doServidor || !m.atividade) return comInss ? "INSS + ISS/ICMS" : "ISS/ICMS";
   const p: string[] = [];
   if (comInss) p.push("INSS");
   if (m.atividade !== "servico") p.push("ICMS");
   if (m.atividade !== "comercio") p.push("ISS");
-  if (m.cbsIbs > 0) p.push("CBS/IBS");
+  if (m.cbsIbs > 0) p.push("CBS + IBS");
   return p.join(" + ");
 }
 
