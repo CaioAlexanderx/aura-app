@@ -1,6 +1,6 @@
 name: Janela de congelamento
 
-# Decisão de 13/10/2026: sem deploy de 24/11 a 01/12 e de 20/12 a 02/01
+# Decisão de 13/10/2026: sem deploy nas janelas marcadas (hoje, nenhuma)
 # (horário de Brasília, bordas inclusivas), salvo hotfix aprovado pelo Caio.
 # As datas moram em constants/janelasDeCongelamento.json.
 #

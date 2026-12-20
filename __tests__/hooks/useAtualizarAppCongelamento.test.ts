@@ -10,6 +10,12 @@
 import { act, renderHook } from "@testing-library/react-native";
 import { useAtualizarApp } from "@/hooks/useAtualizarApp";
 
+// A janela de fim de ano foi cancelada pelo Caio em 18/12/2026 e a lista real
+// está vazia. O mecanismo continua testado com esta janela de exemplo.
+jest.mock("@/constants/janelasDeCongelamento.json", () => ({
+  janelas: [{ inicio: "2026-12-20", fim: "2027-01-02", motivo: "Exemplo" }],
+}));
+
 const mockAtualizar = jest.fn();
 
 jest.mock("@/services/atualizarApp", () => ({
