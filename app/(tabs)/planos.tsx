@@ -45,7 +45,7 @@ const PLANS = [
       "Importação em massa via CSV (até 1.000)",
       "Etiquetas para impressão com código de barras",
       // Fiscal
-      "NF-e e NFC-e (até 50 emissões/mês)",
+      "NF-e e NFC-e (até 150 emissões/mês)",
       "Importação de NF-e via XML",
       // Clientes (PLAN-01)
       "Clientes (até 1.000 cadastros)",

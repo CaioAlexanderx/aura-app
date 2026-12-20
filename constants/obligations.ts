@@ -62,7 +62,7 @@ export const OBLIGATION_TEMPLATES: Record<string, ObligationTemplate> = {
   das_mei: {
     id: "das_mei", name: "DAS-MEI", icon: "$",
     category: "aura_resolve", frequency: "monthly",
-    description: "Guia mensal que reune INSS, ISS e ICMS em um único pagamento. Valor fixo definido pelo governo.",
+    description: "Guia mensal que reune INSS, ISS e ICMS em um único pagamento. Valor fixo definido pelo governo. A partir de 2027, mais R$ 1 de CBS + IBS.",
     dueDay: 20, dueMonth: null, hasAmount: true,
     steps: [
       { text: "Aura calcula o valor do DAS", auto: true, media: null, hint: "INSS + ISS + ICMS" },
@@ -85,11 +85,13 @@ export const OBLIGATION_TEMPLATES: Record<string, ObligationTemplate> = {
   mei_faturamento: {
     id: "mei_faturamento", name: "Controle limite MEI", icon: "!",
     category: "aura_resolve", frequency: "always",
-    description: "Aura monitora seu faturamento e alerta quando se aproximar do limite de R$ 81.000/ano.",
+    // F1-1: sem número fixo; o limite do ano vem do servidor (R$ 81 mil em
+    // 2026, R$ 110 mil em 2027).
+    description: "Aura monitora as vendas do ano e alerta quando se aproximarem do limite do MEI.",
     dueDay: null, dueMonth: null, hasAmount: false,
     steps: [
       { text: "Aura acompanha faturamento acumulado", auto: true, media: null, hint: "Atualizado a cada venda" },
-      { text: "Alerta em 80% do limite", auto: true, media: null, hint: "R$ 64.800" },
+      { text: "Alerta em 80% do limite", auto: true, media: null, hint: "80% do limite do ano" },
     ],
   },
 

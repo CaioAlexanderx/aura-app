@@ -4,6 +4,8 @@ import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
 import type { Transaction } from "./types";
 import { fmt } from "./types";
+import { useMeiNumeros } from "@/hooks/useMeiNumeros";
+import { dasParaConta, partesDoBoleto, AVISO_ATIVIDADE } from "@/utils/meiNumeros";
 
 type Props = {
   transactions: Transaction[];
@@ -16,8 +18,10 @@ type Props = {
 type Regime = "mei" | "simples";
 var r2 = function(n: number) { return Math.round(n * 100) / 100; };
 
+// F1-1 (reforma 2027): o DAS e o limite do MEI vêm do servidor
+// (useMeiNumeros); sem resposta, R$ 81.000 e o boleto de 2026 do serviço (R$ 86,05).
 var REGIME_CONFIG = {
-  mei: { label: "MEI", dasFixed: 75.90, dasRate: 0, needsProLabore: false, revenueLimit: 81000 },
+  mei: { label: "MEI", dasRate: 0, needsProLabore: false },
   simples: { label: "Simples Nacional", dasFixed: 0, dasRate: 0.06, needsProLabore: true, revenueLimit: 4800000 },
 };
 
@@ -43,6 +47,11 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
   var detectedRegime = getDetectedRegime();
   var regime: Regime = (company as any)?.tax_regime === "mei" || (company as any)?.regime === "mei" || detectedRegime === "mei" ? "mei" : "simples";
   var cfg = REGIME_CONFIG[regime];
+  var mei = useMeiNumeros(regime === "mei");
+  // INSS do ano ainda sem valor: nas contas entra só a parte conhecida do
+  // boleto (ICMS/ISS/CBS+IBS) e a tela avisa — nunca um INSS inventado.
+  var meiDasConfirmado = mei.boletoConfirmado;
+  var meiLimite = mei.limite;
 
   var [customRevenue, setCustomRevenue] = useState("");
   var [customExpenses, setCustomExpenses] = useState("");
@@ -52,7 +61,7 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
   var rev = r2(parseFloat(customRevenue.replace(/[^0-9.,]/g, "").replace(",", ".")) || realIncome);
   var exp = r2(parseFloat(customExpenses.replace(/[^0-9.,]/g, "").replace(",", ".")) || realExpenses);
 
-  var das = r2(regime === "mei" ? cfg.dasFixed : rev * cfg.dasRate);
+  var das = r2(regime === "mei" ? dasParaConta(mei) : rev * cfg.dasRate);
   var lucroOp = r2(rev - exp - das);
 
   // Pro-labore manual (sem default automatico). Toggle off -> 0. Toggle on
@@ -82,7 +91,7 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
         )}
         <View style={s.regimeInfo}>
           <View style={s.regimeBadge}><Text style={s.regimeText}>{cfg.label}</Text></View>
-          <Text style={s.regimeHint}>{regime === "mei" ? "DAS fixo de R$ 75,90 por mês. Sem obrigação de pró-labore." : "DAS de 6% sobre a receita."}</Text>
+          <Text style={s.regimeHint}>{regime === "mei" ? (meiDasConfirmado ? "DAS fixo de " + fmt(das) + " por mês. Sem obrigação de pró-labore." : "DAS de " + mei.boletoAno + ": o INSS sai com o novo salário mínimo. Sem obrigação de pró-labore.") : "DAS de 6% sobre a receita."}</Text>
         </View>
         {regime === "simples" && (
           <View style={s.proLaboreToggle}>
@@ -124,7 +133,7 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
 
           <View style={s.impactCard}><Text style={s.impactTitle}>Se você retirar o valor seguro:</Text>
             <View style={s.impactRow}><Text style={s.impactLabel}>Caixa após retirada</Text><Text style={[s.impactValue, { color: caixaApos >= 0 ? Colors.green : Colors.red }]}>{fmt(caixaApos)}</Text></View>
-            <View style={s.impactRow}><Text style={s.impactLabel}>Reserva tributaria ({regime === "mei" ? "DAS fixo" : "DAS 6%"})</Text><Text style={[s.impactValue, { color: Colors.amber }]}>{fmt(das)}</Text></View>
+            <View style={s.impactRow}><Text style={s.impactLabel}>Reserva tributaria ({regime === "mei" ? (meiDasConfirmado ? "DAS fixo" : "DAS sem o INSS, a confirmar") : "DAS 6%"})</Text><Text style={[s.impactValue, { color: Colors.amber }]}>{fmt(das)}</Text></View>
             {proLaboreEnabled && regime === "simples" && proLabore > 0 && <View style={s.impactRow}><Text style={s.impactLabel}>Pro-labore + INSS</Text><Text style={s.impactValue}>{fmt(r2(proLabore + inss))}</Text></View>}
             <View style={[s.impactRow, { borderBottomWidth: 0 }]}><Text style={s.impactLabel}>Status</Text><View style={[s.impactBadge, { backgroundColor: caixaApos >= 0 ? Colors.greenD : Colors.redD }]}><Text style={[s.impactBadgeText, { color: caixaApos >= 0 ? Colors.green : Colors.red }]}>{caixaApos >= 0 ? "Saudavel" : "Risco"}</Text></View></View>
           </View>
@@ -135,7 +144,7 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
             <View style={s.wfSection}><Text style={s.wfSectionLabel}>Resultado do negócio</Text></View>
             <WRow label="(+) Receita bruta" value={rev} color={Colors.green} />
             {exp > 0 && <WRow label="(-) Despesas operacionais" value={exp} color={Colors.red} />}
-            <WRow label={regime === "mei" ? "(-) DAS fixo mensal" : "(-) DAS estimado (" + (cfg.dasRate*100).toFixed(0) + "%)"}  value={das} color={Colors.red} />
+            <WRow label={regime === "mei" ? (meiDasConfirmado ? "(-) DAS fixo mensal" : "(-) DAS sem o INSS (a confirmar)") : "(-) DAS estimado (" + (cfg.dasRate*100).toFixed(0) + "%)"}  value={das} color={Colors.red} />
             <WRow label="= Lucro operacional" value={lucroOp} bold />
             {proLaboreEnabled && regime === "simples" && proLabore > 0 && <View><View style={s.wfSection}><Text style={s.wfSectionLabel}>Obrigações do sócio</Text></View><WRow label={"(-) Pro-labore (Fator R " + fatorR + "%)"} value={proLabore} color={Colors.amber} /><WRow label="(-) INSS (11%)" value={inss} color={Colors.red} /></View>}
             <View style={s.wfSection}><Text style={s.wfSectionLabel}>Resultado final</Text></View>
@@ -150,7 +159,23 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
             </View>
           )}
 
-          {regime === "mei" && <View style={s.meiInfo}><Text style={s.meiInfoTitle}>MEI - Informações importantes</Text><Text style={s.meiInfoText}>{"•"} DAS fixo de R$ 75,90/mes (INSS + ISS/ICMS)</Text><Text style={s.meiInfoText}>{"•"} Limite: R$ 81.000/ano ({fmt(r2(81000/12))})/mes</Text><Text style={s.meiInfoText}>{"•"} Receita anual estimada: {fmt(r2(rev * 12))} {rev * 12 > 81000 ? "(ACIMA DO LIMITE!)" : "(dentro do limite)"}</Text></View>}
+          {regime === "mei" && (
+            <View style={s.meiInfo}>
+              <Text style={s.meiInfoTitle}>MEI - Informações importantes</Text>
+              {meiDasConfirmado ? (
+                <Text style={s.meiInfoText}>{"•"} DAS fixo de {fmt(das)}/mes ({partesDoBoleto(mei)})</Text>
+              ) : (
+                <Text style={s.meiInfoText}>{"•"} DAS de {mei.boletoAno}: o INSS ainda vai sair com o novo salário mínimo; o resto soma {fmt(das)} ({partesDoBoleto(mei, { comInss: false })})</Text>
+              )}
+              <Text style={s.meiInfoText}>{"•"} Limite{mei.ano ? " de " + mei.ano : ""}: {fmt(meiLimite)}/ano ({fmt(r2(mei.limiteAnual / 12))})/mes</Text>
+              {mei.faturamentoDoAno !== null && (
+                <Text style={s.meiInfoText}>{"•"} Vendas de {mei.ano} até hoje: {fmt(mei.faturamentoDoAno)}{mei.usadoPct !== null ? " (" + Math.floor(mei.usadoPct) + "% do limite)" : ""}</Text>
+              )}
+              <Text style={s.meiInfoText}>{"•"} Receita anual estimada: {fmt(r2(rev * 12))} {rev * 12 > mei.limiteAnual ? "(ACIMA DO LIMITE!)" : "(dentro do limite)"}</Text>
+              {mei.mensagem && <Text style={s.meiInfoText}>{"•"} {mei.mensagem}</Text>}
+              {!mei.atividadeConfirmada && <Text style={s.meiInfoText}>{"•"} {AVISO_ATIVIDADE}</Text>}
+            </View>
+          )}
 
           <View style={s.disclaimer}><Text style={s.disclaimerIcon}>!</Text><Text style={s.disclaimerText}>São estimativas para te ajudar a decidir, calculadas sobre os lançamentos registrados e o pró-labore informado. Não substituem seu contador.</Text></View>
         </View>
