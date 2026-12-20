@@ -307,15 +307,10 @@ export function causasDoTeste(p: Prontidao, r: Pick<ResultadoDoTeste, "motivo" |
         texto: "O certificado enviado" + (r.motivo === "certificado_outra_empresa" ? doCert : " precisa ser desta empresa ou da matriz") + ", e esta empresa é a " + fmtCnpjDaLoja(p.empresa.cnpj) + ". Acontece muito quando a mesma pessoa tem duas empresas.",
         botao: "Trocar certificado", vai: "certificado",
       };
-  const causas: Causa[] = [
-    cert,
-    { chave: "csc", icone: "lock", titulo: "O CSC foi digitado com algum erro", texto: "Uma letra trocada já basta. Copie e cole de novo, direto do portal da Sefaz.", botao: "Corrigir o CSC", vai: 2 },
-    { chave: "ie", icone: "building", titulo: "A inscrição estadual está inativa ou é de outro estado", texto: "Se a inscrição foi suspensa ou ainda não foi liberada, a Sefaz recusa. Confira com o seu contador ou no portal da Sefaz.", botao: "Revisar os dados", vai: 1 },
-  ];
-  if (p.empresa.uf === "MG") {
-    causas.push({ chave: "mg", icone: "lock", titulo: "Falta liberar o ambiente de produção no SIARE", texto: "Em Minas Gerais, depois do credenciamento é preciso esperar 2 horas e pedir a liberação em Documentos Eletrônicos › Liberação de acesso ao ambiente de produção.", botao: "Ver como liberar", vai: 2 });
-  }
-  return { causas, provavel: r.motivo && r.motivo !== "sefaz" ? "certificado" : null };
+  // O teste só pergunta à Sefaz, com o certificado, se ela responde: ele não
+  // enxerga o CSC, a inscrição nem a liberação de Minas. Esses só aparecem na
+  // primeira nota, e o aviso de depois de ligar cuida deles.
+  return { causas: [cert], provavel: r.motivo && r.motivo !== "sefaz" ? "certificado" : null };
 }
 
 /** Ponto da aba "Emitir NFC-e". */

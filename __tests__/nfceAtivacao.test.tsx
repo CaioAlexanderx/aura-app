@@ -300,8 +300,10 @@ describe("o assistente", () => {
     expect(tela(t)).toContain("Mais provável");
     expect(tem(t, "nfce-ligar")).toBe(false);
     expect(tem(t, "nfce-detalhe")).toBe(false); // detalhe técnico nasce fechado
-    await tocar(t, "nfce-causa-csc");
-    expect(tem(t, "nfce-passo2")).toBe(true);
+    // o teste não enxerga CSC nem inscrição: não manda a loja corrigir o que pode estar certo
+    expect(tem(t, "nfce-causa-csc")).toBe(false);
+    expect(tem(t, "nfce-causa-ie")).toBe(false);
+    expect(tem(t, "nfce-causa-certificado")).toBe(true);
   });
 
   it("teste vencido na hora de ligar: mostra o motivo e volta para testar", async () => {
@@ -463,6 +465,7 @@ describe("textos", () => {
     expect(resumoDaEmpresa(prontidao(CHAVES.slice(0, 6), { caminho: "equipe", situacao: "com_a_equipe" })).texto).toBe("Ativação com a equipe Aura");
     expect(rotaAindaNaoExiste(erro(500))).toBe(false);
     expect(causasDoTeste(prontidao([]), { motivo: "sefaz" }).provavel).toBeNull();
+    expect(causasDoTeste(prontidao([], { empresa: { id: "c1", nome: "Loja", cnpj: CNPJ, uf: "MG", estado: "Minas Gerais", mei: false } }), { motivo: "sefaz" }).causas.map((c) => c.chave)).toEqual(["certificado"]);
   });
 
   it("a mensagem de ajuda leva a empresa e o passo, nunca o CSC", () => {

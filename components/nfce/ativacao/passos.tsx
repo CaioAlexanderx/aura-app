@@ -159,7 +159,7 @@ export function Passo2({ p, f, erros, estreito, onMudar }: { p: Prontidao; f: Fo
       <Text style={st.q}>Agora, o seu CSC</Text>
       <Text style={st.qs}>
         <Text style={st.forte}>CSC quer dizer Código de Segurança do Contribuinte.</Text>
-        {" Funciona como uma senha que a Sefaz entrega para a sua loja: ele entra no QR Code de cada cupom e prova que o cupom saiu de você. Só você ou o seu contador conseguem pegar esse código. A Aura não tem acesso a ele."}
+        {" Funciona como uma senha que a Sefaz entrega para a sua loja: ele entra no QR Code de cada cupom e prova que o cupom saiu de você. Só você ou o seu contador conseguem pegar esse código. A Aura não consegue pegar esse código por você."}
       </Text>
       <View style={{ flexDirection: estreito ? "column" : "row", gap: 16, alignItems: estreito ? "stretch" : "flex-start" }}>
         <View style={[st.bloco, { marginBottom: 0 }, !estreito && { flex: 1.1, minWidth: 0 }]}>
@@ -370,7 +370,7 @@ export function Passo4({ p, estado, etapa, resultado, estreito, automatica, onAu
     const { causas, provavel } = causasDoTeste(p, { motivo: resultado?.motivo ?? null, cnpj_do_certificado: resultado?.cnpj_do_certificado });
     return (
       <View testID="nfce-passo4-erro">
-        <Aviso tom="ambar" icone="alert" titulo="Não conseguimos confirmar com a Sefaz desta vez">Fique tranquilo: nada foi emitido e nada mudou na sua conta. Quase sempre é um destes motivos, e todos têm conserto:</Aviso>
+        <Aviso tom="ambar" icone="alert" titulo="Não conseguimos confirmar com a Sefaz desta vez">Fique tranquilo: nada foi emitido e nada mudou na sua conta. Veja o que pode ter acontecido e como resolver:</Aviso>
         <View style={{ gap: 10, marginVertical: 14 }}>
           {causas.map((k) => (
             <View key={k.chave} style={[x.causa, k.chave === provavel && { borderColor: Colors.amber }, estreito && { flexDirection: "column", alignItems: "stretch" }]}>
