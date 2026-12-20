@@ -62,7 +62,7 @@ export const OBLIGATION_TEMPLATES: Record<string, ObligationTemplate> = {
   das_mei: {
     id: "das_mei", name: "DAS-MEI", icon: "$",
     category: "aura_resolve", frequency: "monthly",
-    description: "Guia mensal que reune INSS, ISS e ICMS em um único pagamento. Valor fixo definido pelo governo. A partir de 2027, mais R$ 1 de CBS + IBS.",
+    description: "Guia mensal que reúne INSS, ISS e ICMS em um único pagamento. Valor fixo definido pelo governo. A partir de 2027, mais R$ 1 de CBS + IBS.",
     dueDay: 20, dueMonth: null, hasAmount: true,
     steps: [
       { text: "Aura calcula o valor do DAS", auto: true, media: null, hint: "INSS + ISS + ICMS" },

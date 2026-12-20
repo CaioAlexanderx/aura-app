@@ -65,7 +65,7 @@ describe("meiDoServidor", () => {
     var m = meiDoServidor(resposta(2027));
     expect(m).toMatchObject({ limite: 110000, inss: null, boletoTotal: null, boletoConfirmado: false, parteConhecida: 2, cbsIbs: 1 });
     expect(dasParaConta(m)).toBe(2);
-    expect(partesDoBoleto(m, { comInss: false })).toBe("ICMS + CBS/IBS");
+    expect(partesDoBoleto(m, { comInss: false })).toBe("ICMS + CBS + IBS");
     expect(textoMonitorMei(m)).toBe("Acompanha as vendas do ano e compara com o limite de 2027 (R$ 110 mil).");
   });
 });
