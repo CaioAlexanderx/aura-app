@@ -14,7 +14,7 @@
 import React from "react";
 import { Text } from "react-native";
 import renderer, { act } from "react-test-renderer";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 
 jest.mock("@/components/Icon", () => ({ Icon: () => null }));
 jest.mock("@/components/JanelaEmpilhada", () => ({ JanelaEmpilhada: ({ children }: any) => children }));
@@ -107,6 +107,21 @@ describe("a aba", () => {
     await respira(10);
     expect(tem(t, "avulsa")).toBe(true);
     expect(tela(t)).toBe("formulário de hoje");
+  });
+
+  it("depois de um erro, voltar à aba não troca o formulário avulso por espera", async () => {
+    mockRequest.mockRejectedValue(erro(500));
+    const t = await abrir();
+    await respira(10);
+    expect(tem(t, "avulsa")).toBe(true);
+    let solta: () => void = () => {};
+    mockRequest.mockImplementation(() => new Promise((_, rej) => { solta = () => rej(erro(500)); }));
+    await act(async () => { focusManager.setFocused(false); focusManager.setFocused(true); });
+    await respira();
+    expect(tem(t, "nfce-aba-carregando")).toBe(false);
+    expect(tem(t, "avulsa")).toBe(true);
+    await act(async () => { solta(); });
+    focusManager.setFocused(undefined);
   });
 
   it("loja que já emite: tudo certo, com a emissão avulsa embaixo", async () => {

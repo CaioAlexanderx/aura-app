@@ -245,7 +245,7 @@ export function subtituloDoCartao(p: Prontidao): string {
       : "Tudo preenchido. Falta só pedir à equipe Aura para ligar a emissão para " + estado + ".";
   }
   if (falta === 1) return itemDe(p, "teste").pronto ? "Falta só um passo para o cupom fiscal sair direto do Caixa." : "Falta só o teste com a Sefaz para o cupom fiscal sair direto do Caixa.";
-  if (falta === 0) return "Tudo conferido. Falta só ligar as suas notas.";
+  if (falta === 0) return "Teste feito. Falta só ligar as suas notas.";
   return "Faltam " + falta + " passos para o cupom fiscal sair direto do Caixa. Dá para fazer sozinho, em uns 10 minutos, e o progresso fica salvo.";
 }
 
@@ -303,7 +303,7 @@ export function causasDoTeste(p: Prontidao, r: Pick<ResultadoDoTeste, "motivo" |
     : r.motivo === "certificado"
     ? { chave: "certificado", icone: "shield", titulo: "Não conseguimos abrir o certificado", texto: "Envie de novo o arquivo do certificado A1, com a senha dele.", botao: "Trocar certificado", vai: "certificado" }
     : {
-        chave: "certificado", icone: "shield", titulo: "O certificado é de outra empresa",
+        chave: "certificado", icone: "shield", titulo: "O certificado pode ser de outra empresa",
         texto: "O certificado enviado" + (r.motivo === "certificado_outra_empresa" ? doCert : " precisa ser desta empresa ou da matriz") + ", e esta empresa é a " + fmtCnpjDaLoja(p.empresa.cnpj) + ". Acontece muito quando a mesma pessoa tem duas empresas.",
         botao: "Trocar certificado", vai: "certificado",
       };

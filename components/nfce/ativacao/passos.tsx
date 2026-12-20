@@ -159,7 +159,7 @@ export function Passo2({ p, f, erros, estreito, onMudar }: { p: Prontidao; f: Fo
       <Text style={st.q}>Agora, o seu CSC</Text>
       <Text style={st.qs}>
         <Text style={st.forte}>CSC quer dizer Código de Segurança do Contribuinte.</Text>
-        {" Funciona como uma senha que a Sefaz entrega para a sua loja: ele entra no QR Code de cada cupom e prova que o cupom saiu de você. Só você ou o seu contador conseguem pegar esse código. A Aura não consegue pegar esse código por você."}
+        {" Funciona como uma senha que a Sefaz entrega para a sua loja: ele entra no QR Code de cada cupom e prova que o cupom saiu de você. Só você ou o seu contador conseguem pegar esse código no portal da Sefaz."}
       </Text>
       <View style={{ flexDirection: estreito ? "column" : "row", gap: 16, alignItems: estreito ? "stretch" : "flex-start" }}>
         <View style={[st.bloco, { marginBottom: 0 }, !estreito && { flex: 1.1, minWidth: 0 }]}>
@@ -206,7 +206,7 @@ export function Passo2({ p, f, erros, estreito, onMudar }: { p: Prontidao; f: Fo
                 texto="Se ainda não passaram 2 horas do credenciamento, pode salvar o CSC agora e voltar aqui depois." />
             </View>
           ) : null}
-          <Aviso tom="roxo" icone="lock" titulo="Guardado com segurança">O código fica criptografado. Depois de salvo, nem a equipe da Aura consegue ver: aparece só o final dele. Não mande o código por WhatsApp ou e-mail; digite aqui.</Aviso>
+          <Aviso tom="roxo" icone="lock" titulo="Guardado com segurança">O código fica criptografado e a tela mostra só o final dele. Não mande o código por WhatsApp ou e-mail; digite aqui.</Aviso>
         </View>
       </View>
     </View>
@@ -405,7 +405,7 @@ export function Passo4({ p, estado, etapa, resultado, estreito, automatica, onAu
   return (
     <View testID="nfce-passo4">
       <Text style={st.q}>{jaLigada ? "Um teste com a Sefaz" : "Último passo: um teste com a Sefaz"}</Text>
-      <Text style={st.qs}>{"Vamos usar o seu certificado para perguntar à " + sefazDe(p) + " se está tudo pronto para receber as suas notas. Nenhuma nota é emitida e nada é cobrado."}</Text>
+      <Text style={st.qs}>{"Vamos usar o seu certificado para perguntar à " + sefazDe(p) + " se o serviço dela está funcionando para a sua empresa. Nenhuma nota é emitida e nada é cobrado."}</Text>
       <Caminho p={p} estado={estado} />
       <Resumo p={p} estreito={estreito} />
       {jaLigada ? null : (

@@ -17,7 +17,7 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { buscarCep } from "@/components/endereco/endereco";
 import { nfceAtivacaoApi, type CorpoDaNumeracao } from "@/hooks/useNfceAtivacao";
-import { itemDe, linhaDoItem, viaEquipe, type PassoDoAssistente, type Prontidao, type RegimeDiverge, type ResultadoDoTeste } from "@/utils/nfceAtivacao";
+import { itemDe, linhaDoItem, paraQuem, viaEquipe, type PassoDoAssistente, type Prontidao, type RegimeDiverge, type ResultadoDoTeste } from "@/utils/nfceAtivacao";
 import { Aviso, Botao, Erro, LinhaDeAjudaNfce, st } from "./pecas";
 import {
   Passo1, Passo2, Passo3, Passo4, Passo4Equipe, Passo5,
@@ -294,7 +294,7 @@ export function AssistenteNfce({ p, companyId, passoInicial, estreito, nomeDaEmp
   const sub = passo === 1 ? "Confira os dados que vão impressos em todo cupom"
     : passo === 2 ? "O código que liga os seus cupons à Sefaz"
     : passo === 3 ? "De onde a numeração das suas notas continua"
-    : passo === 4 ? (equipe ? "A equipe Aura liga a emissão para o seu estado" : "Uma pergunta rápida à Sefaz, sem emitir nota")
+    : passo === 4 ? (equipe ? "A equipe Aura liga a emissão para " + paraQuem(p) : "Uma pergunta rápida à Sefaz, sem emitir nota")
     : "Emissão ligada · Notas valendo de verdade";
   const info = travado ? "O que você já preencheu está salvo"
     : passo === 1 ? "Leva 1 minuto · o progresso fica salvo"

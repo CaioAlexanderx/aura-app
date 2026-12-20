@@ -64,7 +64,10 @@ export function AbaEmitirNfce({ companyId, semCnpj, onIrParaCertificado, onSair,
   }
 
   if (!p) {
-    if (consulta.isFetching) {
+    // Espera só na primeira leitura. Depois de um erro, o React Query volta a
+    // "pending" a cada nova tentativa (ao voltar à aba): isLoading voltaria a
+    // trocar o formulário avulso, com o que a pessoa digitou, por espera.
+    if (consulta.isFetching && !consulta.isFetched) {
       return (
         <View style={s.espera} testID="nfce-aba-carregando">
           <ActivityIndicator color={Colors.violet3} />
