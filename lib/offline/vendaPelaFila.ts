@@ -10,7 +10,8 @@
 //
 // O QUE VAI PELA FILA (fase 1)
 //   Só a venda "de balcão": itens do cadastro, desconto manual, dinheiro /
-//   pix / cartão / débito (dividido também), cliente, vendedora. Qualquer
+//   pix / cartão / débito (dividido também), cliente (também a criada no
+//   PC sem internet, que vai como customer_local_id: ap-13a), vendedora. Qualquer
 //   outra coisa no corpo (cupom, crediário, crédito da cliente, frete,
 //   entrega, comanda, orçamento, condicional, lote, data retroativa, NFS-e)
 //   NÃO vai: o Caixa mostra o erro de conexão de sempre. A regra é por lista
@@ -24,6 +25,7 @@
 
 import type { AdaptadorDoBanco } from './adaptador';
 import { produtoPorId, variantesDoProduto, VarianteLocal } from './buscaLocal';
+import { clienteDaVenda } from './clienteLocal';
 import { META_EMPRESA, META_LICENCA_EXPIRA } from './motor';
 import {
   calcularVenda, METODOS_OFFLINE, MetodoOffline, PagamentoDaVenda, registrarVendaLocal,
@@ -144,12 +146,15 @@ export async function vendaDoCaixaPelaFila(
   const desconto = temValor(body.discount_type) && Number(body.discount_value) > 0
     ? { tipo: body.discount_type as 'fixed' | 'percent', valor: Number(body.discount_value) }
     : null;
+  // ap-13a: cliente criada aqui sem internet vai como customer_local_id.
+  const cliente = await clienteDaVenda(db, body.customer_id || null);
   const base: VendaDoCaixa = {
     saleId: String(opts.chave).toLowerCase(),
     itens,
     desconto,
     pagamentos: [],
-    customerId: body.customer_id || null,
+    customerId: cliente.customerId,
+    customerLocalId: cliente.customerLocalId,
     employeeId: body.employee_id || null,
     sellerName: body.seller_name || null,
     userId: opts.userId ?? null,

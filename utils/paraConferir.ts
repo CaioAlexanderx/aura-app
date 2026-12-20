@@ -43,6 +43,9 @@ const CATEGORIA: Record<string, Categoria> = {
   CLIENTE_APAGADO: "clientes",
   CLIENTE_INDISPONIVEL: "clientes",
   CLIENTE_JUNTADO: "clientes",
+  CLIENTE_PARECIDO: "clientes",
+  CLIENTE_DADO_INVALIDO: "clientes",
+  CLIENTE_LOCAL_DESCONHECIDO: "clientes",
   PRODUTO_APAGADO: "produtos",
   PRODUTO_INDISPONIVEL: "produtos",
   VARIANTE_APAGADA: "produtos",
@@ -170,6 +173,7 @@ const MOTIVOS_DA_RECUSA: Record<string, string> = {
 };
 
 const ROTA_ESTOQUE = "/estoque";
+const ROTA_CLIENTES = "/clientes";
 const ROTA_CREDIARIO = "/crediario";
 const ROTA_CAIXA = "/pdv";
 
@@ -179,6 +183,28 @@ function nomeDoProduto(p: Pendencia): string {
 function nomeDaCliente(p: Pendencia, item?: ItemParaConferir): string {
   return (typeof p.cliente_nome === "string" && p.cliente_nome.trim())
     || (item && item.venda && item.venda.cliente_nome) || "A cliente";
+}
+
+// ap-13a: campos do cadastro de cliente como o servidor manda (cliente.criar).
+const CAMPO_DA_CLIENTE: Record<string, string> = {
+  nome: "nome", telefone: "telefone", email: "e-mail", cpf: "CPF/CNPJ", cpf_cnpj: "CPF/CNPJ", nascimento: "data de nascimento",
+};
+const CRITERIO_DA_JUNCAO: Record<string, string> = {
+  cpf_cnpj: "Mesmo CPF/CNPJ", telefone: "Mesmo telefone", email: "Mesmo e-mail",
+};
+function campoDaCliente(c: unknown): string {
+  return CAMPO_DA_CLIENTE[String(c)] || String(c || "dado");
+}
+function entreAspas(v: unknown): string {
+  return v === null || v === undefined || v === "" ? "vazio" : "“" + String(v) + "”";
+}
+/** "telefone: no computador “11 98888-0002”, no cadastro “(11) 99999-0001”". */
+function diferencasDaJuncao(lista: unknown): string | null {
+  if (!Array.isArray(lista) || !lista.length) return null;
+  return lista
+    .filter((d) => d && typeof d === "object")
+    .map((d: any) => campoDaCliente(d.campo) + ": no computador " + entreAspas(d.aparelho) + ", no cadastro " + entreAspas(d.servidor))
+    .join("; ");
 }
 
 export function textoDaPendencia(p: Pendencia, item?: ItemParaConferir, agora: number = Date.now()): TextoDaPendencia {
@@ -261,12 +287,65 @@ export function textoDaPendencia(p: Pendencia, item?: ItemParaConferir, agora: n
       return { ...base, titulo: "A cliente desta venda foi apagada antes de a venda chegar", detalhe: "A venda entrou sem cliente.", icone: "C?", tom: "sync" };
     case "CLIENTE_INDISPONIVEL":
       return { ...base, titulo: "A cliente desta venda não está mais disponível nesta loja", detalhe: "Era de outra loja do grupo, que deixou de compartilhar. A venda entrou sem cliente.", icone: "C?", tom: "sync" };
-    case "CLIENTE_JUNTADO":
+    // ap-13a: payloads de Aura-backend src/services/sync/clienteOffline.js.
+    case "CLIENTE_JUNTADO": {
+      // { customer_local_id, customer_id, criterio, diferencas: [{ campo, aparelho, servidor }] } (+ cliente_nome da lista)
+      const criterio = CRITERIO_DA_JUNCAO[String(p.criterio)] || null;
+      const difs = diferencasDaJuncao(p.diferencas);
       return {
         ...base,
         titulo: "Cliente cadastrada sem internet foi juntada com " + (p.cliente_nome ? "“" + p.cliente_nome + "”" : "uma que já existia"),
-        detalhe: p.telefone ? "Mesmo telefone " + p.telefone + "." : null,
+        detalhe: [
+          criterio ? criterio + "." : null,
+          difs ? "Diferente do cadastro: " + difs + "." : null,
+          "O cadastro não foi mudado; corrija à mão se o do computador estiver certo.",
+        ].filter(Boolean).join(" "),
         icone: "2→1", tom: "sync",
+        acao: { rotulo: "Abrir clientes", rota: ROTA_CLIENTES },
+      };
+    }
+    case "CLIENTE_PARECIDO": {
+      // { customer_local_id, customer_id (o cadastro novo), parecido_com, criterio }
+      const criterio = CRITERIO_DA_JUNCAO[String(p.criterio)] || "Contato igual";
+      return {
+        ...base,
+        titulo: (p.cliente_nome ? "“" + p.cliente_nome + "”" : "Cliente cadastrada sem internet") + " parece com uma cliente que já existia",
+        detalhe: criterio + ", mas não deu para ter certeza de que é a mesma pessoa: foi criado um cadastro novo. Se for a mesma, junte em Clientes > duplicados.",
+        icone: "≈", tom: "sync",
+        acao: { rotulo: "Abrir clientes", rota: ROTA_CLIENTES },
+      };
+    }
+    case "CLIENTE_DADO_INVALIDO": {
+      // { customer_local_id, campo, valor, motivo }
+      const campo = campoDaCliente(p.campo);
+      const semNome = p.campo === "nome";
+      return {
+        ...base,
+        titulo: semNome
+          ? "Cliente cadastrada sem internet chegou sem nome"
+          : "O " + campo + " da cliente cadastrada sem internet não foi aceito",
+        detalhe: semNome
+          ? "Ficou como “Cliente sem nome”. Complete o cadastro em Clientes."
+          : "Veio " + entreAspas(p.valor) + (p.motivo ? " (" + String(p.motivo).replace(/\.$/, "") + ")" : "") + ". A cliente foi cadastrada sem esse dado.",
+        icone: "C!", tom: "aviso",
+        acao: { rotulo: "Abrir clientes", rota: ROTA_CLIENTES },
+      };
+    }
+    case "CLIENTE_LOCAL_DESCONHECIDO":
+      // { customer_local_id } (+ customer_id e resolvida_em quando o cadastro chegou depois)
+      if (p.resolvida_em || p.customer_id) {
+        return {
+          ...base,
+          titulo: "A venda chegou antes do cadastro da cliente" + (p.cliente_nome ? " “" + p.cliente_nome + "”" : ""),
+          detalhe: "O cadastro chegou depois e a venda já foi ligada a ela.",
+          icone: "C✓", tom: "sync",
+        };
+      }
+      return {
+        ...base,
+        titulo: "A venda chegou antes do cadastro da cliente feito sem internet",
+        detalhe: "A venda entrou sem cliente. Quando o cadastro chegar do computador, ela é ligada sozinha.",
+        icone: "C?", tom: "sync",
       };
     case "PRODUTO_APAGADO":
       return {
@@ -319,6 +398,15 @@ export function textoDaPendencia(p: Pendencia, item?: ItemParaConferir, agora: n
       const itens = item && item.resumo && item.resumo.itens.length
         ? "Itens: " + item.resumo.itens.map((i) => qtd(i.quantidade ?? 1) + "× " + (i.nome || "produto")).join(", ") + "."
         : null;
+      if (item && item.tipo === "cliente.criar") {
+        return {
+          titulo: "Cliente cadastrada sem internet não pôde ser gravada",
+          detalhe: motivo ? motivo + "." : null,
+          instrucao: "Cadastre a cliente de novo em Clientes. Depois marque como conferido.",
+          icone: "!", tom: "erro",
+          acao: { rotulo: "Abrir clientes", rota: ROTA_CLIENTES },
+        };
+      }
       return {
         titulo: "Venda" + total + " não pôde ser gravada",
         detalhe: [motivo ? motivo + "." : null, itens].filter(Boolean).join(" ") || null,

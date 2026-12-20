@@ -21,6 +21,11 @@
 // de vender quando a licença vencer, em até 7 dias. O botão fica sempre à
 // vista (nada de mostrar só no hover, que não existe no toque).
 //
+// ap-54a (19/12/2026): loja que emite NFC-e vê a série de NFC-e de cada
+// computador (um chip ao lado do nome) e, abaixo da lista, "Como registrar no
+// livro RUDFTO": abre no próprio bloco (sem modal) o guia que o backend monta
+// com os dados da loja, com o modelo do termo para copiar.
+//
 // Multi-CNPJ: numa loja, a lista dela; no consolidado, uma seção por loja (o
 // aparelho é de uma empresa só). Antes do Aura-backend#1224 a rota volta 404 e
 // a tela mostra o vazio (useAparelhos), sem erro vermelho.
@@ -33,7 +38,7 @@ import {
   deviceIdDesteComputador, diaEMes, mensagemDoBloqueio, ordenarAparelhos, plataformaDoAparelho,
   podeBloquear, situacaoDaLicenca, situacaoDaSaude, tempoDesde, textoDaFila, textoDasPendencias,
 } from "@/utils/aparelhos";
-import { useAparelhosDasLojas, useBloquearAparelho, type AparelhosDaLoja, type LojaDosAparelhos } from "@/hooks/useAparelhos";
+import { lojaComSerieNfce, useAparelhosDasLojas, useBloquearAparelho, useGuiaRudfto, type AparelhosDaLoja, type LojaDosAparelhos } from "@/hooks/useAparelhos";
 import type { Aparelho } from "@/services/aparelhosApi";
 import { AVISO_CFG as AVISO, C, ESCURO, MONO, WEB, alvo, tx } from "./cfgVisual";
 import { BlocoSolido, LinkSimples, Marcado } from "./pecas";
@@ -183,6 +188,7 @@ function CartaoDoAparelho({ aparelho, loja, compacto, esteId }: {
               <Text style={tx(16, C.ink, "700", { letterSpacing: -0.2 })}>{nome}</Text>
               <Text style={tx(13, C.ink3, "400")}>{plat.nome}</Text>
               {este ? <Chip texto="Este computador" testID={"aparelho-este-" + id} /> : null}
+              {aparelho.nfce_serie != null ? <Chip texto={"NFC-e série " + aparelho.nfce_serie} contorno testID={"aparelho-serie-" + id} /> : null}
               {bloqueado ? <Chip texto="Bloqueado" contorno testID={"aparelho-bloqueado-" + id} /> : null}
             </View>
             {!compacto && botao ? <View style={perguntando ? ({ opacity: 0, pointerEvents: "none" } as any) : null} aria-hidden={perguntando}>{botao}</View> : null}
@@ -281,11 +287,60 @@ function Falhou({ onTentar, pad, testID }: { onTentar: () => void; pad: number; 
   );
 }
 
+/** ap-54a: guia do termo no RUDFTO, aberto dentro do bloco (o mesmo Vidro dos cartões). */
+function GuiaRudfto({ loja, compacto }: { loja: LojaDosAparelhos; compacto: boolean }) {
+  const [aberto, setAberto] = useState(false);
+  const g = useGuiaRudfto(loja.id, aberto);
+  const guia = g.data;
+  const caixa: any = {
+    marginTop: 4, borderRadius: 18, borderWidth: 1, borderColor: C.db, padding: compacto ? 12 : 16, gap: 10,
+    backgroundColor: ESCURO ? "rgba(255,255,255,.05)" : "rgba(255,255,255,.55)",
+    ...(WEB ? { backgroundImage: `linear-gradient(160deg,${C.d1},${C.d2})` } : null),
+  };
+  return (
+    <View testID={"aparelhos-rudfto-" + loja.id}>
+      <LinkSimples onPress={() => setAberto((v) => !v)} testID={"aparelhos-rudfto-abrir-" + loja.id} label="Como registrar no livro RUDFTO">
+        {aberto ? "Fechar o guia do livro RUDFTO" : "Como registrar no livro RUDFTO"}
+      </LinkSimples>
+      {aberto ? (
+        <View style={caixa} testID={"aparelhos-rudfto-guia-" + loja.id}>
+          {g.isError ? (
+            <Text style={tx(13.5, C.ink2, "400", { lineHeight: 20 })}>Não deu para carregar o guia agora. Tente de novo em instantes.</Text>
+          ) : !guia ? (
+            <Text style={tx(13.5, C.ink3, "400")}>Carregando o guia…</Text>
+          ) : (
+            <>
+              <Text accessibilityRole="header" style={tx(15, C.ink, "700")}>{guia.titulo}</Text>
+              {(guia.introducao || []).map((p, i) => <Text key={"i" + i} style={tx(14, C.ink2, "400", { lineHeight: 21 })}>{p}</Text>)}
+              {(guia.passos || []).map((p, i) => (
+                <View key={"p" + i} style={{ flexDirection: "row", gap: 8 }}>
+                  <Text style={tx(14, C.acc, "700", { lineHeight: 21 })}>{i + 1 + "."}</Text>
+                  <Text style={tx(14, C.ink2, "400", { lineHeight: 21, flex: 1 })}>{p}</Text>
+                </View>
+              ))}
+              <Text style={{ fontFamily: MONO, fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", color: C.ink3, marginTop: 4 }}>Modelo do termo</Text>
+              <Text
+                selectable
+                testID={"aparelhos-rudfto-termo-" + loja.id}
+                style={[tx(13, C.ink, "400", { lineHeight: 20 }), { fontFamily: MONO, borderRadius: 12, borderWidth: 1, borderColor: C.line2, padding: 12, backgroundColor: C.d2 } as any, WEB ? ({ whiteSpace: "pre-wrap" } as any) : null]}
+              >{guia.termo}</Text>
+              {(guia.avisos || []).map((a, i) => (
+                <Text key={"a" + i} testID={"aparelhos-rudfto-aviso-" + i} style={tx(13, guia.confirmado_para_uf ? C.ink3 : AVISO.forte, guia.confirmado_para_uf ? "400" : "600", { lineHeight: 19 })}>{a}</Text>
+              ))}
+            </>
+          )}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function ListaDaLoja({ d, compacto, esteId }: { d: AparelhosDaLoja; compacto: boolean; esteId: string | null }) {
   const lista = ordenarAparelhos(d.aparelhos);
   return (
     <View style={{ gap: 10, paddingHorizontal: compacto ? 10 : 16, paddingBottom: compacto ? 12 : 16 }} testID={"aparelhos-lista-" + d.loja.id}>
       {lista.map((a) => <CartaoDoAparelho key={a.device_id} aparelho={a} loja={d.loja} compacto={compacto} esteId={esteId} />)}
+      {lojaComSerieNfce(d.aparelhos) ? <GuiaRudfto loja={d.loja} compacto={compacto} /> : null}
     </View>
   );
 }
