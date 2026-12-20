@@ -233,3 +233,23 @@ describe("percentual do limite truncado, como no servidor (revisão M3)", () => 
     expect(t).toContain("(99% do limite)");
   });
 });
+
+describe("MEI aberto no ano: a estimativa de 12 meses compara com o limite cheio", () => {
+  async function comLimite(valor: number, anual: number) {
+    mockResposta = resposta(2027, {
+      limite: { valor: valor, anual: anual, proporcional: valor !== anual, meses_de_atividade: 3, alertas_pct: [60, 80, 100] },
+    });
+    return montarRetirada();
+  }
+
+  test("aberto em out/2027 (limite de R$ 27.500), R$ 5.000 no mês: dentro do limite", async () => {
+    var t = await comLimite(27500, 110000);
+    expect(t).toContain("Limite de 2027: R$ 27.500,00/ano");
+    expect(t).toContain("Receita anual estimada: R$ 60.000,00 (dentro do limite)");
+  });
+
+  test("12 meses acima do limite cheio: avisa", async () => {
+    var t = await comLimite(15000, 50000);
+    expect(t).toContain("(ACIMA DO LIMITE!)");
+  });
+});
