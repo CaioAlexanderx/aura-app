@@ -2,9 +2,10 @@
 // Janela de congelamento — a conta de datas (13/10/2026).
 //
 // O que aqui segura:
-//   1. a janela do plano: 20/12/2026 a 02/01/2027, bordas INCLUSIVAS, no
-//      horário de Brasília. A da Black Friday (24/11 a 01/12/2026) foi
-//      encerrada pelo Caio em 24/11/2026 e não congela mais nada;
+//   1. não há janela marcada: a da Black Friday foi encerrada pelo Caio em
+//      24/11/2026 e a de fim de ano, cancelada em 18/12/2026. A conta de
+//      datas (bordas INCLUSIVAS, horário de Brasília) segue testada com uma
+//      janela de exemplo, 20/12/2026 a 02/01/2027;
 //   2. a virada do dia é a de Brasília, não a da máquina nem a do UTC: às
 //      23h59 de 02/01 em Brasília ainda é janela (já é 03/01 em UTC);
 //   3. proximaJanela devolve a vigente, senão a próxima, senão null;
@@ -18,13 +19,24 @@ import {
   proximaJanela,
 } from "@/utils/janelaDeCongelamento";
 
+// A janela de fim de ano foi cancelada pelo Caio em 18/12/2026 e a lista real
+// está vazia. O mecanismo continua testado com esta janela de exemplo.
+jest.mock("@/constants/janelasDeCongelamento.json", () => ({
+  janelas: [{ inicio: "2026-12-20", fim: "2027-01-02", motivo: "Exemplo" }],
+}));
+
 const d = (iso: string) => new Date(iso);
 
-describe("as janelas do plano", () => {
-  test("só a de fim de ano (a da Black Friday foi encerrada em 24/11/2026)", () => {
-    expect(JANELAS_DE_CONGELAMENTO.map((j) => [j.inicio, j.fim])).toEqual([
-      ["2026-12-20", "2027-01-02"],
-    ]);
+describe("a lista de verdade", () => {
+  const real = jest.requireActual("@/constants/janelasDeCongelamento.json").janelas;
+  test("está vazia: nem o fim de ano de 2026 congela", () => {
+    expect(real).toEqual([]);
+    expect(emCongelamento(d("2026-12-25T12:00:00-03:00"), real)).toBe(false);
+    expect(proximaJanela(d("2026-12-25T12:00:00-03:00"), real)).toBeNull();
+    expect(avisoDeAtualizacoesPausadas(d("2026-12-25T12:00:00-03:00"), real)).toBeNull();
+  });
+  test("o app usa a lista do JSON", () => {
+    expect(JANELAS_DE_CONGELAMENTO.map((j) => [j.inicio, j.fim])).toEqual([["2026-12-20", "2027-01-02"]]);
   });
 });
 
@@ -39,7 +51,7 @@ describe("emCongelamento: a Black Friday não congela mais", () => {
   });
 });
 
-describe("emCongelamento: bordas do fim de ano", () => {
+describe("emCongelamento: bordas da janela de exemplo", () => {
   test("19/12 às 23h59 ainda não", () => {
     expect(emCongelamento(d("2026-12-19T23:59:59-03:00"))).toBe(false);
   });
