@@ -11,10 +11,10 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { copyToClipboard } from "@/utils/clipboard";
 import {
-  consultaDaIe, ESTADOS_COM_PASSO_DO_CSC, EXEMPLO_DA_IE, NOME_DO_ESTADO, noEstado, passosDaIe, passosDoCsc, passosEmTexto, textoDaAtivacao,
+  consultaDaIe, ESTADOS_COM_PASSO_DO_CSC, EXEMPLO_DA_IE, NOME_DO_ESTADO, noEstado, passosDaIe, passosDoCsc, passosEmTexto, TEXTO_DA_ATIVACAO_DA_EMPRESA, textoDaAtivacao,
 } from "@/constants/nfceEstados";
 import {
-  causasDoTeste, fmtCep, fmtCnpjDaLoja, fmtDia, fmtDiaHora, fmtIe, fmtNumero, nomeDoEstado, previaDaNumeracao, sefazDe, textoDoRegime,
+  causasDoTeste, fmtCep, fmtCnpjDaLoja, fmtDia, fmtDiaHora, fmtIe, fmtNumero, nomeDoEstado, paraQuem, previaDaNumeracao, sefazDe, textoDoRegime,
   type Prontidao, type RegimeDiverge, type ResultadoDoTeste,
 } from "@/utils/nfceAtivacao";
 import { Aviso, Botao, Caixinha, Campo, Erro, Linha, LinkExterno, ListaDePassos, Opcao, Pilula, st } from "./pecas";
@@ -217,6 +217,15 @@ export function Passo2({ p, f, erros, estreito, onMudar }: { p: Prontidao; f: Fo
 export type FormNumeracao = { jaEmitia: "sim" | "nao" | null; ambos: boolean; serie: string; ultimo: string; serieAura: string };
 
 export function Passo3({ p, f, erros, estreito, onMudar }: { p: Prontidao; f: FormNumeracao; erros: Erros; estreito: boolean; onMudar: (m: Partial<FormNumeracao>) => void }) {
+  // Nota já ligada: trocar série ou número faria repetir ou pular. O servidor recusa.
+  if (p.situacao === "ativa") {
+    return (
+      <View testID="nfce-passo3-fixa">
+        <Text style={st.q}>A numeração das suas notas</Text>
+        <Aviso tom="verde" icone="check_circle" titulo={p.numeracao ? "Série " + p.numeracao.serie + ", próximo número " + fmtNumero(p.numeracao.proximo_numero) : "Cuidada pela equipe Aura"}>As suas notas já saem com esta numeração. Para mudar a série ou o número, fale com o suporte Aura.</Aviso>
+      </View>
+    );
+  }
   const previa = previaDaNumeracao(f);
   const porque = f.jaEmitia === "nao"
     ? "Usamos a série 2 de propósito: se algum sistema antigo ou o próprio portal da Sefaz já tiver feito alguma nota na série 1, os números não se encontram."
@@ -408,7 +417,7 @@ export function Passo4({ p, estado, etapa, resultado, estreito, automatica, onAu
 
 // ── 4. Estado que a equipe Aura liga ───────────────────────
 export function Passo4Equipe({ p, estreito }: { p: Prontidao; estreito: boolean }) {
-  const estado = nomeDoEstado(p);
+  const estado = paraQuem(p);
   if (p.pedido) {
     const linha = (forte: string, resto: string) => (
       <View style={st.passo}><Icon name="check" size={14} color={Colors.green} /><Text style={[st.porqueT, st.flex]}>{forte ? <Text style={st.forte}>{forte}</Text> : null}{resto}</Text></View>
@@ -429,7 +438,7 @@ export function Passo4Equipe({ p, estreito }: { p: Prontidao; estreito: boolean 
   return (
     <View testID="nfce-passo4-equipe">
       <Text style={st.q}>Último passo: pedir a ativação</Text>
-      <Text style={st.qs}>{textoDaAtivacao(p.empresa.uf, estado, p.empresa.mei)}</Text>
+      <Text style={st.qs}>{p.caminho_motivo === "regime" || p.caminho_motivo === "reativacao" ? TEXTO_DA_ATIVACAO_DA_EMPRESA : textoDaAtivacao(p.empresa.uf, estado, p.empresa.mei)}</Text>
       <Resumo p={p} estreito={estreito} />
       <View style={st.porque}><Text style={st.porqueT}>Nada é emitido e nada é cobrado ao pedir. É só tocar em <Text style={st.forte}>“Pedir ativação”</Text>.</Text></View>
     </View>

@@ -215,6 +215,9 @@ export function textoDaAtivacao(uf: string | null, estado: string, mei: boolean)
   return "Para " + estado + ", quem liga a emissão é a equipe Aura. Você já deixou tudo preenchido; com o seu pedido, a gente prepara a ligação com a Fazenda do estado e fala com você para combinar o primeiro cupom.";
 }
 
+/** A equipe liga por causa da empresa (regime ou reativação), não do estado. */
+export const TEXTO_DA_ATIVACAO_DA_EMPRESA = "Para a sua empresa, quem liga a emissão é a equipe Aura. Com o seu pedido, a gente confere tudo e fala com você para combinar os próximos passos.";
+
 /** O passo a passo em texto corrido, para mandar ao contador. */
 export function passosEmTexto(titulo: string, passos: Passo[]): string {
   const limpo = (t: string) => t.replace(/\*\*/g, "").replace(/ e cole aqui ao lado\.$/, " e mande para a loja colar na Aura.");

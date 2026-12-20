@@ -19,7 +19,7 @@ import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { useViewport } from "@/hooks/useViewport";
 import { useNfceAtivacao } from "@/hooks/useNfceAtivacao";
 import { nfceApi } from "@/services/nfceApi";
-import { fmtCnpjDaLoja, type PassoDoAssistente } from "@/utils/nfceAtivacao";
+import { fmtCnpjDaLoja, soVer, type PassoDoAssistente } from "@/utils/nfceAtivacao";
 import { AvulsaTravada, CartaoProntoParaEmitir, CupomPrecisaDeCnpj, type Destino } from "@/components/nfce/ativacao/CartaoProntoParaEmitir";
 import { CupomNasEmpresas, lojasDoGrupo } from "@/components/nfce/ativacao/CupomNasEmpresas";
 import { AssistenteNfce } from "@/components/nfce/ativacao/AssistenteNfce";
@@ -98,13 +98,13 @@ export function AbaEmitirNfce({ companyId, semCnpj, onIrParaCertificado, onSair,
           <CartaoProntoParaEmitir p={p} estreito={estreito} onIr={irPara} />
           {p.situacao === "ativa" ? (
             <>
-              <View style={{ marginVertical: 14 }}>
+              {soVer(p) ? <View style={{ height: 14 }} /> : <View style={{ marginVertical: 14 }}>
                 <Caixinha
                   marcada={p.emissao_automatica} onPress={mudarAutomatica} testID="nfce-automatica-ligada"
                   titulo="Emitir o cupom sozinho ao finalizar cada venda"
                   texto={p.emissao_automatica ? "Ligado: o cupom sai sozinho quando a venda termina no Caixa." : "Desligado: você escolhe na hora, venda por venda."}
                 />
-              </View>
+              </View>}
               {children}
             </>
           ) : <AvulsaTravada />}

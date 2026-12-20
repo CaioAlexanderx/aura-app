@@ -9,7 +9,7 @@ import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { LinhaDeAjudaNfce, Botao, Pilula, Segmentos } from "./pecas";
 import {
-  destinoDoBotao, fmtDia, fmtDiaHora, fmtNumero, linhaDoItem, nomeDoEstado, subtituloDoCartao, viaEquipe,
+  destinoDoBotao, fmtDia, fmtDiaHora, fmtNumero, linhaDoItem, nomeDoEstado, soVer, subtituloDoCartao, viaEquipe,
   type PassoDoAssistente, type Prontidao,
 } from "@/utils/nfceAtivacao";
 
@@ -17,7 +17,7 @@ export type Destino = PassoDoAssistente | "certificado" | "cnpj";
 
 function Item({ p, chave, estreito, onIr }: { p: Prontidao; chave: Prontidao["itens"][number]["chave"]; estreito: boolean; onIr: (d: Destino) => void }) {
   const l = linhaDoItem(p, chave);
-  const botao = l.botao ? (
+  const botao = l.botao && !soVer(p) ? (
     <Botao rotulo={l.botao.rotulo} tipo={l.botao.tipo} icone={l.estado === "travado" ? "lock" : undefined} disabled={l.estado === "travado"} onPress={() => onIr(l.botao!.vai)} testID={"nfce-item-" + chave + "-botao"} />
   ) : null;
   return (
@@ -69,7 +69,7 @@ export function CartaoProntoParaEmitir({ p, estreito, onIr }: { p: Prontidao; es
           {p.certificado && !p.certificado.vencido ? <Pilula tom="neutro" texto={"Certificado até " + fmtDia(p.certificado.valido_ate)} /> : null}
         </View>
         {detalhes || !tudo ? lista : null}
-        {p.csc ? (
+        {p.csc && !soVer(p) ? (
           <View style={c.rodape}>
             <Text style={c.mudo}>Algo mudou na empresa (endereço, CSC, certificado)? Ajuste e teste de novo, sem perder a numeração.</Text>
             <Botao tipo="sec" icone="refresh" rotulo="Testar a conexão de novo" cheio={estreito} onPress={() => onIr(4)} testID="nfce-testar-de-novo" />
@@ -92,12 +92,18 @@ export function CartaoProntoParaEmitir({ p, estreito, onIr }: { p: Prontidao; es
           </View>
         </View>
         {comAEquipe ? <Pilula tom="roxo" icone="check" texto="Pedido com a equipe Aura" testID="nfce-pedido-feito" />
-          : <Botao rotulo={p.prontos <= 2 ? "Começar" : "Continuar de onde parei"} depois="arrow_right" onPress={() => onIr(destinoDoBotao(p))} testID="nfce-comecar" />}
+          : soVer(p) ? null : <Botao rotulo={p.prontos <= 2 ? "Começar" : "Continuar de onde parei"} depois="arrow_right" onPress={() => onIr(destinoDoBotao(p))} testID="nfce-comecar" />}
       </View>
       <View style={c.prog}>
         <Segmentos prontos={p.prontos} total={p.total} />
         <Text style={c.progT}>{p.prontos + " de " + p.total + " prontos"}</Text>
       </View>
+      {soVer(p) ? (
+        <View style={c.trava} testID="nfce-so-dono">
+          <Icon name="lock" size={16} color={Colors.ink2} />
+          <Text style={[c.itemD, { flexShrink: 1 }]}>Só o dono da empresa pode ligar a nota fiscal. Peça para ele abrir esta tela.</Text>
+        </View>
+      ) : null}
       {lista}
       <LinhaDeAjudaNfce prontidao={p} onde="Pronto para emitir?" />
     </View>

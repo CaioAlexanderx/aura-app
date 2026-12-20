@@ -212,7 +212,7 @@ export function AssistenteNfce({ p, companyId, passoInicial, estreito, nomeDaEmp
 
   async function continuarNumeracao() {
     if (!num.jaEmitia) {
-      if (p.numeracao) irPara(4);
+      if (p.numeracao || ativa) irPara(4);
       else setErros({ modo: "Escolha uma das opções para a gente saber de onde continuar." });
       return;
     }

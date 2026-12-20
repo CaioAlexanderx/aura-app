@@ -35,6 +35,10 @@ export type Prontidao = {
   empresa: { id: string; nome: string; cnpj: string | null; uf: string | null; estado: string | null; mei: boolean };
   situacao: "sem_cnpj" | "em_preparo" | "com_a_equipe" | "ativa";
   caminho: "propria" | "equipe" | null;
+  /** Por que é a equipe que liga: o estado, o regime ou uma loja que já foi desligada. */
+  caminho_motivo?: "estado" | "regime" | "reativacao" | null;
+  /** Só o dono da empresa (ou a equipe Aura) mexe; os outros só veem. */
+  pode_configurar?: boolean;
   itens: ItemDaProntidao[];
   prontos: number;
   total: number;
@@ -122,6 +126,13 @@ export function itemDe(p: Prontidao, chave: ChaveDoItem): ItemDaProntidao {
 
 export const viaEquipe = (p: Prontidao) => p.caminho === "equipe";
 
+export const soVer = (p: Prontidao) => p.pode_configurar === false;
+
+/** "a equipe Aura liga a emissão para …": o estado ou, por outro motivo, a empresa. */
+export function paraQuem(p: Prontidao): string {
+  return p.caminho_motivo && p.caminho_motivo !== "estado" ? "a sua empresa" : nomeDoEstado(p);
+}
+
 export type LinhaDoItem = {
   chave: ChaveDoItem;
   estado: "ok" | "falta" | "travado" | "com_a_equipe";
@@ -197,7 +208,7 @@ export function linhaDoItem(p: Prontidao, chave: ChaveDoItem): LinhaDoItem {
       detalhe: ok
         ? (p.numeracao ? "Série " + p.numeracao.serie + " · a próxima nota sai com o número " + fmtNumero(p.numeracao.proximo_numero) : "Cuidada pela equipe Aura.")
         : "Conte se você já emitia nota em outro sistema, para não repetir número.",
-      botao: ok ? (p.numeracao ? alterar : null) : abrir("Escolher"),
+      botao: ok ? (p.numeracao && p.situacao !== "ativa" ? alterar : null) : abrir("Escolher"),
     };
   }
 
@@ -207,9 +218,9 @@ export function linhaDoItem(p: Prontidao, chave: ChaveDoItem): LinhaDoItem {
     return {
       ...base, estado: pedido ? "com_a_equipe" : base.estado, titulo: "Ativação pela equipe Aura",
       detalhe: ok ? "Emissão ligada pela equipe Aura."
-        : pedido ? "Pedido feito em " + fmtDiaHora(p.pedido!.em) + ". A equipe Aura liga a emissão para " + nomeDoEstado(p) + " e fala com você pelo WhatsApp."
+        : pedido ? "Pedido feito em " + fmtDiaHora(p.pedido!.em) + ". A equipe Aura liga a emissão para " + paraQuem(p) + " e fala com você pelo WhatsApp."
         : i.bloqueado ? "Libera quando os itens acima estiverem prontos."
-        : "Um pedido rápido: a equipe Aura liga a emissão para " + nomeDoEstado(p) + " e combina tudo com você.",
+        : "Um pedido rápido: a equipe Aura liga a emissão para " + paraQuem(p) + " e combina tudo com você.",
       botao: ok ? null : pedido ? abrir("Ver pedido", "leve") : abrir("Pedir ativação", i.bloqueado ? "sec" : "pri"),
     };
   }
@@ -227,7 +238,7 @@ export function linhaDoItem(p: Prontidao, chave: ChaveDoItem): LinhaDoItem {
 // ── cabeçalho do cartão ────────────────────────────────────
 export function subtituloDoCartao(p: Prontidao): string {
   const falta = p.total - p.prontos;
-  const estado = nomeDoEstado(p);
+  const estado = paraQuem(p);
   if (viaEquipe(p) && falta <= 1) {
     return p.pedido
       ? "Tudo preenchido. Agora é com a gente: a equipe Aura liga a emissão para " + estado + " e fala com você."

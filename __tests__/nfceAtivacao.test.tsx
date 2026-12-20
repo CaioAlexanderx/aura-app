@@ -357,6 +357,44 @@ describe("o assistente", () => {
     await tocar(t, "nfce-fechar-pedido");
     expect(tela(t)).toContain("Pedido com a equipe Aura");
   });
+
+  it("a equipe liga por causa da empresa, não do estado: o texto não culpa o estado", async () => {
+    servidor(prontidao(CHAVES.slice(0, 6), { caminho: "equipe", caminho_motivo: "regime" }));
+    const t = await abrir();
+    expect(tela(t)).toContain("Falta só pedir à equipe Aura para ligar a emissão para a sua empresa.");
+    await tocar(t, "nfce-comecar");
+    expect(tela(t)).toContain("Para a sua empresa, quem liga a emissão é a equipe Aura.");
+    expect(tela(t)).not.toMatch(/emissão para São Paulo|regime|Lucro/);
+  });
+
+  it("quem não é dono vê o que falta, sem botão de mexer", async () => {
+    servidor(prontidao(["cnpj", "certificado"], { pode_configurar: false }));
+    const t = await abrir();
+    expect(tela(t)).toContain("Só o dono da empresa pode ligar a nota fiscal.");
+    expect(tem(t, "nfce-comecar")).toBe(false);
+    expect(t.root.findAll((n) => /^nfce-item-.*-botao$/.test(n.props?.testID || ""))).toHaveLength(0);
+  });
+
+  it("quem não é dono, com a nota ligada: emite avulsa, sem trocar nada", async () => {
+    servidor(prontidao(CHAVES, { situacao: "ativa", pode_configurar: false }));
+    const t = await abrir();
+    expect(tem(t, "avulsa")).toBe(true);
+    expect(tem(t, "nfce-automatica-ligada")).toBe(false);
+    expect(tem(t, "nfce-testar-de-novo")).toBe(false);
+  });
+
+  it("nota já ligada: a numeração aparece, mas não se troca por aqui", async () => {
+    const ch = servidor(prontidao(CHAVES, { situacao: "ativa", numeracao: { modo: null, serie: 2, proximo_numero: 48 } }));
+    const t = await abrir();
+    await tocar(t, "nfce-ver-detalhes");
+    expect(tem(t, "nfce-item-numeracao-botao")).toBe(false);
+    await tocar(t, "nfce-testar-de-novo");
+    await tocar(t, "nfce-voltar");
+    expect(tem(t, "nfce-passo3-fixa")).toBe(true);
+    expect(tem(t, "nfce-ja-emitia-sim")).toBe(false);
+    await tocar(t, "nfce-continuar");
+    expect(ch.some((c) => c.rota === "/numeracao")).toBe(false);
+  });
 });
 
 describe("várias empresas", () => {
