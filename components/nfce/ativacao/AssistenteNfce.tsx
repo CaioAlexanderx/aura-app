@@ -17,7 +17,7 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { buscarCep } from "@/components/endereco/endereco";
 import { nfceAtivacaoApi, type CorpoDaNumeracao } from "@/hooks/useNfceAtivacao";
-import { itemDe, linhaDoItem, viaEquipe, type PassoDoAssistente, type Prontidao, type ResultadoDoTeste } from "@/utils/nfceAtivacao";
+import { itemDe, linhaDoItem, viaEquipe, type PassoDoAssistente, type Prontidao, type RegimeDiverge, type ResultadoDoTeste } from "@/utils/nfceAtivacao";
 import { Aviso, Botao, Erro, LinhaDeAjudaNfce, st } from "./pecas";
 import {
   Passo1, Passo2, Passo3, Passo4, Passo4Equipe, Passo5,
@@ -74,6 +74,7 @@ export function AssistenteNfce({ p, companyId, passoInicial, estreito, nomeDaEmp
   const [consultou, setConsultou] = useState(false);
   const [consultaFalhou, setConsultaFalhou] = useState(false);
   const [ieInativa, setIeInativa] = useState(false);
+  const [regime, setRegime] = useState<RegimeDiverge | null>(null);
   const [editando, setEditando] = useState(false);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const jaConferiu = itemDe(p, "ie").pronto && itemDe(p, "endereco").pronto;
@@ -103,16 +104,17 @@ export function AssistenteNfce({ p, companyId, passoInicial, estreito, nomeDaEmp
     if (passo !== 1 || consultou) return;
     let vivo = true;
     nfceAtivacaoApi.dadosDoCnpj(companyId)
-      .then((r) => ({ d: doServidor(r.dados), o: r.origem, falhou: r.consulta !== "ok", inativa: !!r.ie_inativa }))
+      .then((r) => ({ d: doServidor(r.dados), o: r.origem, falhou: r.consulta !== "ok", inativa: !!r.ie_inativa, reg: r.regime_diverge || null }))
       // Sem a consulta, vale o cadastro que já temos: a loja nunca fica parada aqui.
-      .catch(() => ({ d: doServidor(p.dados), o: { ie: "cadastro" as const, endereco: "cadastro" as const }, falhou: true, inativa: false }))
-      .then(({ d, o, falhou, inativa }) => {
+      .catch(() => ({ d: doServidor(p.dados), o: { ie: "cadastro" as const, endereco: "cadastro" as const }, falhou: true, inativa: false, reg: null }))
+      .then(({ d, o, falhou, inativa, reg }) => {
         if (!vivo) return;
         setDados(d);
         setInicial(d);
         setOrigem(o);
         setConsultaFalhou(falhou);
         setIeInativa(inativa);
+        setRegime(reg);
         setEditando(!d.cep || !d.rua || !d.numero || !d.bairro || !d.cidade);
         setConsultou(true);
       });
@@ -368,7 +370,7 @@ export function AssistenteNfce({ p, companyId, passoInicial, estreito, nomeDaEmp
             {geral ? <View style={{ marginBottom: 14 }}><Aviso tom="ambar" icone="alert" titulo={geral} testID="nfce-erro-geral" /></View> : null}
             {passo === 1 ? (
               <Passo1
-                p={p} f={dados} inicial={inicial} origem={origem} carregando={!consultou} consultaFalhou={consultaFalhou} ieInativa={ieInativa}
+                p={p} f={dados} inicial={inicial} origem={origem} carregando={!consultou} consultaFalhou={consultaFalhou} ieInativa={ieInativa} regime={regime}
                 editando={editando} conferido={conferido} erros={erros} estreito={estreito} buscandoCep={buscandoCep}
                 onMudar={mudarDado} onEditar={() => setEditando(!editando)}
                 onConferir={() => { setConferido(!conferido); setErros((e) => ({ ...e, confirmado: undefined })); }}

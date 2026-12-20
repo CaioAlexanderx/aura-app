@@ -187,11 +187,22 @@ function servidor(inicio: Prontidao, opts: { dados?: any; teste?: any; ligar?: (
 }
 
 describe("o assistente", () => {
+  it("regime diferente na Receita: avisa no passo 1 e não trava", async () => {
+    const ch = servidor(prontidao(["cnpj", "certificado"]), { dados: { regime_diverge: { cadastro: "simples_nacional", receita: "mei" } } });
+    const t = await abrir();
+    await tocar(t, "nfce-comecar");
+    expect(tela(t)).toContain("Na Receita, a sua empresa está como MEI. Na Aura, como Simples Nacional.");
+    await tocar(t, "nfce-conferi");
+    await tocar(t, "nfce-continuar");
+    expect(ch.some((c) => c.rota === "/dados")).toBe(true);
+  });
+
   it("do primeiro passo até ligar: grava cada um, testa e só então liga, sem emissão sozinha", async () => {
     const ch = servidor(prontidao(["cnpj", "certificado"]));
     const t = await abrir();
     await tocar(t, "nfce-comecar");
     expect(tela(t)).toContain("Esses dados estão certos?");
+    expect(tem(t, "nfce-regime-diverge")).toBe(false);
     expect(tem(t, "nfce-ajuda")).toBe(true);
 
     // sem conferir não passa
@@ -392,7 +403,7 @@ describe("textos", () => {
   it("itens: todos os motivos viram frase, sem código interno na tela", () => {
     const motivos: Record<string, string[]> = {
       cnpj: ["x"], certificado: ["sem_certificado", "vencido", "outra_empresa"], ie: ["falta_ie", "ie_invalida", "conferir", "rejeitada"], endereco: ["falta_endereco", "conferir"],
-      csc: ["falta", "liberar_producao", "rejeitado"], numeracao: ["escolher"], teste: ["testar", "testar_de_novo", "pedir", "com_a_equipe"],
+      csc: ["falta", "liberar_producao", "rejeitado", "credenciar"], numeracao: ["escolher"], teste: ["testar", "testar_de_novo", "pedir", "com_a_equipe"],
     };
     for (const chave of CHAVES) for (const motivo of motivos[chave]) {
       const p = prontidao([]);

@@ -6,13 +6,15 @@
 // ============================================================
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { request } from "@/services/api";
-import { rotaAindaNaoExiste, type DadosDaEmpresa, type Prontidao, type ResultadoDoTeste } from "@/utils/nfceAtivacao";
+import { rotaAindaNaoExiste, type DadosDaEmpresa, type Prontidao, type RegimeDiverge, type ResultadoDoTeste } from "@/utils/nfceAtivacao";
 
 export type RespostaDadosDoCnpj = {
   dados: DadosDaEmpresa;
   origem: { ie: "cnpj" | "cadastro" | null; endereco: "cnpj" | "cadastro" | null };
   consulta: "ok" | "falhou";
   ie_inativa: boolean;
+  /** A Receita afirma um regime diferente do gravado na Aura. */
+  regime_diverge?: RegimeDiverge | null;
 };
 
 export type CorpoDaNumeracao =

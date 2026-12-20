@@ -14,8 +14,8 @@ import {
   consultaDaIe, ESTADOS_COM_PASSO_DO_CSC, EXEMPLO_DA_IE, NOME_DO_ESTADO, noEstado, passosDaIe, passosDoCsc, passosEmTexto, textoDaAtivacao,
 } from "@/constants/nfceEstados";
 import {
-  causasDoTeste, fmtCep, fmtCnpjDaLoja, fmtDia, fmtDiaHora, fmtIe, fmtNumero, nomeDoEstado, previaDaNumeracao, sefazDe,
-  type Prontidao, type ResultadoDoTeste,
+  causasDoTeste, fmtCep, fmtCnpjDaLoja, fmtDia, fmtDiaHora, fmtIe, fmtNumero, nomeDoEstado, previaDaNumeracao, sefazDe, textoDoRegime,
+  type Prontidao, type RegimeDiverge, type ResultadoDoTeste,
 } from "@/utils/nfceAtivacao";
 import { Aviso, Botao, Caixinha, Campo, Erro, Linha, LinkExterno, ListaDePassos, Opcao, Pilula, st } from "./pecas";
 import type { Destino } from "./CartaoProntoParaEmitir";
@@ -29,8 +29,8 @@ export type OrigemDosDados = { ie: "cnpj" | "cadastro" | null; endereco: "cnpj" 
 const dig = (v: string) => v.replace(/\D/g, "");
 const TEXTO_DA_ORIGEM = { ie: "Veio da consulta do seu CNPJ (cadastro do estado)", endereco: "Veio do cadastro da Receita", cadastro: "Já estava no seu cadastro" };
 
-export function Passo1({ p, f, inicial, origem, carregando, consultaFalhou, ieInativa, editando, conferido, erros, estreito, buscandoCep, onMudar, onEditar, onConferir }: {
-  p: Prontidao; f: FormDados; inicial: FormDados; origem: OrigemDosDados; carregando: boolean; consultaFalhou: boolean; ieInativa: boolean;
+export function Passo1({ p, f, inicial, origem, carregando, consultaFalhou, ieInativa, regime, editando, conferido, erros, estreito, buscandoCep, onMudar, onEditar, onConferir }: {
+  p: Prontidao; f: FormDados; inicial: FormDados; origem: OrigemDosDados; carregando: boolean; consultaFalhou: boolean; ieInativa: boolean; regime: RegimeDiverge | null;
   editando: boolean; conferido: boolean; erros: Erros; estreito: boolean; buscandoCep: boolean;
   onMudar: (k: keyof FormDados, v: string) => void; onEditar: () => void; onConferir: () => void;
 }) {
@@ -63,6 +63,11 @@ export function Passo1({ p, f, inicial, origem, carregando, consultaFalhou, ieIn
       {consultaFalhou ? (
         <View style={{ marginBottom: 14 }}>
           <Aviso tom="ambar" icone="info" titulo="Não conseguimos consultar o seu CNPJ agora">Mostramos o que já estava no seu cadastro. Confira e complete o que faltar.</Aviso>
+        </View>
+      ) : null}
+      {regime ? (
+        <View style={{ marginBottom: 14 }}>
+          <Aviso tom="ambar" icone="alert" titulo="O regime da sua empresa está diferente na Receita" testID="nfce-regime-diverge">{textoDoRegime(regime)}</Aviso>
         </View>
       ) : null}
 

@@ -18,6 +18,17 @@ export type DadosDaEmpresa = {
   complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null; ibge: string | null;
 };
 
+export type GrupoDoRegime = "mei" | "simples_nacional" | "normal";
+export type RegimeDiverge = { cadastro: GrupoDoRegime; receita: GrupoDoRegime };
+
+const NOME_DO_REGIME: Record<GrupoDoRegime, string> = { mei: "MEI", simples_nacional: "Simples Nacional", normal: "Lucro Presumido ou Real" };
+
+/** Aviso do passo 1: com o regime diferente, a Sefaz recusa a nota. */
+export function textoDoRegime(r: RegimeDiverge): string {
+  return "Na Receita, a sua empresa está como " + NOME_DO_REGIME[r.receita] + ". Na Aura, como " + NOME_DO_REGIME[r.cadastro]
+    + ". Com essa diferença, a Sefaz recusa a nota. Fale com a gente antes de ligar, que a gente corrige para você.";
+}
+
 export type ModoDaNumeracao = "nova" | "continua" | "serie_propria";
 
 export type Prontidao = {
@@ -175,6 +186,7 @@ export function linhaDoItem(p: Prontidao, chave: ChaveDoItem): LinhaDoItem {
     const detalhe = ok
       ? (p.csc ? "Identificador " + p.csc.id + " · código terminado em ••••" + p.csc.final : "Cuidado pela equipe Aura.")
       : i.motivo === "rejeitado" ? "A Sefaz não aceitou o código na última nota. Copie e cole de novo, direto do portal dela."
+      : i.motivo === "credenciar" ? "A Sefaz ainda não liberou a sua empresa para emitir. Faça o credenciamento no portal dela e emita a nota de novo."
       : i.motivo === "liberar_producao" ? "O código já está guardado. Falta liberar o ambiente de produção no SIARE."
       : "Um código que só a Sefaz do seu estado entrega. A gente mostra o caminho.";
     return { ...base, titulo: "CSC (código da Sefaz)", detalhe, botao: ok ? (p.csc ? alterar : null) : abrir(i.motivo === "falta" ? "Informar" : "Conferir") };
