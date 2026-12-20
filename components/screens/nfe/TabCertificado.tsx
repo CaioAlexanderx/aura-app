@@ -15,6 +15,7 @@ import {
   estadoDoCertificado, formatarCnpj, periodoDeValidade, textoDoPrazo, textoErroDeCarregamento, titularLegivel,
   type CertInfo, type EstadoCertificado,
 } from "@/utils/certificadoA1";
+import { chaveDaAtivacao } from "@/hooks/useNfceAtivacao";
 import { CertificadoForm } from "./CertificadoForm";
 import { CertificadoAjuda, BotaoAjudaWhatsApp } from "./CertificadoAjuda";
 
@@ -161,6 +162,7 @@ export function TabCertificado({ companyId, onEmitir }: Props) {
     setSucesso(r);
     setFormAberto(false);
     qc.invalidateQueries({ queryKey: fiscalCertKey(companyId) });
+    qc.invalidateQueries({ queryKey: chaveDaAtivacao(companyId) });
   }
 
   function trocarEmpresa(id: string) {
@@ -259,8 +261,8 @@ export function TabCertificado({ companyId, onEmitir }: Props) {
 
   // ── logo depois de enviar ──
   // 08/11/2026: o certificado sozinho não libera a emissão — sem a
-  // configuração fiscal (CSC, inscrição estadual) a nota não sai. O texto
-  // não promete o que ainda depende da equipe da Aura.
+  // configuração fiscal (CSC, inscrição estadual) a nota não sai.
+  // 20/12/2026 (F1-8): a loja mesma termina, no "Pronto para emitir?".
   if (sucesso) {
     return (
       <View testID="cert-a1-tab">
@@ -268,13 +270,13 @@ export function TabCertificado({ companyId, onEmitir }: Props) {
         <Faixa
           tom="green" icone="check_circle" testID="cert-a1-sucesso"
           titulo="Certificado cadastrado com sucesso"
-          texto="Certificado salvo. Para emitir notas, ainda falta a equipe da Aura terminar a configuração fiscal da sua empresa (código CSC e inscrição estadual). A senha não ficou salva."
+          texto="Certificado salvo. O próximo passo está na aba Emitir NFC-e: lá você vê o que falta para o cupom fiscal sair. A senha não ficou salva."
         />
         <CartaoCertificado tom="novo" cert={sucesso} empresa={empresa} />
         <View style={c.rowA}>
           {!!onEmitir && (
             <Pressable onPress={onEmitir} accessibilityRole="button" style={c.btnPri} testID="cert-a1-emitir">
-              <Text style={c.btnPriText}>Emitir uma nota agora</Text>
+              <Text style={c.btnPriText}>Ir para Emitir NFC-e</Text>
             </Pressable>
           )}
           <Pressable onPress={() => setSucesso(null)} accessibilityRole="button" style={c.btnGhost} testID="cert-a1-ver">

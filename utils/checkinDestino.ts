@@ -220,6 +220,11 @@ export function querImportarPlanilha(v: string | string[] | null | undefined): b
   return primeiro(v) === "planilha";
 }
 
+/** Notas fiscais: ?tab=nfce abre a aba "Emitir NFC-e" (F1-8). */
+export function querAbaNfce(v: string | string[] | null | undefined): boolean {
+  return primeiro(v) === "nfce";
+}
+
 /** Notas fiscais: ?tab=certificado abre a aba "Certificado A1". */
 export function querAbaCertificado(v: string | string[] | null | undefined): boolean {
   return primeiro(v) === "certificado";
