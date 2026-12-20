@@ -15,7 +15,8 @@
 //     Roda no CI a cada push na main (.github/workflows/congelamento.yml).
 //     Dentro da janela, falha se a mensagem do commit não tiver [hotfix].
 //     Lê COMMIT_MESSAGE; CONGELAMENTO_AGORA (ISO) troca o relógio nos testes
-//     e no workflow_dispatch.
+//     e no workflow_dispatch. CONGELAMENTO_ARQUIVO troca o JSON das janelas
+//     (só nos testes: a lista real pode estar vazia).
 //
 // As datas vêm de constants/janelasDeCongelamento.json, o MESMO arquivo de
 // utils/janelaDeCongelamento.ts (o app). A conta de dia é repetida aqui
@@ -33,7 +34,7 @@ const RAIZ = path.join(__dirname, "..");
 const ARQUIVO_DAS_JANELAS = path.join(RAIZ, "constants", "janelasDeCongelamento.json");
 const BRASILIA_MS = 3 * 60 * 60 * 1000;
 
-function lerJanelas(arquivo = ARQUIVO_DAS_JANELAS) {
+function lerJanelas(arquivo = process.env.CONGELAMENTO_ARQUIVO || ARQUIVO_DAS_JANELAS) {
   return JSON.parse(fs.readFileSync(arquivo, "utf8")).janelas;
 }
 

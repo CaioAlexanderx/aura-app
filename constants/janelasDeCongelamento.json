@@ -1,6 +1,4 @@
 {
   "fuso": "America/Sao_Paulo (UTC-3, sem horário de verão)",
-  "janelas": [
-    { "inicio": "2026-12-20", "fim": "2027-01-02", "motivo": "Fim de ano" }
-  ]
+  "janelas": []
 }

@@ -30,10 +30,15 @@ import {
   VERSION_URL,
 } from "@/services/atualizarApp";
 
+// A janela de fim de ano foi cancelada pelo Caio em 18/12/2026 e a lista real
+// está vazia. O mecanismo continua testado com esta janela de exemplo.
+jest.mock("@/constants/janelasDeCongelamento.json", () => ({
+  janelas: [{ inicio: "2026-12-20", fim: "2027-01-02", motivo: "Exemplo" }],
+}));
+
 const HASH_RODANDO = "aaaa1111";
 const HASH_SERVIDO = "bbbb2222";
-// Relógio fixo: fora e dentro da janela de congelamento (20/12/2026 a
-// 02/01/2027; a da Black Friday foi encerrada pelo Caio em 24/11/2026).
+// Relógio fixo: fora e dentro da janela de exemplo (20/12/2026 a 02/01/2027).
 const FORA_DA_JANELA = new Date("2026-10-13T12:00:00-03:00");
 const DENTRO_DA_JANELA = new Date("2026-12-25T12:00:00-03:00");
 

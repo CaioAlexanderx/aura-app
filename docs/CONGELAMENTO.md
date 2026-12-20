@@ -1,5 +1,8 @@
 # Janela de congelamento de deploy
 
+**Hoje não há janela marcada.** O mecanismo continua pronto: para congelar um
+período, basta incluir a janela no JSON.
+
 Decisão do plano de 13/10/2026. Na Black Friday e no fim de ano o risco não é
 carga, é indisponibilidade pontual num dia em que o lojista não perdoa — e os
 incidentes recentes vieram de deploy. Por isso, nas janelas abaixo **não sai
@@ -11,13 +14,21 @@ Horário de Brasília, primeiro e último dia **inclusivos**.
 
 | Janela | De | Até |
 |---|---|---|
-| Fim de ano | 20/12/2026 | 02/01/2027 |
+| (nenhuma) | | |
 
 Histórico:
 
 - **24/11/2026** — a janela da Black Friday (24/11/2026 a 01/12/2026) foi
   encerrada pelo Caio no primeiro dia dela: "superestimamos um pouco o
-  movimento desse período do ano". Saiu do JSON; a de fim de ano fica.
+  movimento desse período do ano". Saiu do JSON.
+- **18/12/2026** — a janela de fim de ano (20/12/2026 a 02/01/2027) foi
+  cancelada pelo Caio: "Pode tirar essa trava, não vamos fazer freeze. O
+  volume está muito tranquilo." Saiu do JSON em 20/12/2026.
+
+**Até 02/01/2027, todo merge no app leva `[hotfix]` no título.** Os aparelhos
+abertos com um bundle anterior a esta mudança ainda carregam a janela antiga e
+só trocam de versão com a marca. Um deploy sem ela, antes de eles atualizarem,
+os deixaria esperando até 03/01 (ou até recarregar a página).
 
 A fonte única é [`constants/janelasDeCongelamento.json`](../constants/janelasDeCongelamento.json).
 Para mudar uma data, edite só esse arquivo: o app

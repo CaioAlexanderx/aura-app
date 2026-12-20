@@ -3,8 +3,8 @@
 //
 // Na Black Friday e no fim de ano o risco não é carga, é indisponibilidade
 // pontual num dia em que o lojista não perdoa — e os incidentes recentes
-// vieram de deploy. Decisão do plano de 13/10/2026: sem deploy de 24/11 a
-// 01/12 e de 20/12 a 02/01, salvo hotfix aprovado pelo Caio.
+// vieram de deploy. Decisão do plano de 13/10/2026: sem deploy nas janelas
+// marcadas (hoje, nenhuma), salvo hotfix aprovado pelo Caio.
 //
 // As datas moram em constants/janelasDeCongelamento.json (inicio e fim
 // INCLUSIVOS, "AAAA-MM-DD", dia de Brasília). É um JSON de propósito: o

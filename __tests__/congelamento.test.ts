@@ -17,6 +17,12 @@ import path from "path";
 import { spawnSync } from "child_process";
 import { emCongelamento } from "@/utils/janelaDeCongelamento";
 
+// A janela de fim de ano foi cancelada pelo Caio em 18/12/2026 e a lista real
+// está vazia. O mecanismo continua testado com esta janela de exemplo.
+jest.mock("@/constants/janelasDeCongelamento.json", () => ({
+  janelas: [{ inicio: "2026-12-20", fim: "2027-01-02", motivo: "Exemplo" }],
+}));
+
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const cong = require("../scripts/congelamento.js");
 
@@ -25,8 +31,21 @@ const SCRIPT = path.join(RAIZ, "scripts", "congelamento.js");
 const DENTRO = new Date("2026-12-25T12:00:00-03:00");
 const FORA = new Date("2026-10-13T12:00:00-03:00");
 
-function guardarComProcesso(mensagem: string, agora: string) {
-  const env = { ...process.env, COMMIT_MESSAGE: mensagem, CONGELAMENTO_AGORA: agora };
+// O script lê o JSON do disco: nos testes, a mesma janela de exemplo do mock.
+const EXEMPLO = path.join(os.tmpdir(), "aura-janelas-" + process.pid + ".json");
+beforeAll(() => {
+  fs.writeFileSync(EXEMPLO, JSON.stringify({ janelas: [{ inicio: "2026-12-20", fim: "2027-01-02", motivo: "Exemplo" }] }));
+  process.env.CONGELAMENTO_ARQUIVO = EXEMPLO;
+});
+afterAll(() => {
+  delete process.env.CONGELAMENTO_ARQUIVO;
+  fs.rmSync(EXEMPLO, { force: true });
+});
+
+function guardarComProcesso(mensagem: string, agora: string, arquivo: string | null = EXEMPLO) {
+  const env: any = { ...process.env, COMMIT_MESSAGE: mensagem, CONGELAMENTO_AGORA: agora };
+  if (arquivo) env.CONGELAMENTO_ARQUIVO = arquivo;
+  else delete env.CONGELAMENTO_ARQUIVO;
   const r = spawnSync(process.execPath, [SCRIPT, "guardar"], { env, encoding: "utf8" });
   return { codigo: r.status, saida: String(r.stdout) };
 }
@@ -93,6 +112,14 @@ describe("o processo (o que o GitHub Actions enxerga)", () => {
   });
   test("na antiga Black Friday (25/11/2026), sem hotfix: sai com 0", () => {
     expect(guardarComProcesso("feat: coisa nova", "2026-11-25T12:00:00-03:00").codigo).toBe(0);
+  });
+});
+
+describe("a lista de verdade (18/12/2026: o Caio cancelou a janela de fim de ano)", () => {
+  test("sem [hotfix], o guarda passa em todo o fim de ano", () => {
+    for (const dia of ["2026-12-20", "2026-12-25", "2027-01-02"]) {
+      expect(guardarComProcesso("feat: coisa nova", dia + "T12:00:00-03:00", null).codigo).toBe(0);
+    }
   });
 });
 
@@ -185,7 +212,7 @@ describe("a fiação", () => {
     expect(cfg).toMatch(/"command": "npx expo export -p web && node scripts\/congelamento\.js gerar-versao"/);
   });
 
-  test("a doc cita a janela do JSON e o histórico da Black Friday", () => {
+  test("a doc guarda o histórico das duas janelas encerradas", () => {
     const doc = fs.readFileSync(path.join(RAIZ, "docs", "CONGELAMENTO.md"), "utf8");
     expect(doc).toMatch(/24\/11\/2026/);
     expect(doc).toMatch(/01\/12\/2026/);
