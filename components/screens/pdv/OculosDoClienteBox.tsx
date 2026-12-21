@@ -205,7 +205,7 @@ export function OculosDoClienteBox({ companyId, customerId, disabled, onLancarNo
                 ? `Total ${fmt(os.estimated_amount)} · aberta sem sinal`
                 : temSaldo
                   ? `Total ${fmt(os.deposit_sale_total)} · saldo ${fmt(os.open_amount)}${os.open_installments > 1 ? ` (${os.open_installments} parcelas)` : ""}`
-                  : `Total ${fmt(os.deposit_sale_total)} · saldo quitado`}
+                  : `Total ${fmt(os.deposit_sale_total ?? os.estimated_amount)} · saldo quitado`}
             </Text>
 
             {os.sem_venda ? (

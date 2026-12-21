@@ -61,8 +61,12 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
     // (status pronta) cobrado agora entrega vinculando esta venda. O
     // servidor confere a etapa e o cliente da venda (409 VEICULO_NAO_PRONTO
     // e VENDA_DE_OUTRO_CLIENTE).
-    if (kind === "veiculo") return reparoOn && !o.sale_id;
-    return oticaOn && kind === "otica" && !o.deposit_sale_id && !o.sale_id;
+    // 21/12/2026 (qa-me-01): a venda que levou a ordem no carrinho já nasce
+    // ligada a ela (service_order_ids). A ordem DESTA venda continua aqui
+    // para entregar e imprimir; a de outra venda, não.
+    const semOutraVenda = !o.sale_id || String(o.sale_id) === String(saleId);
+    if (kind === "veiculo") return reparoOn && semOutraVenda;
+    return oticaOn && kind === "otica" && !o.deposit_sale_id && semOutraVenda;
   });
   if (!isLoading && orders.length === 0 && Object.keys(delivered).length === 0) return null;
 
