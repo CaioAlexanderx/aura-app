@@ -11,7 +11,9 @@ import { View, Text, Pressable, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { Colors } from "@/constants/colors";
 
-const PASSOS = [
+// Os três passos também aparecem na faixa da nota fiscal do Painel do MEI
+// (F1-3, "o botão abre o convite que já existe"): um texto só.
+export const PASSOS_DA_NOTA = [
   ["1 · Certificado digital", "O arquivo A1 que o contador usa."],
   ["2 · Código da Sefaz (CSC)", "Pedido no site da Sefaz, a gente mostra onde."],
   ["3 · Teste", "Uma pergunta rápida à Sefaz, sem emitir nota."],
@@ -25,7 +27,7 @@ export function ConviteNotaFiscal({ testID = "convite-nota-fiscal" }: { testID?:
       <Text style={c.t}>Quer emitir nota fiscal pelas suas vendas?</Text>
       <Text style={c.s}>A venda já está registrada. Se quiser, ligamos a nota fiscal da loja e ela passa a sair daqui, com um toque. Esta venda também pode ganhar a nota depois.</Text>
       <View style={c.passos}>
-        {PASSOS.map(([t, s]) => (
+        {PASSOS_DA_NOTA.map(([t, s]) => (
           <View key={t} style={c.passo}><Text style={c.passoT}>{t}</Text><Text style={c.passoS}>{s}</Text></View>
         ))}
       </View>

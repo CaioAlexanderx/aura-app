@@ -11,7 +11,7 @@
 // Financeiro redireciona pra ca.
 
 import { View, Text, ScrollView, StyleSheet, Pressable } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { ListSkeleton } from "@/components/ListSkeleton";
@@ -23,6 +23,10 @@ export default function RetiradaScreen() {
   // Usa o mesmo hook da tela principal, fixado no mes — a simulacao de
   // retirada so faz sentido sobre o mes corrente.
   var { transactions, isLoading, isError, refetch, isDemo } = useTransactionsApi("month");
+  // F1-3 (Painel do MEI): o gráfico do ano no Painel abre aqui com
+  // ?quadro=mei, e a tela desce até o quadro "MEI - Informações importantes".
+  var params = useLocalSearchParams<{ quadro?: string }>();
+  var focoNoQuadroMei = params.quadro === "mei";
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
@@ -77,7 +81,7 @@ export default function RetiradaScreen() {
         />
       )}
 
-      {!isLoading && !isError && !isDemo && <TabRetirada transactions={transactions} hideHeading />}
+      {!isLoading && !isError && !isDemo && <TabRetirada transactions={transactions} hideHeading focoNoQuadroMei={focoNoQuadroMei} />}
     </ScrollView>
   );
 }

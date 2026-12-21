@@ -28,6 +28,9 @@ import { IS_WIDE, IS_WEB, MOCK_DASHBOARD, EMPTY_DATA, greeting, brToday, monthNa
 import { Avatar } from "@/components/screens/dashboard/Avatar";
 import { PlanBadge } from "@/components/screens/dashboard/PlanBadge";
 import { HeroCard } from "@/components/screens/dashboard/HeroCard";
+import { FaixaNotaFiscalMei } from "@/components/screens/dashboard/FaixaNotaFiscalMei";
+import { usePainelMei } from "@/hooks/usePainelMei";
+import { rotaDoGraficoMei } from "@/utils/painelMei";
 import { KPIGrid } from "@/components/screens/dashboard/KPIGrid";
 import { SaleRow } from "@/components/screens/dashboard/SaleRow";
 import { ObligationRow } from "@/components/screens/dashboard/ObligationRow";
@@ -154,6 +157,10 @@ export default function DashboardScreen() {
   // la quando o backend diz `habilitado`; erro ou 404 = segue no Painel.
   useCheckinGate();
   var { tradeName } = useCompanyProfile();
+  // F1-3 (Painel do MEI, 21/12/2026): na loja MEI o cartão principal mostra
+  // o ano contra o limite e, a partir de 28/12, a faixa da nota fiscal. Fora
+  // do MEI, no consolidado e na demonstração, nada muda (o hook devolve vazio).
+  var painelMei = usePainelMei();
   var [redirecting, setRedirecting] = useState(false);
   var [refreshing, setRefreshing] = useState(false);
 
@@ -210,6 +217,22 @@ export default function DashboardScreen() {
   // nova e mês novo são coisas diferentes.
   var isEmpty = !isDemo && !isLoading && !isError && d.revenue === 0 && d.expenses === 0 && d.salesToday === 0;
   var go = function(p: string) { router.push(p as any); };
+  // Toque no gráfico do ano: Financeiro › Retirada, rolando até o quadro do
+  // MEI. Sem acesso ao Financeiro (plano, módulo ou permissão), não abre.
+  var rotaMei = rotaDoGraficoMei(visibleMods);
+  var abrirMei = rotaMei ? function() { go(rotaMei as string); } : undefined;
+  var cartaoPrincipal = (
+    <HeroCard
+      net={d.net}
+      sparkNet={d.sparkNet}
+      revenue={d.revenue}
+      expenses={d.expenses}
+      projection={projection}
+      netDelta={d.netDelta}
+      mei={painelMei.grafico}
+      onAbrirMei={abrirMei}
+    />
+  );
 
   // 01/09/2026: dia/mês/ano sempre no fuso do Brasil. Com new Date() em
   // UTC a virada acontece às 21h do dia 31 — o Painel mudava de mês três
@@ -306,18 +329,17 @@ export default function DashboardScreen() {
         {!isDemo && !consolidatedView && <ConfigurarJuntosCard />}
 
         {isLoading && !isDemo && <SkeletonDashboard />}
+        {/* F1-3: faixa da nota fiscal da loja MEI, acima do cartão principal
+            (decide sozinha a data, o "Agora não" e o estado da nota). */}
+        {!isLoading && painelMei.ehMei && painelMei.companyId && <FaixaNotaFiscalMei companyId={painelMei.companyId} />}
+        {/* F1-3: na loja MEI o cartão aparece mesmo com o mês zerado (senão o
+            gráfico do ano some todo dia 1º). */}
+        {isEmpty && painelMei.grafico && cartaoPrincipal}
         {isEmpty && <DashboardEmptyState name={firstName} data={d} onPress={go} />}
 
         {!isLoading && !isEmpty && (
           <>
-            <HeroCard
-              net={d.net}
-              sparkNet={d.sparkNet}
-              revenue={d.revenue}
-              expenses={d.expenses}
-              projection={projection}
-              netDelta={d.netDelta}
-            />
+            {cartaoPrincipal}
 
             {/* ---- MULTICNPJ: Breakdown por empresa (so consolidated) ---- */}
             {consolidatedView && breakdown && breakdown.length > 0 && (

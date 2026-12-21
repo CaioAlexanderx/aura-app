@@ -46,7 +46,22 @@ export type MeiResumo = {
   faturamentoDoAno: number | null;
   usadoPct: number | null;
   mensagem: string | null;
+  /** F1-3 (Painel do MEI): o servidor diz se a loja é MEI (regime do
+   *  cadastro, lido do banco). null sem servidor. */
+  eMei: boolean | null;
+  /** F1-3: total de cada mês do ano (jan..dez, meses futuros 0), somando
+   *  faturamentoDoAno. null sem servidor ou backend sem o campo. */
+  porMes: number[] | null;
+  /** F1-3: nível do limite: null (até 59%), "info" (60%), "warning" (80%),
+   *  "critical" (100% em diante). */
+  alertLevel: MeiAlerta | null;
+  /** 'AAAA-MM-DD' de hoje no servidor (horário de Brasília). */
+  hoje: string | null;
+  /** Meses de atividade no ano (12, ou menos no ano da abertura). */
+  mesesDeAtividade: number;
 };
+
+export type MeiAlerta = "info" | "warning" | "critical";
 
 // Quando o servidor não responde: limite e boleto de 2026 (serviço).
 export const MEI_PADRAO: MeiResumo = {
@@ -68,11 +83,28 @@ export const MEI_PADRAO: MeiResumo = {
   faturamentoDoAno: null,
   usadoPct: null,
   mensagem: null,
+  eMei: null,
+  porMes: null,
+  alertLevel: null,
+  hoje: null,
+  mesesDeAtividade: 12,
 };
 
 function numero(v: unknown): number | null {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
   return Number.isFinite(n) ? n : null;
+}
+
+/** Os 12 meses do servidor; qualquer coisa diferente de 12 números vira null
+ *  (nunca desenhar zero no lugar de número que não chegou). */
+function doze(v: unknown): number[] | null {
+  if (!Array.isArray(v) || v.length !== 12) return null;
+  const out = v.map(numero);
+  return out.every((n) => n !== null) ? (out as number[]) : null;
+}
+
+function alerta(v: unknown): MeiAlerta | null {
+  return v === "info" || v === "warning" || v === "critical" ? v : null;
 }
 
 /** Resumo a partir da resposta do servidor; sem ela, MEI_PADRAO. */
@@ -113,6 +145,11 @@ export function meiDoServidor(raw: any): MeiResumo {
     faturamentoDoAno: numero(raw.faturamento_do_ano),
     usadoPct: numero(situacao?.used_pct),
     mensagem: typeof situacao?.mensagem === "string" && situacao.mensagem ? situacao.mensagem : null,
+    eMei: typeof raw.e_mei === "boolean" ? raw.e_mei : null,
+    porMes: doze(raw.faturamento_por_mes),
+    alertLevel: alerta(situacao?.alert_level),
+    hoje: typeof raw.hoje === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.hoje) ? raw.hoje : null,
+    mesesDeAtividade: Math.min(12, Math.max(1, numero(lim?.meses_de_atividade) ?? 12)),
   };
 }
 
