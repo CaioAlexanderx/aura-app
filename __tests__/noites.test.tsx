@@ -334,6 +334,9 @@ describe("a tela", () => {
   });
 
   test("Nova noite: valida e grava com POST", async () => {
+    // "19/12" é lido pelo dia de hoje (a próxima vez que cai): o teste fixa
+    // o "hoje" em AGORA para não depender da data em que roda.
+    const hoje = jest.spyOn(Date, "now").mockReturnValue(AGORA);
     backend({ noites: [SEXTA] });
     const t = await montar();
     await apertar(t, "noites-nova");
@@ -352,6 +355,7 @@ describe("a tela", () => {
       body: { data: "2026-12-19", hora: "21:30", atracao: "Banda Quintal", couvert: 20, cache: 1400, observacao: null, publicar_na_loja: true },
     });
     expect(mockToast.success).toHaveBeenCalledWith("Noite marcada.");
+    hoje.mockRestore();
   });
 
   test("tocar na noite abre a edição; salvar faz PATCH e cancelar pede confirmação e faz DELETE", async () => {
