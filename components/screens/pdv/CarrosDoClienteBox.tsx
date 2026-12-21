@@ -90,7 +90,7 @@ export function CarrosDoClienteBox({ companyId, customerId, disabled, onLancarNo
             <Text style={st.osT}>{linhaDoCarro(os)}</Text>
             {feita ? (
               <>
-                <Text style={st.ok} testID={`carro-lancada-${os.os_number}`}>No carrinho. Finalize a venda; na tela final, "Entregar e imprimir" vincula a ordem a ela.</Text>
+                <Text style={st.ok} testID={`carro-lancada-${os.os_number}`}>No carrinho. É só finalizar a venda. Se o carro já for sair, toque em "Entregar e imprimir" na tela final.</Text>
                 {feita.doCliente && <Text style={st.hint}>{TEXTO_PECA_DO_CLIENTE_FORA}</Text>}
                 {feita.avisos.map((t) => (
                   <View key={t} style={st.aviso} testID={`carro-aviso-${os.os_number}`}>
