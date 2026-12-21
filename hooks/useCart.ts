@@ -35,6 +35,7 @@ import {
   precoNoCartaoDoItem, r2, resolverDividido, statusDoDividido, totalComoNoServidor,
   type ConfigDoCartao, type ContaDaVenda, type DescontosDaVenda, type LinhaDoPayload, type PrecosDaLinha, type RegraDoCupom,
 } from "@/utils/precoNoCartao";
+import { idsDasOrdensNaVenda, ordensValidas, registrarOrdem, type OrdensNoCarrinho } from "@/utils/ordensNoCarrinho";
 import { aoCentavo, mensagemDaConfirmacao, resolverDescontoManual, type DescontoManual } from "@/utils/descontoManual";
 
 // 16/12/2026: quanto o Caixa espera a fila do PC guardar a venda sem internet.
@@ -112,6 +113,8 @@ type VendaGuardada = {
   splitPayments: PaymentEntry[];
   quoteId: string | null;
   comanda?: ComandaNoCarrinho | null;
+  /** 21/12/2026 (qa-me-01): ordens de serviço no carrinho. Ausente = nenhuma. */
+  ordens?: OrdensNoCarrinho;
   lotAllocations: Record<string, LotAllocation[]>;
   /** 30/10/2026: o frete digitado (texto do campo). Ausente = sem frete. */
   frete?: string;
@@ -283,6 +286,16 @@ export function useCart(
   // carrinho vazio não está cobrando comanda nenhuma.
   var [comanda, setComanda] = useState<ComandaNoCarrinho | null>(null);
 
+  // 21/12/2026 (qa-me-01, utils/ordensNoCarrinho): ordens de serviço postas
+  // no carrinho (carro pronto, óculos sem sinal). Vão como service_order_ids
+  // no POST da venda e o backend grava o vínculo na mesma transação; sem
+  // isso a ordem paga continuava pronta e o Caixa oferecia cobrar de novo.
+  // Zera junto com o carrinho, como o quoteId.
+  var [ordens, setOrdens] = useState<OrdensNoCarrinho>({});
+  function registrarOrdemNoCarrinho(osId: string, chaves: string[]) {
+    setOrdens(function (prev) { return registrarOrdem(prev, osId, chaves); });
+  }
+
   // 30/10/2026 (Frete no Caixa, utils/frete): o valor digitado no campo
   // "Frete / entrega". Vira a linha "Frete" do POST da venda e soma no
   // total DEPOIS do desconto — desconto é sobre os produtos, nunca sobre o
@@ -427,6 +440,7 @@ export function useCart(
     ...(nomeNaNota ? { nomeNaNota } : {}),
     splitMode, splitPayments,
     quoteId, comanda, lotAllocations,
+    ...(Object.keys(ordens).length ? { ordens } : {}),
     frete: freteValor,
     idempotencyKey: chaveDaVenda,
   };
@@ -513,7 +527,7 @@ export function useCart(
   }, [
     cart, payment, selectedCustomerId, selectedCustomerName, selectedCustomerPhone,
     selectedEmployeeId, selectedEmployeeName, sellerName, couponCode, couponApplied, couponRule,
-    discountType, discountValue, cpfNaNota, nomeNaNota, splitMode, splitPayments, quoteId, comanda, lotAllocations,
+    discountType, discountValue, cpfNaNota, nomeNaNota, splitMode, splitPayments, quoteId, comanda, ordens, lotAllocations,
     chaveDaVenda, isProcessing, companyId, usuarioId,
   ]);
 
@@ -571,6 +585,7 @@ export function useCart(
     setSplitPayments(Array.isArray(v.splitPayments) ? v.splitPayments : []);
     setQuoteId(v.quoteId ?? null);
     setComanda(v.comanda && v.comanda.id ? v.comanda : null);
+    setOrdens(ordensValidas(v.ordens));
     setLotAllocationsMap(v.lotAllocations && typeof v.lotAllocations === "object" ? v.lotAllocations : {});
     setFreteValor(typeof v.frete === "string" ? v.frete : "");
     // tq-15: a venda restaurada continua com a chave dela (outra aba pode
@@ -587,6 +602,7 @@ export function useCart(
 
   useEffect(() => {
     if (comanda && cart.length === 0) setComanda(null);
+    if (cart.length === 0) setOrdens(function (prev) { return Object.keys(prev).length ? {} : prev; });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart.length]);
 
@@ -1193,6 +1209,8 @@ export function useCart(
       seller_name: effectiveSellerName || undefined,
       quote_id: quoteId || undefined,
       comanda_id: comanda ? comanda.id : undefined,
+      // qa-me-01: ordens com linha no carrinho. Nenhuma: campo ausente.
+      service_order_ids: idsDasOrdensNaVenda(ordens, cart),
       comanda_service_fee_pct: comanda && comanda.feePct > 0 ? comanda.feePct : undefined,
       // tc-04: só estes itens da comanda (sem eles, a comanda inteira).
       comanda_item_ids: comanda && comanda.itemIds && comanda.itemIds.length > 0 ? comanda.itemIds : undefined,
@@ -1440,7 +1458,7 @@ export function useCart(
       finalizandoRef.current = false;
       apagarGuarda();
       setLastSale(buildLastSale(Date.now().toString(36).toUpperCase().slice(-6)));
-      setCart([]); setQuoteId(null); setComanda(null); setReferredProfessionalId(null); clearLotAllocations(); setIsProcessing(false);
+      setCart([]); setQuoteId(null); setComanda(null); setOrdens({}); setReferredProfessionalId(null); clearLotAllocations(); setIsProcessing(false);
       setFreteValor("");
       setEntrega(null);
       setCreditoPedido(0);
@@ -1455,7 +1473,7 @@ export function useCart(
       setChaveDaVenda(novaChaveDaVenda());
       finalizandoRef.current = false;
       apagarGuarda();
-      setCart([]); setQuoteId(null); setComanda(null); setReferredProfessionalId(null); clearLotAllocations(); toast.success(aviso); setIsProcessing(false); clearCoupon(); clearDiscount();
+      setCart([]); setQuoteId(null); setComanda(null); setOrdens({}); setReferredProfessionalId(null); clearLotAllocations(); toast.success(aviso); setIsProcessing(false); clearCoupon(); clearDiscount();
       setFreteValor("");
       setEntrega(null);
       setSellerName("");
@@ -1537,7 +1555,7 @@ export function useCart(
     // 17/11/2026 (p-152): fim do tempo parado na tela final.
     tempos.aoNovaVenda(daEspera.length > 0);
     if (daEspera.length > 0) guardarParaAProximaVenda([]);
-    setLastSale(null); setCart(daEspera); setQuoteId(null); setComanda(null); setReferredProfessionalId(null); clearLotAllocations(); setIsProcessing(false);
+    setLastSale(null); setCart(daEspera); setQuoteId(null); setComanda(null); setOrdens({}); setReferredProfessionalId(null); clearLotAllocations(); setIsProcessing(false);
     setFreteValor("");
     setEntrega(null);
     setSelectedCustomerId(null); setSelectedCustomerName(null); setSelectedCustomerPhone(null);
@@ -1560,6 +1578,8 @@ export function useCart(
     retomarGuardada,
     quoteId, setQuoteId,
     comanda, setComanda,
+    // qa-me-01: usePdvState registra a ordem lançada no carrinho.
+    registrarOrdemNoCarrinho,
     // 30/10/2026 (Frete no Caixa): o texto do campo e o valor que vale.
     freteValor, setFreteValor, frete,
     // 09/11/2026 (entrega, parte 2): o que a trava do frete juntou.

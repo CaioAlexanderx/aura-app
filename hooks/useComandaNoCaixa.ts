@@ -156,7 +156,14 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
   /** Salão: "Cobrar no Caixa" (busca e já põe no carrinho) ou "Dividir"
    *  (abre o modal de cobrar no modo dividir). `taxaPct` é 0 ou 10, como
    *  estava na conta da mesa. */
-  function cobrarDaMesa(numero: number, taxaPct: number, modo: "tudo" | "dividir") {
+  /** 21/12/2026 (QA qa-ad-01): `vivo` diz se o Caixa que pediu ainda está
+   *  na tela quando a comanda chega (a resposta de uma montagem que já saiu
+   *  não mexe em nada); `aoTerminar` avisa que acabou (a comanda entrou no
+   *  carrinho ou a busca falhou com aviso): quem chamou limpa a URL. */
+  function cobrarDaMesa(
+    numero: number, taxaPct: number, modo: "tudo" | "dividir",
+    ciclo?: { vivo: () => boolean; aoTerminar?: () => void },
+  ) {
     if (!p.companyId) return;
     if (modo === "dividir") {
       setShowPainel(false);
@@ -166,8 +173,14 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
       return;
     }
     comandaApi.get(p.companyId, numero)
-      .then(function (r) { cobrar(r.comanda, taxaPct); })
+      .then(function (r) {
+        if (ciclo && !ciclo.vivo()) return;
+        cobrar(r.comanda, taxaPct);
+        ciclo?.aoTerminar?.();
+      })
       .catch(function (e: any) {
+        if (ciclo && !ciclo.vivo()) return;
+        ciclo?.aoTerminar?.();
         toast.error(e?.data?.code === "COMANDA_NOT_FOUND" || e?.status === 404
           ? "Não há comanda " + numero + " aberta."
           : textoDoErro(e, "Não deu para buscar a comanda. Tente de novo."));

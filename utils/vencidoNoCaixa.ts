@@ -113,9 +113,18 @@ export function precisaPerguntar(a: {
   chave: string;
   item: ItemVencidoNoCaixa | null | undefined;
   noCarrinho: number;
+  /** 21/12/2026 (qa-pf-01): quantas unidades entram agora (o "+" é 1; a
+   *  quantidade digitada é a diferença para o que já estava). Ausente = 1. */
+  entra?: number;
 }): boolean {
   if (a.modo !== "trava" && a.conferidos.has(a.chave)) return false;
-  return entraVencido(a.item, a.noCarrinho);
+  return entraVencido(a.item, a.noCarrinho, a.entra == null ? 1 : a.entra);
+}
+
+/** A chave do vencido de uma linha do carrinho (as linhas `~cN` do mesmo
+ *  item são o mesmo produto). */
+export function chaveDaLinha(id: string): string {
+  return String(id || "").replace(/~c[0-9]+$/, "");
 }
 
 /** Tira dos conferidos o que saiu do carrinho (carrinho vazio limpa tudo). */

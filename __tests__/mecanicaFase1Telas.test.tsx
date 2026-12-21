@@ -168,6 +168,19 @@ describe("Caixa: Carros deste cliente", () => {
     expect(mockSetStatus).toHaveBeenCalledWith("loja-1", "os-carro-1", "entregue", { sale_id: "venda-9" });
   });
 
+  test("qa-me-01: a ordem que já nasceu ligada a ESTA venda continua para entregar; a de outra venda, não", async () => {
+    mockDados["service-orders"] = { orders: [{ ...ORDEM_PRONTA, sale_id: "venda-9" }] };
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    await act(async () => { await porId(t, "os-entregar-214").props.onPress(); });
+    expect(mockSetStatus).toHaveBeenCalledWith("loja-1", "os-carro-1", "entregue", { sale_id: "venda-9" });
+    act(() => { t.unmount(); });
+
+    mockDados["service-orders"] = { orders: [{ ...ORDEM_PRONTA, sale_id: "venda-outra" }] };
+    act(() => { t = renderer.create(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    expect(t.toJSON()).toBeNull();
+  });
+
   test("OsActions sem a Ordem de Serviço ligada não oferece o carro", () => {
     mockSettings = { os_enabled: false, otica_enabled: true };
     mockDados["service-orders"] = { orders: [ORDEM_PRONTA] };
