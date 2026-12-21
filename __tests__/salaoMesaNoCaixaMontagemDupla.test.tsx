@@ -205,3 +205,21 @@ describe("conta da mesa abrindo o Caixa", () => {
     expect(mockGetComanda).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("busca da comanda que falha", () => {
+  it("avisa, limpa a URL e o próximo toque na mesma mesa busca de novo", async () => {
+    mockGetComanda.mockRejectedValueOnce({ status: 0 });
+    mockUrl = { comanda: "14", taxa: "10" };
+    await abrirCaixa();
+    expect(mockUrl.comanda).toBe("undefined");
+    // No expo-router, limpar a URL renderiza a tela de novo.
+    await act(async () => { root.render(<Caixa />); });
+    // A mesma mesa de novo, com o Caixa ainda montado.
+    mockGetComanda.mockResolvedValueOnce({ comanda: MESA });
+    mockUrl = { comanda: "14", taxa: "10" };
+    await act(async () => { root.render(<Caixa />); });
+    await esperar();
+    expect(mockGetComanda).toHaveBeenCalledTimes(2);
+    expect(linhas()).toEqual(ESPERADO);
+  });
+});

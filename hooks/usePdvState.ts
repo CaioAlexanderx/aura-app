@@ -600,7 +600,8 @@ export function usePdvState() {
   // ?quote=, hooks/useOrcamentoNoCaixa), a montagem que fica achava a URL
   // sem a comanda, e a busca da primeira caía numa tela que já tinha saído.
   // Agora é o desenho do orçamento: só a montagem viva aplica, e a URL só é
-  // limpa depois que a comanda está no carrinho (Cobrar) ou depois que o
+  // limpa depois que a comanda está no carrinho (Cobrar; ou a busca falhou,
+  // com aviso: tocar de novo na mesa vale) ou depois que o
   // modal de dividir aberto pela mesa fecha. URL sem comanda: o próximo
   // ?comanda= vale de novo, mesmo sendo o mesmo número.
   const comandaDaMesa = numeroDaComanda(quoteRouteParams.comanda);
@@ -622,7 +623,7 @@ export function usePdvState() {
     if (modo === "dividir") dividirDaMesa.current = "esperando";
     comandas.cobrarDaMesa(comandaDaMesa, taxaPct, modo, {
       vivo: () => vivo,
-      aoCobrar: () => { terminou = true; limparUrlDaMesa(); },
+      aoTerminar: () => { terminou = true; limparUrlDaMesa(); },
     });
     if (modo === "dividir") terminou = true;
     return () => {
