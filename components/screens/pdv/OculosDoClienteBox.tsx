@@ -205,12 +205,12 @@ export function OculosDoClienteBox({ companyId, customerId, disabled, onLancarNo
                 ? `Total ${fmt(os.estimated_amount)} · aberta sem sinal`
                 : temSaldo
                   ? `Total ${fmt(os.deposit_sale_total)} · saldo ${fmt(os.open_amount)}${os.open_installments > 1 ? ` (${os.open_installments} parcelas)` : ""}`
-                  : `Total ${fmt(os.deposit_sale_total)} · saldo quitado`}
+                  : `Total ${fmt(os.deposit_sale_total ?? os.estimated_amount)} · saldo quitado`}
             </Text>
 
             {os.sem_venda ? (
               lancada[os.id] ? (
-                <Text style={st.ok} testID={`oculos-lancada-${os.os_number}`}>No carrinho. Finalize a venda; na tela final, "Entregar e imprimir" vincula a OS a ela.</Text>
+                <Text style={st.ok} testID={`oculos-lancada-${os.os_number}`}>No carrinho. É só finalizar a venda. Se os óculos já forem sair, toque em "Entregar e imprimir" na tela final.</Text>
               ) : (
                 <View style={st.acoes}>
                   <Pressable onPress={() => lancar(os)} style={[st.btn, (ocupado || disabled) && st.off]} disabled={!!busy || disabled} testID={`oculos-lancar-${os.os_number}`}>

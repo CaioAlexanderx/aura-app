@@ -152,7 +152,7 @@ import type { TextInput } from "react-native";
 import { marcarOcupado } from "@/lib/atualizacaoDesktop";
 import { validadesApi } from "@/services/validadesApi";
 import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
-import { chaveDoVencido, limparConferidos, mapaDoVencido, noCarrinhoDe, precisaPerguntar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
+import { chaveDaLinha, chaveDoVencido, limparConferidos, mapaDoVencido, noCarrinhoDe, precisaPerguntar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
 
 const PAGE_SIZE = 12;
 
@@ -360,6 +360,7 @@ export function usePdvState() {
     addToCart, setQty, updateQty, setUnitPrice, removeItem, finalizeSale, newSale: rawNewSale,
     setQuoteId, retomarGuardada,
     comanda: comandaNoCarrinho, setComanda,
+    registrarOrdemNoCarrinho,
     freteValor, setFreteValor, frete,
     entrega, setEntrega,
     entregaDispensada, setEntregaDispensada,
@@ -592,18 +593,51 @@ export function usePdvState() {
   // Caixa") ou &modo=dividir ("Dividir"). Uma vez por número: depois a URL
   // fica limpa, para o voltar/recarregar não cobrar de novo. Sem comandas
   // ligadas, o parâmetro não vale nada.
+  //
+  // 21/12/2026 (QA qa-ad-01: os dois botões abriam o Caixa vazio, e pelo
+  // endereço recarregado funcionava). A URL era limpa na hora, na primeira
+  // montagem; se o Caixa monta de novo na chegada (o que já aconteceu com o
+  // ?quote=, hooks/useOrcamentoNoCaixa), a montagem que fica achava a URL
+  // sem a comanda, e a busca da primeira caía numa tela que já tinha saído.
+  // Agora é o desenho do orçamento: só a montagem viva aplica, e a URL só é
+  // limpa depois que a comanda está no carrinho (Cobrar; ou a busca falhou,
+  // com aviso: tocar de novo na mesa vale) ou depois que o
+  // modal de dividir aberto pela mesa fecha. URL sem comanda: o próximo
+  // ?comanda= vale de novo, mesmo sendo o mesmo número.
   const comandaDaMesa = numeroDaComanda(quoteRouteParams.comanda);
   const comandaDaMesaFeita = useRef<string | null>(null);
+  const dividirDaMesa = useRef<"esperando" | "aberto" | null>(null);
+  function limparUrlDaMesa() {
+    try { router.setParams({ comanda: undefined, taxa: undefined, modo: undefined } as any); } catch {}
+  }
   useEffect(() => {
-    if (!comandaDaMesa || !comandaEnabled || !company?.id || isDemo) return;
+    if (!comandaDaMesa) { comandaDaMesaFeita.current = null; return; }
+    if (!comandaEnabled || !company?.id || isDemo) return;
     const marca = company.id + ":" + comandaDaMesa + ":" + (quoteRouteParams.taxa || "") + ":" + (quoteRouteParams.modo || "");
     if (comandaDaMesaFeita.current === marca) return;
     comandaDaMesaFeita.current = marca;
     const taxaPct = quoteRouteParams.taxa === String(TAXA_DE_SERVICO_PCT) ? TAXA_DE_SERVICO_PCT : 0;
-    comandas.cobrarDaMesa(comandaDaMesa, taxaPct, quoteRouteParams.modo === "dividir" ? "dividir" : "tudo");
-    try { router.setParams({ comanda: undefined, taxa: undefined, modo: undefined } as any); } catch {}
+    const modo = quoteRouteParams.modo === "dividir" ? "dividir" : "tudo";
+    let vivo = true;
+    let terminou = false;
+    if (modo === "dividir") dividirDaMesa.current = "esperando";
+    comandas.cobrarDaMesa(comandaDaMesa, taxaPct, modo, {
+      vivo: () => vivo,
+      aoTerminar: () => { terminou = true; limparUrlDaMesa(); },
+    });
+    if (modo === "dividir") terminou = true;
+    return () => {
+      vivo = false;
+      if (!terminou) comandaDaMesaFeita.current = null;
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comandaDaMesa, comandaEnabled, company?.id, isDemo]);
+  // Dividir: a URL sai quando o modal aberto pela mesa fecha (cobrou ou desistiu).
+  useEffect(() => {
+    if (comandas.showFechar && dividirDaMesa.current === "esperando") dividirDaMesa.current = "aberto";
+    else if (!comandas.showFechar && dividirDaMesa.current === "aberto") { dividirDaMesa.current = null; limparUrlDaMesa(); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comandas.showFechar]);
 
   // ── Frete no Caixa (30/10/2026, utils/frete) ────────────────────────────
   // Só com pdv_settings.frete_enabled. A seção abre pelo atalho "Frete" (ou
@@ -675,12 +709,20 @@ export function usePdvState() {
   /** Lançar mais uma unidade pega lote vencido? Abre o aviso e devolve true
    *  (quem chama para; "A embalagem está no prazo" segue com `vender`). */
   function perguntarSeVencido(productId: string, variantId: string | null, nome: string, vender: () => void): boolean {
-    if (!loteNoCaixa || mapaVencidos.size === 0) return false;
-    const chave = chaveDoVencido(String(productId), variantId);
+    return perguntarVencidoPelaChave(chaveDoVencido(String(productId), variantId), nome, 1, vender);
+  }
+  function perguntarVencidoPelaChave(chave: string, nome: string, entra: number, vender: () => void): boolean {
+    if (!loteNoCaixa || mapaVencidos.size === 0 || !(entra > 0)) return false;
     const item = mapaVencidos.get(chave);
-    if (!precisaPerguntar({ modo: modoDoVencido, conferidos: vencidoConferido.current, chave, item, noCarrinho: noCarrinhoDe(cart as any, chave) })) return false;
+    if (!precisaPerguntar({ modo: modoDoVencido, conferidos: vencidoConferido.current, chave, item, noCarrinho: noCarrinhoDe(cart as any, chave), entra })) return false;
     setAvisoVencido({ nome: nome || "", lote: item!.lote || null, validade: item!.validade || null, modo: modoDoVencido, chave, vender });
     return true;
+  }
+  /** 21/12/2026 (qa-pf-01): o "+" e a quantidade digitada no carrinho
+   *  perguntam como o bipe e o toque. `entra` = quantas unidades a mais. */
+  function perguntarSeVencidoNaLinha(id: string, entra: number, vender: () => void): boolean {
+    const linha = (cart as any[]).find((i) => i.productId === id);
+    return perguntarVencidoPelaChave(chaveDaLinha(id), linha?.name || "", entra, vender);
   }
   function confirmarEntrega(e: EntregaDaVenda, cliente?: { id: string; name: string; phone?: string | null } | null) {
     if (cliente) selectCustomer(cliente.id, cliente.name, cliente.phone || null);
@@ -774,6 +816,9 @@ export function usePdvState() {
   // antes: a nota vem do cadastro.
   function lancarOsNoCarrinho(osId: string, itens: { description: string; product_id?: string | null; quantity: number | string; unit_price: number | string; unit?: string | null; notaFiscal?: NotaFiscal | null }[]) {
     if (condTravada) { avisarTravada(); return; }
+    // 21/12/2026 (qa-me-01): a venda leva service_order_ids com esta ordem
+    // (useCart) e já nasce ligada a ela; entregar na tela final é opcional.
+    registrarOrdemNoCarrinho(osId, itens.map((it, idx) => it.product_id || ("os-" + osId + "-" + idx)));
     itens.forEach((it, idx) => {
       const key = it.product_id || ("os-" + osId + "-" + idx);
       const doCatalogo = it.product_id ? products.find(p => p.id === it.product_id) : undefined;
@@ -1688,9 +1733,18 @@ export function usePdvState() {
     payMethods:        PAY_METHODS,
     activePay:         payment,
     onPay:             setPayment,
-    onInc:             (id: string) => { if (condTravada) { avisarTravada(TCOND.travadoPeca); return; } updateQty(id, 1); },
+    onInc:             (id: string) => {
+      if (condTravada) { avisarTravada(TCOND.travadoPeca); return; }
+      if (perguntarSeVencidoNaLinha(id, 1, () => updateQty(id, 1))) return;
+      updateQty(id, 1);
+    },
     onDec:             (id: string) => { if (condTravada) { avisarTravada(TCOND.travadoPeca); return; } updateQty(id, -1); },
-    onSetQty:          (id: string, qty: number) => { if (condTravada) { avisarTravada(TCOND.travadoPeca); return; } setQty(id, qty); },
+    onSetQty:          (id: string, qty: number) => {
+      if (condTravada) { avisarTravada(TCOND.travadoPeca); return; }
+      const atual = Number((cart as any[]).find((i) => i.productId === id)?.qty) || 0;
+      if (perguntarSeVencidoNaLinha(id, (Number(qty) || 0) - atual, () => setQty(id, qty))) return;
+      setQty(id, qty);
+    },
     // 22/09/2026 (Matcon M4): o CartPanel calcula de quais lotes sai cada
     // item (LoteDoItem) e devolve aqui; o useCart guarda e manda como
     // `items[].lot_allocations` no POST da venda. Sem lote controlado

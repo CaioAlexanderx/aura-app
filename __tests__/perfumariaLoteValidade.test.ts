@@ -241,7 +241,7 @@ describe("Caixa: produto vencido", () => {
   test("o Caixa só consulta a rota com o controle ligado (e nunca no demo ou consolidado)", () => {
     const src = fs.readFileSync(path.join(__dirname, "..", "hooks", "usePdvState.ts"), "utf8");
     expect(src).toMatch(/enabled: loteNoCaixa && !!company\?\.id && !isDemo && !consolidatedView/);
-    expect(src).toMatch(/if \(!loteNoCaixa \|\| mapaVencidos\.size === 0\) return false;/);
+    expect(src).toMatch(/if \(!loteNoCaixa \|\| mapaVencidos\.size === 0 \|\| !\(entra > 0\)\) return false;/);
     // O aviso aberto desliga o leitor (e o Enter fica segurado).
     expect(src).toMatch(/!avisoVencido &&/);
     expect(src).toMatch(/seguraEnterDesligado: true/);
