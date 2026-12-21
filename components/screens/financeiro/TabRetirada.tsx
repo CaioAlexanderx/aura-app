@@ -1,10 +1,11 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, Platform, Switch } from "react-native";
 import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
 import type { Transaction } from "./types";
 import { fmt } from "./types";
 import { useMeiNumeros } from "@/hooks/useMeiNumeros";
+import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { dasParaConta, partesDoBoleto, AVISO_ATIVIDADE } from "@/utils/meiNumeros";
 
 type Props = {
@@ -14,6 +15,9 @@ type Props = {
   // a tela abria com a mesma pergunta duas vezes seguidas, uma embaixo da
   // outra, e dois subtitulos dizendo a mesma coisa.
   hideHeading?: boolean;
+  // F1-3 (Painel do MEI, 21/12/2026): quem chega pelo gráfico do ano no
+  // Painel (?quadro=mei) cai direto no quadro "MEI - Informações importantes".
+  focoNoQuadroMei?: boolean;
 };
 type Regime = "mei" | "simples";
 var r2 = function(n: number) { return Math.round(n * 100) / 100; };
@@ -35,8 +39,11 @@ function getDetectedRegime(): string | null {
 // - quando ativo, mostra um campo R$ manual obrigatorio (sem default automatico)
 // - Fator R passa a refletir o valor real informado (nao um % artificial)
 // Sem toggle ou sem valor: pro-labore = 0, retirada como distribuicao de lucro.
-export function TabRetirada({ transactions, hideHeading }: Props) {
+export function TabRetirada({ transactions, hideHeading, focoNoQuadroMei }: Props) {
   var { company } = useAuthStore();
+  // F1-3: o regime também vem do cadastro lido do banco (perfil da empresa,
+  // o mesmo cache do Painel): o login não traz o tax_regime.
+  var { profile } = useCompanyProfile();
   // FIX M4 (24/08/2026): filtrava so por type, sem status. A "receita bruta"
   // da simulacao incluia lancamentos PENDENTES — dinheiro que ainda nao entrou
   // — e a retirada "segura" podia sugerir tirar caixa que nao existe. Agora
@@ -45,7 +52,7 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
   var realExpenses = useMemo(function() { return transactions.filter(function(t) { return t.type === "expense" && t.status === "confirmed"; }).reduce(function(s, t) { return s + t.amount; }, 0); }, [transactions]);
 
   var detectedRegime = getDetectedRegime();
-  var regime: Regime = (company as any)?.tax_regime === "mei" || (company as any)?.regime === "mei" || detectedRegime === "mei" ? "mei" : "simples";
+  var regime: Regime = (company as any)?.tax_regime === "mei" || (company as any)?.regime === "mei" || (profile as any)?.tax_regime === "mei" || detectedRegime === "mei" ? "mei" : "simples";
   var cfg = REGIME_CONFIG[regime];
   var mei = useMeiNumeros(regime === "mei");
   // INSS do ano ainda sem valor: nas contas entra só a parte conhecida do
@@ -79,6 +86,42 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
   var idealRetirada = r2(Math.max(0, maxRetirada * 0.70));
   var caixaApos = r2(rev - exp - das - proLabore - inss - seguraRetirada);
   var hasData = rev > 0;
+
+  // F1-3: chegou pelo gráfico do ano: rola até o quadro do MEI quando ele
+  // aparece (o regime pode chegar depois da primeira pintura). Uma vez só.
+  var rolou = useRef(false);
+  useEffect(function() {
+    if (!focoNoQuadroMei || regime !== "mei" || rolou.current) return;
+    if (typeof document === "undefined") return;
+    var t = setTimeout(function() {
+      var el: any = document.getElementById("quadro-mei");
+      if (el && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        rolou.current = true;
+      }
+    }, 60);
+    return function() { clearTimeout(t); };
+  }, [focoNoQuadroMei, regime]);
+
+  // F1-3: o quadro do MEI (limite do ano, boleto) aparece mesmo sem receita
+  // no mês; só a estimativa anual, feita sobre a receita do mês, depende dela.
+  var quadroMei = regime === "mei" ? (
+    <View style={s.meiInfo} nativeID="quadro-mei" testID="quadro-mei">
+      <Text style={s.meiInfoTitle}>MEI - Informações importantes</Text>
+      {meiDasConfirmado ? (
+        <Text style={s.meiInfoText}>{"•"} DAS fixo de {fmt(das)}/mes ({partesDoBoleto(mei)})</Text>
+      ) : (
+        <Text style={s.meiInfoText}>{"•"} DAS de {mei.boletoAno}: o INSS ainda vai sair com o novo salário mínimo; o resto soma {fmt(das)} ({partesDoBoleto(mei, { comInss: false })})</Text>
+      )}
+      <Text style={s.meiInfoText}>{"•"} Limite{mei.ano ? " de " + mei.ano : ""}: {fmt(meiLimite)}/ano ({fmt(r2(mei.limiteAnual / 12))})/mes</Text>
+      {mei.faturamentoDoAno !== null && (
+        <Text style={s.meiInfoText}>{"•"} Vendas de {mei.ano} até hoje: {fmt(mei.faturamentoDoAno)}{mei.usadoPct !== null ? " (" + Math.floor(mei.usadoPct) + "% do limite)" : ""}</Text>
+      )}
+      {hasData && <Text style={s.meiInfoText}>{"•"} Receita anual estimada: {fmt(r2(rev * 12))} {rev * 12 > mei.limiteAnual ? "(ACIMA DO LIMITE!)" : "(dentro do limite)"}</Text>}
+      {mei.mensagem && <Text style={s.meiInfoText}>{"•"} {mei.mensagem}</Text>}
+      {!mei.atividadeConfirmada && <Text style={s.meiInfoText}>{"•"} {AVISO_ATIVIDADE}</Text>}
+    </View>
+  ) : null;
 
   return (
     <View>
@@ -159,27 +202,12 @@ export function TabRetirada({ transactions, hideHeading }: Props) {
             </View>
           )}
 
-          {regime === "mei" && (
-            <View style={s.meiInfo}>
-              <Text style={s.meiInfoTitle}>MEI - Informações importantes</Text>
-              {meiDasConfirmado ? (
-                <Text style={s.meiInfoText}>{"•"} DAS fixo de {fmt(das)}/mes ({partesDoBoleto(mei)})</Text>
-              ) : (
-                <Text style={s.meiInfoText}>{"•"} DAS de {mei.boletoAno}: o INSS ainda vai sair com o novo salário mínimo; o resto soma {fmt(das)} ({partesDoBoleto(mei, { comInss: false })})</Text>
-              )}
-              <Text style={s.meiInfoText}>{"•"} Limite{mei.ano ? " de " + mei.ano : ""}: {fmt(meiLimite)}/ano ({fmt(r2(mei.limiteAnual / 12))})/mes</Text>
-              {mei.faturamentoDoAno !== null && (
-                <Text style={s.meiInfoText}>{"•"} Vendas de {mei.ano} até hoje: {fmt(mei.faturamentoDoAno)}{mei.usadoPct !== null ? " (" + Math.floor(mei.usadoPct) + "% do limite)" : ""}</Text>
-              )}
-              <Text style={s.meiInfoText}>{"•"} Receita anual estimada: {fmt(r2(rev * 12))} {rev * 12 > mei.limiteAnual ? "(ACIMA DO LIMITE!)" : "(dentro do limite)"}</Text>
-              {mei.mensagem && <Text style={s.meiInfoText}>{"•"} {mei.mensagem}</Text>}
-              {!mei.atividadeConfirmada && <Text style={s.meiInfoText}>{"•"} {AVISO_ATIVIDADE}</Text>}
-            </View>
-          )}
+          {quadroMei}
 
           <View style={s.disclaimer}><Text style={s.disclaimerIcon}>!</Text><Text style={s.disclaimerText}>São estimativas para te ajudar a decidir, calculadas sobre os lançamentos registrados e o pró-labore informado. Não substituem seu contador.</Text></View>
         </View>
       )}
+      {!hasData && quadroMei}
     </View>
   );
 }

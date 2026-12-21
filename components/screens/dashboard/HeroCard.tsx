@@ -7,6 +7,8 @@ import { IS_WIDE, IS_WEB, fmt, webOnly, GRAD } from "./types";
 import { OlhoValores } from "@/components/OlhoValores";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
 import { MASCARA_MOEDA } from "@/utils/valoresOcultos";
+import { GraficoDoMei } from "./GraficoDoMei";
+import type { GraficoMei } from "@/utils/painelMei";
 
 type Props = {
   net: number;
@@ -15,6 +17,13 @@ type Props = {
   expenses?: number;
   projection?: number;
   netDelta?: number;
+  // F1-3 (Painel do MEI, 21/12/2026): na loja MEI, o ano contra o limite no
+  // lugar da linha dos 7 dias. null/ausente = a linha de hoje (consolidado,
+  // loja fora do MEI, demonstração ou servidor sem os 12 meses).
+  mei?: GraficoMei | null;
+  // Toque no gráfico do ano: abre o Financeiro em Retirada. Ausente (sem
+  // acesso ao Financeiro) = não clicável e sem a setinha.
+  onAbrirMei?: () => void;
 };
 
 // 16/09/2026 (Fase 0) — a explicação do saldo ocupava duas linhas fixas
@@ -77,7 +86,7 @@ function useCountUp(target: number, dur = 1400) {
   return val;
 }
 
-export function HeroCard({ net, sparkNet, revenue, expenses, projection, netDelta }: Props) {
+export function HeroCard({ net, sparkNet, revenue, expenses, projection, netDelta, mei, onAbrirMei }: Props) {
   const isPositive = net >= 0;
   const { ocultos, m } = useValoresOcultos();
   const animated = useCountUp(Math.abs(net || 0));
@@ -193,7 +202,11 @@ export function HeroCard({ net, sparkNet, revenue, expenses, projection, netDelt
 
         </View>
 
-        {sparkNet && sparkNet.length >= 2 && (
+        {mei ? (
+          <View style={s.sparkWrap} testID="hero-mei">
+            <GraficoDoMei g={mei} ocultos={ocultos} onAbrir={onAbrirMei} />
+          </View>
+        ) : sparkNet && sparkNet.length >= 2 && (
           <View style={s.sparkWrap}>
             <Sparkline
               data={sparkNet}
