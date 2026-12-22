@@ -33,7 +33,7 @@ type NotaComMotivo = { status?: string | null; error_message?: string | null } |
 
 /** A nota gravada espera o NCM? (A pendente da troca pode ter outro motivo.) */
 export function esperaNcm(nota: NotaComMotivo): boolean {
-  return !!nota && nota.status === "pendente" && /falta o NCM/i.test(nota.error_message || "");
+  return !!nota && nota.status === "pendente" && /falta o NCM|está sem NCM/i.test(nota.error_message || "");
 }
 
 /** Dos itens da venda, os que a frase da nota cita. */
@@ -56,7 +56,7 @@ export function produtosCitados(
 
 /** Embaixo de "Nota fiscal pendente", a frase começa direto pelo que falta. */
 export function motivoDaPendente(mensagem: string | null | undefined): string {
-  return String(mensagem || "").replace(/^A nota ficou pendente: f/, "F");
+  return String(mensagem || "").replace(/^A nota ficou pendente: (.)/, (_t, letra) => letra.toUpperCase());
 }
 
 /** Quantos produtos aparecem por nome; o resto vira "e mais N produtos". */
@@ -71,7 +71,7 @@ export function produtosDoAviso(produtos: ProdutoSemNcm[], mensagem?: string | n
 
 /** Só o que falta, sem dizer para preencher: quem lê não pode mexer no estoque. */
 export function soOQueFalta(mensagem: string | null | undefined): string {
-  return motivoDaPendente(mensagem).replace(/ Preencha (no produto|nos produtos) e emita a nota\.$/, "");
+  return motivoDaPendente(mensagem).replace(/ Preencha no cadastro (do produto|de cada produto) e emita a nota\.$/, "");
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

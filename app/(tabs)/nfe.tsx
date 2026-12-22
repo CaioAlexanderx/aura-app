@@ -262,7 +262,7 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
       if (full.sale_id) { setVendaDaPendente(full.sale_id); return; }
       const r = await nfceApi.emit(company.id, corpoDaPendente(full));
       if (r?.nfce?.status === "rejeitada") toast.error(r.nfce.error_message || "Nota rejeitada pela SEFAZ");
-      else toast.success(`NFC-e #${r.nfce.numero} emitida.`);
+      else toast.success(`Nota fiscal #${r.nfce.numero} emitida.`);
     } catch (e: any) {
       if (semNcmDoErro(e)) toast.info(e.message);
       else toast.error(e?.message || "Erro ao emitir a nota");

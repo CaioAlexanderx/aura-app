@@ -28,11 +28,13 @@ type Props = {
   aoSair?: () => void;
   /** Sem isto, a tela já tem o próprio botão de emitir. */
   onEmitir?: () => void;
+  /** Emitindo agora: o botão espera. */
+  emitindo?: boolean;
   /** Faixa do Caixa no computador: botões mais baixos. */
   baixo?: boolean;
 };
 
-export function OQueFalta({ mensagem, produtos, voltaAoCaixa, aoSair, onEmitir, baixo }: Props) {
+export function OQueFalta({ mensagem, produtos, voltaAoCaixa, aoSair, onEmitir, emitindo, baixo }: Props) {
   const { consulta, carregando } = useEstoqueConsulta();
   const modulos = useVisibleModules();
   const semPermissao = !carregando && (consulta || !modulos.has("estoque"));
@@ -79,7 +81,7 @@ export function OQueFalta({ mensagem, produtos, voltaAoCaixa, aoSair, onEmitir, 
       <View style={c.acoes}>
         {varios ? null : preencher(linhas[0], baixo ? c.semCrescer : null)}
         {onEmitir ? (
-          <Pressable style={[c.btn, altura, baixo && c.semCrescer]} onPress={onEmitir} accessibilityRole="button" testID="nota-pendente-emitir">
+          <Pressable style={[c.btn, altura, baixo && c.semCrescer, emitindo && { opacity: 0.6 }]} onPress={onEmitir} disabled={!!emitindo} accessibilityRole="button" testID="nota-pendente-emitir">
             <Text style={c.btnT}>{T.emitir}</Text>
           </Pressable>
         ) : null}

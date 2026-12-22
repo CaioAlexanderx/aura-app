@@ -23,6 +23,8 @@ jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => mockMod
 
 import React from "react";
 import renderer, { act } from "react-test-renderer";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Step5Success } from "@/components/screens/pdv/troca/Step5Success";
 import { NfceActions } from "@/components/screens/pdv/NfceActions";
 import { FaixaDaVendaAnterior } from "@/components/screens/pdv/FaixaDaVendaAnterior";
 import { EmissionRow } from "@/components/screens/nfe/shared";
@@ -33,8 +35,8 @@ import { produtoPedido } from "@/utils/checkinDestino";
 import { toast } from "@/components/Toast";
 
 const SALE = "0f6c1d2e-aaaa-4bbb-8ccc-000000001048"; const TENIS = "11111111-2222-4333-8444-555555555555";
-const FRASE = 'A nota ficou pendente: falta o NCM de "Tênis". Preencha no produto e emita a nota.';
-const MOTIVO = 'Falta o NCM de "Tênis". Preencha no produto e emita a nota.';
+const FRASE = 'A nota ficou pendente: falta o NCM de "Tênis". Preencha no cadastro do produto e emita a nota.';
+const MOTIVO = 'Falta o NCM de "Tênis". Preencha no cadastro do produto e emita a nota.';
 const erro = (frase = FRASE, produtos: any[] = [{ product_id: TENIS, nome: "Tênis" }]) => Object.assign(new Error(frase), { data: { error: frase, code: "NFCE_PRODUTO_SEM_NCM", produtos } });
 const id = (n: number) => TENIS.slice(0, -1) + n;
 const BASE = { companyId: "loja-a", saleId: SALE, items: [{ product_id: TENIS, product_name: "Tênis", quantity: 1, unit_price: 80 }], total: 80, chave: chaveDaNotaDaVenda(SALE) };
@@ -86,7 +88,7 @@ it.each([["só consulta o estoque", true, ["estoque"]], ["não tem o Estoque", f
   });
 
 it("vários produtos: uma linha para cada um, com o próprio botão, até 3 e o resto contado", async () => {
-  const frase = 'A nota ficou pendente: falta o NCM de "P1", "P2", "P3" e mais 2. Preencha nos produtos e emita a nota.';
+  const frase = 'A nota ficou pendente: falta o NCM de "P1", "P2", "P3" e mais 2. Preencha no cadastro de cada produto e emita a nota.';
   mockEmit.mockImplementation(() => Promise.reject(erro(frase, [1, 2, 3, 4, 5].map(n => ({ product_id: id(n), nome: "P" + n })))));
   const t = await vendaConcluida();
   const tela = texto(t.toJSON());
@@ -100,6 +102,15 @@ it("vários produtos: uma linha para cada um, com o próprio botão, até 3 e o 
   // Na venda, os produtos vêm da frase gravada: a conta do resto é a mesma.
   const citados = produtosCitados(frase, [1, 2, 3, 4, 5].map(n => ({ product_id: id(n), product_name: "P" + n })));
   expect(produtosDoAviso(citados, frase)).toMatchObject({ resto: 2, linhas: [{ nome: "P1" }, { nome: "P2" }, { nome: "P3" }] });
+});
+
+it("só item digitado: diz o que fazer, sem botão que leva a lugar nenhum", async () => {
+  const frase = 'A nota ficou pendente: "Parafuso" foi digitado na venda, sem cadastro, e está sem NCM. Cadastre no Estoque com o NCM, troque o item na venda e emita a nota.';
+  mockEmit.mockImplementation(() => Promise.reject(erro(frase, [{ product_id: null, nome: "Parafuso" }])));
+  const t = await vendaConcluida();
+  expect(texto(t.toJSON())).toContain('Nota fiscal pendente"Parafuso" foi digitado na venda, sem cadastro, e está sem NCM.');
+  expect(porId(t, "nota-pendente-cadastro")).toHaveLength(0);
+  expect(esperaNcm({ status: "pendente", error_message: frase })).toBe(true);
 });
 
 it("item digitado no meio: diz o que fazer com ele, sem botão na linha dele", async () => {
@@ -154,4 +165,41 @@ it("regras: erro, nota gravada, produto citado, id do cadastro, link do Estoque 
   expect(corpoDaPendente({ id: "n1", items: '[{"product_id":"p"}]', payment_method: "pix" })).toMatchObject({ nota_pendente_id: "n1", items: [{ product_id: "p" }], payment_method: "pix" });
   expect(corpoDaPendente({ id: "n1", items: [], payment_method: '[{"method":"pix","value":8}]' }).payments).toEqual([{ method: "pix", value: 8 }]);
   expect(toast.error).not.toHaveBeenCalled();
+});
+
+describe("troca concluída com a devolução pendente", () => {
+  const origem = (e: any = {}) => ({ origin_sale_id: SALE, strategy: "devolucao_55", status: "pendente", error: FRASE, produtos: [{ product_id: TENIS, nome: "Tênis" }], ...e });
+  async function troca(per_origin: any[]) {
+    let t!: renderer.ReactTestRenderer;
+    await act(async () => {
+      t = renderer.create(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <Step5Success companyId="loja-a" selectedSales={[]} returnedValue={80} newValue={0} netAmount={-80} paymentSplits={[]} onClose={jest.fn()} onNew={jest.fn()}
+            result={{ sale: { id: "s1" }, new_items: [], fiscal: { per_origin } } as any} />
+        </QueryClientProvider>,
+      );
+      await micro();
+    });
+    return t;
+  }
+
+  it("os dois botões ficam no aviso, sem outro botão de nota embaixo", async () => {
+    const pedidos = jest.fn((..._a: any[]) => Promise.resolve({ json: () => Promise.resolve({ fiscal: { per_origin: [origem({ status: "autorizada", error: null })] } }) }));
+    (globalThis as any).fetch = pedidos;
+    const t = await troca([origem()]);
+    const tela = texto(t.toJSON());
+    expect(tela).toContain(MOTIVO);
+    expect(tela).not.toContain("Reemitir nota");
+    act(() => porId(t, "nota-pendente-cadastro")[0].props.onPress());
+    expect(mockPush).toHaveBeenCalledWith(`/estoque?produto=${TENIS}&depois=pdv`);
+    await act(async () => { porId(t, "nota-pendente-emitir")[0].props.onPress(); await micro(); });
+    expect(String(pedidos.mock.calls[0][0])).toContain("/reemitir-fiscal");
+    expect(porId(t, "nota-pendente")).toHaveLength(0);
+  });
+
+  it("outra nota da troca falhou: 'Reemitir nota' continua, e é um botão só", async () => {
+    const t = await troca([origem(), origem({ origin_sale_id: "v2", status: "falha", error: "x" })]);
+    expect(texto(t.toJSON())).toContain("Reemitir nota");
+    expect(porId(t, "nota-pendente-emitir")).toHaveLength(0);
+  });
 });

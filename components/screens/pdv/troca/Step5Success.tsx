@@ -53,7 +53,7 @@ import { imprimeNesteAparelho } from "@/utils/impressaoAutomatica";
 import { ehIphoneInstalado } from "@/services/instalarApp";
 import { useAuthStore } from "@/stores/auth";
 import { NotaPendente } from "@/components/nfe55/NotaPendente";
-import { esperaNcm, TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
+import { esperaNcm } from "@/utils/notaSemNcm";
 import { NfceActions, type NfceActionsItem } from "../NfceActions";
 import type { SelectedSaleRow, PaymentSplit } from "./types";
 import { fmtBRL } from "./types";
@@ -96,7 +96,7 @@ function fiscalOriginStatus(item: any): { label: string; color: string } {
     return { label: "Falhou — emitir manualmente", color: "#f87171" };
   }
   if (item.status === "pendente") {
-    return { label: "Pendente de emissão", color: "#fbbf24" };
+    return { label: "Pendente de emissão", color: Colors.ink };
   }
   if (item.status === "none") {
     return { label: "Sem nota fiscal", color: "#94a3b8" };
@@ -317,6 +317,9 @@ export function Step5Success({
   // Texto do subtitulo baseado no resultado fiscal real.
   // Prefere perOriginLocal quando disponivel; cai em nfceStrategy como fallback.
   const subTitle = buildSubTitle(perOriginLocal, nfceStrategy);
+  const faltaNcm = (i: any) => esperaNcm({ status: i?.status, error_message: i?.error });
+  const semNcm = perOriginLocal.filter(faltaNcm);
+  const outraNotaEspera = perOriginLocal.some((i) => (i?.status === "falha" || i?.status === "pendente") && !faltaNcm(i));
 
   return (
     <View style={s.wrap}>
@@ -396,19 +399,20 @@ export function Step5Success({
       ) : null}
 
       {/* 22/12/2026: a NF-e de devolução espera o NCM de um produto. */}
-      {perOriginLocal.filter((i) => esperaNcm({ status: i?.status, error_message: i?.error })).map((i, idx) => (
-        <NotaPendente key={i.origin_sale_id || idx} mensagem={i.error} produtos={i.produtos || []} voltaAoCaixa />
+      {semNcm.map((i, idx) => (
+        <NotaPendente key={i.origin_sale_id || idx} mensagem={i.error} produtos={i.produtos || []} voltaAoCaixa
+          onEmitir={idx === semNcm.length - 1 && !outraNotaEspera ? handleReemitir : undefined} emitindo={reemitindo} />
       ))}
 
-      {/* C6.2 — botao Reemitir nota quando ha falha ou pendente */}
-      {perOriginLocal.some((i) => i.status === "falha" || i.status === "pendente") && (
+      {/* C6.2 — botao Reemitir nota quando ha falha ou pendente (só NCM: o do bloco acima) */}
+      {outraNotaEspera && (
         <Pressable
           style={[s.reemitirBtn, reemitindo && { opacity: 0.6 }]}
           onPress={reemitindo ? undefined : handleReemitir}
           disabled={reemitindo}
         >
           <Text style={s.reemitirTxt}>
-            {reemitindo ? "Reemitindo..." : perOriginLocal.some((i) => esperaNcm({ status: i?.status, error_message: i?.error })) ? TEXTOS_NOTA_PENDENTE.emitir : "Reemitir nota"}
+            {reemitindo ? "Reemitindo..." : "Reemitir nota"}
           </Text>
         </Pressable>
       )}
