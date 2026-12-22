@@ -299,7 +299,7 @@ export function AssistenteNfce({ p, companyId, passoInicial, estreito, nomeDaEmp
   const info = travado ? "O que você já preencheu está salvo"
     : passo === 1 ? "Leva 1 minuto · o progresso fica salvo"
     : passo === 2 ? "O código fica guardado com criptografia"
-    : passo === 3 ? "Só vale para a nota fiscal"
+    : passo === 3 ? "Só vale para a nota de venda do Caixa"
     : equipe ? (p.pedido ? "O seu pedido está com a equipe Aura" : "Nada é emitido e nada é cobrado")
     : teste === "testando" ? "Testando… pode levar alguns segundos"
     : teste === "ok" ? (ativa ? "As suas notas continuam ligadas" : "Falta um clique para ligar suas notas")

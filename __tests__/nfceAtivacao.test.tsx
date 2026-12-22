@@ -327,7 +327,7 @@ describe("o assistente", () => {
     await tocar(t, "nfce-comecar");
     await tocar(t, "nfce-testar");
     const g = tela(t);
-    expect(g).toContain("Não deu para conversar com a Sefaz agora. Tente de novo em alguns minutos; se continuar, fale com o suporte.");
+    expect(g).toContain("Fique tranquilo: nada foi emitido e nada mudou na sua conta. Não deu para conversar com a Sefaz agora. Tente de novo em alguns minutos; se continuar, fale com o suporte.");
     expect(g).not.toContain("Mais provável");
     expect(g).not.toMatch(/Sefaz instável|Veja o que pode ter acontecido|pode ser de outra empresa/);
     expect(tem(t, "nfce-causa-certificado")).toBe(false);
@@ -374,6 +374,7 @@ describe("o assistente", () => {
     await tocar(t, "nfce-continuar");
     expect(ch.filter((c) => c.rota === "/csc")[1].body).toEqual({ producao_liberada: true });
     expect(tem(t, "nfce-passo3")).toBe(true);
+    expect(tela(t)).toContain("Só vale para a nota de venda do Caixa");
   });
 
   it("estado que a equipe liga: pede a ativação, sem teste", async () => {

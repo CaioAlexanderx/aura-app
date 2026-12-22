@@ -297,7 +297,7 @@ export function previaDaNumeracao(f: { jaEmitia: "sim" | "nao" | null; ambos: bo
 export type Causa = { chave: string; icone: string; titulo: string; texto: string; botao: string; vai: PassoDoAssistente | "certificado" };
 
 /** Teste que chegou à Sefaz e não teve resposta boa: a tela não aponta causa. */
-export const TEXTO_DA_SEFAZ_SEM_RESPOSTA = "Não deu para conversar com a Sefaz agora. Tente de novo em alguns minutos; se continuar, fale com o suporte.";
+export const TEXTO_DA_SEFAZ_SEM_RESPOSTA = "Fique tranquilo: nada foi emitido e nada mudou na sua conta. Não deu para conversar com a Sefaz agora. Tente de novo em alguns minutos; se continuar, fale com o suporte.";
 
 export function causasDoTeste(p: Prontidao, r: Pick<ResultadoDoTeste, "motivo" | "cnpj_do_certificado">): { causas: Causa[]; provavel: string | null } {
   const doCert = r.cnpj_do_certificado ? " pertence ao CNPJ " + fmtCnpjDaLoja(r.cnpj_do_certificado) : " é de outro CNPJ";
