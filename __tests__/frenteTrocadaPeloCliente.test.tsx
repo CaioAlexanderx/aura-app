@@ -197,7 +197,7 @@ describe("Sua frente — dono da conta", () => {
     await press(tree, "pdv-settings-frente-trocar");
     await press(tree, "pdv-settings-frente-opcao-studio");
     await press(tree, "pdv-settings-frente-salvar");
-    expect(flatten(byId(tree, "pdv-settings-frente-confirmacao")[0].props.children)).toContain("Você vai para o Aura Studio.");
+    expect(flatten(byId(tree, "pdv-settings-frente-confirmacao")[0].props.children)).toContain("Você vai para a Aura Studio.");
     await press(tree, "pdv-settings-frente-confirmar");
     await flush();
     expect(mockAuth.updateCompany).toHaveBeenCalledWith({ segment: "studio", vertical_active: "studio" });

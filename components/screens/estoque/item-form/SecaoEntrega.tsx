@@ -33,7 +33,7 @@ export function dicaDoPeso(unidade: string, pesoKg: number | null, fator: number
     partes.push((emb.artigo === "a" ? "A " : "O ") + emb.nome + ": " + fmtQty(r3(pesoKg * fator)) + " kg.");
   }
   partes.push("100 " + unidade + " ≈ " + fmtQty(r3(pesoKg * 100)) + " kg.");
-  partes.push("O Aura soma o peso da carga na entrega e o peso vai na nota fiscal.");
+  partes.push("A Aura soma o peso da carga na entrega e o peso vai na nota fiscal.");
   return partes.join(" ");
 }
 

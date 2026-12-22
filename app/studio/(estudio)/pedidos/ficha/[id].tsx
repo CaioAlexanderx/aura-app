@@ -234,7 +234,7 @@ export default function FichaDeProducao() {
         </View>
       ) : null}
 
-      <Text style={s.rodape}>Impresso pelo Aura Studio · {new Date().toLocaleString("pt-BR")}</Text>
+      <Text style={s.rodape}>Impresso pela Aura Studio · {new Date().toLocaleString("pt-BR")}</Text>
     </ScrollView>
   );
 }

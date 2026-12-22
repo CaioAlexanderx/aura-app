@@ -78,7 +78,7 @@ export function InstalarKarateCard({ contexto = "dojo" }: Props) {
   }
 
   const ondeAvisa = contexto === "dojo" ? "chega solicitação" : "chega pedido de filiação";
-  const titulo = ehIphone ? "Instalar o Aura Karatê no iPhone" : "Instalar o Aura Karatê no celular";
+  const titulo = ehIphone ? "Instalar a Aura Karatê no iPhone" : "Instalar a Aura Karatê no celular";
   const descricao = ehIphone
     ? `Ícone na tela inicial, tela cheia e aviso quando ${ondeAvisa}, que no iPhone só funciona assim.`
     : `Abre em tela cheia, como app, e avisa quando ${ondeAvisa}. Leva dois toques.`;

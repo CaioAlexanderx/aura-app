@@ -143,10 +143,10 @@ export function FrenteDaLoja({ display, onChanged, paleta, novo }: { display: Pa
   const saindoDoStudio = vertical === "studio" && !!selecionada && selecionada !== "studio";
 
   const textoConfirmacao = !selecionada ? "" : mudouFrente && saindoDoStudio
-    ? "Sua Aura volta a abrir como " + SEGMENT_LABEL[selecionada] + ". Você sai do Aura Studio; seu catálogo e seus pedidos continuam guardados."
+    ? "Sua Aura volta a abrir como " + SEGMENT_LABEL[selecionada] + ". Você sai da Aura Studio; seu catálogo e seus pedidos continuam guardados."
     : mudouFrente
     ? "Sua Aura passa a abrir como " + SEGMENT_LABEL[selecionada] + ". O que a frente anterior ligava fica desligado."
-      + (selecionada === "studio" ? " Você vai para o Aura Studio." : "")
+      + (selecionada === "studio" ? " Você vai para a Aura Studio." : "")
     : (extraOs ? "A Ordem de Serviço fica ligada na sua loja." : "A Ordem de Serviço fica desligada na sua loja.");
 
   async function aplicar() {

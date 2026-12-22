@@ -171,7 +171,7 @@ export default function DojoClaimScreen() {
               </View>
             ) : null}
             <Text style={styles.cardText}>
-              Defina seu nome e uma senha para ativar o acesso do dojô ao Aura Karatê.
+              Defina seu nome e uma senha para ativar o acesso do dojô à Aura Karatê.
             </Text>
 
             <View style={styles.field}>

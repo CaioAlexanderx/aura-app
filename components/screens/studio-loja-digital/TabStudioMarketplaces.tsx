@@ -473,7 +473,7 @@ export function TabStudioMarketplaces() {
         <View style={styles.hintTextWrap}>
           <Text style={styles.hintTitle}>OAuth requer credenciais configuradas</Text>
           <Text style={styles.hintBody}>
-            A integração OAuth precisa de credenciais (client_id/client_secret) configuradas nas variáveis de ambiente do Aura.
+            A integração OAuth precisa de credenciais (client_id/client_secret) configuradas nas variáveis de ambiente da Aura.
             Se aparecer erro "OAuth não configurado", contate o suporte para habilitar.
           </Text>
         </View>

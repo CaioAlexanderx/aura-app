@@ -343,7 +343,7 @@ function AddEmpresaSemConfigModal({ visible, onClose, onSelect }: { visible: boo
           <View style={{ padding: 18, paddingBottom: 10 }}>
             <Text style={{ fontSize: 12, color: Colors.ink3, lineHeight: 18, marginBottom: 12 }}>
               Escolha uma empresa que já existe no sistema (cadastrada pelo cliente) mas ainda não tem
-              configuração fiscal no Aura Notas.
+              configuração fiscal na Aura Notas.
             </Text>
             <View style={s.searchBox}>
               <Icon name="search" size={15} color={Colors.ink3} />
@@ -369,7 +369,7 @@ function AddEmpresaSemConfigModal({ visible, onClose, onSelect }: { visible: boo
                 <Text style={{ fontSize: 12, color: Colors.ink3, textAlign: "center" }}>
                   {q.trim()
                     ? "Nenhuma empresa sem configuração encontrada com esse termo."
-                    : "Todas as empresas ativas já têm configuração fiscal no Aura Notas."}
+                    : "Todas as empresas ativas já têm configuração fiscal na Aura Notas."}
                 </Text>
               </View>
             )}
@@ -521,7 +521,7 @@ function CompanyDetail({ companyId, onSaved, onRemoved }: { companyId: string; o
           <Text style={s.newBannerText}>
             {data.cert
               ? "Esta empresa já enviou o certificado A1, mas a NFC-e ainda não está configurada. Preencha e salve os dados fiscais abaixo para começar."
-              : "Empresa ainda sem configuração de NFC-e no Aura Notas. Preencha e salve os dados fiscais abaixo para criar a configuração desta empresa."}
+              : "Empresa ainda sem configuração de NFC-e na Aura Notas. Preencha e salve os dados fiscais abaixo para criar a configuração desta empresa."}
           </Text>
         </View>
       )}

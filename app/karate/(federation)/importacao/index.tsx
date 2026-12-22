@@ -194,7 +194,7 @@ export default function ImportacaoScreen() {
   async function handlePick() {
     setError(null);
     if (Platform.OS !== "web") {
-      Alert.alert("Use no computador", "A importação de planilha funciona no Aura pelo navegador (desktop). Abra esta tela no computador para enviar o arquivo.");
+      Alert.alert("Use no computador", "A importação de planilha funciona na Aura pelo navegador (desktop). Abra esta tela no computador para enviar o arquivo.");
       return;
     }
     const input = document.createElement("input");

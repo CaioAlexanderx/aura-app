@@ -90,7 +90,7 @@ export function AlunoExamesSection({ federationId, studentId, onOpenExam, onChan
     const ok = await confirmAsync({
       title: "Excluir do histórico?",
       message: it.kind === "exam"
-        ? `${label} em ${fmtDataCurta(it.date)} veio de um exame do Aura. O aluno sai desse exame e, se ainda estiver nessa faixa, volta para ${it.from_belt?.label || "a anterior"}.`
+        ? `${label} em ${fmtDataCurta(it.date)} veio de um exame da Aura. O aluno sai desse exame e, se ainda estiver nessa faixa, volta para ${it.from_belt?.label || "a anterior"}.`
         : `${label} em ${fmtDataCurta(it.date)} sai do histórico. A faixa atual do aluno não muda.`,
       confirmLabel: "Excluir",
       destructive: true,
@@ -148,7 +148,7 @@ export function AlunoExamesSection({ federationId, studentId, onOpenExam, onChan
 
       {items.length === 0 && editingId !== "new" && (
         <Text style={styles.empty}>
-          Nenhum exame registrado. Lance aqui os exames feitos antes do Aura; os exames novos entram sozinhos.
+          Nenhum exame registrado. Lance aqui os exames feitos antes da Aura; os exames novos entram sozinhos.
         </Text>
       )}
 
@@ -159,7 +159,7 @@ export function AlunoExamesSection({ federationId, studentId, onOpenExam, onChan
               <View style={styles.chips}>
                 <BeltChip label={it.to_belt?.label ?? null} />
                 <View style={styles.tag}>
-                  <Text style={styles.tagTxt}>{it.kind === "exam" ? "Exame no Aura" : "Histórico"}</Text>
+                  <Text style={styles.tagTxt}>{it.kind === "exam" ? "Exame na Aura" : "Histórico"}</Text>
                 </View>
                 {it.result === "failed" && (
                   <View style={[styles.tag, styles.tagBad]}>

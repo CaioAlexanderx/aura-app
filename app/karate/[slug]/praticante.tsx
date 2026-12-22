@@ -109,7 +109,7 @@ function toMembershipCard(portal: PortalData): MembershipCard | null {
 // document.write se popup bloqueado). Só disponível em web.
 function downloadCarteirinhaPdf(card: MembershipCard, federationName?: string | null) {
   if (Platform.OS !== "web") {
-    toast.error("Baixar carteirinha disponível apenas na versão web do Aura");
+    toast.error("Baixar carteirinha disponível apenas na versão web da Aura");
     return;
   }
   try {

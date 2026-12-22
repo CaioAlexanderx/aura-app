@@ -524,7 +524,7 @@ export function CarteirinhaQueue() {
       {!isWeb && tab === "to_print" && (
         <View style={s.warnBanner}>
           <Icon name="alert" size={14} color={C.warn} />
-          <Text style={s.warnBannerText}>Impressão disponível apenas na versão web do Aura.</Text>
+          <Text style={s.warnBannerText}>Impressão disponível apenas na versão web da Aura.</Text>
         </View>
       )}
 

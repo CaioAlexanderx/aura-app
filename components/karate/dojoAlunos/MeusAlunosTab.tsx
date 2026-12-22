@@ -77,7 +77,7 @@ export function MeusAlunosTab() {
   const handleExport = useCallback(async () => {
     if (!federationId || exporting) return;
     if (Platform.OS !== "web") {
-      Alert.alert("Use no computador", "A exportação de planilha funciona no Aura pelo navegador.");
+      Alert.alert("Use no computador", "A exportação de planilha funciona na Aura pelo navegador.");
       return;
     }
     setExporting(true);
