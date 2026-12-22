@@ -510,7 +510,7 @@ function getApiBase(): string {
 }
 
 const s = StyleSheet.create({
-  vales: { width: "100%", gap: 10, marginBottom: 12 },
+  vales: { width: "100%", maxWidth: 520, gap: 10, marginTop: 12, marginBottom: 12 },
   wrap: { alignItems: "center", paddingVertical: 20 },
   checkOuter: { marginBottom: 18 },
   check: {

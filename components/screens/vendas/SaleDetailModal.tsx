@@ -432,14 +432,16 @@ export function SaleDetailModal({
   // pílulas neutras do vidro (.pill), menores; "Editar venda" segue como o
   // único botão sólido do detalhe e "Cancelar venda" ganha contorno vermelho.
   const secundarios: React.ReactNode[] = [];
+  // 22/12/2026: na venda com vale-presente, 44 px de toque no celular.
+  const toque = estreito && temValeVendido ? { minHeight: 44 } : undefined;
   if (podeEditarProdutos) secundarios.push(
     <Pilula key="produtos" peq testID="venda-editar-produtos" onPress={function() { setEditandoProdutos(true); }}>Editar produtos</Pilula>
   );
   if (showReceiptBtn) secundarios.push(
-    <Pilula key="recibo" peq testID="venda-imprimir-cupom" disabled={printingReceipt} onPress={handlePrintReceipt}>{printingReceipt ? "Imprimindo…" : "Imprimir cupom"}</Pilula>
+    <Pilula key="recibo" peq estilo={toque} testID="venda-imprimir-cupom" disabled={printingReceipt} onPress={handlePrintReceipt}>{printingReceipt ? "Imprimindo…" : "Imprimir cupom"}</Pilula>
   );
   if (temValeVendido && !isCancelled) secundarios.push(
-    <Pilula key="vale" peq testID="venda-imprimir-vale" onPress={function() {
+    <Pilula key="vale" peq estilo={toque} testID="venda-imprimir-vale" onPress={function() {
       if (saleId && effectiveCompanyId) void imprimirPapelDoVale(effectiveCompanyId, saleId, useAuthStore.getState().token);
     }}>{TEXTOS_DO_VALE_DEPOIS.imprimir}</Pilula>
   );
@@ -794,7 +796,7 @@ export function SaleDetailModal({
           )}
           <View style={s.footerMain}>
             {!isCancelled && !valeTrava ? (
-              <Pilula peq testID="venda-cancelar" disabled={isCancelling} cor={C.erro} estilo={{ borderColor: C.erro }}
+              <Pilula peq testID="venda-cancelar" disabled={isCancelling} cor={C.erro} estilo={{ borderColor: C.erro, ...toque }}
                 onPress={function() { setCancelarNotaJunto(true); setConfirmCancel(true); }}>{cancelLabel}</Pilula>
             ) : <View />}
             {podeEditar ? (
