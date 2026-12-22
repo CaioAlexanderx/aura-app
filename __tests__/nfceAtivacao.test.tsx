@@ -145,7 +145,7 @@ describe("a aba", () => {
   it("loja que ainda não emite: cartão, avulsa travada e linha de ajuda", async () => {
     mockRequest.mockResolvedValue(prontidao(["cnpj", "certificado"]));
     const t = await abrir();
-    expect(tela(t)).toContain("Faltam 5 passos para o cupom fiscal sair direto do Caixa.");
+    expect(tela(t)).toContain("Faltam 5 passos para a nota fiscal sair direto do Caixa.");
     expect(tem(t, "avulsa")).toBe(false);
     expect(tem(t, "nfce-avulsa-travada")).toBe(true);
     expect(tela(t)).toContain("Em caso de dúvidas, acione seu contador ou o suporte Aura");
@@ -154,7 +154,7 @@ describe("a aba", () => {
   it("conta sem CNPJ: explica e leva a Configurações", async () => {
     mockRequest.mockResolvedValue(prontidao([], { situacao: "sem_cnpj", caminho: null }));
     const t = await abrir();
-    expect(tela(t)).toContain("O cupom fiscal precisa de um CNPJ");
+    expect(tela(t)).toContain("A nota fiscal precisa de um CNPJ");
     await tocar(t, "nfce-informar-cnpj");
     expect(mockPush).toHaveBeenCalledWith("/configuracoes/loja?foco=cnpj-e-regime");
   });
@@ -166,7 +166,7 @@ describe("a aba", () => {
     const post = mockRequest.mock.calls.find((c) => c[1]?.method === "POST");
     expect(post[0]).toBe("/companies/c1/nfce/config");
     expect(post[1].body).toEqual({ auto_emit_nfce: true });
-    expect(tela(t)).toContain("Ligado: o cupom sai sozinho quando a venda termina no Caixa.");
+    expect(tela(t)).toContain("Ligado: a nota fiscal sai sozinha quando a venda termina no Caixa.");
   });
 });
 
@@ -249,7 +249,7 @@ describe("o assistente", () => {
     expect(tela(t)).toContain("Escolha uma das opções");
     await tocar(t, "nfce-ja-emitia-sim");
     await escrever(t, "nfce-ultimo", "1284");
-    expect(tela(t)).toContain("O seu próximo cupom sai na série 1, com o número 1.285.");
+    expect(tela(t)).toContain("A sua próxima nota fiscal sai na série 1, com o número 1.285.");
     await tocar(t, "nfce-continuar");
     expect(ch.find((c) => c.rota === "/numeracao")!.body).toEqual({ modo: "continua", serie: 1, ultimo_numero: 1284 });
 
@@ -260,7 +260,7 @@ describe("o assistente", () => {
     expect(tela(t)).toContain("Deu certo! A Sefaz de SP respondeu");
     await tocar(t, "nfce-ligar");
     expect(ch.find((c) => c.rota === "/ligar")!.body).toEqual({ emissao_automatica: false });
-    expect(tela(t)).toContain("Pronto! Os seus cupons fiscais já saem.");
+    expect(tela(t)).toContain("Pronto! As suas notas fiscais já saem.");
     expect(tela(t)).toContain("Você escolhe na hora");
     await tocar(t, "nfce-voltar-notas");
     expect(tela(t)).toContain("Tudo certo — suas notas já saem");
@@ -319,6 +319,21 @@ describe("o assistente", () => {
     expect(tem(t, "nfce-causa-csc")).toBe(false);
     expect(tem(t, "nfce-causa-ie")).toBe(false);
     expect(tem(t, "nfce-causa-certificado")).toBe(true);
+  });
+
+  it("teste que não falou com a Sefaz: só o texto fechado, sem causa que o teste não enxerga", async () => {
+    servidor(prontidao(CHAVES.slice(0, 6)), { teste: { ok: false, motivo: "sefaz", detalhe: "A Sefaz não respondeu a tempo.", em: "2026-12-20T14:31:00-03:00" } });
+    const t = await abrir();
+    await tocar(t, "nfce-comecar");
+    await tocar(t, "nfce-testar");
+    const g = tela(t);
+    expect(g).toContain("Não deu para conversar com a Sefaz agora. Tente de novo em alguns minutos; se continuar, fale com o suporte.");
+    expect(g).not.toContain("Mais provável");
+    expect(g).not.toMatch(/Sefaz instável|Veja o que pode ter acontecido|pode ser de outra empresa/);
+    expect(tem(t, "nfce-causa-certificado")).toBe(false);
+    expect(tem(t, "nfce-causa-csc")).toBe(false);
+    expect(tem(t, "nfce-causa-ie")).toBe(false);
+    expect(tem(t, "nfce-ligar")).toBe(false);
   });
 
   it("teste vencido na hora de ligar: mostra o motivo e volta para testar", async () => {
@@ -465,6 +480,10 @@ describe("textos", () => {
       p.itens = p.itens.map((i) => (i.chave === chave ? { ...i, motivo } : i));
       const l = linhaDoItem(p, chave);
       expect(l.detalhe.length).toBeGreaterThan(10);
+      if (chave === "csc" && motivo === "credenciar") {
+        // rejeição 203 (falta de credenciamento), texto fechado da fase 1
+        expect(l.detalhe).toBe("A Sefaz ainda não liberou a sua empresa para emitir. Faça o credenciamento no portal dela e teste de novo.");
+      }
       expect(l.titulo + l.detalhe + (l.botao?.rotulo || "")).not.toMatch(/_|null|undefined|indispon|não atendid/i);
     }
   });
@@ -474,13 +493,14 @@ describe("textos", () => {
     expect(fmtDia("2027-03-14")).toBe("14/03/2027");
     expect(previaDaNumeracao({ jaEmitia: "nao", ambos: false, serie: "1", ultimo: "", serieAura: "2" })).toEqual({ serie: "2", proximo: "1" });
     expect(previaDaNumeracao({ jaEmitia: "sim", ambos: true, serie: "1", ultimo: "", serieAura: "7" })).toEqual({ serie: "7", proximo: "1" });
-    expect(subtituloDoCartao(prontidao(CHAVES.slice(0, 6)))).toBe("Falta só o teste com a Sefaz para o cupom fiscal sair direto do Caixa.");
+    expect(subtituloDoCartao(prontidao(CHAVES.slice(0, 6)))).toBe("Falta só o teste com a Sefaz para a nota fiscal sair direto do Caixa.");
     expect(pontoDaAbaNfce(undefined)).toBeUndefined();
     expect(pontoDaAbaNfce(prontidao(CHAVES, { situacao: "ativa" }))).toBe("ok");
     expect(resumoDaEmpresa(prontidao(CHAVES.slice(0, 6), { caminho: "equipe", situacao: "com_a_equipe" })).texto).toBe("Ativação com a equipe Aura");
     expect(rotaAindaNaoExiste(erro(500))).toBe(false);
-    expect(causasDoTeste(prontidao([]), { motivo: "sefaz" }).provavel).toBeNull();
-    expect(causasDoTeste(prontidao([], { empresa: { id: "c1", nome: "Loja", cnpj: CNPJ, uf: "MG", estado: "Minas Gerais", mei: false } }), { motivo: "sefaz" }).causas.map((c) => c.chave)).toEqual(["certificado"]);
+    expect(causasDoTeste(prontidao([]), { motivo: "sefaz" })).toEqual({ causas: [], provavel: null });
+    expect(causasDoTeste(prontidao([], { empresa: { id: "c1", nome: "Loja", cnpj: CNPJ, uf: "MG", estado: "Minas Gerais", mei: false } }), { motivo: "sefaz" }).causas).toEqual([]);
+    expect(causasDoTeste(prontidao([]), { motivo: "certificado_vencido" })).toMatchObject({ provavel: "certificado", causas: [{ chave: "certificado" }] });
   });
 
   it("a mensagem de ajuda leva a empresa e o passo, nunca o CSC", () => {

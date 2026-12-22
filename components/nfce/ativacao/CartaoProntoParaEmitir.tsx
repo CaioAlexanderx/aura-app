@@ -54,7 +54,7 @@ export function CartaoProntoParaEmitir({ p, estreito, onIr }: { p: Prontidao; es
               <Text style={c.t} accessibilityRole="header">{tudo ? "Tudo certo — suas notas já saem" : "Suas notas estão ligadas, e um item pede atenção"}</Text>
               <Text style={c.s}>
                 {p.ativada_em ? <>Emissão ligada em <Text style={c.b}>{fmtDiaHora(p.ativada_em)}</Text>. </> : null}
-                {"Cada venda no Caixa pode sair com cupom fiscal de verdade, direto para " + estado + "."}
+                {"Cada venda no Caixa pode sair com nota fiscal de verdade, direto para " + estado + "."}
               </Text>
             </View>
           </View>
@@ -117,8 +117,8 @@ export function CupomPrecisaDeCnpj({ onInformar, onDepois }: { onInformar: () =>
       <View style={[c.cabeca, c.cabecaEmPe]}>
         <View style={c.ico}><Icon name="user" size={20} color={Colors.violet3} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={c.t} accessibilityRole="header">O cupom fiscal precisa de um CNPJ</Text>
-          <Text style={[c.s, { marginTop: 8 }]}>A sua conta foi criada com CPF, e tudo bem: o Caixa, o estoque e o resto da Aura funcionam normalmente. Só o cupom fiscal (NFC-e) é diferente: ele é um documento de empresa, e a Sefaz só aceita quando quem vende tem CNPJ e inscrição estadual.</Text>
+          <Text style={c.t} accessibilityRole="header">A nota fiscal precisa de um CNPJ</Text>
+          <Text style={[c.s, { marginTop: 8 }]}>A sua conta foi criada com CPF, e tudo bem: o Caixa, o estoque e o resto da Aura funcionam normalmente. Só a nota fiscal é diferente: ela é um documento de empresa, e a Sefaz só aceita quando quem vende tem CNPJ e inscrição estadual.</Text>
           <Text style={[c.s, { marginTop: 8 }]}>Quando tiver um CNPJ, é só adicionar em <Text style={c.b}>Configurações › Loja</Text> e voltar aqui. As suas vendas e os seus dados continuam todos com você.</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 16 }}>
             <Botao rotulo="Ir para Configurações" depois="arrow_right" onPress={onInformar} testID="nfce-informar-cnpj" />
@@ -129,7 +129,7 @@ export function CupomPrecisaDeCnpj({ onInformar, onDepois }: { onInformar: () =>
           </View>
         </View>
       </View>
-      <LinhaDeAjudaNfce prontidao={null} onde="O cupom fiscal precisa de um CNPJ" />
+      <LinhaDeAjudaNfce prontidao={null} onde="A nota fiscal precisa de um CNPJ" />
     </View>
   );
 }
@@ -138,11 +138,11 @@ export function CupomPrecisaDeCnpj({ onInformar, onDepois }: { onInformar: () =>
 export function AvulsaTravada() {
   return (
     <View style={[c.card, { marginTop: 18 }]} testID="nfce-avulsa-travada">
-      <Text style={c.t}>Emitir NFC-e avulsa</Text>
-      <Text style={c.s}>Para um cupom fora do Caixa.</Text>
+      <Text style={c.t}>Emitir nota fiscal avulsa</Text>
+      <Text style={c.s}>Para uma nota fiscal fora do Caixa.</Text>
       <View style={c.trava}>
         <Icon name="lock" size={16} color={Colors.ink2} />
-        <Text style={[c.itemD, { flexShrink: 1 }]}>A emissão avulsa de cupom libera quando o cartão acima estiver completo. Até lá, o Caixa vende normalmente, com recibo.</Text>
+        <Text style={[c.itemD, { flexShrink: 1 }]}>A emissão avulsa de nota fiscal libera quando o cartão acima estiver completo. Até lá, o Caixa vende normalmente, com recibo.</Text>
       </View>
     </View>
   );

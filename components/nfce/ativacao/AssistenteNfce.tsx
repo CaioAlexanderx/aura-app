@@ -221,7 +221,7 @@ export function AssistenteNfce({ p, companyId, passoInicial, estreito, nomeDaEmp
       const serie = Number(dig(num.ambos ? num.serieAura : num.serie));
       const x: Erros = {};
       if (!serie) x.serie = "Falta a série.";
-      if (!num.ambos && !dig(num.ultimo)) x.ultimo_numero = "Falta o número do último cupom.";
+      if (!num.ambos && !dig(num.ultimo)) x.ultimo_numero = "Falta o número da última nota fiscal.";
       if (x.serie || x.ultimo_numero) { setErros(x); return; }
       corpo = num.ambos ? { modo: "serie_propria", serie } : { modo: "continua", serie, ultimo_numero: Number(dig(num.ultimo)) };
     }
@@ -291,15 +291,15 @@ export function AssistenteNfce({ p, companyId, passoInicial, estreito, nomeDaEmp
   const faltam = p.itens.filter((i) => i.chave !== "teste" && !i.pronto);
   const travado = passo === 4 && faltam.length > 0 && !(equipe && p.pedido);
 
-  const sub = passo === 1 ? "Confira os dados que vão impressos em todo cupom"
-    : passo === 2 ? "O código que liga os seus cupons à Sefaz"
+  const sub = passo === 1 ? "Confira os dados que vão impressos em toda nota fiscal"
+    : passo === 2 ? "O código que liga as suas notas fiscais à Sefaz"
     : passo === 3 ? "De onde a numeração das suas notas continua"
     : passo === 4 ? (equipe ? "A equipe Aura liga a emissão para " + paraQuem(p) : "Uma pergunta rápida à Sefaz, sem emitir nota")
     : "Emissão ligada · Notas valendo de verdade";
   const info = travado ? "O que você já preencheu está salvo"
     : passo === 1 ? "Leva 1 minuto · o progresso fica salvo"
     : passo === 2 ? "O código fica guardado com criptografia"
-    : passo === 3 ? "Só vale para o cupom fiscal (NFC-e)"
+    : passo === 3 ? "Só vale para a nota fiscal"
     : equipe ? (p.pedido ? "O seu pedido está com a equipe Aura" : "Nada é emitido e nada é cobrado")
     : teste === "testando" ? "Testando… pode levar alguns segundos"
     : teste === "ok" ? (ativa ? "As suas notas continuam ligadas" : "Falta um clique para ligar suas notas")
@@ -331,12 +331,12 @@ export function AssistenteNfce({ p, companyId, passoInicial, estreito, nomeDaEmp
       <View style={[a.fundo, estreito && { padding: 0 }]}>
         <View
           style={[a.painel, estreito && a.painelEstreito, { backgroundColor: IS_DARK_MODE ? Colors.bg2 : Colors.bg3 }]}
-          accessibilityViewIsModal role="dialog" aria-label="Preparar o cupom fiscal" testID="nfce-assistente"
+          accessibilityViewIsModal role="dialog" aria-label="Preparar a nota fiscal" testID="nfce-assistente"
         >
           <View style={[a.cab, estreito && { paddingHorizontal: 16 }]}>
             <View style={a.cabIco}><Icon name={passo === 5 ? "check" : "receipt"} size={16} color={Colors.violet3} /></View>
             <View style={st.flex}>
-              <Text style={a.cabT} accessibilityRole="header">{passo === 5 ? "Concluído" : "Preparar o cupom fiscal"}</Text>
+              <Text style={a.cabT} accessibilityRole="header">{passo === 5 ? "Concluído" : "Preparar a nota fiscal"}</Text>
               <Text style={a.cabS}>{sub + (nomeDaEmpresa ? " · " + nomeDaEmpresa : "")}</Text>
             </View>
             <Pressable onPress={onFechar} style={a.x} accessibilityRole="button" accessibilityLabel="Fechar" testID="nfce-fechar">

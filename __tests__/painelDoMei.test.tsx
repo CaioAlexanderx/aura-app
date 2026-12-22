@@ -426,6 +426,9 @@ describe("faixa da nota fiscal: estados a, b, c e d", () => {
     const g = tela(t);
     expect(g).toContain("Falta um passo antes de ligar a nota: a inscrição estadual");
     expect(g).toContain("Vende só serviço?");
+    expect(g).toContain("nenhum estado autoriza a nota de venda.");
+    expect(g).toContain("A nota de serviço não precisa de inscrição estadual");
+    expect(g).not.toMatch(/NFC-e|NFS-e/);
     expect(g).not.toMatch(/pendente/i);
     await tocar(t, "faixa-nota-mei-ie");
     expect(mockPush).toHaveBeenCalledWith("/nfe?tab=nfce");
