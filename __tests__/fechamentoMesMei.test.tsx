@@ -114,6 +114,10 @@ async function tocar(tree: any, id: string) {
 }
 
 function larguraDaTela(w: number) { mockLargura = w; }
+function achatar(style: any): any {
+  var lista: any[] = ([] as any[]).concat(style).filter(Boolean);
+  return lista.reduce(function (acc: any, x: any) { return Object.assign(acc, x); }, {});
+}
 
 beforeEach(function () {
   mockEstado = { company: { id: "empresa-1", tax_regime: "mei", trade_name: "Loja Fictícia" }, token: "t", isDemo: false, consolidatedView: false };
@@ -263,11 +267,11 @@ describe("FechamentoMesMei", () => {
     larguraDaTela(375);
     var tree = await montar(<FechamentoMesMei />);
     var linha = porId(tree, "fechamento-mei-linha-2027-01");
-    var estilo = Object.assign.apply(null, [{}].concat([].concat(linha.props.style).filter(Boolean)));
+    var estilo = achatar(linha.props.style);
     expect(estilo.minHeight).toBeGreaterThanOrEqual(44);
     expect(texto(linha)).toContain("Com nota 6.920,00 · Sem nota 560,00");
     var seta = porId(tree, "fechamento-mei-anterior");
-    var est2 = Object.assign.apply(null, [{}].concat([].concat(seta.props.style).filter(Boolean)));
+    var est2 = achatar(seta.props.style);
     expect(est2.minHeight).toBeGreaterThanOrEqual(44);
     expect(est2.minWidth).toBeGreaterThanOrEqual(44);
     // nada de onHover / onMouseEnter no cartão
