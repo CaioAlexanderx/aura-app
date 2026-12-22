@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup: Pix pelo Recebe na Aura na tela final do Caixa (RA-10)</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;background:#f4f1ff;color:#18172b;margin:0;padding:24px}
+h1{font-size:20px;margin:0 0 4px}p.sub{color:#6a608e;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(60,40,120,.08)}
+.card h2{font-size:13px;color:#6a608e;margin:0 0 10px}
+.box{border:1px solid #e3ddf5;border-radius:12px;padding:14px;display:grid;gap:8px}
+.t{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#6a608e}
+.btn{min-height:44px;border-radius:10px;background:#7c3aed;color:#fff;font-weight:700;border:0;width:100%}
+.btn2{min-height:44px;border-radius:10px;background:#fff;color:#7c3aed;border:1px solid #7c3aed;font-weight:700;width:100%}
+.qr{width:160px;height:160px;margin:0 auto;background:repeating-conic-gradient(#18172b 0 25%,#fff 0 50%) 0 0/20px 20px;border:10px solid #fff;outline:1px solid #e3ddf5}
+.v{font-size:22px;font-weight:800;text-align:center}.d{font-size:12px;color:#6a608e}.l{font-size:13px;color:#6a608e;text-decoration:underline;text-align:center}
+.ok{background:rgba(5,150,105,.08);color:#059669;font-weight:700;border-radius:10px;padding:12px}
+.e{color:#dc2626;font-size:13px}input{min-height:44px;border:1px solid #e3ddf5;border-radius:10px;padding:0 12px;font-size:15px}
+</style></head><body>
+<h1>Pix pelo Recebe na Aura, na tela final do Caixa</h1>
+<p class="sub">O cartão fica abaixo de "Pagamento", só em venda com parte em Pix e só com a trava ligada e a subconta da loja aprovada. Sem isso, a tela final fica igual a hoje.</p>
+<div class="grid">
+<div class="card"><h2>1. Venda com Pix</h2><div class="box"><div class="t">Pix pelo Recebe na Aura</div><button class="btn">Gerar QR do Pix (R$ 89,90)</button><div class="d">A cliente paga pelo QR e a venda é confirmada sozinha, sem conferir extrato.</div></div></div>
+<div class="card"><h2>2. Esperando o pagamento</h2><div class="box"><div class="t">Pix pelo Recebe na Aura</div><div class="v">R$ 89,90</div><div class="qr"></div><button class="btn2">Copiar Pix copia e cola</button><div class="d">⏳ Esperando o pagamento. A venda é confirmada sozinha quando o Pix cair.</div><div class="l">Cancelar este Pix</div></div></div>
+<div class="card"><h2>3. Pago</h2><div class="box"><div class="t">Pix pelo Recebe na Aura</div><div class="ok">Pix recebido: R$ 89,90</div></div></div>
+<div class="card"><h2>4. Falta o CPF de quem paga</h2><div class="box"><div class="t">Pix pelo Recebe na Aura</div><input placeholder="CPF ou CNPJ de quem paga"><button class="btn">Gerar QR do Pix (R$ 89,90)</button><div class="e">Para gerar o Pix, informe o CPF ou CNPJ de quem está pagando.</div></div></div>
+</div></body></html>
