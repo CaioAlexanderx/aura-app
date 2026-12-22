@@ -51,6 +51,8 @@ type Props = {
   semCusto?: boolean;
   // 03/11/2026 — "↓ Entrada" sempre visível (sem hover-reveal: armadilha 7).
   onEntrada?: (product: any) => void;
+  // 22/12/2026 (ap-36) — "✓ Conferir" sem internet (app para PC), também sempre visível.
+  onConferir?: (product: any) => void;
   // 10/11/2026 — a loja emite NFS-e: serviço sem código ganha o selo.
   emiteNfse?: boolean;
   // 17/11/2026 (Pedido, A4): trava do Pedido. Sem ela, a coluna de sempre.
@@ -63,7 +65,7 @@ type Props = {
   linhaDaPecaDe?: (p: Product) => string | null;
 };
 
-export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, consulta, semCusto, onEntrada, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLojaDe, linhaDaPecaDe }: Props) {
+export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLojaDe, linhaDaPecaDe }: Props) {
   const C = useColors();
   const { isDark } = useThemeStore();
   const { m } = useValoresOcultos();
@@ -277,6 +279,15 @@ export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bul
                         background: surfaceSolid, color: C.ink2, cursor: "pointer", fontSize: 12, fontWeight: 600,
                         verticalAlign: "middle",
                       } as any} title="Entrada de mercadoria">↓ Entrada</button>
+                  )}
+                  {!bulkMode && onConferir && p.unit !== "srv" && !p.kitModo && (
+                    <button onClick={(e: any) => { e.stopPropagation(); onConferir(p); }} className="aura-est-pressable"
+                      data-testid={"estoque-conferir-" + p.id}
+                      style={{
+                        height: 30, padding: "0 10px", borderRadius: 8, border: "1px solid " + border, marginRight: 4,
+                        background: surfaceSolid, color: C.ink2, cursor: "pointer", fontSize: 12, fontWeight: 600,
+                        verticalAlign: "middle",
+                      } as any} title="Conferir estoque sem internet">✓ Conferir</button>
                   )}
                   <div className="aura-est-row-actions" style={{
                     display: "inline-flex", justifyContent: "flex-end", gap: 4, opacity: 0, verticalAlign: "middle",
