@@ -44,6 +44,8 @@ type Props = {
   onBuscando?: (buscando: boolean) => void;
   /** Prefixo dos testID (o cadastro do serviço usa "nfse"). */
   testIDBase?: string;
+  /** A tela barra código fora da lista (nota avulsa): o aviso diz isso, sem "confira com o contador". */
+  foraDaListaBarra?: boolean;
 };
 
 function Selinho({ status, texto }: { status: StatusDoCampo; texto: string }) {
@@ -130,8 +132,10 @@ export function CampoCodigoTributacao(p: Props) {
         </Text>
       </View>
     ) : lista ? (
-      <Text style={[s.hint, { color: Colors.amber }]}>
-        Código com 6 números. Não achamos o nome dele na lista: confira com o seu contador antes de emitir.
+      <Text style={[s.hint, { color: Colors.amber }]} testID={tid + "-fora-da-lista"}>
+        {p.foraDaListaBarra
+          ? "Esse código não está na lista de serviços do governo. Escolha na lista ou deixe vazio para usar o da configuração."
+          : "Código com 6 números. Não achamos o nome dele na lista: confira com o seu contador antes de emitir."}
       </Text>
     ) : (
       <Text style={[s.hint, { color: Colors.green }]}>✓ Código com 6 números</Text>

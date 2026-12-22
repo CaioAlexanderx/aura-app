@@ -17,8 +17,9 @@
 //     centavo; subtotal = soma; desconto manual (R$ ou %) ao centavo e nunca
 //     acima do subtotal. Pagamento diferente do total → o servidor marca
 //     PAGAMENTO_DIVERGENTE, então a venda só sai daqui fechando o total.
-//   - Saldo (D5): o do servidor menos as vendas ainda na fila. Pode ficar
-//     negativo; nunca trava a venda.
+//   - Saldo (D5): o do servidor menos as vendas ainda na fila (e, desde o
+//     ap-36, mais as entradas e os ajustes de estoque ainda na fila). Pode
+//     ficar negativo; nunca trava a venda.
 //   - A venda é gravada na fila num lote só; a baixa não toca na tabela
 //     saldos (ela é a cópia do servidor e a descida reescreve).
 //   - Cupom não existe offline (D6). Crediário (ap-30b): a linha
@@ -166,11 +167,25 @@ export function daParaMontarLocal(comps: ComponenteDoKit[], saldoDe: (produtoId:
   return menor === Infinity ? 0 : Math.max(0, menor);
 }
 
-/** Quanto as vendas ainda na fila tiram de cada saldo. Kit na hora: dos componentes. */
+/**
+ * Quanto as operações ainda na fila tiram de cada saldo (positivo = tira).
+ * Venda: a quantidade (kit na hora: dos componentes). ap-36: a entrada e o
+ * ajuste de estoque feitos sem internet entram com o sinal trocado (entrada
+ * de 12 = -12 aqui), para a tela mostrar o saldo já com eles. Assim o saldo
+ * "otimista" sai da própria linha da fila: nada é gravado em `saldos` (a
+ * cópia do servidor) e, quando a operação sai da fila, o saldo que desce já
+ * traz o que ela fez (ou não fez: SEM_PERMISSAO_ESTOQUE não mexe no estoque).
+ */
 export async function baixasNaFila(db: AdaptadorDoBanco): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   const somar = (k: string, q: number) => out.set(k, Math.round(((out.get(k) ?? 0) + q) * 1000) / 1000);
-  for (const op of await operacoesNaoConfirmadas(db, 'venda.criar')) {
+  for (const op of await operacoesNaoConfirmadas(db)) {
+    if (op.tipo === 'estoque.entrada' || op.tipo === 'estoque.ajuste') {
+      const d = deltaDoEstoqueNaFila(op.tipo, op.payload);
+      if (d) somar(chaveDoSaldo(d.product_id, d.variant_id), -d.delta);
+      continue;
+    }
+    if (op.tipo !== 'venda.criar') continue;
     let p: any;
     try { p = JSON.parse(op.payload); } catch { continue; }
     for (const it of Array.isArray(p && p.itens) ? p.itens : []) {
@@ -189,6 +204,31 @@ export async function baixasNaFila(db: AdaptadorDoBanco): Promise<Map<string, nu
     }
   }
   return out;
+}
+
+/**
+ * O que uma operação de estoque da fila faz no saldo (contrato §3,
+ * estoque.*): entrada soma `delta` (ou `quantidade`); ajuste soma `delta`, ou
+ * `contado - saldo_visto` (conferência). Payload torto: null.
+ */
+export function deltaDoEstoqueNaFila(tipo: string, payloadJson: string): { product_id: string; variant_id: string | null; delta: number } | null {
+  let p: any;
+  try { p = JSON.parse(payloadJson); } catch { return null; }
+  if (!p || !p.product_id) return null;
+  let delta: number | null;
+  if (tipo === 'estoque.entrada') {
+    delta = numero(p.delta !== undefined ? p.delta : p.quantidade);
+    if (delta === null || delta <= 0) return null;
+  } else if (tipo === 'estoque.ajuste') {
+    if (p.delta !== undefined && p.delta !== null) delta = numero(p.delta);
+    else {
+      const contado = numero(p.contado);
+      const visto = numero(p.saldo_visto);
+      delta = contado === null || visto === null ? null : contado - visto;
+    }
+    if (delta === null) return null;
+  } else return null;
+  return { product_id: String(p.product_id), variant_id: p.variant_id ? String(p.variant_id) : null, delta: Math.round(delta * 1000) / 1000 };
 }
 
 /** Saldo que a tela mostra: o do servidor menos as vendas na fila. null = sem saldo conhecido. */

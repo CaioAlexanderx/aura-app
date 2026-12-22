@@ -13,7 +13,8 @@
 // avisa a partir do 3º dia sem renovar, ou seja, nos 4 últimos dias.
 // ============================================================
 import { ehDesktop } from "@/lib/desktop";
-import type { Aparelho, SaudeDoAparelho } from "@/services/aparelhosApi";
+import type { Aparelho, CertificadoDaLoja, CofreFiscalDoAparelho, SaudeDoAparelho } from "@/services/aparelhosApi";
+import type { EstadoDoCofreLocal } from "@/lib/offline/cofreFiscal";
 
 const MIN = 60 * 1000;
 const HORA = 60 * MIN;
@@ -184,4 +185,64 @@ export function situacaoDaSaude(s: SaudeDoAparelho | null | undefined, agora: nu
   const p = s.operacoes?.pendentes_7d ?? 0;
   if (p) return { tipo: "aviso", texto: plural(p, "venda para conferir", "vendas para conferir") };
   return { tipo: "ok", texto: "Em dia" };
+}
+
+// ------------------------------------------------------------
+// Emissão sem internet: cofre fiscal do computador (ap-54b)
+// ------------------------------------------------------------
+
+export type SituacaoDoCofre = { tipo: "ok" | "aviso" | "alerta" | "sem"; texto: string };
+
+/** "dd/mm/aaaa" no horário de São Paulo. */
+export function dataCompleta(iso: string | null | undefined): string {
+  const t = ms(iso);
+  if (t == null) return "—";
+  const d = new Date(t + FUSO_SP);
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  return dd + "/" + mm + "/" + d.getUTCFullYear();
+}
+
+/** A permissão no servidor: permitida (e já entregue), esperando o computador, ou não. */
+export function situacaoDaContingencia(c: CofreFiscalDoAparelho | null | undefined): SituacaoDoCofre {
+  if (!c) return { tipo: "sem", texto: "—" };
+  if (c.permitido && c.ultima_entrega_em) return { tipo: "ok", texto: "Permitida" };
+  if (c.permitido) return { tipo: "aviso", texto: "Permitida, falta o computador buscar" };
+  if (!c.chave_registrada) return { tipo: "sem", texto: "Não permitida · abra o app nele" };
+  return { tipo: "sem", texto: "Não permitida" };
+}
+
+/** Validade do A1 da loja (só a data; nunca o arquivo). */
+export function situacaoDoCertificado(c: CertificadoDaLoja | null | undefined, agora: number = Date.now()): SituacaoDoCofre {
+  if (!c) return { tipo: "sem", texto: "—" };
+  if (!c.presente) return { tipo: "alerta", texto: "Não enviado" };
+  const t = ms(c.not_after);
+  if (t == null) return { tipo: "sem", texto: "Enviado" };
+  if (c.vencido || t <= agora) return { tipo: "alerta", texto: "Vencido em " + dataCompleta(c.not_after) };
+  if (t - agora <= 30 * DIA) return { tipo: "aviso", texto: "Vence em " + dataCompleta(c.not_after) };
+  return { tipo: "ok", texto: "Válido até " + dataCompleta(c.not_after) };
+}
+
+/** O que ESTE computador tem no cofre do sistema (estado do processo principal). */
+export function situacaoDoCofreLocal(e: EstadoDoCofreLocal | null | undefined, agora: number = Date.now()): SituacaoDoCofre {
+  if (!e) return { tipo: "sem", texto: "—" };
+  if (!e.disponivel) return { tipo: "alerta", texto: "Sem cofre do sistema" };
+  if (!e.temCertificado) return { tipo: "sem", texto: "Nada guardado" };
+  const vencido = e.vencido || (ms(e.validoAte) ?? Infinity) <= agora;
+  if (vencido) return { tipo: "alerta", texto: "Certificado vencido" };
+  return e.cscPresente
+    ? { tipo: "ok", texto: "No cofre · CSC ok" }
+    : { tipo: "aviso", texto: "No cofre · falta o CSC" };
+}
+
+/** Mensagem de permitir/desligar que falhou, pelo `code` do backend. */
+export function mensagemDaContingencia(err: any): string {
+  const code = (err && (err.data?.code || err.code)) || null;
+  const doServidor = err && err.data && typeof err.data.error === "string" ? err.data.error : null;
+  if (code === "SOMENTE_DONO") return "Só o dono da loja (ou um admin) permite a emissão sem internet.";
+  if (code === "SEM_CHAVE_DO_APARELHO") return "Abra o app Aura neste computador, com internet, e tente de novo.";
+  if (code === "MIGRATION_PENDENTE") return "A emissão sem internet ainda não está ligada no servidor.";
+  if (code && doServidor) return doServidor;
+  if (err && (err.isNetworkError || err.status === 0)) return "Sem conexão agora. Tente de novo em instantes.";
+  return "Não deu para mudar agora. Tente de novo.";
 }

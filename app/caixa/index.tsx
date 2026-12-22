@@ -10,6 +10,12 @@ import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
 import { useCaixa } from "@/hooks/useCaixa";
 import { caixaApi, type CaixaTotais } from "@/services/caixaApi";
+// ap-37 (22/12/2026, só no app para PC): abrir sem internet vai para a fila
+// do computador; fechar é só online (D7) e sobe a fila antes.
+import { ehDesktop } from "@/lib/desktop";
+import { abrirCaixaPelaFila, encerrarCaixaDoComputador, enviarFilaAntesDeFechar } from "@/lib/offline/caixaPelaFila";
+import { falhaDeConexao } from "@/utils/leituraRapida";
+import { TEXTOS_DO_CAIXA_SEM_INTERNET as TSI, mensagemDoCaixaRecusado } from "@/components/screens/pdv/AvisoDoCaixaSemInternet";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -77,7 +83,7 @@ const tg = StyleSheet.create({
 // ── Tela principal ────────────────────────────────────────────────────────
 
 export default function CaixaScreen() {
-  const { company } = useAuthStore();
+  const { company, user } = useAuthStore();
   const { sessaoAtiva, isAberto, isLoading, isFetching, invalidate } = useCaixa();
 
   const [trocoInput, setTrocoInput] = useState("0,00");
@@ -97,24 +103,40 @@ export default function CaixaScreen() {
       invalidate();
       toast.success("Caixa aberto!");
     } catch (err: any) {
+      if (ehDesktop() && falhaDeConexao(err)) {
+        let motivo: string | null = null; let msg: string | null = null;
+        const r = await abrirCaixaPelaFila(
+          { valorInicial: troco, operadorId: (user as any)?.id ?? null, operadorNome: (user as any)?.name ?? null },
+          { companyId: company.id, userId: (user as any)?.id ?? null, aoRecusar: (m, t) => { motivo = m; msg = t; } },
+        );
+        if (r) { invalidate(); toast.success(TSI.abriuSemInternet); }
+        else toast.error(mensagemDoCaixaRecusado(motivo, msg));
+        return;
+      }
       toast.error(err?.data?.error || "Erro ao abrir o caixa");
     } finally {
       setAbrindo(false);
     }
-  }, [company?.id, trocoInput, abrindo, invalidate]);
+  }, [company?.id, user, trocoInput, abrindo, invalidate]);
 
   const handleFechar = useCallback(async () => {
     if (!company?.id || fechando) return;
     const dinheiro = parseMoeda(dinheiroInput);
     setFechando(true);
     try {
+      if (ehDesktop()) {
+        const fila = await enviarFilaAntesDeFechar(company.id);
+        if (fila.aberturaNaoSubiu) { toast.error(TSI.aberturaNaoSubiu); return; }
+      }
       await caixaApi.fechar(company.id, dinheiro, obsInput.trim() || undefined);
+      if (ehDesktop()) await encerrarCaixaDoComputador();
       invalidate();
       setMostrando(false);
       setDinheiroInput("");
       setObsInput("");
       toast.success("Caixa fechado com sucesso!");
     } catch (err: any) {
+      if (ehDesktop() && falhaDeConexao(err)) { toast.error(TSI.fecharSemInternet); return; }
       toast.error(err?.data?.error || "Erro ao fechar o caixa");
     } finally {
       setFechando(false);

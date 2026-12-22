@@ -46,7 +46,7 @@ function isServiceProduct(p: Product) {
 
 export function ProductRow({
   product, onDelete, onEdit, onLink,
-  isSelected, onSelect, consulta, semCusto, onEntrada, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLoja = null, linhaDaPeca = null,
+  isSelected, onSelect, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLoja = null, linhaDaPeca = null,
 }: {
   product: Product;
   onDelete?: (id: string) => void;
@@ -62,6 +62,8 @@ export function ProductRow({
   semCusto?: boolean;
   // 03/11/2026 — entrada de mercadoria (botão ↓ ao lado do preço; toque).
   onEntrada?: (product: Product) => void;
+  // 22/12/2026 (ap-36) — conferir sem internet (app para PC). Botão sempre visível.
+  onConferir?: (product: Product) => void;
   // 10/11/2026 — a loja emite NFS-e: serviço sem código ganha o selo.
   emiteNfse?: boolean;
   // 17/11/2026 (Pedido, A4): trava do Pedido. Sem ela, a linha de sempre.
@@ -180,6 +182,12 @@ export function ProductRow({
           <Pressable onPress={() => onEntrada(product)} style={s.entradaBtn} hitSlop={6}
             accessibilityLabel={"Entrada de mercadoria: " + product.name} testID={"estoque-entrada-" + product.id}>
             <Text style={s.entradaTxt}>↓</Text>
+          </Pressable>
+        ) : null}
+        {onConferir && !isService && !onSelect && !(product as any).kitModo ? (
+          <Pressable onPress={() => onConferir(product)} style={s.entradaBtn} hitSlop={6}
+            accessibilityLabel={"Conferir estoque: " + product.name} testID={"estoque-conferir-" + product.id}>
+            <Text style={s.entradaTxt}>✓</Text>
           </Pressable>
         ) : null}
       </Pressable>

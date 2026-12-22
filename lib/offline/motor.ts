@@ -18,11 +18,15 @@
 //   - Sincronização desligada no servidor (423, ap-14) ou app velho (426):
 //     espera o teto e tenta de novo; a fila fica.
 //   - Computador bloqueado pelo dono (403 DEVICE_REVOKED): para.
+// ap-54b: depois de uma rodada boa, o passo do cofre fiscal (certificado A1,
+// senha e CSC no cofre do sistema, lib/offline/cofreFiscal.ts), no máximo a
+// cada 10 min. Bloqueado: o cofre é apagado (material e chave).
 // ============================================================
 
 import type { AdaptadorDoBanco } from './adaptador';
 import { descidaPronta, sincronizarDescida, ServidorDaDescida, criarServidorDaDescida, ResultadoDaDescida, META_LICENCA, ContagemDaFila } from './descida';
 import { META_LICENCA_EXPIRA } from './licencaLocal';
+import { sincronizarCofreFiscal, apagarCofreDoBloqueado, criarServidorDoCofre, ponteDoCofre, PonteDoCofre, ServidorDoCofre, ResultadoDoCofre } from './cofreFiscal';
 import { enviarFila, ServidorDaFila, criarServidorDaFila, EnvioParado, esperaDepoisDeFalhas, resumoDaFila, ResumoDaFila, ResultadoDoEnvio, contagemParaOServidor } from './fila';
 
 export const META_DEVICE_ID = 'device_id';
@@ -33,6 +37,8 @@ export const META_CHAVE_SERVIDOR = 'chave_publica_servidor';
 
 export const INTERVALO_MS = 30_000;
 export const TETO_MS = 5 * 60_000;
+/** ap-54b: o cofre fiscal confere o servidor no máximo a cada 10 min. */
+export const INTERVALO_DO_COFRE_MS = 10 * 60_000;
 
 export type EstadoDoMotor =
   | 'pronto'        // rodada terminou bem
@@ -50,6 +56,8 @@ export interface ResultadoDaRodada {
   descida?: ResultadoDaDescida;
   fila: ResumoDaFila;
   copiaPronta: boolean;
+  /** ap-54b: o passo do cofre fiscal (ausente quando não rodou). */
+  cofre?: ResultadoDoCofre;
   erro?: unknown;
 }
 
@@ -66,6 +74,27 @@ export interface ServidorDoMotor {
   /** `contagem` (ap-15): a fila depois da subida, para o painel de saúde do servidor. */
   descida(deviceId: string, contagem?: ContagemDaFila | null): ServidorDaDescida;
   fila(): ServidorDaFila;
+  /** ap-54b: cofre fiscal. Ausente (testes antigos, navegador): o passo não roda. */
+  cofre?: { servidor: ServidorDoCofre; ponte: PonteDoCofre | null };
+}
+
+// ap-54b: última vez que o passo do cofre rodou, por loja+computador.
+let ultimoCofre: { chave: string; em: number } | null = null;
+export function _zerarCofreDoMotor() { ultimoCofre = null; }
+
+async function passoDoCofre(servidor: ServidorDoMotor, companyId: string, deviceId: string, agora: () => Date): Promise<ResultadoDoCofre | undefined> {
+  if (!servidor.cofre) return undefined;
+  const chave = companyId + '|' + deviceId;
+  const t = agora().getTime();
+  if (ultimoCofre && ultimoCofre.chave === chave && t - ultimoCofre.em < INTERVALO_DO_COFRE_MS) return undefined;
+  const r = await sincronizarCofreFiscal(servidor.cofre.ponte, servidor.cofre.servidor, companyId, deviceId);
+  // Erro tenta de novo na próxima rodada; o resto espera o intervalo.
+  ultimoCofre = r === 'erro' ? null : { chave, em: t };
+  return r;
+}
+
+async function cofreDoBloqueado(servidor: ServidorDoMotor): Promise<void> {
+  if (servidor.cofre) await apagarCofreDoBloqueado(servidor.cofre.ponte);
 }
 
 const gravarMeta = (chave: string, valor: string | null) => ({
@@ -158,7 +187,7 @@ export async function rodadaDeSync(
     envio = await enviarFila(db, servidor.fila(), deviceId, { agora, aoLote: ouvintes.aoLote });
   } catch (e) {
     const p = e instanceof EnvioParado ? e : null;
-    if (p && p.codigo === 'DEVICE_REVOKED') return fim('bloqueado', { deviceId, erro: e });
+    if (p && p.codigo === 'DEVICE_REVOKED') { await cofreDoBloqueado(servidor); return fim('bloqueado', { deviceId, erro: e }); }
     if (p && (p.codigo === 'SYNC_DISABLED' || p.codigo === 'CLIENT_TOO_OLD')) return fim('desligada', { deviceId, erro: e });
     if (p && (p.codigo === 'SEM_CONEXAO' || p.codigo === 'ERRO_DO_SERVIDOR' || p.codigo === 'SESSAO' || p.codigo === 'SYNC_NAO_PRONTO')) return fim('sem_conexao', { deviceId, erro: e });
     return fim('erro', { deviceId, erro: e });
@@ -171,12 +200,13 @@ export async function rodadaDeSync(
   } catch (e) {
     const codigo = codigoDe(e);
     const status = Number((e as any)?.status) || 0;
-    if (codigo === 'DEVICE_REVOKED') return fim('bloqueado', { deviceId, envio, erro: e });
+    if (codigo === 'DEVICE_REVOKED') { await cofreDoBloqueado(servidor); return fim('bloqueado', { deviceId, envio, erro: e }); }
     if (status === 423 || status === 426) return fim('desligada', { deviceId, envio, erro: e });
     if (semServidor(e)) return fim('sem_conexao', { deviceId, envio, erro: e });
     return fim('erro', { deviceId, envio, erro: e });
   }
-  return fim('pronto', { deviceId, envio, descida });
+  const cofre = await passoDoCofre(servidor, companyId, deviceId, agora);
+  return fim('pronto', { deviceId, envio, descida, ...(cofre ? { cofre } : null) });
 }
 
 /** Quanto esperar até a próxima rodada. */
@@ -279,5 +309,7 @@ export function criarServidorDoMotor(pedir: Pedir, companyId: string): ServidorD
       pedir<Cadastro>('/companies/' + encodeURIComponent(companyId) + '/sync/devices', { method: 'POST', body: dados, retry: 0, timeout: 30000 }),
     descida: (deviceId, contagem) => criarServidorDaDescida(pedir as any, companyId, deviceId, contagem),
     fila: () => criarServidorDaFila(pedir as any, companyId),
+    // ap-54b: só no app para PC com a casca nova (window.auraDesktop.cofreFiscal).
+    ...(ponteDoCofre() ? { cofre: { servidor: criarServidorDoCofre(pedir as any, companyId), ponte: ponteDoCofre() } } : null),
   };
 }

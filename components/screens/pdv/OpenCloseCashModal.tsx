@@ -27,6 +27,13 @@
 // sessão, a tela de resultado mostra a conta de Vendas do período até
 // Entradas no caixa e a lista das trocas, a mesma do relatório. Sem troca
 // (ou backend sem `trocas`), a tela é a de sempre.
+//
+// 22/12/2026 (ap-37, decisão D7, só no app para PC): sem internet, abrir o
+// caixa, retirar e reforçar vão para a fila do computador e aparecem na hora
+// (marcados "guardado"). Fechar o caixa é só online: sem internet o passo 1
+// avisa e o "Avançar" fica desligado; com internet, antes de fechar a fila
+// inteira sobe (senão a retirada feita offline chegaria depois do fechamento).
+// No navegador e no celular nada muda.
 // ============================================================
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -46,6 +53,15 @@ import { formasDoFechamento } from "@/utils/formasDoFechamento";
 import { VendasPorForma } from "./VendasPorForma";
 import { VendasDeOutraData } from "./VendasDeOutraData";
 import { esperadoNaGaveta, podeRetirar, rotuloDoMovimento, type TipoDeMovimento } from "@/utils/caixaMovimentos";
+import { ehDesktop } from "@/lib/desktop";
+import { MOTIVO_SEM_INTERNET, precisaDeInternet } from "@/lib/offline/conexaoDoCaixa";
+import {
+  abrirCaixaPelaFila, encerrarCaixaDoComputador, enviarFilaAntesDeFechar, movimentoDoCaixaPelaFila,
+} from "@/lib/offline/caixaPelaFila";
+import { falhaDeConexao } from "@/utils/leituraRapida";
+import { useConexaoDoCaixa } from "@/components/desktop/FaixaDeConexao";
+import { useCaixaDoComputador } from "@/hooks/useCaixa";
+import { AvisoDoCaixaSemInternet, TEXTOS_DO_CAIXA_SEM_INTERNET as TSI, mensagemDoCaixaRecusado } from "./AvisoDoCaixaSemInternet";
 import {
   contaDoFechamento, linhasDaDiferenca, nomeComQuantidade, resumoDasTrocas, temTrocas,
   valorDaDiferenca, valorDaLinhaDaConta, valorDoDevolvido, valorDoLevado,
@@ -125,7 +141,12 @@ export function OpenCloseCashModal({
   const [movMotivoInput, setMovMotivoInput] = useState("");
   const [submittingMov, setSubmittingMov] = useState(false);
   const [removendoMov, setRemovendoMov] = useState<string | null>(null);
+  // ap-37: registros do computador que não subiram antes de fechar (null = não conferido).
+  const [filaAoFechar, setFilaAoFechar] = useState<number | null>(null);
   const qc = useQueryClient();
+  // ap-37 (só no app para PC): sem internet e o que está guardado no computador.
+  const semInternet = precisaDeInternet(useConexaoDoCaixa());
+  const doComputador = useCaixaDoComputador();
 
   useEffect(() => {
     if (!visible) {
@@ -134,6 +155,7 @@ export function OpenCloseCashModal({
       setCloseStep(1); setDinheiroInput(""); setObsInput("");
       setSubmittingClose(false); setCloseResult(null); setSessaoSnapshot(null);
       setMovimento(null); setMovValorInput(""); setMovMotivoInput(""); setSubmittingMov(false); setRemovendoMov(null);
+      setFilaAoFechar(null);
     }
   }, [visible]);
 
@@ -169,6 +191,9 @@ export function OpenCloseCashModal({
   const isAberto = !!sessaoAtiva;
   const mode: "abrir" | "fechar" = (closeResult || isAberto) ? "fechar" : "abrir";
   const sessaoEff: CaixaSessaoAtiva | null = sessaoAtiva || sessaoSnapshot;
+  // ap-37: sessão aberta só neste computador (o servidor ainda não sabe dela).
+  const sessaoSoAqui = !!(sessaoEff && (sessaoEff as any).guardada_no_computador);
+  const guardados = doComputador ? doComputador.guardados : null;
 
   const { data: empData, isFetching: loadingEmployees } = useQuery({
     queryKey: ["employees", companyId],
@@ -193,13 +218,17 @@ export function OpenCloseCashModal({
   const { data: movData } = useQuery({
     queryKey: ["caixa-movimentos", companyId],
     queryFn: () => caixaApi.movimentos.list(companyId),
-    enabled: !!companyId && visible && mode === "fechar" && isAberto,
+    enabled: !!companyId && visible && mode === "fechar" && isAberto && !sessaoSoAqui,
     staleTime: 15_000,
     retry: 0,
   });
-  const movimentosDaSessao = movData?.movimentos || [];
-  const sangrias = toNum(movData?.sangrias ?? sessaoEff?.sangrias);
-  const suprimentos = toNum(movData?.suprimentos ?? sessaoEff?.suprimentos);
+  // ap-37: + as retiradas e reforços guardados no computador (ainda não subiram).
+  const movimentosDaSessao: (NonNullable<typeof movData>["movimentos"][number] & { guardado?: boolean })[] = [
+    ...(sessaoSoAqui ? [] : movData?.movimentos || []),
+    ...(guardados ? guardados.movimentos : []),
+  ];
+  const sangrias = (sessaoSoAqui ? 0 : toNum(movData?.sangrias ?? sessaoEff?.sangrias)) + (guardados ? guardados.sangrias : 0);
+  const suprimentos = (sessaoSoAqui ? 0 : toNum(movData?.suprimentos ?? sessaoEff?.suprimentos)) + (guardados ? guardados.suprimentos : 0);
 
   const trocoInicial = toNum(sessaoEff?.troco_inicial);
   const vendasEmDinheiro = toNum(sessaoEff?.totais_ao_vivo?.dinheiro);
@@ -240,11 +269,26 @@ export function OpenCloseCashModal({
     const troco = parseMoeda(trocoInput);
     if (troco < 0) { toast.error("Troco inválido"); return; }
     setSubmittingOpen(true);
+    const responsavel = selectedEmployee.id === VOCE_ID ? null : selectedEmployee.id;
+    // ap-37: no app para PC sem internet, o caixa abre no computador (fila).
+    const pelaFila = async () => {
+      let motivo: string | null = null; let msg: string | null = null;
+      const r = await abrirCaixaPelaFila(
+        { valorInicial: troco, operadorId: responsavel || (user as any)?.id || null, operadorNome: selectedEmployee.name },
+        { companyId, userId: (user as any)?.id ?? null, aoRecusar: (m, t) => { motivo = m; msg = t; } },
+      );
+      if (!r) { toast.error(mensagemDoCaixaRecusado(motivo, msg)); return; }
+      qc.invalidateQueries({ queryKey: ["caixa-do-computador"] });
+      toast.success(TSI.abriuSemInternet);
+      onSuccess?.(); onClose();
+    };
     try {
-      await caixaApi.abrir(companyId, troco, selectedEmployee.id === VOCE_ID ? null : selectedEmployee.id);
+      if (ehDesktop() && semInternet) { await pelaFila(); return; }
+      await caixaApi.abrir(companyId, troco, responsavel);
       toast.success("Caixa aberto!");
       onSuccess?.(); onClose();
     } catch (err: any) {
+      if (ehDesktop() && falhaDeConexao(err)) { await pelaFila(); return; }
       toast.error(err?.data?.error || err?.message || "Erro ao abrir o caixa");
     } finally { setSubmittingOpen(false); }
   }
@@ -253,11 +297,25 @@ export function OpenCloseCashModal({
     if (submittingClose) return;
     if (!hasDigitedClose) { toast.error("Digite o valor contado"); return; }
     if (sessaoAtiva && !sessaoSnapshot) setSessaoSnapshot(sessaoAtiva);
+    // ap-37 (D7): fechar é só online.
+    if (ehDesktop() && semInternet) { toast.error(TSI.fecharSemInternet); return; }
     setSubmittingClose(true);
     try {
+      // ap-37: a fila do computador sobe inteira antes de fechar.
+      if (ehDesktop()) {
+        const fila = await enviarFilaAntesDeFechar(companyId);
+        if (fila.aberturaNaoSubiu) { toast.error(TSI.aberturaNaoSubiu); return; }
+        // Sobrou algo (servidor pediu para esperar): avisa uma vez; o segundo toque fecha.
+        if (fila.restantes > 0 && filaAoFechar === null) { setFilaAoFechar(fila.restantes); return; }
+      }
       const res = await caixaApi.fechar(companyId, dinheiroContado, obsInput.trim() || undefined);
+      if (ehDesktop()) {
+        await encerrarCaixaDoComputador();
+        qc.invalidateQueries({ queryKey: ["caixa-do-computador"] });
+      }
       setCloseResult(res.fechamento); setCloseStep(4);
     } catch (err: any) {
+      if (ehDesktop() && falhaDeConexao(err)) { toast.error(TSI.fecharSemInternet); return; }
       toast.error(err?.data?.error || err?.message || "Erro ao fechar o caixa");
     } finally { setSubmittingClose(false); }
   }
@@ -271,19 +329,38 @@ export function OpenCloseCashModal({
     if (!(movValor > 0)) { toast.error("Digite o valor"); return; }
     if (movForaDoCaixa) { toast.error("O caixa só tem " + fmt(dinheiroEsperado) + " em dinheiro"); return; }
     setSubmittingMov(true);
+    const tipo = movimento;
+    // ap-37: no app para PC sem internet, vai para a fila do computador.
+    const pelaFila = async () => {
+      let motivo: string | null = null; let msg: string | null = null;
+      const r = await movimentoDoCaixaPelaFila(
+        { tipo, valor: movValor, motivo: movMotivoInput.trim() || null },
+        {
+          companyId, sessaoOnlineId: sessaoSoAqui ? null : sessaoEff?.id ?? null, userId: (user as any)?.id ?? null,
+          aoRecusar: (m, t) => { motivo = m; msg = t; },
+        },
+      );
+      if (!r) { toast.error(mensagemDoCaixaRecusado(motivo, msg)); return; }
+      toast.success(TSI.movimentoSemInternet(tipo === "sangria"));
+      setMovimento(null); setMovValorInput(""); setMovMotivoInput("");
+      qc.invalidateQueries({ queryKey: ["caixa-do-computador"] });
+    };
     try {
-      await caixaApi.movimentos.registrar(companyId, { tipo: movimento, valor: movValor, motivo: movMotivoInput.trim() || null });
-      toast.success(movimento === "sangria" ? "Retirada registrada" : "Reforço registrado");
+      if (ehDesktop() && (semInternet || sessaoSoAqui)) { await pelaFila(); return; }
+      await caixaApi.movimentos.registrar(companyId, { tipo, valor: movValor, motivo: movMotivoInput.trim() || null });
+      toast.success(tipo === "sangria" ? "Retirada registrada" : "Reforço registrado");
       setMovimento(null); setMovValorInput(""); setMovMotivoInput("");
       qc.invalidateQueries({ queryKey: ["caixa-movimentos", companyId] });
       onSuccess?.(); // o status do caixa (dinheiro_em_caixa) muda junto
     } catch (err: any) {
+      if (ehDesktop() && falhaDeConexao(err)) { await pelaFila(); return; }
       toast.error(err?.data?.error || err?.message || "Não deu para registrar");
     } finally { setSubmittingMov(false); }
   }
 
   async function handleDesfazerMovimento(id: string) {
     if (removendoMov) return;
+    if (ehDesktop() && semInternet) { toast.error(TSI.desfazerSemInternet); return; }
     setRemovendoMov(id);
     try {
       await caixaApi.movimentos.remover(companyId, id);
@@ -513,7 +590,9 @@ export function OpenCloseCashModal({
             Caixa aberto em {new Date(sessaoEff.opened_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
           </Text>
           <Text style={s.infoStripSub}>{sessaoEff.opened_by.name} · troco {fmt(trocoInicial)}</Text>
+          {sessaoSoAqui && <Text style={s.infoStripSub} testID="caixa-aberto-sem-internet">{TSI.abertoAqui}</Text>}
         </View>
+        {semInternet && <AvisoDoCaixaSemInternet testID="caixa-fechar-sem-internet" titulo={TSI.fecharTitulo} detalhe={TSI.fecharDetalhe} />}
         <Text style={[s.sectionTitle, { marginTop: 12 }]}>Dinheiro na gaveta</Text>
         <View style={s.summaryBox}>
           <View style={s.summaryRow}><Text style={s.summaryLab}>Troco de abertura</Text><Text style={s.summaryVal}>{fmt(trocoInicial)}</Text></View>
@@ -545,9 +624,14 @@ export function OpenCloseCashModal({
                 <Text style={[s.movItemVal, { color: m.tipo === "sangria" ? Colors.red : Colors.green }]}>
                   {(m.tipo === "sangria" ? "− " : "+ ") + fmt(m.valor)}
                 </Text>
-                <Pressable onPress={() => handleDesfazerMovimento(m.id)} hitSlop={8} disabled={removendoMov === m.id} testID={"caixa-mov-desfazer-" + m.id}>
-                  <Text style={[s.movDesfazer, removendoMov === m.id && { opacity: 0.5 }]}>desfazer</Text>
-                </Pressable>
+                {m.guardado ? (
+                  // ap-37: ainda no computador; desfazer só depois que subir.
+                  <Text style={[s.movDesfazer, { textDecorationLine: "none", opacity: 0.75 }]} testID={"caixa-mov-guardado-" + m.id}>{TSI.guardado}</Text>
+                ) : (
+                  <Pressable onPress={() => handleDesfazerMovimento(m.id)} hitSlop={8} disabled={removendoMov === m.id} testID={"caixa-mov-desfazer-" + m.id}>
+                    <Text style={[s.movDesfazer, removendoMov === m.id && { opacity: 0.5 }]}>desfazer</Text>
+                  </Pressable>
+                )}
               </View>
             ))}
           </View>
@@ -584,10 +668,14 @@ export function OpenCloseCashModal({
           <Pressable style={s.btnSec} onPress={handleCloseModal}>
             <Text style={s.btnSecTxt}>Cancelar</Text>
           </Pressable>
-          <Pressable style={[s.btnPri, !hasDigitedClose && { opacity: 0.45 }]}
-            onPress={() => hasDigitedClose && setCloseStep(2)} disabled={!hasDigitedClose}>
-            <Text style={s.btnPriTxt}>Avancar -&gt;</Text>
-          </Pressable>
+          <View style={{ alignItems: "center", gap: 4 }}>
+            <Pressable style={[s.btnPri, (!hasDigitedClose || semInternet) && { opacity: 0.45 }]}
+              testID="caixa-fechar-avancar"
+              onPress={() => hasDigitedClose && !semInternet && setCloseStep(2)} disabled={!hasDigitedClose || semInternet}>
+              <Text style={s.btnPriTxt}>Avancar -&gt;</Text>
+            </Pressable>
+            {semInternet && <Text style={s.footerTxt}>{MOTIVO_SEM_INTERNET}</Text>}
+          </View>
         </View>
       </>
     );
@@ -658,6 +746,9 @@ export function OpenCloseCashModal({
         <View style={{ marginTop: 12 }}>
           <VendasPorForma totais={sessaoEff.totais_ao_vivo} testID="caixa-formas-revisar" />
         </View>
+        {filaAoFechar !== null && filaAoFechar > 0 && (
+          <AvisoDoCaixaSemInternet testID="caixa-fechar-fila" titulo={TSI.filaTitulo(filaAoFechar)} detalhe={TSI.filaDetalhe} />
+        )}
       </>
     );
     footerNode = (
@@ -667,7 +758,7 @@ export function OpenCloseCashModal({
         </Pressable>
         <Pressable style={[diferenca === 0 ? s.btnPri : s.btnDanger, submittingClose && { opacity: 0.6 }, { minWidth: 160 }]}
           onPress={handleFechar} disabled={submittingClose}>
-          {submittingClose ? <ActivityIndicator size="small" color="#fff" /> : <Text style={s.btnPriTxt}>{diferenca === 0 ? "Fechar caixa" : "Selar caixa"}</Text>}
+          {submittingClose ? <ActivityIndicator size="small" color="#fff" /> : <Text style={s.btnPriTxt}>{filaAoFechar ? "Fechar mesmo assim" : diferenca === 0 ? "Fechar caixa" : "Selar caixa"}</Text>}
         </Pressable>
       </>
     );

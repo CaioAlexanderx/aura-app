@@ -22,6 +22,25 @@ export function estaEmConsulta(permData: any): boolean {
   return !!permData.permissions && permData.permissions.estoque_consulta === true;
 }
 
+// 22/12/2026 (ap-36, Estoque offline): quem grava estoque (entrada e
+// conferência). A MESMA regra do servidor (podeMexer em
+// src/services/transferenciaDeEstoque.js, usada pelo estoque.ajuste do
+// /sync/push): dono, owner e admin sim; quem não é da loja (sem papel,
+// `no_access`) não; permissions null sim; `estoque_consulta` ou
+// `estoque: false` não. Sem resposta nenhuma (null) = não se sabe = não:
+// o app para PC só oferece entrada/conferência offline com o acesso sabido.
+export function podeMexerNoEstoque(permData: any): boolean {
+  if (!permData || typeof permData !== "object") return false;
+  if (permData.is_owner === true) return true;
+  if (permData.role === "owner" || permData.role === "admin") return true;
+  if (permData.no_access === true || !permData.role) return false;
+  const p = permData.permissions;
+  if (!p) return true;
+  if (p.estoque_consulta === true) return false;
+  if (p.estoque === false) return false;
+  return true;
+}
+
 // 03/11/2026 — CUSTO OCULTO. Funcionário com Caixa e Estoque, mas sem
 // Financeiro, Painel e o resto da retaguarda, não vê custo, margem nem valor
 // do estoque (continua vendo preço e gravando produto). Mesma regra do

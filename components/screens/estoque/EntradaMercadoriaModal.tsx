@@ -19,6 +19,15 @@
 // 18/12/2026 (perfumaria, fase 1): com o controle de lote e validade ligado,
 // "Lote" e "Validade" ao lado da quantidade (e em cada linha da grade). Sem o
 // controle, nada muda: nem campo, nem corpo.
+// 22/12/2026 (ap-36, Estoque offline): no app para PC, sem servidor, a
+// entrada vai para a fila do computador (estoque.entrada, uma operação por
+// item da grade, num lote só) e sobe quando a internet voltar. Só para quem
+// grava estoque (`semInternet.podeGravar`); o custo só vai de quem vê custo.
+// Fornecedor novo precisa de internet (cadastro não vai pela fila).
+// Revisão do ap-36: o envio online que ESTOUROU O PRAZO não vai sozinho para a
+// fila. O servidor pode ter gravado (services/api: timeout não quer dizer que
+// falhou) e a rota online não tem chave de idempotência: a fila somaria a
+// mesma entrada de novo. A tela avisa, e só o segundo toque guarda no PC.
 // ============================================================
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput, Modal, ScrollView, ActivityIndicator, useWindowDimensions } from "react-native";
@@ -34,6 +43,9 @@ import { fmtQty } from "@/utils/matconUnits";
 import { GradeDaEntrada } from "./GradeDaEntrada";
 import { CamposDoLote } from "./CamposDoLote";
 import { useLoteValidade } from "@/hooks/useLoteValidade";
+import { entradaPelaFila } from "@/lib/offline/estoquePelaFila";
+import { semServidor } from "@/lib/offline/respostasLocais";
+import { podeVerCusto } from "@/utils/estoqueConsulta";
 import { LOTE_VAZIO, type LoteDigitado } from "@/utils/loteValidade";
 import {
   previaDaEntrada, custoMuitoAcima, corpoDaEntrada, numeroPositivo,
@@ -52,6 +64,16 @@ type Props = {
   semCusto: boolean;
   onClose: () => void;
   onFeito?: () => void;
+  /** ap-36: app para PC. Sem ele (navegador, celular), a entrada é só online. */
+  semInternet?: {
+    /** A lista veio da cópia do PC: nem tenta o servidor. */
+    listaDoPc: boolean;
+    /** Pode guardar a entrada no PC (acesso sabido e que grava estoque). */
+    podeGravar: boolean;
+    /** /auth/my-permissions (do servidor ou guardada no PC). */
+    permissoes: any;
+    aoGuardar?: () => void;
+  };
 };
 
 const brl = (n: number | null | undefined) =>
@@ -61,11 +83,14 @@ function semAcento(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produtos, semCusto, onClose, onFeito }: Props) {
+export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produtos, semCusto, onClose, onFeito, semInternet }: Props) {
   const [produtoEscolhido, setProdutoEscolhido] = useState<ProdutoDaEntrada | null>(null);
   const [buscaProduto, setBuscaProduto] = useState("");
   const produto = produtoInicial || produtoEscolhido;
-  const cid = useAuthStore().company?.id;
+  const auth = useAuthStore() as any;
+  const cid: string | undefined = auth.company?.id;
+  const userId: string | null = auth.user?.id || null;
+  const naFila = !!semInternet?.listaDoPc && !!semInternet?.podeGravar;
   const qc = useQueryClient();
   const { width } = useWindowDimensions();
   const estreito = width < 640;
@@ -80,6 +105,9 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
   const [usarMedio, setUsarMedio] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [confirmarCusto, setConfirmarCusto] = useState(false);
+  // ap-36: o envio online ficou sem resposta (prazo estourado); o próximo
+  // toque guarda no PC, com a pessoa avisada de que pode somar duas vezes.
+  const [semResposta, setSemResposta] = useState(false);
   // Perfumaria, fase 1: lote e validade (só com o controle ligado).
   const comLote = useLoteValidade().ligado;
   const [lote, setLote] = useState<LoteDigitado>(LOTE_VAZIO);
@@ -94,6 +122,7 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
     setLote(LOTE_VAZIO); setLotesDaGrade({});
     setBusca(""); setEscolhido(null); setNovo(null); setQtd(""); setGrade({});
     setCusto(""); setNota(""); setUsarMedio(true); setSalvando(false); setConfirmarCusto(false);
+    setSemResposta(false);
   }, [visible, produto?.id]);
 
   const ativo = visible && !!cid && !!produto;
@@ -198,10 +227,45 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
   const pronto = !("erro" in montado);
   const unidade = produto.unit && produto.unit !== "un" ? produto.unit : "un";
 
+  // ap-36: guarda no PC (fila). true = guardou.
+  async function guardarNoPc(): Promise<boolean> {
+    if (!cid || !produto || "erro" in montado || !semInternet) return false;
+    const corpo = montado.corpo as any;
+    if (corpo.new_supplier) {
+      toast.error("Sem internet não dá para cadastrar fornecedor novo. Escolha um da lista ou dê entrada sem fornecedor.");
+      return true;
+    }
+    const linhas = Array.isArray(corpo.items)
+      ? corpo.items.map((i: any) => ({ produtoId: produto.id, varianteId: i.variant_id, quantidade: i.quantity, lote: i.lote ?? null, validade: i.validade ?? null }))
+      : [{ produtoId: produto.id, varianteId: null, quantidade: corpo.quantity, lote: corpo.lote ?? null, validade: corpo.validade ?? null }];
+    let motivo = "";
+    const r = await entradaPelaFila({
+      companyId: cid, userId, permissoes: semInternet.permissoes, linhas,
+      custoUnit: corpo.unit_cost ?? null, atualizarCusto: corpo.update_cost !== false,
+      nota: corpo.invoice_number ?? null, supplierId: corpo.supplier_id ?? null,
+      veCusto: !semCusto && podeVerCusto(semInternet.permissoes),
+    }, (_m, texto) => { motivo = texto; });
+    if (!r) {
+      toast.error(motivo || "Sem internet, e não deu para guardar a entrada neste computador.");
+      return true;
+    }
+    toast.success(`Entrada de ${fmtQty(montado.total)} ${temGrade ? "peças" : unidade} guardada neste computador. Sobe quando a internet voltar.`);
+    qc.invalidateQueries({ queryKey: ["products"] });
+    qc.invalidateQueries({ queryKey: ["estoque-consulta-variantes", cid, produto.id] });
+    semInternet.aoGuardar?.();
+    onFeito?.();
+    onClose();
+    return true;
+  }
+
   async function confirmar() {
     if (!cid || !produto || salvando || "erro" in montado) return;
     if (acima && !confirmarCusto) { setConfirmarCusto(true); return; }
     setSalvando(true);
+    if (naFila || (semResposta && semInternet?.podeGravar)) {
+      try { await guardarNoPc(); } finally { setSalvando(false); }
+      return;
+    }
     try {
       const r = await fornecedoresDoProdutoApi.darEntrada(cid, produto.id, montado.corpo);
       toast.success(`Entrada de ${fmtQty(r.quantity)} ${unidade} em ${produto.name}`);
@@ -213,6 +277,11 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
       onFeito?.();
       onClose();
     } catch (err: any) {
+      // ap-36: prazo estourado = não se sabe se o servidor gravou. Não vai
+      // sozinho para a fila (somaria duas vezes): avisa e espera o novo toque.
+      if (semInternet?.podeGravar && err?.code === "timeout") { setSemResposta(true); return; }
+      // ap-36: o servidor não respondeu e o PC pode guardar: vai pela fila.
+      if (semInternet?.podeGravar && semServidor(err) && (await guardarNoPc())) return;
       toast.error(err?.message || "Não conseguimos dar entrada. Nada foi gravado; tente de novo.");
     } finally {
       setSalvando(false);
@@ -234,6 +303,11 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
           </View>
 
           <ScrollView style={{ maxHeight: estreito ? 520 : 600 }} contentContainerStyle={{ paddingBottom: 6 }} keyboardShouldPersistTaps="handled">
+            {naFila ? (
+              <Text style={s.semInternet} testID="entrada-sem-internet">
+                Sem internet: a entrada fica guardada neste computador e sobe quando a internet voltar.
+              </Text>
+            ) : null}
             {/* Fornecedor */}
             <Text style={s.label}>De qual fornecedor você comprou?</Text>
             {novo ? (
@@ -267,7 +341,7 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
               <>
                 <TextInput value={busca} onChangeText={setBusca} placeholder="Buscar fornecedor…" placeholderTextColor={Colors.ink3}
                   style={s.input as any} testID="entrada-busca-fornecedor" />
-                <View style={s.drop}>
+                <View style={[s.drop, naFila && lista.length === 0 && { display: "none" }]}>
                   {lista.map((f, i) => (
                     <Pressable key={f.id} onPress={() => setEscolhido(f)} style={[s.dropItem, i > 0 && s.dropSep]}>
                       <Text style={s.dropNome} numberOfLines={1}>{f.name}</Text>
@@ -276,10 +350,12 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
                       ) : null}
                     </Pressable>
                   ))}
-                  <Pressable onPress={() => setNovo({ name: busca.trim(), phone: "", cnpj: "" })}
-                    style={[s.dropItem, lista.length > 0 && s.dropSep]} testID="entrada-cadastrar-fornecedor">
-                    <Text style={s.dropAdd}>＋ {busca.trim() ? `Cadastrar "${busca.trim()}" como novo fornecedor` : "Cadastrar novo fornecedor"}</Text>
-                  </Pressable>
+                  {naFila ? null : (
+                    <Pressable onPress={() => setNovo({ name: busca.trim(), phone: "", cnpj: "" })}
+                      style={[s.dropItem, lista.length > 0 && s.dropSep]} testID="entrada-cadastrar-fornecedor">
+                      <Text style={s.dropAdd}>＋ {busca.trim() ? `Cadastrar "${busca.trim()}" como novo fornecedor` : "Cadastrar novo fornecedor"}</Text>
+                    </Pressable>
+                  )}
                 </View>
                 <Text style={s.hint}>Sem fornecedor, a entrada soma o estoque do mesmo jeito.</Text>
               </>
@@ -330,6 +406,11 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
                 {confirmarCusto ? " Toque de novo para confirmar." : ""}
               </Text>
             ) : null}
+            {semResposta ? (
+              <Text style={s.aviso} testID="entrada-sem-resposta">
+                A internet caiu no meio do envio e não deu para saber se esta entrada foi gravada. Se você guardar neste computador e ela já tiver entrado, o estoque soma duas vezes. Na dúvida, cancele e confira o saldo quando a internet voltar.
+              </Text>
+            ) : null}
 
             <Text style={s.label}>Nº da nota <Text style={s.opc}>(opcional)</Text></Text>
             <TextInput value={nota} onChangeText={setNota} placeholder="Ex.: 004512" placeholderTextColor={Colors.ink3} style={s.input as any} />
@@ -371,7 +452,8 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
               style={[s.btnPri, estreito && { flex: 1 }, (!pronto || salvando) && { opacity: 0.5 }]} testID="entrada-confirmar">
               {salvando ? <ActivityIndicator size="small" color="#fff" /> : (
                 <Text style={s.btnPriTxt}>
-                  {pronto ? `Dar entrada em ${fmtQty(quantidade)} ${temGrade ? "peças" : unidade}` : "Dar entrada"}
+                  {semResposta && pronto ? "Guardar neste computador mesmo assim"
+                    : pronto ? `Dar entrada em ${fmtQty(quantidade)} ${temGrade ? "peças" : unidade}` : "Dar entrada"}
                 </Text>
               )}
             </Pressable>
@@ -410,6 +492,7 @@ const s = StyleSheet.create({
   comSufixo: { flexDirection: "row", alignItems: "center", gap: 8, position: "relative" },
   sufixo: { color: Colors.ink3, fontSize: 13 },
   prefixo: { position: "absolute", left: 12, zIndex: 1, color: Colors.ink3, fontSize: 14 },
+  semInternet: { marginTop: 8, fontSize: 12.5, color: Colors.ink2, backgroundColor: Colors.amberD, borderRadius: 10, padding: 10 },
   aviso: { marginTop: 8, fontSize: 12.5, color: Colors.amber, backgroundColor: Colors.amberD, borderRadius: 10, padding: 10 },
   resumo: { marginTop: 14, backgroundColor: Colors.bg4, borderRadius: 12, padding: 12, flexDirection: "row", flexWrap: "wrap", rowGap: 6 },
   rk: { width: "55%", color: Colors.ink3, fontSize: 13 },

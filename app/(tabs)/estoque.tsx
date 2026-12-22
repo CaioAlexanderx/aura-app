@@ -87,6 +87,11 @@ import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
 // 03/11/2026 — entrada de mercadoria por fornecedor e vínculo em lote
 // (docs/mockups/estoque-entrada-por-fornecedor.html, telas 1, 2, 6 e 9).
 import { EntradaMercadoriaModal, type ProdutoDaEntrada } from "@/components/screens/estoque/EntradaMercadoriaModal";
+// 22/12/2026 (ap-36): Estoque sem internet no app para PC — consulta pela
+// cópia do computador (companiesApi.products, ap-29a), entrada e conferência
+// pela fila. Fora do PC nada muda (useEstoqueOffline desliga tudo).
+import { ConferirOfflineModal, type ProdutoDaConferencia } from "@/components/screens/estoque/ConferirOfflineModal";
+import { useEstoqueOffline } from "@/hooks/useEstoqueOffline";
 import { DefinirFornecedorModal } from "@/components/screens/estoque/DefinirFornecedorModal";
 import { ordemSemPreco, ordensSemPreco } from "@/utils/estoqueConsulta";
 import { nfceApi } from "@/services/nfceApi";
@@ -407,7 +412,8 @@ const agg = StyleSheet.create({
 export default function EstoqueScreen() {
   useEstoquePremiumStyles();
   const { m } = useValoresOcultos();
-  const { products, categories, isLoading, isDemo, deleteProduct, bulkDeleteProducts, mergeSuggestion, clearMergeSuggestion, updateProduct } = useProducts();
+  const { products, categories, isLoading, isDemo, deleteProduct, bulkDeleteProducts, mergeSuggestion, clearMergeSuggestion, updateProduct, offline: listaDoPcBruto } = useProducts();
+  const listaDoPc = listaDoPcBruto === true;
   // D2 (F0): `flattened` alimenta o filtro hierarquico. O vinculo de
   // categoria do produto recem-criado passou para o ItemFormModal.
   const { flattened: categoriasFlat } = useCategories();
@@ -427,7 +433,17 @@ export default function EstoqueScreen() {
   const podeConferir = modulosVisiveis.has("conferencia_estoque") && !isDemo;
   // 03/11/2026: semCusto = consulta OU funcionário sem retaguarda (custo,
   // margem e valor do estoque somem; preço e edição ficam).
-  const { consulta, carregando: consultaCarregando, semCusto } = useEstoqueConsulta();
+  const { consulta: consultaOnline, carregando: consultaCarregando, semCusto: semCustoOnline } = useEstoqueConsulta();
+  // ap-36: sem servidor (lista da cópia do PC), a permissão é a guardada no
+  // computador: quem é só consulta continua só consulta; sem permissão sabida
+  // o custo some (a cópia do PC nem tem custo).
+  const estoqueOff = useEstoqueOffline();
+  const consulta = consultaOnline || (listaDoPc && estoqueOff.consulta);
+  const semCusto = semCustoOnline || (listaDoPc && estoqueOff.semCusto);
+  // Entrada: online como sempre; com a lista do PC, só quem grava estoque.
+  const podeDarEntrada = !isDemo && !consulta && !consolidatedView && (!listaDoPc || estoqueOff.podeGravar);
+  const podeConferirOffline = listaDoPc && estoqueOff.podeGravar && !consulta;
+  const [conferirOffline, setConferirOffline] = useState<ProdutoDaConferencia | null>(null);
   // 22/09/2026 (Matcon M2): aviso fiscal (CEST) da aba Alertas. Loja sem o
   // módulo nunca lê nfce_config aqui — o aviso nem calcula (AlertsList).
   const { settings: pdvSettings } = usePdvSettings();
@@ -869,6 +885,9 @@ export default function EstoqueScreen() {
     return { id: p.id, name: p.name, stock: p.stock, cost: p.cost ?? null, price: p.price, unit: p.unit, has_variants: !!(p as any).has_variants };
   }
   function abrirEntrada(p: Product) { setEntrada({ produto: paraEntrada(p) }); }
+  function abrirConferir(p: Product) {
+    setConferirOffline({ id: p.id, name: p.name, stock: p.stock, unit: p.unit, has_variants: !!(p as any).has_variants });
+  }
 
   async function handleBulkDelete() {
     await bulkDeleteProducts(Array.from(bulkSelected));
@@ -1154,6 +1173,22 @@ export default function EstoqueScreen() {
             e no Estoque só consulta (o backend também responde 403). */}
         <ConferirNomesDeCor companyId={company?.id} ativo={!isDemo && !consolidatedView && !consulta && !consultaCarregando} />
 
+        {/* ap-36: sem internet no app para PC, o estoque é o do computador, e o
+            que foi guardado aqui espera a internet voltar. */}
+        {estoqueOff.noPc && !consolidatedView && (listaDoPc || estoqueOff.guardadas > 0) ? (
+          <View style={s.offlineFaixa} testID="estoque-offline-faixa">
+            <Text style={s.offlineFaixaTxt}>
+              {listaDoPc ? "Sem internet: estoque deste computador." : ""}
+              {listaDoPc && estoqueOff.guardadas > 0 ? " " : ""}
+              {estoqueOff.guardadas > 0
+                ? (estoqueOff.guardadas === 1
+                  ? "1 movimento de estoque guardado, sobe quando a internet voltar."
+                  : `${estoqueOff.guardadas} movimentos de estoque guardados, sobem quando a internet voltar.`)
+                : ""}
+            </Text>
+          </View>
+        ) : null}
+
         {dupGroupsCount > 0 && !isDemo && !consulta && (
           <Pressable onPress={() => setShowMergeModal(true)} style={s.dupBanner}>
             <View style={s.dupBannerIcon}><Text style={s.dupBannerIconText}>!</Text></View>
@@ -1423,7 +1458,8 @@ export default function EstoqueScreen() {
                     items={paginated}
                     consulta={consulta}
                     semCusto={semCusto}
-                    onEntrada={!isDemo && !consulta && !consolidatedView ? abrirEntrada : undefined}
+                    onEntrada={podeDarEntrada ? abrirEntrada : undefined}
+                    onConferir={podeConferirOffline ? abrirConferir : undefined}
                     onEdit={!isDemo && !consulta ? handleEdit : undefined}
                     onDelete={!isDemo && !consulta ? (id) => setDeleteTarget(id) : undefined}
                     onLink={canLinkProducts ? (p) => setLinkTarget(p) : undefined}
@@ -1460,7 +1496,8 @@ export default function EstoqueScreen() {
                     product={p}
                     consulta={consulta}
                     semCusto={semCusto}
-                    onEntrada={!isDemo && !bulkMode && !consulta && !consolidatedView ? abrirEntrada : undefined}
+                    onEntrada={podeDarEntrada && !bulkMode ? abrirEntrada : undefined}
+                    onConferir={podeConferirOffline && !bulkMode ? abrirConferir : undefined}
                     onDelete={!isDemo && !bulkMode && !consulta ? (id) => setDeleteTarget(id) : undefined}
                     onEdit={!isDemo && !bulkMode && !consulta ? handleEdit : undefined}
                     onLink={canLinkProducts && !bulkMode ? (prod) => setLinkTarget(prod) : undefined}
@@ -1612,6 +1649,16 @@ export default function EstoqueScreen() {
         produto={entrada?.produto || null}
         semCusto={semCusto}
         onClose={() => setEntrada(null)}
+        semInternet={estoqueOff.noPc ? {
+          listaDoPc, podeGravar: estoqueOff.podeGravar, permissoes: estoqueOff.permissoes, aoGuardar: estoqueOff.recontar,
+        } : undefined}
+      />
+      <ConferirOfflineModal
+        visible={!!conferirOffline}
+        produto={conferirOffline}
+        permissoes={estoqueOff.permissoes}
+        onClose={() => setConferirOffline(null)}
+        aoGuardar={estoqueOff.recontar}
       />
       <DefinirFornecedorModal
         visible={definirFornecedor}
@@ -1654,6 +1701,8 @@ const s = StyleSheet.create({
   // Link de texto (ação secundária): sem cara de botão, alvo de 44 px.
   linksTopo: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 14 },
   ultimosLink: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 44, paddingHorizontal: 4, marginTop: -8, marginBottom: 4 },
+  offlineFaixa: { marginBottom: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: Colors.amberD, borderWidth: 1, borderColor: Colors.border },
+  offlineFaixaTxt: { fontSize: 12.5, color: Colors.ink2 },
   ultimosLinkText: { fontSize: 12.5, color: Colors.violet3, fontWeight: "600", textDecorationLine: "underline" },
   batchBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: Colors.violetD, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: Colors.border2 },
   batchBtnText: { fontSize: 13, color: Colors.violet3, fontWeight: "700" },

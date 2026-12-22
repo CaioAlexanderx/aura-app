@@ -80,6 +80,8 @@ export interface ResultadoDoServidor {
   server_id?: string | null;
   pendencias?: unknown[];
   erro?: { code?: string; mensagem?: string; retry_after?: number } | null;
+  /** ap-37: caixa.abrir que caiu numa sessão já aberta na empresa (contrato §3). */
+  juntada?: boolean;
 }
 
 export interface RespostaDoPush {
@@ -372,7 +374,10 @@ export async function enviarFila(db: AdaptadorDoBanco, servidor: ServidorDaFila,
       if (!r || typeof r.op_id !== 'string' || !doLote.has(r.op_id)) continue;
       doLote.delete(r.op_id);
       const final = STATUS_DO_SERVIDOR[r.status];
-      const guardar = JSON.stringify({ status: r.status, pendencias: r.pendencias ?? [], erro: r.erro ?? null });
+      const guardar = JSON.stringify({
+        status: r.status, pendencias: r.pendencias ?? [], erro: r.erro ?? null,
+        ...(r.juntada === true ? { juntada: true } : {}),
+      });
       if (final) {
         // Já final aqui (reenvio por SEQ_GAP) não muda de novo.
         comandos.push({
@@ -387,6 +392,12 @@ export async function enviarFila(db: AdaptadorDoBanco, servidor: ServidorDaFila,
           ? (op.payload as any).customer_local_id : null;
         if (final !== 'rejeitada' && typeof localId === 'string' && localId && typeof r.server_id === 'string' && r.server_id) {
           comandos.push(...comandosDoClienteCriado(localId, r.server_id));
+        }
+        // ap-37: caixa aberto aqui sem internet ganhou a sessão do servidor
+        // (nova ou a que já estava aberta, "juntada").
+        if (op && op.tipo === 'caixa.abrir' && op.sessao_local_id) {
+          const serverId = final !== 'rejeitada' && typeof r.server_id === 'string' && r.server_id ? r.server_id : null;
+          comandos.push(...comandosDoCaixaAberto(op.sessao_local_id, serverId, juntadaDoResultado(r), agora()));
         }
         if (!jaFinal.has(r.op_id)) {
           out.porStatus[final] = (out.porStatus[final] ?? 0) + 1;
@@ -447,6 +458,43 @@ export function comandosDoClienteCriado(localId: string, serverId: string): Coma
       params: [serverId, juntado ? 'true' : 'false', localId],
     },
   ];
+}
+
+// ------------------------------------------------------------
+// Caixa aberto no aparelho (ap-37)
+// ------------------------------------------------------------
+
+/** Meta: hora em que o servidor respondeu pelo caixa.abrir da sessão aberta aqui (caixaLocal.ts). */
+export const META_CAIXA_RESPONDIDO_EM = 'caixa_sessao_respondida_em';
+
+/** A sessão era outra (já aberta na empresa): `juntada` na resposta ou a pendência CAIXA_JUNTADO. */
+export function juntadaDoResultado(r: ResultadoDoServidor): boolean {
+  if (r.juntada === true) return true;
+  return Array.isArray(r.pendencias) && r.pendencias.some((p: any) => p && p.tipo === 'CAIXA_JUNTADO');
+}
+
+/**
+ * Resposta do push para um caixa.abrir: a sessão local ganha o id da sessão
+ * do servidor (sessoes_caixa.server_id e mapa_ids, entidade sessao_caixa) e
+ * a hora da resposta fica guardada (a conciliação com o status do servidor
+ * não fecha o caixa daqui com um status pedido antes desta resposta).
+ * Recusada (serverId null): só a hora.
+ */
+export function comandosDoCaixaAberto(sessaoLocalId: string, serverId: string | null, juntada: boolean, agora: Date): Comando[] {
+  const comandos: Comando[] = [{
+    sql: 'INSERT INTO meta (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor',
+    params: [META_CAIXA_RESPONDIDO_EM, agora.toISOString()],
+  }];
+  if (!serverId) return comandos;
+  comandos.push(
+    { sql: 'UPDATE sessoes_caixa SET server_id = ? WHERE sessao_local_id = ?', params: [serverId, sessaoLocalId] },
+    {
+      sql: `INSERT INTO mapa_ids (local_id, entidade, server_id, juntado) VALUES (?, 'sessao_caixa', ?, ?)
+            ON CONFLICT (local_id) DO UPDATE SET server_id = excluded.server_id, juntado = MAX(mapa_ids.juntado, excluded.juntado)`,
+      params: [sessaoLocalId, serverId, juntada ? 1 : 0],
+    },
+  );
+  return comandos;
 }
 
 /** Evita dois envios ao mesmo tempo (timer, botão "Enviar agora", fim da venda). */

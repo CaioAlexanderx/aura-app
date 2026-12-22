@@ -1106,7 +1106,15 @@ function NfseBlock({ companyId, detail, onSaved }: { companyId: string; detail: 
 // lista de lojas, no servidor) e os três códigos do serviço padrão. Para mudar
 // o leiaute, a equipe edita a lista no Railway; nada aqui grava.
 
-function ReformaBlock({ reforma }: { reforma: ReformaDaLoja }) {
+/** opSimpNac em palavras (só a tela da equipe). */
+export function rotuloOpSimpNac(op: number | null | undefined): string {
+  if (op === 1) return "não optante";
+  if (op === 2) return "MEI";
+  if (op === 3) return "ME/EPP do Simples";
+  return "sem situação";
+}
+
+export function ReformaBlock({ reforma }: { reforma: ReformaDaLoja }) {
   var amb = reforma.ambiente === "producao" ? "produção" : "produção restrita";
   var linha = reforma.leiaute_102
     ? "Emite no leiaute 1.02 (" + amb + ")."
@@ -1115,6 +1123,11 @@ function ReformaBlock({ reforma }: { reforma: ReformaDaLoja }) {
     <View style={s.block} testID="aura-notas-reforma">
       <BlockHead icon="receipt" color={Colors.violet3} tint={Colors.violetD} title="Reforma tributária (IBS/CBS)" hint="Só leitura · a loja não vê estes códigos" />
       <Text style={s.infoText} testID="aura-notas-reforma-leiaute">{linha}</Text>
+      {reforma.regime && reforma.regime.diverge ? (
+        <Text style={[s.infoText, { color: Colors.amber }]} testID="aura-notas-reforma-regime-diverge">
+          {"A NFS-e sai como " + rotuloOpSimpNac(reforma.regime.coluna) + ", mas o cadastro da Receita diz " + rotuloOpSimpNac(reforma.regime.do_cadastro) + ". A nota não troca sozinha: confira com a loja antes de mudar a situação no Simples da NFS-e."}
+        </Text>
+      ) : null}
       {reforma.codigos
         ? <CodigosDaReforma codigos={reforma.codigos} titulo={"Serviço padrão " + (reforma.ctribnac_padrao || "")} testID="aura-notas-reforma-codigos" />
         : <Text style={s.fieldLabel}>Sem código de serviço padrão na NFS-e.</Text>}

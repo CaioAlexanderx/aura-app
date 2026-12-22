@@ -187,6 +187,8 @@ export type ReformaDaLoja = {
   chaves: { producao_restrita: boolean; producao: boolean; producao_sem_endereco: boolean; empresas: string[] };
   ctribnac_padrao: string | null;
   codigos: CodigosIbsCbs | null;
+  /** Situação no Simples da NFS-e (coluna) contra o cadastro da Receita. Servidor novo. */
+  regime?: { coluna: number | null; cadastro: string | null; do_cadastro: number | null; diverge: boolean };
 };
 
 // PUT /:companyId/fiscal — subconjunto editável dos campos fiscais + roteamento
