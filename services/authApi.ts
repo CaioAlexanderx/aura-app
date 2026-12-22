@@ -166,10 +166,6 @@ export type PdvSettings = {
   // imprime "Troca até" = dia da venda + N. Leitura só por
   // utils/valeTroca.lerPrazoDoValeEmDias.
   vale_troca_prazo_dias?: number;
-  // 22/12/2026: vale-presente no Caixa. Nasce ligado (só desliga com false);
-  // validade em meses (1-60; ausente = 12). Leitura por utils/valePresentePapel.
-  vale_presente_enabled?: boolean;
-  vale_presente_validade_meses?: number;
   // 22/12/2026 (Aura-backend, migration 532): vender vale-presente no Caixa (nasce
   // ligado) e a validade em meses (1-60; ausente = 12). Leitura só por
   // utils/valePresente.lerValePresenteLigado e lerValidadeEmMeses.
