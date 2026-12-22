@@ -56,6 +56,12 @@
 // uma linha avisa isso; embaixo dos botões, que dá para bipar o próximo
 // produto (ou quantos já esperam a próxima venda). O cupom impresso aqui
 // (botão ou automático) fica marcado para a faixa.
+//
+// 22/12/2026 (vale-presente, mockup v3, telas 1d e 4a): a venda que vendeu um
+// vale ganha o bloco "Vale-presente criado"; a que usou, quanto saiu e o saldo
+// que sobra. "Imprimir cupom" e "Nova venda" continuam. Venda só de vale: sem
+// nota (a nota sai na compra) e sem o QR de vale-troca no cupom. Na impressão
+// automática o papel do vale sai junto. Venda sem vale: tela e cupom iguais.
 // ============================================================
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { camposFiscaisDaLinhaAvulsa } from "@/utils/linhaAvulsaNaNota";
@@ -71,6 +77,11 @@ import { pluralize } from "@/utils/plural";
 import type { SaleResult } from "@/hooks/useCart";
 import { PAYMENTS } from "@/hooks/useCart";
 import { METODO_CREDITO, TEXTOS_DO_CREDITO } from "./creditoDaCliente";
+import { ValeNaTelaFinal } from "./ValeNaTelaFinal";
+import { METODO_VALE, NOME_DO_VALE, somaDosVales } from "@/utils/valePresente";
+import { pagamentosDosProdutos, valesVendidos, vendaSoDeVale } from "@/utils/valePresentePapel";
+import { comValeNoCupom } from "@/services/valePresenteApi";
+import { imprimirPapelDoVale } from "@/services/imprimirVale";
 import { type NfceActionsItem } from "./NfceActions";
 import { NotaDeProdutosDaVenda } from "@/components/nfe55/NotaDeProdutosDaVenda";
 import { OsActions } from "./OsActions";
@@ -109,6 +120,7 @@ const fmt = (n: number) => `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigi
 function paymentLabel(key: string): string {
   // INC-2026-11-17-03: o crédito da cliente usado na venda.
   if (key === METODO_CREDITO) return TEXTOS_DO_CREDITO.forma;
+  if (key === METODO_VALE) return NOME_DO_VALE;
   return PAYMENTS.find(p => p.key === key)?.label || key;
 }
 
@@ -161,10 +173,14 @@ function openPrintReceipt(companyId: string, saleId: string, token: string | nul
   });
 }
 
+/** 22/12/2026: vendas só de vale-presente desta sessão. O cupom delas não leva
+ *  o QR de vale-troca, também quando sai pela faixa da venda anterior. */
+const vendasSoDeVale = new Set<string>();
+
 /** 17/11/2026 (p-147): o cupom da venda, só o cupom (a faixa da venda
  *  anterior e o Ctrl/⌘+P com ela na tela). Chamar dentro do clique/tecla. */
 export function imprimirCupomDaVenda(companyId: string, saleId: string, token: string | null, vendaEm: Date, config?: ConfigDoVale): Promise<PrintOutcome> {
-  return openPrintReceipt(companyId, saleId, token, vendaEm, config, null);
+  return openPrintReceipt(companyId, saleId, token, vendaEm, vendasSoDeVale.has(saleId) ? null : config, null);
 }
 
 type Props = {
@@ -208,6 +224,12 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
   const duasNotas = modoNfse !== "nenhuma";
   const itensServico = sale.items.filter(ehServico);
   const itensProduto = sale.items.filter((i) => !ehServico(i));
+  // 22/12/2026: o que a venda vendeu e usou de vale-presente.
+  const vales = sale.valePresente || null;
+  const vendidos = valesVendidos(vales);
+  const soDeVale = vendaSoDeVale({ vales, produtos: sale.items.length });
+  if (soDeVale) vendasSoDeVale.add(sale.id);
+  const configDoCupom = soDeVale ? null : pdvSettings;
   const nomes = (l: typeof sale.items) => l.map((i) => i.name).join(", ");
   const somar = (l: typeof sale.items) => Math.round(l.reduce((t, i) => t + i.price * i.qty, 0) * 100) / 100;
   const nomeDaLoja = (companyCount || 0) > 1 ? (nomeDaLojaDe(company) || null) : null;
@@ -248,6 +270,10 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
   const payments: NfcePaymentEntry[] | undefined = hasSplit
     ? sale.payments!.map(p => ({ method: p.method, value: p.value, change: p.change }))
     : undefined;
+
+  // 22/12/2026: na nota, só o que pagou os produtos (o vale não é faturamento).
+  const valorDosVales = somaDosVales(vendidos.map((v) => ({ valor: v.valor_inicial })));
+  const pagamentosDaNota = pagamentosDosProdutos(payments, valorDosVales);
 
   const nfceItems: NfceActionsItem[] = sale.items.map(i => ({
     product_id: i.productId,
@@ -302,7 +328,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
     // vem de lá). Cupom offline é o ap-38.
     if (offline) { toast.info("Esta venda ainda está só no computador: o cupom sai quando ela subir."); return; }
     const id = sale.id;
-    openPrintReceipt(company.id, id, token, vendaEm, pdvSettings, imprimirPapel ? formatoDoPapel : null)
+    openPrintReceipt(company.id, id, token, vendaEm, configDoCupom, imprimirPapel ? formatoDoPapel : null)
       .then((r) => { if (r === "ok") marcarCupom(id, "impresso"); });
   }
   // 17/11/2026 (p-147): a nota desta venda mora fora da tela (a faixa da
@@ -344,12 +370,14 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
     let vivo = true;
     (async () => {
       try {
-        const res = await fetch(comWaQr(rotaDoCupom(BASE_URL, companyId, sale.id, comBobina)), {
+        // 22/12/2026: a loja que imprime sozinha recebe o papel do vale junto.
+        const rota = rotaDoCupom(BASE_URL, companyId, sale.id, comBobina);
+        const res = await fetch(comWaQr(vendidos.length ? comValeNoCupom(rota) : rota), {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!vivo) return;
         if (!res.ok) { toast.error("O cupom não saiu sozinho. Toque em Imprimir cupom."); return; }
-        const html = cupomComVale(await res.text(), { companyId, saleId: sale.id, vendaEm, config: pdvSettings });
+        const html = cupomComVale(await res.text(), { companyId, saleId: sale.id, vendaEm, config: configDoCupom });
         if (!vivo) return;
         if (imprimirNoQuadro(html) !== "ok") toast.error("O cupom não saiu sozinho. Toque em Imprimir cupom.");
         else marcarCupom(sale.id, "impresso");
@@ -399,9 +427,15 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
             <Text testID="venda-frete" style={s.meta}>{fmt(frete)}</Text>
           </View>
         )}
+        {vendidos.length > 0 && !soDeVale && (
+          <View style={s.row}>
+            <Text style={s.label}>{NOME_DO_VALE}</Text>
+            <Text testID="venda-vale-vendido" style={s.meta}>{fmt(valorDosVales)}</Text>
+          </View>
+        )}
         <View style={s.row}>
           <Text style={s.label}>Total</Text>
-          <Text testID="venda-total" style={s.value}>{fmt(sale.total)}</Text>
+          <Text testID="venda-total" style={s.value}>{fmt(sale.totalPago ?? sale.total)}</Text>
         </View>
         {hasSplit ? (
           <View style={s.splitBox}>
@@ -419,10 +453,12 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
             <Text style={s.meta}>{paymentLabel(sale.payment)}</Text>
           </View>
         )}
+        {!soDeVale && (
         <View style={s.row}>
           <Text style={s.label}>Itens</Text>
           <Text testID="venda-produtos" style={s.meta}>{pluralize(totalProdutos, "produto")}</Text>
         </View>
+        )}
         {sale.customerName && (
           <View style={s.row}>
             <Text style={s.label}>Cliente</Text>
@@ -477,10 +513,16 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
 
         <View style={s.divider} />
 
+        <ValeNaTelaFinal
+          vales={vales}
+          nomeDaLoja={nomeDaLojaDe(company)}
+          onImprimir={() => { if (company?.id) void imprimirPapelDoVale(company.id, sale.id, token); }}
+        />
+
         {/* 14/11/2026 (NF-e 55, CP4b): a nota dos produtos escolhe NFC-e ou
             NF-e pelo documento do cliente (CNPJ → NF-e sugerida e a
             automática da NFC-e espera). Loja sem nota ativa: convite. */}
-        {company?.id && !offline && !duasNotas && (
+        {company?.id && !offline && !duasNotas && !soDeVale && (
           <NotaDeProdutosDaVenda
             companyId={company.id}
             saleId={sale.id}
@@ -491,7 +533,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
             customerCpf={sale.cpfNaNota}
             customerPhone={sale.customerPhone}
             paymentMethod={sale.payment}
-            payments={payments}
+            payments={pagamentosDaNota}
             saleDiscount={hasDiscount ? desconto : undefined}
             autoEmit={autoEmit}
             documentoDoCliente={documentoDoCliente}
@@ -526,7 +568,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
                   customerCpf={sale.cpfNaNota}
                   customerPhone={sale.customerPhone}
                   paymentMethod={sale.payment}
-                  payments={payments}
+                  payments={pagamentosDaNota}
                   saleDiscount={hasDiscount ? desconto : undefined}
                   autoEmit={autoEmit}
                   documentoDoCliente={documentoDoCliente}
@@ -570,7 +612,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
         {/* 31/08/2026 (OS): fecha o ciclo da OS na tela de sucesso — lista
             as OS PRONTAS do cliente e entrega vinculando esta venda. Nao
             renderiza nada sem toggle/cliente/OS pronta. */}
-        {company?.id && !offline && (
+        {company?.id && !offline && !soDeVale && (
           <OsActions companyId={company.id} saleId={sale.id} customerId={sale.customerId} />
         )}
 

@@ -67,6 +67,28 @@ export function valorPagoNaVenda(total: unknown, valeVendido: unknown): number {
   return r2(r2(total) + r2(valeVendido));
 }
 
+const ORDEM_DO_ABATE = ["dinheiro", "pix", "debito", "cartao_debito", "cartao", "credito", "cartao_credito"];
+
+/**
+ * As formas de pagamento só dos produtos, para a nota do carrinho misto: tira
+ * o que pagou o vale vendido, na ordem do servidor (dinheiro, Pix, cartão).
+ * Sem vale vendido devolve a mesma lista.
+ */
+export function pagamentosDosProdutos<T extends { method: string; value: number }>(pagamentos: T[] | undefined, valeVendido: number): T[] | undefined {
+  let tirar = r2(valeVendido);
+  if (!pagamentos || !(tirar > 0)) return pagamentos;
+  const valores = pagamentos.map((p) => r2(p.value));
+  ORDEM_DO_ABATE.forEach((forma) => {
+    pagamentos.forEach((p, i) => {
+      if (tirar <= 0 || String(p.method || "").toLowerCase() !== forma) return;
+      const v = Math.min(tirar, valores[i]);
+      valores[i] = r2(valores[i] - v);
+      tirar = r2(tirar - v);
+    });
+  });
+  return pagamentos.map((p, i) => ({ ...p, value: valores[i] })).filter((p) => p.value > 0);
+}
+
 // ── WhatsApp (sai do número da loja; a Aura não manda nada) ──
 export function mensagemDoVale(v: ValePresente, loja: string | null | undefined): string {
   const nome = String(v.para_quem || "").trim();
