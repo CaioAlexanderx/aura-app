@@ -767,7 +767,7 @@ export const ActMais = forwardRef<MaisHandle, {
               onPress={() => { if (!semInternet) setNoVale(true); }}
               disabled={!!semInternet}
               testID="mais-vale-presente"
-              style={[popS.maisRow, { minHeight: 44 }, semInternet && { opacity: 0.55 }]}
+              style={[popS.maisRow, popS.maisVale, semInternet && { opacity: 0.55 }]}
               accessibilityRole="button"
               accessibilityState={{ disabled: !!semInternet }}
               accessibilityLabel={ACT_LABELS.vale.curto + ". " + ACT_LABELS.vale.longo + (semInternet ? ". " + MOTIVO_SEM_INTERNET : "")}
@@ -815,13 +815,14 @@ function PopShell({ children, align = "left" }: { children: React.ReactNode; ali
 const s = StyleSheet.create({
   btn: {
     flexDirection: "row", alignItems: "center", gap: 7,
-    height: 40, paddingHorizontal: 12,
+    // 22/12/2026: 44 px, o alvo de toque (era 40). O "Mais…" do celular é este.
+    height: 44, paddingHorizontal: 12,
     borderRadius: 10, position: "relative",
     alignSelf: "flex-start",
   },
   btnDisabled: { opacity: 0.55 },
   // ap-32: com o motivo embaixo o botão cresce (o rótulo nunca corta).
-  btnComMotivo: { height: "auto" as any, minHeight: 40, paddingVertical: 4 },
+  btnComMotivo: { height: "auto" as any, minHeight: 44, paddingVertical: 4 },
   motivo: { fontSize: 11, color: Colors.ink3, fontWeight: "500" },
   pendente: {
     width: 7, height: 7, borderRadius: 4,
@@ -874,6 +875,8 @@ const popS = StyleSheet.create({
   removeBtn:  { paddingVertical: 8, alignItems: "center", marginTop: 4 },
   removeTxt:  { color: Colors.red, fontSize: 11, fontWeight: "600" },
   maisRow:    { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingVertical: 12, marginTop: 8, borderTopWidth: 1, borderTopColor: "rgba(124,58,237,0.2)" },
+  // Vale-presente: faixa de ponta a ponta do popover (mockup v3, 1b).
+  maisVale:   { minHeight: 44, marginTop: 0, marginHorizontal: -14, paddingHorizontal: 14, backgroundColor: Colors.violetD },
   maisTxt:    { color: Colors.ink, fontSize: 13, fontWeight: "600" },
 });
 

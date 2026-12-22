@@ -134,33 +134,38 @@ export function AvisoDoValePresente({ aviso, onAceitar, onFechar, disabled }: {
 }) {
   const { titulo, detalhe } = textosDoAviso(aviso);
   const vencido = aviso.tipo === "vencido";
+  // Mockup v3, seção 5: âmbar = a loja decide; vermelho = não tem como usar;
+  // neutro = o vale está em ordem, falta a internet (ou a consulta).
+  const tom = vencido ? "aviso" : TRAVADOS.has(aviso.tipo) ? "travado" : "neutro";
   return (
-    <View testID={"vale-presente-aviso-" + aviso.tipo} style={[st.box, st.boxAviso]} accessibilityLiveRegion="polite">
+    <View testID={"vale-presente-aviso-" + aviso.tipo} style={[st.box, tom === "aviso" && st.boxAviso, tom === "travado" && st.boxTravado]} accessibilityLiveRegion="polite">
       <View style={st.top}>
-        <Icon name="alert" size={16} color={Colors.amber} />
+        <Icon name="alert" size={16} color={tom === "aviso" ? Colors.amber : tom === "travado" ? Colors.red : Colors.ink2} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={st.title}>{titulo}</Text>
           {detalhe ? <Text style={st.sub}>{detalhe}</Text> : null}
         </View>
         {vencido ? null : (
-          <Pressable testID="vale-presente-fechar-aviso" onPress={onFechar} accessibilityRole="button" accessibilityLabel="Fechar" style={st.toque}>
+          <Pressable testID="vale-presente-fechar-aviso" onPress={onFechar} accessibilityRole="button" accessibilityLabel="Fechar" style={[st.toque, st.fechar]}>
             <Icon name="x" size={14} color={Colors.ink3} />
           </Pressable>
         )}
       </View>
       {vencido ? (
         <View style={st.botoes}>
-          <Pressable testID="vale-presente-nao-aceitar" onPress={onFechar} disabled={disabled} accessibilityRole="button" style={[st.botao, st.botaoSec]}>
-            <Text style={st.botaoSecTxt}>{T.naoAceitar}</Text>
-          </Pressable>
           <Pressable testID="vale-presente-aceitar" onPress={onAceitar} disabled={disabled} accessibilityRole="button" style={[st.botao, st.botaoPri, disabled && { opacity: 0.5 }]}>
             <Text style={st.botaoPriTxt}>{T.aceitar}</Text>
+          </Pressable>
+          <Pressable testID="vale-presente-nao-aceitar" onPress={onFechar} disabled={disabled} accessibilityRole="button" style={[st.botao, st.botaoSec]}>
+            <Text style={st.botaoSecTxt}>{T.naoAceitar}</Text>
           </Pressable>
         </View>
       ) : null}
     </View>
   );
 }
+
+const TRAVADOS = new Set<AvisoDoVale["tipo"]>(["sem_saldo", "outra_loja", "nao_encontrado"]);
 
 const st = StyleSheet.create({
   box: {
@@ -169,12 +174,15 @@ const st = StyleSheet.create({
   },
   boxOn: { borderColor: Colors.violet, backgroundColor: Colors.violet + "14" },
   boxAviso: { borderColor: Colors.amber, backgroundColor: Colors.amberD },
+  boxTravado: { borderColor: Colors.red, backgroundColor: Colors.redD },
   top: { flexDirection: "row", alignItems: "center", gap: 10 },
   title: { fontSize: 13, fontWeight: "700", color: Colors.ink },
   sub: { fontSize: 11, color: Colors.ink3, marginTop: 1 },
   action: { fontSize: 12, fontWeight: "700", color: Colors.violet3 },
   // Alvo de toque de 44 px sem engordar a caixa.
   toque: { minHeight: 44, minWidth: 44, marginVertical: -8, alignItems: "center", justifyContent: "center" },
+  // O X encosta na borda da caixa: sobra largura para o aviso em 390 px.
+  fechar: { marginLeft: -6, marginRight: -11 },
   body: { gap: 6 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   label: { fontSize: 12, color: Colors.ink2 },

@@ -1134,9 +1134,6 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
 function LinhaDoVale({ detalhe, valor, onRemove, travada }: { detalhe: string; valor: number; onRemove: () => void; travada?: boolean }) {
   return (
     <View style={[s.item, s.linhaDoVale]} testID="carrinho-vale-presente">
-      <View style={[s.itemImg, { backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.border2 }]}>
-        <Icon name="gift" size={15} color={Colors.violet3} />
-      </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={s.valeNomeRow}>
           <Text style={s.valeNome}>{TEXTOS_DO_VALE.nome}</Text>
@@ -1785,9 +1782,9 @@ const s = StyleSheet.create({
   linhaDoVale: { flexDirection: "row", alignItems: "center", gap: ITEM_AVATAR_GAP },
   valeNomeRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
   valeNome: { fontSize: 13, color: Colors.ink, fontWeight: "600" },
-  valeSelo: { fontSize: 10, fontWeight: "700", color: Colors.violet3, backgroundColor: Colors.violetD, borderRadius: 99, paddingHorizontal: 7, paddingVertical: 1, overflow: "hidden" },
+  valeSelo: { fontSize: 10, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.6, color: Colors.violet3, backgroundColor: Colors.violetD, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, overflow: "hidden" },
   valeDetalhe: { fontSize: 11, color: Colors.ink3, marginTop: 2 },
-  valeTirar: { width: 44, height: 44, marginVertical: -8, marginRight: -10, alignItems: "center", justifyContent: "center" },
+  valeTirar: { width: 44, height: 44, marginVertical: -8, marginLeft: -10, marginRight: -10, alignItems: "center", justifyContent: "center" },
   itemRow1: { flexDirection: "row", alignItems: "center", gap: ITEM_AVATAR_GAP },
   itemRow2: { flexDirection: "row", alignItems: "center", marginTop: 6 },
   itemIndent: { width: ITEM_AVATAR + ITEM_AVATAR_GAP, flexShrink: 0 },

@@ -156,7 +156,7 @@ function Chip({ texto, on, onPress, testID }: { texto: string; on: boolean; onPr
 }
 
 const st = StyleSheet.create({
-  seg: { flexDirection: "row", borderRadius: 10, borderWidth: 1, borderColor: Colors.border2, padding: 3, gap: 3 },
+  seg: { flexDirection: "row", borderRadius: 10, backgroundColor: Colors.bg4, padding: 3, gap: 3 },
   segItem: { flex: 1, minHeight: 44, borderRadius: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   segItemOn: { backgroundColor: Colors.violet },
   segTxt: { fontSize: 13, fontWeight: "600", color: Colors.ink2, textAlign: "center" },
@@ -164,10 +164,10 @@ const st = StyleSheet.create({
   lbl: { fontSize: 12, fontWeight: "700", color: Colors.ink2 },
   opt: { fontWeight: "400", color: Colors.ink3 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { minHeight: 44, minWidth: 64, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: Colors.border2, alignItems: "center", justifyContent: "center" },
-  chipOn: { borderColor: Colors.violet, backgroundColor: Colors.violetD },
+  chip: { minHeight: 44, minWidth: 56, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: Colors.border2, alignItems: "center", justifyContent: "center" },
+  chipOn: { borderColor: Colors.violet, backgroundColor: Colors.violet },
   chipTxt: { fontSize: 13, fontWeight: "600", color: Colors.ink2 },
-  chipTxtOn: { color: Colors.ink, fontWeight: "700" },
+  chipTxtOn: { color: "#fff", fontWeight: "700" },
   linha: { flexDirection: "row", gap: 8 },
   input: {
     minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8,
