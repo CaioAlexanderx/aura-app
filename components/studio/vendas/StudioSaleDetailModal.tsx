@@ -27,12 +27,15 @@ import { NfceActions, type NfceActionsItem } from "@/components/screens/pdv/Nfce
 import { money } from "@/components/studio/pdv/ui";
 import { Ic } from "@/components/studio/pdv/icons";
 import { respiroInferior, telaCheia, useModalNoCelular } from "@/components/studio/modalNoCelular";
+import { imprimirPapelDoVale } from "@/services/imprimirVale";
+import { formasDaVendaNaNota, ROTULO_VALE_VENDIDO, TEXTOS_DO_VALE_DEPOIS, valeJaUsado, valesUsados, valesVendidos, vendaSoDeVale } from "@/utils/valePresentePapel";
 
 const webPointer = () => (Platform.OS === "web" ? ({ cursor: "pointer" } as any) : {});
 const webNoOutline = () => (Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {});
 
 const PAYMENT_LABELS: Record<string, string> = {
   dinheiro: "Dinheiro", pix: "PIX", cartao: "Cartão", credito: "Crédito", debito: "Débito", crediario: "Crediário",
+  vale_presente: "Vale-presente",
 };
 const payLabel = (k?: string | null) => (k ? PAYMENT_LABELS[k] || k : "—");
 
@@ -106,12 +109,17 @@ export function StudioSaleDetailModal({
 
   const isCancelled = detail?.sale?.status === "cancelled";
   const isTroca = detail?.sale?.type === "troca";
+  // 22/12/2026: vale-presente (mesmas regras do detalhe em Vendas).
+  const vales = detail?.vale_presente || null;
+  const soVale = vendaSoDeVale({ tipo: detail?.sale?.type, vales, produtos: detail?.items?.length || 0 });
+  const valeVendido = (vales?.vendidos || []).reduce((s, v) => s + (Number(v.valor_inicial) || 0), 0);
+  const formasDaNota = formasDaVendaNaNota(vales, detail?.payments).payments;
   async function doCancel() {
     if (!companyId || !saleId) return;
     setCancelling(true);
     try {
       const r = await salesApi.cancel(companyId, saleId, cancelReason.trim() || undefined);
-      toast.success(`Venda cancelada · estornado R$ ${money(r.refunded_amount || 0)}`);
+      toast.success(soVale ? "Venda cancelada" : `Venda cancelada · estornado R$ ${money(r.refunded_amount || 0)}`);
       setConfirmCancel(false);
       await load();
       onChanged?.();
@@ -177,21 +185,30 @@ export function StudioSaleDetailModal({
               <View style={{ ...cardBase, alignItems: "center" }}>
                 <Text style={{ fontSize: 11, color: t.ink3, textTransform: "uppercase", letterSpacing: 0.5 }}>Total</Text>
                 <Text style={{ fontSize: 26, color: isCancelled ? t.ink3 : t.primary, fontWeight: "800", textDecorationLine: isCancelled ? "line-through" : "none" }}>
-                  R$ {money(detail.sale.total_amount)}
+                  R$ {money(soVale ? valeVendido : detail.sale.total_amount)}
                 </Text>
               </View>
 
               {/* Meta */}
               <View style={cardBase}>
-                <MetaRow t={t} label="Cliente" value={detail.customer?.name || "Consumidor"} />
+                <MetaRow t={t} label="Cliente" value={detail.customer?.name || vales?.comprador?.name || "Consumidor"} />
                 <MetaRow t={t} label="Vendedor" value={detail.seller?.name || "—"} />
                 <MetaRow t={t} label="Pagamento" value={payLabel(detail.sale.payment_method)} />
+                {valesVendidos(vales).map((v) => <MetaRow key={"v" + v.codigo} t={t} label={ROTULO_VALE_VENDIDO} value={`${v.codigo} · R$ ${money(v.valor_inicial)}`} />)}
+                {valesUsados(vales).map((v) => <MetaRow key={"u" + v.codigo} t={t} label="Vale-presente" value={`${v.codigo} · R$ ${money(v.usado)}`} />)}
                 {!!detail.sale.coupon_code && <MetaRow t={t} label="Cupom" value={detail.sale.coupon_code} />}
                 {!!detail.sale.notes && <MetaRow t={t} label="Observação" value={detail.sale.notes} />}
               </View>
 
+              {valesVendidos(vales).length > 0 && !isCancelled && companyId && Platform.OS === "web" && (
+                <Pressable testID="studio-venda-imprimir-vale" onPress={() => { void imprimirPapelDoVale(companyId, detail.sale.id, token); }} accessibilityRole="button" style={{ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: t.paperCardElev, borderWidth: 1, borderColor: t.ink5, borderRadius: 10, marginBottom: 12, ...webPointer() }}>
+                  <Ic name="receipt" size={16} color={t.ink} />
+                  <Text style={{ color: t.ink, fontSize: 13.5, fontWeight: "800" }}>{TEXTOS_DO_VALE_DEPOIS.imprimir}</Text>
+                </Pressable>
+              )}
+
               {/* Itens */}
-              <View style={cardBase}>
+              {soVale ? null : <View style={cardBase}>
                 <Text style={{ fontSize: 13, color: t.ink, fontWeight: "800", marginBottom: 10 }}>
                   Itens
                 </Text>
@@ -213,10 +230,10 @@ export function StudioSaleDetailModal({
                     Produtos e valores de uma venda feita não mudam por aqui. Para corrigir, cancele a venda e lance de novo.
                   </Text>
                 )}
-              </View>
+              </View>}
 
               {/* Fiscal (só quando fiscal ativo e não cancelada / não editando) */}
-              {fiscalActive && !isCancelled && companyId && (
+              {fiscalActive && !isCancelled && !soVale && companyId && (
                 <View style={{ ...cardBase, gap: 12 }}>
                   <Text style={{ fontSize: 13, color: t.ink, fontWeight: "800" }}>Fiscal</Text>
                   {Platform.OS === "web" && (
@@ -233,6 +250,7 @@ export function StudioSaleDetailModal({
                     customerName={detail.customer?.name}
                     customerPhone={detail.customer?.phone}
                     paymentMethod={detail.sale.payment_method || undefined}
+                    payments={formasDaNota}
                     saleDiscount={Number(detail.sale.discount_amount) || undefined}
                   />
                 </View>
@@ -242,7 +260,7 @@ export function StudioSaleDetailModal({
               {confirmCancel ? (
                 <View style={{ ...cardBase, borderColor: t.danger, gap: 10 }}>
                   <Text style={{ fontSize: 13.5, color: t.ink, fontWeight: "800" }}>Cancelar esta venda?</Text>
-                  <Text style={{ fontSize: 12, color: t.ink3 }}>Estorna estoque, receita e fiscal. A venda fica marcada como cancelada.</Text>
+                  <Text style={{ fontSize: 12, color: t.ink3 }}>{soVale ? "A venda fica marcada como cancelada." : "Estorna estoque, receita e fiscal. A venda fica marcada como cancelada."}</Text>
                   <TextInput value={cancelReason} onChangeText={setCancelReason} placeholder="Motivo (opcional)" placeholderTextColor={t.ink3} style={{ height: 42, borderWidth: 1, borderColor: t.ink5, borderRadius: 10, backgroundColor: t.paperCardElev, color: t.ink, paddingHorizontal: 12, fontSize: 13.5, ...webNoOutline() }} />
                   <View style={{ flexDirection: "row", gap: 10 }}>
                     <Pressable onPress={() => setConfirmCancel(false)} disabled={cancelling} style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: t.paperCardElev, borderWidth: 1, borderColor: t.ink5, alignItems: "center", ...webPointer() }}>
@@ -264,6 +282,8 @@ export function StudioSaleDetailModal({
                 <Pressable onPress={onClose} style={{ flex: 1, paddingVertical: 13, borderRadius: 12, backgroundColor: t.paperCardElev, borderWidth: 1, borderColor: t.ink5, alignItems: "center", ...webPointer() }}>
                   <Text style={{ fontSize: 13.5, color: t.ink, fontWeight: "800" }}>Fechar</Text>
                 </Pressable>
+              ) : valeJaUsado(vales) ? (
+                <Text testID="studio-venda-vale-ja-usado" style={{ flex: 1, fontSize: 12.5, color: t.ink3, lineHeight: 18 }}>{TEXTOS_DO_VALE_DEPOIS.naoCancela}</Text>
               ) : (
                 <>
                   <Pressable onPress={() => setConfirmCancel(true)} style={{ flex: 1, paddingVertical: 13, borderRadius: 12, backgroundColor: t.dangerSoft, borderWidth: 1, borderColor: t.danger, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 7, ...webPointer() }}>

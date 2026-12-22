@@ -68,6 +68,7 @@ var METHOD_LABELS_PT: Record<string, string> = {
   store_credit: "Crediário",
   fiado: "Crediário",
   crediario_credito: "Crédito na loja",
+  vale_presente: "Vale-presente",
   other: "Outros",
   others: "Outros",
   outros: "Outros",
