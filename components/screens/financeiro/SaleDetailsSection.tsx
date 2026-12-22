@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -58,8 +58,11 @@ var fmt = function(n: number) { return "R$ " + n.toFixed(2).replace(".", ","); }
 // esconde o cabecalho, o cliente e a vendedora. O detalhe da venda ja mostra
 // os dois, e vendedor(a) se edita no "Editar venda" (regras de comissao la).
 // Sem a prop, nada muda para o TransactionModal.
-export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somenteProdutos }: {
-  txId: string; onClose?: () => void; onTxAmountChange?: (amount: number) => void; somenteProdutos?: boolean;
+//
+// 22/12/2026: onTemVale avisa o TransactionModal que a venda vendeu ou usou
+// vale-presente (valor, forma, data e tipo ficam só para leitura lá).
+export function SaleDetailsSection({ txId, onClose, onTxAmountChange, onTemVale, somenteProdutos }: {
+  txId: string; onClose?: () => void; onTxAmountChange?: (amount: number) => void; onTemVale?: (temVale: boolean) => void; somenteProdutos?: boolean;
 }) {
   const {
     details, isLoading,
@@ -73,6 +76,11 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
   const [empPickerOpen, setEmpPickerOpen] = useState(false);
   const [empSearch, setEmpSearch] = useState("");
   const [addPickerOpen, setAddPickerOpen] = useState(false);
+
+  // 22/12/2026: venda que vendeu ou usou vale-presente não muda de produto (o
+  // saldo não voltaria para a cliente). O servidor também recusa, com 409.
+  const temVale = !!details && (!!details.vale_presente || details.sale?.payment_method === METODO_VALE);
+  useEffect(function() { if (onTemVale) onTemVale(temVale); }, [temVale, txId]);
 
   if (isLoading) {
     return (
@@ -99,9 +107,6 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
   // dinheiro. E nao da pra acrescentar produto: divida e carne ja foram gerados.
   const isCredit = sale?.is_credit === true || details.sale_source === "credit";
   const canAddItems = sale?.can_add_items !== false;
-  // 22/12/2026: venda que vendeu ou usou vale-presente não muda de produto (o
-  // saldo não voltaria para a cliente). O servidor também recusa, com 409.
-  const temVale = !!details.vale_presente || sale?.payment_method === METODO_VALE;
   // available_quantity so vem do backend novo; sem ele, assume item inteiro.
   const availableOf = function(item: SaleDetailsItem): number {
     return item.available_quantity != null ? item.available_quantity : item.quantity;
