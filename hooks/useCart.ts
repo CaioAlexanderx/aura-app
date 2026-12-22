@@ -628,7 +628,9 @@ export function useCart(
     // ap-13a: cliente criada no PC sem internet vai com o id que o servidor
     // conhece (lib/offline/clienteNaVendaOnline). Sem isso, a internet volta
     // e a venda dela trava em 404 "Cliente não encontrado".
-    mutationFn: (body: any) => enviarVendaOnline(body, (b: any) => pdvApi.createSale(companyId!, b, { idempotencyKey: chaveDaVendaRef.current })),
+    // ap-37: caixa aberto no PC sem internet cuja abertura ainda está na fila:
+    // no 409 CAIXA_REQUIRED a fila sobe e o POST repete (mesmo arquivo).
+    mutationFn: (body: any) => enviarVendaOnline(body, (b: any) => pdvApi.createSale(companyId!, b, { idempotencyKey: chaveDaVendaRef.current }), { companyId }),
     // 16/12/2026: sem isto o React Query PAUSAVA a venda quando o navegador
     // avisava "offline": nenhum POST, nenhum onError, e o Caixa preso em
     // "Finalizando a venda…" até a internet voltar. A venda tem de sair e
