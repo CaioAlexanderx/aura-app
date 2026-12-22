@@ -471,4 +471,35 @@ describe("emissão sem internet (ap-54b)", () => {
     expect(textos(achar(t, "aparelho-cofre-situacao-" + ID1)[0]).join("")).toBe("Permitida");
     expect(textos(achar(t, "aparelho-cofre-local-" + ID1)[0]).join("")).toBe("No cofre · CSC ok");
   });
+
+  // Revisão de segurança (ap-54b): no próprio computador a permissão vai
+  // amarrada à chave do cofre dele; em outro aparelho, sem a impressão.
+  test("no app para PC: permitir manda a impressão da chave deste computador; chave que não confere fica no cartão", async () => {
+    const estado = jest.fn(() => Promise.resolve({ ok: true, estado: { disponivel: true, chaveCriada: true, temCertificado: false, validoAte: null, vencido: false, cscPresente: false, versao: null, companyId: null, deviceId: null, ambiente: null, uf: null, guardadoEm: null } }));
+    const chavePublica = jest.fn(() => Promise.resolve({ ok: true, chavePublica: "x25519:" + "A".repeat(43), impressao: "0123456789abcdef" }));
+    (window as any).auraDesktop = { ehDesktop: true, plataforma: "win32", versao: "0.9.0", banco: { pedir: jest.fn() }, cofreFiscal: { estado, chavePublica, guardar: jest.fn(), apagar: jest.fn() } };
+    const util = require("@/utils/aparelhos");
+    const espia = jest.spyOn(util, "deviceIdDesteComputador").mockReturnValue(ID1);
+    let vez = 0;
+    comCofre(
+      [{ ...CAIXA1, nfce_serie: 101, cofre_fiscal: SEM }, { ...CAIXA2, nfce_serie: 102, cofre_fiscal: SEM }],
+      (path: string) => {
+        vez += 1;
+        if (path.includes(ID1)) return Promise.reject(new (ApiError as any)("x", 409, { code: "CHAVE_NAO_CONFERE", error: "A chave do cofre cadastrada no servidor não é a deste computador." }));
+        return Promise.resolve({ device_id: ID2, permitido: true, permitido_em: "2026-12-12T15:00:00Z", chave_registrada: true, pronto: true, pendencias: [], ultima_entrega_em: null });
+      },
+    );
+    const t = await montar();
+    await esperar();
+    await apertar(t, "aparelho-cofre-mudar-" + ID1);
+    await esperar();
+    await apertar(t, "aparelho-cofre-mudar-" + ID2);
+    await esperar();
+    espia.mockRestore();
+    expect(vez).toBe(2);
+    expect(mockRequest).toHaveBeenCalledWith("/companies/c1/sync/devices/" + ID1 + "/cofre-fiscal/permissao", expect.objectContaining({ method: "PUT", body: { permitir: true, chave_impressao: "0123456789abcdef" } }));
+    expect(mockRequest).toHaveBeenCalledWith("/companies/c1/sync/devices/" + ID2 + "/cofre-fiscal/permissao", expect.objectContaining({ method: "PUT", body: { permitir: true } }));
+    expect(textos(achar(t, "aparelho-cofre-erro-" + ID1)[0]).join("")).toBe("A chave do cofre cadastrada no servidor não é a deste computador.");
+    expect(textos(achar(t, "aparelho-cofre-situacao-" + ID1)[0]).join("")).toBe("Não permitida");
+  });
 });

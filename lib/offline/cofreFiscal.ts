@@ -98,6 +98,22 @@ export async function estadoDoCofreLocal(ponte: PonteDoCofre | null = ponteDoCof
   }
 }
 
+/**
+ * Impressão (16 hexa) da chave do cofre DESTE computador, direto do processo
+ * principal. Vai junto quando o dono permite a emissão sem internet no próprio
+ * computador: o servidor só aprova se a chave cadastrada for esta (409
+ * CHAVE_NAO_CONFERE se alguém cadastrou outra por cima). null sem ponte/cofre.
+ */
+export async function impressaoDaChaveLocal(ponte: PonteDoCofre | null = ponteDoCofre()): Promise<string | null> {
+  if (!ponte || typeof ponte.chavePublica !== 'function') return null;
+  try {
+    const r = await ponte.chavePublica();
+    return r && r.ok && typeof r.impressao === 'string' && /^[0-9a-f]{16}$/.test(r.impressao) ? r.impressao : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Computador bloqueado: apaga material e chave. Nunca lança. */
 export async function apagarCofreDoBloqueado(ponte: PonteDoCofre | null = ponteDoCofre()): Promise<void> {
   if (!ponte) return;

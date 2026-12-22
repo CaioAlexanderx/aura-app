@@ -48,6 +48,7 @@ import {
 } from "@/utils/aparelhos";
 import { lojaComSerieNfce, useAparelhosDasLojas, useBloquearAparelho, useCofreFiscalLocal, useGuiaRudfto, usePermitirContingencia, type AparelhosDaLoja, type LojaDosAparelhos } from "@/hooks/useAparelhos";
 import type { Aparelho } from "@/services/aparelhosApi";
+import { impressaoDaChaveLocal } from "@/lib/offline/cofreFiscal";
 import { AVISO_CFG as AVISO, C, ESCURO, MONO, WEB, alvo, tx } from "./cfgVisual";
 import { BlocoSolido, LinkSimples, Marcado } from "./pecas";
 import { IconeCfg } from "./cfgUi";
@@ -140,7 +141,10 @@ function LinhaDoCofre({ aparelho, loja, compacto, este }: { aparelho: Aparelho; 
   async function mudar(valor: boolean) {
     setErro(null);
     try {
-      await permitir.mutateAsync({ companyId: loja.id, deviceId: id, permitir: valor });
+      // No próprio computador, a permissão vai amarrada à chave do cofre dele
+      // (lida do processo principal): o servidor recusa se a cadastrada for outra.
+      const chaveImpressao = valor && este ? await impressaoDaChaveLocal() : null;
+      await permitir.mutateAsync({ companyId: loja.id, deviceId: id, permitir: valor, chaveImpressao });
     } catch (e) {
       setErro(mensagemDaContingencia(e));
     }

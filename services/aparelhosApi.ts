@@ -129,7 +129,15 @@ export const aparelhosApi = {
   /** Bloquear não se repete sozinho: uma tentativa, a pessoa decide se tenta de novo. */
   bloquear: (companyId: string, deviceId: string): Promise<RespostaDoBloqueio> =>
     request<RespostaDoBloqueio>(rota(companyId, "/" + encodeURIComponent(deviceId)), { method: "DELETE", retry: 0 }),
-  /** ap-54b: dono/admin permite (ou desliga) a emissão em contingência no computador. */
-  permitirContingencia: (companyId: string, deviceId: string, permitir: boolean): Promise<EstadoDoCofreFiscal> =>
-    request<EstadoDoCofreFiscal>(rota(companyId, "/" + encodeURIComponent(deviceId) + "/cofre-fiscal/permissao"), { method: "PUT", body: { permitir }, retry: 0 }),
+  /**
+   * ap-54b: dono/admin permite (ou desliga) a emissão em contingência no computador.
+   * `chaveImpressao`: a impressão da chave do cofre vista NO PRÓPRIO computador;
+   * com ela o servidor só aprova essa chave (409 CHAVE_NAO_CONFERE se for outra).
+   */
+  permitirContingencia: (companyId: string, deviceId: string, permitir: boolean, chaveImpressao?: string | null): Promise<EstadoDoCofreFiscal> =>
+    request<EstadoDoCofreFiscal>(rota(companyId, "/" + encodeURIComponent(deviceId) + "/cofre-fiscal/permissao"), {
+      method: "PUT",
+      body: permitir && chaveImpressao ? { permitir, chave_impressao: chaveImpressao } : { permitir },
+      retry: 0,
+    }),
 };

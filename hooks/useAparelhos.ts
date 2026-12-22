@@ -103,8 +103,8 @@ export function lojaComSerieNfce(aparelhos: Aparelho[]): boolean {
 export function usePermitirContingencia() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { companyId: string; deviceId: string; permitir: boolean }): Promise<EstadoDoCofreFiscal> =>
-      aparelhosApi.permitirContingencia(v.companyId, v.deviceId, v.permitir),
+    mutationFn: (v: { companyId: string; deviceId: string; permitir: boolean; chaveImpressao?: string | null }): Promise<EstadoDoCofreFiscal> =>
+      aparelhosApi.permitirContingencia(v.companyId, v.deviceId, v.permitir, v.chaveImpressao),
     onSuccess: (r, v) => {
       qc.setQueryData([APARELHOS_QUERY_KEY, v.companyId], (antes: Aparelho[] | undefined) =>
         (antes || []).map((a) =>
