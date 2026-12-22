@@ -388,6 +388,8 @@ export function usePdvState() {
     // 09/11/2026: 422 DELIVERY_ADDRESS_REQUIRED — o cadastro não tinha o
     // endereço que a lista mostrava. A próxima tentativa pergunta.
     aoFaltarEntrega: (id) => { if (id) setCadastroSemEndereco(id); },
+    // ap-37: sem internet, a venda pela fila também exige caixa aberto.
+    caixaObrigatorio: caixaEnabled,
   });
 
   // ── Crédito da cliente (INC-2026-11-17-03) ───────────────────────────

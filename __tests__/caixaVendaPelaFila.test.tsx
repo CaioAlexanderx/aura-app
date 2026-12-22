@@ -58,8 +58,9 @@ import { toast } from "@/components/Toast";
 import { __zerarParaTestes } from "@/utils/vendaGuardada";
 
 let api: ReturnType<typeof useCart>;
+let mockCaixaObrigatorio: boolean | undefined;
 function Harness() {
-  api = useCart();
+  api = useCart(undefined, { caixaObrigatorio: mockCaixaObrigatorio });
   return null;
 }
 function montar() {
@@ -81,6 +82,7 @@ beforeEach(() => {
   mockChamadas.length = 0;
   mockPelaFila.mockReset();
   mockNoPc = true;
+  mockCaixaObrigatorio = undefined;
   (toast.success as jest.Mock).mockClear();
   (toast.error as jest.Mock).mockClear();
 });
@@ -171,6 +173,33 @@ describe("Caixa do PC: venda pela fila quando a internet cai", () => {
     await finalizar();
     expect(mockPelaFila).not.toHaveBeenCalled();
     expect(api.cart).toHaveLength(1);
+    act(() => { t.unmount(); });
+  });
+});
+
+describe("ap-37: caixa fechado sem internet", () => {
+  test("a loja que exige caixa manda caixaObrigatorio; a fila recusa CAIXA_FECHADO e a venda não sai", async () => {
+    mockCaixaObrigatorio = true;
+    const t = montar();
+    act(() => { api.addToCart({ id: "piso", name: "Porcelanato", price: 64.8 }); });
+    mockRespostas.push({ erro: SEM_REDE });
+    mockPelaFila.mockImplementation(async (_b: any, o: any) => { o.aoRecusar("CAIXA_FECHADO", "x"); return null; });
+    await finalizar();
+    expect(mockPelaFila.mock.calls[0][1]).toMatchObject({ caixaObrigatorio: true });
+    expect(api.cart).toHaveLength(1);
+    expect(api.lastSale).toBeNull();
+    expect((toast.error as jest.Mock).mock.calls[0][0]).toMatch(/^Abra o caixa antes de finalizar a venda/);
+    act(() => { t.unmount(); });
+  });
+
+  test("sem a opção (loja sem trava de caixa): caixaObrigatorio false, como antes", async () => {
+    const t = montar();
+    act(() => { api.addToCart({ id: "piso", name: "Porcelanato", price: 64.8 }); });
+    mockRespostas.push({ erro: SEM_REDE });
+    mockPelaFila.mockImplementation(async (_b: any, o: any) => ({ saleId: o.chave }));
+    await finalizar();
+    expect(mockPelaFila.mock.calls[0][1]).toMatchObject({ caixaObrigatorio: false });
+    expect(api.cart).toHaveLength(0);
     act(() => { t.unmount(); });
   });
 });

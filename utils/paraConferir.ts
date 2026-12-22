@@ -14,7 +14,7 @@
 // ============================================================
 import type { ItemParaConferir, Pendencia } from "@/services/paraConferirApi";
 
-export type Categoria = "estoque" | "preco" | "pagamento" | "crediario" | "clientes" | "produtos" | "outros" | "nao_enviadas";
+export type Categoria = "estoque" | "preco" | "pagamento" | "crediario" | "clientes" | "produtos" | "caixa" | "outros" | "nao_enviadas";
 export type Aba = "todos" | Categoria | "conferidos";
 export type Tom = "aviso" | "erro" | "acento" | "sync";
 
@@ -54,6 +54,18 @@ const CATEGORIA: Record<string, Categoria> = {
   VENDA_ONLINE_PARECIDA: "outros",
   RELOGIO: "outros",
   REJEITADA: "nao_enviadas",
+  // ap-37: caixa aberto, sangria e suprimento sem internet (Aura-backend caixaOffline.js).
+  CAIXA_JUNTADO: "caixa",
+  CAIXA_SOBREPOSTO: "caixa",
+  CAIXA_DESLIGADO: "caixa",
+  CAIXA_DADO_INVALIDO: "caixa",
+  SESSAO_FECHADA: "caixa",
+  SANGRIA_ACIMA_DO_CAIXA: "caixa",
+  SESSAO_LOCAL_DESCONHECIDA: "caixa",
+  MOVIMENTO_SEM_SESSAO: "caixa",
+  // ap-37: entrada/ajuste de estoque offline de quem não grava estoque (estoqueOffline.js).
+  SEM_PERMISSAO_ESTOQUE: "estoque",
+  CUSTO_NAO_APLICADO: "estoque",
 };
 
 /** Ordem das abas (as de categoria só aparecem com algo dentro). */
@@ -65,6 +77,7 @@ export const ABAS: { aba: Aba; rotulo: string }[] = [
   { aba: "crediario", rotulo: "Crediário" },
   { aba: "clientes", rotulo: "Clientes" },
   { aba: "produtos", rotulo: "Produtos apagados" },
+  { aba: "caixa", rotulo: "Caixa" },
   { aba: "outros", rotulo: "Outros" },
   { aba: "nao_enviadas", rotulo: "Não enviadas" },
   { aba: "conferidos", rotulo: "Conferidos" },
@@ -75,6 +88,9 @@ const PRIORIDADE = [
   "REJEITADA", "CREDIARIO_SEM_CLIENTE", "PAGAMENTO_DIVERGENTE", "LIMITE_CREDIARIO", "CLIENTE_BLOQUEADO",
   "CREDITO_A_FAVOR_NAO_USADO", "PARCELAS_ACIMA_DO_MAXIMO", "ESTOQUE_NEGATIVO", "PRECO_DIVERGENTE", "PROMOCAO_VENCIDA",
   "VENDA_ONLINE_PARECIDA", "PRODUTO_APAGADO", "VARIANTE_APAGADA", "PRODUTO_INDISPONIVEL",
+  // ap-37: o que pede lançamento à mão vem antes do que só informa.
+  "MOVIMENTO_SEM_SESSAO", "SEM_PERMISSAO_ESTOQUE", "SANGRIA_ACIMA_DO_CAIXA", "SESSAO_FECHADA", "CAIXA_JUNTADO",
+  "CAIXA_SOBREPOSTO", "SESSAO_LOCAL_DESCONHECIDA", "CAIXA_DADO_INVALIDO", "CAIXA_DESLIGADO", "CUSTO_NAO_APLICADO",
 ];
 
 export function categoriaDe(tipo: string): Categoria {
@@ -176,6 +192,21 @@ const ROTA_ESTOQUE = "/estoque";
 const ROTA_CLIENTES = "/clientes";
 const ROTA_CREDIARIO = "/crediario";
 const ROTA_CAIXA = "/pdv";
+/** ap-37: histórico e sessões do caixa. */
+const ROTA_SESSOES_DO_CAIXA = "/caixa";
+
+// ap-37: movimentos do caixa como o servidor manda ("sangria" | "suprimento").
+function nomeDoMovimento(m: unknown, maiuscula = true): string {
+  const s = m === "suprimento" ? "reforço de troco" : m === "sangria" ? "retirada" : "movimento do caixa";
+  return maiuscula ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+function horaCurtaSP(iso: unknown, agora: number): string {
+  return typeof iso === "string" && iso ? quando(iso, agora) : "—";
+}
+// ap-37: estoque offline (estoqueOffline.js): operacao "entrada" | "ajuste".
+function nomeDaOperacaoDeEstoque(o: unknown): string {
+  return o === "ajuste" ? "Ajuste de estoque" : o === "entrada" ? "Entrada de mercadoria" : "Movimento de estoque";
+}
 
 function nomeDoProduto(p: Pendencia): string {
   return (typeof p.nome === "string" && p.nome.trim()) || "Um produto";
@@ -392,12 +423,118 @@ export function textoDaPendencia(p: Pendencia, item?: ItemParaConferir, agora: n
         detalhe: "A venda ficou com a hora em que chegou (" + quando(p.recebido_em, agora) + "), não com a do computador (" + quando(p.feito_em, agora) + ").",
         icone: "h", tom: "sync",
       };
+    // ap-37: caixa sem internet (Aura-backend src/services/sync/caixaOffline.js).
+    case "CAIXA_JUNTADO":
+      // { sessao_local_id, sessao_id, aberta_em, troco_aparelho, troco_sessao }
+      return {
+        ...base,
+        titulo: "Caixa aberto sem internet entrou no caixa que já estava aberto",
+        detalhe: "O caixa já estava aberto desde " + horaCurtaSP(p.aberta_em, agora) + " (troco " + brl(p.troco_sessao) + "). O troco de " + brl(p.troco_aparelho) + " deste computador não foi somado.",
+        instrucao: "Se são duas gavetas, lance o troco deste computador como reforço de troco. Se é a mesma gaveta, nada a fazer.",
+        icone: "2→1", tom: "sync",
+        acao: { rotulo: "Abrir o Caixa", rota: ROTA_CAIXA },
+      };
+    case "CAIXA_SOBREPOSTO":
+      // { sessao_local_id, feito_em, aberta_em }
+      return {
+        ...base,
+        titulo: "Caixa aberto sem internet antes do último fechamento",
+        detalhe: "Foi aberto às " + horaCurtaSP(p.feito_em, agora) + ", mas outro caixa fechou depois disso. Ficou aberto a partir de " + horaCurtaSP(p.aberta_em, agora) + " para não contar a mesma venda em dois fechamentos.",
+        icone: "h", tom: "sync",
+        acao: { rotulo: "Ver os caixas", rota: ROTA_SESSOES_DO_CAIXA },
+      };
+    case "CAIXA_DESLIGADO":
+      return {
+        ...base,
+        titulo: "Caixa aberto sem internet com o controle de caixa desligado na loja",
+        detalhe: "A sessão foi aberta assim mesmo, para as vendas dela terem um fechamento. Feche o caixa quando terminar.",
+        icone: "!", tom: "aviso",
+        acao: { rotulo: "Abrir o Caixa", rota: ROTA_CAIXA },
+      };
+    case "CAIXA_DADO_INVALIDO":
+      // { sessao_local_id, campo, valor }
+      return {
+        ...base,
+        titulo: "O troco do caixa aberto sem internet não foi aceito",
+        detalhe: "Veio " + entreAspas(p.valor) + ". O caixa abriu com troco R$ 0,00.",
+        instrucao: "Se havia troco na gaveta, lance como reforço de troco.",
+        icone: "R$", tom: "aviso",
+        acao: { rotulo: "Abrir o Caixa", rota: ROTA_CAIXA },
+      };
+    case "SESSAO_FECHADA":
+      // { movimento, sessao_id, fechada_em, valor }
+      return {
+        ...base,
+        titulo: nomeDoMovimento(p.movimento) + " de " + brl(p.valor) + " chegou depois do fechamento do caixa",
+        detalhe: "O caixa fechou " + horaCurtaSP(p.fechada_em, agora) + ". O movimento entrou na sessão dele, mas o relatório do fechamento não muda: confira a diferença da gaveta.",
+        icone: "R$", tom: "aviso",
+        acao: { rotulo: "Ver os caixas", rota: ROTA_SESSOES_DO_CAIXA },
+      };
+    case "SANGRIA_ACIMA_DO_CAIXA":
+      // { sessao_id, valor, em_caixa }
+      return {
+        ...base,
+        titulo: "Retirada de " + brl(p.valor) + " maior que o dinheiro da gaveta",
+        detalhe: "Quando chegou, o sistema via " + brl(p.em_caixa) + " em dinheiro no caixa. A retirada entrou assim mesmo; confira a contagem.",
+        icone: "R$", tom: "aviso",
+        acao: { rotulo: "Abrir o Caixa", rota: ROTA_CAIXA },
+      };
+    case "SESSAO_LOCAL_DESCONHECIDA":
+      // { movimento, sessao_local_id, sessao_id }
+      return {
+        ...base,
+        titulo: nomeDoMovimento(p.movimento) + " de um caixa que a Aura não conhecia",
+        detalhe: "Entrou no caixa que estava aberto quando chegou. Confira se é o caixa certo.",
+        icone: "?", tom: "sync",
+        acao: { rotulo: "Abrir o Caixa", rota: ROTA_CAIXA },
+      };
+    case "MOVIMENTO_SEM_SESSAO":
+      // { movimento, sessao_local_id, valor, motivo, feito_em }
+      return {
+        titulo: nomeDoMovimento(p.movimento) + " de " + brl(p.valor) + " não entrou em nenhum caixa",
+        detalhe: "Foi feito " + horaCurtaSP(p.feito_em, agora) + (p.motivo ? " (" + String(p.motivo) + ")" : "") + ", mas não havia caixa aberto quando chegou.",
+        instrucao: "Lance à mão a " + nomeDoMovimento(p.movimento, false) + " no caixa certo. Até isso ser feito, ela não conta em fechamento nenhum.",
+        icone: "!", tom: "erro",
+        acao: { rotulo: "Abrir o Caixa", rota: ROTA_CAIXA },
+      };
+    // ap-37: estoque offline enviado por quem não grava estoque (estoqueOffline.js).
+    case "SEM_PERMISSAO_ESTOQUE":
+      // { operacao, product_id, variant_id, nome, delta }
+      return {
+        titulo: nomeDaOperacaoDeEstoque(p.operacao) + " de " + nomeDoProduto(p) + (p.operacao === "entrada" ? " não foi aplicada" : " não foi aplicado"),
+        detalhe: "Quem fez no computador não tem permissão para mexer no estoque" + (p.delta != null ? " (" + qtd(p.delta) + ")" : "") + ".",
+        instrucao: "Alguém com permissão de Estoque precisa lançar de novo, se estiver certo.",
+        icone: "!", tom: "erro",
+        acao: { rotulo: "Abrir estoque", rota: ROTA_ESTOQUE },
+      };
+    case "CUSTO_NAO_APLICADO":
+      // { operacao, product_id, variant_id, nome }
+      return {
+        ...base,
+        titulo: "Entrada de " + nomeDoProduto(p) + " entrou sem o custo",
+        detalhe: "Quem fez no computador não pode gravar custo. A quantidade entrou; o custo ficou como estava.",
+        icone: "R$", tom: "aviso",
+        acao: { rotulo: "Abrir estoque", rota: ROTA_ESTOQUE },
+      };
     case "REJEITADA": {
       const total = item && item.resumo && item.resumo.total != null ? " de " + brl(item.resumo.total) : "";
       const motivo = (p.code && MOTIVOS_DA_RECUSA[p.code]) || p.mensagem || (p.code ? "Código " + p.code : null);
       const itens = item && item.resumo && item.resumo.itens.length
         ? "Itens: " + item.resumo.itens.map((i) => qtd(i.quantidade ?? 1) + "× " + (i.nome || "produto")).join(", ") + "."
         : null;
+      // ap-37: abrir caixa, retirada ou reforço feitos sem internet.
+      if (item && (item.tipo === "caixa.abrir" || item.tipo === "caixa.sangria" || item.tipo === "caixa.suprimento")) {
+        const oQue = item.tipo === "caixa.abrir" ? "Abertura de caixa feita" : item.tipo === "caixa.sangria" ? "Retirada feita" : "Reforço de troco feito";
+        return {
+          titulo: oQue + " sem internet não pôde ser " + (item.tipo === "caixa.suprimento" ? "gravado" : "gravada"),
+          detalhe: motivo ? motivo + "." : null,
+          instrucao: item.tipo === "caixa.abrir"
+            ? "Confira se o caixa está aberto. Depois marque como conferido."
+            : "Se o dinheiro saiu ou entrou na gaveta, lance de novo no Caixa. Depois marque como conferido.",
+          icone: "!", tom: "erro",
+          acao: { rotulo: "Abrir o Caixa", rota: ROTA_CAIXA },
+        };
+      }
       if (item && item.tipo === "cliente.criar") {
         return {
           titulo: "Cliente cadastrada sem internet não pôde ser gravada",
