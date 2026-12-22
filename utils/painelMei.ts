@@ -166,6 +166,16 @@ export function faixaDaNotaLigada(agora: Date = new Date()): boolean {
   return agora.getTime() >= FAIXA_DA_NOTA_DESDE;
 }
 
+// Título da faixa: antes da regra valer, "A partir de"; da virada em
+// diante, "Desde". A regra vale em 01/01/2027, 00h em Brasília (03h UTC).
+export const REGRA_DA_NOTA_DESDE = Date.UTC(2027, 0, 1, 3, 0, 0);
+
+export function tituloDaRegraDaNota(agora: Date = new Date()): string {
+  return agora.getTime() >= REGRA_DA_NOTA_DESDE
+    ? "Desde 1º de janeiro de 2027, toda venda do MEI precisa de nota fiscal"
+    : "A partir de 1º de janeiro de 2027, toda venda do MEI precisa de nota fiscal";
+}
+
 // "Agora não": some por 7 dias, guardado por empresa no aparelho.
 export const DIAS_DO_AGORA_NAO = 7;
 const CHAVE_AGORA_NAO = "aura_faixa_nota_mei_ate:";

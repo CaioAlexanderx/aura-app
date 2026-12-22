@@ -69,6 +69,7 @@ import { meiDoServidor } from "@/utils/meiNumeros";
 import {
   COR_DO_ALERTA, FAIXA_DA_NOTA_DESDE, ROTA_DO_QUADRO_MEI, acumuladoDoAno, adiarFaixa, chaveDoAgoraNao, corDoAlerta,
   desenhoDoMei, estadoDaFaixa, faixaAdiada, faixaDaNotaLigada, graficoDoMei, rotaDoGraficoMei, rotuloDoMei, type GraficoMei,
+  REGRA_DA_NOTA_DESDE, tituloDaRegraDaNota,
 } from "@/utils/painelMei";
 
 // ── dados ─────────────────────────────────────────────────────
@@ -344,6 +345,22 @@ describe("faixa da nota fiscal: data e Agora não", () => {
     expect(faixaDaNotaLigada(new Date("2026-12-28T01:00:00Z"))).toBe(false);
   });
 
+  test("título: \"A partir de\" até 31/12/2026 23h59 e \"Desde\" de 01/01/2027 00h, horário de Brasília", async () => {
+    expect(REGRA_DA_NOTA_DESDE).toBe(new Date("2027-01-01T00:00:00-03:00").getTime());
+    const A_PARTIR = "A partir de 1º de janeiro de 2027, toda venda do MEI precisa de nota fiscal";
+    const DESDE = "Desde 1º de janeiro de 2027, toda venda do MEI precisa de nota fiscal";
+    expect(tituloDaRegraDaNota(new Date("2026-12-31T23:59:59-03:00"))).toBe(A_PARTIR);
+    // 31/12 às 22h em Brasília já é 01/01 em UTC: ainda "A partir de".
+    expect(tituloDaRegraDaNota(new Date("2027-01-01T01:00:00Z"))).toBe(A_PARTIR);
+    expect(tituloDaRegraDaNota(new Date("2027-01-01T00:00:00-03:00"))).toBe(DESDE);
+    const antes = await montar(<FaixaNotaFiscalMei companyId="loja-1" agora={new Date("2026-12-31T23:59:00-03:00")} />);
+    expect(tela(antes)).toContain(A_PARTIR);
+    expect(tela(antes)).not.toContain(DESDE);
+    const depois = await montar(<FaixaNotaFiscalMei companyId="loja-2" agora={new Date("2027-01-01T00:00:00-03:00")} />);
+    expect(tela(depois)).toContain(DESDE);
+    expect(tela(depois)).not.toContain(A_PARTIR);
+  });
+
   test("antes de 28/12: nada na tela, nem consulta", async () => {
     const t = await montar(<FaixaNotaFiscalMei companyId="loja-1" agora={ANTES} />);
     expect(t.toJSON()).toBeNull();
@@ -352,7 +369,7 @@ describe("faixa da nota fiscal: data e Agora não", () => {
 
   test("Agora não: some por 7 dias, só nesta empresa", async () => {
     const t = await montar(<FaixaNotaFiscalMei companyId="loja-1" agora={DEPOIS} />);
-    expect(tela(t)).toContain("Desde 1º de janeiro de 2027, toda venda do MEI precisa de nota fiscal");
+    expect(tela(t)).toContain("A partir de 1º de janeiro de 2027, toda venda do MEI precisa de nota fiscal");
     await tocar(t, "faixa-nota-mei-agora-nao");
     expect(t.toJSON()).toBeNull();
     expect(localStorage.getItem(chaveDoAgoraNao("loja-1"))).toBeTruthy();
