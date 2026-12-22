@@ -274,6 +274,10 @@ describe("FechamentoMesMei", () => {
     var est2 = achatar(seta.props.style);
     expect(est2.minHeight).toBeGreaterThanOrEqual(44);
     expect(est2.minWidth).toBeGreaterThanOrEqual(44);
+    // seletor: mês fechado sem o rótulo (não cabe com as setas); em andamento, "Até dd/mm"
+    expect(porId(tree, "fechamento-mei-estado")).toBeUndefined();
+    await tocar(tree, "fechamento-mei-proximo");
+    expect(texto(porId(tree, "fechamento-mei-estado"))).toBe("Até 22/02");
     // nada de onHover / onMouseEnter no cartão
     var comHover = tree.root.findAll(function (n: any) { return n.props && (n.props.onHoverIn || n.props.onMouseEnter); });
     expect(comHover).toHaveLength(0);

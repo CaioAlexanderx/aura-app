@@ -145,7 +145,8 @@ export function FechamentoMesMei({ ativo = true, bibliotecaPdf }: Props) {
       >
         <Text style={s.setaTxt}>›</Text>
       </Pressable>
-      {mes && <Text style={[s.estado, !mes.fechado && s.estadoAberto]} testID="fechamento-mei-estado">{estadoDoMes(mes)}</Text>}
+      {/* celular: "Mês fechado" não cabe ao lado do título (mockup); só o "Até dd/mm" do mês em andamento */}
+      {mes && (largo || !mes.fechado) && <Text style={[s.estado, !mes.fechado && s.estadoAberto]} testID="fechamento-mei-estado">{estadoDoMes(mes)}</Text>}
     </View>
   );
 
