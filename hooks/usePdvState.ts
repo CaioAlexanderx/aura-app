@@ -387,7 +387,7 @@ export function usePdvState() {
     vendaRecuperada, dispensarVendaRecuperada,
     itensDaProximaVenda,
     creditoPedido, setCreditoPedido, creditoUsado, aPagar,
-    vales, adicionarVale, removerVale, valesVendidos, valeSemPagamento,
+    vales, adicionarVale, removerVale, mudarValorDoVale, valesVendidos, valeSemPagamento,
     valesLidos, setValesLidos, usadoDeCadaVale, valeUsado, nadaNaVenda, vendaDeOutraOrigem,
   } = useCart(cardCfg, {
     recuperar: !quoteRouteParams.quote && !condNaUrl,
@@ -1918,6 +1918,7 @@ export function usePdvState() {
           linhas: vales.map(v => ({ id: v.id, valor: v.valor, detalhe: TEXTOS_DO_VALE.linhaDoCarrinho(v.paraQuem, validadeDoVale) })),
           total: valesVendidos,
           onRemove: removerVale,
+          onChange: mudarValorDoVale,
         }
       : null,
     todaNoVale: valeUsado > 0 && !splitMode && !(aPagar > 0.005),

@@ -82,7 +82,7 @@ import { toast } from "@/components/Toast";
 import { CartPanel } from "@/components/screens/pdv/CartPanel";
 import { ValePresenteBox } from "@/components/screens/pdv/ValePresenteBox";
 import { ValePresentePainel } from "@/components/screens/pdv/ValePresentePainel";
-import { ActMais, ActVale } from "@/components/screens/pdv/ActionToolbar";
+import { ACT_LABELS, ActMais, ActVale } from "@/components/screens/pdv/ActionToolbar";
 import { __zerarParaTestes } from "@/utils/vendaGuardada";
 
 const VALE = { codigo: "VP-ABCD-2345", qr: "AURA-VALE:ABCD2345", valor_inicial: 100, saldo: 100, para_quem: "Marina", valido_ate: "2099-12-22", vencido: false };
@@ -235,7 +235,7 @@ describe("a caixa do carrinho", () => {
   test("cobre tudo, cobre parte e só lido", async () => {
     let t = await montar(<ValePresenteBox vale={base({ lidos: [lido()] })} />);
     expect(textos(t)).toContain("R$ 100,00 de saldo · Para Marina");
-    expect(textos(t)).toContain("A venda fica toda no vale-presente");
+    expect(textos(t)).toContain("O vale-presente paga a venda toda");
     expect(textos(t)).toContain("Fica R$ 8,10 no vale-presente");
     t = await montar(<ValePresenteBox vale={base({ lidos: [lido({ usado: 100, maximo: 100 })], aPagar: 49.9 })} />);
     expect(textos(t)).toContain("Falta pagar R$ 49,90");
@@ -265,7 +265,7 @@ describe("a caixa do carrinho", () => {
   test("avisos com o texto do mockup", async () => {
     const com = async (aviso: any) => textos(await montar(<ValePresenteBox vale={base({ aviso: { ...aviso, noPainel: false } })} />));
     const ano = new Date().getFullYear();
-    expect(await com({ tipo: "vencido", vale: { ...VALE, saldo: 60, valido_ate: ano + "-01-10" } })).toContain("Este vale-presente venceu em 10/01");
+    expect(await com({ tipo: "vencido", vale: { ...VALE, saldo: 60, valido_ate: ano + "-01-10" } })).toContain("Este vale-presente venceu em 10/01/" + ano);
     expect(await com({ tipo: "outra_loja", loja: "Loja B" })).toContain("Este vale-presente é da loja Loja B");
     expect(await com({ tipo: "sem_internet" })).toContain("Vale-presente precisa de internet");
     // O do painel não se repete no carrinho.
@@ -311,9 +311,9 @@ describe("o painel e a barra", () => {
     await act(async () => { porId(t, "caixa-acao-vale-presente").props.onPress(); });
     expect(textos(t)).not.toContain("Colocar no carrinho");
     expect(textos(t)).toContain("Precisa de internet");
-    const mais = async (vale: any) => {
+    const mais = async (vale: any, semInternet = false) => {
       let ref: any = null;
-      const m = await montar(<ActMais ref={(r: any) => { ref = r; }} coupon={null} onCouponChange={jest.fn()} onValidateCoupon={jest.fn() as any} onTroca={jest.fn()} onScan={jest.fn()} vale={vale} />);
+      const m = await montar(<ActMais ref={(r: any) => { ref = r; }} coupon={null} onCouponChange={jest.fn()} onValidateCoupon={jest.fn() as any} onTroca={jest.fn()} onScan={jest.fn()} vale={vale} semInternet={semInternet} />);
       await act(async () => { ref.abrir(); });
       return m;
     };
@@ -322,6 +322,10 @@ describe("o painel e a barra", () => {
     await act(async () => { porId(t, "mais-vale-presente").props.onPress(); });
     expect(textos(t)).toContain("Colocar no carrinho");
     expect(textos(await mais(null))).not.toContain("Vale-presente");
+    expect(ACT_LABELS.mais.longo).toBe("Mais ações do caixa: cupom, troca ou devolução e vale-presente");
+    const seta = (m: any) => m.root.findAll((n: any) => n.type === "Icon" && n.props.name === "chevron_right").length;
+    expect(seta(await mais(base()))).toBe(1);
+    expect(seta(await mais(base(), true))).toBe(0);
   });
 });
 
@@ -331,7 +335,7 @@ describe("a linha no carrinho", () => {
     payMethods: [{ key: "pix", label: "PIX", icon: "dollar" }, { key: "crediario", label: "Crediário", icon: "dollar" }],
     onPay: jest.fn(), onInc: jest.fn(), onDec: jest.fn(), onRemove: jest.fn(), onClear: jest.fn(), onFinalize: jest.fn(),
     cpfNaNota: "", onCpfNaNotaChange: jest.fn(), discountType: "%", setDiscountType: jest.fn(), discountValue: "", setDiscountValue: jest.fn(), clearDiscount: jest.fn(),
-    vales: { linhas: [{ id: "a", valor: 100, detalhe: "Para Marina · válido até 22/12/2027" }], total: 100, onRemove: jest.fn() }, ...extra,
+    vales: { linhas: [{ id: "a", valor: 100, detalhe: "Para Marina · válido até 22/12/2027" }], total: 100, onRemove: jest.fn(), onChange: jest.fn() }, ...extra,
   }) as any;
   test("só vale: selo, sem desconto, CPF nem Crediário, e dá para finalizar", async () => {
     const p = props({});
@@ -347,6 +351,29 @@ describe("a linha no carrinho", () => {
     expect(finalizar.props.disabled).toBe(false);
     await act(async () => { porId(t, "carrinho-vale-presente-tirar").props.onPress(); });
     expect(p.vales.onRemove).toHaveBeenCalledWith("a");
+  });
+  test("o valor se edita com o lápis do produto: acompanha a digitação, fora da regra volta, travado na gravação", async () => {
+    const p = props({});
+    const comEstado = () => { const [valor, setValor] = React.useState(100); p.vales.onChange = mudou.mockImplementation((_i: string, v: number) => setValor(v));
+      return <CartPanel {...p} vales={{ ...p.vales, total: valor, linhas: [{ ...p.vales.linhas[0], valor }] }} />; };
+    const mudou = jest.fn();
+    const t = await montar(React.createElement(comEstado));
+    const abrir = () => act(async () => { porId(t, "carrinho-vale-presente-valor").props.onPress(); });
+    const digitar = (v: string) => act(async () => { porId(t, "carrinho-vale-presente-campo").props.onChangeText(v); });
+    const sair = () => act(async () => { porId(t, "carrinho-vale-presente-campo").props.onBlur(); });
+    await abrir();
+    expect(porId(t, "carrinho-vale-presente-campo").props.value).toBe("100,00");
+    await digitar("150,5");
+    expect(mudou).toHaveBeenLastCalledWith("a", 150.5);
+    await sair();
+    expect(textos(t)).toContain("R$ 150,50");
+    // Vazio, zero ou acima do máximo da venda: volta ao que era.
+    for (const ruim of ["", "0", "999999999"]) {
+      await abrir(); await digitar("1"); await digitar(ruim); await sair();
+      expect(mudou).toHaveBeenLastCalledWith("a", 150.5);
+    }
+    const travado = await montar(<CartPanel {...props({ isProcessing: true })} />);
+    expect(porId(travado, "carrinho-vale-presente-valor").props.disabled).toBe(true);
   });
   test("a venda toda no vale: sem formas de pagamento", async () => {
     const item = { productId: "p", productBaseId: "p", name: "Vestido", price: 91.9, qty: 1 };

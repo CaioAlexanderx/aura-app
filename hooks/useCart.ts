@@ -1041,6 +1041,12 @@ export function useCart(
   function removerVale(id: string) {
     setVales(function(prev) { return prev.filter(function(v) { return v.id !== id; }); });
   }
+  /** Muda o valor de um vale à venda. A regra do valor é a da venda
+   *  (lerValorDoVale, na tela); com a venda em voo nada muda. */
+  function mudarValorDoVale(id: string, valor: number) {
+    if (finalizandoRef.current || !(valor > 0)) return;
+    setVales(function(prev) { return prev.map(function(v) { return v.id === id ? { ...v, valor: round2(valor) } : v; }); });
+  }
   // Dinheiro, Pix e cartão desta venda: só eles pagam o vale à venda.
   const pagoEmDinheiroPixOuCartao = splitMode
     ? round2(splitPaymentsVista.reduce((s, p) => s + (p.method === "crediario" ? 0 : Number(p.value) || 0), 0))
@@ -1770,7 +1776,7 @@ export function useCart(
     aPagar: round2(Math.max(0, totalDaVenda - jaPago)),
     // 22/12/2026 (vale-presente): os à venda (fora de `cart`) e os lidos para
     // pagar, com quanto cada um cobre. `nadaNaVenda` = nem item, nem vale à venda.
-    vales, adicionarVale, removerVale, valesVendidos, valeSemPagamento,
+    vales, adicionarVale, removerVale, mudarValorDoVale, valesVendidos, valeSemPagamento,
     valesLidos, setValesLidos, usadoDeCadaVale, valeUsado, nadaNaVenda,
     // Vale-presente não se vende junto de orçamento, comanda ou ordem de serviço.
     vendaDeOutraOrigem: !!quoteId || !!comanda || Object.keys(ordens).length > 0,

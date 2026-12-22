@@ -63,7 +63,7 @@ export const ACT_LABELS = {
   troca:     { curto: "Troca ou devolução",  longo: "Iniciar uma troca ou devolução" },
   vale:      { curto: TEXTOS_DO_VALE.nome,   longo: TEXTOS_DO_VALE.acao },
   leitor:    { curto: "Digitar código",      longo: "Digitar um código de barras à mão (o leitor USB/Bluetooth continua ativo)" },
-  mais:      { curto: "Mais…",               longo: "Mais ações do caixa: cupom e troca ou devolução" },
+  mais:      { curto: "Mais…",               longo: "Mais ações do caixa: cupom, troca ou devolução e vale-presente" },
 } as const;
 
 /** Botão preenchido mostra o valor: "Cliente: Simone". Vazio, só o rótulo. */
@@ -776,7 +776,7 @@ export const ActMais = forwardRef<MaisHandle, {
                 <Text style={popS.maisTxt}>{ACT_LABELS.vale.curto}</Text>
                 <Text style={s.motivo}>{semInternet ? MOTIVO_SEM_INTERNET : ACT_LABELS.vale.longo}</Text>
               </View>
-              <Icon name="chevron_right" size={16} color={Colors.violet3} />
+              {semInternet ? null : <Icon name="chevron_right" size={16} color={Colors.violet3} />}
             </Pressable>
           ) : null}
           <View style={popS.maisRow}>

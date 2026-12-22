@@ -276,6 +276,15 @@ describe("sem internet, recusas e venda guardada", () => {
       expect(api.vales).toMatchObject([{ valor: 100, paraQuem: "Marina" }]);
       expect(api.valesLidos).toHaveLength(1);
       expect(api.vendaRecuperada).toBeNull();
+      // Valor mudado na linha: vale para o total, para o rascunho e para o POST.
+      act(() => { api.mudarValorDoVale(api.vales[0].id, 150.5); });
+      expect(api.valesVendidos).toBe(150.5);
+      act(() => { jest.advanceTimersByTime(500); });
+      act(() => { tree!.unmount(); });
+      montar();
+      expect(api.vales).toMatchObject([{ valor: 150.5, paraQuem: "Marina" }]);
+      finalizar();
+      expect(mockBodies[0].vales_presente).toEqual([{ valor: 150.5, para_quem: "Marina" }]);
     } finally { jest.useRealTimers(); }
   });
 

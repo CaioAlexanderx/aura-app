@@ -97,7 +97,7 @@ import {
   fraseDoMilheiro,
 } from "./matconQty";
 import { nomeDoPagamento, rotuloDoLadoDinheiro, rotuloDoPagamento } from "./rotulosDoCaixa";
-import { METODO_VALE, TEXTOS_DO_VALE } from "@/utils/valePresente";
+import { lerValorDoVale, METODO_VALE, TEXTOS_DO_VALE } from "@/utils/valePresente";
 import { DiscountSection, type ConfirmacaoDoDesconto } from "./DiscountSection";
 import { FreteSection, type FreteProps } from "./FreteSection";
 import { CalculadoraAmbiente } from "@/components/matcon/CalculadoraAmbiente";
@@ -194,8 +194,12 @@ type Props = {
    *  das modalidades. Ausente = carrinho de sempre. */
   creditoSlot?: ReactNode;
   /** 22/12/2026: vales-presente à venda. Aparecem na lista e somam no total,
-   *  mas não são produto: sem quantidade, preço, desconto ou cupom. */
-  vales?: { linhas: { id: string; valor: number; detalhe: string }[]; total: number; onRemove: (id: string) => void } | null;
+   *  mas não são produto: sem quantidade, desconto ou cupom. O valor se edita
+   *  na linha, como o preço do produto. */
+  vales?: {
+    linhas: { id: string; valor: number; detalhe: string }[]; total: number;
+    onRemove: (id: string) => void; onChange: (id: string, valor: number) => void;
+  } | null;
   /** A venda paga inteira com vale-presente: não há forma a escolher. */
   todaNoVale?: boolean;
   activePay: string;
@@ -558,7 +562,8 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
           </View>
         ) : null}
         {temVales ? vales!.linhas.map(v => (
-          <LinhaDoVale key={v.id} detalhe={v.detalhe} valor={v.valor} onRemove={() => vales!.onRemove(v.id)} travada={!!isProcessing} />
+          <LinhaDoVale key={v.id} detalhe={v.detalhe} valor={v.valor} onRemove={() => vales!.onRemove(v.id)}
+            onChange={valor => vales!.onChange(v.id, valor)} onScan={onScan} travada={!!isProcessing} />
         )) : null}
         {soVales ? null : items.length === 0 ? (
           <View style={s.empty}>
@@ -1130,8 +1135,34 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
 });
 
 // ── Vale-presente à venda (22/12/2026, mockup v3 1c) ────────────
-// Sem quantidade, preço editável, desconto nem cupom: só o que é e tirar.
-function LinhaDoVale({ detalhe, valor, onRemove, travada }: { detalhe: string; valor: number; onRemove: () => void; travada?: boolean }) {
+// Sem quantidade, desconto nem cupom: o que é, o valor (com o lápis e a
+// edição das linhas de produto, a pedido da Nina) e tirar.
+function LinhaDoVale({ detalhe, valor, onRemove, onChange, onScan, travada }: {
+  detalhe: string; valor: number; onRemove: () => void; onChange: (valor: number) => void; onScan?: (code: string) => void; travada?: boolean;
+}) {
+  const [buf, setBuf] = useState<string | null>(null);
+  // O valor de antes de editar: campo vazio ou fora da regra volta a ele.
+  const antes = useRef(valor);
+  const editando = buf !== null && !travada;
+
+  function abrir() {
+    antes.current = valor;
+    setBuf(valor.toFixed(2).replace(".", ","));
+  }
+  // Como no produto, o carrinho acompanha a digitação: "Finalizar" sem sair do
+  // campo já cobra o valor novo.
+  function digitar(v: string) {
+    const texto = v.replace(/[^\d,.]/g, "");
+    setBuf(texto);
+    const n = lerValorDoVale(texto);
+    if (n !== null && n !== valor) onChange(n);
+  }
+  function fechar() {
+    if (buf !== null && !travada && lerValorDoVale(buf) === null && valor !== antes.current) onChange(antes.current);
+    setBuf(null);
+  }
+  const ligarLeitor = useLeitorNoCampo({ escrever: digitar, onLeitura: onScan });
+
   return (
     <View style={[s.item, s.linhaDoVale]} testID="carrinho-vale-presente">
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -1141,7 +1172,33 @@ function LinhaDoVale({ detalhe, valor, onRemove, travada }: { detalhe: string; v
         </View>
         <Text style={s.valeDetalhe}>{detalhe}</Text>
       </View>
-      <Text style={s.itemPrice} numberOfLines={1}>{fmtCurrency(valor)}</Text>
+      {editando ? (
+        <View style={[s.priceEditRow, { minHeight: 44 }]}>
+          <Text style={s.priceEditPrefix}>R$</Text>
+          <TextInput
+            ref={ligarLeitor}
+            testID="carrinho-vale-presente-campo"
+            style={[s.priceEditInput, s.valeCampo]}
+            value={buf!}
+            onChangeText={digitar}
+            onBlur={fechar}
+            onSubmitEditing={fechar}
+            keyboardType="decimal-pad"
+            autoFocus
+            selectTextOnFocus
+            accessibilityLabel={TEXTOS_DO_VALE.valor}
+          />
+        </View>
+      ) : (
+        <Pressable
+          testID="carrinho-vale-presente-valor" onPress={abrir} disabled={travada}
+          accessibilityRole="button" accessibilityLabel={TEXTOS_DO_VALE.valor + " " + fmtCurrency(valor)}
+          style={[s.priceEditableTouch, s.valeValor]}
+        >
+          <Text style={s.itemPrice} numberOfLines={1}>{fmtCurrency(valor)}</Text>
+          <Icon name="edit" size={9} color={Colors.violet3} />
+        </Pressable>
+      )}
       <Pressable
         testID="carrinho-vale-presente-tirar" onPress={onRemove} disabled={travada}
         accessibilityRole="button" accessibilityLabel="Tirar o vale-presente do carrinho"
@@ -1784,6 +1841,8 @@ const s = StyleSheet.create({
   valeNome: { fontSize: 13, color: Colors.ink, fontWeight: "600" },
   valeSelo: { fontSize: 10, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.6, color: Colors.violet3, backgroundColor: Colors.violetD, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, overflow: "hidden" },
   valeDetalhe: { fontSize: 11, color: Colors.ink3, marginTop: 2 },
+  valeValor: { minHeight: 44, marginVertical: -8 },
+  valeCampo: { width: 64, minHeight: 40, fontSize: 13 },
   valeTirar: { width: 44, height: 44, marginVertical: -8, marginLeft: -10, marginRight: -10, alignItems: "center", justifyContent: "center" },
   itemRow1: { flexDirection: "row", alignItems: "center", gap: ITEM_AVATAR_GAP },
   itemRow2: { flexDirection: "row", alignItems: "center", marginTop: 6 },

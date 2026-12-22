@@ -12,7 +12,7 @@
 // sem rede: é o que os testes cobrem.
 // ============================================================
 import { fmtReais } from "@/utils/precoNoCartao";
-import { diaEmBrasilia, formatarDiaBR, formatarDiaCurto } from "@/utils/valeTroca";
+import { diaEmBrasilia, formatarDiaBR } from "@/utils/valeTroca";
 
 /** A forma de pagamento da compra paga com o vale. */
 export const METODO_VALE = "vale_presente";
@@ -110,11 +110,6 @@ export function codigoDeValeNoBipe(texto: string | null | undefined): { codigo: 
 /** "2027-12-22" → "22/12/2027". */
 export function dataDoVale(dia: string | null | undefined): string {
   return formatarDiaBR(String(dia || ""));
-}
-
-/** "2026-12-10" → "10/12" no mesmo ano; com o ano quando é outro. */
-export function dataCurtaDoVale(dia: string | null | undefined, hoje: Date | string | number = new Date()): string {
-  return formatarDiaCurto(String(dia || ""), hoje);
 }
 
 /** Venceu? O próprio dia da validade ainda vale. A API já manda `vencido`. */
@@ -297,8 +292,8 @@ export const TEXTOS_DO_VALE = {
   quantoUsar: "Quanto usar",
   faltaPagar: (v: number) => "Falta pagar " + fmtReais(v),
   fica: (v: number) => "Fica " + fmtReais(v) + " no vale-presente",
-  todaNoVale: "A venda fica toda no vale-presente",
-  venceuEm: (validoAte: string) => "Este vale-presente venceu em " + dataCurtaDoVale(validoAte),
+  todaNoVale: "O vale-presente paga a venda toda",
+  venceuEm: (validoAte: string) => "Este vale-presente venceu em " + dataDoVale(validoAte),
   podeAceitar: (saldo: number) => fmtReais(saldo) + " de saldo. Você pode aceitar mesmo assim.",
   aceitar: "Aceitar mesmo assim",
   naoAceitar: "Não aceitar",
@@ -315,10 +310,10 @@ export const TEXTOS_DO_VALE = {
 };
 
 /** Título e explicação de cada recusa (a do vencido tem os dois botões). */
-export function textosDoAviso(aviso: AvisoDoVale, hoje?: Date | string | number): { titulo: string; detalhe: string | null } {
+export function textosDoAviso(aviso: AvisoDoVale): { titulo: string; detalhe: string | null } {
   const T = TEXTOS_DO_VALE;
   switch (aviso.tipo) {
-    case "vencido": return { titulo: "Este vale-presente venceu em " + dataCurtaDoVale(aviso.vale.valido_ate, hoje), detalhe: T.podeAceitar(aviso.vale.saldo) };
+    case "vencido": return { titulo: T.venceuEm(aviso.vale.valido_ate), detalhe: T.podeAceitar(aviso.vale.saldo) };
     case "sem_saldo": return { titulo: T.jaUsado, detalhe: T.semSaldo(aviso.usadoEm) };
     case "outra_loja": return { titulo: T.deOutraLoja(aviso.loja), detalhe: T.soLa };
     case "nao_encontrado": return { titulo: T.naoAchamos, detalhe: T.confira };

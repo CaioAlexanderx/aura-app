@@ -1,8 +1,9 @@
 // Vale-presente: regras puras (utils/valePresente.ts). Códigos inventados.
 import {
-  avisoDoErro, codigoDeValeNoBipe, dataCurtaDoVale, ehQrDoVale, formatarCodigoDoVale, lerQrDoVale, lerValidadeEmMeses,
+  avisoDoErro, codigoDeValeNoBipe, ehQrDoVale, formatarCodigoDoVale, lerQrDoVale, lerValidadeEmMeses,
   lerValePresenteLigado, lerValorDoVale, limparParaQuem, montarQrDoVale, normalizarCodigoDoVale, pagamentosDosVales,
   quantoUsar, repartirVales, somarMeses, TEXTOS_DO_VALE, valePresenteVencido, valesNoCorpo, valesValidos, type ValeEmUso,
+  textosDoAviso,
 } from "@/utils/valePresente";
 import { lerCodigoDoVale } from "@/utils/valeTroca";
 
@@ -60,7 +61,9 @@ describe("datas e configuração", () => {
     expect(somarMeses("2026-12-22", 12)).toBe("2027-12-22");
     expect(somarMeses("2027-01-31", 1)).toBe("2027-02-28");
   });
-  it("data curta", () => expect(dataCurtaDoVale("2026-12-10", "2026-12-22T12:00:00Z")).toBe("10/12"));
+  it("o aviso de vencido leva a data completa", () => {
+    expect(textosDoAviso({ tipo: "vencido", vale: { valido_ate: "2026-12-10", saldo: 60 } as any }).titulo).toBe("Este vale-presente venceu em 10/12/2026");
+  });
   it("ligado e 12 meses quando a loja nunca mexeu", () => {
     expect(lerValePresenteLigado(undefined)).toBe(true);
     expect(lerValePresenteLigado({ vale_presente_enabled: false })).toBe(false);
