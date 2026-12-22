@@ -66,6 +66,12 @@ export function SecaoNfse(p: Props) {
   const [buscando, setBuscando] = useState(false);
   const [rfAberto, setRfAberto] = useState(!!(p.campos.cst || p.campos.cclasstrib || p.campos.cindop));
   const codigosEquipe = useCodigosDaEquipe(p.campos);
+  // 22/12/2026: o bloco editável de CST/cClassTrib/indicador é só da equipe.
+  // A lojista não tem como escolher esses códigos (o servidor decide) e um
+  // valor errado derruba a nota. Esconder não apaga: o que já está gravado
+  // continua no formulário e segue para a nota como antes.
+  const auth: any = useAuthStore();
+  const isStaff = !!(auth && auth.isStaff === true);
 
   const st0 = statusDoCodigo(p.campos.ctribnac);
   const selo = seloDaNfse(buscando ? "" : p.campos.ctribnac, true);
@@ -182,6 +188,7 @@ export function SecaoNfse(p: Props) {
           )}
         </View>
 
+        {isStaff && (
         <View style={[st.rf, rfAberto && st.rfAberto]}>
           <Pressable
             onPress={() => setRfAberto((v) => !v)}
@@ -247,6 +254,7 @@ export function SecaoNfse(p: Props) {
             </View>
           )}
         </View>
+        )}
 
         <CodigosDaReforma codigos={codigosEquipe} titulo="Códigos da nota (equipe) · só leitura" testID="nfse-codigos-equipe" />
 
