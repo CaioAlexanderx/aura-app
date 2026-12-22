@@ -152,6 +152,29 @@ describe("Caixa do PC: venda pela fila quando a internet cai", () => {
     act(() => { t.unmount(); });
   });
 
+  test("ap-30b: crediário recusado no PC (cliente bloqueada): a frase do Caixa online; carrinho fica", async () => {
+    const t = montar();
+    act(() => { api.addToCart({ id: "piso", name: "Porcelanato", price: 64.8 }); });
+    mockRespostas.push({ erro: SEM_REDE });
+    mockPelaFila.mockImplementation(async (_body: any, o: any) => { o.aoRecusar("CLIENTE_BLOQUEADO", "Cliente com crédito bloqueado. Motivo: Atrasou."); return null; });
+    await finalizar();
+    expect(api.cart).toHaveLength(1);
+    expect((toast.error as jest.Mock).mock.calls[0][0]).toBe("Cliente com crédito bloqueado. Motivo: Atrasou.");
+    act(() => { t.unmount(); });
+  });
+
+  test("ap-30b: venda a prazo guardada acima do limite: conclui e avisa", async () => {
+    const t = montar();
+    act(() => { api.addToCart({ id: "piso", name: "Porcelanato", price: 64.8 }); });
+    mockRespostas.push({ erro: SEM_REDE });
+    (toast.warning as jest.Mock).mockClear();
+    mockPelaFila.mockImplementation(async (_body: any, o: any) => ({ saleId: o.chave, avisos: ["Esta venda passa do limite da cliente em R$ 10,00."] }));
+    await finalizar();
+    expect(api.lastSale?.offline).toBe(true);
+    expect(toast.warning).toHaveBeenCalledWith("Esta venda passa do limite da cliente em R$ 10,00.");
+    act(() => { t.unmount(); });
+  });
+
   test("fora do app para PC: nem tenta a fila (o erro sai na hora, como sempre)", async () => {
     mockNoPc = false;
     const t = montar();

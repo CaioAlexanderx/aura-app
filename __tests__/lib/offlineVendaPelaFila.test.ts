@@ -67,10 +67,11 @@ describe('o que pode ir pela fila', () => {
     expect(motivoParaNaoIrPelaFila(corpo({ payments: [{ method: 'dinheiro', value: 50, change: 0 }, { method: 'debito', value: 69.8 }] }))).toBeNull();
   });
 
-  test('cupom, crediário, crédito da cliente, frete, entrega, comanda, orçamento, data, NFS-e, lote: não', () => {
+  test('cupom, carnê escolhido, crédito da cliente, frete, entrega, comanda, orçamento, data, NFS-e, lote: não', () => {
     expect(motivoParaNaoIrPelaFila(corpo({ coupon_code: 'X' }))).toBe('CAMPO:coupon_code');
-    expect(motivoParaNaoIrPelaFila(corpo({ payment_method: 'crediario' }))).toBe('METODO');
+    // ap-30b: crediário vai pela fila; parcelas só com crediário; carnê escolhido não.
     expect(motivoParaNaoIrPelaFila(corpo({ installments: 3 }))).toBe('CAMPO:installments');
+    expect(motivoParaNaoIrPelaFila(corpo({ payment_method: 'crediario', credit_account_id: u(80) }))).toBe('CAMPO:credit_account_id');
     expect(motivoParaNaoIrPelaFila(corpo({ payments: [{ method: 'credito_cliente', value: 10 }, { method: 'pix', value: 109.8 }] }))).toBe('METODO');
     expect(motivoParaNaoIrPelaFila(corpo({ delivery_check: true }))).toBe('CAMPO:delivery_check');
     expect(motivoParaNaoIrPelaFila(corpo({ comanda_id: u(70) }))).toBe('CAMPO:comanda_id');

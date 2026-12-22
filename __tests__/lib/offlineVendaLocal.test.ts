@@ -185,7 +185,9 @@ describe('venda na fila e saldo com a fila', () => {
     const base: VendaDoCaixa = { itens: [{ produto: meia, quantidade: 1 }], pagamentos: [{ method: 'pix', value: 10 }] };
     const erro = (v: VendaDoCaixa) => registrarVendaLocal(db, v, AGORA).catch((e) => e.codigo);
     expect(await erro({ ...base, pagamentos: [] })).toBe('SEM_PAGAMENTO');
-    expect(await erro({ ...base, pagamentos: [{ method: 'crediario' as any, value: 10 }] })).toBe('METODO_OFFLINE');
+    expect(await erro({ ...base, pagamentos: [{ method: 'credito_cliente' as any, value: 10 }] })).toBe('METODO_OFFLINE');
+    // ap-30b: crediário entra, mas só com cliente (como online).
+    expect(await erro({ ...base, pagamentos: [{ method: 'crediario', value: 10 }] })).toBe('CREDIARIO_SEM_CLIENTE');
     expect(await erro({ ...base, pagamentos: [{ method: 'pix', value: 9.99 }] })).toBe('PAGAMENTO_NAO_FECHA');
     expect(await erro({ ...base, customerId: 'cliente-local' })).toBe('ID_INVALIDO');
     expect((await db.um<{ n: number }>('SELECT COUNT(*) AS n FROM fila'))!.n).toBe(0);

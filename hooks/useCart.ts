@@ -26,6 +26,10 @@ import { enviarVendaOnline } from "@/lib/offline/clienteNaVendaOnline";
 import { mensagemDaVendaSemConexao, mensagemDaFilaRecusada } from "@/components/screens/pdv/vendaSemInternet";
 
 import { ehDesktop } from "@/lib/desktop";
+
+// ap-30b: recusas do crediário na fila do PC. A lojista lê a frase que o
+// Caixa online mostraria (crédito bloqueado, parcelas acima do máximo, sem cliente).
+const RECUSAS_DO_CREDIARIO = ["CLIENTE_BLOQUEADO", "PARCELAS_ACIMA_DO_MAXIMO", "CREDIARIO_SEM_CLIENTE"];
 import { QUERY_KEY as CHAVE_DO_CAIXA } from "@/hooks/useCaixa";
 import { promoDoItem } from "@/utils/precoEfetivo";
 import { docValido, ehServico } from "@/utils/nfseAutomatica";
@@ -1397,6 +1401,8 @@ export function useCart(
             var sessaoDoCaixa = statusDoCaixa && statusDoCaixa.sessao_ativa ? statusDoCaixa.sessao_ativa.id : null;
             // ap-33: o motivo da recusa (licença vencida tem frase própria).
             var motivoDaFila: string | null = null;
+            // ap-30b: a frase da recusa do crediário (a mesma do Caixa online).
+            var mensagemDaFila: string | null = null;
             // 16/12/2026: a fila que não responde não prende o Caixa. Se a
             // gravação terminar depois do prazo, a venda fica na fila com a
             // MESMA chave do carrinho (que não muda no erro): finalizar de
@@ -1417,12 +1423,14 @@ export function useCart(
               }
               produtosComVarianteVendida(itensVendidos).forEach(function(pid) { esquecerVariacoes(companyId, pid); });
               concluirVenda(buildLastSale(pelaFila.saleId, null, undefined, undefined, true), "Sem internet: venda guardada no computador. Ela sobe sozinha quando a conexão voltar.");
+              // ap-30b: passou do limite do crediário (vende, como online, e avisa).
+              (Array.isArray(pelaFila.avisos) ? pelaFila.avisos : []).forEach(function(a: string) { toast.warning(a); });
             };
             var filaComPrazo = new Promise<any>(function(resolve) {
               prazoDaFila = setTimeout(function() { prazoVenceu = true; motivoDaFila = motivoDaFila || "FILA_SEM_RESPOSTA"; resolve(null); }, PRAZO_DA_FILA_MS);
               finalizarPelaFila(saleData, {
                 chave: chaveDaTentativa, companyId: companyId, totalDaTela: contaLocal.total, userId: user?.id ?? null, sessaoLocalId: sessaoDoCaixa,
-                aoRecusar: function(motivo: string) { motivoDaFila = motivo; },
+                aoRecusar: function(motivo: string, mensagem?: string) { motivoDaFila = motivo; mensagemDaFila = mensagem || null; },
               }).then(function(pelaFila) {
                 // Outra tentativa em andamento (mesma chave: ela mesma acha a
                 // venda na fila) ou a venda já concluiu/trocou de chave: nada.
@@ -1437,6 +1445,7 @@ export function useCart(
                 if (prazoDaFila) clearTimeout(prazoDaFila);
                 if (!pelaFila) {
                   if (motivoDaFila === "LICENCA_VENCIDA") { erroDaVenda({ code: "LICENCA_VENCIDA" }); return; }
+                  if (motivoDaFila && RECUSAS_DO_CREDIARIO.indexOf(motivoDaFila) >= 0 && mensagemDaFila) { erroDaVenda(err, mensagemDaFila); return; }
                   erroDaVenda(err, mensagemDaFilaRecusada(motivoDaFila, err));
                   return;
                 }
