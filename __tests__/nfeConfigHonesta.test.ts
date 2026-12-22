@@ -35,7 +35,7 @@ describe("regime fiscal", () => {
 
   it("lê o regime do topo da resposta antes de config.regime", () => {
     expect(cfg).toMatch(/const regimeAtual = data\?\.regime \|\| data\?\.config\?\.regime \|\| "simples";/);
-    expect(api).toMatch(/export type NfceConfigResponse = \{\n  config: NfceConfig \| null;\n(?:  \/\/.*\n)*  regime\?: "simples" \| "presumido" \| "real";/);
+    expect(api).toMatch(/export type NfceConfigResponse = \{\n  config: NfceConfig \| null;\n(?:  \/\/.*\n)*  regime\?: "mei" \| "simples" \| "presumido" \| "real";/);
   });
 
   it("salva só o regime, nada mais da config fiscal", () => {
