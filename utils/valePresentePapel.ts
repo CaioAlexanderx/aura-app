@@ -141,6 +141,14 @@ export const ROTULO_VALE_NO_TOTAL = "Desse total, vale-presente vendido";
 /** No Financeiro, no lugar da categoria: por que a linha não soma no total. */
 export const TEXTO_VALE_NO_FINANCEIRO = "vira faturamento quando for usado";
 
+/** Fechamento: o vale-presente usado (textos da Nina, 22/12/2026). Nenhum dos
+ *  três entra no "Total de entradas" nem mexe na gaveta. */
+export const TEXTOS_DO_VALE_NO_FECHAMENTO = {
+  pagoComVale: "Pago com vale-presente",
+  diferencaPaga: "Diferença paga com vale-presente",
+  devolvido: "De volta ao vale-presente",
+};
+
 /** O valor da linha do fechamento; 0 = não mostra. Já está nas formas de
  *  pagamento e no dinheiro esperado: a linha só explica a diferença. */
 export function valeVendidoNoFechamento(v: unknown): number {

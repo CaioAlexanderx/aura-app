@@ -51,7 +51,7 @@ import { IS_WEB, webOnly } from "./types";
 import { openCashClosePdf, type CashClosePaymentRow } from "@/utils/cashClosePdf";
 import { formasDoFechamento } from "@/utils/formasDoFechamento";
 import { VendasPorForma } from "./VendasPorForma";
-import { ROTULO_VALE_VENDIDO, valeVendidoNoFechamento } from "@/utils/valePresentePapel";
+import { ROTULO_VALE_VENDIDO, TEXTOS_DO_VALE_NO_FECHAMENTO, valeVendidoNoFechamento } from "@/utils/valePresentePapel";
 import { VendasDeOutraData } from "./VendasDeOutraData";
 import { esperadoNaGaveta, podeRetirar, rotuloDoMovimento, type TipoDeMovimento } from "@/utils/caixaMovimentos";
 import { ehDesktop } from "@/lib/desktop";
@@ -64,7 +64,7 @@ import { useConexaoDoCaixa } from "@/components/desktop/FaixaDeConexao";
 import { useCaixaDoComputador } from "@/hooks/useCaixa";
 import { AvisoDoCaixaSemInternet, TEXTOS_DO_CAIXA_SEM_INTERNET as TSI, mensagemDoCaixaRecusado } from "./AvisoDoCaixaSemInternet";
 import {
-  contaDoFechamento, linhasDaDiferenca, nomeComQuantidade, resumoDasTrocas, temTrocas,
+  contaDoFechamento, linhasDaDiferenca, nomeComQuantidade, resumoDasTrocas, temTrocas, valeUsadoNoFechamento,
   valorDaDiferenca, valorDaLinhaDaConta, valorDoDevolvido, valorDoLevado,
 } from "@/utils/trocasDoFechamento";
 
@@ -395,6 +395,7 @@ export function OpenCloseCashModal({
       devolucoes: toNum(closeResult.total_devolucoes),
       taxaServico: toNum(closeResult.total_taxa_servico),
       valePresenteVendido: resultVale,
+      valePresenteUsado: resultValeUsado,
       trocoInicial, vendasEmDinheiro,
       suprimentos: closeResult.total_suprimentos != null ? toNum(closeResult.total_suprimentos) : suprimentos,
       sangrias: closeResult.total_sangrias != null ? toNum(closeResult.total_sangrias) : sangrias,
@@ -444,6 +445,8 @@ export function OpenCloseCashModal({
   // 22/12/2026: vale-presente vendido. Não é venda, mas o dinheiro entrou:
   // aparece separado de "Vendas do período" e já está em "Entradas".
   const resultVale      = closeResult ? valeVendidoNoFechamento(closeResult.vale_presente_vendido) : 0;
+  // Compras pagas com vale: em "Vendas do período", fora de "Entradas".
+  const resultValeUsado = valeUsadoNoFechamento(closeResult);
   // 16/11/2026: trocas da sessão (backend novo). Sem troca: null, e a tela
   // de resultado fica como sempre.
   const resultTrocas    = closeResult && temTrocas(closeResult.trocas) ? closeResult.trocas : null;
@@ -801,6 +804,12 @@ export function OpenCloseCashModal({
               <Text style={s.kpiV}>{fmt(resultVale)}</Text>
             </View>
           )}
+          {resultValeUsado > 0 && (
+            <View style={s.kpi} testID="fechamento-vale-presente-usado">
+              <Text style={s.kpiL}>{TEXTOS_DO_VALE_NO_FECHAMENTO.pagoComVale}</Text>
+              <Text style={s.kpiV}>{fmt(resultValeUsado)}</Text>
+            </View>
+          )}
         </View>
         <VendasDeOutraData itens={closeResult.vendas_outras_datas} />
         {resultTrocas && (
@@ -810,6 +819,7 @@ export function OpenCloseCashModal({
             trocas={resultTrocas}
             resumo={closeResult.trocas_resumo}
             valeVendido={resultVale}
+            valeUsado={resultValeUsado}
           />
         )}
       </>
@@ -930,14 +940,15 @@ export function OpenCloseCashModal({
 // 16/11/2026 — a conta Vendas → Entradas e as trocas da sessão, na tela de
 // resultado do fechamento. Mesmo texto e mesmas contas do relatório
 // (utils/trocasDoFechamento.ts).
-function TrocasDoFechamento({ vendas, entradas, trocas, resumo, valeVendido }: {
+function TrocasDoFechamento({ vendas, entradas, trocas, resumo, valeVendido, valeUsado }: {
   vendas: number;
   entradas: number;
   trocas: NonNullable<CaixaFechamentoFull["trocas"]>;
   resumo?: CaixaFechamentoFull["trocas_resumo"];
   valeVendido?: number;
+  valeUsado?: number;
 }) {
-  const conta = contaDoFechamento({ vendas, entradas, trocas, resumo, valeVendido });
+  const conta = contaDoFechamento({ vendas, entradas, trocas, resumo, valeVendido, valeUsado });
   const tot = resumoDasTrocas(trocas, resumo);
   const corDaDif = (k: string) => (k === "in" ? Colors.green : k === "out" ? Colors.red : Colors.ink2);
   return (
@@ -958,7 +969,7 @@ function TrocasDoFechamento({ vendas, entradas, trocas, resumo, valeVendido }: {
         </View>
       </View>
       <Text style={s.helpTxt}>
-        A troca não entra em Vendas: a peça devolvida já tinha sido vendida antes. Crediário e venda com data anterior paga nesta sessão também fazem os dois números diferirem — isso não é falta no caixa.
+        A troca não entra em Vendas: a peça devolvida já tinha sido vendida antes. Crediário, vale-presente e venda com data anterior paga nesta sessão também fazem os dois números diferirem — isso não é falta no caixa.
       </Text>
 
       <Text style={[s.sectionTitle, { marginTop: 12 }]} testID="fechamento-trocas">
@@ -1000,7 +1011,7 @@ function TrocasDoFechamento({ vendas, entradas, trocas, resumo, valeVendido }: {
             {linhasDaDiferenca(t, fmt).map((d, i) => (
               <View key={i} style={s.trocaDif}>
                 <Text style={s.trocaDifTxt}>{d.texto}</Text>
-                <Text style={[s.trocaDifVal, { color: corDaDif(d.kind) }]}>{valorDaDiferenca(d.valor, fmt)}</Text>
+                <Text style={[s.trocaDifVal, { color: corDaDif(d.kind) }]}>{valorDaDiferenca(d.valor, fmt, d.semSinal)}</Text>
               </View>
             ))}
           </View>

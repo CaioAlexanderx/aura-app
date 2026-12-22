@@ -16,7 +16,8 @@ import { View, Text, StyleSheet } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import type { CaixaTotais } from "@/services/caixaApi";
-import { ROTULO_VALE_NO_TOTAL, valeVendidoNoFechamento } from "@/utils/valePresentePapel";
+import { valeUsadoNoFechamento } from "@/utils/trocasDoFechamento";
+import { ROTULO_VALE_NO_TOTAL, TEXTOS_DO_VALE_NO_FECHAMENTO, valeVendidoNoFechamento } from "@/utils/valePresentePapel";
 import { formasDePagamento, ordemDoRelatorio } from "@/utils/formasDoFechamento";
 
 function toNum(v: unknown): number {
@@ -42,12 +43,14 @@ export function VendasPorForma({ totais, testID = "caixa-formas" }: Props) {
 
   // 22/12/2026: já está nas formas e no total acima; a linha só diz quanto.
   const valeVendido = valeVendidoNoFechamento(totais && totais.vale_presente_vendido);
+  // Compras pagas com vale: fora das formas e do total.
+  const valeUsado = valeUsadoNoFechamento(totais);
 
   return (
     <View testID={testID}>
       <Text style={s.titulo}>Vendas por forma de pagamento</Text>
       <View style={s.caixa}>
-        {formas.length === 0 ? (
+        {formas.length === 0 && !valeUsado ? (
           <Text style={s.vazio} testID={testID + "-vazio"}>Ainda não há vendas nesta sessão.</Text>
         ) : (
           <>
@@ -65,6 +68,12 @@ export function VendasPorForma({ totais, testID = "caixa-formas" }: Props) {
               <View style={[s.linha, s.linhaTotal]} testID={testID + "-vale-presente"}>
                 <Text style={s.rotulo}>{ROTULO_VALE_NO_TOTAL}</Text>
                 <Text style={s.valor}>{fmt(valeVendido)}</Text>
+              </View>
+            )}
+            {valeUsado > 0 && (
+              <View style={[s.linha, s.linhaTotal]} testID={testID + "-vale-presente-usado"}>
+                <Text style={s.rotulo}>{TEXTOS_DO_VALE_NO_FECHAMENTO.pagoComVale}</Text>
+                <Text style={s.valor}>{fmt(valeUsado)}</Text>
               </View>
             )}
           </>

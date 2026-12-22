@@ -25,6 +25,9 @@ export type CaixaTotais = {
   /** 22/12/2026: vales-presente vendidos na sessão. JÁ está na forma em que
    *  foi pago e em geral: só explica a diferença. Ausente = não houve. */
   vale_presente_vendido?: number;
+  /** 22/12/2026: compras pagas com vale-presente (em total_vendas, fora das
+   *  formas), sem a diferença das trocas. Ausente = não houve. */
+  vale_presente_usado?: number;
 };
 
 export type CaixaSessaoAtiva = {
@@ -90,6 +93,9 @@ export type CaixaFechamentoFull = {
   /** 22/12/2026: vales-presente vendidos. Fora de total_vendas e já dentro das
    *  formas de pagamento e do dinheiro esperado. Ausente = não houve. */
   vale_presente_vendido?: number;
+  /** 22/12/2026: compras pagas com vale-presente (em total_vendas, fora das
+   *  formas), sem a diferença das trocas. Ausente = não houve. */
+  vale_presente_usado?: number;
   /** Reembolsos de troca pagos ao cliente que saíram do caixa na sessão. */
   total_devolucoes?:    number;
   /** 30/10/2026 (422): retiradas e reforços da sessão. dinheiro_esperado já
@@ -134,6 +140,9 @@ export type CaixaTrocaDaSessao = {
   devolvido_cliente: CaixaValorPorMetodo;
   /** Crédito na carteira do cliente: não saiu da gaveta. */
   credito_carteira:  number;
+  /** 22/12/2026: a parte no vale-presente (fora de recebido e de
+   *  devolvido_cliente: não mexe na gaveta). Ausente = sem vale na troca. */
+  vale_presente?: { usado?: number; devolvido?: number } | null;
 };
 
 export type CaixaTrocasResumo = {
@@ -190,6 +199,9 @@ export type CaixaSessaoDetalhe = CaixaSessaoHistorico & {
   total_vendas?:        number;
   total_taxa_servico?:  number;
   vale_presente_vendido?: number;
+  /** 22/12/2026: compras pagas com vale-presente (em total_vendas, fora das
+   *  formas), sem a diferença das trocas. Ausente = não houve. */
+  vale_presente_usado?: number;
   total_devolucoes?:    number;
   trocas?:              CaixaTrocaDaSessao[];
   trocas_resumo?:       CaixaTrocasResumo;

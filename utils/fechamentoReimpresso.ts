@@ -24,6 +24,7 @@ import type { CaixaSessaoHistorico, CaixaTrocaDaSessao, CaixaTrocasResumo } from
 import { buildCashClosePdfHtml, openCashClosePdf, type CashCloseData } from "@/utils/cashClosePdf";
 import { ligarBarraNoDesktop } from "@/lib/impressaoDesktop";
 import { formasDoFechamento } from "@/utils/formasDoFechamento";
+import { valeUsadoNoFechamento } from "@/utils/trocasDoFechamento";
 import { valeVendidoNoFechamento } from "@/utils/valePresentePapel";
 
 function toNum(v: unknown): number {
@@ -43,6 +44,7 @@ export type SessaoParaRelatorio = Partial<CaixaSessaoHistorico> & {
   total_vendas?: number | string | null;
   total_taxa_servico?: number | string | null;
   vale_presente_vendido?: number | string | null;
+  vale_presente_usado?: number | string | null;
   total_devolucoes?: number | string | null;
   trocas?: CaixaTrocaDaSessao[];
   trocas_resumo?: CaixaTrocasResumo;
@@ -70,6 +72,7 @@ export function dadosDoFechamentoReimpresso(s: SessaoParaRelatorio, loja: LojaDo
     devolucoes: toNum(s.total_devolucoes),
     taxaServico: toNum(s.total_taxa_servico),
     valePresenteVendido: valeVendidoNoFechamento(s.vale_presente_vendido),
+    valePresenteUsado: valeUsadoNoFechamento(s),
     trocoInicial: toNum(s.troco_inicial),
     vendasEmDinheiro: toNum(s.total_dinheiro),
     suprimentos: toNum(s.total_suprimentos),

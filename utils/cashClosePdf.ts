@@ -7,7 +7,7 @@ import {
   valorDaDiferenca, valorDaLinhaDaConta, valorDoDevolvido, valorDoLevado,
   type ResumoDasTrocas, type TrocaDoFechamento,
 } from "@/utils/trocasDoFechamento";
-import { ROTULO_VALE_VENDIDO } from "@/utils/valePresentePapel";
+import { ROTULO_VALE_VENDIDO, TEXTOS_DO_VALE_NO_FECHAMENTO } from "@/utils/valePresentePapel";
 
 // ============================================================
 // AURA. — Cash Close PDF generator
@@ -85,6 +85,9 @@ export type CashCloseData = {
    *  grossRevenue) e já estão em entradasTotal e na forma em que foram pagos.
    *  Só vira quadro quando > 0. */
   valePresenteVendido?: number;
+  /** 22/12/2026: compras pagas com vale (em grossRevenue, fora de
+   *  entradasTotal e das formas). Só vira linha quando > 0. */
+  valePresenteUsado?: number;
 
   // Conferência de caixa
   trocoInicial: number;
@@ -166,8 +169,8 @@ function escapeHtml(str: string): string {
 }
 
 /** A conta de Vendas do período até Entradas no caixa (só com troca). */
-function contaHtml(vendas: number, entradas: number, trocas: TrocaDoFechamento[], resumo?: ResumoDasTrocas | null, valeVendido?: number): string {
-  const conta = contaDoFechamento({ vendas, entradas, trocas, resumo, valeVendido });
+function contaHtml(vendas: number, entradas: number, trocas: TrocaDoFechamento[], resumo?: ResumoDasTrocas | null, valeVendido?: number, valeUsado?: number): string {
+  const conta = contaDoFechamento({ vendas, entradas, trocas, resumo, valeVendido, valeUsado });
   return (
     '<div class="conta">' +
     conta.linhas
@@ -211,7 +214,7 @@ function trocasHtml(trocas: TrocaDoFechamento[], resumo?: ResumoDasTrocas | null
         "</div>" +
         "</div>" +
         linhasDaDiferenca(t, fmt)
-          .map((d) => '<div class="dif ' + d.kind + '"><span>' + escapeHtml(d.texto) + "</span><b>" + valorDaDiferenca(d.valor, fmt) + "</b></div>")
+          .map((d) => '<div class="dif ' + d.kind + '"><span>' + escapeHtml(d.texto) + "</span><b>" + valorDaDiferenca(d.valor, fmt, d.semSinal) + "</b></div>")
           .join("") +
         "</div>"
       );
@@ -348,7 +351,7 @@ export function buildCashClosePdfHtml(data: CashCloseData): string {
       ? '<div class="kpi"><div class="l">' + ROTULO_VALE_VENDIDO + '</div><div class="v">' + fmt(data.valePresenteVendido) + "</div></div>"
       : "") +
     "</div>" +
-    (trocas ? contaHtml(data.grossRevenue, entradas, trocas, data.trocasResumo, data.valePresenteVendido) : "") +
+    (trocas ? contaHtml(data.grossRevenue, entradas, trocas, data.trocasResumo, data.valePresenteVendido, data.valePresenteUsado) : "") +
     '<div style="font-size:10px; color:#6a608e; margin-top:8px; line-height:1.5;">' +
     (trocas
       ? "Vendas do período = valor vendido (mesmo número da tela de Vendas). A troca não entra em Vendas: a peça devolvida já tinha sido vendida antes. Crediário, vale-presente e venda com data anterior paga nesta sessão também fazem os dois números diferirem — isso não é falta no caixa."
@@ -386,6 +389,14 @@ export function buildCashClosePdfHtml(data: CashCloseData): string {
         '<div class="bar-wrap" style="background:transparent;"></div>' +
         '<span class="pay-pct"></span>' +
         '<span class="pay-val" style="font-weight:700;">' + fmt(entradas) + "</span>" +
+        "</div>"
+      : "") +
+    (data.valePresenteUsado && data.valePresenteUsado > 0
+      ? '<div class="pay-row">' +
+        '<span class="pay-name">' + TEXTOS_DO_VALE_NO_FECHAMENTO.pagoComVale + "</span>" +
+        '<div class="bar-wrap" style="background:transparent;"></div>' +
+        '<span class="pay-pct"></span>' +
+        '<span class="pay-val">' + fmt(data.valePresenteUsado) + "</span>" +
         "</div>"
       : "") +
     (trocas ? trocasHtml(trocas, data.trocasResumo) : "") +

@@ -13,7 +13,7 @@
 // "± Crediário e outros ajustes".
 // ============================================================
 import type { CaixaTrocaDaSessao, CaixaTrocasResumo } from "@/services/caixaApi";
-import { ROTULO_VALE_VENDIDO } from "@/utils/valePresentePapel";
+import { ROTULO_VALE_VENDIDO, TEXTOS_DO_VALE_NO_FECHAMENTO as TV, valeVendidoNoFechamento } from "@/utils/valePresentePapel";
 
 export type TrocaDoFechamento = CaixaTrocaDaSessao;
 export type ResumoDasTrocas = CaixaTrocasResumo;
@@ -21,6 +21,23 @@ export type ResumoDasTrocas = CaixaTrocasResumo;
 function r2(n: unknown): number {
   const v = typeof n === "number" ? n : parseFloat(String(n == null ? 0 : n));
   return isFinite(v) ? Math.round(v * 100) / 100 : 0;
+}
+
+// ── Vale-presente (22/12/2026) ───────────────────────────────
+// Os nomes dos campos do servidor são lidos só nestas duas funções. Sem os
+// campos (nada pago com vale, ou servidor antigo) tudo fica como antes.
+
+/** O que as compras da sessão pagaram com vale-presente. Está em "Vendas do
+ *  período" e não entrou no caixa. NÃO inclui a diferença de troca paga com
+ *  vale: a troca não está em Vendas, e a conta deixaria de fechar. */
+export function valeUsadoNoFechamento(totais: { vale_presente_usado?: unknown } | null | undefined): number {
+  return valeVendidoNoFechamento(totais && totais.vale_presente_usado);
+}
+
+/** O vale-presente numa troca: o que pagou a diferença e o que voltou para ele. */
+export function valeDaTroca(t: TrocaDoFechamento): { pago: number; devolvido: number } {
+  const v = t.vale_presente;
+  return { pago: valeVendidoNoFechamento(v && v.usado), devolvido: valeVendidoNoFechamento(v && v.devolvido) };
 }
 
 export function temTrocas(trocas?: TrocaDoFechamento[] | null): trocas is TrocaDoFechamento[] {
@@ -62,6 +79,8 @@ export type LinhaDaDiferenca = {
   texto: string;
   /** Com sinal; null quando a linha não leva valor (crédito na carteira). */
   valor: number | null;
+  /** O valor sai sem "+" nem "−": não entrou nem saiu do caixa (vale-presente). */
+  semSinal?: boolean;
 };
 
 /** A(s) linha(s) "Cliente pagou a diferença no débito" / "Devolvido ao
@@ -82,14 +101,17 @@ export function linhasDaDiferenca(t: TrocaDoFechamento, fmt: (n: number) => stri
   if (credito > 0) {
     linhas.push({ kind: "zero", texto: fmt(credito) + " em crédito na carteira do cliente (não saiu da gaveta)", valor: null });
   }
+  const vale = valeDaTroca(t);
+  if (vale.pago > 0) linhas.push({ kind: "zero", texto: TV.diferencaPaga, valor: vale.pago, semSinal: true });
+  if (vale.devolvido > 0) linhas.push({ kind: "zero", texto: TV.devolvido, valor: vale.devolvido, semSinal: true });
   if (!linhas.length) linhas.push({ kind: "zero", texto: "Sem diferença", valor: 0 });
   return linhas;
 }
 
 /** O valor da linha da diferença: "+ R$ 59,90", "− R$ 0,10", "R$ 0,00" ou "". */
-export function valorDaDiferenca(valor: number | null, fmt: (n: number) => string): string {
+export function valorDaDiferenca(valor: number | null, fmt: (n: number) => string, semSinal?: boolean): string {
   if (valor == null) return "";
-  if (valor === 0) return fmt(0);
+  if (valor === 0 || semSinal) return fmt(valor);
   return (valor > 0 ? "+ " : "− ") + fmt(Math.abs(valor));
 }
 
@@ -136,7 +158,7 @@ export function resumoDasTrocas(trocas: TrocaDoFechamento[], resumo?: ResumoDasT
 }
 
 export type LinhaDaConta = {
-  chave: "vendas" | "vale" | "diferenca" | "devolvido" | "ajustes";
+  chave: "vendas" | "vale" | "valeUsado" | "diferenca" | "devolvido" | "ajustes";
   rotulo: string;
   /** "1 troca", "2 trocas", "nenhuma" — vazio na linha de Vendas e de ajustes. */
   obs: string;
@@ -151,6 +173,7 @@ function trocasNoPlural(n: number): string {
 /**
  * A conta de Vendas do período até Entradas no caixa. Sempre fecha:
  * vendas + diferença − devolvido ± ajustes = entradas.
+ * Com vale-presente: + vale vendido − compras pagas com vale.
  */
 export function contaDoFechamento(params: {
   vendas: number;
@@ -159,6 +182,8 @@ export function contaDoFechamento(params: {
   resumo?: ResumoDasTrocas | null;
   /** 22/12/2026: vale-presente vendido (entrou no caixa e não é venda). */
   valeVendido?: number;
+  /** 22/12/2026: compras pagas com vale (são venda e não entraram no caixa). */
+  valeUsado?: number;
 }): { linhas: LinhaDaConta[]; entradas: number } {
   const vendas = r2(params.vendas);
   const entradas = r2(params.entradas);
@@ -167,15 +192,17 @@ export function contaDoFechamento(params: {
   const comDevolucao = params.trocas.filter((t) => r2(t.devolvido_cliente?.total) > 0).length;
 
   const valeVendido = r2(params.valeVendido);
+  const valeUsado = r2(params.valeUsado);
   const linhas: LinhaDaConta[] = [
     { chave: "vendas", rotulo: "Vendas do período", obs: "", valor: vendas },
     ...(valeVendido > 0 ? [{ chave: "vale" as const, rotulo: "+ " + ROTULO_VALE_VENDIDO, obs: "", valor: valeVendido }] : []),
+    ...(valeUsado > 0 ? [{ chave: "valeUsado" as const, rotulo: "− " + TV.pagoComVale, obs: "", valor: -valeUsado }] : []),
     { chave: "diferenca", rotulo: "+ Diferença paga em trocas", obs: trocasNoPlural(comDiferenca), valor: res.diferenca_recebida },
   ];
   if (res.devolvido_cliente > 0) {
     linhas.push({ chave: "devolvido", rotulo: "− Devolvido ao cliente", obs: trocasNoPlural(comDevolucao), valor: -res.devolvido_cliente });
   }
-  const explicado = r2(vendas + valeVendido + res.diferenca_recebida - res.devolvido_cliente);
+  const explicado = r2(vendas + valeVendido - valeUsado + res.diferenca_recebida - res.devolvido_cliente);
   const residuo = r2(entradas - explicado);
   if (Math.abs(residuo) >= 0.01) {
     linhas.push({ chave: "ajustes", rotulo: "± Crediário e outros ajustes", obs: "", valor: residuo });
