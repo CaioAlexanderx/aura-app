@@ -27,9 +27,10 @@ describe("registro dos ajustes", () => {
     // 12/12/2026: + Computadores com o app para PC (Aparelhos, ap-35).
     // 14/12/2026 (ap-33): + PIN do Caixa (Aparelhos, só no app para PC).
     // 18/12/2026 (perfumaria, fase 1): + Controlar lote e validade (Funções da loja).
-    expect(AJUSTES).toHaveLength(41);
+    // 22/12/2026: + Vale-presente (Caixa).
+    expect(AJUSTES).toHaveLength(42);
     const ids = AJUSTES.map((a) => a.id);
-    expect(new Set(ids).size).toBe(41);
+    expect(new Set(ids).size).toBe(42);
     ids.forEach((id) => expect(id).toMatch(/^[a-z0-9-]+$/));
     // O atalho só aparece quando o WhatsApp aparece para a loja e os papéis existem (ctx.qrNoCupom).
     expect(AJUSTES.filter((a) => a.quando(contextoBase())).map((a) => a.id)).not.toContain("qr-no-cupom");
@@ -45,9 +46,9 @@ describe("registro dos ajustes", () => {
     });
   });
 
-  test("a contagem por grupo é a do quadro (7, 9, 6, 3, 1, 3, 6), com o atalho do QR e as impressoras do app para PC em Impressão (5) e Conexões com IA em Plano e conta (7); Aparelhos com o PIN do Caixa (2, ap-33)", () => {
+  test("a contagem por grupo é a do quadro (7, 9, 6, 3, 1, 3, 6), mais o Vale-presente no Caixa (10), com o atalho do QR e as impressoras do app para PC em Impressão (5) e Conexões com IA em Plano e conta (7); Aparelhos com o PIN do Caixa (2, ap-33)", () => {
     const por = (g: string) => AJUSTES.filter((a) => a.grupo === g).length;
-    expect(["loja", "caixa", "funcoes", "impressao", "aparelhos", "equipe", "avisos", "conta"].map(por)).toEqual([7, 9, 7, 5, 2, 1, 3, 7]); // 18/12/2026: + Controlar lote e validade (Funções)
+    expect(["loja", "caixa", "funcoes", "impressao", "aparelhos", "equipe", "avisos", "conta"].map(por)).toEqual([7, 10, 7, 5, 2, 1, 3, 7]); // 18/12/2026: + Controlar lote e validade (Funções); 22/12/2026: + Vale-presente (Caixa)
   });
 
   test("os 8 grupos (Aparelhos entrou em 12/12/2026, ap-35), nas seções Da loja e Seus", () => {

@@ -17,6 +17,8 @@ import { lerComandaEnabled } from "@/utils/comanda";
 import { lerFreteEnabled } from "@/utils/frete";
 import { lerCondicionalEnabled } from "@/utils/condicionalDoCaixa";
 import { lerValeTrocaLigado, lerPrazoDoValeEmDias } from "@/utils/valeTroca";
+import { lerValePresenteLigado, lerValidadeEmMeses } from "@/utils/valePresente";
+import { mesesEmPalavras } from "@/utils/valePresentePapel";
 import { lerImpressaoAutomaticaLigada } from "@/utils/impressaoAutomatica";
 import { loteValidadeLigado } from "@/utils/loteValidade";
 
@@ -102,6 +104,16 @@ export const AJUSTES: AjusteDef[] = [
       if (!c.pdv) return null;
       return lerValeTrocaLigado(null, c.pdv as any)
         ? { texto: lerPrazoDoValeEmDias(c.pdv as any) + " dias" }
+        : { texto: "Desligado", desligado: true };
+    },
+  },
+  {
+    id: "vale-presente", nome: "Vale-presente", grupo: "caixa", secao: "fechamento", palavras: "vale presente cartao validade gift",
+    dica: "Vender e receber vales no Caixa.", quando: daLoja,
+    estado: (c) => {
+      if (!c.pdv) return null;
+      return lerValePresenteLigado(c.pdv as any)
+        ? { texto: mesesEmPalavras(lerValidadeEmMeses(c.pdv as any)) }
         : { texto: "Desligado", desligado: true };
     },
   },

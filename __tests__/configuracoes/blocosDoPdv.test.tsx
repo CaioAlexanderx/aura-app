@@ -515,7 +515,7 @@ describe("foco (?foco=): cada LINHA leva o marcador do ajuste", () => {
   it("Caixa e vendas: um marcador por linha visível, nenhum no bloco", async () => {
     const tree = await montar(CAIXA, { caixa_enabled: true, card_fee_enabled: true });
     const m = marcadores(tree);
-    ["identificar-a-cliente", "identificar-a-vendedora", "calculadora-de-troco", "vender-sem-estoque", "vale-troca", "caixa-por-turno", "taxa-da-maquininha", "cupons-de-desconto"]
+    ["identificar-a-cliente", "identificar-a-vendedora", "calculadora-de-troco", "vender-sem-estoque", "vale-troca", "vale-presente", "caixa-por-turno", "taxa-da-maquininha", "cupons-de-desconto"]
       .forEach((a) => expect(m).toContain("configuracoes." + a));
     expect(m).not.toContain("configuracoes.cobrar-mais-no-cartao");
     // cada marcador uma vez só
@@ -690,6 +690,40 @@ describe("Caixa: % e prazo salvam sozinhos, com o mesmo parsePercent e os mesmos
     await digitarESair(tree, "vale-troca-prazo-livre", "400");
     expect(api.save).not.toHaveBeenCalled();
     expect(todoTexto(tree)).toContain("Use um número de 1 a 365 dias.");
+    tree.unmount();
+  });
+
+  it("vale-presente nasce ligado com 12 meses; desligar grava na hora e tira a validade", async () => {
+    const tree = await montar(<BlocoNoFechamento />, {});
+    expect(porId(tree, "toggle-vale-presente")[0].props.value).toBe(true);
+    expect(porId(tree, "vale-presente-validade-12")[0].props.accessibilityState.selected).toBe(true);
+    expect(todoTexto(tree)).toContain("Vender e receber vales no Caixa");
+    expect(todoTexto(tree)).toContain("Cada vale vale até 12 meses depois da venda. Salva sozinho.");
+    await act(async () => { porId(tree, "toggle-vale-presente")[0].props.onValueChange(false); });
+    await flush();
+    expect(api.save.mock.calls[0][1]).toMatchObject({ vale_presente_enabled: false });
+    expect(tem(tree, "vale-presente-validade")).toBe(false);
+    tree.unmount();
+  });
+
+  it("validade do vale-presente: atalho grava na hora; \"Outro\" salva sozinho, com Desfazer; fora de 1 a 60 não grava", async () => {
+    const tree = await montar(<BlocoNoFechamento />, { vale_presente_enabled: true, vale_presente_validade_meses: 12 });
+    await act(async () => { porId(tree, "vale-presente-validade-6")[0].props.onPress(); });
+    await flush();
+    expect(api.save.mock.calls[0][1]).toMatchObject({ vale_presente_validade_meses: 6 });
+    api.save.mockClear();
+    await act(async () => { porId(tree, "vale-presente-validade-livre")[0].props.onFocus(); });
+    await digitarESair(tree, "vale-presente-validade-livre", "18");
+    expect(api.save.mock.calls[0][1]).toMatchObject({ vale_presente_validade_meses: 18 });
+    expect(todoTexto(tree)).toContain("Cada vale vale até 18 meses depois da venda. Salva sozinho.");
+    await act(async () => { desfazerDe(tree, "vale-presente-validade-livre-desfazer"); });
+    await flush();
+    const corpos = api.save.mock.calls.map((c) => c[1]);
+    expect(corpos[corpos.length - 1]).toMatchObject({ vale_presente_validade_meses: 6 });
+    api.save.mockClear();
+    await digitarESair(tree, "vale-presente-validade-livre", "61");
+    expect(api.save).not.toHaveBeenCalled();
+    expect(todoTexto(tree)).toContain("Use um número de 1 a 60 meses.");
     tree.unmount();
   });
 });
