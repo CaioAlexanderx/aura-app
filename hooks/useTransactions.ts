@@ -254,8 +254,11 @@ export function useTransactionsApi(period?: PeriodKey, customStart?: string, cus
         if (Array.isArray(old)) return old.filter(function(t: any) { return t.id !== txId; });
         return old;
       });
-      toast.success("Lancamento excluido");
       return { prev: prev };
+    },
+    // So depois da resposta: o servidor pode recusar (venda com vale-presente).
+    onSuccess: function() {
+      toast.success("Lançamento excluído");
     },
     onError: function(err: any, _txId: any, context: any) {
       if (context?.prev) qc.setQueryData(["transactions", companyId, periodRange.start, periodRange.end], context.prev);
