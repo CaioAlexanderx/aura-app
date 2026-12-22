@@ -62,6 +62,13 @@
  * lado dos chips. Aceita só dígitos, limita a 1..max_installments, e
  * mostra hint "Máx Nx". Mesma UX no fluxo de unify.
  *
+ * ap-30b (22/12/2026): Caixa do app para PC sem internet. O perfil vem do
+ * computador (lib/offline/crediarioLocal: limite, saldo devedor com as vendas
+ * a prazo ainda na fila, bloqueio, máximo de parcelas da loja). Bloqueada:
+ * não avança, como online. Passou do limite: avisa que a venda fica em Para
+ * conferir (online o limite é só informação). Sem score (não desce) e sem
+ * unificar carnê (precisa de internet). Web e celular: nada muda.
+ *
  * Props:
  *   visible        — controla visibilidade
  *   companyId      — empresa atual
@@ -80,6 +87,18 @@ import { creditApi, MAX_INSTALLMENTS_CEILING, type CreditAccount, type UnifyPlan
 import { DateInput, parseBrDate, formatIsoToBr } from "@/components/inputs/DateInput";
 import { InstallmentCountSelect } from "./InstallmentCountSelect";
 import { formatDueDateBr, localDateToIso, simulateInstallments } from "@/utils/creditSimulation";
+import { ehDesktop } from "@/lib/desktop";
+import { comRespostaLocal } from "@/lib/offline/respostasLocais";
+import { conferirCrediarioNoPC, perfilDeCreditoNoFormatoDaApi, type CreditoNoPC } from "@/lib/offline/crediarioLocal";
+
+/** ap-30b: no PC, sem internet, o perfil vem do computador. Fora do PC: o servidor, como sempre. */
+function buscarPerfil(companyId: string, customerId: string): Promise<any> {
+  if (!ehDesktop()) return creditApi.getCustomerProfile(companyId, customerId);
+  return comRespostaLocal(
+    () => creditApi.getCustomerProfile(companyId, customerId),
+    (db) => perfilDeCreditoNoFormatoDaApi(db, customerId),
+  );
+}
 
 // ConfirmPayload ampliado: campo `unify` presente somente quando o toggle está ativo.
 export type ConfirmPayload = {
@@ -171,7 +190,7 @@ export function CreditInstallmentModal({ visible, companyId, customerId, custome
   // Buscar perfil do cliente (informativo — não bloqueia mais)
   const profileQ = useQuery({
     queryKey: ["credit-profile", companyId, customerId],
-    queryFn: () => creditApi.getCustomerProfile(companyId, customerId),
+    queryFn: () => buscarPerfil(companyId, customerId),
     enabled: visible && !!companyId && !!customerId,
     staleTime: 30_000,
   });
@@ -191,6 +210,8 @@ export function CreditInstallmentModal({ visible, companyId, customerId, custome
 
   const profile = profileQ.data;
   const config = profile?.config;
+  // ap-30b: perfil lido do computador (sem internet).
+  const noPC: CreditoNoPC | null = (profile as any)?.offline ? (profile as any).credito_no_pc || null : null;
   // 21/08/2026: o `|| 12` era o default de config que ninguem nunca mexeu e o
   // 100 era um teto proprio do app. Ambos barravam loja que vende em 36x/54x.
   const maxInstallments = Math.min(config?.max_installments || MAX_INSTALLMENTS_CEILING, MAX_INSTALLMENTS_CEILING);
@@ -210,6 +231,14 @@ export function CreditInstallmentModal({ visible, companyId, customerId, custome
     }
     return { openBalance: sum, openCount: list.length, openOverdueCount: overdue };
   }, [profile]);
+
+  // ap-30b: sem internet, quanto esta venda passa do limite (com os juros da
+  // loja e as vendas a prazo da cliente ainda guardadas no computador).
+  const avisoDoLimite = useMemo(() => {
+    if (!noPC || unifyEnabled) return null;
+    const parcelas = step === 2 ? numInstallments : 1;
+    return conferirCrediarioNoPC(noPC, { valor: totalNum, parcelas, primeiroVencimento: parcelas > 1 ? firstDueDateIso : null }).aviso;
+  }, [noPC, unifyEnabled, step, numInstallments, totalNum, firstDueDateIso]);
 
   const simInstallments = useMemo(
     () => simulateInstallments(totalNum, numInstallments, firstDueDateIso),
@@ -344,6 +373,7 @@ export function CreditInstallmentModal({ visible, companyId, customerId, custome
                 {!profileQ.isLoading && profile && (
                   <>
                     <View style={m.profileCard}>
+                      {!noPC && (
                       <View style={m.profileRow}>
                         <Text style={m.profileLabel}>Score</Text>
                         <View style={[m.scoreBadge, { backgroundColor: (SCORE_COLOR[profile.label] || Colors.amber) + "22" }]}>
@@ -352,6 +382,7 @@ export function CreditInstallmentModal({ visible, companyId, customerId, custome
                           </Text>
                         </View>
                       </View>
+                      )}
                       {Number(profile.credit_limit) > 0 && (
                         <View style={m.profileRow}>
                           <Text style={m.profileLabel}>Limite disponível</Text>
@@ -370,6 +401,26 @@ export function CreditInstallmentModal({ visible, companyId, customerId, custome
                       <View style={m.alertBox}>
                         <Icon name="alert" size={14} color={Colors.red} />
                         <Text style={m.alertText}>Cliente com crédito bloqueado. Desbloqueie no dashboard antes de parcelar.</Text>
+                      </View>
+                    )}
+
+                    {/* ap-30b: sem internet, o que o computador sabe. */}
+                    {noPC && (
+                      <View testID="crediario-sem-internet" style={[m.alertBox, { borderColor: Colors.violet + "33", backgroundColor: Colors.violetD }]}>
+                        <Icon name="clock" size={14} color={Colors.violet3} />
+                        <Text style={[m.alertText, { color: Colors.violet3 }]}>
+                          {noPC.conhecido
+                            ? "Sem internet: limite e saldo deste computador, já com as vendas a prazo guardadas nele."
+                            : noPC.clienteLocal
+                              ? "Cliente cadastrada sem internet: na Aura ela começa sem limite. O crediário é lançado quando a internet voltar."
+                              : "Este computador ainda não tem o crédito desta cliente. A venda entra e a Aura confere o limite quando a internet voltar."}
+                        </Text>
+                      </View>
+                    )}
+                    {!isBlocked && avisoDoLimite && (
+                      <View testID="crediario-aviso-limite" style={[m.alertBox, { borderColor: Colors.amber + "55", backgroundColor: Colors.amberD }]}>
+                        <Icon name="alert" size={14} color={Colors.amber} />
+                        <Text style={[m.alertText, { color: Colors.amber }]}>{avisoDoLimite}</Text>
                       </View>
                     )}
                   </>
@@ -484,6 +535,13 @@ export function CreditInstallmentModal({ visible, companyId, customerId, custome
                         />
                       </View>
                     </View>
+
+                    {avisoDoLimite && (
+                      <View testID="crediario-aviso-limite-parcelas" style={[m.alertBox, { borderColor: Colors.amber + "55", backgroundColor: Colors.amberD }]}>
+                        <Icon name="alert" size={14} color={Colors.amber} />
+                        <Text style={[m.alertText, { color: Colors.amber }]}>{avisoDoLimite}</Text>
+                      </View>
+                    )}
 
                     {simInstallments.length > 0 && (
                       // Chave composta força remount limpo do simTable quando

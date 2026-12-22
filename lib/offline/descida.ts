@@ -24,12 +24,18 @@
 //     é ignorada: o servidor pode ganhar entidade antes do app.
 //   - O saldo gravado é o do servidor. O saldo que a tela mostra (servidor +
 //     fila ainda não confirmada) é do ap-20.
+//   - Crediário (ap-30b): a cliente desce com `crediario` (limite, saldo
+//     devedor, bloqueio) e o fim do pull traz `crediario_loja`, guardado em
+//     meta. Banco que já tinha a cópia antes do ap-30b (migração 4 do
+//     esquema) relê só os clientes depois do próximo pull, sem apagar nada:
+//     a cópia continua valendo para vender sem internet enquanto isso.
 // ============================================================
 
 import type { AdaptadorDoBanco, Comando } from './adaptador';
 import { textoDeBusca } from './buscaLocal';
 import { comandosDosIdsLocais } from './clienteLocal';
 import { comandosDaLicencaNova, META_LICENCA_TEXTO } from './licencaLocal';
+import { lerCrediarioDaLoja, META_CREDIARIO_LOJA } from './crediarioLocal';
 
 // ------------------------------------------------------------
 // O que vem do servidor
@@ -65,6 +71,8 @@ export interface RespostaDoPull {
   cursor: string;
   tem_mais: boolean;
   licenca?: string | null;
+  /** ap-30b: condições do crediário da loja (fim do pull). */
+  crediario_loja?: unknown;
 }
 
 /**
@@ -85,6 +93,8 @@ export const META_CURSOR = 'descida.cursor';
 export const META_CARGA_EM_ANDAMENTO = 'descida.carga_em_andamento';
 export const META_ULTIMA_DESCIDA = 'descida.ultima_em';
 export const META_LICENCA = META_LICENCA_TEXTO;
+/** ap-30b: reler os clientes (com o crediário) depois do próximo pull. Gravada pela migração 4 do esquema. */
+export const META_RECARREGAR_CLIENTES = 'descida.recarregar_clientes';
 
 const gravarMeta = (chave: string, valor: string | null): Comando => ({
   sql: 'INSERT INTO meta (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor',
@@ -327,6 +337,8 @@ export async function carregarTudo(db: AdaptadorDoBanco, servidor: ServidorDaDes
     gravarMeta(META_CURSOR, cursor),
     gravarMeta(META_ULTIMA_DESCIDA, agora().toISOString()),
     apagarMeta(META_CARGA_EM_ANDAMENTO),
+    // A carga já trouxe os clientes com o crediário.
+    apagarMeta(META_RECARREGAR_CLIENTES),
   ]);
   return { carga: true, gravados, voltas, licencaNova: false };
 }
@@ -354,13 +366,63 @@ export async function puxarMudancas(db: AdaptadorDoBanco, servidor: ServidorDaDe
       comandos.push(...comandosDaLicencaNova(r.licenca));
       licencaNova = true;
     }
+    // ap-30b: servidor antigo não manda; fica a última recebida.
+    const loja = lerCrediarioDaLoja(r.crediario_loja);
+    if (loja) comandos.push(gravarMeta(META_CREDIARIO_LOJA, JSON.stringify(loja)));
     // Mudanças e cursor no mesmo lote: ou grava tudo, ou o próximo pull repete.
     await db.lote(comandos);
     gravados += mudancas.length;
     cursor = r.cursor;
     if (!r.tem_mais || voltas >= maxVoltas) break;
   }
+  const marca = await lerMeta(db, META_RECARREGAR_CLIENTES);
+  if (marca && !(Date.parse(marca) > agora().getTime())) {
+    // Falhou (rede caiu no meio): a marca fica e a próxima rodada repete; o
+    // pull já gravado vale.
+    try {
+      gravados += await recarregarClientes(db, servidor, opts);
+      voltas++;
+    } catch (e) {
+      console.warn('[descida] releitura dos clientes ficou para a próxima rodada:', (e as any)?.message || e);
+    }
+  }
   return { carga: false, gravados, voltas, licencaNova };
+}
+
+/**
+ * ap-30b: relê os clientes (snapshot da entidade) e grava por cima, sem
+ * apagar a cópia nem mexer no cursor: o que mudar durante a leitura vem no
+ * pull (upsert repetido é inofensivo). Só tira a marca no fim; caiu no meio,
+ * a próxima rodada repete.
+ */
+async function recarregarClientes(db: AdaptadorDoBanco, servidor: ServidorDaDescida, opts: OpcoesDaDescida): Promise<number> {
+  const limite = Math.min(1000, Math.max(1, Math.trunc(opts.limiteDaCarga ?? 500)));
+  const agora = opts.agora ?? (() => new Date());
+  let pagina: string | null = null;
+  let gravados = 0;
+  let vistos = 0;
+  let comCrediario = 0;
+  const vistas = new Set<string>();
+  for (;;) {
+    const r = await servidor.snapshot('clientes', pagina, limite);
+    const itens = Array.isArray(r.itens) ? r.itens : [];
+    const comandos = itens.flatMap((i) => (i && typeof i.id === 'string' && i.dados ? comandosDoUpsert('clientes', i.id, i.dados, i.atualizado_em) : []));
+    if (comandos.length) await db.lote(comandos);
+    vistos += itens.length;
+    comCrediario += itens.filter((i) => i && i.dados && 'crediario' in i.dados).length;
+    gravados += itens.length;
+    pagina = r.proxima_pagina || null;
+    if (!pagina) break;
+    if (vistas.has(pagina)) throw new Error('A releitura dos clientes repetiu a mesma página.');
+    vistas.add(pagina);
+  }
+  // Servidor ainda sem o ap-30b (nenhuma cliente com `crediario`): tenta de
+  // novo daqui a 6 horas, em vez de reler a cada rodada.
+  const semCrediario = vistos > 0 && comCrediario === 0;
+  await db.lote([semCrediario
+    ? gravarMeta(META_RECARREGAR_CLIENTES, new Date(agora().getTime() + 6 * 3600 * 1000).toISOString())
+    : apagarMeta(META_RECARREGAR_CLIENTES)]);
+  return gravados;
 }
 
 /**

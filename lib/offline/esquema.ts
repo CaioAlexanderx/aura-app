@@ -178,6 +178,19 @@ export const MIGRACOES: Migracao[] = [
       CREATE INDEX idx_fila_sale_id ON fila (json_extract(payload, '$.sale_id')) WHERE tipo = 'venda.criar';
     `,
   },
+  {
+    versao: 4,
+    nome: 'crediario no Caixa offline (ap-30b): reler os clientes com o credito',
+    sql: `
+      -- A cliente passou a descer com dados.crediario (limite, saldo devedor,
+      -- bloqueio). A copia que ja esta no PC nao tem: a descida (descida.ts,
+      -- META_RECARREGAR_CLIENTES) rele so os clientes depois do proximo pull,
+      -- sem apagar nada. So banco que ja tem a copia (cursor guardado).
+      INSERT OR REPLACE INTO meta (chave, valor)
+        SELECT 'descida.recarregar_clientes', 'pendente'
+         WHERE EXISTS (SELECT 1 FROM meta WHERE chave = 'descida.cursor');
+    `,
+  },
 ];
 
 export const VERSAO_ATUAL = MIGRACOES[MIGRACOES.length - 1].versao;

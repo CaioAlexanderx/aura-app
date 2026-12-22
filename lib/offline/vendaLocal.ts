@@ -22,8 +22,9 @@
 //     ficar negativo; nunca trava a venda.
 //   - A venda é gravada na fila num lote só; a baixa não toca na tabela
 //     saldos (ela é a cópia do servidor e a descida reescreve).
-//   - Cupom não existe offline (D6). Crediário e cliente criado offline
-//     esperam o ap-12c e o ap-13a.
+//   - Cupom não existe offline (D6). Crediário (ap-30b): a linha
+//     `crediario` leva as parcelas e o 1º vencimento; o limite é conferido
+//     antes, em crediarioLocal.ts. Cliente criada offline: ap-13a.
 //   - Kit montado na hora (Perfumaria fase 2, 517): não tem saldo próprio.
 //     Desce com `kit_componentes`; o "dá para montar" sai dos saldos dos
 //     componentes (com a fila) e a venda na fila baixa os componentes, nunca
@@ -241,8 +242,17 @@ export function saldoComFila(saldoDoServidor: number | null, baixas: Map<string,
 // A venda
 // ------------------------------------------------------------
 
-export type MetodoOffline = 'dinheiro' | 'pix' | 'cartao' | 'debito';
-export const METODOS_OFFLINE: MetodoOffline[] = ['dinheiro', 'pix', 'cartao', 'debito'];
+export type MetodoOffline = 'dinheiro' | 'pix' | 'cartao' | 'debito' | 'crediario';
+// ap-30b: crediário entra (contrato §3, ap-12c); exige cliente.
+export const METODOS_OFFLINE: MetodoOffline[] = ['dinheiro', 'pix', 'cartao', 'debito', 'crediario'];
+
+/** Condição do crediário da venda (contrato §3, "Crediário offline"). */
+export interface CondicaoDoCrediario {
+  /** 1 a 500; ausente = 1. */
+  parcelas: number;
+  /** AAAA-MM-DD; só com mais de 1 parcela (como a venda online). */
+  primeiro_vencimento?: string | null;
+}
 
 export interface ItemDaVenda {
   produto: ProdutoLocal;
@@ -258,6 +268,8 @@ export interface PagamentoDaVenda {
   method: MetodoOffline;
   value: number;
   troco?: number;
+  /** Só na linha `crediario`. */
+  crediario?: CondicaoDoCrediario;
 }
 
 export interface VendaDoCaixa {
@@ -397,6 +409,13 @@ export function payloadDaVenda(venda: VendaDoCaixa, conta: ContaDaVenda, saleId:
       method: p.method,
       value: ao2(Number(p.value)),
       ...(p.troco ? { troco: ao2(Number(p.troco)) } : {}),
+      // Sem juros_pct: o servidor usa a taxa da loja, como na venda online.
+      ...(p.method === 'crediario'
+        ? { crediario: {
+          parcelas: Math.max(1, Math.trunc(Number(p.crediario && p.crediario.parcelas) || 1)),
+          ...(p.crediario && p.crediario.primeiro_vencimento ? { primeiro_vencimento: p.crediario.primeiro_vencimento } : {}),
+        } }
+        : {}),
     })),
     customer_id: venda.customerId ?? null,
     // Só quando há: a venda sem cliente local fica com o mesmo payload de antes.
@@ -417,6 +436,13 @@ export interface VendaGravada {
   jaEstavaNaFila: boolean;
 }
 
+/** AAAA-MM-DD de um dia que existe (31/02 não). */
+export function dataQueExiste(d: unknown): boolean {
+  if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = new Date(d + 'T12:00:00Z');
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+}
+
 /**
  * Confere e grava a venda na fila. Recusa (VendaInvalida) o que o servidor
  * rejeitaria ou deixaria preso: sem item, forma de pagamento que não existe
@@ -431,6 +457,18 @@ export async function registrarVendaLocal(db: AdaptadorDoBanco, venda: VendaDoCa
   const conta = calcularVenda(venda, agora);
   if (Math.abs(conta.diferenca) > 0.001) {
     throw new VendaInvalida('PAGAMENTO_NAO_FECHA', `Os pagamentos (R$ ${conta.pago.toFixed(2)}) não fecham o total (R$ ${conta.total.toFixed(2)}).`);
+  }
+  // ap-30b: crediário sem cliente o servidor aceita, mas sem lançar na
+  // ficha (CREDIARIO_SEM_CLIENTE). Online o Caixa exige a cliente: aqui também.
+  if (venda.pagamentos.some((p) => p.method === 'crediario' && Number(p.value) > 0) && !venda.customerId && !venda.customerLocalId) {
+    throw new VendaInvalida('CREDIARIO_SEM_CLIENTE', 'Selecione um cliente antes de finalizar no crediário.');
+  }
+  for (const p of venda.pagamentos) {
+    const n = p.crediario ? Number(p.crediario.parcelas) : 1;
+    if (!Number.isInteger(n) || n < 1 || n > 500) throw new VendaInvalida('PARCELAS', 'Número de parcelas inválido.');
+    const d = p.crediario && p.crediario.primeiro_vencimento;
+    // Data que não existe (31/02) o servidor rejeita a venda inteira: barra aqui.
+    if (d && !dataQueExiste(d)) throw new VendaInvalida('VENCIMENTO', 'Vencimento da 1ª parcela inválido.');
   }
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const ids = [venda.customerId, venda.customerLocalId, venda.sellerId, venda.employeeId, ...conta.linhas.flatMap((l) => [l.product_id, l.variant_id])];

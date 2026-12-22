@@ -42,8 +42,9 @@ function porqueNaoGuardou(motivo: string): string {
   if (motivo === "CONTA_DIFERENTE") return "a conta do computador não bateu com a da tela";
   if (motivo === "FILA_SEM_RESPOSTA") return "o computador não conseguiu guardar a venda a tempo";
   // CAMPO:*, ITEM:*, METODO, DESCONTO, PRECO_DA_LINHA, CHAVE…: algo que só
-  // a Aura confere (cupom, crediário, entrega, forma de pagamento…).
-  return "esta venda precisa de internet (tem algo que só a Aura confere, como cupom, crediário, entrega ou a forma de pagamento)";
+  // a Aura confere (cupom, carnê escolhido para juntar, entrega, forma de
+  // pagamento…). ap-30b: o crediário em si vai pela fila.
+  return "esta venda precisa de internet (tem algo que só a Aura confere, como cupom, juntar a um carnê aberto, entrega ou a forma de pagamento)";
 }
 
 /**

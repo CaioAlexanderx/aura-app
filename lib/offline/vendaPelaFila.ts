@@ -11,8 +11,10 @@
 // O QUE VAI PELA FILA (fase 1)
 //   Só a venda "de balcão": itens do cadastro, desconto manual, dinheiro /
 //   pix / cartão / débito (dividido também), cliente (também a criada no
-//   PC sem internet, que vai como customer_local_id: ap-13a), vendedora. Qualquer
-//   outra coisa no corpo (cupom, crediário, crédito da cliente, frete,
+//   PC sem internet, que vai como customer_local_id: ap-13a), vendedora e,
+//   desde o ap-30b, crediário (parcelas e 1º vencimento; o limite é conferido
+//   com o dado do PC em crediarioLocal.ts). Qualquer
+//   outra coisa no corpo (cupom, carnê escolhido para juntar, crédito da cliente, frete,
 //   entrega, comanda, orçamento, condicional, lote, data retroativa, NFS-e)
 //   NÃO vai: o Caixa mostra o erro de conexão de sempre. A regra é por lista
 //   de campos PERMITIDOS: campo novo no POST fica fora até alguém liberar.
@@ -26,9 +28,10 @@
 import type { AdaptadorDoBanco } from './adaptador';
 import { produtoPorId, variantesDoProduto, VarianteLocal } from './buscaLocal';
 import { clienteDaVenda } from './clienteLocal';
+import { conferirCrediarioNoPC, creditoDaClienteNoPC } from './crediarioLocal';
 import { META_EMPRESA, META_LICENCA_EXPIRA } from './motor';
 import {
-  calcularVenda, METODOS_OFFLINE, MetodoOffline, PagamentoDaVenda, registrarVendaLocal,
+  calcularVenda, CondicaoDoCrediario, dataQueExiste, METODOS_OFFLINE, MetodoOffline, PagamentoDaVenda, registrarVendaLocal,
   VendaDoCaixa, VendaGravada, ItemDaVenda,
 } from './vendaLocal';
 
@@ -36,6 +39,9 @@ import {
 const CAMPOS_DA_VENDA = new Set([
   'items', 'payment_method', 'payments', 'customer_id', 'employee_id', 'seller_name',
   'discount_type', 'discount_value',
+  // ap-30b: condição do crediário (o useCart só manda com mais de 1 parcela).
+  // credit_account_id (juntar a um carnê aberto) continua só online.
+  'installments', 'first_due_date',
 ]);
 /** Campos de cada item que a venda pela fila sabe levar. */
 const CAMPOS_DO_ITEM = new Set(['product_id', 'variant_id', 'quantity', 'unit_price', 'item_discount', 'product_name_snapshot']);
@@ -76,6 +82,13 @@ export function motivoParaNaoIrPelaFila(body: any): string | null {
     : [String(body.payment_method)];
   if (metodos.some((m) => !METODOS_OFFLINE.includes(m as MetodoOffline))) return 'METODO';
   if (temValor(body.discount_type) && !['fixed', 'percent'].includes(body.discount_type)) return 'DESCONTO';
+  // ap-30b: parcelas só com crediário na venda, e no formato do contrato.
+  if (temValor(body.installments) || temValor(body.first_due_date)) {
+    if (!metodos.includes('crediario')) return 'CAMPO:installments';
+    const n = Number(body.installments ?? 1);
+    if (!Number.isInteger(n) || n < 1 || n > 500) return 'PARCELAS';
+    if (temValor(body.first_due_date) && !dataQueExiste(body.first_due_date)) return 'VENCIMENTO';
+  }
   return null;
 }
 
@@ -97,6 +110,8 @@ function precoDaLinha(it: any): number | null {
 export interface VendaPelaFila {
   saleId: string;
   gravada: VendaGravada;
+  /** ap-30b: o que a lojista precisa saber (ex.: passou do limite do crediário). */
+  avisos: string[];
 }
 
 /**
@@ -167,21 +182,51 @@ export async function vendaDoCaixaPelaFila(
   if (centavos(conta.total) !== centavos(Number(opts.totalDaTela))) {
     throw new ForaDaFila('CONTA_DIFERENTE', `A conta do computador (R$ ${conta.total.toFixed(2)}) não bate com a da tela (R$ ${Number(opts.totalDaTela).toFixed(2)}).`);
   }
+  // ap-30b: a condição do crediário, como a venda online manda (só com mais
+  // de 1 parcela; 1x vai sem data, e o servidor não agenda parcela).
+  const parcelas = temValor(body.installments) ? Number(body.installments) : 1;
+  const condicao: CondicaoDoCrediario = {
+    parcelas,
+    ...(parcelas > 1 && temValor(body.first_due_date) ? { primeiro_vencimento: String(body.first_due_date) } : {}),
+  };
+  const comCondicao = (method: MetodoOffline) => (method === 'crediario' ? { crediario: condicao } : {});
   let pagamentos: PagamentoDaVenda[];
   if (Array.isArray(body.payments) && body.payments.length) {
     pagamentos = body.payments.map((p: any) => ({
       method: p.method as MetodoOffline,
       value: Number(p.value) || 0,
       ...(Number(p.change) > 0 ? { troco: Number(p.change) } : {}),
+      ...comCondicao(p.method as MetodoOffline),
     }));
     // Dividido com 1 centavo de arredondamento a mais/menos: o último ajusta.
     const soma = pagamentos.reduce((s, p) => s + centavos(p.value), 0);
     const dif = centavos(conta.total) - soma;
     if (dif !== 0 && Math.abs(dif) <= 1) pagamentos[pagamentos.length - 1].value = (centavos(pagamentos[pagamentos.length - 1].value) + dif) / 100;
   } else {
-    pagamentos = [{ method: body.payment_method as MetodoOffline, value: conta.total }];
+    pagamentos = [{ method: body.payment_method as MetodoOffline, value: conta.total, ...comCondicao(body.payment_method as MetodoOffline) }];
+  }
+
+  // ap-30b: o crédito da cliente com o dado do PC (e as vendas dela na fila).
+  // Bloqueio e parcelas acima do máximo: não vende, como o Caixa online.
+  // Passou do limite: vende e avisa (o servidor marca LIMITE_CREDIARIO).
+  const avisos: string[] = [];
+  const aPrazo = pagamentos.filter((p) => p.method === 'crediario').reduce((s, p) => s + centavos(p.value), 0) / 100;
+  if (aPrazo > 0) {
+    if (!cliente.customerId && !cliente.customerLocalId) {
+      throw new ForaDaFila('CREDIARIO_SEM_CLIENTE', 'Selecione um cliente antes de finalizar no crediário.');
+    }
+    // A mesma venda de novo (mesma chave, já na fila) não conta duas vezes.
+    const jaNaFila = await db.um<{ op_id: string }>(
+      `SELECT op_id FROM fila WHERE tipo = 'venda.criar' AND json_extract(payload, '$.sale_id') = ? LIMIT 1`, [base.saleId],
+    );
+    if (!jaNaFila) {
+      const credito = await creditoDaClienteNoPC(db, body.customer_id);
+      const conf = conferirCrediarioNoPC(credito, { valor: aPrazo, parcelas, primeiroVencimento: condicao.primeiro_vencimento });
+      if (conf.recusa) throw new ForaDaFila(conf.recusa.motivo, conf.recusa.mensagem);
+      if (conf.aviso) avisos.push(conf.aviso);
+    }
   }
 
   const gravada = await registrarVendaLocal(db, { ...base, pagamentos }, agora);
-  return { saleId: gravada.saleId, gravada };
+  return { saleId: gravada.saleId, gravada, avisos };
 }
