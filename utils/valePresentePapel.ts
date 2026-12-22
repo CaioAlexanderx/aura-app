@@ -36,8 +36,9 @@ export function validadeDigitada(texto: string): number | null {
   return n >= VALE_VALIDADE_MIN_MESES && n <= VALE_VALIDADE_MAX_MESES ? n : null;
 }
 export const mesesEmPalavras = (n: number) => n + (n === 1 ? " mês" : " meses");
-export const textoDaValidade = (meses: number) => "Cada vale vale até " + mesesEmPalavras(meses) + " depois da venda. Salva sozinho.";
-export const ERRO_DA_VALIDADE = `Use um número de ${VALE_VALIDADE_MIN_MESES} a ${VALE_VALIDADE_MAX_MESES} meses.`;
+export const textoDaValidade = (meses: number) => "O vale-presente pode ser usado por " + mesesEmPalavras(meses) + " depois da venda. Salva sozinho.";
+export const TEXTO_DO_VALE_DESLIGADO = "A loja para de vender. Quem já tem vale-presente continua usando.";
+export const ERRO_DA_VALIDADE = `Escolha de ${VALE_VALIDADE_MIN_MESES} a ${VALE_VALIDADE_MAX_MESES} meses.`;
 
 // ── A venda ──────────────────────────────────────────────────
 /** Os vales vendidos que ainda existem (cancelado sai da 2ª via). */
@@ -169,5 +170,5 @@ export const TEXTOS_DO_VALE_DEPOIS = {
   /** Devolução de compra paga com vale: volta para o mesmo vale. */
   deVolta: "De volta ao vale-presente",
   /** A mesma frase da recusa do servidor (409 VALE_JA_USADO). */
-  naoCancela: "Este vale-presente já foi usado. Por isso não dá para cancelar.",
+  naoCancela: "O vale-presente já foi usado. Por isso a venda não pode ser cancelada.",
 };

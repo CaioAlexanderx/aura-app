@@ -98,6 +98,8 @@ it("venda só de vale: valor do vale, código e 2ª via; sem produtos, nota nem 
   expect(t).toMatch(/pix/i);
   expect(t).not.toContain("Nota fiscal");
   expect(t).not.toContain("Esta venda não tem produtos");
+  expect(t).toContain("Ana");
+  expect(t).not.toContain("Comissão de");
   expect(porId(tree, "venda-editar")).toHaveLength(0);
   expect(porId(tree, "venda-editar-produtos")).toHaveLength(0);
   act(() => { porId(tree, "venda-imprimir-vale")[0].props.onPress(); });
@@ -115,7 +117,7 @@ it("vale já usado: sem Cancelar e com o motivo; a 2ª via continua", () => {
   mockDetail = soVale({ saldo: 40 });
   const tree = montar();
   expect(porId(tree, "venda-cancelar")).toHaveLength(0);
-  expect(texto(tree.toJSON())).toContain("Este vale-presente já foi usado. Por isso não dá para cancelar.");
+  expect(texto(tree.toJSON())).toContain("O vale-presente já foi usado. Por isso a venda não pode ser cancelada.");
   expect(porId(tree, "venda-imprimir-vale")).toHaveLength(1);
 });
 

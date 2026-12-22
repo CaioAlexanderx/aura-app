@@ -109,7 +109,7 @@ export const AJUSTES: AjusteDef[] = [
   },
   {
     id: "vale-presente", nome: "Vale-presente", grupo: "caixa", secao: "fechamento", palavras: "vale presente cartao validade gift",
-    dica: "Vender e receber vales no Caixa.", quando: daLoja,
+    dica: "Vender e receber vale-presente no Caixa.", quando: daLoja,
     estado: (c) => {
       if (!c.pdv) return null;
       return lerValePresenteLigado(c.pdv as any)

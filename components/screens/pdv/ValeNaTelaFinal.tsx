@@ -30,12 +30,15 @@ export function ValeUsadoBox({ vale }: { vale: ValeUsado }) {
   );
 }
 
-/** Troca ou devolução de compra paga com vale: quanto voltou e o saldo. */
-export function ValeDevolvidoBox({ vale }: { vale: ValeDevolvido }) {
+/** Troca ou devolução de compra paga com vale: quanto voltou e o saldo.
+ *  `soSaldo`: o valor que voltou já está na linha do resumo, logo acima. */
+export function ValeDevolvidoBox({ vale, soSaldo }: { vale: ValeDevolvido; soSaldo?: boolean }) {
   return (
     <View style={s.box} testID={"vale-devolvido-" + vale.codigo}>
       <Text style={s.titulo}>Vale-presente <Text style={s.codigo}>{vale.codigo}</Text></Text>
-      <View style={s.linha}><Text style={s.k}>{T.deVolta}</Text><Text style={s.v}>{fmtReais(vale.devolvido)}</Text></View>
+      {soSaldo ? null : (
+        <View style={s.linha}><Text style={s.k}>{T.deVolta}</Text><Text style={s.v}>{fmtReais(vale.devolvido)}</Text></View>
+      )}
       <Text style={s.sub}>{TEXTOS_DO_VALE.saldoEValidade(vale.saldo, vale.valido_ate)}</Text>
     </View>
   );

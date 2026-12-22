@@ -58,7 +58,7 @@ it("vale já usado: não cancela e diz por quê", async () => {
   mockDetalhe = base({ type: "vale_presente" }, { vale_presente: { vendidos: [{ ...VALE, saldo: 10 }], usados: [], devolvidos: [], pagamentos: [] } });
   const tx = texto((await abrir()).toJSON());
   expect(tx).not.toContain("Cancelar venda");
-  expect(tx).toContain("Este vale-presente já foi usado. Por isso não dá para cancelar.");
+  expect(tx).toContain("O vale-presente já foi usado. Por isso a venda não pode ser cancelada.");
 });
 
 it("compra paga com vale: a nota leva a forma do vale", async () => {

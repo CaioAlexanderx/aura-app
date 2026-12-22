@@ -77,7 +77,7 @@ export function ValePresenteValidadeCampo({ meses, paleta, onEscolher, salvarLiv
             style={s.livreInput}
             {...({ "aria-invalid": erro || undefined } as any)}
           />
-          {campo.valor !== "" ? <Text style={s.livreSufixo}>meses</Text> : null}
+          {campo.valor !== "" ? <Text style={s.livreSufixo}>{Number(campo.valor) === 1 ? "mês" : "meses"}</Text> : null}
         </View>
         <EstadoDoCampo campo={campo} idTeste="vale-presente-validade-livre" solto />
       </View>

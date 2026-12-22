@@ -65,7 +65,8 @@ it("voltou para o vale: mostra o saldo e não diz que devolveu dinheiro", async 
     netAmount: -80, paymentSplits: [],
     result: { sale: { id: "s1" }, new_items: [], vale_presente: { usados: [], devolvidos: [{ ...VALE, saldo: 110, devolvido: 80 }], nao_usado: false } },
   });
-  expect(t).toContain("De volta ao vale-presente");
+  // Uma vez só: na linha do resumo. A caixa do vale fica com o saldo.
+  expect(t.split("De volta ao vale-presente")).toHaveLength(2);
   expect(t).toMatch(/R\$\s110,00 de saldo/);
   expect(t).not.toContain("Devolvido ao cliente");
 });

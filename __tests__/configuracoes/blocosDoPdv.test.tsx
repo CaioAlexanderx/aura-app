@@ -698,11 +698,12 @@ describe("Caixa: % e prazo salvam sozinhos, com o mesmo parsePercent e os mesmos
     expect(porId(tree, "toggle-vale-presente")[0].props.value).toBe(true);
     expect(porId(tree, "vale-presente-validade-12")[0].props.accessibilityState.selected).toBe(true);
     expect(todoTexto(tree)).toContain("Vender e receber vales no Caixa");
-    expect(todoTexto(tree)).toContain("Cada vale vale até 12 meses depois da venda. Salva sozinho.");
+    expect(todoTexto(tree)).toContain("O vale-presente pode ser usado por 12 meses depois da venda. Salva sozinho.");
     await act(async () => { porId(tree, "toggle-vale-presente")[0].props.onValueChange(false); });
     await flush();
     expect(api.save.mock.calls[0][1]).toMatchObject({ vale_presente_enabled: false });
     expect(tem(tree, "vale-presente-validade")).toBe(false);
+    expect(todoTexto(tree)).toContain("A loja para de vender. Quem já tem vale-presente continua usando.");
     tree.unmount();
   });
 
@@ -715,7 +716,7 @@ describe("Caixa: % e prazo salvam sozinhos, com o mesmo parsePercent e os mesmos
     await act(async () => { porId(tree, "vale-presente-validade-livre")[0].props.onFocus(); });
     await digitarESair(tree, "vale-presente-validade-livre", "18");
     expect(api.save.mock.calls[0][1]).toMatchObject({ vale_presente_validade_meses: 18 });
-    expect(todoTexto(tree)).toContain("Cada vale vale até 18 meses depois da venda. Salva sozinho.");
+    expect(todoTexto(tree)).toContain("O vale-presente pode ser usado por 18 meses depois da venda. Salva sozinho.");
     await act(async () => { desfazerDe(tree, "vale-presente-validade-livre-desfazer"); });
     await flush();
     const corpos = api.save.mock.calls.map((c) => c[1]);
@@ -723,7 +724,7 @@ describe("Caixa: % e prazo salvam sozinhos, com o mesmo parsePercent e os mesmos
     api.save.mockClear();
     await digitarESair(tree, "vale-presente-validade-livre", "61");
     expect(api.save).not.toHaveBeenCalled();
-    expect(todoTexto(tree)).toContain("Use um número de 1 a 60 meses.");
+    expect(todoTexto(tree)).toContain("Escolha de 1 a 60 meses.");
     tree.unmount();
   });
 });

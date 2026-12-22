@@ -324,7 +324,7 @@ export function Step5Success({
         </View>
       </View>
 
-      <Text style={s.title}>Troca concluida!</Text>
+      <Text style={s.title}>Troca concluída!</Text>
       <Text style={s.sub}>{subTitle}</Text>
 
       <View style={s.card}>
@@ -381,7 +381,7 @@ export function Step5Success({
       {usadosAqui.length > 0 || devolvidosAqui.length > 0 || valeNaoUsado ? (
         <View style={s.vales}>
           {usadosAqui.map((v) => <ValeUsadoBox key={v.codigo} vale={v} />)}
-          {devolvidosAqui.map((v) => <ValeDevolvidoBox key={v.codigo} vale={v} />)}
+          {devolvidosAqui.map((v) => <ValeDevolvidoBox key={v.codigo} vale={v} soSaldo={devolvidosAqui.length === 1} />)}
           {valeNaoUsado && !usadosAqui.length ? <ValeNaoUsado /> : null}
         </View>
       ) : null}

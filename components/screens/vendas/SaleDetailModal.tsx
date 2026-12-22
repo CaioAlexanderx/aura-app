@@ -616,7 +616,7 @@ export function SaleDetailModal({
             <View style={[superficie("dry", 18), s.personCard]}>
               <Text style={estiloMeta(11)}>Vendedor(a)</Text>
               <Text style={s.personValue} numberOfLines={1}>{seller?.name || "Sem vendedor(a)"}</Text>
-              <Text style={s.personHint}>{seller?.name ? "Comissão de " + mesDaVenda(diaEmSaoPaulo(sale.created_at)) : " "}</Text>
+              <Text style={s.personHint}>{seller?.name && !soVale ? "Comissão de " + mesDaVenda(diaEmSaoPaulo(sale.created_at)) : " "}</Text>
             </View>
           </View>
 

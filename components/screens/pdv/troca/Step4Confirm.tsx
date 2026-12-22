@@ -14,7 +14,7 @@
 //     (cancel_reissue / devolucao_55 / per_origin / none).
 //
 // 29/05/2026 (fase3):
-//   - Toggle "Pagamento avancado" / "Estorno avancado" no bloco de
+//   - Toggle "Pagamento avançado" / "Estorno avançado" no bloco de
 //     metodo de pagamento, que abre PaymentSplitForm / RefundSplitForm
 //     (SplitForm.tsx) para split multi-metodo.
 //   - Chip simples permanece como caminho padrao (auto-preenche 100%
@@ -342,7 +342,7 @@ export function Step4Confirm({
             <Text style={s.bigAmountLabel}>Cliente paga</Text>
             <Text style={[s.bigAmountValue, { color: "#10b981" }]}>{fmtBRL(aPagar)}</Text>
             <Text style={s.bigAmountSub}>
-              Diferenca entre carrinho ({fmtBRL(newValue)}) e credito ({fmtBRL(returnedValue)}){valorDoVale > 0 ? `, menos o vale-presente (${fmtBRL(valorDoVale)})` : ""}
+              Diferença entre carrinho ({fmtBRL(newValue)}) e crédito ({fmtBRL(returnedValue)}){valorDoVale > 0 ? `, menos o vale-presente (${fmtBRL(valorDoVale)})` : ""}
             </Text>
           </View>
         )}
@@ -351,7 +351,7 @@ export function Step4Confirm({
             <Text style={s.bigAmountLabel}>Loja devolve</Text>
             <Text style={[s.bigAmountValue, { color: "#60a5fa" }]}>{fmtBRL(-netAmount)}</Text>
             <Text style={s.bigAmountSub}>
-              Credito ({fmtBRL(returnedValue)}) maior que carrinho ({fmtBRL(newValue)})
+              Crédito ({fmtBRL(returnedValue)}) maior que carrinho ({fmtBRL(newValue)})
             </Text>
           </View>
         )}
@@ -373,7 +373,7 @@ export function Step4Confirm({
               <Pressable onPress={togglePaySplit} style={s.advancedToggle}>
                 <Icon name={showPaySplit ? "chevron-up" : "sliders"} size={12} color="#a78bfa" />
                 <Text style={s.advancedToggleTxt}>
-                  {showPaySplit ? "Simples" : "Pagamento avancado"}
+                  {showPaySplit ? "Simples" : "Pagamento avançado"}
                 </Text>
               </Pressable>
             </View>
@@ -415,7 +415,7 @@ export function Step4Confirm({
               <Pressable onPress={toggleRefundSplit} style={s.advancedToggle}>
                 <Icon name={showRefundSplit ? "chevron-up" : "sliders"} size={12} color="#a78bfa" />
                 <Text style={s.advancedToggleTxt}>
-                  {showRefundSplit ? "Simples" : "Estorno avancado"}
+                  {showRefundSplit ? "Simples" : "Estorno avançado"}
                 </Text>
               </Pressable>
             </View>

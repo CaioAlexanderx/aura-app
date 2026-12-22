@@ -19,6 +19,7 @@ import { companiesApi, type PdvSettings } from "@/services/api";
 import { lerVendaSemEstoque } from "@/utils/vendaSemEstoque";
 import { lerValeTrocaLigado, lerPrazoDoValeEmDias, TEXTO_DO_VALE_TROCA } from "@/utils/valeTroca";
 import { lerValePresenteLigado, lerValidadeEmMeses } from "@/utils/valePresente";
+import { TEXTO_DO_VALE_DESLIGADO } from "@/utils/valePresentePapel";
 import { parsePercent, formatPercent } from "@/utils/parsePercent";
 import { fmtPct } from "@/utils/precoNoCartao";
 import { useCampoQueSalva, type CampoQueSalva, type Resultado } from "@/hooks/useCampoQueSalva";
@@ -122,7 +123,11 @@ export function BlocoNoFechamento() {
             onEscolher={(m) => { gravar("vale_presente_validade_meses", m); }}
             salvarLivre={(m) => salvarDetalhado("vale_presente_validade_meses", m)}
           /></View>
-        ) : undefined}
+        ) : (
+          <View style={{ flexBasis: "100%", minWidth: 0 } as any}>
+            <Text testID="vale-presente-desligado" style={tx(12, C.ink3)}>{TEXTO_DO_VALE_DESLIGADO}</Text>
+          </View>
+        )}
         salvo={<Salvo visivel={salvo("vale_presente_enabled") || salvo("vale_presente_validade_meses")} />}
         direita={<Interruptor value={valePresente} onValueChange={(v) => { gravar("vale_presente_enabled", v); }} label="Vale-presente" testID="toggle-vale-presente" />}
       />

@@ -782,7 +782,7 @@ export function TrocaModal({
               <Text style={s.headerSub}>
                 {step === 1 && "Encontre a venda original — em qualquer filial do grupo"}
                 {step === 2 && "Marque o que o cliente esta devolvendo"}
-                {step === 3 && "Adicione itens novos ou pule para fazer so a devolução"}
+                {step === 3 && "Adicione itens novos ou pule para fazer só a devolução"}
                 {step === 4 && "NF-e e estoque cuidados automaticamente"}
                 {step === 5 && "NF-e emitida · Estoque atualizado · Caixa registrado"}
               </Text>
