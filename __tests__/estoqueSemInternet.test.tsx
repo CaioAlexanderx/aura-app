@@ -112,6 +112,38 @@ describe("entrada sem internet", () => {
     expect(toast.error).toHaveBeenCalledWith("Quantidade inválida.");
   });
 
+  // Revisão do ap-36: prazo estourado não quer dizer que o servidor não gravou
+  // (services/api). Ir sozinho para a fila somaria a mesma entrada duas vezes.
+  test("online que estourou o prazo: não vai sozinho para a fila; avisa, e o segundo toque guarda no PC", async () => {
+    mockDarEntrada.mockRejectedValueOnce({ status: 0, isNetworkError: true, code: "timeout", message: "Demorou demais." });
+    const tree = montar(<EntradaMercadoriaModal visible produto={PRODUTO} semCusto={false} onClose={() => {}}
+      semInternet={{ listaDoPc: false, podeGravar: true, permissoes: MEMBRO }} />);
+    act(() => { porTestID(tree, "entrada-quantidade").props.onChangeText("2"); });
+    await act(async () => { await porTestID(tree, "entrada-confirmar").props.onPress(); });
+    expect(mockDarEntrada).toHaveBeenCalledTimes(1);
+    expect(mockEntradaPelaFila).not.toHaveBeenCalled();
+    expect(temTestID(tree, "entrada-sem-resposta")).toBe(true);
+    expect(textos(tree)).toMatch(/soma duas vezes/);
+    expect(textos(tree)).toMatch(/Guardar neste computador mesmo assim/);
+
+    await act(async () => { await porTestID(tree, "entrada-confirmar").props.onPress(); });
+    expect(mockDarEntrada).toHaveBeenCalledTimes(1);
+    expect(mockEntradaPelaFila).toHaveBeenCalledTimes(1);
+    expect(mockEntradaPelaFila.mock.calls[0][0].linhas).toEqual([expect.objectContaining({ produtoId: "p1", quantidade: 2 })]);
+  });
+
+  test("prazo estourado sem acesso que grava (ou no navegador): o erro de sempre, sem fila", async () => {
+    mockDarEntrada.mockRejectedValue({ status: 0, isNetworkError: true, code: "timeout", message: "Demorou demais." });
+    const tree = montar(<EntradaMercadoriaModal visible produto={PRODUTO} semCusto={false} onClose={() => {}} />);
+    act(() => { porTestID(tree, "entrada-quantidade").props.onChangeText("2"); });
+    await act(async () => { await porTestID(tree, "entrada-confirmar").props.onPress(); });
+    await act(async () => { await porTestID(tree, "entrada-confirmar").props.onPress(); });
+    expect(mockDarEntrada).toHaveBeenCalledTimes(2);
+    expect(mockEntradaPelaFila).not.toHaveBeenCalled();
+    expect(temTestID(tree, "entrada-sem-resposta")).toBe(false);
+    expect(toast.error).toHaveBeenCalledWith("Demorou demais.");
+  });
+
   test("navegador (sem semInternet): nunca tenta a fila", async () => {
     mockDarEntrada.mockRejectedValueOnce(SEM_REDE);
     const tree = montar(<EntradaMercadoriaModal visible produto={PRODUTO} semCusto={false} onClose={() => {}} />);
