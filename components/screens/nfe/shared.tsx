@@ -10,7 +10,7 @@ import { nfe55Api } from "@/services/nfe55Api";
 import { abrirDanfe, baixarXml } from "@/components/nfe55/nfe55Acoes";
 import { AcoesDeEventosNfe } from "@/components/nfe55/EventosNfe";
 import { toast } from "@/components/Toast";
-import { TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
+import { motivoDaPendente, TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
 import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop";
 
 // Tipo legado mantido por componentes que ainda chamam nfeApi (a aba NFS-e vai
@@ -111,8 +111,8 @@ export function EmissionRow({
         <Text style={ns.docRecipient} numberOfLines={1}>{recipient}</Text>
         <Text style={ns.docDate}>{new Date(dateStr).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</Text>
         {emission.error_message && (
-          <Text style={[ns.docDate, { color: pendente ? Colors.amber : Colors.red }]} numberOfLines={pendente ? 4 : 2}>
-            {emission.error_message}
+          <Text style={[ns.docDate, { color: pendente ? Colors.ink2 : Colors.red }]} numberOfLines={pendente ? 4 : 2}>
+            {pendente ? motivoDaPendente(emission.error_message) : emission.error_message}
           </Text>
         )}
       </View>

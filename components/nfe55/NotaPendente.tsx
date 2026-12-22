@@ -13,7 +13,7 @@ import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
-import { TEXTOS_NOTA_PENDENTE as T, idDoCadastro, rotaDoCadastro, type ProdutoSemNcm } from "@/utils/notaSemNcm";
+import { TEXTOS_NOTA_PENDENTE as T, idDoCadastro, motivoDaPendente, rotaDoCadastro, type ProdutoSemNcm } from "@/utils/notaSemNcm";
 
 type AbrirProps = {
   produtos: ProdutoSemNcm[];
@@ -53,7 +53,7 @@ export function NotaPendente({ mensagem, onEmitir, ...abrir }: Props) {
         <Icon name="clock" size={14} color={Colors.amber} />
         <Text style={c.t}>{T.titulo}</Text>
       </View>
-      <Text style={c.s}>{mensagem}</Text>
+      <Text style={c.s}>{motivoDaPendente(mensagem)}</Text>
       <View style={c.acoes}>
         <AbrirCadastro {...abrir} />
         {onEmitir ? (
@@ -69,7 +69,7 @@ export function NotaPendente({ mensagem, onEmitir, ...abrir }: Props) {
 const c = StyleSheet.create({
   box: { width: "100%", padding: 14, borderRadius: 12, backgroundColor: Colors.amberD, borderWidth: 1, borderColor: Colors.amber + "44", gap: 8 },
   linha: { flexDirection: "row", alignItems: "center", gap: 8 },
-  t: { fontSize: 13, fontWeight: "700", color: Colors.amber },
+  t: { fontSize: 13, fontWeight: "700", color: Colors.ink },
   s: { fontSize: 12.5, color: Colors.ink, lineHeight: 18 },
   acoes: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   btn: { flexGrow: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg3, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },

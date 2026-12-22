@@ -34,6 +34,7 @@ import { toast } from "@/components/Toast";
 
 const SALE = "0f6c1d2e-aaaa-4bbb-8ccc-000000001048"; const TENIS = "11111111-2222-4333-8444-555555555555";
 const FRASE = 'A nota ficou pendente: falta o NCM de "Tênis". Preencha no cadastro do produto e emita de novo.';
+const MOTIVO = 'Falta o NCM de "Tênis". Preencha no cadastro do produto e emita de novo.';
 const erro = () => Object.assign(new Error(FRASE), { data: { error: FRASE, code: "NFCE_PRODUTO_SEM_NCM", produtos: [{ product_id: TENIS, nome: "Tênis" }] } });
 const BASE = { companyId: "loja-a", saleId: SALE, items: [{ product_id: TENIS, product_name: "Tênis", quantity: 1, unit_price: 80 }], total: 80, chave: chaveDaNotaDaVenda(SALE) };
 const porId = (t: renderer.ReactTestRenderer, id: string) => t.root.findAllByProps({ testID: id }, { deep: false });
@@ -58,7 +59,7 @@ it("venda concluída: diz o produto, sem 'Falha', e o cadastro abre e volta ao C
   const t = await vendaConcluida();
   const tela = texto(t.toJSON());
   expect(tela).toContain("Nota fiscal pendente");
-  expect(tela).toContain(FRASE);
+  expect(tela).toContain(MOTIVO);
   expect(tela).not.toMatch(/Falha|Rejeitada/);
   act(() => porId(t, "nota-pendente-cadastro")[0].props.onPress());
   expect(mockPush).toHaveBeenCalledWith(`/estoque?produto=${TENIS}&depois=pdv`);
@@ -76,7 +77,7 @@ it.each([["só consulta o estoque", true, ["estoque"]], ["não tem o Estoque", f
   "quem %s vê a frase, sem o botão do cadastro", async (_n, consulta, modulos) => {
     mockConsulta = consulta as boolean; mockModulos = new Set(modulos as string[]);
     const t = await vendaConcluida();
-    expect(texto(t.toJSON())).toContain(FRASE);
+    expect(texto(t.toJSON())).toContain(MOTIVO);
     expect(porId(t, "nota-pendente-cadastro")).toHaveLength(0);
     expect(porId(t, "nota-pendente-emitir")).toHaveLength(1);
   });
@@ -91,7 +92,7 @@ it("faixa da venda anterior: fica até ver o motivo, com o caminho do cadastro",
   expect(porId(t, "faixa-nota-recusada")).toHaveLength(0);
   expect(porId(t, "faixa-dispensar")).toHaveLength(0);
   act(() => porId(t, "faixa-ver-motivo")[0].props.onPress());
-  expect(texto(t.toJSON())).toContain(FRASE);
+  expect(texto(t.toJSON())).toContain(MOTIVO);
   expect(texto(t.toJSON())).not.toContain("não foi aceita");
   expect(porId(t, "nota-pendente-cadastro")).toHaveLength(1);
   expect(porId(t, "faixa-dispensar")).toHaveLength(1);

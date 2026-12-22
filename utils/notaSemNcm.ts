@@ -49,6 +49,11 @@ export function produtosCitados(
   return achados;
 }
 
+/** Embaixo de "Nota fiscal pendente", a frase começa direto pelo que falta. */
+export function motivoDaPendente(mensagem: string | null | undefined): string {
+  return String(mensagem || "").replace(/^A nota ficou pendente: f/, "F");
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** O id do cadastro. A variação chega como "<id>__<variação>"; linha avulsa não tem cadastro. */

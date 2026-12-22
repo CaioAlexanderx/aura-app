@@ -29,7 +29,7 @@ import type { ConfigDoVale } from "@/utils/valeTroca";
 import { imprimirCupomDaVenda } from "./SaleComplete";
 import { TEXTOS_DA_TELA_FINAL as T } from "./textosDaTelaFinal";
 import { AbrirCadastro } from "@/components/nfe55/NotaPendente";
-import { TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
+import { motivoDaPendente, TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
 
 const fmt = (n: number) => `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -178,7 +178,7 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
       {recusada && motivoAberto ? (
         <View style={s.motivo} testID="faixa-motivo">
           <Text style={[s.txt, s.forte]}>{pendente ? TEXTOS_NOTA_PENDENTE.porQue : T.motivoTitulo}</Text>
-          <Text style={s.txt}>{nota.erro || T.motivoSemTexto}</Text>
+          <Text style={s.txt}>{pendente ? motivoDaPendente(nota.erro) : nota.erro || T.motivoSemTexto}</Text>
           {campo ? <Text style={[s.txt, s.ruim]}>{T.campo(campo, detalhe)}</Text> : null}
           <View style={s.acoes}>
           {pendente ? <AbrirCadastro produtos={nota.produtosSemNcm} voltaAoCaixa estilo={[s.botaoCadastro, compact && s.botaoToque]} /> : null}
@@ -216,7 +216,7 @@ const s = StyleSheet.create({
     flexDirection: "row", alignItems: "center", gap: 6, minHeight: 30, paddingHorizontal: 10,
     borderRadius: 8, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.violetD,
   },
-  espera: { color: Colors.amber },
+  espera: { color: Colors.ink },
   botaoEspera: { borderColor: Colors.amber },
   acoes: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   botaoCadastro: { flexGrow: 0, minHeight: 30, borderRadius: 8, paddingHorizontal: 10 },
