@@ -43,6 +43,11 @@ import { dataHoraSP } from "@/utils/planilhaDeVendas";
 import { ProdutosComLucro } from "./ProdutosComLucro";
 import { COR_CANC, COR_TROCA, FUNDO_AVISO, FUNDO_CANC, FUNDO_TROCA, Pilula } from "./vendasVidro";
 
+// 22/12/2026 (vale-presente): a 2ª via do papel, o saldo e a trava do cancelar.
+import { ValesDaVenda } from "./ValesDaVenda";
+import { imprimirPapelDoVale } from "@/services/imprimirVale";
+import { ROTULO_VALE_VENDIDO, TEXTOS_DO_VALE_DEPOIS, formasDaVendaNaNota, valeJaUsado, valesVendidos, vendaSoDeVale } from "@/utils/valePresentePapel";
+
 // ============================================================
 // AURA. — Modal de detalhes da venda (Item 3 Eryca)
 //
@@ -228,6 +233,9 @@ export function SaleDetailModal({
           sale_id: saleId,
           tipo: "nfce" as const,
           payment_method: sale.payment_method || "dinheiro",
+          // 22/12/2026: o vale-presente tem forma própria na nota; sem as formas
+          // da venda, a parte dele sairia como outro pagamento.
+          ...formasDaVendaNaNota(vales, detail?.payments),
           items: items.map(function(it) {
             return {
               product_id: it.product_id,
@@ -271,7 +279,9 @@ export function SaleDetailModal({
         if (!resp.ok) return { ok: false as const, error: "Não deu para carregar o cupom (" + resp.status + ")." };
         // 12/11/2026: 2ª via leva o vale-troca enquanto o prazo da venda vale —
         // dia da venda original + prazo da loja que vendeu (nunca hoje + N).
-        const html = cupomComVale(await resp.text(), {
+        // 22/12/2026: a venda só de vale-presente não leva o QR de troca.
+        const cupom = await resp.text();
+        const html = soVale ? cupom : cupomComVale(cupom, {
           companyId: effectiveCompanyId, saleId, vendaEm: (sale as any)?.created_at, config: pdvDaLojaDaVenda,
         });
         return { ok: true as const, html };
@@ -340,10 +350,23 @@ export function SaleDetailModal({
   const troca = detail?.troca || null;
   const isDevolucao = (sale?.type as string) === "devolucao";
   const devolucao = detail?.devolucao || null;
+  // 22/12/2026: vale-presente. A venda só de vale não tem produto, nota nem
+  // edição; total_amount é 0 e o que entrou vem em vale_presente.
+  const vales = detail?.vale_presente || null;
+  const soVale = !!sale && vendaSoDeVale({ tipo: sale.type, vales, produtos: items.length });
+  const temValeVendido = valesVendidos(vales).length > 0;
+  const temVale = !!vales;
+  const valeTrava = valeJaUsado(vales);
+  const valeVendidoTotal = ((vales && vales.vendidos) || []).reduce(function(a, v) { return a + (Number(v.valor_inicial) || 0); }, 0);
+  const valorDoTitulo = soVale ? valeVendidoTotal : (sale ? sale.total_amount : 0);
+  const pagamentosDoVale = (vales && vales.pagamentos) || [];
+  const comprador = customer?.name || (vales && vales.comprador && vales.comprador.name) || null;
   const avisoRetornos = !isCancelled ? avisoRetornosAtivos(detail?.returns) : null;
 
   // Formas em pílulas. Backend antigo (sem detail.payments): a forma única.
-  const pilulas: Pilula[] = (detail?.payments && detail.payments.length)
+  const pilulas: Pilula[] = soVale
+    ? pagamentosDoVale
+    : (detail?.payments && detail.payments.length)
     ? detail.payments
     : (sale ? [{ method: sale.payment_method || "", amount: sale.total_amount }] : []);
   const temCrediario = pilulas.some(function(p) { return normalizarMetodo(p.method) === "crediario"; }) ||
@@ -361,7 +384,8 @@ export function SaleDetailModal({
   // valor do produto novo como se fosse uma venda.
   const showReceiptBtn = !isCancelled && !isTroca && !isDevolucao && !!saleId;
   const showRefundBtn = !isCancelled && temCrediario && !isTroca && items.length > 0;
-  const podeEditar = !!sale && !isCancelled && !isTroca && !isDevolucao;
+  // 22/12/2026: venda com vale-presente não se edita (o servidor recusa).
+  const podeEditar = !!sale && !isCancelled && !isTroca && !isDevolucao && !temVale;
   // 20/11/2026 (hotfix): produtos se editam pelo lançamento da venda, na
   // empresa ativa (ver cabeçalho). Sem lançamento ou de outra empresa: sem botão.
   const vendaDaEmpresaAtiva = !companyId || companyId === company?.id;
@@ -394,6 +418,7 @@ export function SaleDetailModal({
   // Linha do valor: forma única no texto; dividida, entrada + crediário ou cupom em pílulas embaixo.
   const formaNaLinha = sale && pilulas.length <= 1 && !temCrediario ? rotuloDaForma(pilulas[0] ? pilulas[0].method : sale.payment_method) : "";
   const linhaValor = sale ? linhaDoValor(formaNaLinha, sale.total_amount, sale.discount_amount) : "";
+  const linhaDoVale = !soVale && temValeVendido ? ROTULO_VALE_VENDIDO + " " + brl(valeVendidoTotal) : "";
   const pilulasEmbaixo = !!sale && (pilulas.length > 1 || temCrediario || !!sale.coupon_code);
   // Produtos com lucro: quem vê custo, o lucro da venda e de cada item vindos do servidor.
   const lucroDaVenda = podeVerCusto && detail && detail.lucro && (detail.lucro.situacao === "ok" || detail.lucro.situacao === "parcial" || detail.lucro.situacao === "sem_custo")
@@ -413,11 +438,16 @@ export function SaleDetailModal({
   if (showReceiptBtn) secundarios.push(
     <Pilula key="recibo" peq testID="venda-imprimir-cupom" disabled={printingReceipt} onPress={handlePrintReceipt}>{printingReceipt ? "Imprimindo…" : "Imprimir cupom"}</Pilula>
   );
+  if (temValeVendido && !isCancelled) secundarios.push(
+    <Pilula key="vale" peq testID="venda-imprimir-vale" onPress={function() {
+      if (saleId && effectiveCompanyId) void imprimirPapelDoVale(effectiveCompanyId, saleId, useAuthStore.getState().token);
+    }}>{TEXTOS_DO_VALE_DEPOIS.imprimir}</Pilula>
+  );
   if (showRefundBtn) secundarios.push(<Pilula key="devolver" peq onPress={function() { setShowDevolucao(true); }}>Devolver</Pilula>);
   if (showRefundBtn) secundarios.push(
     <Pilula key="trocar" peq testID="venda-trocar" onPress={function() { onClose(); router.push(ROTA_TROCA_PDV as any); }}>Trocar</Pilula>
   );
-  if (matcon.matcon_enabled && sale && !isCancelled && !isTroca && !isDevolucao && sale.has_pending_delivery !== true) {
+  if (matcon.matcon_enabled && sale && !isCancelled && !isTroca && !isDevolucao && !soVale && sale.has_pending_delivery !== true) {
     secundarios.push(entregaCriadaDe === sale.id ? (
       <Pilula key="ver-entregas" peq testID="venda-ver-entregas" onPress={function() { onClose(); router.push("/matcon/entregas" as any); }}>Ver entregas</Pilula>
     ) : (
@@ -432,9 +462,10 @@ export function SaleDetailModal({
         <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
           <Text testID="venda-meta" style={estiloMeta(12)} numberOfLines={2}>{meta}</Text>
           {sale && !isTroca && !isDevolucao ? (
-            <Text testID="venda-valor" style={[tx(estreito ? 32 : 38, isCancelled ? COR_CANC : C.ink, "800", { letterSpacing: -1.1, lineHeight: estreito ? 34 : 40 }), isCancelled ? ({ textDecorationLine: "line-through" } as any) : null]}>{brl(sale.total_amount)}</Text>
+            <Text testID="venda-valor" style={[tx(estreito ? 32 : 38, isCancelled ? COR_CANC : C.ink, "800", { letterSpacing: -1.1, lineHeight: estreito ? 34 : 40 }), isCancelled ? ({ textDecorationLine: "line-through" } as any) : null]}>{brl(valorDoTitulo)}</Text>
           ) : null}
           {sale && !isTroca && !isDevolucao && !!linhaValor ? <Text testID="venda-linha-valor" style={tx(14, C.ink2, "400", { lineHeight: 20 })}>{linhaValor}</Text> : null}
+          {linhaDoVale ? <Text testID="venda-linha-vale" style={tx(14, C.ink2, "400", { lineHeight: 20 })}>{linhaDoVale}</Text> : null}
           <View style={s.headerTitleRow}>
             {/* 09/12/2026: sem o selo "Crediário" aqui — a pílula "Crediário 3x · R$ ..." logo abaixo já diz (bancada). */}
             {isTroca && !isCancelled && (
@@ -577,8 +608,8 @@ export function SaleDetailModal({
           <View style={[s.peopleRow, estreito && { flexDirection: "column" }]}>
             <View style={[superficie("dry", 18), s.personCard]}>
               <Text style={estiloMeta(11)}>Cliente</Text>
-              <Text style={s.personValue} numberOfLines={1}>{customer?.name || "Sem cliente"}</Text>
-              <Text style={s.personHint}>{customer ? (telefone || " ") : "Venda no balcão"}</Text>
+              <Text style={s.personValue} numberOfLines={1}>{comprador || "Sem cliente"}</Text>
+              <Text style={s.personHint}>{comprador ? (telefone || " ") : "Venda no balcão"}</Text>
             </View>
             <View style={[superficie("dry", 18), s.personCard]}>
               <Text style={estiloMeta(11)}>Vendedor(a)</Text>
@@ -594,7 +625,9 @@ export function SaleDetailModal({
             </View>
           )}
 
-          {!isDevolucao && (<>
+          <ValesDaVenda vales={vales} />
+
+          {!isDevolucao && !soVale && (<>
             <View style={{ gap: 2, marginTop: 6 }}>
               <Text accessibilityRole="header" {...({ "aria-level": 2 } as any)} style={tx(19, C.ink, "700", { letterSpacing: -0.285 })}>{isTroca ? "Produtos levados" : "Produtos"}</Text>
               {textoDesconto ? <Text testID="venda-desconto-dividido" style={tx(13.5, C.ink3, "400", { lineHeight: 19 })}>{textoDesconto}</Text> : null}
@@ -635,7 +668,7 @@ export function SaleDetailModal({
           )}
 
           {/* Nota fiscal */}
-          {!isCancelled && !isDevolucao && (
+          {!isCancelled && !isDevolucao && !soVale && (
             <View style={s.fiscalBox}>
               <View style={s.fiscalHeadRow}>
                 <Text style={s.fiscalTitle}>Nota fiscal</Text>
@@ -738,9 +771,14 @@ export function SaleDetailModal({
                   ? "Esta troca foi cancelada em " + fmtDataHora(sale.cancelled_at) + ". Estoque dos dois lados revertido e financeiro ajustado."
                   : isDevolucao
                   ? "Esta devolução foi desfeita em " + fmtDataHora(sale.cancelled_at) + ". A peça saiu de novo do estoque e o valor voltou para a dívida."
+                  : soVale
+                  ? "Esta venda foi cancelada em " + fmtDataHora(sale.cancelled_at) + "."
                   : "Esta venda foi cancelada em " + fmtDataHora(sale.cancelled_at) + ". O estoque voltou e o valor saiu da receita. Venda cancelada não é editada."}
               </Text>
             </View>
+          )}
+          {valeTrava && !isCancelled && (
+            <Text testID="venda-vale-ja-usado" style={s.hint}>{TEXTOS_DO_VALE_DEPOIS.naoCancela}</Text>
           )}
           {isTroca && !isCancelled && (
             <Text style={s.hint}>A troca não tem “Editar venda”. Para corrigir, use “Cancelar troca” e faça de novo.</Text>
@@ -755,7 +793,7 @@ export function SaleDetailModal({
             <View style={s.footerSec}>{secundarios}</View>
           )}
           <View style={s.footerMain}>
-            {!isCancelled ? (
+            {!isCancelled && !valeTrava ? (
               <Pilula peq testID="venda-cancelar" disabled={isCancelling} cor={C.erro} estilo={{ borderColor: C.erro }}
                 onPress={function() { setCancelarNotaJunto(true); setConfirmCancel(true); }}>{cancelLabel}</Pilula>
             ) : <View />}
@@ -777,6 +815,8 @@ export function SaleDetailModal({
               ? "Os produtos novos voltam ao estoque, o produto devolvido sai do estoque, as transações da troca saem do Financeiro e a NF-e de devolução não autorizada é removida. Não dá para desfazer."
               : isDevolucao
               ? "A peça devolvida sai de novo do estoque e o valor volta a ser dívida do cliente, nas mesmas parcelas de antes."
+              : soVale
+              ? "Não dá para desfazer."
               : "Os " + items.length + " produto(s) voltam para o estoque e o valor sai da receita. Não dá para desfazer."}
           </Text>
           {/* 17/11/2026 (b-troca-prazo-nfce): a nota da venda. */}

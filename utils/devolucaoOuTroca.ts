@@ -37,6 +37,7 @@ type CancelResult = {
   type?: string;
   items_returned?: number;
   refunded_amount?: number;
+  vale_presente?: { saldo_devolvido?: number } | null;
   devolucao_undo?: { credit_removed?: number; stock_removed?: { quantity?: number }[] } | null;
 } | null | undefined;
 
@@ -53,9 +54,13 @@ export function mensagemCancelamento(result: CancelResult): string {
     if ((undo.credit_removed || 0) > 0) partes.push(`${brl(undo.credit_removed || 0)} voltaram a ser dívida do cliente.`);
     return partes.join(" ");
   }
+  // 22/12/2026: a venda só de vale-presente não mexe em estoque nem em receita.
+  if (result?.type === "vale_presente") return "Venda cancelada.";
+  const voltou = Number(result?.vale_presente?.saldo_devolvido) || 0;
   return (
     "Venda cancelada. " + (result?.items_returned || 0) + " item(s) devolvido(s) ao estoque e " +
-    brl(result?.refunded_amount || 0) + " removido(s) da receita."
+    brl(result?.refunded_amount || 0) + " removido(s) da receita." +
+    (voltou > 0 ? " " + brl(voltou) + " de volta no vale-presente." : "")
   );
 }
 

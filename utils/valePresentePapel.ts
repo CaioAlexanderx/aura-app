@@ -89,6 +89,13 @@ export function pagamentosDosProdutos<T extends { method: string; value: number 
   return pagamentos.map((p, i) => ({ ...p, value: valores[i] })).filter((p) => p.value > 0);
 }
 
+/** Compra paga com vale: a nota pedida depois leva as formas da venda (o vale
+ *  tem forma própria). Sem vale usado, nada a mais no pedido. */
+export function formasDaVendaNaNota(v: ValesDeUmaVenda, pagamentos: { method: string; amount: number }[] | null | undefined): { payments?: { method: string; value: number }[] } {
+  if (!valesUsados(v).length || !pagamentos || !pagamentos.length) return {};
+  return { payments: pagamentos.map((p) => ({ method: p.method, value: r2(p.amount) })) };
+}
+
 // ── WhatsApp (sai do número da loja; a Aura não manda nada) ──
 export function mensagemDoVale(v: ValePresente, loja: string | null | undefined): string {
   const nome = String(v.para_quem || "").trim();
@@ -153,6 +160,8 @@ export const TEXTOS_DO_VALE_DEPOIS = {
   temVale: "Tem vale-presente? Bipe ou digite o código",
   naoUsado: "O vale-presente não foi usado",
   clientePaga: "Cliente paga",
+  /** Devolução de compra paga com vale: volta para o mesmo vale. */
+  voltou: "Volta para o vale-presente",
   /** A mesma frase da recusa do servidor (409 VALE_JA_USADO). */
   naoCancela: "Este vale-presente já foi usado. Por isso não dá para cancelar.",
 };

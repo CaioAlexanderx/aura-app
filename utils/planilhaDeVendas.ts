@@ -32,6 +32,7 @@ export type VendaDaPlanilha = {
   type?: string | null;
   total_amount: number;
   net_amount?: number | null;
+  vale_presente_vendido?: number | null;
   payment_method?: string | null;
   customer?: { name?: string | null } | null;
   seller?: { name?: string | null } | null;
@@ -46,6 +47,7 @@ export type OpcoesDaPlanilha = { consolidado: boolean; podeVerCusto: boolean };
 var FORMAS: Record<string, string> = {
   pix: "PIX", cash: "Dinheiro", dinheiro: "Dinheiro", credit: "Crédito", credito: "Crédito",
   debit: "Débito", debito: "Débito", voucher: "Voucher", crediario: "Crediário", misto: "Misto",
+  vale_presente: "Vale-presente",
 };
 
 export function rotuloDoPagamento(m: string | null | undefined): string {
@@ -102,6 +104,7 @@ export function colunasDaAbaVendas(o: OpcoesDaPlanilha): string[] {
 export function observacaoDaVenda(v: VendaDaPlanilha, podeVerCusto: boolean): string {
   var s = situacaoDaVenda(v);
   if (s === "cancelada") return "Cancelada, fora dos totais";
+  if (v.type === "vale_presente") return "Vale-presente vendido: " + brl(v.vale_presente_vendido || 0);
   if (s === "troca") return podeVerCusto ? "Troca (líquido), fora do lucro" : "Troca (líquido), fora dos totais";
   if (!podeVerCusto || !v.lucro) return "";
   if (s === "sem_custo") return "Sem custo";

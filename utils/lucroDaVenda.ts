@@ -45,6 +45,8 @@ export type VendaComLucro = {
   type?: string | null;
   total_amount?: number | null;
   net_amount?: number | null;
+  /** 22/12/2026: vale-presente vendido na venda (fora de total_amount). */
+  vale_presente_vendido?: number | null;
   lucro?: LucroDaVenda | null;
 };
 
@@ -63,8 +65,10 @@ export function faturamentoDaVenda(v: VendaComLucro): number {
   return Number(v.total_amount) || 0;
 }
 
-/** Entra na soma do lucro/faturamento: venda comum, não cancelada, não troca. */
+/** Entra na soma do lucro/faturamento: venda comum, não cancelada, não troca.
+ *  22/12/2026: a venda só de vale-presente não é faturamento. */
 export function contaNoLucro(v: VendaComLucro): boolean {
+  if (v.type === "vale_presente") return false;
   var s = situacaoDaVenda(v);
   return s !== "cancelada" && s !== "troca";
 }
