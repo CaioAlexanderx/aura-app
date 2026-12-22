@@ -180,6 +180,9 @@ export type SaleForTrocaItem = {
 
 export type SaleForTroca = {
   id: string;
+  // 21/12/2026: o número que o cupom imprime ("Venda: #545"). Ausente em
+  // pedido da loja online e em backend antigo.
+  sale_number?: number | null;
   total_amount: number;
   payment_method: string;
   status: string;

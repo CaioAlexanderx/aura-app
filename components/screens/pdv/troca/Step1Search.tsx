@@ -58,6 +58,13 @@ type DetectResult =
   | { kind: "barcode"; barcode: string }
   | { kind: "text"; params: SearchForTrocaParams };
 
+// 21/12/2026: o cartão mostra o mesmo número do cupom ("Venda: #545").
+// Sem sale_number (backend antigo), o pedaço do id de antes.
+export function numeroDoCupom(row: Pick<SaleForTroca, "id" | "sale_number">): string {
+  const n = Number(row.sale_number);
+  return Number.isInteger(n) && n > 0 ? String(n) : row.id.slice(0, 8).toUpperCase();
+}
+
 // ─── Heurísticas pra detectar o tipo do input ──────────────
 function detectQuery(raw: string): DetectResult {
   const v = raw.trim();
@@ -327,7 +334,7 @@ export function Step1Search({ companyId, selectedSales, onChangeSelected, onVale
                       <Text style={s.onlineTxt}>{rotuloDoPedido(row)}</Text>
                     </View>
                   ) : (
-                    <Text style={s.saleId}>#{row.id.slice(0, 8).toUpperCase()}</Text>
+                    <Text style={s.saleId} testID={"numero-da-venda-" + row.id}>#{numeroDoCupom(row)}</Text>
                   )}
                   <View style={[s.filialBadge, row.is_cross_filial ? s.filialOther : s.filialCurrent]}>
                     <Icon name="store" size={10} color={row.is_cross_filial ? "#fb923c" : "#a78bfa"} />
