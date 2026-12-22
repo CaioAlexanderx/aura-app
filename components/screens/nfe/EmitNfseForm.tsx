@@ -64,6 +64,8 @@ export function EmitNfseForm({ companyId }: { companyId: string }) {
   const [recipientDoc, setRecipientDoc] = useState("");
   const [description, setDescription] = useState("");
   const [serviceCode, setServiceCode] = useState("");
+  // texto de busca no campo do código, sem opção escolhida (o código fica vazio)
+  const [buscandoCodigo, setBuscandoCodigo] = useState(false);
   const [value, setValue] = useState("");
   const [issRate, setIssRate] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
@@ -99,6 +101,7 @@ export function EmitNfseForm({ companyId }: { companyId: string }) {
     if (!description.trim()) { toast.error("Escreva a descrição do serviço"); return; }
     if (valor == null || valor <= 0) { toast.error("Informe o valor do serviço"); return; }
     if (doc && doc.length !== 11 && doc.length !== 14) { toast.error("O CPF tem 11 números e o CNPJ, 14"); return; }
+    if (buscandoCodigo) { toast.error("Escolha o serviço na lista ou apague o texto para usar o da configuração."); return; }
     if (serviceCode.trim() && codigo.length !== 6) { toast.error("O código do serviço tem 6 números (ex.: 140601). Deixe vazio para usar o da configuração."); return; }
     // 22/12/2026: código fora da Lista de Serviços Nacional volta da Receita
     // (E0310, caso de 05/12). Sem a lista carregada, segue só a conferência
@@ -141,6 +144,8 @@ export function EmitNfseForm({ companyId }: { companyId: string }) {
           label="Código do serviço"
           optional="vazio: o da configuração"
           testIDBase="nfse-avulsa"
+          onBuscando={setBuscandoCodigo}
+          foraDaListaBarra
         />
       </View></View>
       <View style={ns.formRow}><View style={{ flex: 2 }}><Text style={ns.fLabel}>Descrição do serviço *</Text><TextInput style={[ns.fInput, { minHeight: 60 }]} value={description} onChangeText={setDescription} placeholder="Descreva o serviço prestado..." placeholderTextColor={Colors.ink3} multiline testID="nfse-avulsa-descricao" /></View></View>

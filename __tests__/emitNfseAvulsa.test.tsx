@@ -138,6 +138,24 @@ test("código fora da Lista de Serviços Nacional não vai para a Receita (E0310
   expect(mockRequest.mock.calls[0][1].body.service_code).toBe("140601");
 });
 
+test("palavra no campo do código sem escolher na lista: não emite com o código da configuração escondido", async () => {
+  const t = montar();
+  escrever(t, "nfse-avulsa-descricao", "Serviço");
+  escrever(t, "nfse-avulsa-valor", "100");
+  escrever(t, "nfse-avulsa-codigo", "corte");
+  await emitir(t);
+  expect(mockRequest).not.toHaveBeenCalled();
+  expect((toast.error as jest.Mock).mock.calls[0][0]).toBe("Escolha o serviço na lista ou apague o texto para usar o da configuração.");
+});
+
+test("código de 6 números fora da lista: o campo já avisa que não vai", () => {
+  const t = montar();
+  escrever(t, "nfse-avulsa-codigo", "000001");
+  const aviso = porId(t, "nfse-avulsa-fora-da-lista");
+  expect(aviso).toHaveLength(1);
+  expect(JSON.stringify(aviso[0].props.children)).toContain("não está na lista de serviços do governo");
+});
+
 test("numeroOuNada e resultadoDe", () => {
   expect(numeroOuNada("1.500,00")).toBe(1500);
   expect(numeroOuNada("150.50")).toBe(150.5);
