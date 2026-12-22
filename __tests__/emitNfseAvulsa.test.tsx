@@ -16,6 +16,12 @@ jest.mock("@/stores/auth", () => {
   return { useAuthStore };
 });
 jest.mock("@/components/Toast", () => ({ toast: { error: jest.fn(), success: jest.fn(), info: jest.fn(), warning: jest.fn() } }));
+// a lista oficial carrega por import() dinâmico, que o jest não resolve: entrega a mesma lista
+jest.mock("@/hooks/useListaServicosNfse", () => {
+  const m = jest.requireActual("@/constants/nfseListaServicos");
+  const lista = { linhas: m.LISTA_SERVICOS_NACIONAL, itens: m.ITENS_DA_LISTA };
+  return { carregarListaServicosNfse: () => Promise.resolve(lista), useListaServicosNfse: () => ({ lista, erro: false }) };
+});
 const mockRequest = jest.fn();
 jest.mock("@/services/api", () => ({ request: (...a: any[]) => mockRequest(...a), BASE_URL: "https://api.teste" }));
 const mockAbrirPdf = jest.fn();
@@ -114,6 +120,22 @@ test("validação: código do serviço com 6 números e documento com 11 ou 14; 
   await emitir(t);
   expect(mockRequest).not.toHaveBeenCalled();
   expect(toast.error).toHaveBeenCalledTimes(2);
+});
+
+test("código fora da Lista de Serviços Nacional não vai para a Receita (E0310); código da lista vai", async () => {
+  const t = montar();
+  escrever(t, "nfse-avulsa-descricao", "Serviço");
+  escrever(t, "nfse-avulsa-valor", "100");
+  escrever(t, "nfse-avulsa-codigo", "000001");
+  await emitir(t);
+  expect(mockRequest).not.toHaveBeenCalled();
+  expect((toast.error as jest.Mock).mock.calls[0][0]).toMatch(/não está na lista de serviços do governo/);
+
+  mockRequest.mockResolvedValue({ nfse_id: "n-9", status: "autorizada", nfse_number: "9" });
+  escrever(t, "nfse-avulsa-codigo", "14.06.01");
+  await emitir(t);
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+  expect(mockRequest.mock.calls[0][1].body.service_code).toBe("140601");
 });
 
 test("numeroOuNada e resultadoDe", () => {
