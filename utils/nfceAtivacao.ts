@@ -169,7 +169,7 @@ export function linhaDoItem(p: Prontidao, chave: ChaveDoItem): LinhaDoItem {
   if (chave === "cnpj") {
     return {
       ...base, titulo: "CNPJ",
-      detalhe: ok ? fmtCnpjDaLoja(p.empresa.cnpj) + " · " + p.empresa.nome : "O cupom fiscal é um documento de empresa e precisa de um CNPJ.",
+      detalhe: ok ? fmtCnpjDaLoja(p.empresa.cnpj) + " · " + p.empresa.nome : "A nota fiscal é um documento de empresa e precisa de um CNPJ.",
       botao: ok ? null : { rotulo: "Informar", vai: "cnpj", tipo: "sec" },
     };
   }
@@ -179,7 +179,7 @@ export function linhaDoItem(p: Prontidao, chave: ChaveDoItem): LinhaDoItem {
     const detalhe = ok
       ? fmtIe(p.dados.ie, p.empresa.uf) + (p.situacao === "ativa" ? "" : " · confirmada por você")
       : i.motivo === "rejeitada" ? "A Sefaz não aceitou a inscrição na última nota. Confira com o seu contador e corrija aqui."
-      : i.motivo === "falta_ie" || i.motivo === "ie_invalida" ? "Não achamos a sua inscrição estadual. Sem ela, a Sefaz não aceita o cupom. A gente mostra como conseguir."
+      : i.motivo === "falta_ie" || i.motivo === "ie_invalida" ? "Não achamos a sua inscrição estadual. Sem ela, a Sefaz não aceita a nota fiscal. A gente mostra como conseguir."
       : "Já trouxemos da consulta do seu CNPJ. Falta só você conferir.";
     return { ...base, titulo: "Inscrição estadual", detalhe, botao: ok ? alterar : abrir(i.motivo === "falta_ie" ? "Informar" : "Conferir") };
   }
@@ -197,7 +197,7 @@ export function linhaDoItem(p: Prontidao, chave: ChaveDoItem): LinhaDoItem {
     const detalhe = ok
       ? (p.csc ? "Identificador " + p.csc.id + " · código terminado em ••••" + p.csc.final : "Cuidado pela equipe Aura.")
       : i.motivo === "rejeitado" ? "A Sefaz não aceitou o código na última nota. Copie e cole de novo, direto do portal dela."
-      : i.motivo === "credenciar" ? "A Sefaz ainda não liberou a sua empresa para emitir. Faça o credenciamento no portal dela e emita a nota de novo."
+      : i.motivo === "credenciar" ? "A Sefaz ainda não liberou a sua empresa para emitir. Faça o credenciamento no portal dela e teste de novo."
       : i.motivo === "liberar_producao" ? "O código já está guardado. Falta liberar o ambiente de produção no SIARE."
       : "Um código que só a Sefaz do seu estado entrega. A gente mostra o caminho.";
     return { ...base, titulo: "CSC (código da Sefaz)", detalhe, botao: ok ? (p.csc ? alterar : null) : abrir(i.motivo === "falta" ? "Informar" : "Conferir") };
@@ -244,9 +244,9 @@ export function subtituloDoCartao(p: Prontidao): string {
       ? "Tudo preenchido. Agora é com a gente: a equipe Aura liga a emissão para " + estado + " e fala com você."
       : "Tudo preenchido. Falta só pedir à equipe Aura para ligar a emissão para " + estado + ".";
   }
-  if (falta === 1) return itemDe(p, "teste").pronto ? "Falta só um passo para o cupom fiscal sair direto do Caixa." : "Falta só o teste com a Sefaz para o cupom fiscal sair direto do Caixa.";
+  if (falta === 1) return itemDe(p, "teste").pronto ? "Falta só um passo para a nota fiscal sair direto do Caixa." : "Falta só o teste com a Sefaz para a nota fiscal sair direto do Caixa.";
   if (falta === 0) return "Teste feito. Falta só ligar as suas notas.";
-  return "Faltam " + falta + " passos para o cupom fiscal sair direto do Caixa. Dá para fazer sozinho, em uns 10 minutos, e o progresso fica salvo.";
+  return "Faltam " + falta + " passos para a nota fiscal sair direto do Caixa. Dá para fazer sozinho, em uns 10 minutos, e o progresso fica salvo.";
 }
 
 /** Para onde leva o botão principal: o primeiro item que falta. */
@@ -296,6 +296,9 @@ export function previaDaNumeracao(f: { jaEmitia: "sim" | "nao" | null; ambos: bo
 // ── passo 4: o que pode ter dado errado ────────────────────
 export type Causa = { chave: string; icone: string; titulo: string; texto: string; botao: string; vai: PassoDoAssistente | "certificado" };
 
+/** Teste que chegou à Sefaz e não teve resposta boa: a tela não aponta causa. */
+export const TEXTO_DA_SEFAZ_SEM_RESPOSTA = "Fique tranquilo: nada foi emitido e nada mudou na sua conta. Não deu para conversar com a Sefaz agora. Tente de novo em alguns minutos; se continuar, fale com o suporte.";
+
 export function causasDoTeste(p: Prontidao, r: Pick<ResultadoDoTeste, "motivo" | "cnpj_do_certificado">): { causas: Causa[]; provavel: string | null } {
   const doCert = r.cnpj_do_certificado ? " pertence ao CNPJ " + fmtCnpjDaLoja(r.cnpj_do_certificado) : " é de outro CNPJ";
   const cert: Causa = r.motivo === "certificado_vencido"
@@ -309,8 +312,11 @@ export function causasDoTeste(p: Prontidao, r: Pick<ResultadoDoTeste, "motivo" |
       };
   // O teste só pergunta à Sefaz, com o certificado, se ela responde: ele não
   // enxerga o CSC, a inscrição nem a liberação de Minas. Esses só aparecem na
-  // primeira nota, e o aviso de depois de ligar cuida deles.
-  return { causas: [cert], provavel: r.motivo && r.motivo !== "sefaz" ? "certificado" : null };
+  // primeira nota, e o aviso de depois de ligar cuida deles. Falha na Sefaz
+  // (motivo "sefaz" ou sem motivo) vem depois de o certificado passar: aí não
+  // há causa para apontar, só TEXTO_DA_SEFAZ_SEM_RESPOSTA.
+  if (!r.motivo || r.motivo === "sefaz") return { causas: [], provavel: null };
+  return { causas: [cert], provavel: "certificado" };
 }
 
 /** Ponto da aba "Emitir NFC-e". */
@@ -322,7 +328,7 @@ export function pontoDaAbaNfce(p: Prontidao | null | undefined): "ok" | "aviso" 
 /** Mensagem pronta do WhatsApp: empresa e onde a pessoa parou. Nunca o CSC. */
 export function mensagemDeAjuda(p: Prontidao | null, onde: string): string {
   const quem = p ? " Empresa: " + p.empresa.nome + (p.empresa.cnpj ? " (CNPJ " + fmtCnpjDaLoja(p.empresa.cnpj) + ")" : "") + "." : "";
-  return "Oi! Preciso de ajuda para preparar o cupom fiscal (NFC-e) na Aura." + quem + " Parei em: " + onde + ".";
+  return "Oi! Preciso de ajuda para preparar a nota fiscal na Aura." + quem + " Parei em: " + onde + ".";
 }
 
 /** Backend sem a rota (404) ou sem a tabela (503): a tela fica como era. */

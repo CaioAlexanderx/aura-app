@@ -14,7 +14,7 @@ import {
   consultaDaIe, ESTADOS_COM_PASSO_DO_CSC, EXEMPLO_DA_IE, NOME_DO_ESTADO, noEstado, passosDaIe, passosDoCsc, passosEmTexto, TEXTO_DA_ATIVACAO_DA_EMPRESA, textoDaAtivacao,
 } from "@/constants/nfceEstados";
 import {
-  causasDoTeste, fmtCep, fmtCnpjDaLoja, fmtDia, fmtDiaHora, fmtIe, fmtNumero, nomeDoEstado, paraQuem, previaDaNumeracao, sefazDe, textoDoRegime,
+  causasDoTeste, fmtCep, fmtCnpjDaLoja, fmtDia, fmtDiaHora, fmtIe, fmtNumero, nomeDoEstado, paraQuem, previaDaNumeracao, sefazDe, textoDoRegime, TEXTO_DA_SEFAZ_SEM_RESPOSTA,
   type Prontidao, type RegimeDiverge, type ResultadoDoTeste,
 } from "@/utils/nfceAtivacao";
 import { Aviso, Botao, Caixinha, Campo, Erro, Linha, LinkExterno, ListaDePassos, Opcao, Pilula, st } from "./pecas";
@@ -59,7 +59,7 @@ export function Passo1({ p, f, inicial, origem, carregando, consultaFalhou, ieIn
   return (
     <View testID="nfce-passo1">
       <Text style={st.q}>Esses dados estão certos?</Text>
-      <Text style={st.qs}>Eles saem impressos em todo cupom e a Sefaz confere cada um. A gente já trouxe tudo da consulta do seu CNPJ: é só conferir e, se algo estiver diferente, corrigir.</Text>
+      <Text style={st.qs}>Eles saem impressos em toda nota fiscal e a Sefaz confere cada um. A gente já trouxe tudo da consulta do seu CNPJ: é só conferir e, se algo estiver diferente, corrigir.</Text>
       {consultaFalhou ? (
         <View style={{ marginBottom: 14 }}>
           <Aviso tom="ambar" icone="info" titulo="Não conseguimos consultar o seu CNPJ agora">Mostramos o que já estava no seu cadastro. Confira e complete o que faltar.</Aviso>
@@ -86,12 +86,12 @@ export function Passo1({ p, f, inicial, origem, carregando, consultaFalhou, ieIn
         />
         {ieInativa ? (
           <View style={{ marginBottom: semIe ? 12 : 0 }}>
-            <Aviso tom="ambar" icone="alert" titulo="A inscrição aparece como inativa na consulta" testID="nfce-ie-inativa">A Sefaz só aceita o cupom com a inscrição ativa. Confira com o seu contador antes de seguir.</Aviso>
+            <Aviso tom="ambar" icone="alert" titulo="A inscrição aparece como inativa na consulta" testID="nfce-ie-inativa">A Sefaz só aceita a nota fiscal com a inscrição ativa. Confira com o seu contador antes de seguir.</Aviso>
           </View>
         ) : null}
         {semIe ? (
           <View style={{ gap: 12 }} testID="nfce-ie-falta">
-            <Aviso tom="ambar" icone="alert" titulo="Não achamos a sua inscrição estadual">Sem ela, a Sefaz não aceita o cupom. Se a sua empresa só presta serviço e não tem inscrição estadual, a nota certa é a NFS-e, na aba ao lado.</Aviso>
+            <Aviso tom="ambar" icone="alert" titulo="Não achamos a sua inscrição estadual">Sem ela, a Sefaz não aceita a nota fiscal. Se a sua empresa só presta serviço e não tem inscrição estadual, a nota certa é a NFS-e, na aba ao lado.</Aviso>
             <View style={st.porque}>
               <Text style={[st.blocoT, { marginBottom: 10 }]}>{"Ainda não tem? Veja como conseguir" + (uf ? " " + noEstado(uf) : "")}</Text>
               <ListaDePassos passos={passosDaIe(uf || null, p.empresa.mei)} testID="nfce-ie-passos" />
@@ -149,7 +149,7 @@ export function Passo2({ p, f, erros, estreito, onMudar }: { p: Prontidao; f: Fo
   const titulo = "Como pegar o seu CSC" + (ver ? " " + noEstado(ver) : "");
 
   async function copiar() {
-    const ok = await copyToClipboard(passosEmTexto(titulo + " (cupom fiscal, NFC-e)", passos));
+    const ok = await copyToClipboard(passosEmTexto(titulo + " (nota fiscal)", passos));
     if (ok) toast.success("Passo a passo copiado. Cole na conversa com o seu contador.");
     else toast.info("Não deu para copiar por aqui. Mande uma foto do passo a passo para o seu contador.");
   }
@@ -159,7 +159,7 @@ export function Passo2({ p, f, erros, estreito, onMudar }: { p: Prontidao; f: Fo
       <Text style={st.q}>Agora, o seu CSC</Text>
       <Text style={st.qs}>
         <Text style={st.forte}>CSC quer dizer Código de Segurança do Contribuinte.</Text>
-        {" Funciona como uma senha que a Sefaz entrega para a sua loja: ele entra no QR Code de cada cupom e prova que o cupom saiu de você. Só você ou o seu contador conseguem pegar esse código no portal da Sefaz."}
+        {" Funciona como uma senha que a Sefaz entrega para a sua loja: ele entra no QR Code de cada nota fiscal e prova que a nota fiscal saiu de você. Só você ou o seu contador conseguem pegar esse código no portal da Sefaz."}
       </Text>
       <View style={{ flexDirection: estreito ? "column" : "row", gap: 16, alignItems: estreito ? "stretch" : "flex-start" }}>
         <View style={[st.bloco, { marginBottom: 0 }, !estreito && { flex: 1.1, minWidth: 0 }]}>
@@ -229,13 +229,13 @@ export function Passo3({ p, f, erros, estreito, onMudar }: { p: Prontidao; f: Fo
   const previa = previaDaNumeracao(f);
   const porque = f.jaEmitia === "nao"
     ? "Usamos a série 2 de propósito: se algum sistema antigo ou o próprio portal da Sefaz já tiver feito alguma nota na série 1, os números não se encontram."
-    : f.ambos ? "Cada sistema numera na sua série, e nenhum cupom é recusado por número repetido."
-    : "Assim o próximo cupom segue a sua sequência, e a Sefaz não recusa por número repetido.";
+    : f.ambos ? "Cada sistema numera na sua série, e nenhuma nota fiscal é recusada por número repetido."
+    : "Assim a próxima nota fiscal segue a sua sequência, e a Sefaz não recusa por número repetido.";
   return (
     <View testID="nfce-passo3">
       <Text style={st.q}>Você já emitia nota fiscal com outro sistema?</Text>
       <Text style={st.qs}>
-        Cada cupom tem uma <Text style={st.forte}>série</Text> (um grupo de numeração) e um <Text style={st.forte}>número</Text>. A Sefaz recusa um cupom com número repetido na mesma série. Por isso precisamos saber de onde continuar.
+        Cada nota fiscal tem uma <Text style={st.forte}>série</Text> (um grupo de numeração) e um <Text style={st.forte}>número</Text>. A Sefaz recusa uma nota fiscal com número repetido na mesma série. Por isso precisamos saber de onde continuar.
       </Text>
       {p.numeracao ? (
         <View style={{ marginBottom: 14 }}>
@@ -243,7 +243,7 @@ export function Passo3({ p, f, erros, estreito, onMudar }: { p: Prontidao; f: Fo
         </View>
       ) : null}
       <View style={{ flexDirection: estreito ? "column" : "row", gap: 12, marginBottom: 16 }} accessibilityRole="radiogroup">
-        <Opcao ativa={f.jaEmitia === "sim"} onPress={() => onMudar({ jaEmitia: "sim" })} titulo="Sim, já emitia cupom fiscal" texto="A Aura continua a partir do próximo número, sem pular nem repetir." testID="nfce-ja-emitia-sim" />
+        <Opcao ativa={f.jaEmitia === "sim"} onPress={() => onMudar({ jaEmitia: "sim" })} titulo="Sim, já emitia nota fiscal" texto="A Aura continua a partir do próximo número, sem pular nem repetir." testID="nfce-ja-emitia-sim" />
         <Opcao ativa={f.jaEmitia === "nao"} onPress={() => onMudar({ jaEmitia: "nao" })} titulo="Não, vai ser a primeira vez" texto="A gente cuida de tudo e começa do zero." testID="nfce-ja-emitia-nao" />
       </View>
       {erros.modo ? <View style={{ marginTop: -8, marginBottom: 12 }}><Erro texto={erros.modo} testID="nfce-modo-erro" /></View> : null}
@@ -256,8 +256,8 @@ export function Passo3({ p, f, erros, estreito, onMudar }: { p: Prontidao; f: Fo
             </Linha>
           ) : (
             <Linha estreito={estreito}>
-              <Campo style={!estreito && { flex: 1 }} rotulo="Série que você usava" mono numerico valor={f.serie} onChange={(serie) => onMudar({ serie })} maxLength={3} erro={erros.serie} ajuda="Quase sempre é 1. Aparece no cupom impresso, perto do número." testID="nfce-serie" />
-              <Campo style={!estreito && { flex: 1 }} rotulo="Número do último cupom emitido" mono numerico valor={f.ultimo} onChange={(ultimo) => onMudar({ ultimo })} maxLength={9} placeholder="Ex.: 1284" erro={erros.ultimo_numero} ajuda="Está no último cupom impresso ou no relatório do sistema antigo. Na dúvida, o seu contador sabe." testID="nfce-ultimo" />
+              <Campo style={!estreito && { flex: 1 }} rotulo="Série que você usava" mono numerico valor={f.serie} onChange={(serie) => onMudar({ serie })} maxLength={3} erro={erros.serie} ajuda="Quase sempre é 1. Aparece na nota fiscal impressa, perto do número." testID="nfce-serie" />
+              <Campo style={!estreito && { flex: 1 }} rotulo="Número da última nota fiscal emitida" mono numerico valor={f.ultimo} onChange={(ultimo) => onMudar({ ultimo })} maxLength={9} placeholder="Ex.: 1284" erro={erros.ultimo_numero} ajuda="Está na última nota fiscal impressa ou no relatório do sistema antigo. Na dúvida, o seu contador sabe." testID="nfce-ultimo" />
             </Linha>
           )}
           <Caixinha marcada={f.ambos} onPress={() => onMudar({ ambos: !f.ambos })} testID="nfce-ambos"
@@ -273,7 +273,7 @@ export function Passo3({ p, f, erros, estreito, onMudar }: { p: Prontidao; f: Fo
             <View style={x.caixaN}><Text style={x.caixaNR}>PRÓXIMO Nº</Text><Text style={x.caixaNV}>{previa.proximo}</Text></View>
           </View>
           <View style={!estreito && st.flex}>
-            <Text style={st.blocoT}>{previa.proximo === "—" ? "Informe o último número para ver o próximo." : "O seu próximo cupom sai na série " + previa.serie + ", com o número " + previa.proximo + "."}</Text>
+            <Text style={st.blocoT}>{previa.proximo === "—" ? "Informe o último número para ver o próximo." : "A sua próxima nota fiscal sai na série " + previa.serie + ", com o número " + previa.proximo + "."}</Text>
             <Text style={[st.porqueT, { fontSize: 12.5, marginTop: 3 }]}>{porque}</Text>
           </View>
         </View>
@@ -355,11 +355,11 @@ export function Passo4({ p, estado, etapa, resultado, estreito, automatica, onAu
             <View style={[st.porque, { marginBottom: 12 }]}>
               <Text style={st.porqueT}>
                 <Text style={st.forte}>Falta um clique: ligar as suas notas.</Text>
-                {" Ao ligar, cada venda no Caixa pode sair com um cupom fiscal de verdade" + (p.numeracao ? ", com a série " + p.numeracao.serie + " começando no número " + fmtNumero(p.numeracao.proximo_numero) : "") + ". Se a primeira nota encontrar algum problema (por exemplo, no CSC), a gente avisa aqui e explica como resolver."}
+                {" Ao ligar, cada venda no Caixa pode sair com uma nota fiscal de verdade" + (p.numeracao ? ", com a série " + p.numeracao.serie + " começando no número " + fmtNumero(p.numeracao.proximo_numero) : "") + ". Se a primeira nota encontrar algum problema (por exemplo, no CSC), a gente avisa aqui e explica como resolver."}
               </Text>
             </View>
             <Caixinha marcada={automatica} onPress={onAutomatica} testID="nfce-automatica"
-              titulo="Emitir o cupom sozinho ao finalizar cada venda"
+              titulo="Emitir a nota fiscal sozinha ao finalizar cada venda"
               texto="Se deixar desmarcado, você escolhe na hora, venda por venda. Dá para mudar depois, aqui em Notas fiscais." />
           </>
         )}
@@ -370,8 +370,10 @@ export function Passo4({ p, estado, etapa, resultado, estreito, automatica, onAu
     const { causas, provavel } = causasDoTeste(p, { motivo: resultado?.motivo ?? null, cnpj_do_certificado: resultado?.cnpj_do_certificado });
     return (
       <View testID="nfce-passo4-erro">
-        <Aviso tom="ambar" icone="alert" titulo="Não conseguimos confirmar com a Sefaz desta vez">Fique tranquilo: nada foi emitido e nada mudou na sua conta. Veja o que pode ter acontecido e como resolver:</Aviso>
-        <View style={{ gap: 10, marginVertical: 14 }}>
+        <Aviso tom="ambar" icone="alert" titulo="Não conseguimos confirmar com a Sefaz desta vez" testID="nfce-teste-erro-aviso">
+          {causas.length ? "Fique tranquilo: nada foi emitido e nada mudou na sua conta. Veja o que pode ter acontecido e como resolver:" : TEXTO_DA_SEFAZ_SEM_RESPOSTA}
+        </Aviso>
+        <View style={{ gap: 10, marginVertical: causas.length ? 14 : 7 }}>
           {causas.map((k) => (
             <View key={k.chave} style={[x.causa, k.chave === provavel && { borderColor: Colors.amber }, estreito && { flexDirection: "column", alignItems: "stretch" }]}>
               <View style={[{ flexDirection: "row", gap: 12, alignItems: "flex-start", minWidth: 0 }, !estreito && { flex: 1 }]}>
@@ -388,9 +390,6 @@ export function Passo4({ p, estado, etapa, resultado, estreito, automatica, onAu
             </View>
           ))}
         </View>
-        {!provavel ? (
-          <View style={[st.porque, { marginBottom: 10 }]}><Text style={st.porqueT}><Text style={st.forte}>Também pode ser a Sefaz instável.</Text> Isso acontece de vez em quando. Espere alguns minutos e toque em “Testar de novo”.</Text></View>
-        ) : null}
         <View style={{ alignSelf: "flex-start" }}>
           <Botao tipo="leve" rotulo="Detalhe técnico, para o contador ou o suporte" depois={detalhe ? "chevron_up" : "chevron_down"} onPress={() => setDetalhe(!detalhe)} testID="nfce-detalhe-tecnico" />
         </View>
@@ -409,7 +408,7 @@ export function Passo4({ p, estado, etapa, resultado, estreito, automatica, onAu
       <Caminho p={p} estado={estado} />
       <Resumo p={p} estreito={estreito} />
       {jaLigada ? null : (
-        <Aviso tom="roxo" icone="info" titulo="Depois do teste, as suas notas passam a valer de verdade">Não existe fase de treino: depois que você ligar, cada cupom emitido vai para a Sefaz como nota fiscal oficial (o que o pessoal da área chama de “produção”). Por isso o teste vem antes.</Aviso>
+        <Aviso tom="roxo" icone="info" titulo="Depois do teste, as suas notas passam a valer de verdade">Não existe fase de treino: depois que você ligar, cada nota fiscal emitida vai para a Sefaz como nota oficial (o que o pessoal da área chama de “produção”). Por isso o teste vem antes.</Aviso>
       )}
     </View>
   );
@@ -425,7 +424,7 @@ export function Passo4Equipe({ p, estreito }: { p: Prontidao; estreito: boolean 
     return (
       <View testID="nfce-passo4-pedido">
         <View style={{ marginBottom: 14 }}>
-          <Aviso tom="verde" icone="check_circle" titulo="Pedido recebido. Agora é com a gente.">{"A equipe Aura vai ligar a emissão do cupom fiscal para " + estado + " e falar com você pelo WhatsApp para combinar o primeiro cupom. Pedido feito em " + fmtDiaHora(p.pedido.em) + "."}</Aviso>
+          <Aviso tom="verde" icone="check_circle" titulo="Pedido recebido. Agora é com a gente.">{"A equipe Aura vai ligar a emissão da nota fiscal para " + estado + " e falar com você pelo WhatsApp para combinar a primeira nota fiscal. Pedido feito em " + fmtDiaHora(p.pedido.em) + "."}</Aviso>
         </View>
         <View style={{ gap: 10 }}>
           {linha("Tudo o que você preencheu fica guardado:", " dados da empresa, CSC e numeração.")}
@@ -451,15 +450,15 @@ export function Passo5({ p, estreito, onCaixa, onFechar }: { p: Prontidao; estre
     ["Empresa", p.empresa.nome + " · " + fmtCnpjDaLoja(p.empresa.cnpj)],
     ["Numeração", p.numeracao ? "Série " + p.numeracao.serie + " · próximo nº " + fmtNumero(p.numeracao.proximo_numero) : "—"],
     ["Notas", "Valendo de verdade (produção)"],
-    ["Ao finalizar a venda", p.emissao_automatica ? "O cupom sai sozinho" : "Você escolhe na hora"],
+    ["Ao finalizar a venda", p.emissao_automatica ? "A nota fiscal sai sozinha" : "Você escolhe na hora"],
     ["Certificado digital", p.certificado ? "Até " + fmtDia(p.certificado.valido_ate) + " · avisamos 30 dias antes" : "—"],
   ];
   return (
     <View style={x.fim} testID="nfce-passo5">
       <View style={x.fimI}><Icon name="check" size={32} color={Colors.green} /></View>
-      <Text style={x.fimT} accessibilityRole="header">Pronto! Os seus cupons fiscais já saem.</Text>
+      <Text style={x.fimT} accessibilityRole="header">Pronto! As suas notas fiscais já saem.</Text>
       <Text style={[st.porqueT, { textAlign: "center", maxWidth: 480 }]}>
-        {(p.ativada_em ? "A emissão foi ligada em " + fmtDiaHora(p.ativada_em) + ". " : "") + (p.emissao_automatica ? "Na próxima venda no Caixa, o cupom vai direto para a " : "Na próxima venda no Caixa, toque em “Emitir NFC-e” e o cupom vai direto para a ") + sefazDe(p) + "."}
+        {(p.ativada_em ? "A emissão foi ligada em " + fmtDiaHora(p.ativada_em) + ". " : "") + (p.emissao_automatica ? "Na próxima venda no Caixa, a nota fiscal vai direto para a " : "Na próxima venda no Caixa, toque em “Emitir NFC-e” e a nota fiscal vai direto para a ") + sefazDe(p) + "."}
       </Text>
       <View style={x.fimL}>
         {linhas.map(([r, v], i) => <View key={r} style={[x.fimR, i > 0 && { borderTopWidth: 1, borderTopColor: Colors.border }]}><Text style={st.mudo}>{r}</Text><Text style={x.fimV}>{v}</Text></View>)}

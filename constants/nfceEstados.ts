@@ -106,7 +106,7 @@ const PASSOS_DO_CSC: Record<string, { passos: Passo[]; nota?: string }> = {
       { texto: "Em **“Usuário”**, escolha **“Inscrição Estadual”** e entre com a inscrição estadual, o **CPF do responsável máster** e a senha." },
       { texto: "No menu ao lado, abra **Documentos Eletrônicos › Credenciar Emissor**, escolha a inscrição estadual e clique em **“Emitir”** na linha da NFC-e. Preencha o responsável e o tipo de certificado (A1) e confirme." },
       { texto: "A tela final mostra o **CSC e o identificador (ID)**. Copie os dois e cole aqui ao lado. Já era credenciado? Eles aparecem em **Documentos Eletrônicos › Atualizar Emissor**." },
-      { texto: "**Espere 2 horas** e volte ao SIARE em **Documentos Eletrônicos › Liberação de acesso ao ambiente de produção**. É esse passo que deixa a Sefaz-MG aceitar os seus cupons de verdade." },
+      { texto: "**Espere 2 horas** e volte ao SIARE em **Documentos Eletrônicos › Liberação de acesso ao ambiente de produção**. É esse passo que deixa a Sefaz-MG aceitar as suas notas fiscais de verdade." },
     ],
   },
 };
@@ -212,7 +212,7 @@ export function textoDaAtivacao(uf: string | null, estado: string, mei: boolean)
   if (uf === "RO" && mei) {
     return "Em Rondônia, o governo oferece ao MEI o aplicativo Nota Fiscal Fácil. Se quiser emitir pela Aura, peça a ativação e a gente confere com a Fazenda do estado.";
   }
-  return "Para " + estado + ", quem liga a emissão é a equipe Aura. Você já deixou tudo preenchido; com o seu pedido, a gente prepara a ligação com a Fazenda do estado e fala com você para combinar o primeiro cupom.";
+  return "Para " + estado + ", quem liga a emissão é a equipe Aura. Você já deixou tudo preenchido; com o seu pedido, a gente prepara a ligação com a Fazenda do estado e fala com você para combinar a primeira nota fiscal.";
 }
 
 /** A equipe liga por causa da empresa (regime ou reativação), não do estado. */

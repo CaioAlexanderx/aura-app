@@ -43,8 +43,8 @@ export function CupomNasEmpresas({ atual, onAbrirAtual }: { atual?: string | nul
 
   return (
     <View style={c.card} testID="nfce-empresas">
-      <Text style={c.t} accessibilityRole="header">Cupom fiscal nas suas empresas</Text>
-      <Text style={c.s}>Cada empresa prepara o seu cupom separadamente, porque cada CNPJ tem certificado, inscrição estadual e CSC próprios. Ao abrir uma, ela vira a empresa ativa.</Text>
+      <Text style={c.t} accessibilityRole="header">Nota fiscal nas suas empresas</Text>
+      <Text style={c.s}>Cada empresa prepara a sua nota fiscal separadamente, porque cada CNPJ tem certificado, inscrição estadual e CSC próprios. Ao abrir uma, ela vira a empresa ativa.</Text>
       {data ? (
         <View style={c.fatos}>
           {emitindo ? <Pilula tom="verde" texto={emitindo + " emitindo"} /> : null}
@@ -78,7 +78,7 @@ export function CupomNasEmpresas({ atual, onAbrirAtual }: { atual?: string | nul
           </View>
         ))}
       </View>
-      <LinhaDeAjudaNfce prontidao={null} onde="Cupom fiscal nas suas empresas" />
+      <LinhaDeAjudaNfce prontidao={null} onde="Nota fiscal nas suas empresas" />
     </View>
   );
 }

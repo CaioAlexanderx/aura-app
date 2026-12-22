@@ -100,8 +100,8 @@ export function FaixaNotaFiscalMei({ companyId, agora }: Props) {
       <View style={s.faixa} testID="faixa-nota-mei">
         <View style={s.tx}>
           <Text style={s.t}>Falta um passo antes de ligar a nota: a inscrição estadual</Text>
-          <Text style={s.sub}>Sem inscrição estadual, nenhum estado autoriza a nota de venda (NFC-e). Se a loja já tem, é só informar. Se não tem, o pedido é feito na Secretaria da Fazenda do seu estado; o seu contador ou o suporte da Aura ajudam.</Text>
-          <Text style={s.obs}>Vende só serviço? A nota de serviço (NFS-e) não precisa de inscrição estadual e se liga em outro lugar.</Text>
+          <Text style={s.sub}>Sem inscrição estadual, nenhum estado autoriza a nota de venda. Se a loja já tem, é só informar. Se não tem, o pedido é feito na Secretaria da Fazenda do seu estado; o seu contador ou o suporte da Aura ajudam.</Text>
+          <Text style={s.obs}>Vende só serviço? A nota de serviço não precisa de inscrição estadual e se liga em outro lugar.</Text>
         </View>
         <View style={s.ac}>
           <Botao tipo="go" rotulo="Já tenho a inscrição" onPress={irParaNota} testID="faixa-nota-mei-ie" />

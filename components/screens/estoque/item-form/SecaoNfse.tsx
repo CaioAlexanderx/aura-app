@@ -178,11 +178,11 @@ export function SecaoNfse(p: Props) {
             style={st.rfH}
             accessibilityRole="button"
             accessibilityState={{ expanded: rfAberto }}
-            accessibilityLabel="Reforma tributária (IBS/CBS)"
+            accessibilityLabel="Reforma tributária (CBS + IBS)"
             testID="nfse-reforma"
           >
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={st.rfT}>Reforma tributária (IBS/CBS)</Text>
+              <Text style={st.rfT}>Reforma tributária (CBS + IBS)</Text>
               <Text style={st.rfResumo} numberOfLines={1}>{resumoRf}</Text>
             </View>
             <View style={st.rfTag}><Text style={st.rfTagTxt}>opcional até 2027</Text></View>
