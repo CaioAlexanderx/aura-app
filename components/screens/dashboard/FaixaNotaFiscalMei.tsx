@@ -28,10 +28,9 @@ import { soVer } from "@/utils/nfceAtivacao";
 import { PASSOS_DA_NOTA } from "@/components/nfe55/ConviteNotaFiscal";
 import { abrirLink } from "@/components/nfse/nfseAcoes";
 import { LINK_WHATSAPP_SUPORTE } from "@/utils/nfseAutomatica";
-import { adiarFaixa, estadoDaFaixa, faixaAdiada, faixaDaNotaLigada } from "@/utils/painelMei";
+import { adiarFaixa, estadoDaFaixa, faixaAdiada, faixaDaNotaLigada, tituloDaRegraDaNota } from "@/utils/painelMei";
 
 const ROTA_DA_NOTA = "/nfe?tab=nfce";
-const TITULO_DA_REGRA = "Desde 1º de janeiro de 2027, toda venda do MEI precisa de nota fiscal";
 
 type Props = {
   companyId: string;
@@ -42,6 +41,7 @@ type Props = {
 export function FaixaNotaFiscalMei({ companyId, agora }: Props) {
   const hoje = agora || new Date();
   const ligada = faixaDaNotaLigada(hoje);
+  const tituloDaRegra = tituloDaRegraDaNota(hoje);
   const [adiada, setAdiada] = useState(() => faixaAdiada(companyId, hoje));
   const [convite, setConvite] = useState(false);
   const [mudando, setMudando] = useState(false);
@@ -79,7 +79,7 @@ export function FaixaNotaFiscalMei({ companyId, agora }: Props) {
   if (estado === "a" && convite) {
     return (
       <View style={s.faixa} testID="faixa-nota-mei">
-        <View style={s.tx}><Text style={s.t}>{TITULO_DA_REGRA}</Text></View>
+        <View style={s.tx}><Text style={s.t}>{tituloDaRegra}</Text></View>
         <View style={s.convite} testID="faixa-nota-mei-convite">
           <View style={s.passos}>
             {PASSOS_DA_NOTA.map(([t, d]) => (
@@ -146,7 +146,7 @@ export function FaixaNotaFiscalMei({ companyId, agora }: Props) {
     <View style={s.faixa} testID="faixa-nota-mei">
       <View style={s.ic}><Icon name="info" size={18} color="#fff" /></View>
       <View style={s.tx}>
-        <Text style={s.t}>{TITULO_DA_REGRA}</Text>
+        <Text style={s.t}>{tituloDaRegra}</Text>
         <Text style={s.sub}>A Aura nunca trava uma venda por falta de nota. Quando quiser, você liga a nota fiscal da loja e ela sai direto do Caixa.</Text>
       </View>
       <View style={s.ac}>
