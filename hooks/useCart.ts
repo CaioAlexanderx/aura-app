@@ -269,6 +269,10 @@ export function useCart(
      *  de vender: sem condicional (o caso de sempre) é null e o POST, a guarda
      *  da venda e os erros são exatamente os de antes. */
     condicional?: { current: ControleDaCondicional | null };
+    /** ap-37 (22/12/2026): a loja exige caixa aberto (pdv_settings.caixa_enabled).
+     *  No app para PC sem internet, a venda pela fila sem sessão de caixa
+     *  (aberta online ou neste computador) é barrada como online. */
+    caixaObrigatorio?: boolean;
   } = {},
 ) {
   const cartaoOn = cardCfg.enabled === true;
@@ -624,7 +628,9 @@ export function useCart(
     // ap-13a: cliente criada no PC sem internet vai com o id que o servidor
     // conhece (lib/offline/clienteNaVendaOnline). Sem isso, a internet volta
     // e a venda dela trava em 404 "Cliente não encontrado".
-    mutationFn: (body: any) => enviarVendaOnline(body, (b: any) => pdvApi.createSale(companyId!, b, { idempotencyKey: chaveDaVendaRef.current })),
+    // ap-37: caixa aberto no PC sem internet cuja abertura ainda está na fila:
+    // no 409 CAIXA_REQUIRED a fila sobe e o POST repete (mesmo arquivo).
+    mutationFn: (body: any) => enviarVendaOnline(body, (b: any) => pdvApi.createSale(companyId!, b, { idempotencyKey: chaveDaVendaRef.current }), { companyId }),
     // 16/12/2026: sem isto o React Query PAUSAVA a venda quando o navegador
     // avisava "offline": nenhum POST, nenhum onError, e o Caixa preso em
     // "Finalizando a venda…" até a internet voltar. A venda tem de sair e
@@ -1393,6 +1399,7 @@ export function useCart(
           if (falhaDeConexao(err) && companyId && ehDesktop()) {
             var chaveDaTentativa = chaveDaVendaRef.current;
             // A sessão do caixa aberta (a última que o Caixa leu do servidor).
+            // ap-37: a aberta neste computador sem internet vale mais (a fila resolve).
             var statusDoCaixa: any = typeof (qc as any).getQueryData === "function" ? (qc as any).getQueryData([CHAVE_DO_CAIXA, companyId]) : null;
             var sessaoDoCaixa = statusDoCaixa && statusDoCaixa.sessao_ativa ? statusDoCaixa.sessao_ativa.id : null;
             // ap-33: o motivo da recusa (licença vencida tem frase própria).
@@ -1422,6 +1429,7 @@ export function useCart(
               prazoDaFila = setTimeout(function() { prazoVenceu = true; motivoDaFila = motivoDaFila || "FILA_SEM_RESPOSTA"; resolve(null); }, PRAZO_DA_FILA_MS);
               finalizarPelaFila(saleData, {
                 chave: chaveDaTentativa, companyId: companyId, totalDaTela: contaLocal.total, userId: user?.id ?? null, sessaoLocalId: sessaoDoCaixa,
+                caixaObrigatorio: !!opcoes.caixaObrigatorio,
                 aoRecusar: function(motivo: string) { motivoDaFila = motivo; },
               }).then(function(pelaFila) {
                 // Outra tentativa em andamento (mesma chave: ela mesma acha a
@@ -1437,6 +1445,8 @@ export function useCart(
                 if (prazoDaFila) clearTimeout(prazoDaFila);
                 if (!pelaFila) {
                   if (motivoDaFila === "LICENCA_VENCIDA") { erroDaVenda({ code: "LICENCA_VENCIDA" }); return; }
+                  // ap-37: caixa fechado barra a venda sem internet como barra com internet.
+                  if (motivoDaFila === "CAIXA_FECHADO") { erroDaVenda(err, "Abra o caixa antes de finalizar a venda. Sem internet, o caixa abre neste computador e sobe quando a conexão voltar."); return; }
                   erroDaVenda(err, mensagemDaFilaRecusada(motivoDaFila, err));
                   return;
                 }
