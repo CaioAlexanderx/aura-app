@@ -99,7 +99,7 @@ export function TransactionRow({ item, ...acoes }: { item: Transaction; onDelete
           <Text style={s.desc} numberOfLines={1}>{item.desc}</Text>
           <View style={s.metaRow}>
             <Text style={s.meta}>
-              {dateStr} / {doVale ? TEXTO_VALE_NO_FINANCEIRO : (item.category_name || item.category) + (item.subcategory ? " › " + item.subcategory : "")}{sourceLabel ? " / " + sourceLabel : ""}{isPending ? " / Pendente" : ""}
+              {dateStr} / {doVale ? TEXTO_VALE_NO_FINANCEIRO : (item.category_name || item.category) + (item.subcategory ? " › " + item.subcategory : "")}{sourceLabel && !doVale ? " / " + sourceLabel : ""}{isPending ? " / Pendente" : ""}
             </Text>
             {/* MULTICNPJ Onda 2.2: badge da loja origem (so em modo consolidado) */}
             {companyName && (
