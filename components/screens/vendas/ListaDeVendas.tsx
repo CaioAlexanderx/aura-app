@@ -253,7 +253,8 @@ function LinhaEstreita({ v, comLucro, comLoja, primeira, onAbrir, onExcluir }: {
             ? <Text style={[tx(15, COR_TROCA, "700"), NUM]}>{valorDaTroca(v)}</Text>
             : <Text style={[tx(15, C.ink, "700"), NUM, cancelada ? ({ textDecorationLine: "line-through", opacity: 0.6 } as any) : null]}>{brl(soDeVale(v) ? v.vale_presente_vendido || 0 : v.total_amount)}</Text>}
         </View>
-        <Text numberOfLines={1} style={[tx(12.5, C.ink3, "400", { marginTop: 2 }), apagado]}>{metaDaVenda(v, true)}</Text>
+        {/* 22/12/2026: produtos e vale juntos usam duas linhas, para o valor do vale não ser cortado. */}
+        <Text numberOfLines={!soDeVale(v) && Number(v.vale_presente_vendido) > 0 ? 2 : 1} style={[tx(12.5, C.ink3, "400", { marginTop: 2 }), apagado]}>{metaDaVenda(v, true)}</Text>
         {segunda}
         {cancelada ? <View style={{ marginTop: 8, alignItems: "flex-start" }}><BotaoExcluir venda={v} onExcluir={onExcluir} /></View> : null}
       </View>
