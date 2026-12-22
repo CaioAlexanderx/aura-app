@@ -83,13 +83,13 @@ describe("com troca", () => {
     expect(html).not.toContain("− Devolvido ao cliente");
     expect(html).not.toContain("Crediário e outros ajustes");
     // a conta vem logo abaixo dos KPIs, antes da Conferência
-    expect(html.indexOf('<div class="conta">')).toBeGreaterThan(html.indexOf("Ticket medio"));
-    expect(html.indexOf('<div class="conta">')).toBeLessThan(html.indexOf("Conferencia de caixa"));
+    expect(html.indexOf('<div class="conta">')).toBeGreaterThan(html.indexOf("Ticket médio"));
+    expect(html.indexOf('<div class="conta">')).toBeLessThan(html.indexOf("Conferência de caixa"));
   });
 
   test("o rodapé dos KPIs troca para o texto do mockup", () => {
-    expect(html).toContain("A troca não entra em Vendas: a peça devolvida já tinha sido vendida antes. Crediário e venda com data anterior paga nesta sessão também fazem os dois números diferirem — isso não e falta no caixa.");
-    expect(html).not.toContain("Trocas, crediário e venda com data anterior paga nesta sessão fazem os dois números diferirem");
+    expect(html).toContain("A troca não entra em Vendas: a peça devolvida já tinha sido vendida antes. Crediário, vale-presente e venda com data anterior paga nesta sessão também fazem os dois números diferirem — isso não é falta no caixa.");
+    expect(html).not.toContain("Trocas, crediário, vale-presente e venda com data anterior paga nesta sessão fazem os dois números diferirem");
   });
 
   test("a seção das trocas vem depois das formas de pagamento, com os 4 totais", () => {

@@ -266,7 +266,7 @@ export function OpenCloseCashModal({
 
   async function handleAbrir() {
     if (submittingOpen) return;
-    if (!selectedEmployee) { toast.error("Selecione o funcionario responsável"); return; }
+    if (!selectedEmployee) { toast.error("Selecione o funcionário responsável"); return; }
     const troco = parseMoeda(trocoInput);
     if (troco < 0) { toast.error("Troco inválido"); return; }
     setSubmittingOpen(true);
@@ -426,7 +426,7 @@ export function OpenCloseCashModal({
   const headerBg = mode === "abrir" ? "rgba(124,58,237,0.15)" : movimento === "suprimento" ? "rgba(52,211,153,0.15)" : "rgba(251,191,36,0.15)";
   const headerTitle = mode === "abrir" ? "Abrir caixa" : movimento ? (movimento === "sangria" ? "Retirar dinheiro" : "Reforçar troco") : "Fechar caixa";
 
-  const openLabels = ["FUNCIONARIO", "TROCO", "CONFIRMAR"];
+  const openLabels = ["FUNCIONÁRIO", "TROCO", "CONFIRMAR"];
   const closeLabels = ["CONTAGEM", "OBSERVAÇÃO", "REVISAR"];
 
   const resultDiferenca = closeResult ? toNum(closeResult.diferenca) : 0;
@@ -457,7 +457,7 @@ export function OpenCloseCashModal({
   if (mode === "abrir" && openStep === 1) {
     bodyNode = (
       <>
-        <Text style={s.sectionTitle}>Quem esta abrindo o caixa?</Text>
+        <Text style={s.sectionTitle}>Quem está abrindo o caixa?</Text>
         <View style={{ gap: 4 }}>
           <Pressable style={[s.pickerItem, selectedEmployee?.id === VOCE_ID && s.pickerItemSelected]}
             testID="caixa-abrir-voce"
@@ -511,7 +511,7 @@ export function OpenCloseCashModal({
           </Pressable>
           <Pressable style={[s.btnPri, !selectedEmployee && { opacity: 0.45 }]}
             onPress={() => selectedEmployee && setOpenStep(2)} disabled={!selectedEmployee}>
-            <Text style={s.btnPriTxt}>Avancar -&gt;</Text>
+            <Text style={s.btnPriTxt}>Avançar -&gt;</Text>
           </Pressable>
         </View>
       </>
@@ -535,7 +535,7 @@ export function OpenCloseCashModal({
             autoFocus selectTextOnFocus />
         </View>
         <Text style={s.helpTxt}>
-          Conte cedulas + moedas separadas para troco. Esse valor e o ponto de partida do
+          Conte cédulas + moedas separadas para troco. Esse valor é o ponto de partida do
           fechamento — não inclui vendas posteriores.
         </Text>
       </>
@@ -548,7 +548,7 @@ export function OpenCloseCashModal({
             <Text style={s.btnSecTxt}>&lt;- Voltar</Text>
           </Pressable>
           <Pressable style={s.btnPri} onPress={() => setOpenStep(3)}>
-            <Text style={s.btnPriTxt}>Avancar -&gt;</Text>
+            <Text style={s.btnPriTxt}>Avançar -&gt;</Text>
           </Pressable>
         </View>
       </>
@@ -569,7 +569,7 @@ export function OpenCloseCashModal({
           <View style={s.summaryRow}><Text style={s.summaryLab}>Troco inicial</Text><Text style={[s.summaryVal, s.summaryValBold]}>{fmt(parseMoeda(trocoInput))}</Text></View>
         </View>
         <View style={s.netBox}>
-          <Text style={s.netLab}>Caixa abrira com</Text>
+          <Text style={s.netLab}>Caixa abrirá com</Text>
           <Text style={[s.netVal, { color: "#a78bfa" }]}>{fmt(parseMoeda(trocoInput))}</Text>
         </View>
       </>
@@ -677,7 +677,7 @@ export function OpenCloseCashModal({
             <Pressable style={[s.btnPri, (!hasDigitedClose || semInternet) && { opacity: 0.45 }]}
               testID="caixa-fechar-avancar"
               onPress={() => hasDigitedClose && !semInternet && setCloseStep(2)} disabled={!hasDigitedClose || semInternet}>
-              <Text style={s.btnPriTxt}>Avancar -&gt;</Text>
+              <Text style={s.btnPriTxt}>Avançar -&gt;</Text>
             </Pressable>
             {semInternet && <Text style={s.footerTxt}>{MOTIVO_SEM_INTERNET}</Text>}
           </View>
@@ -701,7 +701,7 @@ export function OpenCloseCashModal({
         <TextInput style={s.textArea as any} value={obsInput} onChangeText={setObsInput}
           placeholder="Ex: troco dado a mais na venda #00009" placeholderTextColor={Colors.ink3}
           multiline numberOfLines={3} />
-        <Text style={s.helpTxt}>Quando ha divergencia, anotar o motivo ajuda a auditoria. Fica gravado no histórico e no PDF.</Text>
+        <Text style={s.helpTxt}>Quando há divergência, anotar o motivo ajuda a auditoria. Fica gravado no histórico e no PDF.</Text>
       </>
     );
     footerNode = (
@@ -712,7 +712,7 @@ export function OpenCloseCashModal({
             <Text style={s.btnSecTxt}>&lt;- Voltar</Text>
           </Pressable>
           <Pressable style={s.btnPri} onPress={() => setCloseStep(3)}>
-            <Text style={s.btnPriTxt}>Avancar -&gt;</Text>
+            <Text style={s.btnPriTxt}>Avançar -&gt;</Text>
           </Pressable>
         </View>
       </>
@@ -743,7 +743,7 @@ export function OpenCloseCashModal({
           diferenca < 0 && { backgroundColor: "rgba(248,113,113,0.08)", borderColor: "rgba(248,113,113,0.25)" },
           diferenca > 0 && { backgroundColor: "rgba(124,58,237,0.07)", borderColor: "rgba(124,58,237,0.20)" },
           diferenca === 0 && { backgroundColor: "rgba(52,211,153,0.08)", borderColor: "rgba(52,211,153,0.25)" }]}>
-          <Text style={s.netLab}>Diferenca</Text>
+          <Text style={s.netLab}>Diferença</Text>
           <Text style={[s.netVal, { color: diferenca === 0 ? Colors.green : diferenca > 0 ? "#a78bfa" : Colors.red }]}>
             {diferenca === 0 ? "Exato" : (diferenca > 0 ? "+ " : "- ") + fmt(Math.abs(diferenca))}
           </Text>
@@ -784,7 +784,7 @@ export function OpenCloseCashModal({
           <View style={s.kpi}><Text style={s.kpiL}>Vendas do período</Text><Text style={[s.kpiV, { color: "#a78bfa" }]}>{fmt(resultVendas)}</Text></View>
           <View style={s.kpi}><Text style={s.kpiL}>Entradas no caixa</Text><Text style={[s.kpiV, { color: Colors.green }]}>{fmt(resultGeral)}</Text></View>
           <View style={s.kpi}>
-            <Text style={s.kpiL}>Diferenca</Text>
+            <Text style={s.kpiL}>Diferença</Text>
             <Text style={[s.kpiV, { color: resultDiferenca === 0 ? Colors.green : resultDiferenca > 0 ? "#a78bfa" : Colors.red }]}>
               {resultDiferenca === 0 ? "Exato" : (resultDiferenca > 0 ? "+ " : "- ") + fmt(Math.abs(resultDiferenca))}
             </Text>
@@ -1107,15 +1107,15 @@ const s = StyleSheet.create({
   permTagTxt: { fontSize: 9, color: "#a78bfa", fontWeight: "700", letterSpacing: 0.4 },
   moneyInput: {
     flexDirection: "row", alignItems: "center", gap: 10,
-    backgroundColor: "rgba(5,6,15,0.6)",
-    borderWidth: 1, borderColor: "rgba(124,58,237,0.20)",
+    backgroundColor: Colors.bg2,
+    borderWidth: 1, borderColor: Colors.border2,
     borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10,
   },
   moneyPrefix: { fontSize: 16, color: Colors.ink3, fontWeight: "500" },
   moneyField: { flex: 1, color: Colors.ink, fontSize: 22, fontWeight: "700", letterSpacing: -0.3, outlineStyle: "none" } as any,
   textArea: {
-    backgroundColor: "rgba(5,6,15,0.6)",
-    borderWidth: 1, borderColor: "rgba(255,255,255,0.10)",
+    backgroundColor: Colors.bg2,
+    borderWidth: 1, borderColor: Colors.border2,
     borderRadius: 9, paddingHorizontal: 12, paddingVertical: 10,
     color: Colors.ink, fontSize: 13, minHeight: 56, outlineStyle: "none",
   } as any,

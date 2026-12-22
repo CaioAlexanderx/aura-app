@@ -136,6 +136,10 @@ export function parteQueVoltaParaOVale(aDevolver: number, partes: ParteDevolvida
 
 // ── Fechamento do caixa e Financeiro ─────────────────────────
 export const ROTULO_VALE_VENDIDO = "Vale-presente vendido";
+/** Na prévia do fechamento, logo abaixo do total de entradas. */
+export const ROTULO_VALE_NO_TOTAL = "Desse total, vale-presente vendido";
+/** No Financeiro, no lugar da categoria: por que a linha não soma no total. */
+export const TEXTO_VALE_NO_FINANCEIRO = "vira faturamento quando for usado";
 
 /** O valor da linha do fechamento; 0 = não mostra. Já está nas formas de
  *  pagamento e no dinheiro esperado: a linha só explica a diferença. */

@@ -102,7 +102,7 @@ const comInternet = () => act(() => { conexaoDoCaixa.ligar(true); conexaoDoCaixa
 async function ateORevisar(tree: renderer.ReactTestRenderer) {
   act(() => { campoDeValor(tree).props.onChangeText("320"); });
   act(() => { porTestID(tree, "caixa-fechar-avancar")[0].props.onPress(); });
-  act(() => { botao(tree, /Avancar/).props.onPress(); });
+  act(() => { botao(tree, /Avançar/).props.onPress(); });
 }
 
 beforeEach(() => {
@@ -117,9 +117,9 @@ test("1. sem internet: abrir o caixa vai para a fila do computador, com o respon
   mockAbrirPelaFila.mockResolvedValue({ sessaoLocalId: "local-1" });
   const onClose = jest.fn();
   const tree = montar(null, onClose);
-  act(() => { botao(tree, /Avancar/).props.onPress(); });
+  act(() => { botao(tree, /Avançar/).props.onPress(); });
   act(() => { campoDeValor(tree).props.onChangeText("150,00"); });
-  act(() => { botao(tree, /Avancar/).props.onPress(); });
+  act(() => { botao(tree, /Avançar/).props.onPress(); });
   await act(async () => { await botao(tree, /^Abrir caixa$/).props.onPress(); });
   expect(mockAbrir).not.toHaveBeenCalled();
   expect(mockAbrirPelaFila.mock.calls[0][0]).toEqual({ valorInicial: 150, operadorId: "u1", operadorNome: "Dona Lúcia" });
@@ -134,8 +134,8 @@ test("2. com internet, mas o servidor não respondeu: abre pela fila; recusa vir
   mockAbrir.mockRejectedValue({ status: 0, isNetworkError: true });
   mockAbrirPelaFila.mockImplementation(async (_d: any, o: any) => { o.aoRecusar("LICENCA_VENCIDA", "x"); return null; });
   const tree = montar(null);
-  act(() => { botao(tree, /Avancar/).props.onPress(); });
-  act(() => { botao(tree, /Avancar/).props.onPress(); });
+  act(() => { botao(tree, /Avançar/).props.onPress(); });
+  act(() => { botao(tree, /Avançar/).props.onPress(); });
   await act(async () => { await botao(tree, /^Abrir caixa$/).props.onPress(); });
   expect(mockAbrir).toHaveBeenCalledTimes(1);
   expect(mockAbrirPelaFila).toHaveBeenCalledTimes(1);

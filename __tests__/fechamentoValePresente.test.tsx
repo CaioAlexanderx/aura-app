@@ -63,7 +63,7 @@ describe("prévia antes de fechar", () => {
   test("a linha aparece com o valor e o total de entradas não soma de novo", () => {
     const t = montar({ pix: 150, geral: 150, vale_presente_vendido: 100 });
     const json = JSON.stringify(t.toJSON());
-    expect(json).toContain("Vale-presente vendido");
+    expect(json).toContain("Desse total, vale-presente vendido");
     expect(json).toContain("R$ 100,00");
     expect(json).toContain("R$ 150,00");
     expect(json).not.toContain("R$ 250,00");

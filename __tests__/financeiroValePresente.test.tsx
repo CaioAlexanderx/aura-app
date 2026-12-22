@@ -26,6 +26,18 @@ it("DRE exportado: receita e resultado sem o vale", () => {
   expect(m.income.map((r) => r.category)).toEqual(["Vendas"]);
 });
 
+it("na lista, o vale explica por que não soma, no lugar da categoria", () => {
+  const linha = (item: any) => {
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<TransactionRow item={item} />); });
+    return JSON.stringify(t.toJSON());
+  };
+  expect(linha(vale)).toContain("vira faturamento quando for usado");
+  expect(linha(vale)).not.toContain("Vale-presente vendido");
+  expect(linha(venda)).toContain("Vendas");
+  expect(linha(venda)).not.toContain("vira faturamento");
+});
+
 it("na lista, o vale não tem editar nem excluir; a venda tem", () => {
   const onEdit = jest.fn();
   const acoes = (item: any) => {

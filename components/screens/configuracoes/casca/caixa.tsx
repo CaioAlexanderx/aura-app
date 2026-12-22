@@ -114,6 +114,7 @@ export function BlocoNoFechamento() {
       {/* 22/12/2026: vale-presente (nasce ligado). Ligado, a loja escolhe a validade. */}
       <LinhaAjuste
         ajuste="vale-presente"
+        direitaNoTitulo
         titulo="Vale-presente"
         texto="Vender e receber vale-presente no Caixa"
         extra={valePresente ? (

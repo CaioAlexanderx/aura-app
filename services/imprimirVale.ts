@@ -22,7 +22,7 @@ export function imprimirPapelDoVale(companyId: string, saleId: string, token: st
   return openPrintWindow(async () => {
     // Sem internet também cai na mensagem: a venda já está registrada, falta só o papel.
     const r = await valePresenteApi.papelHtml(companyId, saleId, token, { autoprint: true }).catch(() => ({ ok: false as const, status: 0 }));
-    if (!r.ok) return { ok: false as const, error: r.status === 404 ? "Esta venda não tem vale-presente." : "Não deu para gerar o vale-presente. Tente de novo." };
+    if (!r.ok) return { ok: false as const, error: r.status === 404 ? "Esta venda não tem vale-presente." : "Não deu para imprimir o vale-presente. A venda está salva. Tente de novo." };
     return { ok: true as const, html: r.html };
   }, undefined, { tipoNoDesktop: "cupom" }).then((r) => {
     if (r === "blocked") toast.error("Pop-up bloqueado. Permita pop-ups para imprimir.");

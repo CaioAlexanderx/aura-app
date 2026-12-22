@@ -94,8 +94,8 @@ async function fecharCom(fechamento: any) {
   });
   const input = tree.root.findAll((n) => n.props && n.props.placeholder === "0,00" && typeof n.props.onChangeText === "function")[0];
   act(() => { input.props.onChangeText("350"); });
-  act(() => { apertar(tree, "Avancar"); }); // contagem → observação
-  act(() => { apertar(tree, "Avancar"); }); // observação → revisar
+  act(() => { apertar(tree, "Avançar"); }); // contagem → observação
+  act(() => { apertar(tree, "Avançar"); }); // observação → revisar
   await act(async () => { await apertar(tree, "Fechar caixa"); });
   expect(flattenText(tree.toJSON() as any)).toContain("Caixa fechado com sucesso");
   return tree;

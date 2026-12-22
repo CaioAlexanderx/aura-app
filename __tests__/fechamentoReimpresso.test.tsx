@@ -115,8 +115,8 @@ async function relatorioDoDia(comTroca: boolean) {
   const input = tree.root.findAll((n) => n.props && n.props.placeholder === "0,00" && typeof n.props.onChangeText === "function")[0];
   act(() => { input.props.onChangeText("325,00"); });
   const botao = (txt: string) => tree.root.findAll((n) => typeof n.props?.onPress === "function" && flattenText(n.children).includes(txt), { deep: false });
-  act(() => { botao("Avancar")[0].props.onPress(); });
-  act(() => { botao("Avancar")[0].props.onPress(); });
+  act(() => { botao("Avançar")[0].props.onPress(); });
+  act(() => { botao("Avançar")[0].props.onPress(); });
   await act(async () => { botao("Selar caixa")[0].props.onPress(); });
   act(() => { botao("Baixar PDF de fechamento")[0].props.onPress(); });
   tree.unmount();

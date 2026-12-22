@@ -16,7 +16,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import type { CaixaTotais } from "@/services/caixaApi";
-import { ROTULO_VALE_VENDIDO, valeVendidoNoFechamento } from "@/utils/valePresentePapel";
+import { ROTULO_VALE_NO_TOTAL, valeVendidoNoFechamento } from "@/utils/valePresentePapel";
 import { formasDePagamento, ordemDoRelatorio } from "@/utils/formasDoFechamento";
 
 function toNum(v: unknown): number {
@@ -63,7 +63,7 @@ export function VendasPorForma({ totais, testID = "caixa-formas" }: Props) {
             </View>
             {valeVendido > 0 && (
               <View style={[s.linha, s.linhaTotal]} testID={testID + "-vale-presente"}>
-                <Text style={s.rotulo}>{ROTULO_VALE_VENDIDO}</Text>
+                <Text style={s.rotulo}>{ROTULO_VALE_NO_TOTAL}</Text>
                 <Text style={s.valor}>{fmt(valeVendido)}</Text>
               </View>
             )}

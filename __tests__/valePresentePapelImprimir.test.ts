@@ -16,8 +16,8 @@ test("validade no singular e no plural", () => {
 });
 
 test.each([
-  ["servidor falhou", () => Promise.resolve({ ok: false, status: 500 }), "Não deu para gerar o vale-presente. Tente de novo."],
-  ["sem internet", () => Promise.reject(new Error("rede")), "Não deu para gerar o vale-presente. Tente de novo."],
+  ["servidor falhou", () => Promise.resolve({ ok: false, status: 500 }), "Não deu para imprimir o vale-presente. A venda está salva. Tente de novo."],
+  ["sem internet", () => Promise.reject(new Error("rede")), "Não deu para imprimir o vale-presente. A venda está salva. Tente de novo."],
   ["venda sem vale", () => Promise.resolve({ ok: false, status: 404 }), "Esta venda não tem vale-presente."],
 ])("%s: diz o que houve", async (_n, resposta, texto) => {
   (global as any).fetch = jest.fn(resposta as any);
