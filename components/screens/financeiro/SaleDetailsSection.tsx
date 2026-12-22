@@ -9,6 +9,8 @@ import { AddItemPicker } from "./AddItemPicker";
 import type { SaleDetailsItem } from "@/services/api";
 import { router } from "expo-router";
 import { ROTA_TROCA_PDV } from "@/utils/devolucaoOuTroca";
+import { METODO_VALE } from "@/utils/valePresente";
+import { TEXTOS_DO_VALE_DEPOIS } from "@/utils/valePresentePapel";
 
 // ============================================================
 // AURA. — Detalhes da venda vinculada (Item 1 Eryca + EXTRA C)
@@ -97,6 +99,9 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
   // dinheiro. E nao da pra acrescentar produto: divida e carne ja foram gerados.
   const isCredit = sale?.is_credit === true || details.sale_source === "credit";
   const canAddItems = sale?.can_add_items !== false;
+  // 22/12/2026: venda que vendeu ou usou vale-presente não muda de produto (o
+  // saldo não voltaria para a cliente). O servidor também recusa, com 409.
+  const temVale = !!details.vale_presente || sale?.payment_method === METODO_VALE;
   // available_quantity so vem do backend novo; sem ele, assume item inteiro.
   const availableOf = function(item: SaleDetailsItem): number {
     return item.available_quantity != null ? item.available_quantity : item.quantity;
@@ -264,7 +269,7 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
               <Text style={s.itemsTotal}>Total: {fmt(sale.total_amount)}</Text>
             )}
           </View>
-          {items.length > 0 && isCredit && !isCancelled && (
+          {items.length > 0 && isCredit && !isCancelled && !temVale && (
             <View style={s.creditCallout}>
               <Icon name="repeat" size={13} color={Colors.violet3} />
               <View style={{ flex: 1 }}>
@@ -283,7 +288,7 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
               </Pressable>
             </View>
           )}
-          {items.length > 0 && !isCredit && (
+          {items.length > 0 && !isCredit && !temVale && (
             <Text style={s.warnHint}>
               Remover devolve a quantidade ao estoque e cria devolução no financeiro. Adicionar decrementa o estoque e soma na venda.
             </Text>
@@ -308,7 +313,8 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
                     </Text>
                   )}
                 </View>
-                <Pressable
+                {!temVale && (<Pressable
+                  testID={"remover-item-" + item.id}
                   onPress={function() {
                     if (isCancelled) {
                       toast.error("Venda ja cancelada — items não podem ser removidos");
@@ -329,7 +335,7 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
                   ) : (
                     <Icon name="trash" size={13} color={isCancelled || isReturned ? Colors.ink3 : Colors.red} />
                   )}
-                </Pressable>
+                </Pressable>)}
               </View>
             );
           })}
@@ -343,8 +349,9 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
           {/* Botao "+ Adicionar produto" (EXTRA C).
               Crediario fica de fora: acrescentar item aqui aumentaria o
               recebivel sem aumentar a divida do ledger nem o carne. */}
-          {!isCancelled && canAddItems && !addPickerOpen && (
+          {!isCancelled && !temVale && canAddItems && !addPickerOpen && (
             <Pressable
+              testID="adicionar-produto"
               onPress={function() { setAddPickerOpen(true); }}
               disabled={isAdding}
               style={s.addBtn}
@@ -353,7 +360,13 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
               <Text style={s.addBtnText}>Adicionar produto</Text>
             </Pressable>
           )}
-          {!isCancelled && !canAddItems && (
+          {!isCancelled && temVale && (
+            <View style={s.creditHint} testID="venda-com-vale-presente">
+              <Icon name="info" size={11} color={Colors.violet3} />
+              <Text style={s.creditHintText}>{TEXTOS_DO_VALE_DEPOIS.naoEdita}</Text>
+            </View>
+          )}
+          {!isCancelled && !temVale && !canAddItems && (
             <View style={s.creditHint}>
               <Icon name="info" size={11} color={Colors.violet3} />
               <Text style={s.creditHintText}>
