@@ -103,7 +103,7 @@ import { ConviteDeAvisos } from "@/components/ConviteDeAvisos";
 import { BotaoDosAtalhos, DicaDaBusca, LegendaDosAtalhos } from "@/components/screens/pdv/LegendaDosAtalhos";
 // 17/11/2026 (p-147): a faixa da venda anterior.
 import { FaixaDaVendaAnterior, imprimirCupomDaFaixa } from "@/components/screens/pdv/FaixaDaVendaAnterior";
-import { useVendaAnterior, guardarVendaAnterior, aoRegistrarVenda, notaPrende } from "@/stores/vendaAnterior";
+import { useVendaAnterior, guardarSeANotaEspera, guardarVendaAnterior, aoRegistrarVenda, notaPrende } from "@/stores/vendaAnterior";
 import { faixasVisiveis, rotuloDaVenda, totalDaFaixa } from "@/utils/faixaDaVendaAnterior";
 import { semAssinatura, avisoDeAtraso, estadoDaLoja, temCaixaVivo } from "@/utils/muroDeAssinatura";
 // 14/12/2026 (ap-33): só no app para PC — operador por PIN e a licença offline.
@@ -331,6 +331,22 @@ function CaixaScreenInner() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idDaTelaFinal]);
+  // 22/12/2026: saiu da página com a tela final aberta ("Preencher o NCM", ou
+  // o menu). A nota que ainda não saiu espera na faixa quando voltar.
+  const empresaDaTela = useRef(company?.id);
+  empresaDaTela.current = company?.id;
+  useEffect(() => () => {
+    const v = vendaNaTela.current;
+    if (v && empresaDaTela.current && !v.sale.offline) {
+      guardarSeANotaEspera({
+        companyId: empresaDaTela.current,
+        saleId: v.sale.id,
+        rotulo: rotuloDaVenda(v.sale),
+        total: totalDaFaixa(v.sale),
+        vendaEm: v.desde,
+      });
+    }
+  }, []);
   const todasAsFaixas = useVendaAnterior(s => s.faixas);
   // As faixas que ficam dependem da nota (lida na hora); cada faixa assina a
   // própria nota e o Caixa redesenha com o carrinho, a busca, a próxima venda.

@@ -53,7 +53,7 @@ import { imprimeNesteAparelho } from "@/utils/impressaoAutomatica";
 import { ehIphoneInstalado } from "@/services/instalarApp";
 import { useAuthStore } from "@/stores/auth";
 import { NotaPendente } from "@/components/nfe55/NotaPendente";
-import { esperaNcm } from "@/utils/notaSemNcm";
+import { esperaNcm, TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
 import { NfceActions, type NfceActionsItem } from "../NfceActions";
 import type { SelectedSaleRow, PaymentSplit } from "./types";
 import { fmtBRL } from "./types";
@@ -397,7 +397,7 @@ export function Step5Success({
 
       {/* 22/12/2026: a NF-e de devolução espera o NCM de um produto. */}
       {perOriginLocal.filter((i) => esperaNcm({ status: i?.status, error_message: i?.error })).map((i, idx) => (
-        <NotaPendente key={i.origin_sale_id || idx} mensagem={i.error} produtos={i.produtos || []} />
+        <NotaPendente key={i.origin_sale_id || idx} mensagem={i.error} produtos={i.produtos || []} voltaAoCaixa />
       ))}
 
       {/* C6.2 — botao Reemitir nota quando ha falha ou pendente */}
@@ -408,7 +408,7 @@ export function Step5Success({
           disabled={reemitindo}
         >
           <Text style={s.reemitirTxt}>
-            {reemitindo ? "Reemitindo..." : "Reemitir nota"}
+            {reemitindo ? "Reemitindo..." : perOriginLocal.some((i) => esperaNcm({ status: i?.status, error_message: i?.error })) ? TEXTOS_NOTA_PENDENTE.emitir : "Reemitir nota"}
           </Text>
         </Pressable>
       )}

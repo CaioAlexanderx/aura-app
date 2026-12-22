@@ -2,7 +2,7 @@
 // Nota pendente por falta de NCM (22/12/2026): a venda está registrada e a
 // nota espera o cadastro. Âmbar, com o produto pelo nome, nunca "Falha".
 //   1. venda concluída (NfceActions) e faixa da venda anterior;
-//   2. "Abrir o cadastro": leva ao produto, e só para quem edita o estoque;
+//   2. "Preencher o NCM": leva ao produto, e só para quem edita o estoque;
 //   3. regras de utils/notaSemNcm e o link do Estoque.
 // ============================================================
 jest.mock("@/components/Icon", () => ({ Icon: () => null }));
@@ -28,14 +28,15 @@ import { FaixaDaVendaAnterior } from "@/components/screens/pdv/FaixaDaVendaAnter
 import { EmissionRow } from "@/components/screens/nfe/shared";
 import { chaveDaNotaDaVenda, estadoDaNota, __zerarNotasParaTestes } from "@/services/emissaoDaNfce";
 import { notaPrendeAFaixa, podeDispensar } from "@/utils/faixaDaVendaAnterior";
-import { corpoDaPendente, esperaNcm, idDoCadastro, produtosCitados, semNcmDoErro } from "@/utils/notaSemNcm";
+import { corpoDaPendente, esperaNcm, idDoCadastro, produtosCitados, produtosDoAviso, semNcmDoErro } from "@/utils/notaSemNcm";
 import { produtoPedido } from "@/utils/checkinDestino";
 import { toast } from "@/components/Toast";
 
 const SALE = "0f6c1d2e-aaaa-4bbb-8ccc-000000001048"; const TENIS = "11111111-2222-4333-8444-555555555555";
-const FRASE = 'A nota ficou pendente: falta o NCM de "Tênis". Preencha no cadastro do produto e emita de novo.';
-const MOTIVO = 'Falta o NCM de "Tênis". Preencha no cadastro do produto e emita de novo.';
-const erro = () => Object.assign(new Error(FRASE), { data: { error: FRASE, code: "NFCE_PRODUTO_SEM_NCM", produtos: [{ product_id: TENIS, nome: "Tênis" }] } });
+const FRASE = 'A nota ficou pendente: falta o NCM de "Tênis". Preencha no produto e emita a nota.';
+const MOTIVO = 'Falta o NCM de "Tênis". Preencha no produto e emita a nota.';
+const erro = (frase = FRASE, produtos: any[] = [{ product_id: TENIS, nome: "Tênis" }]) => Object.assign(new Error(frase), { data: { error: frase, code: "NFCE_PRODUTO_SEM_NCM", produtos } });
+const id = (n: number) => TENIS.slice(0, -1) + n;
 const BASE = { companyId: "loja-a", saleId: SALE, items: [{ product_id: TENIS, product_name: "Tênis", quantity: 1, unit_price: 80 }], total: 80, chave: chaveDaNotaDaVenda(SALE) };
 const porId = (t: renderer.ReactTestRenderer, id: string) => t.root.findAllByProps({ testID: id }, { deep: false });
 const micro = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
@@ -65,7 +66,7 @@ it("venda concluída: diz o produto, sem 'Falha', e o cadastro abre e volta ao C
   expect(mockPush).toHaveBeenCalledWith(`/estoque?produto=${TENIS}&depois=pdv`);
 });
 
-it("com o NCM preenchido, 'Emitir de novo' tira a nota", async () => {
+it("com o NCM preenchido, 'Emitir a nota' tira a nota", async () => {
   const t = await vendaConcluida();
   mockEmit.mockImplementation(() => Promise.resolve({ nfce: { id: "n1", numero: 900, status: "autorizada", pdf_url: "x" }, pdf_url: "x" }));
   await act(async () => { porId(t, "nota-pendente-emitir")[0].props.onPress(); await micro(); });
@@ -74,13 +75,40 @@ it("com o NCM preenchido, 'Emitir de novo' tira a nota", async () => {
 });
 
 it.each([["só consulta o estoque", true, ["estoque"]], ["não tem o Estoque", false, ["pdv"]]])(
-  "quem %s vê a frase, sem o botão do cadastro", async (_n, consulta, modulos) => {
+  "quem %s vê o que falta e a quem pedir, sem o botão do produto", async (_n, consulta, modulos) => {
     mockConsulta = consulta as boolean; mockModulos = new Set(modulos as string[]);
     const t = await vendaConcluida();
-    expect(texto(t.toJSON())).toContain(MOTIVO);
+    const tela = texto(t.toJSON());
+    expect(tela).toContain('Falta o NCM de "Tênis".Peça para quem cuida do estoque preencher o NCM.');
+    expect(tela).not.toContain("Preencha");
     expect(porId(t, "nota-pendente-cadastro")).toHaveLength(0);
     expect(porId(t, "nota-pendente-emitir")).toHaveLength(1);
   });
+
+it("vários produtos: uma linha para cada um, com o próprio botão, até 3 e o resto contado", async () => {
+  const frase = 'A nota ficou pendente: falta o NCM de "P1", "P2", "P3" e mais 2. Preencha nos produtos e emita a nota.';
+  mockEmit.mockImplementation(() => Promise.reject(erro(frase, [1, 2, 3, 4, 5].map(n => ({ product_id: id(n), nome: "P" + n })))));
+  const t = await vendaConcluida();
+  const tela = texto(t.toJSON());
+  expect(tela).toContain("Falta o NCM destes produtos:");
+  expect(tela).toContain("e mais 2 produtos");
+  expect(tela).not.toContain("P4");
+  const botoes = porId(t, "nota-pendente-cadastro");
+  expect(botoes).toHaveLength(3);
+  act(() => botoes[1].props.onPress());
+  expect(mockPush).toHaveBeenCalledWith(`/estoque?produto=${id(2)}&depois=pdv`);
+  // Na venda, os produtos vêm da frase gravada: a conta do resto é a mesma.
+  const citados = produtosCitados(frase, [1, 2, 3, 4, 5].map(n => ({ product_id: id(n), product_name: "P" + n })));
+  expect(produtosDoAviso(citados, frase)).toMatchObject({ resto: 2, linhas: [{ nome: "P1" }, { nome: "P2" }, { nome: "P3" }] });
+});
+
+it("item digitado no meio: diz o que fazer com ele, sem botão na linha dele", async () => {
+  mockEmit.mockImplementation(() => Promise.reject(erro(FRASE, [{ product_id: TENIS, nome: "Tênis" }, { product_id: null, nome: "Parafuso" }])));
+  const t = await vendaConcluida();
+  expect(porId(t, "nota-pendente-produto")).toHaveLength(2);
+  expect(porId(t, "nota-pendente-cadastro")).toHaveLength(1);
+  expect(texto(t.toJSON())).toContain("ParafusoDigitado, sem cadastro");
+});
 
 it("faixa da venda anterior: fica até ver o motivo, com o caminho do cadastro", async () => {
   await vendaConcluida();
@@ -95,10 +123,12 @@ it("faixa da venda anterior: fica até ver o motivo, com o caminho do cadastro",
   expect(texto(t.toJSON())).toContain(MOTIVO);
   expect(texto(t.toJSON())).not.toContain("não foi aceita");
   expect(porId(t, "nota-pendente-cadastro")).toHaveLength(1);
+  expect(porId(t, "nota-pendente-emitir")).toHaveLength(1);
+  expect(porId(t, "faixa-tentar-de-novo")).toHaveLength(0);
   expect(porId(t, "faixa-dispensar")).toHaveLength(1);
 });
 
-it("lista de notas: 'Pendente' sem número nem 2ª via, com 'Emitir de novo'", () => {
+it("lista de notas: 'Pendente' sem número nem 2ª via, com 'Emitir a nota'", () => {
   const onReemit = jest.fn();
   let t!: renderer.ReactTestRenderer;
   act(() => { t = renderer.create(<EmissionRow emission={{ id: "n1", numero: null, serie: null, tipo: "nfce", status: "pendente", total_nfce: 80, error_message: FRASE, created_at: "2026-12-22T12:00:00Z" } as any} onCancel={jest.fn()} onView={jest.fn()} onReemit={onReemit} />); });

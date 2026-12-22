@@ -12,9 +12,13 @@ export type ProdutoSemNcm = { product_id: string | null; nome: string };
 
 export const TEXTOS_NOTA_PENDENTE = {
   titulo: "Nota fiscal pendente",
-  abrirCadastro: "Abrir o cadastro",
-  emitirDeNovo: "Emitir de novo",
-  porQue: "Por que a nota está pendente",
+  preencher: "Preencher o NCM",
+  emitir: "Emitir a nota",
+  verOQueFalta: "Ver o que falta",
+  destes: "Falta o NCM destes produtos:",
+  semCadastro: "Digitado, sem cadastro: cadastre no Estoque com o NCM e troque o item na venda.",
+  semPermissao: "Peça para quem cuida do estoque preencher o NCM.",
+  eMais: (n: number) => `e mais ${n} ${n === 1 ? "produto" : "produtos"}`,
   produtoNaoAchado: "Não achei esse produto no estoque desta loja. Procure pelo nome na lista.",
 } as const;
 
@@ -42,9 +46,10 @@ export function produtosCitados(
   const achados: ProdutoSemNcm[] = [];
   for (const i of itens || []) {
     const nome = String(i.product_name || "").trim();
-    if (!nome || !i.product_id || vistos.has(i.product_id) || !m.includes(`"${nome}"`)) continue;
-    vistos.add(i.product_id);
-    achados.push({ product_id: i.product_id, nome });
+    const chave = i.product_id || nome;
+    if (!nome || vistos.has(chave) || !m.includes(`"${nome}"`)) continue;
+    vistos.add(chave);
+    achados.push({ product_id: i.product_id || null, nome });
   }
   return achados;
 }
@@ -52,6 +57,21 @@ export function produtosCitados(
 /** Embaixo de "Nota fiscal pendente", a frase começa direto pelo que falta. */
 export function motivoDaPendente(mensagem: string | null | undefined): string {
   return String(mensagem || "").replace(/^A nota ficou pendente: f/, "F");
+}
+
+/** Quantos produtos aparecem por nome; o resto vira "e mais N produtos". */
+export const MAX_PRODUTOS = 3;
+
+/** Os que aparecem e quantos sobram. A frase gravada só cita 3 e diz "e mais N". */
+export function produtosDoAviso(produtos: ProdutoSemNcm[], mensagem?: string | null): { linhas: ProdutoSemNcm[]; resto: number } {
+  const linhas = produtos.slice(0, MAX_PRODUTOS);
+  const naFrase = Number((/" e mais (\d+)\. /.exec(mensagem || "") || [])[1] || 0);
+  return { linhas, resto: Math.max(produtos.length - linhas.length, linhas.length ? naFrase : 0) };
+}
+
+/** Só o que falta, sem dizer para preencher: quem lê não pode mexer no estoque. */
+export function soOQueFalta(mensagem: string | null | undefined): string {
+  return motivoDaPendente(mensagem).replace(/ Preencha (no produto|nos produtos) e emita a nota\.$/, "");
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

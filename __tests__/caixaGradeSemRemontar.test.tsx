@@ -165,3 +165,32 @@ describe("tela do Caixa: a grade não remonta", () => {
     act(() => { t.unmount(); });
   });
 });
+
+// ─── 3. Sair da página com a tela final aberta (22/12/2026) ──────────
+const mockEmitir = jest.fn();
+jest.mock("@/services/nfceApi", () => ({ nfceApi: { emit: (...a: any[]) => mockEmitir(...a), get: jest.fn() } }));
+import { chaveDaNotaDaVenda, emitirNota, __zerarNotasParaTestes } from "@/services/emissaoDaNfce";
+import { useVendaAnterior, __zerarFaixasParaTestes } from "@/stores/vendaAnterior";
+
+describe("sair do Caixa pela tela final", () => {
+  const venda = { id: "0f6c1d2e-aaaa-4bbb-8ccc-000000001048", saleNumber: 1048, total: 80, items: [], payment: "pix" };
+  beforeEach(() => { __zerarNotasParaTestes(); __zerarFaixasParaTestes(); });
+  async function sair() {
+    mockSt = estado({ lastSale: venda, itensDaProximaVenda: [] });
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<CaixaScreen />); });
+    act(() => { t.unmount(); });
+  }
+
+  test("nota pendente: a venda espera na faixa", async () => {
+    mockEmitir.mockRejectedValueOnce(Object.assign(new Error("A nota ficou pendente"), { data: { code: "NFCE_PRODUTO_SEM_NCM", produtos: [] } }));
+    await emitirNota(chaveDaNotaDaVenda(venda.id), "empresa-1", { items: [] } as any);
+    await sair();
+    expect(useVendaAnterior.getState().faixas).toMatchObject([{ saleId: venda.id, companyId: "empresa-1", rotulo: "#1048", total: 80 }]);
+  });
+
+  test("sem nota esperando: nada muda, como hoje", async () => {
+    await sair();
+    expect(useVendaAnterior.getState().faixas).toEqual([]);
+  });
+});

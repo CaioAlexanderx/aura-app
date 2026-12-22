@@ -28,8 +28,8 @@ import { notaNaFaixa, notaPrendeAFaixa, podeDispensar, type VendaNaFaixa } from 
 import type { ConfigDoVale } from "@/utils/valeTroca";
 import { imprimirCupomDaVenda } from "./SaleComplete";
 import { TEXTOS_DA_TELA_FINAL as T } from "./textosDaTelaFinal";
-import { AbrirCadastro } from "@/components/nfe55/NotaPendente";
-import { motivoDaPendente, TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
+import { OQueFalta } from "@/components/nfe55/NotaPendente";
+import { TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
 
 const fmt = (n: number) => `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -126,7 +126,7 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
     </View>
   ) : recusada ? (
     <View style={s.peca} testID={pendente ? "faixa-nota-pendente" : "faixa-nota-recusada"}>
-      <Icon name={pendente ? "clock" : "alert"} size={14} color={pendente ? Colors.amber : Colors.red} />
+      <Icon name="alert" size={14} color={pendente ? Colors.amber : Colors.red} />
       <Text style={[s.txt, s.ruim, pendente && s.espera]}>{pendente ? TEXTOS_NOTA_PENDENTE.titulo : T.notaRecusada}</Text>
       <Pressable
         onPress={verMotivo}
@@ -135,7 +135,7 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
         accessibilityState={{ expanded: motivoAberto }}
         testID="faixa-ver-motivo"
       >
-        <Text style={s.botaoTxt}>{T.verMotivo}</Text>
+        <Text style={s.botaoTxt}>{pendente ? TEXTOS_NOTA_PENDENTE.verOQueFalta : T.verMotivo}</Text>
       </Pressable>
     </View>
   ) : null;
@@ -175,23 +175,30 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
           {x}
         </View>
       )}
-      {recusada && motivoAberto ? (
+      {pendente && motivoAberto ? (
         <View style={s.motivo} testID="faixa-motivo">
-          <Text style={[s.txt, s.forte]}>{pendente ? TEXTOS_NOTA_PENDENTE.porQue : T.motivoTitulo}</Text>
-          <Text style={s.txt}>{pendente ? motivoDaPendente(nota.erro) : nota.erro || T.motivoSemTexto}</Text>
+          <OQueFalta
+            mensagem={nota.erro || ""}
+            produtos={nota.produtosSemNcm}
+            voltaAoCaixa
+            baixo={!compact}
+            onEmitir={() => { setMotivoAberto(false); tentarDeNovo(chave); }}
+          />
+        </View>
+      ) : recusada && motivoAberto ? (
+        <View style={s.motivo} testID="faixa-motivo">
+          <Text style={[s.txt, s.forte]}>{T.motivoTitulo}</Text>
+          <Text style={s.txt}>{nota.erro || T.motivoSemTexto}</Text>
           {campo ? <Text style={[s.txt, s.ruim]}>{T.campo(campo, detalhe)}</Text> : null}
-          <View style={s.acoes}>
-          {pendente ? <AbrirCadastro produtos={nota.produtosSemNcm} voltaAoCaixa estilo={[s.botaoCadastro, compact && s.botaoToque]} /> : null}
           <Pressable
             onPress={() => { setMotivoAberto(false); tentarDeNovo(chave); }}
-            style={[s.botao, compact && s.botaoToque]}
+            style={[s.botao, { alignSelf: "flex-start" }, compact && s.botaoToque]}
             accessibilityRole="button"
             testID="faixa-tentar-de-novo"
           >
             <Icon name="refresh" size={13} color={Colors.violet3} />
-            <Text style={s.botaoTxt}>{pendente ? TEXTOS_NOTA_PENDENTE.emitirDeNovo : T.tentarDeNovo}</Text>
+            <Text style={s.botaoTxt}>{T.tentarDeNovo}</Text>
           </Pressable>
-          </View>
         </View>
       ) : null}
     </View>
@@ -218,8 +225,6 @@ const s = StyleSheet.create({
   },
   espera: { color: Colors.ink },
   botaoEspera: { borderColor: Colors.amber },
-  acoes: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  botaoCadastro: { flexGrow: 0, minHeight: 30, borderRadius: 8, paddingHorizontal: 10 },
   botaoToque: { minHeight: 44 },
   botaoRecusa: { borderColor: Colors.red, backgroundColor: Colors.bg3 },
   botaoTxt: { fontSize: 12.5, color: Colors.ink, fontWeight: "600" },

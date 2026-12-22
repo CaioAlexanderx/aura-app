@@ -138,11 +138,11 @@ export function EmissionRow({
           {pendente && onReemit && (
             <Pressable
               onPress={onReemit}
-              style={[ns.miniBtn, { borderColor: Colors.violet3 + "55", backgroundColor: Colors.violetD }]}
-              accessibilityLabel="Emitir de novo a nota pendente"
+              style={[ns.miniBtn, { borderColor: Colors.violet3 + "55", backgroundColor: Colors.violetD, minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }]}
+              accessibilityLabel="Emitir a nota pendente"
               testID="nota-pendente-reemitir"
             >
-              <Text style={[ns.miniBtnText, { color: Colors.violet3 }]}>{TEXTOS_NOTA_PENDENTE.emitirDeNovo}</Text>
+              <Text style={[ns.miniBtnText, { color: Colors.violet3 }]}>{TEXTOS_NOTA_PENDENTE.emitir}</Text>
             </Pressable>
           )}
           {isFailedStatus(emission.status) && onReemit && (

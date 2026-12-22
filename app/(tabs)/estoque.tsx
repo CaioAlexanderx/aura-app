@@ -730,7 +730,7 @@ export default function EstoqueScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.novo, consultaCarregando]);
 
-  // 22/12/2026: "Abrir o cadastro" da nota pendente leva a ?produto=<id>.
+  // 22/12/2026: "Preencher o NCM" da nota pendente leva a ?produto=<id>.
   // Espera a lista; `depois=pdv` volta ao Caixa ao salvar, como no ?novo.
   const pedidoAberto = useRef<string | null>(null);
   useEffect(() => {
