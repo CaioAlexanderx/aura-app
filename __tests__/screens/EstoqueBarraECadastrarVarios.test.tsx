@@ -311,7 +311,9 @@ describe("A8: \"Chegou mercadoria\" na barra", () => {
     // A tela não abre mais a escolha de produto pelo topo: o
     // EntradaMercadoriaModal só recebe o produto da linha.
     const fonte = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "app", "(tabs)", "estoque.tsx"), "utf8");
-    expect(fonte).toContain("onEntrada={!isDemo && !consulta && !consolidatedView ? abrirEntrada : undefined}");
+    // ap-36: a regra foi para `podeDarEntrada` (com a lista do PC, só quem grava estoque).
+    expect(fonte).toContain("const podeDarEntrada = !isDemo && !consulta && !consolidatedView && (!listaDoPc || estoqueOff.podeGravar);");
+    expect(fonte).toContain("onEntrada={podeDarEntrada ? abrirEntrada : undefined}");
     expect(fonte).not.toContain("setEntrada({ produto: null })");
   });
 });

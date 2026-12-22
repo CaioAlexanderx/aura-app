@@ -367,6 +367,8 @@ export function useProducts() {
 
   return {
     products, categories, isLoading: isLoading && !isDemo, isDemo, bulkDeleting,
+    // ap-36: a lista veio da cópia do app para PC (o servidor não respondeu).
+    offline: !isDemo && (apiData as any)?.offline === true,
     addProduct, updateProduct, decrementStock, deleteProduct, bulkDeleteProducts,
     isAdding: addMutation.isPending, isUpdating: updateMutation.isPending, isDeleting: deleteMutation.isPending,
     mergeSuggestion, clearMergeSuggestion: () => setMergeSuggestion(null),
