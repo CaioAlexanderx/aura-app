@@ -428,21 +428,30 @@ describe("emissão sem internet (ap-54b)", () => {
     });
   }
 
-  test("dono vê a linha, com a validade do A1, e permite", async () => {
+  test("dono vê a linha, com a validade do A1; fora do próprio computador não permite, só desliga", async () => {
     comCofre([{ ...CAIXA1, nfce_serie: 101, cofre_fiscal: SEM }]);
     const t = await montar();
     expect(textos(achar(t, "aparelho-cofre-situacao-" + ID1)[0]).join("")).toBe("Não permitida");
     expect(textos(achar(t, "aparelho-cofre-certificado-" + ID1)[0]).join("")).toBe("Válido até 01/08/2027");
     expect(achar(t, "aparelho-cofre-local-" + ID1).length).toBe(0);
+    // Revisão de segurança: permitir só no próprio computador (a permissão vai
+    // amarrada à chave do cofre dele).
+    expect(achar(t, "aparelho-cofre-mudar-" + ID1).length).toBe(0);
+    expect(textos(achar(t, "aparelho-cofre-so-no-pc-" + ID1)[0]).join("")).toBe("Para permitir, abra esta tela no próprio computador.");
+  });
+
+  test("desligar vale de qualquer aparelho", async () => {
+    comCofre([{ ...CAIXA1, nfce_serie: 101, cofre_fiscal: { ...SEM, permitido: true, permitido_em: "x" } }]);
+    const t = await montar();
+    expect(tudo(t)).toContain("Desligar");
     await apertar(t, "aparelho-cofre-mudar-" + ID1);
     await esperar();
-    expect(mockRequest).toHaveBeenCalledWith("/companies/c1/sync/devices/" + ID1 + "/cofre-fiscal/permissao", expect.objectContaining({ method: "PUT", body: { permitir: true } }));
-    expect(textos(achar(t, "aparelho-cofre-situacao-" + ID1)[0]).join("")).toBe("Permitida, falta o computador buscar");
-    expect(tudo(t)).toContain("Desligar");
+    expect(mockRequest).toHaveBeenCalledWith("/companies/c1/sync/devices/" + ID1 + "/cofre-fiscal/permissao", expect.objectContaining({ method: "PUT", body: { permitir: false } }));
+    expect(textos(achar(t, "aparelho-cofre-situacao-" + ID1)[0]).join("")).toMatch(/^Não permitida/);
   });
 
   test("erro fica no cartão", async () => {
-    comCofre([{ ...CAIXA1, nfce_serie: 101, cofre_fiscal: SEM }], () => Promise.reject(new (ApiError as any)("x", 409, { code: "SEM_CSC", error: "Falta o CSC (código de segurança da Sefaz) da loja." })));
+    comCofre([{ ...CAIXA1, nfce_serie: 101, cofre_fiscal: { ...SEM, permitido: true, permitido_em: "x" } }], () => Promise.reject(new (ApiError as any)("x", 409, { code: "SEM_CSC", error: "Falta o CSC (código de segurança da Sefaz) da loja." })));
     const t = await montar();
     await apertar(t, "aparelho-cofre-mudar-" + ID1);
     await esperar();
@@ -493,12 +502,12 @@ describe("emissão sem internet (ap-54b)", () => {
     await esperar();
     await apertar(t, "aparelho-cofre-mudar-" + ID1);
     await esperar();
-    await apertar(t, "aparelho-cofre-mudar-" + ID2);
-    await esperar();
     espia.mockRestore();
-    expect(vez).toBe(2);
+    expect(vez).toBe(1);
+    // o outro computador, visto daqui: sem botão de permitir
+    expect(achar(t, "aparelho-cofre-mudar-" + ID2).length).toBe(0);
+    expect(achar(t, "aparelho-cofre-so-no-pc-" + ID2).length).toBe(1);
     expect(mockRequest).toHaveBeenCalledWith("/companies/c1/sync/devices/" + ID1 + "/cofre-fiscal/permissao", expect.objectContaining({ method: "PUT", body: { permitir: true, chave_impressao: "0123456789abcdef" } }));
-    expect(mockRequest).toHaveBeenCalledWith("/companies/c1/sync/devices/" + ID2 + "/cofre-fiscal/permissao", expect.objectContaining({ method: "PUT", body: { permitir: true } }));
     expect(textos(achar(t, "aparelho-cofre-erro-" + ID1)[0]).join("")).toBe("A chave do cofre cadastrada no servidor não é a deste computador.");
     expect(textos(achar(t, "aparelho-cofre-situacao-" + ID1)[0]).join("")).toBe("Não permitida");
   });

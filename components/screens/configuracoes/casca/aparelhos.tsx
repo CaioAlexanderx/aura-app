@@ -161,7 +161,16 @@ function LinhaDoCofre({ aparelho, loja, compacto, este }: { aparelho: Aparelho; 
         <Campo rotulo="Emissão sem internet" valor={situacao.texto} cor={COR_DO_COFRE[situacao.tipo]} ponto testID={"aparelho-cofre-situacao-" + id} />
         <Campo rotulo="Certificado A1" valor={cert.texto} cor={COR_DO_COFRE[cert.tipo]} ponto testID={"aparelho-cofre-certificado-" + id} />
         {noPc ? <Campo rotulo="Neste computador" valor={noPc.texto} cor={COR_DO_COFRE[noPc.tipo]} ponto testID={"aparelho-cofre-local-" + id} /> : null}
-        {pode ? (
+        {pode && !cofre.permitido && !este ? (
+          // Segurança (revisão 22/12): permitir só no próprio computador, para o
+          // servidor amarrar a permissão à chave do cofre dele. Desligar vale de
+          // qualquer lugar.
+          <View style={{ justifyContent: "center" }}>
+            <Text testID={"aparelho-cofre-so-no-pc-" + id} style={tx(12.5, C.ink3, "500", { lineHeight: 18 })}>
+              Para permitir, abra esta tela no próprio computador.
+            </Text>
+          </View>
+        ) : pode ? (
           <View style={{ justifyContent: "center", alignItems: compacto ? "stretch" : "flex-start" }}>
             <Pilula
               compacto={compacto}
