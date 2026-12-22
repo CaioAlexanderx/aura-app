@@ -25,7 +25,7 @@ jest.mock("@/services/trocaApi", () => ({
   },
 }));
 
-import { Step1Search } from "@/components/screens/pdv/troca/Step1Search";
+import { Step1Search, numeroDoCupom } from "@/components/screens/pdv/troca/Step1Search";
 import { Step2Returns } from "@/components/screens/pdv/troca/Step2Returns";
 import { trocaApi } from "@/services/trocaApi";
 import {
@@ -144,6 +144,23 @@ describe("Step 1 — card do pedido da loja online", () => {
     expect(txt).toContain("#3F2A9C1E"); // a venda do Caixa segue igual
     expect(txt).toContain("Pago");
     expect(achar(t, "pedido-repetido-00012")).toHaveLength(0);
+  });
+
+  it("venda com sale_number mostra o número do cupom (#545), não o pedaço do id", async () => {
+    const t = await montarBusca([venda({ sale_number: 545 }), venda({ id: "9c7c4a79-0000-4000-8000-000000000000", sale_number: null })]);
+    const num = achar(t, "numero-da-venda-3f2a9c1e-7b44-4d0a-9e5f-0a1b2c3d4e5f");
+    expect(num).toHaveLength(1);
+    expect(textoDe(num[0].children)).toBe("#545");
+    const txt = textoDe(t.toJSON());
+    expect(txt).not.toContain("#3F2A9C1E");
+    expect(txt).toContain("#9C7C4A79"); // sem número (backend antigo): o pedaço do id de antes
+  });
+
+  it("numeroDoCupom: número quando existe, pedaço do id quando não", () => {
+    expect(numeroDoCupom({ id: "abcdef12-0000", sale_number: 545 })).toBe("545");
+    expect(numeroDoCupom({ id: "abcdef12-0000", sale_number: null })).toBe("ABCDEF12");
+    expect(numeroDoCupom({ id: "abcdef12-0000" })).toBe("ABCDEF12");
+    expect(numeroDoCupom({ id: "abcdef12-0000", sale_number: 0 })).toBe("ABCDEF12");
   });
 
   it("pedidos repetidos aparecem todos, cada um com seu número e o aviso", async () => {
