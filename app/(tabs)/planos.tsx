@@ -13,6 +13,9 @@ import { router } from "expo-router";
 import { waAura } from "@/constants/suporteAura";
 import { useWaRespostasAura } from "@/stores/waRespostasAura";
 import { whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
+import { PRECO_MENSAL } from "@/constants/precoDosPlanos";
+import { useLimiteDeNotas } from "@/hooks/useLimiteDeNotas";
+import { LINHA_DO_ESSENCIAL, SELO_DO_NEGOCIO, passouDoLimite } from "@/utils/limiteDeNotas";
 
 const IS = typeof window !== "undefined" ? window.innerWidth > 768 : false;
 const AURA_WHATSAPP = waAura("Olá, gostaria de saber mais sobre a consultoria da Aura");
@@ -34,7 +37,7 @@ const AURA_WHATSAPP = waAura("Olá, gostaria de saber mais sobre a consultoria d
 const PLANS = [
   {
     key: "essencial", name: "Essencial", subtitle: "Para comecar",
-    monthly: 89, features: [
+    monthly: PRECO_MENSAL.essencial, features: [
       // Vendas (PDV)
       "PDV completo no celular ou computador",
       "Cupom fiscal e cancelamento de venda",
@@ -45,7 +48,8 @@ const PLANS = [
       "Importação em massa via CSV (até 1.000)",
       "Etiquetas para impressão com código de barras",
       // Fiscal
-      "Nota fiscal (até 150 por mês)",
+      // F1-4 (21/12/2026): texto N7; se passar, nada trava.
+      LINHA_DO_ESSENCIAL,
       "Importação de NF-e via XML",
       // Clientes (PLAN-01)
       "Clientes (até 1.000 cadastros)",
@@ -72,7 +76,7 @@ const PLANS = [
   },
   {
     key: "negocio", name: "Negócio", subtitle: "Para crescer", popular: true,
-    monthly: 169, features: [
+    monthly: PRECO_MENSAL.negocio, features: [
       "Tudo do Essencial, e mais:",
       // Clientes
       "Clientes (até 5.000 cadastros)",
@@ -117,7 +121,7 @@ const PLANS = [
   },
   {
     key: "expansao", name: "Expansão", subtitle: "Para escalar",
-    monthly: 269, features: [
+    monthly: PRECO_MENSAL.expansao, features: [
       "Tudo do Negócio, e mais:",
       // Limites
       "Clientes e funcionarios ilimitados",
@@ -291,6 +295,11 @@ export default function PlanosScreen() {
   function annualTotal(monthly: number) { return Math.round(monthly * (1 - discount) * 12 * 100) / 100; }
   function savings(monthly: number) { return Math.round(monthly * discount * 12 * 100) / 100; }
 
+  // F1-4: a loja do Essencial que passou das 150 notas vê o selo N8 no
+  // Negócio. O servidor decide (limite null = Negócio, teste, equipe: nada).
+  const limiteDeNotas = useLimiteDeNotas(company?.id, !!token && !isDemo && consolidatedView !== true);
+  const seloNoNegocio = !!limiteDeNotas.dados && passouDoLimite(limiteDeNotas.dados.estado);
+
   const trialActive = billingStatus?.trial_active;
   const trialDays = billingStatus?.trial_days_left || 0;
 
@@ -331,7 +340,7 @@ export default function PlanosScreen() {
         <Pressable onPress={() => setAnnual(true)} style={[s.toggleBtn, annual && s.toggleActive]}><Text style={[s.toggleText, annual && s.toggleTextActive]}>Anual</Text><View style={s.discountBadge}><Text style={s.discountText}>2 MESES GRÁTIS!</Text></View></Pressable>
       </View>
 
-      {annual && <Text style={s.savingsHint}>Economize até {fmtR(savings(169))} por ano no plano Negócio</Text>}
+      {annual && <Text style={s.savingsHint}>Economize até {fmtR(savings(PRECO_MENSAL.negocio))} por ano no plano Negócio</Text>}
 
       <View style={s.plansRow} testID="planos-cards">
         {PLANOS_VISIVEIS.map(plan => {
@@ -344,7 +353,9 @@ export default function PlanosScreen() {
               testID={`plano-card-${plan.key}`}
               style={[s.planCard, (plan as any).popular && s.planPopular, isCurrent && s.planCurrent]}
             >
-              {(plan as any).popular && <View style={s.popularBadge}><Text style={s.popularText}>Mais popular</Text></View>}
+              {plan.key === "negocio" && seloNoNegocio ? (
+                <View style={s.popularBadge} testID="plano-selo-volume"><Text style={s.popularText}>{SELO_DO_NEGOCIO}</Text></View>
+              ) : (plan as any).popular && <View style={s.popularBadge}><Text style={s.popularText}>Mais popular</Text></View>}
               <Text style={s.planName}>{plan.name}</Text>
               <Text style={s.planSub}>{plan.subtitle}</Text>
               <View style={s.priceRow}>
