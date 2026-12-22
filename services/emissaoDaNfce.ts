@@ -20,14 +20,17 @@
 import { nfceApi, type EmitBody, type EmitResponse } from "@/services/nfceApi";
 import { toast } from "@/components/Toast";
 import { nfcePulada } from "@/utils/nfseAutomatica";
+import { semNcmDoErro, type ProdutoSemNcm } from "@/utils/notaSemNcm";
 
-export type FaseDaNota = "idle" | "emitting" | "authorized" | "rejected" | "error" | "skipped";
+export type FaseDaNota = "idle" | "emitting" | "authorized" | "rejected" | "error" | "skipped" | "pending";
 
 export type EstadoDaNota = {
   fase: FaseDaNota;
   resultado: EmitResponse | null;
   erro: string | null;
   payloadDoErro: any;
+  /** 22/12/2026: fase "pending" — a nota espera o NCM destes produtos. */
+  produtosSemNcm: ProdutoSemNcm[];
   /** Consultas feitas enquanto a SEFAZ processa (0 = nenhuma). */
   tentativas: number;
   /** Quantas vezes a nota foi dada como autorizada (o NfceActions chama o
@@ -40,7 +43,7 @@ export type EstadoDaNota = {
 };
 
 export const NOTA_PARADA: EstadoDaNota = Object.freeze({
-  fase: "idle", resultado: null, erro: null, payloadDoErro: null,
+  fase: "idle", resultado: null, erro: null, payloadDoErro: null, produtosSemNcm: [],
   tentativas: 0, autorizacoes: 0, esgotou: false, motivoVisto: false,
 }) as EstadoDaNota;
 
@@ -123,7 +126,7 @@ export function emitirNota(chave: string, companyId: string, corpo: EmitBody): P
   r.companyId = companyId;
   r.corpo = corpo;
   const geracao = ++r.geracao;
-  mudar(chave, { fase: "emitting", erro: null, payloadDoErro: null, tentativas: 0, esgotou: false, motivoVisto: false });
+  mudar(chave, { fase: "emitting", erro: null, payloadDoErro: null, produtosSemNcm: [], tentativas: 0, esgotou: false, motivoVisto: false });
 
   const vivo = () => {
     const atual = registros.get(chave);
@@ -158,6 +161,8 @@ export function emitirNota(chave: string, companyId: string, corpo: EmitBody): P
     }
   }, (err: any) => {
     if (!vivo()) return;
+    const semNcm = semNcmDoErro(err);
+    if (semNcm) { mudar(chave, { fase: "pending", erro: err.message, produtosSemNcm: semNcm }); return; }
     mudar(chave, {
       fase: "error",
       erro: err?.message || "Erro ao emitir NFC-e",

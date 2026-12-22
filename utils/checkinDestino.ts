@@ -205,6 +205,12 @@ export function querNovoProduto(v: string | string[] | null | undefined): boolea
   return primeiro(v) === "produto";
 }
 
+/** Estoque: ?produto=<id> abre o cadastro desse produto (nota sem NCM). */
+export function produtoPedido(v: string | string[] | null | undefined): string | null {
+  const id = primeiro(v);
+  return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
 /** Estoque: ?depois=pdv segue para o Caixa ao fechar depois de salvar. */
 export function depoisVaiAoCaixa(v: string | string[] | null | undefined): boolean {
   return primeiro(v) === "pdv";

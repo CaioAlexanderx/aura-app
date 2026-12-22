@@ -14,6 +14,8 @@ import { Icon } from "@/components/Icon";
 import { TABS, TAB_CERTIFICADO, TAB_NFCE, STATUS_MAP, EmissionRow, fmt, ns, openDanfeTermica, isFailedStatus } from "@/components/screens/nfe/shared";
 import { TabCertificado, useFiscalCertificate } from "@/components/screens/nfe/TabCertificado";
 import { estadoDoCertificado, pontoDaAba } from "@/utils/certificadoA1";
+import { SaleDetailModal } from "@/components/screens/vendas/SaleDetailModal";
+import { corpoDaPendente, semNcmDoErro } from "@/utils/notaSemNcm";
 import { AbaEmitirNfse } from "@/components/screens/nfe/AbaEmitirNfse";
 import { useNfseConfig } from "@/hooks/useNfseConfig";
 import { pontoDaAbaNfse, situacaoDe } from "@/utils/nfseProntoParaEmitir";
@@ -90,6 +92,7 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
   // Sobrevive a troca de aba — usuário pode ir ver outros cards e voltar.
   const [reemitPrefill, setReemitPrefill] = useState<NfcePrefill | null>(null);
   const [reemitLoadingId, setReemitLoadingId] = useState<string | null>(null);
+  const [vendaDaPendente, setVendaDaPendente] = useState<string | null>(null);
 
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["nfce-emissions", company?.id],
@@ -245,6 +248,27 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
       toast.error(e?.message || "Erro ao carregar dados da nota");
     } finally {
       setReemitLoadingId(null);
+    }
+  }
+
+  // 22/12/2026: nota que espera o NCM. Com venda, abre a venda (o servidor
+  // refaz desconto e formas de pagamento por ela). A do pedido online não tem
+  // venda: sai daqui mesmo, na mesma linha.
+  async function emitirPendente(emission: NfceEmission) {
+    if (!company?.id || reemitLoadingId) return;
+    setReemitLoadingId(emission.id);
+    try {
+      const { emission: full } = await nfceApi.get(company.id, emission.id);
+      if (full.sale_id) { setVendaDaPendente(full.sale_id); return; }
+      const r = await nfceApi.emit(company.id, corpoDaPendente(full));
+      if (r?.nfce?.status === "rejeitada") toast.error(r.nfce.error_message || "Nota rejeitada pela SEFAZ");
+      else toast.success(`NFC-e #${r.nfce.numero} emitida.`);
+    } catch (e: any) {
+      if (semNcmDoErro(e)) toast.info(e.message);
+      else toast.error(e?.message || "Erro ao emitir a nota");
+    } finally {
+      setReemitLoadingId(null);
+      qc.invalidateQueries({ queryKey: ["nfce-emissions", company?.id] });
     }
   }
 
@@ -412,7 +436,7 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
                     </Text>
                   </Pressable>
                 ))}
-                {(["all", "autorizada", "processando", "cancelada", "rejeitada", "erro"] as const).map(st => (
+                {(["all", "autorizada", "processando", "pendente", "cancelada", "rejeitada", "erro"] as const).map(st => (
                   <Pressable key={st} onPress={() => setStatusFilter(st)} style={[ns.chip, statusFilter === st && ns.chipActive]}>
                     <Text style={[ns.chipText, statusFilter === st && ns.chipTextActive]}>
                       {st === "all" ? "Todos" : STATUS_MAP[st]?.label || st}
@@ -431,7 +455,9 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
                     onViewA4={() => handleViewA4(e)}
                     onChanged={() => qc.invalidateQueries({ queryKey: ["nfce-emissions", company?.id] })}
                     onReemit={
-                      isFailedStatus(e.status)
+                      e.status === "pendente"
+                        ? () => emitirPendente(e)
+                        : isFailedStatus(e.status)
                         ? () => { if (reemitLoadingId !== e.id) handleReemit(e); }
                         : undefined
                     }
@@ -531,6 +557,12 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
           </View>
         </View>
       )}
+      <SaleDetailModal
+        visible={!!vendaDaPendente}
+        saleId={vendaDaPendente}
+        companyId={company?.id}
+        onClose={() => { setVendaDaPendente(null); qc.invalidateQueries({ queryKey: ["nfce-emissions", company?.id] }); }}
+      />
     </ScrollView>
   );
 }

@@ -199,7 +199,7 @@ describe("parâmetros nas telas de destino", () => {
     const estoque = raiz("app/(tabs)/estoque.tsx");
     const efeito = estoque.slice(estoque.indexOf("if (!querNovoProduto(params.novo)"), estoque.indexOf("}, [params.novo, consultaCarregando]);"));
     expect(efeito).not.toContain("setParams");
-    expect(estoque).toMatch(/if \(veioPeloParamRef\.current\) \{\s*veioPeloParamRef\.current = false;\s*try \{ router\.setParams\(\{ novo: undefined, depois: undefined \}/);
+    expect(estoque).toMatch(/if \(veioPeloParamRef\.current\) \{\s*veioPeloParamRef\.current = false;\s*try \{ router\.setParams\(\{ novo: undefined, produto: undefined, depois: undefined \}/);
     const cred = raiz("app/(tabs)/crediario.tsx");
     const efeitoCred = cred.slice(cred.indexOf("if (!querNovoFiado(params.novo)"), cred.indexOf("function fecharCriar()"));
     expect(efeitoCred).not.toContain("setParams");

@@ -50,6 +50,7 @@ import { openPrintWindow } from "@/services/printWindow";
 import { Linking } from "react-native";
 import { textoServicosForaDaNfce, TEXTO_NFCE_SO_SERVICO } from "@/utils/nfseAutomatica";
 import { ConviteNotaFiscal } from "@/components/nfe55/ConviteNotaFiscal";
+import { NotaPendente } from "@/components/nfe55/NotaPendente";
 
 export type NfceActionsItem = {
   product_id: string;
@@ -364,6 +365,9 @@ export function NfceActions({
         </View>
       </View>
     );
+  }
+  if (emitState === "pending") {
+    return <NotaPendente mensagem={errorMsg || ""} produtos={nota.produtosSemNcm} voltaAoCaixa onEmitir={handleEmitNfce} />;
   }
   if (emitState === "rejected" || emitState === "error") {
     const erros = errorPayload?.erros || errorPayload?.errors || [];

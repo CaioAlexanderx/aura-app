@@ -58,7 +58,8 @@ import { router, useLocalSearchParams } from "expo-router";
 // 19/10/2026 (tq-31): o Continuar do check-in e o "Fazer a primeira venda"
 // chegam com ?novo=produto (abre o Novo item) e, no caminho da primeira
 // venda, &depois=pdv (fechar depois de salvar leva ao Caixa).
-import { depoisVaiAoCaixa, querNovoProduto, ROTA_CAIXA } from "@/utils/checkinDestino";
+import { depoisVaiAoCaixa, produtoPedido, querNovoProduto, ROTA_CAIXA } from "@/utils/checkinDestino";
+import { TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
 import { ConvitePlanilha } from "@/components/screens/estoque/ConvitePlanilha";
 import { temProdutoQueryKey } from "@/hooks/useTemProduto";
 import { Icon } from "@/components/Icon";
@@ -716,7 +717,7 @@ export default function EstoqueScreen() {
   // ainda vê-lo); sai da URL quando a pessoa fecha o cadastro. O setParams
   // com undefined vira "undefined", que querNovoProduto rejeita.
   // ?importar=planilha: ConvitePlanilha (mesmo cuidado, mais a marca de sessão).
-  const params = useLocalSearchParams<{ novo?: string; depois?: string; importar?: string; aba?: string }>();
+  const params = useLocalSearchParams<{ novo?: string; produto?: string; depois?: string; importar?: string; aba?: string }>();
   const caixaDepoisRef = useRef(false);
   const salvouRef = useRef(false);
   const veioPeloParamRef = useRef(false);
@@ -728,6 +729,23 @@ export default function EstoqueScreen() {
     abrirCadastro("product");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.novo, consultaCarregando]);
+
+  // 22/12/2026: "Abrir o cadastro" da nota pendente leva a ?produto=<id>.
+  // Espera a lista; `depois=pdv` volta ao Caixa ao salvar, como no ?novo.
+  const pedidoAberto = useRef<string | null>(null);
+  useEffect(() => {
+    const id = produtoPedido(params.produto);
+    if (!id) { pedidoAberto.current = null; return; }
+    if (pedidoAberto.current === id || isLoading || consolidatedView || consulta || consultaCarregando) return;
+    pedidoAberto.current = id;
+    const prod = products.find(p => p.id === id);
+    if (!prod) { toast.info(TEXTOS_NOTA_PENDENTE.produtoNaoAchado); return; }
+    veioPeloParamRef.current = true;
+    caixaDepoisRef.current = depoisVaiAoCaixa(params.depois);
+    salvouRef.current = false;
+    abrirCadastro("product", prod);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.produto, isLoading, consulta, consultaCarregando]);
 
   // 29/11/2026: "Abrir as etiquetas" em Configurações › Impressão e etiquetas leva a /estoque?aba=etiquetas.
   // Só abre a aba (nada mais muda); no Estoque só consulta a aba não existe.
@@ -755,7 +773,7 @@ export default function EstoqueScreen() {
     salvouRef.current = false;
     if (veioPeloParamRef.current) {
       veioPeloParamRef.current = false;
-      try { router.setParams({ novo: undefined, depois: undefined } as any); } catch {}
+      try { router.setParams({ novo: undefined, produto: undefined, depois: undefined } as any); } catch {}
     }
     if (irAoCaixa) router.push(ROTA_CAIXA as any);
   }

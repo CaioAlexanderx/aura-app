@@ -41,6 +41,8 @@ import { C, superficie, tx, estiloMeta, useCfgBase } from "@/components/screens/
 import { linhaDoValor, textoDoDesconto } from "@/utils/lucroDaVenda";
 import { dataHoraSP } from "@/utils/planilhaDeVendas";
 import { ProdutosComLucro } from "./ProdutosComLucro";
+import { NotaPendente } from "@/components/nfe55/NotaPendente";
+import { esperaNcm, produtosCitados, semNcmDoErro } from "@/utils/notaSemNcm";
 import { COR_CANC, COR_TROCA, FUNDO_AVISO, FUNDO_CANC, FUNDO_TROCA, Pilula } from "./vendasVidro";
 
 // 22/12/2026 (vale-presente): a 2ª via do papel, o saldo e a trava do cancelar.
@@ -259,6 +261,8 @@ export function SaleDetailModal({
         else toast.success("NFC-e emitida com sucesso." + (textoServicosForaDaNfce(r) ? " " + textoServicosForaDaNfce(r) : ""));
       }
     } catch (err: any) {
+      // 22/12/2026: a nota espera o NCM. Não é erro: o aviso fica na venda.
+      if (semNcmDoErro(err)) { toast.info(err.message); if (saleDetail.refetch) saleDetail.refetch(); return; }
       toast.error(err?.data?.error || err?.message || "Erro ao emitir nota fiscal");
     }
   }
@@ -723,7 +727,10 @@ export function SaleDetailModal({
                 </>
               ) : (
                 <>
-                  {latestFiscal && latestFiscal.status !== "autorizada" ? (
+                  {latestFiscal && esperaNcm(latestFiscal) ? (
+                    <NotaPendente mensagem={latestFiscal.error_message || ""} aoSair={onClose}
+                      produtos={produtosCitados(latestFiscal.error_message, isTroca && troca ? troca.returned_items : items)} />
+                  ) : latestFiscal && latestFiscal.status !== "autorizada" ? (
                     <View style={s.fiscalErr}>
                       <Icon name="alert_circle" size={12} color={C.erro} />
                       <Text style={s.fiscalErrText}>

@@ -52,6 +52,8 @@ import { imprimirNoQuadro, jaImprimiuSozinho, marcarImpressaSozinha, ehVendaDoSe
 import { imprimeNesteAparelho } from "@/utils/impressaoAutomatica";
 import { ehIphoneInstalado } from "@/services/instalarApp";
 import { useAuthStore } from "@/stores/auth";
+import { NotaPendente } from "@/components/nfe55/NotaPendente";
+import { esperaNcm } from "@/utils/notaSemNcm";
 import { NfceActions, type NfceActionsItem } from "../NfceActions";
 import type { SelectedSaleRow, PaymentSplit } from "./types";
 import { fmtBRL } from "./types";
@@ -393,6 +395,11 @@ export function Step5Success({
         </View>
       ) : null}
 
+      {/* 22/12/2026: a NF-e de devolução espera o NCM de um produto. */}
+      {perOriginLocal.filter((i) => esperaNcm({ status: i?.status, error_message: i?.error })).map((i, idx) => (
+        <NotaPendente key={i.origin_sale_id || idx} mensagem={i.error} produtos={i.produtos || []} />
+      ))}
+
       {/* C6.2 — botao Reemitir nota quando ha falha ou pendente */}
       {perOriginLocal.some((i) => i.status === "falha" || i.status === "pendente") && (
         <Pressable
@@ -462,6 +469,7 @@ function buildSubTitle(perOrigin: any[], nfceStrategy: string): string {
     const allOk = perOrigin.every((i) => i?.status === "autorizada");
     const anyFail = perOrigin.some((i) => i?.status === "falha");
     if (allOk) return "Fiscal processado · Estoque atualizado · Caixa registrado";
+    if (perOrigin.some((i) => i?.status === "pendente") && !anyFail) return "Nota fiscal pendente · Estoque atualizado · Caixa registrado";
     if (anyFail) return "Fiscal com erro em uma origem · Estoque atualizado · Caixa registrado";
     return "Processando fiscal · Estoque atualizado · Caixa registrado";
   }

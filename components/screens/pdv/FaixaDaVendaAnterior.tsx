@@ -28,6 +28,8 @@ import { notaNaFaixa, notaPrendeAFaixa, podeDispensar, type VendaNaFaixa } from 
 import type { ConfigDoVale } from "@/utils/valeTroca";
 import { imprimirCupomDaVenda } from "./SaleComplete";
 import { TEXTOS_DA_TELA_FINAL as T } from "./textosDaTelaFinal";
+import { AbrirCadastro } from "@/components/nfe55/NotaPendente";
+import { TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
 
 const fmt = (n: number) => `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -62,7 +64,9 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
   const cupom = useVendaAnterior(s => s.cupom[faixa.saleId]) || "imprimir";
   const [motivoAberto, setMotivoAberto] = useState(false);
   const estadoNota = notaNaFaixa(nota);
-  const recusada = estadoNota === "recusada";
+  const pendente = estadoNota === "pendente";
+  // As duas prendem a faixa até alguém ver o motivo; a pendente é âmbar.
+  const recusada = estadoNota === "recusada" || pendente;
   const mostraX = podeDispensar(nota);
 
   if (antiga && !notaPrendeAFaixa(nota)) return null;
@@ -121,12 +125,12 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
       <Text style={s.txt}>{T.notaProcessando}</Text>
     </View>
   ) : recusada ? (
-    <View style={s.peca} testID="faixa-nota-recusada">
-      <Icon name="alert" size={14} color={Colors.red} />
-      <Text style={[s.txt, s.ruim]}>{T.notaRecusada}</Text>
+    <View style={s.peca} testID={pendente ? "faixa-nota-pendente" : "faixa-nota-recusada"}>
+      <Icon name={pendente ? "clock" : "alert"} size={14} color={pendente ? Colors.amber : Colors.red} />
+      <Text style={[s.txt, s.ruim, pendente && s.espera]}>{pendente ? TEXTOS_NOTA_PENDENTE.titulo : T.notaRecusada}</Text>
       <Pressable
         onPress={verMotivo}
-        style={[s.botao, s.botaoRecusa, compact && s.botaoToque]}
+        style={[s.botao, s.botaoRecusa, pendente && s.botaoEspera, compact && s.botaoToque]}
         accessibilityRole="button"
         accessibilityState={{ expanded: motivoAberto }}
         testID="faixa-ver-motivo"
@@ -155,7 +159,7 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
   const detalhe = primeiro?.mensagem || primeiro?.message || primeiro?.descricao;
 
   return (
-    <View style={[s.faixa, recusada && s.faixaRecusada]} testID="faixa-venda-anterior">
+    <View style={[s.faixa, recusada && s.faixaRecusada, pendente && s.faixaPendente]} testID="faixa-venda-anterior">
       {compact ? (
         <>
           <View style={s.linha}>{venda}<View style={{ flex: 1, minWidth: 4 }} />{x}</View>
@@ -173,18 +177,21 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
       )}
       {recusada && motivoAberto ? (
         <View style={s.motivo} testID="faixa-motivo">
-          <Text style={[s.txt, s.forte]}>{T.motivoTitulo}</Text>
+          <Text style={[s.txt, s.forte]}>{pendente ? TEXTOS_NOTA_PENDENTE.porQue : T.motivoTitulo}</Text>
           <Text style={s.txt}>{nota.erro || T.motivoSemTexto}</Text>
           {campo ? <Text style={[s.txt, s.ruim]}>{T.campo(campo, detalhe)}</Text> : null}
+          <View style={s.acoes}>
+          {pendente ? <AbrirCadastro produtos={nota.produtosSemNcm} voltaAoCaixa estilo={[s.botaoCadastro, compact && s.botaoToque]} /> : null}
           <Pressable
             onPress={() => { setMotivoAberto(false); tentarDeNovo(chave); }}
-            style={[s.botao, compact && s.botaoToque, { alignSelf: "flex-start" }]}
+            style={[s.botao, compact && s.botaoToque]}
             accessibilityRole="button"
             testID="faixa-tentar-de-novo"
           >
             <Icon name="refresh" size={13} color={Colors.violet3} />
-            <Text style={s.botaoTxt}>{T.tentarDeNovo}</Text>
+            <Text style={s.botaoTxt}>{pendente ? TEXTOS_NOTA_PENDENTE.emitirDeNovo : T.tentarDeNovo}</Text>
           </Pressable>
+          </View>
         </View>
       ) : null}
     </View>
@@ -197,6 +204,7 @@ const s = StyleSheet.create({
     paddingVertical: 7, paddingLeft: 12, paddingRight: 8, marginBottom: 12, gap: 6,
   },
   faixaRecusada: { borderColor: Colors.red, backgroundColor: Colors.redD },
+  faixaPendente: { borderColor: Colors.amber, backgroundColor: Colors.amberD },
   linha: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
   linhaLarga: { flexWrap: "wrap", columnGap: 14, rowGap: 6 } as any,
   peca: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0, flexShrink: 1 },
@@ -208,6 +216,10 @@ const s = StyleSheet.create({
     flexDirection: "row", alignItems: "center", gap: 6, minHeight: 30, paddingHorizontal: 10,
     borderRadius: 8, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.violetD,
   },
+  espera: { color: Colors.amber },
+  botaoEspera: { borderColor: Colors.amber },
+  acoes: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  botaoCadastro: { flexGrow: 0, minHeight: 30, borderRadius: 8, paddingHorizontal: 10 },
   botaoToque: { minHeight: 44 },
   botaoRecusa: { borderColor: Colors.red, backgroundColor: Colors.bg3 },
   botaoTxt: { fontSize: 12.5, color: Colors.ink, fontWeight: "600" },

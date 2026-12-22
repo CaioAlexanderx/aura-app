@@ -37,7 +37,7 @@ function textoDoNumero(n: unknown): string {
 // (items, cliente, pagamento, sale_id).
 export type NfcePrefill = {
   rejectedFromId: string;
-  rejectedFromNumero: number;
+  rejectedFromNumero: number | null;
   rejectedFromTipo: NfeKind;
   rejectedAt: string;
   rejectedReason: string | null;
