@@ -23,7 +23,7 @@ import { C, WEB, animaRise, superficie, tx } from "@/components/screens/configur
 import { brl, faturamentoDaVenda, itensTexto, margemTexto, notaDaLinha, situacaoDaVenda } from "@/utils/lucroDaVenda";
 import { rotuloDoPagamento } from "@/utils/planilhaDeVendas";
 import { pluralize } from "@/utils/plural";
-import { NOME_DO_VALE, TIPO_VENDA_DE_VALE } from "@/utils/valePresente";
+import { TIPO_VENDA_DE_VALE } from "@/utils/valePresente";
 import { ROTULO_VALE_VENDIDO } from "@/utils/valePresentePapel";
 import { COR_CANC, COR_TROCA, NUM, Pilula, Selo, SeloSemCusto, TH, corDoLucro } from "./vendasVidro";
 
@@ -45,7 +45,7 @@ function metaDaVenda(v: LinhaDaLista, celular: boolean): string {
   if (v.seller && v.seller.name) partes.push(v.seller.name);
   if (v.payment_method) partes.push(rotuloDoPagamento(v.payment_method));
   if (celular && v.type === "troca") partes.push("líquido da troca");
-  else if (soDeVale(v)) partes.push(ROTULO_VALE_VENDIDO);
+  else if (soDeVale(v)) partes.push(ROTULO_VALE_VENDIDO + (celular ? "" : " " + brl(v.vale_presente_vendido)));
   else partes.push(itensTexto(Number(v.items_count) || 0));
   if (!celular && Number(v.discount_amount) > 0 && v.type !== "troca") partes.push("desconto de " + brl(v.discount_amount));
   // Produtos e vale na mesma venda: o valor do vale fica à parte do faturamento.
@@ -54,7 +54,8 @@ function metaDaVenda(v: LinhaDaLista, celular: boolean): string {
 }
 
 /** 22/12/2026: venda que só tem vale-presente. Não é faturamento: a linha
- *  mostra o valor do vale com o nome embaixo e fica fora de custo e lucro. */
+ *  fica fora de custo e lucro. No computador a coluna Faturamento sai "—" e o
+ *  valor do vale vai na linha da venda; no celular, sem coluna, é o valor. */
 function soDeVale(v: LinhaDaLista): boolean { return v.type === TIPO_VENDA_DE_VALE; }
 
 function valorDaTroca(v: LinhaDaLista): string {
@@ -160,7 +161,7 @@ function LinhaLarga({ v, comLucro, comLoja, onAbrir, onExcluir }: { v: LinhaDaLi
       </View>
       <View style={[celula, { flex: 1, minWidth: 0 }, apagado]}>
         <NomeESelos v={v} comLoja={comLoja} tamanho={14.5} />
-        <Text numberOfLines={1} style={tx(12.5, C.ink3, "400", { marginTop: 3 })}>{metaDaVenda(v, false)}</Text>
+        <Text numberOfLines={Number(v.vale_presente_vendido) > 0 ? 2 : 1} style={tx(12.5, C.ink3, "400", { marginTop: 3 })}>{metaDaVenda(v, false)}</Text>
       </View>
       <View style={[celula, { width: W.fat, alignItems: "flex-end", gap: 6 }]}>
         {troca ? (
@@ -169,10 +170,7 @@ function LinhaLarga({ v, comLucro, comLoja, onAbrir, onExcluir }: { v: LinhaDaLi
             <Text style={[tx(12.5, C.ink3), NUM]}>líquido</Text>
           </>
         ) : soDeVale(v) ? (
-          <>
-            <Text style={[tx(14.5, C.ink2, "700"), NUM, cancelada ? ({ textDecorationLine: "line-through", opacity: 0.6 } as any) : null]}>{brl(v.vale_presente_vendido || 0)}</Text>
-            <Text style={[tx(12.5, C.ink3), NUM]}>{NOME_DO_VALE}</Text>
-          </>
+          <Text testID={"vendas-faturamento-" + v.id} style={[tx(14.5, C.ink3), NUM]}>—</Text>
         ) : (
           <Text style={[tx(14.5, C.ink, "700"), NUM, cancelada ? ({ textDecorationLine: "line-through", opacity: 0.6 } as any) : null]}>{brl(v.total_amount)}</Text>
         )}

@@ -393,7 +393,7 @@ export function buildCashClosePdfHtml(data: CashCloseData): string {
       : "") +
     (data.valePresenteUsado && data.valePresenteUsado > 0
       ? '<div class="pay-row">' +
-        '<span class="pay-name">' + TEXTOS_DO_VALE_NO_FECHAMENTO.pagoComVale + "</span>" +
+        '<span class="pay-name" style="width:auto; white-space:nowrap;">' + TEXTOS_DO_VALE_NO_FECHAMENTO.foraDoTotal + "</span>" +
         '<div class="bar-wrap" style="background:transparent;"></div>' +
         '<span class="pay-pct"></span>' +
         '<span class="pay-val">' + fmt(data.valePresenteUsado) + "</span>" +

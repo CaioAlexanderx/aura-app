@@ -2,7 +2,7 @@
 import React from "react";
 import renderer, { act } from "react-test-renderer";
 import { ListaDeVendas } from "@/components/screens/vendas/ListaDeVendas";
-import { totaisDaPlanilha, observacaoDaVenda, rotuloDoPagamento } from "@/utils/planilhaDeVendas";
+import { linhasDaAbaVendas, totaisDaPlanilha, observacaoDaVenda, rotuloDoPagamento } from "@/utils/planilhaDeVendas";
 import { mensagemCancelamento } from "@/utils/devolucaoOuTroca";
 import { mensagemDoVale, linkDoWhatsAppDoVale, parteQueVoltaParaOVale, valeJaUsado, vendaSoDeVale } from "@/utils/valePresentePapel";
 
@@ -42,6 +42,17 @@ describe.each([["computador", false], ["celular", true]])("lista no %s", (_n, ce
       expect(t).not.toMatch(/troca|líquido|R\$ 0,00/i);
     });
   });
+  it("coluna Faturamento: vale vendido não entra nela; o valor vai na linha da venda", () => {
+    [false, true].forEach((comLucro) => {
+      const t = lista([comoServidor("vale_presente")], celular as boolean, comLucro);
+      if (celular) expect(t).not.toContain("—");
+      else {
+        expect(t).toContain("PIX · Vale-presente vendido R$ 100,00");
+        expect(t.match(/R\$/g)).toHaveLength(1);
+        expect(t).toContain("—");
+      }
+    });
+  });
   it("venda de vale cancelada continua cancelada", () => {
     const t = lista([comoServidor("cancelada", { status: "cancelled" })], celular as boolean, true);
     expect(t).toContain("Cancelada");
@@ -64,6 +75,8 @@ it("planilha: o vale vendido fica fora dos totais e diz o que é", () => {
   ["troca", "vale_presente"].forEach((situacao) => {
     expect(totaisDaPlanilha([comum, comoServidor(situacao)]).vendas).toBe(1);
     expect(observacaoDaVenda(comoServidor(situacao), true)).toBe("Vale-presente vendido: R$ 100,00");
+    const [cab, linha] = linhasDaAbaVendas([comoServidor(situacao)], { consolidado: false, podeVerCusto: true } as any);
+    expect(linha[cab.findIndex((c) => c.v === "Faturamento")].v).toBe(0);
   });
   expect(observacaoDaVenda(vale, false)).toContain("Vale-presente vendido");
   expect(rotuloDoPagamento("vale_presente")).toBe("Vale-presente");

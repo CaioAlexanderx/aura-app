@@ -72,7 +72,7 @@ export function VendasPorForma({ totais, testID = "caixa-formas" }: Props) {
             )}
             {valeUsado > 0 && (
               <View style={[s.linha, s.linhaTotal]} testID={testID + "-vale-presente-usado"}>
-                <Text style={s.rotulo}>{TEXTOS_DO_VALE_NO_FECHAMENTO.pagoComVale}</Text>
+                <Text style={s.rotulo}>{TEXTOS_DO_VALE_NO_FECHAMENTO.foraDoTotal}</Text>
                 <Text style={s.valor}>{fmt(valeUsado)}</Text>
               </View>
             )}

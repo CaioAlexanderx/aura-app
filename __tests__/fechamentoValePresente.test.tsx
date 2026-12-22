@@ -102,7 +102,7 @@ describe("compra e troca pagas com vale-presente", () => {
     const html = cru.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(html).toMatch(/− Pago com vale-presente − R\$ 80,00/);
     expect(html).toMatch(/Diferença paga com vale-presente R\$ 48,00/);
-    expect(html).toMatch(/Total de entradas R\$ 220,00 Pago com vale-presente R\$ 80,00/);
+    expect(html).toMatch(/Total de entradas R\$ 220,00 Fora do total, pago com vale-presente R\$ 80,00/);
     expect(html).not.toContain("Crediário e outros ajustes");
   });
 });
@@ -121,7 +121,7 @@ describe("prévia antes de fechar", () => {
   test("compra paga com vale: linha própria, fora do total de entradas", () => {
     const t = montar({ pix: 150, geral: 150, vale_presente_usado: 80 });
     const json = JSON.stringify(t.toJSON());
-    expect(json).toMatch(/Total de entradas.*R\$ 150,00.*Pago com vale-presente.*R\$ 80,00/);
+    expect(json).toMatch(/Total de entradas.*R\$ 150,00.*Fora do total, pago com vale-presente.*R\$ 80,00/);
     t.unmount();
     const so = montar({ geral: 0, vale_presente_usado: 80 });
     expect(JSON.stringify(so.toJSON())).not.toContain("Ainda não há vendas");

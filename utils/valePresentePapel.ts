@@ -145,6 +145,8 @@ export const TEXTO_VALE_NO_FINANCEIRO = "vira faturamento quando for usado";
  *  três entra no "Total de entradas" nem mexe na gaveta. */
 export const TEXTOS_DO_VALE_NO_FECHAMENTO = {
   pagoComVale: "Pago com vale-presente",
+  /** Logo abaixo do "Total de entradas" (prévia e PDF). */
+  foraDoTotal: "Fora do total, pago com vale-presente",
   diferencaPaga: "Diferença paga com vale-presente",
   devolvido: "De volta ao vale-presente",
 };
