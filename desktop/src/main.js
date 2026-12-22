@@ -42,6 +42,7 @@ const {
   podeDarPermissao,
 } = require("./regrasDaJanela");
 const { iniciarBancoLocal } = require("./bancoLocal");
+const { iniciarCofreFiscal } = require("./cofreFiscalNoApp");
 const { criarImpressao } = require("./impressao");
 
 const PASTA_DO_PAINEL = path.join(__dirname, "..", "app");
@@ -202,6 +203,9 @@ async function iniciar() {
     .catch((e) => console.error("[aura-desktop] atualização:", e && e.message));
   // ap-28: banco local cifrado aberto e migrado ANTES da janela e da ponte.
   await iniciarBancoLocal({ permitidas: PERMITIDAS });
+  // ap-54b: certificado A1, senha e CSC no cofre do sistema (só o estado
+  // vai para o painel).
+  iniciarCofreFiscal({ permitidas: PERMITIDAS });
   criarImpressao({
     app, BrowserWindow, session, net,
     preferenciasSeguras,
