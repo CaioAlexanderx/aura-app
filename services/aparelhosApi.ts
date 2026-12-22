@@ -9,6 +9,13 @@
 //   DELETE /sync/devices/:deviceId  { device_id, bloqueado: true, bloqueado_em }
 //                                   só dono ou admin (403 code SOMENTE_DONO)
 //   GET    /sync/devices/nfce/guia-rudfto  guia do termo no livro RUDFTO (ap-54a)
+//   PUT    /sync/devices/:deviceId/cofre-fiscal/permissao { permitir }  (ap-54b)
+//                                   dono ou admin liga a emissão em contingência
+//
+// ap-54b (Aura-backend, migration 531): cada aparelho traz `cofre_fiscal`
+// (permitido, chave cadastrada, última entrega; null sem a 531) e a lista traz
+// a validade do A1 da loja (`nfce.certificado`), que aqui vai para cada
+// aparelho em `nfce_certificado`. Nunca o certificado, a senha ou o CSC.
 //
 // ap-54a (Aura-backend, migration 526): cada computador de loja que emite
 // NFC-e tem uma série só dele (`nfce_serie`). Backend sem a 526: null.
@@ -40,6 +47,32 @@ export type Aparelho = {
   saude?: SaudeDoAparelho;
   /** ap-54a: série de NFC-e deste computador (null = sem série; a loja não emite NFC-e). */
   nfce_serie?: number | null;
+  /** ap-54b: emissão em contingência neste computador (null = backend sem a 531). */
+  cofre_fiscal?: CofreFiscalDoAparelho | null;
+  /** ap-54b: validade do A1 da loja (repetida em cada aparelho da lista). */
+  nfce_certificado?: CertificadoDaLoja | null;
+};
+
+export type CofreFiscalDoAparelho = {
+  permitido: boolean;
+  permitido_em: string | null;
+  /** O computador já cadastrou a chave do cofre dele (abriu o app com internet). */
+  chave_registrada: boolean;
+  /** Última vez que o certificado foi entregue (cifrado) a ele. */
+  ultima_entrega_em: string | null;
+};
+
+export type CertificadoDaLoja = { presente: boolean; not_before: string | null; not_after: string | null; vencido: boolean };
+
+/** Resposta de PUT .../cofre-fiscal/permissao (o estado, sem segredo). */
+export type EstadoDoCofreFiscal = {
+  device_id: string;
+  permitido: boolean;
+  permitido_em: string | null;
+  chave_registrada: boolean;
+  pronto: boolean;
+  pendencias: { code: string; mensagem: string }[];
+  ultima_entrega_em: string | null;
 };
 
 /** ap-54a: guia do termo no livro RUDFTO, com os dados da loja. */
@@ -86,12 +119,17 @@ function rota(companyId: string, resto = ""): string {
 
 export const aparelhosApi = {
   listar: async (companyId: string): Promise<Aparelho[]> => {
-    const r = await request<{ aparelhos?: Aparelho[] }>(rota(companyId), { retry: 1 });
-    return Array.isArray(r && r.aparelhos) ? (r.aparelhos as Aparelho[]) : [];
+    const r = await request<{ aparelhos?: Aparelho[]; nfce?: { certificado?: CertificadoDaLoja | null } }>(rota(companyId), { retry: 1 });
+    const lista = Array.isArray(r && r.aparelhos) ? (r.aparelhos as Aparelho[]) : [];
+    const cert = (r && r.nfce && r.nfce.certificado) || null;
+    return cert ? lista.map((a) => ({ ...a, nfce_certificado: cert })) : lista;
   },
   guiaRudfto: (companyId: string): Promise<GuiaRudfto> =>
     request<GuiaRudfto>(rota(companyId, "/nfce/guia-rudfto"), { retry: 1 }),
   /** Bloquear não se repete sozinho: uma tentativa, a pessoa decide se tenta de novo. */
   bloquear: (companyId: string, deviceId: string): Promise<RespostaDoBloqueio> =>
     request<RespostaDoBloqueio>(rota(companyId, "/" + encodeURIComponent(deviceId)), { method: "DELETE", retry: 0 }),
+  /** ap-54b: dono/admin permite (ou desliga) a emissão em contingência no computador. */
+  permitirContingencia: (companyId: string, deviceId: string, permitir: boolean): Promise<EstadoDoCofreFiscal> =>
+    request<EstadoDoCofreFiscal>(rota(companyId, "/" + encodeURIComponent(deviceId) + "/cofre-fiscal/permissao"), { method: "PUT", body: { permitir }, retry: 0 }),
 };

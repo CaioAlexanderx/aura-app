@@ -60,6 +60,16 @@ contextBridge.exposeInMainWorld(
       /** { pronto, codigo?, recriado, motivo?, filaPodeTerSidoPerdida, quando? } */
       estado: () => ipcRenderer.invoke("aura:banco:estado"),
     }),
+    // ap-54b: cofre fiscal (certificado A1, senha e CSC) no processo
+    // principal. O painel entrega o SELO (cifrado para este computador) e
+    // recebe só o estado; nunca vê o certificado, a senha ou o CSC. Os
+    // canais repetem CANAIS de src/cofreFiscalNoApp.js.
+    cofreFiscal: Object.freeze({
+      chavePublica: () => ipcRenderer.invoke("aura:cofreFiscal:chavePublica"),
+      guardar: (selo, esperado) => ipcRenderer.invoke("aura:cofreFiscal:guardar", selo, esperado),
+      estado: () => ipcRenderer.invoke("aura:cofreFiscal:estado"),
+      apagar: (opcoes) => ipcRenderer.invoke("aura:cofreFiscal:apagar", { tambemChave: !!(opcoes && opcoes.tambemChave === true) }),
+    }),
     impressao: Object.freeze({
       listar: () => ipcRenderer.invoke("aura:impressao:listar"),
       configuracao: () => ipcRenderer.invoke("aura:impressao:configuracao"),

@@ -14,7 +14,9 @@
 // ============================================================
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/services/api";
-import { aparelhosApi, type Aparelho, type GuiaRudfto, type RespostaDoBloqueio } from "@/services/aparelhosApi";
+import { useEffect, useState } from "react";
+import { aparelhosApi, type Aparelho, type EstadoDoCofreFiscal, type GuiaRudfto, type RespostaDoBloqueio } from "@/services/aparelhosApi";
+import { estadoDoCofreLocal, type EstadoDoCofreLocal } from "@/lib/offline/cofreFiscal";
 
 export const APARELHOS_QUERY_KEY = "sync-devices";
 
@@ -92,4 +94,46 @@ export function useGuiaRudfto(companyId: string, ligado: boolean) {
 /** ap-54a: a loja emite NFC-e quando algum computador dela tem série. */
 export function lojaComSerieNfce(aparelhos: Aparelho[]): boolean {
   return (aparelhos || []).some((a) => a && a.nfce_serie != null);
+}
+
+/**
+ * ap-54b: dono/admin liga ou desliga "este computador emite em contingência".
+ * Atualiza o cache na hora (desligar também limpa a chave no servidor).
+ */
+export function usePermitirContingencia() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { companyId: string; deviceId: string; permitir: boolean }): Promise<EstadoDoCofreFiscal> =>
+      aparelhosApi.permitirContingencia(v.companyId, v.deviceId, v.permitir),
+    onSuccess: (r, v) => {
+      qc.setQueryData([APARELHOS_QUERY_KEY, v.companyId], (antes: Aparelho[] | undefined) =>
+        (antes || []).map((a) =>
+          a.device_id === v.deviceId
+            ? {
+              ...a,
+              cofre_fiscal: {
+                permitido: !!(r && r.permitido),
+                permitido_em: (r && r.permitido_em) || null,
+                chave_registrada: !!(r && r.chave_registrada),
+                ultima_entrega_em: (r && r.ultima_entrega_em) || null,
+              },
+            }
+            : a));
+    },
+  });
+}
+
+/**
+ * ap-54b: o que ESTE computador tem no cofre fiscal (só o estado, vindo do
+ * processo principal). null fora do app para PC ou em casca antiga.
+ */
+export function useCofreFiscalLocal(ligado: boolean): EstadoDoCofreLocal | null {
+  const [estado, setEstado] = useState<EstadoDoCofreLocal | null>(null);
+  useEffect(() => {
+    if (!ligado) return;
+    let vivo = true;
+    void estadoDoCofreLocal().then((e) => { if (vivo) setEstado(e); });
+    return () => { vivo = false; };
+  }, [ligado]);
+  return estado;
 }

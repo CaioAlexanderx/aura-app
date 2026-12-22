@@ -26,6 +26,13 @@
 // livro RUDFTO": abre no próprio bloco (sem modal) o guia que o backend monta
 // com os dados da loja, com o modelo do termo para copiar.
 //
+// ap-54b (22/12/2026): em loja que emite NFC-e, cada computador ganha a linha
+// "Emissão sem internet", no mesmo Vidro da saúde: se o dono permitiu, a
+// validade do certificado A1 da loja e, no próprio computador, o que o cofre
+// do sistema guardou (só o estado; o certificado, a senha e o CSC nunca
+// chegam à tela). Dono/admin liga ou desliga ali mesmo ("Permitir" /
+// "Desligar"), com o erro dentro do cartão.
+//
 // Multi-CNPJ: numa loja, a lista dela; no consolidado, uma seção por loja (o
 // aparelho é de uma empresa só). Antes do Aura-backend#1224 a rota volta 404 e
 // a tela mostra o vazio (useAparelhos), sem erro vermelho.
@@ -37,8 +44,9 @@ import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import {
   deviceIdDesteComputador, diaEMes, mensagemDoBloqueio, ordenarAparelhos, plataformaDoAparelho,
   podeBloquear, situacaoDaLicenca, situacaoDaSaude, tempoDesde, textoDaFila, textoDasPendencias,
+  mensagemDaContingencia, situacaoDaContingencia, situacaoDoCertificado, situacaoDoCofreLocal,
 } from "@/utils/aparelhos";
-import { lojaComSerieNfce, useAparelhosDasLojas, useBloquearAparelho, useGuiaRudfto, type AparelhosDaLoja, type LojaDosAparelhos } from "@/hooks/useAparelhos";
+import { lojaComSerieNfce, useAparelhosDasLojas, useBloquearAparelho, useCofreFiscalLocal, useGuiaRudfto, usePermitirContingencia, type AparelhosDaLoja, type LojaDosAparelhos } from "@/hooks/useAparelhos";
 import type { Aparelho } from "@/services/aparelhosApi";
 import { AVISO_CFG as AVISO, C, ESCURO, MONO, WEB, alvo, tx } from "./cfgVisual";
 import { BlocoSolido, LinkSimples, Marcado } from "./pecas";
@@ -60,6 +68,7 @@ const ICONE_CELULAR: PrimitivaDeIcone[] = [
 
 const COR_DA_LICENCA = { ok: C.ok, aviso: C.warn, vencida: C.erro, sem: C.ink3 } as const;
 const COR_DA_SAUDE = { ok: C.ok, aviso: C.warn, alerta: C.erro, sem: C.ink3 } as const;
+const COR_DO_COFRE = COR_DA_SAUDE;
 
 type EstadoDoCartao = "normal" | "perguntando" | "bloqueando";
 
@@ -111,6 +120,58 @@ function Campo({ rotulo, valor, cor, ponto, testID }: { rotulo: string; valor: s
         {ponto ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: cor || C.ink3 }} /> : null}
         <Text testID={testID} style={tx(13.5, cor || C.ink, "500", { lineHeight: 18 })}>{valor}</Text>
       </View>
+    </View>
+  );
+}
+
+/** ap-54b: "Emissão sem internet" do computador (Vidro, como a linha de saúde). */
+function LinhaDoCofre({ aparelho, loja, compacto, este }: { aparelho: Aparelho; loja: LojaDosAparelhos; compacto: boolean; este: boolean }) {
+  const id = aparelho.device_id;
+  const cofre = aparelho.cofre_fiscal!;
+  const permitir = usePermitirContingencia();
+  const [erro, setErro] = useState<string | null>(null);
+  const local = useCofreFiscalLocal(este);
+  const pode = podeBloquear(loja.papel);
+  const situacao = situacaoDaContingencia(cofre);
+  const cert = situacaoDoCertificado(aparelho.nfce_certificado);
+  const noPc = este ? situacaoDoCofreLocal(local) : null;
+  const mudando = permitir.isPending;
+
+  async function mudar(valor: boolean) {
+    setErro(null);
+    try {
+      await permitir.mutateAsync({ companyId: loja.id, deviceId: id, permitir: valor });
+    } catch (e) {
+      setErro(mensagemDaContingencia(e));
+    }
+  }
+
+  return (
+    <View testID={"aparelho-cofre-" + id} style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line, gap: 8 }}>
+      <View
+        style={[
+          { flexDirection: "row", flexWrap: "wrap", rowGap: 10, columnGap: 18 } as any,
+          WEB ? ({ display: "grid", gridTemplateColumns: compacto ? "repeat(2,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))", gap: "10px 18px" } as any) : null,
+        ]}
+      >
+        <Campo rotulo="Emissão sem internet" valor={situacao.texto} cor={COR_DO_COFRE[situacao.tipo]} ponto testID={"aparelho-cofre-situacao-" + id} />
+        <Campo rotulo="Certificado A1" valor={cert.texto} cor={COR_DO_COFRE[cert.tipo]} ponto testID={"aparelho-cofre-certificado-" + id} />
+        {noPc ? <Campo rotulo="Neste computador" valor={noPc.texto} cor={COR_DO_COFRE[noPc.tipo]} ponto testID={"aparelho-cofre-local-" + id} /> : null}
+        {pode ? (
+          <View style={{ justifyContent: "center", alignItems: compacto ? "stretch" : "flex-start" }}>
+            <Pilula
+              compacto={compacto}
+              aviso={cofre.permitido}
+              onPress={() => { if (!mudando) void mudar(!cofre.permitido); }}
+              testID={"aparelho-cofre-mudar-" + id}
+              label={(cofre.permitido ? "Desligar a emissão sem internet no " : "Permitir a emissão sem internet no ") + (aparelho.nome || "computador")}
+            >
+              {mudando ? (cofre.permitido ? "Desligando…" : "Permitindo…") : cofre.permitido ? "Desligar" : "Permitir"}
+            </Pilula>
+          </View>
+        ) : null}
+      </View>
+      {erro ? <Text role="alert" testID={"aparelho-cofre-erro-" + id} style={tx(12.5, AVISO.forte, "600", { lineHeight: 18 })}>{erro}</Text> : null}
     </View>
   );
 }
@@ -220,6 +281,9 @@ function CartaoDoAparelho({ aparelho, loja, compacto, esteId }: {
               <Campo rotulo="Na fila" valor={textoDaFila(saude)} testID={"aparelho-fila-" + id} />
               <Campo rotulo="Últimos 7 dias" valor={textoDasPendencias(saude)} testID={"aparelho-pendencias-" + id} />
             </View>
+          ) : null}
+          {!bloqueado && aparelho.nfce_serie != null && aparelho.cofre_fiscal ? (
+            <LinhaDoCofre aparelho={aparelho} loja={loja} compacto={compacto} este={este} />
           ) : null}
         </View>
       </View>

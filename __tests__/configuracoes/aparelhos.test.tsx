@@ -16,6 +16,10 @@
 //   9. série de NFC-e (ap-54a): chip da série em cada computador e o guia do
 //      RUDFTO só para loja que emite NFC-e; guia abre no bloco, com o termo
 //      e o aviso de fora de SP.
+//  10. emissão sem internet (ap-54b): linha do cofre fiscal com a permissão e
+//      a validade do A1; dono permite/desliga (PUT .../cofre-fiscal/permissao);
+//      erro no cartão; "Neste computador" no app para PC, só com o estado
+//      (nunca o segredo); sem `cofre_fiscal` (backend sem a 531) não aparece.
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -411,5 +415,60 @@ describe("série de NFC-e e guia do RUDFTO (ap-54a)", () => {
     await apertar(t, "aparelhos-rudfto-abrir-c1");
     await esperar();
     expect(textos(achar(t, "aparelhos-rudfto-aviso-1")[0]).join("")).toContain("Confirmar com o contador");
+  });
+});
+
+describe("emissão sem internet (ap-54b)", () => {
+  const CERT = { presente: true, not_before: "2026-01-01T00:00:00Z", not_after: "2027-08-01T12:00:00Z", vencido: false };
+  const SEM = { permitido: false, permitido_em: null, chave_registrada: true, ultima_entrega_em: null };
+  function comCofre(aparelhos: any[], aoPut?: (path: string, o: any) => any) {
+    mockRequest.mockImplementation((path: string, o: any = {}) => {
+      if (o.method === "PUT") return aoPut ? aoPut(path, o) : Promise.resolve({ device_id: ID1, permitido: o.body.permitir, permitido_em: o.body.permitir ? "2026-12-12T15:00:00Z" : null, chave_registrada: o.body.permitir, pronto: o.body.permitir, pendencias: [], ultima_entrega_em: null });
+      return Promise.resolve({ aparelhos, nfce: { emite_nfce: true, certificado: CERT } });
+    });
+  }
+
+  test("dono vê a linha, com a validade do A1, e permite", async () => {
+    comCofre([{ ...CAIXA1, nfce_serie: 101, cofre_fiscal: SEM }]);
+    const t = await montar();
+    expect(textos(achar(t, "aparelho-cofre-situacao-" + ID1)[0]).join("")).toBe("Não permitida");
+    expect(textos(achar(t, "aparelho-cofre-certificado-" + ID1)[0]).join("")).toBe("Válido até 01/08/2027");
+    expect(achar(t, "aparelho-cofre-local-" + ID1).length).toBe(0);
+    await apertar(t, "aparelho-cofre-mudar-" + ID1);
+    await esperar();
+    expect(mockRequest).toHaveBeenCalledWith("/companies/c1/sync/devices/" + ID1 + "/cofre-fiscal/permissao", expect.objectContaining({ method: "PUT", body: { permitir: true } }));
+    expect(textos(achar(t, "aparelho-cofre-situacao-" + ID1)[0]).join("")).toBe("Permitida, falta o computador buscar");
+    expect(tudo(t)).toContain("Desligar");
+  });
+
+  test("erro fica no cartão", async () => {
+    comCofre([{ ...CAIXA1, nfce_serie: 101, cofre_fiscal: SEM }], () => Promise.reject(new (ApiError as any)("x", 409, { code: "SEM_CSC", error: "Falta o CSC (código de segurança da Sefaz) da loja." })));
+    const t = await montar();
+    await apertar(t, "aparelho-cofre-mudar-" + ID1);
+    await esperar();
+    expect(textos(achar(t, "aparelho-cofre-erro-" + ID1)[0]).join("")).toBe("Falta o CSC (código de segurança da Sefaz) da loja.");
+  });
+
+  test("vendedor vê a linha sem o botão; sem `cofre_fiscal` (backend sem a 531) nada aparece", async () => {
+    mockAuth = { ...mockAuth, company: { ...LUME, member_role: "member" } };
+    comCofre([{ ...CAIXA1, nfce_serie: 101, cofre_fiscal: SEM }, { ...CAIXA2, nfce_serie: 102 }]);
+    const t = await montar();
+    expect(achar(t, "aparelho-cofre-" + ID1).length).toBe(1);
+    expect(achar(t, "aparelho-cofre-mudar-" + ID1).length).toBe(0);
+    expect(achar(t, "aparelho-cofre-" + ID2).length).toBe(0);
+  });
+
+  test("no app para PC: 'Neste computador' com o estado do cofre, sem segredo", async () => {
+    const estado = jest.fn(() => Promise.resolve({ ok: true, estado: { disponivel: true, chaveCriada: true, temCertificado: true, validoAte: "2027-08-01T12:00:00Z", vencido: false, cscPresente: true, versao: "v1", companyId: "c1", deviceId: ID1, ambiente: "producao", uf: "SP", guardadoEm: null } }));
+    (window as any).auraDesktop = { ehDesktop: true, plataforma: "win32", versao: "0.9.0", banco: { pedir: jest.fn() }, cofreFiscal: { estado, chavePublica: jest.fn(), guardar: jest.fn(), apagar: jest.fn() } };
+    const util = require("@/utils/aparelhos");
+    const espia = jest.spyOn(util, "deviceIdDesteComputador").mockReturnValue(ID1);
+    comCofre([{ ...CAIXA1, nfce_serie: 101, cofre_fiscal: { ...SEM, permitido: true, permitido_em: "x", ultima_entrega_em: "y" } }]);
+    const t = await montar();
+    await esperar();
+    espia.mockRestore();
+    expect(estado).toHaveBeenCalled();
+    expect(textos(achar(t, "aparelho-cofre-situacao-" + ID1)[0]).join("")).toBe("Permitida");
+    expect(textos(achar(t, "aparelho-cofre-local-" + ID1)[0]).join("")).toBe("No cofre · CSC ok");
   });
 });
