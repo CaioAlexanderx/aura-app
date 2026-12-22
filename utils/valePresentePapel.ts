@@ -176,5 +176,5 @@ export const TEXTOS_DO_VALE_DEPOIS = {
   /** A mesma frase da recusa do servidor (409 VALE_JA_USADO). */
   naoCancela: "O vale-presente já foi usado. Por isso a venda não pode ser cancelada.",
   /** A mesma frase da recusa do servidor (409 GIFT_CARD_SALE). */
-  naoEdita: "Esta venda tem vale-presente, então a forma e o cliente ficam como estão. Para corrigir, cancele a venda e faça de novo.",
+  naoEdita: "Esta venda tem vale-presente, então os produtos, a forma e o cliente ficam como estão. Para corrigir, cancele a venda e faça de novo.",
 };
