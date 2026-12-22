@@ -26,8 +26,17 @@
 // em hooks/useEmiteNfse.ts) — quem não emite não vê a seção. O código é
 // opcional para salvar: vazio não trava; pela metade (5 dígitos) trava,
 // porque seria recusado na emissão.
+//
+// F2-1 entrega B (22/12/2026): a EQUIPE (isStaff) vê, em leitura, os três
+// códigos que a nota vai usar (CST, cClassTrib e indicador de operação, no
+// balcão e entregue fora), vindos do servidor (GET /nfse/ibscbs/codigos).
+// A lojista não vê nada novo.
 // ============================================================
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { request } from "@/services/api";
+import { useAuthStore } from "@/stores/auth";
+import { CodigosDaReforma } from "@/components/nfse/CodigosDaReforma";
+import type { CodigosIbsCbs } from "@/services/auraNotasApi";
 import { View, Text, Pressable, Linking } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -56,6 +65,7 @@ export function SecaoNfse(p: Props) {
   // (a mesma do "Pronto para emitir NFS-e?"); aqui só sabemos se está buscando.
   const [buscando, setBuscando] = useState(false);
   const [rfAberto, setRfAberto] = useState(!!(p.campos.cst || p.campos.cclasstrib || p.campos.cindop));
+  const codigosEquipe = useCodigosDaEquipe(p.campos);
 
   const st0 = statusDoCodigo(p.campos.ctribnac);
   const selo = seloDaNfse(buscando ? "" : p.campos.ctribnac, true);
@@ -238,6 +248,8 @@ export function SecaoNfse(p: Props) {
           )}
         </View>
 
+        <CodigosDaReforma codigos={codigosEquipe} titulo="Códigos da nota (equipe) · só leitura" testID="nfse-codigos-equipe" />
+
         <View style={st.divider} />
         <View style={st.ajuda} testID="nfse-ajuda">
           <Icon name="message_circle" size={13} color={Colors.ink3} />
@@ -273,5 +285,31 @@ const st = {
   ajuda: { flexDirection: "row" as const, gap: 6, alignItems: "flex-start" as const },
   ajudaTxt: { flex: 1, fontSize: 11, color: Colors.ink3, lineHeight: 16 },
 };
+
+/** Só para a equipe: os códigos que a nota deste serviço vai usar (servidor). */
+export function useCodigosDaEquipe(c: CamposNfseDoForm): CodigosIbsCbs | null {
+  const auth: any = useAuthStore();
+  const isStaff = !!(auth && auth.isStaff === true);
+  const companyId = (auth && auth.company && auth.company.id) || null;
+  const ctrib = soDigitos(c.ctribnac, 6);
+  const so = (v: string, n: number) => (soDigitos(v, n).length === n ? soDigitos(v, n) : "");
+  // só dígitos: a query vai montada à mão (URLSearchParams.set falta no React Native)
+  const q = ["ctribnac=" + ctrib];
+  if (so(c.cst, 3)) q.push("cst=" + so(c.cst, 3));
+  if (so(c.cclasstrib, 6)) q.push("cclasstrib=" + so(c.cclasstrib, 6));
+  if (so(c.cindop, 6)) q.push("cindop=" + so(c.cindop, 6));
+  const chave = isStaff && companyId && ctrib.length === 6 ? q.join("&") : "";
+  // sem react-query aqui: o cadastro do item também abre fora do provider (testes, modais)
+  const [data, setData] = useState<{ chave: string; codigos: CodigosIbsCbs } | null>(null);
+  useEffect(() => {
+    if (!chave) return undefined;
+    let vivo = true;
+    request<CodigosIbsCbs>("/companies/" + companyId + "/nfse/ibscbs/codigos?" + chave, { retry: 0 })
+      .then((r) => { if (vivo) setData({ chave, codigos: r }); })
+      .catch(() => { /* só leitura da equipe: sem toast */ });
+    return () => { vivo = false; };
+  }, [chave, companyId]);
+  return chave && data && data.chave === chave ? data.codigos : null;
+}
 
 export default SecaoNfse;

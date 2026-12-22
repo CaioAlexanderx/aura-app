@@ -76,7 +76,36 @@ export type SituacaoNfse = {
   /** A loja emite + a origem tem serviço + venda válida / OS entregue:
    *  sem nota ainda, o "Emitir NFS-e" cabe aqui. */
   pode_emitir?: boolean;
+  /** F2-1 entrega B (22/12/2026): a última tentativa marcou "Serviço
+   *  entregue fora da loja" e o resumo do cliente da venda/OS (para a
+   *  caixinha dizer qual endereço vai). Opcionais: backend anterior não manda. */
+  entregue_fora?: boolean;
+  cliente?: ClienteDaNfse | null;
+  /** A loja emite no leiaute 1.02 agora: só aí aparece a caixinha "entregue fora". */
+  leiaute_102?: boolean;
 };
+
+/** Endereço do cliente no formato do backend (só para a nota). */
+export type EnderecoDaNotaNfse = {
+  logradouro?: string | null;
+  numero?: string | null;
+  complemento?: string | null;
+  bairro?: string | null;
+  cidade?: string | null;
+  uf?: string | null;
+  cep?: string | null;
+  cMun?: string | null;
+};
+
+export type ClienteDaNfse = {
+  nome: string | null;
+  tem_documento: boolean;
+  endereco: EnderecoDaNotaNfse | null;
+  endereco_completo: boolean;
+};
+
+/** "Serviço entregue fora da loja" (entregue_fora no corpo). */
+export type OpcoesDaNotaNfse = { entregueFora?: boolean };
 
 export type ConfigNfseAutomatica = {
   ligada_no_servidor: boolean;
@@ -91,7 +120,9 @@ export type ConfigNfseAutomatica = {
   emite?: boolean;
 };
 
-export type TomadorNfse = { doc: string; nome?: string | null; email?: string | null; fone?: string | null };
+/** doc opcional desde a entrega B: com "entregue fora", o /completar aceita só o endereço
+ *  (o documento e o nome vêm do cadastro do cliente). O endereço vale só para a nota. */
+export type TomadorNfse = { doc?: string; nome?: string | null; email?: string | null; fone?: string | null; endereco?: EnderecoDaNotaNfse | null };
 
 export type SegundaViaNfse = {
   notas: Array<{
@@ -110,6 +141,14 @@ function base(companyId: string) {
   return "/companies/" + companyId + "/nfse/automatica";
 }
 
+/** Corpo do /emitir e do /completar: entregue_fora só quando a tela diz (ausente = vale a tentativa anterior). */
+function corpo(tomador?: TomadorNfse | null, opcoes?: OpcoesDaNotaNfse) {
+  const b: Record<string, unknown> = {};
+  if (tomador) b.tomador = tomador;
+  if (opcoes && typeof opcoes.entregueFora === "boolean") b.entregue_fora = opcoes.entregueFora;
+  return b;
+}
+
 function origem(companyId: string, tipo: OrigemNfse, id: string) {
   return base(companyId) + "/origem/" + tipo + "/" + id;
 }
@@ -121,14 +160,14 @@ export const nfseAutomaticaApi = {
   situacao: (companyId: string, tipo: OrigemNfse, id: string) =>
     request<SituacaoNfse>(origem(companyId, tipo, id), { retry: 0, timeout: 10000 }),
 
-  emitir: (companyId: string, tipo: OrigemNfse, id: string, tomador?: TomadorNfse | null) =>
+  emitir: (companyId: string, tipo: OrigemNfse, id: string, tomador?: TomadorNfse | null, opcoes?: OpcoesDaNotaNfse) =>
     request<SituacaoNfse>(origem(companyId, tipo, id) + "/emitir", {
-      method: "POST", body: tomador ? { tomador } : {}, retry: 0, timeout: 30000,
+      method: "POST", body: corpo(tomador, opcoes), retry: 0, timeout: 30000,
     }),
 
-  completar: (companyId: string, tipo: OrigemNfse, id: string, tomador: TomadorNfse) =>
+  completar: (companyId: string, tipo: OrigemNfse, id: string, tomador: TomadorNfse, opcoes?: OpcoesDaNotaNfse) =>
     request<SituacaoNfse>(origem(companyId, tipo, id) + "/completar", {
-      method: "POST", body: { tomador }, retry: 0, timeout: 30000,
+      method: "POST", body: corpo(tomador, opcoes), retry: 0, timeout: 30000,
     }),
 
   tentarDeNovo: (companyId: string, tipo: OrigemNfse, id: string) =>

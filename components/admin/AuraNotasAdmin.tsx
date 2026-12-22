@@ -17,6 +17,8 @@ import {
   type NfseUpdateBody,
 } from "@/services/auraNotasApi";
 import { ApiError } from "@/services/api";
+import { CodigosDaReforma } from "@/components/nfse/CodigosDaReforma";
+import type { ReformaDaLoja } from "@/services/auraNotasApi";
 import {
   rotulosDaEmpresa,
   ESTADO_REQUISITO,
@@ -537,6 +539,7 @@ function CompanyDetail({ companyId, onSaved, onRemoved }: { companyId: string; o
       )}
       <CertificateBlock companyId={companyId} detail={data} onSaved={invalidateAll} />
       {data.requisitos && <NfseBlock companyId={companyId} detail={data} onSaved={invalidateAll} />}
+      {data.reforma && <ReformaBlock reforma={data.reforma} />}
       {hasConfig && <StatusBlock companyId={companyId} detail={data} />}
 
       <ConfirmModal
@@ -1094,6 +1097,27 @@ function NfseBlock({ companyId, detail, onSaved }: { companyId: string; detail: 
         }}
         onCancel={function() { setConfirmar(null); }}
       />
+    </View>
+  );
+}
+
+// ─── Reforma (F2-1 entrega B, 22/12/2026) ─────────────────────────────────────────
+// Só leitura: em qual leiaute a loja emite (chave NFSE_NACIONAL_LEIAUTE_102 e a
+// lista de lojas, no servidor) e os três códigos do serviço padrão. Para mudar
+// o leiaute, a equipe edita a lista no Railway; nada aqui grava.
+
+function ReformaBlock({ reforma }: { reforma: ReformaDaLoja }) {
+  var amb = reforma.ambiente === "producao" ? "produção" : "produção restrita";
+  var linha = reforma.leiaute_102
+    ? "Emite no leiaute 1.02 (" + amb + ")."
+    : "Emite no leiaute 1.01 (" + amb + ")." + (reforma.ambiente === "producao" && reforma.chaves.producao_sem_endereco ? " A chave pede o 1.02 em produção, mas falta o endereço do Sefin." : "");
+  return (
+    <View style={s.block} testID="aura-notas-reforma">
+      <BlockHead icon="receipt" color={Colors.violet3} tint={Colors.violetD} title="Reforma tributária (IBS/CBS)" hint="Só leitura · a loja não vê estes códigos" />
+      <Text style={s.infoText} testID="aura-notas-reforma-leiaute">{linha}</Text>
+      {reforma.codigos
+        ? <CodigosDaReforma codigos={reforma.codigos} titulo={"Serviço padrão " + (reforma.ctribnac_padrao || "")} testID="aura-notas-reforma-codigos" />
+        : <Text style={s.fieldLabel}>Sem código de serviço padrão na NFS-e.</Text>}
     </View>
   );
 }

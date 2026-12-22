@@ -40,7 +40,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useSituacaoNfse } from "@/hooks/useNfseAutomatica";
 import type { TomadorNfse } from "@/services/nfseAutomaticaApi";
 import {
-  docValido, faltaSoONome, faltaTomador, mensagemWhatsAppDaNfse, motivoDaSituacao, notasEmitidas, numerosDasNotas, numeroJaUsado, semCodigo,
+  docValido, faltaSoOEndereco, faltaSoONome, faltaTomador, mensagemWhatsAppDaNfse, motivoDaSituacao, notasEmitidas, numerosDasNotas, numeroJaUsado, semCodigo,
 } from "@/utils/nfseAutomatica";
 import { onlyDigits } from "@/lib/validators";
 import { entregarTomadorDaVenda } from "@/utils/entregarTomador";
@@ -183,6 +183,10 @@ export function NfseVendaCard({ companyId, saleId, servicos, totalServicos, toma
             id={saleId}
             docInicial={tomador ? tomador.doc : null}
             nomeInicial={tomador ? tomador.nome : null}
+            pedeDocumento={!faltaSoOEndereco(situacao)}
+            entregueForaInicial={!!(situacao && situacao.entregue_fora)}
+            cliente={situacao ? situacao.cliente : null}
+            leiaute102={!!(situacao && situacao.leiaute_102)}
             onFeito={(r) => { setCompletando(false); aplicar(r); }}
             onCancelar={() => setCompletando(false)}
           />

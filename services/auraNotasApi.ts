@@ -166,6 +166,27 @@ export type AuraNotasDetail = {
   certificado_fontes?: FonteCertificado[];
   ufs_atendidas?: string[];
   requisitos?: { nfce: RequisitosNfce; nfse: RequisitosNfse };
+  /** F2-1 entrega B (22/12/2026): só leitura, só equipe. */
+  reforma?: ReformaDaLoja;
+};
+
+/** Os três códigos da reforma para um serviço (GET /nfse/ibscbs/codigos e bloco "reforma"). */
+export type CodigosIbsCbs = {
+  CST: string;
+  cClassTrib: string;
+  cIndOp: string | null;
+  cIndOp_entregue_fora: string | null;
+  nome_cclasstrib: string | null;
+  origem: { CST: string; cClassTrib: string; cIndOp: string };
+};
+
+export type ReformaDaLoja = {
+  ambiente: "producao" | "producao_restrita";
+  /** A loja emite no leiaute 1.02 (chave NFSE_NACIONAL_LEIAUTE_102 + lista). */
+  leiaute_102: boolean;
+  chaves: { producao_restrita: boolean; producao: boolean; producao_sem_endereco: boolean; empresas: string[] };
+  ctribnac_padrao: string | null;
+  codigos: CodigosIbsCbs | null;
 };
 
 // PUT /:companyId/fiscal — subconjunto editável dos campos fiscais + roteamento

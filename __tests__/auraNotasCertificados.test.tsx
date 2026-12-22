@@ -153,6 +153,33 @@ describe("Aura Notas — detalhe", () => {
     return t;
   }
 
+  it("reforma (22/12/2026): leiaute e os três códigos em leitura, sem campo editável", async () => {
+    mockDetalhe = {
+      ...DETALHE_SO_NFSE,
+      reforma: {
+        ambiente: "producao_restrita", leiaute_102: true,
+        chaves: { producao_restrita: true, producao: false, producao_sem_endereco: false, empresas: [] },
+        ctribnac_padrao: "010501",
+        codigos: { CST: "000", cClassTrib: "000001", cIndOp: "100501", cIndOp_entregue_fora: "100501", nome_cclasstrib: null, origem: { CST: "padrao", cClassTrib: "padrao", cIndOp: "padrao" } },
+      },
+    };
+    const t = await abrir();
+    const bloco = one(t, "aura-notas-reforma");
+    expect(bloco).toBeTruthy();
+    expect(texto(one(t, "aura-notas-reforma-leiaute"))).toBe("Emite no leiaute 1.02 (produção restrita).");
+    const txt = bloco.findAll((n: any) => (n.type as unknown) === "Text").map(texto).join("|");
+    expect(txt).toMatch(/000001/);
+    expect(txt).toMatch(/100501/);
+    expect(bloco.findAll((n: any) => (n.type as unknown) === "TextInput")).toHaveLength(0);
+    t.unmount();
+  });
+
+  it("backend anterior (sem reforma): o bloco não aparece", async () => {
+    const t = await abrir();
+    expect(all(t, "aura-notas-reforma")).toHaveLength(0);
+    t.unmount();
+  });
+
   it("mostra os requisitos de NFC-e e NFS-e", async () => {
     const t = await abrir();
     expect(one(t, "aura-notas-requisitos")).toBeTruthy();
