@@ -79,6 +79,10 @@ import { useCategories } from "@/hooks/useCategories";
 import { expandirComDescendentes } from "@/utils/categoryFilter";
 import { falhaDeConexao } from "@/utils/leituraRapida";
 import { lerCodigoDoVale } from "@/utils/valeTroca";
+import { useValeNoCaixa } from "@/hooks/useValeNoCaixa";
+import {
+  codigoDeValeNoBipe, ehQrDoVale, lerValePresenteLigado, lerValidadeEmMeses, TEXTOS_DO_VALE, textosDoAviso, validadeDoValeNovo,
+} from "@/utils/valePresente";
 import { temVarianteAtiva } from "@/utils/varianteAtivaNoBipe";
 import { produtosComCodigo } from "@/utils/codigoNoCatalogo";
 import { useGlobalBarcodeScanner } from "@/hooks/useGlobalBarcodeScanner";
@@ -354,6 +358,7 @@ export function usePdvState() {
   // valem nada (condNaUrl null) e o Caixa abre como sempre.
   const condNaUrl = comClientesLiberado ? condicionalDaUrl(quoteRouteParams) : null;
   const condControle = useRef<ControleDaCondicional | null>(null);
+  const valeNoCaixaRef = useRef<ReturnType<typeof useValeNoCaixa> | null>(null);
   const {
     cart, payment, setPayment, lastSale, total: totalRaw, totalAfterCoupon,
     itemCount, isProcessing,
@@ -382,15 +387,31 @@ export function usePdvState() {
     vendaRecuperada, dispensarVendaRecuperada,
     itensDaProximaVenda,
     creditoPedido, setCreditoPedido, creditoUsado, aPagar,
+    vales, adicionarVale, removerVale, valesVendidos, valeSemPagamento,
+    valesLidos, setValesLidos, usadoDeCadaVale, valeUsado, nadaNaVenda, vendaDeOutraOrigem,
   } = useCart(cardCfg, {
     recuperar: !quoteRouteParams.quote && !condNaUrl,
     condicional: condControle,
     // 09/11/2026: 422 DELIVERY_ADDRESS_REQUIRED — o cadastro não tinha o
     // endereço que a lista mostrava. A próxima tentativa pergunta.
     aoFaltarEntrega: (id) => { if (id) setCadastroSemEndereco(id); },
+    // 22/12/2026: um vale-presente usado na venda foi recusado — lê de novo.
+    aoRecusarVale: () => { void valeNoCaixaRef.current?.conferirDeNovo(); },
     // ap-37: sem internet, a venda pela fila também exige caixa aberto.
     caixaObrigatorio: caixaEnabled,
   });
+
+  // ── Vale-presente (22/12/2026, hooks/useValeNoCaixa) ─────────────────
+  // Vender e usar, sempre da loja aberta: em "Todas as lojas" e no modo
+  // demonstrativo não aparece. O desligar das Configurações só tira o vender.
+  const valeLigado = !!company?.id && !isDemo && !consolidatedView;
+  const valeNoCaixa = useValeNoCaixa({
+    companyId: company?.id,
+    ligado: valeLigado,
+    valesLidos, setValesLidos, usadoDeCadaVale,
+    faltaDosProdutos: Math.max(0, totalAfterCoupon - valesVendidos - creditoUsado - valeUsado),
+  });
+  valeNoCaixaRef.current = valeNoCaixa;
 
   // ── Crédito da cliente (INC-2026-11-17-03) ───────────────────────────
   // O saldo a favor da cliente escolhida, NESTA loja. Vale em qualquer plano
@@ -412,8 +433,9 @@ export function usePdvState() {
         saldo: saldoDoCredito,
         usado: creditoUsado,
         aPagar,
-        usar: () => setCreditoPedido(creditoSugerido(saldoDoCredito, totalAfterCoupon)),
-        mudar: (valor: number) => setCreditoPedido(creditoQueVale(valor, saldoDoCredito, totalAfterCoupon)),
+        usar: () => setCreditoPedido(creditoSugerido(saldoDoCredito, totalAfterCoupon - valesVendidos - valeUsado)),
+        // O crédito não paga vale-presente à venda.
+        mudar: (valor: number) => setCreditoPedido(creditoQueVale(valor, saldoDoCredito, totalAfterCoupon - valesVendidos)),
         naoUsar: () => setCreditoPedido(0),
       }
     : null;
@@ -432,7 +454,7 @@ export function usePdvState() {
   // ap-26 (12/12/2026): app para PC não reinicia para atualizar no meio da
   // venda. Ocupado = carrinho com item (do primeiro item até finalizar,
   // limpar ou cancelar); sair do Caixa libera. Fora do app para PC, nada.
-  useEffect(() => { marcarOcupado(cart.length > 0); }, [cart.length > 0]);
+  useEffect(() => { marcarOcupado(!nadaNaVenda); }, [nadaNaVenda]);
   useEffect(() => () => marcarOcupado(false), []);
 
   // ── Matcon M1 — editar orçamento (07/10/2026) ───────────────────────────
@@ -547,8 +569,9 @@ export function usePdvState() {
   /** Peça da condicional não muda no Caixa: avisa e não faz. */
   function avisarTravada(mensagem: string = TCOND.travado) { toast.info(mensagem); }
 
-  function newSale(opts?: { manterGuarda?: boolean }) {
+  function newSale(opts?: { manterGuarda?: boolean; manterVales?: boolean }) {
     lastSaleRef.current = null;
+    valeNoCaixa.reiniciar();
     matconReferral.clear();
     rawNewSale(opts);
     setQuery("");
@@ -579,7 +602,8 @@ export function usePdvState() {
     cart,
     comanda: comandaNoCarrinho,
     setComanda,
-    limpar: newSale,
+    // O vale-presente à venda não vai para a comanda: fica no carrinho.
+    limpar: () => newSale({ manterVales: true }),
     addToCart,
     setQty,
     products,
@@ -838,6 +862,12 @@ export function usePdvState() {
   // ── Viewport ──────────────────────────────────────────────────────────────
   const vp         = useViewport();
   const wide        = vp.wide;
+  // Vale-presente fora de ordem lido por bipe: no celular a caixa do carrinho
+  // fica abaixo da grade, então o motivo também aparece no topo.
+  const avisoDoVale = valeNoCaixa.aviso;
+  useEffect(() => {
+    if (avisoDoVale && !avisoDoVale.noPainel && !wide) toast.info(textosDoAviso(avisoDoVale).titulo);
+  }, [avisoDoVale, wide]);
   const productCols = productColumnsFor(vp);
   const cartWidth   = cartWidthFor(vp);
 
@@ -1061,11 +1091,28 @@ export function usePdvState() {
     return true;
   }
 
+  // Lê um vale-presente fora do painel. O resultado fica no carrinho; no
+  // celular ele está abaixo da grade, então o aviso também sobe.
+  async function usarVale(codigo: string, opts?: { seNaoExistir?: "calado" }) {
+    const leitura = await valeNoCaixa.ler(codigo, opts);
+    if (leitura === "lido") toast.success(TEXTOS_DO_VALE.lido);
+    return leitura;
+  }
+
   // Devolve true quando o código lançou algo (item no carrinho ou seletor de
   // variante aberto); false quando virou busca.
   async function handleScan(code: string, origem: "leitor" | "busca" = "leitor"): Promise<boolean> {
     const cleaned = (code || "").trim();
     if (!cleaned) return false;
+    // 22/12/2026: vale-presente (AURA-VALE:<código> ou "VP-…") — antes de
+    // produto e busca, em qualquer entrada do Caixa. É pagamento: vale também
+    // cobrando uma condicional.
+    const valePresente = valeLigado ? codigoDeValeNoBipe(cleaned) : null;
+    if (valePresente?.certeza === "certo" || (valeLigado && ehQrDoVale(cleaned))) {
+      if (lastSaleRef.current) newSale();
+      await usarVale(valePresente ? valePresente.codigo : cleaned);
+      return true;
+    }
     // C12: na condicional o bipe não acrescenta nada.
     if (condTravada) { avisarTravada(); return false; }
     marcarEntrada(origem); // p-152
@@ -1087,7 +1134,14 @@ export function usePdvState() {
     // 29/09/2026: código LIDO que não existe avisa e não vai para a busca —
     // antes ia, e o bipe seguinte grudava nele até o lojista apagar. Texto
     // DIGITADO (Enter na busca) continua virando busca.
-    const naoAchou = (motivo?: "rede") => {
+    const naoAchou = async (motivo?: "rede"): Promise<boolean> => {
+      // Oito letras e números soltos podem ser um vale-presente digitado sem
+      // o "VP-": só pergunta depois de não achar produto com esse código.
+      // (Na tela final não: o vale lido sumiria na venda nova.)
+      if (motivo !== "rede" && valePresente && !lastSaleRef.current) {
+        const leitura = await usarVale(valePresente.codigo, { seNaoExistir: "calado" });
+        if (leitura !== "nada") return true;
+      }
       if (origem === "busca") { setQuery(cleaned); return false; }
       if (motivo === "rede") toast.error("Não deu para consultar o código " + cleaned + ". Confira a conexão e bipe de novo.");
       else toast.error("Não achei produto com o código " + cleaned + ". Confira o cadastro ou busque pelo nome.");
@@ -1196,6 +1250,12 @@ export function usePdvState() {
   async function handleSearchSubmit(text: string) {
     const cleaned = (text || "").trim();
     if (!cleaned) return;
+    // 22/12/2026: "VP-…" ou o QR do vale-presente nunca é o item destacado.
+    if (valeLigado && (ehQrDoVale(cleaned) || codigoDeValeNoBipe(cleaned)?.certeza === "certo")) {
+      setQuery("");
+      await handleScan(cleaned, "busca");
+      return;
+    }
     // 17/11/2026 (p-156): nome com resultado na grade = o destacado entra.
     // 01/12/2026: código exato da loja vai pelo caminho do bipe. Quem andou
     // com as setas escolheu: vale o destacado.
@@ -1208,7 +1268,7 @@ export function usePdvState() {
     }
     setQuery("");
     const lancou = await handleScan(cleaned, "busca");
-    if (lancou && !lerCodigoDoVale(cleaned)) flashScanFeedback(cleaned);
+    if (lancou && !lerCodigoDoVale(cleaned) && !codigoDeValeNoBipe(cleaned)) flashScanFeedback(cleaned);
   }
 
   function handleAddProduct(
@@ -1276,6 +1336,9 @@ export function usePdvState() {
       return;
     }
 
+    // 22/12/2026: vale-presente se paga em dinheiro, Pix ou cartão.
+    if (valeSemPagamento && (!splitMode || splitIsBalanced)) { toast.error(TEXTOS_DO_VALE.pagoEmDinheiro); return; }
+
     // 12/11/2026: desconto manual acima de 50% pede confirmação antes de
     // qualquer outro passo (entrega, crediário, troco). "Confirmar desconto"
     // retoma o Finalizar; "Voltar" para aqui e nada é vendido.
@@ -1291,7 +1354,8 @@ export function usePdvState() {
 
     // INC-2026-11-17-03: a venda toda no crédito da cliente não tem o que
     // cobrar hoje (nem crediário, nem troco).
-    if (creditoUsado > 0 && !(aPagar > 0.005)) {
+    // 22/12/2026: nem a venda toda no vale-presente.
+    if (creditoUsado + valeUsado > 0 && !(aPagar > 0.005)) {
       finalizeSale();
       return;
     }
@@ -1725,6 +1789,8 @@ export function usePdvState() {
   // local persistido seria igualmente falso e divergiria do backend.
   const orderLabel = cond.ativa && cond.numero ? TCOND.carrinho(cond.numero) : "Nova venda";
 
+  const validadeDoVale = validadeDoValeNovo(lerValidadeEmMeses(pdvSettings));
+
   const cartProps = {
     orderNumber:       orderLabel,
     items:             displayItems,
@@ -1754,7 +1820,7 @@ export function usePdvState() {
     onLotAllocations:  setLotAllocations,
     onPriceChange:     setUnitPrice,
     onRemove:          (id: string) => { if (condTravada) { avisarTravada(TCOND.travadoPeca); return; } removeItem(id); },
-    onClear:           () => { if (condTravada) { cond.sair(); return; } cart.forEach(i => removeItem(i.productId)); clearCoupon(); },
+    onClear:           () => { if (condTravada) { cond.sair(); return; } cart.forEach(i => removeItem(i.productId)); vales.forEach(v => removerVale(v.id)); setValesLidos(() => []); valeNoCaixa.reiniciar(); clearCoupon(); },
     onFinalize:        handleFinalize,
     // 17/11/2026 (p-157): bipe com o cursor num campo do carrinho.
     onScan:            (code: string) => { handleScan(code); },
@@ -1840,11 +1906,21 @@ export function usePdvState() {
     // dois lados — o frete não muda com a forma de pagamento).
     pricePair: precoNoCartao
       ? {
-          cash: Math.round((precoNoCartao.totalDinheiro + frete) * 100) / 100,
-          card: Math.round((precoNoCartao.totalCartao + frete) * 100) / 100,
+          cash: Math.round((precoNoCartao.totalDinheiro + frete + valesVendidos) * 100) / 100,
+          card: Math.round((precoNoCartao.totalCartao + frete + valesVendidos) * 100) / 100,
           active: (splitMode ? "split" : precoNoCartao.noCartao ? "card" : "cash") as "split" | "card" | "cash",
         }
       : null,
+    // 22/12/2026: vales-presente à venda, na lista mas fora dos produtos
+    // (null = nenhum) e a venda paga inteira com vale.
+    vales: vales.length > 0
+      ? {
+          linhas: vales.map(v => ({ id: v.id, valor: v.valor, detalhe: TEXTOS_DO_VALE.linhaDoCarrinho(v.paraQuem, validadeDoVale) })),
+          total: valesVendidos,
+          onRemove: removerVale,
+        }
+      : null,
+    todaNoVale: valeUsado > 0 && !splitMode && !(aPagar > 0.005),
     subtotalLabel: precoNoCartao && precoNoCartao.noCartao ? "Subtotal no cartão" : undefined,
     splitMode,
     splitPayments,
@@ -1906,6 +1982,18 @@ export function usePdvState() {
     toggleSplitMode, addSplitPayment, updateSplitPayment, removeSplitPayment,
     // INC-2026-11-17-03: a caixa "Crédito da cliente" (null = nada a mostrar).
     credito,
+    // 22/12/2026: vale-presente (null = sem botão, sem caixa).
+    vale: valeLigado
+      ? {
+          podeVender: lerValePresenteLigado(pdvSettings) && !vendaDeOutraOrigem && !cond.ativa && !editingQuote,
+          validoAte: validadeDoVale,
+          vender: (v: { valor: number; paraQuem: string | null }) => adicionarVale(v),
+          carrinhoVazio: cart.length === 0,
+          aPagar: Math.max(0, aPagar),
+          ...valeNoCaixa,
+        }
+      : null,
+    valesVendidos, nadaNaVenda,
     // Viewport
     vp, wide, productCols, cartWidth,
     // Produtos / busca
@@ -1964,7 +2052,7 @@ export function usePdvState() {
         });
         // Esvazia o carrinho; se houver linha que ficou fora (por peso, avulsa), só as peças saem dele.
         const foram = cart.filter((i: any) => linhaEhPecaDaCondicional(i, ehIdDeCatalogo));
-        if (foram.length === cart.length) newSale();
+        if (foram.length === cart.length) newSale({ manterVales: true });
         else foram.forEach((i: any) => removeItem(i.productId));
         if (company?.id) {
           qc.invalidateQueries({ queryKey: ["products", company.id] });
@@ -2014,7 +2102,7 @@ export function usePdvState() {
             : null,
           // O servidor guardou: o carrinho volta vazio para a próxima venda. Só aqui.
           onGuardado: () => {
-            newSale();
+            newSale({ manterVales: true });
             // A4: a reserva nova aparece na grade (GET /products devolve reserved_qty).
             if (company?.id) qc.invalidateQueries({ queryKey: ["products", company.id] });
           },

@@ -47,6 +47,9 @@ import { Icon } from "@/components/Icon";
 import { IS_WEB, webOnly } from "./types";
 import { EtiquetaDeTecla } from "./EtiquetaDeTecla";
 import type { AcaoDoCaixa } from "@/utils/atalhosDoCaixa";
+import { TEXTOS_DO_VALE } from "@/utils/valePresente";
+import { ValePresentePainel } from "./ValePresentePainel";
+import type { ValeDoCaixa } from "./ValePresenteBox";
 // ap-32: sem internet (app para PC) cupom e troca ficam desligados com o motivo escrito.
 import { MOTIVO_SEM_INTERNET } from "@/lib/offline/conexaoDoCaixa";
 
@@ -58,6 +61,7 @@ export const ACT_LABELS = {
   vendedora: { curto: "Vendedora",           longo: "Selecionar a vendedora da venda" },
   cupom:     { curto: "Cupom",               longo: "Aplicar cupom de desconto" },
   troca:     { curto: "Troca ou devolução",  longo: "Iniciar uma troca ou devolução" },
+  vale:      { curto: TEXTOS_DO_VALE.nome,   longo: TEXTOS_DO_VALE.acao },
   leitor:    { curto: "Digitar código",      longo: "Digitar um código de barras à mão (o leitor USB/Bluetooth continua ativo)" },
   mais:      { curto: "Mais…",               longo: "Mais ações do caixa: cupom e troca ou devolução" },
 } as const;
@@ -617,6 +621,56 @@ export function ActTroca({ onOpen, semInternet }: { onOpen: () => void; semInter
   );
 }
 
+// ═══════════ 5) Vale-presente (22/12/2026) ═══════════
+// Um botão para as duas coisas: vender um vale ou usar um. Só existe com uma
+// loja aberta (o pai não passa `vale` em "Todas as lojas" nem no demo).
+export const ActVale = forwardRef<AlternarHandle, {
+  vale: ValeDoCaixa; onScan: (code: string) => void; semInternet?: boolean;
+}>(function ActVale({ vale, onScan, semInternet }, handleRef) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<any>(null);
+  const desligado = !!semInternet;
+  const desligadoRef = useRef(desligado);
+  desligadoRef.current = desligado;
+  useEffect(() => { if (desligado) setOpen(false); }, [desligado]);
+  const abertoRef = useRef(open);
+  abertoRef.current = open;
+  useImperativeHandle(handleRef, () => ({
+    alternar: () => { if (!desligadoRef.current) setOpen(o => !o); },
+    fechar: () => { const estava = abertoRef.current; setOpen(false); return estava; },
+  }), []);
+
+  useEffect(() => {
+    if (!IS_WEB) return;
+    function onDoc(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const wrapStyle: any = { position: "relative", zIndex: open ? 500 : 1 };
+
+  return (
+    <View style={wrapStyle} ref={ref as any}>
+      <ActBtn
+        rotulo={ACT_LABELS.vale.curto}
+        ativo={open}
+        disabled={desligado}
+        motivo={semInternet ? MOTIVO_SEM_INTERNET : null}
+        testID="caixa-acao-vale-presente"
+        onClick={() => setOpen(o => !o)}
+        a11y={ACT_LABELS.vale.curto + ". " + ACT_LABELS.vale.longo}
+      />
+      {open && !desligado && (
+        <PopShell align="left">
+          <ValePresentePainel vale={vale} onScan={onScan} onDone={() => setOpen(false)} />
+        </PopShell>
+      )}
+    </View>
+  );
+});
+
 // ═══════════ 6) "Mais…" — overflow do mobile ═══════════
 // Cupom e Troca não cabem escritos numa tela de 390px junto com Cliente e
 // Vendedora. Em vez de voltar pros ícones indistinguíveis, eles entram aqui.
@@ -639,10 +693,16 @@ export const ActMais = forwardRef<MaisHandle, {
   lastCode?: string | null;
   /** ap-32: sem internet (app para PC) cupom e troca ficam desligados. */
   semInternet?: boolean;
+  /** 22/12/2026: vender ou usar um vale-presente (null = sem a linha). */
+  vale?: ValeDoCaixa | null;
 }>(function ActMais({
-  coupon, onCouponChange, onValidateCoupon, onTroca, onScan, listening, lastCode, semInternet,
+  coupon, onCouponChange, onValidateCoupon, onTroca, onScan, listening, lastCode, semInternet, vale,
 }, handleRef) {
   const [open, setOpen] = useState(false);
+  // O vale-presente toma o popover inteiro: numa tela de 390 px, embaixo das
+  // outras ações ele abriria fora da vista.
+  const [noVale, setNoVale] = useState(false);
+  useEffect(() => { if (!open || semInternet) setNoVale(false); }, [open, semInternet]);
   const ref = useRef<any>(null);
   const abertoRef = useRef(open);
   abertoRef.current = open;
@@ -674,6 +734,9 @@ export const ActMais = forwardRef<MaisHandle, {
       />
       {open && (
         <PopShell align="right">
+          {noVale && vale ? (
+            <ValePresentePainel vale={vale} onScan={onScan} onDone={() => setOpen(false)} />
+          ) : (<>
           {semInternet && !coupon ? (
             <View testID="mais-cupom-sem-internet" style={{ opacity: 0.55 }}>
               <Text style={popS.maisTxt}>{ACT_LABELS.cupom.curto}</Text>
@@ -699,12 +762,30 @@ export const ActMais = forwardRef<MaisHandle, {
             </View>
             <EtiquetaDeTecla acao="troca" />
           </Pressable>
+          {vale ? (
+            <Pressable
+              onPress={() => { if (!semInternet) setNoVale(true); }}
+              disabled={!!semInternet}
+              testID="mais-vale-presente"
+              style={[popS.maisRow, { minHeight: 44 }, semInternet && { opacity: 0.55 }]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !!semInternet }}
+              accessibilityLabel={ACT_LABELS.vale.curto + ". " + ACT_LABELS.vale.longo + (semInternet ? ". " + MOTIVO_SEM_INTERNET : "")}
+            >
+              <View>
+                <Text style={popS.maisTxt}>{ACT_LABELS.vale.curto}</Text>
+                <Text style={s.motivo}>{semInternet ? MOTIVO_SEM_INTERNET : ACT_LABELS.vale.longo}</Text>
+              </View>
+              <Icon name="chevron_right" size={16} color={Colors.violet3} />
+            </Pressable>
+          ) : null}
           <View style={popS.maisRow}>
             <Text style={popS.maisTxt}>{ACT_LABELS.leitor.curto}</Text>
             <EtiquetaDeTecla acao="codigoManual" />
           </View>
           <CodigoManualForm onScan={onScan} listening={listening} lastCode={lastCode}
             autoFocus={false} onDone={() => setOpen(false)} />
+          </>)}
         </PopShell>
       )}
     </View>

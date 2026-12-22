@@ -313,3 +313,16 @@ export const TEXTOS_DO_VALE = {
   /** A mesma frase da recusa do servidor (VALE_PAGO_EM_DINHEIRO). */
   pagoEmDinheiro: "O vale-presente é pago em dinheiro, Pix ou cartão.",
 };
+
+/** Título e explicação de cada recusa (a do vencido tem os dois botões). */
+export function textosDoAviso(aviso: AvisoDoVale, hoje?: Date | string | number): { titulo: string; detalhe: string | null } {
+  const T = TEXTOS_DO_VALE;
+  switch (aviso.tipo) {
+    case "vencido": return { titulo: "Este vale-presente venceu em " + dataCurtaDoVale(aviso.vale.valido_ate, hoje), detalhe: T.podeAceitar(aviso.vale.saldo) };
+    case "sem_saldo": return { titulo: T.jaUsado, detalhe: T.semSaldo(aviso.usadoEm) };
+    case "outra_loja": return { titulo: T.deOutraLoja(aviso.loja), detalhe: T.soLa };
+    case "nao_encontrado": return { titulo: T.naoAchamos, detalhe: T.confira };
+    case "sem_internet": return { titulo: T.precisaDeInternet, detalhe: T.porqueInternet };
+    case "erro": return { titulo: aviso.mensagem || "Não deu para conferir o vale-presente agora. Tente de novo.", detalhe: null };
+  }
+}
