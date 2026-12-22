@@ -43,16 +43,20 @@ type Props = {
   cliente?: ClienteDaNfse | null;
   /** Celular (menos de 420 px): campos na linha toda. */
   estreito?: boolean;
+  /** A loja emite no 1.02 (situação.leiaute_102). Só aí a caixinha "entregue fora" aparece. */
+  leiaute102?: boolean;
 };
 
 export function CompletarTomador({
   companyId, tipo, id, docInicial, nomeInicial, onFeito, onCancelar,
   pedeDocumento = true, entregueForaInicial = false, enderecoInicial = null, cliente = null, estreito = false,
+  leiaute102 = false,
 }: Props) {
   const [doc, setDoc] = useState(mascararDoc(docInicial || ""));
   const [nome, setNome] = useState(nomeInicial || "");
   const [enviando, setEnviando] = useState(false);
-  const [fora, setFora] = useState(!!entregueForaInicial);
+  // no 1.01 a caixinha não existe: nunca "entregue fora"
+  const [fora, setFora] = useState(leiaute102 && !!entregueForaInicial);
   const [trocando, setTrocando] = useState(false);
   const [endereco, setEndereco] = useState<EnderecoDigitado>(enderecoInicial || ENDERECO_DIGITADO_VAZIO);
   const est = estadoDoDoc(doc);
@@ -77,7 +81,7 @@ export function CompletarTomador({
     setEnviando(true);
     try {
       // entregue_fora só vai quando a caixinha entra no jogo (ligada agora ou antes): sem ela, o pedido é o de antes
-      const s = fora || entregueForaInicial
+      const s = leiaute102 && (fora || entregueForaInicial)
         ? await nfseAutomaticaApi.completar(companyId, tipo, id, tomadorDoEnvio(), { entregueFora: fora })
         : await nfseAutomaticaApi.completar(companyId, tipo, id, tomadorDoEnvio());
       if (s && s.aviso) toast.info(s.aviso);
@@ -116,11 +120,11 @@ export function CompletarTomador({
         testID="nfse-completar-nome"
       />
       </>)}
-      <View style={{ marginTop: pedeDocumento ? 6 : 0, gap: 8 }}>
+      {leiaute102 && <View style={{ marginTop: pedeDocumento ? 6 : 0, gap: 8 }}>
         <CaixinhaEntregueFora value={fora} onChange={(v) => { setFora(v); if (!v) setTrocando(false); }} testID="nfse-completar-fora" />
         {usaDoCliente && <EnderecoDoCliente cliente={cliente} testID="nfse-completar-fora-cliente" />}
         {pedeEndereco && <EnderecoDaNota value={endereco} onChange={setEndereco} estreito={estreito} testID="nfse-completar-end" />}
-      </View>
+      </View>}
       <View style={s.acoes}>
         {usaDoCliente && (
           <Pressable onPress={() => setTrocando(true)} style={s.btn} testID="nfse-completar-trocar">

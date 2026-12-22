@@ -64,7 +64,7 @@ const CEP_ACHADO = { cep: "13015000", rua: "Rua das Flores", bairro: "Centro", c
 function sit(estado: string, acao: string, notas: any[] = [], extra: any = {}) {
   return { origem: { tipo: "venda", id: "v1" }, estado, acao, tem_nota: estado === "emitida", notas, ...extra };
 }
-const nenhuma = (cliente: any) => sit("nenhuma", "emitir", [], { emite: true, tem_servico: true, pode_emitir: true, cliente });
+const nenhuma = (cliente: any, leiaute_102 = true) => sit("nenhuma", "emitir", [], { emite: true, tem_servico: true, pode_emitir: true, cliente, leiaute_102 });
 const emitida = () => sit("emitida", "imprimir_2a_via", [{ id: "r1", estado: "emitida", nfse_id: "n1", nfse_number: "9", motivo: null, motivo_codigo: null }]);
 
 let tree: renderer.ReactTestRenderer;
@@ -239,7 +239,7 @@ describe("NfseDaOrigem: a caixinha no \"ainda não tem NFS-e\"", () => {
   test("Emitir com entregue fora que volta pendente de documento abre o Completar com a caixinha ligada", async () => {
     mockSituacao.mockResolvedValue(nenhuma(null));
     mockBuscarCep.mockResolvedValue(CEP_ACHADO);
-    mockEmitir.mockResolvedValue(sit("pendente_dados", "completar_dados", [{ id: "r1", estado: "pendente_dados", motivo_codigo: "SEM_DOCUMENTO", motivo: "Falta o CPF ou CNPJ do cliente para essa nota. Complete os dados dele e tente de novo." }], { entregue_fora: true }));
+    mockEmitir.mockResolvedValue(sit("pendente_dados", "completar_dados", [{ id: "r1", estado: "pendente_dados", motivo_codigo: "SEM_DOCUMENTO", motivo: "Falta o CPF ou CNPJ do cliente para essa nota. Complete os dados dele e tente de novo." }], { entregue_fora: true, leiaute_102: true }));
     await render(<NfseDaOrigem companyId="loja-2" tipo="venda" id="v1" testID="o" />);
     await tocar("o-fora");
     await digitar("o-fora-end-cep", "13015000");
@@ -253,12 +253,46 @@ describe("NfseDaOrigem: a caixinha no \"ainda não tem NFS-e\"", () => {
   });
 });
 
+describe("loja no 1.01: a tela de sempre, sem a caixinha", () => {
+  test("ainda não tem NFS-e: sem caixinha; Emitir NFS-e manda o pedido de antes", async () => {
+    mockSituacao.mockResolvedValue(nenhuma(CLIENTE_COM_END, false));
+    mockEmitir.mockResolvedValue(emitida());
+    await render(<NfseDaOrigem companyId="loja-2" tipo="venda" id="v1" testID="o" />);
+    expect(texto("o-sem-nota")).toBe("Esta venda ainda não tem NFS-e.");
+    expect(tem("o-fora")).toBe(false);
+    expect(tem("o-fora-desligada")).toBe(false);
+    expect(textoDaTela()).not.toContain("Serviço entregue fora da loja");
+    expect(texto("o-emitir")).toContain("Emitir NFS-e");
+    await tocar("o-emitir");
+    expect(mockEmitir).toHaveBeenCalledWith("loja-2", "venda", "v1", null);
+  });
+
+  test("backend anterior (sem leiaute_102): também sem caixinha", async () => {
+    const s0: any = nenhuma(CLIENTE_COM_END);
+    delete s0.leiaute_102;
+    mockSituacao.mockResolvedValue(s0);
+    await render(<NfseDaOrigem companyId="loja-2" tipo="venda" id="v1" testID="o" />);
+    expect(tem("o-fora")).toBe(false);
+  });
+
+  test("Completar o cliente no 1.01: só CPF/CNPJ e nome, sem caixinha, sem entregue_fora (mesmo com tentativa anterior marcada)", async () => {
+    mockCompletar.mockResolvedValue(emitida());
+    await render(<CompletarTomador companyId="loja-2" tipo="venda" id="v1" entregueForaInicial onFeito={() => {}} />);
+    expect(tem("nfse-completar-fora")).toBe(false);
+    expect(textoDaTela()).not.toContain("Serviço entregue fora da loja");
+    await digitar("nfse-completar-doc", "52998224725");
+    await digitar("nfse-completar-nome", "Maria Souza");
+    await tocar("nfse-completar-enviar");
+    expect(mockCompletar).toHaveBeenCalledWith("loja-2", "venda", "v1", { doc: "52998224725", nome: "Maria Souza" });
+  });
+});
+
 describe("Completar o cliente", () => {
   test("pendência só de endereço: sem CPF/CNPJ, caixinha ligada, manda só o endereço", async () => {
     mockBuscarCep.mockResolvedValue(CEP_ACHADO);
     mockCompletar.mockResolvedValue(emitida());
     const feito = jest.fn();
-    await render(<CompletarTomador companyId="loja-2" tipo="os" id="o1" pedeDocumento={false} entregueForaInicial cliente={CLIENTE_SEM_END as any} onFeito={feito} onCancelar={() => {}} />);
+    await render(<CompletarTomador companyId="loja-2" tipo="os" id="o1" pedeDocumento={false} entregueForaInicial leiaute102 cliente={CLIENTE_SEM_END as any} onFeito={feito} onCancelar={() => {}} />);
     expect(tem("nfse-completar-doc")).toBe(false);
     expect(tem("nfse-completar-fora-ligada")).toBe(true);
     expect(travado("nfse-completar-enviar")).toBe(true);
@@ -275,7 +309,7 @@ describe("Completar o cliente", () => {
 
   test("sem a caixinha: o pedido de sempre (CPF/CNPJ e nome, sem entregue_fora)", async () => {
     mockCompletar.mockResolvedValue(emitida());
-    await render(<CompletarTomador companyId="loja-2" tipo="venda" id="v1" onFeito={() => {}} />);
+    await render(<CompletarTomador companyId="loja-2" tipo="venda" id="v1" leiaute102 onFeito={() => {}} />);
     expect(tem("nfse-completar-fora-desligada")).toBe(true);
     await digitar("nfse-completar-doc", "52998224725");
     await digitar("nfse-completar-nome", "Maria Souza");

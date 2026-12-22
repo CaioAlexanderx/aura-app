@@ -186,6 +186,7 @@ export function NfseVendaCard({ companyId, saleId, servicos, totalServicos, toma
             pedeDocumento={!faltaSoOEndereco(situacao)}
             entregueForaInicial={!!(situacao && situacao.entregue_fora)}
             cliente={situacao ? situacao.cliente : null}
+            leiaute102={!!(situacao && situacao.leiaute_102)}
             onFeito={(r) => { setCompletando(false); aplicar(r); }}
             onCancelar={() => setCompletando(false)}
           />

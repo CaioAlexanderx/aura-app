@@ -110,13 +110,16 @@ export function NfseDaOrigem({ companyId, tipo, id, origem = tipo === "os" ? "os
   const { emitir, emitindo } = useEmitirNfse(companyId, tipo, id, aplicar);
   const [completando, setCompletando] = useState(false);
   // "Serviço entregue fora da loja" (entrega B): nasce desligada
-  const [fora, setFora] = useState(false);
+  const [foraLigada, setFora] = useState(false);
   const [trocando, setTrocando] = useState(false);
   const [endereco, setEndereco] = useState<EnderecoDigitado>(ENDERECO_DIGITADO_VAZIO);
   const [estreito, setEstreito] = useState(false);
 
   const botao = botaoDaNfse(situacao);
   if (!situacao || botao === "nada" || !companyId || !id) return null;
+  // a caixinha só existe com a loja no 1.02 (situação.leiaute_102); no 1.01 a tela é a de sempre
+  const no102 = situacao.leiaute_102 === true;
+  const fora = no102 && foraLigada;
 
   const emitidas = notasEmitidas(situacao);
   const motivo = motivoDaSituacao(situacao);
@@ -178,6 +181,7 @@ export function NfseDaOrigem({ companyId, tipo, id, origem = tipo === "os" ? "os
         enderecoInicial={pedeEndereco ? endereco : null}
         cliente={situacao.cliente}
         estreito={estreito}
+        leiaute102={no102}
         onFeito={(r) => { setCompletando(false); aplicar(r); }}
         onCancelar={() => setCompletando(false)}
       />
@@ -188,7 +192,7 @@ export function NfseDaOrigem({ companyId, tipo, id, origem = tipo === "os" ? "os
             {origem === "os" ? "Esta OS ainda não tem NFS-e." : "Esta venda ainda não tem NFS-e."}
           </Text>
         )}
-        <CaixinhaEntregueFora value={fora} onChange={(v) => { setFora(v); if (!v) setTrocando(false); }} testID={`${testID}-fora`} />
+        {no102 && <CaixinhaEntregueFora value={fora} onChange={(v) => { setFora(v); if (!v) setTrocando(false); }} testID={`${testID}-fora`} />}
         {usaDoCliente && <EnderecoDoCliente cliente={situacao.cliente} testID={`${testID}-fora-cliente`} />}
         {pedeEndereco && <EnderecoDaNota value={endereco} onChange={setEndereco} estreito={estreito} testID={`${testID}-fora-end`} />}
         <View style={[s.row, { justifyContent: "flex-end" }]}>
@@ -246,6 +250,7 @@ export function NfseDaOrigem({ companyId, tipo, id, origem = tipo === "os" ? "os
             enderecoInicial={fora && endereco.cep ? endereco : null}
             cliente={situacao.cliente}
             estreito={estreito}
+            leiaute102={no102}
             onFeito={(r) => { setCompletando(false); aplicar(r); }}
             onCancelar={() => setCompletando(false)}
           />

@@ -81,6 +81,8 @@ export type SituacaoNfse = {
    *  caixinha dizer qual endereço vai). Opcionais: backend anterior não manda. */
   entregue_fora?: boolean;
   cliente?: ClienteDaNfse | null;
+  /** A loja emite no leiaute 1.02 agora: só aí aparece a caixinha "entregue fora". */
+  leiaute_102?: boolean;
 };
 
 /** Endereço do cliente no formato do backend (só para a nota). */
