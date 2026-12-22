@@ -7,6 +7,7 @@ import { fmt } from "./types";
 import { useMeiNumeros } from "@/hooks/useMeiNumeros";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { dasParaConta, partesDoBoleto, AVISO_ATIVIDADE } from "@/utils/meiNumeros";
+import { FechamentoMesMei } from "./FechamentoMesMei";
 
 type Props = {
   transactions: Transaction[];
@@ -105,7 +106,11 @@ export function TabRetirada({ transactions, hideHeading, focoNoQuadroMei }: Prop
 
   // F1-3: o quadro do MEI (limite do ano, boleto) aparece mesmo sem receita
   // no mês; só a estimativa anual, feita sobre a receita do mês, depende dela.
+  // F1-5 (22/12/2026): logo abaixo dele, o fechamento do mês (com nota e sem
+  // nota). O cartão some sozinho fora do MEI (e_mei do servidor) e em
+  // "Todas as lojas".
   var quadroMei = regime === "mei" ? (
+    <>
     <View style={s.meiInfo} nativeID="quadro-mei" testID="quadro-mei">
       <Text style={s.meiInfoTitle}>MEI - Informações importantes</Text>
       {meiDasConfirmado ? (
@@ -121,6 +126,8 @@ export function TabRetirada({ transactions, hideHeading, focoNoQuadroMei }: Prop
       {mei.mensagem && <Text style={s.meiInfoText}>{"•"} {mei.mensagem}</Text>}
       {!mei.atividadeConfirmada && <Text style={s.meiInfoText}>{"•"} {AVISO_ATIVIDADE}</Text>}
     </View>
+    <FechamentoMesMei ativo />
+    </>
   ) : null;
 
   return (
