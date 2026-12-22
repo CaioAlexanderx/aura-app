@@ -27,7 +27,7 @@ import { useFechamentoMei } from "@/hooks/useFechamentoMei";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import {
   TXT, chaveDoMes, partesDoMes, tituloDoMes, rotuloDoMes, diaMes, estadoDoMes, textoSemVendas,
-  textoDoBotaoPdf, mesVazio, valor, reais, textoVendas, textoVendasParaEmpresa, pct, larguraComNota,
+  textoDoBotaoPdf, mesVazio, valor, reais, textoVendas, textoVendasParaEmpresa, pct, larguraComNota, trocasDe, totalDasVendas,
   mesAnterior, type MesDoFechamento, type FechamentoDoAno,
 } from "@/utils/fechamentoMei";
 import { gerarPdfDoMes, nomeDoPdf } from "@/utils/fechamentoMeiPdf";
@@ -175,8 +175,8 @@ export function FechamentoMesMei({ ativo = true, bibliotecaPdf }: Props) {
               <View style={s.barra}><View style={[s.barraCom, { width: (larguraComNota(mes) + "%") as any }]} /></View>
               {largo && (
                 <View style={s.legenda}>
-                  <View style={s.legItem}><View style={[s.legCor, s.legCom]} /><Text style={s.legTxt}>{TXT.comNota + " · " + pct(mes.com_nota.total, mes.total)}</Text></View>
-                  <View style={s.legItem}><View style={[s.legCor, s.legSem]} /><Text style={s.legTxt}>{TXT.semNota + " · " + pct(mes.sem_nota.total, mes.total)}</Text></View>
+                  <View style={s.legItem}><View style={[s.legCor, s.legCom]} /><Text style={s.legTxt}>{TXT.comNota + " · " + pct(mes.com_nota.total, totalDasVendas(mes))}</Text></View>
+                  <View style={s.legItem}><View style={[s.legCor, s.legSem]} /><Text style={s.legTxt}>{TXT.semNota + " · " + pct(mes.sem_nota.total, totalDasVendas(mes))}</Text></View>
                 </View>
               )}
             </>
@@ -203,6 +203,15 @@ export function FechamentoMesMei({ ativo = true, bibliotecaPdf }: Props) {
             <Linha rotulo={TXT.servico} valor={mes.sem_nota.pf.servico} nivel={2} />
             <Linha rotulo={TXT.paraEmpresa} valor={mes.sem_nota.empresa} nivel={1} forte />
           </View>
+
+          {trocasDe(mes) !== 0 && (
+            <View style={s.grp} testID="fechamento-mei-grupo-trocas">
+              <View style={s.gh}>
+                <Text style={s.ghTitulo}>{TXT.trocas}</Text>
+                <Text style={s.ghValor}>{reais(trocasDe(mes))}</Text>
+              </View>
+            </View>
+          )}
 
           <View style={s.emp} testID="fechamento-mei-grupo-empresa">
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -246,6 +255,9 @@ export function FechamentoMesMei({ ativo = true, bibliotecaPdf }: Props) {
   );
 
   var meses = doAno ? doAno.meses : [];
+  // coluna/linha de trocas só no ano em que existe alguma, para a soma fechar à vista
+  var temTrocas = meses.some(function(m) { return trocasDe(m) !== 0; });
+  var colunas = temTrocas ? TXT.colunas.concat([TXT.colunaTrocas]) : TXT.colunas;
   var chaveEscolhida = chaveDoMes(escolha.ano, escolha.mes);
   var lista = (
     <View style={largo ? s.colDir : s.listaCel} testID="fechamento-mei-ano">
@@ -253,7 +265,7 @@ export function FechamentoMesMei({ ativo = true, bibliotecaPdf }: Props) {
       {largo ? (
         <View style={s.mt}>
           <View style={[s.mr, s.mrHd]}>
-            {TXT.colunas.map(function(c, i) { return <Text key={c} style={[s.mrHdTxt, i > 0 && s.dir, i === 0 ? s.c0 : s.cN]}>{c}</Text>; })}
+            {colunas.map(function(c, i) { return <Text key={c} style={[s.mrHdTxt, i > 0 && s.dir, i === 0 ? s.c0 : s.cN]}>{c}</Text>; })}
           </View>
           {meses.map(function(m) {
             var p = partesDoMes(m.mes);
@@ -275,6 +287,7 @@ export function FechamentoMesMei({ ativo = true, bibliotecaPdf }: Props) {
                 <Text style={[s.mrTxt, s.dir, s.cN, on && s.mrTxtOn]}>{vazio ? "—" : valor(m.total)}</Text>
                 <Text style={[s.mrTxt, s.dir, s.cN, on && s.mrTxtOn]}>{vazio ? "—" : valor(m.com_nota.total)}</Text>
                 <Text style={[s.mrTxt, s.dir, s.cN, on && s.mrTxtOn]}>{vazio ? "—" : valor(m.sem_nota.total)}</Text>
+                {temTrocas && <Text style={[s.mrTxt, s.dir, s.cN, on && s.mrTxtOn]}>{trocasDe(m) !== 0 ? valor(trocasDe(m)) : "—"}</Text>}
               </Pressable>
             );
           })}
@@ -284,6 +297,7 @@ export function FechamentoMesMei({ ativo = true, bibliotecaPdf }: Props) {
               <Text style={[s.mrTxt, s.mrTxtTt, s.dir, s.cN]}>{valor(doAno.no_ano.total)}</Text>
               <Text style={[s.mrTxt, s.mrTxtTt, s.dir, s.cN]}>{valor(doAno.no_ano.com_nota)}</Text>
               <Text style={[s.mrTxt, s.mrTxtTt, s.dir, s.cN]}>{valor(doAno.no_ano.sem_nota)}</Text>
+              {temTrocas && <Text style={[s.mrTxt, s.mrTxtTt, s.dir, s.cN]}>{valor(trocasDe(doAno.no_ano))}</Text>}
             </View>
           )}
         </View>
@@ -306,7 +320,7 @@ export function FechamentoMesMei({ ativo = true, bibliotecaPdf }: Props) {
                   <Text style={s.mlMes}>{rotuloDoMes(p.mes)}{!m.fechado ? <Text style={s.mrAte}>{"  até " + diaMes(m.ate)}</Text> : null}</Text>
                   <Text style={s.mlValor}>{vazio ? "—" : reais(m.total)}</Text>
                 </View>
-                {!vazio && <Text style={s.mlSub}>{"Com nota " + valor(m.com_nota.total) + " · Sem nota " + valor(m.sem_nota.total)}</Text>}
+                {!vazio && <Text style={s.mlSub}>{"Com nota " + valor(m.com_nota.total) + " · Sem nota " + valor(m.sem_nota.total) + (trocasDe(m) !== 0 ? " · " + TXT.trocas + " " + valor(trocasDe(m)) : "")}</Text>}
               </Pressable>
             );
           })}
@@ -316,7 +330,7 @@ export function FechamentoMesMei({ ativo = true, bibliotecaPdf }: Props) {
                 <Text style={s.mlMes}>{TXT.noAno}</Text>
                 <Text style={s.mlValor}>{reais(doAno.no_ano.total)}</Text>
               </View>
-              <Text style={s.mlSub}>{"Com nota " + valor(doAno.no_ano.com_nota) + " · Sem nota " + valor(doAno.no_ano.sem_nota)}</Text>
+              <Text style={s.mlSub}>{"Com nota " + valor(doAno.no_ano.com_nota) + " · Sem nota " + valor(doAno.no_ano.sem_nota) + (trocasDe(doAno.no_ano) !== 0 ? " · " + TXT.trocas + " " + valor(trocasDe(doAno.no_ano)) : "")}</Text>
             </View>
           )}
         </View>

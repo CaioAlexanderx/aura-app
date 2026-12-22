@@ -234,12 +234,41 @@ describe("FechamentoMesMei", () => {
     expect(texto(porId(tree, "fechamento-mei-ano"))).toContain("Mês a mês · 2026");
   });
 
+  test("trocas e devoluções: linha própria no mês, na lista e no PDF; a soma fecha à vista", async () => {
+    // janeiro: vendas 7.480,00 e uma devolução de 50,00 (o total do Painel é 7.430,00)
+    var jan = mesCheio({ total: 743000, trocas: -5000 });
+    var r: any = ano2027([jan, FEV]);
+    r.no_ano.total = 743000 + 392000;
+    r.no_ano.trocas = -5000;
+    mockFechamento = { atual: r };
+    var tree = await montar(<FechamentoMesMei />);
+    var grupo = porId(tree, "fechamento-mei-grupo-trocas");
+    expect(texto(grupo)).toContain("Trocas e devoluções");
+    expect(texto(grupo)).toContain("-R$ 50,00");
+    expect(jan.com_nota.total + jan.sem_nota.total + (jan.trocas || 0)).toBe(jan.total);
+    expect(texto(porId(tree, "fechamento-mei-linha-2027-01"))).toContain("-50,00");
+    expect(texto(porId(tree, "fechamento-mei-linha-2027-02"))).toContain("—");
+    expect(texto(porId(tree, "fechamento-mei-no-ano"))).toContain("-50,00");
+    var ids = linhasDoMes(jan).map(function (l) { return l.id; });
+    expect(ids.indexOf("trocas")).toBe(ids.indexOf("sem-empresa") + 1);
+    // sem troca: nem grupo, nem linha, nem coluna
+    expect(linhasDoMes(mesCheio()).some(function (l) { return l.id === "trocas"; })).toBe(false);
+    larguraDaTela(375);
+    var cel = await montar(<FechamentoMesMei />);
+    expect(texto(porId(cel, "fechamento-mei-linha-2027-01"))).toContain("Trocas e devoluções -50,00");
+  });
+
+  test("sem trocas no ano: a lista não ganha a coluna", async () => {
+    var tree = await montar(<FechamentoMesMei />);
+    expect(texto(tree.toJSON())).not.toContain("Trocas");
+  });
+
   test("'Como contamos' abre o texto P9", async () => {
     var tree = await montar(<FechamentoMesMei />);
     expect(temId(tree, "fechamento-mei-como-texto")).toBe(false);
     await tocar(tree, "fechamento-mei-como");
     var t = texto(porId(tree, "fechamento-mei-como-texto"));
-    expect(t).toContain("Contamos as vendas concluídas no mês, pela data da venda. Venda a prazo entra no dia da venda. Venda cancelada e devolução ficam de fora.");
+    expect(t).toContain("Contamos as vendas concluídas no mês, pela data da venda. Venda a prazo entra no dia da venda. Venda cancelada fica de fora. Trocas e devoluções aparecem em uma linha à parte, porque não estão ligadas a uma venda.");
     expect(t).toContain("\"Com nota fiscal\" é a venda ligada a uma nota fiscal autorizada e não cancelada. Se a nota foi rejeitada ou cancelada, a venda fica em \"Sem nota\".");
     expect(t).toContain("\"Vendas para empresa\" são as que têm CNPJ na venda ou na nota.");
   });

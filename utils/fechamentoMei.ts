@@ -26,13 +26,15 @@ export type MesDoFechamento = {
   com_nota: GrupoComNota;
   sem_nota: GrupoSemNota;
   para_empresa: { total: number; vendas: number; com_nota: number };
+  /** Trocas e devoluções do mês (lançamentos sem venda), em linha própria; pode ser negativa. */
+  trocas?: number;
 };
 export type FechamentoDoAno = {
   e_mei: true;
   ano: number;
   hoje: string;
   meses: MesDoFechamento[];
-  no_ano: { total: number; vendas: number; com_nota: number; sem_nota: number };
+  no_ano: { total: number; vendas: number; com_nota: number; sem_nota: number; trocas?: number };
 };
 
 // ── Textos do mockup (P1–P9) ──────────────────────────────────────────
@@ -50,6 +52,8 @@ export var TXT = {
   servico: "Serviço",
   vendasParaEmpresa: "Vendas para empresa",
   jaContadas: "Já contadas nas linhas acima.", // P4
+  trocas: "Trocas e devoluções", // linha própria (portão fiscal, 22/12)
+  colunaTrocas: "Trocas",
   mesFechado: "Mês fechado", // P5
   mesAMes: "Mês a mês", // P7
   noAno: "No ano",
@@ -58,7 +62,7 @@ export var TXT = {
   comoContamos: "Como contamos",
   // P9, em três parágrafos
   comoContamosTexto: [
-    "Contamos as vendas concluídas no mês, pela data da venda. Venda a prazo entra no dia da venda. Venda cancelada e devolução ficam de fora.",
+    "Contamos as vendas concluídas no mês, pela data da venda. Venda a prazo entra no dia da venda. Venda cancelada fica de fora. Trocas e devoluções aparecem em uma linha à parte, porque não estão ligadas a uma venda.",
     "\"Com nota fiscal\" é a venda ligada a uma nota fiscal autorizada e não cancelada. Se a nota foi rejeitada ou cancelada, a venda fica em \"Sem nota\".",
     "\"Vendas para empresa\" são as que têm CNPJ na venda ou na nota.",
   ],
@@ -136,10 +140,21 @@ export function pct(parte: number, total: number): string {
   return p.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 1 }) + "%";
 }
 
-/** Largura da parte "com nota" na barra, 0..100. */
+/** Trocas e devoluções do mês (0 se o servidor não mandou). */
+export function trocasDe(m: { trocas?: number } | null | undefined): number {
+  return m && typeof m.trocas === "number" ? m.trocas : 0;
+}
+
+/** Só as vendas (com nota + sem nota), sem as trocas: base da barra e dos percentuais. */
+export function totalDasVendas(m: MesDoFechamento): number {
+  return m.com_nota.total + m.sem_nota.total;
+}
+
+/** Largura da parte "com nota" na barra, 0..100 (sobre as vendas). */
 export function larguraComNota(m: MesDoFechamento): number {
-  if (!(m.total > 0)) return 0;
-  return Math.max(0, Math.min(100, (m.com_nota.total / m.total) * 100));
+  var base = totalDasVendas(m);
+  if (!(base > 0)) return 0;
+  return Math.max(0, Math.min(100, (m.com_nota.total / base) * 100));
 }
 
 export type LinhaDoMes = {
@@ -153,10 +168,11 @@ export type LinhaDoMes = {
 /**
  * As linhas do mês, na ordem do cartão (e do PDF):
  * total; com nota (mercadoria, serviço); sem nota (pessoa física com
- * mercadoria e serviço, empresa); vendas para empresa (recorte à parte).
+ * mercadoria e serviço, empresa); trocas e devoluções, só se houver;
+ * vendas para empresa (recorte à parte).
  */
 export function linhasDoMes(m: MesDoFechamento): LinhaDoMes[] {
-  return [
+  var linhas: LinhaDoMes[] = [
     { id: "total", rotulo: m.fechado ? TXT.totalVendido : TXT.totalAteHoje, valor: m.total, nivel: 0, detalhe: textoVendas(m.vendas) },
     { id: "com", rotulo: TXT.comNota, valor: m.com_nota.total, nivel: 0, detalhe: textoVendas(m.com_nota.vendas) },
     { id: "com-mercadoria", rotulo: TXT.mercadoria, valor: m.com_nota.mercadoria, nivel: 1 },
@@ -166,8 +182,12 @@ export function linhasDoMes(m: MesDoFechamento): LinhaDoMes[] {
     { id: "sem-pf-mercadoria", rotulo: TXT.mercadoria, valor: m.sem_nota.pf.mercadoria, nivel: 2 },
     { id: "sem-pf-servico", rotulo: TXT.servico, valor: m.sem_nota.pf.servico, nivel: 2 },
     { id: "sem-empresa", rotulo: TXT.paraEmpresa, valor: m.sem_nota.empresa, nivel: 1 },
-    { id: "empresa", rotulo: TXT.vendasParaEmpresa, valor: m.para_empresa.total, nivel: 0, detalhe: textoVendasParaEmpresa(m) + ". " + TXT.jaContadas },
   ];
+  if (trocasDe(m) !== 0) linhas.push({ id: "trocas", rotulo: TXT.trocas, valor: trocasDe(m), nivel: 0 });
+  linhas.push(
+    { id: "empresa", rotulo: TXT.vendasParaEmpresa, valor: m.para_empresa.total, nivel: 0, detalhe: textoVendasParaEmpresa(m) + ". " + TXT.jaContadas },
+  );
+  return linhas;
 }
 
 /** Resposta do servidor → fechamento, ou null (fora do MEI, backend antigo, erro). */
