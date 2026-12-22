@@ -29,6 +29,7 @@ import type { Transaction, PeriodKey } from "../types";
 import type { FinancialInsights } from "./types";
 import { useFinanceGoal, GOAL_MIN, GOAL_MAX, DEFAULT_GOAL_PCT } from "@/hooks/useFinanceGoal";
 import { goalColor, goalCaption } from "./goalScale";
+import { contaNaReceita } from "@/utils/valePresentePapel";
 
 var isWeb = Platform.OS === "web";
 var MAX_BUCKETS = 14;
@@ -65,8 +66,8 @@ function buildBuckets(transactions: Transaction[]): Bucket[] {
         expenses: 0,
       };
     }
-    if (t.type === "income") map[key].income += t.amount;
-    else map[key].expenses += t.amount;
+    if (contaNaReceita(t)) map[key].income += t.amount;
+    else if (t.type !== "income") map[key].expenses += t.amount;
   });
   var all = Object.keys(map).sort().map(function(k) { return map[k]; });
   return all.slice(-MAX_BUCKETS);
@@ -347,7 +348,7 @@ export function ResumoHero({ transactions, summary, previousSummary, insights, p
   var marginPct = summary.income > 0 ? ((summary.income - summary.expenses) / summary.income) * 100 : 0;
   var balanceDelta = deltaPct(summary.balance, previousSummary?.balance);
 
-  var incomeCount = transactions.filter(function(t) { return t.type === "income" && t.status === "confirmed"; }).length;
+  var incomeCount = transactions.filter(function(t) { return contaNaReceita(t) && t.status === "confirmed"; }).length;
   var expenseCount = transactions.filter(function(t) { return t.type === "expense" && t.status === "confirmed"; }).length;
 
   // FIX (QA pos-F7): sem receita, expenseRatio e 0 e goalColor devolvia VERDE

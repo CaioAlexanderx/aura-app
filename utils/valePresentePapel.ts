@@ -148,6 +148,12 @@ export function ehLancamentoDeValeVendido(t: { idempotency_key?: string | null }
   return String((t && t.idempotency_key) || "").indexOf("pdv-vale-presente-") === 0;
 }
 
+/** Entra nas somas de receita feitas no app: a entrada do vale vendido aparece
+ *  na lista, mas não é receita (o servidor também a deixa fora). */
+export function contaNaReceita(t: { type?: string | null; idempotency_key?: string | null }): boolean {
+  return t.type === "income" && !ehLancamentoDeValeVendido(t);
+}
+
 // ── Textos (mockup v3, seção 7 e telas 1d, 3 e 4a) ───────────
 export const TEXTOS_DO_VALE_DEPOIS = {
   criado: "Vale-presente criado",

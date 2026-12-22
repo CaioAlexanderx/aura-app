@@ -18,6 +18,7 @@ import type { Transaction } from "@/components/screens/financeiro/types";
 import { CSS_ESCONDE_NA_IMPRESSAO, ONCLICK_IMPRIMIR, SCRIPT_IMPRIMIR_SEM_BARRA } from "@/utils/printBar";
 import { agruparPorCategoria } from "@/utils/categoriasFinanceiro";
 import { assinaturaRodapeHtml, assinaturaTopoHtml, cssAssinaturaHtml } from "@/utils/assinaturaAura";
+import { ehLancamentoDeValeVendido } from "@/utils/valePresentePapel";
 
 function round2(n: number): number { return Math.round((n + Number.EPSILON) * 100) / 100; }
 
@@ -58,7 +59,8 @@ export type DreModel = {
 
 // Monta o DRE (somente confirmados) agrupando por categoria.
 export function buildDreModel(txs: Transaction[]): DreModel {
-  var conf = txs.filter(function (t) { return t.status === "confirmed"; });
+  // 22/12/2026: vale-presente vendido não é receita (fica só no anexo).
+  var conf = txs.filter(function (t) { return t.status === "confirmed" && !ehLancamentoDeValeVendido(t); });
 
   // 09/11/2026: agrupa pelo nome normalizado da categoria-mãe ("Servicos" e
   // "Serviços" numa linha só; no consolidado, nomes iguais somam juntos) e abre
@@ -129,7 +131,7 @@ function annexHtml(txs: Transaction[], showCompany: boolean): string {
       (showCompany ? '<td>' + esc((t as any).company_name || "—") + "</td>" : "") +
       '<td>' + esc(t.desc) + "</td>" +
       '<td>' + esc(((t as any).category_name || t.category || "Outros") + ((t as any).subcategory ? " › " + (t as any).subcategory : "")) + "</td>" +
-      '<td>' + (isInc ? "Receita" : "Despesa") + "</td>" +
+      '<td>' + (ehLancamentoDeValeVendido(t) ? "Entrada" : isInc ? "Receita" : "Despesa") + "</td>" +
       '<td>' + (t.status === "confirmed" ? "Confirmado" : "Pendente") + "</td>" +
       '<td class="num ' + (isInc ? "pos" : "neg") + '">' + val + "</td>" +
       "</tr>";

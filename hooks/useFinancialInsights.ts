@@ -19,6 +19,7 @@ import { request } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
 import type { Transaction } from "@/components/screens/financeiro/types";
 import { parseDateLocal } from "@/components/screens/financeiro/types";
+import { contaNaReceita } from "@/utils/valePresentePapel";
 import {
   HEALTH_TARGETS,
   HEALTH_WEIGHTS,
@@ -75,7 +76,7 @@ function fmtBRL(v: number): string {
 // financeiro/types.ts justamente pra isso.
 function isOverdue(t: Transaction): boolean {
   if (t.status !== "pending") return false;
-  if (t.type !== "income") return false;
+  if (!contaNaReceita(t)) return false;
   var due = (t as any).due_date;
   if (!due) return false;
   var d = parseDateLocal(due);
@@ -179,7 +180,7 @@ function computeClientSide(args: Args): FinancialInsights {
       label: "Ticket médio",
       current:
         args.transactions.length > 0 && summary.income > 0
-          ? fmtBRL(summary.income / Math.max(1, args.transactions.filter(function(t) { return t.type === "income"; }).length))
+          ? fmtBRL(summary.income / Math.max(1, args.transactions.filter(contaNaReceita).length))
           : "—",
       target: "vs media 6m",
       status: "ok",

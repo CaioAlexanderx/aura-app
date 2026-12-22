@@ -4,6 +4,7 @@ import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import type { Transaction } from "./types";
 import { fmt } from "./types";
+import { ehLancamentoDeValeVendido } from "@/utils/valePresentePapel";
 
 function formatDate(item: Transaction): string {
   const due = (item as any).due_date;
@@ -59,7 +60,12 @@ var paymentColors: Record<string, { bg: string; text: string }> = {
   "Dinheiro": { bg: Colors.greenD, text: Colors.green },
 };
 
-export function TransactionRow({ item, onDelete, onEdit }: { item: Transaction; onDelete?: (id: string) => void; onEdit?: (tx: Transaction) => void }) {
+export function TransactionRow({ item, ...acoes }: { item: Transaction; onDelete?: (id: string) => void; onEdit?: (tx: Transaction) => void }) {
+  // 22/12/2026: a entrada do vale-presente vendido vem da venda. Editar ou
+  // excluir só por lá (o servidor recusa aqui).
+  const doVale = ehLancamentoDeValeVendido(item);
+  const onDelete = doVale ? undefined : acoes.onDelete;
+  const onEdit = doVale ? undefined : acoes.onEdit;
   const [h, sH] = useState(false);
   const w = Platform.OS === "web";
   const isIncome = item.type === "income";

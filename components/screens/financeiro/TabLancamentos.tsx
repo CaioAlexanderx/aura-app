@@ -10,6 +10,7 @@ import { ReconciliationSection } from "./ReconciliationSection";
 import { Icon } from "@/components/Icon";
 import type { Transaction } from "./types";
 import { fmt } from "./types";
+import { contaNaReceita } from "@/utils/valePresentePapel";
 
 var isWeb = Platform.OS === "web";
 var PAGE_SIZE = 50;
@@ -59,7 +60,7 @@ function groupByDay(txs: Transaction[]): { date: string; label: string; items: T
   });
   return Object.entries(map).map(function(entry) {
     var items = entry[1];
-    var inc = items.filter(function(t) { return t.type === "income"; }).reduce(function(s, t) { return s + t.amount; }, 0);
+    var inc = items.filter(contaNaReceita).reduce(function(s, t) { return s + t.amount; }, 0);
     var exp = items.filter(function(t) { return t.type === "expense"; }).reduce(function(s, t) { return s + t.amount; }, 0);
     return { date: entry[0], label: entry[0], items: items, income: inc, expense: exp };
   });
@@ -143,7 +144,7 @@ export function TabLancamentos({ transactions, isLoading, importing, onNewTransa
   // Reset pagination when filters change
   useMemo(function() { setVisibleCount(PAGE_SIZE); }, [typeFilter, catFilter, subFilter, search]);
 
-  var filteredIncome = useMemo(function() { return displayTransactions.filter(function(t) { return t.type === "income"; }).reduce(function(s, t) { return s + t.amount; }, 0); }, [displayTransactions]);
+  var filteredIncome = useMemo(function() { return displayTransactions.filter(contaNaReceita).reduce(function(s, t) { return s + t.amount; }, 0); }, [displayTransactions]);
   var filteredExpense = useMemo(function() { return displayTransactions.filter(function(t) { return t.type === "expense"; }).reduce(function(s, t) { return s + t.amount; }, 0); }, [displayTransactions]);
 
   // F-04: Paginate — slice displayTransactions, then group by day
