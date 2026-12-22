@@ -89,6 +89,7 @@ import {
 } from "@/components/karate/PractitionerRequestForm";
 import { confirmAlert } from "@/utils/webAlert";
 import { Skeleton } from "@/components/karate/Skeleton";
+import { useCepAutofill } from "@/hooks/useCepAutofill";
 
 const IS_WEB = Platform.OS === "web";
 
@@ -262,10 +263,12 @@ const ADDRESS_FIELDS: { key: keyof RosterFullRecord & string; label: string; key
 // app/karate/roster-self/[token].tsx. `changed` acende um aviso visual
 // discreto de "ainda não salvo" pra cada campo mexido.
 function EditFieldRow({
-  label, current, value, onChangeText, keyboardType, placeholder, dateMode, mono, changed,
+  label, current, value, onChangeText, keyboardType, placeholder, dateMode, mono, changed, note, noteError,
 }: {
   label: string; current: string; value: string; onChangeText: (v: string) => void;
   keyboardType?: any; placeholder?: string; dateMode?: boolean; mono?: boolean; changed?: boolean;
+  /** Linha de apoio embaixo do campo (#1489: status da busca do CEP). */
+  note?: string; noteError?: boolean;
 }) {
   return (
     <View style={st.fullGridItem}>
@@ -283,6 +286,7 @@ function EditFieldRow({
           accessibilityLabel={label}
         />
       )}
+      {note ? <Text style={noteError ? st.fieldNoteError : st.fieldNote} accessibilityLiveRegion="polite">{note}</Text> : null}
       {changed ? <Text style={st.changedNote}>Alterado — ainda não salvo</Text> : null}
     </View>
   );
@@ -313,6 +317,13 @@ function FullRecordPanel({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedPulse, setSavedPulse] = useState(false);
+
+  // #1489: CEP completo preenche rua/bairro/cidade/UF (ViaCEP). O que
+  // muda acende "Alterado — ainda não salvo" como qualquer edição.
+  const cepBusca = useCepAutofill({
+    campos: { street: values.street || "", neighborhood: values.neighborhood || "", city: values.city || "", state: values.state || "" },
+    aplicar: (p) => setValues((v) => ({ ...v, ...p })),
+  });
 
   useEffect(() => {
     if (record) {
@@ -484,8 +495,9 @@ function FullRecordPanel({
         />
         <EditFieldRow
           label="CEP" current={baseline.zip_code} value={values.zip_code || ""}
-          onChangeText={(t) => setValues((v) => ({ ...v, zip_code: maskCEPLocal(t) }))}
+          onChangeText={(t) => { const m = maskCEPLocal(t); setValues((v) => ({ ...v, zip_code: m })); cepBusca.aoMudarCep(m); }}
           keyboardType="numeric" mono changed={isFieldChanged("zip_code")}
+          note={cepBusca.erro || (cepBusca.status === "idle" ? undefined : cepBusca.hint)} noteError={!!cepBusca.erro}
         />
         {ADDRESS_FIELDS.map((f) => (
           <EditFieldRow
@@ -1969,6 +1981,8 @@ const st = StyleSheet.create({
   currentValueText: { fontSize: 10.5, color: P.ink4, marginBottom: 4 },
   savedNote: { fontSize: 10.5, color: P.ok, fontWeight: "700", marginTop: 4 },
   changedNote: { fontSize: 10.5, color: P.warn, fontWeight: "700", marginTop: 4 },
+  fieldNote: { fontSize: 11, color: P.ink3, marginTop: 4 },
+  fieldNoteError: { fontSize: 11, color: P.danger, fontWeight: "600", marginTop: 4 },
 
   // ── Botão de envio explícito da ficha (item 2, 16/07/2026) — substitui
   // o autosave campo a campo. Um só por praticante, manda o diff inteiro.
