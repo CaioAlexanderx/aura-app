@@ -45,16 +45,31 @@ const RECUSA = { status: 409, message: "x", data: { error: "Frase do servidor.",
 test.each([
   ["compra toda no vale", venda({ payment_method: "vale_presente" })],
   ["parte no vale, parte no Pix", venda({}, { vale_presente: { vendidos: [], usados: [{ codigo: "VP-ABCD-2345", usado: 40 }] } })],
-  ["produto e vale vendido na mesma venda", venda({}, { vale_presente: { vendidos: [{ codigo: "VP-ABCD-2345" }], usados: [] } })],
+  ["produto e vale vendido na mesma venda", venda({}, { vale_presente: { vendidos: [{ codigo: "VP-ABCD-2345", valor_inicial: 100, saldo: 100 }], usados: [] } })],
   ["parte no vale, parte no crediário", venda({ is_credit: true, can_add_items: false }, { sale_source: "credit", vale_presente: { vendidos: [], usados: [{ codigo: "VP-ABCD-2345", usado: 40 }] } })],
 ])("%s: mostra os produtos e a frase, sem remover nem adicionar", (_n, d) => {
   montar(d);
   expect(tela()).toContain("Blusa");
-  expect(tela()).toContain(TEXTOS_DO_VALE_DEPOIS.naoEdita);
+  expect(tela()).toContain("Esta venda tem vale-presente, então os produtos, a forma de pagamento e o cliente ficam como estão. Para corrigir, cancele a venda e faça de novo.");
+  expect(tela()).not.toContain(TEXTOS_DO_VALE_DEPOIS.naoEditaJaUsado);
   expect(porId("remover-item-i1")).toHaveLength(0);
   expect(porId("adicionar-produto")).toHaveLength(0);
   expect(tela()).not.toContain("Remover");
   expect(tela()).not.toContain("Venda no crediário");
+});
+
+test.each([["usado em parte", 60], ["usado inteiro", 0]])("vendeu um vale já %s: a venda fica como está", (_n, saldo) => {
+  montar(venda({}, { vale_presente: { vendidos: [{ codigo: "VP-ABCD-2345", valor_inicial: 100, saldo }], usados: [] } }));
+  expect(tela()).toContain("O vale-presente desta venda já foi usado, então ela fica como está.");
+  expect(tela()).not.toContain("cancele a venda");
+  expect(porId("remover-item-i1")).toHaveLength(0);
+  expect(porId("adicionar-produto")).toHaveLength(0);
+});
+
+test.each([["não vem", {}], ["vem nulo", { vale_presente: null }]])("o campo vale_presente %s: a tela abre como sempre", (_n, extra) => {
+  montar(venda({}, extra));
+  expect(porId("remover-item-i1").length).toBeGreaterThan(0);
+  expect(porId("adicionar-produto").length).toBeGreaterThan(0);
 });
 
 test("venda comum: nada muda", () => {

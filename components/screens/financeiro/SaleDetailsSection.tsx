@@ -10,7 +10,7 @@ import type { SaleDetailsItem } from "@/services/api";
 import { router } from "expo-router";
 import { ROTA_TROCA_PDV } from "@/utils/devolucaoOuTroca";
 import { METODO_VALE } from "@/utils/valePresente";
-import { TEXTOS_DO_VALE_DEPOIS } from "@/utils/valePresentePapel";
+import { TEXTOS_DO_VALE_DEPOIS, valeJaUsado } from "@/utils/valePresentePapel";
 
 // ============================================================
 // AURA. — Detalhes da venda vinculada (Item 1 Eryca + EXTRA C)
@@ -363,7 +363,7 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
           {!isCancelled && temVale && (
             <View style={s.creditHint} testID="venda-com-vale-presente">
               <Icon name="info" size={11} color={Colors.violet3} />
-              <Text style={s.creditHintText}>{TEXTOS_DO_VALE_DEPOIS.naoEdita}</Text>
+              <Text style={s.creditHintText}>{valeJaUsado(details.vale_presente) ? TEXTOS_DO_VALE_DEPOIS.naoEditaJaUsado : TEXTOS_DO_VALE_DEPOIS.naoEdita}</Text>
             </View>
           )}
           {!isCancelled && !temVale && !canAddItems && (

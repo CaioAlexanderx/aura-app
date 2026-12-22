@@ -107,7 +107,7 @@ export type SaleDetails = {
   };
   // 22/12/2026: a venda vendeu ou usou vale-presente (o mesmo bloco do detalhe
   // da venda). Ausente quando não há: os produtos se editam como sempre.
-  vale_presente?: unknown;
+  vale_presente?: ValePresenteNoDetalhe | null;
   customer?: { id: string; name: string; phone?: string | null } | null;
   seller?: { id?: string | null; name?: string | null };
   items?: SaleDetailsItem[];

@@ -99,7 +99,7 @@ export function TransactionRow({ item, ...acoes }: { item: Transaction; onDelete
           <Text style={s.desc} numberOfLines={1}>{item.desc}</Text>
           <View style={s.metaRow}>
             <Text style={s.meta}>
-              {dateStr} / {doVale ? TEXTO_VALE_NO_FINANCEIRO : (item.category_name || item.category) + (item.subcategory ? " › " + item.subcategory : "")}{sourceLabel && !doVale ? " / " + sourceLabel : ""}{isPending ? " / Pendente" : ""}
+              {doVale ? dateStr.replace(/\/\d{4}$/, "") : dateStr} / {doVale ? TEXTO_VALE_NO_FINANCEIRO : (item.category_name || item.category) + (item.subcategory ? " › " + item.subcategory : "")}{sourceLabel && !doVale ? " / " + sourceLabel : ""}{isPending ? " / Pendente" : ""}
             </Text>
             {/* MULTICNPJ Onda 2.2: badge da loja origem (so em modo consolidado) */}
             {companyName && (
@@ -122,7 +122,7 @@ export function TransactionRow({ item, ...acoes }: { item: Transaction; onDelete
           </View>
         </View>
       </View>
-      <View style={s.right}>
+      <View style={[s.right, doVale && { marginLeft: 12 }]}>
         <Text style={[s.amount, { color: isIncome ? Colors.green : Colors.red }]}>
           {isIncome ? "+" : "-"}{fmt(item.amount)}
         </Text>
