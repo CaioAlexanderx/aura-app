@@ -19,7 +19,9 @@ import { VerifyEmailBanner } from "@/components/VerifyEmailBanner";
 import { InstallBanner } from "@/components/InstallBanner";
 import { ConviteDeAvisos } from "@/components/ConviteDeAvisos";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
-import { useVisibleModules } from "@/hooks/useVisibleModules";
+import { useVisibleModules, useVisibleModulesProntos } from "@/hooks/useVisibleModules";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { painelPodeAparecer } from "@/utils/portaDoPainel";
 import { useCheckinGate } from "@/hooks/useCheckin";
 // 29/08/2026: helper compartilhado de plural (o ranking mostrava "1 vendas").
 import { pluralize } from "@/utils/plural";
@@ -154,6 +156,9 @@ export default function DashboardScreen() {
   var router = useRouter();
   var queryClient = useQueryClient();
   var visibleMods = useVisibleModules();
+  // 22/12/2026: ver utils/portaDoPainel (os números já vão carregando).
+  var modulosProntos = useVisibleModulesProntos();
+  var { isOnline } = useNetworkStatus();
   // 14/10/2026 (t1-12 parte 2): cadastro novo passa pelo check-in de entrada
   // (3 perguntas em chip, Pular sempre visivel) antes do Painel. So leva ate
   // la quando o backend diz `habilitado`; erro ou 404 = segue no Painel.
@@ -173,7 +178,7 @@ export default function DashboardScreen() {
   // 11/05/2026: staleTime 60s -> 15s + refetchOnWindowFocus true. KPI
   // "Vendas Hoje" e operacional ao vivo; cache longo confunde lojista
   // quando uma venda nova nao aparece logo (Eryca Finesse 11/05).
-  var { data, isLoading, isError, isFetching } = useQuery({
+  var { data, isLoading, isError, isFetching, error: erroDoPainel } = useQuery({
     queryKey: consolidatedView ? ["dashboard", "me"] : ["dashboard", company?.id],
     queryFn: function () {
       return consolidatedView
@@ -198,7 +203,16 @@ export default function DashboardScreen() {
     }
   }, [visibleMods]);
 
-  useEffect(function() { if (isError && !isDemo) toast.error("Erro ao carregar dashboard."); }, [isError]);
+  useEffect(function() {
+    if (!isError || isDemo) return;
+    // O dono desligou o Painel desta pessoa com o app aberto: o servidor já
+    // nega; relê as permissões e a regra acima leva à primeira tela liberada.
+    if ((erroDoPainel as any)?.data?.code === "SEM_ACESSO_AO_PAINEL") {
+      queryClient.invalidateQueries({ queryKey: ["my-permissions"] });
+      return;
+    }
+    toast.error("Erro ao carregar dashboard.");
+  }, [isError, erroDoPainel]);
 
   function onRefresh() {
     setRefreshing(true);
@@ -212,7 +226,7 @@ export default function DashboardScreen() {
     setTimeout(function() { setRefreshing(false); }, 600);
   }
 
-  if (redirecting || (visibleMods.size > 0 && !visibleMods.has("painel"))) {
+  if (!painelPodeAparecer({ isDemo: !!isDemo, prontos: modulosProntos, online: isOnline, redirecionando: redirecting, visiveis: visibleMods })) {
     return <View style={{ flex: 1, backgroundColor: "transparent" }} />;
   }
 
