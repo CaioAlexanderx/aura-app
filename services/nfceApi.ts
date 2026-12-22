@@ -98,14 +98,15 @@ export type NfceConfig = {
   // decide CSOSN vs CST na emissão. Ausente = "simples" (é a empresa mais
   // comum no varejo de bairro). Só quando "simples" o cadastro do produto
   // mostra a pergunta "o imposto já veio recolhido do fornecedor?".
-  regime?: "simples" | "presumido" | "real";
+  // 21/12/2026 (F1-2 parte C): "mei" = companies.tax_regime 'mei'.
+  regime?: "mei" | "simples" | "presumido" | "real";
 };
 
 export type NfceConfigResponse = {
   config: NfceConfig | null;
   // 08/11/2026: o regime mora em companies.tax_regime e vem também no topo
   // (empresa sem nfce_config ainda tem regime). Mesmo valor de config.regime.
-  regime?: "simples" | "presumido" | "real";
+  regime?: "mei" | "simples" | "presumido" | "real";
   instrucoes: { nfce: string; nfe: string; dica: string };
 };
 
@@ -117,7 +118,7 @@ export type NfceConfigUpdateBody = Partial<{
   csc_id: string | null;
   csc_token: string | null;
   auto_emit_nfce: boolean;
-  regime: "simples" | "presumido" | "real";
+  regime: "mei" | "simples" | "presumido" | "real";
 }>;
 
 export type EmitBody = {

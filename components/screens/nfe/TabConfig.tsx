@@ -16,7 +16,11 @@ import { ns } from "./shared";
 // recolhido?" aparece no cadastro do produto (só regime=simples). Sem
 // nfce_config ainda (empresa nova), o default é "simples" — o mais comum
 // no varejo de bairro que este módulo atende.
+// 21/12/2026 (F1-2 parte C): MEI entra como opção, com o valor do banco
+// ('mei', companies.tax_regime). Antes o MEI aparecia como "Simples Nacional"
+// e não havia como escolher MEI aqui.
 const REGIMES: { key: NonNullable<NfceConfig["regime"]>; label: string }[] = [
+  { key: "mei", label: "MEI" },
   { key: "simples", label: "Simples Nacional" },
   { key: "presumido", label: "Lucro presumido" },
   { key: "real", label: "Lucro real" },
