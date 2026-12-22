@@ -14,6 +14,9 @@
 //       vira automática se o lojista ligar)
 //   nota e automática ligadas: sem faixa.
 // "Agora não" esconde por 7 dias, por empresa, neste aparelho.
+// F1-4 (21/12/2026), "uma faixa fiscal por vez": quando o aviso das 150
+// notas do Essencial aparece no Painel, o estado d (oferta da emissão
+// automática) não aparece junto (prop semOfertaDaAutomatica).
 // Nunca trava nada: é só um aviso com caminho.
 // ============================================================
 import { useState } from "react";
@@ -36,9 +39,11 @@ type Props = {
   companyId: string;
   /** Relógio (testes). */
   agora?: Date;
+  /** F1-4: o aviso do limite de notas está no Painel; o estado d cede. */
+  semOfertaDaAutomatica?: boolean;
 };
 
-export function FaixaNotaFiscalMei({ companyId, agora }: Props) {
+export function FaixaNotaFiscalMei({ companyId, agora, semOfertaDaAutomatica }: Props) {
   const hoje = agora || new Date();
   const ligada = faixaDaNotaLigada(hoje);
   const tituloDaRegra = tituloDaRegraDaNota(hoje);
@@ -55,6 +60,8 @@ export function FaixaNotaFiscalMei({ companyId, agora }: Props) {
   if (!estado) return null;
   // Quem só vê a nota (não é dono) não liga a emissão automática.
   if (estado === "d" && p && soVer(p)) return null;
+  // F1-4: uma faixa fiscal por vez; o aviso do limite de notas vem antes do d.
+  if (estado === "d" && semOfertaDaAutomatica) return null;
 
   function agoraNao() {
     adiarFaixa(companyId, hoje);

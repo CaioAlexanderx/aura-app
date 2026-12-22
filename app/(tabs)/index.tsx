@@ -31,6 +31,8 @@ import { HeroCard } from "@/components/screens/dashboard/HeroCard";
 import { FaixaNotaFiscalMei } from "@/components/screens/dashboard/FaixaNotaFiscalMei";
 import { usePainelMei } from "@/hooks/usePainelMei";
 import { rotaDoGraficoMei } from "@/utils/painelMei";
+import { AvisoDoLimite } from "@/components/screens/nfe/LimiteDeNotas";
+import { useAvisoDoLimiteNoPainel } from "@/hooks/useLimiteDeNotas";
 import { KPIGrid } from "@/components/screens/dashboard/KPIGrid";
 import { SaleRow } from "@/components/screens/dashboard/SaleRow";
 import { ObligationRow } from "@/components/screens/dashboard/ObligationRow";
@@ -161,6 +163,9 @@ export default function DashboardScreen() {
   // o ano contra o limite e, a partir de 28/12, a faixa da nota fiscal. Fora
   // do MEI, no consolidado e na demonstração, nada muda (o hook devolve vazio).
   var painelMei = usePainelMei();
+  // F1-4 (21/12/2026): aviso das 150 notas do Essencial (passou ou dois
+  // meses). O servidor decide quem vê; consolidado e demonstração, nada.
+  var avisoLimite = useAvisoDoLimiteNoPainel(!isDemo && !consolidatedView ? company?.id : null, painelMei.ehMei);
   var [redirecting, setRedirecting] = useState(false);
   var [refreshing, setRefreshing] = useState(false);
 
@@ -322,6 +327,11 @@ export default function DashboardScreen() {
         {/* 05/10/2026: primeiros passos da frente — cartão no fluxo da página
             (não é modal nem banner flutuante). Some sozinho na visão
             consolidada, sem frente, dispensado ou com tudo feito. */}
+        {/* F1-4: aviso do limite de notas no fluxo da página, depois dos
+            avisos que já existem e antes dos primeiros passos. Nunca modal. */}
+        {avisoLimite.dados && avisoLimite.aviso ? (
+          <AvisoDoLimite dados={avisoLimite.dados} aviso={avisoLimite.aviso} onAgoraNao={avisoLimite.agoraNao} />
+        ) : null}
         {!isDemo && !consolidatedView && <PrimeirosPassosCard />}
         {/* 18/10/2026 (f2-04): oferta de 20 minutos "configurar junto" pelo
             WhatsApp, cartão no fluxo logo abaixo dos primeiros passos. O
@@ -331,7 +341,7 @@ export default function DashboardScreen() {
         {isLoading && !isDemo && <SkeletonDashboard />}
         {/* F1-3: faixa da nota fiscal da loja MEI, acima do cartão principal
             (decide sozinha a data, o "Agora não" e o estado da nota). */}
-        {!isLoading && painelMei.ehMei && painelMei.companyId && <FaixaNotaFiscalMei companyId={painelMei.companyId} />}
+        {!isLoading && painelMei.ehMei && painelMei.companyId && <FaixaNotaFiscalMei companyId={painelMei.companyId} semOfertaDaAutomatica={!!avisoLimite.aviso} />}
         {/* F1-3: na loja MEI o cartão aparece mesmo com o mês zerado (senão o
             gráfico do ano some todo dia 1º). */}
         {isEmpty && painelMei.grafico && cartaoPrincipal}

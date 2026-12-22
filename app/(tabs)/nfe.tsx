@@ -31,6 +31,7 @@ import { useNfceAtivacao } from "@/hooks/useNfceAtivacao";
 import { pontoDaAbaNfce } from "@/utils/nfceAtivacao";
 import { contaSemCnpj, MSG_NOTA_PRECISA_CNPJ } from "@/utils/documentoEmpresa";
 import { RelatorioNotasModal } from "@/components/screens/nfe/RelatorioNotasModal";
+import { LimiteDeNotasDaLoja, LimiteDasLojas } from "@/components/screens/nfe/LimiteDeNotas";
 
 // IS_NARROW: breakpoint para KPI cards compactos em telas estreitas (<500px)
 const IS_NARROW = typeof window !== "undefined" ? window.innerWidth < 500 : false;
@@ -326,6 +327,11 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
         />
       )}
 
+      {/* 21/12/2026 (F1-4): contador das notas do mês na loja do Essencial,
+          sempre no alto; a faixa (passou) ou o convite (dois meses) logo
+          abaixo. O servidor decide quem vê (limite null = nada). Nunca trava. */}
+      {company?.id && !isDemo ? <LimiteDeNotasDaLoja key={company.id} companyId={company.id} /> : null}
+
       {semCnpj && (
         <View style={s.reemitPendingBanner} testID="nfe-precisa-cnpj">
           <Icon name="info" size={14} color={Colors.violet3} />
@@ -531,7 +537,12 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
 
 export default function NfeScreen({ embedded }: { embedded?: boolean } = {}) {
   return (
-    <RequireCompanyScope context="nfe" actionLabel="emitir nota fiscal" abaixo={<CupomNasEmpresas />}>
+    <RequireCompanyScope
+      context="nfe"
+      actionLabel="emitir nota fiscal"
+      // F1-4: em "Todas as lojas", uma linha por CNPJ do Essencial (nada se soma).
+      abaixo={<><CupomNasEmpresas /><LimiteDasLojas /></>}
+    >
       <NfeScreenInner embedded={embedded} />
     </RequireCompanyScope>
   );
