@@ -9,6 +9,7 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useMembers } from "@/hooks/useMembers";
+import { useSalvaSozinho } from "@/hooks/useSalvaSozinho";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { useMemberAudit, AUDIT_LABELS, type AuditAction, type AuditEntry } from "@/hooks/useMemberAudit";
 import { useMemberTemplates, type RoleTemplate } from "@/hooks/useMemberTemplates";
@@ -620,24 +621,33 @@ function MemberRow(props: {
   isOwner: boolean;
   companyName: string;
   inviterName?: string;
-  onUpdate: (perms: Record<string, boolean>, role: string, company_ids?: string[]) => void;
+  onUpdate: (mudou: { permissions: Record<string, boolean>; role_label?: string; company_ids?: string[] }) => Promise<unknown>;
   onRemove: () => void;
   onDelete: () => void;
   onResend: () => void;
   onEditEmail: (newEmail: string) => Promise<void>;
   onExtend: () => void;
-  isUpdating: boolean;
   isRemoving: boolean;
   isDeleting: boolean;
   isResending: boolean;
   isEditingEmail: boolean;
   isExtending: boolean;
 }) {
-  const { member, siblings, isOwner, companyName, inviterName, onUpdate, onRemove, onDelete, onResend, onEditEmail, onExtend, isUpdating, isRemoving, isDeleting, isResending, isEditingEmail, isExtending } = props;
+  const { member, siblings, isOwner, companyName, inviterName, onUpdate, onRemove, onDelete, onResend, onEditEmail, onExtend, isRemoving, isDeleting, isResending, isEditingEmail, isExtending } = props;
   const [expanded, setExpanded] = useState(false);
-  const [perms, setPerms] = useState<Record<string, boolean>>(member.permissions || {});
-  const [role, setRole] = useState(member.role_label);
-  const [cnpjIds, setCnpjIds] = useState<string[]>(member.companies.map(c => c.company_id));
+  // 22/12/2026: grava a cada toque, como o resto das Configurações.
+  const multiCnpj = siblings.length > 1;
+  const { valor: acesso, mudar } = useSalvaSozinho(
+    { perms: (member.permissions || {}) as Record<string, boolean>, role: member.role_label, cnpjIds: member.companies.map(c => c.company_id) },
+    // Função e lojas só vão quando mudaram: senão cada interruptor entraria no
+    // histórico também como troca de lojas.
+    (v, antes) => onUpdate({
+      permissions: v.perms,
+      ...(v.role !== antes.role ? { role_label: v.role } : null),
+      ...(multiCnpj && v.cnpjIds !== antes.cnpjIds ? { company_ids: v.cnpjIds } : null),
+    }),
+  );
+  const { perms, role, cnpjIds } = acesso;
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -645,7 +655,6 @@ function MemberRow(props: {
   const isOwnerLabel = member.role_label === "owner";
   const isPending = member.status === "pending";
   const canEdit = !isOwner && member.status !== "suspended";
-  const multiCnpj = siblings.length > 1;
   const memberCnpjIds = member.companies.map(c => c.company_id);
   const canExpand = !isOwner && (
     (isPending && !!member.invite_url) ||
@@ -721,7 +730,7 @@ function MemberRow(props: {
           <Text style={s.permSectionLabel}>Função (rótulo)</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: "row", gap: 6, marginBottom: 16 }}>
             {["Colaborador", "Caixa", "Gerente", "Analista", "Atendente"].map(r => (
-              <Pressable key={r} onPress={() => setRole(r)} style={[s.roleChip, role === r && s.roleChipActive]}>
+              <Pressable key={r} onPress={() => { if (role !== r) mudar({ role: r }); }} style={[s.roleChip, role === r && s.roleChipActive]}>
                 <Text style={[s.roleChipText, role === r && { color: Colors.violet3 }]}>{r}</Text>
               </Pressable>
             ))}
@@ -740,7 +749,9 @@ function MemberRow(props: {
                     </View>
                     <Switch
                       value={enabled}
-                      onValueChange={v => setCnpjIds(prev => v ? [...prev, sib.id] : prev.filter(id => id !== sib.id))}
+                      // A última loja não desliga aqui: tirar de todas é o "Suspender".
+                      disabled={enabled && cnpjIds.length === 1}
+                      onValueChange={v => mudar({ cnpjIds: v ? [...cnpjIds, sib.id] : cnpjIds.filter(id => id !== sib.id) })}
                       trackColor={{ false: Colors.bg4, true: Colors.violet + "66" }}
                       thumbColor={enabled ? Colors.violet : Colors.ink3}
                     />
@@ -754,16 +765,9 @@ function MemberRow(props: {
           <Text style={s.permSectionLabel}>
             {multiCnpj ? "Permissões (aplicadas em todos os CNPJs)" : "O que esta pessoa pode fazer"}
           </Text>
-          <ModuleGroupSelector value={perms} onChange={setPerms} />
+          <ModuleGroupSelector value={perms} onChange={p => mudar({ perms: p })} />
 
           <View style={s.permActions}>
-            <Pressable
-              onPress={() => onUpdate(perms, role, multiCnpj ? cnpjIds : undefined)}
-              disabled={isUpdating}
-              style={[s.savePermBtn, isUpdating && { opacity: 0.6 }]}
-            >
-              {isUpdating ? <ActivityIndicator size="small" color="#fff" /> : <Text style={s.savePermBtnText}>Salvar permissões</Text>}
-            </Pressable>
             <Pressable onPress={() => setConfirmRemove(true)} disabled={isRemoving} style={s.removeBtn}>
               <Text style={s.removeBtnText}>Suspender</Text>
             </Pressable>
@@ -1130,7 +1134,7 @@ export function MembersSection() {
     seatsIncluded, seatsUsed, extraSeats, extraSeatPrice, atLimit, overLimit, planEffective,
     lastInvite, clearLastInvite,
     inviteMember, isInviting,
-    updateMember, isUpdating,
+    updateMember,
     removeMember, isRemoving,
     deleteMember, isDeleting,
     resendInviteEmail, isResending,
@@ -1217,17 +1221,13 @@ export function MembersSection() {
         <View>
           {members.map(m => (
             <MemberRow
-              key={m.id}
+              key={m.user_id || m.id}
               member={m}
               siblings={siblings}
               isOwner={m.role_label === "owner"}
               companyName={companyName}
               inviterName={inviterName}
-              onUpdate={(perms, role, cnpjIds) => {
-                const body: any = { permissions: perms, role_label: role };
-                if (cnpjIds !== undefined) body.company_ids = cnpjIds;
-                updateMember(m.id, body);
-              }}
+              onUpdate={mudou => updateMember(m.id, mudou)}
               onRemove={() => {
                 const allIds = m.companies.length > 0 ? m.companies.map(c => c.member_id) : [m.id];
                 removeMember(allIds);
@@ -1239,7 +1239,6 @@ export function MembersSection() {
               onResend={() => resendInviteEmail(m.id)}
               onEditEmail={(newEmail) => updateInviteEmail(m.id, newEmail)}
               onExtend={() => extendInvite(m.id)}
-              isUpdating={isUpdating}
               isRemoving={isRemoving}
               isDeleting={isDeleting}
               isResending={isResending}
@@ -1382,8 +1381,6 @@ const s = StyleSheet.create({
   permLabel:        { fontSize: 13, color: Colors.ink, fontWeight: "500" },
   cnpjToggleRow:    { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border },
   permActions:      { flexDirection: "row", gap: 8, marginTop: 16 },
-  savePermBtn:      { flex: 2, paddingVertical: 11, borderRadius: 8, backgroundColor: Colors.violet, alignItems: "center" },
-  savePermBtnText:  { fontSize: 12.5, color: "#fff", fontWeight: "700" },
   removeBtn:        { flex: 1, paddingVertical: 11, borderRadius: 8, backgroundColor: "transparent", alignItems: "center", borderWidth: 1, borderColor: Colors.red + "33" },
   removeBtnText:    { fontSize: 12, color: Colors.red, fontWeight: "600" },
   deleteMemberBtn:     { flex: 1, paddingVertical: 11, borderRadius: 8, backgroundColor: Colors.red, alignItems: "center" },
