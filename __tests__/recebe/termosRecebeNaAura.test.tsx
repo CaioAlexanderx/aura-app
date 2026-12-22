@@ -37,10 +37,10 @@ function porTestId(tree: any, id: string) {
 }
 
 describe("rascunho dos termos", () => {
-  it("é rascunho para revisão jurídica e ainda não está pronto", () => {
+  it("segue rascunho para revisão jurídica, já com a cláusula modelo oficial", () => {
     expect(TERMOS_RECEBE_STATUS).toBe("RASCUNHO_PARA_REVISAO_JURIDICA");
-    expect(CLAUSULA_MODELO_ASAAS).toBeNull();
-    expect(termosRecebeProntosParaRevisaoFinal()).toBe(false);
+    expect(CLAUSULA_MODELO_ASAAS).not.toBeNull();
+    expect(termosRecebeProntosParaRevisaoFinal()).toBe(true);
     const fonte = fs.readFileSync(path.join(RAIZ, "constants", "termosRecebeNaAura.ts"), "utf8");
     expect(fonte).toContain("RASCUNHO PARA REVISÃO JURÍDICA");
   });
@@ -56,21 +56,27 @@ describe("rascunho dos termos", () => {
     expect(porId.decisao.texto).toMatch(/não decide nem movimenta dinheiro/);
     expect(porId.remuneracao.texto).toMatch(/remuneração pelo uso da plataforma/);
     expect(porId.remuneracao.texto).toMatch(/separada da tarifa da Asaas/);
-    // Nada de nome vetado pelo playbook no texto.
-    for (const x of c) expect(x.texto).not.toMatch(/\b(pay|payments|bank|banco|wallet|carteira)\b/i);
+    // Nada de nome vetado pelo playbook no texto DA AURA. A cláusula modelo é
+    // da Asaas e cita o "Banco Central do Brasil": fica de fora da conferência.
+    for (const x of c.filter((y) => y.id !== "clausula_modelo_asaas")) expect(x.texto).not.toMatch(/\b(pay|payments|bank|banco|wallet|carteira)\b/i);
   });
 
-  it("cláusula modelo da Asaas é marcador, não texto inventado", () => {
+  it("cláusula modelo é a do playbook, só com o nome da Aura no lugar da tomadora", () => {
     const modelo = termosRecebeNaAura("X").find((x) => x.id === "clausula_modelo_asaas")!;
-    expect(modelo.texto).toBe(CLAUSULA_MODELO_ASAAS_PENDENTE);
-    expect(modelo.texto).toBe("[cláusula modelo da Asaas — inserir texto oficial]");
-    expect(modelo.pendente).toBe(true);
+    expect(modelo.texto).toBe(CLAUSULA_MODELO_ASAAS);
+    expect(modelo.texto).not.toBe(CLAUSULA_MODELO_ASAAS_PENDENTE);
+    expect(modelo.pendente).toBe(false);
+    expect(modelo.texto).toContain("ASAAS GESTÃO FINANCEIRA INSTITUIÇÃO DE PAGAMENTOS S.A.");
+    expect(modelo.texto).toContain("A AURA LTDA atua exclusivamente como integradora tecnológica");
+    expect(modelo.texto).not.toContain("[NOME DA TOMADORA]");
   });
 });
 
 describe("canais da Asaas", () => {
-  it("só os dois confirmados na página oficial", () => {
-    expect(CANAIS_ASAAS.map((c) => c.valor)).toEqual(["0800 009 0037", "contato@asaas.com.br"]);
+  it("os três canais do playbook", () => {
+    expect(CANAIS_ASAAS.map((c) => c.valor)).toEqual(["0800 009 0037", "0800 009 0037", "contato@asaas.com.br"]);
+    expect(CANAIS_ASAAS.find((c) => c.tipo === "telefone")!.observacao).toBe("somente Pessoa Jurídica");
+    expect(CANAIS_ASAAS.find((c) => c.tipo === "whatsapp")!.observacao).toBe("somente mensagens");
     expect(CANAIS_ASAAS_FONTE.url).toBe("https://docs.asaas.com/docs/entre-em-contato");
     // Link do WhatsApp de 0800 não está na página oficial: não inventar.
     expect(CANAIS_ASAAS.find((c) => c.tipo === "whatsapp")!.link).toBeNull();
@@ -93,14 +99,16 @@ describe("canais da Asaas", () => {
 });
 
 describe("TermosRecebeNaAura", () => {
-  it("mostra a faixa de rascunho, as cláusulas, o marcador e os canais", () => {
+  it("mostra a faixa de rascunho, as cláusulas, a cláusula oficial e os canais", () => {
     const tree = montar(<TermosRecebeNaAura nomeDoProduto="Recebe na Aura" />);
     expect(porTestId(tree, "termos-recebe-rascunho").length).toBe(1);
-    expect(porTestId(tree, "termos-recebe-clausula_modelo_asaas-pendente").length).toBe(1);
+    expect(porTestId(tree, "termos-recebe-clausula_modelo_asaas-pendente").length).toBe(0);
     expect(porTestId(tree, "termos-recebe-canais-asaas").length).toBe(1);
     const txt = JSON.stringify(tree.toJSON());
     expect(txt).toContain("RASCUNHO PARA REVISÃO JURÍDICA");
-    expect(txt).toContain("[cláusula modelo da Asaas — inserir texto oficial]");
+    expect(txt).not.toContain("[cláusula modelo da Asaas — inserir texto oficial]");
+    expect(txt).toContain("integradora tecnológica");
+    expect(txt).toContain("somente Pessoa Jurídica");
     expect(txt).toContain("Recebe na Aura");
     tree.unmount();
   });
