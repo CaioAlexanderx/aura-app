@@ -16,6 +16,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import type { CaixaTotais } from "@/services/caixaApi";
+import { ROTULO_VALE_VENDIDO, valeVendidoNoFechamento } from "@/utils/valePresentePapel";
 import { formasDePagamento, ordemDoRelatorio } from "@/utils/formasDoFechamento";
 
 function toNum(v: unknown): number {
@@ -39,6 +40,9 @@ export function VendasPorForma({ totais, testID = "caixa-formas" }: Props) {
   // das formas quando o backend não manda o geral.
   const total = totais && totais.geral != null ? toNum(totais.geral) : soma;
 
+  // 22/12/2026: já está nas formas e no total acima; a linha só diz quanto.
+  const valeVendido = valeVendidoNoFechamento(totais && totais.vale_presente_vendido);
+
   return (
     <View testID={testID}>
       <Text style={s.titulo}>Vendas por forma de pagamento</Text>
@@ -57,6 +61,12 @@ export function VendasPorForma({ totais, testID = "caixa-formas" }: Props) {
               <Text style={[s.rotulo, s.total]}>Total de entradas</Text>
               <Text style={[s.valor, s.total]}>{fmt(total)}</Text>
             </View>
+            {valeVendido > 0 && (
+              <View style={[s.linha, s.linhaTotal]} testID={testID + "-vale-presente"}>
+                <Text style={s.rotulo}>{ROTULO_VALE_VENDIDO}</Text>
+                <Text style={s.valor}>{fmt(valeVendido)}</Text>
+              </View>
+            )}
           </>
         )}
       </View>

@@ -7,6 +7,7 @@ import {
   valorDaDiferenca, valorDaLinhaDaConta, valorDoDevolvido, valorDoLevado,
   type ResumoDasTrocas, type TrocaDoFechamento,
 } from "@/utils/trocasDoFechamento";
+import { ROTULO_VALE_VENDIDO } from "@/utils/valePresentePapel";
 
 // ============================================================
 // AURA. — Cash Close PDF generator
@@ -80,6 +81,10 @@ export type CashCloseData = {
   /** 16/12/2026: soma da linha "Taxa de serviço (10%)" das vendas do período
    *  (já dentro de grossRevenue). Só vira quadro quando > 0. */
   taxaServico?: number;
+  /** 22/12/2026: vales-presente vendidos na sessão. Não são venda (fora de
+   *  grossRevenue) e já estão em entradasTotal e na forma em que foram pagos.
+   *  Só vira quadro quando > 0. */
+  valePresenteVendido?: number;
 
   // Conferência de caixa
   trocoInicial: number;
@@ -161,8 +166,8 @@ function escapeHtml(str: string): string {
 }
 
 /** A conta de Vendas do período até Entradas no caixa (só com troca). */
-function contaHtml(vendas: number, entradas: number, trocas: TrocaDoFechamento[], resumo?: ResumoDasTrocas | null): string {
-  const conta = contaDoFechamento({ vendas, entradas, trocas, resumo });
+function contaHtml(vendas: number, entradas: number, trocas: TrocaDoFechamento[], resumo?: ResumoDasTrocas | null, valeVendido?: number): string {
+  const conta = contaDoFechamento({ vendas, entradas, trocas, resumo, valeVendido });
   return (
     '<div class="conta">' +
     conta.linhas
@@ -339,8 +344,11 @@ export function buildCashClosePdfHtml(data: CashCloseData): string {
     (data.taxaServico && data.taxaServico > 0
       ? '<div class="kpi"><div class="l">Taxa de serviço (10%)</div><div class="v">' + fmt(data.taxaServico) + "</div></div>"
       : "") +
+    (data.valePresenteVendido && data.valePresenteVendido > 0
+      ? '<div class="kpi"><div class="l">' + ROTULO_VALE_VENDIDO + '</div><div class="v">' + fmt(data.valePresenteVendido) + "</div></div>"
+      : "") +
     "</div>" +
-    (trocas ? contaHtml(data.grossRevenue, entradas, trocas, data.trocasResumo) : "") +
+    (trocas ? contaHtml(data.grossRevenue, entradas, trocas, data.trocasResumo, data.valePresenteVendido) : "") +
     '<div style="font-size:10px; color:#6a608e; margin-top:8px; line-height:1.5;">' +
     (trocas
       ? "Vendas do periodo = valor vendido (mesmo numero da tela de Vendas). A troca não entra em Vendas: a peça devolvida já tinha sido vendida antes. Crediário e venda com data anterior paga nesta sessão também fazem os dois números diferirem — isso não e falta no caixa."

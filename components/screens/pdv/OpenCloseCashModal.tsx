@@ -51,6 +51,7 @@ import { IS_WEB, webOnly } from "./types";
 import { openCashClosePdf, type CashClosePaymentRow } from "@/utils/cashClosePdf";
 import { formasDoFechamento } from "@/utils/formasDoFechamento";
 import { VendasPorForma } from "./VendasPorForma";
+import { ROTULO_VALE_VENDIDO, valeVendidoNoFechamento } from "@/utils/valePresentePapel";
 import { VendasDeOutraData } from "./VendasDeOutraData";
 import { esperadoNaGaveta, podeRetirar, rotuloDoMovimento, type TipoDeMovimento } from "@/utils/caixaMovimentos";
 import { ehDesktop } from "@/lib/desktop";
@@ -393,6 +394,7 @@ export function OpenCloseCashModal({
       entradasTotal: toNum(closeResult.total_geral),
       devolucoes: toNum(closeResult.total_devolucoes),
       taxaServico: toNum(closeResult.total_taxa_servico),
+      valePresenteVendido: resultVale,
       trocoInicial, vendasEmDinheiro,
       suprimentos: closeResult.total_suprimentos != null ? toNum(closeResult.total_suprimentos) : suprimentos,
       sangrias: closeResult.total_sangrias != null ? toNum(closeResult.total_sangrias) : sangrias,
@@ -439,6 +441,9 @@ export function OpenCloseCashModal({
   // 16/12/2026 (Adegas e Bares): o 10% das comandas, já dentro das vendas do
   // período. Só aparece quando houve (backend antigo não envia: 0).
   const resultTaxa      = closeResult ? toNum(closeResult.total_taxa_servico) : 0;
+  // 22/12/2026: vale-presente vendido. Não é venda, mas o dinheiro entrou:
+  // aparece separado de "Vendas do período" e já está em "Entradas".
+  const resultVale      = closeResult ? valeVendidoNoFechamento(closeResult.vale_presente_vendido) : 0;
   // 16/11/2026: trocas da sessão (backend novo). Sem troca: null, e a tela
   // de resultado fica como sempre.
   const resultTrocas    = closeResult && temTrocas(closeResult.trocas) ? closeResult.trocas : null;
@@ -790,6 +795,12 @@ export function OpenCloseCashModal({
               <Text style={s.kpiV}>{fmt(resultTaxa)}</Text>
             </View>
           )}
+          {resultVale > 0 && (
+            <View style={s.kpi} testID="fechamento-vale-presente">
+              <Text style={s.kpiL}>{ROTULO_VALE_VENDIDO}</Text>
+              <Text style={s.kpiV}>{fmt(resultVale)}</Text>
+            </View>
+          )}
         </View>
         <VendasDeOutraData itens={closeResult.vendas_outras_datas} />
         {resultTrocas && (
@@ -798,6 +809,7 @@ export function OpenCloseCashModal({
             entradas={resultGeral}
             trocas={resultTrocas}
             resumo={closeResult.trocas_resumo}
+            valeVendido={resultVale}
           />
         )}
       </>
@@ -918,13 +930,14 @@ export function OpenCloseCashModal({
 // 16/11/2026 — a conta Vendas → Entradas e as trocas da sessão, na tela de
 // resultado do fechamento. Mesmo texto e mesmas contas do relatório
 // (utils/trocasDoFechamento.ts).
-function TrocasDoFechamento({ vendas, entradas, trocas, resumo }: {
+function TrocasDoFechamento({ vendas, entradas, trocas, resumo, valeVendido }: {
   vendas: number;
   entradas: number;
   trocas: NonNullable<CaixaFechamentoFull["trocas"]>;
   resumo?: CaixaFechamentoFull["trocas_resumo"];
+  valeVendido?: number;
 }) {
-  const conta = contaDoFechamento({ vendas, entradas, trocas, resumo });
+  const conta = contaDoFechamento({ vendas, entradas, trocas, resumo, valeVendido });
   const tot = resumoDasTrocas(trocas, resumo);
   const corDaDif = (k: string) => (k === "in" ? Colors.green : k === "out" ? Colors.red : Colors.ink2);
   return (

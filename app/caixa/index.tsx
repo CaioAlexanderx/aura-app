@@ -10,6 +10,7 @@ import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
 import { useCaixa } from "@/hooks/useCaixa";
 import { caixaApi, type CaixaTotais } from "@/services/caixaApi";
+import { ROTULO_VALE_VENDIDO, valeVendidoNoFechamento } from "@/utils/valePresentePapel";
 // ap-37 (22/12/2026, só no app para PC): abrir sem internet vai para a fila
 // do computador; fechar é só online (D7) e sobe a fila antes.
 import { ehDesktop } from "@/lib/desktop";
@@ -61,6 +62,13 @@ function TotaisGrid({ totais, label }: { totais: CaixaTotais; label: string }) {
         <Text style={tg.totalLabel}>Total geral</Text>
         <Text style={tg.totalValue}>{fmt(totais.geral)}</Text>
       </View>
+      {/* 22/12/2026: já está nas formas e no total acima. */}
+      {valeVendidoNoFechamento(totais.vale_presente_vendido) > 0 && (
+        <View style={tg.row} testID="caixa-vale-presente">
+          <Text style={tg.name}>{ROTULO_VALE_VENDIDO}</Text>
+          <Text style={[tg.value, tg.valueActive]}>{fmt(valeVendidoNoFechamento(totais.vale_presente_vendido))}</Text>
+        </View>
+      )}
     </View>
   );
 }

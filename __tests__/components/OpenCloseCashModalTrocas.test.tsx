@@ -160,3 +160,15 @@ test("venda com outra data: a linha diz o valor e o dia; sem ela (ou backend ant
   expect(porTestID(antigo, "fechamento-vendas-outra-data")).toHaveLength(0);
   antigo.unmount();
 });
+
+test("22/12/2026: vale-presente vendido sai em linha própria, na tela e no PDF; sem ele nada muda", async () => {
+  const com = await fecharCom({ ...FECHAMENTO_BASE, vale_presente_vendido: 100 });
+  expect(flattenText(porTestID(com, "fechamento-vale-presente")[0].children)).toBe("Vale-presente vendidoR$ 100,00");
+  expect(flattenText(com.toJSON() as any)).toContain("Vendas do períodoR$ 10525,08");
+  act(() => { apertar(com, "Baixar PDF de fechamento"); });
+  expect(mockOpenPdf.mock.calls[0][0]).toMatchObject({ valePresenteVendido: 100, grossRevenue: 10525.08, entradasTotal: 10584.98 });
+  com.unmount();
+  const sem = await fecharCom(FECHAMENTO_BASE);
+  expect(porTestID(sem, "fechamento-vale-presente")).toHaveLength(0);
+  sem.unmount();
+});

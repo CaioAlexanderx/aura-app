@@ -22,6 +22,9 @@ export type CaixaTotais = {
   fiado:          number;
   outros:         number;
   geral:          number;
+  /** 22/12/2026: vales-presente vendidos na sessão. JÁ está na forma em que
+   *  foi pago e em geral: só explica a diferença. Ausente = não houve. */
+  vale_presente_vendido?: number;
 };
 
 export type CaixaSessaoAtiva = {
@@ -84,6 +87,9 @@ export type CaixaFechamentoFull = {
   /** 16/12/2026 (Adegas e Bares): soma da linha "Taxa de serviço (10%)" das
    *  vendas do período. Já está dentro de total_vendas. Ausente = backend antigo. */
   total_taxa_servico?:  number;
+  /** 22/12/2026: vales-presente vendidos. Fora de total_vendas e já dentro das
+   *  formas de pagamento e do dinheiro esperado. Ausente = não houve. */
+  vale_presente_vendido?: number;
   /** Reembolsos de troca pagos ao cliente que saíram do caixa na sessão. */
   total_devolucoes?:    number;
   /** 30/10/2026 (422): retiradas e reforços da sessão. dinheiro_esperado já
@@ -183,6 +189,7 @@ export type CaixaSessaoDetalhe = CaixaSessaoHistorico & {
   new_customers_count?: number;
   total_vendas?:        number;
   total_taxa_servico?:  number;
+  vale_presente_vendido?: number;
   total_devolucoes?:    number;
   trocas?:              CaixaTrocaDaSessao[];
   trocas_resumo?:       CaixaTrocasResumo;

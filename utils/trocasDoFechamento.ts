@@ -13,6 +13,7 @@
 // "± Crediário e outros ajustes".
 // ============================================================
 import type { CaixaTrocaDaSessao, CaixaTrocasResumo } from "@/services/caixaApi";
+import { ROTULO_VALE_VENDIDO } from "@/utils/valePresentePapel";
 
 export type TrocaDoFechamento = CaixaTrocaDaSessao;
 export type ResumoDasTrocas = CaixaTrocasResumo;
@@ -135,7 +136,7 @@ export function resumoDasTrocas(trocas: TrocaDoFechamento[], resumo?: ResumoDasT
 }
 
 export type LinhaDaConta = {
-  chave: "vendas" | "diferenca" | "devolvido" | "ajustes";
+  chave: "vendas" | "vale" | "diferenca" | "devolvido" | "ajustes";
   rotulo: string;
   /** "1 troca", "2 trocas", "nenhuma" — vazio na linha de Vendas e de ajustes. */
   obs: string;
@@ -156,6 +157,8 @@ export function contaDoFechamento(params: {
   entradas: number;
   trocas: TrocaDoFechamento[];
   resumo?: ResumoDasTrocas | null;
+  /** 22/12/2026: vale-presente vendido (entrou no caixa e não é venda). */
+  valeVendido?: number;
 }): { linhas: LinhaDaConta[]; entradas: number } {
   const vendas = r2(params.vendas);
   const entradas = r2(params.entradas);
@@ -163,14 +166,16 @@ export function contaDoFechamento(params: {
   const comDiferenca = params.trocas.filter((t) => r2(t.recebido?.total) > 0).length;
   const comDevolucao = params.trocas.filter((t) => r2(t.devolvido_cliente?.total) > 0).length;
 
+  const valeVendido = r2(params.valeVendido);
   const linhas: LinhaDaConta[] = [
     { chave: "vendas", rotulo: "Vendas do período", obs: "", valor: vendas },
+    ...(valeVendido > 0 ? [{ chave: "vale" as const, rotulo: "+ " + ROTULO_VALE_VENDIDO, obs: "", valor: valeVendido }] : []),
     { chave: "diferenca", rotulo: "+ Diferença paga em trocas", obs: trocasNoPlural(comDiferenca), valor: res.diferenca_recebida },
   ];
   if (res.devolvido_cliente > 0) {
     linhas.push({ chave: "devolvido", rotulo: "− Devolvido ao cliente", obs: trocasNoPlural(comDevolucao), valor: -res.devolvido_cliente });
   }
-  const explicado = r2(vendas + res.diferenca_recebida - res.devolvido_cliente);
+  const explicado = r2(vendas + valeVendido + res.diferenca_recebida - res.devolvido_cliente);
   const residuo = r2(entradas - explicado);
   if (Math.abs(residuo) >= 0.01) {
     linhas.push({ chave: "ajustes", rotulo: "± Crediário e outros ajustes", obs: "", valor: residuo });
