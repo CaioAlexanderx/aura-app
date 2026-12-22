@@ -18,10 +18,13 @@ import { useAuthStore } from "@/stores/auth";
 import { companiesApi, type PdvSettings } from "@/services/api";
 import { lerVendaSemEstoque } from "@/utils/vendaSemEstoque";
 import { lerValeTrocaLigado, lerPrazoDoValeEmDias, TEXTO_DO_VALE_TROCA } from "@/utils/valeTroca";
+import { lerValePresenteLigado, lerValidadeEmMeses } from "@/utils/valePresente";
+import { TEXTO_DO_VALE_DESLIGADO } from "@/utils/valePresentePapel";
 import { parsePercent, formatPercent } from "@/utils/parsePercent";
 import { fmtPct } from "@/utils/precoNoCartao";
 import { useCampoQueSalva, type CampoQueSalva, type Resultado } from "@/hooks/useCampoQueSalva";
 import { ValeTrocaPrazoCampo, type PaletaDoPrazo } from "@/components/screens/configuracoes/ValeTrocaPrazoCampo";
+import { ValePresenteValidadeCampo } from "@/components/screens/configuracoes/ValePresenteValidadeCampo";
 import { type PctKey } from "@/components/screens/configuracoes/useTaxaDaMaquininha";
 import { TEXTOS_DO_PRECO_NO_CARTAO, usePrecoNoCartao } from "@/components/screens/configuracoes/usePrecoNoCartao";
 import { C, tx } from "./cfgVisual";
@@ -74,6 +77,7 @@ export function BlocoNoFechamento() {
   const valeTrocaLigado = lerValeTrocaLigado(company?.id, display);
   const troco = display.cash_tender_modal_enabled !== false;
   const semEstoque = lerVendaSemEstoque(display);
+  const valePresente = lerValePresenteLigado(display);
   return (
     <BlocoSolido id="fechamento" titulo="No fechamento" sub="Troco, estoque e troca." carregando={isLoading}>
       <LinhaAjuste
@@ -106,6 +110,27 @@ export function BlocoNoFechamento() {
         ) : undefined}
         salvo={<Salvo visivel={salvo("vale_troca_enabled") || salvo("vale_troca_prazo_dias")} />}
         direita={<Interruptor value={valeTrocaLigado} onValueChange={(v) => { gravar("vale_troca_enabled", v); }} label="Vale-troca no cupom" testID="toggle-vale-troca" />}
+      />
+      {/* 22/12/2026: vale-presente (nasce ligado). Ligado, a loja escolhe a validade. */}
+      <LinhaAjuste
+        ajuste="vale-presente"
+        direitaNoTitulo
+        titulo="Vale-presente"
+        texto="Vender e receber vale-presente no Caixa"
+        extra={valePresente ? (
+          <View style={{ flexBasis: "100%", minWidth: 0 } as any}><ValePresenteValidadeCampo
+            meses={lerValidadeEmMeses(display)}
+            paleta={PALETA_DO_PRAZO_NOVA}
+            onEscolher={(m) => { gravar("vale_presente_validade_meses", m); }}
+            salvarLivre={(m) => salvarDetalhado("vale_presente_validade_meses", m)}
+          /></View>
+        ) : (
+          <View style={{ flexBasis: "100%", minWidth: 0 } as any}>
+            <Text testID="vale-presente-desligado" style={tx(12, C.ink3)}>{TEXTO_DO_VALE_DESLIGADO}</Text>
+          </View>
+        )}
+        salvo={<Salvo visivel={salvo("vale_presente_enabled") || salvo("vale_presente_validade_meses")} />}
+        direita={<Interruptor value={valePresente} onValueChange={(v) => { gravar("vale_presente_enabled", v); }} label="Vale-presente" testID="toggle-vale-presente" />}
       />
     </BlocoSolido>
   );

@@ -106,6 +106,12 @@
 // barra de passos fica, e o rodapé vira "Cancelar / Salvar cliente". Salvou:
 // o cliente fica escolhido e a troca segue no mesmo passo. Esc fecha o
 // formulário antes de fechar a Troca.
+//
+// 22/12/2026 (vale-presente): no Finalizar, com diferença a pagar, o vale
+// entra como uma linha de payment_splits (contrato v2) e as formas cobrem o
+// resto. Compra devolvida que foi paga com vale: o servidor devolve primeiro
+// ao mesmo vale; aqui só o resto pede a forma de devolver. É outra coisa que o
+// vale-troca acima (`vale`, AURA-TROCA).
 // ============================================================
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
@@ -143,6 +149,12 @@ import {
 } from "./troca/clienteDoCredito";
 import { TEXTOS_DO_CLIENTE } from "./troca/textosDoCliente";
 import type { Dest } from "./troca/Step3NewItems";
+import { ValeNaTroca } from "./troca/ValeNaTroca";
+import type { ValeDoCaixa } from "./ValePresenteBox";
+import { useValeNoCaixa } from "@/hooks/useValeNoCaixa";
+import { linhaDoValeNaTroca } from "@/services/valePresenteApi";
+import { avisoDoErro, ehErroDoVale, repartirVales, textosDoAviso, type ValeEmUso } from "@/utils/valePresente";
+import { parteQueVoltaParaOVale } from "@/utils/valePresentePapel";
 
 import type {
   Step, SelectedSaleRow, ReturnEntry, NewEntry,
@@ -333,8 +345,30 @@ export function TrocaModal({
     [newValue, returnedValue]
   );
 
+  // 22/12/2026 (vale-presente): os vales lidos ficam com a troca; quanto cada
+  // um paga sai da diferença de agora. `netDasFormas` é o que as formas de
+  // pagamento (> 0) ou de estorno (< 0) ainda cobrem.
+  const [valesLidos, setValesLidos] = useState<ValeEmUso[]>([]);
+  const usadoDeCadaVale = useMemo(() => repartirVales(valesLidos, Math.max(0, netAmount)), [valesLidos, netAmount]);
+  const valorDoVale = parseFloat(usadoDeCadaVale.reduce((t, v) => t + v, 0).toFixed(2));
+  const devolvidoPorVenda = useMemo(() => selectedSales.map((v) => ({
+    devolvido: returnEntries.filter((e) => e.saleId === v.id).reduce((t, e) => t + e.returnQty * effectiveUnitPrice(e.item), 0),
+    vale: v.vale_presente_devolve,
+  })), [selectedSales, returnEntries]);
+  const voltaParaOVale = useMemo(() => parteQueVoltaParaOVale(Math.max(0, -netAmount), devolvidoPorVenda), [netAmount, devolvidoPorVenda]);
+  const netDasFormas = parseFloat((netAmount - valorDoVale + voltaParaOVale.total).toFixed(2));
+  const valePresente = useValeNoCaixa({
+    companyId, ligado: visible, valesLidos, setValesLidos, usadoDeCadaVale, faltaDosProdutos: Math.max(0, netDasFormas),
+  });
+  const valeNoFinalizar: ValeDoCaixa = {
+    ...valePresente,
+    podeVender: false, validoAte: "", vender: () => false, carrinhoVazio: false, aPagar: Math.max(0, netDasFormas),
+  };
+  const zerarVale = () => { setValesLidos([]); valePresente.reiniciar(); };
+
   useEffect(() => {
     if (!visible) {
+      zerarVale();
       setStep(1);
       setSelectedSales([]);
       setReturnEntries([]);
@@ -432,11 +466,11 @@ export function TrocaModal({
   // split simples acompanha; dividido em várias formas, a vendedora escolhe
   // de novo. Sem isso o Confirmar travava em "Soma dos pagamentos não bate".
   useEffect(() => {
-    const r = acertarSplits(netAmount, paymentSplits, refundSplits);
+    const r = acertarSplits(netDasFormas, paymentSplits, refundSplits);
     if (r.paymentSplits !== paymentSplits) setPaymentSplits(r.paymentSplits);
     if (r.refundSplits !== refundSplits) setRefundSplits(r.refundSplits);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [netAmount]);
+  }, [netDasFormas]);
 
   const canAdvance = useCallback((): boolean => {
     if (step === 1) return selectedSales.length > 0;
@@ -452,13 +486,13 @@ export function TrocaModal({
     if (submitting || returnEntries.length === 0) return false;
     // Se cliente deve pagar diferenca e nao ha nenhum split de pagamento,
     // o botao desabilita — evita clique-que-falha sem atrapalhar troca par-a-par.
-    if (netAmount > 0.005 && (!Array.isArray(paymentSplits) || paymentSplits.length === 0)) {
+    if (netDasFormas > 0.005 && (!Array.isArray(paymentSplits) || paymentSplits.length === 0)) {
       return false;
     }
     // 17/11/2026 (p-166): crédito na conta sem cliente não confirma.
     if (faltaClienteDoCredito) return false;
     return true;
-  }, [submitting, returnEntries.length, netAmount, paymentSplits, faltaClienteDoCredito]);
+  }, [submitting, returnEntries.length, netDasFormas, paymentSplits, faltaClienteDoCredito]);
 
   const next = useCallback(() => {
     setStep((s) => (Math.min(4, s + 1) as StepV3));
@@ -481,6 +515,8 @@ export function TrocaModal({
   function shouldUseV2(): boolean {
     // 27/10/2026: pedido da loja online só existe no contrato v2.
     if (temPedidoOnline) return true;
+    // 22/12/2026: vale-presente (usado ou devolvido) só existe no contrato v2.
+    if (valorDoVale > 0 || selectedSales.some((v) => !!v.vale_presente_devolve)) return true;
     if (selectedSales.length > 1) return true;
     if (paymentSplits.length > 1) return true;
     if (refundSplits.length > 1) return true;
@@ -504,7 +540,7 @@ export function TrocaModal({
     const fiscal = inferFiscalStrategy(selectedSales, returnEntries);
 
     const validation = canConfirmStep4({
-      netAmount, paymentSplits, refundSplits,
+      netAmount: netDasFormas, paymentSplits, refundSplits,
       fiscalStrategy: fiscal.strategy, customerAddress,
     });
     if (!validation.ok) {
@@ -566,7 +602,11 @@ export function TrocaModal({
           // 29/10/2026: lápis vira item_discount (descontoDaTroca.ts).
           new_items: newEntries.map(itemNovoDoPayload),
           ...desconto,
-          payment_splits: netAmount > 0 ? paymentSplits : undefined,
+          // 22/12/2026: o vale-presente primeiro; as formas pagam o resto.
+          payment_splits: netAmount > 0 ? [
+            ...valesLidos.map((v, i) => linhaDoValeNaTroca(v.vale, usadoDeCadaVale[i] || 0, v.aceitarVencido)).filter((l) => l.amount > 0),
+            ...paymentSplits,
+          ] : undefined,
           refund_splits: netAmount < 0 ? refundSplits : undefined,
           // 17/11/2026 (p-166): com crédito na conta, o cliente escolhido na
           // linha "Crédito para"; sem crédito, o da venda, como antes.
@@ -625,6 +665,13 @@ export function TrocaModal({
       if (doCliente) {
         if (doCliente.limparEscolha) { setEscolhaDoCliente(null); setClienteSalvoId(null); }
         toast.error(doCliente.mensagem);
+        return;
+      }
+      // 22/12/2026: o vale foi recusado. Lê de novo: a caixa mostra o porquê
+      // e o que já estava na troca fica no lugar.
+      if (ehErroDoVale(e)) {
+        toast.error(String(e?.data?.error || "").trim() || textosDoAviso(avisoDoErro(e)).titulo);
+        void valePresente.conferirDeNovo();
         return;
       }
       toast.error(e?.message || "Erro ao registrar troca / devolução");
@@ -735,7 +782,7 @@ export function TrocaModal({
               <Text style={s.headerSub}>
                 {step === 1 && "Encontre a venda original — em qualquer filial do grupo"}
                 {step === 2 && "Marque o que o cliente esta devolvendo"}
-                {step === 3 && "Adicione itens novos ou pule para fazer so a devolução"}
+                {step === 3 && "Adicione itens novos ou pule para fazer só a devolução"}
                 {step === 4 && "NF-e e estoque cuidados automaticamente"}
                 {step === 5 && "NF-e emitida · Estoque atualizado · Caixa registrado"}
               </Text>
@@ -844,6 +891,8 @@ export function TrocaModal({
               dest={destPasso3}
               onChangeDest={setDestPasso3}
               creditoPara={linhaCreditoPara(TEXTOS_DO_CLIENTE.notaPasso3)}
+              // 22/12/2026: se não levar nada, isto volta para o vale-presente.
+              voltaParaOVale={parteQueVoltaParaOVale(returnedValue, devolvidoPorVenda)}
             />
           )}
           {step === 4 && (
@@ -872,6 +921,11 @@ export function TrocaModal({
               discountConfirm={confirmacaoDoDesconto}
               discountPending={descontoPendente}
               creditoPara={creditoNaConta ? linhaCreditoPara() : null}
+              // 22/12/2026: vale-presente.
+              vale={<ValeNaTroca vale={valeNoFinalizar} disabled={submitting} />}
+              valorDoVale={valorDoVale}
+              voltaParaOVale={voltaParaOVale}
+              valeNaoUsado={valesLidos.length > 0}
             />
           )}
           {step === 5 && successResult && (
@@ -883,9 +937,11 @@ export function TrocaModal({
               newValue={newValue}
               netAmount={netAmount}
               paymentSplits={paymentSplits}
+              valeNaoUsado={valesLidos.length > 0 && netAmount <= 0}
               pdvSettings={pdvDaLoja as any}
               onClose={onClose}
               onNew={() => {
+                zerarVale();
                 setStep(1);
                 setSelectedSales([]);
                 setReturnEntries([]);

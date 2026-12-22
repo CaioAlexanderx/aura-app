@@ -61,13 +61,14 @@ import { SearchBox, type SearchBoxHandle } from "@/components/screens/pdv/Search
 import { MerchantLogo } from "@/components/screens/pdv/MerchantLogo";
 import { ScannerStatusChip } from "@/components/screens/pdv/ScannerStatusChip";
 import {
-  ActBarcode, ActPerson, ActCoupon, ActTroca, ActMais,
+  ActBarcode, ActPerson, ActCoupon, ActTroca, ActVale, ActMais,
   type AlternarHandle, type MaisHandle,
 } from "@/components/screens/pdv/ActionToolbar";
 import { CategoryChips } from "@/components/screens/pdv/CategoryChips";
 import { ProductGrid, type GridProduct } from "@/components/screens/pdv/ProductGrid";
 import { CartPanel } from "@/components/screens/pdv/CartPanel";
 import { CreditoDaClienteBox } from "@/components/screens/pdv/CreditoDaClienteBox";
+import { ValePresenteBox } from "@/components/screens/pdv/ValePresenteBox";
 import { OculosDoClienteBox } from "@/components/screens/pdv/OculosDoClienteBox";
 import { CarrosDoClienteBox } from "@/components/screens/pdv/CarrosDoClienteBox";
 import { osDeVeiculoLigada } from "@/utils/frenteMecanica";
@@ -103,7 +104,7 @@ import { BotaoDosAtalhos, DicaDaBusca, LegendaDosAtalhos } from "@/components/sc
 // 17/11/2026 (p-147): a faixa da venda anterior.
 import { FaixaDaVendaAnterior, imprimirCupomDaFaixa } from "@/components/screens/pdv/FaixaDaVendaAnterior";
 import { useVendaAnterior, guardarVendaAnterior, aoRegistrarVenda, notaPrende } from "@/stores/vendaAnterior";
-import { faixasVisiveis, rotuloDaVenda } from "@/utils/faixaDaVendaAnterior";
+import { faixasVisiveis, rotuloDaVenda, totalDaFaixa } from "@/utils/faixaDaVendaAnterior";
 import { semAssinatura, avisoDeAtraso, estadoDaLoja, temCaixaVivo } from "@/utils/muroDeAssinatura";
 // 14/12/2026 (ap-33): só no app para PC — operador por PIN e a licença offline.
 import { OperadorDoCaixa, useEscolhaComPin } from "@/components/desktop/OperadorDoCaixa";
@@ -175,7 +176,7 @@ function CaixaScreenInner() {
     <>
     <OperadorDoCaixa
       vendedoraDaVenda={st.selectedEmployeeId ?? null}
-      carrinhoVazio={cartProps.items.length === 0}
+      carrinhoVazio={st.nadaNaVenda}
       aoTrocar={(op) => { selectEmployee(op.id, op.nome); setSellerName(op.nome); }}
       aoSair={(op) => {
         // Saiu do Caixa: a venda em aberto deixa de ir no nome dela.
@@ -265,7 +266,13 @@ function CaixaScreenInner() {
       onAdd={(p) => handleAddProduct(p)}
     />
   ) : null;
-  const creditoSlot = oticaNoCaixa || carrosNoCaixa || creditoDaCliente || gostoDoCliente || podeGostar ? <>{gostoDoCliente}{podeGostar}{oticaNoCaixa}{carrosNoCaixa}{creditoDaCliente}</> : null;
+  // 22/12/2026: o vale-presente lido (com o carrinho vazio também: é a consulta de saldo).
+  const valePresente = st.vale && (st.vale.lidos.length > 0 || st.vale.aviso)
+    ? <ValePresenteBox vale={st.vale} disabled={st.isProcessing} onScan={cartProps.onScan} />
+    : null;
+  const creditoSlot = oticaNoCaixa || carrosNoCaixa || creditoDaCliente || gostoDoCliente || podeGostar || valePresente
+    ? <>{gostoDoCliente}{podeGostar}{oticaNoCaixa}{carrosNoCaixa}{creditoDaCliente}{valePresente}</>
+    : null;
   const pdvPayMethods = crediarioEnabled
     ? cartProps.payMethods
     : cartProps.payMethods.filter((m: any) => m.key !== "crediario");
@@ -289,6 +296,7 @@ function CaixaScreenInner() {
   const codigoManualRef = useRef<AlternarHandle | null>(null);
   const cupomRef = useRef<AlternarHandle | null>(null);
   const maisRef = useRef<MaisHandle | null>(null);
+  const valeRef = useRef<AlternarHandle | null>(null);
   const telaFinalRef = useRef<SaleCompleteHandle | null>(null);
   // Quando a tela final apareceu: Enter/Esc/F9 só começam a próxima venda
   // depois de 250 ms (o Enter do troco ou o F9 segurado não pulam a tela).
@@ -317,7 +325,7 @@ function CaixaScreenInner() {
         companyId: company.id,
         saleId: anterior.sale.id,
         rotulo: rotuloDaVenda(anterior.sale),
-        total: anterior.sale.total,
+        total: totalDaFaixa(anterior.sale),
         vendaEm: anterior.desde,
       });
     }
@@ -372,7 +380,7 @@ function CaixaScreenInner() {
       // Na tela final as janelas do Caixa não estão montadas: vale o que
       // estiver de fato aberto na página.
       janelaAberta: st.lastSale ? dialogoAbertoNaTela() : st.janelaAberta,
-      temItens: cartProps.items.length > 0,
+      temItens: !st.nadaNaVenda,
       telaFinalDesde: telaFinalDesde.current,
       temVendaAnterior: !!faixaDaFrente,
     }),
@@ -425,7 +433,7 @@ function CaixaScreenInner() {
           // ou dividido que não fecha (CartPanel.finalizeHardBlocked). O
           // resto (caixa fechado, cliente obrigatório…) o handleFinalize
           // explica, como no clique.
-          if (cartProps.isProcessing || cartProps.items.length === 0) return true;
+          if (cartProps.isProcessing || st.nadaNaVenda) return true;
           if (cartProps.splitMode && !cartProps.splitIsBalanced) return true;
           {
             const ativo: any = typeof document !== "undefined" ? document.activeElement : null;
@@ -442,7 +450,7 @@ function CaixaScreenInner() {
           // módulo) e fora do dividido (lá os chips não aparecem).
           if (cartProps.splitMode) return true;
           const forma = cartProps.payMethods[PAGAMENTO_DO_ATALHO[acao]];
-          if (forma && pdvPayMethods.some((m: any) => m.key === forma.key)) cartProps.onPay(forma.key);
+          if (forma && !(cartProps.vales && forma.key === "crediario") && pdvPayMethods.some((m: any) => m.key === forma.key)) cartProps.onPay(forma.key);
           return true;
         }
         case "fechar": {
@@ -455,7 +463,7 @@ function CaixaScreenInner() {
           if (cartProps.discountConfirm?.aberta) { cartProps.discountConfirm.voltar(); return true; }
           if (st.janelaAberta) return false;
           let fechou = false;
-          for (const h of [customerPickerRef.current, sellerPickerRef.current, cupomRef.current, codigoManualRef.current, maisRef.current]) {
+          for (const h of [customerPickerRef.current, sellerPickerRef.current, cupomRef.current, valeRef.current, codigoManualRef.current, maisRef.current]) {
             if (h && h.fechar()) fechou = true;
           }
           return fechou;
@@ -704,7 +712,7 @@ function CaixaScreenInner() {
                   addable={st.podeCadastrarVendedora}
                   onAddNew={st.openNewSeller}
                 />
-                <IndicadoPorChip referral={referral} saleTotal={totalFinal} matconOn={referral.active} />
+                <IndicadoPorChip referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
                 <ActCoupon
                   ref={cupomRef}
                   value={couponApplied}
@@ -713,12 +721,13 @@ function CaixaScreenInner() {
                   semInternet={semInternet}
                 />
                 <ActTroca onOpen={abrirTroca} semInternet={semInternet} />
+                {st.vale && <ActVale ref={valeRef} vale={st.vale} onScan={handleScan} semInternet={semInternet} />}
                 <View style={{ flex: 1, minWidth: 8 }} />
                 <ActBarcode ref={codigoManualRef} onScan={handleScan} listening={scannerListening} lastCode={lastScannedCode} />
               </View>
               {/* A frase dos pontos da indicação mora abaixo da barra, numa
                   linha própria — dentro dela desalinhava os chips (QA 23/09). */}
-              <IndicadoPorPontos referral={referral} saleTotal={totalFinal} matconOn={referral.active} />
+              <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
 
               <View style={s.catRow}>
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -842,7 +851,7 @@ function CaixaScreenInner() {
             addable={st.podeCadastrarVendedora}
             onAddNew={st.openNewSeller}
           />
-          <IndicadoPorChip referral={referral} saleTotal={totalFinal} matconOn={referral.active} />
+          <IndicadoPorChip referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
           <View style={{ flex: 1, minWidth: 4 }} />
           <ActMais
             ref={maisRef}
@@ -850,13 +859,14 @@ function CaixaScreenInner() {
             onCouponChange={v => { if (v) setCouponApplied(v); else clearCoupon(); }}
             onValidateCoupon={handleValidateCoupon}
             onTroca={abrirTroca}
+            vale={st.vale}
             semInternet={semInternet}
             onScan={handleScan}
             listening={scannerListening}
             lastCode={lastScannedCode}
           />
         </View>
-        <IndicadoPorPontos referral={referral} saleTotal={totalFinal} matconOn={referral.active} />
+        <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
 
         <View style={[s.catRow, { marginBottom: 8 }]}>
           <View style={{ flex: 1, minWidth: 0 }}>

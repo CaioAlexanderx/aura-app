@@ -179,6 +179,16 @@ describe("categorias dentro do lançamento", () => {
     expect(onSave.mock.calls[0][0]).not.toHaveProperty("category_id");
   });
 
+  test("lista fixa: o botão mostra Serviços e o servidor recebe o valor gravado", async () => {
+    mockLista = null;
+    const t = montar();
+    preencherDespesa(t);
+    act(() => { botao(t, "Receita").props.onPress(); });
+    act(() => { botao(t, "Serviços").props.onPress(); });
+    await act(async () => { await botao(t, "Lancar receita").props.onPress(); });
+    expect(onSave.mock.calls[0][0].category).toBe("Servicos");
+  });
+
   test("edição: abre com a subcategoria marcada e o PATCH leva o category_id", async () => {
     const tx: any = { id: "tx-1", type: "expense", amount: 1850, desc: "Aluguel", category: "Fixas", category_id: "alug", status: "pending", due_date: "2026-11-05" };
     const t = montar({ editTransaction: tx });

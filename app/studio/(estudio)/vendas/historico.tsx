@@ -19,6 +19,8 @@ import { StudioPageHeader } from "@/components/studio/StudioPageHeader";
 import { KpiCard, money } from "@/components/studio/pdv/ui";
 import { Ic } from "@/components/studio/pdv/icons";
 import { StudioSaleDetailModal } from "@/components/studio/vendas/StudioSaleDetailModal";
+import { TIPO_VENDA_DE_VALE } from "@/utils/valePresente";
+import { ROTULO_VALE_VENDIDO } from "@/utils/valePresentePapel";
 
 const webPointer = () => (Platform.OS === "web" ? ({ cursor: "pointer" } as any) : {});
 const webNoOutline = () => (Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {});
@@ -40,6 +42,7 @@ const STATUSES: { id: StatusKey; label: string }[] = [
 
 const PAYMENT_LABELS: Record<string, string> = {
   dinheiro: "Dinheiro", pix: "PIX", cartao: "Cartão", credito: "Crédito", debito: "Débito", crediario: "Crediário",
+  vale_presente: "Vale-presente",
 };
 const payLabel = (k?: string | null) => (k ? PAYMENT_LABELS[k] || k : "—");
 
@@ -177,7 +180,9 @@ export default function StudioVendasScreen() {
           {sales.map((s, idx) => {
             const cancelled = s.status === "cancelled";
             const isTroca = s.type === "troca";
-            const amount = isTroca && s.net_amount != null ? s.net_amount : s.total_amount;
+            // 22/12/2026: venda só de vale-presente mostra o valor do vale (total 0).
+            const soVale = s.type === TIPO_VENDA_DE_VALE;
+            const amount = isTroca && s.net_amount != null ? s.net_amount : soVale ? s.vale_presente_vendido || 0 : s.total_amount;
             return (
               <Pressable
                 key={s.id}
@@ -202,7 +207,7 @@ export default function StudioVendasScreen() {
                     )}
                   </View>
                   <Text style={{ fontSize: 11.5, color: t.ink3, marginTop: 2 }} numberOfLines={1}>
-                    {fmtDateTime(s.created_at)} · {payLabel(s.payment_method)} · {s.items_count} {s.items_count === 1 ? "item" : "itens"}{s.seller?.name ? ` · ${s.seller.name}` : ""}
+                    {fmtDateTime(s.created_at)} · {payLabel(s.payment_method)} · {soVale ? ROTULO_VALE_VENDIDO : `${s.items_count} ${s.items_count === 1 ? "item" : "itens"}`}{s.seller?.name ? ` · ${s.seller.name}` : ""}
                   </Text>
                 </View>
                 <Text style={{ fontSize: 14.5, color: cancelled ? t.ink3 : t.success, fontWeight: "800", textDecorationLine: cancelled ? "line-through" : "none" }}>

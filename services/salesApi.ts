@@ -1,3 +1,4 @@
+import type { ValePresenteNoDetalhe, ValePresenteNoEstorno } from "./valePresenteApi";
 import { request } from "./api";
 
 export type SaleStatus = "completed" | "cancelled";
@@ -27,7 +28,7 @@ export type SaleDetailsItem = {
 // Só vem para quem vê custo (pode_ver_custo:true). Mesmas regras do
 // resultado do período: item sem custo fica fora do custo, do lucro e da
 // margem; troca e cancelada vêm com custo, lucro e margem null.
-export type SituacaoDoLucro = "ok" | "parcial" | "sem_custo" | "troca" | "cancelada";
+export type SituacaoDoLucro = "ok" | "parcial" | "sem_custo" | "troca" | "cancelada" | "vale_presente";
 
 export type LucroDaVenda = {
   situacao: SituacaoDoLucro;
@@ -104,6 +105,9 @@ export type SaleDetails = {
     // parcelas ja foram geradas junto com a venda.
     can_add_items?: boolean;
   };
+  // 22/12/2026: a venda vendeu ou usou vale-presente (o mesmo bloco do detalhe
+  // da venda). Ausente quando não há: os produtos se editam como sempre.
+  vale_presente?: ValePresenteNoDetalhe | null;
   customer?: { id: string; name: string; phone?: string | null } | null;
   seller?: { id?: string | null; name?: string | null };
   items?: SaleDetailsItem[];
@@ -164,6 +168,9 @@ export type SalesListItem = {
   seller: { id: string | null; name: string | null };
   items_count: number;
   transaction_id: string | null;
+  // 22/12/2026: quanto a venda vendeu de vale-presente (fora de total_amount).
+  // Ausente = nenhum. Venda só de vale: type "vale_presente" e total 0.
+  vale_presente_vendido?: number;
   // 09/12/2026: com ?lucro=1 e permissão; `itens` só com ?itens=1.
   lucro?: LucroDaVenda;
   itens?: ItemComLucro[];
@@ -289,6 +296,8 @@ export type SaleDetailFull = {
   } | null;
   // 16/09/2026: devoluções/trocas ativas desta venda.
   returns?: { id: string; sale_number: number | null; type: string }[];
+  // 22/12/2026: vales-presente vendidos, usados e devolvidos (ausente sem vale).
+  vale_presente?: ValePresenteNoDetalhe | null;
   // 09/12/2026 (lucro por venda): só com ?lucro=1. Quem não vê custo recebe
   // pode_ver_custo:false e nenhum campo de lucro.
   lucro?: LucroDaVenda | null;
@@ -311,6 +320,8 @@ export type CancelSaleResult = {
   // 17/11/2026: a nota autorizada da venda comum (null sem nota / backend antigo).
   nota?: CancelSaleNota | null;
   // 16/09/2026: resumo do que o cancelamento da devolução desfez.
+  // 22/12/2026: o que aconteceu com o vale-presente (ausente sem vale).
+  vale_presente?: ValePresenteNoEstorno | null;
   devolucao_undo?: { credit_removed?: number; stock_removed?: { quantity?: number }[] } | null;
 };
 
@@ -333,6 +344,8 @@ export type EmitNfceBody = {
   discount_amount?: number;
   tipo?: "nfce" | "nfe";
   payment_method?: string;
+  /** 22/12/2026: só na compra paga com vale-presente (forma própria na nota). */
+  payments?: { method: string; value: number }[];
   customer_cpf?: string | null;
   customer_name?: string | null;
 };

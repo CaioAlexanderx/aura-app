@@ -7,6 +7,7 @@ import {
   valorDaDiferenca, valorDaLinhaDaConta, valorDoDevolvido, valorDoLevado,
   type ResumoDasTrocas, type TrocaDoFechamento,
 } from "@/utils/trocasDoFechamento";
+import { ROTULO_VALE_VENDIDO, TEXTOS_DO_VALE_NO_FECHAMENTO } from "@/utils/valePresentePapel";
 
 // ============================================================
 // AURA. — Cash Close PDF generator
@@ -80,6 +81,13 @@ export type CashCloseData = {
   /** 16/12/2026: soma da linha "Taxa de serviço (10%)" das vendas do período
    *  (já dentro de grossRevenue). Só vira quadro quando > 0. */
   taxaServico?: number;
+  /** 22/12/2026: vales-presente vendidos na sessão. Não são venda (fora de
+   *  grossRevenue) e já estão em entradasTotal e na forma em que foram pagos.
+   *  Só vira quadro quando > 0. */
+  valePresenteVendido?: number;
+  /** 22/12/2026: compras pagas com vale (em grossRevenue, fora de
+   *  entradasTotal e das formas). Só vira linha quando > 0. */
+  valePresenteUsado?: number;
 
   // Conferência de caixa
   trocoInicial: number;
@@ -161,8 +169,8 @@ function escapeHtml(str: string): string {
 }
 
 /** A conta de Vendas do período até Entradas no caixa (só com troca). */
-function contaHtml(vendas: number, entradas: number, trocas: TrocaDoFechamento[], resumo?: ResumoDasTrocas | null): string {
-  const conta = contaDoFechamento({ vendas, entradas, trocas, resumo });
+function contaHtml(vendas: number, entradas: number, trocas: TrocaDoFechamento[], resumo?: ResumoDasTrocas | null, valeVendido?: number, valeUsado?: number): string {
+  const conta = contaDoFechamento({ vendas, entradas, trocas, resumo, valeVendido, valeUsado });
   return (
     '<div class="conta">' +
     conta.linhas
@@ -206,7 +214,7 @@ function trocasHtml(trocas: TrocaDoFechamento[], resumo?: ResumoDasTrocas | null
         "</div>" +
         "</div>" +
         linhasDaDiferenca(t, fmt)
-          .map((d) => '<div class="dif ' + d.kind + '"><span>' + escapeHtml(d.texto) + "</span><b>" + valorDaDiferenca(d.valor, fmt) + "</b></div>")
+          .map((d) => '<div class="dif ' + d.kind + '"><span>' + escapeHtml(d.texto) + "</span><b>" + valorDaDiferenca(d.valor, fmt, d.semSinal) + "</b></div>")
           .join("") +
         "</div>"
       );
@@ -333,51 +341,62 @@ export function buildCashClosePdfHtml(data: CashCloseData): string {
     '<div class="s-title">Resumo do dia</div>' +
     '<div class="kpi-grid">' +
     '<div class="kpi"><div class="l">Vendas</div><div class="v violet">' + data.salesCount + "</div></div>" +
-    '<div class="kpi"><div class="l">Vendas do periodo</div><div class="v">' + fmt(data.grossRevenue) + "</div></div>" +
+    '<div class="kpi"><div class="l">Vendas do período</div><div class="v">' + fmt(data.grossRevenue) + "</div></div>" +
     '<div class="kpi"><div class="l">Entradas no caixa</div><div class="v violet">' + fmt(entradas) + "</div></div>" +
-    '<div class="kpi"><div class="l">Ticket medio</div><div class="v">' + fmt(ticket) + "</div></div>" +
+    '<div class="kpi"><div class="l">Ticket médio</div><div class="v">' + fmt(ticket) + "</div></div>" +
     (data.taxaServico && data.taxaServico > 0
       ? '<div class="kpi"><div class="l">Taxa de serviço (10%)</div><div class="v">' + fmt(data.taxaServico) + "</div></div>"
       : "") +
+    (data.valePresenteVendido && data.valePresenteVendido > 0
+      ? '<div class="kpi"><div class="l">' + ROTULO_VALE_VENDIDO + '</div><div class="v">' + fmt(data.valePresenteVendido) + "</div></div>"
+      : "") +
     "</div>" +
-    (trocas ? contaHtml(data.grossRevenue, entradas, trocas, data.trocasResumo) : "") +
+    (trocas ? contaHtml(data.grossRevenue, entradas, trocas, data.trocasResumo, data.valePresenteVendido, data.valePresenteUsado) : "") +
     '<div style="font-size:10px; color:#6a608e; margin-top:8px; line-height:1.5;">' +
     (trocas
-      ? "Vendas do periodo = valor vendido (mesmo numero da tela de Vendas). A troca não entra em Vendas: a peça devolvida já tinha sido vendida antes. Crediário e venda com data anterior paga nesta sessão também fazem os dois números diferirem — isso não e falta no caixa."
-      : "Vendas do periodo = valor vendido (mesmo numero da tela de Vendas). Entradas no caixa = o que entrou por forma de pagamento nesta sessao" +
+      ? "Vendas do período = valor vendido (mesmo número da tela de Vendas). A troca não entra em Vendas: a peça devolvida já tinha sido vendida antes. Crediário, vale-presente e venda com data anterior paga nesta sessão também fazem os dois números diferirem — isso não é falta no caixa."
+      : "Vendas do período = valor vendido (mesmo número da tela de Vendas). Entradas no caixa = o que entrou por forma de pagamento nesta sessão" +
         (data.devolucoes && data.devolucoes > 0
-          ? ", ja descontados " + fmt(data.devolucoes) + " devolvidos ao cliente em trocas"
+          ? ", já descontados " + fmt(data.devolucoes) + " devolvidos ao cliente em trocas"
           : "") +
-        ". Trocas, crediário e venda com data anterior paga nesta sessão fazem os dois números diferirem — isso não e falta no caixa.") +
+        ". Trocas, crediário, vale-presente e venda com data anterior paga nesta sessão fazem os dois números diferirem — isso não é falta no caixa.") +
     "</div>" +
-    '<div class="s-title">Conferencia de caixa</div>' +
+    '<div class="s-title">Conferência de caixa</div>' +
     '<div class="summary">' +
     '<div class="row"><span class="lab">Operador</span><span class="val">' + escapeHtml(data.operatorName) + "</span></div>" +
     '<div class="row"><span class="lab">Clientes novos</span><span class="val">' + data.newCustomersCount + "</span></div>" +
     '<div class="row"><span class="lab">Troco de abertura</span><span class="val">' + fmt(data.trocoInicial) + "</span></div>" +
-    '<div class="row"><span class="lab">Dinheiro (liquido na sessao)</span><span class="val">' + fmt(data.vendasEmDinheiro) + "</span></div>" +
+    '<div class="row"><span class="lab">Dinheiro (líquido na sessão)</span><span class="val">' + fmt(data.vendasEmDinheiro) + "</span></div>" +
     (data.suprimentos && data.suprimentos > 0
-      ? '<div class="row"><span class="lab">Reforcos de troco</span><span class="val">+ ' + fmt(data.suprimentos) + "</span></div>"
+      ? '<div class="row"><span class="lab">Reforços de troco</span><span class="val">+ ' + fmt(data.suprimentos) + "</span></div>"
       : "") +
     (data.sangrias && data.sangrias > 0
       ? '<div class="row"><span class="lab">Retiradas (sangrias)</span><span class="val">- ' + fmt(data.sangrias) + "</span></div>"
       : "") +
     '<div class="row"><span class="lab">Esperado em caixa</span><span class="val">' + fmt(data.dinheiroEsperado) + "</span></div>" +
     '<div class="row"><span class="lab">Contado em caixa</span><span class="val">' + fmt(data.dinheiroContado) + "</span></div>" +
-    '<div class="row"><span class="lab">Diferenca</span><span class="val diff" style="color:' + diffColor + ';">' + diffLabel + "</span></div>" +
+    '<div class="row"><span class="lab">Diferença</span><span class="val diff" style="color:' + diffColor + ';">' + diffLabel + "</span></div>" +
     (data.observacao
-      ? '<div class="row"><span class="lab">Observacao</span><span class="val" style="font-style:italic; color:#6a608e; font-weight:500;">' + escapeHtml(data.observacao) + "</span></div>"
+      ? '<div class="row"><span class="lab">Observação</span><span class="val" style="font-style:italic; color:#6a608e; font-weight:500;">' + escapeHtml(data.observacao) + "</span></div>"
       : "") +
     "</div>" +
     '<div class="s-title">Entradas no caixa por forma de pagamento</div>' +
     (mixRows ||
-      '<div style="font-size:12px; color:#6a608e; padding:8px 0;">Sem pagamentos registrados nesta sessao.</div>') +
+      '<div style="font-size:12px; color:#6a608e; padding:8px 0;">Sem pagamentos registrados nesta sessão.</div>') +
     (mixRows
       ? '<div class="pay-row" style="border-top:1px solid rgba(109,40,217,0.16);">' +
         '<span class="pay-name" style="font-weight:700;">Total de entradas</span>' +
         '<div class="bar-wrap" style="background:transparent;"></div>' +
         '<span class="pay-pct"></span>' +
         '<span class="pay-val" style="font-weight:700;">' + fmt(entradas) + "</span>" +
+        "</div>"
+      : "") +
+    (data.valePresenteUsado && data.valePresenteUsado > 0
+      ? '<div class="pay-row">' +
+        '<span class="pay-name" style="width:auto; white-space:nowrap;">' + TEXTOS_DO_VALE_NO_FECHAMENTO.foraDoTotal + "</span>" +
+        '<div class="bar-wrap" style="background:transparent;"></div>' +
+        '<span class="pay-pct"></span>' +
+        '<span class="pay-val">' + fmt(data.valePresenteUsado) + "</span>" +
         "</div>"
       : "") +
     (trocas ? trocasHtml(trocas, data.trocasResumo) : "") +

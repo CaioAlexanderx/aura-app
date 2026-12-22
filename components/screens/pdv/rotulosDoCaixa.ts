@@ -15,6 +15,8 @@ export const NOME_DO_PAGAMENTO: Record<string, string> = {
   crediario: "Crediário",
   // INC-2026-11-17-03: o crédito da cliente abatido na venda.
   credito_cliente: "Crédito da cliente",
+  // 22/12/2026: a parte (ou a venda toda) paga com vale-presente.
+  vale_presente: "Vale-presente",
 };
 
 export function nomeDoPagamento(key: string | null | undefined): string {

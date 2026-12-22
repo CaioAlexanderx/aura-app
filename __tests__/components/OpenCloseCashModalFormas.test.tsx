@@ -156,7 +156,7 @@ describe("OpenCloseCashModal", () => {
     const tree = montar();
     const input = tree.root.findAll((n) => n.props && n.props.placeholder === "0,00" && typeof n.props.onChangeText === "function")[0];
     act(() => { input.props.onChangeText("350,00"); });
-    const avancar = () => tree.root.findAll((n) => typeof n.props?.onPress === "function" && flattenText(n.children).includes("Avancar"), { deep: false });
+    const avancar = () => tree.root.findAll((n) => typeof n.props?.onPress === "function" && flattenText(n.children).includes("Avançar"), { deep: false });
     act(() => { avancar()[0].props.onPress(); });
     act(() => { avancar()[0].props.onPress(); });
     expect(porTestID(tree, "caixa-formas-revisar")).toHaveLength(1);
@@ -178,8 +178,8 @@ describe("OpenCloseCashModal", () => {
     const input = tree.root.findAll((n) => n.props && n.props.placeholder === "0,00" && typeof n.props.onChangeText === "function")[0];
     act(() => { input.props.onChangeText("350,00"); });
     const botao = (txt: string) => tree.root.findAll((n) => typeof n.props?.onPress === "function" && flattenText(n.children).includes(txt), { deep: false });
-    act(() => { botao("Avancar")[0].props.onPress(); });
-    act(() => { botao("Avancar")[0].props.onPress(); });
+    act(() => { botao("Avançar")[0].props.onPress(); });
+    act(() => { botao("Avançar")[0].props.onPress(); });
     await act(async () => { botao("Fechar caixa")[0].props.onPress(); });
     act(() => { botao("Baixar PDF de fechamento")[0].props.onPress(); });
     expect(mockOpenPdf).toHaveBeenCalledTimes(1);

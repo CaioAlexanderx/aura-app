@@ -30,6 +30,7 @@ import type { ModeloDeMensagem, Situacao } from "@/utils/crediarioMensagem";
 import { openPrintWindow } from "@/services/printWindow";
 import { tipoDoCarne } from "@/lib/impressaoDesktop";
 import { comWaQr } from "@/utils/waQrPapeis";
+import type { ValeDevolvido } from "@/utils/valePresente";
 import {
   carnePrintPath, type OpcoesDeImpressao, type CompraDoCarne, type ParcelaPagaDoCarne,
 } from "@/utils/crediarioCarne";
@@ -411,6 +412,8 @@ export type RefundResult = {
    *  (dinheiro, Pix, cartão). A devolução não devolve nem vira crédito; só
    *  vem quando há. Backend antigo: ausente. */
   pago_fora_do_crediario?: number;
+  /** 22/12/2026: a parte paga com vale-presente voltou para o mesmo vale. */
+  vale_presente?: { devolvidos: ValeDevolvido[] };
 };
 
 

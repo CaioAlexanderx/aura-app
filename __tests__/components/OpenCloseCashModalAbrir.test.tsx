@@ -43,8 +43,8 @@ function botaoComTexto(tree: renderer.ReactTestRenderer, txt: RegExp) {
   return achados[achados.length - 1];
 }
 async function abrirCom(tree: renderer.ReactTestRenderer) {
-  await act(async () => { botaoComTexto(tree, /Avancar/)!.props.onPress(); });
-  await act(async () => { botaoComTexto(tree, /Avancar/)!.props.onPress(); });
+  await act(async () => { botaoComTexto(tree, /Avançar/)!.props.onPress(); });
+  await act(async () => { botaoComTexto(tree, /Avançar/)!.props.onPress(); });
   await act(async () => { botaoComTexto(tree, /^Abrir caixa( Abrir caixa)?$/)!.props.onPress(); });
 }
 function montar() {

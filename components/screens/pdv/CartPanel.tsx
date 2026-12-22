@@ -96,7 +96,8 @@ import {
   usaPecasNoMilheiro, unidadesParaMilheiro, milheiroParaUnidades, parseInteiroDigitado,
   fraseDoMilheiro,
 } from "./matconQty";
-import { rotuloDoLadoDinheiro, rotuloDoPagamento } from "./rotulosDoCaixa";
+import { nomeDoPagamento, rotuloDoLadoDinheiro, rotuloDoPagamento } from "./rotulosDoCaixa";
+import { lerValorDoVale, METODO_VALE, TEXTOS_DO_VALE } from "@/utils/valePresente";
 import { DiscountSection, type ConfirmacaoDoDesconto } from "./DiscountSection";
 import { FreteSection, type FreteProps } from "./FreteSection";
 import { CalculadoraAmbiente } from "@/components/matcon/CalculadoraAmbiente";
@@ -192,6 +193,15 @@ type Props = {
   /** 17/11/2026 (INC-2026-11-17-03): caixa "Crédito da cliente", logo acima
    *  das modalidades. Ausente = carrinho de sempre. */
   creditoSlot?: ReactNode;
+  /** 22/12/2026: vales-presente à venda. Aparecem na lista e somam no total,
+   *  mas não são produto: sem quantidade, desconto ou cupom. O valor se edita
+   *  na linha, como o preço do produto. */
+  vales?: {
+    linhas: { id: string; valor: number; detalhe: string }[]; total: number;
+    onRemove: (id: string) => void; onChange: (id: string, valor: number) => void;
+  } | null;
+  /** A venda paga inteira com vale-presente: não há forma a escolher. */
+  todaNoVale?: boolean;
   activePay: string;
   onPay: (k: string) => void;
   onInc: (id: string) => void;
@@ -328,7 +338,7 @@ const HEAD_INK_DIMMER = "rgba(255,255,255,0.55)";
 export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRef) {
   const {
     orderNumber, items, subtotal, discountAmount, total,
-    payMethods, activePay, onPay, warrantySlot, creditoSlot,
+    payMethods, activePay, onPay, warrantySlot, creditoSlot, vales, todaNoVale,
     onInc, onDec, onSetQty, onPriceChange, onRemove, onClear, onFinalize, onGenerateQuote,
     onLotAllocations,
     onScan,
@@ -414,7 +424,10 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
     return () => clearTimeout(t);
   }, [fill, splitOn]);
 
-  const finalizeHardBlocked = !!isProcessing || items.length === 0 || (splitOn && !splitIsBalanced);
+  const temVales = !!vales && vales.linhas.length > 0;
+  // Só vale-presente: não é venda de produto (sem desconto, frete nem CPF na nota).
+  const soVales = temVales && items.length === 0;
+  const finalizeHardBlocked = !!isProcessing || (items.length === 0 && !temVales) || (splitOn && !splitIsBalanced);
   const finalizeInactive = finalizeHardBlocked || !!finalizeDisabled;
 
   // Avisos de bloqueio normalizados (aceita string pura por retrocompat).
@@ -517,7 +530,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
                 "1× SPLIT"). Agora o nome do balcão, e o dividido conta só as
                 linhas com valor. */}
             <Text testID="carrinho-pagamento" style={[s.metaV, { color: "#e9d5ff" }]} numberOfLines={1}>
-              {rotuloDoPagamento(activePay, splitOn, splitPayments)}
+              {todaNoVale ? nomeDoPagamento(METODO_VALE) : rotuloDoPagamento(activePay, splitOn, splitPayments)}
             </Text>
           </View>
         </View>
@@ -548,7 +561,11 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
             </View>
           </View>
         ) : null}
-        {items.length === 0 ? (
+        {temVales ? vales!.linhas.map(v => (
+          <LinhaDoVale key={v.id} detalhe={v.detalhe} valor={v.valor} onRemove={() => vales!.onRemove(v.id)}
+            onChange={valor => vales!.onChange(v.id, valor)} onScan={onScan} travada={!!isProcessing} />
+        )) : null}
+        {soVales ? null : items.length === 0 ? (
           <View style={s.empty}>
             {/* 16/09/2026 (Fase 0 · I0.3): é aqui que a marca da loja fica em
                 destaque de verdade — cabeçalho de recibo no carrinho vazio.
@@ -594,9 +611,11 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
           {warrantySlot}
           {creditoSlot}
           {/* Payment chips — só quando NÃO está em modo split */}
-          {!splitOn && (
+          {/* 22/12/2026: a venda toda no vale-presente não tem forma a escolher;
+              com vale à venda, o Crediário não aparece (ele não paga vale). */}
+          {!splitOn && !todaNoVale && (
             <View style={s.payGrid}>
-              {payMethods.map(m => {
+              {payMethods.filter(m => !(temVales && m.key === "crediario")).map(m => {
                 const isActive = activePay === m.key;
                 const webChip = webOnly({
                   background: isActive ? "rgba(124,58,237,0.22)" : Glass.lineFaint,
@@ -630,9 +649,9 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
           {/* 09/10/2026 (Comandas): "Adicionar à comanda" mora ao lado. Some
               enquanto o carrinho já é uma comanda sendo cobrada — lançar de
               novo dobraria o consumo. */}
-          {(splitAvailable || (comanda && !comanda.charging) || comandasNoAtalho || !!frete) && (
+          {((splitAvailable && !todaNoVale) || (comanda && !comanda.charging) || comandasNoAtalho || (!!frete && !soVales)) && (
             <View style={s.linksRow}>
-              {splitAvailable && (
+              {splitAvailable && !todaNoVale && (
                 <Pressable onPress={onToggleSplit} style={s.splitToggle}>
                   <Icon name={splitOn ? "x" : "wallet"} size={13} color={Colors.violet3} />
                   <Text style={s.splitToggleTxt}>
@@ -656,7 +675,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
                   (o painel das abertas continua útil); só "Adicionar" some. */}
               {/* 30/10/2026 (Frete): o atalho abre a seção; aberto, vira
                   "Sem frete" e tocar tira o valor e fecha. */}
-              {frete && (
+              {frete && !soVales && (
                 <Pressable
                   testID="cta-frete"
                   onPress={frete.open ? frete.onClear : frete.onToggle}
@@ -738,7 +757,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
           )}
 
           {/* Summary */}
-          {setDiscountType && setDiscountValue && clearDiscount ? (
+          {setDiscountType && setDiscountValue && clearDiscount && !soVales ? (
             <DiscountSection
               total={subtotal}
               discountType={discountType || "%"}
@@ -752,7 +771,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               pendente={discountPending}
             />
           ) : null}
-          {frete && frete.open ? (
+          {frete && frete.open && !soVales ? (
             <FreteSection
               value={frete.value}
               onChange={frete.onChange}
@@ -766,7 +785,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
           ) : null}
           <View style={s.sumRow}>
             <Text style={s.sumK}>{subtotalLabel || "Subtotal"}</Text>
-            <Text style={s.sumV}>{fmtCurrency(subtotal)}</Text>
+            <Text style={s.sumV}>{fmtCurrency(subtotal + (temVales ? vales!.total : 0))}</Text>
           </View>
           <View style={s.sumRow}>
             <Text style={[s.sumK, discountAmount > 0 && { color: Colors.green }]}>
@@ -799,7 +818,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
             </View>
           )}
 
-          {showCpfInput && tomador ? (
+          {soVales ? null : showCpfInput && tomador ? (
             <DocDeQuemContratou
               valor={cpfNaNota || ""}
               onChange={(v) => onCpfNaNotaChange?.(v)}
@@ -1114,6 +1133,82 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
     </View>
   );
 });
+
+// ── Vale-presente à venda (22/12/2026, mockup v3 1c) ────────────
+// Sem quantidade, desconto nem cupom: o que é, o valor (com o lápis e a
+// edição das linhas de produto, a pedido da Nina) e tirar.
+function LinhaDoVale({ detalhe, valor, onRemove, onChange, onScan, travada }: {
+  detalhe: string; valor: number; onRemove: () => void; onChange: (valor: number) => void; onScan?: (code: string) => void; travada?: boolean;
+}) {
+  const [buf, setBuf] = useState<string | null>(null);
+  // O valor de antes de editar: campo vazio ou fora da regra volta a ele.
+  const antes = useRef(valor);
+  const editando = buf !== null && !travada;
+
+  function abrir() {
+    antes.current = valor;
+    setBuf(valor.toFixed(2).replace(".", ","));
+  }
+  // Como no produto, o carrinho acompanha a digitação: "Finalizar" sem sair do
+  // campo já cobra o valor novo.
+  function digitar(v: string) {
+    const texto = v.replace(/[^\d,.]/g, "");
+    setBuf(texto);
+    const n = lerValorDoVale(texto);
+    if (n !== null && n !== valor) onChange(n);
+  }
+  function fechar() {
+    if (buf !== null && !travada && lerValorDoVale(buf) === null && valor !== antes.current) onChange(antes.current);
+    setBuf(null);
+  }
+  const ligarLeitor = useLeitorNoCampo({ escrever: digitar, onLeitura: onScan });
+
+  return (
+    <View style={[s.item, s.linhaDoVale]} testID="carrinho-vale-presente">
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={s.valeNomeRow}>
+          <Text style={s.valeNome}>{TEXTOS_DO_VALE.nome}</Text>
+          <Text style={s.valeSelo}>{TEXTOS_DO_VALE.naoEProduto}</Text>
+        </View>
+        <Text style={s.valeDetalhe}>{detalhe}</Text>
+      </View>
+      {editando ? (
+        <View style={[s.priceEditRow, s.valeEditando]}>
+          <Text style={s.priceEditPrefix}>R$</Text>
+          <TextInput
+            ref={ligarLeitor}
+            testID="carrinho-vale-presente-campo"
+            style={[s.priceEditInput, s.valeCampo]}
+            value={buf!}
+            onChangeText={digitar}
+            onBlur={fechar}
+            onSubmitEditing={fechar}
+            keyboardType="decimal-pad"
+            autoFocus
+            selectTextOnFocus
+            accessibilityLabel={TEXTOS_DO_VALE.valor}
+          />
+        </View>
+      ) : (
+        <Pressable
+          testID="carrinho-vale-presente-valor" onPress={abrir} disabled={travada}
+          accessibilityRole="button" accessibilityLabel={TEXTOS_DO_VALE.valor + " " + fmtCurrency(valor)}
+          style={[s.priceEditableTouch, s.valeValor]}
+        >
+          <Text style={s.itemPrice} numberOfLines={1}>{fmtCurrency(valor)}</Text>
+          <Icon name="edit" size={9} color={Colors.violet3} />
+        </Pressable>
+      )}
+      <Pressable
+        testID="carrinho-vale-presente-tirar" onPress={onRemove} disabled={travada}
+        accessibilityRole="button" accessibilityLabel="Tirar o vale-presente do carrinho"
+        style={s.valeTirar}
+      >
+        <Icon name="trash" size={13} color={Colors.ink3} />
+      </Pressable>
+    </View>
+  );
+}
 
 // ── Linha do split: chips de método + input valor + remover ─────
 /** "CPF ou CNPJ de quem contratou (opcional)" (tela 3 do mockup da NFS-e
@@ -1741,6 +1836,15 @@ const s = StyleSheet.create({
     paddingVertical: 8,
     borderBottomWidth: 1, borderBottomColor: Glass.lineFaint,
   },
+  linhaDoVale: { flexDirection: "row", alignItems: "center", gap: ITEM_AVATAR_GAP },
+  valeNomeRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
+  valeNome: { fontSize: 13, color: Colors.ink, fontWeight: "600" },
+  valeSelo: { fontSize: 10, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.6, color: Colors.violet3, backgroundColor: Colors.violetD, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, overflow: "hidden" },
+  valeDetalhe: { fontSize: 11, color: Colors.ink3, marginTop: 2 },
+  valeValor: { minHeight: 44, marginVertical: -8 },
+  valeEditando: { paddingVertical: 0, marginVertical: -8 },
+  valeCampo: { width: 64, minHeight: 44, fontSize: 13 },
+  valeTirar: { width: 44, height: 44, marginVertical: -8, marginLeft: -10, marginRight: -10, alignItems: "center", justifyContent: "center" },
   itemRow1: { flexDirection: "row", alignItems: "center", gap: ITEM_AVATAR_GAP },
   itemRow2: { flexDirection: "row", alignItems: "center", marginTop: 6 },
   itemIndent: { width: ITEM_AVATAR + ITEM_AVATAR_GAP, flexShrink: 0 },

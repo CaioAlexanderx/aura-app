@@ -38,6 +38,7 @@ import { CollapsibleSection } from "../CollapsibleSection";
 // 08/11/2026 (p-82): Faturamento, Custos, Lucro bruto e Despesas no topo.
 import { ResultadoCards } from "./ResultadoCards";
 import type { ResultadoDoPeriodo } from "@/utils/resultadoDoPeriodo";
+import { contaNaReceita } from "@/utils/valePresentePapel";
 
 var isWeb = Platform.OS === "web";
 
@@ -94,7 +95,7 @@ function prettyIncomeCategory(raw: string): string {
 
 function groupIncomeByCategory(txs: Transaction[]): { label: string; value: number; pct: number }[] {
   var groups: Record<string, number> = {};
-  txs.filter(function(t) { return t.type === "income" && t.status === "confirmed"; })
+  txs.filter(function(t) { return contaNaReceita(t) && t.status === "confirmed"; })
     .forEach(function(t) {
       var k = prettyIncomeCategory(t.category || "Outros");
       groups[k] = (groups[k] || 0) + t.amount;
@@ -107,7 +108,7 @@ function groupIncomeByCategory(txs: Transaction[]): { label: string; value: numb
 
 function dailyIncomeSeries(txs: Transaction[]): { day: number; value: number }[] {
   var map: Record<number, number> = {};
-  txs.filter(function(t) { return t.type === "income" && t.status === "confirmed"; })
+  txs.filter(function(t) { return contaNaReceita(t) && t.status === "confirmed"; })
     .forEach(function(t) {
       var raw = (t as any).due_date || (t as any).created_at;
       if (!raw) return;
@@ -132,7 +133,7 @@ export function TabReceitas({ transactions, summary, previousSummary, period, co
   // pendentes. Com pendencia no periodo o ticket saia sistematicamente
   // subestimado. Numerador e denominador agora falam do mesmo conjunto.
   var confirmedIncomeCount = useMemo(function() {
-    return transactions.filter(function(t) { return t.type === "income" && t.status === "confirmed"; }).length;
+    return transactions.filter(function(t) { return contaNaReceita(t) && t.status === "confirmed"; }).length;
   }, [transactions]);
   var avgTicket = confirmedIncomeCount > 0 ? summary.income / confirmedIncomeCount : 0;
 

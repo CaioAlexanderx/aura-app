@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -9,6 +9,8 @@ import { AddItemPicker } from "./AddItemPicker";
 import type { SaleDetailsItem } from "@/services/api";
 import { router } from "expo-router";
 import { ROTA_TROCA_PDV } from "@/utils/devolucaoOuTroca";
+import { METODO_VALE } from "@/utils/valePresente";
+import { TEXTOS_DO_VALE_DEPOIS, valeJaUsado } from "@/utils/valePresentePapel";
 
 // ============================================================
 // AURA. — Detalhes da venda vinculada (Item 1 Eryca + EXTRA C)
@@ -56,8 +58,11 @@ var fmt = function(n: number) { return "R$ " + n.toFixed(2).replace(".", ","); }
 // esconde o cabecalho, o cliente e a vendedora. O detalhe da venda ja mostra
 // os dois, e vendedor(a) se edita no "Editar venda" (regras de comissao la).
 // Sem a prop, nada muda para o TransactionModal.
-export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somenteProdutos }: {
-  txId: string; onClose?: () => void; onTxAmountChange?: (amount: number) => void; somenteProdutos?: boolean;
+//
+// 22/12/2026: onTemVale avisa o TransactionModal que a venda vendeu ou usou
+// vale-presente (valor, forma, data e tipo ficam só para leitura lá).
+export function SaleDetailsSection({ txId, onClose, onTxAmountChange, onTemVale, somenteProdutos }: {
+  txId: string; onClose?: () => void; onTxAmountChange?: (amount: number) => void; onTemVale?: (temVale: boolean) => void; somenteProdutos?: boolean;
 }) {
   const {
     details, isLoading,
@@ -71,6 +76,11 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
   const [empPickerOpen, setEmpPickerOpen] = useState(false);
   const [empSearch, setEmpSearch] = useState("");
   const [addPickerOpen, setAddPickerOpen] = useState(false);
+
+  // 22/12/2026: venda que vendeu ou usou vale-presente não muda de produto (o
+  // saldo não voltaria para a cliente). O servidor também recusa, com 409.
+  const temVale = !!details && (!!details.vale_presente || details.sale?.payment_method === METODO_VALE);
+  useEffect(function() { if (onTemVale) onTemVale(temVale); }, [temVale, txId]);
 
   if (isLoading) {
     return (
@@ -264,7 +274,7 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
               <Text style={s.itemsTotal}>Total: {fmt(sale.total_amount)}</Text>
             )}
           </View>
-          {items.length > 0 && isCredit && !isCancelled && (
+          {items.length > 0 && isCredit && !isCancelled && !temVale && (
             <View style={s.creditCallout}>
               <Icon name="repeat" size={13} color={Colors.violet3} />
               <View style={{ flex: 1 }}>
@@ -283,7 +293,7 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
               </Pressable>
             </View>
           )}
-          {items.length > 0 && !isCredit && (
+          {items.length > 0 && !isCredit && !temVale && (
             <Text style={s.warnHint}>
               Remover devolve a quantidade ao estoque e cria devolução no financeiro. Adicionar decrementa o estoque e soma na venda.
             </Text>
@@ -308,7 +318,8 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
                     </Text>
                   )}
                 </View>
-                <Pressable
+                {!temVale && (<Pressable
+                  testID={"remover-item-" + item.id}
                   onPress={function() {
                     if (isCancelled) {
                       toast.error("Venda ja cancelada — items não podem ser removidos");
@@ -329,7 +340,7 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
                   ) : (
                     <Icon name="trash" size={13} color={isCancelled || isReturned ? Colors.ink3 : Colors.red} />
                   )}
-                </Pressable>
+                </Pressable>)}
               </View>
             );
           })}
@@ -343,8 +354,9 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
           {/* Botao "+ Adicionar produto" (EXTRA C).
               Crediario fica de fora: acrescentar item aqui aumentaria o
               recebivel sem aumentar a divida do ledger nem o carne. */}
-          {!isCancelled && canAddItems && !addPickerOpen && (
+          {!isCancelled && !temVale && canAddItems && !addPickerOpen && (
             <Pressable
+              testID="adicionar-produto"
               onPress={function() { setAddPickerOpen(true); }}
               disabled={isAdding}
               style={s.addBtn}
@@ -353,7 +365,13 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, somentePro
               <Text style={s.addBtnText}>Adicionar produto</Text>
             </Pressable>
           )}
-          {!isCancelled && !canAddItems && (
+          {!isCancelled && temVale && (
+            <View style={s.creditHint} testID="venda-com-vale-presente">
+              <Icon name="info" size={11} color={Colors.violet3} />
+              <Text style={s.creditHintText}>{valeJaUsado(details.vale_presente) ? TEXTOS_DO_VALE_DEPOIS.naoEditaJaUsado : TEXTOS_DO_VALE_DEPOIS.naoEdita}</Text>
+            </View>
+          )}
+          {!isCancelled && !temVale && !canAddItems && (
             <View style={s.creditHint}>
               <Icon name="info" size={11} color={Colors.violet3} />
               <Text style={s.creditHintText}>

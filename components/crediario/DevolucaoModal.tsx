@@ -30,6 +30,8 @@ import { toast } from "@/components/Toast";
 import { ResponsiveSheet } from "@/components/ResponsiveSheet";
 import { ConfirmGate } from "@/components/ConfirmGate";
 import { Motion, webTransition } from "@/constants/motion";
+import { ValeDevolvidoBox } from "@/components/screens/pdv/ValeNaTelaFinal";
+import { valesDevolvidos } from "@/utils/valePresentePapel";
 
 const IS_WEB = Platform.OS === "web";
 
@@ -472,6 +474,11 @@ export function DevolucaoModal({ visible, onClose, companyId, sale, onDone }: Pr
                     <Text style={s.avisoPagoForaTxt}>{avisoDoPagoFora(result)}</Text>
                   </View>
                 ) : null}
+
+                {/* 22/12/2026: a parte paga com vale-presente voltou para ele. */}
+                {valesDevolvidos(result.vale_presente).map((v) => (
+                  <View key={v.codigo} style={{ marginTop: 10 }}><ValeDevolvidoBox vale={v} /></View>
+                ))}
 
                 {/* Parcelas abatidas */}
                 {result.abated_installments.length > 0 && (

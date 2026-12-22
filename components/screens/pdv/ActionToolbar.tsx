@@ -47,6 +47,9 @@ import { Icon } from "@/components/Icon";
 import { IS_WEB, webOnly } from "./types";
 import { EtiquetaDeTecla } from "./EtiquetaDeTecla";
 import type { AcaoDoCaixa } from "@/utils/atalhosDoCaixa";
+import { TEXTOS_DO_VALE } from "@/utils/valePresente";
+import { ValePresentePainel } from "./ValePresentePainel";
+import type { ValeDoCaixa } from "./ValePresenteBox";
 // ap-32: sem internet (app para PC) cupom e troca ficam desligados com o motivo escrito.
 import { MOTIVO_SEM_INTERNET } from "@/lib/offline/conexaoDoCaixa";
 
@@ -58,8 +61,9 @@ export const ACT_LABELS = {
   vendedora: { curto: "Vendedora",           longo: "Selecionar a vendedora da venda" },
   cupom:     { curto: "Cupom",               longo: "Aplicar cupom de desconto" },
   troca:     { curto: "Troca ou devolução",  longo: "Iniciar uma troca ou devolução" },
+  vale:      { curto: TEXTOS_DO_VALE.nome,   longo: TEXTOS_DO_VALE.acao },
   leitor:    { curto: "Digitar código",      longo: "Digitar um código de barras à mão (o leitor USB/Bluetooth continua ativo)" },
-  mais:      { curto: "Mais…",               longo: "Mais ações do caixa: cupom e troca ou devolução" },
+  mais:      { curto: "Mais…",               longo: "Mais ações do caixa: cupom, troca ou devolução e vale-presente" },
 } as const;
 
 /** Botão preenchido mostra o valor: "Cliente: Simone". Vazio, só o rótulo. */
@@ -617,6 +621,57 @@ export function ActTroca({ onOpen, semInternet }: { onOpen: () => void; semInter
   );
 }
 
+// ═══════════ 5) Vale-presente (22/12/2026) ═══════════
+// Um botão para as duas coisas: vender um vale ou usar um. Só existe com uma
+// loja aberta (o pai não passa `vale` em "Todas as lojas" nem no demo).
+export const ActVale = forwardRef<AlternarHandle, {
+  vale: ValeDoCaixa; onScan: (code: string) => void; semInternet?: boolean;
+}>(function ActVale({ vale, onScan, semInternet }, handleRef) {
+  const [open, setOpen] = useState(false);
+  const [lado, setLado] = useState<"left" | "right">("left");
+  const ref = useRef<any>(null);
+  const desligado = !!semInternet;
+  const desligadoRef = useRef(desligado);
+  desligadoRef.current = desligado;
+  useEffect(() => { if (desligado) setOpen(false); }, [desligado]);
+  const abertoRef = useRef(open);
+  abertoRef.current = open;
+  useImperativeHandle(handleRef, () => ({
+    alternar: () => { if (!desligadoRef.current) { setLado(ladoDoPopover(ref.current)); setOpen(o => !o); } },
+    fechar: () => { const estava = abertoRef.current; setOpen(false); return estava; },
+  }), []);
+
+  useEffect(() => {
+    if (!IS_WEB) return;
+    function onDoc(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const wrapStyle: any = { position: "relative", zIndex: open ? 500 : 1 };
+
+  return (
+    <View style={wrapStyle} ref={ref as any}>
+      <ActBtn
+        rotulo={ACT_LABELS.vale.curto}
+        ativo={open}
+        disabled={desligado}
+        motivo={semInternet ? MOTIVO_SEM_INTERNET : null}
+        testID="caixa-acao-vale-presente"
+        onClick={() => { setLado(ladoDoPopover(ref.current)); setOpen(o => !o); }}
+        a11y={ACT_LABELS.vale.curto + ". " + ACT_LABELS.vale.longo}
+      />
+      {open && !desligado && (
+        <PopShell align={lado}>
+          <ValePresentePainel vale={vale} onScan={onScan} onDone={() => setOpen(false)} />
+        </PopShell>
+      )}
+    </View>
+  );
+});
+
 // ═══════════ 6) "Mais…" — overflow do mobile ═══════════
 // Cupom e Troca não cabem escritos numa tela de 390px junto com Cliente e
 // Vendedora. Em vez de voltar pros ícones indistinguíveis, eles entram aqui.
@@ -639,10 +694,16 @@ export const ActMais = forwardRef<MaisHandle, {
   lastCode?: string | null;
   /** ap-32: sem internet (app para PC) cupom e troca ficam desligados. */
   semInternet?: boolean;
+  /** 22/12/2026: vender ou usar um vale-presente (null = sem a linha). */
+  vale?: ValeDoCaixa | null;
 }>(function ActMais({
-  coupon, onCouponChange, onValidateCoupon, onTroca, onScan, listening, lastCode, semInternet,
+  coupon, onCouponChange, onValidateCoupon, onTroca, onScan, listening, lastCode, semInternet, vale,
 }, handleRef) {
   const [open, setOpen] = useState(false);
+  // O vale-presente toma o popover inteiro: numa tela de 390 px, embaixo das
+  // outras ações ele abriria fora da vista.
+  const [noVale, setNoVale] = useState(false);
+  useEffect(() => { if (!open || semInternet) setNoVale(false); }, [open, semInternet]);
   const ref = useRef<any>(null);
   const abertoRef = useRef(open);
   abertoRef.current = open;
@@ -674,6 +735,9 @@ export const ActMais = forwardRef<MaisHandle, {
       />
       {open && (
         <PopShell align="right">
+          {noVale && vale ? (
+            <ValePresentePainel vale={vale} onScan={onScan} onDone={() => setOpen(false)} />
+          ) : (<>
           {semInternet && !coupon ? (
             <View testID="mais-cupom-sem-internet" style={{ opacity: 0.55 }}>
               <Text style={popS.maisTxt}>{ACT_LABELS.cupom.curto}</Text>
@@ -699,17 +763,47 @@ export const ActMais = forwardRef<MaisHandle, {
             </View>
             <EtiquetaDeTecla acao="troca" />
           </Pressable>
+          {vale ? (
+            <Pressable
+              onPress={() => { if (!semInternet) setNoVale(true); }}
+              disabled={!!semInternet}
+              testID="mais-vale-presente"
+              style={[popS.maisRow, popS.maisVale, semInternet && { opacity: 0.55 }]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !!semInternet }}
+              accessibilityLabel={ACT_LABELS.vale.curto + ". " + ACT_LABELS.vale.longo + (semInternet ? ". " + MOTIVO_SEM_INTERNET : "")}
+            >
+              <View>
+                <Text style={popS.maisTxt}>{ACT_LABELS.vale.curto}</Text>
+                <Text style={s.motivo}>{semInternet ? MOTIVO_SEM_INTERNET : ACT_LABELS.vale.longo}</Text>
+              </View>
+              {semInternet ? null : <Icon name="chevron_right" size={16} color={Colors.violet3} />}
+            </Pressable>
+          ) : null}
           <View style={popS.maisRow}>
             <Text style={popS.maisTxt}>{ACT_LABELS.leitor.curto}</Text>
             <EtiquetaDeTecla acao="codigoManual" />
           </View>
           <CodigoManualForm onScan={onScan} listening={listening} lastCode={lastCode}
             autoFocus={false} onDone={() => setOpen(false)} />
+          </>)}
         </PopShell>
       )}
     </View>
   );
 });
+
+/** Largura mínima do popover (popS.pop). */
+const LARGURA_DO_POPOVER = 320;
+
+/** 22/12/2026: "Vale-presente" é o último botão da barra. Num notebook de
+ *  1366 px o painel aberto para a direita ficava embaixo do carrinho: quando
+ *  não cabe até o fim da barra, abre para o outro lado. */
+export function ladoDoPopover(botao: any): "left" | "right" {
+  const barra = botao?.parentElement;
+  if (!barra?.getBoundingClientRect || !botao.getBoundingClientRect) return "left";
+  return botao.getBoundingClientRect().left + LARGURA_DO_POPOVER > barra.getBoundingClientRect().right ? "right" : "left";
+}
 
 // ─── Popover container ───────────────────────────────────────
 function PopShell({ children, align = "left" }: { children: React.ReactNode; align?: "left" | "right" }) {
@@ -734,13 +828,14 @@ function PopShell({ children, align = "left" }: { children: React.ReactNode; ali
 const s = StyleSheet.create({
   btn: {
     flexDirection: "row", alignItems: "center", gap: 7,
-    height: 40, paddingHorizontal: 12,
+    // 22/12/2026: 44 px, o alvo de toque (era 40). O "Mais…" do celular é este.
+    height: 44, paddingHorizontal: 12,
     borderRadius: 10, position: "relative",
     alignSelf: "flex-start",
   },
   btnDisabled: { opacity: 0.55 },
   // ap-32: com o motivo embaixo o botão cresce (o rótulo nunca corta).
-  btnComMotivo: { height: "auto" as any, minHeight: 40, paddingVertical: 4 },
+  btnComMotivo: { height: "auto" as any, minHeight: 44, paddingVertical: 4 },
   motivo: { fontSize: 11, color: Colors.ink3, fontWeight: "500" },
   pendente: {
     width: 7, height: 7, borderRadius: 4,
@@ -755,7 +850,7 @@ const s = StyleSheet.create({
 const popS = StyleSheet.create({
   pop: {
     position: "absolute" as any, top: "100%" as any, marginTop: 8,
-    padding: 14, borderRadius: 12, zIndex: 999, minWidth: 320, maxWidth: 420,
+    padding: 14, borderRadius: 12, zIndex: 999, minWidth: LARGURA_DO_POPOVER, maxWidth: 420,
   },
   popLeft:  { left: 0 as any },
   popRight: { right: 0 as any },
@@ -793,6 +888,8 @@ const popS = StyleSheet.create({
   removeBtn:  { paddingVertical: 8, alignItems: "center", marginTop: 4 },
   removeTxt:  { color: Colors.red, fontSize: 11, fontWeight: "600" },
   maisRow:    { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingVertical: 12, marginTop: 8, borderTopWidth: 1, borderTopColor: "rgba(124,58,237,0.2)" },
+  // Vale-presente: faixa de ponta a ponta do popover (mockup v3, 1b).
+  maisVale:   { minHeight: 44, marginTop: 0, marginHorizontal: -14, paddingHorizontal: 14, backgroundColor: Colors.violetD },
   maisTxt:    { color: Colors.ink, fontSize: 13, fontWeight: "600" },
 });
 

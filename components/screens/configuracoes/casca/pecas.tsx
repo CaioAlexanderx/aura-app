@@ -91,6 +91,8 @@ type LinhaProps = {
   salvo?: React.ReactNode;
   /** Do lado direito (interruptor, link, pílula). */
   direita?: React.ReactNode;
+  /** No celular, o interruptor fica na altura do título, não no meio da linha. */
+  direitaNoTitulo?: boolean;
   /** Primeira linha do bloco sem cabeçalho: sem a linha de cima. */
   semBorda?: boolean;
   altura?: number;
@@ -98,7 +100,7 @@ type LinhaProps = {
   children?: React.ReactNode;
 };
 
-export function LinhaAjuste({ ajuste, titulo, texto, extra, salvo, direita, semBorda, altura, testID, children }: LinhaProps) {
+export function LinhaAjuste({ ajuste, titulo, texto, extra, salvo, direita, direitaNoTitulo, semBorda, altura, testID, children }: LinhaProps) {
   const cel = useCelular();
   const def = ajuste ? ajustePorId(ajuste) : null;
   return (
@@ -117,7 +119,7 @@ export function LinhaAjuste({ ajuste, titulo, texto, extra, salvo, direita, semB
         {children}
         {salvo || null}
       </View>
-      {direita ? <View style={{ flexShrink: 0 }}>{direita}</View> : null}
+      {direita ? <View style={{ flexShrink: 0, ...(cel && direitaNoTitulo ? { alignSelf: "flex-start", marginTop: Math.round((20 - (WEB ? alvoDeToque(30) : 30)) / 2) } as any : null) }}>{direita}</View> : null}
     </View>
   );
 }

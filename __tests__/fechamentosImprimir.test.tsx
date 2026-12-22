@@ -150,3 +150,13 @@ test("venda com outra data: o detalhe da Loja B busca a Loja B e mostra a linha;
   expect(mockToastErro).not.toHaveBeenCalled();
   semRede.unmount();
 });
+
+test("22/12/2026: vale-presente vendido aparece no detalhe do fechamento", async () => {
+  mockSessao.mockResolvedValue({ sessao: { ...sessao("B", "sess-b", 13), vale_presente_vendido: 100 } });
+  const tree = await montar();
+  abrirLinha(tree, "Operadora B");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(flattenText(tree.toJSON() as any)).toContain("Vale-presente vendidoR$ 100,00");
+  tree.unmount();
+});

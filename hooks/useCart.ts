@@ -6,6 +6,11 @@ import { baixarEstoqueNoCache, produtosComVarianteVendida, FOLGA_MS } from "@/ut
 import { esquecerVariacoes } from "@/utils/cacheDeVariacoes";
 import type { PdvSaleResponse } from "@/services/salesApi";
 import { METODO_CREDITO, pagamentosComCredito } from "@/components/screens/pdv/creditoDaCliente";
+import {
+  ehErroDoVale, METODO_VALE, pagamentosDosVales, repartirVales, somaDosVales, TEXTOS_DO_VALE, valesNoCorpo, valesValidos, VALES_POR_VENDA,
+  type ValeEmUso, type ValeNoCarrinho, type ValesDaVenda,
+} from "@/utils/valePresente";
+import { valesDaResposta } from "@/services/valePresenteApi";
 import type { MatconDaVenda } from "@/components/screens/pdv/matconDaVenda";
 import type { LotAllocation } from "@/services/matconApi";
 import { useAuthStore } from "@/stores/auth";
@@ -92,6 +97,10 @@ export type PaymentEntry = {
   // falta" — se preenche sozinha pela regra do dividido até alguém digitar
   // nela. Nunca vai no POST.
   auto?: boolean;
+  // 22/12/2026 (vale-presente): só na linha method "vale_presente". O vale
+  // de onde sai o valor e o "Aceitar mesmo assim" do vencido.
+  codigo?: string;
+  aceitar_vencido?: boolean;
 };
 
 /** A venda em andamento, como vai para o localStorage (por empresa e
@@ -122,6 +131,9 @@ type VendaGuardada = {
   lotAllocations: Record<string, LotAllocation[]>;
   /** 30/10/2026: o frete digitado (texto do campo). Ausente = sem frete. */
   frete?: string;
+  /** 22/12/2026: vales-presente à venda e os lidos para pagar. Ausentes = nenhum. */
+  vales?: ValeNoCarrinho[];
+  valesLidos?: ValeEmUso[];
   /** 17/10/2026 (tq-15): a chave de idempotência da venda viaja junto —
    *  duas abas com o mesmo carrinho restaurado mandam a MESMA chave.
    *  Ausente em venda guardada antes disso (a aba fica com a sua). */
@@ -194,6 +206,14 @@ export type SaleResult = {
   /** 30/10/2026 (Frete no Caixa): o frete cobrado nesta venda. Ausente ou
    *  0 = venda sem frete. Está dentro de `subtotal` e `total`. */
   frete?: number;
+  /** 22/12/2026 (vale-presente): o que o servidor vendeu e baixou nesta
+   *  venda, com código e saldo. Ausente = venda sem vale-presente.
+   *  `total`, `subtotal` e `items` são SÓ dos produtos (o vale vendido não é
+   *  faturamento); venda só de vale tem `total` 0 e `items` vazio. */
+  valePresente?: ValesDaVenda;
+  /** O que a cliente pagou: `total` + vales-presente vendidos. Só existe na
+   *  venda que vendeu vale-presente. */
+  totalPago?: number;
   /** 09/11/2026 (entrega, parte 2): para onde vai a entrega desta venda —
    *  o retrato que o servidor gravou (sales.delivery_address) ou o que a
    *  trava do frete juntou. Ausente = a tela final usa o cadastro do
@@ -269,6 +289,10 @@ export function useCart(
     /** 09/11/2026: o servidor recusou a venda com frete por falta de
      *  endereço (422 DELIVERY_ADDRESS_REQUIRED). Recebe o cliente da venda. */
     aoFaltarEntrega?: (customerId: string | null) => void;
+    /** 22/12/2026: o servidor recusou a venda por causa de um vale-presente
+     *  usado nela (saldo gasto em outra venda, venceu…). A frase já saiu; o
+     *  carrinho fica como está e a caixa do vale se atualiza. */
+    aoRecusarVale?: (err: any) => void;
     /** C12 (26/11/2026): o Caixa aberto pela condicional. Um ref lido na hora
      *  de vender: sem condicional (o caso de sempre) é null e o POST, a guarda
      *  da venda e os erros são exatamente os de antes. */
@@ -369,6 +393,13 @@ export function useCart(
   const companyId = company?.id;
 
   const [cart, setCart] = useState<CartItem[]>([]);
+  // 22/12/2026 (vale-presente): os vales à venda moram FORA de `cart`. Assim
+  // desconto, cupom, preço no cartão, orçamento, condicional, pedido e comanda
+  // nem os enxergam: só somam no total a cobrar, como o frete.
+  const [vales, setVales] = useState<ValeNoCarrinho[]>([]);
+  // Os vales lidos para pagar esta venda. Podem chegar antes do primeiro item.
+  const [valesLidos, setValesLidos] = useState<ValeEmUso[]>([]);
+  const nadaNaVenda = cart.length === 0 && vales.length === 0;
   // 10/11/2026: a saída "seguir sem identificar" vale só para esta venda.
   useEffect(function() { if (cart.length === 0) setEntregaDispensada(false); }, [cart.length]);
   const [payment, setPayment] = useState("pix");
@@ -439,7 +470,7 @@ export function useCart(
   // silêncio e `vendaRecuperada` acende a faixa "Venda recuperada (N itens)".
   // O "indicado por" não viaja: quem manda nele é o chip do usePdvState.
   const usuarioId = user?.id ? String(user.id) : null;
-  const vendaAtual: VendaGuardada | null = cart.length === 0 ? null : {
+  const vendaAtual: VendaGuardada | null = nadaNaVenda ? null : {
     cart, payment,
     selectedCustomerId, selectedCustomerName, selectedCustomerPhone,
     selectedEmployeeId, selectedEmployeeName, sellerName,
@@ -450,6 +481,8 @@ export function useCart(
     quoteId, comanda, lotAllocations,
     ...(Object.keys(ordens).length ? { ordens } : {}),
     frete: freteValor,
+    ...(vales.length ? { vales } : {}),
+    ...(valesLidos.length ? { valesLidos } : {}),
     idempotencyKey: chaveDaVenda,
   };
   const vendaRef = useRef<VendaGuardada | null>(vendaAtual);
@@ -518,7 +551,7 @@ export function useCart(
   // não grava a cada tecla. O cleanup cancela o pendente; quem leva o último
   // estado ao sair da tela é o efeito de unmount, logo abaixo.
   useEffect(() => {
-    if (cart.length === 0) {
+    if (nadaNaVenda) {
       if (jaTeveItens.current) {
         jaTeveItens.current = false;
         apagarGuarda();
@@ -536,7 +569,7 @@ export function useCart(
     cart, payment, selectedCustomerId, selectedCustomerName, selectedCustomerPhone,
     selectedEmployeeId, selectedEmployeeName, sellerName, couponCode, couponApplied, couponRule,
     discountType, discountValue, cpfNaNota, nomeNaNota, splitMode, splitPayments, quoteId, comanda, ordens, lotAllocations,
-    chaveDaVenda, isProcessing, companyId, usuarioId,
+    vales, valesLidos, chaveDaVenda, isProcessing, companyId, usuarioId,
   ]);
 
   // Saiu da tela (trocou de página): leva o último estado, sem esperar o
@@ -570,10 +603,14 @@ export function useCart(
       return !!i && typeof i.productId === "string" && i.productId !== ""
         && isFinite(i.qty) && i.qty > 0 && isFinite(i.price) && i.price >= 0;
     });
-    if (itens.length === 0) { apagarVendaGuardada(companyId, usuarioId); return false; }
+    const valesGuardados = valesValidos(v.vales);
+    if (itens.length === 0 && valesGuardados.length === 0) { apagarVendaGuardada(companyId, usuarioId); return false; }
     jaRecuperou.current = true;
     setCart(extra.length ? itens.concat(extra) : itens);
-    setRecuperada({ itens: itens });
+    if (itens.length > 0) setRecuperada({ itens: itens });
+    setVales(valesGuardados);
+    // O saldo guardado pode ter mudado: quem confere é o servidor, na venda.
+    setValesLidos(Array.isArray(v.valesLidos) ? v.valesLidos.filter(function(l) { return !!l && !!l.vale && !!l.vale.codigo && Number(l.vale.saldo) > 0; }) : []);
     if (v.payment) setPayment(v.payment);
     setSelectedCustomerId(v.selectedCustomerId ?? null);
     setSelectedCustomerName(v.selectedCustomerName ?? null);
@@ -704,7 +741,13 @@ export function useCart(
   let totalAfterCoupon = Math.max(0, aoCentavo(total - manualDiscountAmount - couponDiscount));
   // Frete: fora de toda a conta dos produtos (subtotal, cupom, desconto,
   // preço no cartão). Entra só no total da venda e no que o dividido reparte.
-  const frete = valorDoFrete(freteValor);
+  // Só vale-presente no carrinho: não há o que entregar.
+  const frete = cart.length === 0 && vales.length > 0 ? 0 : valorDoFrete(freteValor);
+  // Vales-presente à venda: mais um valor fora da conta dos produtos. Quem
+  // paga o vale é dinheiro, Pix ou cartão: crédito da cliente, crediário e
+  // outro vale-presente têm teto nos produtos + frete.
+  const valesVendidos = somaDosVales(vales);
+  const foraDosProdutos = r2(frete + valesVendidos);
 
   // Com a opção ligada, os dois totais (dinheiro e cartão) saem do MESMO
   // cálculo do POST /pdv/sale (totalComoNoServidor): o que a tela mostra é
@@ -765,10 +808,16 @@ export function useCart(
   const creditoUsado = selectedCustomerId && creditoPedido > 0
     ? round2(Math.min(creditoPedido, Math.max(0, totalAfterCoupon + frete)))
     : 0;
-  // Restante = totalAfterCoupon + frete − crédito − soma dos splits. Pode ser negativo (overpay).
+  // Vale-presente usado: o máximo possível (ou o digitado), com teto nos
+  // produtos + frete. Com o carrinho vazio é zero: o vale fica só lido.
+  const usadoDeCadaVale = repartirVales(valesLidos, Math.max(0, totalAfterCoupon + frete - creditoUsado));
+  const valeUsado = r2(usadoDeCadaVale.reduce((s, v) => s + v, 0));
+  const jaPago = round2(creditoUsado + valeUsado);
+  // Restante = totalAfterCoupon + frete + vales à venda − crédito − vale usado − soma dos splits.
+  // Pode ser negativo (overpay).
   const splitRemainingLegado = useMemo(
-    () => round2(totalAfterCoupon + frete - creditoUsado - splitTotalLegado),
-    [totalAfterCoupon, frete, creditoUsado, splitTotalLegado],
+    () => round2(totalAfterCoupon + foraDosProdutos - jaPago - splitTotalLegado),
+    [totalAfterCoupon, foraDosProdutos, jaPago, splitTotalLegado],
   );
 
   // ── Preço no cartão: a regra do dividido (tela 4 do mockup) ──────
@@ -781,13 +830,14 @@ export function useCart(
   // dinheiro e no cartão); `precoNoCartao` continua só dos produtos.
   // INC-2026-11-17-03: o crédito da cliente abate da base pelo valor, como o
   // dinheiro — entra na conta como uma linha fixa na frente e sai da vista.
+  // O vale-presente usado entra do mesmo jeito.
   const dividirComCredito = (entradas: PaymentEntry[], C: number, K: number) => {
-    if (!(creditoUsado > 0)) return resolverDividido(entradas, C, K);
-    const dv = resolverDividido([{ method: METODO_CREDITO, value: creditoUsado }, ...entradas], C, K);
+    if (!(jaPago > 0)) return resolverDividido(entradas, C, K);
+    const dv = resolverDividido([{ method: creditoUsado > 0 ? METODO_CREDITO : METODO_VALE, value: jaPago }, ...entradas], C, K);
     return { ...dv, entradas: dv.entradas.slice(1) };
   };
   const dividido = cartaoOn && precoNoCartao
-    ? dividirComCredito(splitPayments, r2(precoNoCartao.totalDinheiro + frete), r2(precoNoCartao.totalCartao + frete))
+    ? dividirComCredito(splitPayments, r2(precoNoCartao.totalDinheiro + foraDosProdutos), r2(precoNoCartao.totalCartao + foraDosProdutos))
     : null;
   const splitTotal = dividido ? dividido.total : splitTotalLegado;
   const splitRemaining = dividido ? dividido.falta : splitRemainingLegado;
@@ -796,7 +846,7 @@ export function useCart(
   const splitPaymentsVista: PaymentEntry[] = dividido ? dividido.entradas : splitPayments;
   // O que a venda cobra: no dividido com preço no cartão, a soma dos
   // pagamentos (+ o que falta, no dinheiro, enquanto não fecha).
-  const totalDaVenda = dividido && splitMode ? r2(dividido.total + Math.max(0, dividido.falta)) : r2(totalAfterCoupon + frete);
+  const totalDaVenda = dividido && splitMode ? r2(dividido.total + Math.max(0, dividido.falta)) : r2(totalAfterCoupon + foraDosProdutos);
   // QA 23/09/2026: uma frase só. A explicação do valor no cartão ("os
   // R$ 742,40 que faltavam ficam R$ 824,13") vai DENTRO do "Pronto · a
   // conta fecha" — antes era uma segunda frase começando com "Faltam",
@@ -815,8 +865,8 @@ export function useCart(
   if (dividido && splitMode && precoNoCartao && cart.length > 0) {
     const C = precoNoCartao.totalDinheiro;
     const K = precoNoCartao.totalCartao;
-    // As linhas rateadas são só dos produtos: o frete sai do alvo.
-    const alvoVista = Math.min(Math.max(r2(totalDaVenda - frete), Math.min(C, K)), Math.max(C, K));
+    // As linhas rateadas são só dos produtos: o frete e o vale à venda saem do alvo.
+    const alvoVista = Math.min(Math.max(r2(totalDaVenda - foraDosProdutos), Math.min(C, K)), Math.max(C, K));
     linhasDaVista = linhasRateadas(precosDasLinhas, alvoVista, descontosDaVenda);
     const simDaVista = totalComoNoServidor(linhasDaVista, descontosDaVenda);
     couponDiscount = simDaVista.cupom;
@@ -834,8 +884,8 @@ export function useCart(
     if (cartaoOn && precoNoCartao) {
       // As linhas que já estão lá viram valor fixo (o que mostravam) e a
       // nova é "o que falta" — a regra se preenche sozinha.
-      const C = r2(precoNoCartao.totalDinheiro + frete);
-      const K = r2(precoNoCartao.totalCartao + frete);
+      const C = r2(precoNoCartao.totalDinheiro + foraDosProdutos);
+      const K = r2(precoNoCartao.totalCartao + foraDosProdutos);
       setSplitPayments(prev => {
         const fixas = dividirComCredito(prev, C, K).entradas.map(p => ({ method: p.method, value: round2(p.value), change: p.change }));
         const method = entry?.method || (prev.length === 0 ? payment : "cartao");
@@ -851,7 +901,7 @@ export function useCart(
         // Se nada informado, sugere o restante (até 0).
         value: entry?.value !== undefined
           ? round2(entry.value)
-          : round2(Math.max(0, totalAfterCoupon + frete - creditoUsado - prev.reduce((s, p) => s + p.value, 0))),
+          : round2(Math.max(0, totalAfterCoupon + foraDosProdutos - jaPago - prev.reduce((s, p) => s + p.value, 0))),
         change: entry?.change,
       },
     ]);
@@ -891,7 +941,7 @@ export function useCart(
         // cartão ela é "o que falta" (se preenche pelo método escolhido).
         setSplitPayments(cartaoOn
           ? [{ method: payment, value: 0, auto: true }]
-          : [{ method: payment, value: round2(totalAfterCoupon + frete - creditoUsado) }]);
+          : [{ method: payment, value: round2(totalAfterCoupon + foraDosProdutos - jaPago) }]);
       } else {
         setSplitPayments([]);
       }
@@ -978,6 +1028,38 @@ export function useCart(
     tempos.aoAdicionarItem();
     if (couponRef.current) { couponRef.current = null; setCouponApplied(null); }
   }
+
+  // ── Vale-presente (22/12/2026) ───────────────────────────────
+  /** Põe um vale à venda no carrinho. false = venda em voo ou lista cheia. */
+  function adicionarVale(vale: { valor: number; paraQuem: string | null }): boolean {
+    if (finalizandoRef.current || vales.length >= VALES_POR_VENDA) return false;
+    setLastSale(null);
+    setVales(function(prev) { return [...prev, { id: novaChaveDaVenda(), valor: vale.valor, paraQuem: vale.paraQuem }]; });
+    tempos.aoAdicionarItem();
+    return true;
+  }
+  function removerVale(id: string) {
+    setVales(function(prev) { return prev.filter(function(v) { return v.id !== id; }); });
+  }
+  /** Muda o valor de um vale à venda. A regra do valor é a da venda
+   *  (lerValorDoVale, na tela); com a venda em voo nada muda. */
+  function mudarValorDoVale(id: string, valor: number) {
+    if (finalizandoRef.current || !(valor > 0)) return;
+    setVales(function(prev) { return prev.map(function(v) { return v.id === id ? { ...v, valor: round2(valor) } : v; }); });
+  }
+  // Dinheiro, Pix e cartão desta venda: só eles pagam o vale à venda.
+  const pagoEmDinheiroPixOuCartao = splitMode
+    ? round2(splitPaymentsVista.reduce((s, p) => s + (p.method === "crediario" ? 0 : Number(p.value) || 0), 0))
+    : (payment === "crediario" ? 0 : round2(totalDaVenda - jaPago));
+  const valeSemPagamento = valesVendidos > 0 && pagoEmDinheiroPixOuCartao < valesVendidos - 0.005;
+  // A venda toda no vale-presente não é venda no cartão: com o preço no
+  // cartão ligado, vale o preço do dinheiro.
+  const todaNoVale = valeUsado > 0 && !splitMode && round2(totalDaVenda - jaPago) < 0.005;
+  useEffect(function() {
+    if (todaNoVale && cartaoOn && ehCartao(payment)) setPayment("pix");
+    // Com vale à venda o carrinho não oferece o Crediário (fora do dividido).
+    if (valesVendidos > 0 && !splitMode && payment === "crediario") setPayment("pix");
+  }, [todaNoVale, cartaoOn, payment, valesVendidos, splitMode]);
 
   // 22/09/2026 (Matcon M0): `qty` pode chegar fracionada (12,5 m²) vinda do
   // campo decimal do carrinho. Nada aqui trunca — o valor entra no item como
@@ -1106,7 +1188,7 @@ export function useCart(
     saleDate?: string,
     crediario?: { installments: number; first_due_date: string; credit_account_id?: string },
   ) {
-    if (cart.length === 0 || isProcessing) return;
+    if (nadaNaVenda || isProcessing) return;
     // 12/11/2026: desconto acima de 50% sem confirmação não vai para a venda.
     if (!pedirConfirmacaoDoDesconto(function() { finalizeSale(saleDate, crediario); })) return;
     // Bloqueio só quando split está ativo e não fecha
@@ -1116,6 +1198,8 @@ export function useCart(
         : `Sobrando R$ ${Math.abs(splitRemaining).toFixed(2)} nos pagamentos`);
       return;
     }
+    // O crediário não paga vale-presente (o servidor recusa igual).
+    if (valeSemPagamento) { toast.error(TEXTOS_DO_VALE.pagoEmDinheiro); return; }
 
     setIsProcessing(true);
     // 17/11/2026 (p-152): Finalizar (fim do atendimento, começo da espera).
@@ -1165,7 +1249,7 @@ export function useCart(
     if (dividido && pagamentosDoDividido) {
       // O frete está nos pagamentos, mas não nas linhas dos produtos. O
       // crédito da cliente (INC-2026-11-17-03) também paga os produtos.
-      var alvo = round2(pagamentosDoDividido.reduce(function(s, p) { return s + p.value; }, 0) + creditoUsado - frete);
+      var alvo = round2(pagamentosDoDividido.reduce(function(s, p) { return s + p.value; }, 0) + jaPago - foraDosProdutos);
       linhasDoPayload = linhasRateadas(precosDasLinhas, alvo, descontosDaVenda);
       var rateadas = linhasDoPayload;
       cartSnapshot = cartSnapshot.map(function(i, idx) {
@@ -1249,6 +1333,26 @@ export function useCart(
       var restoDaVenda = round2(totalDaVenda - creditoUsado);
       paymentsSnapshot = pagamentosComCredito(creditoUsado, paymentsSnapshot, payment, restoDaVenda);
       if (!(restoDaVenda > 0.005)) primaryPayment = METODO_CREDITO;
+      saleData.payment_method = primaryPayment;
+    }
+    // 22/12/2026: vales-presente à venda, fora de `items`. Nenhum: campo ausente.
+    if (vales.length > 0) saleData.vales_presente = valesNoCorpo(vales);
+    // Vale-presente usado: uma linha por vale, na frente das outras formas.
+    // A forma principal continua a de sempre; só a venda toda no vale leva
+    // vale_presente.
+    if (valeUsado > 0) {
+      var faltaDepoisDoVale = round2(totalDaVenda - jaPago);
+      var semOVale = (paymentsSnapshot || []).filter(function(p) { return p.value > 0; });
+      if (creditoUsado > 0) {
+        // O resto de uma forma só saiu com o valor cheio lá em cima.
+        semOVale = pagamentosDoDividido
+          ? semOVale
+          : pagamentosComCredito(creditoUsado, undefined, payment, faltaDepoisDoVale) || [];
+      } else if (!pagamentosDoDividido && faltaDepoisDoVale > 0.005) {
+        semOVale = [{ method: payment, value: faltaDepoisDoVale }];
+      }
+      paymentsSnapshot = [...pagamentosDosVales(valesLidos, usadoDeCadaVale), ...semOVale];
+      if (!(faltaDepoisDoVale > 0.005)) primaryPayment = creditoUsado > 0 ? METODO_CREDITO : METODO_VALE;
       saleData.payment_method = primaryPayment;
     }
     if (paymentsSnapshot) saleData.payments = paymentsSnapshot;
@@ -1340,7 +1444,7 @@ export function useCart(
     }
 
     var daCondicional = !!(opcoes.condicional && opcoes.condicional.current && opcoes.condicional.current.naVenda);
-    function buildLastSale(saleId: string, saleNumber?: number | null, venda?: any, matcon?: any, offline?: boolean): SaleResult {
+    function buildLastSale(saleId: string, saleNumber?: number | null, venda?: any, matcon?: any, offline?: boolean, valesDaVenda?: ValesDaVenda | null): SaleResult {
       // Com a resposta do servidor, vale o que ele gravou.
       var conta = contaComOServidor(contaLocal, venda);
       return {
@@ -1366,6 +1470,8 @@ export function useCart(
         subtotal: conta.subtotal,
         discount: conta.desconto,
         frete: frete > 0 ? frete : undefined,
+        ...(valesDaVenda ? { valePresente: valesDaVenda } : {}),
+        ...(valesVendidos > 0 ? { totalPago: r2(conta.total + valesVendidos) } : {}),
         entrega: venda && venda.delivery_address
           ? enderecoDoCliente(venda.delivery_address)
           : (entregaDaVenda ? entregaDaVenda.endereco : undefined),
@@ -1386,7 +1492,7 @@ export function useCart(
           // recibo cai no UUID encurtado nesse caso.
           var saleNumber = typeof res?.sale?.sale_number === "number" ? res.sale.sale_number : null;
           tempos.aoResponder(true, res?.sale?.id || (res as any)?.id || null);
-          concluirVenda(buildLastSale(String(saleId), saleNumber, res?.sale, res?.matcon), "Venda registrada!");
+          concluirVenda(buildLastSale(String(saleId), saleNumber, res?.sale, res?.matcon, false, valesDaResposta(res)), "Venda registrada!");
           // Salão (16/12/2026): a venda da comanda passa mesmo sem estoque;
           // o aviso vem depois, curto.
           var avisoDoEstoque = avisoDeEstoque(res?.avisos_estoque);
@@ -1400,6 +1506,14 @@ export function useCart(
           // Fora do PC, venda que não pode ir pela fila ou cópia local
           // incompleta: o erro de sempre.
           // (No navegador e no celular a decisão é na hora, sem esperar nada.)
+          // 22/12/2026: venda que vende ou usa vale-presente NUNCA vai para a
+          // fila: o saldo só o servidor garante, e o código nasce nele.
+          if (vales.length > 0 || valeUsado > 0) {
+            erroDaVenda(err, err?.isNetworkError === true && err?.code !== "timeout"
+              ? TEXTOS_DO_VALE.precisaDeInternet + ". " + TEXTOS_DO_VALE.porqueInternet
+              : undefined);
+            return;
+          }
           if (falhaDeConexao(err) && companyId && ehDesktop()) {
             var chaveDaTentativa = chaveDaVendaRef.current;
             // A sessão do caixa aberta (a última que o Caixa leu do servidor).
@@ -1478,6 +1592,7 @@ export function useCart(
       apagarGuarda();
       setLastSale(buildLastSale(Date.now().toString(36).toUpperCase().slice(-6)));
       setCart([]); setQuoteId(null); setComanda(null); setOrdens({}); setReferredProfessionalId(null); clearLotAllocations(); setIsProcessing(false);
+      setVales([]); setValesLidos([]);
       setFreteValor("");
       setEntrega(null);
       setCreditoPedido(0);
@@ -1493,6 +1608,7 @@ export function useCart(
       finalizandoRef.current = false;
       apagarGuarda();
       setCart([]); setQuoteId(null); setComanda(null); setOrdens({}); setReferredProfessionalId(null); clearLotAllocations(); toast.success(aviso); setIsProcessing(false); clearCoupon(); clearDiscount();
+      setVales([]); setValesLidos([]);
       setFreteValor("");
       setEntrega(null);
       setSellerName("");
@@ -1540,6 +1656,11 @@ export function useCart(
         toast.error("Sem internet, e o modo sem internet deste computador venceu. Conecte o computador para vender: com internet o Caixa funciona normal.");
       } else if (textoPronto) {
         toast.error(textoPronto);
+      } else if (ehErroDoVale(err)) {
+        // A frase do servidor diz o que houve (404 inclusive); a caixa do
+        // vale se atualiza e o carrinho fica como está.
+        toast.error(String(err?.data?.error || "").trim() || "Não deu para registrar a venda. Tente de novo.");
+        if (valeUsado > 0 && opcoes.aoRecusarVale) opcoes.aoRecusarVale(err);
       } else {
         // 16/12/2026: sem internet (ou sem resposta), a frase diz isso.
         toast.error(mensagemDaVendaSemConexao(err) || textoDoErro(err, "Não deu para registrar a venda. Tente de novo."));
@@ -1558,7 +1679,7 @@ export function useCart(
     setPayment("pix");
   }
 
-  function newSale(opts?: { manterGuarda?: boolean }) {
+  function newSale(opts?: { manterGuarda?: boolean; manterVales?: boolean }) {
     // 14/10/2026: nova venda / Limpar / lançar na comanda: a guarda sai junto.
     // C12: depois de uma venda da condicional (ou ao esvaziar para montá-la) a
     // guarda da lojista fica; ela volta pela retomada.
@@ -1575,6 +1696,10 @@ export function useCart(
     tempos.aoNovaVenda(daEspera.length > 0);
     if (daEspera.length > 0) guardarParaAProximaVenda([]);
     setLastSale(null); setCart(daEspera); setQuoteId(null); setComanda(null); setOrdens({}); setReferredProfessionalId(null); clearLotAllocations(); setIsProcessing(false);
+    // manterVales: os produtos viraram pedido, condicional ou consumo da
+    // comanda. O vale à venda não vai junto: continua no carrinho.
+    if (!(opts && opts.manterVales === true)) setVales([]);
+    setValesLidos([]);
     setFreteValor("");
     setEntrega(null);
     setSelectedCustomerId(null); setSelectedCustomerName(null); setSelectedCustomerPhone(null);
@@ -1648,7 +1773,13 @@ export function useCart(
     // INC-2026-11-17-03: crédito da cliente na venda (o pedido e o que vale)
     // e o que falta pagar fora dele.
     creditoPedido, setCreditoPedido, creditoUsado,
-    aPagar: round2(Math.max(0, totalDaVenda - creditoUsado)),
+    aPagar: round2(Math.max(0, totalDaVenda - jaPago)),
+    // 22/12/2026 (vale-presente): os à venda (fora de `cart`) e os lidos para
+    // pagar, com quanto cada um cobre. `nadaNaVenda` = nem item, nem vale à venda.
+    vales, adicionarVale, removerVale, mudarValorDoVale, valesVendidos, valeSemPagamento,
+    valesLidos, setValesLidos, usadoDeCadaVale, valeUsado, nadaNaVenda,
+    // Vale-presente não se vende junto de orçamento, comanda ou ordem de serviço.
+    vendaDeOutraOrigem: !!quoteId || !!comanda || Object.keys(ordens).length > 0,
     // Preço no cartão: a conta do dividido numa frase só, nas duas línguas
     // (null com a opção desligada).
     splitStatus,

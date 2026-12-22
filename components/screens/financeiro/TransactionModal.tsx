@@ -27,7 +27,7 @@ import { apareceParaVender, lerVendaSemEstoque, produtoTemEstoque } from "@/util
 import { promoDoItem, precoDaVariante } from "@/utils/precoEfetivo";
 // 09/11/2026: categorias e subcategorias da loja (Aura-backend, migration 434).
 import { useFinanceCategories } from "@/hooks/useFinanceCategories";
-import { categoriasDaEscolha, acharPorTexto, selecaoInicial, camposDaCategoria } from "@/utils/categoriasFinanceiro";
+import { categoriasDaEscolha, acharPorTexto, selecaoInicial, camposDaCategoria, rotuloDaCategoria } from "@/utils/categoriasFinanceiro";
 
 var isWeb = Platform.OS === "web";
 
@@ -138,6 +138,10 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
   var [amount, setAmount] = useState("");
   // Valor que o lancamento tem AGORA no backend (ver utils/editarLancamento).
   var [baseAmount, setBaseAmount] = useState<number | null>(null);
+  // 22/12/2026: lançamento de venda com vale-presente. Tipo, valor, data e
+  // forma de pagamento só para leitura (o servidor recusa a mudança).
+  var [txComVale, setTxComVale] = useState<string | null>(null);
+  var comVale = isEditing && txComVale === editTransaction!.id;
   var [desc, setDesc] = useState("");
   var [category, setCategory] = useState("");
   var [dateStr, setDateStr] = useState(todayBR());
@@ -262,6 +266,16 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
     }
   }, [editTransaction]);
 
+  // O aviso chega com a venda carregada: o que foi mexido antes volta ao gravado.
+  function aoSaberDoVale(temVale: boolean) {
+    setTxComVale(temVale && editTransaction ? editTransaction.id : null);
+    if (!temVale || !editTransaction) return;
+    setTxType(editTransaction.type === "expense" ? "expense" : "income");
+    setAmount(amountToMask(editTransaction.amount));
+    setDateStr(dataInicialDoLancamento(editTransaction as any) || todayBR());
+    setUnitPayment((editTransaction as any).payment_method || "");
+  }
+
   // Edição: marca a categoria e a subcategoria do lançamento quando as
   // categorias da loja chegam (uma vez por lançamento, para não desfazer a
   // escolha da pessoa num refetch). Texto antigo sem acento ("Servicos")
@@ -363,6 +377,7 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
           if (!pagoIso) { toast.error("Data do pagamento inválida. Use DD/MM/AAAA"); setSaving(false); return; }
           patchBody.status = "confirmed"; patchBody.paid_at = pagoIso;
         }
+        if (comVale) ["type", "amount", "due_date", "payment_method"].forEach(function(campo) { delete patchBody[campo]; });
         await companiesApi.updateTransaction(company.id, editTransaction!.id, patchBody);
         qc.invalidateQueries({ queryKey: ["transactions", company.id] });
         qc.invalidateQueries({ queryKey: ["transactions-prev", company.id] });
@@ -545,6 +560,7 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
           txId={editTransaction.id}
           onClose={function() { reset(); onClose(); }}
           onTxAmountChange={function(v) { setAmount(amountToMask(v)); setBaseAmount(v); }}
+          onTemVale={aoSaberDoVale}
         />
       )}
 
@@ -557,8 +573,8 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
         </View>
       )}
       <View style={s.rowFields}>
-        <View style={{ flex: 1 }}><Text style={s.label}>{editandoPago && original != null ? rotSit.valor + " (R$)" : "Valor (R$)"}</Text><TextInput style={[s.input, isCreditReceivable && { opacity: 0.6 }]} value={amount} editable={!isCreditReceivable} onChangeText={function(v) { setAmount(maskCurrency(v)); }} placeholder="R$ 0,00" placeholderTextColor={Colors.ink3} keyboardType="number-pad" /></View>
-        <View style={{ width: 130 }}><Text style={s.label}>{isLinkedToSale ? "Data" : "Vencimento"}</Text><TextInput style={s.input} value={dateStr} onChangeText={function(v) { setDateStr(maskDate(v)); }} placeholder="DD/MM/AAAA" placeholderTextColor={Colors.ink3} keyboardType="number-pad" maxLength={10} /></View>
+        <View style={{ flex: 1 }}><Text style={s.label}>{editandoPago && original != null ? rotSit.valor + " (R$)" : "Valor (R$)"}</Text><TextInput testID="tx-valor" style={[s.input, (isCreditReceivable || comVale) && { opacity: 0.6 }]} value={amount} editable={!isCreditReceivable && !comVale} onChangeText={function(v) { setAmount(maskCurrency(v)); }} placeholder="R$ 0,00" placeholderTextColor={Colors.ink3} keyboardType="number-pad" /></View>
+        <View style={{ width: 130 }}><Text style={s.label}>{isLinkedToSale ? "Data" : "Vencimento"}</Text><TextInput testID="tx-data" style={[s.input, comVale && { opacity: 0.6 }]} value={dateStr} editable={!comVale} onChangeText={function(v) { setDateStr(maskDate(v)); }} placeholder="DD/MM/AAAA" placeholderTextColor={Colors.ink3} keyboardType="number-pad" maxLength={10} /></View>
       </View>
       {mostraPago && (
         <View style={s.rowFields}>
@@ -622,7 +638,7 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
             <Pressable key={o.id || o.name} testID={"tx-cat-" + o.name}
               onPress={function() { setCategory(o.name); setSubId(null); setNovaSubAberta(false); }}
               style={[s.catBtn, on && s.catBtnActive]} accessibilityState={{ selected: on }}>
-              <Text style={[s.catText, on && s.catTextActive]}>{o.name}</Text>
+              <Text style={[s.catText, on && s.catTextActive]}>{rotuloDaCategoria(o.name)}</Text>
             </Pressable>
           );
         })}
@@ -693,8 +709,8 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
           var beKey = paymentLegacyToBackend(p.key);
           var active = unitPayment === beKey;
           return (
-            <Pressable key={p.key} onPress={function() { setUnitPayment(active ? "" : beKey); }}
-              style={[s.catBtn, active && s.catBtnActive]}>
+            <Pressable key={p.key} testID={"tx-forma-" + p.key} disabled={comVale} onPress={function() { setUnitPayment(active ? "" : beKey); }}
+              style={[s.catBtn, active && s.catBtnActive, comVale && { opacity: 0.6 }]}>
               <Text style={[s.catText, active && s.catTextActive]}>{p.label}</Text>
             </Pressable>
           );
@@ -737,7 +753,7 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
 
       {!isEditing && <RecurrenceSelector value={recurrence} onChange={setRecurrence} labelStyle={s.label} gridStyle={s.catGrid} btnStyle={s.catBtn} btnActiveStyle={s.catBtnActive} textStyle={s.catText} textActiveStyle={s.catTextActive} />}
       {!isEditing && <View style={s.dateHint}><Icon name="info" size={11} color={Colors.ink3} /><Text style={s.dateHintText}>Altere a data para lancar retroativamente. Padrão: hoje.</Text></View>}
-      {isLinkedToSale && (
+      {isLinkedToSale && !comVale && (
         <View style={s.dateHint}>
           <Icon name="info" size={11} color={Colors.violet3} />
           <Text style={[s.dateHintText, { color: Colors.violet3 }]}>
@@ -766,13 +782,13 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
     <View style={s.overlay}>
       <View style={[s.modal, isSale && { maxWidth: 540 }, isLinkedToSale && { maxWidth: 540 }]}>
         <View style={s.header}>
-          <Text style={s.title}>{isEditing ? "Editar lancamento" : "Novo lancamento"}</Text>
+          <Text style={s.title}>{isEditing ? "Editar lançamento" : "Novo lançamento"}</Text>
           <Pressable onPress={function() { reset(); onClose(); }} style={s.closeBtn}><Text style={s.closeText}>x</Text></Pressable>
         </View>
 
         <View style={s.toggleRow}>
-          <Pressable onPress={function() { setTxType("income"); }} style={[s.toggleBtn, isIncome && { backgroundColor: Colors.greenD, borderColor: Colors.green }]}><Text style={[s.toggleText, isIncome && { color: Colors.green }]}>Receita</Text></Pressable>
-          <Pressable onPress={function() { setTxType("expense"); }} style={[s.toggleBtn, !isIncome && !isSale && { backgroundColor: Colors.redD, borderColor: Colors.red }]}><Text style={[s.toggleText, !isIncome && !isSale && { color: Colors.red }]}>Despesa</Text></Pressable>
+          <Pressable testID="tx-tipo-receita" disabled={comVale} onPress={function() { setTxType("income"); }} style={[s.toggleBtn, isIncome && { backgroundColor: Colors.greenD, borderColor: Colors.green }, comVale && { opacity: 0.6 }]}><Text style={[s.toggleText, isIncome && { color: Colors.green }]}>Receita</Text></Pressable>
+          <Pressable testID="tx-tipo-despesa" disabled={comVale} onPress={function() { setTxType("expense"); }} style={[s.toggleBtn, !isIncome && !isSale && { backgroundColor: Colors.redD, borderColor: Colors.red }, comVale && { opacity: 0.6 }]}><Text style={[s.toggleText, !isIncome && !isSale && { color: Colors.red }]}>Despesa</Text></Pressable>
           {!isEditing && <Pressable onPress={function() { setTxType("sale"); }} style={[s.toggleBtn, isSale && { backgroundColor: Colors.violetD, borderColor: Colors.violet }]}><Text style={[s.toggleText, isSale && { color: Colors.violet3 }]}>Venda</Text></Pressable>}
         </View>
 

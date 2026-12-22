@@ -45,11 +45,18 @@ export type VendaComLucro = {
   type?: string | null;
   total_amount?: number | null;
   net_amount?: number | null;
+  /** 22/12/2026: vale-presente vendido na venda (fora de total_amount). */
+  vale_presente_vendido?: number | null;
   lucro?: LucroDaVenda | null;
 };
 
 /** Situação da venda: a do backend; sem ela, cancelada e troca pelo status/type. null = venda comum sem número de lucro. */
 export function situacaoDaVenda(v: VendaComLucro): SituacaoDoLucro | null {
+  // 22/12/2026: venda só de vale-presente. O servidor chegou a mandar "troca"
+  // para ela; o tipo da venda decide antes.
+  if (v.type === "vale_presente") {
+    return v.status === "cancelled" || (v.lucro && v.lucro.situacao === "cancelada") ? "cancelada" : "vale_presente";
+  }
   if (v.lucro && v.lucro.situacao) return v.lucro.situacao;
   if (v.status === "cancelled") return "cancelada";
   if (v.type === "troca" || v.type === "devolucao") return "troca";
@@ -63,10 +70,12 @@ export function faturamentoDaVenda(v: VendaComLucro): number {
   return Number(v.total_amount) || 0;
 }
 
-/** Entra na soma do lucro/faturamento: venda comum, não cancelada, não troca. */
+/** Entra na soma do lucro/faturamento: venda comum, não cancelada, não troca.
+ *  22/12/2026: a venda só de vale-presente não é faturamento. */
 export function contaNoLucro(v: VendaComLucro): boolean {
+  if (v.type === "vale_presente") return false;
   var s = situacaoDaVenda(v);
-  return s !== "cancelada" && s !== "troca";
+  return s !== "cancelada" && s !== "troca" && s !== "vale_presente";
 }
 
 /** "1 item sem custo fora do lucro" na venda parcial; null no resto. */

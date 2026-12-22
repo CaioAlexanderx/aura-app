@@ -8,6 +8,7 @@ import { useMeiNumeros } from "@/hooks/useMeiNumeros";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { dasParaConta, partesDoBoleto, AVISO_ATIVIDADE } from "@/utils/meiNumeros";
 import { FechamentoMesMei } from "./FechamentoMesMei";
+import { contaNaReceita } from "@/utils/valePresentePapel";
 
 type Props = {
   transactions: Transaction[];
@@ -49,7 +50,7 @@ export function TabRetirada({ transactions, hideHeading, focoNoQuadroMei }: Prop
   // da simulacao incluia lancamentos PENDENTES — dinheiro que ainda nao entrou
   // — e a retirada "segura" podia sugerir tirar caixa que nao existe. Agora
   // conta so o confirmado, igual ao summary das outras abas.
-  var realIncome = useMemo(function() { return transactions.filter(function(t) { return t.type === "income" && t.status === "confirmed"; }).reduce(function(s, t) { return s + t.amount; }, 0); }, [transactions]);
+  var realIncome = useMemo(function() { return transactions.filter(function(t) { return contaNaReceita(t) && t.status === "confirmed"; }).reduce(function(s, t) { return s + t.amount; }, 0); }, [transactions]);
   var realExpenses = useMemo(function() { return transactions.filter(function(t) { return t.type === "expense" && t.status === "confirmed"; }).reduce(function(s, t) { return s + t.amount; }, 0); }, [transactions]);
 
   var detectedRegime = getDetectedRegime();

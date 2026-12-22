@@ -4,7 +4,7 @@
 // ============================================================
 import {
   normalizarCategoria, listaFixa, categoriasDaEscolha, selecaoInicial, camposDaCategoria,
-  linhaDeBaixo, destinosDaJuncao, agruparPorCategoria, casaComFiltro, textoDosLancamentos,
+  linhaDeBaixo, destinosDaJuncao, agruparPorCategoria, casaComFiltro, textoDosLancamentos, rotuloDaCategoria,
 } from "@/utils/categoriasFinanceiro";
 import type { ListaDeCategorias } from "@/services/financeCategoriesApi";
 
@@ -55,6 +55,9 @@ describe("escolha no lançamento (seção C)", () => {
   it("seleção inicial por category_id (mãe ou sub) e, sem ele, pelo texto sem acento", () => {
     const opcoes = categoriasDaEscolha(LISTA, "income");
     expect(selecaoInicial(opcoes, { category: "Servicos" }).categoria?.id).toBe("serv");
+    // Na tela o nome antigo ganha o acento; o valor gravado não muda.
+    expect(rotuloDaCategoria("Servicos")).toBe("Serviços");
+    expect(rotuloDaCategoria("Vendas")).toBe("Vendas");
     const desp = categoriasDaEscolha(LISTA, "expense");
     expect(selecaoInicial(desp, { category: "Fixas", category_id: "alug" })).toMatchObject({ subId: "alug" });
     expect(selecaoInicial(desp, { category: "Fixas", category_id: "fixas" })).toMatchObject({ subId: null });

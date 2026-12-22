@@ -166,6 +166,11 @@ export type PdvSettings = {
   // imprime "Troca até" = dia da venda + N. Leitura só por
   // utils/valeTroca.lerPrazoDoValeEmDias.
   vale_troca_prazo_dias?: number;
+  // 22/12/2026 (Aura-backend, migration 532): vender vale-presente no Caixa (nasce
+  // ligado) e a validade em meses (1-60; ausente = 12). Leitura só por
+  // utils/valePresente.lerValePresenteLigado e lerValidadeEmMeses.
+  vale_presente_enabled?: boolean;
+  vale_presente_validade_meses?: number;
   // 17/11/2026 (p-158/p-159): imprime o cupom não fiscal ao registrar a venda.
   // Default false. Leitura só por utils/impressaoAutomatica.
   auto_print_receipt?: boolean;

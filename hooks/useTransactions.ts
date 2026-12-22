@@ -6,6 +6,7 @@ import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/components/Toast";
 import type { Transaction, PeriodKey } from "@/components/screens/financeiro/types";
 import { getPeriodRange, getPreviousPeriodRange } from "@/components/screens/financeiro/types";
+import { contaNaReceita } from "@/utils/valePresentePapel";
 
 function mapApiTransaction(t: any): Transaction {
   return {
@@ -188,9 +189,9 @@ export function useTransactionsApi(period?: PeriodKey, customStart?: string, cus
   }, [apiTx, isDemo]);
 
   var summary = useMemo(function() {
-    var income = apiTx?.summary?.income != null ? parseFloat(apiTx.summary.income) : transactions.filter(function(t) { return t.type === "income" && t.status === "confirmed"; }).reduce(function(s, t) { return s + t.amount; }, 0);
+    var income = apiTx?.summary?.income != null ? parseFloat(apiTx.summary.income) : transactions.filter(function(t) { return contaNaReceita(t) && t.status === "confirmed"; }).reduce(function(s, t) { return s + t.amount; }, 0);
     var expenses = apiTx?.summary?.expenses != null ? parseFloat(apiTx.summary.expenses) : transactions.filter(function(t) { return t.type === "expense" && t.status === "confirmed"; }).reduce(function(s, t) { return s + t.amount; }, 0);
-    var pendingIncome = apiTx?.summary?.pending_income != null ? parseFloat(apiTx.summary.pending_income) : transactions.filter(function(t) { return t.type === "income" && t.status === "pending"; }).reduce(function(s, t) { return s + t.amount; }, 0);
+    var pendingIncome = apiTx?.summary?.pending_income != null ? parseFloat(apiTx.summary.pending_income) : transactions.filter(function(t) { return contaNaReceita(t) && t.status === "pending"; }).reduce(function(s, t) { return s + t.amount; }, 0);
     var pendingExpenses = apiTx?.summary?.pending_expenses != null ? parseFloat(apiTx.summary.pending_expenses) : transactions.filter(function(t) { return t.type === "expense" && t.status === "pending"; }).reduce(function(s, t) { return s + t.amount; }, 0);
     var gap = apiTx?.summary?.gap != null ? parseFloat(apiTx.summary.gap) : 0;
     return { income: income, expenses: expenses, balance: income - expenses, gap: gap, pendingIncome: pendingIncome, pendingExpenses: pendingExpenses };
@@ -253,8 +254,11 @@ export function useTransactionsApi(period?: PeriodKey, customStart?: string, cus
         if (Array.isArray(old)) return old.filter(function(t: any) { return t.id !== txId; });
         return old;
       });
-      toast.success("Lancamento excluido");
       return { prev: prev };
+    },
+    // So depois da resposta: o servidor pode recusar (venda com vale-presente).
+    onSuccess: function() {
+      toast.success("Lançamento excluído");
     },
     onError: function(err: any, _txId: any, context: any) {
       if (context?.prev) qc.setQueryData(["transactions", companyId, periodRange.start, periodRange.end], context.prev);

@@ -282,6 +282,9 @@ const LOCALIZADORES: Record<string, Loc> = {
   "caixa.vale_troca": interruptorId("toggle-vale-troca"),
   "caixa.vale_troca_prazo": opcaoId((c) => "vale-troca-prazo-atalho-" + c.a.para),
   "caixa.vale_troca_prazo_livre": numeroId("vale-troca-prazo-livre", (v) => String(v)),
+  "caixa.vale_presente": interruptorId("toggle-vale-presente"),
+  "caixa.vale_presente_validade": opcaoId((c) => "vale-presente-validade-" + c.a.para),
+  "caixa.vale_presente_validade_livre": numeroId("vale-presente-validade-livre", (v) => String(v)),
   "caixa.food_nfce": interruptorRotulo("Emitir NFC-e ao fechar mesa"),
   "caixa.food_comanda_print": interruptorRotulo("Imprimir comanda automaticamente"),
   "caixa.food_taxa_servico": {

@@ -94,8 +94,8 @@ async function fecharCom(fechamento: any) {
   });
   const input = tree.root.findAll((n) => n.props && n.props.placeholder === "0,00" && typeof n.props.onChangeText === "function")[0];
   act(() => { input.props.onChangeText("350"); });
-  act(() => { apertar(tree, "Avancar"); }); // contagem → observação
-  act(() => { apertar(tree, "Avancar"); }); // observação → revisar
+  act(() => { apertar(tree, "Avançar"); }); // contagem → observação
+  act(() => { apertar(tree, "Avançar"); }); // observação → revisar
   await act(async () => { await apertar(tree, "Fechar caixa"); });
   expect(flattenText(tree.toJSON() as any)).toContain("Caixa fechado com sucesso");
   return tree;
@@ -159,4 +159,32 @@ test("venda com outra data: a linha diz o valor e o dia; sem ela (ou backend ant
   const antigo = await fecharCom(FECHAMENTO_BASE);
   expect(porTestID(antigo, "fechamento-vendas-outra-data")).toHaveLength(0);
   antigo.unmount();
+});
+
+test("22/12/2026: compra e troca pagas com vale-presente, na conta e na troca; vai para o PDF", async () => {
+  const nada = { total: 0, metodos: [] };
+  const troca = { ...TROCA, recebido: nada, devolvido_cliente: nada, credito_carteira: 0, pago_com_vale: 48 };
+  const com = await fecharCom({
+    ...FECHAMENTO_BASE, total_vendas: 10664.98, vale_presente_usado: 80,
+    trocas: [troca], trocas_resumo: { ...RESUMO, diferenca_recebida: 0, devolvido_cliente: 0 },
+  });
+  expect(flattenText(porTestID(com, "fechamento-vale-presente-usado")[0].children)).toBe("Pago com vale-presenteR$ 80,00");
+  expect(flattenText(porTestID(com, "fechamento-conta")[0].children)).toBe(
+    "Vendas do períodoR$ 10664,98− Pago com vale-presente− R$ 80,00+ Diferença paga em trocas · nenhumaR$ 0,00= Entradas no caixaR$ 10584,98");
+  expect(flattenText(porTestID(com, "fechamento-troca-t1")[0].children)).toContain("Diferença paga com vale-presenteR$ 48,00");
+  act(() => { apertar(com, "Baixar PDF de fechamento"); });
+  expect(mockOpenPdf.mock.calls[0][0]).toMatchObject({ valePresenteUsado: 80, trocas: [troca] });
+  com.unmount();
+});
+
+test("22/12/2026: vale-presente vendido sai em linha própria, na tela e no PDF; sem ele nada muda", async () => {
+  const com = await fecharCom({ ...FECHAMENTO_BASE, vale_presente_vendido: 100 });
+  expect(flattenText(porTestID(com, "fechamento-vale-presente")[0].children)).toBe("Vale-presente vendidoR$ 100,00");
+  expect(flattenText(com.toJSON() as any)).toContain("Vendas do períodoR$ 10525,08");
+  act(() => { apertar(com, "Baixar PDF de fechamento"); });
+  expect(mockOpenPdf.mock.calls[0][0]).toMatchObject({ valePresenteVendido: 100, grossRevenue: 10525.08, entradasTotal: 10584.98 });
+  com.unmount();
+  const sem = await fecharCom(FECHAMENTO_BASE);
+  expect(porTestID(sem, "fechamento-vale-presente")).toHaveLength(0);
+  sem.unmount();
 });

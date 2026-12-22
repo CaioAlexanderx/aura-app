@@ -26,6 +26,12 @@ export function normalizarCategoria(s: any): string {
     .toLowerCase();
 }
 
+/** O nome da categoria na tela. "Servicos" é o valor gravado em lançamentos
+ *  antigos e na lista fixa: aqui só ganha o acento, o valor não muda. */
+export function rotuloDaCategoria(nome: string): string {
+  return nome === "Servicos" ? "Serviços" : nome;
+}
+
 // Paleta da seção B do mockup.
 export var CORES_DE_CATEGORIA = ["#7c3aed", "#dc2626", "#059669", "#d97706", "#0891b2", "#db2777"];
 
