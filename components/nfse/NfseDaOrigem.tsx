@@ -17,6 +17,16 @@
 //     nota sai sem identificar o cliente). O "Completar o cliente" só abre
 //     se o backend devolver pendente_dados por SEM_NOME ou TOMADOR_INVALIDO.
 //
+// F2-1 entrega B (22/12/2026, mockup reforma-2027/f2-1-entrega-b-mockup):
+// no "ainda não tem NFS-e" mora a caixinha "Serviço entregue fora da loja"
+// (nasce desligada: sem ela, o toque é o de antes). Ligada:
+//   - cliente com endereço completo no cadastro → "Vamos usar o endereço
+//     de {nome}: ..." + "Trocar o endereço" + "Emitir NFS-e";
+//   - sem endereço (ou "Trocar") → CEP, número e complemento, "Voltar" e
+//     "Completar e emitir" (travado com o motivo em palavras).
+// O endereço digitado vale só para esta nota (nada vai para o cadastro).
+// O "Completar o cliente" recebe a caixinha, o endereço e o cliente.
+//
 // Multi-CNPJ: companyId é o da VENDA/OS (a empresa que vendeu ou prestou).
 // ============================================================
 import { useState } from "react";
@@ -27,10 +37,16 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
 import { useSituacaoNfse } from "@/hooks/useNfseAutomatica";
-import { nfseAutomaticaApi, type OrigemNfse, type SituacaoNfse, type NotaDaOrigemNfse, type TomadorNfse } from "@/services/nfseAutomaticaApi";
 import {
-  botaoDaNfse, faltaTomador, motivoDaSituacao, notasEmitidas, numeroJaUsado, rotaDoEmitir,
+  nfseAutomaticaApi, type OrigemNfse, type SituacaoNfse, type NotaDaOrigemNfse, type TomadorNfse, type OpcoesDaNotaNfse,
+} from "@/services/nfseAutomaticaApi";
+import {
+  botaoDaNfse, faltaSoOEndereco, faltaTomador, motivoDaSituacao, notasEmitidas, numeroJaUsado, rotaDoEmitir,
 } from "@/utils/nfseAutomatica";
+import {
+  ENDERECO_DIGITADO_VAZIO, clienteComEndereco, enderecoParaNota, enderecoPronto, type EnderecoDigitado,
+} from "@/utils/nfseEntregueFora";
+import { CaixinhaEntregueFora, EnderecoDaNota, EnderecoDoCliente } from "./EntregueFora";
 import { abrirPdfDaNfse } from "./nfseAcoes";
 import { AjudaFiscal } from "./AjudaFiscal";
 import { CompletarTomador } from "./CompletarTomador";
@@ -43,13 +59,15 @@ export const ROTA_CADASTRO_DO_SERVICO = "/estoque";
  *  próximo passo (ex.: abrir o "Completar o cliente"). */
 export function useEmitirNfse(companyId: string | null | undefined, tipo: OrigemNfse, id: string | null | undefined, aplicar: (s: SituacaoNfse) => void) {
   const [emitindo, setEmitindo] = useState(false);
-  async function emitir(situacao: SituacaoNfse | null, tomador?: TomadorNfse | null): Promise<SituacaoNfse | null> {
+  async function emitir(situacao: SituacaoNfse | null, tomador?: TomadorNfse | null, opcoes?: OpcoesDaNotaNfse): Promise<SituacaoNfse | null> {
     if (!companyId || !id || emitindo) return null;
     setEmitindo(true);
     try {
       const s = rotaDoEmitir(situacao) === "tentar_de_novo"
         ? await nfseAutomaticaApi.tentarDeNovo(companyId, tipo, id)
-        : await nfseAutomaticaApi.emitir(companyId, tipo, id, tomador || null);
+        : opcoes
+          ? await nfseAutomaticaApi.emitir(companyId, tipo, id, tomador || null, opcoes)
+          : await nfseAutomaticaApi.emitir(companyId, tipo, id, tomador || null);
       if (s && s.aviso) toast.info(s.aviso);
       aplicar(s);
       return s;
@@ -91,6 +109,11 @@ export function NfseDaOrigem({ companyId, tipo, id, origem = tipo === "os" ? "os
   const { situacao, aplicar } = useSituacaoNfse({ companyId, tipo, id, nenhumaEhFinal: true });
   const { emitir, emitindo } = useEmitirNfse(companyId, tipo, id, aplicar);
   const [completando, setCompletando] = useState(false);
+  // "Serviço entregue fora da loja" (entrega B): nasce desligada
+  const [fora, setFora] = useState(false);
+  const [trocando, setTrocando] = useState(false);
+  const [endereco, setEndereco] = useState<EnderecoDigitado>(ENDERECO_DIGITADO_VAZIO);
+  const [estreito, setEstreito] = useState(false);
 
   const botao = botaoDaNfse(situacao);
   if (!situacao || botao === "nada" || !companyId || !id) return null;
@@ -133,29 +156,69 @@ export function NfseDaOrigem({ companyId, tipo, id, origem = tipo === "os" ? "os
     );
   } else if (situacao.estado === "nenhuma") {
     // Botão manual: serviço, loja que emite, ainda sem nota.
+    const usaDoCliente = fora && clienteComEndereco(situacao.cliente) && !trocando;
+    const pedeEndereco = fora && !usaDoCliente;
+    const travado = emitindo || (pedeEndereco && !enderecoPronto(endereco));
+    const aoEmitir = async () => {
+      if (travado) return;
+      const r = await emitir(
+        situacao,
+        pedeEndereco ? { endereco: enderecoParaNota(endereco) } : null,
+        fora ? { entregueFora: true } : undefined,
+      );
+      if (faltaTomador(r)) setCompletando(true);
+    };
     corpo = completando ? (
       <CompletarTomador
         companyId={companyId}
         tipo={tipo}
         id={id}
+        pedeDocumento={!faltaSoOEndereco(situacao)}
+        entregueForaInicial={fora || !!situacao.entregue_fora}
+        enderecoInicial={pedeEndereco ? endereco : null}
+        cliente={situacao.cliente}
+        estreito={estreito}
         onFeito={(r) => { setCompletando(false); aplicar(r); }}
         onCancelar={() => setCompletando(false)}
       />
     ) : (
       <>
-        <Text style={s.none} testID={`${testID}-sem-nota`}>
-          {origem === "os" ? "Esta OS ainda não tem NFS-e." : "Esta venda ainda não tem NFS-e."}
-        </Text>
-        <Pressable
-          onPress={async () => { const r = await emitir(situacao); if (faltaTomador(r)) setCompletando(true); }}
-          disabled={emitindo}
-          style={[s.btn, s.btnPri, { alignSelf: "flex-start" }, emitindo && { opacity: 0.6 }]}
-          accessibilityRole="button"
-          testID={`${testID}-emitir`}
-        >
-          {emitindo ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="file_text" size={13} color="#fff" />}
-          <Text style={[s.btnTxt, { color: "#fff" }]}>Emitir NFS-e</Text>
-        </Pressable>
+        {!pedeEndereco && (
+          <Text style={s.none} testID={`${testID}-sem-nota`}>
+            {origem === "os" ? "Esta OS ainda não tem NFS-e." : "Esta venda ainda não tem NFS-e."}
+          </Text>
+        )}
+        <CaixinhaEntregueFora value={fora} onChange={(v) => { setFora(v); if (!v) setTrocando(false); }} testID={`${testID}-fora`} />
+        {usaDoCliente && <EnderecoDoCliente cliente={situacao.cliente} testID={`${testID}-fora-cliente`} />}
+        {pedeEndereco && <EnderecoDaNota value={endereco} onChange={setEndereco} estreito={estreito} testID={`${testID}-fora-end`} />}
+        <View style={[s.row, { justifyContent: "flex-end" }]}>
+          {usaDoCliente && (
+            <Pressable onPress={() => setTrocando(true)} style={s.btn} accessibilityRole="button" testID={`${testID}-trocar`}>
+              <Text style={s.btnTxt}>Trocar o endereço</Text>
+            </Pressable>
+          )}
+          {pedeEndereco && !estreito && (
+            <Pressable
+              onPress={() => (trocando ? setTrocando(false) : setFora(false))}
+              style={s.btn}
+              accessibilityRole="button"
+              testID={`${testID}-voltar`}
+            >
+              <Text style={s.btnTxt}>Voltar</Text>
+            </Pressable>
+          )}
+          <Pressable
+            onPress={aoEmitir}
+            disabled={travado}
+            style={[s.btn, s.btnPri, pedeEndereco && estreito && { flex: 1, justifyContent: "center" }, travado && { opacity: emitindo ? 0.6 : 0.5 }]}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: travado }}
+            testID={`${testID}-emitir`}
+          >
+            {emitindo ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="file_text" size={13} color="#fff" />}
+            <Text style={[s.btnTxt, { color: "#fff" }]}>{pedeEndereco ? "Completar e emitir" : "Emitir NFS-e"}</Text>
+          </Pressable>
+        </View>
       </>
     );
   } else {
@@ -178,6 +241,11 @@ export function NfseDaOrigem({ companyId, tipo, id, origem = tipo === "os" ? "os
             companyId={companyId}
             tipo={tipo}
             id={id}
+            pedeDocumento={!faltaSoOEndereco(situacao)}
+            entregueForaInicial={fora || !!situacao.entregue_fora}
+            enderecoInicial={fora && endereco.cep ? endereco : null}
+            cliente={situacao.cliente}
+            estreito={estreito}
             onFeito={(r) => { setCompletando(false); aplicar(r); }}
             onCancelar={() => setCompletando(false)}
           />
@@ -210,7 +278,11 @@ export function NfseDaOrigem({ companyId, tipo, id, origem = tipo === "os" ? "os
   }
 
   return (
-    <View style={[s.box, style]} testID={testID}>
+    <View
+      style={[s.box, style]}
+      testID={testID}
+      onLayout={(e) => { const w = e.nativeEvent.layout.width; if (w > 0) setEstreito(w < 420); }}
+    >
       {comTitulo && <Text style={s.titulo}>Nota de serviço</Text>}
       {corpo}
       {!semAjuda && <AjudaFiscal style={{ marginTop: 4 }} />}
@@ -229,7 +301,7 @@ const s = StyleSheet.create({
   none: { fontSize: 12, color: Colors.ink3 },
   err: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 10, borderRadius: 10, backgroundColor: Colors.redD, borderWidth: 1, borderColor: Colors.red + "44" },
   errTxt: { flex: 1, fontSize: 12, color: Colors.ink, lineHeight: 17 },
-  btn: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 9, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg3 },
+  btn: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 9, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg3 },
   btnPri: { backgroundColor: Colors.violet, borderColor: Colors.violet },
   btnTxt: { fontSize: 12, color: Colors.violet3, fontWeight: "700" },
 });

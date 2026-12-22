@@ -151,10 +151,19 @@ export const MAX_TENTATIVAS_POLLING = 14;
  * tomador — aí o completar também é a saída. Falta de documento, sozinha,
  * não é mais pendência: a nota sai sem tomador.
  */
-const MOTIVOS_DO_COMPLETAR = ["TOMADOR_INVALIDO", "SEM_NOME", "SEM_TOMADOR"];
+// SEM_ENDERECO / SEM_DOCUMENTO / SEM_DOCUMENTO_E_ENDERECO: pendências do
+// cliente da nota com "entregue fora" (F2-1 entrega B; o backend manda o texto gentil)
+const MOTIVOS_DO_COMPLETAR = ["TOMADOR_INVALIDO", "SEM_NOME", "SEM_TOMADOR", "SEM_ENDERECO", "SEM_DOCUMENTO", "SEM_DOCUMENTO_E_ENDERECO"];
 export function faltaTomador(s: SituacaoNfse | null | undefined): boolean {
   if (!s || s.estado !== "pendente_dados") return false;
   return s.notas.some((n) => n.estado === "pendente_dados" && MOTIVOS_DO_COMPLETAR.indexOf(String(n.motivo_codigo || "")) >= 0);
+}
+
+/** A nota está pendente só pelo endereço: o cliente já tem CPF/CNPJ e nome. */
+export function faltaSoOEndereco(s: SituacaoNfse | null | undefined): boolean {
+  if (!s || s.estado !== "pendente_dados") return false;
+  const pend = s.notas.filter((n) => n.estado === "pendente_dados");
+  return pend.length > 0 && pend.every((n) => n.motivo_codigo === "SEM_ENDERECO");
 }
 
 export function faltaSoONome(s: SituacaoNfse | null | undefined): boolean {
