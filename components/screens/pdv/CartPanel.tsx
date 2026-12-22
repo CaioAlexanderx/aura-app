@@ -1173,7 +1173,7 @@ function LinhaDoVale({ detalhe, valor, onRemove, onChange, onScan, travada }: {
         <Text style={s.valeDetalhe}>{detalhe}</Text>
       </View>
       {editando ? (
-        <View style={[s.priceEditRow, { minHeight: 44 }]}>
+        <View style={[s.priceEditRow, s.valeEditando]}>
           <Text style={s.priceEditPrefix}>R$</Text>
           <TextInput
             ref={ligarLeitor}
@@ -1842,7 +1842,8 @@ const s = StyleSheet.create({
   valeSelo: { fontSize: 10, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.6, color: Colors.violet3, backgroundColor: Colors.violetD, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, overflow: "hidden" },
   valeDetalhe: { fontSize: 11, color: Colors.ink3, marginTop: 2 },
   valeValor: { minHeight: 44, marginVertical: -8 },
-  valeCampo: { width: 64, minHeight: 40, fontSize: 13 },
+  valeEditando: { paddingVertical: 0, marginVertical: -8 },
+  valeCampo: { width: 64, minHeight: 44, fontSize: 13 },
   valeTirar: { width: 44, height: 44, marginVertical: -8, marginLeft: -10, marginRight: -10, alignItems: "center", justifyContent: "center" },
   itemRow1: { flexDirection: "row", alignItems: "center", gap: ITEM_AVATAR_GAP },
   itemRow2: { flexDirection: "row", alignItems: "center", marginTop: 6 },

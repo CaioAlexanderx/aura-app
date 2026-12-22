@@ -27,6 +27,13 @@ export type VendaNaFaixa = {
   vendaEm: number;
 };
 
+/** O valor da faixa é o que a cliente pagou, o mesmo da tela final. `total` não
+ *  soma o vale-presente vendido (não é faturamento), e a venda só de vale
+ *  aparecia como R$ 0,00. */
+export function totalDaFaixa(venda: { total: number; totalPago?: number }): number {
+  return venda.totalPago ?? venda.total;
+}
+
 /** O que a faixa diz da nota, a partir do estado da emissão. */
 export function notaNaFaixa(e: EstadoDaNota): NotaNaFaixa {
   if (e.fase === "emitting") return "enviando";

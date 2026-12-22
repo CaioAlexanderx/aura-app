@@ -40,7 +40,7 @@ import {
 } from "@/services/emissaoDaNfce";
 import {
   comAVendaQueSaiu, depoisDaVendaSeguinte, faixasVisiveis, notaNaFaixa, notaPrendeAFaixa, podeDispensar,
-  rotuloDaVenda, type VendaNaFaixa,
+  rotuloDaVenda, totalDaFaixa, type VendaNaFaixa,
 } from "@/utils/faixaDaVendaAnterior";
 import { __zerarFaixasParaTestes, cupomDaVenda, guardarVendaAnterior, aoRegistrarVenda, useVendaAnterior } from "@/stores/vendaAnterior";
 import { resolverAtalho, CTRL_P_IMPRIME_VENDA_ANTERIOR } from "@/utils/atalhosDoCaixa";
@@ -136,6 +136,14 @@ describe("regras da faixa", () => {
   it("rótulo: número da venda; sem número, o código curto", () => {
     expect(rotuloDaVenda({ id: SALE, saleNumber: 1048 })).toBe("#1048");
     expect(rotuloDaVenda({ id: "abcd1234-ffff", saleNumber: null })).toBe("#ABCD1234");
+  });
+
+  it("valor: o que a cliente pagou, com o vale-presente vendido junto", () => {
+    expect(totalDaFaixa({ total: 0, totalPago: 100 })).toBe(100);
+    expect(totalDaFaixa({ total: 60 })).toBe(60);
+    // A tela guarda a faixa com esta conta, nunca com o total sem o vale.
+    const tela = require("fs").readFileSync(require("path").join(__dirname, "../app/(tabs)/pdv.tsx"), "utf8");
+    expect(tela).toContain("total: totalDaFaixa(anterior.sale)");
   });
 
   it("a venda que saiu vai na frente; das antigas, só as que a nota prende", () => {

@@ -628,6 +628,7 @@ export const ActVale = forwardRef<AlternarHandle, {
   vale: ValeDoCaixa; onScan: (code: string) => void; semInternet?: boolean;
 }>(function ActVale({ vale, onScan, semInternet }, handleRef) {
   const [open, setOpen] = useState(false);
+  const [lado, setLado] = useState<"left" | "right">("left");
   const ref = useRef<any>(null);
   const desligado = !!semInternet;
   const desligadoRef = useRef(desligado);
@@ -636,7 +637,7 @@ export const ActVale = forwardRef<AlternarHandle, {
   const abertoRef = useRef(open);
   abertoRef.current = open;
   useImperativeHandle(handleRef, () => ({
-    alternar: () => { if (!desligadoRef.current) setOpen(o => !o); },
+    alternar: () => { if (!desligadoRef.current) { setLado(ladoDoPopover(ref.current)); setOpen(o => !o); } },
     fechar: () => { const estava = abertoRef.current; setOpen(false); return estava; },
   }), []);
 
@@ -659,11 +660,11 @@ export const ActVale = forwardRef<AlternarHandle, {
         disabled={desligado}
         motivo={semInternet ? MOTIVO_SEM_INTERNET : null}
         testID="caixa-acao-vale-presente"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => { setLado(ladoDoPopover(ref.current)); setOpen(o => !o); }}
         a11y={ACT_LABELS.vale.curto + ". " + ACT_LABELS.vale.longo}
       />
       {open && !desligado && (
-        <PopShell align="left">
+        <PopShell align={lado}>
           <ValePresentePainel vale={vale} onScan={onScan} onDone={() => setOpen(false)} />
         </PopShell>
       )}
@@ -792,6 +793,18 @@ export const ActMais = forwardRef<MaisHandle, {
   );
 });
 
+/** Largura mínima do popover (popS.pop). */
+const LARGURA_DO_POPOVER = 320;
+
+/** 22/12/2026: "Vale-presente" é o último botão da barra. Num notebook de
+ *  1366 px o painel aberto para a direita ficava embaixo do carrinho: quando
+ *  não cabe até o fim da barra, abre para o outro lado. */
+export function ladoDoPopover(botao: any): "left" | "right" {
+  const barra = botao?.parentElement;
+  if (!barra?.getBoundingClientRect || !botao.getBoundingClientRect) return "left";
+  return botao.getBoundingClientRect().left + LARGURA_DO_POPOVER > barra.getBoundingClientRect().right ? "right" : "left";
+}
+
 // ─── Popover container ───────────────────────────────────────
 function PopShell({ children, align = "left" }: { children: React.ReactNode; align?: "left" | "right" }) {
   const webBox = webOnly({
@@ -837,7 +850,7 @@ const s = StyleSheet.create({
 const popS = StyleSheet.create({
   pop: {
     position: "absolute" as any, top: "100%" as any, marginTop: 8,
-    padding: 14, borderRadius: 12, zIndex: 999, minWidth: 320, maxWidth: 420,
+    padding: 14, borderRadius: 12, zIndex: 999, minWidth: LARGURA_DO_POPOVER, maxWidth: 420,
   },
   popLeft:  { left: 0 as any },
   popRight: { right: 0 as any },

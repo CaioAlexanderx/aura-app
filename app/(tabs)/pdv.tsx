@@ -104,7 +104,7 @@ import { BotaoDosAtalhos, DicaDaBusca, LegendaDosAtalhos } from "@/components/sc
 // 17/11/2026 (p-147): a faixa da venda anterior.
 import { FaixaDaVendaAnterior, imprimirCupomDaFaixa } from "@/components/screens/pdv/FaixaDaVendaAnterior";
 import { useVendaAnterior, guardarVendaAnterior, aoRegistrarVenda, notaPrende } from "@/stores/vendaAnterior";
-import { faixasVisiveis, rotuloDaVenda } from "@/utils/faixaDaVendaAnterior";
+import { faixasVisiveis, rotuloDaVenda, totalDaFaixa } from "@/utils/faixaDaVendaAnterior";
 import { semAssinatura, avisoDeAtraso, estadoDaLoja, temCaixaVivo } from "@/utils/muroDeAssinatura";
 // 14/12/2026 (ap-33): só no app para PC — operador por PIN e a licença offline.
 import { OperadorDoCaixa, useEscolhaComPin } from "@/components/desktop/OperadorDoCaixa";
@@ -325,7 +325,7 @@ function CaixaScreenInner() {
         companyId: company.id,
         saleId: anterior.sale.id,
         rotulo: rotuloDaVenda(anterior.sale),
-        total: anterior.sale.total,
+        total: totalDaFaixa(anterior.sale),
         vendaEm: anterior.desde,
       });
     }

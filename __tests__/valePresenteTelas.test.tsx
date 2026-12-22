@@ -82,7 +82,7 @@ import { toast } from "@/components/Toast";
 import { CartPanel } from "@/components/screens/pdv/CartPanel";
 import { ValePresenteBox } from "@/components/screens/pdv/ValePresenteBox";
 import { ValePresentePainel } from "@/components/screens/pdv/ValePresentePainel";
-import { ACT_LABELS, ActMais, ActVale } from "@/components/screens/pdv/ActionToolbar";
+import { ACT_LABELS, ActMais, ActVale, ladoDoPopover } from "@/components/screens/pdv/ActionToolbar";
 import { __zerarParaTestes } from "@/utils/vendaGuardada";
 
 const VALE = { codigo: "VP-ABCD-2345", qr: "AURA-VALE:ABCD2345", valor_inicial: 100, saldo: 100, para_quem: "Marina", valido_ate: "2099-12-22", vencido: false };
@@ -327,6 +327,13 @@ describe("o painel e a barra", () => {
     expect(seta(await mais(base()))).toBe(1);
     expect(seta(await mais(base(), true))).toBe(0);
   });
+});
+
+test("o painel da barra abre para o lado em que cabe (1366 px: não fica embaixo do carrinho)", () => {
+  const botao = (left: number, fim: number) => ({ getBoundingClientRect: () => ({ left }), parentElement: { getBoundingClientRect: () => ({ right: fim }) } });
+  expect(ladoDoPopover(botao(832, 954))).toBe("right");
+  expect(ladoDoPopover(botao(832, 1400))).toBe("left");
+  expect(ladoDoPopover(null)).toBe("left");
 });
 
 describe("a linha no carrinho", () => {
