@@ -36,8 +36,7 @@ export function valeUsadoNoFechamento(totais: { vale_presente_usado?: unknown } 
 
 /** O vale-presente numa troca: o que pagou a diferença e o que voltou para ele. */
 export function valeDaTroca(t: TrocaDoFechamento): { pago: number; devolvido: number } {
-  const v = t.vale_presente;
-  return { pago: valeVendidoNoFechamento(v && v.usado), devolvido: valeVendidoNoFechamento(v && v.devolvido) };
+  return { pago: valeVendidoNoFechamento(t.pago_com_vale), devolvido: valeVendidoNoFechamento(t.devolvido_ao_vale) };
 }
 
 export function temTrocas(trocas?: TrocaDoFechamento[] | null): trocas is TrocaDoFechamento[] {

@@ -61,15 +61,15 @@ describe("a conta de Vendas até Entradas, num dia com troca", () => {
 describe("compra e troca pagas com vale-presente", () => {
   const fmt = (n: number) => "R$ " + n.toFixed(2).replace(".", ",");
   const nada = { total: 0, metodos: [] };
-  const troca = (vale_presente?: any, extra: any = {}): any => ({
+  const troca = (vale: any = {}, extra: any = {}): any => ({
     id: "t1", created_at: "2026-12-22T15:00:00Z", tipo: "troca", devolvidos: [], levados: [],
-    recebido: nada, devolvido_cliente: nada, credito_carteira: 0, ...(vale_presente ? { vale_presente } : {}), ...extra,
+    recebido: nada, devolvido_cliente: nada, credito_carteira: 0, ...vale, ...extra,
   });
   const linhas = (t: any) => linhasDaDiferenca(t, fmt).map((d) => [d.kind, d.texto, valorDaDiferenca(d.valor, fmt, d.semSinal)]);
   const soma = (c: ReturnType<typeof contaDoFechamento>) => c.linhas.reduce((a, l) => a + l.valor, 0);
 
   test("a conta fecha em Entradas e nada sobra para os ajustes", () => {
-    const c = contaDoFechamento({ vendas: 300, entradas: 320, trocas: [troca({ usado: 48 })], valeVendido: 100, valeUsado: 80 });
+    const c = contaDoFechamento({ vendas: 300, entradas: 320, trocas: [troca({ pago_com_vale: 48 })], valeVendido: 100, valeUsado: 80 });
     expect(c.linhas.map((l) => [l.rotulo, l.valor])).toEqual([
       ["Vendas do período", 300], ["+ Vale-presente vendido", 100], ["− Pago com vale-presente", -80], ["+ Diferença paga em trocas", 0],
     ]);
@@ -81,9 +81,9 @@ describe("compra e troca pagas com vale-presente", () => {
     expect(soma(c)).toBe(170);
   });
   test("na troca: o vale que pagou e o que voltou, sem sinal e fora da gaveta", () => {
-    expect(linhas(troca({ usado: 48, devolvido: 0 }))).toEqual([["zero", "Diferença paga com vale-presente", "R$ 48,00"]]);
-    expect(linhas(troca({ devolvido: 60 }))).toEqual([["zero", "De volta ao vale-presente", "R$ 60,00"]]);
-    expect(linhas(troca({ usado: 48 }, { recebido: { total: 10, metodos: [{ method: "pix", amount: 10 }] } }))).toEqual([
+    expect(linhas(troca({ pago_com_vale: 48, devolvido_ao_vale: 0 }))).toEqual([["zero", "Diferença paga com vale-presente", "R$ 48,00"]]);
+    expect(linhas(troca({ devolvido_ao_vale: 60 }))).toEqual([["zero", "De volta ao vale-presente", "R$ 60,00"]]);
+    expect(linhas(troca({ pago_com_vale: 48 }, { recebido: { total: 10, metodos: [{ method: "pix", amount: 10 }] } }))).toEqual([
       ["in", "Cliente pagou a diferença no Pix", "+ R$ 10,00"], ["zero", "Diferença paga com vale-presente", "R$ 48,00"],
     ]);
   });
@@ -95,7 +95,7 @@ describe("compra e troca pagas com vale-presente", () => {
   test("o papel e a reimpressão levam as linhas; o total de entradas não muda", () => {
     const d = dadosDoFechamentoReimpresso({
       id: "0f5e2c1a-0000-0000-0000-000000000000", opened_at: "2026-12-22T12:00:00.000Z", total_vendas: 300, total_geral: 220, total_pix: 220,
-      vale_presente_usado: "80.00", trocas: [troca({ usado: 48 })],
+      vale_presente_usado: "80.00", trocas: [troca({ pago_com_vale: 48 })],
     } as any, { companyName: "Ateliê da Bia" });
     expect(d.valePresenteUsado).toBe(80);
     const cru = buildCashClosePdfHtml(d);

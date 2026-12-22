@@ -163,7 +163,7 @@ test("venda com outra data: a linha diz o valor e o dia; sem ela (ou backend ant
 
 test("22/12/2026: compra e troca pagas com vale-presente, na conta e na troca; vai para o PDF", async () => {
   const nada = { total: 0, metodos: [] };
-  const troca = { ...TROCA, recebido: nada, devolvido_cliente: nada, credito_carteira: 0, vale_presente: { usado: 48 } };
+  const troca = { ...TROCA, recebido: nada, devolvido_cliente: nada, credito_carteira: 0, pago_com_vale: 48 };
   const com = await fecharCom({
     ...FECHAMENTO_BASE, total_vendas: 10664.98, vale_presente_usado: 80,
     trocas: [troca], trocas_resumo: { ...RESUMO, diferenca_recebida: 0, devolvido_cliente: 0 },

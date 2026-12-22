@@ -142,7 +142,8 @@ export type CaixaTrocaDaSessao = {
   credito_carteira:  number;
   /** 22/12/2026: a parte no vale-presente (fora de recebido e de
    *  devolvido_cliente: não mexe na gaveta). Ausente = sem vale na troca. */
-  vale_presente?: { usado?: number; devolvido?: number } | null;
+  pago_com_vale?:     number;
+  devolvido_ao_vale?: number;
 };
 
 export type CaixaTrocasResumo = {
