@@ -28,7 +28,7 @@ export type SaleDetailsItem = {
 // Só vem para quem vê custo (pode_ver_custo:true). Mesmas regras do
 // resultado do período: item sem custo fica fora do custo, do lucro e da
 // margem; troca e cancelada vêm com custo, lucro e margem null.
-export type SituacaoDoLucro = "ok" | "parcial" | "sem_custo" | "troca" | "cancelada";
+export type SituacaoDoLucro = "ok" | "parcial" | "sem_custo" | "troca" | "cancelada" | "vale_presente";
 
 export type LucroDaVenda = {
   situacao: SituacaoDoLucro;

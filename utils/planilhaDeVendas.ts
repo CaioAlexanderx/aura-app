@@ -148,7 +148,7 @@ export function linhasDaAbaVendas(vendas: VendaDaPlanilha[], o: OpcoesDaPlanilha
   var linhas: Celula[][] = [colunasDaAbaVendas(o).map(txt)];
   vendas.forEach(function(v) {
     var s = situacaoDaVenda(v);
-    var foraDoLucro = s === "cancelada" || s === "troca" || s === "sem_custo";
+    var foraDoLucro = s === "cancelada" || s === "troca" || s === "vale_presente" || s === "sem_custo";
     var l: Celula[] = [txt(dataHoraSP(v.created_at)), inteiro(v.sale_number)];
     if (o.consolidado) l.push(txt(v.company_name || ""));
     l.push(txt((v.customer && v.customer.name) || "Sem cliente"));

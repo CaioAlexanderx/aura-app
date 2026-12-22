@@ -12,6 +12,10 @@ const vale: any = { ...base, id: "v2", sale_number: 2, type: "vale_presente", to
 const mista: any = { ...base, id: "v3", sale_number: 3, type: "sale", total_amount: 50, items_count: 1, vale_presente_vendido: 100 };
 const VALE: any = { codigo: "VP-7K4M-92QX", valor_inicial: 100, saldo: 100, valido_ate: "2027-12-22", para_quem: null, vencido: false };
 
+// O lucro como o servidor manda para a venda só de vale: a situação já veio
+// como "troca" e escondeu o valor do vale na lista.
+const comoServidor = (situacao: string, extra: any = {}): any => ({ ...vale, ...extra, lucro: { situacao, faturamento: 0, custo: null, lucro: null, margem_pct: null, receita_com_custo: 0, receita_sem_custo: 0, itens_sem_custo: 0 } });
+
 function texto(n: any): string {
   if (n == null || n === false) return "";
   if (typeof n === "string") return n;
@@ -31,6 +35,18 @@ describe.each([["computador", false], ["celular", true]])("lista no %s", (_n, ce
     expect(t).toMatch(/Vale-presente/);
     expect(t).not.toContain("R$ 0,00");
   });
+  it.each(["troca", "vale_presente"])("situação do lucro %s: a venda só de vale não vira troca", (situacao) => {
+    [false, true].forEach((comLucro) => {
+      const t = lista([comoServidor(situacao)], celular as boolean, comLucro);
+      expect(t).toContain("R$ 100,00");
+      expect(t).not.toMatch(/troca|líquido|R\$ 0,00/i);
+    });
+  });
+  it("venda de vale cancelada continua cancelada", () => {
+    const t = lista([comoServidor("cancelada", { status: "cancelled" })], celular as boolean, true);
+    expect(t).toContain("Cancelada");
+    expect(t).toContain("R$ 100,00");
+  });
   it("produtos e vale: total dos produtos com o vale à parte", () => {
     const t = lista([mista], celular as boolean);
     expect(t).toContain("50,00");
@@ -45,6 +61,10 @@ it("planilha: o vale vendido fica fora dos totais e diz o que é", () => {
   const t = totaisDaPlanilha([comum, vale, mista]);
   expect(t.vendas).toBe(2);
   expect(t.faturamento).toBe(130);
+  ["troca", "vale_presente"].forEach((situacao) => {
+    expect(totaisDaPlanilha([comum, comoServidor(situacao)]).vendas).toBe(1);
+    expect(observacaoDaVenda(comoServidor(situacao), true)).toBe("Vale-presente vendido: R$ 100,00");
+  });
   expect(observacaoDaVenda(vale, false)).toContain("Vale-presente vendido");
   expect(rotuloDoPagamento("vale_presente")).toBe("Vale-presente");
 });
