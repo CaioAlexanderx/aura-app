@@ -161,7 +161,7 @@ export const TEXTOS_DO_VALE_DEPOIS = {
   naoUsado: "O vale-presente não foi usado",
   clientePaga: "Cliente paga",
   /** Devolução de compra paga com vale: volta para o mesmo vale. */
-  voltou: "Volta para o vale-presente",
+  deVolta: "De volta ao vale-presente",
   /** A mesma frase da recusa do servidor (409 VALE_JA_USADO). */
   naoCancela: "Este vale-presente já foi usado. Por isso não dá para cancelar.",
 };

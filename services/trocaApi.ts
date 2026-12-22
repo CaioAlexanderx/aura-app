@@ -33,6 +33,7 @@
 // Doc: Aura/AUDITORIA_TROCA_PDV_2026-05-17.docx
 // ============================================================
 import { request } from "./api";
+import type { LinhaDoValeNaTroca, ValePresenteDevolve, ValePresenteNaTroca } from "./valePresenteApi";
 
 // ─── v1 types (mantidos pra compat) ─────────────────────
 export type TrocaItem = {
@@ -96,6 +97,9 @@ export type TrocaPaymentSplit = {
   installments?: number;
 };
 
+/** 22/12/2026: além das formas, a linha do vale-presente (com o código). */
+export type TrocaPagamento = TrocaPaymentSplit | LinhaDoValeNaTroca;
+
 export type TrocaRefundSplit = {
   method: "dinheiro" | "pix" | "cartao_estorno" | "crediario_credito" | "vale";
   amount: number;
@@ -118,7 +122,7 @@ export type TrocaBodyV2 = TrocaDesconto & {
   original_digital_order_ids?: string[];
   returned_items: TrocaReturnedItemV2[];
   new_items: TrocaItem[];
-  payment_splits?: TrocaPaymentSplit[];
+  payment_splits?: TrocaPagamento[];
   refund_splits?: TrocaRefundSplit[];
   customer_id?: string;
   employee_id?: string;
@@ -157,6 +161,8 @@ export type TrocaResultV2 = {
   };
   original_sale_ids: string[];
   receipt_url: string;
+  // 22/12/2026: só quando a troca envolveu vale-presente.
+  vale_presente?: ValePresenteNaTroca;
 };
 
 // ─── search-for-troca (group-aware, agora com order_number + nfce_chave) ──
@@ -212,6 +218,9 @@ export type SaleForTroca = {
   nfce_prazo_minutos?: number | null;
   nfce_uf?: string | null;
   nfce_authorized_at?: string | null;
+  // 22/12/2026: a parte da compra paga com vale-presente, que volta para o
+  // mesmo vale (ausente sem vale).
+  vale_presente_devolve?: ValePresenteDevolve;
   // 27/10/2026: undefined/"sale" = venda do Caixa; "digital_order" = pedido
   // da loja online (id = digital_orders.id). Os campos abaixo só vêm no pedido.
   origin_kind?: "sale" | "digital_order";

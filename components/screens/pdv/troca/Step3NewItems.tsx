@@ -74,6 +74,8 @@ import { temVarianteAtiva } from "@/utils/varianteAtivaNoBipe";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { readMatconSettings } from "@/constants/matcon";
 import type { NewEntry } from "./types";
+import { VoltaParaOVale } from "./ValeNaTroca";
+import { TEXTOS_DO_VALE_DEPOIS } from "@/utils/valePresentePapel";
 import { fmtBRL } from "./types";
 import { promoDoItem } from "@/utils/precoEfetivo";
 
@@ -104,6 +106,9 @@ type Props = {
   onChangeDest?: (d: Dest) => void;
   /** 17/11/2026 (p-166): linha "Crédito para", mostrada no bloco do crédito. */
   creditoPara?: ReactNode;
+  /** 22/12/2026: a parte da devolução que volta para o vale-presente que pagou
+   *  a compra, se a cliente não levar nada. Para ela não há crédito nem dinheiro. */
+  voltaParaOVale?: { total: number; codigos: string[] };
 };
 
 // Mesmo parser do lápis do Caixa (CartPanel.parseCurrencyInput).
@@ -123,7 +128,7 @@ export function Step3NewItems({
   products, newEntries, onChangeEntries,
   returnedValue, newValue, netAmount,
   onSkip, onDevolverValor, discountAmount = 0,
-  dest: destProp, onChangeDest, creditoPara,
+  dest: destProp, onChangeDest, creditoPara, voltaParaOVale,
 }: Props) {
   const { company } = useAuthStore();
   // 22/09/2026 (M4): mesma leitura de pdv_settings que Step2Returns já
@@ -132,6 +137,9 @@ export function Step3NewItems({
   const matcon = useMemo(() => readMatconSettings(pdvSettings), [pdvSettings]);
   const [destLocal, setDestLocal] = useState<Dest>("outro");
   const dest = destProp ?? destLocal;
+  // 22/12/2026: o que volta para o vale-presente não passa por crédito nem caixa.
+  const foraDoVale = Math.max(0, parseFloat((returnedValue - (voltaParaOVale?.total || 0)).toFixed(2)));
+  const tudoNoVale = !!voltaParaOVale && voltaParaOVale.total > 0 && foraDoVale < 0.01;
   function setDest(d: Dest) {
     setDestLocal(d);
     onChangeDest?.(d);
@@ -387,6 +395,18 @@ export function Step3NewItems({
             active={dest === "outro"}
             onPress={() => setDest("outro")}
           />
+          {tudoNoVale && voltaParaOVale ? (
+          <DestCard
+            icon="gift"
+            title={TEXTOS_DO_VALE_DEPOIS.deVolta}
+            sub={voltaParaOVale.codigos.join(" · ")}
+            active={dest !== "outro"}
+            onPress={() => {
+              setDest("dinheiro");
+              if (newEntries.length > 0) onChangeEntries([]);
+            }}
+          />
+          ) : (<>
           <DestCard
             icon="credit-card"
             title="Crédito na conta"
@@ -407,6 +427,7 @@ export function Step3NewItems({
               if (newEntries.length > 0) onChangeEntries([]);
             }}
           />
+          </>)}
         </View>
 
         {dest === "outro" && (
@@ -571,12 +592,16 @@ export function Step3NewItems({
           </View>
         )}
 
-        {dest === "credito" && (
+        {dest !== "outro" && voltaParaOVale && voltaParaOVale.total > 0 && (
+          <VoltaParaOVale total={voltaParaOVale.total} codigos={voltaParaOVale.codigos} />
+        )}
+
+        {dest === "credito" && !tudoNoVale && (
           <View style={s.altBox}>
             <Icon name="credit-card" size={32} color="#a78bfa" />
             <Text style={s.altTitle}>Crédito vai pra conta do cliente</Text>
             <Text style={s.altSub}>
-              O valor de {fmtBRL(returnedValue)} fica disponível na ficha do cliente. Ele usa quando quiser, sem prazo de vencimento.
+              O valor de {fmtBRL(foraDoVale)} fica disponível na ficha do cliente. Ele usa quando quiser, sem prazo de vencimento.
             </Text>
             {creditoPara ? creditoPara : (
               <View style={s.altNote}>
@@ -589,12 +614,12 @@ export function Step3NewItems({
           </View>
         )}
 
-        {dest === "dinheiro" && (
+        {dest === "dinheiro" && !tudoNoVale && (
           <View style={s.altBox}>
             <Icon name="dollar-sign" size={32} color="#10b981" />
             <Text style={s.altTitle}>Devolução em dinheiro</Text>
             <Text style={s.altSub}>
-              Valor de {fmtBRL(returnedValue)} sai do caixa e volta pro cliente. Escolha a forma na próxima tela.
+              Valor de {fmtBRL(foraDoVale)} sai do caixa e volta pro cliente. Escolha a forma na próxima tela.
             </Text>
           </View>
         )}

@@ -10,7 +10,7 @@ import { View, Text, StyleSheet, Pressable, Linking, Platform } from "react-nati
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { fmtReais } from "@/utils/precoNoCartao";
-import type { ValeUsado } from "@/utils/valePresente";
+import { TEXTOS_DO_VALE, type ValeDevolvido, type ValeUsado } from "@/utils/valePresente";
 import { linkDoWhatsAppDoVale, TEXTOS_DO_VALE_DEPOIS as T, valesUsados, valesVendidos, type ValesDeUmaVenda } from "@/utils/valePresentePapel";
 
 /** Abre o WhatsApp da loja com o texto pronto. Dentro do clique (pop-up). */
@@ -26,6 +26,17 @@ export function ValeUsadoBox({ vale }: { vale: ValeUsado }) {
       <View style={s.linha}><Text style={s.k}>{T.usadoAgora}</Text><Text style={s.v}>{fmtReais(vale.usado)}</Text></View>
       <View style={s.linha}><Text style={s.k}>{T.saldoQueSobra}</Text><Text testID="vale-saldo-que-sobra" style={s.v}>{fmtReais(vale.saldo)}</Text></View>
       {vale.saldo > 0 ? <Text style={s.sub}>{T.validoAte(vale)}</Text> : null}
+    </View>
+  );
+}
+
+/** Troca ou devolução de compra paga com vale: quanto voltou e o saldo. */
+export function ValeDevolvidoBox({ vale }: { vale: ValeDevolvido }) {
+  return (
+    <View style={s.box} testID={"vale-devolvido-" + vale.codigo}>
+      <Text style={s.titulo}>Vale-presente <Text style={s.codigo}>{vale.codigo}</Text></Text>
+      <View style={s.linha}><Text style={s.k}>{T.deVolta}</Text><Text style={s.v}>{fmtReais(vale.devolvido)}</Text></View>
+      <Text style={s.sub}>{TEXTOS_DO_VALE.saldoEValidade(vale.saldo, vale.valido_ate)}</Text>
     </View>
   );
 }

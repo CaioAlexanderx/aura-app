@@ -43,6 +43,10 @@
 // em SP, AP, RJ e MG). Antes adivinhava por created_at < 24 h e prometia um
 // cancelamento que a SEFAZ recusava depois de 30 min. Textos novos em
 // constants/textosPrazoNfce.ts.
+//
+// 22/12/2026 (vale-presente, mockup v3 tela 3a): o vale lido paga a diferença
+// antes das formas; a compra paga com vale volta para o mesmo vale, sem
+// Dinheiro nem Pix. Sem vale, a tela é a mesma.
 // ============================================================
 import { useState, useMemo, useEffect, type ReactNode } from "react";
 import {
@@ -50,6 +54,7 @@ import {
 } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
+import { ValeNaoUsado, VoltaParaOVale } from "./ValeNaTroca";
 import { PaymentSplitForm, RefundSplitForm } from "./SplitForm";
 import { DiscountSection, type ConfirmacaoDoDesconto } from "../DiscountSection";
 import type { TipoDesconto } from "./descontoDaTroca";
@@ -93,6 +98,15 @@ type Props = {
   /** 17/11/2026 (p-166): linha "Crédito para" — o TrocaModal só manda quando
    *  algum estorno vai como crédito na conta. */
   creditoPara?: ReactNode;
+  /** 22/12/2026 (vale-presente): o campo ou a caixa do vale; só quando há
+   *  diferença a pagar (TrocaModal). */
+  vale?: ReactNode;
+  /** Quanto da diferença o vale paga. As formas pagam o resto. */
+  valorDoVale?: number;
+  /** Compra paga com vale: a parte que volta para ele, sem escolha de forma. */
+  voltaParaOVale?: { total: number; codigos: string[] };
+  /** Um vale foi lido, mas não há mais diferença a pagar. */
+  valeNaoUsado?: boolean;
 };
 
 // ─── Fiscal strategy inference (mantém contrato com shell) ─────
@@ -231,7 +245,13 @@ export function Step4Confirm({
   onChangeDiscountType, onChangeDiscountValue,
   discountConfirm, discountPending,
   creditoPara,
+  vale, valorDoVale = 0, voltaParaOVale, valeNaoUsado,
 }: Props) {
+  // 22/12/2026: o que as formas de pagamento (ou de estorno) cobrem, já sem o
+  // vale-presente. Sem vale, é o próprio netAmount.
+  const aPagar = parseFloat((netAmount - valorDoVale).toFixed(2));
+  const volta = netAmount < 0 && voltaParaOVale ? voltaParaOVale.total : 0;
+  const aDevolver = parseFloat((Math.max(0, -netAmount) - volta).toFixed(2));
   const subtotalCarrinho = newSubtotal ?? newValue;
   const { width } = useWindowDimensions();
   const isWide = width > 880;
@@ -266,18 +286,18 @@ export function Step4Confirm({
   // remonta o componente) e só quando ainda não há refundSplits, pra não
   // sobrescrever uma escolha manual do vendedor.
   useEffect(() => {
-    if (netAmount < 0 && refundSplits.length === 0 && devolverValor) {
-      onChangeRefundSplits([{ method: "crediario_credito", amount: parseFloat(Math.abs(netAmount).toFixed(2)) }]);
+    if (aDevolver > 0 && refundSplits.length === 0 && devolverValor) {
+      onChangeRefundSplits([{ method: "crediario_credito", amount: aDevolver }]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function pickPay(method: PaymentMethod) {
     // Chip simples: substitui splits por um unico com valor total.
-    onChangePaymentSplits([{ method, amount: parseFloat(netAmount.toFixed(2)) }]);
+    onChangePaymentSplits([{ method, amount: aPagar }]);
   }
   function pickRefund(method: RefundMethod) {
-    onChangeRefundSplits([{ method, amount: parseFloat(Math.abs(netAmount).toFixed(2)) }]);
+    onChangeRefundSplits([{ method, amount: aDevolver }]);
   }
 
   // Ao ativar modo avancado: preserva selecao simples existente como
@@ -285,13 +305,13 @@ export function Step4Confirm({
   function togglePaySplit() {
     if (!showPaySplit && paymentSplits.length === 0) {
       // Nenhuma selecao ainda — inicializa com pix pelo valor total.
-      onChangePaymentSplits([{ method: "pix", amount: parseFloat(netAmount.toFixed(2)) }]);
+      onChangePaymentSplits([{ method: "pix", amount: aPagar }]);
     }
     setShowPaySplit((v) => !v);
   }
   function toggleRefundSplit() {
     if (!showRefundSplit && refundSplits.length === 0) {
-      onChangeRefundSplits([{ method: "pix", amount: parseFloat(Math.abs(netAmount).toFixed(2)) }]);
+      onChangeRefundSplits([{ method: "pix", amount: aDevolver }]);
     }
     setShowRefundSplit((v) => !v);
   }
@@ -316,12 +336,13 @@ export function Step4Confirm({
             />
           </View>
         )}
+        {netAmount > 0 && vale}
         {netAmount > 0 && (
-          <View style={s.bigAmountCard}>
+          <View style={s.bigAmountCard} testID="troca-cliente-paga">
             <Text style={s.bigAmountLabel}>Cliente paga</Text>
-            <Text style={[s.bigAmountValue, { color: "#10b981" }]}>{fmtBRL(netAmount)}</Text>
+            <Text style={[s.bigAmountValue, { color: "#10b981" }]}>{fmtBRL(aPagar)}</Text>
             <Text style={s.bigAmountSub}>
-              Diferenca entre carrinho ({fmtBRL(newValue)}) e credito ({fmtBRL(returnedValue)})
+              Diferenca entre carrinho ({fmtBRL(newValue)}) e credito ({fmtBRL(returnedValue)}){valorDoVale > 0 ? `, menos o vale-presente (${fmtBRL(valorDoVale)})` : ""}
             </Text>
           </View>
         )}
@@ -342,7 +363,10 @@ export function Step4Confirm({
           </View>
         )}
 
-        {netAmount > 0 && (
+        {valeNaoUsado && netAmount <= 0 && <ValeNaoUsado />}
+        {volta > 0 && voltaParaOVale && <VoltaParaOVale total={volta} codigos={voltaParaOVale.codigos} />}
+
+        {aPagar > 0 && (
           <View style={s.payBlock}>
             <View style={s.payLabelRow}>
               <Text style={s.payLabel}>Como o cliente vai pagar?</Text>
@@ -377,17 +401,17 @@ export function Step4Confirm({
                 <PaymentSplitForm
                   splits={paymentSplits}
                   onChange={onChangePaymentSplits}
-                  target={parseFloat(netAmount.toFixed(2))}
+                  target={aPagar}
                 />
               </View>
             )}
           </View>
         )}
 
-        {netAmount < 0 && (
+        {aDevolver > 0 && (
           <View style={s.payBlock}>
             <View style={s.payLabelRow}>
-              <Text style={s.payLabel}>Como devolver o valor ao cliente?</Text>
+              <Text style={s.payLabel}>Como devolver o valor ao cliente?{volta > 0 ? " " + fmtBRL(aDevolver) : ""}</Text>
               <Pressable onPress={toggleRefundSplit} style={s.advancedToggle}>
                 <Icon name={showRefundSplit ? "chevron-up" : "sliders"} size={12} color="#a78bfa" />
                 <Text style={s.advancedToggleTxt}>
@@ -419,7 +443,7 @@ export function Step4Confirm({
                 <RefundSplitForm
                   splits={refundSplits}
                   onChange={onChangeRefundSplits}
-                  target={parseFloat(Math.abs(netAmount).toFixed(2))}
+                  target={aDevolver}
                 />
               </View>
             )}
@@ -536,6 +560,12 @@ export function Step4Confirm({
             <Text style={s.summaryRowLabel}>- Crédito devolução</Text>
             <Text style={[s.summaryRowValue, { color: "#60a5fa" }]}>- {fmtBRL(returnedValue)}</Text>
           </View>
+          {valorDoVale > 0 && (
+            <View style={s.summaryRow} testID="troca-resumo-vale">
+              <Text style={s.summaryRowLabel}>- Vale-presente</Text>
+              <Text style={[s.summaryRowValue, { color: "#10b981" }]}>- {fmtBRL(valorDoVale)}</Text>
+            </View>
+          )}
 
           <View style={s.summaryDivider} />
 
@@ -543,7 +573,7 @@ export function Step4Confirm({
             {netAmount > 0 && (
               <>
                 <Text style={s.summaryTotalLabel}>Cliente paga</Text>
-                <Text style={[s.summaryTotalValue, { color: "#10b981" }]}>{fmtBRL(netAmount)}</Text>
+                <Text style={[s.summaryTotalValue, { color: "#10b981" }]}>{fmtBRL(aPagar)}</Text>
               </>
             )}
             {netAmount < 0 && (

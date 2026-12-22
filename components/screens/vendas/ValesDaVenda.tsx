@@ -34,7 +34,7 @@ export function ValesDaVenda({ vales }: { vales: ValesDeUmaVenda }) {
     <View testID="venda-vales" style={{ gap: 8 }}>
       {vendidos.map((v) => <Linha key={"v" + v.codigo} testID={"venda-vale-" + v.codigo} rotulo={ROTULO_VALE_VENDIDO} vale={v} valor={v.valor_inicial} />)}
       {usados.map((v) => <Linha key={"u" + v.codigo} testID={"venda-vale-usado-" + v.codigo} rotulo={NOME_DO_VALE} vale={v} valor={v.usado} />)}
-      {devolvidos.map((v) => <Linha key={"d" + v.codigo} testID={"venda-vale-devolvido-" + v.codigo} rotulo={TEXTOS_DO_VALE_DEPOIS.voltou} vale={v} valor={v.devolvido} />)}
+      {devolvidos.map((v) => <Linha key={"d" + v.codigo} testID={"venda-vale-devolvido-" + v.codigo} rotulo={TEXTOS_DO_VALE_DEPOIS.deVolta} vale={v} valor={v.devolvido} />)}
     </View>
   );
 }

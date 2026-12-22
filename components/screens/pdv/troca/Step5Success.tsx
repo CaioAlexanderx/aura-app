@@ -57,6 +57,10 @@ import type { SelectedSaleRow, PaymentSplit } from "./types";
 import { fmtBRL } from "./types";
 import { resumoSucesso } from "./devolucaoUtil";
 import { nfceApi } from "@/services/nfceApi";
+import { ValeUsadoBox, ValeDevolvidoBox } from "../ValeNaTelaFinal";
+import { ValeNaoUsado } from "./ValeNaTroca";
+import { METODO_VALE } from "@/utils/valePresente";
+import { TEXTOS_DO_VALE_DEPOIS, valesDevolvidos, valesUsados } from "@/utils/valePresentePapel";
 import { itensDaNotaDaTroca, pagamentosDaNotaDaTroca, totalDaNota } from "./notaDaTroca";
 
 type Props = {
@@ -68,6 +72,8 @@ type Props = {
   netAmount: number;
   /** 26/05/2026: splits do TrocaModal pra montar payments[] correto em NFC-e */
   paymentSplits?: PaymentSplit[];
+  /** 22/12/2026: um vale-presente foi lido, mas a devolução cobriu tudo. */
+  valeNaoUsado?: boolean;
   onClose: () => void;
   onNew: () => void;
   /** 17/11/2026 (p-164): pdv_settings da loja — auto_print_receipt liga o
@@ -99,7 +105,7 @@ function fiscalOriginStatus(item: any): { label: string; color: string } {
 export function Step5Success({
   companyId, result, selectedSales,
   returnedValue, newValue, netAmount,
-  paymentSplits,
+  paymentSplits, valeNaoUsado,
   onClose, onNew, pdvSettings,
 }: Props) {
   const { token, isDemo } = useAuthStore();
@@ -159,9 +165,17 @@ export function Step5Success({
 
   // 29/10/2026 (tq-39): o que o cliente pagou (splits, ou a forma da venda de
   // troca) + o credito da devolucao (credito_troca) = valor da nota.
-  const pagos = paymentSplits && paymentSplits.length > 0
+  // 22/12/2026: o vale-presente é uma forma própria na nota, e o que volta para
+  // ele não é dinheiro devolvido na mão.
+  const usadosAqui = valesUsados(result?.vale_presente);
+  const devolvidosAqui = valesDevolvidos(result?.vale_presente);
+  const pagoComVale = usadosAqui.reduce((t, v) => t + v.usado, 0);
+  const deVolta = devolvidosAqui.reduce((t, v) => t + v.devolvido, 0);
+  const daMao = parseFloat((netAmount - pagoComVale + deVolta).toFixed(2));
+  const formas: Array<{ method: string; value: number }> = paymentSplits && paymentSplits.length > 0
     ? paymentSplits.map((p) => ({ method: p.method, value: p.amount }))
-    : [{ method: paymentMethodFallback, value: netAmount }];
+    : [{ method: paymentMethodFallback, value: daMao }];
+  const pagos = pagoComVale > 0 ? [{ method: METODO_VALE as string, value: pagoComVale }, ...formas] : formas;
   const nfcePayments = pagamentosDaNotaDaTroca(nfceItems, pagos);
   const totalNota = totalDaNota(nfceItems);
 
@@ -353,14 +367,24 @@ export function Step5Success({
 
         <View style={s.divider} />
 
-        {netAmount > 0 ? (
-          <SummaryRow label="Recebido do cliente" value={fmtBRL(netAmount)} valueColor="#10b981" big />
+        {pagoComVale > 0 ? <SummaryRow label="Vale-presente" value={fmtBRL(pagoComVale)} /> : null}
+        {deVolta > 0 ? <SummaryRow label={TEXTOS_DO_VALE_DEPOIS.deVolta} value={fmtBRL(deVolta)} /> : null}
+        {(pagoComVale > 0 || deVolta > 0) && Math.abs(daMao) < 0.01 ? null : netAmount > 0 ? (
+          <SummaryRow label="Recebido do cliente" value={fmtBRL(daMao)} valueColor="#10b981" big />
         ) : netAmount < 0 ? (
-          <SummaryRow label="Devolvido ao cliente" value={fmtBRL(-netAmount)} valueColor="#60a5fa" big />
+          <SummaryRow label="Devolvido ao cliente" value={fmtBRL(-daMao)} valueColor="#60a5fa" big />
         ) : (
           <SummaryRow label="Troca par-a-par" value="Sem diferenca" big />
         )}
       </View>
+
+      {usadosAqui.length > 0 || devolvidosAqui.length > 0 || valeNaoUsado ? (
+        <View style={s.vales}>
+          {usadosAqui.map((v) => <ValeUsadoBox key={v.codigo} vale={v} />)}
+          {devolvidosAqui.map((v) => <ValeDevolvidoBox key={v.codigo} vale={v} />)}
+          {valeNaoUsado && !usadosAqui.length ? <ValeNaoUsado /> : null}
+        </View>
+      ) : null}
 
       {restockResumo ? (
         <View style={s.restockLine}>
@@ -486,6 +510,7 @@ function getApiBase(): string {
 }
 
 const s = StyleSheet.create({
+  vales: { width: "100%", gap: 10, marginBottom: 12 },
   wrap: { alignItems: "center", paddingVertical: 20 },
   checkOuter: { marginBottom: 18 },
   check: {
