@@ -697,7 +697,7 @@ describe("Caixa: % e prazo salvam sozinhos, com o mesmo parsePercent e os mesmos
     const tree = await montar(<BlocoNoFechamento />, {});
     expect(porId(tree, "toggle-vale-presente")[0].props.value).toBe(true);
     expect(porId(tree, "vale-presente-validade-12")[0].props.accessibilityState.selected).toBe(true);
-    expect(todoTexto(tree)).toContain("Vender e receber vales no Caixa");
+    expect(todoTexto(tree)).toContain("Vender e receber vale-presente no Caixa");
     expect(todoTexto(tree)).toContain("O vale-presente pode ser usado por 12 meses depois da venda. Salva sozinho.");
     await act(async () => { porId(tree, "toggle-vale-presente")[0].props.onValueChange(false); });
     await flush();

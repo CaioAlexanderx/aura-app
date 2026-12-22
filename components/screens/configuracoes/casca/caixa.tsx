@@ -115,7 +115,7 @@ export function BlocoNoFechamento() {
       <LinhaAjuste
         ajuste="vale-presente"
         titulo="Vale-presente"
-        texto="Vender e receber vales no Caixa"
+        texto="Vender e receber vale-presente no Caixa"
         extra={valePresente ? (
           <View style={{ flexBasis: "100%", minWidth: 0 } as any}><ValePresenteValidadeCampo
             meses={lerValidadeEmMeses(display)}
