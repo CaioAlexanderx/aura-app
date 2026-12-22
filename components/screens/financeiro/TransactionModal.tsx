@@ -27,7 +27,7 @@ import { apareceParaVender, lerVendaSemEstoque, produtoTemEstoque } from "@/util
 import { promoDoItem, precoDaVariante } from "@/utils/precoEfetivo";
 // 09/11/2026: categorias e subcategorias da loja (Aura-backend, migration 434).
 import { useFinanceCategories } from "@/hooks/useFinanceCategories";
-import { categoriasDaEscolha, acharPorTexto, selecaoInicial, camposDaCategoria } from "@/utils/categoriasFinanceiro";
+import { categoriasDaEscolha, acharPorTexto, selecaoInicial, camposDaCategoria, rotuloDaCategoria } from "@/utils/categoriasFinanceiro";
 
 var isWeb = Platform.OS === "web";
 
@@ -638,7 +638,7 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
             <Pressable key={o.id || o.name} testID={"tx-cat-" + o.name}
               onPress={function() { setCategory(o.name); setSubId(null); setNovaSubAberta(false); }}
               style={[s.catBtn, on && s.catBtnActive]} accessibilityState={{ selected: on }}>
-              <Text style={[s.catText, on && s.catTextActive]}>{o.name}</Text>
+              <Text style={[s.catText, on && s.catTextActive]}>{rotuloDaCategoria(o.name)}</Text>
             </Pressable>
           );
         })}
@@ -782,7 +782,7 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
     <View style={s.overlay}>
       <View style={[s.modal, isSale && { maxWidth: 540 }, isLinkedToSale && { maxWidth: 540 }]}>
         <View style={s.header}>
-          <Text style={s.title}>{isEditing ? "Editar lancamento" : "Novo lancamento"}</Text>
+          <Text style={s.title}>{isEditing ? "Editar lançamento" : "Novo lançamento"}</Text>
           <Pressable onPress={function() { reset(); onClose(); }} style={s.closeBtn}><Text style={s.closeText}>x</Text></Pressable>
         </View>
 
