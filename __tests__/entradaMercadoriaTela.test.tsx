@@ -71,7 +71,7 @@ describe("modal Entrada de mercadoria", () => {
     expect(t).toMatch(/Total da compra: R\$ 118,00/);
     expect(t).toMatch(/Dar entrada em 20 un/);
     await act(async () => { porTestID(tree, "entrada-confirmar").props.onPress(); });
-    expect(mockDarEntrada).toHaveBeenCalledWith("c1", "p1", { quantity: 20, supplier_id: "s1", unit_cost: 5.9, update_cost: true });
+    expect(mockDarEntrada).toHaveBeenCalledWith("c1", "p1", { quantity: 20, supplier_id: "s1", unit_cost: 5.9, update_cost: true }, expect.any(String));
   });
 
   test("custo 50% acima pede confirmação antes de gravar", async () => {
@@ -92,7 +92,7 @@ describe("modal Entrada de mercadoria", () => {
     act(() => { porTestID(tree, "entrada-quantidade").props.onChangeText("3"); });
     expect(textos(tree)).not.toMatch(/Custo médio|Margem/);
     await act(async () => { porTestID(tree, "entrada-confirmar").props.onPress(); });
-    expect(mockDarEntrada).toHaveBeenCalledWith("c1", "p1", { quantity: 3 });
+    expect(mockDarEntrada).toHaveBeenCalledWith("c1", "p1", { quantity: 3 }, expect.any(String));
   });
 
   test("botão do topo: pede o produto antes", () => {

@@ -112,23 +112,21 @@ describe("entrada sem internet", () => {
     expect(toast.error).toHaveBeenCalledWith("Quantidade inválida.");
   });
 
-  // Revisão do ap-36: prazo estourado não quer dizer que o servidor não gravou
-  // (services/api). Ir sozinho para a fila somaria a mesma entrada duas vezes.
-  test("online que estourou o prazo: não vai sozinho para a fila; avisa, e o segundo toque guarda no PC", async () => {
+  // ap-36b: prazo estourado não quer dizer que o servidor não gravou
+  // (services/api). A entrada vai para a fila COM a chave da tentativa online:
+  // se ela gravou, o servidor reconhece a chave e não soma de novo.
+  test("online que estourou o prazo: vai para a fila com a chave da tentativa", async () => {
     mockDarEntrada.mockRejectedValueOnce({ status: 0, isNetworkError: true, code: "timeout", message: "Demorou demais." });
+    mockEntradaPelaFila.mockResolvedValueOnce([{ opId: "op1" }]);
     const tree = montar(<EntradaMercadoriaModal visible produto={PRODUTO} semCusto={false} onClose={() => {}}
       semInternet={{ listaDoPc: false, podeGravar: true, permissoes: MEMBRO }} />);
     act(() => { porTestID(tree, "entrada-quantidade").props.onChangeText("2"); });
     await act(async () => { await porTestID(tree, "entrada-confirmar").props.onPress(); });
     expect(mockDarEntrada).toHaveBeenCalledTimes(1);
-    expect(mockEntradaPelaFila).not.toHaveBeenCalled();
-    expect(temTestID(tree, "entrada-sem-resposta")).toBe(true);
-    expect(textos(tree)).toMatch(/soma duas vezes/);
-    expect(textos(tree)).toMatch(/Guardar neste computador mesmo assim/);
-
-    await act(async () => { await porTestID(tree, "entrada-confirmar").props.onPress(); });
-    expect(mockDarEntrada).toHaveBeenCalledTimes(1);
+    const chave = mockDarEntrada.mock.calls[0][3];
+    expect(chave).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     expect(mockEntradaPelaFila).toHaveBeenCalledTimes(1);
+    expect(mockEntradaPelaFila.mock.calls[0][0]).toMatchObject({ chaveOnline: chave });
     expect(mockEntradaPelaFila.mock.calls[0][0].linhas).toEqual([expect.objectContaining({ produtoId: "p1", quantidade: 2 })]);
   });
 
@@ -139,8 +137,9 @@ describe("entrada sem internet", () => {
     await act(async () => { await porTestID(tree, "entrada-confirmar").props.onPress(); });
     await act(async () => { await porTestID(tree, "entrada-confirmar").props.onPress(); });
     expect(mockDarEntrada).toHaveBeenCalledTimes(2);
+    // ap-36b: o novo toque é a mesma entrada: a mesma chave (o servidor não soma).
+    expect(mockDarEntrada.mock.calls[1][3]).toBe(mockDarEntrada.mock.calls[0][3]);
     expect(mockEntradaPelaFila).not.toHaveBeenCalled();
-    expect(temTestID(tree, "entrada-sem-resposta")).toBe(false);
     expect(toast.error).toHaveBeenCalledWith("Demorou demais.");
   });
 

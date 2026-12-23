@@ -296,10 +296,12 @@ export var caixaApi = {
     list: function(companyId: string) {
       return request<CaixaMovimentosResponse>("/companies/" + companyId + "/caixa/movimentos", { retry: 1 });
     },
-    registrar: function(companyId: string, body: { tipo: TipoDeMovimento; valor: number; motivo?: string | null }) {
-      return request<{ movimento: MovimentoDoCaixa; sangrias: number; suprimentos: number; dinheiro_em_caixa: number }>(
+    // ap-36b: `chave` (UUID) vai como Idempotency-Key: a mesma tentativa de
+    // novo (ou a cópia dela na fila do PC) não conta duas vezes.
+    registrar: function(companyId: string, body: { tipo: TipoDeMovimento; valor: number; motivo?: string | null }, chave?: string | null) {
+      return request<{ movimento: MovimentoDoCaixa; sangrias: number; suprimentos: number; dinheiro_em_caixa: number; idempotent_replay?: boolean }>(
         "/companies/" + companyId + "/caixa/movimentos",
-        { method: "POST", body: { tipo: body.tipo, valor: body.valor, motivo: body.motivo || null }, retry: 0 }
+        { method: "POST", body: { tipo: body.tipo, valor: body.valor, motivo: body.motivo || null }, retry: 0, ...(chave ? { headers: { "Idempotency-Key": chave } } : {}) }
       );
     },
     remover: function(companyId: string, movimentoId: string) {
