@@ -81,6 +81,7 @@ describe("1. falsos positivos medidos na Finesse", () => {
   test("veto de conectivo, sozinho: o que vem depois de 'com' é detalhe", () => {
     // "manta" não tem regra: se o cinto não fosse vetado, sobraria ele.
     expect(suggestNcm("Manta com cinto")).toBeNull();
+    // E couro no cinto confirma o código, não contradiz.
     expect(suggestNcm("Cinto de couro fivela")?.ncm).toBe("42033000");
   });
 
@@ -260,7 +261,7 @@ describe("10. só código que existe na tabela oficial", () => {
 
   test.each([
     ["Bolsa transversal media"], ["Mochila escolar"], ["Sapato boneca"], ["Scarpin preto"],
-    ["Jaqueta corta vento"], ["Palmilha gel"],
+    ["Palmilha gel"],
   ])("%s: o código que havia não existe, então não sugere", (nome) => {
     expect(suggestNcm(nome)).toBeNull();
   });
@@ -280,7 +281,7 @@ describe("11. público e fibra que contradizem o código", () => {
     ["Camiseta infantil dino"], ["Meia bebe kit 3"], ["Sunga praia"],
     ["Vestido de algodão"], ["Calça jeans feminina"], ["Calcinha algodao"], ["Vestido viscose midi"],
     ["Saia de linho"], ["Camisa de seda"], ["Regata dry fit"], ["Camiseta poliester"],
-    ["Cardigan de lã"],
+    ["Cardigan de lã"], ["Jaqueta de couro"], ["Jaqueta jeans"],
   ])("%s → não sugere", (nome) => {
     expect(suggestNcm(nome)).toBeNull();
   });
@@ -292,6 +293,7 @@ describe("11. público e fibra que contradizem o código", () => {
   });
 
   test.each([
+    ["Jaqueta corta vento", "62024000"],
     ["Vestido poliester", "62044300"],     // a fibra bate
     ["Blusa de viscose", "61062000"],      // "sintéticas ou artificiais" aceita viscose
     ["Camiseta algodao", "61091000"],

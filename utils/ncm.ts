@@ -112,10 +112,10 @@ const AVISO_MALHA = ' · confira se é malha (61) ou tecido plano (62)';
 // O mais específico vem antes do mais genérico.
 //
 // REGRA SEM CÓDIGO (sem pick/malha/plano): reconhece o tipo e fica em silêncio.
-// Não apague a regra por isso — sem ela, "Casaco de moletom" cairia na regra do
-// moletom. É o caso de bolsa, sapato e jaqueta de tecido plano: os códigos que
-// estavam aqui não existem na tabela oficial (a Sefaz recusa, 778), e o certo
-// depende do material, que o nome quase nunca diz.
+// Não apague a regra por isso — sem ela, "Sapato tipo bota" cairia na regra da
+// bota. É o caso de bolsa e sapato: os códigos que estavam aqui não existem
+// na tabela oficial (a Sefaz recusa, 778), e o certo depende do material, que o
+// nome quase nunca diz.
 //
 // Todo código daqui é conferido contra a tabela oficial em
 // __tests__/ncmSugestao.test.ts. Código novo passa pela revisão fiscal.
@@ -185,7 +185,7 @@ const NCM_RULES: NcmRule[] = [
     id: 'jaqueta', group: 'vestuario', fallback: 'plano',
     feminino: true, fibra: 'sint-ou-artif',
     terms: ['jaqueta', 'parka', 'casaco', 'sobretudo', 'trench'],
-    // tecido plano: sem código (depende da fibra).
+    plano: { ncm: '62024000', label: 'Jaqueta/casaco (tecido plano)', family: CAP_62 },
     malha: { ncm: '61023000', label: 'Jaqueta/casaco (malha)', family: CAP_61 },
   },
   {
@@ -374,8 +374,8 @@ const FIBRA_ARTIFICIAL = new Set(['viscose', 'viscolycra', 'modal', 'lyocell', '
 const FIBRA_SINTETICA = new Set([
   'poliester', 'poliamida', 'nylon', 'microfibra', 'acrilico', 'suplex', 'helanca', 'dry',
 ]);
-/** Fibras que não cabem em nenhum código das regras. "lã" chega aqui como "la". */
-const FIBRA_OUTRA = new Set(['linho', 'seda', 'la', 'cashmere']);
+/** Não cabem em nenhum código de roupa das regras. "lã" chega aqui como "la". */
+const FIBRA_OUTRA = new Set(['linho', 'seda', 'la', 'cashmere', 'couro']);
 
 const GRUPOS_DE_ROUPA = new Set<NcmGroup>(['vestuario', 'lingerie', 'meia']);
 
