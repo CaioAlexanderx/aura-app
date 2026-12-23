@@ -18,7 +18,7 @@
 // E um quarto, que ninguém tinha visto: \b não funciona depois de letra
 // acentuada em JS, então /\b(boné)\b/ NUNCA casava com "boné" (só com "bone").
 //
-// AS TRÊS DEFESAS, em ordem de força:
+// AS QUATRO DEFESAS, em ordem de força:
 //   1. TOKEN INTEIRO, sem acento. "botao" != "bota". Fim da classe inteira de
 //      falso positivo por substring, e o problema do \b + acento some junto.
 //   2. SUBSTANTIVO-NÚCLEO. Em nome de produto em português o tipo vem primeiro:
@@ -29,6 +29,9 @@
 //      ela é muito mais confiável que o nome livre. Se a categoria diz calçado e
 //      o nome sugere bolsa, não sugerimos nada. Veto e desempate, nunca fonte:
 //      categoria sozinha é grossa demais pra apontar um NCM de 8 dígitos.
+//
+//   4. PÚBLICO E FIBRA. O código oficial é de uso feminino e de uma fibra só. Se
+//      o nome diz "masculina", "infantil" ou "jeans", não sugerimos.
 //
 // A regra que rege tudo: NCM errado vai pra nota fiscal. Não sugerir é sempre
 // melhor que sugerir errado.
@@ -55,6 +58,12 @@ export type NcmSuggestion = {
   fabric: NcmFabric;
 };
 
+/**
+ * 'sintetica' = "de fibras sintéticas"; 'sint-ou-artif' = "de fibras sintéticas
+ * ou artificiais" (cabe viscose); 'algodao' = "de algodão".
+ */
+type Fibra = 'sintetica' | 'sint-ou-artif' | 'algodao';
+
 type NcmPick = { ncm: string; label: string; family: string };
 
 type NcmRule = {
@@ -80,6 +89,10 @@ type NcmRule = {
   plano?: NcmPick;
   /** Qual assumir quando o nome não diz. */
   fallback?: 'malha' | 'plano';
+  /** Os códigos da regra são de posição "de uso feminino" na tabela oficial. */
+  feminino?: boolean;
+  /** Fibra que a tabela oficial exige nos códigos da regra. */
+  fibra?: Fibra;
 };
 
 const CAP_61 = 'Capítulo 61 — vestuário de malha';
@@ -97,89 +110,112 @@ const AVISO_MALHA = ' · confira se é malha (61) ou tecido plano (62)';
 // ─── Regras ──────────────────────────────────────────────────────────────────
 // A ordem importa só pra desempate quando dois termos casam no MESMO índice.
 // O mais específico vem antes do mais genérico.
+//
+// REGRA SEM CÓDIGO (sem pick/malha/plano): reconhece o tipo e fica em silêncio.
+// Não apague a regra por isso — sem ela, "Casaco de moletom" cairia na regra do
+// moletom. É o caso de bolsa, sapato e jaqueta de tecido plano: os códigos que
+// estavam aqui não existem na tabela oficial (a Sefaz recusa, 778), e o certo
+// depende do material, que o nome quase nunca diz.
+//
+// Todo código daqui é conferido contra a tabela oficial em
+// __tests__/ncmSugestao.test.ts. Código novo passa pela revisão fiscal.
 
 const NCM_RULES: NcmRule[] = [
   // ── Vestuário (capítulos 61 e 62) ──────────────────────────────────────────
-  // Os códigos abaixo assumem fibras sintéticas, que é o que domina confecção
-  // feminina. São sugestão: a lojista confirma, e o contador ajusta a subposição
-  // por composição quando for o caso.
+  // Quase todos os códigos abaixo são "de uso feminino" e "de fibras
+  // sintéticas". Quando o nome diz outra coisa (masculino, infantil, jeans,
+  // algodão, linho), não sugerimos: ver contradizACodigo().
   {
     id: 'vestido', group: 'vestuario', fallback: 'plano',
+    feminino: true, fibra: 'sintetica',
     terms: ['vestido', 'chemise', 'chemisier'],
     plano: { ncm: '62044300', label: 'Vestido (tecido plano)', family: CAP_62 },
     malha: { ncm: '61044300', label: 'Vestido (malha)', family: CAP_61 },
   },
   {
     id: 'saia', group: 'vestuario', fallback: 'plano',
+    feminino: true, fibra: 'sintetica',
     terms: ['saia', 'saia-shorts', 'shortsaia'],
     plano: { ncm: '62045300', label: 'Saia (tecido plano)', family: CAP_62 },
     malha: { ncm: '61045300', label: 'Saia (malha)', family: CAP_61 },
   },
   {
     id: 'conjunto', group: 'vestuario', fallback: 'plano',
+    feminino: true, fibra: 'sintetica',
     terms: ['conjunto', 'conjuntinho', 'twinset'],
     plano: { ncm: '62042300', label: 'Conjunto (tecido plano)', family: CAP_62 },
     malha: { ncm: '61042300', label: 'Conjunto (malha)', family: CAP_61 },
   },
   {
     id: 'macacao', group: 'vestuario', fallback: 'plano',
+    feminino: true, fibra: 'sintetica',
     terms: ['macacao', 'macaquinho', 'jardineira'],
     plano: { ncm: '62046300', label: 'Macacão (tecido plano)', family: CAP_62 },
     malha: { ncm: '61046300', label: 'Macacão (malha)', family: CAP_61 },
   },
   {
     id: 'calca', group: 'vestuario', fallback: 'plano',
+    feminino: true, fibra: 'sintetica',
     terms: ['calca', 'pantalona', 'legging', 'jogger'],
     plano: { ncm: '62046300', label: 'Calça (tecido plano)', family: CAP_62 },
     malha: { ncm: '61046300', label: 'Calça (malha)', family: CAP_61 },
   },
   {
     id: 'short', group: 'vestuario', fallback: 'plano',
+    feminino: true, fibra: 'sintetica',
     terms: ['short', 'shorts', 'bermuda', 'ciclista'],
     plano: { ncm: '62046300', label: 'Short/bermuda (tecido plano)', family: CAP_62 },
     malha: { ncm: '61046300', label: 'Short/bermuda (malha)', family: CAP_61 },
   },
   {
     id: 'blazer', group: 'vestuario', fallback: 'plano',
+    feminino: true, fibra: 'sintetica',
     terms: ['blazer', 'terninho'],
     plano: { ncm: '62043300', label: 'Blazer (tecido plano)', family: CAP_62 },
     malha: { ncm: '61043300', label: 'Blazer (malha)', family: CAP_61 },
   },
   {
     id: 'colete', group: 'vestuario', fallback: 'plano',
+    feminino: true, fibra: 'sint-ou-artif',
     terms: ['colete'],
     plano: { ncm: '62114300', label: 'Colete (tecido plano)', family: CAP_62 },
     malha: { ncm: '61103000', label: 'Colete (malha)', family: CAP_61 },
   },
   {
     id: 'jaqueta', group: 'vestuario', fallback: 'plano',
+    feminino: true, fibra: 'sint-ou-artif',
     terms: ['jaqueta', 'parka', 'casaco', 'sobretudo', 'trench'],
-    plano: { ncm: '62029300', label: 'Jaqueta/casaco (tecido plano)', family: CAP_62 },
+    // tecido plano: sem código (depende da fibra).
     malha: { ncm: '61023000', label: 'Jaqueta/casaco (malha)', family: CAP_61 },
   },
   {
     id: 'tricot', group: 'vestuario',
+    fibra: 'sint-ou-artif',
     terms: ['moletom', 'sueter', 'suéter', 'cardiga', 'cardigan', 'pulover', 'blusao'],
     pick: { ncm: '61103000', label: 'Moletom/suéter (malha)', family: CAP_61 },
   },
   {
     id: 'camiseta', group: 'vestuario',
+    fibra: 'algodao',
     terms: ['camiseta', 'cropped', 'croped', 'regata', 'top', 't-shirt', 'tshirt', 'baby look'],
     pick: { ncm: '61091000', label: 'Camiseta/cropped (malha)', family: CAP_61 },
   },
   {
     id: 'blusa', group: 'vestuario', fallback: 'malha',
+    feminino: true, fibra: 'sint-ou-artif',
     terms: ['blusa', 'camisa', 'bata', 'cropped-blusa'],
     plano: { ncm: '62064000', label: 'Blusa/camisa (tecido plano)', family: CAP_62 },
     malha: { ncm: '61062000', label: 'Blusa/camisa (malha)', family: CAP_61 },
   },
   {
     id: 'body', group: 'vestuario',
+    fibra: 'sint-ou-artif',
     terms: ['body', 'bodysuit'],
     pick: { ncm: '61143000', label: 'Body (malha)', family: CAP_61 },
   },
   {
     id: 'praia', group: 'vestuario',
+    feminino: true, fibra: 'sintetica',
     terms: ['biquini', 'maio', 'sunga', 'cortininha'],
     pick: { ncm: '61124100', label: 'Biquíni/maiô (malha)', family: 'Capítulo 61 — moda praia de malha' },
   },
@@ -197,11 +233,13 @@ const NCM_RULES: NcmRule[] = [
   },
   {
     id: 'calcinha', group: 'lingerie',
+    feminino: true, fibra: 'sint-ou-artif',
     terms: ['calcinha', 'tanga', 'fio dental'],
     pick: { ncm: '61082200', label: 'Calcinha (malha)', family: 'Capítulo 61 — roupa íntima de malha' },
   },
   {
     id: 'pijama', group: 'lingerie',
+    feminino: true, fibra: 'sint-ou-artif',
     terms: ['pijama', 'camisola', 'robe'],
     pick: { ncm: '61083200', label: 'Pijama/camisola (malha)', family: 'Capítulo 61 — roupa íntima de malha' },
   },
@@ -212,6 +250,7 @@ const NCM_RULES: NcmRule[] = [
   // "vestido" no índice 0 e vestido ganha.
   {
     id: 'meia', group: 'meia',
+    fibra: 'algodao',
     terms: ['meia', 'meiao', 'soquete'],
     pick: { ncm: '61159500', label: 'Meia', family: 'Capítulo 61 — meias de algodão' },
   },
@@ -220,7 +259,7 @@ const NCM_RULES: NcmRule[] = [
   {
     id: 'bolsa', group: 'bolsa',
     terms: ['bolsa', 'mochila', 'necessaire', 'carteira', 'pochete', 'clutch', 'bolsinha'],
-    pick: { ncm: '42029220', label: 'Bolsa/acessório', family: 'Capítulo 42 — bolsas e similares' },
+    // sem código: couro, plástico e tecido têm códigos diferentes.
   },
   {
     // Estava junto da bolsa, com o NCM da bolsa. Cinto tem posição própria.
@@ -271,7 +310,7 @@ const NCM_RULES: NcmRule[] = [
     id: 'sapato', group: 'calcado',
     terms: ['sapato', 'scarpin', 'peep toe', 'peep-toe'],
     abbrevs: ['sap'],
-    pick: { ncm: '64039900', label: 'Sapato fechado', family: CAP_64_COURO },
+    // sem código: couro e sintético têm códigos diferentes.
   },
   {
     id: 'sandalia', group: 'calcado',
@@ -283,7 +322,7 @@ const NCM_RULES: NcmRule[] = [
   {
     id: 'calcado-generico', group: 'calcado',
     terms: ['calcado', 'palmilha', 'cadarco', 'solado'],
-    pick: { ncm: '64069000', label: 'Calçado/acessório de calçado', family: CAP_64_TEXTIL },
+    // sem código: "calçado" não diz o que é, e palmilha e cadarço são outra coisa.
   },
 ];
 
@@ -310,6 +349,46 @@ const TERMOS_PLANO = new Set([
   'jeans', 'jean', 'sarja', 'alfaiataria', 'alfaiate', 'linho', 'tricoline',
   'chiffon', 'cetim', 'popeline', 'brim', 'tafeta', 'organza',
 ]);
+
+// ─── O que contradiz o código ────────────────────────────────────────────────
+// A posição da tabela oficial diz o público e a fibra. Se o nome (ou a ficha, ou
+// a categoria) diz outra coisa, o código está errado e o certo é não sugerir.
+// "Unissex" fica de fora de propósito: a tabela manda a peça que não se
+// identifica como masculina ou feminina para a posição feminina.
+
+const TERMOS_MASCULINO = new Set([
+  'masculino', 'masculina', 'masculinos', 'masculinas', 'masc', 'homem', 'homens',
+  'sunga', 'sungas',
+]);
+
+// "baby" sozinho não entra: "baby look" e "baby doll" são peças de adulto.
+const TERMOS_INFANTIL = new Set([
+  'infantil', 'infantis', 'juvenil', 'juvenis', 'infanto', 'kids', 'crianca',
+  'criancas', 'bebe', 'bebes', 'menino', 'meninos', 'menina', 'meninas',
+]);
+
+const FIBRA_ALGODAO = new Set([
+  'algodao', 'cotton', 'jeans', 'jean', 'denim', 'sarja', 'brim', 'tricoline', 'popeline',
+]);
+const FIBRA_ARTIFICIAL = new Set(['viscose', 'viscolycra', 'modal', 'lyocell', 'tencel']);
+const FIBRA_SINTETICA = new Set([
+  'poliester', 'poliamida', 'nylon', 'microfibra', 'acrilico', 'suplex', 'helanca', 'dry',
+]);
+/** Fibras que não cabem em nenhum código das regras. "lã" chega aqui como "la". */
+const FIBRA_OUTRA = new Set(['linho', 'seda', 'la', 'cashmere']);
+
+const GRUPOS_DE_ROUPA = new Set<NcmGroup>(['vestuario', 'lingerie', 'meia']);
+
+function contradizACodigo(rule: NcmRule, tokens: string[]): boolean {
+  const tem = (termos: Set<string>) => tokens.some((t) => termos.has(t));
+  if (GRUPOS_DE_ROUPA.has(rule.group) && tem(TERMOS_INFANTIL)) return true;
+  if (rule.feminino && tem(TERMOS_MASCULINO)) return true;
+  if (!rule.fibra) return false;
+  if (tem(FIBRA_OUTRA)) return true;
+  if (rule.fibra === 'algodao') return tem(FIBRA_SINTETICA) || tem(FIBRA_ARTIFICIAL);
+  if (tem(FIBRA_ALGODAO)) return true;
+  return rule.fibra === 'sintetica' && tem(FIBRA_ARTIFICIAL);
+}
 
 /** Categoria → grupo. Casado por token, mesma normalização do nome. */
 const CATEGORIA_PARA_GRUPO: Array<{ tokens: string[]; group: NcmGroup }> = [
@@ -511,6 +590,12 @@ export function suggestNcm(name: string, opts: SuggestNcmOptions = {}): NcmSugge
   if (grupoCategoria && BALDE[escolhido.rule.group] !== BALDE[grupoCategoria]) return null;
 
   const rule = escolhido.rule;
+
+  // Defesa 4: o nome, a ficha ou a categoria dizem um público ou uma fibra que
+  // não é a do código → não sugere nada.
+  const sinais = tokens.concat(tokenize(opts.material || ''), tokenize(opts.category || ''));
+  if (contradizACodigo(rule, sinais)) return null;
+
   let fabric: NcmFabric = 'assumido';
   let pick: NcmPick | undefined = rule.pick;
 
