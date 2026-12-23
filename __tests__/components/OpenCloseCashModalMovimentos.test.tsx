@@ -121,7 +121,7 @@ test("2. retirar: avisa acima da gaveta, registra dentro dela e avisa o pai", as
   expect(porTestID(tree, "caixa-mov-confirmar")[0].props.disabled).toBe(false);
 
   await act(async () => { await porTestID(tree, "caixa-mov-confirmar")[0].props.onPress(); });
-  expect(mockRegistrar).toHaveBeenCalledWith("empresa-1", { tipo: "sangria", valor: 200, motivo: "depósito no banco" });
+  expect(mockRegistrar).toHaveBeenCalledWith("empresa-1", { tipo: "sangria", valor: 200, motivo: "depósito no banco" }, expect.any(String));
   expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["caixa-movimentos", "empresa-1"] });
   expect(onSuccess).toHaveBeenCalledTimes(1);
   expect(toast.success).toHaveBeenCalledWith("Retirada registrada");
@@ -139,7 +139,7 @@ test("2b. reforço: sem teto, e o erro do servidor vira toast", async () => {
   act(() => { porTestID(tree, "caixa-mov-valor")[0].props.onChangeText("5000"); });
   expect(porTestID(tree, "caixa-mov-aviso")).toHaveLength(0);
   await act(async () => { await porTestID(tree, "caixa-mov-confirmar")[0].props.onPress(); });
-  expect(mockRegistrar).toHaveBeenCalledWith("empresa-1", { tipo: "suprimento", valor: 5000, motivo: null });
+  expect(mockRegistrar).toHaveBeenCalledWith("empresa-1", { tipo: "suprimento", valor: 5000, motivo: null }, expect.any(String));
   expect(toast.error).toHaveBeenCalledWith("Nenhum caixa aberto para esta empresa.");
   // continua no formulário para corrigir
   expect(porTestID(tree, "caixa-mov-valor")).toHaveLength(1);

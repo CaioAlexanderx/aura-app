@@ -158,7 +158,7 @@ export async function abrirCaixaPelaFila(
 
 /** Sangria ou suprimento pela fila, na sessão aberta aqui ou na online (`sessaoOnlineId`). */
 export async function movimentoDoCaixaPelaFila(
-  mov: { tipo: TipoDeMovimentoLocal; valor: number; motivo?: string | null },
+  mov: { tipo: TipoDeMovimentoLocal; valor: number; motivo?: string | null; chaveOnline?: string | null },
   opts: { companyId: string; sessaoOnlineId?: string | null; userId?: string | null; aoRecusar?: AoRecusar },
 ): Promise<MovimentoGuardado | null> {
   if (!ehDesktop()) return null;

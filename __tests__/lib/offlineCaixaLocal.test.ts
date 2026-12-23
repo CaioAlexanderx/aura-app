@@ -134,6 +134,18 @@ describe('sangria e suprimento sem internet', () => {
     expect(c.guardados.movimentos.map((m) => m.id)).toEqual(['fila:' + ops[1].op_id, 'fila:' + ops[2].op_id]);
   });
 
+  // ap-36b: a chave da tentativa online sem resposta vai junto (o servidor
+  // reconhece e não conta duas vezes); chave que não é UUID não vai.
+  test('chave da tentativa online vai como chave_online; chave torta não vai', async () => {
+    const db = await lojaPronta();
+    const chave = '0193f0a2-7b1c-7d2e-8f3a-4b5c6d7e8f90';
+    await registrarMovimentoLocal(db, { tipo: 'sangria', valor: 5, chaveOnline: chave.toUpperCase() }, { companyId: LOJA, sessaoOnlineId: SESSAO_ONLINE, agora: AGORA });
+    await registrarMovimentoLocal(db, { tipo: 'sangria', valor: 6, chaveOnline: 'v123' }, { companyId: LOJA, sessaoOnlineId: SESSAO_ONLINE, agora: AGORA });
+    const ops = await fila(db);
+    expect(JSON.parse(ops[0].payload).chave_online).toBe(chave);
+    expect(JSON.parse(ops[1].payload)).not.toHaveProperty('chave_online');
+  });
+
   test('caixa aberto online (internet caiu depois): vai com o id da sessão online', async () => {
     const db = await lojaPronta();
     const m = await registrarMovimentoLocal(db, { tipo: 'sangria', valor: 5 }, { companyId: LOJA, sessaoOnlineId: SESSAO_ONLINE, agora: AGORA });

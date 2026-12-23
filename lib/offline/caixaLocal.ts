@@ -281,7 +281,7 @@ export async function abrirCaixaLocal(
  */
 export async function registrarMovimentoLocal(
   db: AdaptadorDoBanco,
-  mov: { tipo: TipoDeMovimentoLocal; valor: number; motivo?: string | null },
+  mov: { tipo: TipoDeMovimentoLocal; valor: number; motivo?: string | null; chaveOnline?: string | null },
   opts: { companyId: string; sessaoOnlineId?: string | null; userId?: string | null; agora?: Date },
 ): Promise<MovimentoGuardado & { opId: string; sessaoLocalId: string }> {
   const agora = opts.agora ?? new Date();
@@ -292,7 +292,12 @@ export async function registrarMovimentoLocal(
   const sessao = await sessaoParaAFila(db, opts.companyId, opts.sessaoOnlineId);
   if (!sessao) throw new CaixaForaDaFila('SEM_CAIXA_ABERTO', 'Abra o caixa antes.');
   const motivo = texto(mov.motivo);
-  const payload = { sessao_local_id: sessao, valor, motivo: motivo ? motivo.slice(0, MOTIVO_MAXIMO) : null };
+  const payload: Record<string, unknown> & { motivo: string | null } = { sessao_local_id: sessao, valor, motivo: motivo ? motivo.slice(0, MOTIVO_MAXIMO) : null };
+  // ap-36b: a chave da tentativa online que ficou sem resposta. Se ela
+  // gravou, o servidor reconhece e não conta a sangria duas vezes.
+  if (mov.chaveOnline && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mov.chaveOnline)) {
+    payload.chave_online = mov.chaveOnline.toLowerCase();
+  }
   const { comando, opId } = comandoDeEnfileirar({
     tipo: mov.tipo === 'sangria' ? 'caixa.sangria' : 'caixa.suprimento',
     payload, sessaoLocalId: sessao, userId: opts.userId ?? null, feitoEm: agora,

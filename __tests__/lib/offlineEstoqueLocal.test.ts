@@ -134,6 +134,19 @@ describe('entrada sem internet', () => {
     expect((lista.products.find((p: any) => p.id === TENIS) as any).variants_stock_total).toBe(8);
   });
 
+  // ap-36b: a mesma chave da tentativa online em todas as linhas da entrada.
+  test('chave da tentativa online vai em todas as linhas como chave_online', async () => {
+    const db = await lojaPronta();
+    const chave = '0193f0a2-7b1c-7d2e-8f3a-4b5c6d7e8f90';
+    await entradaLocal(db, {
+      ...quem(MEMBRO), chaveOnline: chave,
+      linhas: [{ produtoId: TENIS, varianteId: V38, quantidade: 3 }, { produtoId: TENIS, varianteId: V40, quantidade: 2 }],
+      veCusto: false,
+    });
+    const ops = await fila(db);
+    expect(ops.map((o) => JSON.parse(o.payload).chave_online)).toEqual([chave, chave]);
+  });
+
   test('tudo ou nada: um item que não pode ir derruba a entrada inteira', async () => {
     const db = await lojaPronta();
     expect(await recusa(entradaLocal(db, {
