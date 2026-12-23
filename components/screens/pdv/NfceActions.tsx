@@ -50,6 +50,8 @@ import { openPrintWindow } from "@/services/printWindow";
 import { Linking } from "react-native";
 import { textoServicosForaDaNfce, TEXTO_NFCE_SO_SERVICO } from "@/utils/nfseAutomatica";
 import { ConviteNotaFiscal } from "@/components/nfe55/ConviteNotaFiscal";
+import { NotaPendente, type PreenchidoAgora } from "@/components/nfe55/NotaPendente";
+import { TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
 
 export type NfceActionsItem = {
   product_id: string;
@@ -183,7 +185,7 @@ export function NfceActions({
     }
   }, [nota.autorizacoes, nota.resultado]);
 
-  function emitir() {
+  function emitir(preenchido?: PreenchidoAgora) {
     const body: any = {
       items: items.map(i => ({
         product_id: String(i.product_id).split("__")[0],
@@ -206,7 +208,7 @@ export function NfceActions({
     } else if (paymentMethod) {
       body.payment_method = paymentMethod;
     }
-    emitirNota(chaveDaNota, companyId, body);
+    emitirNota(chaveDaNota, companyId, body, preenchido);
   }
 
   useEffect(() => {
@@ -307,6 +309,9 @@ export function NfceActions({
           </Text>
         </View>
         {protocolo && <Text style={s.nfceProtocolo}>Protocolo {protocolo}</Text>}
+        {nota.ncmSalvos > 0 && !isProcessing && (
+          <Text style={s.nfceProtocolo} testID="nfce-ncm-salvo">{TEXTOS_NOTA_PENDENTE.salvo(nota.ncmSalvos)}</Text>
+        )}
         {!!textoServicosForaDaNfce(emitResult) && (
           <Text style={s.nfceProtocolo} testID="nfce-servicos-fora">{textoServicosForaDaNfce(emitResult)}</Text>
         )}
@@ -364,6 +369,10 @@ export function NfceActions({
         </View>
       </View>
     );
+  }
+  if (emitState === "pending") {
+    return <NotaPendente companyId={companyId} nfceId={nota.pendenteId} saleId={saleId} produtos={nota.produtosSemNcm}
+      onEmitir={(preenchido) => { emitir(preenchido); }} />;
   }
   if (emitState === "rejected" || emitState === "error") {
     const erros = errorPayload?.erros || errorPayload?.errors || [];

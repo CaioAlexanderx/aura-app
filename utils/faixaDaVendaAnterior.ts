@@ -9,13 +9,15 @@
 //   - A faixa some na venda seguinte (entra a dela) ou no ×.
 //   - A nota recusada não some e não tem ×: fica, vermelha, até alguém
 //     tocar em "Ver o motivo". Nem a venda seguinte tira.
+//   - A nota pendente (produto sem NCM, 22/12/2026) segue a mesma regra, em
+//     âmbar: fica até alguém ver qual produto falta.
 //   - A nota ainda sendo enviada também segura a faixa na venda seguinte:
 //     ela pode ser recusada depois, e a recusa não pode ficar escondida.
 //     Autorizada, essa faixa antiga some sozinha.
 // ============================================================
 import type { EstadoDaNota } from "@/services/emissaoDaNfce";
 
-export type NotaNaFaixa = "nenhuma" | "enviando" | "autorizada" | "recusada" | "processando";
+export type NotaNaFaixa = "nenhuma" | "enviando" | "autorizada" | "recusada" | "processando" | "pendente";
 
 export type VendaNaFaixa = {
   companyId: string;
@@ -38,6 +40,7 @@ export function totalDaFaixa(venda: { total: number; totalPago?: number }): numb
 export function notaNaFaixa(e: EstadoDaNota): NotaNaFaixa {
   if (e.fase === "emitting") return "enviando";
   if (e.fase === "rejected" || e.fase === "error") return "recusada";
+  if (e.fase === "pending") return "pendente";
   if (e.fase === "authorized") {
     if (e.resultado?.nfce?.status === "processando") return e.esgotou ? "processando" : "enviando";
     return "autorizada";
@@ -49,13 +52,14 @@ export function notaNaFaixa(e: EstadoDaNota): NotaNaFaixa {
 export function notaPrendeAFaixa(e: EstadoDaNota): boolean {
   const n = notaNaFaixa(e);
   if (n === "enviando") return true;
-  if (n === "recusada") return !e.motivoVisto;
+  if (n === "recusada" || n === "pendente") return !e.motivoVisto;
   return false;
 }
 
 /** O × aparece? Recusa ainda não vista: não. */
 export function podeDispensar(e: EstadoDaNota): boolean {
-  return !(notaNaFaixa(e) === "recusada" && !e.motivoVisto);
+  const n = notaNaFaixa(e);
+  return !((n === "recusada" || n === "pendente") && !e.motivoVisto);
 }
 
 /** O rótulo da venda, como o lojista dita no balcão. */

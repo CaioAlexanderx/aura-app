@@ -11,7 +11,9 @@ export type NfceStatus =
   | "autorizada"
   | "rejeitada"
   | "cancelada"
-  | "erro";
+  | "erro"
+  // 22/12/2026: espera o NCM de um produto; sem número e sem ir à SEFAZ.
+  | "pendente";
 
 export type NfceEmissionItem = {
   product_id?: string | null;
@@ -45,7 +47,8 @@ export type NfcePaymentEntry = {
 
 export type NfceEmission = {
   id: string;
-  numero: number;
+  /** null só na pendente: o número é reservado quando a nota sai. */
+  numero: number | null;
   serie: number;
   tipo: NfeKind;
   chave_acesso: string | null;
@@ -134,6 +137,10 @@ export type EmitBody = {
   payment_method?: string;
   payment_change?: number;
   sale_id?: string;
+  /** 22/12/2026: nota pendente que volta a ser emitida pela lista de Notas. */
+  nota_pendente_id?: string;
+  /** NCM dos itens digitados, só para esta nota. */
+  ncm_avulsos?: { nome: string; ncm: string }[];
   /** 13/11/2026: desconto da venda (cupom + manual) gravado no servidor.
    *  Com sale_id o backend usa a venda gravada; isto é só conferência. */
   discount_amount?: number;

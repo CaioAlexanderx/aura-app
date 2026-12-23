@@ -348,6 +348,8 @@ export type EmitNfceBody = {
   payments?: { method: string; value: number }[];
   customer_cpf?: string | null;
   customer_name?: string | null;
+  /** NCM dos itens digitados, só para esta nota. */
+  ncm_avulsos?: { nome: string; ncm: string }[];
 };
 
 export type EmitNfceResult = {
@@ -597,10 +599,10 @@ export var salesApi = {
     );
   },
   // 02/06/2026 (b): reprocessa a NF-e 55 de devolucao da troca (pendente/falha).
-  reemitTrocaFiscal: function(companyId: string, trocaSaleId: string) {
+  reemitTrocaFiscal: function(companyId: string, trocaSaleId: string, ncmAvulsos?: { nome: string; ncm: string }[]) {
     return request<ReemitTrocaResult>(
       "/companies/" + companyId + "/pdv/troca/" + trocaSaleId + "/reemitir-fiscal",
-      { method: "POST", body: {}, retry: 0, timeout: 30000 }
+      { method: "POST", body: ncmAvulsos?.length ? { ncm_avulsos: ncmAvulsos } : {}, retry: 0, timeout: 30000 }
     );
   },
 };

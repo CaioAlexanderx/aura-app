@@ -8,7 +8,7 @@
 import { create } from "zustand";
 import { chaveDaNotaDaVenda, estadoDaNota } from "@/services/emissaoDaNfce";
 import {
-  comAVendaQueSaiu, depoisDaVendaSeguinte, notaPrendeAFaixa, type VendaNaFaixa,
+  comAVendaQueSaiu, depoisDaVendaSeguinte, notaNaFaixa, notaPrendeAFaixa, type VendaNaFaixa,
 } from "@/utils/faixaDaVendaAnterior";
 
 export type CupomDaFaixa = "imprimir" | "imprimindo" | "impresso";
@@ -29,6 +29,13 @@ export function notaPrende(saleId: string): boolean {
 /** A tela final saiu: a venda vai para a faixa. */
 export function guardarVendaAnterior(v: VendaNaFaixa) {
   useVendaAnterior.setState(s => ({ faixas: comAVendaQueSaiu(s.faixas, v, notaPrende) }));
+}
+
+/** Saiu do Caixa com a tela final aberta: a faixa guarda a venda só se a nota
+ *  ainda não saiu (enviando, recusada ou pendente), mesmo com o motivo lido. */
+export function guardarSeANotaEspera(v: VendaNaFaixa) {
+  const nota = notaNaFaixa(estadoDaNota(chaveDaNotaDaVenda(v.saleId)));
+  if (nota !== "nenhuma" && nota !== "autorizada") guardarVendaAnterior(v);
 }
 
 /** Uma venda nova foi registrada: as faixas que a nota não prende saem. */

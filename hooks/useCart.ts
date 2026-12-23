@@ -574,7 +574,21 @@ export function useCart(
 
   // Saiu da tela (trocou de página): leva o último estado, sem esperar o
   // debounce. Carrinho vazio ou venda em voo: não toca na guarda.
-  useEffect(() => () => { guardarAgora(); },
+  // Com a tela final aberta, o que foi bipado para a próxima venda vira o
+  // carrinho guardado (22/12/2026: "Preencher o NCM" sai direto dela).
+  useEffect(() => () => {
+    if (guardarAgora()) return;
+    const espera = proximaVendaRef.current;
+    if (!espera.length || vendaRef.current || demoRef.current || finalizandoRef.current || condAtiva() || condVendaRef.current) return;
+    guardarVenda<VendaGuardada>(empresaRef.current, usuarioRef.current, {
+      cart: espera, payment: "pix",
+      selectedCustomerId: null, selectedCustomerName: null, selectedCustomerPhone: null,
+      selectedEmployeeId: null, selectedEmployeeName: null, sellerName: "",
+      couponCode: "", couponApplied: null, couponRule: null,
+      discountType: "%", discountValue: "", cpfNaNota: "",
+      splitMode: false, splitPayments: [], quoteId: null, lotAllocations: {},
+    });
+  },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   []);
 

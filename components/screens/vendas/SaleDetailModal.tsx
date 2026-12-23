@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, TextInput, Image, Linking, useWindowDimensions } from "react-native";
 import { Icon } from "@/components/Icon";
@@ -41,6 +41,8 @@ import { C, superficie, tx, estiloMeta, useCfgBase } from "@/components/screens/
 import { linhaDoValor, textoDoDesconto } from "@/utils/lucroDaVenda";
 import { dataHoraSP } from "@/utils/planilhaDeVendas";
 import { ProdutosComLucro } from "./ProdutosComLucro";
+import { NotaPendente, type PreenchidoAgora } from "@/components/nfe55/NotaPendente";
+import { esperaNcm, semNcmDoErro, TEXTOS_NOTA_PENDENTE, type NcmAvulso } from "@/utils/notaSemNcm";
 import { COR_CANC, COR_TROCA, FUNDO_AVISO, FUNDO_CANC, FUNDO_TROCA, Pilula } from "./vendasVidro";
 
 // 22/12/2026 (vale-presente): a 2ª via do papel, o saldo e a trava do cancelar.
@@ -147,6 +149,7 @@ export function SaleDetailModal({
   const { cancelSale, isCancelling } = useCancelSale(companyId);
   const { emitNfce, isEmitting } = useEmitNfce(companyId);
   const { reemitTrocaFiscal, isReemitting } = useReemitTrocaFiscal(companyId);
+  const avulsosRef = useRef<{ saleId: string; lista: NcmAvulso[] } | null>(null);
   const { company } = useAuthStore();
   const effectiveCompanyId = companyId || company?.id;
   // 22/09/2026 (Matcon M1): selo "saldo a entregar" — só com o toggle ligado.
@@ -217,15 +220,20 @@ export function SaleDetailModal({
     if (url) { try { Linking.openURL(url); } catch (_) {} }
   }
 
-  async function handleEmitFiscal() {
+  // NCM dos itens digitados, por venda: vale em toda tentativa desta nota.
+  async function handleEmitFiscal(preenchido?: PreenchidoAgora) {
     if (!saleId || !sale) return;
+    const antes = avulsosRef.current && avulsosRef.current.saleId === saleId ? avulsosRef.current.lista : [];
+    const avulsos = antes.concat(preenchido ? preenchido.avulsos : []);
+    avulsosRef.current = { saleId: saleId, lista: avulsos };
+    const ncmSalvo = preenchido && preenchido.salvos ? " " + TEXTOS_NOTA_PENDENTE.salvo(preenchido.salvos) : "";
     try {
       if (isTroca) {
-        const r = await reemitTrocaFiscal({ trocaSaleId: saleId });
+        const r = await reemitTrocaFiscal({ trocaSaleId: saleId, ncmAvulsos: avulsos });
         const po = (r && r.fiscal && r.fiscal.per_origin) || [];
         const okAny = po.some(function(p: any) { return (p.status || "").toLowerCase().indexOf("autoriz") >= 0; });
         const errAny = po.find(function(p: any) { return p.error || (p.status || "").toLowerCase().indexOf("rejeit") >= 0; });
-        if (okAny) toast.success("NF-e de devolução reprocessada com sucesso.");
+        if (okAny) toast.success("NF-e de devolução reprocessada com sucesso." + ncmSalvo);
         else if (errAny) toast.error("Reprocessada com pendência: " + (errAny.error || fiscalStatusLabel(errAny.status || "")));
         else toast.success((r && r.message) || "Reprocessamento disparado.");
       } else {
@@ -248,6 +256,7 @@ export function SaleDetailModal({
           // 13/11/2026: o desconto da venda (cupom + manual). O backend lê a
           // venda gravada e rateia nos itens; este campo é só conferência.
           ...(Number(sale.discount_amount) > 0 ? { discount_amount: Number(sale.discount_amount) } : {}),
+          ...(avulsos.length ? { ncm_avulsos: avulsos } : {}),
         };
         const r = await emitNfce({ body: body });
         const st = (r && r.nfce && r.nfce.status) || "";
@@ -256,9 +265,11 @@ export function SaleDetailModal({
         if (nfcePulada(r)) toast.info(TEXTO_NFCE_SO_SERVICO);
         else if (st === "rejeitada") toast.error("NFC-e rejeitada: " + ((r && r.motivo) || "ver detalhe"));
         else if (r && r.idempotent) toast.success("Esta venda já tinha NFC-e emitida.");
-        else toast.success("NFC-e emitida com sucesso." + (textoServicosForaDaNfce(r) ? " " + textoServicosForaDaNfce(r) : ""));
+        else toast.success("NFC-e emitida com sucesso." + (textoServicosForaDaNfce(r) ? " " + textoServicosForaDaNfce(r) : "") + ncmSalvo);
       }
     } catch (err: any) {
+      // 22/12/2026: a nota espera o NCM. Não é erro: o aviso fica na venda.
+      if (semNcmDoErro(err)) { toast.info(err.message); if (saleDetail.refetch) saleDetail.refetch(); return; }
       toast.error(err?.data?.error || err?.message || "Erro ao emitir nota fiscal");
     }
   }
@@ -403,6 +414,8 @@ export function SaleDetailModal({
   const fiscalDocLabel = isTroca ? "NF-e de devolução" : (authorizedEmission && authorizedEmission.tipo === "nfe" ? "NF-e" : "NFC-e");
   const fiscalBusy = isEmitting || isReemitting;
   const fiscalEnabled = !!((nfceCfg as any)?.config?.is_active);
+  // Com a emissão desligada na loja o bloco do NCM não emitiria: fica só o aviso.
+  const podeResolverNcm = esperaNcm(latestFiscal) && (fiscalEnabled || nfceCfg === undefined);
   const fiscalAmbiente = (nfceCfg as any)?.config?.ambiente || null;
   const fiscalHomolog = fiscalEnabled && fiscalAmbiente === "homologacao";
   // 17/11/2026: nota autorizada da venda comum e o prazo dela para cancelar.
@@ -723,7 +736,10 @@ export function SaleDetailModal({
                 </>
               ) : (
                 <>
-                  {latestFiscal && latestFiscal.status !== "autorizada" ? (
+                  {latestFiscal && podeResolverNcm ? (
+                    <NotaPendente key={latestFiscal.id} companyId={effectiveCompanyId as string} nfceId={latestFiscal.id} saleId={saleId}
+                      emitindo={fiscalBusy} onEmitir={async function(p) { await handleEmitFiscal(p); }} />
+                  ) : latestFiscal && latestFiscal.status !== "autorizada" && !esperaNcm(latestFiscal) ? (
                     <View style={s.fiscalErr}>
                       <Icon name="alert_circle" size={12} color={C.erro} />
                       <Text style={s.fiscalErrText}>
@@ -737,21 +753,24 @@ export function SaleDetailModal({
                     </Text>
                   )}
                   {fiscalEnabled ? (
-                    isTroca ? (
+                    isTroca ? esperaNcm(latestFiscal) ? null : (
                       <Button title="Reprocessar NF-e de devolução" icon="file_text" size="sm" variant="secondary"
-                        loading={fiscalBusy} onPress={handleEmitFiscal} style={{ alignSelf: "flex-start" }} />
+                        loading={fiscalBusy} onPress={function() { handleEmitFiscal(); }} style={{ alignSelf: "flex-start" }} />
                     ) : (
                       <View style={{ gap: 6 }}>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                           <Button testID="venda-emitir-nfe" title={latestFiscal && latestFiscal.tipo === "nfe" ? "Emitir NF-e de novo" : "Emitir NF-e (empresa / CNPJ)"}
                             icon="file_text" size="sm" variant="secondary" onPress={function() { setNfeAberta(true); }} />
-                          <Button testID="venda-emitir-nfce" title="Emitir NFC-e" icon="file_text" size="sm" variant="secondary"
-                            loading={fiscalBusy} onPress={handleEmitFiscal} />
+                          {/* A NFC-e que espera o NCM sai pelo bloco acima. */}
+                          {esperaNcm(latestFiscal) ? null : (
+                            <Button testID="venda-emitir-nfce" title="Emitir NFC-e" icon="file_text" size="sm" variant="secondary"
+                              loading={fiscalBusy} onPress={function() { handleEmitFiscal(); }} />
+                          )}
                         </View>
                         <Text style={s.fiscalConfigNote}>Uma venda tem uma nota de produtos só: NF-e ou NFC-e.</Text>
                       </View>
                     )
-                  ) : (
+                  ) : podeResolverNcm ? null : (
                     <Text style={s.fiscalConfigNote}>Emissão de nota fiscal não configurada. Ative em Configurações › Nota Fiscal.</Text>
                   )}
                 </>

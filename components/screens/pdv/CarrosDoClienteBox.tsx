@@ -13,7 +13,7 @@
 // A venda deste Caixa é a única da ordem; na tela final, OsActions entrega
 // vinculando a venda.
 //
-// Os avisos de nota (peça sem NCM: a Sefaz recusa) aparecem aqui, em âmbar,
+// Os avisos de nota (peça sem NCM: a nota fica pendente) aparecem aqui, em âmbar,
 // assim que as linhas entram no carrinho: ANTES de cobrar.
 //
 // Sem RENAVAM e chassi aqui (só na ficha do veículo).

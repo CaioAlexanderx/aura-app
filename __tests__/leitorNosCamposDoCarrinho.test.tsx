@@ -29,6 +29,7 @@ jest.mock("@/components/screens/pdv/MerchantLogo", () => ({
 import React from "react";
 import renderer, { act } from "react-test-renderer";
 import { useLeitorNoCampo } from "@/hooks/useLeitorNoCampo";
+import { encaminharLeitura, useGlobalBarcodeScanner } from "@/hooks/useGlobalBarcodeScanner";
 import { CartPanel, type CartDisplayItem } from "@/components/screens/pdv/CartPanel";
 import { OCIOSO_MS, CONFIRMA_OCIOSO_MS } from "@/utils/leituraRapida";
 
@@ -173,5 +174,27 @@ describe("CartPanel: os campos do carrinho leem o bipe", () => {
     qtd.dispatchEvent(ev);
     expect(ev.defaultPrevented).toBe(false);
     act(() => { t.unmount(); });
+  });
+});
+
+describe("campo que não é de código (NCM da nota, 22/12/2026)", () => {
+  function Caixa({ onScan, ligado }: { onScan: (c: string) => void; ligado: boolean }) {
+    useGlobalBarcodeScanner({ onScan, enabled: ligado });
+    return null;
+  }
+
+  test("o bipe segue para o Caixa e o campo fica vazio; sem Caixa ouvindo, é descartado", () => {
+    const noCaixa = jest.fn();
+    let caixa!: renderer.ReactTestRenderer;
+    act(() => { caixa = renderer.create(<Caixa onScan={noCaixa} ligado />); });
+    const { campo } = montarCampo("", encaminharLeitura as any);
+    digitar(campo, "7891234567895", 8, "Enter");
+    expect(noCaixa.mock.calls).toEqual([["7891234567895"]]);
+    expect(campo.value).toBe("");
+    act(() => { caixa.update(<Caixa onScan={noCaixa} ligado={false} />); });
+    agora += 5000;
+    digitar(campo, "7891234567895", 8, "Enter");
+    expect(noCaixa).toHaveBeenCalledTimes(1);
+    expect(campo.value).toBe("");
   });
 });

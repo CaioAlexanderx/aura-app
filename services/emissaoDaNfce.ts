@@ -20,14 +20,21 @@
 import { nfceApi, type EmitBody, type EmitResponse } from "@/services/nfceApi";
 import { toast } from "@/components/Toast";
 import { nfcePulada } from "@/utils/nfseAutomatica";
+import { semNcmDoErro, type NcmAvulso, type ProdutoSemNcm } from "@/utils/notaSemNcm";
 
-export type FaseDaNota = "idle" | "emitting" | "authorized" | "rejected" | "error" | "skipped";
+export type FaseDaNota = "idle" | "emitting" | "authorized" | "rejected" | "error" | "skipped" | "pending";
 
 export type EstadoDaNota = {
   fase: FaseDaNota;
   resultado: EmitResponse | null;
   erro: string | null;
   payloadDoErro: any;
+  /** 22/12/2026: fase "pending" — a nota espera o NCM destes produtos. */
+  produtosSemNcm: ProdutoSemNcm[];
+  /** A nota pendente gravada no servidor. */
+  pendenteId: string | null;
+  /** Produtos que ganharam o NCM na própria tela da nota. */
+  ncmSalvos: number;
   /** Consultas feitas enquanto a SEFAZ processa (0 = nenhuma). */
   tentativas: number;
   /** Quantas vezes a nota foi dada como autorizada (o NfceActions chama o
@@ -40,7 +47,7 @@ export type EstadoDaNota = {
 };
 
 export const NOTA_PARADA: EstadoDaNota = Object.freeze({
-  fase: "idle", resultado: null, erro: null, payloadDoErro: null,
+  fase: "idle", resultado: null, erro: null, payloadDoErro: null, produtosSemNcm: [], pendenteId: null, ncmSalvos: 0,
   tentativas: 0, autorizacoes: 0, esgotou: false, motivoVisto: false,
 }) as EstadoDaNota;
 
@@ -48,6 +55,8 @@ type Registro = {
   estado: EstadoDaNota;
   companyId: string;
   corpo: EmitBody | null;
+  /** NCM dos itens digitados: vale em toda tentativa desta mesma nota. */
+  avulsos: NcmAvulso[];
   timer: any;
   /** Sobe a cada emissão: resposta de um pedido antigo não pisa no novo. */
   geracao: number;
@@ -113,17 +122,18 @@ export function marcarMotivoVisto(chave: string) {
 }
 
 /** Pede a NFC-e. Com um pedido em andamento para a mesma chave, o novo vale. */
-export function emitirNota(chave: string, companyId: string, corpo: EmitBody): Promise<void> {
+export function emitirNota(chave: string, companyId: string, corpo: EmitBody, preenchido?: { avulsos: NcmAvulso[]; salvos: number }): Promise<void> {
   let r = registros.get(chave);
   if (!r) {
-    r = { estado: NOTA_PARADA, companyId, corpo, timer: null, geracao: 0 };
+    r = { estado: NOTA_PARADA, companyId, corpo, avulsos: [], timer: null, geracao: 0 };
     registros.set(chave, r);
   }
   pararConsulta(r);
   r.companyId = companyId;
   r.corpo = corpo;
+  if (preenchido?.avulsos.length) r.avulsos = r.avulsos.concat(preenchido.avulsos);
   const geracao = ++r.geracao;
-  mudar(chave, { fase: "emitting", erro: null, payloadDoErro: null, tentativas: 0, esgotou: false, motivoVisto: false });
+  mudar(chave, { ...(preenchido ? { ncmSalvos: r.estado.ncmSalvos + preenchido.salvos } : {}), fase: "emitting", erro: null, payloadDoErro: null, produtosSemNcm: [], pendenteId: null, tentativas: 0, esgotou: false, motivoVisto: false });
 
   const vivo = () => {
     const atual = registros.get(chave);
@@ -133,7 +143,7 @@ export function emitirNota(chave: string, companyId: string, corpo: EmitBody): P
   let pedido: Promise<EmitResponse>;
   try {
     if (!companyId) throw new Error("Empresa não identificada");
-    pedido = nfceApi.emit(companyId, corpo);
+    pedido = nfceApi.emit(companyId, r.avulsos.length ? { ...corpo, ncm_avulsos: r.avulsos } : corpo);
   } catch (e) {
     pedido = Promise.reject(e);
   }
@@ -158,6 +168,8 @@ export function emitirNota(chave: string, companyId: string, corpo: EmitBody): P
     }
   }, (err: any) => {
     if (!vivo()) return;
+    const semNcm = semNcmDoErro(err);
+    if (semNcm) { mudar(chave, { fase: "pending", erro: err.message, produtosSemNcm: semNcm, pendenteId: err.data?.nfce?.id || null }); return; }
     mudar(chave, {
       fase: "error",
       erro: err?.message || "Erro ao emitir NFC-e",
@@ -167,10 +179,10 @@ export function emitirNota(chave: string, companyId: string, corpo: EmitBody): P
 }
 
 /** "Tentar de novo" fora da tela final: o mesmo pedido da última vez. */
-export function tentarDeNovo(chave: string): Promise<void> | null {
+export function tentarDeNovo(chave: string, preenchido?: { avulsos: NcmAvulso[]; salvos: number }): Promise<void> | null {
   const r = registros.get(chave);
   if (!r || !r.corpo) return null;
-  return emitirNota(chave, r.companyId, r.corpo);
+  return emitirNota(chave, r.companyId, r.corpo, preenchido);
 }
 
 function juntarEmissao(prev: EmitResponse | null, emission: any): EmitResponse {

@@ -10,6 +10,7 @@ import { nfe55Api } from "@/services/nfe55Api";
 import { abrirDanfe, baixarXml } from "@/components/nfe55/nfe55Acoes";
 import { AcoesDeEventosNfe } from "@/components/nfe55/EventosNfe";
 import { toast } from "@/components/Toast";
+import { soOQueFalta, TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
 import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop";
 
 // Tipo legado mantido por componentes que ainda chamam nfeApi (a aba NFS-e vai
@@ -39,6 +40,7 @@ export const STATUS_MAP: Record<string, { label: string; color: string }> = {
   rejeitada:   { label: "Rejeitada",   color: Colors.red },
   processando: { label: "Processando", color: Colors.violet3 },
   erro:        { label: "Erro",        color: Colors.red },
+  pendente:    { label: "Pendente",    color: Colors.amber },
   // Legado nfe_documents — mantido pra retrocompat enquanto NFS-e ainda usa
   authorized:  { label: "Autorizada",  color: Colors.green },
   cancelled:   { label: "Cancelada",   color: Colors.red },
@@ -77,12 +79,18 @@ export function EmissionRow({
   onViewA4,
   onReemit,
   onChanged,
+  bloco,
+  onFechar,
 }: {
   emission: NfceEmission;
   onCancel: () => void;
   onView: () => void;
   /** Folha A4 da NFC-e, ao lado da 2ª via. Sem isto o botão não aparece. */
   onViewA4?: () => void;
+  /** O NCM que falta, aberto na própria linha. */
+  bloco?: React.ReactNode;
+  /** Tocar na linha aberta fecha o bloco. */
+  onFechar?: () => void;
   onReemit?: () => void;
   /** CP5: NF-e cancelada ou corrigida — quem lista recarrega. */
   onChanged?: () => void;
@@ -97,18 +105,20 @@ export function EmissionRow({
   // 24 h à vista (evento da 55, não o da NFC-e). A NF-e que falhou se emite
   // de novo pela venda (Vendas › detalhe).
   const ehNfe = emission.tipo === "nfe";
+  // 22/12/2026: a nota que espera o NCM não tem número nem 2ª via.
+  const pendente = emission.status === "pendente";
   if (ehNfe) return <NfeRow emission={emission} recipient={recipient} dateStr={dateStr} onChanged={onChanged} />;
 
-  return (
-    <View style={ns.docRow}>
+  const linha = (
+    <View style={[ns.docRow, !!bloco && { borderBottomWidth: 0, paddingBottom: 6 }]}>
       <View style={ns.docIcon}><Icon name="file_text" size={16} color={Colors.violet3} /></View>
       <View style={ns.docInfo}>
-        <Text style={ns.docNumber}>#{emission.numero || "—"} · {typeLabel} · S{emission.serie}</Text>
+        <Text style={ns.docNumber}>{pendente ? "Sem número" : "#" + (emission.numero || "—")} · {typeLabel}{pendente ? "" : " · S" + emission.serie}</Text>
         <Text style={ns.docRecipient} numberOfLines={1}>{recipient}</Text>
         <Text style={ns.docDate}>{new Date(dateStr).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</Text>
-        {emission.error_message && (
-          <Text style={[ns.docDate, { color: Colors.red }]} numberOfLines={2}>
-            {emission.error_message}
+        {emission.error_message && !bloco && (
+          <Text style={[ns.docDate, { color: pendente ? Colors.ink2 : Colors.red }]} numberOfLines={pendente ? 4 : 2}>
+            {pendente ? soOQueFalta(emission.error_message) : emission.error_message}
           </Text>
         )}
       </View>
@@ -116,9 +126,11 @@ export function EmissionRow({
         <Text style={ns.docAmount}>{fmt(emission.total_nfce)}</Text>
         <StatusBadge status={emission.status} />
         <View style={{ flexDirection: "row", gap: 4, marginTop: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          {pendente ? null : (
           <Pressable onPress={onView} style={ns.miniBtn} accessibilityLabel={isAuthorized ? `2ª via da nota ${emission.numero}` : "Ver detalhe da nota"}>
             <Text style={ns.miniBtnText}>{viewLabel}</Text>
           </Pressable>
+          )}
           {onViewA4 && podeFolhaA4(emission) && (
             <Pressable onPress={onViewA4} style={ns.miniBtn} accessibilityLabel={`Folha A4 da nota ${emission.numero}`} testID="nfce-folha-a4">
               <Text style={ns.miniBtnText}>Folha A4</Text>
@@ -127,6 +139,16 @@ export function EmissionRow({
           {isAuthorized && (
             <Pressable onPress={onCancel} style={[ns.miniBtn, { borderColor: Colors.red + "33" }]}>
               <Text style={[ns.miniBtnText, { color: Colors.red }]}>Cancelar</Text>
+            </Pressable>
+          )}
+          {pendente && onReemit && !bloco && (
+            <Pressable
+              onPress={onReemit}
+              style={[ns.miniBtn, { borderColor: Colors.violet3 + "55", backgroundColor: Colors.violetD, minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }]}
+              accessibilityLabel="Emitir a nota pendente"
+              testID="nota-pendente-reemitir"
+            >
+              <Text style={[ns.miniBtnText, { color: Colors.violet3 }]}>{TEXTOS_NOTA_PENDENTE.emitir}</Text>
             </Pressable>
           )}
           {isFailedStatus(emission.status) && onReemit && (
@@ -140,6 +162,13 @@ export function EmissionRow({
           )}
         </View>
       </View>
+    </View>
+  );
+  if (!bloco) return linha;
+  return (
+    <View style={{ borderBottomWidth: 1, borderBottomColor: Colors.border, paddingBottom: 12 }}>
+      <Pressable onPress={onFechar} accessibilityRole="button" accessibilityState={{ expanded: true }} testID="nota-pendente-fechar">{linha}</Pressable>
+      <View style={{ paddingHorizontal: 8 }}>{bloco}</View>
     </View>
   );
 }

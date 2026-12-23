@@ -163,6 +163,35 @@ describe("bipe na tela de venda concluída", () => {
     expect(carrinho()).toEqual(["blusa×1", "cinto×1"]);
   });
 
+  it("sair da página pela tela final (Preencher o NCM) não perde o que foi bipado para a próxima venda", async () => {
+    await act(async () => { root.render(<Caixa />); });
+    await esperar();
+    await act(async () => { st.handleAddProduct(BLUSA as any); });
+    let soltar!: (v: any) => void;
+    mockCreateSale.mockImplementationOnce(() => new Promise((r) => { soltar = r; }));
+    await act(async () => { st.cartProps.onFinalize(); });
+    await esperar();
+    await act(async () => { mockLeitor.onScan!(CINTO.barcode); });
+    await act(async () => { soltar({ sale: { id: "venda-1051", sale_number: 1051 } }); });
+    await esperar();
+    expect(st.lastSale?.id).toBe("venda-1051");
+    await act(async () => { root.unmount(); });
+    root = createRoot(host);
+    await act(async () => { root.render(<Caixa />); });
+    await esperar();
+    expect(st.lastSale).toBeNull();
+    expect(carrinho()).toEqual(["cinto×1"]);
+  });
+
+  it("sair pela tela final sem nada bipado: o Caixa volta vazio, sem a venda registrada", async () => {
+    await vendaRegistrada();
+    await act(async () => { root.unmount(); });
+    root = createRoot(host);
+    await act(async () => { root.render(<Caixa />); });
+    await esperar();
+    expect(carrinho()).toEqual([]);
+  });
+
   it("código que não existe: avisa e a tela final fica", async () => {
     await vendaRegistrada();
     await act(async () => { mockLeitor.onScan!("0000000000000"); });

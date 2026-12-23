@@ -141,7 +141,7 @@ export function SecaoCodigos(p: Props) {
             <Selinho status={ncmStatus} texto={ncmBadge} />
           </View>
           <MiniBtn
-            label="Sugerir"
+            label="Gerar"
             disabled={!sugestao}
             onPress={() => { if (sugestao) p.onNcm(sugestao.ncm); }}
           />
@@ -393,7 +393,7 @@ export function SecaoNotaFiscal(p: PropsDaNota) {
             />
             <Selinho status={ncmStatus} texto={ncmBadge} />
           </View>
-          <MiniBtn label="Sugerir" disabled={!sugestao} onPress={() => { if (sugestao) p.onNcm(sugestao.ncm); }} />
+          <MiniBtn label="Gerar" disabled={!sugestao} onPress={() => { if (sugestao) p.onNcm(sugestao.ncm); }} />
         </View>
         {ncmStatus === "empty" && sugestao ? (
           <Text style={s.hint}>
