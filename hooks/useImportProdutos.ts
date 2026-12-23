@@ -14,6 +14,14 @@
 //                     lojista fechar (com a lista das linhas que não
 //                     entraram para baixar).
 //
+// 15/12/2026 (variações no nome): loja de roupa que cadastra cada cor/
+// tamanho como um produto ("BODY ... M 120722 BAUNILHA"). Depois da prévia,
+// utils/variacoesPeloNome sugere grupos do mesmo modelo. NADA muda sem a
+// lojista marcar e tocar em "Juntar": aí as linhas marcadas ganham Nome do
+// modelo + Cor + Tamanho, a prévia é refeita (dry_run, mesmo backend do
+// b-import-grade) e o Importar grava exatamente essas linhas. Marcou ou
+// corrigiu algo depois de juntar: Importar espera um novo "Juntar".
+//
 // Multi-CNPJ: a importação é sempre da empresa selecionada (company.id),
 // como antes. No consolidado o Estoque mostra a visão agregada e não tem
 // botão de importar.
@@ -38,6 +46,15 @@ import { ACEITA_PLANILHA, lerArquivoPlanilha, MAX_FILE_SIZE, MAX_ROWS, PLANILHA_
 // 20/11/2026 (A2, D14): em quais lojas o lote entra. Com 1 loja (ou sem o
 // campo), o corpo do import é o de hoje, byte a byte.
 import { useLojasDoLote } from "@/hooks/useLojasDoLote";
+import {
+  aplicarVariacoes,
+  assinaturaDosGrupos,
+  gruposEscolhidos,
+  linhasParaOMotor,
+  sugerirVariacoes,
+  type EdicaoDoGrupo,
+  type GrupoSugerido,
+} from "@/utils/variacoesPeloNome";
 import { porLojaDaResposta, type PorLojaDoLote } from "@/components/screens/estoque/item-form/lojasDoCadastro";
 
 export type FaseImport = "fechado" | "lendo" | "conferindo" | "gravando" | "pronto";
@@ -58,6 +75,15 @@ export function useImportProdutos(onComplete?: (resultado: ResultadoImport) => v
   const [porLoja, setPorLoja] = useState<PorLojaDoLote[]>([]);
   const lojas = useLojasDoLote(company?.id, fase !== "fechado");
   const rowsRef = useRef<Record<string, string>[]>([]);
+  // Variações no nome: a planilha como veio, o mapa da 1ª prévia e o que
+  // a lojista marcou/corrigiu.
+  const originaisRef = useRef<Record<string, string>[]>([]);
+  const mapaOriginalRef = useRef<Record<string, string>>({});
+  const [grupos, setGrupos] = useState<GrupoSugerido[]>([]);
+  const [marcados, setMarcados] = useState<string[]>([]);
+  const [edicoes, setEdicoes] = useState<Record<string, EdicaoDoGrupo>>({});
+  const [aplicada, setAplicada] = useState<string>(assinaturaDosGrupos([]));
+  const [juntando, setJuntando] = useState(false);
   const ctxRef = useRef<ContextoLeitura | null>(null);
   // Cada leitura ganha um número; se o lojista cancelar enquanto a prévia
   // roda, a resposta que chegar depois é descartada.
@@ -66,7 +92,14 @@ export function useImportProdutos(onComplete?: (resultado: ResultadoImport) => v
   const reset = useCallback(() => {
     tentativaRef.current += 1;
     rowsRef.current = [];
+    originaisRef.current = [];
+    mapaOriginalRef.current = {};
     ctxRef.current = null;
+    setGrupos([]);
+    setMarcados([]);
+    setEdicoes({});
+    setAplicada(assinaturaDosGrupos([]));
+    setJuntando(false);
     setResumo(null);
     setResultado(null);
     setErro(null);
@@ -133,8 +166,18 @@ export function useImportProdutos(onComplete?: (resultado: ResultadoImport) => v
       const resp = await postar({ rows: lidas.rows, dry_run: true });
       if (!ainda()) return;
       rowsRef.current = lidas.rows;
+      originaisRef.current = lidas.rows;
       ctxRef.current = ctx;
-      setResumo(montarResumoImport(resp, ctx));
+      const r = montarResumoImport(resp, ctx);
+      mapaOriginalRef.current = r.mapaColunas;
+      // Só sugere; não muda nada sem a lojista marcar.
+      try {
+        const { elegiveis, todas } = linhasParaOMotor(lidas.rows, r.mapaColunas, resp);
+        setGrupos(elegiveis.length >= 2 ? sugerirVariacoes(elegiveis, todas) : []);
+      } catch {
+        setGrupos([]);
+      }
+      setResumo(r);
       setFase("conferindo");
     } catch (e: any) {
       if (!ainda()) return;
@@ -167,8 +210,61 @@ export function useImportProdutos(onComplete?: (resultado: ResultadoImport) => v
     input.click();
   }
 
+  const escolhidos = gruposEscolhidos(grupos, marcados, edicoes);
+  const assinaturaAtual = assinaturaDosGrupos(escolhidos);
+  /** Marcou/corrigiu algo que a prévia ainda não mostra. */
+  const variacoesPendentes = assinaturaAtual !== aplicada;
+
+  /** "Juntar grupos marcados": refaz a prévia (sem gravar) com as linhas juntadas. */
+  async function juntarVariacoes() {
+    if (fase !== "conferindo" || !ctxRef.current || juntando) return;
+    const minha = tentativaRef.current;
+    const alvo = assinaturaAtual;
+    const { rows, mapa } = aplicarVariacoes(originaisRef.current, mapaOriginalRef.current, escolhidos);
+    setErro(null);
+    setJuntando(true);
+    try {
+      const resp = await postar({
+        rows,
+        dry_run: true,
+        ...(Object.keys(mapa).length > 0 ? { column_map: mapa } : {}),
+      });
+      if (tentativaRef.current !== minha) return;
+      const ctx = { ...ctxRef.current, rows };
+      ctxRef.current = ctx;
+      rowsRef.current = rows;
+      setResumo(montarResumoImport(resp, ctx));
+      setAplicada(alvo);
+    } catch (e: any) {
+      if (tentativaRef.current !== minha) return;
+      setErro(e?.message || "Não conseguimos juntar as variações. Nada foi gravado; tente de novo.");
+    } finally {
+      if (tentativaRef.current === minha) setJuntando(false);
+    }
+  }
+
+  function alternarGrupo(id: string) {
+    setMarcados(m => (m.includes(id) ? m.filter(x => x !== id) : [...m, id]));
+  }
+  function marcarTodos() {
+    setMarcados(grupos.map(g => g.id));
+  }
+  function editarModelo(id: string, modelo: string) {
+    setEdicoes(e => ({ ...e, [id]: { ...e[id], modelo } }));
+  }
+  function editarLinha(id: string, index: number, campo: "cor" | "tamanho", valor: string) {
+    setEdicoes(e => {
+      const g = e[id] || {};
+      const ls = { ...(g.linhas || {}) };
+      ls[index] = { ...ls[index], [campo]: valor };
+      return { ...e, [id]: { ...g, linhas: ls } };
+    });
+  }
+
   async function importar() {
     if (fase !== "conferindo" || !resumo || !ctxRef.current) return;
+    // O que vai gravar tem de ser o que a prévia mostrou.
+    if (variacoesPendentes || juntando) return;
     if (resumo.aImportar <= 0) return;
     const minha = tentativaRef.current;
     setErro(null);
@@ -219,6 +315,19 @@ export function useImportProdutos(onComplete?: (resultado: ResultadoImport) => v
     nomeArquivo,
     lojas,
     porLoja,
+    variacoes: grupos.length > 0 ? {
+      grupos,
+      marcados,
+      edicoes,
+      pendentes: variacoesPendentes,
+      juntando,
+      juntados: aplicada === assinaturaDosGrupos([]) ? 0 : (JSON.parse(aplicada) as unknown[]).length,
+      alternar: alternarGrupo,
+      marcarTodos,
+      editarModelo,
+      editarLinha,
+      juntar: juntarVariacoes,
+    } : null,
     escolherArquivo,
     importar,
     fechar,
@@ -227,3 +336,4 @@ export function useImportProdutos(onComplete?: (resultado: ResultadoImport) => v
 }
 
 export type ImportProdutosController = ReturnType<typeof useImportProdutos>;
+export type VariacoesDaImportacao = NonNullable<ImportProdutosController["variacoes"]>;
