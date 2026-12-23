@@ -285,7 +285,10 @@ describe("11. público e material que o nome diz", () => {
     ["Meia bebe kit 3"], ["Tenis infantil 28"],
     ["Conjunto masculino"], ["Blusa masculina"], ["Pijama masculino"],   // sem código masculino revisado
     ["Camisa de seda"], ["Cardigan de lã"], ["Jaqueta de couro"],         // têm código próprio
-    ["Cropped jeans"], ["Biquini de algodao"], ["Blusa de moletom"],
+    ["Cropped jeans"], ["Biquini de algodao"], ["Blusa de tricô de lã"],
+    // Camisa sem dizer de quem é: 6105/6205 ou 6106/6206, ninguém sabe
+    ["Camisa social xadrez"], ["Camisa polo"], ["Camisa unissex algodao"], ["Jaqueta masculina de linho"],
+    ["Papete"], ["Babuche"], ["Slip on"],
     ["Conjunto calcinha e sutia renda"], ["Legging modeladora"],
     ["Chuteira society"], ["Chinelo masculino"], ["Necessaire couro"], ["Pochete"],
     ["Chapeu de palha"], ["Viseira"], ["Meia-calça fio 40"], ["Cinto sintetico"], ["Cinto fivela"],
@@ -304,6 +307,9 @@ describe("11. público e material que o nome diz", () => {
     ["Vestido de algodão", "62044200"], ["Vestido viscose midi", "62044400"], ["Vestido poliester", "62044300"],
     ["Saia de linho", "62045900"], ["Bermuda masculina de linho", "62034900"], ["Calcinha algodao", "61082100"],
     ["Camiseta algodao", "61091000"], ["Camiseta poliester", "61099000"], ["Regata dry fit", "61099000"],
+    ["Blusa de moletom algodao", "61102000"], ["Blusa de tricô acrilico", "61103000"],
+    ["Camisa social feminina algodao", "62063000"], ["Camisa xadrez feminina viscose", "62064000"], ["Camisa feminina de malha algodao", "61061000"],
+    ["Jaqueta masculina algodao", "62013000"], ["Jaqueta masculina nylon", "62014000"],
     ["Blusa de viscose", "61062000"], ["Camisa polo masculina algodao", "61051000"], ["Camisa masculina linho", "62059090"],
     ["Camisola cetim poliester", "62082200"], ["Robe algodao malha", "61089100"], ["Meia poliamida", "61159600"],
     // O nome diz o material de fora
@@ -376,7 +382,10 @@ describe("12. uma pergunta, só quando falta o material", () => {
 
   test("jeans masculina não recebe código feminino, nem camisa social masculina", () => {
     const g = gerarNcm("Camisa social masculina");
-    expect(g).toMatchObject({ tipo: "pergunta", tecidoSuposto: "plano" });
+    expect(g).toMatchObject({ tipo: "pergunta", tecidoSuposto: null });
+    expect(gerarNcm("Camisa masculina")).toMatchObject({ tipo: "pergunta", tecidoSuposto: "plano" });
+    expect(gerarNcm("Camisa social", { category: "Camisas masculinas" })).toMatchObject({ tipo: "pergunta" });
+    expect(suggestNcm("Jaqueta de moletom")?.label).toBe("Moletom/suéter");
     expect(opcoes("Camisa social masculina")).toEqual([
       ["algodao", "62052000"], ["viscose", "62053000"], ["sintetico", "62053000"], ["outro", "62059090"],
     ]);

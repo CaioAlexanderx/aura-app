@@ -187,7 +187,7 @@ const NCM_RULES: NcmRule[] = [
     terms: ['jaqueta', 'parka', 'casaco', 'sobretudo', 'trench'],
     plano: roupa('62023000', '62024000', '62024000', '62029000'),
     malha: roupa('61022000', '61023000', '61023000', '61029000'),
-    masculino: { plano: { algodao: '62013000' } },
+    masculino: { plano: { algodao: '62013000', sintetico: '62014000' } },
   },
   {
     id: 'tricot', group: 'vestuario', label: 'Moletom/suéter', padrao: 'sintetico', naoSei: true,
@@ -369,6 +369,9 @@ const TERMOS_MALHA = new Set([
   'canelada', 'jersey', 'suplex', 'viscolycra', 'cotton',
 ]);
 
+/** Na camisa, estas palavras dizem que o tecido é plano. */
+const CAMISA_DE_TECIDO_PLANO = new Set(['social', 'sociais', 'xadrez', 'botao', 'botoes']);
+
 const TERMOS_PLANO = new Set([
   'jeans', 'jean', 'sarja', 'alfaiataria', 'alfaiate', 'linho', 'tricoline',
   'chiffon', 'cetim', 'popeline', 'brim', 'tafeta', 'organza',
@@ -383,6 +386,10 @@ const TERMOS_PLANO = new Set([
 const TERMOS_MASCULINO = new Set([
   'masculino', 'masculina', 'masculinos', 'masculinas', 'masc', 'homem', 'homens',
   'sunga', 'sungas',
+]);
+
+const TERMOS_FEMININO = new Set([
+  'feminino', 'feminina', 'femininos', 'femininas', 'fem', 'mulher', 'mulheres',
 ]);
 
 // "baby" sozinho não entra: "baby look" e "baby doll" são peças de adulto.
@@ -614,6 +621,8 @@ export type SuggestNcmOptions = {
 export type NcmOpcao = { material: NcmMaterial; ncm: string };
 
 export type NcmGerado = {
+  /** A regra que respondeu (pode não ser a do termo: jaqueta de moletom é da regra do moletom). */
+  regra: string;
   group: NcmGroup;
   matchedTerm: string;
   fabric: NcmFabric;
@@ -653,9 +662,8 @@ function acharRegra(name: string, opts: SuggestNcmOptions): { rule: NcmRule; ter
   let rule = escolhido.rule;
   const demalha = tem('moletom', 'moletinho', 'tricot', 'trico');
   // Agasalho de moletom ou tricô é da posição do suéter, não da jaqueta.
-  if (rule.id === 'jaqueta' && demalha) rule = porId('tricot');
-  // Blusa de moletom ou tricô: a revisão fiscal ainda não disse qual é.
-  if (rule.id === 'blusa' && demalha) return null;
+  // A blusa também, nem é a camisa de malha.
+  if ((rule.id === 'jaqueta' || rule.id === 'blusa') && demalha) rule = porId('tricot');
   if (rule.id === 'chinelo' && / de dedo\b/.test(tokens.join(' '))) rule = porId('chinelo-de-dedo');
   // "Conjunto de calcinha e sutiã" e "conjunto de biquíni" não são o conjunto da 6204.
   if (rule.id === 'conjunto' && matches.some((m) => m.rule.group === 'lingerie' || m.rule.id === 'praia')) return null;
@@ -677,10 +685,12 @@ export function gerarNcm(name: string, opts: SuggestNcmOptions = {}): NcmGerado 
   // Defesa 4: público e material.
   if (tem(TERMOS_INFANTIL)) return null;
   const ditos = materiaisDitos(rule, semODetalhe(tokens).concat(tokenize(opts.material || '')));
-  const base = { group: rule.group, matchedTerm: term, fabric: 'assumido' as NcmFabric, tecidoSuposto: null as null | 'malha' | 'plano' };
+  const base = { regra: rule.id, group: rule.group, matchedTerm: term, fabric: 'assumido' as NcmFabric, tecidoSuposto: null as null | 'malha' | 'plano' };
   const deRoupa = rule.group === 'vestuario' || rule.group === 'lingerie' || rule.group === 'meia';
   const masculina = !!rule.feminino && tem(TERMOS_MASCULINO);
   if (masculina && !rule.masculino) return null;
+  // Camisa é das duas: sem dizer de quem é, não dá para afirmar o código.
+  if (rule.id === 'camisa' && !masculina && !tem(TERMOS_FEMININO)) return null;
 
   if (rule.unico) {
     // Moda praia só tem código revisado para fibra sintética.
@@ -694,7 +704,8 @@ export function gerarNcm(name: string, opts: SuggestNcmOptions = {}): NcmGerado 
   if (!codigos) {
     if (deRoupa && tem(SEM_CODIGO_NA_ROUPA)) return null;
     const tabela = masculina ? rule.masculino! : rule;
-    const dito = tokens.some((t) => t === 'polo' || t === 'polos') ? 'malha' : detectarTecido(tokens, opts.material);
+    let dito: NcmFabric = tokens.some((t) => t === 'polo' || t === 'polos') ? 'malha' : detectarTecido(tokens, opts.material);
+    if (dito === 'assumido' && rule.id === 'camisa' && tokens.some((t) => CAMISA_DE_TECIDO_PLANO.has(t))) dito = 'plano';
     const soUm = !(tabela.malha && tabela.plano);
     base.fabric = dito;
     const efetivo = dito !== 'assumido' ? dito
@@ -730,8 +741,7 @@ export function suggestNcm(name: string, opts: SuggestNcmOptions = {}): NcmSugge
   if (!g) return null;
   const ncm = g.tipo === 'direto' ? g.ncm : g.padrao && g.padrao.ncm;
   if (!ncm) return null;
-  const rule = NCM_RULES.find((r) => codigosDaRegra(r).includes(ncm) && r.terms.concat(r.brands || [], r.abbrevs || []).includes(g.matchedTerm))
-    || NCM_RULES.find((r) => codigosDaRegra(r).includes(ncm)) as NcmRule;
+  const rule = NCM_RULES.find((r) => r.id === g.regra) as NcmRule;
   const familia = familiaDoCodigo(ncm);
   const construcao = rule.malha && rule.plano ? (ncm.startsWith('61') ? ' (malha)' : ' (tecido plano)') : '';
   return {

@@ -205,6 +205,16 @@ export function NotaPendente(props: Props) {
   );
 }
 
+/** A posição situa e pode ser cortada; o item é o que diferencia um código do outro, nunca. */
+function Descricao({ d }: { d: { posicao: string; folha: string } }) {
+  return (
+    <>
+      {d.posicao ? <Text style={[c.desc, c.fraco]} numberOfLines={2}>{d.posicao}</Text> : null}
+      <Text style={[c.desc, c.forte]}>{d.folha}</Text>
+    </>
+  );
+}
+
 function LinhaDoProduto({ produto, linha, oficiais, gerado, travado, mudar, conferir }: {
   produto: ProdutoQueFalta;
   linha: Linha;
@@ -274,7 +284,7 @@ function LinhaDoProduto({ produto, linha, oficiais, gerado, travado, mudar, conf
                 <Pressable key={o.material} style={c.opcao} accessibilityRole="button" testID={"ncm-opcao-" + o.material}
                   onPress={() => usar(o.ncm, avisoDoNcm(gerado.tecidoSuposto, null))}>
                   <Text style={[c.s, c.forte]}>{rotuloDoMaterial(o.material, gerado)} · {o.ncm}</Text>
-                  {d ? <Text style={[c.desc, c.fraco]} numberOfLines={2}>{d.folha}. {d.posicao}</Text> : null}
+                  {d ? <Descricao d={d} /> : null}
                 </Pressable>
               );
             })}
@@ -292,8 +302,8 @@ function LinhaDoProduto({ produto, linha, oficiais, gerado, travado, mudar, conf
             : desc ? (
               <>
                 <View style={c.oficial} testID="ncm-oficial">
-                  <Text style={[c.desc, c.forte]}>{T.naTabela(desc.folha)}</Text>
-                  {desc.posicao ? <Text style={[c.desc, c.fraco]} numberOfLines={2}>{desc.posicao}</Text> : null}
+                  <Text style={[c.desc, c.forte]}>{T.naTabela}</Text>
+                  <Descricao d={desc} />
                 </View>
                 {aviso ? <View style={[c.oficial, c.aviso]} testID="ncm-aviso"><Text style={c.desc}>{aviso}</Text></View> : null}
               </>

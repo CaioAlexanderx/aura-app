@@ -91,7 +91,7 @@ describe("o NCM se resolve no bloco", () => {
     expect(travado(t)).toBe(true);
     await tocar(t, "ncm-gerar");
     expect(porId(t, "ncm-campo")[0].props.value).toBe("64041100");
-    expect(texto(t.toJSON())).toContain("Na tabela oficial: Calçado para esporte; tênis, basquetebol");
+    expect(texto(t.toJSON())).toContain("Na tabela oficial:Calçado com sola exterior de borrachaCalçado para esporte; tênis, basquetebol");
     expect(mockSalvar).not.toHaveBeenCalled();
     await tocar(t, "nota-pendente-emitir");
     expect(mockSalvar).toHaveBeenCalledWith("loja-a", { sale_id: SALE, nfce_id: "nota-1", itens: [{ product_id: TENIS, ncm: "64041100", origem: "sugestao" }] });

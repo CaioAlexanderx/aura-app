@@ -20,7 +20,7 @@ export const TEXTOS_NOTA_PENDENTE = {
   faltaDestes: "Falta o NCM destes produtos. Preencha aqui mesmo.",
   placeholder: "NCM (8 números)",
   gerar: "Gerar",
-  naTabela: (d: string) => `Na tabela oficial: ${d}`,
+  naTabela: "Na tabela oficial:",
   inexistente: "Esse NCM não existe na tabela oficial. Confira na nota do fornecedor.",
   semTabela: "Não deu para conferir o NCM agora. Tente de novo.",
   deNovo: "Tentar de novo",
