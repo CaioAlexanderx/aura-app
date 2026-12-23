@@ -17,7 +17,10 @@ import {
   ncmFamilyByCode,
   normalizeProductName,
   groupFromCategory,
+  __NCM_RULES__,
 } from "@/utils/ncm";
+import * as fs from "fs";
+import * as path from "path";
 
 describe("1. falsos positivos medidos na Finesse", () => {
   test('"botão" não é bota', () => {
@@ -33,12 +36,13 @@ describe("1. falsos positivos medidos na Finesse", () => {
   });
 
   test('peça que VEM com cinto não é cinto', () => {
-    const r = suggestNcm("Bermuda jeans com cinto corda");
+    const r = suggestNcm("Bermuda alfaiataria com cinto corda");
     expect(r?.ncm).not.toBe("42033000");
-    expect(r?.ncm).not.toBe("42029220");
-    // "jeans" no nome resolve o capítulo: tecido plano, sem chute.
+    // "alfaiataria" no nome resolve o capítulo: tecido plano, sem chute.
     expect(r?.ncm).toBe("62046300");
     expect(r?.fabric).toBe("plano");
+    // Com jeans o cinto continua fora, e a fibra (algodão) cala a sugestão.
+    expect(suggestNcm("Bermuda jeans com cinto corda")).toBeNull();
   });
 
   test('"meia taça" não é meia', () => {
@@ -77,6 +81,7 @@ describe("1. falsos positivos medidos na Finesse", () => {
   test("veto de conectivo, sozinho: o que vem depois de 'com' é detalhe", () => {
     // "manta" não tem regra: se o cinto não fosse vetado, sobraria ele.
     expect(suggestNcm("Manta com cinto")).toBeNull();
+    // E couro no cinto confirma o código, não contradiz.
     expect(suggestNcm("Cinto de couro fivela")?.ncm).toBe("42033000");
   });
 
@@ -112,7 +117,7 @@ describe("3. cobertura de vestuário (capítulos 61 e 62)", () => {
     ["Corselet preto", "62129000"],
     ["Cropped canelado", "61091000"],
     ["Blazer alfaiataria", "62043300"],
-    ["Colete jeans", "62114300"],
+    ["Colete alfaiataria", "62114300"],
     ["Biquini cortininha", "61124100"],
     ["Sutia sem bojo", "62121000"],
   ];
@@ -136,7 +141,7 @@ describe("3. cobertura de vestuário (capítulos 61 e 62)", () => {
 describe("4. malha vs. tecido plano", () => {
   test("o nome decide quando diz o tecido", () => {
     expect(suggestNcm("Vestido de tricot")?.ncm).toBe("61044300");
-    expect(suggestNcm("Vestido jeans")?.ncm).toBe("62044300");
+    expect(suggestNcm("Vestido chiffon")?.ncm).toBe("62044300");
   });
 
   test("a ficha técnica decide quando o nome não diz", () => {
@@ -159,28 +164,28 @@ describe("4. malha vs. tecido plano", () => {
 describe("5. categoria como veto", () => {
   test("categoria que contradiz o nome cancela a sugestão", () => {
     // Sem categoria, o nome mandaria — com ela, o conflito vira silêncio.
-    expect(suggestNcm("Sapato boneca")?.ncm).toBe("64039900");
-    expect(suggestNcm("Sapato boneca", { category: "Roupas" })).toBeNull();
+    expect(suggestNcm("Sandalia boneca")?.ncm).toBe("64029990");
+    expect(suggestNcm("Sandalia boneca", { category: "Roupas" })).toBeNull();
   });
 
   test("categoria que confirma o nome mantém a sugestão", () => {
-    expect(suggestNcm("Sapato boneca", { category: "Calçados" })?.ncm).toBe("64039900");
+    expect(suggestNcm("Sandalia boneca", { category: "Calçados" })?.ncm).toBe("64029990");
   });
 
   test("categoria desempata entre dois tipos citados no nome", () => {
-    // "Kit bolsa e cinto": sem categoria ganha o primeiro (bolsa);
-    // com categoria "Cintos", ganha o cinto.
-    expect(suggestNcm("Kit bolsa e cinto")?.ncm).toBe("42029220");
+    // "Kit bolsa e cinto": sem categoria ganha o primeiro (bolsa, que não tem
+    // código sem o material); com categoria "Cintos", ganha o cinto.
+    expect(suggestNcm("Kit bolsa e cinto")).toBeNull();
     expect(suggestNcm("Kit bolsa e cinto", { category: "Cintos" })?.ncm).toBe("42033000");
   });
 
-  test("o veto é grosso: bolsa em 'Acessórios' e biquíni em 'Moda praia' passam", () => {
+  test("o veto é grosso: cinto em 'Bolsas' e biquíni em 'Moda praia' passam", () => {
     // Vetar por diferença fina apagaria sugestão certa — é assim que o varejo
     // organiza de verdade.
-    expect(suggestNcm("Bolsa transversal media", { category: "Acessórios" })?.ncm).toBe("42029220");
+    expect(suggestNcm("Cinto fivela dourada", { category: "Bolsas" })?.ncm).toBe("42033000");
     expect(suggestNcm("Biquini cortininha", { category: "Moda praia" })?.ncm).toBe("61124100");
     expect(suggestNcm("Meia soquete kit 3 pares", { category: "Acessórios" })?.ncm).toBe("61159500");
-    expect(suggestNcm("Calcinha algodao", { category: "Roupas" })?.ncm).toBe("61082200");
+    expect(suggestNcm("Calcinha renda", { category: "Roupas" })?.ncm).toBe("61082200");
   });
 
   test("categoria que não mapeia pra grupo nenhum não interfere", () => {
@@ -207,7 +212,6 @@ describe("7. calçado, que já funcionava, continua funcionando", () => {
     ["Sandalia salto bloco", "64029990"],
     ["Sapatilha bailarina bico fino", "64041900"],
     ["Meia soquete kit 3 pares", "61159500"],
-    ["Bolsa transversal media", "42029220"],
   ];
   test.each(casos)("%s → %s", (nome, ncm) => {
     expect(suggestNcm(nome)?.ncm).toBe(ncm);
@@ -235,5 +239,69 @@ describe("9. helper de família", () => {
   test("código fora da tabela devolve null, sem inventar", () => {
     expect(ncmFamilyByCode("99999999")).toBeNull();
     expect(ncmFamilyByCode("6204")).toBeNull();
+  });
+});
+
+describe("10. só código que existe na tabela oficial", () => {
+  const oficiais = new Set(
+    fs.readFileSync(path.join(__dirname, "fixtures", "ncm-codigos-oficiais.txt"), "utf8")
+      .split(/\r?\n/).filter((l) => /^\d{8}$/.test(l)),
+  );
+  const usados = __NCM_RULES__.flatMap((r) =>
+    [r.pick, r.malha, r.plano].flatMap((p) => (p ? [[r.id, p.ncm] as [string, string]] : [])));
+
+  test("a lista oficial veio inteira", () => {
+    expect(oficiais.size).toBe(10516);
+    expect(usados.length).toBeGreaterThan(25);
+  });
+
+  test.each(usados)("regra %s: %s existe", (_id, ncm) => {
+    expect(oficiais.has(ncm)).toBe(true);
+  });
+
+  test.each([
+    ["Bolsa transversal media"], ["Mochila escolar"], ["Sapato boneca"], ["Scarpin preto"],
+    ["Palmilha gel"],
+  ])("%s: o código que havia não existe, então não sugere", (nome) => {
+    expect(suggestNcm(nome)).toBeNull();
+  });
+
+  test("a regra sem código segura o nome: não cai na regra seguinte", () => {
+    expect(suggestNcm("Sapato tipo bota")).toBeNull();
+    expect(suggestNcm("Bolsa carteira cinto")).toBeNull();
+    // Jaqueta de malha tem código, e é o dela, não o do moletom.
+    expect(suggestNcm("Casaco de moletom")?.ncm).toBe("61023000");
+  });
+});
+
+describe("11. público e fibra que contradizem o código", () => {
+  test.each([
+    ["Calça jeans masculina"], ["Calca jogger masc"], ["Bermuda masculina de linho"],
+    ["Camisa social masculina"], ["Conjunto infantil verao"], ["Vestido menina floral"],
+    ["Camiseta infantil dino"], ["Meia bebe kit 3"], ["Sunga praia"],
+    ["Vestido de algodão"], ["Calça jeans feminina"], ["Calcinha algodao"], ["Vestido viscose midi"],
+    ["Saia de linho"], ["Camisa de seda"], ["Regata dry fit"], ["Camiseta poliester"],
+    ["Cardigan de lã"], ["Jaqueta de couro"], ["Jaqueta jeans"],
+  ])("%s → não sugere", (nome) => {
+    expect(suggestNcm(nome)).toBeNull();
+  });
+
+  test("a ficha e a categoria também contam", () => {
+    expect(suggestNcm("Vestido midi", { material: "100% algodão" })).toBeNull();
+    expect(suggestNcm("Calca reta", { category: "Calças Masculinas" })).toBeNull();
+    expect(suggestNcm("Conjunto verao", { category: "Roupas infantis" })).toBeNull();
+  });
+
+  test.each([
+    ["Jaqueta corta vento", "62024000"],
+    ["Vestido poliester", "62044300"],     // a fibra bate
+    ["Blusa de viscose", "61062000"],      // "sintéticas ou artificiais" aceita viscose
+    ["Camiseta algodao", "61091000"],
+    ["Camiseta masculina basica", "61091000"], // posição sem público
+    ["Calca unissex", "62046300"],
+    ["Baby look canelada", "61091000"],    // "baby" aqui não é bebê
+    ["Tenis infantil 28", "64041100"],     // calçado não tem público na tabela
+  ])("%s → %s", (nome, ncm) => {
+    expect(suggestNcm(nome)?.ncm).toBe(ncm);
   });
 });
