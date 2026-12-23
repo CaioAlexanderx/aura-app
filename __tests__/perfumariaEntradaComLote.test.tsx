@@ -50,7 +50,7 @@ test("controle desligado (outra frente): sem Lote e Validade, POST de sempre", a
   expect(achar(tree, "entrada-validade")).toHaveLength(0);
   act(() => { achar(tree, "entrada-quantidade")[0].props.onChangeText("3"); });
   await act(async () => { achar(tree, "entrada-confirmar")[0].props.onPress(); });
-  expect(mockDarEntrada).toHaveBeenCalledWith("c1", "p1", { quantity: 3 });
+  expect(mockDarEntrada).toHaveBeenCalledWith("c1", "p1", { quantity: 3 }, expect.any(String));
 });
 
 test("perfumaria: Lote e Validade; MM/AAAA vai como o último dia do mês, ao lado da quantidade", async () => {
@@ -61,7 +61,7 @@ test("perfumaria: Lote e Validade; MM/AAAA vai como o último dia do mês, ao la
   act(() => { achar(tree, "entrada-lote")[0].props.onChangeText("L2311"); });
   act(() => { achar(tree, "entrada-validade")[0].props.onChangeText("02/2027"); });
   await act(async () => { achar(tree, "entrada-confirmar")[0].props.onPress(); });
-  expect(mockDarEntrada).toHaveBeenCalledWith("c1", "p1", { quantity: 3, lote: "L2311", validade: "2027-02-28" });
+  expect(mockDarEntrada).toHaveBeenCalledWith("c1", "p1", { quantity: 3, lote: "L2311", validade: "2027-02-28" }, expect.any(String));
 });
 
 test("validade inválida não deixa gravar", async () => {

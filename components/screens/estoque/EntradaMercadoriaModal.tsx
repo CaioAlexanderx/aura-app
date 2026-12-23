@@ -24,12 +24,12 @@
 // item da grade, num lote só) e sobe quando a internet voltar. Só para quem
 // grava estoque (`semInternet.podeGravar`); o custo só vai de quem vê custo.
 // Fornecedor novo precisa de internet (cadastro não vai pela fila).
-// Revisão do ap-36: o envio online que ESTOUROU O PRAZO não vai sozinho para a
-// fila. O servidor pode ter gravado (services/api: timeout não quer dizer que
-// falhou) e a rota online não tem chave de idempotência: a fila somaria a
-// mesma entrada de novo. A tela avisa, e só o segundo toque guarda no PC.
+// ap-36b: cada entrada leva uma chave (Idempotency-Key), a mesma em toda
+// tentativa do mesmo conteúdo. O envio que estoura o prazo (o servidor pode
+// ter gravado: services/api) vai para a fila com essa chave, e o servidor
+// não soma duas vezes; o novo toque no navegador também não.
 // ============================================================
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput, Modal, ScrollView, ActivityIndicator, useWindowDimensions } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Colors } from "@/constants/colors";
@@ -44,6 +44,7 @@ import { GradeDaEntrada } from "./GradeDaEntrada";
 import { CamposDoLote } from "./CamposDoLote";
 import { useLoteValidade } from "@/hooks/useLoteValidade";
 import { entradaPelaFila } from "@/lib/offline/estoquePelaFila";
+import { uuidV7 } from "@/lib/offline/fila";
 import { semServidor } from "@/lib/offline/respostasLocais";
 import { podeVerCusto } from "@/utils/estoqueConsulta";
 import { LOTE_VAZIO, type LoteDigitado } from "@/utils/loteValidade";
@@ -105,9 +106,8 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
   const [usarMedio, setUsarMedio] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [confirmarCusto, setConfirmarCusto] = useState(false);
-  // ap-36: o envio online ficou sem resposta (prazo estourado); o próximo
-  // toque guarda no PC, com a pessoa avisada de que pode somar duas vezes.
-  const [semResposta, setSemResposta] = useState(false);
+  // ap-36b: a chave desta entrada (a mesma enquanto o conteúdo não muda).
+  const chaveRef = useRef<{ de: string; chave: string } | null>(null);
   // Perfumaria, fase 1: lote e validade (só com o controle ligado).
   const comLote = useLoteValidade().ligado;
   const [lote, setLote] = useState<LoteDigitado>(LOTE_VAZIO);
@@ -122,7 +122,7 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
     setLote(LOTE_VAZIO); setLotesDaGrade({});
     setBusca(""); setEscolhido(null); setNovo(null); setQtd(""); setGrade({});
     setCusto(""); setNota(""); setUsarMedio(true); setSalvando(false); setConfirmarCusto(false);
-    setSemResposta(false);
+    chaveRef.current = null;
   }, [visible, produto?.id]);
 
   const ativo = visible && !!cid && !!produto;
@@ -228,7 +228,7 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
   const unidade = produto.unit && produto.unit !== "un" ? produto.unit : "un";
 
   // ap-36: guarda no PC (fila). true = guardou.
-  async function guardarNoPc(): Promise<boolean> {
+  async function guardarNoPc(chaveOnline: string | null = null): Promise<boolean> {
     if (!cid || !produto || "erro" in montado || !semInternet) return false;
     const corpo = montado.corpo as any;
     if (corpo.new_supplier) {
@@ -244,6 +244,7 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
       custoUnit: corpo.unit_cost ?? null, atualizarCusto: corpo.update_cost !== false,
       nota: corpo.invoice_number ?? null, supplierId: corpo.supplier_id ?? null,
       veCusto: !semCusto && podeVerCusto(semInternet.permissoes),
+      chaveOnline,
     }, (_m, texto) => { motivo = texto; });
     if (!r) {
       toast.error(motivo || "Sem internet, e não deu para guardar a entrada neste computador.");
@@ -262,12 +263,15 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
     if (!cid || !produto || salvando || "erro" in montado) return;
     if (acima && !confirmarCusto) { setConfirmarCusto(true); return; }
     setSalvando(true);
-    if (naFila || (semResposta && semInternet?.podeGravar)) {
+    if (naFila) {
       try { await guardarNoPc(); } finally { setSalvando(false); }
       return;
     }
+    const de = produto.id + "|" + JSON.stringify(montado.corpo);
+    if (!chaveRef.current || chaveRef.current.de !== de) chaveRef.current = { de, chave: uuidV7() };
+    const chave = chaveRef.current.chave;
     try {
-      const r = await fornecedoresDoProdutoApi.darEntrada(cid, produto.id, montado.corpo);
+      const r = await fornecedoresDoProdutoApi.darEntrada(cid, produto.id, montado.corpo, chave);
       toast.success(`Entrada de ${fmtQty(r.quantity)} ${unidade} em ${produto.name}`);
       qc.invalidateQueries({ queryKey: ["products"] });
       qc.invalidateQueries({ queryKey: ["product-suppliers", cid, produto.id] });
@@ -277,11 +281,10 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
       onFeito?.();
       onClose();
     } catch (err: any) {
-      // ap-36: prazo estourado = não se sabe se o servidor gravou. Não vai
-      // sozinho para a fila (somaria duas vezes): avisa e espera o novo toque.
-      if (semInternet?.podeGravar && err?.code === "timeout") { setSemResposta(true); return; }
       // ap-36: o servidor não respondeu e o PC pode guardar: vai pela fila.
-      if (semInternet?.podeGravar && semServidor(err) && (await guardarNoPc())) return;
+      // ap-36b: com a chave da tentativa, inclusive no prazo estourado (se a
+      // online gravou, o servidor reconhece a chave e não soma de novo).
+      if (semInternet?.podeGravar && (semServidor(err) || err?.code === "timeout") && (await guardarNoPc(chave))) return;
       toast.error(err?.message || "Não conseguimos dar entrada. Nada foi gravado; tente de novo.");
     } finally {
       setSalvando(false);
@@ -406,11 +409,6 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
                 {confirmarCusto ? " Toque de novo para confirmar." : ""}
               </Text>
             ) : null}
-            {semResposta ? (
-              <Text style={s.aviso} testID="entrada-sem-resposta">
-                A internet caiu no meio do envio e não deu para saber se esta entrada foi gravada. Se você guardar neste computador e ela já tiver entrado, o estoque soma duas vezes. Na dúvida, cancele e confira o saldo quando a internet voltar.
-              </Text>
-            ) : null}
 
             <Text style={s.label}>Nº da nota <Text style={s.opc}>(opcional)</Text></Text>
             <TextInput value={nota} onChangeText={setNota} placeholder="Ex.: 004512" placeholderTextColor={Colors.ink3} style={s.input as any} />
@@ -452,8 +450,7 @@ export function EntradaMercadoriaModal({ visible, produto: produtoInicial, produ
               style={[s.btnPri, estreito && { flex: 1 }, (!pronto || salvando) && { opacity: 0.5 }]} testID="entrada-confirmar">
               {salvando ? <ActivityIndicator size="small" color="#fff" /> : (
                 <Text style={s.btnPriTxt}>
-                  {semResposta && pronto ? "Guardar neste computador mesmo assim"
-                    : pronto ? `Dar entrada em ${fmtQty(quantidade)} ${temGrade ? "peças" : unidade}` : "Dar entrada"}
+                  {pronto ? `Dar entrada em ${fmtQty(quantidade)} ${temGrade ? "peças" : unidade}` : "Dar entrada"}
                 </Text>
               )}
             </Pressable>

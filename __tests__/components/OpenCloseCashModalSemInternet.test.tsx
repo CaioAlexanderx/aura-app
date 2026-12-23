@@ -160,10 +160,46 @@ test("3. sem internet: retirada vai para a fila; o guardado aparece sem desfazer
   act(() => { porTestID(tree, "caixa-mov-valor")[0].props.onChangeText("40"); });
   await act(async () => { await porTestID(tree, "caixa-mov-confirmar")[0].props.onPress(); });
   expect(mockRegistrar).not.toHaveBeenCalled();
-  expect(mockMovPelaFila.mock.calls[0][0]).toEqual({ tipo: "sangria", valor: 40, motivo: null });
+  expect(mockMovPelaFila.mock.calls[0][0]).toEqual({ tipo: "sangria", valor: 40, motivo: null, chaveOnline: null });
   expect(mockMovPelaFila.mock.calls[0][1]).toMatchObject({ companyId: "empresa-1", sessaoOnlineId: "sessao-1" });
   expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["caixa-do-computador"] });
   expect((toast.success as jest.Mock).mock.calls[0][0]).toBe("Retirada guardada neste computador. Sobe sozinha quando a conexão voltar.");
+  tree.unmount();
+});
+
+// ap-36b: a sangria online que estourou o prazo pode ter gravado. Vai para a
+// fila com a chave da tentativa (Idempotency-Key): o servidor não conta duas vezes.
+test("3b. com internet, retirada sem resposta: vai para a fila com a chave da tentativa online", async () => {
+  comInternet();
+  mockMovData = { sessao_id: "sessao-1", sangrias: 0, suprimentos: 0, dinheiro_em_caixa: 350, movimentos: [] };
+  mockRegistrar.mockRejectedValueOnce({ status: 0, isNetworkError: true, code: "timeout" });
+  mockMovPelaFila.mockResolvedValue({ ...GUARDADA, id: "fila:op3" });
+  const tree = montar();
+  act(() => { porTestID(tree, "caixa-retirar")[0].props.onPress(); });
+  act(() => { porTestID(tree, "caixa-mov-valor")[0].props.onChangeText("40"); });
+  await act(async () => { await porTestID(tree, "caixa-mov-confirmar")[0].props.onPress(); });
+  expect(mockRegistrar).toHaveBeenCalledTimes(1);
+  const chave = mockRegistrar.mock.calls[0][2];
+  expect(chave).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  expect(mockMovPelaFila.mock.calls[0][0]).toEqual({ tipo: "sangria", valor: 40, motivo: null, chaveOnline: chave });
+  tree.unmount();
+});
+
+test("3c. erro do servidor e novo toque com o mesmo valor: a mesma chave; valor novo, chave nova", async () => {
+  comInternet();
+  mockMovData = { sessao_id: "sessao-1", sangrias: 0, suprimentos: 0, dinheiro_em_caixa: 350, movimentos: [] };
+  mockRegistrar.mockRejectedValue({ status: 422, data: { error: "x" } });
+  const tree = montar();
+  act(() => { porTestID(tree, "caixa-retirar")[0].props.onPress(); });
+  act(() => { porTestID(tree, "caixa-mov-valor")[0].props.onChangeText("40"); });
+  await act(async () => { await porTestID(tree, "caixa-mov-confirmar")[0].props.onPress(); });
+  await act(async () => { await porTestID(tree, "caixa-mov-confirmar")[0].props.onPress(); });
+  act(() => { porTestID(tree, "caixa-mov-valor")[0].props.onChangeText("45"); });
+  await act(async () => { await porTestID(tree, "caixa-mov-confirmar")[0].props.onPress(); });
+  const chaves = mockRegistrar.mock.calls.map((c: any[]) => c[2]);
+  expect(chaves[1]).toBe(chaves[0]);
+  expect(chaves[2]).not.toBe(chaves[0]);
+  expect(mockMovPelaFila).not.toHaveBeenCalled();
   tree.unmount();
 });
 

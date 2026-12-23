@@ -55,6 +55,7 @@ import { ROTULO_VALE_VENDIDO, TEXTOS_DO_VALE_NO_FECHAMENTO, valeVendidoNoFechame
 import { VendasDeOutraData } from "./VendasDeOutraData";
 import { esperadoNaGaveta, podeRetirar, rotuloDoMovimento, type TipoDeMovimento } from "@/utils/caixaMovimentos";
 import { ehDesktop } from "@/lib/desktop";
+import { uuidV7 } from "@/lib/offline/fila";
 import { MOTIVO_SEM_INTERNET, precisaDeInternet } from "@/lib/offline/conexaoDoCaixa";
 import {
   abrirCaixaPelaFila, encerrarCaixaDoComputador, enviarFilaAntesDeFechar, movimentoDoCaixaPelaFila,
@@ -321,8 +322,15 @@ export function OpenCloseCashModal({
     } finally { setSubmittingClose(false); }
   }
 
+  // ap-36b: a chave desta sangria/suprimento. A mesma em toda tentativa do
+  // mesmo tipo, valor e motivo até dar certo: se a online ficou sem resposta
+  // e vai para a fila, a fila leva a chave e o servidor não conta duas vezes.
+  // Mudou o valor ou o motivo: é outra retirada, outra chave.
+  const chaveDoMovRef = useRef<{ de: string; chave: string } | null>(null);
+
   function abrirMovimento(tipo: TipoDeMovimento) {
     setMovimento(tipo); setMovValorInput(""); setMovMotivoInput("");
+    chaveDoMovRef.current = null;
   }
 
   async function handleRegistrarMovimento() {
@@ -331,11 +339,15 @@ export function OpenCloseCashModal({
     if (movForaDoCaixa) { toast.error("O caixa só tem " + fmt(dinheiroEsperado) + " em dinheiro"); return; }
     setSubmittingMov(true);
     const tipo = movimento;
+    const de = tipo + "|" + movValor + "|" + movMotivoInput.trim();
+    if (!chaveDoMovRef.current || chaveDoMovRef.current.de !== de) chaveDoMovRef.current = { de, chave: uuidV7() };
+    const chave = chaveDoMovRef.current.chave;
     // ap-37: no app para PC sem internet, vai para a fila do computador.
-    const pelaFila = async () => {
+    // ap-36b: `chaveOnline` só quando a tentativa online foi feita.
+    const pelaFila = async (chaveOnline: string | null) => {
       let motivo: string | null = null; let msg: string | null = null;
       const r = await movimentoDoCaixaPelaFila(
-        { tipo, valor: movValor, motivo: movMotivoInput.trim() || null },
+        { tipo, valor: movValor, motivo: movMotivoInput.trim() || null, chaveOnline },
         {
           companyId, sessaoOnlineId: sessaoSoAqui ? null : sessaoEff?.id ?? null, userId: (user as any)?.id ?? null,
           aoRecusar: (m, t) => { motivo = m; msg = t; },
@@ -344,17 +356,19 @@ export function OpenCloseCashModal({
       if (!r) { toast.error(mensagemDoCaixaRecusado(motivo, msg)); return; }
       toast.success(TSI.movimentoSemInternet(tipo === "sangria"));
       setMovimento(null); setMovValorInput(""); setMovMotivoInput("");
+      chaveDoMovRef.current = null;
       qc.invalidateQueries({ queryKey: ["caixa-do-computador"] });
     };
     try {
-      if (ehDesktop() && (semInternet || sessaoSoAqui)) { await pelaFila(); return; }
-      await caixaApi.movimentos.registrar(companyId, { tipo, valor: movValor, motivo: movMotivoInput.trim() || null });
+      if (ehDesktop() && (semInternet || sessaoSoAqui)) { await pelaFila(null); return; }
+      await caixaApi.movimentos.registrar(companyId, { tipo, valor: movValor, motivo: movMotivoInput.trim() || null }, chave);
       toast.success(tipo === "sangria" ? "Retirada registrada" : "Reforço registrado");
       setMovimento(null); setMovValorInput(""); setMovMotivoInput("");
+      chaveDoMovRef.current = null;
       qc.invalidateQueries({ queryKey: ["caixa-movimentos", companyId] });
       onSuccess?.(); // o status do caixa (dinheiro_em_caixa) muda junto
     } catch (err: any) {
-      if (ehDesktop() && falhaDeConexao(err)) { await pelaFila(); return; }
+      if (ehDesktop() && falhaDeConexao(err)) { await pelaFila(chave); return; }
       toast.error(err?.data?.error || err?.message || "Não deu para registrar");
     } finally { setSubmittingMov(false); }
   }

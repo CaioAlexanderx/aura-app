@@ -132,8 +132,10 @@ export const fornecedoresDoProdutoApi = {
     request<{ suppliers: FornecedorDoProduto[] }>(doProduto(cid, pid) + "/suppliers", { method: "PUT", body, retry: 0 }),
   compras: (cid: string, pid: string) =>
     request<ComprasDoProduto>(doProduto(cid, pid) + "/stock-entries", { retry: 1 }),
-  darEntrada: (cid: string, pid: string, body: Record<string, unknown>) =>
-    request<ResultadoDaEntrada>(doProduto(cid, pid) + "/stock-entries", { method: "POST", body, retry: 0 }),
+  // ap-36b: `chave` (UUID) vai como Idempotency-Key: a mesma entrada de novo
+  // (ou a cópia dela na fila do PC) não soma duas vezes.
+  darEntrada: (cid: string, pid: string, body: Record<string, unknown>, chave?: string | null) =>
+    request<ResultadoDaEntrada>(doProduto(cid, pid) + "/stock-entries", { method: "POST", body, retry: 0, ...(chave ? { headers: { "Idempotency-Key": chave } } : {}) }),
   /** Vínculo em lote (tela 9). is_main padrão true (o de sempre). */
   vincularEmLote: (cid: string, sid: string, productIds: string[], opts: { is_main?: boolean; cost?: number | null } = {}) =>
     request<{ updated: number }>("/companies/" + cid + "/suppliers/" + sid + "/products", {

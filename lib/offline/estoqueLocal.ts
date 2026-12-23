@@ -215,6 +215,11 @@ export interface EntradaOffline extends QuemGrava {
   supplierId?: string | null;
   /** Quem não vê custo: o custo nunca vai (o servidor tiraria e marcaria CUSTO_NAO_APLICADO). */
   veCusto: boolean;
+  /**
+   * ap-36b: a chave (Idempotency-Key) da tentativa online que ficou sem
+   * resposta. Vai em todas as linhas; se a online gravou, o servidor não soma.
+   */
+  chaveOnline?: string | null;
 }
 
 /** Grava a entrada (uma operação por item) na fila, num lote só. */
@@ -250,6 +255,7 @@ export async function entradaLocal(db: AdaptadorDoBanco, e: EntradaOffline): Pro
     if (e.supplierId) payload.supplier_id = String(e.supplierId).toLowerCase();
     if (l.lote && String(l.lote).trim()) payload.lote = String(l.lote).trim();
     if (l.validade && String(l.validade).trim()) payload.validade = String(l.validade).trim();
+    if (e.chaveOnline && UUID.test(String(e.chaveOnline))) payload.chave_online = String(e.chaveOnline).toLowerCase();
     ops.push({ payload, delta: arred3(q) });
   }
   return gravarNaFila(db, 'estoque.entrada', ops, e, agora);
