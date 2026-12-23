@@ -493,6 +493,7 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
                     bloco={ncmAberto === e.id && company?.id ? (
                       <NotaPendente semMoldura companyId={company.id} nfceId={e.id} onEmitir={(p) => emitirNaLinha(e, p)} />
                     ) : undefined}
+                    onFechar={() => setNcmAberto(null)}
                     onReemit={
                       e.status === "pendente"
                         ? () => emitirPendente(e)

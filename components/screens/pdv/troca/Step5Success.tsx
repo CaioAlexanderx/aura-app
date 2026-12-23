@@ -396,8 +396,10 @@ export function Step5Success({
 
       {/* 22/12/2026: a NF-e de devolução espera o NCM de um produto. */}
       {semNcm.map((i, idx) => (
-        <NotaPendente key={i.origin_sale_id || idx} companyId={fiscalCompanyId} nfceId={i.nfce_id} saleId={trocaSaleId}
+        <View key={i.origin_sale_id || idx} style={{ width: "100%", maxWidth: 520, marginTop: 12 }}>
+        <NotaPendente companyId={fiscalCompanyId} nfceId={i.nfce_id} saleId={trocaSaleId}
           produtos={i.produtos || []} emitindo={reemitindo} onEmitir={handleReemitir} />
+        </View>
       ))}
 
       {/* C6.2 — botao Reemitir nota quando ha falha ou pendente (só NCM: o do bloco acima) */}

@@ -414,6 +414,8 @@ export function SaleDetailModal({
   const fiscalDocLabel = isTroca ? "NF-e de devolução" : (authorizedEmission && authorizedEmission.tipo === "nfe" ? "NF-e" : "NFC-e");
   const fiscalBusy = isEmitting || isReemitting;
   const fiscalEnabled = !!((nfceCfg as any)?.config?.is_active);
+  // Com a emissão desligada na loja o bloco do NCM não emitiria: fica só o aviso.
+  const podeResolverNcm = esperaNcm(latestFiscal) && (fiscalEnabled || nfceCfg === undefined);
   const fiscalAmbiente = (nfceCfg as any)?.config?.ambiente || null;
   const fiscalHomolog = fiscalEnabled && fiscalAmbiente === "homologacao";
   // 17/11/2026: nota autorizada da venda comum e o prazo dela para cancelar.
@@ -734,10 +736,10 @@ export function SaleDetailModal({
                 </>
               ) : (
                 <>
-                  {latestFiscal && esperaNcm(latestFiscal) ? (
+                  {latestFiscal && podeResolverNcm ? (
                     <NotaPendente key={latestFiscal.id} companyId={effectiveCompanyId as string} nfceId={latestFiscal.id} saleId={saleId}
                       emitindo={fiscalBusy} onEmitir={async function(p) { await handleEmitFiscal(p); }} />
-                  ) : latestFiscal && latestFiscal.status !== "autorizada" ? (
+                  ) : latestFiscal && latestFiscal.status !== "autorizada" && !esperaNcm(latestFiscal) ? (
                     <View style={s.fiscalErr}>
                       <Icon name="alert_circle" size={12} color={C.erro} />
                       <Text style={s.fiscalErrText}>
@@ -768,7 +770,7 @@ export function SaleDetailModal({
                         <Text style={s.fiscalConfigNote}>Uma venda tem uma nota de produtos só: NF-e ou NFC-e.</Text>
                       </View>
                     )
-                  ) : (
+                  ) : podeResolverNcm ? null : (
                     <Text style={s.fiscalConfigNote}>Emissão de nota fiscal não configurada. Ative em Configurações › Nota Fiscal.</Text>
                   )}
                 </>

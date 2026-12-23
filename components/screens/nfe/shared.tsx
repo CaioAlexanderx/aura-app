@@ -80,6 +80,7 @@ export function EmissionRow({
   onReemit,
   onChanged,
   bloco,
+  onFechar,
 }: {
   emission: NfceEmission;
   onCancel: () => void;
@@ -88,6 +89,8 @@ export function EmissionRow({
   onViewA4?: () => void;
   /** O NCM que falta, aberto na própria linha. */
   bloco?: React.ReactNode;
+  /** Tocar na linha aberta fecha o bloco. */
+  onFechar?: () => void;
   onReemit?: () => void;
   /** CP5: NF-e cancelada ou corrigida — quem lista recarrega. */
   onChanged?: () => void;
@@ -164,7 +167,7 @@ export function EmissionRow({
   if (!bloco) return linha;
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: Colors.border, paddingBottom: 12 }}>
-      {linha}
+      <Pressable onPress={onFechar} accessibilityRole="button" accessibilityState={{ expanded: true }} testID="nota-pendente-fechar">{linha}</Pressable>
       <View style={{ paddingHorizontal: 8 }}>{bloco}</View>
     </View>
   );

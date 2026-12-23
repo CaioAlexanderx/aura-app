@@ -183,6 +183,8 @@ describe("o NCM se resolve no bloco", () => {
     mockFalta.mockImplementation(() => Promise.resolve({ nota: { id: "nota-1", status: "autorizada" }, produtos: [] }));
     const { t } = await bloco();
     expect(t.toJSON()).toBeNull();
+    mockFalta.mockImplementation(() => Promise.reject(Object.assign(new Error("Nota nao encontrada"), { status: 404 })));
+    expect((await bloco()).t.toJSON()).toBeNull();
   });
 
   it("só item digitado: nada a salvar, o botão diz 'Emitir a nota'", async () => {
@@ -268,7 +270,7 @@ it("faixa da venda anterior: fica até ver o que falta, e resolve ali", async ()
 });
 
 it("lista de notas: 'Pendente' sem número nem 2ª via, com 'Emitir a nota'", () => {
-  const onReemit = jest.fn();
+  const onReemit = jest.fn(); const onFechar = jest.fn();
   let t!: renderer.ReactTestRenderer;
   act(() => { t = renderer.create(<EmissionRow emission={{ id: "n1", numero: null, serie: null, tipo: "nfce", status: "pendente", total_nfce: 80, error_message: FRASE, created_at: "2026-12-22T12:00:00Z" } as any} onCancel={jest.fn()} onView={jest.fn()} onReemit={onReemit} />); });
   const tela = texto(t.toJSON());
@@ -279,8 +281,10 @@ it("lista de notas: 'Pendente' sem número nem 2ª via, com 'Emitir a nota'", ()
   expect(onReemit).toHaveBeenCalled();
   expect(tela).toContain('Falta o NCM de "Tênis".');
   expect(tela).not.toContain("cadastro");
-  act(() => { t.update(<EmissionRow emission={{ id: "n1", numero: null, serie: null, tipo: "nfce", status: "pendente", total_nfce: 80, error_message: FRASE, created_at: "2026-12-22T12:00:00Z" } as any} onCancel={jest.fn()} onView={jest.fn()} onReemit={onReemit} bloco={React.createElement("b", null, "BLOCO")} />); });
+  act(() => { t.update(<EmissionRow emission={{ id: "n1", numero: null, serie: null, tipo: "nfce", status: "pendente", total_nfce: 80, error_message: FRASE, created_at: "2026-12-22T12:00:00Z" } as any} onCancel={jest.fn()} onView={jest.fn()} onReemit={onReemit} onFechar={onFechar} bloco={React.createElement("b", null, "BLOCO")} />); });
   expect(texto(t.toJSON())).toContain("BLOCO");
+  act(() => porId(t, "nota-pendente-fechar")[0].props.onPress());
+  expect(onFechar).toHaveBeenCalled();
   expect(porId(t, "nota-pendente-reemitir")).toHaveLength(0);
 });
 

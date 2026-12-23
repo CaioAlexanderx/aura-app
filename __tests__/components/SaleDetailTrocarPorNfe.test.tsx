@@ -26,7 +26,9 @@ jest.mock("@/components/crediario/DevolucaoModal", () => ({ DevolucaoModal: () =
 jest.mock("@/components/nfse/NfseDaOrigem", () => ({ NfseDaOrigem: () => null }));
 jest.mock("@/components/nfe55/EventosNfe", () => ({ AcoesDeEventosNfe: () => null }));
 // Nota ativa na loja.
-jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: { config: { is_active: true, ambiente: "producao" } }, isLoading: false }) }));
+let mockAtiva = true;
+jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: { config: { is_active: mockAtiva, ambiente: "producao" } }, isLoading: false }) }));
+jest.mock("@/components/nfe55/NotaPendente", () => ({ NotaPendente: () => require("react").createElement("BlocoDoNcm", { testID: "bloco-ncm" }) }));
 jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({ company: { id: "empresa-1" } }) }));
 jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: {}, isLoading: false }) }));
 jest.mock("@/services/matconApi", () => ({ matconApi: { createDelivery: jest.fn() } }));
@@ -72,7 +74,7 @@ function montar() {
   return tree;
 }
 
-beforeEach(() => { jest.clearAllMocks(); });
+beforeEach(() => { jest.clearAllMocks(); mockAtiva = true; });
 
 test("NFC-e autorizada: o bloco vem na loja da venda; NFC-e cancelada abre o assistente da NF-e", () => {
   mockDetail = detalhe({}, { fiscal: [NFCE] });
@@ -108,4 +110,17 @@ test("NF-e de venda e troca: sem o bloco", () => {
   tree = montar();
   expect(mockTrocar).not.toHaveBeenCalled();
   tree.unmount();
+});
+
+test("nota que espera o NCM: o bloco e o aviso de emissão desligada nunca aparecem juntos", () => {
+  const pendente = Object.assign({}, NFCE, { status: "pendente", numero: null, serie: null, authorized_at: null, error_message: 'Nota pendente. Falta o NCM de "Batom". Preencha no cadastro do produto e emita a nota.' });
+  for (const ativa of [true, false]) {
+    mockAtiva = ativa;
+    mockDetail = detalhe({}, { fiscal: [pendente] });
+    const tree = montar();
+    const tela = JSON.stringify(tree.toJSON());
+    expect(porId(tree, "bloco-ncm")).toHaveLength(ativa ? 1 : 0);
+    expect(tela.includes("Emissão de nota fiscal não configurada")).toBe(!ativa);
+    tree.unmount();
+  }
 });

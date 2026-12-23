@@ -79,7 +79,12 @@ export function NotaPendente(props: Props) {
       if (r.nota && r.nota.status !== "pendente") { setForaDaEspera(true); return; }
       setProdutos(r.produtos);
       setCarga("pronta");
-    } catch { if (vivo.current) setCarga("falhou"); }
+    } catch (e: any) {
+      if (!vivo.current) return;
+      // 404: a nota pendente saiu da lista (venda cancelada, por exemplo).
+      if (e?.status === 404) setForaDaEspera(true);
+      else setCarga("falhou");
+    }
   }, [companyId, nfceId]);
   useEffect(() => { void buscar(); }, [buscar]);
 
