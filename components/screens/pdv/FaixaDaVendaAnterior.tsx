@@ -28,7 +28,7 @@ import { notaNaFaixa, notaPrendeAFaixa, podeDispensar, type VendaNaFaixa } from 
 import type { ConfigDoVale } from "@/utils/valeTroca";
 import { imprimirCupomDaVenda } from "./SaleComplete";
 import { TEXTOS_DA_TELA_FINAL as T } from "./textosDaTelaFinal";
-import { OQueFalta } from "@/components/nfe55/NotaPendente";
+import { NotaPendente } from "@/components/nfe55/NotaPendente";
 import { TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
 
 const fmt = (n: number) => `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -177,12 +177,13 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
       )}
       {pendente && motivoAberto ? (
         <View style={s.motivo} testID="faixa-motivo">
-          <OQueFalta
-            mensagem={nota.erro || ""}
+          <NotaPendente
+            semMoldura
+            companyId={faixa.companyId}
+            nfceId={nota.pendenteId}
+            saleId={faixa.saleId}
             produtos={nota.produtosSemNcm}
-            voltaAoCaixa
-            baixo={!compact}
-            onEmitir={() => { setMotivoAberto(false); tentarDeNovo(chave); }}
+            onEmitir={(preenchido) => { setMotivoAberto(false); tentarDeNovo(chave, preenchido); }}
           />
         </View>
       ) : recusada && motivoAberto ? (

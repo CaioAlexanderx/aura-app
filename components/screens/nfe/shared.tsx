@@ -10,7 +10,7 @@ import { nfe55Api } from "@/services/nfe55Api";
 import { abrirDanfe, baixarXml } from "@/components/nfe55/nfe55Acoes";
 import { AcoesDeEventosNfe } from "@/components/nfe55/EventosNfe";
 import { toast } from "@/components/Toast";
-import { motivoDaPendente, TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
+import { soOQueFalta, TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
 import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop";
 
 // Tipo legado mantido por componentes que ainda chamam nfeApi (a aba NFS-e vai
@@ -79,12 +79,15 @@ export function EmissionRow({
   onViewA4,
   onReemit,
   onChanged,
+  bloco,
 }: {
   emission: NfceEmission;
   onCancel: () => void;
   onView: () => void;
   /** Folha A4 da NFC-e, ao lado da 2ª via. Sem isto o botão não aparece. */
   onViewA4?: () => void;
+  /** O NCM que falta, aberto na própria linha. */
+  bloco?: React.ReactNode;
   onReemit?: () => void;
   /** CP5: NF-e cancelada ou corrigida — quem lista recarrega. */
   onChanged?: () => void;
@@ -103,16 +106,16 @@ export function EmissionRow({
   const pendente = emission.status === "pendente";
   if (ehNfe) return <NfeRow emission={emission} recipient={recipient} dateStr={dateStr} onChanged={onChanged} />;
 
-  return (
-    <View style={ns.docRow}>
+  const linha = (
+    <View style={[ns.docRow, !!bloco && { borderBottomWidth: 0, paddingBottom: 6 }]}>
       <View style={ns.docIcon}><Icon name="file_text" size={16} color={Colors.violet3} /></View>
       <View style={ns.docInfo}>
         <Text style={ns.docNumber}>{pendente ? "Sem número" : "#" + (emission.numero || "—")} · {typeLabel}{pendente ? "" : " · S" + emission.serie}</Text>
         <Text style={ns.docRecipient} numberOfLines={1}>{recipient}</Text>
         <Text style={ns.docDate}>{new Date(dateStr).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</Text>
-        {emission.error_message && (
+        {emission.error_message && !bloco && (
           <Text style={[ns.docDate, { color: pendente ? Colors.ink2 : Colors.red }]} numberOfLines={pendente ? 4 : 2}>
-            {pendente ? motivoDaPendente(emission.error_message) : emission.error_message}
+            {pendente ? soOQueFalta(emission.error_message) : emission.error_message}
           </Text>
         )}
       </View>
@@ -135,7 +138,7 @@ export function EmissionRow({
               <Text style={[ns.miniBtnText, { color: Colors.red }]}>Cancelar</Text>
             </Pressable>
           )}
-          {pendente && onReemit && (
+          {pendente && onReemit && !bloco && (
             <Pressable
               onPress={onReemit}
               style={[ns.miniBtn, { borderColor: Colors.violet3 + "55", backgroundColor: Colors.violetD, minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }]}
@@ -156,6 +159,13 @@ export function EmissionRow({
           )}
         </View>
       </View>
+    </View>
+  );
+  if (!bloco) return linha;
+  return (
+    <View style={{ borderBottomWidth: 1, borderBottomColor: Colors.border, paddingBottom: 12 }}>
+      {linha}
+      <View style={{ paddingHorizontal: 8 }}>{bloco}</View>
     </View>
   );
 }

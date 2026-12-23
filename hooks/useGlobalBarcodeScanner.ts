@@ -40,6 +40,15 @@ type Options = {
 
 const IS_WEB = Platform.OS === "web";
 
+/** Leitores ligados agora, o último por cima. */
+const ligados: { current: (code: string) => void }[] = [];
+
+/** Bipe lido dentro de um campo que não é de código: segue o caminho de sempre
+ *  (no Caixa, o próximo item). Sem leitor na tela, o código é descartado. */
+export function encaminharLeitura(code: string) {
+  ligados[ligados.length - 1]?.current(code);
+}
+
 function isEditableTarget(t: EventTarget | null): boolean {
   if (!t) return false;
   const el = t as HTMLElement;
@@ -137,7 +146,9 @@ export function useGlobalBarcodeScanner({
     }
 
     window.addEventListener("keydown", handler, true);
+    ligados.push(onScanRef);
     return () => {
+      ligados.splice(ligados.indexOf(onScanRef), 1);
       window.removeEventListener("keydown", handler, true);
       if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
       detectorRef.current.reset();

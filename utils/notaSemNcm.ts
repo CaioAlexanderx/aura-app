@@ -2,24 +2,44 @@
 // AURA. — Nota pendente por falta de NCM (22/12/2026)
 //
 // O produto sem NCM não vai mais para a nota como "00000000": a venda fecha
-// normal e a nota espera, sem número, até o NCM entrar no cadastro. O
-// servidor (services/ncmDaNota.js) devolve 422 com o código abaixo e a lista
-// de produtos; a frase dele é a que o lojista lê em todas as telas.
+// normal e a nota espera, sem número, até o NCM ser preenchido na própria tela
+// (components/nfe55/NotaPendente). O servidor (services/ncmDaNota.js) devolve
+// 422 com o código abaixo e a lista de produtos.
 // ============================================================
+import type { NcmGerado, NcmMaterial } from "@/utils/ncm";
+
 export const CODIGO_SEM_NCM = "NFCE_PRODUTO_SEM_NCM";
 
 export type ProdutoSemNcm = { product_id: string | null; nome: string };
+/** NCM do item digitado: vale só para a nota que vai sair. */
+export type NcmAvulso = { nome: string; ncm: string };
 
 export const TEXTOS_NOTA_PENDENTE = {
   titulo: "Nota fiscal pendente",
-  preencher: "Preencher o NCM",
+  faltaUm: "Falta o NCM. Preencha aqui mesmo.",
+  faltaDestes: "Falta o NCM destes produtos. Preencha aqui mesmo.",
+  placeholder: "NCM (8 números)",
+  gerar: "Gerar",
+  naTabela: (d: string) => `Na tabela oficial: ${d}`,
+  inexistente: "Esse NCM não existe na tabela oficial. Confira na nota do fornecedor.",
+  semTabela: "Não deu para conferir o NCM agora. Tente de novo.",
+  deNovo: "Tentar de novo",
+  faltamNumeros: (n: number) => (n === 1 ? "Falta 1 número." : `Faltam ${n} números.`),
+  ondeAchar: "Está na nota do fornecedor, ao lado do nome do produto.",
+  soNestaNota: "Item digitado, sem cadastro: o NCM vale só para esta nota.",
+  deQueMaterial: "De que material é?",
+  deQueTecido: "De que tecido é?",
+  naoSei: "Não sei",
+  salvarEEmitir: "Salvar e emitir a nota",
   emitir: "Emitir a nota",
+  emitindo: "Emitindo…",
+  faltamProdutos: (n: number) => (n === 1 ? "Falta 1 produto." : `Faltam ${n} produtos.`),
+  ficaRegistrado: "Fica registrado que foi você que preencheu.",
+  emitida: (n: string | number) => `Nota fiscal #${n} emitida.`,
+  salvo: (n: number) => (n > 1
+    ? "NCM salvo nos produtos. Vale para as próximas vendas."
+    : "NCM salvo no produto. Vale para as próximas vendas."),
   verOQueFalta: "Ver o que falta",
-  destes: "Falta o NCM destes produtos:",
-  semCadastro: "Digitado, sem cadastro: cadastre no Estoque com o NCM e troque o item na venda.",
-  semPermissao: "Peça para quem cuida do estoque preencher o NCM.",
-  eMais: (n: number) => `e mais ${n} ${n === 1 ? "produto" : "produtos"}`,
-  produtoNaoAchado: "Não achei esse produto no estoque desta loja. Procure pelo nome na lista.",
 } as const;
 
 /** O erro do /emit é falta de NCM? Devolve os produtos (pode ser lista vazia); senão, null. */
@@ -36,42 +56,45 @@ export function esperaNcm(nota: NotaComMotivo): boolean {
   return !!nota && nota.status === "pendente" && /falta o NCM|está sem NCM/i.test(nota.error_message || "");
 }
 
-/** Dos itens da venda, os que a frase da nota cita. */
-export function produtosCitados(
-  mensagem: string | null | undefined,
-  itens: { product_id?: string | null; product_name?: string | null }[] | null | undefined,
-): ProdutoSemNcm[] {
-  const m = mensagem || "";
-  const vistos = new Set<string>();
-  const achados: ProdutoSemNcm[] = [];
-  for (const i of itens || []) {
-    const nome = String(i.product_name || "").trim();
-    const chave = i.product_id || nome;
-    if (!nome || vistos.has(chave) || !m.includes(`"${nome}"`)) continue;
-    vistos.add(chave);
-    achados.push({ product_id: i.product_id || null, nome });
-  }
-  return achados;
-}
-
 /** Embaixo de "Nota fiscal pendente", a frase começa direto pelo que falta. */
 export function motivoDaPendente(mensagem: string | null | undefined): string {
   return String(mensagem || "").replace(/^A nota ficou pendente: (.)/, (_t, letra) => letra.toUpperCase());
 }
 
-/** Quantos produtos aparecem por nome; o resto vira "e mais N produtos". */
-export const MAX_PRODUTOS = 3;
-
-/** Os que aparecem e quantos sobram. A frase gravada só cita 3 e diz "e mais N". */
-export function produtosDoAviso(produtos: ProdutoSemNcm[], mensagem?: string | null): { linhas: ProdutoSemNcm[]; resto: number } {
-  const linhas = produtos.slice(0, MAX_PRODUTOS);
-  const naFrase = Number((/" e mais (\d+)\. /.exec(mensagem || "") || [])[1] || 0);
-  return { linhas, resto: Math.max(produtos.length - linhas.length, linhas.length ? naFrase : 0) };
+/** Só o que falta, sem mandar ao cadastro: a própria tela resolve. */
+export function soOQueFalta(mensagem: string | null | undefined): string {
+  return motivoDaPendente(mensagem)
+    .replace(/ Preencha no cadastro (do produto|de cada produto) e emita a nota\.$/, "")
+    .replace(/ (Cadastre no Estoque com o NCM, troque|"[^"]*" foi digitado na venda, sem cadastro: cadastre no Estoque com o NCM, troque) o item na venda e emita a nota\.$/, "");
 }
 
-/** Só o que falta, sem dizer para preencher: quem lê não pode mexer no estoque. */
-export function soOQueFalta(mensagem: string | null | undefined): string {
-  return motivoDaPendente(mensagem).replace(/ Preencha no cadastro (do produto|de cada produto) e emita a nota\.$/, "");
+const ROTULOS: Record<NcmMaterial, string> = {
+  algodao: "Algodão", viscose: "Viscose", sintetico: "Sintético", couro: "Couro", tecido: "Tecido", outro: "Outro material",
+};
+
+export function rotuloDoMaterial(m: NcmMaterial, g: NcmGerado): string {
+  const fibra = g.tipo === "pergunta" && g.sobre === "fibra";
+  if (m === "sintetico") return fibra ? "Poliéster ou outro sintético" : g.group === "bolsa" ? "Sintético (plástico)" : ROTULOS.sintetico;
+  if (m === "outro") return fibra ? (g.group === "acessorio" ? ROTULOS.outro : "Linho ou outro") : "Outro material (palha, por exemplo)";
+  return ROTULOS[m];
+}
+
+/** O que a sugestão supôs, dito junto da descrição. `fibra`: só quando foi "Não sei". */
+export function avisoDoNcm(tecido: "malha" | "plano" | null, fibra: NcmMaterial | null): string {
+  const f = fibra === "algodao" ? "algodão" : fibra ? "poliéster" : null;
+  const t = tecido === "plano" ? "tecido plano" : tecido;
+  if (t && f) return `Supomos ${t} e ${f}: confira antes de emitir.`;
+  if (f) return `Supomos ${f}: confira antes de emitir.`;
+  if (tecido === "plano") return "Supomos tecido plano, não malha: confira.";
+  return t ? "Supomos malha, não tecido plano: confira." : "";
+}
+
+/** "Posição > Grupo > Folha" da tabela, sem os termos de Portugal que ela traz. */
+export function descricaoOficial(d: string | null | undefined): { folha: string; posicao: string } {
+  const partes = String(d || "").replace(/\s*\([^)]*\*\)/g, "").split(" > ").map((x) => x.trim().replace(/\.$/, "")).filter(Boolean);
+  const [posicao, ...resto] = partes;
+  if (!resto.length) return { folha: posicao || "", posicao: "" };
+  return { folha: resto.map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x)).join(", "), posicao };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,12 +105,7 @@ export function idDoCadastro(id: string | null | undefined): string | null {
   return UUID.test(base) ? base : null;
 }
 
-/** Abre o Estoque com o cadastro do produto; do Caixa, volta para ele ao salvar. */
-export function rotaDoCadastro(id: string, voltaAoCaixa = false): string {
-  return `/estoque?produto=${encodeURIComponent(id)}${voltaAoCaixa ? "&depois=pdv" : ""}`;
-}
-
-/** Como a nota pendente do pedido online (sem venda) volta para o /emit. */
+/** Como a nota pendente volta para o /emit pela lista de Notas: com o que ela já guardou. */
 export function corpoDaPendente(nota: any): any {
   const lista = (v: any) => {
     if (Array.isArray(v)) return v;
@@ -96,6 +114,7 @@ export function corpoDaPendente(nota: any): any {
   const payments = lista(nota.payment_method);
   return {
     nota_pendente_id: nota.id,
+    ...(nota.sale_id ? { sale_id: nota.sale_id } : {}),
     tipo: "nfce",
     items: lista(nota.items) || [],
     customer_cpf: nota.customer_cpf || undefined,

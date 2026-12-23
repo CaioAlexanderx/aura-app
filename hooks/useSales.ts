@@ -277,9 +277,9 @@ export function useReemitTrocaFiscal(companyId?: string) {
   const qc = useQueryClient();
 
   const mutation = useMutation({
-    mutationFn: function(args: { trocaSaleId: string }) {
+    mutationFn: function(args: { trocaSaleId: string; ncmAvulsos?: { nome: string; ncm: string }[] }) {
       if (!targetCompanyId) throw new Error("no company");
-      return salesApi.reemitTrocaFiscal(targetCompanyId, args.trocaSaleId);
+      return salesApi.reemitTrocaFiscal(targetCompanyId, args.trocaSaleId, args.ncmAvulsos);
     },
     onSuccess: function() {
       qc.invalidateQueries({ queryKey: ["sale-detail"] });
@@ -288,7 +288,7 @@ export function useReemitTrocaFiscal(companyId?: string) {
   });
 
   return {
-    reemitTrocaFiscal: function(args: { trocaSaleId: string }) { return mutation.mutateAsync(args); },
+    reemitTrocaFiscal: function(args: { trocaSaleId: string; ncmAvulsos?: { nome: string; ncm: string }[] }) { return mutation.mutateAsync(args); },
     isReemitting: mutation.isPending,
     error: mutation.error as Error | null,
   };

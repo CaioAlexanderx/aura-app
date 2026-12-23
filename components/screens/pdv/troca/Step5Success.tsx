@@ -14,7 +14,7 @@
 // 29/05/2026 (C5+C6.2):
 //   - fiscalOriginStatus cobre pendente + none + falha honestamente.
 //   - Botao Reemitir nota quando ha falha ou pendente.
-//   - handleReemitir usa getApiBase() + fetch com Authorization header
+//   - handleReemitir usa salesApi.reemitTrocaFiscal (22/12/2026)
 //     (mesmo padrao de openReceipt/openDanfe — sem fetch cru/URL relativa).
 // 29/05/2026 (fix 404 DANFE/Reemitir):
 //   - getApiBase() ganhou fallback de producao (Railway), igual ao
@@ -41,7 +41,7 @@
 //   - fiscalCompanyId: `(Array.isArray(x) && x[0]) ?? companyId` devolvia
 //     false sem origin_company_ids e nao caia em companyId. Corrigido.
 // ============================================================
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { View, Text, Pressable, StyleSheet, Linking, Platform } from "react-native";
 import { Colors } from "@/constants/colors";
@@ -52,8 +52,9 @@ import { imprimirNoQuadro, jaImprimiuSozinho, marcarImpressaSozinha, ehVendaDoSe
 import { imprimeNesteAparelho } from "@/utils/impressaoAutomatica";
 import { ehIphoneInstalado } from "@/services/instalarApp";
 import { useAuthStore } from "@/stores/auth";
-import { NotaPendente } from "@/components/nfe55/NotaPendente";
-import { esperaNcm } from "@/utils/notaSemNcm";
+import { NotaPendente, type PreenchidoAgora } from "@/components/nfe55/NotaPendente";
+import { esperaNcm, TEXTOS_NOTA_PENDENTE, type NcmAvulso } from "@/utils/notaSemNcm";
+import { salesApi } from "@/services/salesApi";
 import { NfceActions, type NfceActionsItem } from "../NfceActions";
 import type { SelectedSaleRow, PaymentSplit } from "./types";
 import { fmtBRL } from "./types";
@@ -195,27 +196,22 @@ export function Step5Success({
   const autoEmit =
     !!nfceConfigData?.config?.auto_emit_nfce && !!nfceConfigData?.config?.is_active;
 
-  // C6.2 — handler de reemissao fiscal.
-  // Usa getApiBase() + fetch com Authorization header — mesmo padrao de
-  // openReceipt/openDanfe. Sem fetch cru nem URL relativa.
-  const handleReemitir = async () => {
+  // C6.2 — reemissao fiscal. 22/12/2026: pelo salesApi. O endereco escrito aqui
+  // nao tinha o /pdv, nao existia no servidor e o botao nao fazia nada.
+  const avulsosRef = useRef<NcmAvulso[]>([]);
+  const handleReemitir = async (preenchido?: PreenchidoAgora) => {
+    if (preenchido) avulsosRef.current = avulsosRef.current.concat(preenchido.avulsos);
     setReemitindo(true);
     try {
-      const saleId = result?.troca?.id ?? trocaSaleId;
-      const url = `${getApiBase()}/companies/${fiscalCompanyId}/troca/${saleId}/reemitir-fiscal`;
-      const resp = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      const data = await resp.json();
-      if (data?.fiscal?.per_origin) {
-        setPerOriginLocal(data.fiscal.per_origin);
+      const data = await salesApi.reemitTrocaFiscal(fiscalCompanyId, result?.troca?.id ?? trocaSaleId, avulsosRef.current);
+      const novas: any[] = data?.fiscal?.per_origin || [];
+      if (novas.length) {
+        // A resposta so traz as que esperavam: as outras origens ficam como estavam.
+        setPerOriginLocal((atuais) => atuais.map((a) => novas.find((n) => n.origin_sale_id && n.origin_sale_id === a.origin_sale_id) || a));
       }
-    } catch {
-      // silencioso — badge permanece no estado atual
+      if (preenchido?.salvos && novas.some((n) => n.status === "autorizada")) toast.success(TEXTOS_NOTA_PENDENTE.salvo(preenchido.salvos));
+    } catch (e: any) {
+      toast.error(e?.message || "Erro ao emitir a nota");
     } finally {
       setReemitindo(false);
     }
@@ -400,15 +396,15 @@ export function Step5Success({
 
       {/* 22/12/2026: a NF-e de devolução espera o NCM de um produto. */}
       {semNcm.map((i, idx) => (
-        <NotaPendente key={i.origin_sale_id || idx} mensagem={i.error} produtos={i.produtos || []} voltaAoCaixa
-          onEmitir={idx === semNcm.length - 1 && !outraNotaEspera ? handleReemitir : undefined} emitindo={reemitindo} />
+        <NotaPendente key={i.origin_sale_id || idx} companyId={fiscalCompanyId} nfceId={i.nfce_id} saleId={trocaSaleId}
+          produtos={i.produtos || []} emitindo={reemitindo} onEmitir={handleReemitir} />
       ))}
 
       {/* C6.2 — botao Reemitir nota quando ha falha ou pendente (só NCM: o do bloco acima) */}
       {outraNotaEspera && (
         <Pressable
           style={[s.reemitirBtn, reemitindo && { opacity: 0.6 }]}
-          onPress={reemitindo ? undefined : handleReemitir}
+          onPress={reemitindo ? undefined : () => { void handleReemitir(); }}
           disabled={reemitindo}
         >
           <Text style={s.reemitirTxt}>

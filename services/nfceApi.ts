@@ -137,8 +137,10 @@ export type EmitBody = {
   payment_method?: string;
   payment_change?: number;
   sale_id?: string;
-  /** 22/12/2026: nota pendente sem venda (pedido online) que volta a ser emitida. */
+  /** 22/12/2026: nota pendente que volta a ser emitida pela lista de Notas. */
   nota_pendente_id?: string;
+  /** NCM dos itens digitados, só para esta nota. */
+  ncm_avulsos?: { nome: string; ncm: string }[];
   /** 13/11/2026: desconto da venda (cupom + manual) gravado no servidor.
    *  Com sale_id o backend usa a venda gravada; isto é só conferência. */
   discount_amount?: number;
