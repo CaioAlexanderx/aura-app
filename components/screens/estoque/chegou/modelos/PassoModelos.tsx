@@ -17,6 +17,7 @@ import { C, MARCA, MONO, WEB, t } from "./visualModelos";
 import { Botao, Elo, FaixaDoFornecedor, Moldura, Traco } from "./pecas";
 import { CartaoDoCelular, CartaoDoModelo, LinhaUnica, TelaDoModelo } from "./CartaoDoModelo";
 import type { TipoDePainel } from "./PaineisDoModelo";
+import type { ModoDeEscolha } from "./PerguntaQual";
 import {
   brl, limparQuantidade, NOTA_GRANDE, passaNoFiltro, quantidadeDoTexto, recolhidos, type Filtro,
 } from "./vistaModelos";
@@ -75,6 +76,7 @@ function Conferindo({
   });
   const [foco, setFoco] = useState<string | null>(null);
   const [painel, setPainel] = useState<{ id: string; qual: TipoDePainel } | null>(null);
+  const [escolha, setEscolha] = useState<{ id: string; modo: ModoDeEscolha } | null>(null);
   const rolagem = useRef<any>(null);
   const altura = useRef(0);
 
@@ -89,6 +91,13 @@ function Conferindo({
 
   const abrir = useCallback((id: string) => setAbertos((a) => ({ ...a, [id]: !a[id] })), []);
   const focar = useCallback((id: string) => { setPainel(null); setFoco(id); }, []);
+  // "Ver todas", "Outra cor ou tamanho" e "Chegou mais de um" abrem a grade do modelo.
+  const escolher = useCallback((id: string, modo: ModoDeEscolha) => {
+    setPainel(null);
+    setEscolha({ id, modo });
+    setAbertos((a) => (a[id] ? a : { ...a, [id]: true }));
+    if (estreito) setFoco(id);
+  }, [estreito]);
   const mostrarPainel = useCallback((id: string, qual: TipoDePainel | null) => setPainel(qual ? { id, qual } : null), []);
 
   // O servidor recusou: abre e mostra o primeiro com problema.
@@ -130,7 +139,7 @@ function Conferindo({
       outros: qual === "juntar" ? modelos.filter((x) => !x.foraDaEntrada && !x.naoAgrupado && !filhos.has(x.id) && podeJuntar(m, x)) : null,
       produtos: qual === "ligar" ? produtos : null,
       produto: (m.produtoId && porId.get(m.produtoId)) || null,
-      aoMudar, aoPainel: mostrarPainel,
+      aoMudar, aoPainel: mostrarPainel, escolha: escolha && escolha.id === m.id ? escolha.modo : null, aoEscolher: escolher,
     };
   };
 
@@ -157,7 +166,7 @@ function Conferindo({
         />
 
         {lista.map((m) => estreito
-          ? <CartaoDoCelular key={m.id} m={m} semAgrupar={semAgrupar} erros={errosDe.get(m.id) || NENHUM} aoMudar={aoMudar} aoAbrir={focar} />
+          ? <CartaoDoCelular key={m.id} m={m} semAgrupar={semAgrupar} erros={errosDe.get(m.id) || NENHUM} aoMudar={aoMudar} aoEscolher={escolher} aoAbrir={focar} />
           : <CartaoDoModelo key={m.id} {...doCorpo(m)} aberto={!!abertos[m.id]} aoAbrir={abrir} />)}
         {escondidos.length ? (
           <Botao texto="" ao={() => setGuardados(new Set())} altura={44} testID="modelos-mostrar-outros" estilo={{ alignSelf: "center", borderWidth: 0, flexDirection: "row", gap: 6 }}>
@@ -178,7 +187,7 @@ function Conferindo({
                 <LinhaUnica
                   key={m.id} m={m} estreito={estreito} semCusto={semCusto} comLote={comLote} semAgrupar={semAgrupar} erros={errosDe.get(m.id) || NENHUM}
                   painel={qual} produtos={qual === "ligar" ? produtos : null} produto={(m.produtoId && porId.get(m.produtoId)) || null}
-                  aoMudar={aoMudar} aoPainel={mostrarPainel}
+                  aoMudar={aoMudar} aoPainel={mostrarPainel} aoEscolher={escolher}
                 />
               );
             })}

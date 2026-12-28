@@ -18,6 +18,7 @@ import {
   brl, colunas, custoForaDoComum, daLoja, gruposDeNcm, ncmComPontos, notaDoNcm, semAgruparEste, textoDaMargem, textoDoCusto,
   valoresPorTamanho,
 } from "./vistaModelos";
+import type { ModoDeEscolha } from "./PerguntaQual";
 import type { AcaoDoModelo, ErroNoModelo, Modelo } from "./tipos";
 
 export type PropsDoCorpo = {
@@ -38,6 +39,9 @@ export type PropsDoCorpo = {
   produto: ProdutoDaLoja | null;
   aoMudar: (a: AcaoDoModelo) => void;
   aoPainel: (modeloId: string, p: TipoDePainel | null) => void;
+  /** Por que a grade abriu, com a pergunta "qual chegou?" em aberto. */
+  escolha: ModoDeEscolha | null;
+  aoEscolher: (modeloId: string, modo: ModoDeEscolha) => void;
 };
 
 const CARTAO = { borderRadius: 14, borderWidth: 1, borderColor: C.cel, backgroundColor: C.card, padding: 12, gap: 8 };

@@ -17,6 +17,7 @@ import { TM } from "./textosModelos";
 import { C, MONO, PINTA_SO_NA_TELA, t } from "./visualModelos";
 import { Botao, Campo, CampoDinheiro, CampoQuantidade, Elo, Moldura, Selo, SoLeitura, Traco } from "./pecas";
 import { CampoDeMinimo, CampoDePreco, CamposDeNcm, CorpoDoModelo, type PropsDoCorpo } from "./CorpoDoModelo";
+import { PerguntaQual, type ModoDeEscolha } from "./PerguntaQual";
 import { PainelDeLigar, type TipoDePainel } from "./PaineisDoModelo";
 import {
   avisoDoCartao, brl, custoForaDoComum, daLoja, estoqueDaCelula, oQueGrava, pecasDe, seloDaSituacao, semAgruparEste, subtitulo, textoAchado,
@@ -28,8 +29,8 @@ const bordaDo = (m: Modelo, comErro: boolean) => (comErro ? C.red : m.situacao =
 const doModelo = (erros: ErroNoModelo[]) => erros.filter((e) => e.corId === undefined && e.tamanho === undefined);
 
 // ── Pergunta, resposta, aviso e erro ─────────────────────────
-function Recados({ m, estreito, semAgrupar, erros, aoMudar, naTela }: {
-  m: Modelo; estreito: boolean; semAgrupar: boolean; erros: ErroNoModelo[]; aoMudar: (a: AcaoDoModelo) => void; naTela?: boolean;
+function Recados({ m, estreito, semAgrupar, erros, aoMudar, aoEscolher, naTela }: {
+  m: Modelo; estreito: boolean; semAgrupar: boolean; erros: ErroNoModelo[]; aoMudar: (a: AcaoDoModelo) => void; aoEscolher: (modeloId: string, modo: ModoDeEscolha) => void; naTela?: boolean;
 }) {
   const margem = naTela ? {} : { marginHorizontal: estreito ? 12 : 14, marginBottom: 12 };
   const aviso = avisoDoCartao(m, semAgrupar);
@@ -41,7 +42,11 @@ function Recados({ m, estreito, semAgrupar, erros, aoMudar, naTela }: {
           <Text style={t(12.5, C.redT, "600", { lineHeight: 18 })}>{e.texto}</Text>
         </View>
       ))}
-      {comPerguntas ? m.perguntas.map((q) => q.resposta === null ? (
+      {comPerguntas ? m.perguntas.map((q) => q.resposta === null && q.tipo === "variante" ? (
+        <View key={q.id} testID={"modelo-" + m.id + "-pergunta-" + q.id} style={[{ padding: 12, paddingHorizontal: estreito ? 12 : 14, borderRadius: 12, backgroundColor: C.amberD, borderWidth: 1, borderColor: C.amber, gap: 10 }, margem]}>
+          <PerguntaQual m={m} q={q} estreito={estreito} aoMudar={aoMudar} aoEscolher={aoEscolher} />
+        </View>
+      ) : q.resposta === null ? (
         <View
           key={q.id} testID={"modelo-" + m.id + "-pergunta-" + q.id}
           style={[{ padding: 12, borderRadius: 12, backgroundColor: C.amberD, borderWidth: 1, borderColor: C.amber, gap: 8 }, estreito ? null : { paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" }, margem] as any}
@@ -111,7 +116,7 @@ export const CartaoDoModelo = memo(function CartaoDoModelo(p: PropsDoCartao) {
         {temPrecoNoCartao(m) ? <CampoDePreco m={m} aoMudar={aoMudar} jeito="cartao" estilo={{ alignSelf: "auto" }} /> : null}
         <Selo texto={selo.texto} tom={selo.tom} icone={selo.icone} tam={12} estilo={{ minWidth: 104, paddingVertical: 6 }} testID={"modelo-" + m.id + "-situacao"} />
       </View>
-      <Recados m={m} estreito={false} semAgrupar={p.semAgrupar} erros={erros} aoMudar={aoMudar} />
+      <Recados m={m} estreito={false} semAgrupar={p.semAgrupar} erros={erros} aoMudar={aoMudar} aoEscolher={p.aoEscolher} />
       {aberto ? (
         <View style={{ borderTopWidth: 1, borderTopColor: C.cel, padding: 14, gap: 14 }} testID={"modelo-" + m.id + "-corpo"}>
           <CorpoDoModelo {...p} />
@@ -134,8 +139,8 @@ function NomeDoModelo({ m, aoMudar, estilo }: { m: Modelo; aoMudar: (a: AcaoDoMo
 }
 
 // ── Celular: cartão da lista ─────────────────────────────────
-export const CartaoDoCelular = memo(function CartaoDoCelular({ m, semAgrupar, erros, aoMudar, aoAbrir }: {
-  m: Modelo; semAgrupar: boolean; erros: ErroNoModelo[]; aoMudar: (a: AcaoDoModelo) => void; aoAbrir: (modeloId: string) => void;
+export const CartaoDoCelular = memo(function CartaoDoCelular({ m, semAgrupar, erros, aoMudar, aoEscolher, aoAbrir }: {
+  m: Modelo; semAgrupar: boolean; erros: ErroNoModelo[]; aoMudar: (a: AcaoDoModelo) => void; aoEscolher: (modeloId: string, modo: ModoDeEscolha) => void; aoAbrir: (modeloId: string) => void;
 }) {
   const comErro = erros.length > 0;
   const selo = seloDaSituacao(m, comErro);
@@ -154,7 +159,7 @@ export const CartaoDoCelular = memo(function CartaoDoCelular({ m, semAgrupar, er
         <Selo texto={selo.texto} tom={selo.tom} estilo={{ paddingHorizontal: 9 }} testID={"modelo-" + m.id + "-situacao"} />
         <Traco nome="chevron_right" tam={16} cor={C.ink3} />
       </Pressable>
-      <Recados m={m} estreito semAgrupar={semAgrupar} erros={erros} aoMudar={aoMudar} />
+      <Recados m={m} estreito semAgrupar={semAgrupar} erros={erros} aoMudar={aoMudar} aoEscolher={aoEscolher} />
       {temPrecoNoCartao(m) ? <CampoDePreco m={m} aoMudar={aoMudar} jeito="lista" estilo={{ marginHorizontal: 12, marginBottom: 12 }} /> : null}
     </View>
   );
@@ -180,7 +185,7 @@ export function TelaDoModelo(p: PropsDoCorpo & { voltarPara: string; aoVoltar: (
           <Selo texto={selo.texto} tom={selo.tom} />
         </View>
       </View>
-      <Recados m={m} estreito naTela semAgrupar={p.semAgrupar} erros={erros} aoMudar={aoMudar} />
+      <Recados m={m} estreito naTela semAgrupar={p.semAgrupar} erros={erros} aoMudar={aoMudar} aoEscolher={p.aoEscolher} />
       {!m.foraDaEntrada ? <CorpoDoModelo {...p} /> : null}
     </View>
   );
@@ -199,6 +204,7 @@ export type PropsDoUnico = {
   produto: ProdutoDaLoja | null;
   aoMudar: (a: AcaoDoModelo) => void;
   aoPainel: (modeloId: string, p: TipoDePainel | null) => void;
+  aoEscolher: (modeloId: string, modo: ModoDeEscolha) => void;
 };
 
 export const LinhaUnica = memo(function LinhaUnica(p: PropsDoUnico) {
@@ -269,7 +275,7 @@ export const LinhaUnica = memo(function LinhaUnica(p: PropsDoUnico) {
       {erros.map((e, i) => (
         <Text key={i} accessibilityRole="alert" style={t(12.5, C.redT, "600", { lineHeight: 18, paddingHorizontal: 14, paddingBottom: 10 })} testID={"modelo-" + m.id + "-erro"}>{e.texto}</Text>
       ))}
-      {!fora ? m.perguntas.length ? <Recados m={m} estreito={estreito} semAgrupar={p.semAgrupar} erros={[]} aoMudar={aoMudar} /> : null : null}
+      {!fora ? m.perguntas.length ? <Recados m={m} estreito={estreito} semAgrupar={p.semAgrupar} erros={[]} aoMudar={aoMudar} aoEscolher={p.aoEscolher} /> : null : null}
       {mais && !fora ? (
         <View style={{ borderTopWidth: 1, borderTopColor: C.cel, padding: estreito ? 12 : 14, gap: 10 }} testID={"modelo-" + m.id + "-outros-dados"}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>

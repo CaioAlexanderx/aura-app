@@ -129,6 +129,15 @@ export const TM = {
   mudaNosSoltos: "O nome, a cor, o tamanho e o código de cada produto você muda no cadastro dele.",
   mudaSemAgrupar: "Sem agrupar, cada produto entra com o nome que está na nota. Para mudar cor e tamanho, agrupe de novo.",
   mudaDepoisDeResponder: "Responda qual cor e tamanho chegou para mudar a grade.",
+  // Perguntas acrescentadas na execução, aprovadas pela Nina (MOCKUP-NINA.md); não estão desenhadas.
+  verTodas: (n: number) => "Ver todas (" + n + ")",
+  outraCorOuTamanho: "Outra cor ou tamanho",
+  chegouMaisDeUm: "Chegou mais de um",
+  faltamPecas: (faltam: string, total: string, n: number) => (n === 1 ? "Falta " : "Faltam ") + faltam + " de " + total,
+  // NOVO (fora do mockup): a grade aberta para responder.
+  toqueNaQueChegou: "Toque na que chegou.",
+  digaQuantas: "Diga quantas chegaram de cada uma.",
+  passouDaNota: (n: string, total: string) => "Passou da nota: " + n + " de " + total,
   // NOVO (fora do mockup): um toque que não muda nada também responde.
   jaTemEste: (nome: string) => "Este modelo já tem " + nome.trim() + ".",
   naoAcrescentou: "Não dá para acrescentar neste modelo.",

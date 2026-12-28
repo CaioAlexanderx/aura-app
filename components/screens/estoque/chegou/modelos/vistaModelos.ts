@@ -67,6 +67,9 @@ export function oQueGrava(m: Modelo, semAgrupar: boolean): { nome: boolean; corE
 /** Cada célula entra como um produto ("Não agrupar", no modelo ou na nota). */
 export const semAgruparEste = (m: Modelo, semAgrupar: boolean) => m.tipo === "novo" && (m.naoAgrupado || semAgrupar);
 
+/** Vai para o estoque? Fora da entrada, sem peça ou sem saber qual chegou, não vai. */
+export const entraNoEstoque = (m: Modelo) => !m.foraDaEntrada && !esperaQual(m) && celulasComPeca(m).length > 0;
+
 /** Os itens do modelo: linhas da nota e o que a lojista acrescentou. */
 export const celulasComPeca = (m: Modelo) => m.celulas.filter((c) => c.quantidade > 0);
 
@@ -307,7 +310,7 @@ export function textoDaAcao(acao: AcaoDoModelo, antes: ConferenciaPorModelo, dep
 
 // ── Pronto ───────────────────────────────────────────────────
 export function linhasDoPronto(c: ConferenciaPorModelo): Array<{ texto: string; fora: boolean }> {
-  const entram = c.modelos.filter((m) => !m.foraDaEntrada && celulasComPeca(m).length > 0);
+  const entram = c.modelos.filter(entraNoEstoque);
   const solto = (m: Modelo) => semAgruparEste(m, c.semAgrupar);
   const novos = entram.filter((m) => m.tipo === "novo" && !solto(m)).length;
   const grade = entram.filter((m) => m.tipo === "grade");
@@ -332,10 +335,10 @@ export function linhasDoPronto(c: ConferenciaPorModelo): Array<{ texto: string; 
 /** Quantos produtos novos a entrada cadastra (para "Cadastrar também em…"). */
 export function quantosNovos(c: ConferenciaPorModelo): number {
   return c.modelos.reduce((s, m) => {
-    if (m.foraDaEntrada || !celulasComPeca(m).length) return s;
+    if (!entraNoEstoque(m)) return s;
     if (semAgruparEste(m, c.semAgrupar)) return s + celulasComPeca(m).length;
     return s + (m.tipo === "novo" || (m.tipo === "unico" && !m.produtoId) ? 1 : 0);
   }, 0);
 }
 /** Algum produto da loja recebe entrada? (o custo médio só muda nele) */
-export const mexeNaLoja = (c: ConferenciaPorModelo) => c.modelos.some((m) => daLoja(m) && !m.foraDaEntrada);
+export const mexeNaLoja = (c: ConferenciaPorModelo) => c.modelos.some((m) => daLoja(m) && entraNoEstoque(m));
