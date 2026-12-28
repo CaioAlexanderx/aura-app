@@ -100,7 +100,14 @@ export type Celula = {
   lote: LoteDigitado | null;
 };
 
-export type CorDoModelo = { id: string; nome: string; hex: string | null };
+export type CorDoModelo = {
+  id: string;
+  nome: string;
+  hex: string | null;
+  /** Uso das regras: como o fornecedor escreveu, e o nome que a Aura leu. */
+  lida?: string;
+  nomeLido?: string;
+};
 
 /**
  * A dúvida que se resolve num toque.
@@ -122,6 +129,14 @@ export type Pergunta = {
   resposta: string | null;
   /** Frase depois de responder, por opção: { mesmo: "O 2 da nota soma no 2T." } */
   dito: Record<string, string>;
+  /** Uso das regras: o que é preciso para aplicar a resposta e para voltar atrás. */
+  guardado?: {
+    cores?: Record<string, { com: string; sem: string }>;
+    de?: string;
+    para?: string;
+    antes?: Celula[];
+    depois?: string[];
+  };
 };
 
 /**
@@ -172,6 +187,11 @@ export type Modelo = {
   nomeOriginal: string;
   /** Produto da loja: o que está gravado (para mandar só o que mudou). */
   original: { nome: string; preco: number | null; minimo: number | null } | null;
+  /** Uso das regras: o nome lido da nota, sem acento, para a próxima nota achar o modelo. */
+  chaveDoNome?: string;
+  /** Uso das regras: os dois modelos antes de juntar, e o que saiu ao separar. */
+  partes?: Modelo[];
+  origemDoFilho?: { celulas: Celula[]; perguntas: Pergunta[] };
 };
 
 // ── Conferência ──────────────────────────────────────────────
