@@ -7,12 +7,13 @@
 import { TABS, TAB_INDEX, getPeriodRange, getPreviousPeriodRange, parseDateLocal } from "@/components/screens/financeiro/types";
 
 describe("TABS / TAB_INDEX apos o F6", () => {
-  it("expõe exatamente as 5 abas (Relatórios entrou no p-115a)", () => {
-    expect(TABS).toEqual(["Visão Geral", "Receitas", "Despesas", "Lançamentos", "Relatórios"]);
+  it("expõe exatamente as 6 abas (o Calendário entrou depois da Visão Geral)", () => {
+    expect(TABS).toEqual(["Visão Geral", "Calendário", "Receitas", "Despesas", "Lançamentos", "Relatórios"]);
   });
 
   it("os índices das abas visíveis apontam pra posição certa de TABS", () => {
     expect(TABS[TAB_INDEX.visao]).toBe("Visão Geral");
+    expect(TABS[TAB_INDEX.calendario]).toBe("Calendário");
     expect(TABS[TAB_INDEX.receitas]).toBe("Receitas");
     expect(TABS[TAB_INDEX.despesas]).toBe("Despesas");
     expect(TABS[TAB_INDEX.lancamentos]).toBe("Lançamentos");
@@ -30,7 +31,7 @@ describe("TABS / TAB_INDEX apos o F6", () => {
   });
 
   it("não repete índice entre abas visíveis", () => {
-    var visiveis = [TAB_INDEX.visao, TAB_INDEX.receitas, TAB_INDEX.despesas, TAB_INDEX.lancamentos, TAB_INDEX.relatorios];
+    var visiveis = [TAB_INDEX.visao, TAB_INDEX.calendario, TAB_INDEX.receitas, TAB_INDEX.despesas, TAB_INDEX.lancamentos, TAB_INDEX.relatorios];
     expect(new Set(visiveis).size).toBe(visiveis.length);
   });
 

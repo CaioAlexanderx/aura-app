@@ -230,3 +230,29 @@ export function mudarConta(dados: CalendarioFinanceiro, id: string, muda: Partia
     }),
   };
 }
+
+/** Tudo que está atrasado, do mais antigo para o mais novo; parcelas juntas por dia. */
+export function itensAtrasados(dados: CalendarioFinanceiro | undefined): { data: string; item: ItemDoDia }[] {
+  if (!dados) return [];
+  const contas = dados.atrasadas.contas.map((c) => ({ data: c.due_date, item: itemDaConta(c, dados.hoje) }));
+  const dias = dados.crediario ? Array.from(new Set(dados.atrasadas.parcelas.map((p) => p.due_date))) : [];
+  const parcelas = dias.map((data) => {
+    const ps = dados.atrasadas.parcelas.filter((p) => p.due_date === data);
+    const total = soma(ps.map((p) => p.restante));
+    const dia: DiaDoCrediario = { data, n: ps.length, total, n_atrasadas: ps.length, total_atrasado: total, n_pagas: 0, parcelas: ps };
+    const nome = rotuloDoCrediario(dia);
+    return { data, item: { tipo: "crediario" as const, chave: "p-" + data, tom: "atraso" as const, nome, valor: total, dia, loja: null, rotulo: "Crediário: " + nome } };
+  });
+  return [...contas, ...parcelas].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
+}
+
+/** "2027-01" + 1 = "2027-02". */
+export function somarMeses(mes: string, n: number): string {
+  const t = Number(mes.slice(0, 4)) * 12 + Number(mes.slice(5, 7)) - 1 + n;
+  return Math.floor(t / 12) + "-" + String((t % 12) + 1).padStart(2, "0");
+}
+/** "Janeiro" */
+export function nomeDoMes(mes: string): string {
+  const n = NOMES_DOS_MESES[Number(mes.slice(5, 7)) - 1];
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
