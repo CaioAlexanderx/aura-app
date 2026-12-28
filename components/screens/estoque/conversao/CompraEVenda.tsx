@@ -93,7 +93,8 @@ export type PropsDaCompra = {
   /** Produto que já está na loja: a medida é a do cadastro e o estoque aparece. */
   medidaDoProduto?: string | null;
   estoqueAtual?: number | null;
-  enterLocal?: boolean;
+  /** No cadastro: o Enter não salva o produto e o texto não fala em nota. */
+  noCadastro?: boolean;
   testID?: string;
 };
 
@@ -116,7 +117,7 @@ export function CompraEVenda(p: PropsDaCompra) {
   const podeFechar = !fixa || ["m", "m²", "m³", "kg", "g", "L", "ml", "ton"].indexOf(fixa) < 0;
   const fechar = () => ir({ modo: "fechada", fator: null, medida: conv.medida });
   const id = (x: string) => (p.testID ? p.testID + "-" + x : undefined);
-  const el = p.enterLocal;
+  const el = p.noCadastro;
 
   function abrir() {
     const s = sugerir({ descricao: p.descricao, compra, quantidade: quantidade || 1 });
@@ -127,11 +128,11 @@ export function CompraEVenda(p: PropsDaCompra) {
   const s = conv.modo === "pergunta" ? p.sugestao || null : null;
   const opcoes: Array<[string, () => void, string]> = !s ? [] : s.fechado
     ? [
-      [TC.simFechado(quantidade || 0, compra), fechar, "sim"],
+      [quantidade ? TC.simFechado(quantidade, compra) : TC.simFechadoSemQuantidade(compra), fechar, "sim"],
       [TC.naoPorMedida(s.medida), () => ir({ modo: "convertida", fator: s.fator, medida: s.medida }), "nao"],
     ]
     : [
-      [TC.simEntram(Math.round((quantidade || 0) * s.fator * 1000) / 1000, s.medida), () => ir({ modo: "convertida", fator: s.fator, medida: s.medida }), "sim"],
+      [quantidade ? TC.simEntram(Math.round(quantidade * s.fator * 1000) / 1000, s.medida) : TC.simSemQuantidade(s.fator, s.medida), () => ir({ modo: "convertida", fator: s.fator, medida: s.medida }), "sim"],
       ...(podeFechar ? [[TC.naoFechada, fechar, "nao"] as [string, () => void, string]] : []),
       [TC.outroNumero, () => ir({ modo: "convertida", fator: null, medida: s.medida }), "outro"],
     ];
@@ -180,7 +181,7 @@ export function CompraEVenda(p: PropsDaCompra) {
       {s ? (
         <View testID={id("pergunta")} style={{ padding: 12, borderRadius: 12, backgroundColor: C.amberD, borderWidth: 1, borderColor: C.amber, gap: 8 }}>
           <Text style={t(14, C.amberT, "700", { lineHeight: 19 })}>{TC.perguntaTitulo(s, compra)}</Text>
-          <Text style={t(12.5, C.ink2, "400", { lineHeight: 18 })}>{TC.perguntaTexto(s, compra, quantidade || 1)}</Text>
+          <Text style={t(12.5, C.ink2, "400", { lineHeight: 18 })}>{TC.perguntaTexto(s, compra, quantidade || 1, p.noCadastro)}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {opcoes.map(([texto, ao, qual]) => (
               <Pressable

@@ -31,20 +31,24 @@ export const TC = {
   perguntaTitulo: (s: Sugestao, compra: string) => s.fechado
     ? "Você vende " + (ehFeminina(compra) ? "a " : "o ") + compra + " " + fechado(compra) + "?"
     : "Cada " + compra + " tem " + tantos(s.fator, s.medida) + "?",
-  perguntaTexto: (s: Sugestao, compra: string, quantidade: number) => {
+  perguntaTexto: (s: Sugestao, compra: string, quantidade: number, noCadastro?: boolean) => {
+    // NOVO (fora do mockup): no cadastro não há nota, o número saiu do nome.
     if (s.de === "cadastro") {
       // NOVO (fora do mockup): a nota veio em outra embalagem.
       return "No cadastro deste produto, cada " + (s.compraGuardada || compra) + " tem " + tantos(s.fator, s.medida) + ".";
     }
     if (s.fechado) {
-      const oQue = "O " + qtdNaMedida(s.fator, s.medida) + " da nota parece ser ";
+      const oQue = "O " + qtdNaMedida(s.fator, s.medida) + (noCadastro ? " do nome" : " da nota") + " parece ser ";
       // NOVO (fora do mockup): barra, em que o número é o tamanho dela.
       return oQue + (s.medida === "kg" ? "o peso " : "o tamanho ") + (ehFeminina(compra) ? "da " : "do ") + compra + ".";
     }
     // NOVO (fora do mockup): a nota traz a segunda medida num campo próprio.
     if (s.de === "nota") return "A nota diz " + tantos(Math.round(s.fator * quantidade * 1000) / 1000, s.medida) + " em " + qtdPorExtenso(quantidade, compra) + ".";
-    return "A nota traz \"" + (s.trecho || "") + "\" no nome.";
+    return noCadastro ? "O nome traz \"" + (s.trecho || "") + "\"." : "A nota traz \"" + (s.trecho || "") + "\" no nome.";
   },
+  // NOVO (fora do mockup): no cadastro, antes de dizer quanto chegou.
+  simSemQuantidade: (fator: number, sigla: string) => "Sim: " + tantos(fator, sigla),
+  simFechadoSemQuantidade: (compra: string) => "Sim: vendo " + (ehFeminina(compra) ? "a " : "o ") + compra + " " + fechado(compra),
   simEntram: (n: number, sigla: string) => "Sim: " + entra(n).toLowerCase() + qtdNaMedida(n, sigla),
   simFechado: (n: number, compra: string) => "Sim: " + entra(n).toLowerCase() + qtdPorExtenso(n, compra),
   naoFechada: "Não: vendo a embalagem fechada",

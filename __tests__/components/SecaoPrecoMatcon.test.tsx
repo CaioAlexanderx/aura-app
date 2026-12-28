@@ -154,9 +154,26 @@ describe("SecaoPreco — perfil Matcon: 'Como você vende'", () => {
     act(() => { porLabel(tree, "Como você compra").props.onBlur(); });
     expect(texto(tree)).toContain("Cada rolo tem 50 metros?");
     expect(texto(tree)).not.toContain("entra como");
+    // No cadastro não há nota nem quantidade: nada de "A nota traz" ou "entram 0 m".
+    expect(texto(tree)).toContain("O nome traz");
+    expect(texto(tree)).toContain("Sim: 50 metros");
+    expect(texto(tree)).not.toContain("A nota traz");
     act(() => { botao(tree, "Sim: ").props.onPress(); });
     expect(texto(tree)).toContain("Cada rolo entra como 50 m no estoque.");
     expect(texto(tree)).toContain("por metro");
+    tree.unmount();
+  });
+
+  test("'Cimento 50 kg' em saco não é conversão: pergunta se vende o saco fechado", () => {
+    let tree: any;
+    act(() => { tree = renderer.create(<Harness matcon nome="Cimento CP II 50 kg" />); });
+    act(() => { porLabel(tree, "Como você compra").props.onChangeText("saco"); });
+    act(() => { porLabel(tree, "Como você compra").props.onBlur(); });
+    expect(texto(tree)).toContain("Você vende o saco fechado?");
+    expect(texto(tree)).toContain("O 50 kg do nome parece ser o peso do saco.");
+    act(() => { botao(tree, "Sim: vendo o saco fechado").props.onPress(); });
+    expect(texto(tree)).toContain("Você vende do mesmo jeito que compra.");
+    expect(texto(tree)).toContain("por saco");
     tree.unmount();
   });
 

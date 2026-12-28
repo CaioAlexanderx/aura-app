@@ -444,7 +444,7 @@ function ComoVoceVende(p: Props) {
     <Secao icon="dollar" titulo="Como você vende" selo={statusPreco(precoNum)}>
       <Campo label="Como chega do fornecedor">
         <CompraEVenda
-          chave={p.chave || 0} testID="compra" enterLocal descricao={p.nome || ""}
+          chave={p.chave || 0} testID="compra" noCadastro descricao={p.nome || ""}
           compra={compra} aoCompra={mudarCompra}
           quantidade={p.chegaram ? p.chegaram.quantidade : null} aoQuantidade={p.chegaram ? (quantidade) => p.onCompra?.({ quantidade }) : undefined}
           valor={p.chegaram ? p.chegaram.valor : null} aoValor={p.chegaram && !p.semCusto ? (valor) => p.onCompra?.({ valor }) : undefined}
