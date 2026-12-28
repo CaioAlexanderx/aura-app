@@ -24,7 +24,8 @@ export const TR = {
   apoioZerado: "Produtos sem nenhuma unidade. Os que têm mínimo já estão no pedido. Nos outros, defina um mínimo e a Aura passa a avisar antes de acabar.",
 
   // ── Cartão do fornecedor ──
-  produtos: (n: number) => pl(n, "produto", "produtos"),
+  // Cada cor e tamanho é um item (Nina, 28/12): 12 produtos podem dar 35 itens.
+  itens: (n: number) => pl(n, "item", "itens"),
   subComFone: (fone: string) => " · WhatsApp " + fone,
   subSemFone: " · sem WhatsApp no cadastro",
   subSemFornecedor: " · falta dizer de quem você compra",
@@ -40,7 +41,7 @@ export const TR = {
   verPeloWhatsApp: "Ver e enviar pelo WhatsApp",
   verOPedido: "Ver o pedido",
   copiar: "Copiar pedido",
-  semQuantidade: "Coloque a quantidade de pelo menos um produto.",
+  semQuantidade: "Coloque a quantidade de pelo menos um item.",
   // NOVO (fora do mockup)
   foneInvalido: "Confira o número: DDD e telefone.",
   foneNaoSalvou: "Não deu para guardar o WhatsApp agora. Tente de novo.",
@@ -55,8 +56,8 @@ export const TR = {
   fornecedorGuardado: "Guardado no cadastro do produto.",
   // NOVO (fora do mockup): mais de um produto sem fornecedor no mesmo cartão.
   deQuemVarios: "De quem você compra estes produtos?",
-  marqueEToque: "Marque os produtos e toque no fornecedor.",
-  marqueUm: "Marque pelo menos um produto.",
+  marqueEToque: "Marque os itens e toque no fornecedor.",
+  marqueUm: "Marque pelo menos um item.",
   marcarTodos: "Marcar todos",
   desmarcarTodos: "Desmarcar todos",
   marcar: (nome: string) => "Marcar " + nome,
@@ -101,7 +102,7 @@ export const TR = {
   semZerado: "Nenhum produto zerado.",
 
   // ── Rodapé ──
-  paraRepor: (n: number) => pl(n, "produto", "produtos") + " para repor",
+  paraRepor: (n: number) => pl(n, "item", "itens") + " para repor",
   fornecedores: (n: number) => pl(n, "fornecedor", "fornecedores"),
   gruposSemFornecedor: (n: number) => pl(n, "grupo sem fornecedor", "grupos sem fornecedor"),
   tudoPedido: "Tudo pedido. A Aura volta a avisar quando a mercadoria chegar e baixar de novo.",
@@ -150,7 +151,7 @@ export const TR = {
   // NOVO (fora do mockup)
   ligando: "Ligando…",
   avisosBloqueados: "O navegador bloqueou as notificações. Libere nas configurações do site.",
-  avisosNaoLigou: "Não foi possível ligar os avisos agora.",
+  avisosNaoLigou: "Não deu para ligar os avisos agora.",
   avisosNaoSalvou: "Não deu para guardar agora. Tente de novo.",
   avisosNaoAbriu: "Não deu para abrir os avisos agora.",
   avisosDaLoja: "Avisos de qual loja?",
@@ -174,12 +175,12 @@ export const TR = {
 
   // ── No Estoque (NOVO, fora do mockup) ──
   entrada: "Repor estoque",
-  cartaoTitulo: (n: number) => pl(n, "produto chegou ao mínimo", "produtos chegaram ao mínimo"),
+  cartaoTitulo: (n: number) => pl(n, "item chegou ao mínimo", "itens chegaram ao mínimo"),
   cartaoTexto: "O pedido já está separado por fornecedor.",
-  cartaoVazio: "Nenhum produto no mínimo.",
+  cartaoVazio: "Nenhum item no mínimo.",
   cartaoTudoPedido: "Tudo já foi pedido.",
   verZerados: "Ver zerados",
   custo: "Custo estimado de reposição",
   custoTexto: "Para comprar o que falta, com o custo do cadastro",
-  zeradosSemMinimo: (n: number) => pl(n, "produto zerado", "produtos zerados") + ". Defina um mínimo para a Aura avisar antes de acabar.",
+  zeradosSemMinimo: (n: number) => pl(n, "item zerado", "itens zerados") + ". Defina um mínimo para a Aura avisar antes de acabar.",
 };

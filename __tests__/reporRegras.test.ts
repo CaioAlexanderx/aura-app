@@ -100,9 +100,9 @@ test("todas as lojas: o mesmo fornecedor vira um pedido por loja", () => {
 
 test("o rodapé", () => {
   const c = cartoesDaLista(lista(), LOJA);
-  expect(resumoDoRodape(3, c)).toBe("3 produtos para repor · 1 fornecedor · 1 grupo sem fornecedor");
+  expect(resumoDoRodape(3, c)).toBe("3 itens para repor · 1 fornecedor · 1 grupo sem fornecedor");
   // Um fornecedor já pedido sai da conta.
-  expect(resumoDoRodape(1, c.map((x) => (x.fornecedor ? { ...x, pedido: {} as any } : x)))).toBe("1 produto para repor · 1 grupo sem fornecedor");
+  expect(resumoDoRodape(1, c.map((x) => (x.fornecedor ? { ...x, pedido: {} as any } : x)))).toBe("1 item para repor · 1 grupo sem fornecedor");
   expect(resumoDoRodape(3, c.map((x) => ({ ...x, pedido: {} as any })))).toBe("Tudo pedido. A Aura volta a avisar quando a mercadoria chegar e baixar de novo.");
 });
 

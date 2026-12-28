@@ -214,9 +214,9 @@ test("com o servidor: o número dele na frase, no cartão e na aba, e o cartão 
   expect(painel(r)).toHaveLength(0);
   expect(mockSetParams).not.toHaveBeenCalled();
   abaAlertas();
-  expect(tela(r)).toContain("4 produtos chegaram ao mínimo");
+  expect(tela(r)).toContain("4 itens chegaram ao mínimo");
   // 5 zerados, 4 deles com mínimo: falta definir o de um.
-  expect(tela(r)).toContain("1 produto zerado");
+  expect(tela(r)).toContain("1 item zerado");
   act(() => { porId(r, "alertas-abrir-zerados")[0].props.onPress(); });
   expect(painel(r)[0].abaInicial).toBe("zerado");
 });

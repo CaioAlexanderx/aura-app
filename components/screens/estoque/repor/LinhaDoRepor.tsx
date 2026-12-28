@@ -46,14 +46,14 @@ export const LinhaDoRepor = memo(function LinhaDoRepor({ item, quantidade, aoMud
         <Pressable
           onPress={() => aoMarcar(item.product_id)} accessibilityRole="checkbox" accessibilityLabel={TR.marcar(nome)}
           accessibilityState={{ checked: !!marcado }} {...({ "aria-checked": !!marcado } as any)} testID={"repor-marcar-" + item.chave}
-          style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 } as any}
+          style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 } as any}
         >
           <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: marcado ? C.violet : C.line2, backgroundColor: marcado ? C.violet : C.bg3, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             {marcado ? <Traco nome="check" tam={13} cor="#fff" grosso={3} /> : null}
           </View>
           {dizeres}
         </Pressable>
-      ) : <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0, flexDirection: "row" } as any}>{dizeres}</View>}
+      ) : <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, flexDirection: "row" } as any}>{dizeres}</View>}
       {aoMudar ? (
         <View style={{ flexShrink: 0, marginLeft: "auto", alignItems: "flex-end", gap: 4 } as any}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>

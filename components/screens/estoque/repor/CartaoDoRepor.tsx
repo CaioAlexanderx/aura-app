@@ -68,7 +68,7 @@ export function CartaoDoRepor(p: Props) {
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: 2 } as any}>
           <Text accessibilityRole="header" {...({ "aria-level": 2 } as any)} style={t(15.5, C.ink, "700", { lineHeight: 20 })}>{f ? f.nome : TR.semFornecedor}</Text>
           <Text style={t(12, C.ink3)}>
-            {(p.mostrarLoja ? c.loja.nome + " · " : "") + TR.produtos(c.itens.length)
+            {(p.mostrarLoja ? c.loja.nome + " · " : "") + TR.itens(c.itens.length)
               + (sem ? TR.subSemFornecedor : temFone ? TR.subComFone(maskPhone(f!.whatsapp!)) : pedido ? "" : TR.subSemFone)}
           </Text>
         </View>
@@ -122,8 +122,11 @@ export function CartaoDoRepor(p: Props) {
           style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", paddingTop: 12, paddingHorizontal: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: C.cel }}
         >
           <Text style={t(13.5, C.ink, "700", { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0 })}>{TR.enviou}</Text>
-          <BotaoCheio texto={TR.simEnviei} ao={() => p.aoResponder(c, true)} ocupado={p.ocupado} testID={"repor-sim-" + c.id} />
-          <BotaoLinha texto={TR.aindaNao} ao={() => p.aoResponder(c, false)} ocupado={p.ocupado} testID={"repor-nao-" + c.id} />
+          {/* No celular a pergunta fica em cima e os dois dividem a linha. */}
+          <View style={{ flexDirection: "row", gap: 8, flexGrow: 1, flexShrink: 1, flexBasis: 240, maxWidth: "100%" }}>
+            <BotaoCheio texto={TR.simEnviei} ao={() => p.aoResponder(c, true)} ocupado={p.ocupado} estilo={{ flex: 1 }} testID={"repor-sim-" + c.id} />
+            <BotaoLinha texto={TR.aindaNao} ao={() => p.aoResponder(c, false)} ocupado={p.ocupado} estilo={{ flex: 1 }} testID={"repor-nao-" + c.id} />
+          </View>
         </View>
       ) : null}
 

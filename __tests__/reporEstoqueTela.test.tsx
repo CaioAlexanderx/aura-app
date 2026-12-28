@@ -98,9 +98,9 @@ describe("o pedido", () => {
     const x = tudo();
     expect(x).toContain("Loja Aurora · 3 no mínimo, 0 zerados");
     expect(x).toContain("No mínimo · 3"); expect(x).toContain("Zerado · 0");
-    expect(x).toContain("3 produtos · WhatsApp (41) 90000-0101");
+    expect(x).toContain("3 itens · WhatsApp (41) 90000-0101");
     expect(x).toContain("Restam 2 · mínimo 3"); expect(x).toContain("Acabou · mínimo 3"); expect(x).toContain("Sem cor e tamanho");
-    expect(x).toContain("3 produtos para repor · 1 fornecedor");
+    expect(x).toContain("3 itens para repor · 1 fornecedor");
     expect(x).toContain("Ver e enviar pelo WhatsApp");
     expect(mockRequest.mock.calls[0][0]).toBe("/companies/loja-1/estoque/repor");
   });
@@ -217,7 +217,7 @@ describe("o cadastro", () => {
   test("fornecedor sem WhatsApp: o número digitado vai para o cadastro dele", async () => {
     resposta.grupos = [g("fornecedor:f2", SAB, [it("p2", null)])];
     await montar();
-    expect(tudo()).toContain("1 produto · sem WhatsApp no cadastro");
+    expect(tudo()).toContain("1 item · sem WhatsApp no cadastro");
     expect(tudo()).toContain("Ver o pedido");
     await escrever("repor-fone-fornecedor:f2", "4199");
     expect(gravados()).toEqual([]);
@@ -232,7 +232,7 @@ describe("o cadastro", () => {
     resposta.grupos = [g("sem_fornecedor", null, [it("p2", null)])];
     await montar();
     const x = tudo();
-    expect(x).toContain("Sem fornecedor"); expect(x).toContain("1 produto · falta dizer de quem você compra");
+    expect(x).toContain("Sem fornecedor"); expect(x).toContain("1 item · falta dizer de quem você compra");
     expect(x).toContain("De quem você compra este produto?"); expect(x).toContain("Outro fornecedor");
     expect(x).toContain("1 grupo sem fornecedor");
     expect(tem("repor-ver-sem_fornecedor")).toBe(false);
@@ -331,7 +331,7 @@ test("todas as lojas: um pedido por loja, gravado na loja do item", async () => 
   await montar({ loja: null, lojas: [L1, L2] });
   expect(mockRequest.mock.calls[0][0]).toBe("/companies/loja-1/estoque/repor?escopo=grupo");
   expect(tudo()).toContain("Todas as lojas · 3 no mínimo");
-  expect(tudo()).toContain("Loja Serena · 1 produto · WhatsApp");
+  expect(tudo()).toContain("Loja Serena · 1 item · WhatsApp");
   const id = C1 + "@loja-2";
   await tocar("repor-ver-" + id);
   expect(campo("repor-texto").props.value).toContain("Olá! Aqui é da Loja Serena.");
