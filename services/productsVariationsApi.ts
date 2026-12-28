@@ -71,6 +71,11 @@ export type GetVariationsResponse = {
   prices?: ValoresMap;
   costs?: ValoresMap;
   nao_vende?: NaoVendeMap;
+  // 28/12/2026 (migration 534): esparsos; ausente = vale o do produto.
+  ncm?: Record<string, string>;
+  cest?: Record<string, string>;
+  ncm_origem?: Record<string, string>;
+  stock_min?: ValoresMap;
   mode: VariationsMode;
   total_variants: number;
 };
@@ -85,6 +90,9 @@ export type SaveVariationsBody = {
   prices?: ValoresMap;
   costs?: ValoresMap;
   nao_vende?: NaoVendeMap;
+  // 28/12/2026: ainda não existe no servidor (GRAVA_MINIMO_POR_TAMANHO em
+  // item-form/quadroRegras.ts segura o envio).
+  stock_min?: ValoresMap;
   // 10/11/2026 (fix estoque preso): a matriz que o editor leu ao abrir.
   // Celula com o mesmo valor dela nao foi mexida e o backend mantem o
   // estoque do banco (venda feita com o editor aberto nao volta).

@@ -43,6 +43,11 @@
 // "Comprimento" ou "Tamanho" (item-form/joia.ts). No aro a linha diz
 // "Aro 16" (grava "16"); no comprimento "45" vira "45 cm". Cada linha ganha
 // o selo "Em falta" (0) ou "Último" (1). Sem `joia`, nada disto aparece.
+//
+// 28/12/2026 — QUADRO DE CORES E TAMANHOS (mockup Cadastro.dc.html). Com
+// `quadro` (só a loja comum manda: quadroRegras.usaQuadro), o "Por cor e
+// tamanho" é o mesmo quadro da importação da nota, no lugar dos chips, da
+// grade e da lista de códigos daqui. Sem `quadro`, a seção é a de sempre.
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, useWindowDimensions } from "react-native";
@@ -65,6 +70,7 @@ import { rotuloDaLojaNaGrade, rotuloDoMinimo } from "./lojasDoCadastro";
 import { RolagemComSetas } from "./RolagemComSetas";
 import { GradeDeApresentacao, type ApresentacaoDaGrade } from "./GradeDeApresentacao";
 import { seloDasApresentacoes, BOTAO_NOVA_APRESENTACAO, ROTULO_APRESENTACOES, EXEMPLO_DO_ML } from "./apresentacao";
+import { QuadroDeCoresETamanhos, type QuadroDoCadastro } from "./QuadroDeCoresETamanhos";
 import { EIXOS_DA_GRADE, cabecalhoDaGrade, normalizarTamanhoDoEixo, rotuloDaLinha, seloDaLinha, type EixoDaGrade } from "./joia";
 
 
@@ -131,6 +137,9 @@ type Props = {
   // 18/12/2026 (Joias, fase 0): o eixo da grade (aro, comprimento ou
   // tamanho). Ausente (todas as outras frentes): a seção de sempre.
   joia?: { eixo: EixoDaGrade; onEixo: (e: EixoDaGrade) => void } | null;
+  // 28/12/2026: o quadro da importação da nota, editável, no "Por cor e
+  // tamanho". Ausente (as outras frentes): a seção de sempre.
+  quadro?: QuadroDoCadastro | null;
 };
 
 /** "Em falta" / "Último" ao lado da linha (joias). */
@@ -625,6 +634,11 @@ export function SecaoEstoque(p: Props) {
             </View>
           ) : null}
 
+          {p.quadro ? (
+            <View style={{ marginBottom: 12 }}>
+              <QuadroDeCoresETamanhos {...p.quadro} estreito={emCartoes} lojas={seletorDaGrade} />
+            </View>
+          ) : <>
           {p.joia && !modoApr ? (
             <Campo label={cabecalhoDaGrade(p.joia.eixo)}>
               <View style={s.chips} testID="grade-eixo">
@@ -879,6 +893,8 @@ export function SecaoEstoque(p: Props) {
             </View>
           )}
 
+          </>}
+
           {testersNaGrade.length > 0 && p.testers ? (
             <View style={[st.grade, { marginTop: 8 }]} testID="grade-testers">
               <View style={[st.linha, st.linhaCab]}>
@@ -908,10 +924,10 @@ export function SecaoEstoque(p: Props) {
             </View>
           ) : null}
 
-          <Text style={s.hint}>
+          {p.quadro ? null : <Text style={s.hint}>
             {(modoApr ? "Preço vazio usa o preço do produto. " : "Preço é o mesmo para todas. ") +
               (p.modoEdicao ? "A grade vai junto no Salvar." : "A grade é criada junto com o produto.")}
-          </Text>
+          </Text>}
           {lojas ? (
             <Text style={s.hint} testID="grade-nota-das-lojas">
               {(modoApr ? "As apresentações são as mesmas " : "As cores e os tamanhos são os mesmos ") + (lojas.linhas.length === 2 ? "nas duas lojas" : "nas " + lojas.linhas.length + " lojas") + ". Só a quantidade muda."}

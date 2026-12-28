@@ -5,8 +5,11 @@
 // uma pílula por tamanho. Nome da cor, do tamanho, quantidade, código, custo
 // e lote se mudam no lugar. "+ Tamanho" e "+ Cor" abrem o espaço vazio; ele
 // só entra na conferência quando ganha nome.
+//
+// O cadastro de um produto usa a mesma grade (item-form/QuadroDeCoresETamanhos).
+// O que é só dele chega por `extras`; sem `extras`, a grade é a da nota.
 // ============================================================
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { View, Text, ScrollView } from "react-native";
 import { fmtQty } from "@/utils/matconUnits";
 import { LOTE_VAZIO } from "@/utils/loteValidade";
@@ -19,6 +22,22 @@ import { celulaDe, type AcaoDoModelo, type ErroNoModelo, type Modelo } from "./t
 
 export type ModoDaGrade = "quantidade" | "barras" | "lote";
 
+/** O que só o cadastro de um produto põe na grade. */
+export type ExtrasDaGrade = {
+  /** Ao lado do nome da cor: a bolinha. */
+  antesDaCor?: (corId: string) => ReactNode;
+  /** Embaixo do campo da casa ("Gerar" o código). */
+  naCasa?: (corId: string | null, tamanho: string | null, modo: ModoDaGrade) => ReactNode;
+  /** Entre os botões e a grade. */
+  barra?: (modo: ModoDaGrade) => ReactNode;
+  /** No lugar da grade enquanto não há cor nem tamanho. */
+  vazio?: ReactNode;
+  /** A rolagem de lado do computador (setas e barra à vista, nome da cor parado). */
+  rolar?: (tabela: ReactNode, larguraMinima: number, coluna: number) => ReactNode;
+  /** Estilo do nome da cor que fica parado enquanto a grade rola. */
+  nomeFixo?: any;
+};
+
 type Props = {
   m: Modelo;
   estreito: boolean;
@@ -27,13 +46,14 @@ type Props = {
   semAgrupar: boolean;
   erros: ErroNoModelo[];
   aoMudar: (a: AcaoDoModelo) => void;
+  extras?: ExtrasDaGrade;
 };
 
 const largura: Record<ModoDaGrade, number> = { quantidade: 52, barras: 128, lote: 190 };
 const grade = (colunasCss: string): any => ({ display: "grid", gridTemplateColumns: colunasCss });
 const so13 = (v: string) => v.replace(/\s/g, "").slice(0, 32);
 
-export function GradeDoModelo({ m, estreito, semCusto, comLote, semAgrupar, erros, aoMudar }: Props) {
+export function GradeDoModelo({ m, estreito, semCusto, comLote, semAgrupar, erros, aoMudar, extras }: Props) {
   const [modo, setModo] = useState<ModoDaGrade>("quantidade");
   // O espaço vazio que "+ Tamanho" ou "+ Cor" abriu.
   const [abrindo, setAbrindo] = useState<"tamanho" | "cor" | null>(null);
@@ -44,7 +64,7 @@ export function GradeDoModelo({ m, estreito, semCusto, comLote, semAgrupar, erro
     ["barras", TM.modoBarras],
   ];
   if (comLote) modos.push(["lote", TM.modoLote]);
-  const p = { m, modo: modo === "lote" && !comLote ? ("quantidade" as const) : modo, erros, aoMudar, semCusto, grava, abrindo: grava.corETamanho ? abrindo : null, fecharNovo: () => setAbrindo(null) };
+  const p = { m, modo: modo === "lote" && !comLote ? ("quantidade" as const) : modo, erros, aoMudar, semCusto, grava, abrindo: grava.corETamanho ? abrindo : null, fecharNovo: () => setAbrindo(null), extras };
   const daGrade = erros.filter((e) => e.corId !== undefined || e.tamanho !== undefined);
 
   return (
@@ -65,7 +85,8 @@ export function GradeDoModelo({ m, estreito, semCusto, comLote, semAgrupar, erro
           </>
         ) : null}
       </View>
-      {estreito ? <Blocos {...p} /> : <Tabela {...p} />}
+      {extras?.barra ? extras.barra(p.modo) : null}
+      {extras && semNada(m) && !p.abrindo ? extras.vazio || null : estreito ? <Blocos {...p} /> : <Tabela {...p} />}
       {daGrade.length ? (
         <View accessibilityRole="alert" style={{ gap: 3 }} testID={"modelo-" + m.id + "-erros-da-grade"}>
           {daGrade.map((e, i) => (
@@ -76,6 +97,9 @@ export function GradeDoModelo({ m, estreito, semCusto, comLote, semAgrupar, erro
     </>
   );
 }
+
+/** Só no cadastro: o produto ainda sem cor nem tamanho. */
+const semNada = (m: Modelo) => !m.cores.length && !m.tamanhos.length;
 
 type PropsDaVista = Omit<Props, "estreito" | "comLote" | "semAgrupar"> & { grava: ReturnType<typeof oQueGrava>; modo: ModoDaGrade; abrindo: "tamanho" | "cor" | null; fecharNovo: () => void };
 
@@ -135,21 +159,23 @@ function NomeNovo({ m, qual, aoMudar, fecharNovo, estilo }: Pick<PropsDaVista, "
 
 // ── Computador ───────────────────────────────────────────────
 function Tabela(p: PropsDaVista) {
-  const { m, modo, aoMudar, semCusto, abrindo } = p;
-  const cols = colunas(m);
+  const { m, modo, aoMudar, abrindo, extras } = p;
+  const vazio = !!extras && semNada(m);
+  const semCusto = p.semCusto || vazio;
+  const cols = vazio ? [] : colunas(m);
   const n = cols.length + (abrindo === "tamanho" ? 1 : 0);
   const cw = largura[modo];
-  const css = "minmax(130px,1.5fr) repeat(" + n + ",minmax(" + cw + "px,1fr)) 64px";
+  const css = "minmax(130px,1.5fr) " + (n ? "repeat(" + n + ",minmax(" + cw + "px,1fr)) " : "") + "64px";
+  const fixo = extras?.nomeFixo;
   const lado = { borderLeftWidth: 1, borderLeftColor: C.cel };
   const role = (r: string): any => ({ role: r });
-  return (
-    <ScrollView horizontal contentContainerStyle={{ width: "100%", minWidth: 130 + n * cw + 64 }} keyboardShouldPersistTaps="handled">
+  const tabela = (
       <View
         {...role("table")} accessibilityLabel={TM.gradeDe(m.nome)} testID={"modelo-" + m.id + "-grade"}
-        style={{ width: "100%", borderWidth: 1, borderColor: C.cel, borderRadius: 12, overflow: "hidden" }}
+        style={extras?.rolar ? { width: "100%" } : { width: "100%", borderWidth: 1, borderColor: C.cel, borderRadius: 12, overflow: "hidden" }}
       >
         <View {...role("row")} style={[grade(css), { backgroundColor: C.bg4 }]}>
-          <View {...role("columnheader")} style={{ paddingVertical: 8, paddingHorizontal: 12, justifyContent: "center" }}><Olho>{TM.colCor}</Olho></View>
+          <View {...role("columnheader")} style={[{ paddingVertical: 8, paddingHorizontal: 12, justifyContent: "center" }, fixo && { ...fixo, backgroundColor: C.bg4 }]}><Olho>{TM.colCor}</Olho></View>
           {cols.map((tam) => {
             const novo = !!tam && daLoja(m) && m.tamanhosNovos.includes(tam);
             return (
@@ -173,14 +199,15 @@ function Tabela(p: PropsDaVista) {
           <View {...role("columnheader")} style={[{ paddingVertical: 8, paddingHorizontal: 6, alignItems: "flex-end", justifyContent: "center" }, lado]}><Olho>{TM.colPecas}</Olho></View>
         </View>
 
-        {linhasDeCor(m).map((cor) => (
+        {(vazio ? [] : linhasDeCor(m)).map((cor) => (
           <View key={cor.id || "-"} {...role("row")} style={[grade(css), { borderTopWidth: 1, borderTopColor: C.cel, alignItems: "center" }]}>
-            <View {...role("rowheader")} style={{ paddingVertical: 4, paddingHorizontal: 6, minWidth: 0 }}>
+            <View {...role("rowheader")} style={[{ paddingVertical: 4, paddingHorizontal: 6, minWidth: 0 }, fixo, extras?.antesDaCor && cor.id ? { flexDirection: "row", alignItems: "center" } : null]}>
+              {cor.id && extras?.antesDaCor ? extras.antesDaCor(cor.id) : null}
               {cor.id && !p.grava.corETamanho ? <Text style={t(13, C.ink, "600", { lineHeight: 34, paddingHorizontal: 7 })}>{cor.nome}</Text> : cor.id ? (
                 <Campo
                   noLugar obrigatorio valor={cor.nome} rotulo={TM.nomeDaCor} testID={"modelo-" + m.id + "-cor-" + cor.id}
                   ao={(nome) => aoMudar({ tipo: "mudarCor", modeloId: m.id, corId: cor.id!, nome })}
-                  estilo={{ width: "100%", height: 34, paddingHorizontal: 6, borderRadius: 8, fontSize: 13, fontWeight: "600" }}
+                  estilo={{ width: "100%", height: 34, paddingHorizontal: 6, borderRadius: 8, fontSize: 13, fontWeight: "600", ...(extras?.antesDaCor ? { flex: 1 } : null) }}
                 />
               ) : <Text style={t(13, C.ink2, "600", { lineHeight: 34, paddingHorizontal: 7 })}>{TM.corUnica}</Text>}
             </View>
@@ -189,6 +216,7 @@ function Tabela(p: PropsDaVista) {
               return (
                 <View key={tam || "-"} {...role("cell")} style={[{ paddingVertical: 6, paddingHorizontal: 2, alignItems: "center", justifyContent: "center", alignSelf: "stretch" }, lado]}>
                   <Casa m={m} corId={cor.id} tamanho={tam} modo={modo} grava={p.grava} erros={p.erros} aoMudar={aoMudar} altura={30} tam={modo === "barras" ? 12 : 13.5} />
+                  {extras?.naCasa ? extras.naCasa(cor.id, tam, modo) : null}
                   {sub ? <Text style={[t(10.5, C.ink3), MONO]}>{sub}</Text> : null}
                 </View>
               );
@@ -209,7 +237,7 @@ function Tabela(p: PropsDaVista) {
 
         {!semCusto ? (
           <View {...role("row")} style={[grade(css), { borderTopWidth: 1, borderTopColor: C.cel, backgroundColor: C.faixa, alignItems: "center" }]} testID={"modelo-" + m.id + "-custos"}>
-            <View {...role("rowheader")} style={{ paddingVertical: 8, paddingHorizontal: 12 }}><Text style={t(12, C.ink2, "600")}>{TM.custoLinha}</Text></View>
+            <View {...role("rowheader")} style={[{ paddingVertical: 8, paddingHorizontal: 12 }, fixo]}><Text style={t(12, C.ink2, "600")}>{TM.custoLinha}</Text></View>
             {cols.map((tam) => (
               <View key={tam || "-"} {...role("cell")} style={[{ paddingVertical: 4, paddingHorizontal: 2, alignSelf: "stretch", justifyContent: "center" }, lado]}>
                 <CustoDoTamanho m={m} tam={tam} aoMudar={aoMudar} estilo={{ width: "100%", height: 30, paddingHorizontal: 2, borderRadius: 7, textAlign: "center", fontSize: 12, color: C.ink2 }} />
@@ -219,6 +247,12 @@ function Tabela(p: PropsDaVista) {
           </View>
         ) : null}
       </View>
+  );
+  const minima = 130 + n * cw + 64;
+  if (extras?.rolar) return <>{extras.rolar(tabela, minima, cw)}</>;
+  return (
+    <ScrollView horizontal contentContainerStyle={{ width: "100%", minWidth: minima }} keyboardShouldPersistTaps="handled">
+      {tabela}
     </ScrollView>
   );
 }
@@ -239,7 +273,9 @@ function CustoDoTamanho({ m, tam, aoMudar, estilo }: Pick<Props, "m" | "aoMudar"
 
 // ── Celular ──────────────────────────────────────────────────
 function Blocos(p: PropsDaVista) {
-  const { m, modo, aoMudar, semCusto, abrindo } = p;
+  const { m, modo, aoMudar, abrindo, extras } = p;
+  const vazio = !!extras && semNada(m);
+  const semCusto = p.semCusto || vazio;
   const cols = colunas(m);
   const emLinha = modo !== "quantidade";
   const bloco = { borderRadius: 14, borderWidth: 1, borderColor: C.cel, backgroundColor: C.card, paddingTop: 8, paddingHorizontal: 12, paddingBottom: 12, gap: 6 };
@@ -248,11 +284,13 @@ function Blocos(p: PropsDaVista) {
   const estiloCor = { flex: 1, minWidth: 0, height: 44, paddingHorizontal: 8, marginLeft: -9, borderRadius: 9, fontSize: 14.5, fontWeight: "700" };
   return (
     <>
-      {linhasDeCor(m).map((cor, i) => {
+      {vazio && abrindo === "tamanho" ? <View style={bloco}><View style={pilula}><NomeNovo {...p} qual="tamanho" estilo={estiloTam} /></View></View> : null}
+      {(vazio ? [] : linhasDeCor(m)).map((cor, i) => {
         const q = pecasDe(m.celulas.filter((c) => c.corId === cor.id));
         return (
           <View key={cor.id || "-"} style={bloco} testID={"modelo-" + m.id + "-bloco-" + (cor.id || "")}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              {cor.id && extras?.antesDaCor ? extras.antesDaCor(cor.id) : null}
               {cor.id && !p.grava.corETamanho ? <Text style={t(14.5, C.ink, "700", { flex: 1, minWidth: 0, lineHeight: 40 })}>{cor.nome}</Text> : cor.id ? (
                 <Campo
                   noLugar obrigatorio valor={cor.nome} rotulo={TM.nomeDaCor} estilo={estiloCor} testID={"modelo-" + m.id + "-cor-" + cor.id}
@@ -276,6 +314,7 @@ function Blocos(p: PropsDaVista) {
                     <View style={emLinha ? { flex: 1, minWidth: 0 } : { width: "100%" }}>
                       <Casa m={m} corId={cor.id} tamanho={tam} modo={modo} grava={p.grava} erros={p.erros} aoMudar={aoMudar} altura={44} tam={14} />
                     </View>
+                    {extras?.naCasa ? extras.naCasa(cor.id, tam, modo) : null}
                     {sub ? <Text style={[t(10.5, C.ink3, "400", { paddingBottom: 5 }), MONO]}>{sub}</Text> : null}
                   </View>
                 );

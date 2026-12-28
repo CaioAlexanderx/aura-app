@@ -26,7 +26,9 @@ export type StockMode = "single" | "variants" | "lots";
 // 14/11/2026 (CP4a): `nomeConfirmado` marca o nome que a lojista escreveu
 // ou trocou no editor; vai como name_confirmado no PUT e o backend grava
 // mesmo quando coincide com o nome da paleta (ver regrasDaCor.ts).
-export type CorDoItem = { hex: string; name: string; nomeSoParaMostrar?: boolean; nomeConfirmado?: boolean };
+// 28/12/2026 (quadro de cores e tamanhos): `tomEscolhido` marca a cor nova
+// cuja bolinha ela escolheu: mudar o nome não troca mais o tom. Só na tela.
+export type CorDoItem = { hex: string; name: string; nomeSoParaMostrar?: boolean; nomeConfirmado?: boolean; tomEscolhido?: boolean };
 
 /**
  * Cores da grade como o GET /variations devolve, prontas para a tela.
