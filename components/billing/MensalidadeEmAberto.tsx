@@ -32,7 +32,19 @@ import { hojeEmSaoPaulo } from "@/utils/muroDeAssinatura";
 export const TITULO_MENSALIDADE_EM_ABERTO = "Mensalidade em aberto";
 export const BOTAO_PAGAR_MENSALIDADE = "Pagar mensalidade";
 export const NOTA_NAO_ASSINAR_DE_NOVO =
-  "Pague esta mensalidade em vez de assinar de novo: assinar de novo cria outra cobrança.";
+  "Não precisa assinar de novo: pagando esta mensalidade, o vencimento dos próximos meses continua no mesmo dia.";
+
+// 28/12/2026: quem já é assinante e está em atraso só paga a mensalidade em
+// aberto. O servidor recusa a assinatura nova (409 COBRANCA_EM_ATRASO); a tela
+// de assinar nem oferece planos.
+export const TITULO_SO_PAGAR = "Sua mensalidade está em aberto";
+export const SUBTITULO_SO_PAGAR = "Assim que o pagamento cair, sua conta volta ao normal.";
+/** O servidor só libera a troca de plano com todas as vencidas pagas. */
+export const textoOutraForma = (quantas: number) =>
+  "Quer trocar de plano? Pague " + (quantas > 1 ? "as mensalidades em aberto" : "esta mensalidade") +
+  " primeiro. Se precisar pagar de outra forma, fale com a gente.";
+export const avisoDepoisDePagar = (quantas: number) =>
+  quantas > 1 ? "Quando todas forem pagas, sua conta volta ao normal." : SUBTITULO_SO_PAGAR;
 
 function venceuJa(inv: BillingInvoice): boolean {
   return String(inv.status).toUpperCase() === "OVERDUE";
@@ -72,11 +84,42 @@ export function deveMostrarMensalidade(
 ): boolean {
   if (!inv || !inv.invoice_url) return false;
   const st = String(inv.status).toUpperCase();
-  if (st === "OVERDUE") return true;
+  if (st === "OVERDUE") return inv.conta_como_atraso !== false;
   if (st !== "PENDING" || !billingStatus) return false;
   if (billingStatus !== "active") return true;
   if (String(inv.billing_type || "").toUpperCase() === "CREDIT_CARD") return false;
   return venceEmBreve(inv.due_date, hoje);
+}
+
+const PAGAS = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
+const situacao = (i: BillingInvoice) => String(i.status).toUpperCase();
+
+/**
+ * Assinante com mensalidade vencida: a mais antiga e quantas estão vencidas.
+ * null para quem nunca pagou nenhuma (o primeiro Pix venceu e a loja ainda
+ * pode escolher outro plano), como no servidor.
+ */
+export function mensalidadeAtrasada(
+  invoices: BillingInvoice[] | null | undefined,
+): { cobranca: BillingInvoice; quantas: number } | null {
+  const lista = invoices || [];
+  if (!lista.some((i) => PAGAS.indexOf(situacao(i)) >= 0)) return null;
+  const vencidas = lista.filter((i) => venceuJa(i) && i.conta_como_atraso !== false && !!i.invoice_url)
+    .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
+  return vencidas.length ? { cobranca: vencidas[0], quantas: vencidas.length } : null;
+}
+
+/** open_charge do 409 COBRANCA_EM_ATRASO, no formato da lista de cobranças. */
+export function cobrancaDoErro(dados: any): { cobranca: BillingInvoice; quantas: number } | null {
+  const c = dados && dados.code === "COBRANCA_EM_ATRASO" ? dados.open_charge : null;
+  if (!c || !c.id || !c.invoice_url) return null;
+  return {
+    cobranca: {
+      id: c.id, value: Number(c.value) || 0, status: "OVERDUE", due_date: c.due_date || "",
+      payment_date: null, billing_type: c.billing_type || "", invoice_url: c.invoice_url, bank_slip_url: null,
+    },
+    quantas: Number(dados.open_charges_count) || 1,
+  };
 }
 
 /** Abre a fatura da Asaas: nova aba na web, Linking no nativo. */

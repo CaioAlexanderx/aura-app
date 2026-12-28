@@ -124,6 +124,8 @@ export type BillingInvoice = {
   billing_type: string;
   invoice_url: string | null;
   bank_slip_url: string | null;
+  /** false: vencida que não é mensalidade (Pix de troca de plano, por exemplo). */
+  conta_como_atraso?: boolean;
 };
 
 export type KarateGateResponse = {
