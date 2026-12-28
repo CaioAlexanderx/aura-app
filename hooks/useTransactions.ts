@@ -66,6 +66,8 @@ export function invalidateFinanceiroQueries(qc: ReturnType<typeof useQueryClient
   qc.invalidateQueries({ queryKey: ["transactions-board", companyId] });
   // 08/11/2026 (p-82): os quatro cartões da aba Receitas (inclui o consolidado).
   qc.invalidateQueries({ queryKey: ["financeiro-resultado"] });
+  // 28/12/2026: a aba Calendário e o cartão do Painel (inclui o consolidado).
+  qc.invalidateQueries({ queryKey: ["calendario-financeiro"] });
   // Consolidado nao leva companyId na key — invalida o prefixo inteiro.
   qc.invalidateQueries({ queryKey: ["me-transactions"] });
   qc.invalidateQueries({ queryKey: ["me-transactions-prev"] });
