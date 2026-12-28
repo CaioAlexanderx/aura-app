@@ -35,6 +35,7 @@ import {
 import {
   ordersToEvents, buildFeed, mergePrefs, defaultPrefs, allMuted, idsQueSomemAoVer,
 } from '@/components/notificationEventModel';
+import { lojaTemCrediario } from '@/utils/lojaTemCrediario';
 // 10/09/2026 — som de pedido e aviso no computador (Web Push).
 import { avisosNovos, eventosDaResposta, chaveDoAviso, tocaParaPush } from '@/utils/avisosDePedido';
 import { tocarAvisoDePedido, instalarDesbloqueioDoSom } from '@/utils/somDePedido';
@@ -67,6 +68,8 @@ function persistSeen(set: Set<string>) {
 export function useNotifications() {
   const company   = useAuthStore(s => s.company);
   const companyId = (company as any)?.id as string | undefined;
+
+  const temCrediario = lojaTemCrediario(company);
 
   const [data, setData] = useState<NotificationsResponse>(EMPTY);
   // Ids já "vistos" (alerta) — persistido pra não re-alertar em nova sessão.
@@ -295,7 +298,8 @@ export function useNotifications() {
     dispensarVistos,
     prefs,
     prefsLoaded,
-    prefsAllMuted: allMuted(prefs),
+    prefsAllMuted: allMuted(prefs, temCrediario),
+    temCrediario,
     ensurePrefs,
     savePrefs,
     refresh:     fetchNotifications,

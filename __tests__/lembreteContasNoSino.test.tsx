@@ -2,7 +2,7 @@
 // Lembrete de conta a pagar no sino (25/09/2026) — "visualizou, sumiu".
 //
 // O backend manda 'loja_conta_vencendo' 2 dias antes do vencimento. Trava:
-//   · catálogo: card de atenção ("Precisa de você"), CTA para o Financeiro,
+//   · catálogo: card de atenção ("Precisa de você"), CTA para o calendário,
 //     e a linha na tela de preferências;
 //   · idsQueSomemAoVer: só o tipo que some ao ver, e só se ainda não lido;
 //   · hook: o que estava na tela quando o sino ABRIU some quando ele FECHA
@@ -51,9 +51,9 @@ const PIX = {
 };
 
 describe("catálogo", () => {
-  test("card de atenção com CTA para o Financeiro e linha nas preferências", () => {
+  test("card de atenção com CTA para o calendário e linha nas preferências", () => {
     const v = visualForEvent({ type: "loja_conta_vencendo" } as any);
-    expect(v).toMatchObject({ label: "Conta a pagar vencendo", severity: "atencao", requiresAction: true, fallbackRoute: "/financeiro" });
+    expect(v).toMatchObject({ label: "Conta a pagar vencendo", severity: "atencao", requiresAction: true, fallbackRoute: "/financeiro?tab=calendario" });
     expect(PREF_ROWS.find((r) => r.type === "loja_conta_vencendo")).toMatchObject({ padrao: true });
     expect(SOME_AO_VER.has("loja_conta_vencendo")).toBe(true);
     expect(SOME_AO_VER.has("loja_pix_expirado")).toBe(false);

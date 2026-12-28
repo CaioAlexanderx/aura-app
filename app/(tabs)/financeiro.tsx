@@ -38,6 +38,8 @@ import { textoDaImportacao, TEXTO_ARQUIVO_VAZIO, COLUNAS_DO_MODELO, LINHAS_DO_MO
 import { MSG_SESSAO_TERMINOU, MSG_ERRO_SEM_EXPLICACAO } from "@/utils/mensagensDoApp";
 import { TabRelatorios } from "@/components/screens/financeiro/relatorios/TabRelatorios";
 import { MOD_RELATORIOS } from "@/utils/relatorioProdutos";
+import { AbaCalendario, BotaoNovaConta, LARGURA_DO_CELULAR } from "@/components/calendario-financeiro/AbaCalendario";
+import { MOD_CALENDARIO } from "@/components/calendario-financeiro/regras";
 import { useVisibleModules, useVisibleModulesProntos } from "@/hooks/useVisibleModules";
 import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
 import { destinoDosCustos } from "@/utils/lucroDaVenda";
@@ -62,6 +64,7 @@ var PERIOD_PHRASE: Record<string, string> = {
 
 var TAB_KEY_TO_INDEX: Record<string, number> = {
   visao: TAB_INDEX.visao,
+  calendario: TAB_INDEX.calendario,
   receitas: TAB_INDEX.receitas,
   despesas: TAB_INDEX.despesas,
   lancamentos: TAB_INDEX.lancamentos,
@@ -75,6 +78,7 @@ var TAB_KEY_TO_INDEX: Record<string, number> = {
 // Inverso, pra manter a URL em sincronia com a aba ativa (B4).
 var TAB_INDEX_TO_KEY: Record<number, string> = {
   [TAB_INDEX.visao]: "visao",
+  [TAB_INDEX.calendario]: "calendario",
   [TAB_INDEX.receitas]: "receitas",
   [TAB_INDEX.despesas]: "despesas",
   [TAB_INDEX.lancamentos]: "lancamentos",
@@ -198,6 +202,21 @@ const rcv = StyleSheet.create({
 });
 
 // ─── Tela principal ──────────────────────────────────────────
+/**
+ * Depois de setParams({ x: undefined }), o expo-router devolve o TEXTO
+ * "undefined" (decodeURIComponent(undefined)): isso é endereço limpo.
+ */
+function doLink(v: unknown): string | undefined {
+  return typeof v === "string" && v && v !== "undefined" ? v : undefined;
+}
+
+/** Avisa quando o Root Layout já montou e dá para redirecionar. */
+function EsperaDaNavegacao({ onPronta }: { onPronta: () => void }) {
+  var pronta = useRootNavigationState()?.key != null;
+  useEffect(function() { if (pronta) onPronta(); }, [pronta, onPronta]);
+  return null;
+}
+
 // 19/08/2026 (QA — dedup de header): prop `embedded?: boolean` (default
 // false, varejo não muda) repassada ao FinanceiroTopbar pra suprimir só o
 // kicker "FINANCEIRO ·" quando a tela é embutida em
@@ -210,12 +229,37 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   var layout = getLayoutForWidth(vw);
   var IS_NARROW = vw < 480;
 
-  var params = useLocalSearchParams<{ tab?: string; focus?: string; visao?: string; tipo?: string }>();
+  var params = useLocalSearchParams<{ tab?: string; focus?: string; visao?: string; tipo?: string; dia?: string; conta?: string; parcelas?: string; ver?: string }>();
   var paramTab = typeof params.tab === "string" ? params.tab : undefined;
   var paramFocus = typeof params.focus === "string" ? params.focus : undefined;
   var initialTab = paramTab && TAB_KEY_TO_INDEX[paramTab] !== undefined ? TAB_KEY_TO_INDEX[paramTab] : TAB_INDEX.visao;
 
   var [activeTab, setActiveTab] = useState(initialTab);
+  // 28/12/2026: links do Calendário (Painel e avisos): dia, conta, parcelas=1,
+  // ver=atrasadas. Atendido o pedido, saem do endereço: recarregar ou voltar
+  // para a aba não abre a janela de novo.
+  var [pedirNova, setPedirNova] = useState(0);
+  var [nosAvisos, setNosAvisos] = useState(false);
+  var linkDia = doLink(params.dia), linkConta = doLink(params.conta);
+  var linkParcelas = doLink(params.parcelas) === "1", linkAtrasadas = doLink(params.ver) === "atrasadas";
+  var temLink = paramTab === "calendario" && !!(linkDia || linkConta || linkParcelas || linkAtrasadas);
+  var linkDoCalendario = useMemo(function() {
+    if (!temLink) return null;
+    return { dia: linkDia, conta: linkConta, parcelas: linkParcelas, atrasadas: linkAtrasadas };
+  }, [temLink, linkDia, linkConta, linkParcelas, linkAtrasadas]);
+  // Com a página abrindo pelo link, o expo-router ainda recusa mexer no
+  // endereço ("Attempted to navigate before mounting"): tenta de novo até dar.
+  var tentativaDeLimpar = useRef<any>(null);
+  var limparLink = useCallback(function() {
+    var faltam = 20;
+    function limpar() {
+      try { router.setParams({ dia: undefined, conta: undefined, parcelas: undefined, ver: undefined } as any); }
+      catch { if (--faltam > 0) tentativaDeLimpar.current = setTimeout(limpar, 150); }
+    }
+    clearTimeout(tentativaDeLimpar.current);
+    limpar();
+  }, []);
+  useEffect(function() { return function() { clearTimeout(tentativaDeLimpar.current); }; }, []);
   // F4 (29/09/2026): atraso clicado → Lançamentos, no Quadro, no tipo certo.
   // Também por link: ?tab=lancamentos&visao=quadro&tipo=expense.
   var [focoQuadro, setFocoQuadro] = useState<FocoDoQuadro>(
@@ -265,6 +309,12 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   var { consulta: soConsulta } = useEstoqueConsulta();
   var abaRelatorios = !isDemo && !soConsulta && visiveis.has(MOD_RELATORIOS);
   var naAbaRelatorios = activeTab === TAB_INDEX.relatorios;
+  // 28/12/2026: aba Calendário, com a própria consulta e o próprio mês. A
+  // Topbar, os banners e o erro dos lançamentos não valem nela.
+  var abaCalendario = !isDemo && visiveis.has(MOD_CALENDARIO);
+  var naAbaCalendario = activeTab === TAB_INDEX.calendario;
+  var abaPropria = naAbaRelatorios || naAbaCalendario;
+  var calendarioNoCelular = naAbaCalendario && abaCalendario && vw < LARGURA_DO_CELULAR;
   useEffect(function() {
     if (naAbaRelatorios && modulosProntos && !abaRelatorios) setActiveTab(TAB_INDEX.visao);
   }, [naAbaRelatorios, modulosProntos, abaRelatorios]);
@@ -272,7 +322,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   // No Studio a rota de (tabs) tiraria a pessoa do shell: sem link.
   // 09/12/2026: a mesma regra serve a Vendas (lucro por venda): utils/lucroDaVenda.
   var hrefCustos = destinoDosCustos(visiveis, embedded);
-  var abasVisiveis = TABS.filter(function(t, i) { return i !== TAB_INDEX.relatorios || abaRelatorios; });
+  var abasVisiveis = TABS.filter(function(t, i) { return (i !== TAB_INDEX.relatorios || abaRelatorios) && (i !== TAB_INDEX.calendario || abaCalendario); });
 
   var [filtroLancamentos, setFiltroLancamentos] = useState<{ categoria: string; subcategoria?: string | null; tipo: "income" | "expense"; n: number } | null>(null);
   // O filtro vale só para a ida pelo atalho: saiu de Lançamentos, some.
@@ -289,8 +339,13 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   //
   // Mesmo padrao ja usado em app/invite/[token].tsx: espera navState.key e
   // adia o replace, com uma retentativa.
-  var navState = useRootNavigationState();
-  var navReady = navState?.key != null;
+  //
+  // 28/12/2026: quem lê o estado da navegação é <EsperaDaNavegacao/>, e só
+  // quando há redirect. Lido aqui, abrir direto em ?tab=calendario caía em
+  // "Algo deu errado": com a página abrindo, cada leitura devolve um objeto
+  // novo, e a tela se redesenhava sem parar (React #185).
+  var [navReady, setNavReady] = useState(false);
+  var aoFicarPronta = useCallback(function() { setNavReady(true); }, []);
 
   var safeReplace = useCallback(function(target: string) {
     setTimeout(function() {
@@ -319,6 +374,13 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
       setActiveTab(TAB_KEY_TO_INDEX[paramTab]);
     }
   }, [paramTab, embedded, navReady, safeReplace]);
+
+  // Sem a aba Calendário, o link cai na Visão Geral. Depois do efeito acima de
+  // propósito: antes dele, a leitura do ?tab= desfazia a volta e sobrava uma
+  // tela vazia.
+  useEffect(function() {
+    if (naAbaCalendario && modulosProntos && !abaCalendario) setActiveTab(TAB_INDEX.visao);
+  }, [naAbaCalendario, modulosProntos, abaCalendario]);
 
   // F4 (24/08/2026): a curva ABC virou tela propria (/financeiro/produtos).
   // O deep-link antigo do Painel (?tab=receitas&focus=abc) continua valendo —
@@ -482,7 +544,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   };
 
   // Redirect em andamento: nao pinta a tela por baixo (evita flash).
-  if (redirecting) return <View style={{ flex: 1 }} />;
+  if (redirecting) return <View style={{ flex: 1 }}><EsperaDaNavegacao onPronta={aoFicarPronta} /></View>;
 
   return (
     <View style={{ flex: 1 }}>
@@ -506,7 +568,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
         />
       </WebPortal>
       <ScrollView ref={scrollRef} style={s.screen} contentContainerStyle={contentStyle}>
-        {!embedded && (
+        {!embedded && !calendarioNoCelular && (
           <ScreenHero
             eyebrow="Caixa e contas"
             title="Financeiro"
@@ -541,7 +603,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
             o título; dentro do Studio porque o wrapper de lá já tem o dele. */}
         {/* Relatórios tem o próprio período (Hoje a Personalizado) no topo da
             aba; a Topbar (período, Exportar, Novo lançamento) é dos lançamentos. */}
-        {!naAbaRelatorios && <FinanceiroTopbar
+        {!abaPropria && <FinanceiroTopbar
           companyName={nomeDaLojaDe(company)}
           consolidated={!!consolidatedView}
           companyCount={companyCount || 0}
@@ -552,7 +614,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
           embedded
         />}
 
-        {consolidatedView && !naAbaRelatorios && (
+        {consolidatedView && !abaPropria && (
           <View style={s.consolidatedBanner}>
             <Icon name="globe" size={14} color="#a78bfa" />
             <View style={{ flex: 1 }}>
@@ -566,9 +628,9 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
           </View>
         )}
 
-        {!consolidatedView && <AgentBanner context="financeiro" />}
+        {!consolidatedView && !naAbaCalendario && <AgentBanner context="financeiro" />}
 
-        {period === "custom" && !naAbaRelatorios && (
+        {period === "custom" && !abaPropria && (
           <View>
             <View style={[s.customRow, IS_NARROW ? { flexDirection: "column", alignItems: "stretch" } : null]}>
               <View style={s.customField}>
@@ -592,7 +654,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
           </View>
         )}
 
-        {showMonthBanner && !naAbaRelatorios && (
+        {showMonthBanner && !abaPropria && (
           <MonthExpensesBanner
             count={currentMonthExpenses.count}
             total={currentMonthExpenses.total}
@@ -637,7 +699,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
             renderizavam no primeiro load (heroes zerados sob o skeleton).
             FIX (QA pos-F7): o guard valia so pra Visao Geral; nas outras tres
             abas o skeleton seguia empilhado por cima dos KPIs zerados. */}
-        {isLoading && !naAbaRelatorios && <ListSkeleton rows={4} showCards />}
+        {isLoading && !abaPropria && <ListSkeleton rows={4} showCards />}
 
         {/* FIX A3 (QA pos-F7): o estado de erro tinha sido ligado so na Visao
             Geral. Nas outras abas a falha de rede continuava virando lista
@@ -645,7 +707,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
             pra quem tem anos de historico, o bug exato que o F0 declarou
             corrigido. Como o erro e da MESMA query pras quatro abas, o lugar
             certo do estado e aqui, uma vez so. */}
-        {isError && !isLoading && !isDemo && !naAbaRelatorios && (
+        {isError && !isLoading && !isDemo && !abaPropria && (
           <EmptyState
             icon="alert"
             iconColor={Colors.amber}
@@ -683,6 +745,10 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
               <CrediarioReceivablesCard companyId={company.id} />
             )}
           </>
+        )}
+
+        {naAbaCalendario && abaCalendario && (
+          <AbaCalendario link={linkDoCalendario} onLinkAtendido={limparLink} pedirNova={pedirNova} onAvisos={setNosAvisos} margem={layout.padding} />
         )}
 
         {activeTab === TAB_INDEX.receitas && !isLoading && !isError && (
@@ -757,6 +823,10 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
         <ConfirmDialog visible={!!deleteTarget} title="Excluir lançamento?" message="Esta ação não pode ser desfeita." confirmLabel="Excluir" destructive onConfirm={function() { if (deleteTarget) { deleteTransaction(deleteTarget); setDeleteTarget(null); } }} onCancel={function() { setDeleteTarget(null); }} />
         {isDemo && <View style={s.demoBanner}><Text style={s.demoText}>Modo demonstrativo</Text></View>}
       </ScrollView>
+      {/* Fora da rolagem: fica parado acima da barra de baixo. */}
+      {calendarioNoCelular && !nosAvisos && !consolidatedView && !!company?.id && (
+        <BotaoNovaConta onPress={function() { setPedirNova(function(n) { return n + 1; }); }} />
+      )}
     </View>
   );
 }

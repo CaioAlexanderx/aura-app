@@ -29,6 +29,7 @@ import { datasDasPagas } from "@/utils/crediarioTresFatos";
 import { BotaoMais, ListaDoMenu, type ItemDoMenu } from "./MenuMais";
 import { fmt } from "./fichaHelpers";
 import { SeloDaSituacao } from "./SeloDaSituacao";
+import { ParcelaAlvo } from "./ParcelaAlvo";
 import { Collapsible } from "@/components/anim";
 
 /** QA 23/11/2026: o que a linha precisa saber do carnê. */
@@ -55,15 +56,17 @@ export type CarneCardProps<P extends ParcelaAbertaDoCarne> = {
   renegociarLabel?: string;
   /** Ausente = sem a opção (grupo sem carnê, carnê cancelado ou juntado). */
   onExcluir?: () => void;
+  /** Parcela do link (?parcela=). Já paga: o cartão abre com as pagas à vista. */
+  parcelaAlvo?: string | null;
 };
 
 export function CarneCard<P extends ParcelaAbertaDoCarne>({
   carne, renderParcela,
-  onReceber, onImprimir, onRenegociar, renegociarLabel = "Mudar as parcelas", onExcluir,
+  onReceber, onImprimir, onRenegociar, renegociarLabel = "Mudar as parcelas", onExcluir, parcelaAlvo = null,
 }: CarneCardProps<P>) {
   const c = carne;
   const [menu, setMenu] = useState(false);
-  const [detalhe, setDetalhe] = useState(false);
+  const [detalhe, setDetalhe] = useState(() => !!parcelaAlvo && c.parcelasPagas.some(p => p.id === parcelaAlvo));
   // F5: no celular o "Imprimir" entra no "⋯" (mockup, celular).
   const { width } = useWindowDimensions();
   const celular = width < 768;
@@ -205,7 +208,8 @@ export function CarneCard<P extends ParcelaAbertaDoCarne>({
               )}
             </View>
           )}
-          {pagas.map((p, j) => (
+          {pagas.map((p, j) => {
+            const linha = (
             <View key={p.id} style={s.row} testID={`carne-${c.key}-paga`}>
               <Text style={[s.rowK, { color: CorDaFicha.secundario }]}>
                 <Text style={{ color: Colors.green, fontWeight: "800" }}>✓ </Text>
@@ -214,7 +218,9 @@ export function CarneCard<P extends ParcelaAbertaDoCarne>({
               </Text>
               <Text style={[s.rowV, { color: CorDaFicha.secundario }]}>{fmt(p.amount)}</Text>
             </View>
-          ))}
+            );
+            return p.id === parcelaAlvo ? <ParcelaAlvo key={p.id} id={p.id}>{linha}</ParcelaAlvo> : linha;
+          })}
         </View>
       </Collapsible>
 

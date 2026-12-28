@@ -40,6 +40,9 @@ export interface EventVisual {
   fallbackRoute?: string;
 }
 
+/** Aba Calendário do Financeiro (28/12/2026). */
+const ROTA_DO_CALENDARIO = '/financeiro?tab=calendario';
+
 type CatalogEntry = Omit<EventVisual, 'severity'> & { severity: NotificationSeverity };
 
 // ── Catálogo ───────────────────────────────────────────────────────────────
@@ -77,12 +80,30 @@ const CATALOG: Record<string, CatalogEntry> = {
     accent: 'amber', icon: 'caixa', glyph: '📦',
     ctaLabel: 'Ver produto', fallbackRoute: '/estoque',
   },
-  // 25/09/2026: lembrete do Financeiro, 2 dias antes do vencimento (backend
-  // jobs/expenseDueReminderJob). Some depois de visto — ver SOME_AO_VER.
+  // 25/09/2026: lembretes do Financeiro (backend jobs/expenseDueReminderJob).
+  // Somem depois de vistos — ver SOME_AO_VER.
+  // 28/12/2026 (Calendário do Financeiro): mais três tipos, e o link passa a
+  // abrir o dia, a conta ou as parcelas, nunca a página geral. Quem manda o
+  // link é o servidor (cta_route); a queda daqui é a aba Calendário.
   loja_conta_vencendo: {
     label: 'Conta a pagar vencendo', severity: 'atencao', requiresAction: true,
     accent: 'amber', icon: 'dinheiro', glyph: '💸',
-    ctaLabel: 'Ver contas a pagar', fallbackRoute: '/financeiro',
+    ctaLabel: 'Ver contas a pagar', fallbackRoute: ROTA_DO_CALENDARIO,
+  },
+  loja_conta_a_receber_vencendo: {
+    label: 'Conta a receber vencendo', severity: 'atencao', requiresAction: true,
+    accent: 'amber', icon: 'dinheiro', glyph: '💰',
+    ctaLabel: 'Ver contas a receber', fallbackRoute: ROTA_DO_CALENDARIO,
+  },
+  loja_parcelas_vencendo: {
+    label: 'Parcelas do crediário vencendo', severity: 'atencao', requiresAction: true,
+    accent: 'amber', icon: 'dinheiro', glyph: '💳',
+    ctaLabel: 'Ver parcelas', fallbackRoute: ROTA_DO_CALENDARIO,
+  },
+  loja_conta_atrasada: {
+    label: 'Conta atrasada', severity: 'atencao', requiresAction: true,
+    accent: 'amber', icon: 'alerta', glyph: '⚠️',
+    ctaLabel: 'Ver atrasadas', fallbackRoute: ROTA_DO_CALENDARIO + '&ver=atrasadas',
   },
   // 26/09/2026 (achado A4 do QA da vitrine): a cliente respondeu a arte
   // pelo link de aprovação. O ajuste é trabalho parado — ela espera a arte
@@ -178,6 +199,17 @@ export function visualForEvent(ev: Pick<StoreEvent, 'type' | 'severity'>): Event
     requiresAction: severity === 'critico' ? true : (known ? base.requiresAction : severity !== 'info'),
     accent:         severity === 'info' ? base.accent : ACCENT_BY_SEVERITY[severity],
   };
+}
+
+/**
+ * Para onde o toque no card leva: o link do servidor, com os parâmetros dele;
+ * sem link, a queda do catálogo. Lembrete de conta gravado antes do calendário
+ * traz só '/financeiro' (a página geral) e abre o calendário.
+ */
+export function rotaDoEvento(ev: Pick<StoreEvent, 'type' | 'severity' | 'cta_route'>): string | undefined {
+  const queda = visualForEvent(ev).fallbackRoute;
+  if (ev.cta_route === '/financeiro' && SOME_AO_VER.has(ev.type)) return queda;
+  return ev.cta_route || queda;
 }
 
 export function severityLabel(s: NotificationSeverity): string | null {
@@ -430,8 +462,10 @@ export interface PrefRow {
   desc:     string;
   fixo?:    boolean;   // não desligável — trava dinheiro/pedido
   padrao:   boolean;
+  /** Só existe para a loja que tem o crediário; sem ele a linha some. */
+  soComCrediario?: boolean;
 }
-export interface PrefSection { titulo: string; linhas: PrefRow[] }
+export interface PrefSection { titulo: string; nota?: string; linhas: PrefRow[] }
 
 // Defaults sensatos: o que pede decisão vem ligado e travado; o que a lojista
 // mesmo dispara (saiu para entrega, entregue) vem desligado, senão ela recebe
@@ -483,8 +517,12 @@ export const PREF_SECTIONS: PrefSection[] = [
   },
   {
     titulo: 'Financeiro',
+    nota: 'Recebe quem tem acesso ao Financeiro. Tocar no aviso abre direto a conta ou as parcelas daquele dia.',
     linhas: [
-      { type: 'loja_conta_vencendo', nome: 'Conta a pagar vencendo', desc: 'Lembrete 2 dias antes e no dia do vencimento. Some depois que você vê.', padrao: true },
+      { type: 'loja_conta_vencendo',           nome: 'Conta a pagar vencendo',         desc: '2 dias antes e no dia do vencimento, às 8h.', padrao: true },
+      { type: 'loja_conta_a_receber_vencendo', nome: 'Conta a receber vencendo',       desc: 'No dia do vencimento, às 8h.', padrao: true },
+      { type: 'loja_parcelas_vencendo',        nome: 'Parcelas do crediário vencendo', desc: 'Um aviso por dia, com as parcelas que vencem.', padrao: true, soComCrediario: true },
+      { type: 'loja_conta_atrasada',           nome: 'Conta atrasada',                 desc: 'No dia seguinte, se continuar em aberto.', padrao: true },
     ],
   },
   {
@@ -502,11 +540,22 @@ export const PREF_SECTIONS: PrefSection[] = [
 // mostrou FECHA (e não ao abrir: o poll de 30s tiraria o card da frente dela
 // no meio da leitura). O que chegou com a gaveta aberta não foi visto e fica
 // para a próxima abertura.
-export const SOME_AO_VER: ReadonlySet<string> = new Set(['loja_conta_vencendo']);
+export const SOME_AO_VER: ReadonlySet<string> = new Set([
+  'loja_conta_vencendo',
+  'loja_conta_a_receber_vencendo',
+  'loja_parcelas_vencendo',
+  'loja_conta_atrasada',
+]);
 
 /** Ids dos eventos que somem depois de vistos, entre os que estão na tela agora. */
 export function idsQueSomemAoVer(events: StoreEvent[]): string[] {
   return (events || []).filter((e) => SOME_AO_VER.has(e.type) && !e.read_at).map((e) => e.id);
+}
+
+/** As seções que esta loja vê: sem crediário, o aviso das parcelas não existe. */
+export function secoesDePreferencia(temCrediario: boolean): PrefSection[] {
+  if (temCrediario) return PREF_SECTIONS;
+  return PREF_SECTIONS.map(s => ({ ...s, linhas: s.linhas.filter(r => !r.soComCrediario) }));
 }
 
 export const PREF_ROWS: PrefRow[] = PREF_SECTIONS.reduce<PrefRow[]>(
@@ -529,8 +578,10 @@ export function mergePrefs(remote?: Record<string, boolean> | null): Record<stri
   return out;
 }
 
-/** Todos os avisos desligáveis estão off? (dirige o texto do estado vazio.) */
-export function allMuted(prefs: Record<string, boolean>): boolean {
-  const opcionais = PREF_ROWS.filter(r => !r.fixo);
+/** Todos os avisos desligáveis estão off? (dirige o texto do estado vazio.)
+ *  Sem crediário, a linha das parcelas não conta: a loja não a vê e não teria
+ *  como desligar. */
+export function allMuted(prefs: Record<string, boolean>, temCrediario = true): boolean {
+  const opcionais = PREF_ROWS.filter(r => !r.fixo && (temCrediario || !r.soComCrediario));
   return opcionais.length > 0 && opcionais.every(r => !prefs[r.type]);
 }

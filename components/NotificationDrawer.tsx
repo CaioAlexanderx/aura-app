@@ -47,7 +47,7 @@ import { useColors, AuraColors } from '@/constants/colors';
 import { AppBanner } from '@/services/notificationsApi';
 import {
   Feed, FeedItem, StoreEvent, EventIcon, AccentToken,
-  visualForEvent, seloDoCard, relTime,
+  visualForEvent, rotaDoEvento, seloDoCard, relTime,
 } from '@/components/notificationEventModel';
 import { NotificationPrefs } from '@/components/NotificationPrefs';
 import { WebPortal } from '@/components/WebPortal';
@@ -73,6 +73,8 @@ interface Props {
   // a gaveta cai no tema GLOBAL do app (useColors()), que é independente do
   // tema do shell hospedeiro — achado do QA LJ-29 (28/09/2026).
   colors?:        AuraColors;
+  // 28/12/2026: sem crediário, a preferência do aviso das parcelas some.
+  temCrediario?:  boolean;
 }
 
 interface InnerProps extends Props {
@@ -609,8 +611,7 @@ function useFeedBody(props: InnerProps) {
 
   const abrirEvento = useCallback((ev: StoreEvent) => {
     props.markEventRead(ev.id);
-    const v = visualForEvent(ev);
-    const rota = ev.cta_route || v.fallbackRoute;
+    const rota = rotaDoEvento(ev);
     if (rota) {
       try { router?.push(rota as any); } catch (_) { /* rota inválida — não derruba a gaveta */ }
       props.onClose();
@@ -805,7 +806,7 @@ function DrawerContent(props: InnerProps) {
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '12px 14px 24px' } as any}>
         {emPrefs
-          ? <NotificationPrefs prefs={props.prefs} onChange={props.savePrefs} companyId={props.companyId} colors={props.colors} />
+          ? <NotificationPrefs prefs={props.prefs} onChange={props.savePrefs} companyId={props.companyId} colors={props.colors} temCrediario={props.temCrediario} />
           : <FeedBody {...props} />}
       </div>
     </>
@@ -923,7 +924,7 @@ function DrawerNative(props: InnerProps) {
         </View>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
           {emPrefs
-            ? <NotificationPrefs prefs={props.prefs} onChange={props.savePrefs} companyId={props.companyId} colors={props.colors} />
+            ? <NotificationPrefs prefs={props.prefs} onChange={props.savePrefs} companyId={props.companyId} colors={props.colors} temCrediario={props.temCrediario} />
             : <FeedBody {...props} onClose={handleClose} />}
         </ScrollView>
       </Animated.View>
