@@ -12,7 +12,7 @@
 import { camposDoLote, type LoteDigitado } from "@/utils/loteValidade";
 import { MAX_LINHAS_POR_PARTE, chaveDaParte, montarCorpos, type CabecalhoDaEntrada, type CamposDoLoteNoCorpo } from "../gravarEntrada";
 import type { Celula, ConferenciaPorModelo, ErroNoModelo, ItemDosModelos, Modelo, ParteDosModelos, RefDaCelula, VarianteDaLoja } from "./tipos";
-import { r2, r3 } from "./resumir";
+import { esperaResposta, r2, r3 } from "./resumir";
 
 export const MAX_VARIACOES_POR_PARTE = 1500;
 
@@ -34,7 +34,8 @@ export function itensDosModelos(c: ConferenciaPorModelo, semCusto: boolean, comL
   const o: Opcoes = { semCusto, comLote };
   const itens: ItemDosModelos[] = [];
   for (const m of c.modelos) {
-    if (m.foraDaEntrada) continue;
+    // A linha que ainda não diz qual chegou fica de fora até a resposta.
+    if (m.foraDaEntrada || esperaResposta(m)) continue;
     const chegou = m.celulas.filter((x) => x.quantidade > 0);
     if (!chegou.length) continue;
     if (m.tipo === "soltos") for (const x of chegou) itens.push(itemSimples(m, x, o));

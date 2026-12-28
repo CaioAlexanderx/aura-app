@@ -117,9 +117,25 @@ export type CorDoModelo = {
  *   "estampa": o número faz parte do nome da estampa?      opções "sim" | "nao"
  *   "tamanho": o tamanho 2 da nota é o 2T da sua loja?      opções "mesmo" | "outro"
  *   "tamanho_nota": 2 e 2T vieram na mesma nota             opções "mesmo" | "outro"
- *   "variante": a linha não diz a cor nem o tamanho         opções = id da variante
+ *   "variante": a linha não diz a cor nem o tamanho         opções = id da variante, OPCAO_NOVA e OPCAO_VARIOS
+ *
+ * "variante" não trava a nota: enquanto está aberta (perguntaAberta), a linha
+ * inteira espera e o resto entra. Os três caminhos:
+ *   - o id de uma variante: chegou aquela;
+ *   - OPCAO_NOVA: uma cor ou tamanho que a loja ainda não tem. Mande
+ *     `responderNova` com o que `eixos` pede (de uma vez ou um por vez), ou
+ *     `responder` com OPCAO_NOVA e depois `acrescentarCor` / `acrescentarTamanho`;
+ *   - OPCAO_VARIOS (só com quantidade maior que 1): a grade da loja aparece
+ *     inteira em `celulas`, com 0. `mudarQuantidade` distribui e nunca passa do
+ *     que a linha trouxe; `acrescentarCor` e `acrescentarTamanho` abrem mais
+ *     lugares. O quanto falta está em `modelo.distribuicao` e em `pergunta.falta`.
  */
 export type TipoDePergunta = "estampa" | "tamanho" | "tamanho_nota" | "variante";
+
+/** "Outra cor ou tamanho": vem depois das variantes em `opcoes`. */
+export const OPCAO_NOVA = "nova";
+/** "Chegou mais de um": a última de `opcoes`, só com quantidade maior que 1. */
+export const OPCAO_VARIOS = "varios";
 
 export type Pergunta = {
   id: string;
@@ -132,6 +148,10 @@ export type Pergunta = {
   resposta: string | null;
   /** Frase depois de responder, por opção: { mesmo: "O 2 da nota soma no 2T." } */
   dito: Record<string, string>;
+  /** Só em "variante": o que o produto da loja tem (cor, tamanho ou os dois). */
+  eixos?: { cor: boolean; tamanho: boolean };
+  /** Já respondida, mas ainda falta algo: "Faltam 4 de 6", "Falta o tamanho". */
+  falta?: string | null;
   /** Uso das regras: o que é preciso para aplicar a resposta e para voltar atrás. */
   guardado?: {
     cores?: Record<string, { com: string; sem: string }>;
@@ -140,6 +160,18 @@ export type Pergunta = {
     antes?: Celula[];
     depois?: string[];
   };
+};
+
+export type Distribuicao = {
+  /** Quantas peças a linha trouxe. */
+  total: number;
+  distribuido: number;
+  /** total − distribuido; maior que zero = a linha inteira espera. */
+  faltam: number;
+  /** "Faltam 4 de 6"; null quando está tudo distribuído. */
+  texto: string | null;
+  /** Uso das regras: a linha antes de dividir. */
+  linha: Celula;
 };
 
 /**
@@ -184,6 +216,8 @@ export type Modelo = {
   naoAgrupado: boolean;
   /** "2T e 3T saiu deste modelo": os valores e o modelo que nasceu. */
   separado: { valores: string[]; filhoId: string } | null;
+  /** "Chegou mais de um": a quantidade da linha dividida entre as cores e os tamanhos. */
+  distribuicao?: Distribuicao | null;
   /** "Juntado com …": o nome do outro. */
   juntado: { nome: string } | null;
   /** O nome lido da nota, ou o do produto da loja (para saber se mudou). */
@@ -213,8 +247,20 @@ export type ResumoDosModelos = {
   faltaDecidir: number;
   /** Modelos (e linhas únicas) prontos. */
   prontos: number;
-  /** Linhas da nota que ficam de fora. */
+  /** Linhas da nota que a lojista deixou de fora. */
   itensFora: number;
+  /**
+   * Linhas que esperam a resposta de "Qual cor e tamanho chegou?" (ou o resto da
+   * distribuição). Não entram e não travam: contam em faltamRespostas e em
+   * faltaDecidir, mas não em podeDarEntrada.
+   */
+  itensEsperando: number;
+  pecasEsperando: number;
+  totalEsperando: number;
+  /** O que fica fora do estoque: deixado de fora + esperando. */
+  itensQueNaoEntram: number;
+  pecasQueNaoEntram: number;
+  totalQueNaoEntra: number;
   /** "Dar entrada em N itens". */
   itensQueEntram: number;
   /** Peças que entram. */
@@ -233,7 +279,7 @@ export type ResumoDosModelos = {
   bate: boolean;
   /** A lojista mudou alguma quantidade ou custo. */
   mudouQuantidadeOuCusto: boolean;
-  /** Nada falta decidir e há o que entrar. */
+  /** Nada que trave falta decidir (a linha que espera não trava) e há o que entrar. */
   podeDarEntrada: boolean;
 };
 
@@ -279,7 +325,10 @@ export type AcaoDoModelo =
   | { tipo: "mudarCategoria"; modeloId: string; categoria: string | null }
   | { tipo: "mudarCor"; modeloId: string; corId: string; nome: string; hex?: string | null }
   | { tipo: "mudarTamanho"; modeloId: string; tamanho: string; para: string }
-  /** Cria a célula quando ela ainda não existe na grade. */
+  /**
+   * Cria a célula quando ela ainda não existe na grade. Em "Chegou mais de um",
+   * o que passar do que a linha trouxe é cortado (veja maximoNaCelula).
+   */
   | { tipo: "mudarQuantidade"; modeloId: string; corId: string | null; tamanho: string | null; quantidade: number }
   | ({ tipo: "mudarCusto"; custo: number | null } & Onde)
   /** `tamanhos` ausente = todos. */
@@ -313,6 +362,11 @@ export type AcaoDoModelo =
   | { tipo: "trazerDeVolta"; modeloId: string }
   /** resposta null = "Mudar": a pergunta volta. */
   | { tipo: "responder"; modeloId: string; perguntaId: string; resposta: string | null }
+  /**
+   * "Outra cor ou tamanho", numa ação só (serve com a pergunta sem resposta ou já
+   * em OPCAO_NOVA). Campo ausente fica como está; falta algo = pergunta.falta diz.
+   */
+  | { tipo: "responderNova"; modeloId: string; cor?: string | null; hex?: string | null; tamanho?: string | null }
   /** Trocar o produto da loja deste modelo; null = "é produto novo". */
   | { tipo: "ligarAoProduto"; modeloId: string; produtoId: string | null }
   | { tipo: "desfazer" };
@@ -376,4 +430,17 @@ export function celulaDe(modelo: Pick<Modelo, "celulas">, corId: string | null, 
 export function ultimoPasso(c: Pick<ConferenciaPorModelo, "historico">): PassoDoHistorico | null {
   const p = c.historico.passos;
   return p.length ? p[p.length - 1] : null;
+}
+
+/** A pergunta ainda precisa de alguma coisa da lojista? */
+export function perguntaAberta(p: Pick<Pergunta, "resposta" | "falta">): boolean {
+  return p.resposta === null || !!p.falta;
+}
+
+/** Em "Chegou mais de um": até quanto cabe nesta célula. null = sem limite. */
+export function maximoNaCelula(modelo: Pick<Modelo, "celulas" | "distribuicao">, corId: string | null, tamanho: string | null): number | null {
+  const d = modelo.distribuicao;
+  if (!d) return null;
+  const c = celulaDe(modelo, corId, tamanho);
+  return Math.max(0, Math.round((d.faltam + (c ? c.quantidade : 0)) * 1000) / 1000);
 }
