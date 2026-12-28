@@ -754,13 +754,13 @@ export function textoDaRemocaoComEstoque(lista: RemovidaComEstoque[]): string {
   if (!lista || lista.length === 0) return "";
   if (lista.length === 1) {
     return lista[0].rotulo + " ainda tem " + pecasTxt(lista[0].pecas)
-      + ". Zere o estoque ou transfira antes de remover.";
+      + ". Zere o estoque ou transfira antes de tirar.";
   }
   const total = lista.reduce((acc, r) => acc + r.pecas, 0);
   const nomes = lista.slice(0, 4).map((r) => r.rotulo + " (" + pecasTxt(r.pecas) + ")");
   const resto = lista.length > 4 ? " e mais " + (lista.length - 4) : "";
   return "Estas cores/tamanhos ainda têm " + pecasTxt(total) + ": " + nomes.join(", ") + resto
-    + ". Zere o estoque ou transfira antes de remover.";
+    + ". Zere o estoque ou transfira antes de tirar.";
 }
 
 export function totalDaMatriz(m: Record<string, number> | null | undefined): number {

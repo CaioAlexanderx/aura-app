@@ -65,7 +65,7 @@ jest.mock("@/services/matconApi", () => ({ matconApi: { createLot: jest.fn() } }
 import { toast } from "@/components/Toast";
 import { ItemFormModal } from "@/components/screens/estoque/ItemFormModal";
 import { TM } from "@/components/screens/estoque/chegou/modelos/textosModelos";
-import { TQ } from "@/components/screens/estoque/item-form/textosDoQuadro";
+import { GRADES_PRONTAS, TQ } from "@/components/screens/estoque/item-form/textosDoQuadro";
 
 const ROSA = "#F472B6", AZUL = "#3B82F6";
 const VARIACOES = {
@@ -255,6 +255,28 @@ test("tirar um tamanho com peças pergunta antes de gravar", async () => {
   await salvar(tree, "Salvar alterações");
   expect(mockUpdateProduct).not.toHaveBeenCalled();
   expect(mockSave).not.toHaveBeenCalled();
+  tree.unmount();
+});
+
+test("desfazer devolve o tamanho tirado com o que ele tinha, e some depois de outra mudança", async () => {
+  const tree = await montar({ editProduct: PRODUTO });
+  tocar(tree, "quadro-tirar");
+  tocarRotulo(tree, TQ.tirarTamanho("M"));
+  expect(textoDe(porId(tree, "quadro-tirado")[0])).toContain("Tamanho M tirado.");
+  tocar(tree, "quadro-desfazer");
+  expect(porId(tree, "quadro-tirado")).toHaveLength(0);
+  await salvar(tree, "Salvar alterações");
+  expect(corpo().sizes).toEqual(["P", "M"]);
+  expect(corpo().barcodes[ROSA + "|M"]).toBe("7890000000024");
+  tree.unmount();
+});
+
+test("mexer no quadro depois de tirar esconde o Desfazer", async () => {
+  const tree = await montar({ editProduct: PRODUTO });
+  tocar(tree, "quadro-tirar");
+  tocarRotulo(tree, TQ.tirarTamanho("M"));
+  tocar(tree, "quadro-grade-" + GRADES_PRONTAS[0].id);
+  expect(porId(tree, "quadro-tirado")).toHaveLength(0);
   tree.unmount();
 });
 
