@@ -36,11 +36,17 @@
 // produtos ao fornecedor com o custo dela e não mexe no estoque
 // (ligarAoFornecedor.ts). Essas portas ficam atrás de
 // FORNECEDORES_ABREM_O_CHEGOU (portaDoChegou.ts), desligada até o A8.
+//
+// 28/12/2026 (nota com cores e tamanhos): a nota em XML passa pelo passo por
+// modelo (modelos/PassoModelos), com conferência, rodapé e Pronto próprios.
+// Planilha, lista digitada, "só ligar" e a Ótica seguem no Passo3Conferir; o
+// Matcon segue no DanfeImportModal. A casca (cabeçalho e barra de passos) é a
+// do mockup aprovado em 28/12, em todos os passos.
 // ============================================================
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView, Platform, Dimensions, ActivityIndicator } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Colors, IS_DARK_MODE } from "@/constants/colors";
+import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { WebPortal } from "@/components/WebPortal";
 import { FornecedorFormSheet } from "@/components/fornecedores/FornecedorFormSheet";
@@ -56,6 +62,19 @@ import { readMatconSettings } from "@/constants/matcon";
 import { DanfeImportModal } from "@/components/screens/estoque/DanfeImportModal";
 import type { Product } from "@/components/screens/estoque/types";
 import { TEXTOS_CHEGOU as T } from "./textosChegou";
+import { TM } from "./modelos/textosModelos";
+import { C, SERIFA, useEstiloDosModelos } from "./modelos/visualModelos";
+import { Marcador, Recado, Traco } from "./modelos/pecas";
+import { PassoModelos } from "./modelos/PassoModelos";
+import { RodapeDosModelos, travaDosModelos } from "./modelos/RodapeDosModelos";
+import { ProntoDosModelos } from "./modelos/ProntoDosModelos";
+import { useConferenciaPorModelo } from "./modelos/useConferenciaPorModelo";
+import { mexeNaLoja, quantosNovos } from "./modelos/vistaModelos";
+import { pedeGrade, recusaDeServidorAntigo, servidorEntendeGrade } from "./modelos/gradeNoServidor";
+import { errosDosModelos, itensDosModelos, partesDosModelos } from "./modelos/gravarModelos";
+import { regrasParaGuardar } from "./modelos/agrupar";
+import { guardarLeitura } from "./modelos/leituraDoFornecedor";
+import type { AcaoDoModelo, ParteDosModelos, ProdutoComGrade } from "./modelos/tipos";
 import { Passo1Fornecedor } from "./Passo1Fornecedor";
 import { Passo2Origem, type PerguntaDoCnpj } from "./Passo2Origem";
 import { Passo3Conferir } from "./Passo3Conferir";
@@ -73,7 +92,7 @@ import { lerArquivoPlanilha } from "@/hooks/useServerImport";
 import { ACEITA_PLANILHA } from "@/utils/importPlanilha";
 import {
   itensDaConferencia, resolverVariantes, montarCorpos, gravarEntrada, errosPorLinha, deveRepetir,
-  resumoDoPronto, csvDosQueFaltam, type RespostaDaEntrada, type ItemDaEntrada,
+  resumoDoPronto, csvDosQueFaltam, type RespostaDaEntrada, type ItemDaEntrada, type ParteDaEntrada, type CabecalhoDaEntrada,
 } from "./gravarEntrada";
 import { lerNota, type NotaLida } from "./lerNota";
 import { escolherArquivo, lerTextoDoArquivo, ACEITA_NOTA } from "./escolherArquivo";
@@ -179,8 +198,13 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   const [criadosDaLista, setCriadosDaLista] = useState<Record<number, string>>({});
   const [ligando, setLigando] = useState<number | null>(null);
   const [prontoDaLista, setProntoDaLista] = useState<{ jaTinha: number; cadastrados: number; naoAchados: number } | null>(null);
+  // Nota por modelo: a frase do que voltou com problema.
+  const [recado, setRecado] = useState<{ texto: string; antigo?: boolean } | null>(null);
   const inicioRef = useRef(inicio);
   inicioRef.current = inicio;
+
+  useEstiloDosModelos();
+  const zerarModelosRef = useRef<() => void>(() => {});
 
   // Zera tudo ao fechar; a chave nasce ao abrir.
   useEffect(() => {
@@ -212,6 +236,8 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
       setCriadosDaLista({});
       setLigando(null);
       setProntoDaLista(null);
+      setRecado(null);
+      zerarModelosRef.current();
     } else {
       setChave(novaChaveDaEntrada());
       // F1/F2: a tela de Fornecedores já sabe quem mandou.
@@ -239,6 +265,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   // Pendência 4: no Matcon a nota segue pelo DanfeImportModal (custo da nota).
   const { settings: pdvDaLoja } = usePdvSettings();
   const matcon = readMatconSettings(pdvDaLoja as any).matcon_enabled;
+  const otica = (pdvDaLoja as any)?.otica_enabled === true;
   // Perfumaria, fase 1: "Lote" e "Validade" por linha, só com o controle ligado.
   const loteLigado = useLoteValidade().ligado;
   const matconRef = useRef(matcon);
@@ -369,15 +396,26 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   // 18/12/2026 (Perfumaria, fase 2): kit não recebe mercadoria; entra pelos itens dele.
   const produtosSemKit = useMemo(() => products.filter((p) => !p.kitModo), [products]);
   const indice = useMemo(() => indexarProdutos(produtosSemKit), [produtosSemKit]);
+  // A nota por modelo (28/12): só a nota em XML, fora do Matcon e da Ótica.
+  const porModelos = origem === "nota" && !!nota && !matcon && !otica;
+  const nomeDoFornecedor = nomeDaEscolha(escolha) || (nota ? nota.emitente.nome : "") || "";
+  const cnpjDaNota = nota ? String(nota.emitente.cnpj || "").replace(/\D/g, "") : "";
+  const guardaOJeito = cnpjDaNota.length === 14 && !!nomeDoFornecedor;
+  const modelos = useConferenciaPorModelo({
+    ativo: visible && porModelos && passo === 3 && !gravando && !respostas,
+    companyId, nota, chave: chaveDaNota + "|" + (fornecedorId || ""), produtos: produtosSemKit as ProdutoComGrade[],
+    codigos, esperando: !!fornecedorId && carregandoCodigos, fornecedor: nomeDoFornecedor,
+  });
+  zerarModelosRef.current = modelos.zerar;
   const linhas = useMemo(
     () => {
-      const itens = ehPlanilha ? planilha!.itens : nota ? nota.itens : [];
+      const itens = ehPlanilha ? planilha!.itens : nota && !porModelos ? nota.itens : [];
       const conferidas = itens.map((item) => conferirLinha(item, {
         indice, codigos, decisao: decisoes[item.n], ajuste: ajustes[item.n], semCusto, soLigar,
       }));
       return soLigar ? marcarRepetidasDaLista(conferidas) : conferidas;
     },
-    [nota, planilha, ehPlanilha, indice, codigos, decisoes, ajustes, semCusto, soLigar],
+    [nota, porModelos, planilha, ehPlanilha, indice, codigos, decisoes, ajustes, semCusto, soLigar],
   );
   const resumo = useMemo(() => resumirConferencia(linhas, !ehPlanilha && nota ? nota.totalDosProdutos : null), [linhas, nota, ehPlanilha]);
   const motivo = motivoDoRodape(linhas, resumo);
@@ -389,7 +427,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   // também nas outras lojas do grupo, sem estoque.
   const lojasDoLote = useLojasDoLote(companyId, visible);
   const novosNaEntrada = passo === 3 && !soLigar && lojasDoLote.campo.modo === "escolha"
-    ? (ehDigitar ? digitada.itens : itensDaConferencia(linhas, semCusto, comLote)).filter((i) => !!i.novo).length
+    ? porModelos ? (modelos.conf ? quantosNovos(modelos.conf) : 0) : (ehDigitar ? digitada.itens : itensDaConferencia(linhas, semCusto, comLote)).filter((i) => !!i.novo).length
     : 0;
   const quantasEntram = ehDigitar ? digitada.itens.length : resumo.entram;
 
@@ -444,14 +482,57 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
     }
     itens = rv.itens;
     const partes = montarCorpos(itens, {
-      chave,
+      ...cabecalho(),
       origem: ehDigitar ? "digitar" : ehPlanilha ? "planilha" : "nota",
-      fornecedorId,
       numeroDaNota: ehDigitar ? numeroDigitado.trim() || null : !ehPlanilha && nota ? nota.numero || null : null,
       chaveDaNota: ehDigitar || ehPlanilha ? null : nota ? nota.chave : null,
-      usarMedio,
-      lojas: lojasDoLote.corpo(false)?.lojas || null,
     });
+    await enviarPartes(partes, itens, (e, parte) => {
+      setErrosDasLinhas(errosPorLinha(e, parte));
+      toast.error(T.erroLinhas);
+    });
+  }
+
+  function cabecalho(): CabecalhoDaEntrada {
+    return {
+      chave, origem: "nota", fornecedorId, numeroDaNota: (nota && nota.numero) || null, chaveDaNota: nota ? nota.chave : null,
+      usarMedio, lojas: lojasDoLote.corpo(false)?.lojas || null,
+    };
+  }
+
+  // ── Nota por modelo ──
+  async function darEntradaPorModelo() {
+    const conf = modelos.conf;
+    if (!conf || gravando || !conf.resumo.podeDarEntrada || travaDosModelos(conf, comLote)) return;
+    setRecado(null);
+    modelos.setErros([]);
+    const itens = itensDosModelos(conf, semCusto, comLote);
+    if (!itens.length) return;
+    const servidorAntigo = { antigo: true, texto: itens.some((i) => !!i.novo && pedeGrade(i)) ? TM.erroServidorAntigo : TM.erroServidorAntigoNaLoja };
+    setGravando({ feitos: 0, total: itens.length });
+    if (itens.some(pedeGrade) && !(await servidorEntendeGrade(companyId, cnpjDaNota))) {
+      setGravando(null);
+      setRecado(servidorAntigo);
+      return;
+    }
+    const partes = partesDosModelos(itens, cabecalho());
+    const ok = await enviarPartes(partes, partes.flatMap((p) => p.itens), (e, parte) => {
+      if (recusaDeServidorAntigo(e, parte as ParteDosModelos)) { setRecado(servidorAntigo); return; }
+      modelos.setErros(errosDosModelos(e, parte as ParteDosModelos));
+      setRecado({ texto: TM.erroModelos });
+    });
+    // Só depois de gravada: na próxima nota, a Aura já separa do mesmo jeito.
+    if (ok && guardaOJeito) guardarLeitura(companyId, { cnpj: cnpjDaNota, supplier_id: fornecedorId, regras: regrasParaGuardar(conf) });
+  }
+
+  function mudarModelo(a: AcaoDoModelo) {
+    if (gravando) return;
+    setRecado((r) => (r && r.antigo ? null : r));
+    modelos.mudar(a);
+  }
+
+  /** Envia as partes e cuida do resultado. true = entrou tudo. */
+  async function enviarPartes(partes: ParteDaEntrada[], itens: ItemDaEntrada[], aoRecusar: (e: any, parte: ParteDaEntrada) => void): Promise<boolean> {
     const total = itens.length;
     const r = await gravarEntrada(
       partes,
@@ -472,7 +553,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
       setPasso(4);
       invalidarDepoisDaEntrada();
       onFeito?.(r.respostas);
-      return;
+      return true;
     }
     if (r.itensFeitos > 0) {
       // Parte entrou: o que entrou fica; o resto espera "Dar entrada nos y".
@@ -482,13 +563,12 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
       setPasso(4);
       invalidarDepoisDaEntrada();
       onFeito?.(r.respostas);
-      return;
+      return false;
     }
     const e: any = r.erro;
     const code = e && e.data && e.data.code;
     if (e && e.status === 400 && code === "LINHAS_COM_ERRO") {
-      setErrosDasLinhas(errosPorLinha(e, r.parteComErro));
-      toast.error(T.erroLinhas);
+      aoRecusar(e, r.parteComErro);
     } else if (e && e.status === 403 && code === "LIMITE_DO_PLANO") {
       toast.error(T.erroLimite(Number(e.data.limit) || 0));
     } else if (e && e.status === 503) {
@@ -498,6 +578,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
     } else {
       toast.error((e && e.message) || T.erroGenerico);
     }
+    return false;
   }
 
   // ── F2 · ligar a lista ao fornecedor (só ligar, sem estoque) ──
@@ -662,10 +743,16 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
     .map((l) => ({ nome: l.item.descricao, motivo: l.estado === "erro" ? T.motivoQtdZero : T.motivoFora }));
 
   const painelWeb = IS_WEB ? {
-    background: IS_DARK_MODE ? "rgba(18,10,35,0.98)" : "rgba(255,255,255,0.98)",
-    border: "1px solid rgba(124,58,237,0.3)",
-    boxShadow: IS_DARK_MODE ? "0 24px 60px -10px rgba(0,0,0,0.7)" : "0 24px 60px -10px rgba(124,58,237,0.22)",
-  } : { backgroundColor: Colors.bg3 };
+    // No celular o painel é a tela toda: fundo cheio, sem o app por trás.
+    backgroundColor: estreito ? C.bg2 : C.vidro,
+    backgroundImage: C.brilho,
+    border: estreito ? "0" : "1px solid " + C.line2,
+    boxShadow: C.sombra,
+    backdropFilter: "blur(18px)",
+  } : { backgroundColor: C.bg3 };
+  // Os passos 3 e 4 da nota por modelo têm rolagem, rodapé e ações próprios.
+  const conferindoModelos = passo === 3 && porModelos;
+  const feitaPorModelo = passo === 4 && porModelos && !!pronto && !falha && !gravando && !!modelos.conf;
 
   return (
     <WebPortal active={visible}>
@@ -673,44 +760,48 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
         <Pressable style={s.fundo} onPress={pedirFechar} accessibilityLabel={T.fechar} />
         <View style={[s.painel, estreito && s.painelEstreito, painelWeb as any]}>
 
-          <View style={s.cabecalho}>
+          <View style={[s.cabecalho, estreito && s.cabecalhoEstreito]}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
-              <View style={s.cabecalhoIco}><Icon name="truck" size={16} color={Colors.violet3} /></View>
+              <View style={[s.cabecalhoIco, estreito && s.cabecalhoIcoEstreito]}><Traco nome="package" tam={estreito ? 17 : 19} cor={C.violet3} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.titulo}>{T.titulo}</Text>
+                <Text style={[s.titulo, estreito && s.tituloEstreito, SERIFA]}>{T.titulo}<Text style={{ color: estreito ? C.violet3 : C.violet }}>.</Text></Text>
                 <Text style={s.subtitulo} numberOfLines={1} testID="chegou-loja">
                   {lojaNome ? (estreito ? lojaNome : T.subtitulo(lojaNome)) : T.subtituloSemLoja}
                 </Text>
               </View>
             </View>
-            <Pressable onPress={pedirFechar} style={s.fechar} accessibilityLabel={T.fechar} testID="chegou-fechar">
-              <Icon name="x" size={16} color={Colors.ink3} />
+            <Pressable onPress={pedirFechar} style={[s.fechar, estreito && s.fecharEstreito]} accessibilityRole="button" accessibilityLabel={T.fechar} testID="chegou-fechar">
+              <Traco nome="x" tam={estreito ? 18 : 16} cor={C.ink2} grosso={2.2} />
             </Pressable>
           </View>
 
           {estreito ? (
             <View style={s.barraCelular}>
+              {conferindoModelos ? (
+                <Pressable onPress={gravando ? undefined : voltar} style={s.barraVoltar} accessibilityRole="button" accessibilityLabel={T.voltar} testID="chegou-voltar">
+                  <Traco nome="chevron_left" tam={16} cor={C.violet3} grosso={2.2} />
+                </Pressable>
+              ) : null}
               <Text style={s.barraCelularTxt} testID="chegou-passo-celular">{T.passoCelular(passo, T.passos[passo])}</Text>
             </View>
           ) : (
             <View style={s.barra} testID="chegou-barra-passos">
-              {([1, 2, 3, 4] as const).map((n, i) => {
+              {([1, 2, 3, 4] as const).map((n) => {
                 const feito = passo > n;
                 const ativo = passo === n;
                 return (
                   <View key={n} style={s.passoItem}>
                     <View style={[s.bolinha, feito && s.bolinhaFeita, ativo && s.bolinhaAtiva]}>
                       {feito
-                        ? <Icon name="check" size={10} color="#fff" />
-                        : <Text style={[s.bolinhaTxt, ativo && { color: "#fff" }]}>{n}</Text>}
+                        ? <Text style={[s.bolinhaTxt, { color: "#fff" }]}>✓</Text>
+                        : <Text style={[s.bolinhaTxt, (ativo || feito) && { color: "#fff" }]}>{n}</Text>}
                     </View>
                     <Text
-                      style={[s.passoRotulo, (ativo || feito) && { color: ativo ? Colors.violet3 : Colors.ink2, fontWeight: ativo ? "700" : "500" }]}
+                      style={[s.passoRotulo, (ativo || feito) && { color: ativo ? C.ink : C.ink3, fontWeight: ativo ? "700" : "500" }]}
                       numberOfLines={1}
                     >
                       {rotuloDoPasso(n)}
                     </Text>
-                    {i < 3 && <View style={[s.separador, feito && { backgroundColor: "rgba(124,58,237,0.4)" }]} />}
                   </View>
                 );
               })}
@@ -718,7 +809,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
           )}
 
           {novoFornecedor && (
-            <ScrollView style={s.corpo} contentContainerStyle={s.corpoConteudo} keyboardShouldPersistTaps="handled">
+            <ScrollView style={s.corpo} contentContainerStyle={[s.corpoConteudo, estreito && s.corpoConteudoEstreito]} keyboardShouldPersistTaps="handled">
               <Pressable onPress={() => setNovoFornecedor(null)} style={s.voltarLista} accessibilityRole="button" testID="chegou-voltar-lista">
                 <Icon name="chevron_left" size={14} color={Colors.violet3} />
                 <Text style={s.voltarListaTxt}>{T.voltarParaLista}</Text>
@@ -746,8 +837,8 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
 
           <ScrollView
             // Escondido, não desmontado, com o formulário aberto: a busca fica no lugar.
-            style={[s.corpo, novoAberto && s.escondido]}
-            contentContainerStyle={s.corpoConteudo}
+            style={[s.corpo, (novoAberto || (conferindoModelos && !gravando) || feitaPorModelo) && s.escondido]}
+            contentContainerStyle={[s.corpoConteudo, estreito && s.corpoConteudoEstreito]}
             keyboardShouldPersistTaps="handled"
           >
             {passo === 1 && (
@@ -787,7 +878,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
                 naoAchados={prontoDaLista.naoAchados}
               />
             )}
-            {passo === 4 && pronto && !gravando && (
+            {passo === 4 && pronto && !gravando && !feitaPorModelo && (
               <Passo4Pronto
                 estreito={estreito}
                 semCusto={semCusto}
@@ -795,11 +886,11 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
                 resumo={pronto}
                 fora={fora}
                 falha={falha}
-                onRepetir={darEntrada}
+                onRepetir={porModelos ? darEntradaPorModelo : darEntrada}
                 onBaixar={IS_WEB ? baixarPendentes : undefined}
               />
             )}
-            {passo === 3 && !gravando && ligando === null && novosNaEntrada > 0 && (
+            {passo === 3 && !gravando && ligando === null && !porModelos && novosNaEntrada > 0 && (
               <LojasDoChegou lojas={lojasDoLote} nNovos={novosNaEntrada} />
             )}
             {passo === 3 && ehDigitar && !gravando && (
@@ -817,7 +908,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
                 comLote={comLote}
               />
             )}
-            {passo === 3 && !ehDigitar && (ehPlanilha || nota) && !gravando && ligando === null && (
+            {passo === 3 && !ehDigitar && !porModelos && (ehPlanilha || nota) && !gravando && ligando === null && (
               <Passo3Conferir
                 estreito={estreito}
                 semCusto={semCusto}
@@ -867,7 +958,38 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
             )}
           </ScrollView>
 
-          {!novoAberto && (
+          {conferindoModelos && nota ? (
+            <PassoModelos
+              key={chaveDaNota + "|" + (fornecedorId || "")}
+              conf={modelos.conf} falhou={modelos.falhou} aoTentar={modelos.tentar}
+              estreito={estreito} semCusto={semCusto} comLote={comLote} nota={nota}
+              fornecedor={nomeDoFornecedor} guardaOJeito={guardaOJeito}
+              produtos={produtosSemKit} erros={modelos.erros} aoMudar={mudarModelo} oculto={!!gravando}
+              topo={recado && (recado.antigo || modelos.erros.length > 0) ? <Recado texto={recado.texto} testID="modelos-recado" /> : null}
+              fim={(
+                <>
+                  {novosNaEntrada > 0 ? <LojasDoChegou lojas={lojasDoLote} nNovos={novosNaEntrada} /> : null}
+                  {!semCusto && modelos.conf && mexeNaLoja(modelos.conf) ? (
+                    <Marcador texto={T.usarMedio} apoio={T.usarMedioApoio} ligado={usarMedio} ao={() => setUsarMedio(!usarMedio)} testID="chegou-usar-medio" />
+                  ) : null}
+                </>
+              )}
+            />
+          ) : null}
+          {conferindoModelos ? (
+            <RodapeDosModelos
+              conf={modelos.conf} estreito={estreito} comLote={comLote} aviso={modelos.aviso} gravando={!!gravando}
+              aoMudar={mudarModelo} aoDarEntrada={darEntradaPorModelo} aoVoltar={voltar}
+            />
+          ) : null}
+          {feitaPorModelo ? (
+            <ProntoDosModelos
+              conf={modelos.conf!} estreito={estreito} semCusto={semCusto} numero={(nota && nota.numero) || ""} fornecedor={nomeDoFornecedor} guardaOJeito={guardaOJeito}
+              aoVerNovos={idsNovos.length > 0 && onVerNovos ? () => onVerNovos(idsNovos) : undefined} aoFechar={onClose}
+            />
+          ) : null}
+
+          {!novoAberto && !conferindoModelos && !feitaPorModelo && (
             <View style={[s.rodape, estreito && s.rodapeEstreito]}>
               {rodapeTravado ? (
                 <View style={s.rodapeTravado} testID="chegou-rodape-travado">
@@ -961,59 +1083,57 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
 const s = StyleSheet.create({
   overlay: {
     position: "absolute" as any, top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center",
+    backgroundColor: C.overlay, alignItems: "center", justifyContent: "center",
     zIndex: 100, padding: 20,
   },
   overlayEstreito: { padding: 0, justifyContent: "flex-end" },
   fundo: { position: "absolute" as any, top: 0, left: 0, right: 0, bottom: 0 },
-  painel: { width: "100%", maxWidth: 1040, maxHeight: "94%", borderRadius: 18, overflow: "hidden", flexDirection: "column" },
+  painel: { width: "100%", maxWidth: 1040, maxHeight: "94%", borderRadius: 22, overflow: "hidden", flexDirection: "column" },
   painelEstreito: { maxHeight: "100%", height: "100%", borderRadius: 0 },
-  cabecalho: {
-    flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10,
-    paddingHorizontal: 22, paddingTop: 18, paddingBottom: 14,
-    borderBottomWidth: 1, borderBottomColor: "rgba(124,58,237,0.15)",
-  },
-  cabecalhoIco: { width: 32, height: 32, borderRadius: 9, backgroundColor: "rgba(124,58,237,0.18)", alignItems: "center", justifyContent: "center" },
-  titulo: { fontSize: 17, fontWeight: "700", color: Colors.ink, letterSpacing: -0.2 },
-  subtitulo: { fontSize: 12, color: Colors.ink3, marginTop: 1 },
+  cabecalho: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 14 },
+  cabecalhoEstreito: { gap: 10, paddingTop: 14, paddingRight: 8, paddingBottom: 10, paddingLeft: 16 },
+  cabecalhoIco: { width: 38, height: 38, borderRadius: 11, backgroundColor: C.violetD, alignItems: "center", justifyContent: "center" },
+  cabecalhoIcoEstreito: { width: 34, height: 34, borderRadius: 10 },
+  titulo: { fontSize: 29, lineHeight: 32, color: C.ink, letterSpacing: -0.29 },
+  tituloEstreito: { fontSize: 25, lineHeight: 28, letterSpacing: 0 },
+  subtitulo: { fontSize: 12, color: C.ink3 },
   fechar: {
-    width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center",
-    backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.border,
+    width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center",
+    backgroundColor: C.violetD, borderWidth: 1, borderColor: C.line,
   },
+  fecharEstreito: { width: 44, height: 44, backgroundColor: "transparent", borderWidth: 0 },
   barra: {
-    flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6,
-    paddingHorizontal: 22, paddingVertical: 14,
-    backgroundColor: IS_DARK_MODE ? "rgba(0,0,0,0.18)" : Colors.bg4,
-    borderBottomWidth: 1, borderBottomColor: "rgba(124,58,237,0.1)",
+    flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, paddingHorizontal: 24, paddingVertical: 12,
+    backgroundColor: C.faixa, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.cel,
   },
   barraCelular: {
-    paddingHorizontal: 16, paddingVertical: 10,
-    backgroundColor: IS_DARK_MODE ? "rgba(0,0,0,0.18)" : Colors.bg4,
-    borderBottomWidth: 1, borderBottomColor: "rgba(124,58,237,0.1)",
+    flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 8,
+    backgroundColor: C.faixa, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.cel,
   },
-  barraCelularTxt: { fontSize: 12.5, fontWeight: "700", color: Colors.violet3 },
-  passoItem: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: 260 },
+  barraCelularTxt: { fontSize: 12.5, fontWeight: "700", color: C.violet3 },
+  // Alvo de 44 sem engordar a faixa.
+  barraVoltar: { width: 44, height: 44, marginVertical: -14, marginLeft: -14, alignItems: "center", justifyContent: "center" },
+  passoItem: { flexDirection: "row", alignItems: "center", gap: 8, marginRight: 14, maxWidth: 260 },
   bolinha: {
-    width: 24, height: 24, borderRadius: 999, alignItems: "center", justifyContent: "center", flexShrink: 0,
-    backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.border2,
+    width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", flexShrink: 0,
+    backgroundColor: C.violetD, borderWidth: 1, borderColor: C.line2,
   },
-  bolinhaAtiva: { backgroundColor: Colors.violet, borderColor: Colors.violet },
+  bolinhaAtiva: { backgroundColor: C.violet, borderColor: C.violet },
   bolinhaFeita: { backgroundColor: "#059669", borderColor: "#059669" },
-  bolinhaTxt: { color: Colors.ink3, fontSize: 12, fontWeight: "700" },
-  passoRotulo: { color: Colors.ink3, fontSize: 12.5, fontWeight: "500", flexShrink: 1 },
-  separador: { width: 24, height: 1.5, backgroundColor: Colors.border2, marginHorizontal: 4 },
+  bolinhaTxt: { color: C.ink3, fontSize: 12, fontWeight: "700" },
+  passoRotulo: { color: C.ink3, fontSize: 12.5, fontWeight: "500", flexShrink: 1 },
   corpo: { flex: 1 },
   gravando: { alignItems: "center", gap: 8, paddingVertical: 32, paddingHorizontal: 12 },
   gravandoTitulo: { fontSize: 15, fontWeight: "700", color: Colors.ink },
   gravandoTexto: { fontSize: 12.5, color: Colors.ink2, lineHeight: 18, textAlign: "center", maxWidth: 460 },
   escondido: { display: "none" },
-  corpoConteudo: { padding: 22, paddingBottom: 12 },
+  corpoConteudo: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 12 },
+  corpoConteudoEstreito: { paddingHorizontal: 16, paddingTop: 14 },
   voltarLista: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, alignSelf: "flex-start" },
   voltarListaTxt: { fontSize: 13, fontWeight: "600", color: Colors.violet3 },
   rodape: {
-    paddingHorizontal: 22, paddingVertical: 14,
-    borderTopWidth: 1, borderTopColor: "rgba(124,58,237,0.15)",
-    backgroundColor: IS_DARK_MODE ? "rgba(0,0,0,0.18)" : Colors.bg4,
+    paddingHorizontal: 24, paddingVertical: 14,
+    borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.pe,
     flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12,
   },
   rodapeEstreito: { paddingHorizontal: 16, flexWrap: "wrap" },

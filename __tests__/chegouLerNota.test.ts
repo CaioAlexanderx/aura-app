@@ -22,7 +22,7 @@ describe("lerNota", () => {
     expect(n.itens).toHaveLength(3);
     expect(n.itens[0]).toEqual({
       n: 1, descricao: "ESMALTE CREM VERM 8ML", codigoFornecedor: "AL-0100", codigoBarras: "7891234567895",
-      ncm: "33043000", unidade: "UN", quantidade: 24, custoUnitario: 6, total: 144,
+      ncm: "33043000", cest: null, unidade: "UN", quantidade: 24, custoUnitario: 6, total: 144,
     });
   });
 

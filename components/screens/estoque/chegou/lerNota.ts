@@ -20,6 +20,8 @@ export type ItemDaNota = {
   /** cEAN (ou cEANTrib), só dígitos; null para "SEM GTIN" ou vazio. */
   codigoBarras: string | null;
   ncm: string | null;
+  /** CEST do mesmo produto do NCM, com 7 números; senão null. */
+  cest?: string | null;
   /** uCom ("UN", "CX", "PCT"…). */
   unidade: string | null;
   quantidade: number;
@@ -82,6 +84,11 @@ export function pareceUmPdf(nome: string | null | undefined, conteudo: string | 
   return !!conteudo && conteudo.slice(0, 1024).trimStart().startsWith("%PDF");
 }
 
+function cestDaNota(v: string): string | null {
+  const d = so(v);
+  return d.length === 7 ? d : null;
+}
+
 export function lerNota(xml: string, nomeDoArquivo?: string | null): LeituraDaNota {
   if (pareceUmPdf(nomeDoArquivo, xml)) return { ok: false, motivo: "pdf" };
   if (!xml || !/<\s*(?:[\w-]+:)?(?:infNFe|NFe|nfeProc)\b/.test(xml)) return { ok: false, motivo: "nao_e_nota" };
@@ -121,6 +128,7 @@ export function lerNota(xml: string, nomeDoArquivo?: string | null): LeituraDaNo
       codigoFornecedor: texto(prod, ["cProd"]) || null,
       codigoBarras: codigoDeBarrasDaNota(texto(prod, ["cEAN"])) || codigoDeBarrasDaNota(texto(prod, ["cEANTrib"])),
       ncm: so(texto(prod, ["NCM"])) || null,
+      cest: cestDaNota(texto(prod, ["CEST"])),
       unidade: texto(prod, ["uCom"]) || null,
       quantidade,
       custoUnitario,
