@@ -118,6 +118,15 @@ test("o e-mail leva o texto; o grande abre vazio para colar", () => {
   expect(enderecoDoEmail(null, "Pedido", "x".repeat(3000))).toBe("mailto:?subject=Pedido");
 });
 
+test("cada modelo junto, cada cor junta, tamanhos na ordem da grade", () => {
+  const i = (product_id: string, variacao: string | null) => ({ ...P, product_id, variacao, chave: product_id + "|" + variacao });
+  const itens = [i("body", "Azul · P"), i("mochila", null), i("body", "Rosa · M"), i("body", "Azul · RN"), i("body", "Rosa · P"), i("conj", "10"), i("conj", "2")];
+  const l = lista({ grupos: [{ id: "fornecedor:f1", fornecedor: FORN, pedido: null, itens }] });
+  const ordem = ["body|Azul · RN", "body|Azul · P", "body|Rosa · P", "body|Rosa · M", "mochila|null", "conj|2", "conj|10"];
+  expect(cartoesDaLista(l, LOJA)[0].itens.map((x) => x.chave)).toEqual(ordem);
+  expect(cartoesDaLista(l, null).flatMap((c) => c.itens.map((x) => x.chave))).toEqual(ordem);
+});
+
 describe("link do aviso", () => {
   test("abre com o aviso, e só com repor=1", () => {
     expect(lerLinkDoRepor({ repor: "1", aviso: "81273" })).toEqual({ aviso: "81273" });

@@ -7,6 +7,7 @@
 import type { GrupoDoRepor, ItemDoRepor, ListaDoRepor, LojaDoItem } from "@/services/reporApi";
 import { fmtQty, isFractionalUnit, parseQtyInput, qtdComUnidade, unidadeParaQuantidade } from "@/utils/matconUnits";
 import { normalizeBrPhone } from "@/utils/whatsapp";
+import { compararNaGrade } from "../chegou/modelos/tamanhos";
 import { TR } from "./textosRepor";
 
 const redondo = (n: number) => Math.round((Number(n) || 0) * 1000) / 1000;
@@ -95,12 +96,28 @@ export type Cartao = Omit<GrupoDoRepor, "id"> & {
   itens: ItemDoRepor[];
 };
 
+/** Um modelo por vez, uma cor por vez, os tamanhos na ordem da grade (RN, P, M,
+ *  G...). O modelo e a cor ficam na ordem em que o servidor mandou. */
+export function emOrdemDeGrade(itens: ItemDoRepor[]): ItemDoRepor[] {
+  const modelos = new Map<string, Map<string, ItemDoRepor[]>>();
+  const tamanhoDe = (i: ItemDoRepor) => (i.variacao || "").split(" · ").pop() || "";
+  itens.forEach((i) => {
+    const partes = (i.variacao || "").split(" · ");
+    const cor = partes.length > 1 ? partes.slice(0, -1).join(" · ") : "";
+    const cores = modelos.get(i.product_id) || new Map<string, ItemDoRepor[]>();
+    modelos.set(i.product_id, cores);
+    cores.set(cor, [...(cores.get(cor) || []), i]);
+  });
+  return [...modelos.values()].flatMap((cores) =>
+    [...cores.values()].flatMap((linhas) => linhas.sort((a, b) => compararNaGrade(tamanhoDe(a), tamanhoDe(b)))));
+}
+
 /** Uma loja aberta: grava nela, mesmo o produto que o grupo divide. Todas as
  *  lojas: um cartão por loja dona do produto (um pedido é de uma loja só). */
 export function cartoesDaLista(lista: ListaDoRepor, lojaAberta: LojaDoItem | null): Cartao[] {
   const out: Cartao[] = [];
   lista.grupos.forEach((g) => {
-    if (lojaAberta) { if (g.itens.length) out.push({ ...g, loja: lojaAberta }); return; }
+    if (lojaAberta) { if (g.itens.length) out.push({ ...g, loja: lojaAberta, itens: emOrdemDeGrade(g.itens) }); return; }
     const porLoja = new Map<string, Cartao>();
     g.itens.forEach((i) => {
       const id = i.loja.company_id;
@@ -108,7 +125,7 @@ export function cartoesDaLista(lista: ListaDoRepor, lojaAberta: LojaDoItem | nul
       if (c) c.itens.push(i);
       else porLoja.set(id, { ...g, id: g.id + "@" + id, loja: i.loja, itens: [i] });
     });
-    out.push(...porLoja.values());
+    porLoja.forEach((c) => out.push({ ...c, itens: emOrdemDeGrade(c.itens) }));
   });
   return out;
 }

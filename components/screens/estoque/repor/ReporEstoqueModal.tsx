@@ -188,13 +188,18 @@ export function ReporEstoqueModal({ companyId, loja, lojas, aviso, abaInicial = 
     setTela("repor");
   }
 
-  // De volta à lista, o cartão do pedido fica à vista.
+  // De volta à lista, a pergunta (ou o cartão do pedido) fica à vista. O cartão
+  // pode ser bem mais alto que a tela, então a pergunta manda.
+  const perguntandoAlvo = !!alvo && !!perguntas[alvo];
   useEffect(() => {
     if (tela !== "repor" || !alvo || !WEB || typeof document === "undefined") return;
-    const el: any = document.getElementById("repor-cartao-" + alvo);
-    if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" });
+    const quadro = requestAnimationFrame(() => {
+      const el: any = document.getElementById("repor-pergunta-" + alvo) || document.getElementById("repor-cartao-" + alvo);
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(quadro);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tela]);
+  }, [tela, perguntandoAlvo]);
 
   // ── O que grava ──
   async function responder(c: Cartao, enviou: boolean) {

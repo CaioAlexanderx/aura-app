@@ -118,7 +118,7 @@ export function CartaoDoRepor(p: Props) {
 
       {p.perguntando && !pedido ? (
         <View
-          {...({ role: "group" } as any)} accessibilityLabel={TR.enviouRotulo} testID={"repor-pergunta-" + c.id}
+          {...({ role: "group" } as any)} accessibilityLabel={TR.enviouRotulo} nativeID={"repor-pergunta-" + c.id} testID={"repor-pergunta-" + c.id}
           style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", paddingTop: 12, paddingHorizontal: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: C.cel }}
         >
           <Text style={t(13.5, C.ink, "700", { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0 })}>{TR.enviou}</Text>
