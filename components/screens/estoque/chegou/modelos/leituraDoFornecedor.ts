@@ -17,7 +17,7 @@ export async function buscarLeitura(companyId: string, cnpj: string | null | und
   const d = soNumeros(cnpj);
   if (!companyId || !d) return null;
   try {
-    const r = await request<{ regras: RegrasDoFornecedor | null }>(rota(companyId) + "?cnpj=" + d, { retry: 0 });
+    const r = await request<{ regras: RegrasDoFornecedor | null }>(rota(companyId) + "?cnpj=" + d, { retry: 0, timeout: 5000 });
     const regras = r && r.regras;
     return regras && typeof regras === "object" && !Array.isArray(regras) ? regras : null;
   } catch {
