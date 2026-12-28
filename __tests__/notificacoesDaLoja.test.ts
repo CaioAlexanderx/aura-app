@@ -8,7 +8,7 @@
 // ============================================================
 import {
   buildFeed, visualForEvent, ordersToEvents, mergePrefs, defaultPrefs, allMuted,
-  dayLabel, severityLabel, StoreEvent,
+  dayLabel, severityLabel, StoreEvent, rotaDoEvento, PREF_ROWS,
 } from "@/components/notificationEventModel";
 
 const AGORA = new Date("2026-09-01T15:00:00Z").getTime();
@@ -316,6 +316,17 @@ describe("dayLabel", () => {
     expect(dayLabel(h(1), AGORA)).toBe("Hoje");
     expect(dayLabel(h(30), AGORA)).toBe("Ontem");
     expect(dayLabel(new Date("2026-08-12T12:00:00Z").toISOString(), AGORA)).toBe("12/08");
+  });
+});
+
+describe("estoque mínimo (28/12/2026)", () => {
+  test("chegou ao mínimo e acabou abrem o pedido, nunca a tela geral, e têm preferência", () => {
+    for (const type of ["loja_estoque_baixo", "loja_estoque_zerado"]) {
+      expect(visualForEvent({ type })).toMatchObject({ severity: "atencao", requiresAction: true, ctaLabel: "Ver pedido" });
+      expect(rotaDoEvento({ type, cta_route: "/estoque?repor=1&aviso=81273" })).toBe("/estoque?repor=1&aviso=81273");
+      expect(rotaDoEvento({ type })).toBe("/estoque?repor=1");
+      expect(PREF_ROWS.find((r) => r.type === type)).toMatchObject({ padrao: true });
+    }
   });
 });
 
