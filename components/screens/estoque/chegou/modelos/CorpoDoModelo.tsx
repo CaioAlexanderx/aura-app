@@ -248,7 +248,8 @@ export function CampoDeMinimo({ m, estreito, aoMudar }: { m: Modelo; estreito: b
   );
 }
 
-function MinimoDoModelo({ m, estreito, aoMudar }: { m: Modelo; estreito: boolean; aoMudar: (a: AcaoDoModelo) => void }) {
+/** `porTamanho` false: o cadastro de um produto ainda não grava o mínimo de cada tamanho. */
+export function MinimoDoModelo({ m, estreito, aoMudar, porTamanho = true }: { m: Modelo; estreito: boolean; aoMudar: (a: AcaoDoModelo) => void; porTamanho?: boolean }) {
   const outros = valoresPorTamanho(m, "minimo");
   const [aberto, setAberto] = useState(false);
   const on = aberto || outros.length > 0;
@@ -256,7 +257,7 @@ function MinimoDoModelo({ m, estreito, aoMudar }: { m: Modelo; estreito: boolean
     <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: C.cel, paddingTop: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <CampoDeMinimo m={m} estreito={estreito} aoMudar={aoMudar} />
-        {m.tamanhos.length > 1 ? (
+        {m.tamanhos.length > 1 && porTamanho ? (
           <Elo
             texto={on ? TM.umMinimo : TM.outroMinimo} altura={estreito ? 44 : 40} expandido={on} testID={"modelo-" + m.id + "-outro-minimo"}
             ao={() => {
@@ -266,7 +267,7 @@ function MinimoDoModelo({ m, estreito, aoMudar }: { m: Modelo; estreito: boolean
           />
         ) : null}
       </View>
-      {on ? <OutroValor m={m} campo="minimo" estreito={estreito} aoMudar={aoMudar} /> : null}
+      {on && porTamanho ? <OutroValor m={m} campo="minimo" estreito={estreito} aoMudar={aoMudar} /> : null}
       <Text style={t(12, C.ink3, "400", { lineHeight: 17 })}>{TM.minimoOpcional}</Text>
     </View>
   );
@@ -276,7 +277,7 @@ function MinimoDoModelo({ m, estreito, aoMudar }: { m: Modelo; estreito: boolean
  * Outro preço (ou mínimo) para alguns tamanhos: marca os tamanhos e diz o
  * valor. Com valor, marcar ou desmarcar já vale para aquele tamanho.
  */
-function OutroValor({ m, campo, estreito, aoMudar }: { m: Modelo; campo: "preco" | "minimo"; estreito: boolean; aoMudar: (a: AcaoDoModelo) => void }) {
+export function OutroValor({ m, campo, estreito, aoMudar }: { m: Modelo; campo: "preco" | "minimo"; estreito: boolean; aoMudar: (a: AcaoDoModelo) => void }) {
   const grupos = valoresPorTamanho(m, campo);
   const [valor, setValor] = useState<number | null>(grupos.length ? grupos[0].valor : null);
   const [marcados, setMarcados] = useState<Array<string | null>>([]);

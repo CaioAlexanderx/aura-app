@@ -124,6 +124,13 @@ import {
   FICHA_DA_PECA_VAZIA, TEXTO_PECA_NAO_SALVOU, TEXTO_SALVE_ANTES_DE_IMPRIMIR,
   etiquetaDaPeca, fichaDaPecaDoServidor, perfilComEixo, type FichaDaPeca,
 } from "./item-form/joia";
+// 28/12/2026: o quadro de cores e tamanhos da importação da nota, no cadastro
+// de um produto (mockup Cadastro.dc.html). Regras em item-form/quadroRegras.ts.
+import {
+  GRAVA_MINIMO_POR_TAMANHO, aplicarNoQuadro, comOsNomesDeAgora, corGravada, minimosParaGravar, modeloDoCadastro, mudancasVivas,
+  passosDeRenome, usaQuadro, type AcaoDoQuadro, type EstadoDoQuadro, type MudancaDeChave,
+} from "./item-form/quadroRegras";
+import { TQ } from "./item-form/textosDoQuadro";
 import { avisoDePromocaoNoCadastro } from "@/components/screens/blackfriday/dePor/regrasDePor";
 // 17/11/2026 (E2, estoque-portas-mockup-17-11.html, partes 2 e 3): a faixa
 // "Cadastrar vários" no cadastro novo de produto. Só existe quando o pai
@@ -170,6 +177,7 @@ type Manter = {
 };
 
 const VAZIO: CategorySelection = { primaryCategoryId: null, alsoInIds: [] };
+const MAPAS_LIMPOS: EstadoDoQuadro["sujos"] = { precos: false, custos: false, minimos: false, naoVende: false };
 
 // A categoria que o "Salvar e cadastrar outro" leva para o próximo item.
 type CategoriaHerdada = { selecao: CategorySelection; legado: string };
@@ -313,6 +321,12 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   const [naoVendeSujo, setNaoVendeSujo] = useState(false);
   const [testersLidos, setTestersLidos] = useState<string[]>([]);
   const [gradeSuja, setGradeSuja] = useState(false);
+  // Quadro de cores e tamanhos (loja comum): o mínimo de cada tamanho, os
+  // tamanhos que mudaram de nome desde que abriu e os mapas que ela mexeu (o
+  // PUT só leva o que mudou; o resto o servidor mantém).
+  const [minimosDoQuadro, setMinimosDoQuadro] = useState<Record<string, string>>({});
+  const [mudancasDeNome, setMudancasDeNome] = useState<MudancaDeChave[]>([]);
+  const [mapasSujos, setMapasSujos] = useState<EstadoDoQuadro["sujos"]>(MAPAS_LIMPOS);
   // Cada abertura do modal ganha um número. A hidratação da grade depende
   // dele: o modal nunca desmonta, então reabrir o MESMO produto trazia a
   // variação do cache com a mesma referência e a grade abria vazia.
@@ -375,6 +389,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // como matrix_lida: célula igual a ela não foi mexida e o backend fica
   // com o estoque do banco — venda feita com o editor aberto não volta.
   const gradeLidaRef = useRef<{ pid: string; matriz: Record<string, number> } | null>(null);
+  const quadroRef = useRef<EstadoDoQuadro | null>(null);
 
   const modoEdicao = !!alvo;
 
@@ -540,6 +555,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   const perfil = isProduto ? perfilComEixo(perfilDaLoja, comPeca && estadoDaPeca === "pronto" ? peca.eixo : null) : PERFIL_PADRAO;
   // Perfumaria no modo Apresentação (grade sem cor).
   const gradeDeApresentacao = perfil.estoque.apresentacoes && modoApresentacao && cores.length === 0;
+  const comQuadro = usaQuadro({ perfil, pdvSettings: pdvSettings as any, company: company as any, isProduto, ehKit });
   // "Por lote e tonalidade": perfil Matcon + lote ligado na config + m²/m³,
   // e só no cadastro (depois, o lote entra pela nota do fornecedor).
   const lotesDisponiveis = isProduto && !modoEdicao && perfil.estoque.lotes && usaLote(matcon, unidade);
@@ -746,6 +762,10 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     setNaoVendeApr(apr.naoVende);
     setTestersLidos(Object.keys(apr.naoVende));
     setNaoVendeSujo(false);
+    const minimos = normalizarMapaDaGrade<number | null>(variacoes.stock_min);
+    setMinimosDoQuadro(Object.fromEntries(Object.keys(minimos).filter((k) => Number(minimos[k]) > 0).map((k) => [k, String(minimos[k])])));
+    setMudancasDeNome([]);
+    setMapasSujos(MAPAS_LIMPOS);
     setModoApresentacao(m.cores.length === 0);
     setStockMode("variants");
     setGradeSuja(false);
@@ -831,6 +851,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     setNaoVendeApr({});
     setTestersLidos([]);
     setNaoVendeSujo(false);
+    setMinimosDoQuadro({});
+    setMudancasDeNome([]);
+    setMapasSujos(MAPAS_LIMPOS);
     setModoApresentacao(true);
     setGradeSuja(false);
     // Perfumaria: produto novo já abre na grade de Apresentação.
@@ -955,7 +978,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     // um produto antigo com cor/tamanho no próprio item).
     const vaiGravarGrade = temVariantes && (!modoEdicao || gradeSuja || migrarPai);
     const estoqueDaGrade = vaiGravarGrade
-      ? totalDaMatriz(matrizDaGrade(cores, tamanhos, celulas, normalizarMapaDaGrade<number>(variacoesRef.current?.matrix), matrixKey))
+      ? totalDaMatriz(matrizQueVaiNoPut())
       : 0;
     // 22/09/2026 (Matcon M0): unidade fracionada (m², kg…) com o toggle
     // ligado aceita decimal (parseQtyInput, vírgula BR); qualquer outro
@@ -1059,8 +1082,29 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   }
 
   function matrizQueVaiNoPut(): MatrixMap {
-    const anterior = variacoesRef.current || {};
-    return matrizDaGrade(cores, tamanhos, celulas, normalizarMapaDaGrade<number>(anterior.matrix), matrixKey);
+    return matrizDaGrade(cores, tamanhos, celulas, matrizDoServidor(), matrixKey);
+  }
+  // O que o servidor tem, com os nomes de tamanho que estão na tela.
+  function matrizDoServidor(): Record<string, number> {
+    return comOsNomesDeAgora<number>(variacoesRef.current?.matrix, mudancasDeNome);
+  }
+
+  // Tamanho que mudou de nome é a MESMA linha no servidor: muda o nome nela
+  // antes do PUT. Só pelo PUT, a linha antiga sairia e nasceria outra, sem a
+  // foto, a promoção e o histórico.
+  async function renomearNoServidor(id: string, chaves: string[]): Promise<boolean> {
+    const mudancas = mudancasVivas(mudancasDeNome, chaves);
+    if (!mudancas.length) return true;
+    try {
+      const r: any = await companiesApi.variants(company!.id, id);
+      for (const passo of passosDeRenome(r?.variants, mudancas)) {
+        await companiesApi.updateVariant(company!.id, id, passo.id, { attributes: passo.attributes });
+      }
+      return true;
+    } catch (_) {
+      toast.error(TQ.nomeNaoMudou);
+      return false;
+    }
   }
 
   async function salvarVariacoes(id: string, confirmouRemocao = false): Promise<boolean> {
@@ -1071,7 +1115,10 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       const chaves = Object.keys(matriz);
       // Código de barras: o que está na tela vence; o que não está na
       // tela mas sobreviveu à mudança de cores/tamanhos é preservado.
-      const guardados = preservarValores<string>(chaves, normalizarMapaDaGrade<string>(anterior.barcodes));
+      const guardados = preservarValores<string>(chaves, comOsNomesDeAgora<string>(anterior.barcodes, mudancasDeNome));
+      // No quadro, apagar o código apaga mesmo.
+      if (comQuadro) chaves.forEach((k) => { if (barras[k] === "") delete guardados[k]; });
+      if (!(await renomearNoServidor(id, chaves))) return false;
       const doForm: Record<string, string> = {};
       chaves.forEach((k) => { if ((barras[k] || "").trim()) doForm[k] = barras[k].trim(); });
       const lida = gradeLidaRef.current && gradeLidaRef.current.pid === String(id) ? gradeLidaRef.current.matriz : null;
@@ -1089,7 +1136,12 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         ...(gradeDeApresentacao
           ? mapasDaApresentacao(chaves, precosApr, custosApr, naoVendeApr, { semCusto })
           : naoVendeSujo ? { nao_vende: mapasDaApresentacao(chaves, {}, {}, naoVendeApr).nao_vende } : {}),
-        ...(lida ? { matrix_lida: lida } : {}),
+        // 28/12/2026 (quadro): "Outro preço para alguns tamanhos", o custo e o
+        // mínimo de cada tamanho. O mapa vai inteiro, e só se ela mexeu nele.
+        ...(comQuadro && mapasSujos.precos ? { prices: mapasDaApresentacao(chaves, precosApr, {}, {}).prices } : {}),
+        ...(comQuadro && mapasSujos.custos && !semCusto ? { costs: mapasDaApresentacao(chaves, {}, custosApr, {}).costs } : {}),
+        ...(comQuadro && GRAVA_MINIMO_POR_TAMANHO && mapasSujos.minimos ? { stock_min: minimosParaGravar(chaves, minimosDoQuadro) } : {}),
+        ...(lida ? { matrix_lida: comOsNomesDeAgora<number>(lida, mudancasDeNome) } : {}),
         ...(confirmouRemocao ? { confirmar_remocao_com_estoque: true } : {}),
       });
       qc.invalidateQueries({ queryKey: ["productVariations", company.id, id] });
@@ -1277,7 +1329,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         // Cor/tamanho que sai da grade com peças: pergunta ANTES de gravar
         // o produto (o backend recusa sem a confirmação).
         if (gravarGrade && !confirmouRemocao) {
-          const lista = removidasComEstoque(variacoesRef.current?.matrix, matrizQueVaiNoPut(), nomeDaCorDoServidor);
+          const lista = removidasComEstoque(matrizDoServidor(), matrizQueVaiNoPut(), nomeDaCorDoServidor);
           if (lista.length > 0) {
             setRemocaoPendente({ mensagem: textoDaRemocaoComEstoque(lista), cadastrarOutro });
             return;
@@ -1305,6 +1357,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         if (categoriaSuja) vincularCategoria(alvo!.id);
         setSujo(false);
         setGradeSuja(false);
+        setMudancasDeNome([]);
+        setMapasSujos(MAPAS_LIMPOS);
         setCategoriaSuja(false);
         onSaved?.();
         // A1: o cadastro em várias lojas cuja grade falhou no primeiro Salvar
@@ -1536,6 +1590,10 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       // (o painel e as folhas dele). O Escape não fecha o cadastro embaixo.
       if (acoesRef.current.ficha) return;
       if (e.key === "Escape") {
+        // Dentro de um campo do quadro de cores e tamanhos, o Esc é do campo:
+        // volta ao que era e sai dele. O próximo fecha o cadastro.
+        const doQuadro = e.target?.tagName === "INPUT" && typeof e.target.closest === "function" && e.target.closest("[data-quadro-cores]");
+        if (doQuadro) { const campo = e.target; setTimeout(() => campo.blur(), 0); return; }
         e.preventDefault();
         // A folha de categoria fecha primeiro: Escape fecha uma camada
         // por vez, não o cadastro inteiro.
@@ -1844,10 +1902,54 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true);
   }
 
+  // ── quadro de cores e tamanhos (28/12/2026) ──────────────
+  // Duas mudanças no mesmo toque (sair de um campo e tocar em outro lugar)
+  // partem do último estado, não do último desenho da tela.
+  quadroRef.current = {
+    cores, tamanhos, celulas, porLoja: celulasPorLoja, barras, precos: precosApr, custos: custosApr, minimos: minimosDoQuadro,
+    naoVende: naoVendeApr, testers: testersLidos, mudancas: mudancasDeNome, sujos: mapasSujos,
+  };
+  const outraLojaDaGrade = gradeDaLoja !== ativaId ? gradeDaLoja : null;
+  const chavesDoServidor = Object.keys(variacoes?.matrix || {});
+  function mudarNoQuadro(a: AcaoDoQuadro): string | undefined {
+    if (a.tipo === "mudarMinimo") { setMinimoTxt(a.minimo ? String(Math.round(a.minimo)) : ""); setSujo(true); return undefined; }
+    if (a.tipo === "mudarNcm") { setNcm(a.ncm || ""); setSujo(true); return undefined; }
+    // Antes de a grade gravada chegar, mexer aqui a esconderia.
+    if (modoEdicao && !variacoesCarregadas) return TQ.carregando;
+    const antes = quadroRef.current!;
+    const r = aplicarNoQuadro(antes, a, { doServidor: chavesDoServidor, outraLoja: outraLojaDaGrade, custoDoProduto: valorDaMascara(custo) });
+    const d = r.estado;
+    if (d === antes) return r.aviso;
+    quadroRef.current = d;
+    setSujo(true);
+    setCelulasPorLoja(d.porLoja);
+    // Só a quantidade de outra loja: o quadro da loja ativa não mudou.
+    if (a.tipo === "mudarQuantidade" && outraLojaDaGrade) return r.aviso;
+    setCores(d.cores); setTamanhos(d.tamanhos); setCelulas(d.celulas); setBarras(d.barras);
+    setPrecosApr(d.precos); setCustosApr(d.custos); setMinimosDoQuadro(d.minimos);
+    setNaoVendeApr(d.naoVende); setTestersLidos(d.testers);
+    setMudancasDeNome(d.mudancas); setMapasSujos(d.sujos);
+    // A foto que espera na fila segue a cor.
+    const troca = r.hexTrocado;
+    if (troca) setPendentes((f) => f.map((x) => (x.corHex && x.corHex.toUpperCase() === troca.de ? { ...x, corHex: troca.para } : x)));
+    gradeTocadaRef.current = true; setGradeSuja(true);
+    return r.aviso;
+  }
+  const quadro = comQuadro ? {
+    modelo: modeloDoCadastro(quadroRef.current, {
+      nome, preco: precoNum, custo: valorDaMascara(custo), ncm, minimo: minimoTxt,
+      matriz: outraLojaDaGrade ? matrizDaGrade(cores, tamanhos, celulasDaLoja(outraLojaDaGrade), null, matrixKey) : matrizQueVaiNoPut(),
+    }),
+    semCusto,
+    coresGravadas: cores.map((c) => c.hex).filter((h) => corGravada(h, { doServidor: chavesDoServidor }, mudancasDeNome)),
+    aoMudar: mudarNoQuadro,
+  } : null;
+
   const secEstoque = isProduto ? (
     <SecaoEstoque
       narrow={narrow}
       estoqueDoKit={ehKit}
+      quadro={quadro}
       nomeDoProduto={nome}
       modoEdicao={modoEdicao}
       avisoDoPai={stockMode === "variants" ? avisoPai : null}
