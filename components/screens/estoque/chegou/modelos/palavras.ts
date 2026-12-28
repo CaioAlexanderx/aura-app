@@ -131,6 +131,6 @@ export function nomeDaCorLida(palavras: Array<{ t: string; k: string }>): string
     if (/^[A-Z]+(\/[A-Z]+)+$/.test(p.k)) return p.k.split("/").map((x, j) => ABREVIADA[x] || p.t.split("/")[j]).join("/");
     return p.t;
   });
-  return emFrase(partes.join(" ").toLocaleUpperCase("pt-BR") === partes.join(" ") || palavras.every((p) => p.t === p.t.toLocaleUpperCase("pt-BR"))
-    ? partes.join(" ").toLocaleUpperCase("pt-BR") : partes.join(" "));
+  const texto = partes.join(" ");
+  return emFrase(palavras.every((p) => p.t === p.t.toLocaleUpperCase("pt-BR")) ? texto.toLocaleUpperCase("pt-BR") : texto);
 }

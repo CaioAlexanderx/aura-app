@@ -81,7 +81,12 @@ export function separarPalavras(texto: string): Palavra[] {
     .replace(/\bN[º°.]\s*(?=\d)/gi, "TAM ")
     .split(/\s+/)
     .map((t) => t.replace(/^[-–—.:*'"]+|[-–—.:*']+$/g, ""))
-    .filter(Boolean);
+    .filter(Boolean)
+    // "47635-3 MESES": o 3 é do tamanho, não da referência.
+    .flatMap((t, i, todas) => {
+      const m = i + 1 < todas.length && /^(MES|MESES|ANO|ANOS)$/i.test(todas[i + 1]) ? /^(.*[A-Z0-9]{3,})-(\d{1,2})$/i.exec(t) : null;
+      return m ? [m[1], m[2]] : [t];
+    });
   const out: Palavra[] = [];
   let rotulo: Palavra["rotulo"] = null;
   const por = (t: string) => {
@@ -398,7 +403,9 @@ function acharCores(linhas: Linha[]) {
       const resto = uteis.slice(r + 1);
       const p0 = ps[resto[0]];
       const sigla = resto.length > 1 && /^[A-Z]{2,3}$/.test(p0.k) && !ehDoProduto(p0.k) && ehCorNoLugar(ps[resto[1]].k);
-      if (p0.dito !== "nome" && (ehCorNoLugar(p0.k) || sigla) && podeTudoSerCor(ps, sigla ? resto.slice(1) : resto)) {
+      // Referência e código da cor, um depois do outro: o que vem em seguida é a cor, mesmo fora da lista.
+      const doisCodigos = r >= 2 && ps[uteis[r - 1]].codigo && podeSerNomeDeCor(ps, resto, 3);
+      if (p0.dito !== "nome" && (doisCodigos || ((ehCorNoLugar(p0.k) || sigla) && podeTudoSerCor(ps, sigla ? resto.slice(1) : resto)))) {
         l.certa = true;
         l.nome = uteis.slice(0, r + 1);
         // Dois códigos seguidos: o primeiro é a referência, o segundo é o da cor.
