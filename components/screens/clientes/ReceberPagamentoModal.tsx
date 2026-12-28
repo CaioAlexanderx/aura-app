@@ -36,11 +36,13 @@ type Props = {
   customerId: string;
   customerName: string;
   balance: number;
+  /** Quanto já vem digitado (o que falta de uma parcela). Sem ele, o saldo inteiro. */
+  valorInicial?: number;
   onSuccess: (newBalance: number) => void;
 };
 
 export function ReceberPagamentoModal({
-  visible, onClose, companyId, customerId, customerName, balance, onSuccess,
+  visible, onClose, companyId, customerId, customerName, balance, valorInicial, onSuccess,
 }: Props) {
   const [amountMasked, setAmountMasked] = useState("0,00");
   const [method, setMethod] = useState("dinheiro");
@@ -54,13 +56,14 @@ export function ReceberPagamentoModal({
   // Reseta o formulário sempre que o modal reabre pra um novo cliente/valor.
   useEffect(() => {
     if (visible) {
-      setAmountMasked(balance > 0 ? maskCurrency(String(Math.round(balance * 100))) : "0,00");
+      const comecaCom = valorInicial && valorInicial > 0 ? valorInicial : balance;
+      setAmountMasked(comecaCom > 0 ? maskCurrency(String(Math.round(comecaCom * 100))) : "0,00");
       setMethod("dinheiro");
       setError(null);
       setConfirmOverpay(false);
       setRepetido(null);
     }
-  }, [visible, balance]);
+  }, [visible, balance, valorInicial]);
 
   const amount = (parseInt(unmaskNumber(amountMasked) || "0", 10) || 0) / 100;
   const amountValid = amount > 0;

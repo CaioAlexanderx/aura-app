@@ -640,8 +640,8 @@ describe("F5: celular, página inteira", () => {
 describe("crediario.tsx: ?cliente= fica no endereço", () => {
   const fonte = fs.readFileSync(path.join(__dirname, "..", "app", "(tabs)", "crediario.tsx"), "utf8");
   test("abrir põe o parâmetro, fechar tira", () => {
-    expect(fonte).toContain("router.setParams({ cliente: c.id } as any)");
-    expect(fonte).toContain("router.setParams({ cliente: undefined } as any)");
+    expect(fonte).toContain("router.setParams({ cliente: c.id, parcela: c.parcela || undefined } as any)");
+    expect(fonte).toContain("router.setParams({ cliente: undefined, parcela: undefined } as any)");
   });
   test("o parâmetro não é mais apagado ao abrir", () => {
     expect(fonte).not.toMatch(/setModalCust\(\{ id: cid, name: "" \}\);\s*try \{ router\.setParams\(\{ cliente: undefined \}/);

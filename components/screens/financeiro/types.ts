@@ -86,13 +86,17 @@ export var PERIODS: { key: PeriodKey; label: string }[] = [
 // 13/11/2026 (p-115a): quinta aba "Relatórios" (?tab=relatorios). Tem chave
 // de módulo própria ("financeiro.relatorios") e some para quem não a tem,
 // para "estoque só consulta" e na demonstração (app/(tabs)/financeiro.tsx).
-export var TABS = ["Visão Geral", "Receitas", "Despesas", "Lançamentos", "Relatórios"];
+//
+// 28/12/2026: aba "Calendário" (?tab=calendario), logo depois da Visão Geral.
+// Chave de módulo própria ("financeiro.calendario").
+export var TABS = ["Visão Geral", "Calendário", "Receitas", "Despesas", "Lançamentos", "Relatórios"];
 export var TAB_INDEX = {
   visao: 0,
-  receitas: 1,
-  despesas: 2,
-  lancamentos: 3,
-  relatorios: 4,
+  calendario: 1,
+  receitas: 2,
+  despesas: 3,
+  lancamentos: 4,
+  relatorios: 5,
   // fora da faixa de TABS — so servem de alias pros deep-links antigos
   retirada: 90,
   cupons: 91,

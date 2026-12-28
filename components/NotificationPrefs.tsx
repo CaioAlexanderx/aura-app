@@ -19,7 +19,7 @@ import { somLigado, definirSom, tocarAvisoDePedido } from '@/utils/somDePedido';
 import {
   EstadoDoAviso, estadoDoAviso, ativarAviso, desativarAviso, enviarAvisoDeTeste,
 } from '@/services/webPush';
-import { PREF_SECTIONS, PrefRow } from '@/components/notificationEventModel';
+import { secoesDePreferencia, PrefRow } from '@/components/notificationEventModel';
 
 interface Props {
   companyId?: string;
@@ -28,6 +28,9 @@ interface Props {
   // Paleta por fora (NotificationDrawer repassa a `colors` recebida do
   // shell hospedeiro) — ver NotificationDrawer.tsx e constants/studio-tokens.ts.
   colors?:  AuraColors;
+  // A loja tem o crediário (utils/lojaTemCrediario)? Sem ele, o aviso das
+  // parcelas não aparece na lista.
+  temCrediario?: boolean;
 }
 
 const INTRO =
@@ -118,8 +121,8 @@ function PrefLineNative({ row, on, onToggle, C }: { row: PrefRow; on: boolean; o
 // ficam fora das preferências da empresa acima e não passam pelo servidor
 // de preferências.
 const TEXTO_DO_AVISO: Record<EstadoDoAviso, string> = {
-  ativo: 'Ativo. Venda, crediário, orçamento e pedido online chegam aqui mesmo com a Aura fechada.',
-  inativo: 'Receba venda, crediário, orçamento e pedido online neste aparelho, mesmo com a Aura fechada.',
+  ativo: 'Ligados. Chegam mesmo com a Aura fechada.',
+  inativo: 'Desligados neste aparelho.',
   bloqueado: 'Bloqueado neste navegador. Libere as notificações deste site nas configurações do navegador.',
   indisponivel: 'Este navegador não recebe o aviso. No iPhone, adicione o painel à Tela de Início e abra por lá.',
 };
@@ -214,9 +217,10 @@ function AvisosDoNavegadorWeb({ C, companyId }: { C: any; companyId?: string }) 
   );
 }
 
-export function NotificationPrefs({ prefs, onChange, companyId, colors }: Props) {
+export function NotificationPrefs({ prefs, onChange, companyId, colors, temCrediario = true }: Props) {
   const CGlobal = useColors();
   const C = colors ?? CGlobal;
+  const secoes = secoesDePreferencia(temCrediario);
 
   const toggle = (type: string) => {
     onChange({ ...prefs, [type]: !prefs[type] });
@@ -226,9 +230,10 @@ export function NotificationPrefs({ prefs, onChange, companyId, colors }: Props)
     return (
       <View>
         <Text style={{ fontSize: 12, color: C.ink3, lineHeight: 18, marginBottom: 14 }}>{INTRO}</Text>
-        {PREF_SECTIONS.map(sec => (
+        {secoes.map(sec => (
           <View key={sec.titulo} style={{ marginBottom: 16 }}>
             <Text style={[styles.secaoTitulo, { color: C.ink3 }]}>{sec.titulo.toUpperCase()}</Text>
+            {!!sec.nota && <Text style={{ fontSize: 11, color: C.ink3, lineHeight: 15, marginBottom: 8, marginLeft: 2 }}>{sec.nota}</Text>}
             {sec.linhas.map(row => (
               <PrefLineNative
                 key={row.type}
@@ -248,12 +253,15 @@ export function NotificationPrefs({ prefs, onChange, companyId, colors }: Props)
     <div>
       <div style={{ fontSize: 12, color: C.ink3, lineHeight: 1.5, margin: '2px 2px 14px' } as any}>{INTRO}</div>
       <AvisosDoNavegadorWeb C={C} companyId={companyId} />
-      {PREF_SECTIONS.map(sec => (
+      {secoes.map(sec => (
         <div key={sec.titulo} style={{ marginBottom: 16 } as any}>
           <div style={{
             fontSize: 10.5, fontWeight: 800, letterSpacing: '0.11em', textTransform: 'uppercase',
             color: C.ink3, margin: '0 2px 8px',
           } as any}>{sec.titulo}</div>
+          {!!sec.nota && (
+            <div style={{ fontSize: 11, color: C.ink3, lineHeight: 1.4, margin: '-3px 2px 8px' } as any}>{sec.nota}</div>
+          )}
           {sec.linhas.map(row => (
             <PrefLineWeb
               key={row.type}
