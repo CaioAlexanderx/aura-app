@@ -21,6 +21,9 @@ export const TQ = {
   tirarTamanho: (nome: string) => "Tirar o tamanho " + nome,
   tirar: "Tirar cor ou tamanho",
   tirarPronto: "Pronto",
+  corTirada: (nome: string) => "Cor " + nome + " tirada.",
+  tamanhoTirado: (nome: string) => "Tamanho " + nome + " tirado.",
+  desfazer: "Desfazer",
   // NOVO (fora do mockup): a bolinha da cor (a mesma que aparece na loja online).
   bolinhaDe: (nome: string) => "Bolinha da cor " + nome,
   escolherBolinha: (nome: string) => "Qual é o tom de " + nome + "?",

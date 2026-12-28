@@ -21,6 +21,7 @@ import { TabParcelas } from "@/components/crediario/ficha/TabParcelas";
 import { derivarCarne } from "@/utils/crediarioCarne";
 import { ExcluirCarneDialog } from "@/components/crediario/ficha/ExcluirCarneDialog";
 import { textosDaExclusao, lerErroDaExclusao } from "@/utils/crediarioExcluirCarne";
+import { eventNote } from "@/components/crediario/ficha/eventNote";
 import { tituloDoEvento } from "@/utils/crediarioMovimentacao";
 import { fmt } from "@/components/crediario/ficha/fichaHelpers";
 
@@ -212,11 +213,16 @@ describe("utils", () => {
   it("já excluído e juntado: recarregar; o resto: mensagem gentil", () => {
     expect(lerErroDaExclusao({ data: { code: "CARNE_JA_EXCLUIDO" } }).tipo).toBe("sumiu");
     expect(lerErroDaExclusao({ data: { code: "CARNE_JUNTADO" } }).tipo).toBe("sumiu");
+    expect(lerErroDaExclusao({ data: { code: "SEM_ACESSO_AO_CREDIARIO" } }).mensagem).toContain("Seu acesso não inclui o Crediário.");
     expect(lerErroDaExclusao(new Error("rede"))).toEqual({ tipo: "erro", mensagem: "Não foi possível excluir o carnê. Tente novamente." });
   });
 
   it("em Movimentações a baixa se chama Carnê excluído", () => {
     expect(tituloDoEvento({ type: "refund", meta: { source: "exclusao_carne" } })).toBe("Carnê excluído");
     expect(tituloDoEvento({ type: "refund", meta: { source: "refund" } })).toBe("Devolveu itens");
+    const baixa = (meta: any) => eventNote({ type: "refund", meta: { source: "exclusao_carne", ...meta } });
+    expect(baixa({ notes: "Compra de 19/10", by_name: "Vendedora Fixture" })).toBe("Compra de 19/10 · por Vendedora Fixture");
+    // Servidor antigo ou autor desconhecido: só o carnê.
+    expect(baixa({ notes: "Compra de 19/10" })).toBe("Compra de 19/10");
   });
 });

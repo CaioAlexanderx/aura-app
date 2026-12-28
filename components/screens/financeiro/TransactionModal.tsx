@@ -116,7 +116,7 @@ var productHasStock = produtoTemEstoque;
 
 type SaleItem = { cartKey: string; productId: string; variantId?: string; name: string; price: number; qty: number };
 
-export function TransactionModal({ visible, onClose, onSave, onSaleCreated, editTransaction, onOrganizarCategorias, valoresIniciais }: {
+export function TransactionModal({ visible, onClose, onSave, onSaleCreated, editTransaction, onOrganizarCategorias, valoresIniciais, tipoInicial }: {
   visible: boolean; onClose: () => void;
   onSave: (body: any) => void;
   onSaleCreated?: () => void;
@@ -124,6 +124,9 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
   /** 28/12/2026 ("Mais opções" do Calendário): lançamento novo que já chega
    *  preenchido e em aberto (a pagar / a receber). */
   valoresIniciais?: { type: "income" | "expense"; description: string; amount: number; due_date: string; category: string; recurrence_type: string } | null;
+  /** 28/12/2026 ("Nova despesa" do Painel): lançamento novo que abre já neste
+   *  tipo, como se a pessoa tivesse tocado nele. Lido ao montar. */
+  tipoInicial?: "income" | "expense" | null;
   /** "Organizar categorias" embaixo da escolha (mockup, seção C). */
   onOrganizarCategorias?: () => void;
 }) {
@@ -136,7 +139,7 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
   // Lancamento ja pago que a lojista pode corrigir (data do pagamento). Venda
   // do Caixa e crediario tem fluxo proprio.
   var editandoPago = isEditing && editTransaction?.status === "confirmed" && !isLinkedToSale && !isCreditReceivable && !/^credi.rio/i.test(editTransaction?.category || "");
-  var [txType, setTxType] = useState<"income" | "expense" | "sale">("income");
+  var [txType, setTxType] = useState<"income" | "expense" | "sale">(tipoInicial || "income");
   var [mode, setMode] = useState<"unit" | "batch">("unit");
   var [amount, setAmount] = useState("");
   // Valor que o lancamento tem AGORA no backend (ver utils/editarLancamento).

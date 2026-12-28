@@ -43,6 +43,8 @@ import { MOD_CALENDARIO } from "@/components/calendario-financeiro/regras";
 import { useVisibleModules, useVisibleModulesProntos } from "@/hooks/useVisibleModules";
 import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
 import { destinoDosCustos } from "@/utils/lucroDaVenda";
+import { AbrePeloLink } from "@/components/AbrePeloLink";
+import { useLimparEndereco, valorDoLink } from "@/hooks/useLimparEndereco";
 
 // 01/09/2026 (QA onda 2 — cabeçalho unificado): a tela abria com o kicker
 // pequeno "FINANCEIRO ·" da Topbar. Agora abre com o mesmo ScreenHero das
@@ -202,14 +204,6 @@ const rcv = StyleSheet.create({
 });
 
 // ─── Tela principal ──────────────────────────────────────────
-/**
- * Depois de setParams({ x: undefined }), o expo-router devolve o TEXTO
- * "undefined" (decodeURIComponent(undefined)): isso é endereço limpo.
- */
-function doLink(v: unknown): string | undefined {
-  return typeof v === "string" && v && v !== "undefined" ? v : undefined;
-}
-
 /** Avisa quando o Root Layout já montou e dá para redirecionar. */
 function EsperaDaNavegacao({ onPronta }: { onPronta: () => void }) {
   var pronta = useRootNavigationState()?.key != null;
@@ -229,37 +223,26 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   var layout = getLayoutForWidth(vw);
   var IS_NARROW = vw < 480;
 
-  var params = useLocalSearchParams<{ tab?: string; focus?: string; visao?: string; tipo?: string; dia?: string; conta?: string; parcelas?: string; ver?: string }>();
+  var params = useLocalSearchParams<{ tab?: string; focus?: string; visao?: string; tipo?: string; dia?: string; conta?: string; parcelas?: string; ver?: string; loja?: string; novo?: string }>();
   var paramTab = typeof params.tab === "string" ? params.tab : undefined;
   var paramFocus = typeof params.focus === "string" ? params.focus : undefined;
   var initialTab = paramTab && TAB_KEY_TO_INDEX[paramTab] !== undefined ? TAB_KEY_TO_INDEX[paramTab] : TAB_INDEX.visao;
 
   var [activeTab, setActiveTab] = useState(initialTab);
   // 28/12/2026: links do Calendário (Painel e avisos): dia, conta, parcelas=1,
-  // ver=atrasadas. Atendido o pedido, saem do endereço: recarregar ou voltar
-  // para a aba não abre a janela de novo.
+  // ver=atrasadas, e loja= (de que loja é o aviso). Atendido o pedido, saem do
+  // endereço: recarregar ou voltar para a aba não abre a janela de novo.
   var [pedirNova, setPedirNova] = useState(0);
   var [nosAvisos, setNosAvisos] = useState(false);
-  var linkDia = doLink(params.dia), linkConta = doLink(params.conta);
-  var linkParcelas = doLink(params.parcelas) === "1", linkAtrasadas = doLink(params.ver) === "atrasadas";
-  var temLink = paramTab === "calendario" && !!(linkDia || linkConta || linkParcelas || linkAtrasadas);
+  var linkDia = valorDoLink(params.dia), linkConta = valorDoLink(params.conta);
+  var linkParcelas = valorDoLink(params.parcelas) === "1", linkAtrasadas = valorDoLink(params.ver) === "atrasadas";
+  var linkLoja = valorDoLink(params.loja);
+  var temLink = paramTab === "calendario" && !!(linkDia || linkConta || linkParcelas || linkAtrasadas || linkLoja);
   var linkDoCalendario = useMemo(function() {
     if (!temLink) return null;
-    return { dia: linkDia, conta: linkConta, parcelas: linkParcelas, atrasadas: linkAtrasadas };
-  }, [temLink, linkDia, linkConta, linkParcelas, linkAtrasadas]);
-  // Com a página abrindo pelo link, o expo-router ainda recusa mexer no
-  // endereço ("Attempted to navigate before mounting"): tenta de novo até dar.
-  var tentativaDeLimpar = useRef<any>(null);
-  var limparLink = useCallback(function() {
-    var faltam = 20;
-    function limpar() {
-      try { router.setParams({ dia: undefined, conta: undefined, parcelas: undefined, ver: undefined } as any); }
-      catch { if (--faltam > 0) tentativaDeLimpar.current = setTimeout(limpar, 150); }
-    }
-    clearTimeout(tentativaDeLimpar.current);
-    limpar();
-  }, []);
-  useEffect(function() { return function() { clearTimeout(tentativaDeLimpar.current); }; }, []);
+    return { dia: linkDia, conta: linkConta, parcelas: linkParcelas, atrasadas: linkAtrasadas, loja: linkLoja };
+  }, [temLink, linkDia, linkConta, linkParcelas, linkAtrasadas, linkLoja]);
+  var limparLink = useLimparEndereco("dia", "conta", "parcelas", "ver", "loja");
   // F4 (29/09/2026): atraso clicado → Lançamentos, no Quadro, no tipo certo.
   // Também por link: ?tab=lancamentos&visao=quadro&tipo=expense.
   var [focoQuadro, setFocoQuadro] = useState<FocoDoQuadro>(
@@ -267,6 +250,8 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   );
   var [period, setPeriod] = useState<PeriodKey>("month");
   var [showModal, setShowModal] = useState(false);
+  // 28/12/2026: /financeiro?novo=despesa (atalho "Nova despesa" do Painel).
+  var [tipoDoLink, setTipoDoLink] = useState<"expense" | null>(null);
   var [showExport, setShowExport] = useState(false);
   var [editTx, setEditTx] = useState<Transaction | null>(null);
   var [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -548,14 +533,21 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
 
   return (
     <View style={{ flex: 1 }}>
+      <AbrePeloLink
+        pedido={valorDoLink(params.novo) === "despesa" ? "despesa" : null}
+        limpar={["novo"]}
+        mod="financeiro"
+        abrir={function() { setTipoDoLink("expense"); handleNewTransaction(); }}
+      />
       <WebPortal active={showModal}>
         <TransactionModal
           visible={showModal}
-          onClose={function() { setShowModal(false); setEditTx(null); }}
+          onClose={function() { setShowModal(false); setEditTx(null); setTipoDoLink(null); }}
+          tipoInicial={tipoDoLink}
           onSave={createTransaction}
           onSaleCreated={handleSaleCreated}
           editTransaction={editTx}
-          onOrganizarCategorias={function() { setShowModal(false); setEditTx(null); router.push(hrefDasCategorias as any); }}
+          onOrganizarCategorias={function() { setShowModal(false); setEditTx(null); setTipoDoLink(null); router.push(hrefDasCategorias as any); }}
         />
       </WebPortal>
       <WebPortal active={showExport}>

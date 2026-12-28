@@ -8,6 +8,8 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { WebPortal } from "@/components/WebPortal";
 import { toast } from "@/components/Toast";
 import { SaleDetailModal } from "@/components/screens/vendas/SaleDetailModal";
+import { VendaDoLink, type VendaAberta } from "@/components/screens/vendas/VendaDoLink";
+import { valorDoLink } from "@/hooks/useLimparEndereco";
 import { FechamentosTab } from "@/components/screens/vendas/FechamentosTab";
 import { SalesRanking } from "@/components/screens/vendas/SalesRanking";
 import { VendasFiltros, type StatusKey } from "@/components/screens/vendas/VendasFiltros";
@@ -156,7 +158,7 @@ export default function VendasScreen() {
   const [customToIso, setCustomToIso] = useState<string | null>(null);
   const [status, setStatus] = useState<StatusKey>("all");
   const [search, setSearch] = useState("");
-  const [selectedSale, setSelectedSale] = useState<SaleListRow | null>(null);
+  const [selectedSale, setSelectedSale] = useState<VendaAberta | null>(null);
   // Venda cancelada que a pessoa pediu para excluir da lista (confirmacao aberta).
   const [hideTarget, setHideTarget] = useState<SaleListRow | null>(null);
   const { hideSale, isHiding } = useHideSale();
@@ -168,7 +170,7 @@ export default function VendasScreen() {
   // 02/08/2026: aba "Ranking" entra no meio (Vendas | Ranking | Fechamentos).
   // Veio da tela de Folha; ranking por vendedor e leitura de venda, nao de
   // folha — e assim o plano Essencial (que nao tem folha) tambem enxerga.
-  const params = useLocalSearchParams<{ tab?: string; condicional?: string; loja?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; condicional?: string; loja?: string; venda?: string }>();
   const paramTab = typeof params.tab === "string" ? params.tab : undefined;
   // C12: "Voltar à condicional" do Caixa (?tab=condicionais&condicional=<id>&loja=<id>).
   const idDaVolta = typeof params.condicional === "string" && params.condicional && params.condicional !== "undefined" ? params.condicional : null;
@@ -244,6 +246,9 @@ export default function VendasScreen() {
 
   // MULTICNPJ Onda 2.4: badge da loja so quando o user tem 2+ empresas
   const showCompanyBadge = (companyCount || 1) > 1;
+
+  // 28/12/2026: /vendas?venda=<id> abre aquela venda ("Últimas vendas" do Painel).
+  const vendaDoLink = valorDoLink(params.venda);
 
   function handleSaleClick(sale: SaleListRow) {
     setSelectedSale(sale);
@@ -511,6 +516,17 @@ export default function VendasScreen() {
 
         </>)}
       </View>
+
+      {vendaDoLink ? (
+        <VendaDoLink
+          key={vendaDoLink}
+          venda={vendaDoLink}
+          loja={valorDoLink(params.loja)}
+          lojaDaLinha={(sales as SaleListRow[]).find(function(v) { return v.id === vendaDoLink; })?.company_id}
+          listaPronta={!isLoading}
+          onAbrir={setSelectedSale}
+        />
+      ) : null}
 
       {/* MODAL DE DETALHES — em consolidated, passa companyId+companyName do sale clicado */}
       <SaleDetailModal

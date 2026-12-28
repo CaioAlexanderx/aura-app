@@ -65,5 +65,7 @@ export function lerErroDaExclusao(err: any): ErroDaExclusao {
   if (code === "CARNE_JA_EXCLUIDO") return { tipo: "sumiu", mensagem: "Este carnê já tinha sido excluído." };
   if (code === "CARNE_JUNTADO") return { tipo: "sumiu", mensagem: "Este carnê foi juntado a outro. Exclua o carnê que ficou com as parcelas." };
   if (code === "CARNE_NAO_ENCONTRADO") return { tipo: "sumiu", mensagem: "Não achamos este carnê. A ficha foi atualizada." };
+  // NOVO (fora do mockup): a dona desligou o acesso com a tela aberta.
+  if (code === "SEM_ACESSO_AO_CREDIARIO") return { tipo: "erro", mensagem: "Seu acesso não inclui o Crediário. Nada foi excluído." };
   return { tipo: "erro", mensagem: "Não foi possível excluir o carnê. Tente novamente." };
 }
