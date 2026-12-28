@@ -321,6 +321,11 @@ export function OutroValor({ m, campo, estreito, aoMudar }: { m: Modelo; campo: 
           <CampoQuantidade valor={valor} rotulo={TM.minimoDestes} ao={(q) => mudarValor(q || null)} estilo={{ width: 40, fontSize: 14, textAlign: "right" }} testID={"modelo-" + m.id + "-minimo-destes"} />
         )}
       </Moldura>
+      {valor !== null && !ligados.length ? (
+        <Text accessibilityRole="alert" testID={"modelo-" + m.id + "-" + campo + "-sem-tamanho"} style={t(12.5, C.amberT, "600", { lineHeight: 18 })}>
+          {ehPreco ? TM.precoSemTamanho : TM.minimoSemTamanho}
+        </Text>
+      ) : null}
       {outros.map((g) => (
         <Botao key={g.valor} texto={rotuloDoValor(g)} ao={() => { setValor(g.valor); setMarcados([]); }} altura={estreito ? 44 : 36} tipo="cheio" estilo={{ alignSelf: emLinha ? "auto" : "flex-start" }} estiloTexto={{ fontSize: 12.5 }} />
       ))}

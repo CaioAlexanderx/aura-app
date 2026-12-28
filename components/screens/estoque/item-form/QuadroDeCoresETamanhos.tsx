@@ -40,6 +40,8 @@ export type QuadroDoCadastro = {
 /** O quadro inteiro é "Enter local" (não salva o produto) e segura o Esc do campo. */
 const DO_QUADRO: any = { dataSet: { ...MARCA.dataSet, enterLocal: "1", quadroCores: "1" } };
 const FIXO: any = WEB ? { position: "sticky", left: 0, zIndex: 1, alignSelf: "stretch", justifyContent: "center", backgroundColor: Colors.bg3 } : null;
+/** Abaixo disto, um bloco por cor. */
+const LARGURA_DA_TABELA = 460;
 const pre = "modelo-" + ID_DO_QUADRO;
 
 export function QuadroDeCoresETamanhos({ modelo: m, semCusto, coresGravadas, aoMudar, minimoPorTamanho = GRAVA_MINIMO_POR_TAMANHO, estreito, lojas }: QuadroDoCadastro & {
@@ -56,6 +58,11 @@ export function QuadroDeCoresETamanhos({ modelo: m, semCusto, coresGravadas, aoM
   const mudarRef = useRef(mudar);
   mudarRef.current = mudar;
   useTeclado(caixa, mudarRef);
+
+  // A largura do quadro manda, não a da tela: na coluna do formulário com a
+  // janela média não cabem os tamanhos lado a lado, e vale um bloco por cor.
+  const [larg, setLarg] = useState(0);
+  const emBlocos = estreito || (larg > 0 && larg < LARGURA_DA_TABELA);
 
   const alt = estreito ? 44 : 36;
   const vazio = !m.cores.length && !m.tamanhos.length;
@@ -96,14 +103,15 @@ export function QuadroDeCoresETamanhos({ modelo: m, semCusto, coresGravadas, aoM
     vazio: <Text testID="estoque-sem-grade" style={t(12.5, C.ink3, "400", { lineHeight: 18 })}>{TQ.vazio}</Text>,
     rolar: (tabela: ReactNode, minima: number, coluna: number) => (
       <RolagemComSetas testID="grade-rolagem" style={{ borderWidth: 1, borderColor: C.cel, borderRadius: 12 }} colunaFixa={130} coluna={coluna}>
-        <View style={{ width: "100%", minWidth: minima }}>{tabela}</View>
+        {/* Em pixels: com "100%" a tabela crescia pela soma dos campos. */}
+        <View style={{ width: Math.max(minima, larg - 2) }}>{tabela}</View>
       </RolagemComSetas>
     ),
     nomeFixo: FIXO,
   };
 
   return (
-    <View ref={caixa} {...DO_QUADRO} style={{ gap: 12 }} testID="quadro-cores-tamanhos">
+    <View ref={caixa} {...DO_QUADRO} style={{ gap: 12 }} testID="quadro-cores-tamanhos" onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0) setLarg(w); }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
         <Text accessibilityRole="header" style={t(15, C.ink, "700")}>{TQ.titulo}</Text>
         {vazio ? null : <Text testID="quadro-subtitulo" style={t(12.5, C.ink3)}>{subtitulo(m, false)}</Text>}
@@ -119,7 +127,7 @@ export function QuadroDeCoresETamanhos({ modelo: m, semCusto, coresGravadas, aoM
         ))}
       </View>
       {lojas}
-      <GradeDoModelo m={m} estreito={estreito} semCusto={semCusto} comLote={false} semAgrupar={false} erros={[]} aoMudar={mudar} extras={extras} />
+      <GradeDoModelo m={m} estreito={emBlocos} semCusto={semCusto} comLote={false} semAgrupar={false} erros={[]} aoMudar={mudar} extras={extras} />
 
       {cor ? (
         <EscolherBolinha

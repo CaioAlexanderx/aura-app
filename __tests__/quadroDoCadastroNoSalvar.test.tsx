@@ -217,6 +217,28 @@ test("outro preço para alguns tamanhos: vale em todas as cores e só então o m
   tree.unmount();
 });
 
+test("outro preço digitado sem escolher o tamanho: avisa, e some quando escolhe", async () => {
+  const tree = await montar({ editProduct: PRODUTO });
+  tocar(tree, "modelo-cadastro-outro-preco");
+  expect(porId(tree, "modelo-cadastro-preco-sem-tamanho")).toHaveLength(0);
+  escrever(tree, "modelo-cadastro-preco-destes", "6500");
+  expect(textoDe(porId(tree, "modelo-cadastro-preco-sem-tamanho")[0])).toBe(TM.precoSemTamanho);
+  tocar(tree, "modelo-cadastro-preco-de-M");
+  expect(porId(tree, "modelo-cadastro-preco-sem-tamanho")).toHaveLength(0);
+  tree.unmount();
+});
+
+test("quadro estreito no computador: um bloco por cor, sem rolar para o lado", async () => {
+  const tree = await montar({ editProduct: PRODUTO });
+  const medir = (width: number) => act(() => { porId(tree, "quadro-cores-tamanhos")[0].props.onLayout({ nativeEvent: { layout: { width } } }); });
+  medir(540);
+  expect(porId(tree, "grade-rolagem").length).toBeGreaterThan(0);
+  medir(335);
+  expect(porId(tree, "grade-rolagem")).toHaveLength(0);
+  expect(porId(tree, "celula-cadastro-" + ROSA + "-P").length).toBeGreaterThan(0);
+  tree.unmount();
+});
+
 test("apagar o código de barras apaga mesmo; o dos outros fica", async () => {
   const tree = await montar({ editProduct: PRODUTO });
   tocar(tree, "modelo-cadastro-modo-barras");
