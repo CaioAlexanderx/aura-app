@@ -196,12 +196,10 @@ export const TM = {
   minimoSemTamanho: "Escolha acima os tamanhos que têm este mínimo.",
   precoDestesCampo: "Preço de venda destes tamanhos",
 
-  // No mockup: "Avisar quando um tamanho chegar a". O aviso é da etapa 3;
-  // até lá a tela só guarda o mínimo e não promete.
-  avisarQuando: "Estoque mínimo de cada tamanho",
+  avisarQuando: "Avisar quando um tamanho chegar a",
   // NOVO (fora do mockup): modelo sem tamanho e item único.
-  avisarQuandoCor: "Estoque mínimo de cada cor",
-  avisarQuandoProduto: "Estoque mínimo",
+  avisarQuandoCor: "Avisar quando uma cor chegar a",
+  avisarQuandoProduto: "Avisar quando chegar a",
   minimoDe: (nome: string) => "Estoque mínimo de cada tamanho de " + nome,
   outroMinimo: "Outro mínimo para alguns tamanhos",
   umMinimo: "Usar um mínimo só",
@@ -317,9 +315,7 @@ export const TM = {
     nome + " recebeu entrada" + (ts.length ? (ts.length > 1 ? " e ganhou os tamanhos " : " e ganhou o tamanho ") + lista(ts) : ""),
   prontoVarios: (n: number) => n + " modelos que você já tinha receberam entrada",
   prontoSoltos: (n: number) => pl(n, "produto que você já tinha recebeu entrada", "produtos que você já tinha receberam entrada"),
-  // No mockup: "…: a Aura avisa quando um tamanho chegar lá". O aviso é da
-  // etapa 3; até lá a frase não promete.
-  prontoMinimo: (n: number) => pl(n, "modelo com estoque mínimo", "modelos com estoque mínimo"),
+  prontoMinimo: (n: number) => pl(n, "modelo com estoque mínimo", "modelos com estoque mínimo") + ": a Aura avisa quando um tamanho chegar lá",
   prontoSemGrade: (n: number) => pl(n, "produto cadastrado", "produtos cadastrados") + " sem cor e tamanho",
   prontoFora: (n: number) =>
     n === 1

@@ -160,6 +160,9 @@ export const TR = {
   primeiroTexto: "A Aura avisa no celular quando um tamanho chegar ao mínimo.",
   primeiroTextoProduto: "A Aura avisa no celular quando o produto chegar ao mínimo.", // NOVO (fora do mockup): produto sem cores e tamanhos
   agoraNao: "Agora não",
+  // NOVO (fora do mockup): a dica debaixo do campo, no cadastro.
+  dicaDoMinimo: "Estoque mínimo. A Aura avisa quando chegar lá.",
+  dicaDoMinimoDoKit: "Para o aviso de falta, use o mínimo de cada item do kit.",
 
   // ── Vazio e erro ──
   vazio: "Nenhum produto no mínimo. Quando um chegar lá, o pedido aparece aqui.",

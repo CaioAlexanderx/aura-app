@@ -71,6 +71,8 @@ import { SecaoPreco, type MudancaDaCompra } from "./item-form/SecaoPreco";
 import { contaDaCompra, mesmaUnidade } from "./conversao/conversao";
 import { TC } from "./conversao/textosConversao";
 import { SecaoEstoque } from "./item-form/SecaoEstoque";
+import { ConviteDoMinimo } from "./repor/ConviteDoMinimo";
+import { TR } from "./repor/textosRepor";
 import { SecaoDescricao } from "./item-form/SecaoDescricao";
 import { SecaoFotos } from "./item-form/SecaoFotos";
 import { SecaoCodigos, SecaoNotaFiscal } from "./item-form/SecaoCodigos";
@@ -129,7 +131,7 @@ import {
 // 28/12/2026: o quadro de cores e tamanhos da importação da nota, no cadastro
 // de um produto (mockup Cadastro.dc.html). Regras em item-form/quadroRegras.ts.
 import {
-  GRAVA_MINIMO_POR_TAMANHO, aplicarNoQuadro, comOsNomesDeAgora, corGravada, minimosParaGravar, modeloDoCadastro, mudancasVivas, voltarOTirado,
+  GRAVA_MINIMO_POR_TAMANHO, aplicarNoQuadro, comOsNomesDeAgora, corGravada, minimosLidos, minimosParaGravar, modeloDoCadastro, mudancasVivas, voltarOTirado,
   passosDeRenome, usaQuadro, type AcaoDoQuadro, type EstadoDoQuadro, type MudancaDeChave, type Resultado,
 } from "./item-form/quadroRegras";
 import { TQ } from "./item-form/textosDoQuadro";
@@ -774,8 +776,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     setNaoVendeApr(apr.naoVende);
     setTestersLidos(Object.keys(apr.naoVende));
     setNaoVendeSujo(false);
-    const minimos = normalizarMapaDaGrade<number | null>(variacoes.stock_min);
-    setMinimosDoQuadro(Object.fromEntries(Object.keys(minimos).filter((k) => Number(minimos[k]) > 0).map((k) => [k, String(minimos[k])])));
+    setMinimosDoQuadro(minimosLidos(normalizarMapaDaGrade<number | null>(variacoes.stock_min)));
     setMudancasDeNome([]);
     setMapasSujos(MAPAS_LIMPOS);
     setModoApresentacao(m.cores.length === 0);
@@ -1992,7 +1993,16 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     aoMudar: mudarNoQuadro,
   } : null;
 
+  // Definiu um mínimo agora: o convite para ligar os avisos neste aparelho.
+  // Kit fica de fora (o aviso sai pelos itens dele).
+  const minimoDigitado = parseQtyInput(minimoTxt) ?? 0;
+  const definiuMinimo = isProduto && !ehKit && !isDemo && (
+    (minimoDigitado > 0 && minimoDigitado !== (alvo?.minStock || 0))
+    || (comQuadro && mapasSujos.minimos && Object.values(minimosDoQuadro).some((v) => Number(v) > 0))
+  );
+
   const secEstoque = isProduto ? (
+    <>
     <SecaoEstoque
       narrow={narrow}
       estoqueDoKit={ehKit}
@@ -2059,6 +2069,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       } : null}
       testers={testersLidos.length > 0 ? { marcadas: testersLidos, naoVende: naoVendeApr, onNaoVende: mudarNaoVende } : null}
     />
+    <ConviteDoMinimo companyId={company?.id} visivel={definiuMinimo} texto={comQuadro && tamanhos.length > 0 ? TR.primeiroTexto : TR.primeiroTextoProduto} estilo={{ marginBottom: 14 }} />
+    </>
   ) : null;
 
   // Perfil Matcon: "Cada m² pesa [21,5] kg." (weight_kg).

@@ -32,6 +32,7 @@ jest.mock("@tanstack/react-query", () => ({
 }));
 let mockCompany: any = { id: "empresa-1", segment: null };
 jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({ company: mockCompany, token: "t" }) }));
+jest.mock("@/services/webPush", () => ({ estadoDoAviso: async () => "inativo", ativarAviso: jest.fn() }));
 let mockPdv: any = {};
 jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: mockPdv, isLoading: false, error: null, invalidate: jest.fn() }) }));
 const mockUpdateProduct = jest.fn();
@@ -280,13 +281,46 @@ test("mexer no quadro depois de tirar esconde o Desfazer", async () => {
   tree.unmount();
 });
 
-test("o mínimo por tamanho não é oferecido enquanto o servidor não grava, e o rótulo não promete aviso", async () => {
-  const tree = await montar({ editProduct: PRODUTO });
-  const q = textoDe(porId(tree, "quadro-cores-tamanhos")[0]);
-  expect(q).toContain("Estoque mínimo de cada tamanho");
-  expect(q).not.toContain("Avisar quando");
-  expect(q).not.toContain(TM.outroMinimo);
-  tree.unmount();
+describe("mínimo de cada tamanho (PUT com stock_min)", () => {
+  test("outro mínimo para o M: o mapa vai inteiro, null onde vale o do produto", async () => {
+    const tree = await montar({ editProduct: PRODUTO });
+    const q = () => textoDe(porId(tree, "quadro-cores-tamanhos")[0]);
+    expect(q()).toContain("Avisar quando um tamanho chegar a");
+    tocar(tree, "modelo-cadastro-outro-minimo");
+    tocar(tree, "modelo-cadastro-minimo-de-M");
+    expect(tem(tree, "convite-do-minimo")).toBe(false);
+    escrever(tree, "modelo-cadastro-minimo-destes", "4");
+    await act(async () => { await new Promise((x) => setTimeout(x, 0)); });
+    expect(tem(tree, "convite-do-minimo")).toBe(true);
+    await salvar(tree, "Salvar alterações");
+    expect(corpo().stock_min).toEqual({ [ROSA + "|P"]: null, [ROSA + "|M"]: 4, [AZUL + "|P"]: null, [AZUL + "|M"]: 4 });
+    expect(corpo().prices).toBeUndefined();
+    tree.unmount();
+  });
+
+  test("0 gravado (tamanho sem mínimo) aparece e não vira null; dá para digitar 0 e para voltar ao do produto", async () => {
+    mockVariacoes = { ...VARIACOES, stock_min: { [ROSA + "|P"]: 0, [AZUL + "|P"]: 0, [ROSA + "|M"]: 3, [AZUL + "|M"]: 3 } };
+    let tree = await montar({ editProduct: PRODUTO });
+    // Mexeu em outra coisa: o mínimo gravado nem vai.
+    escrever(tree, "celula-cadastro-" + ROSA + "-P", "9");
+    await salvar(tree, "Salvar alterações");
+    expect(corpo()).not.toHaveProperty("stock_min");
+    tree.unmount();
+
+    // O primeiro grupo é o do P, com 0: tocar no M põe o M nele.
+    tree = await montar({ editProduct: PRODUTO });
+    expect(porId(tree, "modelo-cadastro-minimo-destes")[0].props.valor).toBe(0);
+    tocar(tree, "modelo-cadastro-minimo-de-M");
+    await salvar(tree, "Salvar alterações");
+    expect(corpo().stock_min).toEqual({ [ROSA + "|P"]: 0, [ROSA + "|M"]: 0, [AZUL + "|P"]: 0, [AZUL + "|M"]: 0 });
+    tree.unmount();
+
+    tree = await montar({ editProduct: PRODUTO });
+    escrever(tree, "modelo-cadastro-minimo-destes", "");
+    await salvar(tree, "Salvar alterações");
+    expect(corpo().stock_min).toEqual({ [ROSA + "|P"]: null, [ROSA + "|M"]: 3, [AZUL + "|P"]: null, [AZUL + "|M"]: 3 });
+    tree.unmount();
+  });
 });
 
 test("grade gravada ainda chegando: nada se mexe", async () => {

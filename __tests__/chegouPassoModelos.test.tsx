@@ -14,6 +14,7 @@ jest.mock("@/components/karate/FpktLogo", () => ({ FpktLogo: () => null, default
 jest.mock("@/components/Toast", () => ({ toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() } }));
 jest.mock("@/components/WebPortal", () => ({ WebPortal: ({ children, active }: any) => (active ? children : null) }));
 jest.mock("@/components/ResponsiveSheet", () => ({ ResponsiveSheet: ({ children, visible }: any) => (visible ? children : null) }));
+jest.mock("@/services/webPush", () => ({ estadoDoAviso: async () => "inativo", ativarAviso: jest.fn() }));
 jest.mock("@/hooks/useAtalhosDoCaixa", () => ({ dialogoAbertoNaTela: () => false }));
 let mockPdv: any = {};
 jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: mockPdv, isLoading: false, error: null, invalidate: jest.fn() }) }));
@@ -472,6 +473,19 @@ describe("cartões e painéis (exemplo)", () => {
     });
     return { tree, aoMudar };
   };
+
+  test("mínimo definido: convida a ligar os avisos; sem mínimo, não", async () => {
+    window.localStorage.clear();
+    const conf = conferenciaDeExemplo();
+    const com = (minimo: number | null) => ({ ...conf, modelos: conf.modelos.map((m, i) => ({ ...m, minimo: i ? null : minimo, celulas: m.celulas.map((c) => ({ ...c, minimo: null })) })) });
+    const sem = await montar(com(null), { companyId: "c1" });
+    expect(porId(sem.tree, "convite-do-minimo")).toHaveLength(0);
+    const { tree } = await montar(com(3), { companyId: "c1" });
+    expect(texto(tree)).toContain("A Aura avisa no celular quando um tamanho chegar ao mínimo.");
+    await tocar(tree, "convite-do-minimo-nao");
+    expect(porId(tree, "convite-do-minimo")).toHaveLength(0);
+    window.localStorage.clear();
+  });
 
   test("pergunta em um toque", async () => {
     const { tree, aoMudar } = await montar();
