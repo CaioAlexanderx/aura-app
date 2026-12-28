@@ -37,6 +37,9 @@ import {
   primeiroNome, situacaoDaParcela,
   type DadosDaMensagem, type Situacao,
 } from "@/utils/crediarioMensagem";
+import { ParcelasDeHoje } from "@/components/crediario/ParcelasDeHoje";
+import { AbrePeloLink } from "@/components/AbrePeloLink";
+import { valorDoLink } from "@/hooks/useLimparEndereco";
 import { CreditoLivreTab } from "@/components/crediario/CreditoLivreTab";
 import { GlassCard } from "@/components/GlassCard";
 import { Button } from "@/components/Button";
@@ -245,7 +248,7 @@ export default function CrediarioScreen() {
   const loadCompanies = useAuthStore((st) => st.loadCompanies);
   const switchCompany = useAuthStore((st) => st.switchCompany);
   const switching = useAuthStore((st) => st.switching);
-  const params = useLocalSearchParams<{ cliente?: string; filtro?: string; novo?: string; vencimento?: string; parcela?: string }>();
+  const params = useLocalSearchParams<{ cliente?: string; filtro?: string; novo?: string; vencimento?: string; parcela?: string; receber?: string; parcelas?: string }>();
   const qc = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
   // Fase 2 do Credito Livre (02/08/2026): esta tela nao tinha abas -- era
@@ -635,6 +638,27 @@ export default function CrediarioScreen() {
 
   const isLoading = dashQ.isLoading || agingQ.isLoading;
 
+  // 28/12/2026 (atalho "Receber parcela" do Painel): /crediario?receber=1 chega
+  // na busca de cliente, com a carteira inteira. Escolheu, a ficha abre com as
+  // parcelas e o Receber de sempre. O foco espera a busca estar à vista.
+  const buscaRef = useRef<TextInput>(null);
+  const [irParaBusca, setIrParaBusca] = useState(false);
+  const receberParcela = () => {
+    setActiveTab("carteira");
+    setFilterSel("todos");
+    setSearchInput("");
+    setIrParaBusca(true);
+  };
+  useEffect(() => {
+    if (!irParaBusca || isLoading || !!modalCust || activeTab !== "carteira" || !buscaRef.current) return;
+    setIrParaBusca(false);
+    buscaRef.current.focus();
+    if (IS_WEB) try { (buscaRef.current as any).scrollIntoView?.({ block: "center" }); } catch {}
+  }, [irParaBusca, isLoading, modalCust, activeTab]);
+  // /crediario?parcelas=hoje: a janela das parcelas que vencem hoje.
+  const [parcelasDeHoje, setParcelasDeHoje] = useState(false);
+  const fecharParcelasDeHoje = useCallback(() => setParcelasDeHoje(false), []);
+
   const pad = isWide ? 32 : 16;
 
   if (isLoading) {
@@ -935,6 +959,7 @@ export default function CrediarioScreen() {
         <View style={s.searchBox}>
           <Icon name="search" size={14} color={Colors.ink3} />
           <TextInput
+            ref={buscaRef}
             style={s.searchInput}
             placeholder="Buscar cliente…"
             placeholderTextColor={Colors.ink3}
@@ -1103,6 +1128,18 @@ export default function CrediarioScreen() {
       )}
 
       </>)}
+
+      <AbrePeloLink pedido={valorDoLink(params.receber) === "1" ? "receber" : null} limpar={["receber"]} mod="crediario" abrir={receberParcela} />
+      {/* Em "Todas as lojas" não há plano de uma loja para olhar: vale a permissão
+          de Vendas, e o servidor diz se alguma loja tem crediário. */}
+      <AbrePeloLink
+        pedido={valorDoLink(params.parcelas) === "hoje" ? "parcelas" : null}
+        limpar={["parcelas"]}
+        mod={consolidatedView ? "vendas" : "crediario"}
+        noConsolidado
+        abrir={() => setParcelasDeHoje(true)}
+      />
+      {parcelasDeHoje && <ParcelasDeHoje onFechar={fecharParcelasDeHoje} />}
 
       <CriarLancamentoModal visible={showCriar} onClose={fecharCriar} recentes={recentesDoLancamento} />
 
