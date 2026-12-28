@@ -54,7 +54,7 @@ export type CarneCardProps<P extends ParcelaAbertaDoCarne> = {
   onRenegociar?: () => void;
   /** Rótulo da opção de renegociar ("Dividir em parcelas" no fiado). */
   renegociarLabel?: string;
-  /** Ausente = sem a opção (grupo sem carnê, carnê cancelado ou juntado). */
+  /** Ausente = sem a opção (carnê cancelado ou juntado). */
   onExcluir?: () => void;
   /** Parcela do link (?parcela=). Já paga: o cartão abre com as pagas à vista. */
   parcelaAlvo?: string | null;
@@ -86,7 +86,7 @@ export function CarneCard<P extends ParcelaAbertaDoCarne>({
     itensDoMenu.push({ rotulo: "Receber o carnê inteiro", onPress: onReceber, testID: `carne-${c.key}-receber-tudo` });
   }
   if (onExcluir) {
-    itensDoMenu.push({ rotulo: "Excluir este carnê", onPress: onExcluir, destrutivo: true, testID: `carne-${c.key}-excluir` });
+    itensDoMenu.push({ rotulo: c.semCarne ? "Excluir estas compras" : "Excluir este carnê", onPress: onExcluir, destrutivo: true, testID: `carne-${c.key}-excluir` });
   }
 
   // QA 23/11/2026: numeração pela posição no carnê, por data (pagas

@@ -69,12 +69,8 @@ import { TelefoneDaFicha } from "./ficha/TelefoneDaFicha";
 import { EditarClienteDaFicha } from "./ficha/EditarClienteDaFicha";
 import { ImprimirCarnePanel } from "./ficha/ImprimirCarnePanel";
 import { JuntarCarnesPanel } from "./ficha/JuntarCarnesPanel";
-import { carregarVendaParaDevolucao } from "./ficha/vendaParaDevolucao";
-import { DevolucaoModal, type DevolucaoSale } from "./DevolucaoModal";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
-import {
-  textoConfirmarExclusao, lerErroDaExclusao, mensagemDosRecebimentos, MENSAGEM_CARNE_DE_VENDA,
-} from "@/utils/crediarioExcluirCarne";
+import { ExcluirCarneDialog } from "./ficha/ExcluirCarneDialog";
+import { ID_SEM_CARNE, lerErroDaExclusao, type CarneParaExcluir } from "@/utils/crediarioExcluirCarne";
 import {
   organizarCarnes, carnesParaJuntar, numerosPorPosicao, CHAVE_SEM_CARNE, type ContaDoCarne, type EscopoCarne,
 } from "@/utils/crediarioCarne";
@@ -221,17 +217,9 @@ export function ClienteCrediarioModal({
   // ao abrir (vazio pelo link do cabeçalho; o carnê de origem pelo Renegociar).
   const [juntarPre, setJuntarPre] = useState<string[] | null>(null);
 
-  // ── 09/11/2026: excluir carnê. alvo = diálogo de confirmação aberto;
-  // recusa = o backend disse não (recebimento ou venda) e a tela explica.
-  const [excluirAlvo, setExcluirAlvo] = useState<{ id: string; nome: string; falta: number } | null>(null);
+  // ── Excluir carnê (28/12/2026): alvo = janela com as duas opções aberta.
+  const [excluirAlvo, setExcluirAlvo] = useState<CarneParaExcluir | null>(null);
   const [excluindo, setExcluindo] = useState(false);
-  const [recusaExclusao, setRecusaExclusao] = useState<
-    | { tipo: "recebimentos"; mensagem: string }
-    | { tipo: "venda"; saleId: string }
-    | null
-  >(null);
-  const [abrindoDevolucao, setAbrindoDevolucao] = useState(false);
-  const [devolucaoVenda, setDevolucaoVenda] = useState<DevolucaoSale | null>(null);
 
   // 23/11/2026 (F2): "Editar cliente" por cima da ficha. foco = abrir no telefone.
   const [editarCliente, setEditarCliente] = useState<{ foco: boolean } | null>(null);
@@ -382,7 +370,6 @@ export function ClienteCrediarioModal({
       // anterior — confirmar depois da troca excluiria o carnê dela na ficha
       // da cliente nova.
       setExcluirAlvo(null);
-      setRecusaExclusao(null);
       setFreeSubmitting(false);
       setRenegSubmitting(false);
       setReceiptResult(null);
@@ -934,31 +921,26 @@ export function ClienteCrediarioModal({
     handleHistoricRefresh();
   }
 
-  // ── 09/11/2026: excluir carnê ─────────────────────────────────────────
-  // Sem recebimento: exclui e recarrega a ficha. Com recebimento ou de venda
-  // do Caixa o backend recusa (409) e o diálogo diz o caminho.
+  // ── Excluir carnê ─────────────────────────────────────────────────────
   async function confirmarExclusaoDoCarne() {
     const alvo = excluirAlvo;
     if (!alvo || excluindo || !customerId) return;
     setExcluindo(true);
     const pedidoDe = customerId;
+    const feito = alvo.id ? "Carnê excluído." : "Compras excluídas.";
     try {
-      await creditApi.deleteCarne(companyId, customerId, alvo.id);
-      if (clienteAtualRef.current !== pedidoDe) { atualizarDaCliente(pedidoDe); toast.success("Carnê excluído."); return; }
+      await creditApi.deleteCarne(companyId, customerId, alvo.id ?? ID_SEM_CARNE);
+      if (clienteAtualRef.current !== pedidoDe) { atualizarDaCliente(pedidoDe); toast.success(feito); return; }
       setExcluirAlvo(null);
-      if (expandedAccountId === alvo.id) setExpandedAccountId(undefined);
-      toast.success("Carnê excluído.");
+      if (alvo.id && expandedAccountId === alvo.id) setExpandedAccountId(undefined);
+      toast.success(feito);
       setHistLoaded(false);
       handleHistoricRefresh();
     } catch (err: any) {
       if (clienteAtualRef.current !== pedidoDe) { toast.error(lerErroDaExclusao(err).tipo === "erro" ? "Não foi possível excluir o carnê." : "O carnê não foi excluído."); return; }
       setExcluirAlvo(null);
       const r = lerErroDaExclusao(err);
-      if (r.tipo === "recebimentos") {
-        setRecusaExclusao({ tipo: "recebimentos", mensagem: mensagemDosRecebimentos(r.recebimentos, fmt) });
-      } else if (r.tipo === "venda") {
-        setRecusaExclusao({ tipo: "venda", saleId: r.saleId });
-      } else if (r.tipo === "sumiu") {
+      if (r.tipo === "sumiu") {
         toast.error(r.mensagem);
         handleHistoricRefresh();
       } else {
@@ -967,27 +949,6 @@ export function ClienteCrediarioModal({
       }
     } finally {
       setExcluindo(false);
-    }
-  }
-
-  // Carnê de venda: a mesma devolução da Linha do tempo (tira a dívida e
-  // devolve o estoque).
-  async function abrirDevolucaoDoCarne(saleId: string) {
-    if (abrindoDevolucao) return;
-    setAbrindoDevolucao(true);
-    try {
-      const venda = await carregarVendaParaDevolucao(companyId, saleId);
-      setRecusaExclusao(null);
-      if (!venda) {
-        toast.error("Todos os itens desta venda já foram devolvidos.");
-        return;
-      }
-      setDevolucaoVenda(venda);
-    } catch (err) {
-      console.error("[crediário] abrir devolução do carnê:", err);
-      toast.error("Não foi possível carregar a venda. Tente novamente.");
-    } finally {
-      setAbrindoDevolucao(false);
     }
   }
 
@@ -1066,7 +1027,7 @@ export function ClienteCrediarioModal({
 
   const freeAmtValue = parseAmount(freeAmt);
   const anyOverlayOpen = !!pixInstId || !!renegScope || !!editingDueDateInst || receberOpen || !!printScope || !!juntarPre
-    || !!excluirAlvo || !!recusaExclusao;
+    || !!excluirAlvo;
   const methodLabelOf = (key: string | null) => PAYMENT_METHODS.find(p => p.key === key)?.label || key || "";
   const methodLabel = methodLabelOf(freeMethod);
   // Recebimento igual há pouco (razão + último desta ficha): o gate avisa,
@@ -1113,10 +1074,10 @@ export function ClienteCrediarioModal({
   // Diálogos de excluir carnê (View fixa, não Modal: o detector de janela
   // não os vê) também contam como painel: Esc fecha o diálogo e as setas param.
   const painelAberto = !!pixInstId || !!renegScope || !!editingDueDateInst || receberOpen || !!printScope || !!juntarPre
-    || limiteAberto || trocarAberto || menuFicha || menuTelefone || !!excluirAlvo || !!recusaExclusao;
+    || limiteAberto || trocarAberto || menuFicha || menuTelefone || !!excluirAlvo;
   // F3 (revisão): com um envio em andamento a ficha não troca de cliente
   // (lista, setas e teclado) — a resposta cairia na ficha de outra.
-  const ocupado = freeSubmitting || renegSubmitting || excluindo || editDueDateMut.isPending || abrindoDevolucao
+  const ocupado = freeSubmitting || renegSubmitting || excluindo || editDueDateMut.isPending
     || creatingAccount || savingTerms || blockMut.isPending;
 
   // F3: Esc fecha o painel (o Pix primeiro, que fica por cima do Receber) e
@@ -1128,8 +1089,7 @@ export function ClienteCrediarioModal({
       if (ocupado) return;
       if (acao === "fechar-painel") {
         // O de cima primeiro: diálogo, pergunta do Receber, Pix, painel.
-        if (recusaExclusao) setRecusaExclusao(null);
-        else if (excluirAlvo) setExcluirAlvo(null);
+        if (excluirAlvo) setExcluirAlvo(null);
         else if (repetidoServidor) setRepetidoServidor(null);
         else if (receberGate) setReceberGate(false);
         else if (pixInstId) { setPixInstId(null); setPixData(null); }
@@ -1973,51 +1933,20 @@ export function ClienteCrediarioModal({
 
   const dialogos = (
     <>
-          {/* 09/11/2026: excluir carnê — confirmação e recusas (sem window.confirm:
-              o viewer não tem). Por último, por cima da ficha. */}
-          <ConfirmDialog
-            visible={!!excluirAlvo}
-            title={excluindo ? "Excluindo…" : "Excluir carnê"}
-            message={excluirAlvo ? textoConfirmarExclusao(excluirAlvo.falta, fmt, excluirAlvo.nome) : ""}
-            confirmLabel={excluindo ? "Excluindo…" : "Sim, excluir"}
-            cancelLabel="Cancelar"
-            destructive
-            onConfirm={confirmarExclusaoDoCarne}
-            onCancel={() => { if (!excluindo) setExcluirAlvo(null); }}
+          {/* Excluir carnê (sem window.confirm: o viewer não tem). Por último, por
+              cima da ficha. */}
+          <ExcluirCarneDialog
+            carne={excluirAlvo}
+            excluindo={excluindo}
+            fmt={fmt}
+            onExcluir={confirmarExclusaoDoCarne}
+            onReceber={() => {
+              const alvo = excluirAlvo;
+              setExcluirAlvo(null);
+              if (alvo) receberDaAba(alvo.falta, alvo.id ?? undefined);
+            }}
+            onCancelar={() => { if (!excluindo) setExcluirAlvo(null); }}
           />
-          <ConfirmDialog
-            visible={recusaExclusao?.tipo === "recebimentos"}
-            title="Este carnê já tem recebimentos"
-            message={recusaExclusao?.tipo === "recebimentos" ? recusaExclusao.mensagem : ""}
-            confirmLabel="Abrir Movimentações"
-            cancelLabel="Agora não"
-            destructive={false}
-            onConfirm={() => { setRecusaExclusao(null); setTab("historico"); }}
-            onCancel={() => setRecusaExclusao(null)}
-          />
-          <ConfirmDialog
-            visible={recusaExclusao?.tipo === "venda"}
-            title="Este carnê veio de uma venda"
-            message={MENSAGEM_CARNE_DE_VENDA}
-            confirmLabel={abrindoDevolucao ? "Abrindo…" : "Abrir a devolução"}
-            cancelLabel="Agora não"
-            destructive={false}
-            onConfirm={() => { if (recusaExclusao?.tipo === "venda") abrirDevolucaoDoCarne(recusaExclusao.saleId); }}
-            onCancel={() => { if (!abrindoDevolucao) setRecusaExclusao(null); }}
-          />
-          {devolucaoVenda && (
-            <DevolucaoModal
-              visible={!!devolucaoVenda}
-              companyId={companyId}
-              sale={devolucaoVenda}
-              onClose={() => setDevolucaoVenda(null)}
-              onDone={() => {
-                setDevolucaoVenda(null);
-                setHistLoaded(false);
-                handleHistoricRefresh();
-              }}
-            />
-          )}
 
           <EditarClienteDaFicha
             visible={!!editarCliente}
@@ -2061,8 +1990,7 @@ export function ClienteCrediarioModal({
       if (ocupado) return;
       // A mesma ordem da tela larga: diálogo, pergunta do Receber, Pix,
       // "⋯", painel; só depois a ficha.
-      if (recusaExclusao) setRecusaExclusao(null);
-      else if (excluirAlvo) setExcluirAlvo(null);
+      if (excluirAlvo) setExcluirAlvo(null);
       else if (repetidoServidor) setRepetidoServidor(null);
       else if (receberGate) setReceberGate(false);
       else if (pixInstId) { setPixInstId(null); setPixData(null); }

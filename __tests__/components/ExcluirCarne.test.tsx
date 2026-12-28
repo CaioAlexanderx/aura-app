@@ -3,9 +3,9 @@
 //
 // CarneCard: a ação aparece no fim da linha, em vermelho só no texto, e
 //   também no carnê vazio; sem onExcluir, nada.
-// TabParcelas: só carnê de verdade e aberto tem o botão; o grupo sem carnê
-//   não. O toque entrega ao shell { id, nome, falta }.
-// utils/crediarioExcluirCarne: texto da confirmação e leitura dos 409.
+// TabParcelas (28/12/2026): aberto, quitado e "Compras sem carnê" podem ser
+//   excluídos. O toque entrega ao shell { id, nome, falta, deVenda }.
+// ExcluirCarneDialog: receber ou excluir permanentemente; nunca uma recusa.
 // ============================================================
 import React from "react";
 import renderer, { act } from "react-test-renderer";
@@ -19,9 +19,9 @@ import { Colors } from "@/constants/colors";
 import { CarneCard } from "@/components/crediario/ficha/CarneCard";
 import { TabParcelas } from "@/components/crediario/ficha/TabParcelas";
 import { derivarCarne } from "@/utils/crediarioCarne";
-import {
-  textoConfirmarExclusao, lerErroDaExclusao, mensagemDosRecebimentos,
-} from "@/utils/crediarioExcluirCarne";
+import { ExcluirCarneDialog } from "@/components/crediario/ficha/ExcluirCarneDialog";
+import { textosDaExclusao, lerErroDaExclusao } from "@/utils/crediarioExcluirCarne";
+import { tituloDoEvento } from "@/utils/crediarioMovimentacao";
 import { fmt } from "@/components/crediario/ficha/fichaHelpers";
 
 function texto(node: any): string {
@@ -126,13 +126,29 @@ describe("TabParcelas — Excluir carnê", () => {
     const { t, props } = montarAba();
     act(() => { porId(t, "carne-c1-mais")[0].props.onPress(); });
     act(() => { porId(t, "carne-c1-excluir")[0].props.onPress(); });
-    expect(props.onExcluirCarne).toHaveBeenCalledWith({ id: "c1", nome: "Lançamento de 01/11", falta: 300 });
+    expect(props.onExcluirCarne).toHaveBeenCalledWith({ id: "c1", nome: "Lançamento de 01/11", falta: 300, deVenda: false });
   });
 
-  it("o grupo sem carnê não tem o botão", () => {
-    const { t } = montarAba();
-    expect(porId(t, "carne-general")).toHaveLength(1);
-    expect(porId(t, "carne-general-excluir")).toHaveLength(0);
+  it("carnê com compra do Caixa avisa que é de venda", () => {
+    const { t, props } = montarAba({ accounts: [{ ...CONTA, purchases: [{ description: "Vestido", amount: 300, manual: false }] }] });
+    act(() => { porId(t, "carne-c1-mais")[0].props.onPress(); });
+    act(() => { porId(t, "carne-c1-excluir")[0].props.onPress(); });
+    expect(props.onExcluirCarne).toHaveBeenCalledWith(expect.objectContaining({ deVenda: true }));
+  });
+
+  it("as compras sem carnê também podem ser excluídas", () => {
+    const { t, props } = montarAba();
+    act(() => { porId(t, "carne-general-mais")[0].props.onPress(); });
+    act(() => { porId(t, "carne-general-excluir")[0].props.onPress(); });
+    expect(props.onExcluirCarne).toHaveBeenCalledWith(expect.objectContaining({ id: null, falta: 50 }));
+  });
+
+  it("carnê quitado também", () => {
+    const quitado = { ...CONTA, balance: 0, open_count: 0, paid_count: 2, open_remaining: 0, remaining: 0, next_due_date: null };
+    const { t, props } = montarAba({ accounts: [quitado], openInst: [] });
+    act(() => { porId(t, "carnes-quitados-toggle")[0].props.onPress(); });
+    act(() => { porId(t, "carne-c1-excluir")[0].props.onPress(); });
+    expect(props.onExcluirCarne).toHaveBeenCalledWith(expect.objectContaining({ id: "c1", falta: 0 }));
   });
 
   it("carnê que não está aberto não tem o botão", () => {
@@ -143,44 +159,56 @@ describe("TabParcelas — Excluir carnê", () => {
   });
 });
 
-describe("utils/crediarioExcluirCarne", () => {
-  it("confirmação diz quanto sai do saldo", () => {
-    expect(textoConfirmarExclusao(300, fmt))
-      .toBe("Excluir este carnê? As parcelas em aberto (R$ 300,00) saem do saldo.");
-    expect(textoConfirmarExclusao(0, fmt)).toBe("Excluir este carnê? Ele sai da ficha.");
-    // QA P2: diz qual carnê
-    expect(textoConfirmarExclusao(300, fmt, "Compra de 19/10"))
-      .toBe('Excluir o carnê "Compra de 19/10"? As parcelas em aberto (R$ 300,00) saem do saldo.');
+describe("ExcluirCarneDialog", () => {
+  const CARNE = { id: "c1", nome: "Compra de 19/10", falta: 170 };
+  function montar(carne: any, props: Record<string, any> = {}) {
+    const all = { carne, excluindo: false, fmt, onReceber: jest.fn(), onExcluir: jest.fn(), onCancelar: jest.fn(), ...props };
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<ExcluirCarneDialog {...(all as any)} />); });
+    return { t, props: all };
+  }
+
+  it("com valor em aberto: receber ou excluir permanentemente", () => {
+    const { t, props } = montar(CARNE);
+    const tela = texto(t.toJSON());
+    expect(tela).toContain('Excluir o carnê "Compra de 19/10"?');
+    expect(tela).toContain("Registrar recebimento");
+    expect(tela).toContain("Excluir permanentemente");
+    expect(tela).toContain("Os R$ 170,00 saem do saldo");
+    act(() => { porId(t, "excluir-carne-receber")[0].props.onPress(); });
+    expect(props.onReceber).toHaveBeenCalledTimes(1);
+    act(() => { porId(t, "excluir-carne-excluir")[0].props.onPress(); });
+    expect(props.onExcluir).toHaveBeenCalledTimes(1);
   });
 
-  it("409 com recebimento: lista com dia e valor", () => {
-    const r = lerErroDaExclusao({
-      status: 409,
-      data: { code: "CARNE_TEM_RECEBIMENTO", receipts: [{ id: "p1", date: "2026-11-05T15:00:00.000Z", amount: 100 }] },
-    });
-    expect(r).toEqual({ tipo: "recebimentos", recebimentos: [{ id: "p1", date: "2026-11-05T15:00:00.000Z", amount: 100 }] });
-    if (r.tipo !== "recebimentos") throw new Error("tipo");
-    const msg = mensagemDosRecebimentos(r.recebimentos, fmt);
-    expect(msg).toContain("Remova cada um em Movimentações e depois exclua o carnê.");
-    expect(msg).toContain("05/11 · R$ 100,00");
+  it("de venda: diz que a venda e o estoque não mudam", () => {
+    expect(textosDaExclusao({ ...CARNE, deVenda: true }, fmt).apoioExcluir).toContain("A venda e o estoque não mudam.");
+    expect(textosDaExclusao(CARNE, fmt).apoioExcluir).not.toContain("estoque");
   });
 
-  it("recebimento antigo sem data: só o valor", () => {
-    const msg = mensagemDosRecebimentos([{ id: null, date: null, amount: 40 }], fmt);
-    expect(msg.endsWith("R$ 40,00")).toBe(true);
+  it("quitado: só confirma, sem receber", () => {
+    const { t } = montar({ ...CARNE, falta: 0 });
+    expect(porId(t, "excluir-carne-receber")).toHaveLength(0);
+    expect(texto(t.toJSON())).toContain("Ele sai da ficha.");
   });
 
-  it("409 de venda: devolve o sale_id", () => {
-    expect(lerErroDaExclusao({ data: { code: "CARNE_DE_VENDA", sale_id: "s1" } }))
-      .toEqual({ tipo: "venda", saleId: "s1" });
+  it("excluindo: nada responde a um segundo toque", () => {
+    const { t } = montar(CARNE, { excluindo: true });
+    for (const id of ["receber", "excluir", "cancelar"]) {
+      expect(porId(t, `excluir-carne-${id}`)[0].props.disabled).toBe(true);
+    }
   });
+});
 
-  it("já excluído e juntado: recarregar; divergente e desconhecido: mensagem gentil", () => {
+describe("utils", () => {
+  it("já excluído e juntado: recarregar; o resto: mensagem gentil", () => {
     expect(lerErroDaExclusao({ data: { code: "CARNE_JA_EXCLUIDO" } }).tipo).toBe("sumiu");
     expect(lerErroDaExclusao({ data: { code: "CARNE_JUNTADO" } }).tipo).toBe("sumiu");
-    const div = lerErroDaExclusao({ data: { code: "CARNE_DIVERGENTE" } });
-    expect(div.tipo).toBe("erro");
-    expect((div as any).mensagem).toContain("suporte da Aura");
     expect(lerErroDaExclusao(new Error("rede"))).toEqual({ tipo: "erro", mensagem: "Não foi possível excluir o carnê. Tente novamente." });
+  });
+
+  it("em Movimentações a baixa se chama Carnê excluído", () => {
+    expect(tituloDoEvento({ type: "refund", meta: { source: "exclusao_carne" } })).toBe("Carnê excluído");
+    expect(tituloDoEvento({ type: "refund", meta: { source: "refund" } })).toBe("Devolveu itens");
   });
 });
