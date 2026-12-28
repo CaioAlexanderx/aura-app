@@ -193,10 +193,12 @@ export const TM = {
   precoDestes: "Preço destes R$",
   precoDestesCampo: "Preço de venda destes tamanhos",
 
-  avisarQuando: "Avisar quando um tamanho chegar a",
+  // No mockup: "Avisar quando um tamanho chegar a". O aviso é da etapa 3;
+  // até lá a tela só guarda o mínimo e não promete.
+  avisarQuando: "Estoque mínimo de cada tamanho",
   // NOVO (fora do mockup): modelo sem tamanho e item único.
-  avisarQuandoCor: "Avisar quando uma cor chegar a",
-  avisarQuandoProduto: "Avisar quando chegar a",
+  avisarQuandoCor: "Estoque mínimo de cada cor",
+  avisarQuandoProduto: "Estoque mínimo",
   minimoDe: (nome: string) => "Estoque mínimo de cada tamanho de " + nome,
   outroMinimo: "Outro mínimo para alguns tamanhos",
   umMinimo: "Usar um mínimo só",

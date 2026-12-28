@@ -244,7 +244,7 @@ function Resumo({ conf, estreito, semCusto, nota, fornecedor, nomeNaNota }: {
       <View style={{ display: "grid", gridTemplateColumns: estreito ? "repeat(3, minmax(0, 1fr))" : "repeat(auto-fit, minmax(min(130px, 100%), 1fr))", gap: estreito ? 6 : 8 } as any}>
         {tiles.map((x) => (
           <View key={x.rot} style={{ minWidth: 0, paddingVertical: estreito ? 8 : 10, paddingHorizontal: estreito ? 10 : 12, borderRadius: estreito ? 10 : 11, backgroundColor: x.alerta ? C.amberD : C.bg4, gap: estreito ? 1 : 2 }}>
-            <Text style={t(11, C.ink3, "600")} numberOfLines={1}>{x.rot}</Text>
+            <Text style={t(11, C.ink3, "600")} numberOfLines={estreito ? 2 : 1}>{x.rot}</Text>
             <Text style={t(estreito ? 14.5 : 17, x.alerta ? C.amberT : C.ink, "800")} numberOfLines={1}>{x.val}</Text>
           </View>
         ))}
