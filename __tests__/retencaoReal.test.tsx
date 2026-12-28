@@ -12,7 +12,7 @@
 // 2. RetentionTab — os quatro estados (carregando, erro, "ainda é cedo",
 //    conteúdo completo) e que os botões levam para a reativação com o
 //    ?dias= certo.
-// 3. RetentionCard e BirthdaysCard no consolidado: por que sumiam
+// 3. RetentionCard e Aniversários (Painel) no consolidado: por que sumiam
 //    (company vira null, não falta de dado) e que agora aparecem
 //    somando as lojas — cliente conta uma vez, aniversariante mostra a
 //    loja de origem, e a ação de aniversário troca de loja em vez de
@@ -33,7 +33,7 @@ import {
   distribuicaoPorFaixa,
   computeRetentionSummary,
 } from "@/services/retentionCalc";
-import { proximoAniversario, birthdaysFromConsolidatedCustomers } from "@/components/screens/dashboard/BirthdaysCard";
+import { proximoAniversario, birthdaysFromConsolidatedCustomers } from "@/components/painel-vidro/regras/aniversarios";
 
 // ── Mocks compartilhados pelos testes de componente ──────────
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
@@ -71,7 +71,8 @@ jest.mock("@/services/meAggregates", () => ({
   meAggregatesApi: { customers: (...a: any[]) => mockMeCustomers(...a) },
 }));
 
-jest.mock("@/components/BirthdayCouponModal", () => ({ BirthdayCouponModal: () => null }));
+var mockWhats = jest.fn();
+jest.mock("@/utils/whatsapp", () => ({ ...jest.requireActual("@/utils/whatsapp"), openWhatsApp: (...a: any[]) => mockWhats(...a) }));
 jest.mock("@/services/messaging", () => ({
   normalizeBrPhone: (p: string) => (String(p || "").replace(/\D/g, "").length >= 10 ? p : null),
 }));
@@ -79,7 +80,7 @@ jest.mock("@/components/Toast", () => ({ toast: { success: jest.fn(), error: jes
 
 import { RetentionTab } from "@/components/screens/clientes/RetentionTab";
 import { RetentionCard } from "@/components/RetentionCard";
-import { BirthdaysCard } from "@/components/screens/dashboard/BirthdaysCard";
+import { Aniversarios } from "@/components/painel-vidro/Aniversarios";
 
 // ── Fixtures ──────────────────────────────────────────────────
 const AGORA = new Date(2026, 8, 16, 12, 0, 0).getTime(); // 16/09/2026, meio-dia
@@ -276,7 +277,7 @@ describe("retentionCalc — contarComCompra / BASE_MINIMA", () => {
 // ============================================================
 // 2. proximoAniversario / birthdaysFromConsolidatedCustomers (puras)
 // ============================================================
-describe("BirthdaysCard — proximoAniversario", () => {
+describe("Aniversários — proximoAniversario", () => {
   it("hoje: diasAte 0, isToday true", () => {
     const hoje = new Date(AGORA);
     const iso = `1990-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
@@ -297,7 +298,7 @@ describe("BirthdaysCard — proximoAniversario", () => {
   });
 });
 
-describe("BirthdaysCard — birthdaysFromConsolidatedCustomers", () => {
+describe("Aniversários — birthdaysFromConsolidatedCustomers", () => {
   it("filtra pelos próximos N dias, mantém a loja de origem, ordena por proximidade", () => {
     const rows: any[] = [
       { id: "c1", name: "Ana", email: "a@x.com", phone: "11999990001", birth_date: "1990-09-23", // 7 dias
@@ -523,99 +524,91 @@ describe("RetentionCard", () => {
 });
 
 // ============================================================
-// 5. BirthdaysCard — no consolidado
+// 5. Aniversários da semana (Painel) — uma loja e consolidado
 // ============================================================
-describe("BirthdaysCard", () => {
+describe("Aniversários da semana", () => {
+  var mockAbrirNaLoja = jest.fn();
   function montar() {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return renderer.create(
       <QueryClientProvider client={qc}>
-        <BirthdaysCard />
+        <Aniversarios hoje="2026-09-16" celular={false} onAbrirNaLoja={mockAbrirNaLoja} />
       </QueryClientProvider>
     );
   }
-  function achar(tree: any, id: string): any {
-    return tree.root.findAllByProps({ testID: id })[0];
-  }
-  function tem(tree: any, id: string): boolean {
-    return tree.root.findAllByProps({ testID: id }).length > 0;
-  }
+  function achar(tree: any, id: string): any { return tree.root.findAllByProps({ testID: id })[0]; }
   function hojeISO(): string {
     const d = new Date();
     return `1990-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
-
-  beforeEach(() => {
-    mockMeCustomers.mockReset();
-    mockBirthdays.mockReset();
-    mockSentThisYear.mockReset();
-    mockBirthdays.mockResolvedValue({ customers: [] });
-    mockSentThisYear.mockResolvedValue({ year: 2026, total: 0, sent: [] });
+  const cliente = (over: any) => ({
+    id: "c2", name: "Beto", email: null, phone: "11999990002", birth_date: null,
+    total_purchases: 1, total_spent: 0, days_until: 0, is_today: true, marketing_opt_out: false, ...over,
   });
-
-  it("consolidado sem nenhuma empresa paga: não aparece", async () => {
-    mockAuthState = {
-      company: null, consolidatedView: true,
-      availableCompanies: [{ id: "loja-1", plan: "essencial" }],
-      switchCompany: jest.fn(),
-    };
+  const umaLoja = (company: any) => ({ company: { id: "loja-1", plan: "negocio", module_overrides: {}, trade_name: "Loja Norte", ...company }, consolidatedView: false, availableCompanies: [] });
+  async function abrir() {
     let tree: any;
     await act(async () => { tree = montar(); });
     await flush();
-    expect(tree.toJSON()).toBeNull();
-    tree.unmount();
+    return tree;
+  }
+
+  beforeEach(() => {
+    [mockMeCustomers, mockBirthdays, mockWhats, mockAbrirNaLoja].forEach((m) => m.mockReset());
+    mockBirthdays.mockResolvedValue({ customers: [] });
   });
 
-  it("consolidado com plano pago: soma as lojas e mostra a loja de origem", async () => {
-    var mockSwitch = jest.fn(() => Promise.resolve());
-    mockAuthState = {
-      company: null, consolidatedView: true,
-      availableCompanies: [{ id: "loja-1", plan: "essencial" }, { id: "loja-2", plan: "negocio" }],
-      switchCompany: mockSwitch,
-    };
+  it("sem o plano ou sem a liberação, não aparece nem pergunta ao servidor", async () => {
+    for (const estado of [
+      { company: null, consolidatedView: true, availableCompanies: [{ id: "loja-1", plan: "essencial" }] },
+      umaLoja({ plan: "essencial" }),
+      umaLoja({ module_overrides: { clientes: false } }),
+    ]) {
+      mockAuthState = estado;
+      const tree = await abrir();
+      expect(tree.toJSON()).toBeNull();
+      tree.unmount();
+    }
+    expect(mockBirthdays).not.toHaveBeenCalled();
+    expect(mockMeCustomers).not.toHaveBeenCalled();
+  });
+
+  it("consolidado: soma as lojas, mostra a de origem e o botão leva a ela, sem abrir conversa", async () => {
+    mockAuthState = { company: null, consolidatedView: true, availableCompanies: [{ id: "loja-1", plan: "essencial" }, { id: "loja-2", plan: "negocio" }] };
     mockMeCustomers.mockResolvedValue({
       customers: [{
-        id: "c1", name: "Ana Souza", email: null, phone: "11999990001",
+        id: "c1", name: "Ana de Exemplo", email: null, phone: "11999990001",
         birth_date: hojeISO(), total_spent: 0, totalSpent: 0, visits: 1, visit_count: 1,
         company_id: "loja-2", company_name: "Loja Bela Vista",
       }],
-      total: 1, limit: 50, offset: 0, plan_limit: 0, company_count: 2,
     });
-
-    let tree: any;
-    await act(async () => { tree = montar(); });
-    await flush();
-
-    expect(tem(tree, "birthdays-card-consolidado")).toBe(true);
-    const btn = achar(tree, "birthday-row-acao");
-    expect(JSON.stringify(btn.props.children[1].props.children)).toContain("Ir para a loja");
-
-    await act(async () => { btn.props.onPress(); });
-    expect(mockSwitch).toHaveBeenCalledWith("loja-2");
+    const tree = await abrir();
+    expect(JSON.stringify(tree.toJSON())).toContain("Loja Bela Vista");
+    await act(async () => { achar(tree, "parabens-c1").props.onPress(); });
+    expect(mockAbrirNaLoja).toHaveBeenCalledWith("loja-2");
+    expect(mockWhats).not.toHaveBeenCalled();
     tree.unmount();
   });
 
-  it("single-company: continua abrindo o fluxo de cupom (não troca de loja)", async () => {
-    mockAuthState = {
-      company: { id: "loja-1", plan: "negocio", module_overrides: {} },
-      consolidatedView: false,
-      availableCompanies: [],
-      switchCompany: jest.fn(),
-    };
-    mockBirthdays.mockResolvedValue({
-      customers: [{
-        id: "c2", name: "Beto", email: null, phone: "11999990002",
-        birth_date: null, total_purchases: 1, total_spent: 0, days_until: 0, is_today: true,
-        marketing_opt_out: false,
-      }],
-    });
+  it("uma loja: abre a conversa com o texto pronto", async () => {
+    mockAuthState = umaLoja({});
+    mockBirthdays.mockResolvedValue({ customers: [cliente({})] });
+    const tree = await abrir();
+    const b = achar(tree, "parabens-c2");
+    expect(b.props.label).toBe("Dar parabéns para Beto");
+    await act(async () => { b.props.onPress(); });
+    expect(mockWhats).toHaveBeenCalledTimes(1);
+    expect(mockWhats.mock.calls[0][1]).toBe("Oi, Beto! Feliz aniversário! Que seu novo ano seja cheio de saúde e alegria. Um abraço de todos da Loja Norte.");
+    tree.unmount();
+  });
 
-    let tree: any;
-    await act(async () => { tree = montar(); });
-    await flush();
-
-    const btn = achar(tree, "birthday-row-acao");
-    expect(JSON.stringify(btn.props.children[1].props.children)).toContain("Cupom");
+  it("quem pediu para não receber mensagem, ou está sem telefone, fica sem o botão", async () => {
+    mockAuthState = umaLoja({});
+    mockBirthdays.mockResolvedValue({ customers: [cliente({ marketing_opt_out: true }), cliente({ id: "c3", phone: null })] });
+    const tree = await abrir();
+    expect(achar(tree, "aniversario-c2")).toBeTruthy();
+    expect(achar(tree, "parabens-c2")).toBeUndefined();
+    expect(achar(tree, "parabens-c3")).toBeUndefined();
     tree.unmount();
   });
 });

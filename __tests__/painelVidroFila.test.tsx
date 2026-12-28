@@ -1,0 +1,149 @@
+// ============================================================
+// Fila de avisos do Painel (28/12/2026): um por vez, na ordem; "Agora não"
+// passa ao próximo e fica lembrado; cada aviso com a regra que já tinha.
+// ============================================================
+let mockAuth: any = {};
+const mockSetState = jest.fn();
+jest.mock("@/stores/auth", () => {
+  const useAuthStore: any = (sel?: any) => (typeof sel === "function" ? sel(mockAuth) : mockAuth);
+  useAuthStore.getState = () => mockAuth;
+  useAuthStore.setState = (...a: any[]) => mockSetState(...a);
+  return { useAuthStore };
+});
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn(), isLoaded: () => true }));
+let mockLargura = 1400;
+jest.mock("react-native", () => {
+  const RN = jest.requireActual("react-native");
+  return { ...RN, Platform: { ...RN.Platform, OS: "web" }, useWindowDimensions: () => ({ width: mockLargura, height: 900, scale: 1, fontScale: 1 }) };
+});
+const mockMe = jest.fn(); const mockEmail = jest.fn(); const mockPerfil = jest.fn(); const mockPerms = jest.fn();
+jest.mock("@/services/api", () => ({
+  authApi: { meSession: () => mockMe(), sendEmailVerification: () => mockEmail() },
+  companiesApi: { getProfile: (...a: any[]) => mockPerfil(...a) },
+  request: (...a: any[]) => mockPerms(...a),
+}));
+let mockEstadoPush = "ativo";
+const mockAtivar = jest.fn();
+jest.mock("@/services/webPush", () => ({ estadoDoAviso: () => Promise.resolve(mockEstadoPush), ativarAviso: (...a: any[]) => mockAtivar(...a) }));
+let mockInstalar: any = {};
+jest.mock("@/hooks/useInstalarApp", () => ({ useInstalarApp: () => mockInstalar }));
+jest.mock("@/components/GuiaInstalarIphone", () => ({ GuiaInstalarIphone: "GuiaIphone" }));
+jest.mock("@/components/Toast", () => ({ toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() } }));
+
+import React from "react";
+import renderer, { act } from "react-test-renderer";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FilaDeAvisos } from "@/components/painel-vidro/FilaDeAvisos";
+import { foiAdiado } from "@/components/painel-vidro/regras/lembranca";
+
+const COMPLETO = { trade_name: "Loja", legal_name: "Loja", cnpj: "x", cpf: "x", email: "a@b.c", phone: "1", address: "x", logo_url: "y" };
+async function flush(n = 6) { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); }
+const porId = (t: any, id: string) => t.root.findAll((n: any) => n.props && n.props.testID === id)[0];
+const texto = (t: any) => JSON.stringify(t.toJSON() || "");
+const qual = (t: any) => ["email", "whatsapp", "instalar", "avisos", "cadastro"].find((c) => porId(t, "aviso-" + c)) || null;
+const apertar = async (t: any, id: string) => { await act(async () => { porId(t, id).props.onPress(); }); await flush(3); };
+async function montar() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  let t: any;
+  await act(async () => { t = renderer.create(<QueryClientProvider client={qc}><FilaDeAvisos celular={mockLargura <= 768} /></QueryClientProvider>); });
+  await flush();
+  return t;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  localStorage.clear();
+  mockLargura = 1400; mockEstadoPush = "ativo";
+  mockAuth = { user: { id: "u1", email: "a@b.c", email_verified: true }, company: { id: "A", member_role: "owner" }, companyLogo: "y", token: "t", isDemo: false, isStaff: false, consolidatedView: false };
+  mockMe.mockResolvedValue({}); mockPerfil.mockResolvedValue(COMPLETO); mockPerms.mockResolvedValue({ is_owner: true });
+  mockEmail.mockResolvedValue({ already_verified: false });
+  mockInstalar = { podeInstalar: false, ehIphone: false, instalado: false, dispensado: false, instalar: jest.fn(), dispensar: jest.fn() };
+});
+
+test("conta em dia: nenhum aviso", async () => {
+  expect(qual(await montar())).toBeNull();
+});
+
+test("um por vez, na ordem; Agora não passa ao próximo e fica lembrado", async () => {
+  mockAuth.user.email_verified = false;
+  mockMe.mockResolvedValue({ whatsapp_handshake: { codigo: "AURA-K7MQ", estado: "aguardando" } });
+  mockPerfil.mockResolvedValue({ ...COMPLETO, phone: "" });
+  let t = await montar();
+  expect(qual(t)).toBe("email");
+  expect(texto(t)).toContain("mais 2 depois deste");
+  await apertar(t, "aviso-agora-nao");
+  expect(qual(t)).toBe("whatsapp");
+  expect(texto(t)).toContain("AURA-K7MQ");
+  await apertar(t, "aviso-agora-nao");
+  expect(qual(t)).toBe("cadastro");
+  expect(texto(t)).toContain("Telefone");
+  expect(porId(t, "aviso-mais")).toBeUndefined();
+  act(() => t.unmount());
+  t = await montar();
+  expect(qual(t)).toBe("cadastro");
+});
+
+test("a lembrança vale 14 dias", async () => {
+  mockAuth.user.email_verified = false;
+  const t = await montar();
+  await apertar(t, "aviso-agora-nao");
+  const dias = (n: number) => new Date(Date.now() + n * 86400000);
+  expect(foiAdiado("email.u1", dias(13) as any)).toBe(true);
+  expect(foiAdiado("email.u1", dias(15) as any)).toBe(false);
+});
+
+test("confirmar o e-mail envia o código, uma vez", async () => {
+  mockAuth.user.email_verified = false;
+  const t = await montar();
+  await apertar(t, "aviso-agir");
+  expect(mockEmail).toHaveBeenCalledTimes(1);
+});
+
+test("WhatsApp confirmado, nulo ou de conta interna: não aparece", async () => {
+  mockMe.mockResolvedValue({ whatsapp_handshake: { codigo: "AURA-K7MQ", estado: "confirmado" } });
+  expect(qual(await montar())).toBeNull();
+  mockMe.mockRejectedValue(new Error("rede"));
+  expect(qual(await montar())).toBeNull();
+  mockAuth.isStaff = true; mockMe.mockClear();
+  await montar();
+  expect(mockMe).not.toHaveBeenCalled();
+});
+
+test("instalar: só no celular, com caminho para instalar e sem ter dispensado", async () => {
+  mockInstalar.podeInstalar = true;
+  expect(qual(await montar())).toBeNull();
+  mockLargura = 390;
+  const t = await montar();
+  expect(qual(t)).toBe("instalar");
+  await apertar(t, "aviso-agora-nao");
+  expect(mockInstalar.dispensar).toHaveBeenCalled();
+  mockInstalar = { ...mockInstalar, dispensado: true };
+  expect(qual(await montar())).toBeNull();
+  mockInstalar = { ...mockInstalar, dispensado: false, instalado: true };
+  expect(qual(await montar())).toBeNull();
+});
+
+test("ligar avisos: só quem decide, e o Agora não vale também no Caixa", async () => {
+  mockEstadoPush = "inativo";
+  mockAuth.company.member_role = "vendedor";
+  mockPerms.mockResolvedValue({ is_owner: false, role: "vendedor", permissions: {} });
+  expect(qual(await montar())).toBeNull();
+  mockAuth.company.member_role = "owner";
+  const t = await montar();
+  expect(qual(t)).toBe("avisos");
+  await apertar(t, "aviso-agora-nao");
+  expect(qual(t)).toBeNull();
+  expect(qual(await montar())).toBeNull();
+});
+
+test("demonstração e Todas as lojas: nada, e nada é pedido", async () => {
+  mockAuth.user.email_verified = false;
+  mockAuth.isDemo = true;
+  expect(qual(await montar())).toBeNull();
+  mockAuth.isDemo = false; mockAuth.consolidatedView = true; mockAuth.company = null;
+  expect(qual(await montar())).toBeNull();
+  expect(mockMe).not.toHaveBeenCalled();
+  expect(mockPerfil).not.toHaveBeenCalled();
+});

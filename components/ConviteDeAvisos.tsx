@@ -2,7 +2,7 @@
 // AURA. — ConviteDeAvisos: "Saiba de cada venda no celular" (04/11/2026)
 //
 // Card inline (não flutua, não cobre nada) no topo do Painel e do Caixa,
-// como o InstallBanner. Convida a dona a ligar os avisos no celular, que
+// como o convite de instalar. Convida a dona a ligar os avisos no celular, que
 // com Aura-backend #953 passaram a avisar venda, crediário e orçamento.
 //
 // Quando aparece (regras em utils/avisosNoCelular.ts):

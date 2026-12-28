@@ -104,16 +104,6 @@ export function classifyEmptyDashboard(args: {
   return "conta-nova";
 }
 
-// Claude Design gradient tokens — used by inline SVG paints on web.
-export const GRAD = {
-  violet1: "#4f5bd5",
-  violet2: "#8b5cf6",
-  violet3: "#a78bfa",
-  pink: "#d62976",
-  violetDeep: "#6d28d9",
-  violet: "#7c3aed",
-};
-
 // Helper — returns web-only style object (inline CSS), otherwise empty. Lets us
 // use backdrop-filter, conic-gradient, drop-shadow, transitions in web output
 // while keeping native rendering safe.

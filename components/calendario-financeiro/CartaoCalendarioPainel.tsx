@@ -16,6 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { animaRise, superficie } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { toast } from "@/components/Toast";
 import { CHAVE_DO_CALENDARIO, useCalendarioFinanceiro } from "@/hooks/useCalendarioFinanceiro";
 import { JanelasDoCalendario, type JanelaDoCalendario } from "./JanelasDoCalendario";
@@ -127,7 +128,7 @@ function Cartao() {
 
   return (
     <View
-      style={[s.cartao, compacto && s.cartaoCompacto]}
+      style={[superficie("glass", 28), s.cartao, compacto && s.cartaoCompacto, animaRise(0.15)]}
       onLayout={(e) => setLargura(e.nativeEvent.layout.width)}
       role="region" accessibilityLabel="Calendário de contas" testID="painel-calendario"
     >
@@ -327,8 +328,8 @@ function LinhaCompacta({ linha, valor, falado, onPress }: PropsDaLinha) {
 }
 
 const s = StyleSheet.create({
-  cartao: { backgroundColor: Colors.bg3, borderWidth: 1, borderColor: T.linhaForte, borderRadius: 20, padding: 20, marginBottom: 24, gap: 14 },
-  cartaoCompacto: { padding: 14, gap: 10 },
+  cartao: { padding: 22, gap: 14 },
+  cartaoCompacto: { padding: 16, gap: 10 },
   cabecalho: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
   selo: { width: 36, height: 36, borderRadius: 10, backgroundColor: T.violetaD, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   titulos: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: 1 },

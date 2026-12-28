@@ -8,7 +8,7 @@
 // Onda 2.2: /me/transactions
 // Onda 2.3: /me/customers — lista UNICA owner-scoped
 // Onda 2.4: /me/sales — listagem agregada com breakdown
-// Onda 2.6: /me/sales/analytics — reabilita SalesAnalyticsCard no Painel
+// Onda 2.6: /me/sales/analytics — analise de vendas no Painel
 // 17/11/2026 (p-187): /me/studio/orders e /me/studio/quotes — Produção e
 //   Orçamentos 3D de todas as lojas, só leitura (Aura-backend#1052, p-186)
 // ============================================================
@@ -269,8 +269,7 @@ export type SalesConsolidatedResponse = {
 // /me/sales/analytics — Onda 2.6
 //
 // Mesma shape do per-company endpoint (companiesApi.salesAnalytics).
-// FE useSalesAnalytics ramifica via consolidatedView — SalesAnalyticsCard
-// no Painel agora funciona em modo consolidado tambem.
+// Quem usa: components/painel-vidro/useDadosDoPainel.ts (Painel).
 // ──────────────────────────────────────────────────────────
 export type SalesAnalyticsFilters = {
   period?: "today" | "yesterday" | "week" | "month" | "year" | "custom";
@@ -421,7 +420,7 @@ export var meAggregatesApi = {
   },
 
   // GET /me/sales/analytics — Analytics de vendas consolidadas (Onda 2.6).
-  // Mesma shape do per-company endpoint pra reaproveitar SalesAnalyticsCard.
+  // Mesma shape do per-company endpoint pra reaproveitar no Painel.
   salesAnalytics: function (filters?: SalesAnalyticsFilters) {
     var qs: string[] = [];
     if (filters?.period) qs.push("period=" + filters.period);

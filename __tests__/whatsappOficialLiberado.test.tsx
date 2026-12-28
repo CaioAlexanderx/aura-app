@@ -233,7 +233,7 @@ describe("o envio automático segue fechado para a loja (WA_AUTOMATICAS_ENABLED 
   });
 
   test("o cartão do envio automático de aniversário saiu do Painel", () => {
-    const card = fs.readFileSync(path.join(__dirname, "..", "components/screens/dashboard/BirthdaysCard.tsx"), "utf8");
+    const card = fs.readFileSync(path.join(__dirname, "..", "components/painel-vidro/Aniversarios.tsx"), "utf8");
     expect(card).not.toContain("AniversarioAutoCard");
     expect(fs.existsSync(path.join(__dirname, "..", "components/whatsapp/AniversarioAutoCard.tsx"))).toBe(false);
   });
