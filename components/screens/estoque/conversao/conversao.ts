@@ -163,6 +163,13 @@ export function embalagemProvavel(sigla: string): string {
   return s === "m" ? "rolo" : s === "kg" ? "saco" : s === "L" ? "balde" : "caixa";
 }
 
+const NO_NOME = ["ROLO", "BOBINA", "CAIXA", "CX", "PACOTE", "PCT", "SACO", "FARDO", "LATA", "BALDE", "GALAO", "CARTELA", "BARRA"];
+/** "Mangueira cristal rolo 50m" → "rolo". A primeira embalagem escrita no nome do produto. */
+export function embalagemDoNome(nome: string): string | null {
+  const palavra = chave(nome).split(/[^A-Z]+/).find((x) => NO_NOME.indexOf(x) >= 0);
+  return palavra ? daPalavra(palavra).um : null;
+}
+
 // ── A conta ──────────────────────────────────────────────────
 const casas = (n: number, c: number) => { const f = Math.pow(10, c); return Math.round((n + Number.EPSILON) * f) / f; };
 export const dinheiro2 = (n: number) => casas(n, 2);

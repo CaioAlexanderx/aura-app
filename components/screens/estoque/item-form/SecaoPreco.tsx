@@ -31,7 +31,7 @@ import { Campo, Chip, Entrada, Secao, s } from "./ui";
 import { PERFIL_PADRAO, type PerfilDoCadastro } from "./perfis";
 import { CompraEVenda } from "../conversao/CompraEVenda";
 import {
-  ehEmbalagem, ehFeminina, embalagemProvavel, medidaProvavel, palavraDaSigla, qtdPorExtenso, siglaDaCompra, sugerir, unidadeFechada, type Conversao,
+  ehEmbalagem, ehFeminina, embalagemDoNome, embalagemProvavel, medidaProvavel, palavraDaSigla, qtdPorExtenso, siglaDaCompra, sugerir, unidadeFechada, type Conversao,
 } from "../conversao/conversao";
 import { quantidadeNoCampo } from "../chegou/modelos/vistaModelos";
 import {
@@ -385,6 +385,15 @@ function ComoVoceVende(p: Props) {
       : { modo: "convertida", fator, medida: unidade };
 
   function mudarConversao(c: Conversao) {
+    // Abrir a frase com a embalagem escrita no nome ("rolo 50 m"): a Aura já
+    // pergunta com ela, em vez de abrir vazio.
+    const doNome = !emEmbalagem && c.modo === "convertida" && !ehEmbalagem(compra) ? embalagemDoNome(p.nome || "") : null;
+    if (doNome) {
+      const s = sugerir({ descricao: p.nome || "", compra: doNome, quantidade: 1 });
+      setRespondeu(false);
+      p.onCompra?.({ purchaseUnit: siglaDaCompra(doNome), purchaseFactor: "", unidade: unidade !== "un" ? unidade : s ? s.medida : medidaProvavel(doNome) });
+      return;
+    }
     setRespondeu(true);
     if (c.modo === "fechada") {
       p.onCompra?.({ purchaseUnit: null, purchaseFactor: "", unidade: unidadeFechada(compra) });

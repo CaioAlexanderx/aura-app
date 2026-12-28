@@ -164,6 +164,24 @@ describe("SecaoPreco — perfil Matcon: 'Como você vende'", () => {
     tree.unmount();
   });
 
+  test("abrir a frase com a embalagem no nome já pergunta, sem abrir vazio", () => {
+    let tree: any;
+    act(() => { tree = renderer.create(<Harness matcon nome="Mangueira cristal rolo 50m" />); });
+    act(() => { botao(tree, "Compro de um jeito e vendo de outro").props.onPress(); });
+    expect(texto(tree)).toContain("Cada rolo tem 50 metros?");
+    act(() => { botao(tree, "Sim: 50 metros").props.onPress(); });
+    expect(texto(tree)).toContain("Cada rolo entra como 50 m no estoque.");
+    tree.unmount();
+  });
+
+  test("sem embalagem no nome, abrir a frase continua pedindo o número", () => {
+    let tree: any;
+    act(() => { tree = renderer.create(<Harness matcon nome="Parafuso sextavado" />); });
+    act(() => { botao(tree, "Compro de um jeito e vendo de outro").props.onPress(); });
+    expect(texto(tree)).toContain("Diga quanto vem em cada caixa.");
+    tree.unmount();
+  });
+
   test("'Cimento 50 kg' em saco não é conversão: pergunta se vende o saco fechado", () => {
     let tree: any;
     act(() => { tree = renderer.create(<Harness matcon nome="Cimento CP II 50 kg" />); });
