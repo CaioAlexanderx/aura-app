@@ -36,6 +36,9 @@ export function KarateBillingGate({ federationId }: { federationId: string }) {
   const [method, setMethod] = useState<Method>("pix");
   const [busy, setBusy] = useState(false);
   const [pix, setPix] = useState<SubscribeResponse | null>(null);
+  // Fatura da cobrança em aberto: fica na tela, porque o navegador pode
+  // bloquear a aba aberta depois da resposta do servidor.
+  const [fatura, setFatura] = useState<{ url: string; aviso: string } | null>(null);
 
   // Cartão
   const [cardNumber, setCardNumber] = useState("");
@@ -71,6 +74,7 @@ export function KarateBillingGate({ federationId }: { federationId: string }) {
   async function pagarAEmAberto(e: any, comPix: boolean): Promise<boolean> {
     const emAberto = cobrancaDoErro(e?.data);
     if (!emAberto) return false;
+    toast.info(e.message);
     if (comPix) {
       try {
         const p = await billingApi.generatePix(federationId, emAberto.cobranca.id);
@@ -80,7 +84,9 @@ export function KarateBillingGate({ federationId }: { federationId: string }) {
         }
       } catch { /* sem Pix nesta cobrança: abre a fatura */ }
     }
-    await abrirFatura(emAberto.cobranca.invoice_url as string);
+    const url = emAberto.cobranca.invoice_url as string;
+    setFatura({ url, aviso: e.message });
+    await abrirFatura(url).catch(() => {});
     return true;
   }
 
@@ -149,6 +155,13 @@ export function KarateBillingGate({ federationId }: { federationId: string }) {
               <Text style={styles.priceLabel}>Mensalidade</Text>
               <Text style={styles.price}>{amountLabel}<Text style={styles.priceMo}> /mês</Text></Text>
             </View>
+
+            {fatura && (
+              <View style={{ alignSelf: "stretch", gap: 10, marginTop: 14 }}>
+                <Text style={styles.sub}>{fatura.aviso}</Text>
+                <KarateButton label="Abrir a fatura" variant="sumi" size="md" onPress={() => { abrirFatura(fatura.url).catch(() => {}); }} style={{ alignSelf: "stretch" }} />
+              </View>
+            )}
 
             {/* Seletor de método */}
             <View style={styles.tabs}>

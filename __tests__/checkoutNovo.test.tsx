@@ -480,7 +480,11 @@ describe("28/12/2026 · assinante em atraso só paga a mensalidade em aberto", (
     mockBilling.invoices.mockResolvedValue({ total: 3, invoices: [VENCIDA, cobranca("p0", "OVERDUE", "2026-10-23"), PAGA] });
     const tree = await mount();
     expect(text(tree)).toContain("Venceu em 23/10/2026");
-    expect(text(tree)).toContain("Esta é a mais antiga de 2 mensalidades em aberto.");
+    expect(text(tree)).toContain("Esta é a mais antiga de 2 mensalidades em aberto. Quando todas forem pagas, sua conta volta ao normal.");
+    expect(text(tree)).toContain("Pague as mensalidades em aberto primeiro.");
+    expect(text(tree)).not.toContain("Assim que o pagamento cair");
+    await press(tree, "mensalidade-em-aberto-pagar");
+    expect(mockToast.info).toHaveBeenCalledWith("Quando todas forem pagas, sua conta volta ao normal.");
     tree.unmount();
   });
 
@@ -525,6 +529,7 @@ describe("28/12/2026 · assinante em atraso só paga a mensalidade em aberto", (
     const tree = await mount();
     await press(tree, "checkout-pagar-pix");
     expect(byTestId(tree, "checkout-ja-assinada")).toHaveLength(1);
+    expect(byTestId(tree, "checkout-ajuda")).toHaveLength(1);
     expect(byTestId(tree, "checkout-so-pagar")).toHaveLength(0);
     tree.unmount();
   });

@@ -39,8 +39,12 @@ export const NOTA_NAO_ASSINAR_DE_NOVO =
 // de assinar nem oferece planos.
 export const TITULO_SO_PAGAR = "Sua mensalidade está em aberto";
 export const SUBTITULO_SO_PAGAR = "Assim que o pagamento cair, sua conta volta ao normal.";
-export const TEXTO_OUTRA_FORMA =
-  "Quer trocar de plano? Pague esta mensalidade primeiro. Se precisar pagar de outra forma, fale com a gente.";
+/** O servidor só libera a troca de plano com todas as vencidas pagas. */
+export const textoOutraForma = (quantas: number) =>
+  "Quer trocar de plano? Pague " + (quantas > 1 ? "as mensalidades em aberto" : "esta mensalidade") +
+  " primeiro. Se precisar pagar de outra forma, fale com a gente.";
+export const avisoDepoisDePagar = (quantas: number) =>
+  quantas > 1 ? "Quando todas forem pagas, sua conta volta ao normal." : SUBTITULO_SO_PAGAR;
 
 function venceuJa(inv: BillingInvoice): boolean {
   return String(inv.status).toUpperCase() === "OVERDUE";

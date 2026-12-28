@@ -31,7 +31,7 @@ import type { ValidateCouponResponse } from "@/services/billingApi";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { describeCoupon, discountInEffectText, DISCOUNT_LOSS_TEXT, pickOpenInvoice } from "@/components/billing/couponText";
-import { MensalidadeEmAberto, deveMostrarMensalidade, abrirFatura, mensalidadeAtrasada, cobrancaDoErro, TITULO_SO_PAGAR, SUBTITULO_SO_PAGAR, TEXTO_OUTRA_FORMA } from "@/components/billing/MensalidadeEmAberto";
+import { MensalidadeEmAberto, deveMostrarMensalidade, abrirFatura, mensalidadeAtrasada, cobrancaDoErro, TITULO_SO_PAGAR, SUBTITULO_SO_PAGAR, textoOutraForma, avisoDepoisDePagar } from "@/components/billing/MensalidadeEmAberto";
 import { linkPedidoDeAjuda } from "@/utils/mensagensDoApp";
 import { useCheckoutViewed } from "@/hooks/useCheckoutViewed";
 import { totalDoCheckout } from "@/utils/valorCombinado";
@@ -637,7 +637,7 @@ export default function CheckoutScreen() {
         return;
       }
       await abrirFatura(invoice.invoice_url);
-      toast.info("Assim que o pagamento cair, sua conta volta ao normal.");
+      toast.info(avisoDepoisDePagar(atrasada ? atrasada.quantas : 1));
       pagandoRef.current = atrasada;
       setRecusadaPorAtraso(null);
       trocaRef.current = null; // aqui o que se espera e' a mensalidade, nao uma troca de plano
@@ -803,6 +803,12 @@ export default function CheckoutScreen() {
     );
   }
 
+  var botaoDeAjuda = (
+    <Pressable testID="checkout-ajuda" onPress={abrirAjuda} accessibilityRole="link" style={[z.vidro, { alignSelf: "flex-start", marginTop: 10 }]} {...marca("ck-vidro")}>
+      <Text style={z.vidroText}>Preciso de ajuda</Text>
+    </Pressable>
+  );
+
   var rodape = (
     <View style={z.foot}>
       <Text style={z.footText}>{RODAPE_ASAAS}</Text>
@@ -843,13 +849,11 @@ export default function CheckoutScreen() {
         <MensalidadeEmAberto invoice={atrasada.cobranca} onPay={handlePayOpenInvoice} loading={openInvoiceLoading} aguardando={polling} />
         {atrasada.quantas > 1 && (
           <Text testID="checkout-so-pagar-quantas" style={[z.discountText, { marginBottom: 12 }]}>
-            {"Esta é a mais antiga de " + atrasada.quantas + " mensalidades em aberto. Quando todas forem pagas, sua conta volta ao normal."}
+            {"Esta é a mais antiga de " + atrasada.quantas + " mensalidades em aberto. " + avisoDepoisDePagar(atrasada.quantas)}
           </Text>
         )}
-        <Text style={z.discountText}>{TEXTO_OUTRA_FORMA}</Text>
-        <Pressable testID="checkout-so-pagar-ajuda" onPress={abrirAjuda} accessibilityRole="link" style={[z.vidro, { alignSelf: "flex-start", marginTop: 10 }]} {...marca("ck-vidro")}>
-          <Text style={z.vidroText}>Preciso de ajuda</Text>
-        </Pressable>
+        <Text style={z.discountText}>{textoOutraForma(atrasada.quantas)}</Text>
+        {botaoDeAjuda}
         {rodape}
       </ScrollView>
     );
@@ -1171,6 +1175,7 @@ export default function CheckoutScreen() {
       )}
 
       {erroJaAssinada && <Text testID="checkout-ja-assinada" style={[z.discountText, { marginTop: 12 }]}>{erroJaAssinada}</Text>}
+      {erroJaAssinada && botaoDeAjuda}
 
       {rodape}
     </ScrollView>

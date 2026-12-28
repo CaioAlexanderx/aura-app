@@ -42,8 +42,13 @@ test("sem Pix na cobrança: abre a fatura", async () => {
   const antes = window.open;
   (window as any).open = jest.fn();
   mockBilling.generatePix.mockRejectedValue(new Error("sem pix"));
-  await gerarPix();
+  const tree = await gerarPix();
+  expect(mockToast.info).toHaveBeenCalledWith("A mensalidade está em aberto.");
   expect(window.open).toHaveBeenCalledWith("https://asaas.test/i/p2", "_blank");
+  // A aba pode ter sido bloqueada: o botão na tela abre de novo.
+  const abrir = tree.root.findAllByType("KarateButton" as any).find((b) => b.props.label === "Abrir a fatura")!;
+  await act(async () => { abrir.props.onPress(); });
+  expect(window.open).toHaveBeenCalledTimes(2);
   (window as any).open = antes;
 });
 
