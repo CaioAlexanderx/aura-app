@@ -26,7 +26,7 @@ import renderer, { act } from "react-test-renderer";
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 
 var mockPush = jest.fn();
-jest.mock("expo-router", () => ({ router: { push: (...a: any[]) => mockPush(...a) } }));
+jest.mock("expo-router", () => ({ router: { push: (...a: any[]) => mockPush(...a) }, useLocalSearchParams: () => ({}) }));
 
 var mockRefreshMe = jest.fn();
 var mockLojas: any[] = [];
