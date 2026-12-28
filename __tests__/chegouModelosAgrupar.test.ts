@@ -1,6 +1,7 @@
 /** Nota com cores e tamanhos: juntar em modelos, ligar à loja, perguntar na dúvida. */
 import { agruparNota, comAsGrades, gradeDaResposta, produtosSemGradeLida, regrasLidas, regrasParaGuardar } from "@/components/screens/estoque/chegou/modelos/agrupar";
 import { editar } from "@/components/screens/estoque/chegou/modelos/editar";
+import { OPCAO_NOVA, OPCAO_VARIOS } from "@/components/screens/estoque/chegou/modelos/tipos";
 import { nota, porNome, produto, quadro, variante } from "./fixtures/notaComGrade";
 
 const linhasDe = (c: ReturnType<typeof agruparNota>) => c.modelos.flatMap((m) => m.celulas.flatMap((x) => x.linhasDaNota)).sort((a, b) => a - b);
@@ -95,7 +96,7 @@ describe("o que a loja já tem", () => {
 
   test("linha ligada que não diz a cor nem o tamanho pergunta qual chegou", () => {
     const c = agruparNota(nota([{ d: "CONJ MASC DIVERSOS", f: "X1" }]), [conjunto], null, { codigos: { X1: "p1" } });
-    expect(c.modelos[0].perguntas[0]).toMatchObject({ tipo: "variante", opcoes: [{ id: "v1", rotulo: "Branco · 1T" }, { id: "v2" }, { id: "v3" }] });
+    expect(c.modelos[0].perguntas[0]).toMatchObject({ tipo: "variante", opcoes: [{ id: "v1", rotulo: "Branco · 1T" }, { id: "v2" }, { id: "v3" }, { id: OPCAO_NOVA }, { id: OPCAO_VARIOS }] });
     const r = editar(c, { tipo: "responder", modeloId: c.modelos[0].id, perguntaId: "variante", resposta: "v2" });
     expect(r.modelos[0].celulas[0]).toMatchObject({ variantId: "v2", tamanho: "2T", quantidade: 2 });
     const volta = editar(r, { tipo: "responder", modeloId: c.modelos[0].id, perguntaId: "variante", resposta: null });

@@ -2,6 +2,7 @@
 import { agruparNota, produtosSemGradeLida, regrasParaGuardar } from "@/components/screens/estoque/chegou/modelos/agrupar";
 import { editar, MAX_PASSOS, podeJuntar, podeLigar, receberGrades } from "@/components/screens/estoque/chegou/modelos/editar";
 import { itensDosModelos, partesDosModelos } from "@/components/screens/estoque/chegou/modelos/gravarModelos";
+import { linhasDoModelo } from "@/components/screens/estoque/chegou/modelos/resumir";
 import { celulaDe, ultimoPasso, type AcaoDoModelo, type ConferenciaPorModelo, type Modelo } from "@/components/screens/estoque/chegou/modelos/tipos";
 import { congelar, nota, porNome, produto, quadro, variante } from "./fixtures/notaComGrade";
 
@@ -152,7 +153,7 @@ describe("modelo da loja", () => {
     expect([podeLigar(c.modelos[0], soTam), podeLigar(c.modelos[1], soTam)]).toEqual([false, true]);
     expect(editar(c, { tipo: "ligarAoProduto", modeloId: c.modelos[0].id, produtoId: "p2" })).toBe(c);
     const d = editar(c, { tipo: "ligarAoProduto", modeloId: c.modelos[1].id, produtoId: "p2" });
-    expect(d.modelos[1].perguntas[0].opcoes.map((o) => o.rotulo)).toEqual(["P", "M"]);
+    expect(d.modelos[1].perguntas[0].opcoes.map((o) => o.rotulo)).toEqual(["P", "M", "Outra cor ou tamanho", "Chegou mais de um"]);
   });
 
   test("a grade que chega depois liga as células e guarda o que já foi mudado", () => {
@@ -239,13 +240,18 @@ test("400 sequências ao acaso: nada muda no lugar, nenhuma linha some, desfazer
         { tipo: "naoAgrupar", modeloId: m.id }, { tipo: "naoAgruparNada" }, { tipo: "agruparTudo" }, { tipo: "deixarDeFora", modeloId: m.id }, { tipo: "trazerDeVolta", modeloId: m.id },
         { tipo: "ligarAoProduto", modeloId: m.id, produtoId: um([null, "p1"]) }, { tipo: "mudarNcm", modeloId: m.id, tamanhos: [cel.tamanho], ncm: um([null, "61099000"]) },
         { tipo: "ajustarLeitura", modeloId: m.id, leitura: m.leitura.map((p) => (rnd() < 0.3 ? { ...p, papel: um(["nome", "cor", "tamanho", "codigo"] as const) } : p)) },
+        { tipo: "responderNova", modeloId: m.id, cor: um([null, "Rosa", "Verde"]), tamanho: um([null, "1T", "9"]) },
+        ...(m.distribuicao ? [1, 2, 5].map((quantidade): AcaoDoModelo => ({ tipo: "mudarQuantidade", modeloId: m.id, corId: cel.corId, tamanho: cel.tamanho, quantidade })) : []),
         ...(perg ? [0, 1, 2].map((): AcaoDoModelo => ({ tipo: "responder", modeloId: m.id, perguntaId: perg.id, resposta: um([null, ...perg.opcoes.map((x) => x.id)]) })) : []),
       ]);
       const antes = c;
       c = congelar(editar(c, a));
-      const linhas = c.modelos.flatMap((x) => x.celulas.flatMap((y) => y.linhasDaNota)).sort((x, y) => x - y);
+      const vezes = c.modelos.flatMap(linhasDoModelo).sort((x, y) => x - y);
+      // Só a linha dividida entre cores e tamanhos pode estar em dois quadros (depois de separar).
+      const linhas = Array.from(new Set(vezes));
+      const pecas = c.modelos.reduce((q, x) => q + (x.distribuicao ? x.distribuicao.total : x.celulas.reduce((w, y) => w + y.quantidade, 0)), 0);
       const onde = JSON.stringify(a) + "\n" + antes.modelos.map((x) => x.nome + JSON.stringify(quadro(x))).join("\n") + "\n->\n" + c.modelos.map((x) => x.nome + JSON.stringify(quadro(x))).join("\n");
-      if (linhas.join() !== NOTA.map((x) => x.n).join() || Math.abs(c.resumo.pecasDaNota - c.modelos.reduce((q, x) => q + x.celulas.reduce((w, y) => w + y.quantidade, 0), 0)) > 0.001) throw new Error("perdeu item: " + onde);
+      if (linhas.join() !== NOTA.map((x) => x.n).join() || Math.abs(c.resumo.pecasDaNota - pecas) > 0.001) throw new Error("perdeu item: " + onde);
       if (Math.abs(c.resumo.diferenca) > 0.02) throw new Error("a soma mudou " + c.resumo.diferenca + ": " + onde);
       expect(new Set(c.modelos.map((x) => x.id)).size).toBe(c.modelos.length);
       for (const x of c.modelos) {

@@ -5,6 +5,10 @@
 import { perguntaAberta } from "./tipos";
 import type { Celula, ConferenciaPorModelo, FonteDaConferencia, Historico, Modelo, ResumoDosModelos, SituacaoDoModelo } from "./tipos";
 
+/** As linhas da nota que estão no modelo, cada uma uma vez (também a que ainda não foi distribuída). */
+export const linhasDoModelo = (m: Pick<Modelo, "celulas" | "distribuicao">): number[] =>
+  Array.from(new Set(m.distribuicao ? m.distribuicao.linha.linhasDaNota : m.celulas.flatMap((c) => c.linhasDaNota))).sort((a, b) => a - b);
+
 export const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 export const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -76,7 +80,14 @@ export function resumir(modelos: Modelo[], fonte: FonteDaConferencia, semAgrupar
     if (m.situacao === "pronto") prontos++;
     const guardar = (s: Set<number>) => { for (const c of cels) for (const n of c.linhasDaNota) s.add(n); };
     if (m.foraDaEntrada) { guardar(fora); pecasFora += qtd; totalFora += valor; continue; }
-    if (espera) { esperam++; guardar(esperando); pecasEsperando += qtd; totalEsperando += valor; continue; }
+    if (espera) {
+      guardar(esperando);
+      pecasEsperando += qtd;
+      totalEsperando += valor;
+      // Só a pergunta aberta deixa a nota seguir; a grade que ainda não chegou da loja, não.
+      if (m.perguntas.some((p) => p.tipo === "variante")) esperam++;
+      continue;
+    }
     for (const c of cels) if (c.quantidade > 0) { if (c.linhasDaNota.length) for (const n of c.linhasDaNota) entram.add(n); else semLinha++; }
     pecas += qtd;
     totalQueEntra += valor;

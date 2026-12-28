@@ -105,11 +105,16 @@ function itemComGrade(m: Modelo, o: Opcoes): ItemDosModelos {
   const refsDasVariantes: RefDaCelula[] = [], refsDasNovas: RefDaCelula[] = [];
   const entram: Celula[] = [];
   for (const c of m.celulas) {
+    // "Chegou mais de um" mostra a grade inteira: a cor ou o tamanho novo que ficou com 0 não se cria.
+    const semPeca = !!m.distribuicao && !(c.quantidade > 0);
+    if (semPeca && !c.variantId) continue;
     const custo = custoDe(c, o);
     const comum: Corpo = { quantity: r3(c.quantidade), ...(c.quantidade > 0 ? lido(c.lote, o.comLote) : {}), ...(custo !== null ? { unit_cost: custo } : {}) };
     const cor = c.corId ? corDe.get(c.corId) : undefined;
     if (c.variantId) {
-      const changes = mudancasDaVariante(c, cor ? cor.nome : null, daLoja.get(c.variantId));
+      const v = daLoja.get(c.variantId);
+      // Sem peça, o NCM que só herdou dos vizinhos não vai para a loja.
+      const changes = mudancasDaVariante(semPeca && v && c.ncmOrigem !== "manual" ? { ...c, ncm: v.ncm, cest: v.cest } : c, cor ? cor.nome : null, v);
       if (!(c.quantidade > 0) && !changes) continue;
       variants.push({ variant_id: c.variantId, ...comum, ...(changes ? { changes } : {}) });
       refsDasVariantes.push(refDe(m, c));
@@ -119,7 +124,8 @@ function itemComGrade(m: Modelo, o: Opcoes): ItemDosModelos {
       if (c.tamanho) v.size = c.tamanho;
       Object.assign(v, comum);
       if (c.barras) v.barcode = c.barras;
-      if (c.codigoFornecedor) v.supplier_code = c.codigoFornecedor;
+      // Um código para várias cores e tamanhos é do produto, não de um deles.
+      if (c.codigoFornecedor && !m.distribuicao) v.supplier_code = c.codigoFornecedor;
       if (c.ncm) { v.ncm = c.ncm; if (c.cest) v.cest = c.cest; v.ncm_origem = c.ncmOrigem || "nota"; }
       if (c.preco !== null) v.price = c.preco;
       if (c.minimo !== null) v.stock_min = c.minimo;
