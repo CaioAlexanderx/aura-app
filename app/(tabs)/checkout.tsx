@@ -31,7 +31,8 @@ import type { ValidateCouponResponse } from "@/services/billingApi";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { describeCoupon, discountInEffectText, DISCOUNT_LOSS_TEXT, pickOpenInvoice } from "@/components/billing/couponText";
-import { MensalidadeEmAberto, deveMostrarMensalidade, abrirFatura } from "@/components/billing/MensalidadeEmAberto";
+import { MensalidadeEmAberto, deveMostrarMensalidade, abrirFatura, mensalidadeAtrasada, cobrancaDoErro, TITULO_SO_PAGAR, SUBTITULO_SO_PAGAR, TEXTO_OUTRA_FORMA } from "@/components/billing/MensalidadeEmAberto";
+import { linkPedidoDeAjuda } from "@/utils/mensagensDoApp";
 import { useCheckoutViewed } from "@/hooks/useCheckoutViewed";
 import { totalDoCheckout } from "@/utils/valorCombinado";
 import { Ck, marca, soWeb, injetarCssDoCheckout } from "@/components/billing/estiloDoCheckout";
@@ -401,13 +402,22 @@ export default function CheckoutScreen() {
   // desconto (antes só dentro do cartão do desconto). Sem ela, o único
   // caminho era assinar de novo, que cria outra assinatura na Asaas. Erro ou
   // lista vazia: não mostra nada (sem toast ao abrir).
-  var { data: invoicesData } = useQuery({
+  var { data: invoicesData, isLoading: lendoCobrancas } = useQuery({
     queryKey: ["billing-invoices", company?.id],
     queryFn: function () { return billingApi.invoices(company!.id); },
     enabled: !!company?.id && !isDemo,
     retry: 1, staleTime: 60000,
+    // Volta da fatura (outra aba): relê, para a tela não insistir numa já paga.
+    refetchOnWindowFocus: "always",
   });
-  var openInvoice = pickOpenInvoice(invoicesData?.invoices);
+  // 28/12/2026: assinante em atraso só paga a mensalidade em aberto. Assinar
+  // de novo mudava o vencimento dos meses seguintes. O 409 do servidor cobre o
+  // que a lista ainda não mostra; com o pagamento a caminho, a tela não muda.
+  var [recusadaPorAtraso, setRecusadaPorAtraso] = useState<ReturnType<typeof cobrancaDoErro>>(null);
+  var [erroJaAssinada, setErroJaAssinada] = useState<string | null>(null);
+  var pagandoRef = useRef<ReturnType<typeof cobrancaDoErro>>(null);
+  var atrasada = mensalidadeAtrasada(invoicesData?.invoices) || recusadaPorAtraso || (polling ? pagandoRef.current : null);
+  var openInvoice = atrasada ? atrasada.cobranca : pickOpenInvoice(invoicesData?.invoices);
   var mostrarMensalidade = deveMostrarMensalidade(openInvoice, billingStatusData?.billing_status);
   // p-105: em atraso = cobrança vencida na Asaas (billing_status 'overdue').
   var emAtraso = billingStatus === "overdue" || billingStatusData?.billing_status === "overdue";
@@ -495,6 +505,8 @@ export default function CheckoutScreen() {
   // pedindo outros acessos. Mostra a mensagem do backend e trava o seletor no
   // valor atual (o toast com a mesma mensagem sai no catch de quem chamou).
   function trataErroDosAcessos(err: any) {
+    if (err instanceof ApiError && err.data?.code === "COBRANCA_EM_ATRASO") setRecusadaPorAtraso(cobrancaDoErro(err.data));
+    setErroJaAssinada(err instanceof ApiError && err.data?.code === "ASSINATURA_JA_EXISTE" ? err.message : null);
     if (!(err instanceof ApiError) || err.data?.code !== "ASSINATURA_ATIVA") return;
     setErroAssinaturaAtiva({ mensagem: err.message, plano: selectedPlan, ciclo: cycle });
     var atuais = err.data?.current_extra_seats;
@@ -626,6 +638,8 @@ export default function CheckoutScreen() {
       }
       await abrirFatura(invoice.invoice_url);
       toast.info("Assim que o pagamento cair, sua conta volta ao normal.");
+      pagandoRef.current = atrasada;
+      setRecusadaPorAtraso(null);
       trocaRef.current = null; // aqui o que se espera e' a mensalidade, nao uma troca de plano
       if (!pollRef.current) startPolling();
     } catch (err: any) {
@@ -737,6 +751,8 @@ export default function CheckoutScreen() {
     toast.success("Código Pix copiado!");
   }
 
+  function abrirAjuda() { Linking.openURL(linkPedidoDeAjuda()).catch(function () { }); }
+
   function voltarAoCaixa() { router.replace(ROTA_CAIXA as any); }
 
   function abrirWhatsAppDosAcessos() {
@@ -784,6 +800,58 @@ export default function CheckoutScreen() {
           )}
         </View>
       </View>
+    );
+  }
+
+  var rodape = (
+    <View style={z.foot}>
+      <Text style={z.footText}>{RODAPE_ASAAS}</Text>
+      {/* 11/10/2026: o Caixa fica vivo sem assinatura; quem veio pelo aviso
+          volta a vender sem assinar agora. 11/11/2026: o link diz para onde
+          leva (antes, "Cancelar" voltava para a tela anterior). */}
+      <Pressable testID="checkout-voltar-caixa" onPress={voltarAoCaixa} accessibilityRole="link" style={z.footLink} {...marca("ck-link")}>
+        <Text style={z.footLinkText}>{VOLTAR_AO_CAIXA}</Text>
+      </Pressable>
+      {!hasActiveBilling && (
+        <Pressable testID="checkout-sair" onPress={function () { logout(); }} accessibilityRole="button" style={[z.footLink, { minHeight: 32 }]} {...marca("ck-link")}>
+          <Text style={[z.footLinkText, { color: Colors.ink3, fontWeight: "500" }]}>Sair da conta</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+
+  // Em atraso, espera a lista antes de oferecer os planos.
+  if (emAtraso && lendoCobrancas && !atrasada) {
+    return (
+      <View testID="checkout-lendo" style={[z.screen, { justifyContent: "center", alignItems: "center" }]} {...marca("ck-palco")}>
+        <ActivityIndicator color={Colors.violet3} />
+      </View>
+    );
+  }
+
+  if (atrasada) {
+    return (
+      <ScrollView testID="checkout-so-pagar" style={z.screen} contentContainerStyle={cnt} {...marca("ck-palco")}>
+        <View style={z.head}>
+          <Text style={[z.mono, { marginBottom: 6 }]}>Assinatura</Text>
+          <Text style={z.title} accessibilityRole="header">{TITULO_SO_PAGAR}</Text>
+          {atrasada.quantas === 1 && <Text style={z.subtitle}>{SUBTITULO_SO_PAGAR}</Text>}
+        </View>
+        {veioDoAssento && (
+          <View testID="checkout-aviso-assento" style={z.aviso}><Text style={z.avisoTexto}>{AVISO_ASSENTO_EM_ATRASO}</Text></View>
+        )}
+        <MensalidadeEmAberto invoice={atrasada.cobranca} onPay={handlePayOpenInvoice} loading={openInvoiceLoading} aguardando={polling} />
+        {atrasada.quantas > 1 && (
+          <Text testID="checkout-so-pagar-quantas" style={[z.discountText, { marginBottom: 12 }]}>
+            {"Esta é a mais antiga de " + atrasada.quantas + " mensalidades em aberto. Quando todas forem pagas, sua conta volta ao normal."}
+          </Text>
+        )}
+        <Text style={z.discountText}>{TEXTO_OUTRA_FORMA}</Text>
+        <Pressable testID="checkout-so-pagar-ajuda" onPress={abrirAjuda} accessibilityRole="link" style={[z.vidro, { alignSelf: "flex-start", marginTop: 10 }]} {...marca("ck-vidro")}>
+          <Text style={z.vidroText}>Preciso de ajuda</Text>
+        </Pressable>
+        {rodape}
+      </ScrollView>
     );
   }
 
@@ -1102,20 +1170,9 @@ export default function CheckoutScreen() {
         </View>
       )}
 
-      <View style={z.foot}>
-        <Text style={z.footText}>{RODAPE_ASAAS}</Text>
-        {/* 11/10/2026: o Caixa fica vivo sem assinatura; quem veio pelo aviso
-            volta a vender sem assinar agora. 11/11/2026: o link diz para onde
-            leva (antes, "Cancelar" voltava para a tela anterior). */}
-        <Pressable testID="checkout-voltar-caixa" onPress={voltarAoCaixa} accessibilityRole="link" style={z.footLink} {...marca("ck-link")}>
-          <Text style={z.footLinkText}>{VOLTAR_AO_CAIXA}</Text>
-        </Pressable>
-        {!hasActiveBilling && (
-          <Pressable testID="checkout-sair" onPress={function () { logout(); }} accessibilityRole="button" style={[z.footLink, { minHeight: 32 }]} {...marca("ck-link")}>
-            <Text style={[z.footLinkText, { color: Colors.ink3, fontWeight: "500" }]}>Sair da conta</Text>
-          </Pressable>
-        )}
-      </View>
+      {erroJaAssinada && <Text testID="checkout-ja-assinada" style={[z.discountText, { marginTop: 12 }]}>{erroJaAssinada}</Text>}
+
+      {rodape}
     </ScrollView>
   );
 }

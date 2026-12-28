@@ -15,6 +15,7 @@ import { Icon } from "@/components/Icon";
 import { KarateButton } from "@/components/karate/KarateButton";
 import { PixQRCode } from "@/components/karate/PixQRCode";
 import { toast } from "@/components/Toast";
+import { abrirFatura, cobrancaDoErro } from "@/components/billing/MensalidadeEmAberto";
 import { billingApi, KarateGateResponse, SubscribeResponse } from "@/services/billingApi";
 import { KarateColors as C, KarateFonts as F, KarateRadius as R, ShojiPalette as P } from "@/constants/karateTheme";
 
@@ -65,12 +66,31 @@ export function KarateBillingGate({ federationId }: { federationId: string }) {
   const amount = gate.amount || 169;
   const amountLabel = "R$ " + amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
 
+  // 28/12/2026: com mensalidade em atraso o servidor não cria outra assinatura
+  // e devolve a cobrança em aberto. O Pix (ou a fatura, no cartão) é o dela.
+  async function pagarAEmAberto(e: any, comPix: boolean): Promise<boolean> {
+    const emAberto = cobrancaDoErro(e?.data);
+    if (!emAberto) return false;
+    if (comPix) {
+      try {
+        const p = await billingApi.generatePix(federationId, emAberto.cobranca.id);
+        if (p?.copy_paste) {
+          setPix({ pix_copy_paste: p.copy_paste, pix_qr_code: p.qr_code } as SubscribeResponse);
+          return true;
+        }
+      } catch { /* sem Pix nesta cobrança: abre a fatura */ }
+    }
+    await abrirFatura(emAberto.cobranca.invoice_url as string);
+    return true;
+  }
+
   async function payPix() {
     setBusy(true);
     try {
       const res = await billingApi.subscribe(federationId, "negocio", "PIX", "monthly");
       setPix(res);
     } catch (e: any) {
+      if (await pagarAEmAberto(e, true).catch(() => false)) return;
       toast.error(e?.message || "Não foi possível gerar o PIX.");
     } finally {
       setBusy(false);
@@ -106,6 +126,7 @@ export function KarateBillingGate({ federationId }: { federationId: string }) {
       toast.success("Pagamento processado. Atualizando…");
       await refresh();
     } catch (e: any) {
+      if (await pagarAEmAberto(e, false).catch(() => false)) return;
       toast.error(e?.message || "Não foi possível processar o cartão.");
     } finally {
       setBusy(false);

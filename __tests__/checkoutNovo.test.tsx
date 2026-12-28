@@ -330,9 +330,10 @@ describe("p-105 · checkout do assento (?de=assento)", () => {
     (window as any).open = abrir;
     mockCompany = { ...mockCompany, plan: "essencial", billing_status: "overdue" };
     mockBilling.status.mockResolvedValue({ billing_status: "overdue", needs_cpf_cnpj: false, discount: null });
-    mockBilling.invoices.mockRejectedValueOnce(new Error("asaas fora"));
+    mockBilling.invoices.mockRejectedValue(new Error("asaas fora"));
     mockParams = { de: "assento" };
     const tree = await mount();
+    await espera(1100); // a segunda tentativa da lista
     expect(byTestId(tree, "mensalidade-em-aberto")).toHaveLength(0);
     expect(mockToast.error).not.toHaveBeenCalled();
     mockBilling.invoices.mockResolvedValueOnce({ total: 1, invoices: [{ id: "p1", status: "OVERDUE", due_date: "2026-11-01", invoice_url: "https://asaas.test/i/p1" }] });
@@ -385,7 +386,7 @@ describe("08/12/2026 · mensalidade em aberto para todos", () => {
 
   it("assinatura em dia com a próxima PENDING: nada", async () => {
     mockBilling.status.mockResolvedValue({ billing_status: "active", needs_cpf_cnpj: false, discount: null });
-    mockBilling.invoices.mockResolvedValue({ total: 1, invoices: [{ id: "p10", value: 169, status: "PENDING", due_date: "2026-12-30", invoice_url: "https://asaas.test/i/p10" }] });
+    mockBilling.invoices.mockResolvedValue({ total: 1, invoices: [{ id: "p10", value: 169, status: "PENDING", due_date: "2099-12-30", invoice_url: "https://asaas.test/i/p10" }] });
     const tree = await mount();
     expect(byTestId(tree, "mensalidade-em-aberto")).toHaveLength(0);
     tree.unmount();
@@ -440,5 +441,91 @@ describe("textos (puros)", () => {
     expect(textoDoBotaoDePagar({ metodo: "pix", valor: 0, diasGratis: 7 })).toBe("Ativar 7 dias grátis");
     expect(rotuloDoPlanoNoResumo("Negócio", false)).toBe("Plano Negócio (mensal)");
     expect(rotuloDoPlanoNoResumo("Negócio", true)).toBe("Plano Negócio (anual, cobrado por mês)");
+  });
+});
+
+describe("28/12/2026 · assinante em atraso só paga a mensalidade em aberto", () => {
+  const cobranca = (id: string, status: string, due_date: string) =>
+    ({ id, value: 89, status, due_date, invoice_url: "https://asaas.test/i/" + id });
+  const PAGA = cobranca("p1", "RECEIVED", "2026-11-23");
+  const VENCIDA = cobranca("p2", "OVERDUE", "2026-12-23");
+  const NOVA = ["checkout-pagar-pix", "checkout-pagar-cartao", "checkout-ciclo-mensal", "checkout-plano-negocio", "checkout-cupom-campo"];
+  const nadaDeAssinar = (tree: renderer.ReactTestRenderer) => NOVA.forEach((id) => expect(byTestId(tree, id)).toHaveLength(0));
+  let antes: any;
+  const abrir = jest.fn();
+  beforeEach(() => {
+    antes = window.open;
+    (window as any).open = abrir;
+    mockCompany = { ...mockCompany, billing_status: "overdue" };
+    mockBilling.status.mockResolvedValue({ billing_status: "overdue", needs_cpf_cnpj: false, discount: null });
+  });
+  afterEach(() => { (window as any).open = antes; });
+
+  it("sem planos, cupom nem forma de pagamento; o botão abre a cobrança em aberto, mesmo com ?plan=", async () => {
+    mockParams = { plan: "negocio" };
+    mockBilling.invoices.mockResolvedValue({ total: 2, invoices: [VENCIDA, PAGA] });
+    const tree = await mount();
+    expect(byTestId(tree, "checkout-so-pagar")).toHaveLength(1);
+    nadaDeAssinar(tree);
+    expect(text(tree)).toContain("Venceu em 23/12/2026");
+    expect(byTestId(tree, "checkout-so-pagar-quantas")).toHaveLength(0);
+    await press(tree, "mensalidade-em-aberto-pagar");
+    expect(abrir).toHaveBeenCalledWith("https://asaas.test/i/p2", "_blank");
+    expect(byTestId(tree, "checkout-so-pagar")).toHaveLength(1);
+    expect(mockBilling.subscribe).not.toHaveBeenCalled();
+    tree.unmount();
+  });
+
+  it("várias em atraso: a mais antiga e quantas são", async () => {
+    mockBilling.invoices.mockResolvedValue({ total: 3, invoices: [VENCIDA, cobranca("p0", "OVERDUE", "2026-10-23"), PAGA] });
+    const tree = await mount();
+    expect(text(tree)).toContain("Venceu em 23/10/2026");
+    expect(text(tree)).toContain("Esta é a mais antiga de 2 mensalidades em aberto.");
+    tree.unmount();
+  });
+
+  it("nunca pagou nenhuma: continua podendo escolher o plano", async () => {
+    mockBilling.invoices.mockResolvedValue({ total: 1, invoices: [VENCIDA] });
+    const tree = await mount();
+    expect(byTestId(tree, "checkout-so-pagar")).toHaveLength(0);
+    expect(byTestId(tree, "checkout-pagar-pix")).toHaveLength(1);
+    tree.unmount();
+  });
+
+  it("enquanto a lista não chega, não oferece os planos", async () => {
+    mockBilling.invoices.mockReturnValue(new Promise(() => {}));
+    const tree = await mount();
+    expect(byTestId(tree, "checkout-lendo")).toHaveLength(1);
+    nadaDeAssinar(tree);
+    tree.unmount();
+  });
+
+  it("a lista falhou e o servidor recusou: a tela passa a oferecer a cobrança que ele mandou", async () => {
+    mockBilling.invoices.mockRejectedValue(new Error("fora"));
+    mockBilling.subscribe.mockRejectedValue(new MockApiError("A mensalidade que venceu em 23/12 está em aberto.", {
+      code: "COBRANCA_EM_ATRASO", open_charges_count: 1,
+      open_charge: { id: "p2", value: 89, due_date: "2026-12-23", billing_type: "PIX", invoice_url: "https://asaas.test/i/p2" },
+    }));
+    mockCompany = { ...mockCompany, cnpj: "11222333000181" };
+    const tree = await mount();
+    await espera(1100);
+    await press(tree, "checkout-pagar-pix");
+    expect(byTestId(tree, "checkout-so-pagar")).toHaveLength(1);
+    nadaDeAssinar(tree);
+    await press(tree, "mensalidade-em-aberto-pagar");
+    expect(abrir).toHaveBeenCalledWith("https://asaas.test/i/p2", "_blank");
+    tree.unmount();
+  });
+
+  it("em dia no mesmo plano: a frase do servidor fica na tela", async () => {
+    mockCompany = { ...mockCompany, billing_status: "active", cnpj: "11222333000181" };
+    mockBilling.status.mockResolvedValue({ billing_status: "active", needs_cpf_cnpj: false, discount: null });
+    mockBilling.invoices.mockResolvedValue({ total: 1, invoices: [PAGA] });
+    mockBilling.subscribe.mockRejectedValue(new MockApiError("Sua assinatura deste plano já está ativa.", { code: "ASSINATURA_JA_EXISTE" }));
+    const tree = await mount();
+    await press(tree, "checkout-pagar-pix");
+    expect(byTestId(tree, "checkout-ja-assinada")).toHaveLength(1);
+    expect(byTestId(tree, "checkout-so-pagar")).toHaveLength(0);
+    tree.unmount();
   });
 });
