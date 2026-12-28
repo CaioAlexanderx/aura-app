@@ -917,7 +917,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
 function MBar() {
   const C = useColors();
   const p = usePathname(), ro = useRouter();
-  const { user: u, company: co } = useAuthStore();
+  const { user: u, company: co, logout } = useAuthStore();
   const visibleMods = useModulosDoMenu();
   const { layout } = useSidebarLayout();
   const [showMore, setShowMore] = useState(false);
@@ -1021,6 +1021,11 @@ function MBar() {
               <div onClick={() => { setShowMore(false); setEditorOpen(true); }} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: 12, borderRadius: 12, cursor: "pointer", background: "transparent", border: "1px dashed " + C.border2 } as any}>
                 <div style={{ width: 36, height: 36, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: C.bg4 } as any}><Icon name="edit" size={18} color={C.ink3} /></div>
                 <span style={{ fontSize: 10, color: C.ink3, fontWeight: "500", textAlign: "center" } as any}>Personalizar</span>
+              </div>
+              {/* 28/12/2026: o Painel no Vidro nao tem mais o "Sair" no canto; no celular ele mora aqui. NOVO (fora do mockup). */}
+              <div role="button" data-testid="menu-sair" onClick={() => { setShowMore(false); logout(); }} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: 12, borderRadius: 12, cursor: "pointer", background: "transparent", border: "1px dashed " + C.border2 } as any}>
+                <div style={{ width: 36, height: 36, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: C.bg4 } as any}><Icon name="logout" size={18} color={C.ink3} /></div>
+                <span style={{ fontSize: 10, color: C.ink3, fontWeight: "500", textAlign: "center" } as any}>Sair</span>
               </div>
             </div>
           </div>
