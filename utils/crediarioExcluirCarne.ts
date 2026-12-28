@@ -17,6 +17,8 @@ export type CarneParaExcluir = {
   falta: number;
   /** Tem compra do Caixa: o texto diz que a venda não muda. */
   deVenda?: boolean;
+  /** Já houve pagamento: o texto diz que ele continua registrado. */
+  temPagamento?: boolean;
 };
 
 export type TextosDaExclusao = {
@@ -39,13 +41,15 @@ export function textosDaExclusao(c: CarneParaExcluir, fmt: (n: number) => string
       apoioExcluir: null,
     };
   }
+  const um = c.falta < 1.995;
   return {
     titulo,
-    texto: c.id ? `Ainda faltam ${fmt(c.falta)} neste carnê.` : `Ainda faltam ${fmt(c.falta)}.`,
-    apoioReceber: "Use se o valor foi pago. Ele entra no Financeiro e a conta fica quitada.",
+    texto: `Ainda ${um ? "falta" : "faltam"} ${fmt(c.falta)}${c.id ? " neste carnê" : ""}.`,
+    apoioReceber: "Use se o valor já foi pago. Ele entra no Financeiro e " + (c.id ? "o carnê fica quitado." : "as compras ficam quitadas."),
     rotuloExcluir: "Excluir permanentemente",
     apoioExcluir:
-      `Os ${fmt(c.falta)} saem do saldo e não dá para desfazer. O que já foi pago continua em Movimentações.`
+      (um ? `O valor de ${fmt(c.falta)} deixa` : `Os ${fmt(c.falta)} deixam`) + " de ser cobrado" + (um ? "" : "s") + " e não dá para desfazer."
+      + (c.temPagamento ? " O que já foi pago continua em Movimentações." : "")
       + (c.deVenda ? " A venda e o estoque não mudam." : ""),
   };
 }

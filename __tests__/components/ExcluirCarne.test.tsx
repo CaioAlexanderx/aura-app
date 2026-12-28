@@ -126,7 +126,7 @@ describe("TabParcelas — Excluir carnê", () => {
     const { t, props } = montarAba();
     act(() => { porId(t, "carne-c1-mais")[0].props.onPress(); });
     act(() => { porId(t, "carne-c1-excluir")[0].props.onPress(); });
-    expect(props.onExcluirCarne).toHaveBeenCalledWith({ id: "c1", nome: "Lançamento de 01/11", falta: 300, deVenda: false });
+    expect(props.onExcluirCarne).toHaveBeenCalledWith({ id: "c1", nome: "Lançamento de 01/11", falta: 300, deVenda: false, temPagamento: false });
   });
 
   it("carnê com compra do Caixa avisa que é de venda", () => {
@@ -174,7 +174,8 @@ describe("ExcluirCarneDialog", () => {
     expect(tela).toContain('Excluir o carnê "Compra de 19/10"?');
     expect(tela).toContain("Registrar recebimento");
     expect(tela).toContain("Excluir permanentemente");
-    expect(tela).toContain("Os R$ 170,00 saem do saldo");
+    expect(tela).toContain("Os R$ 170,00 deixam de ser cobrados e não dá para desfazer.");
+    expect(tela).not.toContain("O que já foi pago");
     act(() => { porId(t, "excluir-carne-receber")[0].props.onPress(); });
     expect(props.onReceber).toHaveBeenCalledTimes(1);
     act(() => { porId(t, "excluir-carne-excluir")[0].props.onPress(); });
@@ -184,6 +185,13 @@ describe("ExcluirCarneDialog", () => {
   it("de venda: diz que a venda e o estoque não mudam", () => {
     expect(textosDaExclusao({ ...CARNE, deVenda: true }, fmt).apoioExcluir).toContain("A venda e o estoque não mudam.");
     expect(textosDaExclusao(CARNE, fmt).apoioExcluir).not.toContain("estoque");
+  });
+
+  it("com pagamento: diz que ele continua registrado; R$ 1,00 fica no singular", () => {
+    expect(textosDaExclusao({ ...CARNE, temPagamento: true }, fmt).apoioExcluir).toContain("O que já foi pago continua em Movimentações.");
+    const um = textosDaExclusao({ ...CARNE, falta: 1 }, fmt);
+    expect(um.texto).toBe("Ainda falta R$ 1,00 neste carnê.");
+    expect(um.apoioExcluir).toBe("O valor de R$ 1,00 deixa de ser cobrado e não dá para desfazer.");
   });
 
   it("quitado: só confirma, sem receber", () => {

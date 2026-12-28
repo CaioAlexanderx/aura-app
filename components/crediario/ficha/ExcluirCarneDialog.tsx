@@ -46,11 +46,11 @@ export function ExcluirCarneDialog({ carne, excluindo, fmt, onReceber, onExcluir
 
           <View style={s.opcao}>
             <Pressable
-              style={[s.botao, { backgroundColor: "#dc2626" }, excluindo && s.parado]}
+              style={[s.botao, s.botaoExcluir, excluindo && s.parado]}
               onPress={onExcluir} disabled={excluindo}
               accessibilityRole="button" testID="excluir-carne-excluir"
             >
-              {excluindo ? <ActivityIndicator size="small" color="#fff" /> : <Text style={s.botaoT}>{t.rotuloExcluir}</Text>}
+              {excluindo ? <ActivityIndicator size="small" color={CorDaFicha.vermelhoTexto} /> : <Text style={[s.botaoT, { color: CorDaFicha.vermelhoTexto }]}>{t.rotuloExcluir}</Text>}
             </Pressable>
             {t.apoioExcluir && <Text style={s.apoio}>{t.apoioExcluir}</Text>}
           </View>
@@ -77,6 +77,8 @@ const s = StyleSheet.create({
   opcao: { gap: 6 },
   botao: { minHeight: 46, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
   botaoT: { fontFamily: Fonts.body, fontSize: 14.5, fontWeight: "700", color: "#fff" },
+  // Um botão cheio só: o que apaga a dívida fica no contorno (Nina, 28/12).
+  botaoExcluir: { borderWidth: 1.5, borderColor: CorDaFicha.vermelhoTexto },
   parado: { opacity: 0.6 },
   apoio: { fontFamily: Fonts.body, fontSize: 12.5, lineHeight: 18, color: CorDaFicha.secundario },
   cancelar: { minHeight: 44, alignItems: "center", justifyContent: "center" },

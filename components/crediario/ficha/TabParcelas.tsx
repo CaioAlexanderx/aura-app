@@ -149,7 +149,10 @@ export function TabParcelas({
     if (!onExcluirCarne || (carne.semCarne ? !(carne.falta > 0.009) : !carne.id || !excluiveis.has(carne.id))) return undefined;
     const conta = accounts.find(a => (a.id ?? null) === carne.id);
     const deVenda = (conta?.purchases ?? []).some(p => p.manual === false) || carne.parcelasAbertas.some(p => !!p.sale_id);
-    return () => onExcluirCarne({ id: carne.id, nome: carne.nome, falta: carne.falta, deVenda });
+    const temPagamento = (conta?.paid_count ?? 0) > 0
+      || carne.parcelasAbertas.some(p => Number(p.covered_amount) > 0.009)
+      || (carne.comprasTotal != null && carne.comprasTotal - carne.devolvido - carne.falta > 0.009);
+    return () => onExcluirCarne({ id: carne.id, nome: carne.nome, falta: carne.falta, deVenda, temPagamento });
   };
 
   const noAlvo = (ins: CreditInstallment, linha: ReactElement) =>
