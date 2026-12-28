@@ -231,3 +231,14 @@ export function convertPurchaseToSale(
   }
   return { qty: round3(qty * factor), unitCost: round2(unitCost / factor) };
 }
+
+/**
+ * purchase_unit e purchase_factor no corpo do produto. null e undefined não
+ * mexem na coluna (como sempre foi). Para LIMPAR a conversão gravada, o
+ * cadastro do Matcon manda `limparConversao` (28/12/2026: antes, o null do
+ * formulário virava undefined e a conversão antiga ficava presa).
+ */
+export function camposDaCompra(p: { purchaseUnit?: string | null; purchaseFactor?: number | null; limparConversao?: boolean }) {
+  if (p.limparConversao) return { purchase_unit: null, purchase_factor: null };
+  return { purchase_unit: p.purchaseUnit ?? undefined, purchase_factor: p.purchaseFactor ?? undefined };
+}
