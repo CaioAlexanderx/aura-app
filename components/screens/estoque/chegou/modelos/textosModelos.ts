@@ -16,8 +16,6 @@ export function lista(xs: string[]): string {
 const produtos = (n: number) => pl(n, "produto", "produtos");
 
 export const TM = {
-  plural: pl,
-
   // ── Resumo ─────────────────────────────────────────────────
   resumoTitulo: (itens: number, agrupados: number, modelos: number) =>
     "A nota tem " + pl(itens, "item", "itens") + ". A Aura juntou " + agrupados + " deles em " + pl(modelos, "modelo", "modelos") + ".",
@@ -128,16 +126,16 @@ export const TM = {
   // NOVO (fora do mockup): o que esta entrada não grava aparece só para ler.
   mudaNosSoltos: "O nome, a cor, o tamanho e o código de cada produto você muda no cadastro dele.",
   mudaSemAgrupar: "Sem agrupar, cada produto entra com o nome que está na nota. Para mudar cor e tamanho, agrupe de novo.",
-  mudaDepoisDeResponder: "Responda qual cor e tamanho chegou para mudar a grade.",
   // Perguntas acrescentadas na execução, aprovadas pela Nina (MOCKUP-NINA.md); não estão desenhadas.
   verTodas: (n: number) => "Ver todas (" + n + ")",
-  outraCorOuTamanho: "Outra cor ou tamanho",
-  chegouMaisDeUm: "Chegou mais de um",
-  faltamPecas: (faltam: string, total: string, n: number) => (n === 1 ? "Falta " : "Faltam ") + faltam + " de " + total,
   // NOVO (fora do mockup): a grade aberta para responder.
   toqueNaQueChegou: "Toque na que chegou.",
-  digaQuantas: "Diga quantas chegaram de cada uma.",
-  passouDaNota: (n: string, total: string) => "Passou da nota: " + n + " de " + total,
+  temNaLoja: (n: string) => "tem " + n,
+  digaQuantas: "Diga quantas chegaram de cada cor e tamanho.",
+  soTrouxe: (n: number, txt: string) => "Este item da nota trouxe " + txt + " " + (n === 1 ? "peça" : "peças") + ".",
+  // NOVO (fora do mockup): no resumo e no rodapé, a linha que não trava a entrada.
+  esperando: (n: number) => (n === 1 ? "1 item espera a sua resposta e fica" : n + " itens esperam a sua resposta e ficam") + " de fora do estoque até lá. O resto pode entrar.",
+  esperandoCurto: (n: number) => pl(n, "item fica", "itens ficam") + " de fora até você responder.",
   // NOVO (fora do mockup): um toque que não muda nada também responde.
   jaTemEste: (nome: string) => "Este modelo já tem " + nome.trim() + ".",
   naoAcrescentou: "Não dá para acrescentar neste modelo.",

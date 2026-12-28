@@ -17,7 +17,7 @@ import { C, MARCA, MONO, WEB, t } from "./visualModelos";
 import { Botao, Elo, FaixaDoFornecedor, Moldura, Traco } from "./pecas";
 import { CartaoDoCelular, CartaoDoModelo, LinhaUnica, TelaDoModelo } from "./CartaoDoModelo";
 import type { TipoDePainel } from "./PaineisDoModelo";
-import type { ModoDeEscolha } from "./PerguntaQual";
+import { lugarDaEscolha } from "./PerguntaQual";
 import {
   brl, limparQuantidade, NOTA_GRANDE, passaNoFiltro, quantidadeDoTexto, recolhidos, type Filtro,
 } from "./vistaModelos";
@@ -47,6 +47,11 @@ type Props = {
 };
 
 const NENHUM: ErroNoModelo[] = [];
+function mostrarNaTela(testID: string) {
+  if (!WEB || typeof document === "undefined") return;
+  const el = Array.from(document.querySelectorAll("[data-testid]")).find((x) => x.getAttribute("data-testid") === testID);
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" });
+}
 const unicoOuNao = (m: Modelo) => m.tipo === "unico";
 
 export function PassoModelos(p: Props) {
@@ -76,7 +81,6 @@ function Conferindo({
   });
   const [foco, setFoco] = useState<string | null>(null);
   const [painel, setPainel] = useState<{ id: string; qual: TipoDePainel } | null>(null);
-  const [escolha, setEscolha] = useState<{ id: string; modo: ModoDeEscolha } | null>(null);
   const rolagem = useRef<any>(null);
   const altura = useRef(0);
 
@@ -92,11 +96,11 @@ function Conferindo({
   const abrir = useCallback((id: string) => setAbertos((a) => ({ ...a, [id]: !a[id] })), []);
   const focar = useCallback((id: string) => { setPainel(null); setFoco(id); }, []);
   // "Ver todas", "Outra cor ou tamanho" e "Chegou mais de um" abrem a grade do modelo.
-  const escolher = useCallback((id: string, modo: ModoDeEscolha) => {
+  const escolher = useCallback((id: string) => {
     setPainel(null);
-    setEscolha({ id, modo });
     setAbertos((a) => (a[id] ? a : { ...a, [id]: true }));
     if (estreito) setFoco(id);
+    setTimeout(() => mostrarNaTela(lugarDaEscolha(id)), 60);
   }, [estreito]);
   const mostrarPainel = useCallback((id: string, qual: TipoDePainel | null) => setPainel(qual ? { id, qual } : null), []);
 
@@ -108,11 +112,7 @@ function Conferindo({
     setFoco(null);
     setGuardados((g) => (ids.some((id) => g.has(id)) ? new Set(Array.from(g).filter((id) => !ids.includes(id))) : g));
     setAbertos((a) => ({ ...a, ...Object.fromEntries(ids.map((id) => [id, true])) }));
-    if (!WEB || typeof document === "undefined") return;
-    const h = setTimeout(() => {
-      const el = Array.from(document.querySelectorAll("[data-testid]")).find((x) => x.getAttribute("data-testid") === "modelo-" + ids[0]);
-      if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" });
-    }, 60);
+    const h = setTimeout(() => mostrarNaTela("modelo-" + ids[0]), 60);
     return () => clearTimeout(h);
     // Só quando chega uma recusa nova, não a cada erro resolvido.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -139,7 +139,7 @@ function Conferindo({
       outros: qual === "juntar" ? modelos.filter((x) => !x.foraDaEntrada && !x.naoAgrupado && !filhos.has(x.id) && podeJuntar(m, x)) : null,
       produtos: qual === "ligar" ? produtos : null,
       produto: (m.produtoId && porId.get(m.produtoId)) || null,
-      aoMudar, aoPainel: mostrarPainel, escolha: escolha && escolha.id === m.id ? escolha.modo : null, aoEscolher: escolher,
+      aoMudar, aoPainel: mostrarPainel, aoEscolher: escolher,
     };
   };
 
@@ -224,7 +224,7 @@ function Resumo({ conf, estreito, semCusto, nota, fornecedor, nomeNaNota }: {
   ];
   if (r.itensFora) tiles.push({ rot: TM.tileFora, val: String(r.itensFora) });
   if (!semCusto) tiles.push({ rot: TM.tileTotal, val: "R$ " + brl(r.totalQueEntra) });
-  const bate = semCusto || r.itensFora ? null : r.bate ? TM.totalBate(brl(r.totalDaNota)) : r.mudouQuantidadeOuCusto ? TM.totalMudou(brl(r.total), brl(r.totalDaNota)) : TM.totalNaoBate(brl(r.total), brl(r.totalDaNota));
+  const bate = semCusto || r.itensQueNaoEntram ? null : r.bate ? TM.totalBate(brl(r.totalDaNota)) : r.mudouQuantidadeOuCusto ? TM.totalMudou(brl(r.total), brl(r.totalDaNota)) : TM.totalNaoBate(brl(r.total), brl(r.totalDaNota));
   const quando = [TM.notaN(nota.numero), nota.emitidaEm ? diaMes(nota.emitidaEm) : null, nomeNaNota || null].filter(Boolean).join(" · ");
   return (
     <View
@@ -250,6 +250,7 @@ function Resumo({ conf, estreito, semCusto, nota, fornecedor, nomeNaNota }: {
         ))}
       </View>
       {bate && !(estreito && r.bate) ? <Text style={t(12.5, r.bate ? C.greenT : C.amberT, "600", { lineHeight: 18 })} testID="modelos-bate">{bate}</Text> : null}
+      {r.itensEsperando ? <Text style={t(12.5, C.amberT, "600", { lineHeight: 18 })} testID="modelos-esperam">{TM.esperando(r.itensEsperando)}</Text> : null}
       {fornecedor ? (
         estreito ? <Text style={t(12.5, C.ink2, "400", { lineHeight: 18 })}>{TM.aprende(fornecedor)}</Text> : <FaixaDoFornecedor texto={TM.aprende(fornecedor)} />
       ) : null}

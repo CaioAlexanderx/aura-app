@@ -16,9 +16,9 @@ import { GradeDoModelo } from "./GradeDoModelo";
 import { PainelDeJuntar, PainelDeLer, PainelDeLigar, PainelDeSeparar, PedacosDaLeitura, type TipoDePainel } from "./PaineisDoModelo";
 import {
   brl, colunas, custoForaDoComum, daLoja, gruposDeNcm, ncmComPontos, notaDoNcm, semAgruparEste, textoDaMargem, textoDoCusto,
-  valoresPorTamanho,
+  valoresPorTamanho, perguntaQual, variantesDaPergunta, vistaDaGrade,
 } from "./vistaModelos";
-import type { ModoDeEscolha } from "./PerguntaQual";
+import { GradeDeEscolha, OutraCorOuTamanho, PILULAS_A_VISTA, lugarDaEscolha } from "./PerguntaQual";
 import type { AcaoDoModelo, ErroNoModelo, Modelo } from "./tipos";
 
 export type PropsDoCorpo = {
@@ -39,9 +39,8 @@ export type PropsDoCorpo = {
   produto: ProdutoDaLoja | null;
   aoMudar: (a: AcaoDoModelo) => void;
   aoPainel: (modeloId: string, p: TipoDePainel | null) => void;
-  /** Por que a grade abriu, com a pergunta "qual chegou?" em aberto. */
-  escolha: ModoDeEscolha | null;
-  aoEscolher: (modeloId: string, modo: ModoDeEscolha) => void;
+  /** Abre o modelo na grade, para responder "qual chegou?" por ela. */
+  aoEscolher: (modeloId: string) => void;
 };
 
 const CARTAO = { borderRadius: 14, borderWidth: 1, borderColor: C.cel, backgroundColor: C.card, padding: 12, gap: 8 };
@@ -63,6 +62,8 @@ export function CorpoDoModelo(p: PropsDoCorpo) {
     return <PainelDeLigar {...comum} produtos={p.produtos || []} semCusto={semCusto} />;
   };
   const alturaDaLinha = estreito ? 44 : 34;
+  const vista = vistaDaGrade(m);
+  const pergunta = perguntaQual(m);
 
   return (
     <>
@@ -92,7 +93,21 @@ export function CorpoDoModelo(p: PropsDoCorpo) {
       ) : null}
       {jaTem && m.tipo !== "soltos" ? <Text style={t(12, C.ink3, "400", { lineHeight: 17 })}>{TM.jaLoja}</Text> : null}
 
-      <GradeDoModelo m={m} estreito={estreito} semCusto={semCusto} comLote={p.comLote} semAgrupar={p.semAgrupar} erros={p.erros} aoMudar={aoMudar} />
+      {vista === "grade" ? (
+        <View style={{ gap: estreito ? 12 : 14 }} testID={lugarDaEscolha(m.id)}>
+          {m.distribuicao ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <Text style={t(13, C.ink, "600")}>{TM.digaQuantas}</Text>
+              {m.distribuicao.texto ? <Text {...({ role: "status" } as any)} style={t(13, C.amberT, "700")} testID={"modelo-" + m.id + "-faltam"}>{m.distribuicao.texto}</Text> : null}
+            </View>
+          ) : null}
+          <GradeDoModelo m={m} estreito={estreito} semCusto={semCusto} comLote={p.comLote} semAgrupar={p.semAgrupar} erros={p.erros} aoMudar={aoMudar} />
+        </View>
+      ) : pergunta && (vista === "outra" || variantesDaPergunta(pergunta).length > PILULAS_A_VISTA) ? (
+        <View testID={lugarDaEscolha(m.id)}>
+          {vista === "outra" ? <OutraCorOuTamanho m={m} q={pergunta} estreito={estreito} aoMudar={aoMudar} /> : <GradeDeEscolha m={m} q={pergunta} estreito={estreito} aoMudar={aoMudar} />}
+        </View>
+      ) : null}
 
       <View style={{ gap: estreito ? 4 : 6 }}>
         {custo && !estreito ? <Text style={t(12.5, C.ink2)}>{custo}</Text> : null}

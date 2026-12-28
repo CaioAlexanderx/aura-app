@@ -10,6 +10,7 @@ import { C, t } from "./visualModelos";
 import { Botao, Traco } from "./pecas";
 import { temLoteComErro } from "./vistaModelos";
 import { produtosSemGradeLida } from "./agrupar";
+import { esperaResposta } from "./resumir";
 import type { AvisoDaMudanca } from "./useConferenciaPorModelo";
 import { ultimoPasso, type AcaoDoModelo, type ConferenciaPorModelo } from "./tipos";
 
@@ -19,7 +20,9 @@ export function travaDosModelos(conf: ConferenciaPorModelo | null, comLote: bool
   const r = conf.resumo;
   // Sem a grade da loja, um tamanho que já existe entraria como novo.
   if (produtosSemGradeLida(conf).length) return TM.buscandoGrade;
-  if (r.faltaDecidir > 0) return TM.faltam(r.faltamRespostas, r.faltamPrecos);
+  // A linha que não diz qual chegou espera sem travar o resto.
+  const respostas = r.faltamRespostas - conf.modelos.filter((x) => !x.foraDaEntrada && esperaResposta(x)).length;
+  if (respostas > 0 || r.faltamPrecos > 0) return TM.faltam(respostas, r.faltamPrecos);
   const m = comLote ? conf.modelos.find(temLoteComErro) : null;
   return m ? TM.loteErrado(m.nome) : null;
 }
@@ -38,7 +41,7 @@ export function RodapeDosModelos({ conf, estreito, comLote, aviso, gravando, aoM
   const entram = conf ? conf.resumo.itensQueEntram : 0;
   const pode = !!conf && conf.resumo.podeDarEntrada && !trava && !gravando;
   const desfaz = !!conf && !!ultimoPasso(conf);
-  const livre = gravando ? T.gravandoTitulo : !conf ? "" : entram ? TM.tudoConferido : TM.nadaParaEntrar;
+  const livre = gravando ? T.gravandoTitulo : !conf ? "" : conf.resumo.itensEsperando ? TM.esperandoCurto(conf.resumo.itensEsperando) : entram ? TM.tudoConferido : TM.nadaParaEntrar;
   return (
     <View style={{ backgroundColor: C.pe, borderTopWidth: 1, borderTopColor: C.line }}>
       {aviso && !gravando ? (

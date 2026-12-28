@@ -17,7 +17,7 @@ import { TM } from "./textosModelos";
 import { C, MONO, PINTA_SO_NA_TELA, t } from "./visualModelos";
 import { Botao, Campo, CampoDinheiro, CampoQuantidade, Elo, Moldura, Selo, SoLeitura, Traco } from "./pecas";
 import { CampoDeMinimo, CampoDePreco, CamposDeNcm, CorpoDoModelo, type PropsDoCorpo } from "./CorpoDoModelo";
-import { PerguntaQual, type ModoDeEscolha } from "./PerguntaQual";
+import { PerguntaQual } from "./PerguntaQual";
 import { PainelDeLigar, type TipoDePainel } from "./PaineisDoModelo";
 import {
   avisoDoCartao, brl, custoForaDoComum, daLoja, estoqueDaCelula, oQueGrava, pecasDe, seloDaSituacao, semAgruparEste, subtitulo, textoAchado,
@@ -30,7 +30,7 @@ const doModelo = (erros: ErroNoModelo[]) => erros.filter((e) => e.corId === unde
 
 // ── Pergunta, resposta, aviso e erro ─────────────────────────
 function Recados({ m, estreito, semAgrupar, erros, aoMudar, aoEscolher, naTela }: {
-  m: Modelo; estreito: boolean; semAgrupar: boolean; erros: ErroNoModelo[]; aoMudar: (a: AcaoDoModelo) => void; aoEscolher: (modeloId: string, modo: ModoDeEscolha) => void; naTela?: boolean;
+  m: Modelo; estreito: boolean; semAgrupar: boolean; erros: ErroNoModelo[]; aoMudar: (a: AcaoDoModelo) => void; aoEscolher: (modeloId: string) => void; naTela?: boolean;
 }) {
   const margem = naTela ? {} : { marginHorizontal: estreito ? 12 : 14, marginBottom: 12 };
   const aviso = avisoDoCartao(m, semAgrupar);
@@ -65,9 +65,10 @@ function Recados({ m, estreito, semAgrupar, erros, aoMudar, aoEscolher, naTela }
         </View>
       ) : (
         <View key={q.id} style={[{ flexDirection: "row", alignItems: "center", gap: 8 }, estreito ? null : { flexWrap: "wrap" }, margem, estreito && !naTela ? { marginHorizontal: 14, marginBottom: 8 } : null] as any}>
-          <Traco nome="check" tam={14} cor={C.greenT} grosso={2.6} />
+          <Traco nome={q.falta ? "alert_circle" : "check"} tam={14} cor={q.falta ? C.amberT : C.greenT} grosso={q.falta ? 2.4 : 2.6} />
           <Text style={t(12.5, C.ink2, "400", { lineHeight: 17, flexShrink: 1, ...(estreito ? { flex: 1, minWidth: 0 } : {}) })}>
             {q.dito[q.resposta] || (q.opcoes.find((o) => o.id === q.resposta) || { rotulo: "" }).rotulo}
+            {q.falta ? <Text style={{ color: C.amberT, fontWeight: "700" }} testID={"modelo-" + m.id + "-falta"}>{"  " + q.falta}</Text> : null}
           </Text>
           <Elo
             texto={TM.mudar} rotulo={TM.mudarResposta(q.texto)} altura={estreito ? 44 : 32} tam={estreito ? 13 : 12.5} estilo={estreito ? { paddingHorizontal: 6 } : null}
@@ -140,7 +141,7 @@ function NomeDoModelo({ m, aoMudar, estilo }: { m: Modelo; aoMudar: (a: AcaoDoMo
 
 // ── Celular: cartão da lista ─────────────────────────────────
 export const CartaoDoCelular = memo(function CartaoDoCelular({ m, semAgrupar, erros, aoMudar, aoEscolher, aoAbrir }: {
-  m: Modelo; semAgrupar: boolean; erros: ErroNoModelo[]; aoMudar: (a: AcaoDoModelo) => void; aoEscolher: (modeloId: string, modo: ModoDeEscolha) => void; aoAbrir: (modeloId: string) => void;
+  m: Modelo; semAgrupar: boolean; erros: ErroNoModelo[]; aoMudar: (a: AcaoDoModelo) => void; aoEscolher: (modeloId: string) => void; aoAbrir: (modeloId: string) => void;
 }) {
   const comErro = erros.length > 0;
   const selo = seloDaSituacao(m, comErro);
@@ -204,7 +205,7 @@ export type PropsDoUnico = {
   produto: ProdutoDaLoja | null;
   aoMudar: (a: AcaoDoModelo) => void;
   aoPainel: (modeloId: string, p: TipoDePainel | null) => void;
-  aoEscolher: (modeloId: string, modo: ModoDeEscolha) => void;
+  aoEscolher: (modeloId: string) => void;
 };
 
 export const LinhaUnica = memo(function LinhaUnica(p: PropsDoUnico) {

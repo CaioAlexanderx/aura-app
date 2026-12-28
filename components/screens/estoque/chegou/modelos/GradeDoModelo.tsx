@@ -14,7 +14,7 @@ import { CamposDoLote } from "../../CamposDoLote";
 import { TM } from "./textosModelos";
 import { C, MONO, t } from "./visualModelos";
 import { Botao, Campo, CampoDinheiro, CampoQuantidade, Olho, Opcao, SoLeitura } from "./pecas";
-import { colunas, custoDoTamanho, daLoja, erroDaCelula, estoqueDaCelula, esperaQual, linhasDeCor, oQueGrava, pecasDe, quem } from "./vistaModelos";
+import { colunas, custoDoTamanho, daLoja, erroDaCelula, estoqueDaCelula, linhasDeCor, oQueGrava, pecasDe, quem } from "./vistaModelos";
 import { celulaDe, type AcaoDoModelo, type ErroNoModelo, type Modelo } from "./tipos";
 
 export type ModoDaGrade = "quantidade" | "barras" | "lote";
@@ -56,7 +56,7 @@ export function GradeDoModelo({ m, estreito, semCusto, comLote, semAgrupar, erro
           ))}
         </View>
         <Text style={t(12, C.ink3, "400", { lineHeight: 16, flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 })}>
-          {m.tipo === "soltos" ? TM.mudaNosSoltos : esperaQual(m) ? TM.mudaDepoisDeResponder : !grava.corETamanho ? TM.mudaSemAgrupar : semCusto ? TM.tudoMudaSemCusto : TM.tudoMuda}
+          {m.tipo === "soltos" ? TM.mudaNosSoltos : !grava.corETamanho ? TM.mudaSemAgrupar : semCusto ? TM.tudoMudaSemCusto : TM.tudoMuda}
         </Text>
         {grava.corETamanho ? (
           <>

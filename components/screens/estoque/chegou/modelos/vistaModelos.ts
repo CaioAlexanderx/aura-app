@@ -9,7 +9,8 @@ import { loteComErro } from "@/utils/loteValidade";
 import { custoMuitoAcima } from "@/utils/entradaDeMercadoria";
 import type { ProdutoDaLoja } from "../chegouRegras";
 import { TM, lista } from "./textosModelos";
-import type { AcaoDoModelo, Celula, ConferenciaPorModelo, ErroNoModelo, Modelo } from "./tipos";
+import { esperaResposta } from "./resumir";
+import { OPCAO_NOVA, OPCAO_VARIOS, perguntaAberta, type AcaoDoModelo, type Celula, type ConferenciaPorModelo, type ErroNoModelo, type Modelo, type Pergunta } from "./tipos";
 
 export const brl = (n: number | null | undefined) =>
   Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -47,20 +48,26 @@ export function ncmComPontos(v: string | null | undefined): string {
 // ── Do modelo ────────────────────────────────────────────────
 export const daLoja = (m: Modelo) => m.tipo === "grade" || m.tipo === "soltos" || !!m.produtoId;
 
-/** "Qual cor e tamanho chegou?" ainda sem resposta. */
-export const esperaQual = (m: Modelo) => m.perguntas.some((p) => p.tipo === "variante" && p.resposta === null);
+/** "Qual cor e tamanho chegou?" ainda sem resposta, ou com a cor ou o tamanho novo por dizer. */
+export const perguntaQual = (m: Modelo): Pergunta | null => m.perguntas.find((p) => p.tipo === "variante" && perguntaAberta(p)) || null;
+/** As cores e os tamanhos da loja entre as opções (sem "Outra" e "Mais de um"). */
+export const variantesDaPergunta = (q: Pergunta) => q.opcoes.filter((o) => o.id !== OPCAO_NOVA && o.id !== OPCAO_VARIOS);
+/** O que a grade do modelo mostra: ela mesma, ou o jeito de responder "qual chegou?". */
+export function vistaDaGrade(m: Modelo): "grade" | "escolher" | "outra" {
+  const q = perguntaQual(m);
+  return !q || q.resposta === OPCAO_VARIOS ? "grade" : q.resposta === OPCAO_NOVA ? "outra" : "escolher";
+}
 /**
  * O que a entrada grava em cada modelo. O que ela não grava aparece só para
  * ler, nunca como campo:
  *   - produtos soltos da loja: nome, cor, tamanho e código são do cadastro deles;
- *   - sem agrupar: o produto entra com a descrição da nota, não com cor e tamanho;
- *   - com a pergunta "qual chegou?" aberta, a grade só muda depois da resposta.
+ *   - sem agrupar: o produto entra com a descrição da nota, não com cor e tamanho.
  */
 export function oQueGrava(m: Modelo, semAgrupar: boolean): { nome: boolean; corETamanho: boolean; barras: boolean } {
   const soltos = m.tipo === "soltos";
   return {
     nome: !soltos,
-    corETamanho: !soltos && m.tipo !== "unico" && !semAgruparEste(m, semAgrupar) && !esperaQual(m),
+    corETamanho: !soltos && m.tipo !== "unico" && !semAgruparEste(m, semAgrupar),
     barras: !soltos && !(m.tipo === "unico" && m.produtoId),
   };
 }
@@ -68,7 +75,7 @@ export function oQueGrava(m: Modelo, semAgrupar: boolean): { nome: boolean; corE
 export const semAgruparEste = (m: Modelo, semAgrupar: boolean) => m.tipo === "novo" && (m.naoAgrupado || semAgrupar);
 
 /** Vai para o estoque? Fora da entrada, sem peça ou sem saber qual chegou, não vai. */
-export const entraNoEstoque = (m: Modelo) => !m.foraDaEntrada && !esperaQual(m) && celulasComPeca(m).length > 0;
+export const entraNoEstoque = (m: Modelo) => !m.foraDaEntrada && !esperaResposta(m) && celulasComPeca(m).length > 0;
 
 /** Os itens do modelo: linhas da nota e o que a lojista acrescentou. */
 export const celulasComPeca = (m: Modelo) => m.celulas.filter((c) => c.quantidade > 0);
@@ -76,7 +83,8 @@ export const celulasComPeca = (m: Modelo) => m.celulas.filter((c) => c.quantidad
 export const pecasDe = (cs: Celula[]) => Math.round(cs.reduce((s, c) => s + c.quantidade, 0) * 1000) / 1000;
 
 export function subtitulo(m: Modelo, semAgrupar: boolean): string {
-  const q = pecasDe(m.celulas);
+  // Dividindo a linha: as peças são as que ela trouxe.
+  const q = m.distribuicao ? m.distribuicao.total : pecasDe(m.celulas);
   const pecas = TM.nPecas(q, fmtQty(q));
   if (semAgruparEste(m, semAgrupar)) return TM.nProdutos(celulasComPeca(m).length) + " · " + pecas;
   return [m.cores.length ? TM.cores(m.cores.length) : null, m.tamanhos.length ? TM.tamanhos(m.tamanhos.length) : null, pecas]
@@ -94,7 +102,7 @@ export type TomDoSelo = "verde" | "ambar" | "apagado" | "vermelho";
 export function seloDaSituacao(m: Modelo, comErro: boolean): { texto: string; tom: TomDoSelo; icone: "check" | "alert_circle" | "minus" } {
   if (m.situacao === "fora") return { texto: TM.ficaDeFora, tom: "apagado", icone: "minus" };
   if (comErro) return { texto: TM.conferir, tom: "vermelho", icone: "alert_circle" };
-  if (m.situacao === "pergunta") return { texto: TM.perguntas(m.perguntas.filter((p) => p.resposta === null).length), tom: "ambar", icone: "alert_circle" };
+  if (m.situacao === "pergunta") return { texto: TM.perguntas(Math.max(1, m.perguntas.filter(perguntaAberta).length)), tom: "ambar", icone: "alert_circle" };
   if (m.situacao === "falta_preco") return { texto: TM.faltaPreco, tom: "ambar", icone: "alert_circle" };
   return { texto: TM.pronto, tom: "verde", icone: "check" };
 }
@@ -250,6 +258,7 @@ export function textoSemEfeito(acao: AcaoDoModelo, c: ConferenciaPorModelo): str
   const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   if (acao.tipo === "acrescentarCor") return m.cores.some((x) => igual(x.nome, acao.nome)) ? TM.jaTemEste(acao.nome) : TM.naoAcrescentou;
   if (acao.tipo === "acrescentarTamanho") return m.tamanhos.some((x) => igual(x, acao.tamanho)) ? TM.jaTemEste(acao.tamanho) : TM.naoAcrescentou;
+  if (acao.tipo === "mudarQuantidade" && m.distribuicao) return TM.soTrouxe(m.distribuicao.total, fmtQty(m.distribuicao.total));
   if (acao.tipo === "ligarAoProduto" && acao.produtoId) return TM.ligarNaoServe;
   if (acao.tipo === "juntar") return TM.juntarNaoServe;
   return null;
@@ -266,7 +275,11 @@ export function textoDaAcao(acao: AcaoDoModelo, antes: ConferenciaPorModelo, dep
     case "mudarCategoria": return D.categoria;
     case "mudarCor": return m && d && d.cores.length < m.cores.length ? D.corJuntou : D.cor;
     case "mudarTamanho": return m && d && d.tamanhos.length < m.tamanhos.length ? D.tamanhoJuntou : D.tamanho;
-    case "mudarQuantidade": return D.quantidade;
+    case "mudarQuantidade": {
+      // "Chegou mais de um": nunca passa do que a linha trouxe.
+      const c = d && d.distribuicao ? d.celulas.find((x) => x.corId === acao.corId && x.tamanho === acao.tamanho) : null;
+      return d && d.distribuicao && acao.quantidade > (c ? c.quantidade : 0) ? TM.soTrouxe(d.distribuicao.total, fmtQty(d.distribuicao.total)) : D.quantidade;
+    }
     case "mudarCusto": return D.custo;
     case "mudarNcm": return D.ncm;
     case "mudarBarras": return D.barras;
@@ -301,7 +314,8 @@ export function textoDaAcao(acao: AcaoDoModelo, antes: ConferenciaPorModelo, dep
     case "agruparTudo": return D.agrupou;
     case "deixarDeFora": return TM.deixou(nome);
     case "trazerDeVolta": return D.voltou(nome);
-    case "responder": return acao.resposta === null ? D.perguntaVoltou : D.respondeu;
+    case "responderNova":
+    case "responder": return acao.tipo === "responder" && acao.resposta === null ? D.perguntaVoltou : D.respondeu;
     case "ligarAoProduto": return acao.produtoId ? D.ligou(d ? d.nome : nome) : D.virouNovo;
     case "desfazer": return D.desfez;
     default: return "";
@@ -328,7 +342,7 @@ export function linhasDoPronto(c: ConferenciaPorModelo): Array<{ texto: string; 
   if (comMinimo) out.push(TM.prontoMinimo(comMinimo));
   if (semGrade) out.push(TM.prontoSemGrade(semGrade));
   const linhas = out.map((texto) => ({ texto, fora: false }));
-  if (c.resumo.itensFora) linhas.push({ texto: TM.prontoFora(c.resumo.itensFora), fora: true });
+  if (c.resumo.itensQueNaoEntram) linhas.push({ texto: TM.prontoFora(c.resumo.itensQueNaoEntram), fora: true });
   return linhas;
 }
 
