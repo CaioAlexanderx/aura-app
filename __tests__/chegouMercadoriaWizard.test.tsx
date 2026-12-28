@@ -452,6 +452,9 @@ describe("A3 · passo 2", () => {
 });
 
 describe("A4a · passo 3, conferência", () => {
+  // 28/12: a nota em XML passa pelo passo por modelo (chegouPassoModelos.test);
+  // esta conferência segue na Ótica e na planilha.
+  beforeEach(() => { mockPdv = { otica_enabled: true }; });
   async function irAoPasso3(props: Record<string, unknown> = {}) {
     mockQueries["supplier-codes"] = { data: { supplier_id: "f-alfa", items: [], map: { "AL-0391": "p-acetona" } }, isLoading: false };
     mockArquivo = { name: "nota.xml", conteudo: XML_CONFERENCIA };
@@ -570,6 +573,9 @@ describe("A4a · passo 3, conferência", () => {
 });
 
 describe("A4b · painéis da linha", () => {
+  // 28/12: a nota em XML passa pelo passo por modelo (chegouPassoModelos.test);
+  // esta conferência segue na Ótica e na planilha.
+  beforeEach(() => { mockPdv = { otica_enabled: true }; });
   async function irAoPasso3(props: Record<string, unknown> = {}) {
     mockQueries["supplier-codes"] = { data: { supplier_id: "f-alfa", items: [], map: { "AL-0391": "p-acetona" } }, isLoading: false };
     mockArquivo = { name: "nota.xml", conteudo: XML_CONFERENCIA };
@@ -668,6 +674,9 @@ describe("A4b · painéis da linha", () => {
 });
 
 describe("A7 · gravar e Pronto", () => {
+  // 28/12: a nota em XML passa pelo passo por modelo (chegouPassoModelos.test);
+  // esta conferência segue na Ótica e na planilha.
+  beforeEach(() => { mockPdv = { otica_enabled: true }; });
   const { toast } = require("@/components/Toast");
   async function irAoPasso3(props: Record<string, unknown> = {}) {
     mockQueries["supplier-codes"] = { data: { supplier_id: "f-alfa", items: [], map: { "AL-0391": "p-acetona" } }, isLoading: false };
