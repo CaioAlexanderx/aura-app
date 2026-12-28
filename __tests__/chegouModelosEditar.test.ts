@@ -1,6 +1,6 @@
 /** Nota com cores e tamanhos: tudo se edita, tudo se desfaz, nada se perde. */
-import { agruparNota } from "@/components/screens/estoque/chegou/modelos/agrupar";
-import { editar, MAX_PASSOS, podeJuntar } from "@/components/screens/estoque/chegou/modelos/editar";
+import { agruparNota, produtosSemGradeLida } from "@/components/screens/estoque/chegou/modelos/agrupar";
+import { editar, MAX_PASSOS, podeJuntar, podeLigar, receberGrades } from "@/components/screens/estoque/chegou/modelos/editar";
 import { itensDosModelos, partesDosModelos } from "@/components/screens/estoque/chegou/modelos/gravarModelos";
 import { celulaDe, ultimoPasso, type AcaoDoModelo, type ConferenciaPorModelo, type Modelo } from "@/components/screens/estoque/chegou/modelos/tipos";
 import { congelar, nota, porNome, produto, quadro, variante } from "./fixtures/notaComGrade";
@@ -136,6 +136,34 @@ describe("modelo da loja", () => {
     expect(m(c).celulas.find((x) => x.corId === m(c).cores[1].id && x.tamanho === "1T")!.variantId).toBe("v3");
   });
 
+  test("cor ou tamanho que a loja já tem: as peças passam para ele, sem renomear o que a loja tem", () => {
+    const corId = m(comeco()).cores[0].id;
+    const verde = fazer(comeco(), { tipo: "mudarCor", modeloId: conj, corId, nome: "verde" });
+    expect(m(verde).celulas.map((x) => [x.tamanho, x.variantId])).toEqual([["1T", "v3"], ["2", null], ["8", null]]);
+    const t2 = fazer(comeco(), { tipo: "mudarTamanho", modeloId: conj, tamanho: "1T", para: "2T" });
+    expect(m(t2).celulas[0]).toMatchObject({ tamanho: "2T", variantId: "v2", estoqueAtual: 1, preco: 85 });
+    const novo = fazer(comeco(), { tipo: "mudarTamanho", modeloId: conj, tamanho: "1T", para: "1 ano" });
+    expect(m(novo).celulas.find((x) => x.tamanho === "1 ano")!.variantId).toBe("v1");
+  });
+
+  test("não liga quando um tem cor e o outro não; linha sem cor e tamanho pergunta qual chegou", () => {
+    const soTam = produto("p2", "Meia", { has_variants: true, grade: [variante("m1", null, "P"), variante("m2", null, "M")] });
+    const c = agruparNota(nota(["BLUSA AZUL P", "BLUSA AZUL M", "MEIA SOQUETE"]), [soTam], null);
+    expect([podeLigar(c.modelos[0], soTam), podeLigar(c.modelos[1], soTam)]).toEqual([false, true]);
+    expect(editar(c, { tipo: "ligarAoProduto", modeloId: c.modelos[0].id, produtoId: "p2" })).toBe(c);
+    const d = editar(c, { tipo: "ligarAoProduto", modeloId: c.modelos[1].id, produtoId: "p2" });
+    expect(d.modelos[1].perguntas[0].opcoes.map((o) => o.rotulo)).toEqual(["P", "M"]);
+  });
+
+  test("a grade que chega depois liga as células e guarda o que já foi mudado", () => {
+    const grade = LOJA[0].grade!;
+    const c = fazer(agruparNota(NOTA, [{ ...LOJA[0], grade: undefined }], null), { tipo: "mudarPreco", modeloId: conj, preco: 99 });
+    expect(produtosSemGradeLida(c)).toEqual(["p1"]);
+    const d = receberGrades(c, { p1: grade });
+    expect([m(d).preco, m(d).celulas[0].variantId, produtosSemGradeLida(d), d.historico.passos.length]).toEqual([99, "v1", [], 1]);
+    expect(receberGrades(d, { p1: grade })).toBe(d);
+  });
+
   test("é produto novo, e ligar de novo ao da loja", () => {
     const c = fazer(comeco(), { tipo: "ligarAoProduto", modeloId: conj, produtoId: null });
     expect([m(c).tipo, m(c).situacao, m(c).celulas.every((x) => !x.variantId)]).toEqual(["novo", "falta_preco", true]);
@@ -174,7 +202,7 @@ test("400 sequências ao acaso: nada muda no lugar, nenhuma linha some, desfazer
     const c0 = comeco();
     let c = c0;
     for (let j = 0; j < 12; j++) {
-      const m = um(c.modelos), o = um(c.modelos), cel = um(m.celulas), tam = um(m.tamanhos.length ? m.tamanhos : ["P"]), cor = um(m.cores.length ? m.cores : [{ id: "x", nome: "x" }]);
+      const m = um(c.modelos), o = um(c.modelos), cel = um(m.celulas), tam = um(m.tamanhos.length ? m.tamanhos : ["P"]), cor = um(m.cores.length ? m.cores : [{ id: "x", nome: "x", hex: null }]);
       const perg = m.perguntas.length ? um(m.perguntas) : null;
       const a = um<AcaoDoModelo>([
         { tipo: "mudarCor", modeloId: m.id, corId: cor.id, nome: um(["Azul", "Branco", "Verde", "Cinza", "Abstrato", "Rosa"]) },

@@ -75,7 +75,7 @@ function itemSimples(m: Modelo, c: Celula, o: Opcoes): ItemDosModelos {
       if (preco !== null) muda.price = preco;
       if (minimo !== null) muda.stock_min = minimo;
     }
-    if (c.ncmOrigem === "manual") { muda.ncm = c.ncm; if (c.cest || !c.ncm) muda.cest = c.cest; }
+    if (c.ncmOrigem === "manual") { muda.ncm = c.ncm; muda.cest = c.cest; }
     if (Object.keys(muda).length) corpo.product_changes = muda;
   } else {
     const nome = m.tipo === "unico" ? nomeDe(m)
@@ -168,7 +168,8 @@ function maisUsado(cs: Celula[]): Celula | null {
     n.set(c.ncm, (n.get(c.ncm) || 0) + 1);
     if (!melhor || n.get(c.ncm)! > n.get(melhor.ncm!)!) melhor = c;
   }
-  return melhor;
+  if (!melhor || melhor.cest) return melhor;
+  return cs.find((c) => c.ncm === melhor!.ncm && c.cest) || melhor;
 }
 
 /** Só o que ficou diferente do que a loja tem; null = nada. */
@@ -181,8 +182,9 @@ function mudancasDaVariante(c: Celula, cor: string | null, v: VarianteDaLoja | u
   if (c.preco !== v.preco) m.price = c.preco;
   if (c.minimo !== v.minimo) m.stock_min = c.minimo;
   if (c.ncm !== v.ncm || c.cest !== v.cest) {
-    m.ncm = c.ncm;
-    if (c.cest !== v.cest) m.cest = c.cest;
+    // NCM novo leva sempre o CEST dele (null limpa o do NCM antigo).
+    if (c.ncm !== v.ncm) m.ncm = c.ncm;
+    m.cest = c.cest;
     m.ncm_origem = c.ncmOrigem || "manual";
   }
   return Object.keys(m).length ? m : null;

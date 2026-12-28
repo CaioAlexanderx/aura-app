@@ -183,6 +183,17 @@ export function hexSemRepetir(cores: CorDoModelo[]): CorDoModelo[] {
   return mudou ? out : cores;
 }
 
+/** O CEST vem de onde veio o NCM; o do outro só serve quando os dois NCMs são iguais. */
+const cestDoNcm = (dono: { ncm: string | null; cest: string | null }, outro: { ncm: string | null; cest: string | null }): string | null =>
+  !dono.ncm ? null : dono.cest || (outro.ncm === dono.ncm ? outro.cest : null);
+
+/** Duas linhas na mesma célula: vale o NCM da lojista, depois o da nota, depois o herdado. */
+function fiscalJunto(a: Celula, b: Celula): Pick<Celula, "ncm" | "cest" | "ncmOrigem"> {
+  const peso = (c: Celula) => (!c.ncm ? 0 : c.ncmOrigem === "manual" ? 3 : c.ncmOrigem === "herdado" ? 1 : 2);
+  const [dono, outro] = peso(b) > peso(a) ? [b, a] : [a, b];
+  return { ncm: dono.ncm, cest: cestDoNcm(dono, outro), ncmOrigem: dono.ncmOrigem };
+}
+
 /** Soma várias linhas na mesma célula. */
 export function somarCelulas(a: Celula, b: Celula): Celula {
   const quantidadeDaNota = r3(a.quantidadeDaNota + b.quantidadeDaNota);
@@ -199,11 +210,11 @@ export function somarCelulas(a: Celula, b: Celula): Celula {
       ? medio(a.quantidadeDaNota, a.custoDaNota, b.quantidadeDaNota, b.custoDaNota)
       : a.linhasDaNota.length ? a.custoDaNota : b.custoDaNota,
     barras: a.barras || b.barras, codigoFornecedor: a.codigoFornecedor || b.codigoFornecedor,
-    ncm: a.ncm || b.ncm, cest: a.cest || b.cest, ncmOrigem: a.ncm ? a.ncmOrigem : b.ncmOrigem,
+    ...fiscalJunto(a, b),
     preco: a.preco ?? b.preco, minimo: a.minimo ?? b.minimo,
     variantId: a.variantId || b.variantId, estoqueAtual: a.variantId || !b.variantId ? a.estoqueAtual : b.estoqueAtual,
     linhasDaNota: a.linhasDaNota.concat(b.linhasDaNota), descricao: a.descricao || b.descricao,
-    totalDaNota: r2(a.totalDaNota + b.totalDaNota), lote: a.lote || b.lote,
+    totalDaNota: r2(a.totalDaNota + b.totalDaNota), lote: a.lote || b.lote, ...(a.antesDaLoja || b.antesDaLoja ? { antesDaLoja: a.antesDaLoja || b.antesDaLoja } : {}),
   };
 }
 
@@ -220,6 +231,7 @@ export function herdarNcm(celulas: Celula[], daLoja?: VarianteDaLoja[] | null): 
     const m = contas.get(lado) || new Map();
     const x = m.get(c.ncm) || { n: 0, cest: c.cest };
     x.n++;
+    x.cest = x.cest || c.cest; // o mesmo NCM em outro tamanho
     m.set(c.ncm, x);
     contas.set(lado, m);
   }
@@ -263,11 +275,35 @@ const temGrade = (p: ProdutoComGrade) => !!p.has_variants || !!(p.grade && p.gra
 /** A célula com o que a loja já tem naquela cor e tamanho. */
 export function ligarNaVariante(c: Celula, v: VarianteDaLoja): Celula {
   const daNota = c.ncmOrigem === "nota" && c.ncm;
-  // A nota troca o herdado e o vazio; o que a loja digitou fica.
-  const fica = !!v.ncm && (v.ncmOrigem === "manual" || !daNota);
+  // A nota troca o herdado e o vazio; o resto a loja já tinha e fica (igual ao servidor).
+  const fica = !!v.ncm && (v.ncmOrigem !== "herdado" || !daNota);
   return {
     ...c, variantId: v.id, estoqueAtual: v.estoque, barras: v.barras || c.barras, preco: v.preco, minimo: v.minimo,
-    ncm: fica ? v.ncm : c.ncm, cest: fica ? v.cest : c.cest || v.cest, ncmOrigem: fica ? v.ncmOrigem || "nota" : c.ncmOrigem,
+    ncm: fica ? v.ncm : c.ncm, cest: fica ? cestDoNcm(v, c) : cestDoNcm(c, v), ncmOrigem: fica ? v.ncmOrigem || "nota" : c.ncmOrigem,
+    antesDaLoja: { barras: c.barras, ncm: c.ncm, cest: c.cest, ncmOrigem: c.ncmOrigem },
+  };
+}
+
+/** A célula sem a ligação com a grade: volta o que era da nota, fica o que a lojista digitou. */
+export function desligar(m: Pick<Modelo, "grade">, c: Celula): Celula {
+  if (!c.variantId) return c;
+  const v = (m.grade || []).find((x) => x.id === c.variantId);
+  const era = c.antesDaLoja || { barras: null, ncm: null, cest: null, ncmOrigem: null };
+  const { antesDaLoja: _a, ...resto } = c;
+  const ncmDaLoja = !!v && c.ncm === v.ncm && c.ncmOrigem === (v.ncmOrigem || "nota");
+  return {
+    ...resto, variantId: null, estoqueAtual: 0, barras: v && c.barras === v.barras ? era.barras : c.barras,
+    preco: v && c.preco === v.preco ? null : c.preco, minimo: v && c.minimo === v.minimo ? null : c.minimo,
+    ...(ncmDaLoja ? { ncm: era.ncm, cest: era.cest, ncmOrigem: era.ncmOrigem } : {}),
+  };
+}
+
+/** "Qual cor e tamanho chegou?" */
+export function perguntaDaVariante(opcoes: VarianteDaLoja[], descricao: string | null): Pergunta {
+  const os = opcoes.map((v) => ({ id: v.id, rotulo: rotuloDaVariante(v) }));
+  return {
+    id: "variante", tipo: "variante", texto: "Qual cor e tamanho chegou?", apoio: descricao ? 'A nota só diz "' + descricao.trim() + '".' : null,
+    opcoes: os, resposta: null, dito: Object.fromEntries(os.map((o) => [o.id, "Chegou " + o.rotulo + "."])),
   };
 }
 
@@ -297,7 +333,7 @@ function celulaDaLinha(ctx: Contexto, i: number, corId: string | null, tamanho: 
   return {
     corId, tamanho, quantidade: qtd, quantidadeDaNota: qtd, custo, custoDaNota: custo, barras: ctx.barras[i],
     codigoFornecedor: it.codigoFornecedor ? it.codigoFornecedor.trim() || null : null,
-    ncm, cest: it.cest || null, ncmOrigem: ncm ? "nota" as OrigemDoNcm : null, preco: null, minimo: null, variantId: null, estoqueAtual: null,
+    ncm, cest: (ncm && it.cest) || null, ncmOrigem: ncm ? "nota" as OrigemDoNcm : null, preco: null, minimo: null, variantId: null, estoqueAtual: null,
     linhasDaNota: [it.n], produtoId: null, descricao: it.descricao, totalDaNota: Number(it.total) || 0, lote: loteDaLinha(it),
   };
 }
@@ -647,13 +683,10 @@ function modeloDaLoja(ctx: Contexto, pid: string, idx: number[]) {
     // A linha diz só o tamanho (ou só a cor): bastam as que servem.
     const t = chaveDoTamanho(ctx.linhas[i].tamanho), cor = cores.find((c) => c.id === corDe.get(i));
     const servem = (grade || []).filter((v) => (!ctx.linhas[i].tamanho || chaveDoTamanho(v.tamanho) === t) && (!cor || chaveDaCor(v.cor) === chaveDaCor(cor.nome)));
-    const opcoes = (servem.length ? servem : grade || []).map((v) => ({ id: v.id, rotulo: rotuloDaVariante(v) }));
+    const opcoes = servem.length ? servem : grade || [];
     guardar(ctx, [i], modeloVazio(idNovo(ctx, "g:" + pid), p.name, {
       ...comum, leitura: ctx.linhas[i].leitura, achadoPor: ctx.pares[i]?.como || "nome", celulas: [{ ...celulaDaLinha(ctx, i, null, null), estoqueAtual: null }],
-      perguntas: opcoes.length ? [{
-        id: "variante", tipo: "variante", texto: "Qual cor e tamanho chegou?", apoio: 'A nota só diz "' + ctx.linhas[i].item.descricao.trim() + '".',
-        opcoes, resposta: null, dito: Object.fromEntries(opcoes.map((o) => [o.id, "Chegou " + o.rotulo + "."])),
-      }] : [],
+      perguntas: opcoes.length ? [perguntaDaVariante(opcoes, ctx.linhas[i].item.descricao)] : [],
     }));
   }
   if (!cels.length) return;
@@ -702,7 +735,7 @@ export function trocarTamanho(m: Modelo, celulas: Celula[], de: string, para: st
   const out: Celula[] = [];
   const k = chaveDoTamanho(para);
   const jaTem = celulas.find((c) => c.tamanho !== de && chaveDoTamanho(c.tamanho) === k)?.tamanho || (m.grade || []).find((v) => chaveDoTamanho(v.tamanho) === k)?.tamanho || para;
-  for (const c of celulas) por(c.tamanho === de ? naGrade(m, { ...c, tamanho: jaTem }) : c);
+  for (const c of celulas) por(c.tamanho === de ? naGrade(m, { ...desligar(m, c), tamanho: jaTem }) : c);
   return out;
   function por(c: Celula) {
     const i = out.findIndex((x) => x.corId === c.corId && x.tamanho === c.tamanho);
@@ -724,7 +757,7 @@ export function naGrade(m: Modelo, c: Celula): Celula {
   if (c.variantId || !m.grade || m.tipo !== "grade") return c;
   const cor = c.corId ? m.cores.find((x) => x.id === c.corId) : null;
   const v = m.grade.find((x) => chaveDoTamanho(x.tamanho) === chaveDoTamanho(c.tamanho) && (cor ? !!x.cor && chaveDaCor(x.cor) === chaveDaCor(cor.nome) : !x.cor));
-  if (!v || m.celulas.some((x) => x.variantId === v.id)) return c;
+  if (!v) return c;
   return ligarNaVariante(c, v);
 }
 
@@ -749,6 +782,9 @@ export function responderPergunta(m: Modelo, perguntaId: string, resposta: strin
     const { antes: eram, depois = [] } = g;
     const nelas = (c: Celula) => depois.includes((c.corId || "") + "|" + (c.tamanho || ""));
     const agora = celulas.filter(nelas);
+    // As células já foram juntadas ou separadas depois da resposta: não dá para voltar sem perder peça.
+    const linhas = (cs: Celula[]) => cs.flatMap((c) => c.linhasDaNota).sort((x, y) => x - y).join();
+    if (linhas(agora) !== linhas(eram)) return m;
     const volta = eram.map((a) => {
       const irmas = p.tipo === "variante" ? eram : eram.filter((x) => x.corId === a.corId);
       const atual = p.tipo === "variante" ? agora[0] : agora.find((x) => x.corId === a.corId);

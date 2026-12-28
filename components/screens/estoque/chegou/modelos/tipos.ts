@@ -10,7 +10,8 @@
 //   2. conf = agruparNota(nota.itens, produtos, regras, { codigos, totalDosProdutos })
 //   3. ids = produtosSemGradeLida(conf); se houver, busca as variantes e refaz
 //      o passo 2 com comAsGrades(produtos, { [id]: gradeDaResposta(variants) })
-//   4. cada toque: conf = editar(conf, acao)
+//   4. cada toque: conf = editar(conf, acao). Ligou a um produto cuja grade
+//      ainda não veio (produtosSemGradeLida de novo)? conf = receberGrades(conf, grades)
 //   5. itens = itensDosModelos(conf, semCusto); partes = partesDosModelos(itens, cab)
 //      gravarEntrada(partes, …) de sempre; no 400, errosDosModelos(erro, parte)
 //   6. deu certo: guardarLeitura(companyId, { cnpj, supplier_id, regras: regrasParaGuardar(conf) })
@@ -98,6 +99,8 @@ export type Celula = {
   totalDaNota: number;
   /** Lote e validade: os da nota, ou os digitados. */
   lote: LoteDigitado | null;
+  /** Uso das regras: o que a nota trazia antes de a célula casar com a grade da loja. */
+  antesDaLoja?: Pick<Celula, "barras" | "ncm" | "cest" | "ncmOrigem">;
 };
 
 export type CorDoModelo = {
@@ -189,9 +192,8 @@ export type Modelo = {
   original: { nome: string; preco: number | null; minimo: number | null } | null;
   /** Uso das regras: o nome lido da nota, sem acento, para a próxima nota achar o modelo. */
   chaveDoNome?: string;
-  /** Uso das regras: os dois modelos antes de juntar, e o que saiu ao separar. */
+  /** Uso das regras: os dois modelos antes de juntar. */
   partes?: Modelo[];
-  origemDoFilho?: { celulas: Celula[]; perguntas: Pergunta[] };
 };
 
 // ── Conferência ──────────────────────────────────────────────
