@@ -32,7 +32,7 @@ const IS_WEB = Platform.OS === "web";
 const LARGURA_DO_CELULAR = 620;
 
 const CARTEIRA = "M21 12V7H5a2 2 0 010-4h14v4 M3 5v16h18v-8H3 M18 16h.01";
-const ALERTA_NO_CIRCULO = ICONES.alerta + " M12 22a10 10 0 100-20 10 10 0 000 20z";
+const ALERTA_NO_CIRCULO = "M12 8v5 M12 17h.01 M12 22a10 10 0 100-20 10 10 0 000 20z";
 const LETRAS = ["D", "S", "T", "Q", "Q", "S", "S"];
 const COR_DA_LINHA: Record<LinhaDoDia["icone"], string> = { alerta: T.vermelhoT, sai: T.ambarT, entra: T.verdeT, ok: T.tinta3 };
 const COR_DA_SITUACAO: Record<CorDaSituacao, string> = { atraso: T.vermelhoT, breve: T.ambarT, neutro: T.tinta2, feito: T.verdeT };
