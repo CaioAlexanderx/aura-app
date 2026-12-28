@@ -9,7 +9,8 @@
 // (`crediario: null`): filtro, número, legenda e aviso do crediário somem.
 //
 // Links (o Painel e os avisos abrem por aqui): ?tab=calendario com dia=,
-// conta=, parcelas=1 ou ver=atrasadas.
+// conta=, parcelas=1 ou ver=atrasadas. Com loja= de outra loja, nada abre aqui:
+// a linha do topo diz de quem é e leva até lá (avisoDeOutraLoja).
 // ============================================================
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -18,10 +19,13 @@ import { Fonts } from "@/constants/fonts";
 import { EmptyState } from "@/components/EmptyState";
 import { useCalendarioFinanceiro } from "@/hooks/useCalendarioFinanceiro";
 import { useAcoesDoCalendario } from "@/hooks/useAcoesDoCalendario";
+import { useAbrirNaLoja } from "@/hooks/useAbrirNaLoja";
 import { useAvisosDoCalendario } from "@/hooks/useAvisosDoCalendario";
 import { useAuthStore } from "@/stores/auth";
 import type { CalendarioFinanceiro } from "@/services/calendarioFinanceiroApi";
 import { BalaoDosAvisos, ConviteDoCalendario, TelaDosAvisos } from "./AvisosDoCalendario";
+import { destinoDoLink, fraseDaOutraLoja, rotaDoLink, type LinkDoCalendario } from "./avisoDeOutraLoja";
+import { FaixaDeOutraLoja } from "./FaixaDeOutraLoja";
 import { GradeDoMes } from "./GradeDoMes";
 import { JanelasDoCalendario, type JanelaDoCalendario } from "./JanelasDoCalendario";
 import { GradeDoCelular, LinhaDoDia, PainelDoDia } from "./MesNoCelular";
@@ -32,8 +36,8 @@ import {
 } from "./regras";
 import { T, TONS } from "./tema";
 
-/** O que veio no link. Depois de atendido, `onAtendido` limpa o endereço. */
-export type LinkDoCalendario = { dia?: string; conta?: string; parcelas?: boolean; atrasadas?: boolean };
+/** Depois de atendido o link, `onLinkAtendido` limpa o endereço. */
+export type { LinkDoCalendario };
 
 export const LARGURA_DO_CELULAR = 768;
 
@@ -105,11 +109,18 @@ export function AbaCalendario({ link, onLinkAtendido, pedirNova = 0, onAvisos, m
 }) {
   const { width } = useWindowDimensions();
   const celular = width < LARGURA_DO_CELULAR;
-  const { companyCount, refreshMe } = useAuthStore() as any;
+  const { company, consolidatedView, availableCompanies, companiesLoading, loadCompanies, companyCount, refreshMe } = useAuthStore() as any;
   const [hojeDaqui] = useState(() => hojeEmSaoPaulo());
+  // De quem é o link: da loja aberta, de outra, ou ainda não dá para saber.
+  const [listaPronta, setListaPronta] = useState(false);
+  const destino = destinoDoLink(link?.loja, { companyId: company?.id || null, consolidado: !!consolidatedView, empresas: availableCompanies || [], listaPronta });
+  const { caso } = destino;
+  const outraId = destino.caso === "outra" ? destino.id : "", outraNome = destino.caso === "outra" ? destino.nome : "";
+  const [deOutra, setDeOutra] = useState<{ id: string; nome: string; link: LinkDoCalendario } | null>(null);
+  const { abrir: abrirNaLoja, abrindo } = useAbrirNaLoja();
   const diaDoLink = link && dataValida(link.dia) ? link.dia : null;
-  const [mes, setMes] = useState(mesDe(diaDoLink || hojeDaqui));
-  const [escolhido, setEscolhido] = useState(diaDoLink || hojeDaqui);
+  const [mes, setMes] = useState(() => mesDe((caso === "abrir" && diaDoLink) || hojeDaqui));
+  const [escolhido, setEscolhido] = useState(() => (caso === "abrir" && diaDoLink) || hojeDaqui);
   const [filtro, setFiltro] = useState<FiltroDoCalendario>("tudo");
   const [janela, setJanela] = useState<JanelaDoCalendario | null>(null);
   const [verAvisos, setVerAvisos] = useState(false);
@@ -137,15 +148,36 @@ export function AbaCalendario({ link, onLinkAtendido, pedirNova = 0, onAvisos, m
     if (loja.current === companyId + "|" + consolidado) return;
     loja.current = companyId + "|" + consolidado;
     setJanela(null);
+    setDeOutra(null);
   }, [companyId, consolidado]);
 
   // ── Links ────────────────────────────────────────────────
+  // Só com a lista de lojas dá para saber se o aviso é de outra loja da
+  // pessoa. Ela vem sozinha depois do login; se não veio, pede uma vez.
+  const semLista = caso === "esperar" && !!company?.id && !companiesLoading;
+  useEffect(() => {
+    if (!semLista) return;
+    const t = setTimeout(() => {
+      Promise.resolve(loadCompanies?.()).catch(() => {}).then(() => setListaPronta(true));
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [semLista, loadCompanies]);
+
   // O dia vale na hora; a conta e as parcelas esperam os dados do mês delas.
-  const pedido = link ? [link.dia, link.conta, link.parcelas ? 1 : 0, link.atrasadas ? 1 : 0].join("|") : "";
+  const pedido = link ? [link.dia, link.conta, link.parcelas ? 1 : 0, link.atrasadas ? 1 : 0, link.loja].join("|") : "";
   const atendido = useRef("");
   useEffect(() => {
     if (!pedido) { atendido.current = ""; return; }
-    if (atendido.current === pedido || !link) return;
+    if (atendido.current === pedido || !link || caso === "esperar") return;
+    if (caso !== "abrir") {
+      // De outra loja: o mês, o dia e a janela daqui ficam como estão.
+      setDeOutra(caso === "outra" ? { id: outraId, nome: outraNome, link } : null);
+      if (caso === "outra") setVerAvisos(false);
+      atendido.current = pedido;
+      onLinkAtendido?.();
+      return;
+    }
+    setDeOutra(null);
     if (diaDoLink && mesDe(diaDoLink) !== mes) { setMes(mesDe(diaDoLink)); setEscolhido(diaDoLink); return; }
     if (diaDoLink) setEscolhido(diaDoLink);
     setVerAtrasadas(!!link.atrasadas);
@@ -158,11 +190,12 @@ export function AbaCalendario({ link, onLinkAtendido, pedirNova = 0, onAvisos, m
     }
     atendido.current = pedido;
     onLinkAtendido?.();
-  }, [pedido, link, diaDoLink, mes, doMes, onLinkAtendido]);
+  }, [pedido, link, diaDoLink, mes, doMes, onLinkAtendido, caso, outraId, outraNome]);
 
   function irPara(novo: string) {
     setMes(novo);
     setJanela(null);
+    setDeOutra(null);
     setEscolhido(mesDe(hoje) === novo ? hoje : novo + "-01");
   }
   const nova = useCallback((d: string) => { setVerAvisos(false); setJanela({ tipo: "nova", data: d }); }, []);
@@ -193,6 +226,10 @@ export function AbaCalendario({ link, onLinkAtendido, pedirNova = 0, onAvisos, m
   const vazio = !!doMes && !doMes.contas.some((c) => mesDe(c.due_date) === mes) && !(doMes.crediario?.dias || []).some((d) => mesDe(d.data) === mes && itensDoDia(doMes, d.data).length);
 
   const janelas = <JanelasDoCalendario janela={janela} dados={data} companyId={companyId} somenteLeitura={consolidado} onTrocar={setJanela} onMudou={mudou} />;
+  const faixaDeOutra = deOutra ? (
+    <FaixaDeOutraLoja frase={fraseDaOutraLoja(deOutra.link, deOutra.nome)} loja={deOutra.nome} trocando={!!abrindo} celular={celular}
+      onIr={() => { void abrirNaLoja(deOutra.id, rotaDoLink(deOutra.link), "aviso"); }} onFechar={() => setDeOutra(null)} />
+  ) : null;
   const faixaDeTodas = consolidado ? (
     <View style={s.faixa}>
       <Text style={{ fontSize: 13, fontWeight: "700", color: Colors.ink }}>{"Visão consolidada" + (companyCount ? " · " + plural(companyCount, "empresa", "empresas") : "")}</Text>
@@ -210,6 +247,7 @@ export function AbaCalendario({ link, onLinkAtendido, pedirNova = 0, onAvisos, m
     const outroAno = mes.slice(0, 4) !== hoje.slice(0, 4) ? " " + mes.slice(0, 4) : "";
     return (
       <View testID="aba-calendario">
+        {faixaDeOutra}
         <View style={{ gap: 4, paddingBottom: 8 }}>
           <Text style={s.sobretitulo}>Financeiro · Calendário</Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -247,6 +285,7 @@ export function AbaCalendario({ link, onLinkAtendido, pedirNova = 0, onAvisos, m
 
   return (
     <View testID="aba-calendario">
+      {faixaDeOutra}
       {faixaDeTodas}
       {verAvisos ? null : <ConviteDoCalendario avisos={avisos} temCrediario={temCrediario} />}
       <View style={s.barra}>
