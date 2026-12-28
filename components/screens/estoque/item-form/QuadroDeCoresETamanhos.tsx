@@ -53,8 +53,10 @@ export function QuadroDeCoresETamanhos({ modelo: m, semCusto, coresGravadas, aoM
   const [aviso, setAviso] = useState<string | null>(null);
   const [bolinha, setBolinha] = useState<string | null>(null);
   const [tirando, setTirando] = useState(false);
+  const [tirado, setTirado] = useState<string | null>(null);
   const caixa = useRef<any>(null);
-  const mudar = (a: AcaoDoQuadro) => setAviso(aoMudar(a) || null);
+  const mudar = (a: AcaoDoQuadro) => { setTirado(null); setAviso(aoMudar(a) || null); };
+  const tirar = (a: AcaoDoQuadro, feito: string) => { const x = aoMudar(a); setAviso(x || null); setTirado(x ? null : feito); };
   const mudarRef = useRef(mudar);
   mudarRef.current = mudar;
   useTeclado(caixa, mudarRef);
@@ -122,7 +124,7 @@ export function QuadroDeCoresETamanhos({ modelo: m, semCusto, coresGravadas, aoM
           <Botao
             key={g.id} texto={g.texto} tipo="suave" altura={alt} testID={"quadro-grade-" + g.id} estilo={{ borderRadius: 99, paddingHorizontal: 12 }} estiloTexto={{ fontSize: 12.5 }}
             // Todos já estão no quadro: nada a acrescentar, nada a avisar.
-            ao={() => { aoMudar({ tipo: "acrescentarTamanho", modeloId: m.id, tamanho: g.tamanhos.join(", ") }); setAviso(null); }}
+            ao={() => { mudar({ tipo: "acrescentarTamanho", modeloId: m.id, tamanho: g.tamanhos.join(", ") }); setAviso(null); }}
           />
         ))}
       </View>
@@ -132,17 +134,23 @@ export function QuadroDeCoresETamanhos({ modelo: m, semCusto, coresGravadas, aoM
       {cor ? (
         <EscolherBolinha
           nome={cor.nome} hex={cor.hex} estreito={estreito} aoFechar={() => setBolinha(null)}
-          ao={(para) => { const a = aoMudar({ tipo: "escolherBolinha", hex: cor.id, para }); setAviso(a || null); if (!a) setBolinha(para.toUpperCase()); }}
+          ao={(para) => { setTirado(null); const a = aoMudar({ tipo: "escolherBolinha", hex: cor.id, para }); setAviso(a || null); if (!a) setBolinha(para.toUpperCase()); }}
         />
       ) : null}
 
+      {tirado ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }} testID="quadro-tirado">
+          <Text accessibilityRole="alert" style={t(13, C.ink2, "600")}>{tirado}</Text>
+          <Elo texto={TQ.desfazer} ao={() => mudar({ tipo: "desfazerTirar" })} altura={alt} testID="quadro-desfazer" />
+        </View>
+      ) : null}
       {vazio ? null : (
         <>
           <Elo texto={tirando ? TQ.tirarPronto : TQ.tirar} ao={() => setTirando(!tirando)} altura={alt} expandido={tirando} estilo={{ alignSelf: "flex-start" }} testID="quadro-tirar" />
           {tirando ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }} testID="quadro-tirar-lista">
-              {m.cores.map((c) => <Tirar key={c.id} nome={c.nome} rotulo={TQ.tirarCor(c.nome)} altura={alt} ao={() => mudar({ tipo: "tirarCor", hex: c.id })} />)}
-              {m.tamanhos.map((x) => <Tirar key={x} nome={x} rotulo={TQ.tirarTamanho(x)} altura={alt} ao={() => mudar({ tipo: "tirarTamanho", tamanho: x })} />)}
+              {m.cores.map((c) => <Tirar key={c.id} nome={c.nome} rotulo={TQ.tirarCor(c.nome)} altura={alt} ao={() => tirar({ tipo: "tirarCor", hex: c.id }, TQ.corTirada(c.nome))} />)}
+              {m.tamanhos.map((x) => <Tirar key={x} nome={x} rotulo={TQ.tirarTamanho(x)} altura={alt} ao={() => tirar({ tipo: "tirarTamanho", tamanho: x }, TQ.tamanhoTirado(x))} />)}
             </View>
           ) : null}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
