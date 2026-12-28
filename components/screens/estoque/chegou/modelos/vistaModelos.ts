@@ -2,7 +2,7 @@
 // AURA. — Nota com cores e tamanhos: o que a tela diz de cada modelo
 //
 // Só leitura da conferência (tipos.ts), sem React e sem conta de estoque: as
-// contas são de agrupar/editar/resumir. Testado em notaComGradeVista.test.ts.
+// contas são de agrupar/editar/resumir. Testado em chegouModelosVista.test.ts.
 // ============================================================
 import { fmtQty } from "@/utils/matconUnits";
 import { loteComErro } from "@/utils/loteValidade";
@@ -47,7 +47,6 @@ export function ncmComPontos(v: string | null | undefined): string {
 // ── Do modelo ────────────────────────────────────────────────
 export const daLoja = (m: Modelo) => m.tipo === "grade" || m.tipo === "soltos" || !!m.produtoId;
 
-/** Cada célula entra como um produto ("Não agrupar", no modelo ou na nota). */
 /** "Qual cor e tamanho chegou?" ainda sem resposta. */
 export const esperaQual = (m: Modelo) => m.perguntas.some((p) => p.tipo === "variante" && p.resposta === null);
 /**
@@ -65,6 +64,7 @@ export function oQueGrava(m: Modelo, semAgrupar: boolean): { nome: boolean; corE
     barras: !soltos && !(m.tipo === "unico" && m.produtoId),
   };
 }
+/** Cada célula entra como um produto ("Não agrupar", no modelo ou na nota). */
 export const semAgruparEste = (m: Modelo, semAgrupar: boolean) => m.tipo === "novo" && (m.naoAgrupado || semAgrupar);
 
 /** Os itens do modelo: linhas da nota e o que a lojista acrescentou. */
@@ -240,7 +240,6 @@ export function semOsErrosDaAcao(erros: ErroNoModelo[], acao: AcaoDoModelo): Err
   return erros.filter((e) => e.modeloId !== acao.modeloId);
 }
 
-// ── O que o rodapé diz depois de cada mudança ────────────────
 /** Um toque que não muda nada também responde. null = não há o que dizer. */
 export function textoSemEfeito(acao: AcaoDoModelo, c: ConferenciaPorModelo): string | null {
   const m = "modeloId" in acao ? c.modelos.find((x) => x.id === acao.modeloId) : null;
@@ -253,6 +252,7 @@ export function textoSemEfeito(acao: AcaoDoModelo, c: ConferenciaPorModelo): str
   return null;
 }
 
+// ── O que o rodapé diz depois de cada mudança ────────────────
 export function textoDaAcao(acao: AcaoDoModelo, antes: ConferenciaPorModelo, depois: ConferenciaPorModelo, fornecedor: string): string {
   const D = TM.mudou;
   const m = "modeloId" in acao ? antes.modelos.find((x) => x.id === acao.modeloId) : null;
