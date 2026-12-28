@@ -237,8 +237,8 @@ export function CampoDePreco({ m, aoMudar, jeito, estilo }: {
 export function CampoDeMinimo({ m, estreito, aoMudar }: { m: Modelo; estreito: boolean; aoMudar: (a: AcaoDoModelo) => void }) {
   const texto = m.tamanhos.length ? TM.avisarQuando : m.cores.length ? TM.avisarQuandoCor : TM.avisarQuandoProduto;
   return (
-    <Moldura estilo={{ height: estreito ? 44 : 40 }}>
-      <Text style={t(12.5, C.ink2, "600", { flexShrink: 1 })}>{texto}</Text>
+    <Moldura estilo={{ height: estreito ? 44 : 40, maxWidth: "100%", minWidth: 0, flexShrink: 1 }}>
+      <Text style={t(12.5, C.ink2, "600", { flexShrink: 1, minWidth: 0 })}>{texto}</Text>
       <CampoQuantidade
         valor={m.minimo} rotulo={TM.minimoDe(m.nome)} estilo={{ width: 34, fontSize: 14, textAlign: "right" }} testID={"modelo-" + m.id + "-minimo"}
         ao={(q) => aoMudar({ tipo: "mudarMinimo", modeloId: m.id, minimo: q || null })}
