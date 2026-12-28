@@ -191,6 +191,9 @@ export const TM = {
   maisUmMinimo: "+ Outro mínimo",
   grupoDeValor: (ts: string[], valor: string) => lista(ts) + ": " + valor,
   precoDestes: "Preço destes R$",
+  // NOVO (fora do mockup): valor digitado sem tamanho escolhido não vale para ninguém.
+  precoSemTamanho: "Escolha acima os tamanhos que têm este preço.",
+  minimoSemTamanho: "Escolha acima os tamanhos que têm este mínimo.",
   precoDestesCampo: "Preço de venda destes tamanhos",
 
   // No mockup: "Avisar quando um tamanho chegar a". O aviso é da etapa 3;

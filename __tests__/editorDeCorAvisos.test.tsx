@@ -44,7 +44,9 @@ jest.mock("@tanstack/react-query", () => ({
   },
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));
-jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({ company: { id: "empresa-1" }, token: "t" }) }));
+// 28/12/2026: na loja comum o cadastro usa o quadro da importação da nota
+// (quadroDoCadastroNoSalvar.test.tsx); o EditorDeCor segue nas outras frentes.
+jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({ company: { id: "empresa-1", segment: "perfumaria" }, token: "t" }) }));
 jest.mock("@/hooks/usePdvSettings", () => ({
   usePdvSettings: () => ({ settings: {}, isLoading: false, error: null, invalidate: jest.fn() }),
 }));
