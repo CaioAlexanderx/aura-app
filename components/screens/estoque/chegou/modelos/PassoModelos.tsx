@@ -20,6 +20,7 @@ import type { TipoDePainel } from "./PaineisDoModelo";
 import {
   brl, limparQuantidade, NOTA_GRANDE, passaNoFiltro, quantidadeDoTexto, recolhidos, type Filtro,
 } from "./vistaModelos";
+import { podeJuntar } from "./editar";
 import type { AcaoDoModelo, ConferenciaPorModelo, ErroNoModelo, Modelo } from "./tipos";
 
 type Props = {
@@ -126,7 +127,7 @@ function Conferindo({
     const qual = painel && painel.id === m.id ? painel.qual : null;
     return {
       m, estreito, semCusto, comLote, semAgrupar, fornecedor, ehFilho: filhos.has(m.id), erros: errosDe.get(m.id) || NENHUM, painel: qual,
-      outros: qual === "juntar" ? modelos.filter((x) => x.tipo === "novo" && x.id !== m.id && !x.foraDaEntrada && !x.naoAgrupado && !filhos.has(x.id)) : null,
+      outros: qual === "juntar" ? modelos.filter((x) => !x.foraDaEntrada && !x.naoAgrupado && !filhos.has(x.id) && podeJuntar(m, x)) : null,
       produtos: qual === "ligar" ? produtos : null,
       produto: (m.produtoId && porId.get(m.produtoId)) || null,
       aoMudar, aoPainel: mostrarPainel,

@@ -9,6 +9,7 @@ import { TM } from "./textosModelos";
 import { C, t } from "./visualModelos";
 import { Botao, Traco } from "./pecas";
 import { temLoteComErro } from "./vistaModelos";
+import { produtosSemGradeLida } from "./agrupar";
 import type { AvisoDaMudanca } from "./useConferenciaPorModelo";
 import { ultimoPasso, type AcaoDoModelo, type ConferenciaPorModelo } from "./tipos";
 
@@ -16,6 +17,8 @@ import { ultimoPasso, type AcaoDoModelo, type ConferenciaPorModelo } from "./tip
 export function travaDosModelos(conf: ConferenciaPorModelo | null, comLote: boolean): string | null {
   if (!conf) return null;
   const r = conf.resumo;
+  // Sem a grade da loja, um tamanho que já existe entraria como novo.
+  if (produtosSemGradeLida(conf).length) return TM.buscandoGrade;
   if (r.faltaDecidir > 0) return TM.faltam(r.faltamRespostas, r.faltamPrecos);
   const m = comLote ? conf.modelos.find(temLoteComErro) : null;
   return m ? TM.loteErrado(m.nome) : null;

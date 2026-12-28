@@ -9,10 +9,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { companiesApi } from "@/services/api";
 import type { NotaLida } from "../lerNota";
 import { agruparNota, comAsGrades, gradeDaResposta, produtosSemGradeLida } from "./agrupar";
-import { editar } from "./editar";
+import { editar, receberGrades } from "./editar";
 import { buscarLeitura } from "./leituraDoFornecedor";
 import { TM } from "./textosModelos";
-import { semOsErrosDaAcao, textoDaAcao } from "./vistaModelos";
+import { semOsErrosDaAcao, textoDaAcao, textoSemEfeito } from "./vistaModelos";
 import type { AcaoDoModelo, ConferenciaPorModelo, ErroNoModelo, ProdutoComGrade, VarianteDaLoja } from "./tipos";
 
 type Entrada = {
@@ -106,8 +106,9 @@ export function useConferenciaPorModelo({ ativo, companyId, nota, chave, produto
       setEstado({ chave: chaveRef.current, conf: depois });
       setErros((es) => semOsErrosDaAcao(es, acao));
     }
-    if (mudou || acao.tipo === "aplicarMargem") {
-      setAviso((a) => ({ texto: textoDaAcao(acao, base, depois, vivo.current.fornecedor), n: (a ? a.n : 0) + 1 }));
+    const texto = mudou || acao.tipo === "aplicarMargem" ? textoDaAcao(acao, base, depois, vivo.current.fornecedor) : textoSemEfeito(acao, base);
+    if (texto) {
+      setAviso((a) => ({ texto, n: (a ? a.n : 0) + 1 }));
     }
   }, []);
 
@@ -131,6 +132,29 @@ export function useConferenciaPorModelo({ ativo, companyId, nota, chave, produto
     }
     aplicar(base, acao);
   }, [aplicar, buscarGrades]);
+
+  // Depois de uma mudança (ajustar a leitura, desfazer), um modelo pode cair num
+  // produto cuja grade ainda não veio: busca e liga sem refazer nada.
+  const semGrade = ativo && conf ? produtosSemGradeLida(conf).join("|") : "";
+  useEffect(() => {
+    if (!semGrade) return;
+    let morto = false;
+    let deNovo: ReturnType<typeof setTimeout> | undefined;
+    buscarGrades(semGrade.split("|")).then(() => {
+      const agora = confRef.current;
+      if (morto || !agora) return;
+      const com = receberGrades(agora, grades.current);
+      if (com === agora) return;
+      confRef.current = com;
+      setEstado({ chave: chaveRef.current, conf: com });
+    }).catch(() => {
+      if (morto) return;
+      setAviso((a) => ({ texto: TM.gradeNaoVeio, n: (a ? a.n : 0) + 1 }));
+      // A entrada fica travada até a grade vir: tenta de novo sozinho.
+      deNovo = setTimeout(() => setVez((x) => x + 1), 4000);
+    });
+    return () => { morto = true; if (deNovo) clearTimeout(deNovo); };
+  }, [semGrade, buscarGrades, vez]);
 
   const zerar = useCallback(() => {
     setEstado(null); setFalhou(null); setAviso(null); setErros([]);

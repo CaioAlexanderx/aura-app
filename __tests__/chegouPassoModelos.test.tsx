@@ -213,6 +213,7 @@ describe("recusas", () => {
   });
 
   test("servidor antigo que só recusa na entrada é reconhecido", async () => {
+    mockRequest.mockRejectedValue({ status: 0 }); // a pergunta não teve resposta (rede)
     mockDarEntrada.mockRejectedValueOnce({ status: 400, data: { code: "LINHAS_COM_ERRO", lines: [{ index: 0, error: "Informe a quantidade que chegou" }] } });
     const { tree } = await comPreco();
     await tocar(tree, "chegou-dar-entrada");
@@ -234,6 +235,85 @@ describe("produto que já está na loja", () => {
     await tocar(tree, "modelos-tentar");
     expect(texto(tree)).toContain(TM.jaNaLoja);
     expect(texto(tree)).toContain("Usar o custo médio");
+  });
+});
+
+describe("só é campo o que a entrada grava", () => {
+  const campo = (tree: any, id: string) => tree.root.findAll((n: any) => n.props && n.props.testID === id && n.props.onChangeText).length > 0;
+  const PECA = (id: string, name: string, barcode: string) => ({ id, name, barcode, code: "", stock: 4, cost: 5, price: 50, unit: "un", has_variants: false, category: "Roupas" });
+
+  test("produtos soltos da loja: nome, cor, tamanho e código só para ler; quantidade e preço vão no corpo", async () => {
+    const soltos = [PECA("s-p", "Blusa canelada azul P", "7890000000100"), PECA("s-m", "Blusa canelada azul M", "7890000000101")];
+    const { tree } = await abrir([["BLUSA CANELADA AZUL P", 2, 10], ["BLUSA CANELADA AZUL M", 2, 10]], { products: soltos });
+    const id = tree.root.findAll((n: any) => /^modelo-.*-nome-lido$/.test((n.props && n.props.testID) || ""))[0].props.testID.replace(/^modelo-|-nome-lido$/g, "");
+    if (!tem(tree, "modelo-" + id + "-corpo")) await tocar(tree, "modelo-" + id + "-abrir");
+    expect(texto(tree)).toContain(TM.mudaNosSoltos);
+    for (const x of ["-nome", "-mais-cor", "-mais-tamanho", "-tamanho-P", "-categoria"]) expect(tem(tree, "modelo-" + id + x)).toBe(false);
+    await tocar(tree, "modelo-" + id + "-modo-barras");
+    const cod = tree.root.findAll((n: any) => /^celula-.*-barras$/.test((n.props && n.props.testID) || ""))[0].props.testID;
+    expect(campo(tree, cod)).toBe(false);
+    await escrever(tree, "modelo-" + id + "-preco", "5500");
+    await tocar(tree, "chegou-dar-entrada");
+    const itens = mockDarEntrada.mock.calls[0][1].items;
+    expect(itens.map((x: any) => [x.product_id, x.quantity, x.product_changes.price])).toEqual([["s-p", 2, 55], ["s-m", 2, 55]]);
+  });
+
+  test("sem agrupar: cor e tamanho só para ler; o código continua editável", async () => {
+    const { tree } = await abrir(BLUSA.slice(0, 3));
+    const b = idDo(tree, "Blusa canelada");
+    await tocar(tree, "modelo-" + b + "-acao-nao-agrupar");
+    expect(texto(tree)).toContain(TM.mudaSemAgrupar);
+    expect(tem(tree, "modelo-" + b + "-mais-cor")).toBe(false);
+    expect(campo(tree, "modelo-" + b + "-tamanho-P")).toBe(false);
+  });
+
+  test("item único que já é da loja: o código de barras é só leitura e não há categoria", async () => {
+    const { tree } = await abrir([["SACOLA KRAFT", 5, 2]], { products: [PECA("p-sacola", "Sacola kraft", "7890000000100")] });
+    const id = idDo(tree, "Sacola kraft");
+    await tocar(tree, "modelo-" + id + "-mais");
+    expect(campo(tree, "modelo-" + id + "-barras")).toBe(false);
+    expect(tem(tree, "modelo-" + id + "-categoria")).toBe(false);
+    await escrever(tree, "modelo-" + id + "-nome", "Sacola kraft grande");
+    await tocar(tree, "chegou-dar-entrada");
+    expect(mockDarEntrada.mock.calls[0][1].items[0].product_changes).toEqual({ name: "Sacola kraft grande" });
+  });
+
+  test("a recusa do modelo inteiro aparece no cartão dele", async () => {
+    const frase = "Este produto tem 4 em estoque sem cor e tamanho. Separe por cor e tamanho no cadastro antes de dar esta entrada.";
+    mockDarEntrada.mockRejectedValueOnce({ status: 400, data: { code: "LINHAS_COM_ERRO", lines: [{ index: 0, product_id: "p", error: frase }] } });
+    const { tree } = await abrir(BLUSA.slice(0, 3));
+    const b = idDo(tree, "Blusa canelada");
+    await escrever(tree, "modelo-" + b + "-preco", "2990");
+    await tocar(tree, "chegou-dar-entrada");
+    const erro = porId(tree, "modelo-" + b)[0].findAll((n: any) => n.props && n.props.testID === "modelo-" + b + "-erro")[0];
+    expect(erro.findAll((n: any) => n.props && n.props.children === frase).length).toBeGreaterThan(0);
+  });
+
+  test("cor repetida responde em vez de parecer que o toque falhou", async () => {
+    const { tree } = await abrir(BLUSA.slice(0, 3));
+    const b = idDo(tree, "Blusa canelada");
+    await tocar(tree, "modelo-" + b + "-mais-cor");
+    await escrever(tree, "modelo-" + b + "-novo-cor", "azul");
+    expect(texto(tree)).toContain(TM.jaTemEste("azul"));
+  });
+
+  test("ligar só oferece o que o modelo pode receber", async () => {
+    const { tree } = await abrir(BLUSA.slice(0, 3), { products: [PECA("p-simples", "Meia lisa", "111")] });
+    const b = idDo(tree, "Blusa canelada");
+    await tocar(tree, "modelo-" + b + "-acao-ligar");
+    await escrever(tree, "modelo-" + b + "-ligar-busca", "meia");
+    expect(tem(tree, "modelo-" + b + "-ligar-p-simples")).toBe(false);
+    expect(texto(tree)).toContain(TM.ligarNenhumServe);
+  });
+
+  test("'qual chegou?' em aberto: a grade espera a resposta", async () => {
+    mockQueries["supplier-codes"] = { data: { map: { G1: "p-g" } }, isLoading: false };
+    mockVariants.mockResolvedValue({ variants: ["P", "M"].map((x) => ({ id: "v" + x, attributes: [{ attribute: "Cor", value: "Azul" }, { attribute: "Tamanho", value: x }], stock_qty: 3, is_active: true })) });
+    const { tree } = await abrir([["VESTIDO LONGO", 2, 10]], { products: [{ ...PECA("p-g", "Vestido longo", ""), has_variants: true }] });
+    const id = idDo(tree, "Vestido longo");
+    if (!tem(tree, "modelo-" + id + "-corpo")) await tocar(tree, "modelo-" + id + "-abrir");
+    expect(texto(tree)).toContain(TM.mudaDepoisDeResponder);
+    expect(tem(tree, "modelo-" + id + "-mais-cor")).toBe(false);
   });
 });
 

@@ -108,6 +108,12 @@ export function Campo({ valor, ao, rotulo, estilo, placeholder, limpar, numerico
   );
 }
 
+/** O que esta entrada não grava: o mesmo lugar e tamanho do campo, só para ler. */
+export function SoLeitura({ texto, estilo, testID }: { texto: string; estilo?: any; testID?: string }) {
+  const { height, ...resto } = Object.assign({}, ...[estilo].flat(3).filter(Boolean));
+  return <Text testID={testID} style={[{ color: C.ink, minWidth: 0, overflowWrap: "anywhere" }, resto, height ? { lineHeight: height } : null] as any}>{texto}</Text>;
+}
+
 type PropsDoNumero = Omit<PropsDoCampo, "valor" | "ao" | "limpar" | "numerico"> & { valor: number | null };
 
 /** Dinheiro com a máscara do app ("2350" vira "23,50"). */

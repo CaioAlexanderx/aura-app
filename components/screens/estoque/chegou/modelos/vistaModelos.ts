@@ -48,6 +48,23 @@ export function ncmComPontos(v: string | null | undefined): string {
 export const daLoja = (m: Modelo) => m.tipo === "grade" || m.tipo === "soltos" || !!m.produtoId;
 
 /** Cada célula entra como um produto ("Não agrupar", no modelo ou na nota). */
+/** "Qual cor e tamanho chegou?" ainda sem resposta. */
+export const esperaQual = (m: Modelo) => m.perguntas.some((p) => p.tipo === "variante" && p.resposta === null);
+/**
+ * O que a entrada grava em cada modelo. O que ela não grava aparece só para
+ * ler, nunca como campo:
+ *   - produtos soltos da loja: nome, cor, tamanho e código são do cadastro deles;
+ *   - sem agrupar: o produto entra com a descrição da nota, não com cor e tamanho;
+ *   - com a pergunta "qual chegou?" aberta, a grade só muda depois da resposta.
+ */
+export function oQueGrava(m: Modelo, semAgrupar: boolean): { nome: boolean; corETamanho: boolean; barras: boolean } {
+  const soltos = m.tipo === "soltos";
+  return {
+    nome: !soltos,
+    corETamanho: !soltos && m.tipo !== "unico" && !semAgruparEste(m, semAgrupar) && !esperaQual(m),
+    barras: !soltos && !(m.tipo === "unico" && m.produtoId),
+  };
+}
 export const semAgruparEste = (m: Modelo, semAgrupar: boolean) => m.tipo === "novo" && (m.naoAgrupado || semAgrupar);
 
 /** Os itens do modelo: linhas da nota e o que a lojista acrescentou. */
@@ -224,6 +241,18 @@ export function semOsErrosDaAcao(erros: ErroNoModelo[], acao: AcaoDoModelo): Err
 }
 
 // ── O que o rodapé diz depois de cada mudança ────────────────
+/** Um toque que não muda nada também responde. null = não há o que dizer. */
+export function textoSemEfeito(acao: AcaoDoModelo, c: ConferenciaPorModelo): string | null {
+  const m = "modeloId" in acao ? c.modelos.find((x) => x.id === acao.modeloId) : null;
+  if (!m) return null;
+  const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  if (acao.tipo === "acrescentarCor") return m.cores.some((x) => igual(x.nome, acao.nome)) ? TM.jaTemEste(acao.nome) : TM.naoAcrescentou;
+  if (acao.tipo === "acrescentarTamanho") return m.tamanhos.some((x) => igual(x, acao.tamanho)) ? TM.jaTemEste(acao.tamanho) : TM.naoAcrescentou;
+  if (acao.tipo === "ligarAoProduto" && acao.produtoId) return TM.ligarNaoServe;
+  if (acao.tipo === "juntar") return TM.juntarNaoServe;
+  return null;
+}
+
 export function textoDaAcao(acao: AcaoDoModelo, antes: ConferenciaPorModelo, depois: ConferenciaPorModelo, fornecedor: string): string {
   const D = TM.mudou;
   const m = "modeloId" in acao ? antes.modelos.find((x) => x.id === acao.modeloId) : null;

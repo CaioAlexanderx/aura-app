@@ -13,7 +13,8 @@ import { TM } from "./textosModelos";
 import { C, MONO, t } from "./visualModelos";
 import { Botao, Elo, Folha, Opcao, Traco } from "./pecas";
 import { brl, daLoja, subtitulo } from "./vistaModelos";
-import type { AcaoDoModelo, Modelo, Papel, Pedaco } from "./tipos";
+import { podeLigar } from "./editar";
+import type { AcaoDoModelo, Modelo, Papel, Pedaco, ProdutoComGrade } from "./tipos";
 
 export type TipoDePainel = "ler" | "separar" | "juntar" | "ligar";
 
@@ -192,7 +193,9 @@ export function PainelDeJuntar({ m, estreito, outros, aoMudar, fechar }: Comum &
 
 export function PainelDeLigar({ m, estreito, produtos, semCusto, aoMudar, fechar }: Comum & { produtos: ProdutoDaLoja[]; semCusto: boolean }) {
   const [busca, setBusca] = useState("");
-  const achados = useMemo(() => buscarProdutos(produtos, busca), [produtos, busca]);
+  const doNome = useMemo(() => buscarProdutos(produtos, busca), [produtos, busca]);
+  // Só o que este modelo pode receber: o resto seria um toque sem efeito.
+  const achados = useMemo(() => doNome.filter((p) => podeLigar(m, p as ProdutoComGrade)), [doNome, m]);
   const ligar = (produtoId: string | null) => { aoMudar({ tipo: "ligarAoProduto", modeloId: m.id, produtoId }); fechar(); };
   return (
     <Moldura estreito={estreito} titulo={daLoja(m) ? TM.trocar : TM.ligar} fechar={fechar} testID={"modelo-" + m.id + "-ligar"}>
@@ -203,7 +206,7 @@ export function PainelDeLigar({ m, estreito, produtos, semCusto, aoMudar, fechar
           testID={"modelo-" + m.id + "-ligar-busca"} style={{ flex: 1, minWidth: 0, height: "100%", borderWidth: 0, color: C.ink, fontSize: 14 } as any}
         />
       </View>
-      {busca.trim() && !achados.length ? <Text style={t(12.5, C.ink2)}>{T.ligarVazio}</Text> : null}
+      {busca.trim() && !achados.length ? <Text style={t(12.5, C.ink2)}>{doNome.length ? TM.ligarNenhumServe : T.ligarVazio}</Text> : null}
       {achados.map((p) => (
         <Pressable
           key={p.id} onPress={() => ligar(p.id)} accessibilityRole="button" testID={"modelo-" + m.id + "-ligar-" + p.id}

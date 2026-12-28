@@ -15,11 +15,11 @@ import type { ProdutoDaLoja } from "../chegouRegras";
 import { TEXTOS_CHEGOU as T } from "../textosChegou";
 import { TM } from "./textosModelos";
 import { C, MONO, PINTA_SO_NA_TELA, t } from "./visualModelos";
-import { Botao, Campo, CampoDinheiro, CampoQuantidade, Elo, Moldura, Selo, Traco } from "./pecas";
+import { Botao, Campo, CampoDinheiro, CampoQuantidade, Elo, Moldura, Selo, SoLeitura, Traco } from "./pecas";
 import { CampoDeMinimo, CampoDePreco, CamposDeNcm, CorpoDoModelo, type PropsDoCorpo } from "./CorpoDoModelo";
 import { PainelDeLigar, type TipoDePainel } from "./PaineisDoModelo";
 import {
-  avisoDoCartao, brl, custoForaDoComum, daLoja, estoqueDaCelula, pecasDe, seloDaSituacao, semAgruparEste, subtitulo, textoAchado,
+  avisoDoCartao, brl, custoForaDoComum, daLoja, estoqueDaCelula, oQueGrava, pecasDe, seloDaSituacao, semAgruparEste, subtitulo, textoAchado,
 } from "./vistaModelos";
 import type { AcaoDoModelo, ErroNoModelo, Modelo } from "./tipos";
 
@@ -122,6 +122,9 @@ export const CartaoDoModelo = memo(function CartaoDoModelo(p: PropsDoCartao) {
 });
 
 function NomeDoModelo({ m, aoMudar, estilo }: { m: Modelo; aoMudar: (a: AcaoDoModelo) => void; estilo: any }) {
+  if (!oQueGrava(m, false).nome) {
+    return <SoLeitura texto={m.nome} testID={"modelo-" + m.id + "-nome-lido"} estilo={[estilo, { fontWeight: "700", marginLeft: 0, paddingHorizontal: 0 }]} />;
+  }
   return (
     <Campo
       noLugar obrigatorio valor={m.nome} rotulo={TM.nome} testID={"modelo-" + m.id + "-nome"}
@@ -273,7 +276,7 @@ export const LinhaUnica = memo(function LinhaUnica(p: PropsDoUnico) {
             {caixa(TM.modoQuantidade, <CampoQuantidade valor={c.quantidade} rotulo={TM.quantidadeDe(m.nome)} estilo={{ width: 56, fontSize: 14 }} testID={"modelo-" + m.id + "-quantidade"} ao={(quantidade) => aoMudar({ tipo: "mudarQuantidade", modeloId: m.id, corId: c.corId, tamanho: c.tamanho, quantidade })} />)}
             {!semCusto ? caixa(TM.custoLinha, <CampoDinheiro valor={c.custo} rotulo={TM.custoDaPeca} estilo={{ width: 70, fontSize: 14 }} testID={"modelo-" + m.id + "-custo"} ao={(custo) => { if (custo !== null) aoMudar({ tipo: "mudarCusto", modeloId: m.id, custo }); }} />) : null}
             {jaTem ? <CampoDePreco m={m} aoMudar={aoMudar} jeito="cartao" estilo={{ alignSelf: "auto", height: h }} /> : null}
-            {caixa(TM.modoBarras, <Campo valor={c.barras || ""} placeholder={TM.semCodigo} rotulo={TM.barrasDe(m.nome)} numerico estilo={[MONO, { width: 120, fontSize: 12.5 }]} testID={"modelo-" + m.id + "-barras"} ao={(v) => aoMudar({ tipo: "mudarBarras", modeloId: m.id, corId: c.corId, tamanho: c.tamanho, barras: v || null })} />)}
+            {caixa(TM.modoBarras, jaTem ? <SoLeitura texto={c.barras || TM.semCodigo} estilo={[MONO, { fontSize: 12.5 }]} testID={"modelo-" + m.id + "-barras"} /> : <Campo valor={c.barras || ""} placeholder={TM.semCodigo} rotulo={TM.barrasDe(m.nome)} numerico estilo={[MONO, { width: 120, fontSize: 12.5 }]} testID={"modelo-" + m.id + "-barras"} ao={(v) => aoMudar({ tipo: "mudarBarras", modeloId: m.id, corId: c.corId, tamanho: c.tamanho, barras: v || null })} />)}
             <CamposDeNcm m={m} altura={h} aoMudar={aoMudar} />
             {!jaTem ? caixa(TM.categoria, <Campo valor={m.categoria || ""} placeholder={TM.categoriaExemplo} rotulo={TM.categoria} estilo={{ width: 120, fontSize: 12.5 }} testID={"modelo-" + m.id + "-categoria"} ao={(v) => aoMudar({ tipo: "mudarCategoria", modeloId: m.id, categoria: v || null })} />) : null}
             <CampoDeMinimo m={m} estreito={estreito} aoMudar={aoMudar} />

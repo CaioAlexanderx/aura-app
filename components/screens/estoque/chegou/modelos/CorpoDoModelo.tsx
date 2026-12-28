@@ -86,9 +86,9 @@ export function CorpoDoModelo(p: PropsDoCorpo) {
           <Text style={t(12.5, C.ink2, "400", { lineHeight: 18 })}>{TM.soltos(m.celulas.length, m.cores.length > 1)}</Text>
         </View>
       ) : null}
-      {jaTem ? <Text style={t(12, C.ink3, "400", { lineHeight: 17 })}>{TM.jaLoja}</Text> : null}
+      {jaTem && m.tipo !== "soltos" ? <Text style={t(12, C.ink3, "400", { lineHeight: 17 })}>{TM.jaLoja}</Text> : null}
 
-      <GradeDoModelo m={m} estreito={estreito} semCusto={semCusto} comLote={p.comLote} erros={p.erros} aoMudar={aoMudar} />
+      <GradeDoModelo m={m} estreito={estreito} semCusto={semCusto} comLote={p.comLote} semAgrupar={p.semAgrupar} erros={p.erros} aoMudar={aoMudar} />
 
       <View style={{ gap: estreito ? 4 : 6 }}>
         {custo && !estreito ? <Text style={t(12.5, C.ink2)}>{custo}</Text> : null}
@@ -208,7 +208,8 @@ export function CampoDePreco({ m, aoMudar, jeito, estilo }: {
       <Text style={v.rot}>{jeito === "curto" ? TM.precoCurto : TM.precoVenda}</Text>
       <CampoDinheiro
         valor={m.preco} placeholder={m.tipo === "soltos" ? TM.precoDeHoje : undefined} rotulo={TM.precoDe(m.nome)} estilo={v.campo} testID={"modelo-" + m.id + "-preco"}
-        ao={(preco) => aoMudar({ tipo: "mudarPreco", modeloId: m.id, preco })}
+        // Produto da loja: apagar não tira o preço que ele já tem.
+        ao={(preco) => { if (preco !== null || !m.produtoId) aoMudar({ tipo: "mudarPreco", modeloId: m.id, preco }); }}
       />
     </Moldura>
   );

@@ -13,8 +13,8 @@ import { LOTE_VAZIO } from "@/utils/loteValidade";
 import { CamposDoLote } from "../../CamposDoLote";
 import { TM } from "./textosModelos";
 import { C, MONO, t } from "./visualModelos";
-import { Botao, Campo, CampoDinheiro, CampoQuantidade, Olho, Opcao } from "./pecas";
-import { colunas, custoDoTamanho, daLoja, erroDaCelula, estoqueDaCelula, linhasDeCor, pecasDe, quem } from "./vistaModelos";
+import { Botao, Campo, CampoDinheiro, CampoQuantidade, Olho, Opcao, SoLeitura } from "./pecas";
+import { colunas, custoDoTamanho, daLoja, erroDaCelula, estoqueDaCelula, esperaQual, linhasDeCor, oQueGrava, pecasDe, quem } from "./vistaModelos";
 import { celulaDe, type AcaoDoModelo, type ErroNoModelo, type Modelo } from "./tipos";
 
 export type ModoDaGrade = "quantidade" | "barras" | "lote";
@@ -24,6 +24,7 @@ type Props = {
   estreito: boolean;
   semCusto: boolean;
   comLote: boolean;
+  semAgrupar: boolean;
   erros: ErroNoModelo[];
   aoMudar: (a: AcaoDoModelo) => void;
 };
@@ -32,17 +33,18 @@ const largura: Record<ModoDaGrade, number> = { quantidade: 52, barras: 128, lote
 const grade = (colunasCss: string): any => ({ display: "grid", gridTemplateColumns: colunasCss });
 const so13 = (v: string) => v.replace(/\s/g, "").slice(0, 32);
 
-export function GradeDoModelo({ m, estreito, semCusto, comLote, erros, aoMudar }: Props) {
+export function GradeDoModelo({ m, estreito, semCusto, comLote, semAgrupar, erros, aoMudar }: Props) {
   const [modo, setModo] = useState<ModoDaGrade>("quantidade");
   // O espaço vazio que "+ Tamanho" ou "+ Cor" abriu.
   const [abrindo, setAbrindo] = useState<"tamanho" | "cor" | null>(null);
   const alt = estreito ? 44 : 34;
+  const grava = oQueGrava(m, semAgrupar);
   const modos: Array<[ModoDaGrade, string]> = [
     ["quantidade", daLoja(m) ? TM.modoQuantidadeLoja : TM.modoQuantidade],
     ["barras", TM.modoBarras],
   ];
   if (comLote) modos.push(["lote", TM.modoLote]);
-  const p = { m, modo: modo === "lote" && !comLote ? ("quantidade" as const) : modo, erros, aoMudar, semCusto, abrindo, fecharNovo: () => setAbrindo(null) };
+  const p = { m, modo: modo === "lote" && !comLote ? ("quantidade" as const) : modo, erros, aoMudar, semCusto, grava, abrindo: grava.corETamanho ? abrindo : null, fecharNovo: () => setAbrindo(null) };
   const daGrade = erros.filter((e) => e.corId !== undefined || e.tamanho !== undefined);
 
   return (
@@ -54,10 +56,14 @@ export function GradeDoModelo({ m, estreito, semCusto, comLote, erros, aoMudar }
           ))}
         </View>
         <Text style={t(12, C.ink3, "400", { lineHeight: 16, flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 })}>
-          {semCusto ? TM.tudoMudaSemCusto : TM.tudoMuda}
+          {m.tipo === "soltos" ? TM.mudaNosSoltos : esperaQual(m) ? TM.mudaDepoisDeResponder : !grava.corETamanho ? TM.mudaSemAgrupar : semCusto ? TM.tudoMudaSemCusto : TM.tudoMuda}
         </Text>
-        <Botao texto={TM.maisTamanho} ao={() => setAbrindo("tamanho")} altura={alt} estilo={{ paddingHorizontal: 12, borderRadius: 9 }} estiloTexto={{ fontSize: 12.5 }} testID={"modelo-" + m.id + "-mais-tamanho"} />
-        <Botao texto={TM.maisCor} ao={() => setAbrindo("cor")} altura={alt} estilo={{ paddingHorizontal: 12, borderRadius: 9 }} estiloTexto={{ fontSize: 12.5 }} testID={"modelo-" + m.id + "-mais-cor"} />
+        {grava.corETamanho ? (
+          <>
+            <Botao texto={TM.maisTamanho} ao={() => setAbrindo("tamanho")} altura={alt} estilo={{ paddingHorizontal: 12, borderRadius: 9 }} estiloTexto={{ fontSize: 12.5 }} testID={"modelo-" + m.id + "-mais-tamanho"} />
+            <Botao texto={TM.maisCor} ao={() => setAbrindo("cor")} altura={alt} estilo={{ paddingHorizontal: 12, borderRadius: 9 }} estiloTexto={{ fontSize: 12.5 }} testID={"modelo-" + m.id + "-mais-cor"} />
+          </>
+        ) : null}
       </View>
       {estreito ? <Blocos {...p} /> : <Tabela {...p} />}
       {daGrade.length ? (
@@ -71,10 +77,10 @@ export function GradeDoModelo({ m, estreito, semCusto, comLote, erros, aoMudar }
   );
 }
 
-type PropsDaVista = Omit<Props, "estreito" | "comLote"> & { modo: ModoDaGrade; abrindo: "tamanho" | "cor" | null; fecharNovo: () => void };
+type PropsDaVista = Omit<Props, "estreito" | "comLote" | "semAgrupar"> & { grava: ReturnType<typeof oQueGrava>; modo: ModoDaGrade; abrindo: "tamanho" | "cor" | null; fecharNovo: () => void };
 
 /** O conteúdo de uma célula, no modo escolhido. */
-function Casa({ m, corId, tamanho, modo, erros, aoMudar, altura, tam }: Pick<PropsDaVista, "m" | "modo" | "erros" | "aoMudar"> & {
+function Casa({ m, corId, tamanho, modo, grava, erros, aoMudar, altura, tam }: Pick<PropsDaVista, "m" | "modo" | "grava" | "erros" | "aoMudar"> & {
   corId: string | null; tamanho: string | null; altura: number; tam: number;
 }) {
   const c = celulaDe(m, corId, tamanho);
@@ -82,6 +88,9 @@ function Casa({ m, corId, tamanho, modo, erros, aoMudar, altura, tam }: Pick<Pro
   const comErro = !!erroDaCelula(erros, corId, tamanho);
   const id = "celula-" + m.id + "-" + (corId || "") + "-" + (tamanho || "");
   const estilo = { width: "100%", height: altura, paddingHorizontal: 2, borderRadius: altura > 40 ? 9 : 7, textAlign: "center", fontSize: tam, fontWeight: "500" };
+  const ponto = <Text style={[t(tam, C.ink3, "400", { textAlign: "center", lineHeight: altura }), MONO]}>·</Text>;
+  // Produto solto da loja ou sem agrupar: não nasce peça de cor e tamanho novos.
+  if (!c && !grava.corETamanho) return ponto;
   if (modo === "quantidade") {
     return (
       <CampoQuantidade
@@ -91,8 +100,9 @@ function Casa({ m, corId, tamanho, modo, erros, aoMudar, altura, tam }: Pick<Pro
     );
   }
   // Código e lote são de uma peça que existe: antes, a quantidade.
-  if (!c) return <Text style={[t(tam, C.ink3, "400", { textAlign: "center", lineHeight: altura }), MONO]}>·</Text>;
+  if (!c) return ponto;
   if (modo === "barras") {
+    if (!grava.barras) return <SoLeitura texto={c.barras || TM.semCodigo} estilo={[MONO, estilo]} testID={id + "-barras"} />;
     return (
       <Campo
         noLugar comErro={comErro} valor={c.barras || ""} placeholder={TM.semCodigo} rotulo={TM.barrasDe(nome)} limpar={so13} numerico
@@ -101,6 +111,8 @@ function Casa({ m, corId, tamanho, modo, erros, aoMudar, altura, tam }: Pick<Pro
       />
     );
   }
+  // O lote é das peças que chegaram: sem peça, não vai na entrada.
+  if (!(c.quantidade > 0)) return ponto;
   return (
     <View style={{ width: "100%", paddingHorizontal: 4 }}>
       <CamposDoLote
@@ -142,7 +154,7 @@ function Tabela(p: PropsDaVista) {
             const novo = !!tam && daLoja(m) && m.tamanhosNovos.includes(tam);
             return (
               <View key={tam || "-"} {...role("columnheader")} style={[{ paddingVertical: 6, paddingHorizontal: 2, alignItems: "center", justifyContent: "center" }, lado]}>
-                {tam ? (
+                {tam && !p.grava.corETamanho ? <Text style={t(13, C.ink, "800", { lineHeight: 30 })}>{tam}</Text> : tam ? (
                   <Campo
                     noLugar obrigatorio valor={tam} placeholder={TM.novo} rotulo={TM.nomeDoTamanho} testID={"modelo-" + m.id + "-tamanho-" + tam}
                     ao={(para) => aoMudar({ tipo: "mudarTamanho", modeloId: m.id, tamanho: tam, para })}
@@ -164,7 +176,7 @@ function Tabela(p: PropsDaVista) {
         {linhasDeCor(m).map((cor) => (
           <View key={cor.id || "-"} {...role("row")} style={[grade(css), { borderTopWidth: 1, borderTopColor: C.cel, alignItems: "center" }]}>
             <View {...role("rowheader")} style={{ paddingVertical: 4, paddingHorizontal: 6, minWidth: 0 }}>
-              {cor.id ? (
+              {cor.id && !p.grava.corETamanho ? <Text style={t(13, C.ink, "600", { lineHeight: 34, paddingHorizontal: 7 })}>{cor.nome}</Text> : cor.id ? (
                 <Campo
                   noLugar obrigatorio valor={cor.nome} rotulo={TM.nomeDaCor} testID={"modelo-" + m.id + "-cor-" + cor.id}
                   ao={(nome) => aoMudar({ tipo: "mudarCor", modeloId: m.id, corId: cor.id!, nome })}
@@ -176,7 +188,7 @@ function Tabela(p: PropsDaVista) {
               const sub = modo === "quantidade" ? estoqueDaCelula(m, celulaDe(m, cor.id, tam)) : null;
               return (
                 <View key={tam || "-"} {...role("cell")} style={[{ paddingVertical: 6, paddingHorizontal: 2, alignItems: "center", justifyContent: "center", alignSelf: "stretch" }, lado]}>
-                  <Casa m={m} corId={cor.id} tamanho={tam} modo={modo} erros={p.erros} aoMudar={aoMudar} altura={30} tam={modo === "barras" ? 12 : 13.5} />
+                  <Casa m={m} corId={cor.id} tamanho={tam} modo={modo} grava={p.grava} erros={p.erros} aoMudar={aoMudar} altura={30} tam={modo === "barras" ? 12 : 13.5} />
                   {sub ? <Text style={[t(10.5, C.ink3), MONO]}>{sub}</Text> : null}
                 </View>
               );
@@ -213,6 +225,8 @@ function Tabela(p: PropsDaVista) {
 
 function CustoDoTamanho({ m, tam, aoMudar, estilo }: Pick<Props, "m" | "aoMudar"> & { tam: string | null; estilo: any }) {
   const { custo, varia } = custoDoTamanho(m, tam);
+  // Tamanho da loja que não chegou nesta nota: o custo dele não muda aqui.
+  if (daLoja(m) && !m.celulas.some((c) => c.tamanho === tam && c.quantidade > 0)) return <SoLeitura texto="·" estilo={[estilo, { color: C.ink3 }]} />;
   return (
     <CampoDinheiro
       noLugar valor={custo} placeholder={varia ? TM.custoVaria : "0,00"} rotulo={tam ? TM.custoDoTamanho(tam) : TM.custoDaPeca} estilo={estilo}
@@ -239,7 +253,7 @@ function Blocos(p: PropsDaVista) {
         return (
           <View key={cor.id || "-"} style={bloco} testID={"modelo-" + m.id + "-bloco-" + (cor.id || "")}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              {cor.id ? (
+              {cor.id && !p.grava.corETamanho ? <Text style={t(14.5, C.ink, "700", { flex: 1, minWidth: 0, lineHeight: 40 })}>{cor.nome}</Text> : cor.id ? (
                 <Campo
                   noLugar obrigatorio valor={cor.nome} rotulo={TM.nomeDaCor} estilo={estiloCor} testID={"modelo-" + m.id + "-cor-" + cor.id}
                   ao={(nome) => aoMudar({ tipo: "mudarCor", modeloId: m.id, corId: cor.id!, nome })}
@@ -253,14 +267,14 @@ function Blocos(p: PropsDaVista) {
                 const sub = modo === "quantidade" ? estoqueDaCelula(m, celulaDe(m, cor.id, tam)) : null;
                 return (
                   <View key={tam || "-"} style={[pilula, novo && { borderColor: C.violet3 }]}>
-                    {tam ? (
+                    {tam && !p.grava.corETamanho ? <SoLeitura texto={tam} estilo={estiloTam} /> : tam ? (
                       <Campo
                         noLugar obrigatorio valor={tam} placeholder={TM.novo} rotulo={TM.nomeDoTamanho} estilo={estiloTam}
                         ao={(para) => aoMudar({ tipo: "mudarTamanho", modeloId: m.id, tamanho: tam, para })}
                       />
                     ) : <Text style={[t(13, C.ink2, "800", { textAlign: "center", lineHeight: 44 }), { width: emLinha ? 64 : "100%" } as any]}>{TM.tamanhoUnico}</Text>}
                     <View style={emLinha ? { flex: 1, minWidth: 0 } : { width: "100%" }}>
-                      <Casa m={m} corId={cor.id} tamanho={tam} modo={modo} erros={p.erros} aoMudar={aoMudar} altura={44} tam={14} />
+                      <Casa m={m} corId={cor.id} tamanho={tam} modo={modo} grava={p.grava} erros={p.erros} aoMudar={aoMudar} altura={44} tam={14} />
                     </View>
                     {sub ? <Text style={[t(10.5, C.ink3, "400", { paddingBottom: 5 }), MONO]}>{sub}</Text> : null}
                   </View>

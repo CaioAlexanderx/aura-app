@@ -41,11 +41,13 @@ export async function servidorEntendeGrade(companyId: string, cnpj: string | nul
 
 /** O 400 do servidor antigo: pede quantidade (ou recusa a grade) num item que mandou a grade. */
 export function recusaDeServidorAntigo(erro: any, parte: ParteDosModelos | null | undefined): boolean {
+  // Servidor que já respondeu pela rota nova não é o antigo: a recusa é do modelo.
+  if (entende) return false;
   const lines = erro && erro.status === 400 && erro.data && Array.isArray(erro.data.lines) ? erro.data.lines : [];
   return !!parte && lines.some((l: any) => {
     const it = parte.itens[Number(l.index)];
     const novas = it && (it.corpo as any).new_variants;
-    return Array.isArray(novas) && novas.length > 0 && !l.new_variant && !l.variant_id
-      && /informe a quantidade|sem cor e tamanho/i.test(String(l.error || ""));
+    return Array.isArray(novas) && novas.length > 0 && l.new_variant == null && !l.variant_id
+      && /^(informe a quantidade|produto novo entra sem cor e tamanho)/i.test(String(l.error || ""));
   });
 }

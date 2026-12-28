@@ -125,6 +125,19 @@ export const TM = {
   // NOVO (fora do mockup): só com o controle de lote e validade ligado.
   modoLote: "Lote e validade",
   tudoMuda: "Tudo pode ser mudado: nome, cor, tamanho, quantidade, custo e código.",
+  // NOVO (fora do mockup): o que esta entrada não grava aparece só para ler.
+  mudaNosSoltos: "O nome, a cor, o tamanho e o código de cada produto você muda no cadastro dele.",
+  mudaSemAgrupar: "Sem agrupar, cada produto entra com o nome que está na nota. Para mudar cor e tamanho, agrupe de novo.",
+  mudaDepoisDeResponder: "Responda qual cor e tamanho chegou para mudar a grade.",
+  // NOVO (fora do mockup): um toque que não muda nada também responde.
+  jaTemEste: (nome: string) => "Este modelo já tem " + nome.trim() + ".",
+  naoAcrescentou: "Não dá para acrescentar neste modelo.",
+  ligarNaoServe: "Este produto não tem as mesmas opções de cor e tamanho deste modelo.",
+  juntarNaoServe: "Estes dois modelos não podem ser juntados.",
+  // NOVO (fora do mockup): a busca achou, mas nenhum serve.
+  ligarNenhumServe: "Os produtos com esse nome não têm as mesmas opções de cor e tamanho deste modelo.",
+  // NOVO (fora do mockup): as grades de um produto da loja ainda chegando.
+  buscandoGrade: "Buscando as cores e os tamanhos da sua loja…",
   // NOVO (fora do mockup): quem não vê custo.
   tudoMudaSemCusto: "Tudo pode ser mudado: nome, cor, tamanho, quantidade e código.",
   maisTamanho: "+ Tamanho",
