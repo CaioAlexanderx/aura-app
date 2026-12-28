@@ -204,7 +204,7 @@ describe("recusas", () => {
     const { tree, b } = await comPreco();
     await tocar(tree, "chegou-dar-entrada");
     expect(mockDarEntrada).not.toHaveBeenCalled();
-    expect(texto(tree)).toContain("ainda não está disponível na sua conta");
+    expect(texto(tree)).toContain("Nada foi gravado e o que você mudou continua aqui");
     expect(valor(tree, "modelo-" + b + "-preco")).toBe("29,90");
     // Sem agrupar não precisa da grade: entra.
     await tocar(tree, "modelos-agrupar-tudo");
@@ -218,7 +218,7 @@ describe("recusas", () => {
     mockDarEntrada.mockRejectedValueOnce({ status: 400, data: { code: "LINHAS_COM_ERRO", lines: [{ index: 0, error: "Informe a quantidade que chegou" }] } });
     const { tree } = await comPreco();
     await tocar(tree, "chegou-dar-entrada");
-    expect(texto(tree)).toContain("ainda não está disponível na sua conta");
+    expect(texto(tree)).toContain("Nada foi gravado e o que você mudou continua aqui");
   });
 });
 
