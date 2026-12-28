@@ -121,7 +121,7 @@ describe("outra loja", () => {
     await abrir({ dia: "2027-02-10", loja: "e2" });
     expect(linha()!.textContent).toContain("Estas contas são da Loja Sol.");
     await chega({ dia: "2027-02-10", parcelas: true, loja: "e2" });
-    expect(linha()!.textContent).toContain("Estas parcelas são da Loja Sol.");
+    expect(linha()!.textContent).toContain("Este aviso de parcelas é da Loja Sol.");
     expect(texto()).not.toContain("Cliente da Lua");
   });
 

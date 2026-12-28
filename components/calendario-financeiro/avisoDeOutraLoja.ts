@@ -35,7 +35,7 @@ export function destinoDoLink(loja: string | undefined, sessao: {
 
 /** "Esta conta é da Loja Sol." O link com a conta é de uma só; sem ela, do dia. */
 export function fraseDaOutraLoja(link: LinkDoCalendario, nome: string): string {
-  const inicio = link.conta ? "Esta conta é da " : link.parcelas ? "Estas parcelas são da " : "Estas contas são da ";
+  const inicio = link.conta ? "Esta conta é da " : link.parcelas ? "Este aviso de parcelas é da " : "Estas contas são da ";
   return inicio + nome + (nome.endsWith(".") ? "" : ".");
 }
 

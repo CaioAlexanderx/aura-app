@@ -41,7 +41,7 @@ export function useAbrirNaLoja() {
         try { window.sessionStorage.removeItem(CHAVE_DO_REDIRECT); } catch {}
       }
       setAbrindo(null);
-      toast.error("Não foi possível abrir a loja. Troque pelo seletor de empresa.");
+      toast.error("Não conseguimos abrir a loja. Troque de loja no alto do menu.");
     }
   }, [abrindo, switchCompany, router]);
 
