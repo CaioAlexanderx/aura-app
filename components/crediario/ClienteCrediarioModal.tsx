@@ -137,13 +137,15 @@ type Props = {
   abertaPeloEndereco?: boolean;
   /** QA 23/11 (P2): a prévia do Cobrar está sendo montada (leva segundos). */
   cobrando?: boolean;
+  /** 28/12/2026: a ficha veio do link de uma parcela (?parcela=) e rola até ela. */
+  parcelaAlvo?: string | null;
 };
 
 export function ClienteCrediarioModal({
   visible, companyId, customerId, customerName, pixKey, storeName,
   onClose, onCobrar, onChanged, onOpenSettings,
   accessibleCompanyIds, onOpenInCompany, switchingCompany,
-  casca = "janela", layout = "larga", listaLateral, navegacao, abertaPeloEndereco = false, cobrando = false,
+  casca = "janela", layout = "larga", listaLateral, navegacao, abertaPeloEndereco = false, cobrando = false, parcelaAlvo = null,
 }: Props) {
   const qc = useQueryClient();
   // QA 23/11 (P1-5): depois de receber, remover ou corrigir pagamento,
@@ -1371,7 +1373,7 @@ export function ClienteCrediarioModal({
         openInstallmentPix={openInstallmentPix}
         prefill={receberDaAba}
         openBalance={totalBalance}
-        companyId={companyId} customerId={customerId!} phone={phone} onCobrar={onCobrar} name={name}
+        companyId={companyId} customerId={customerId!} phone={phone} onCobrar={onCobrar} name={name} parcelaAlvo={parcelaAlvo}
       />
     </>
   );

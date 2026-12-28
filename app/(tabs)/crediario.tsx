@@ -9,6 +9,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { querNovoFiado } from "@/utils/checkinDestino";
 import { clienteDaRota, rotaFichaNaLoja } from "@/utils/creditoOutraLoja";
+import { clientesDoVencimento, detalheDoVencimento, parcelaDaRota, vencimentoDaRota } from "@/utils/crediarioLinks";
+import { useCalendarioFinanceiro } from "@/hooks/useCalendarioFinanceiro";
 import { isCustomerOverdue, statusDaCarteira } from "@/utils/creditOverdue";
 import { detalheDoCliente, situacaoDoCliente } from "@/utils/crediarioSituacao";
 import { SeloDaSituacao } from "@/components/crediario/ficha/SeloDaSituacao";
@@ -243,7 +245,7 @@ export default function CrediarioScreen() {
   const loadCompanies = useAuthStore((st) => st.loadCompanies);
   const switchCompany = useAuthStore((st) => st.switchCompany);
   const switching = useAuthStore((st) => st.switching);
-  const params = useLocalSearchParams<{ cliente?: string; filtro?: string; novo?: string }>();
+  const params = useLocalSearchParams<{ cliente?: string; filtro?: string; novo?: string; vencimento?: string; parcela?: string }>();
   const qc = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
   // Fase 2 do Credito Livre (02/08/2026): esta tela nao tinha abas -- era
@@ -297,14 +299,19 @@ export default function CrediarioScreen() {
     setModalCust((prev) => (prev?.id === cid ? prev : { id: cid, name: "", doEndereco: true }));
   }, [params.cliente, company?.id]);
 
-  const abrirFicha = useCallback((c: { id: string; name: string }) => {
-    setModalCust(c);
-    try { router.setParams({ cliente: c.id } as any); } catch {}
+  // 28/12/2026: ?parcela= acompanha ?cliente= (link do calendário) e a ficha
+  // rola até ela. Abrir outra cliente ou fechar leva a parcela embora.
+  const abrirFicha = useCallback((c: { id: string; name: string; parcela?: string | null }) => {
+    setModalCust({ id: c.id, name: c.name });
+    try { router.setParams({ cliente: c.id, parcela: c.parcela || undefined } as any); } catch {}
   }, []);
   const fecharFicha = useCallback(() => {
     setModalCust(null);
-    try { router.setParams({ cliente: undefined } as any); } catch {}
+    try { router.setParams({ cliente: undefined, parcela: undefined } as any); } catch {}
   }, []);
+  const parcelaAlvo = modalCust && modalCust.id === clienteDaRota(params.cliente)
+    ? parcelaDaRota(params.cliente, params.parcela)
+    : null;
 
   async function handleOpenInCompany(targetCompanyId: string, customerId: string) {
     const web = Platform.OS === "web" && typeof window !== "undefined";
@@ -348,6 +355,31 @@ export default function CrediarioScreen() {
     setFilterSel("atraso");
     try { router.setParams({ filtro: undefined } as any); } catch {}
   }, [params.filtro]);
+
+  // 28/12/2026: "Ver as parcelas de 15/01 no Crediário" chega com
+  // ?vencimento=AAAA-MM-DD. O filtro mora no endereço (recarregar mantém;
+  // tirar limpa) e quem vence no dia sai da rota do calendário.
+  const vencimento = vencimentoDaRota(params.vencimento);
+  const vencQ = useCalendarioFinanceiro({
+    start: vencimento || "", end: vencimento || "", enabled: !!vencimento && !!company?.id,
+  });
+  const doVencimento = useMemo(() => {
+    // Trocando de dia, o hook segura o dia anterior até o novo chegar.
+    if (!vencimento || !vencQ.data || vencQ.data.periodo.start !== vencimento) return null;
+    const dia = (vencQ.data.crediario?.dias || []).find((d) => d.data === vencimento);
+    return { n: dia?.n || 0, total: dia?.total || 0, clientes: clientesDoVencimento(dia?.parcelas) };
+  }, [vencimento, vencQ.data]);
+  // Chegar pelo link mostra o dia inteiro: a busca e o filtro de antes saem.
+  useEffect(() => {
+    if (!vencimento) return;
+    setActiveTab("carteira");
+    setFilterSel("todos");
+    setSearchInput("");
+  }, [vencimento]);
+  const tirarVencimento = useCallback(() => {
+    try { router.setParams({ vencimento: undefined } as any); } catch {}
+  }, []);
+  const buscandoVencimento = !!vencimento && !doVencimento && !vencQ.isError;
 
   const toggleFilter = useCallback((f: FilterSel) => {
     setFilterSel(prev => (prev === f ? "todos" : f));
@@ -457,6 +489,7 @@ export default function CrediarioScreen() {
       qc.invalidateQueries({ queryKey: ["credit-dashboard", company?.id] }),
       qc.invalidateQueries({ queryKey: ["credit-aging", company?.id] }),
       qc.invalidateQueries({ queryKey: ["credit-balances", company?.id, searchQ] }),
+      qc.invalidateQueries({ queryKey: ["calendario-financeiro"] }),
     ]);
     setRefreshing(false);
   }, [company?.id, searchQ]);
@@ -573,6 +606,7 @@ export default function CrediarioScreen() {
   const customersOpen = Number(kpis?.customers_with_balance ?? carteiraQ.data?.customers_open ?? carteiraRaw.length) || 0;
   const carteira = [...carteiraRaw]
     .filter((c) => {
+      if (vencimento && !doVencimento?.clientes.has(c.id)) return false;
       if (filterSel === "todos") return true;
       if (filterSel === "atraso") return isCustomerOverdue(c as any);
       // faixa de aging: "a_vencer" = em dia (quem está "a conferir" não é
@@ -626,6 +660,14 @@ export default function CrediarioScreen() {
 
   const clearOrLabel = filterSel !== "todos" ? "toque de novo p/ limpar" : "toque numa faixa p/ filtrar";
 
+  // Com o filtro de vencimento, a linha diz a parcela daquele dia e a ficha
+  // abre nela.
+  const parcelaDoDia = (id: string) => (vencimento && doVencimento?.clientes.get(id)?.parcelaId) || null;
+  const detalheDaLinha = (id: string, detalhe: string) => {
+    const doDia = vencimento ? doVencimento?.clientes.get(id) : null;
+    return doDia ? detalheDoVencimento(doDia, m(fmt(doDia.total))) : detalhe;
+  };
+
   // F3: a lista estreita ao lado da ficha usa a MESMA carteira da página
   // (busca, filtro e ordem); as setas andam nela.
   const idsDaLista = carteira.map((c) => c.id);
@@ -633,7 +675,7 @@ export default function CrediarioScreen() {
   const irPara = (delta: 1 | -1) => {
     const id = vizinhaNaLista(idsDaLista, modalCust?.id ?? null, delta);
     const alvo = id ? carteira.find((c) => c.id === id) : null;
-    return alvo ? () => abrirFicha({ id: alvo.id, name: alvo.name }) : undefined;
+    return alvo ? () => abrirFicha({ id: alvo.id, name: alvo.name, parcela: parcelaDoDia(alvo.id) }) : undefined;
   };
   const clientesDaLista: ClienteDaLista[] = fichaEmTela
     ? carteira.map((cust) => {
@@ -642,7 +684,7 @@ export default function CrediarioScreen() {
           id: cust.id,
           nome: cust.name,
           situacao,
-          detalhe,
+          detalhe: detalheDaLinha(cust.id, detalhe),
           valor: conferir ? m(fmt(cust.open_installments || 0)) : m(fmt(cust.balance)),
         };
       })
@@ -663,9 +705,13 @@ export default function CrediarioScreen() {
       qc.invalidateQueries({ queryKey: ["credit-balances", company?.id] });
       qc.invalidateQueries({ queryKey: ["credit-dashboard", company?.id] });
       qc.invalidateQueries({ queryKey: ["credit-aging", company?.id] });
+      // Receber ou mudar a data muda o calendário, o cartão do Painel e o
+      // filtro de vencimento desta tela.
+      qc.invalidateQueries({ queryKey: ["calendario-financeiro"] });
     },
     onClose: fecharFicha,
     abertaPeloEndereco: !!modalCust?.doEndereco,
+    parcelaAlvo,
     cobrando: !!modalCust && triggeringId === modalCust.id,
     accessibleCompanyIds,
     onOpenInCompany: handleOpenInCompany,
@@ -686,14 +732,14 @@ export default function CrediarioScreen() {
             <ListaDaFicha
               clientes={clientesDaLista}
               selecionadaId={modalCust?.id ?? null}
-              onEscolher={(id, nome) => abrirFicha({ id, name: nome })}
+              onEscolher={(id, nome) => abrirFicha({ id, name: nome, parcela: parcelaDoDia(id) })}
               onVoltar={fecharFicha}
               busca={searchInput}
               onBusca={setSearchInput}
-              filtro={filterSel}
-              onFiltro={(f) => setFilterSel(f)}
-              rotuloDaFaixa={AGING_LABELS[filterSel] || null}
-              carregando={carteiraQ.isLoading}
+              filtro={vencimento ? "vencimento" : filterSel}
+              onFiltro={(f) => { if (vencimento) tirarVencimento(); setFilterSel(f); }}
+              rotuloDaFaixa={vencimento ? `Vencimento ${diaMes(vencimento)}` : AGING_LABELS[filterSel] || null}
+              carregando={carteiraQ.isLoading || buscandoVencimento}
             />
           }
         />
@@ -913,6 +959,26 @@ export default function CrediarioScreen() {
         </Pressable>
       </View>
 
+      {/* ── Filtro de vencimento (28/12/2026): à vista e com um toque para tirar ── */}
+      {!!vencimento && (
+        <View style={s.vencRow}>
+          <Pressable
+            onPress={tirarVencimento}
+            accessibilityRole="button"
+            accessibilityLabel={`Tirar o filtro do vencimento ${diaMes(vencimento)}`}
+            testID="crediario-filtro-vencimento"
+            style={({ hovered }: any) => [s.pill, s.pillActive, s.vencPill, hovered && s.pillHover, IS_WEB ? (webTransition(["transform", "border-color"], Motion.base) as any) : null]}
+          >
+            <Icon name="calendar" size={13} color={Colors.violet3} />
+            <Text style={[s.pillLabel, s.pillLabelActive]}>{`Vencimento ${diaMes(vencimento)}`}</Text>
+            {!!doVencimento && doVencimento.n > 0 && (
+              <Text style={[s.pillAmount, s.pillLabelActive]}>{`${pluralize(doVencimento.n, "parcela")} · ${m(fmt(doVencimento.total))}`}</Text>
+            )}
+            <Icon name="x" size={13} color={Colors.violet3} />
+          </Pressable>
+        </View>
+      )}
+
       {/* ── Carteira ── */}
       <FadeInUp delay={120}>
         <GlassCard style={{ overflow: "hidden" }}>
@@ -923,7 +989,12 @@ export default function CrediarioScreen() {
             <Text style={[s.th, s.thRight, { width: isWide ? 96 : 64 }]}>Ações</Text>
           </View>
 
-          {carteiraQ.isLoading ? (
+          {vencimento && vencQ.isError ? (
+            <View style={{ paddingVertical: 32, paddingHorizontal: 16, alignItems: "center", gap: 14 }}>
+              <Text style={[s.emptyText, { textAlign: "center" }]}>Não foi possível buscar as parcelas deste vencimento agora.</Text>
+              <Button title="Tentar de novo" variant="secondary" onPress={() => { vencQ.refetch(); }} />
+            </View>
+          ) : carteiraQ.isLoading || buscandoVencimento ? (
             <View style={{ padding: 16 }}>
               {[0, 1, 2].map(i => <Skeleton key={i} width="100%" height={16} borderRadius={6} style={{ marginBottom: 12 }} />)}
             </View>
@@ -931,11 +1002,12 @@ export default function CrediarioScreen() {
             <View style={{ paddingVertical: 32, alignItems: "center", gap: 14 }}>
               <Text style={s.emptyText}>
                 {searchQ ? `Nenhum cliente encontrado para "${searchQ}".`
+                  : vencimento ? `Nenhuma parcela a receber com vencimento em ${diaMes(vencimento)}.`
                   : filterSel === "atraso" ? "Nenhum cliente em atraso. 🎉"
                   : filterSel !== "todos" ? `Nenhum cliente na faixa ${AGING_LABELS[filterSel] || filterSel}.`
                   : "Nenhum cliente com saldo em aberto."}
               </Text>
-              {!searchQ && filterSel === "todos" && (
+              {!searchQ && !vencimento && filterSel === "todos" && (
                 <Button title="Novo lançamento" icon="plus" variant="secondary" onPress={() => setShowCriar(true)} />
               )}
             </View>
@@ -944,12 +1016,13 @@ export default function CrediarioScreen() {
               // 25/11/2026: um selo por linha (utils/crediarioSituacao, a
               // mesma regra da ficha e da lista ao lado dela). Parcela aberta
               // sem dívida no razão mostra o valor das parcelas.
-              const { situacao, detalhe, conferir } = situacaoDaLinha(cust);
+              const { situacao, detalhe: detalheDaSituacao, conferir } = situacaoDaLinha(cust);
+              const detalhe = detalheDaLinha(cust.id, detalheDaSituacao);
               const overdue = situacao === "atrasado";
               return (
                 <Pressable
                   key={cust.id}
-                  onPress={() => abrirFicha({ id: cust.id, name: cust.name })}
+                  onPress={() => abrirFicha({ id: cust.id, name: cust.name, parcela: parcelaDoDia(cust.id) })}
                   accessibilityRole="button"
                   accessibilityLabel={`Abrir ficha de ${cust.name}, saldo ${m(fmt(cust.balance))}`}
                   style={({ hovered, pressed }: any) => [
@@ -1022,7 +1095,8 @@ export default function CrediarioScreen() {
         <Text style={s.footerCount}>
           {carteira.length} cliente{carteira.length !== 1 ? "s" : ""}
           {" · "}
-          {filterSel === "atraso" ? "em atraso (toque na pill p/ limpar)"
+          {vencimento ? `vencimento ${diaMes(vencimento)}`
+            : filterSel === "atraso" ? "em atraso (toque na pill p/ limpar)"
             : filterSel !== "todos" ? `faixa ${AGING_LABELS[filterSel] || filterSel} (toque p/ limpar)`
             : sortOrder === "az" ? "ordem alfabética" : "maior atraso primeiro"}
         </Text>
@@ -1129,6 +1203,8 @@ const s = StyleSheet.create({
   toolbar: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" },
   searchBox: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: Colors.bg3, borderRadius: 11, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 12, paddingVertical: 9, flex: 1, minWidth: 220, maxWidth: 360 },
   searchInput: { flex: 1, fontSize: 13, color: Colors.ink, outlineStyle: "none" } as any,
+  vencRow: { flexDirection: "row", marginTop: -4, marginBottom: 14 },
+  vencPill: { minHeight: 44, flexWrap: "wrap" },
   chip: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 11, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg3 },
   chipActive: { borderColor: Colors.violet3, backgroundColor: Colors.violetD },
   chipText: { fontSize: 12, fontWeight: "700", color: Colors.ink3 },

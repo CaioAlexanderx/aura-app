@@ -32,7 +32,8 @@
 // Criar carnê vazio foram para o "⋯" do alto da ficha. A ParcelaRow com
 // sanfona continua só na lista do backend antigo (sem carnês).
 // ============================================================
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactElement } from "react";
+import { ParcelaAlvo } from "./ParcelaAlvo";
 import { isInstallmentOverdue, needsReview } from "@/utils/creditOverdue";
 import { View, Text, TextInput, Pressable, ActivityIndicator, StyleSheet } from "react-native";
 import { Colors } from "@/constants/colors";
@@ -110,6 +111,8 @@ export type TabParcelasProps = {
    *  Continua aceito para não mexer em quem já passa. */
   onCobrar?: ((customerId: string, customerName: string, phone: string | null, carne?: { id: string | null }) => void) | undefined;
   name: string;
+  /** 28/12/2026: parcela do link (?parcela=): a ficha rola até ela. */
+  parcelaAlvo?: string | null;
 };
 
 export function TabParcelas({
@@ -117,10 +120,10 @@ export function TabParcelas({
   handleCreateAccount, showNewAccount, setShowNewAccount, newAccountName, setNewAccountName, creatingAccount,
   expandedAccountId, setExpandedAccountId,
   handleEditDueDateOpen, onRenegociar, openInstallmentPix, onImprimir, onExcluirCarne, prefill, openBalance,
-  name,
+  name, parcelaAlvo = null,
 }: TabParcelasProps) {
   // Parcela expandida (uma por vez) — só na lista do backend antigo.
-  const [expandedInstId, setExpandedInstId] = useState<string | null>(null);
+  const [expandedInstId, setExpandedInstId] = useState<string | null>(parcelaAlvo);
   const [verQuitados, setVerQuitados] = useState(false);
 
   // 10/10/2026 — cartões de carnê. Além de quando já há carnê de verdade
@@ -141,6 +144,9 @@ export function TabParcelas({
     [accounts],
   );
 
+  const noAlvo = (ins: CreditInstallment, linha: ReactElement) =>
+    ins.id === parcelaAlvo ? <ParcelaAlvo key={ins.id} id={ins.id}>{linha}</ParcelaAlvo> : linha;
+
   const renderParcela = (ins: CreditInstallment) => {
     const rem = ins.remaining ?? (ins.amount_due - (ins.covered_amount || 0));
     // Regra ÚNICA: nunca `status === "overdue"` (congela entre sincronizações).
@@ -152,7 +158,7 @@ export function TabParcelas({
     const diasDeAtraso = ins.days_late ?? ins.days_charged ?? 0;
     // Ano só quando não é o corrente ("vence 20/12/27").
     const venc = dataDoVencimento(ins.due_date, diaEmSaoPaulo(new Date().toISOString()));
-    return (
+    return noAlvo(ins, (
       <ParcelaRow
         key={ins.id}
         title={`Parcela ${ins.installment_number} de ${ins.total_installments}`}
@@ -187,7 +193,7 @@ export function TabParcelas({
           </>
         }
       />
-    );
+    ));
   };
 
   // O que se paga hoje por uma parcela (com multa e juros só em atraso).
@@ -246,7 +252,7 @@ export function TabParcelas({
     const valorAteAqui = doCarne
       ? valorParaQuitarAte(info?.todas ?? [ins], [...anteriores, ins], isInstallmentOverdue)
       : totalHoje;
-    return (
+    return noAlvo(ins, (
       <LinhaDaParcela
         key={ins.id}
         numero={info?.numero ?? `${ins.installment_number} de ${ins.total_installments}`}
@@ -266,7 +272,7 @@ export function TabParcelas({
         // O Pix da parcela volta (o Caio não aprovou tirar).
         onPix={() => openInstallmentPix(ins.id)}
       />
-    );
+    ));
   };
 
   return (
@@ -314,6 +320,7 @@ export function TabParcelas({
           <CarneCard
             key={carne.key}
             carne={carne}
+            parcelaAlvo={parcelaAlvo}
             renderParcela={renderLinha}
             // Receber do carnê cai NESTE carnê; o grupo sem carnê não tem id
             // para mirar e segue a regra de sempre (parcela mais antiga primeiro).
