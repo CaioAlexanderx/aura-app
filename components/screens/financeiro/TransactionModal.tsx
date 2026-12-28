@@ -116,11 +116,14 @@ var productHasStock = produtoTemEstoque;
 
 type SaleItem = { cartKey: string; productId: string; variantId?: string; name: string; price: number; qty: number };
 
-export function TransactionModal({ visible, onClose, onSave, onSaleCreated, editTransaction, onOrganizarCategorias }: {
+export function TransactionModal({ visible, onClose, onSave, onSaleCreated, editTransaction, onOrganizarCategorias, valoresIniciais }: {
   visible: boolean; onClose: () => void;
   onSave: (body: any) => void;
   onSaleCreated?: () => void;
   editTransaction?: Transaction | null;
+  /** 28/12/2026 ("Mais opções" do Calendário): lançamento novo que já chega
+   *  preenchido e em aberto (a pagar / a receber). */
+  valoresIniciais?: { type: "income" | "expense"; description: string; amount: number; due_date: string; category: string; recurrence_type: string } | null;
   /** "Organizar categorias" embaixo da escolha (mockup, seção C). */
   onOrganizarCategorias?: () => void;
 }) {
@@ -265,6 +268,18 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
       setSubId(null); setSelecaoAplicada(null);
     }
   }, [editTransaction]);
+
+  useEffect(function() {
+    if (!valoresIniciais || editTransaction) return;
+    setTxType(valoresIniciais.type);
+    setMode("unit");
+    setDesc(valoresIniciais.description);
+    setAmount(valoresIniciais.amount > 0 ? amountToMask(valoresIniciais.amount) : "");
+    setDateStr(valoresIniciais.due_date.split("-").reverse().join("/"));
+    setCategory(valoresIniciais.category); setSubId(null);
+    setRecurrence(valoresIniciais.recurrence_type || "");
+    setSituacao("aberto");
+  }, [valoresIniciais, editTransaction]);
 
   // O aviso chega com a venda carregada: o que foi mexido antes volta ao gravado.
   function aoSaberDoVale(temVale: boolean) {
