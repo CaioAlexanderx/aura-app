@@ -117,7 +117,9 @@ async function clicar(node: any) {
 
 function preencherNomeEPreco(tree: any, nome: string, preco: string, exemploDoNome: string) {
   act(() => { inputPorPlaceholder(tree, exemploDoNome).props.onChangeText(nome); });
-  const precos = tree.root.findAll((n: any) => n.props && n.props.placeholder === "0,00" && typeof n.props.onChangeText === "function");
+  // No Matcon o primeiro "0,00" da tela é o "R$ cada" da compra: o preço vai pelo rótulo.
+  const doMatcon = porLabel(tree, "Preço de venda");
+  const precos = doMatcon ? [doMatcon] : tree.root.findAll((n: any) => n.props && n.props.placeholder === "0,00" && typeof n.props.onChangeText === "function");
   act(() => { precos[0].props.onChangeText(preco); });
 }
 
@@ -204,7 +206,7 @@ describe("ItemFormModal — perfil Matcon", () => {
   test("'Compro por' aparece também para un", () => {
     const tree = montar();
     expect(porLabel(tree, "un")).toBeTruthy();
-    act(() => { porLabel(tree, "Em caixa, saco ou fardo").props.onPress(); });
+    act(() => { botao(tree, "Compro de um jeito e vendo de outro").props.onPress(); });
     expect(texto(tree)).toContain("Compro por");
     tree.unmount();
   });
@@ -215,12 +217,11 @@ describe("ItemFormModal — perfil Matcon", () => {
     const tree = montar();
     // "Do mesmo jeito que vendo" (estado inicial): sem "Compro por" na
     // tela, a dica não deve falar nele.
-    expect(texto(tree)).not.toContain("Compro por");
     expect(texto(tree)).toContain("Para tinta e argamassa, escreva o rendimento aqui");
     expect(texto(tree)).not.toContain("Rendimento de piso não precisa digitar");
     expect(texto(tree)).not.toContain("Tinta e argamassa escrevem aqui");
 
-    act(() => { porLabel(tree, "Em caixa, saco ou fardo").props.onPress(); });
+    act(() => { botao(tree, "Compro de um jeito e vendo de outro").props.onPress(); });
     const t = texto(tree);
     // texto() serializa via JSON.stringify: aspas internas viram \" — o
     // trecho sem aspas evita depender do escaping.
@@ -233,8 +234,8 @@ describe("ItemFormModal — perfil Matcon", () => {
     const tree = montar();
     preencherNomeEPreco(tree, "Porcelanato Bianco 60x60", "5490", EX_MATCON);
     act(() => { porLabel(tree, "m²").props.onPress(); });
-    act(() => { porLabel(tree, "Em caixa, saco ou fardo").props.onPress(); });
-    act(() => { porLabel(tree, "Quanto vem em 1 cx, em m²").props.onChangeText("2,32"); });
+    act(() => { botao(tree, "Compro de um jeito e vendo de outro").props.onPress(); });
+    act(() => { porLabel(tree, "Quanto vem em cada").props.onChangeText("2,32"); });
     act(() => { porLabel(tree, "Peso de cada m², em kg").props.onChangeText("21,5"); });
 
     ["Marca", "Medidas", "Material", "Onde usar e rendimento"].forEach((r) => expect(porLabel(tree, r)).toBeTruthy());
@@ -310,8 +311,8 @@ describe("ItemFormModal — perfil Matcon", () => {
     const tree = montar();
     preencherNomeEPreco(tree, "Cimento CP-II 50 kg", "3690", EX_MATCON);
     act(() => { porLabel(tree, "sc").props.onPress(); });
-    act(() => { porLabel(tree, "Em caixa, saco ou fardo").props.onPress(); });
-    act(() => { porLabel(tree, "Quanto vem em 1 cx, em sc").props.onChangeText("10"); });
+    act(() => { botao(tree, "Compro de um jeito e vendo de outro").props.onPress(); });
+    act(() => { porLabel(tree, "Quanto vem em cada").props.onChangeText("10"); });
     act(() => { porLabel(tree, "Quanto tenho em estoque").props.onChangeText("120"); });
     act(() => { porLabel(tree, "Código do produto na nota (NCM)").props.onChangeText("25232910"); });
     act(() => { porLabel(tree, "Código do imposto antecipado (CEST)").props.onChangeText("0500100"); });
@@ -322,7 +323,7 @@ describe("ItemFormModal — perfil Matcon", () => {
     expect(mockAddProduct).toHaveBeenCalledTimes(1);
 
     // Mantidos.
-    expect(porLabel(tree, "Quanto vem em 1 cx, em sc").props.value).toBe("10");
+    expect(porLabel(tree, "Quanto vem em cada").props.value).toBe("10");
     expect(porLabel(tree, "Código do produto na nota (NCM)").props.value).toBe("25232910");
     expect(porLabel(tree, "Código do imposto antecipado (CEST)").props.value).toBe("0500100");
     expect(texto(tree)).toContain("3 de 3 ✓");
@@ -331,8 +332,9 @@ describe("ItemFormModal — perfil Matcon", () => {
     expect(inputPorPlaceholder(tree, EX_MATCON).props.value).toBe("");
     expect(porLabel(tree, "Quanto tenho em estoque").props.value).toBe("");
     expect(porLabel(tree, "Peso de cada sc, em kg").props.value).toBe("");
-    const precos = tree.root.findAll((n: any) => n.props && n.props.placeholder === "0,00" && typeof n.props.onChangeText === "function");
-    expect(precos[0].props.value).toBe("");
+    expect(porLabel(tree, "Preço de venda").props.value).toBe("");
+    expect(porLabel(tree, "Quantidade que chegou").props.value).toBe("");
+    expect(porLabel(tree, "Valor de cada").props.value).toBe("");
     tree.unmount();
   });
 });
@@ -462,6 +464,102 @@ describe("ItemFormModal — categoria não vaza entre cadastros", () => {
 
     tree = montar();
     expect(texto(tree)).not.toContain(AVISO_HERDADA);
+    tree.unmount();
+  });
+});
+
+// 28/12/2026 — "compro por rolo, vendo por metro" no cadastro.
+describe("ItemFormModal — como chega do fornecedor (Matcon)", () => {
+  beforeEach(() => { mockPdvSettings = { matcon_enabled: true, matcon_units: ["m", "m²", "sc"] }; });
+
+  const escrever = (tree: any, rotulo: string, v: string) => act(() => { porLabel(tree, rotulo).props.onChangeText(v); });
+  function abrirEmMetro(tree: any) {
+    act(() => { porLabel(tree, "m").props.onPress(); });
+    act(() => { botao(tree, "Compro de um jeito e vendo de outro").props.onPress(); });
+  }
+
+  test("rolo de 50 m por R$ 70: entra 50 m, custo R$ 1,40 o metro", async () => {
+    const tree = montar();
+    act(() => { inputPorPlaceholder(tree, EX_MATCON).props.onChangeText("Mangueira cristal"); });
+    abrirEmMetro(tree);
+    escrever(tree, "Quanto vem em cada", "50");
+    escrever(tree, "Quantidade que chegou", "1");
+    escrever(tree, "Valor de cada", "7000");
+    expect(texto(tree)).toContain("Entram 50 m no estoque · custo R$ 1,40 o metro");
+    expect(porLabel(tree, "Quanto tenho em estoque").props.value).toBe("50");
+    // O preço do metro é da lojista: a Aura não preenche.
+    expect(porLabel(tree, "Preço de venda").props.value).toBe("");
+    act(() => { porLabel(tree, "Preço de venda").props.onChangeText("290"); });
+    await clicar(botao(tree, "Salvar produto"));
+    expect(mockAddProduct.mock.calls[0][0]).toMatchObject({ unit: "m", stock: 50, cost: 1.4, purchaseUnit: "rolo", purchaseFactor: 50 });
+    tree.unmount();
+  });
+
+  test("custo abaixo de um centavo por peça vai inteiro no corpo; mexer no custo à mão vale o digitado", async () => {
+    const tree = montar();
+    preencherNomeEPreco(tree, "Parafuso", "20", EX_MATCON);
+    act(() => { botao(tree, "Compro de um jeito e vendo de outro").props.onPress(); });
+    escrever(tree, "Quanto vem em cada", "500");
+    escrever(tree, "Quantidade que chegou", "3");
+    escrever(tree, "Valor de cada", "4200");
+    expect(texto(tree)).toContain("custo R$ 0,084 a unidade");
+    await clicar(botao(tree, "Salvar produto"));
+    expect(mockAddProduct.mock.calls[0][0]).toMatchObject({ unit: "un", stock: 1500, cost: 0.084, purchaseUnit: "cx", purchaseFactor: 500 });
+    tree.unmount();
+  });
+
+  test("estoque digitado à mão manda: a frase larga a quantidade", () => {
+    const tree = montar();
+    abrirEmMetro(tree);
+    escrever(tree, "Quanto vem em cada", "50");
+    escrever(tree, "Quantidade que chegou", "2");
+    act(() => { porLabel(tree, "Quantidade que chegou").props.onBlur(); });
+    expect(porLabel(tree, "Quanto tenho em estoque").props.value).toBe("100");
+    escrever(tree, "Quanto tenho em estoque", "80");
+    expect(porLabel(tree, "Quantidade que chegou").props.value).toBe("");
+    expect(porLabel(tree, "Quanto tenho em estoque").props.value).toBe("80");
+    tree.unmount();
+  });
+
+  const GUARDADO: any = {
+    id: "p-1", name: "Cabo flexível", code: "---", barcode: "", category: "", price: 3, cost: 1.5, stock: 1200, minStock: 0,
+    unit: "m", purchaseUnit: "rolo", purchaseFactor: 1000, brand: "", notes: "", color: "", size: "", ncm: "",
+  };
+  function editar() {
+    let tree: any;
+    act(() => { tree = renderer.create(<ItemFormModal visible onClose={jest.fn()} editProduct={GUARDADO} />); });
+    return tree;
+  }
+
+  test("em edição: a conversão aparece, sem 'chegaram', e 1.200 m continua 1.200 m ao salvar", async () => {
+    const tree = editar();
+    expect(porLabel(tree, "Quanto vem em cada").props.value).toBe("1000");
+    expect(porLabel(tree, "Quantidade que chegou")).toBeUndefined();
+    act(() => { porLabel(tree, "Preço de venda").props.onChangeText("350"); });
+    await clicar(botao(tree, "Salvar"));
+    const corpo = mockUpdateProduct.mock.calls[0].find((x: any) => x && typeof x === "object");
+    expect(corpo).toMatchObject({ price: 3.5, stock: 1200, purchaseUnit: "rolo", purchaseFactor: 1000 });
+    expect(corpo.limparConversao).toBeUndefined();
+    tree.unmount();
+  });
+
+  test("em edição: mudar a unidade avisa do estoque e do preço, e some do que foi corrigido", () => {
+    const tree = editar();
+    const aviso = () => { const n = tree.root.findAllByProps({ testID: "aviso-mesmos-numeros" })[0]; return n ? n.props.children : null; };
+    expect(aviso()).toBeNull();
+    act(() => { botao(tree, "Vendo a embalagem fechada, sem conversão").props.onPress(); });
+    expect(aviso()).toBe("O estoque (1.200) e o preço (R$ 3,00) continuam com os mesmos números, agora por rolo. Confira os dois antes de salvar.");
+    act(() => { porLabel(tree, "Preço de venda").props.onChangeText("300000"); });
+    expect(aviso()).toBe("O estoque (1.200) continua com o mesmo número, agora por rolo. Confira antes de salvar.");
+    tree.unmount();
+  });
+
+  test("em edição: 'vendo a embalagem fechada' pede para limpar a conversão gravada", async () => {
+    const tree = editar();
+    act(() => { botao(tree, "Vendo a embalagem fechada, sem conversão").props.onPress(); });
+    await clicar(botao(tree, "Salvar"));
+    const corpo = mockUpdateProduct.mock.calls[0].find((x: any) => x && typeof x === "object");
+    expect(corpo).toMatchObject({ unit: "rolo", purchaseUnit: null, purchaseFactor: null, limparConversao: true });
     tree.unmount();
   });
 });

@@ -8,7 +8,8 @@
 // pontos ③ e ④). O card vira "Como você vende": a unidade sai do Estoque e
 // vem ANTES do preço ("Vendo por") — o preço é por m², e escolher a
 // unidade depois do preço é o que fazia o lojista digitar o preço da caixa
-// no campo do metro. Embaixo, "Como chega do fornecedor", sempre à vista e
+// no campo do metro. No alto, "Como chega do fornecedor" (28/12/2026: a
+// mesma frase da nota, conversao/CompraEVenda), sempre à vista e
 // em QUALQUER unidade (un e pç também: caixa com 100 parafusos — decisão
 // do Caio). Sem o perfil, a seção é a de hoje.
 //
@@ -19,24 +20,26 @@
 // mão" (âmbar) com "Voltar aos X%" sempre à vista. A margem mostra as
 // duas, a do cartão já sem a taxa da maquininha. Sem `cartao`, nada muda.
 // ============================================================
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, Pressable } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { maskCurrency } from "@/utils/masks";
-import { MATCON_UNITS, PURCHASE_UNITS, ehMilheiro, qtdComUnidade, nomeDaUnidade, parseQtyInput } from "@/utils/matconUnits";
+import { MATCON_UNITS, ehMilheiro, qtdComUnidade, nomeDaUnidade, parseQtyInput } from "@/utils/matconUnits";
 import { UNITS } from "../types";
-import { Campo, Chip, Entrada, Radio, Secao, fr, s } from "./ui";
-import { PERFIL_PADRAO, nomeDaEmbalagem, type PerfilDoCadastro } from "./perfis";
+import { Campo, Chip, Entrada, Secao, s } from "./ui";
+import { PERFIL_PADRAO, type PerfilDoCadastro } from "./perfis";
+import { CompraEVenda } from "../conversao/CompraEVenda";
+import {
+  ehEmbalagem, ehFeminina, embalagemDoNome, embalagemProvavel, medidaProvavel, palavraDaSigla, qtdPorExtenso, siglaDaCompra, sugerir, unidadeFechada, type Conversao,
+} from "../conversao/conversao";
+import { quantidadeNoCampo } from "../chegou/modelos/vistaModelos";
+import { C as Cores } from "../chegou/modelos/visualModelos";
 import {
   calcMargem, calcMargemNoCartao, valorDaMascara, mascaraDeValor, fmtBRL, duracaoParaMinutos, minutosParaRotulo,
   statusPreco, DURATION_PRESET_MIN, DURATION_OTHER, type ItemType,
 } from "./types";
 import { fmtPct, percentualReal, precoNoCartaoAutomatico } from "@/utils/precoNoCartao";
-
-// RN Web transforma em data-enter-local="1": Enter na frase "Compro por"
-// não salva o produto (mesma regra do SecaoEstoque).
-const ENTER_LOCAL = { enterLocal: "1" };
 
 type Props = {
   type: ItemType;
@@ -51,14 +54,32 @@ type Props = {
   unidade?: string; onUnidade?: (v: string) => void;
   // Unidades da config do Matcon (matcon_units), na ordem dela.
   unidadesDaLoja?: readonly string[];
-  purchaseUnit?: string | null; onPurchaseUnit?: (v: string | null) => void;
-  purchaseFactor?: string; onPurchaseFactor?: (v: string) => void;
+  purchaseUnit?: string | null;
+  purchaseFactor?: string;
+  // 28/12/2026 ("compro por rolo, vendo por metro"): a frase da compra é a
+  // mesma da nota (conversao/CompraEVenda). `chegaram` só no produto novo:
+  // preenche o estoque e o custo já na medida de venda.
+  onCompra?: (m: MudancaDaCompra) => void;
+  /** A unidade de venda mudou num produto que já existe: estoque e preço a conferir. */
+  avisoDeUnidade?: string | null;
+  chegaram?: { quantidade: number | null; valor: number | null } | null;
+  nome?: string;
+  /** Muda quando é outro cadastro (zera o que está sendo digitado na frase). */
+  chave?: string | number;
   // 22/09/2026 (preço no cartão). null/undefined = opção da loja
   // desligada, e a seção é a de hoje, byte a byte.
   cartao?: PrecoNoCartaoDoForm | null;
   // 03/11/2026 — custo oculto (utils/estoqueConsulta.ts, podeVerCusto):
   // funcionário sem retaguarda não vê nem digita custo, e a margem some.
   semCusto?: boolean;
+};
+
+export type MudancaDaCompra = {
+  purchaseUnit?: string | null;
+  purchaseFactor?: string;
+  unidade?: string;
+  quantidade?: number | null;
+  valor?: number | null;
 };
 
 export type PrecoNoCartaoDoForm = {
@@ -103,12 +124,12 @@ export function unidadesDoVendoPor(
 /** "A caixa sai a R$ 72,38 de custo e R$ 127,37 na venda." ("" sem valores).
  *  Com o preço no cartão: "... e R$ 88,16 na venda (R$ 97,86 no cartão)." */
 export function precoDaEmbalagem(purchaseUnit: string | null | undefined, custo: number, venda: number, vendaNoCartao?: number): string {
-  const emb = nomeDaEmbalagem(purchaseUnit);
+  const nome = palavraDaSigla(purchaseUnit || "cx");
   const partes: string[] = [];
   if (custo > 0) partes.push(fmtBRL(custo) + " de custo");
   if (venda > 0) partes.push(fmtBRL(venda) + " na venda" + (vendaNoCartao != null && vendaNoCartao > 0 ? " (" + fmtBRL(vendaNoCartao) + " no cartão)" : ""));
   if (!partes.length) return "";
-  return (emb.artigo === "a" ? "A " : "O ") + emb.nome + " sai a " + partes.join(" e ") + ".";
+  return (ehFeminina(nome) ? "A " : "O ") + nome + " sai a " + partes.join(" e ") + ".";
 }
 
 function CaixaDeMargem({ preco, custo, isProduto, porUnidade, cartao }: { preco: number; custo: number; isProduto: boolean; porUnidade?: string; cartao?: { preco: number; taxaPct?: number | null } | null }) {
@@ -348,17 +369,56 @@ function PrecoDeHoje({ type, narrow, preco, onPreco, custo, onCusto, duracao, on
 function ComoVoceVende(p: Props) {
   const unidade = p.unidade || "un";
   const [mostrarOutras, setMostrarOutras] = useState(false);
-  const [abrirEmbalagem, setAbrirEmbalagem] = useState(false);
+  const [respondeu, setRespondeu] = useState(false);
+  useEffect(() => { setRespondeu(false); }, [p.chave]);
   const { principais, outras } = unidadesDoVendoPor(p.unidadesDaLoja, unidade);
   // Unidade escolhida em "outras" mantém a fileira aberta.
   const outrasAbertas = mostrarOutras || outras.indexOf(unidade) >= 0;
 
-  // "Em caixa, saco ou fardo" = há unidade de compra ou número na frase.
-  // "Do mesmo jeito que vendo" limpa os dois (e o Salvar grava null).
+  // Há embalagem escolhida = compra de um jeito e vende de outro. Sem ela
+  // (ou com "vendo a embalagem fechada"), o Salvar grava a conversão vazia.
   const fatorTxt = p.purchaseFactor || "";
   const emEmbalagem = !!p.purchaseUnit || !!fatorTxt.trim();
-  const unidadeCompra = p.purchaseUnit || "cx";
+  const compra = p.purchaseUnit ? palavraDaSigla(p.purchaseUnit) : emEmbalagem ? "caixa" : palavraDaSigla(unidade);
   const fator = fatorTxt.trim() ? parseQtyInput(fatorTxt) : null;
+  // O nome já diz ("Mangueira 50 m"): a Aura pergunta, uma vez.
+  const sugestao = emEmbalagem && !fator && !respondeu ? sugerir({ descricao: p.nome || "", compra, quantidade: 1 }) : null;
+  const conv: Conversao = !emEmbalagem ? { modo: "fechada", fator: null, medida: unidade }
+    : sugestao ? { modo: "pergunta", fator: null, medida: unidade }
+      : { modo: "convertida", fator, medida: unidade };
+
+  function mudarConversao(c: Conversao) {
+    // Abrir a frase com a embalagem escrita no nome ("rolo 50 m"): a Aura já
+    // pergunta com ela, em vez de abrir vazio.
+    const doNome = !emEmbalagem && c.modo === "convertida" && !ehEmbalagem(compra) ? embalagemDoNome(p.nome || "") : null;
+    if (doNome) {
+      const s = sugerir({ descricao: p.nome || "", compra: doNome, quantidade: 1 });
+      setRespondeu(false);
+      p.onCompra?.({ purchaseUnit: siglaDaCompra(doNome), purchaseFactor: "", unidade: unidade !== "un" ? unidade : s ? s.medida : medidaProvavel(doNome) });
+      return;
+    }
+    setRespondeu(true);
+    if (c.modo === "fechada") {
+      p.onCompra?.({ purchaseUnit: null, purchaseFactor: "", unidade: unidadeFechada(compra) });
+      return;
+    }
+    p.onCompra?.({
+      // "Compro de um jeito e vendo de outro": quem vende por metro compra em rolo.
+      purchaseUnit: emEmbalagem ? p.purchaseUnit || "cx" : siglaDaCompra(ehEmbalagem(compra) ? compra : embalagemProvavel(unidade)),
+      purchaseFactor: c.fator === fator ? fatorTxt : quantidadeNoCampo(c.fator),
+      // Abrir a frase não troca a unidade em que a loja já disse que vende.
+      unidade: emEmbalagem ? c.medida : unidade,
+    });
+  }
+
+  function mudarCompra(palavra: string) {
+    setRespondeu(false);
+    if (!ehEmbalagem(palavra)) { p.onCompra?.({ purchaseUnit: null, purchaseFactor: "", unidade: unidadeFechada(palavra) }); return; }
+    p.onCompra?.({
+      purchaseUnit: siglaDaCompra(palavra),
+      ...(!emEmbalagem && unidade === "un" ? { unidade: medidaProvavel(palavra) } : {}),
+    });
+  }
   const precoNum = valorDaMascara(p.preco);
   const custoNum = valorDaMascara(p.custo);
 
@@ -374,6 +434,7 @@ function ComoVoceVende(p: Props) {
         <View style={st.prefixo}>
           <Text style={st.prefixoTxt}>R$</Text>
           <Entrada
+            accessibilityLabel={label}
             value={valor}
             onChangeText={(v: string) => onValor(maskCurrency(v))}
             onSubmitEditing={p.onSubmit}
@@ -388,11 +449,31 @@ function ComoVoceVende(p: Props) {
   }
 
   const precoDaCaixa = fator
-    ? precoDaEmbalagem(unidadeCompra, custoNum * fator, precoNum * fator, p.cartao ? valorDoCartaoNoForm(p.preco, p.cartao) * fator : undefined)
+    ? precoDaEmbalagem(p.purchaseUnit || "cx", custoNum * fator, precoNum * fator, p.cartao ? valorDoCartaoNoForm(p.preco, p.cartao) * fator : undefined)
     : "";
 
   return (
     <Secao icon="dollar" titulo="Como você vende" selo={statusPreco(precoNum)}>
+      <Campo label="Como chega do fornecedor">
+        <CompraEVenda
+          chave={p.chave || 0} testID="compra" noCadastro descricao={p.nome || ""}
+          compra={compra} aoCompra={mudarCompra}
+          quantidade={p.chegaram ? p.chegaram.quantidade : null} aoQuantidade={p.chegaram ? (quantidade) => p.onCompra?.({ quantidade }) : undefined}
+          valor={p.chegaram ? p.chegaram.valor : null} aoValor={p.chegaram && !p.semCusto ? (valor) => p.onCompra?.({ valor }) : undefined}
+          conv={conv} aoConv={mudarConversao} sugestao={sugestao}
+        />
+        {p.avisoDeUnidade ? (
+          <Text accessibilityRole="alert" testID="aviso-mesmos-numeros" style={{ marginTop: 8, fontSize: 12.5, lineHeight: 18, fontWeight: "600", color: Cores.amberT }}>{p.avisoDeUnidade}</Text>
+        ) : null}
+        {fator ? (
+          <Text style={s.hint}>
+            {(precoDaCaixa ? precoDaCaixa + " " : "") +
+              "Com isso, a próxima nota do fornecedor já entra convertida (" + qtdPorExtenso(10, compra) + " → " +
+              qtdComUnidade(Math.round(10 * fator * 1000) / 1000, unidade) + ")."}
+          </Text>
+        ) : null}
+      </Campo>
+
       <Campo label="Vendo por">
         <View style={s.chips}>
           {principais.map(chipDeUnidade)}
@@ -446,72 +527,6 @@ function ComoVoceVende(p: Props) {
           cartao={p.cartao ? { preco: valorDoCartaoNoForm(p.preco, p.cartao), taxaPct: p.cartao.taxaPct } : null}
         />
       )}
-
-      <Campo label="Como chega do fornecedor" style={{ marginTop: 14, marginBottom: 0 }}>
-        <View style={[fr.radios, p.narrow && { flexDirection: "column" }]}>
-          <Radio
-            ativo={!emEmbalagem}
-            titulo="Do mesmo jeito que vendo"
-            descricao={"compro e vendo em " + nomeDaUnidade(unidade)}
-            onPress={() => { p.onPurchaseUnit?.(null); p.onPurchaseFactor?.(""); setAbrirEmbalagem(false); }}
-          />
-          <Radio
-            ativo={emEmbalagem}
-            titulo="Em caixa, saco ou fardo"
-            descricao="a nota vem numa unidade, o balcão vende em outra"
-            onPress={() => { if (!emEmbalagem) p.onPurchaseUnit?.("cx"); }}
-          />
-        </View>
-
-        {emEmbalagem ? (
-          <View style={{ marginTop: 8 }}>
-            <View style={fr.frase}>
-              <Text style={fr.fraseTxt}>Compro por</Text>
-              <Pressable
-                onPress={() => setAbrirEmbalagem(!abrirEmbalagem)}
-                style={fr.fraseChip}
-                accessibilityLabel="Escolher unidade de compra"
-              >
-                <Text style={fr.fraseChipTxt}>{nomeDaEmbalagem(unidadeCompra).nome + " ▾"}</Text>
-              </Pressable>
-              <Text style={fr.fraseTxt}>de</Text>
-              <Entrada
-                value={fatorTxt}
-                onChangeText={(v: string) => p.onPurchaseFactor?.(v.replace(/[^0-9.,]/g, ""))}
-                placeholder="0"
-                keyboardType="decimal-pad"
-                accessibilityLabel={"Quanto vem em 1 " + unidadeCompra + ", em " + unidade}
-                dataSet={ENTER_LOCAL}
-                style={fr.fraseInput}
-              />
-              <Text style={fr.fraseTxt}>{nomeDaUnidade(unidade) + "."}</Text>
-            </View>
-            {abrirEmbalagem ? (
-              <View style={[s.chips, { marginTop: 8 }]}>
-                {PURCHASE_UNITS.map((u) => (
-                  <Chip
-                    key={u}
-                    label={nomeDaEmbalagem(u).nome}
-                    accessibilityLabel={u}
-                    active={unidadeCompra === u}
-                    onPress={() => { p.onPurchaseUnit?.(u); setAbrirEmbalagem(false); }}
-                  />
-                ))}
-              </View>
-            ) : null}
-            <Text style={s.hint}>
-              {fator
-                ? (precoDaCaixa ? precoDaCaixa + " " : "") +
-                  "Com essa frase, a nota do fornecedor entra convertida (" + qtdComUnidade(10, unidadeCompra) + " → " +
-                  qtdComUnidade(Math.round(10 * fator * 1000) / 1000, unidade) + ")."
-                : "Quanto vem em cada " + nomeDaEmbalagem(unidadeCompra).nome +
-                  "? Com esse número, a nota do fornecedor entra convertida e o estoque mostra as embalagens."}
-            </Text>
-          </View>
-        ) : (
-          <Text style={s.hint}>Nada a converter: a nota do fornecedor entra como está.</Text>
-        )}
-      </Campo>
     </Secao>
   );
 }

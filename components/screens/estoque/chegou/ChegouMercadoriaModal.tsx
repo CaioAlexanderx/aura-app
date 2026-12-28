@@ -692,6 +692,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
         <DanfeImportModal
           visible
           companyId={companyId}
+          lojaNome={lojaNome}
           onClose={() => { setDanfeMatcon(false); onClose(); }}
           onSuccess={() => { qc.invalidateQueries({ queryKey: ["products"] }); }}
         />

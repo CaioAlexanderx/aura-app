@@ -7,6 +7,7 @@ import { toast } from "@/components/Toast";
 import type { Product } from "@/components/screens/estoque/types";
 import { lerNotaFiscal } from "@/utils/notaDoItem";
 import { camposDaReserva } from "@/utils/reservaDoPedido";
+import { camposDaCompra } from "@/utils/matconUnits";
 import { camposDeComClientes, camposDeParaResolver } from "@/utils/comClientes";
 
 async function deleteBatched(
@@ -221,8 +222,7 @@ export function useProducts() {
       // 22/09/2026 (Matcon M0): `undefined` some do JSON e a coluna nem
       // entra no UPDATE (loja sem Matcon nunca escreve aqui); `null` é o
       // jeito de LIMPAR a conversão. Por isso `?? undefined`, não `|| undefined`.
-      purchase_unit: (product as any).purchaseUnit ?? undefined,
-      purchase_factor: (product as any).purchaseFactor ?? undefined,
+      ...camposDaCompra(product as any),
       weight_kg: (product as any).weightKg ?? undefined,
       // 22/09/2026 (Matcon M2): mesmo tratamento -- undefined nao toca, null limpa.
       cest: (product as any).cest ?? undefined,

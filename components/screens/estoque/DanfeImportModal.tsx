@@ -41,34 +41,13 @@ import { companiesApi } from "@/services/api";
 import { Colors, IS_DARK_MODE } from "@/constants/colors";
 import { maskCurrency, unmaskNumber } from "@/utils/masks";
 import { suggestNcm } from "@/utils/ncm";
-// 22/09/2026 (Matcon M0, docs/matcon-faseamento-po-ux.md secao 3):
-// conferencia do XML vincula item a produto existente com conversao de
-// compra cadastrada e converte qty/custo antes de gravar. Toggle off:
-// matconEnabled fica false e nenhum destes campos e lido — fluxo
-// identico ao de hoje (sempre cria produto novo).
+// 28/12/2026 ("compro por rolo, vendo por metro"): com matcon_enabled, a
+// conferência é a tela por item (conversao/EntradaMatcon), com conversão,
+// lote e registro da compra. A tabela daqui é a das lojas sem Matcon.
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { readMatconSettings } from "@/constants/matcon";
-import { convertPurchaseToSale, fmtQty } from "@/utils/matconUnits";
-// 22/09/2026 (Matcon M4, docs/CONTRACT_MATCON.md secao M4): "o lote entra
-// na porta" (mockup #entrada). Ninguem digita lote no balcao — ele chega
-// com a nota do fornecedor, uma vez, aqui na conferencia. So em linha
-// vinculada a produto vendido em m²/m³; saco de cimento nem mostra o campo.
-import { matconApi } from "@/services/matconApi";
-import type { PurchaseOrder } from "@/services/matconApi";
-import { usaLote } from "@/utils/matconLots";
-// 23/09/2026 (Matcon M4 › Compras, Aura-backend#741): depois que o estoque
-// entra, avisa o backend UMA vez ("a nota do fornecedor entrou") para gravar
-// o ultimo fornecedor do produto e fechar o pedido de compra enviado. Falha
-// aqui nunca desfaz o que ja entrou — vira um aviso no resumo.
-import {
-  frasesDosPedidos,
-  lerNotaDoFornecedor,
-  montarEntradaDaNota,
-  NOTA_VAZIA,
-  registrarEntradaDaNota,
-  type EntradaDeItem,
-  type NotaDoFornecedor,
-} from "@/utils/matconPurchaseReceipt";
+import { EntradaMatcon } from "./conversao/EntradaMatcon";
+import { lerNota, type NotaLida } from "./chegou/lerNota";
 
 const IS_WEB = Platform.OS === "web";
 
@@ -91,17 +70,6 @@ interface EditableItem extends DanfeItem {
   color: string;
   category: string;
   selected: boolean;
-  // 22/09/2026 (Matcon M0): item casado por nome com um produto já
-  // cadastrado que tem "Compro por" preenchido. Com isso, o Importar não
-  // cria produto novo — soma o estoque convertido no produto existente.
-  linkedProductId: string | null;
-  linkedProductUnit: string | null;   // unidade de VENDA do produto (m², kg…)
-  purchaseUnitLabel: string | null;   // unidade de COMPRA cadastrada (cx, sc…)
-  purchaseFactor: number | null;      // quantas unidades de venda por unidade de compra
-  // 22/09/2026 (Matcon M4): texto livre, do jeito que vem impresso na
-  // caixa ("27B", "V2-A", "L-0925"). A Aura nao valida nem tabela.
-  lotCode: string;
-  caliber: string;
 }
 
 interface DanfeImportModalProps {
@@ -109,6 +77,8 @@ interface DanfeImportModalProps {
   companyId: string;
   onClose: () => void;
   onSuccess: () => void;
+  /** Nome da loja que recebe, para a conferência do Matcon. */
+  lojaNome?: string | null;
 }
 
 // ─── NCM ─────────────────────────────────────────────────────────────
@@ -154,7 +124,9 @@ export function DanfeImportModal({
   companyId,
   onClose,
   onSuccess,
+  lojaNome,
 }: DanfeImportModalProps) {
+  const [notaMatcon, setNotaMatcon] = useState<NotaLida | null>(null);
   const [step, setStep] = useState<"upload" | "review" | "importing" | "done">("upload");
   const [items, setItems] = useState<EditableItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -164,26 +136,9 @@ export function DanfeImportModal({
   const [failedCount, setFailedCount] = useState(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // 22/09/2026 (Matcon M0). Catálogo atual só é buscado com o toggle
-  // ligado — loja sem Matcon nunca dispara esta query.
   const { settings: pdvSettings } = usePdvSettings();
   const matcon = readMatconSettings(pdvSettings as any);
   const matconEnabled = matcon.matcon_enabled;
-  // Numero da nota (nNF): vira `source_invoice` do lote, pra ficha do
-  // produto poder dizer de qual nota aquela pilha veio.
-  const [invoiceNumber, setInvoiceNumber] = useState<string | null>(null);
-  // Emitente da nota (nome/CNPJ/telefone) + numero: corpo da entrada da
-  // compra no Matcon. Os pedidos que a nota fechou e o aviso de falha
-  // aparecem no resumo ("done").
-  const [nota, setNota] = useState<NotaDoFornecedor>(NOTA_VAZIA);
-  const [pedidosRecebidos, setPedidosRecebidos] = useState<PurchaseOrder[]>([]);
-  const [avisoEntrada, setAvisoEntrada] = useState<string | null>(null);
-  const { data: catalogoRaw } = useQuery({
-    queryKey: ["danfe-import-catalogo", companyId],
-    queryFn: () => companiesApi.products(companyId),
-    enabled: matconEnabled && !!companyId && visible,
-    staleTime: 60000,
-  });
   // 15/10/2026: categorias DA LOJA (mesma fonte e mesma chave de cache do
   // cadastro de produto, useProductCategories). Sempre da empresa recebida
   // por prop: no consolidado multi-CNPJ a importacao e da loja escolhida.
@@ -198,19 +153,6 @@ export function DanfeImportModal({
     if (!Array.isArray(arr)) return [];
     return arr.map((c: any) => String(c?.name || "").trim()).filter(Boolean);
   }, [categoriasRaw]);
-  const catalogo: any[] = useMemo(() => {
-    const arr = (catalogoRaw as any)?.products || (catalogoRaw as any)?.rows || catalogoRaw;
-    return Array.isArray(arr) ? arr : [];
-  }, [catalogoRaw]);
-
-  // Casa pelo nome (case-insensitive, sem espaço nas pontas) — a NF-e
-  // deste parser não traz barcode/sku, só a descrição do fornecedor.
-  const acharVinculo = useCallback((descricao: string) => {
-    const alvo = descricao.trim().toLowerCase();
-    if (!alvo) return null;
-    return catalogo.find((p) => String(p.name || "").trim().toLowerCase() === alvo) || null;
-  }, [catalogo]);
-
   const updateItem = useCallback(
     (idx: number, field: keyof EditableItem, value: string | boolean) => {
       setItems(prev =>
@@ -248,39 +190,28 @@ export function DanfeImportModal({
     reader.onload = evt => {
       try {
         const xmlText = evt.target?.result as string;
+        if (matconEnabled) {
+          const lidaMatcon = lerNota(xmlText, file.name);
+          if (lidaMatcon.ok) setNotaMatcon(lidaMatcon.nota);
+          else setError("Nenhum item encontrado no XML. Verifique se é um arquivo NF-e válido.");
+          return;
+        }
         const parsed = parseDanfeXml(xmlText);
-        const lida = lerNotaDoFornecedor(xmlText);
-        setNota(lida);
-        setInvoiceNumber(lida.invoice_number);
         if (!parsed.length) {
           setError("Nenhum item encontrado no XML. Verifique se é um arquivo NF-e válido.");
           return;
         }
         setItems(
-          parsed.map(it => {
-            // Matcon M0: casa por nome com um produto existente que já
-            // tem "Compro por" preenchido. Sem toggle, ou sem produto com
-            // conversão cadastrada, os campos ficam null — item se importa
-            // exatamente como hoje (cria produto novo).
-            const vinculado = matconEnabled ? acharVinculo(it.description) : null;
-            const fator = vinculado && vinculado.purchase_factor != null ? parseFloat(vinculado.purchase_factor) : null;
-            return {
-              ...it,
-              name: it.description,
-              price: maskCurrency(String(Math.round(it.unit_value * 100))),
-              cost_edit: maskCurrency(String(Math.round(it.unit_cost * 100))),
-              ncm_edit: it.ncm || "",
-              color: "",
-              category: "",
-              selected: true,
-              linkedProductId: vinculado ? (vinculado.id || vinculado.product_id || null) : null,
-              linkedProductUnit: vinculado ? (vinculado.unit || null) : null,
-              purchaseUnitLabel: vinculado ? (vinculado.purchase_unit || null) : null,
-              purchaseFactor: fator && fator > 0 ? fator : null,
-              lotCode: "",
-              caliber: "",
-            };
-          })
+          parsed.map(it => ({
+            ...it,
+            name: it.description,
+            price: maskCurrency(String(Math.round(it.unit_value * 100))),
+            cost_edit: maskCurrency(String(Math.round(it.unit_cost * 100))),
+            ncm_edit: it.ncm || "",
+            color: "",
+            category: "",
+            selected: true,
+          }))
         );
         setStep("review");
       } catch {
@@ -295,61 +226,13 @@ export function DanfeImportModal({
     if (!selected.length) return;
     setImporting(true);
     setStep("importing");
-    setPedidosRecebidos([]);
-    setAvisoEntrada(null);
     let count = 0;
     let falhas = 0;
     setFailedCount(0);
-    // Matcon: o que virou estoque de um produto, do jeito que esta na nota
-    // (unidade de COMPRA, sem converter). Linha desmarcada nunca entra; a
-    // que falhou ao gravar tambem nao.
-    const entradas: EntradaDeItem[] = [];
     for (const it of selected) {
       try {
-        // Fix #4: usa custo editado; Fix NCM: usa ncm_edit
-        const costCents = parseInt(unmaskNumber(it.cost_edit) || "0", 10);
-        const cost = costCents / 100;
-
-        // 22/09/2026 (Matcon M0): item vinculado a um produto existente
-        // com "Compro por" preenchido — a qtd da nota (unidade de compra)
-        // vira estoque na unidade de venda, e o custo diluído pelo fator.
-        // Soma no estoque atual (não substitui) e ATUALIZA o produto em
-        // vez de criar um duplicado. Sem vínculo, ou toggle off: cria
-        // produto novo, exatamente como hoje.
-        if (matconEnabled && it.linkedProductId && it.purchaseFactor) {
-          const conv = convertPurchaseToSale(it.quantity, cost, it.purchaseFactor);
-          const existente = catalogo.find((p) => (p.id || p.product_id) === it.linkedProductId);
-          const estoqueAtual = existente ? (parseFloat(existente.stock_qty ?? existente.stock ?? "0") || 0) : 0;
-          await companiesApi.updateProduct(companyId, it.linkedProductId, {
-            stock_qty: Math.round((estoqueAtual + conv.qty) * 1000) / 1000,
-            cost_price: conv.unitCost,
-          });
-          // Matcon M4: alem do estoque, a pilha. A quantidade do lote e a
-          // JA convertida (10 cx -> 23,2 m²), porque o saldo do lote vive
-          // na unidade de venda (contrato, M4). Lote em branco = a loja nao
-          // quis controlar aquela linha: nada e criado.
-          if (usaLote(matcon, it.linkedProductUnit) && it.lotCode.trim()) {
-            try {
-              await matconApi.createLot(companyId, it.linkedProductId, {
-                lot_code: it.lotCode.trim(),
-                caliber: it.caliber.trim() || null,
-                qty: conv.qty,
-                source_invoice: invoiceNumber || undefined,
-              });
-            } catch {
-              // O estoque ja entrou: falha ao gravar o lote nao derruba a
-              // importacao da nota inteira.
-            }
-          }
-          entradas.push({ product_id: it.linkedProductId, quantity: it.quantity, unit_cost: cost });
-        } else {
-          const criado: any = await companiesApi.createProduct(companyId, montarCorpoProdutoNovo(it));
-          // Produto novo tambem ganha "quem vendeu e por quanto" — a
-          // sugestao de compra da proxima vez ja sabe a quem pedir.
-          if (matconEnabled) {
-            entradas.push({ product_id: criado?.id || criado?.product?.id, quantity: it.quantity, unit_cost: cost });
-          }
-        }
+        // Custo e NCM editados (montarCorpoProdutoNovo).
+        await companiesApi.createProduct(companyId, montarCorpoProdutoNovo(it));
         count++;
         setImportedCount(count);
       } catch {
@@ -358,14 +241,6 @@ export function DanfeImportModal({
         falhas++;
       }
     }
-    // Matcon M4: uma chamada so, para a MESMA empresa dos PATCH acima
-    // (multi-CNPJ: a compra e da loja que recebeu a mercadoria). Nunca
-    // lanca; em falha, o estoque fica como esta e o resumo avisa.
-    if (matconEnabled) {
-      const resultado = await registrarEntradaDaNota(companyId, montarEntradaDaNota(nota, entradas));
-      setPedidosRecebidos(resultado.orders);
-      setAvisoEntrada(resultado.aviso);
-    }
     setImporting(false);
     setStep("done");
     setImportedCount(count);
@@ -373,12 +248,9 @@ export function DanfeImportModal({
   }
 
   function handleClose() {
+    setNotaMatcon(null);
     setStep("upload");
     setItems([]);
-    setInvoiceNumber(null);
-    setNota(NOTA_VAZIA);
-    setPedidosRecebidos([]);
-    setAvisoEntrada(null);
     setError(null);
     setMarkupPct("");
     setImportedCount(0);
@@ -392,6 +264,15 @@ export function DanfeImportModal({
   }
 
   if (!visible) return null;
+
+  if (matconEnabled && notaMatcon) {
+    return (
+      <EntradaMatcon
+        companyId={companyId} lojaNome={lojaNome} nota={notaMatcon} matcon={matcon} categorias={categoriasDaLoja}
+        onClose={handleClose} onSuccess={handleSuccess}
+      />
+    );
+  }
 
   const selectedCount = items.filter(i => i.selected).length;
   const allSelected = items.length > 0 && selectedCount === items.length;
@@ -573,54 +454,11 @@ export function DanfeImportModal({
                         style={s.cellInput}
                         placeholderTextColor={Colors.ink3}
                       />
-                      {/* 22/09/2026 (Matcon M0): item casado com produto
-                          existente — o Importar vai somar no estoque dele
-                          em vez de criar um duplicado. */}
-                      {matconEnabled && it.linkedProductId ? (
-                        <Text style={s.matconLinkedTxt}>produto existente</Text>
-                      ) : null}
-                      {/* 22/09/2026 (Matcon M4, mockup #entrada): so em linha
-                          vinculada a produto vendido em m²/m³ E com conversao
-                          cadastrada — que e exatamente a linha que soma no
-                          estoque do produto existente (a unica em que o lote
-                          tem onde nascer). Campo livre: a Aura carrega o que
-                          o vendedor vai repetir pro cliente. */}
-                      {it.linkedProductId && it.purchaseFactor && usaLote(matcon, it.linkedProductUnit) ? (
-                        <View style={s.loteRow}>
-                          <Text style={s.loteLabel}>lote/tonalidade</Text>
-                          <TextInput
-                            testID={"danfe-lote-" + idx}
-                            value={it.lotCode}
-                            onChangeText={v => updateItem(idx, "lotCode", v.slice(0, 20))}
-                            placeholder="27B"
-                            placeholderTextColor={Colors.ink3}
-                            style={s.loteInput}
-                          />
-                          <Text style={s.loteLabel}>· bitola</Text>
-                          <TextInput
-                            testID={"danfe-bitola-" + idx}
-                            value={it.caliber}
-                            onChangeText={v => updateItem(idx, "caliber", v.slice(0, 10))}
-                            placeholder="03"
-                            placeholderTextColor={Colors.ink3}
-                            style={[s.loteInput, { minWidth: 44 }]}
-                          />
-                        </View>
-                      ) : null}
                     </View>
 
                     {/* Qtd */}
                     <View style={s.colQty}>
                       <Text style={s.cellText}>{it.quantity}</Text>
-                      {/* Conversão de compra->venda (docs/matcon-faseamento-po-ux.md
-                          §3): "10 cx → 23,2 m²", nunca "fator de conversão". */}
-                      {matconEnabled && it.purchaseFactor ? (
-                        <Text style={s.matconConvTxt}>
-                          {fmtQty(it.quantity, it.purchaseUnitLabel || undefined) +
-                            " → " +
-                            fmtQty(convertPurchaseToSale(it.quantity, 0, it.purchaseFactor).qty, it.linkedProductUnit || undefined)}
-                        </Text>
-                      ) : null}
                     </View>
 
                     {/* Custo NF — Fix #4: editável */}
@@ -771,14 +609,6 @@ export function DanfeImportModal({
                 ? "Os que deram erro não foram cadastrados. Confira o estoque antes de importar de novo, para não duplicar."
                 : "O estoque foi atualizado com sucesso."}
             </Text>
-            {frasesDosPedidos(pedidosRecebidos).map((frase, i) => (
-              <Text key={i} testID={"danfe-pedido-" + i} style={s.donePedido}>{frase}</Text>
-            ))}
-            {avisoEntrada ? (
-              <View testID="danfe-aviso-entrada" style={s.doneAviso}>
-                <Text style={s.doneAvisoTxt}>{avisoEntrada}</Text>
-              </View>
-            ) : null}
             <Pressable style={s.importBtn} onPress={handleSuccess}>
               <Text style={s.importBtnTxt}>Fechar</Text>
             </Pressable>
@@ -983,20 +813,6 @@ const s = StyleSheet.create({
   },
   cellText: { fontSize: 12, color: Colors.ink3 },
 
-  // 22/09/2026 (Matcon M0): vínculo com produto existente + conversão de
-  // unidade de compra -> venda na conferência do XML.
-  matconLinkedTxt: { fontSize: 10, color: Colors.violet, fontWeight: "700", marginTop: 2 },
-  matconConvTxt: { fontSize: 10, color: Colors.violet, marginTop: 2, textAlign: "center" },
-  // Matcon M4 — "lote/tonalidade [27B] · bitola [03]" embaixo do nome.
-  loteRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4, marginTop: 4 },
-  loteLabel: { fontSize: 10, color: Colors.ink3 },
-  loteInput: {
-    fontSize: 11, fontWeight: "700", color: Colors.ink, minWidth: 54,
-    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6,
-    backgroundColor: IS_DARK_MODE ? "rgba(255,255,255,0.04)" : "rgba(109,40,217,0.05)",
-    borderWidth: 1, borderColor: "rgba(124,58,237,0.30)",
-  } as any,
-
   // NCM badge
   ncmBadgeCell: {
     position: "absolute",
@@ -1062,15 +878,4 @@ const s = StyleSheet.create({
   doneIcon: { fontSize: 40 },
   doneTitle: { fontSize: 18, fontWeight: "700", color: Colors.ink, textAlign: "center" },
   doneSub: { fontSize: 13, color: Colors.ink3, textAlign: "center" },
-  // Matcon M4: "Pedido de compra C-0042 recebido por completo".
-  donePedido: { fontSize: 13, color: Colors.violet, fontWeight: "700", textAlign: "center" },
-  doneAviso: {
-    backgroundColor: "rgba(251,191,36,0.12)",
-    borderRadius: 8,
-    padding: 10,
-    width: "100%",
-    borderWidth: 1,
-    borderColor: "rgba(251,191,36,0.35)",
-  },
-  doneAvisoTxt: { fontSize: 12, color: Colors.ink, textAlign: "center", lineHeight: 18 },
 });
