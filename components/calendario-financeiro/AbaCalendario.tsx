@@ -305,13 +305,20 @@ export function AbaCalendario({ link, onLinkAtendido, pedirNova = 0, onAvisos, m
   );
 }
 
-/** "Nova conta" do celular. Fica fora da rolagem da tela, acima da barra de baixo. */
+/**
+ * "Nova conta" do celular, parado acima da barra de baixo. No celular a tela
+ * cresce com o conteúdo e quem rola é a casca do app: com position absolute o
+ * botão ia para o fim da página, atrás da barra. O apoio sticky, sem altura,
+ * o prende ao fim da área visível.
+ */
 export function BotaoNovaConta({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Nova conta" testID="cal-nova-conta" style={s.flutuante}>
-      <Icone nome="mais" tam={16} cor="#fff" traco={2.6} />
-      <Text style={{ color: "#fff", fontSize: 14, fontWeight: "700" }}>Nova conta</Text>
-    </Pressable>
+    <View style={s.apoioDoFlutuante} testID="cal-apoio-nova-conta">
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Nova conta" testID="cal-nova-conta" style={s.flutuante}>
+        <Icone nome="mais" tam={16} cor="#fff" traco={2.6} />
+        <Text style={{ color: "#fff", fontSize: 14, fontWeight: "700" }}>Nova conta</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -339,5 +346,6 @@ const s = StyleSheet.create({
   quadrado: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: T.linha, backgroundColor: Colors.bg3, alignItems: "center", justifyContent: "center" },
   setaGrande: { fontSize: 20, lineHeight: 22, color: T.tinta2 },
   filtroGrande: { height: 44, paddingHorizontal: 13, borderRadius: 12, borderWidth: 1, borderColor: T.linha, backgroundColor: Colors.bg3, justifyContent: "center" },
+  apoioDoFlutuante: { height: 0, zIndex: 5, ...((Platform.OS === "web" ? { position: "sticky", bottom: 0 } : { position: "absolute", left: 0, right: 0, bottom: 0 }) as any) },
   flutuante: { position: "absolute", right: 16, bottom: 16, height: 52, paddingHorizontal: 18, borderRadius: 16, backgroundColor: Colors.violet, flexDirection: "row", alignItems: "center", gap: 8, ...({ boxShadow: "0 10px 26px rgba(124,58,237,.5)" } as any) },
 });
