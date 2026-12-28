@@ -743,7 +743,9 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
     .map((l) => ({ nome: l.item.descricao, motivo: l.estado === "erro" ? T.motivoQtdZero : T.motivoFora }));
 
   const painelWeb = IS_WEB ? {
-    background: C.brilho + ", " + C.vidro,
+    // No celular o painel é a tela toda: fundo cheio, sem o app por trás.
+    backgroundColor: estreito ? C.bg2 : C.vidro,
+    backgroundImage: C.brilho,
     border: estreito ? "0" : "1px solid " + C.line2,
     boxShadow: C.sombra,
     backdropFilter: "blur(18px)",
@@ -791,7 +793,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
                   <View key={n} style={s.passoItem}>
                     <View style={[s.bolinha, feito && s.bolinhaFeita, ativo && s.bolinhaAtiva]}>
                       {feito
-                        ? <Icon name="check" size={10} color="#fff" />
+                        ? <Text style={[s.bolinhaTxt, { color: "#fff" }]}>✓</Text>
                         : <Text style={[s.bolinhaTxt, (ativo || feito) && { color: "#fff" }]}>{n}</Text>}
                     </View>
                     <Text

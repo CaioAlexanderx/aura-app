@@ -107,8 +107,8 @@ export function PainelDeLer({ m, estreito, fornecedor, aoMudar, fechar }: Comum 
               key={i} onPress={() => setSel(i)} accessibilityRole="button" testID={"modelo-" + m.id + "-pedaco-" + i} {...({ "aria-pressed": on } as any)}
               style={{ maxWidth: "100%", minHeight: estreito ? 46 : 44, justifyContent: "center", gap: 1, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 10, borderWidth: 2, borderColor: on ? C.violet : "transparent", backgroundColor: on ? C.bg3 : v.fundo }}
             >
-              <Text style={[t(12.5, v.cor, "400", { overflowWrap: "anywhere" }), MONO]}>{k.texto}</Text>
-              <Text style={t(11, v.cor, "700")}>{TM.papel[k.papel] || TM.papel.codigo}</Text>
+              <Text style={estreito ? t(13, v.cor, "700", { overflowWrap: "anywhere" }) : [t(12.5, v.cor, "400", { overflowWrap: "anywhere" }), MONO]}>{k.texto}</Text>
+              <Text style={t(11, v.cor, estreito ? "600" : "700")}>{TM.papel[k.papel] || TM.papel.codigo}</Text>
             </Pressable>
           );
         })}

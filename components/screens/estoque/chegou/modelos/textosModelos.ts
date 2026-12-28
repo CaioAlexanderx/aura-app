@@ -158,7 +158,7 @@ export const TM = {
   ncmCurto: "O NCM tem 8 números.",
   // Texto do painel de hoje; NOVO nesta tela (fora do mockup).
   categoria: "Categoria",
-  categoriaExemplo: "Ex.: Bebê",
+  categoriaExemplo: "Opcional",
 
   margemUma: (pct: number) => "Margem de " + pct + "% sobre o custo da nota",
   margemFaixa: (de: number, a: number) => "Margem de " + de + "% a " + a + "%, conforme o tamanho",

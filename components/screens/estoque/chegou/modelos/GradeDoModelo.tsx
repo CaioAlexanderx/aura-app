@@ -131,10 +131,10 @@ function Tabela(p: PropsDaVista) {
   const lado = { borderLeftWidth: 1, borderLeftColor: C.cel };
   const role = (r: string): any => ({ role: r });
   return (
-    <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+    <ScrollView horizontal contentContainerStyle={{ width: "100%", minWidth: 130 + n * cw + 64 }} keyboardShouldPersistTaps="handled">
       <View
         {...role("table")} accessibilityLabel={TM.gradeDe(m.nome)} testID={"modelo-" + m.id + "-grade"}
-        style={{ flexGrow: 1, minWidth: 130 + n * cw + 64, borderWidth: 1, borderColor: C.cel, borderRadius: 12, overflow: "hidden" }}
+        style={{ width: "100%", borderWidth: 1, borderColor: C.cel, borderRadius: 12, overflow: "hidden" }}
       >
         <View {...role("row")} style={[grade(css), { backgroundColor: C.bg4 }]}>
           <View {...role("columnheader")} style={{ paddingVertical: 8, paddingHorizontal: 12, justifyContent: "center" }}><Olho>{TM.colCor}</Olho></View>

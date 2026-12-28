@@ -239,7 +239,7 @@ function Resumo({ conf, estreito, semCusto, nota, fornecedor, nomeNaNota }: {
           </View>
         ))}
       </View>
-      {bate ? <Text style={t(12.5, r.bate ? C.greenT : C.amberT, "600", { lineHeight: 18 })} testID="modelos-bate">{bate}</Text> : null}
+      {bate && !(estreito && r.bate) ? <Text style={t(12.5, r.bate ? C.greenT : C.amberT, "600", { lineHeight: 18 })} testID="modelos-bate">{bate}</Text> : null}
       {fornecedor ? (
         estreito ? <Text style={t(12.5, C.ink2, "400", { lineHeight: 18 })}>{TM.aprende(fornecedor)}</Text> : <FaixaDoFornecedor texto={TM.aprende(fornecedor)} />
       ) : null}
