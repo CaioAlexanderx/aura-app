@@ -44,6 +44,8 @@ import { BirthdaysCard } from "@/components/screens/dashboard/BirthdaysCard";
 import { DashboardEmptyState } from "@/components/screens/dashboard/DashboardEmptyState";
 import { ConsolidatedBreakdownCard } from "@/components/screens/dashboard/ConsolidatedBreakdownCard";
 import { CalendarioComercialCard } from "@/components/screens/dashboard/CalendarioComercialCard";
+import { CartaoCalendarioPainel } from "@/components/calendario-financeiro/CartaoCalendarioPainel";
+import { MOD_CALENDARIO } from "@/components/calendario-financeiro/regras";
 import { PrimeirosPassosCard } from "@/components/onboarding/PrimeirosPassosCard";
 import { ConfigurarJuntosCard } from "@/components/onboarding/ConfigurarJuntosCard";
 import { WhatsappNaoConfirmadoFaixa } from "@/components/onboarding/WhatsappNaoConfirmadoFaixa";
@@ -214,6 +216,8 @@ export default function DashboardScreen() {
     toast.error("Erro ao carregar dashboard.");
   }, [isError, erroDoPainel]);
 
+  var verCalendarioDeContas = !isDemo && visibleMods.has(MOD_CALENDARIO);
+
   function onRefresh() {
     setRefreshing(true);
     queryClient.invalidateQueries({ queryKey: consolidatedView ? ["dashboard", "me"] : ["dashboard", company?.id] });
@@ -223,6 +227,7 @@ export default function DashboardScreen() {
     queryClient.invalidateQueries({ queryKey: ["birthdays", company?.id] });
     queryClient.invalidateQueries({ queryKey: ["birthday-sent", company?.id] });
     queryClient.invalidateQueries({ queryKey: ["commercial-dates", company?.id] });
+    queryClient.invalidateQueries({ queryKey: ["calendario-financeiro"] });
     setTimeout(function() { setRefreshing(false); }, 600);
   }
 
@@ -360,6 +365,8 @@ export default function DashboardScreen() {
             gráfico do ano some todo dia 1º). */}
         {isEmpty && painelMei.grafico && cartaoPrincipal}
         {isEmpty && <DashboardEmptyState name={firstName} data={d} onPress={go} />}
+        {/* Mês zerado (todo dia 1º) é quando mais importa ver o que vence. */}
+        {isEmpty && verCalendarioDeContas && <CartaoCalendarioPainel />}
 
         {!isLoading && !isEmpty && (
           <>
@@ -377,6 +384,11 @@ export default function DashboardScreen() {
               <View style={s.secCount}><Text style={s.secCountText}>{monthNameBR(brNow.month, false).slice(0, 3)} {String(brNow.year).slice(-2)}</Text></View>
             </View>
             <KPIGrid d={d} onNavigate={go} />
+
+            {/* ---- CALENDÁRIO DE CONTAS (28/12/2026) ----
+                O que vence na semana, acima dos cartões de consulta. Busca os
+                próprios dados depois dos números e some se a rota falhar. */}
+            {verCalendarioDeContas && <CartaoCalendarioPainel />}
 
             {/* ---- VENDAS (analytics) ----
                 16/09/2026 (Fase 0): Vendas do dia, Aniversariantes e Top
