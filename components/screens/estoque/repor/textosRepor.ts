@@ -171,9 +171,12 @@ export const TR = {
 
   // ── No Estoque (NOVO, fora do mockup) ──
   entrada: "Repor estoque",
-  heroNoMinimo: (n: number) => pl(n, "produto no mínimo", "produtos no mínimo"),
   cartaoTitulo: (n: number) => pl(n, "produto chegou ao mínimo", "produtos chegaram ao mínimo"),
   cartaoTexto: "O pedido já está separado por fornecedor.",
   cartaoVazio: "Nenhum produto no mínimo.",
+  cartaoTudoPedido: "Tudo já foi pedido.",
+  verZerados: "Ver zerados",
+  custo: "Custo estimado de reposição",
+  custoTexto: "Para comprar o que falta, com o custo do cadastro",
   zeradosSemMinimo: (n: number) => pl(n, "produto zerado", "produtos zerados") + ". Defina um mínimo para a Aura avisar antes de acabar.",
 };

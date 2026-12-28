@@ -53,6 +53,7 @@ type Props = {
   lojas: LojaDoItem[];
   /** Veio de um aviso: os produtos dele vêm primeiro. */
   aviso?: string | null;
+  abaInicial?: "minimo" | "zerado";
   onFechar: () => void;
   /** Fornecedor ou mínimo mudou no cadastro do produto. */
   onProdutosMudaram?: () => void;
@@ -86,7 +87,7 @@ function abrirEmail(endereco: string) {
 
 const doServidor = (e: any): string | null => (e && e.status >= 400 && e.status < 500 && e.data && typeof e.data.error === "string" ? e.data.error : null);
 
-export function ReporEstoqueModal({ companyId, loja, lojas, aviso, onFechar, onProdutosMudaram }: Props) {
+export function ReporEstoqueModal({ companyId, loja, lojas, aviso, abaInicial = "minimo", onFechar, onProdutosMudaram }: Props) {
   useEstiloDosModelos();
   const qc = useQueryClient();
   const estreito = useLargura() < 640;
@@ -95,7 +96,7 @@ export function ReporEstoqueModal({ companyId, loja, lojas, aviso, onFechar, onP
   const aparelho = useAvisosNoAparelho(loja ? loja.company_id : lojas[0] && lojas[0].company_id);
 
   const [tela, setTela] = useState<Tela>("repor");
-  const [aba, setAba] = useState<"minimo" | "zerado">("minimo");
+  const [aba, setAba] = useState<"minimo" | "zerado">(abaInicial);
   const [quantidades, setQuantidades] = useState<Quantidades>({});
   /** Texto editado à mão, preso ao texto gerado de que partiu. */
   const [textos, setTextos] = useState<Record<string, { de: string; texto: string }>>({});

@@ -31,11 +31,14 @@ import { ReservaNaLinha } from "./ReservaNaLinha";
 import { reservadoDoProduto } from "@/utils/reservaDoPedido";
 import { comClientesDoProduto, paraResolverDoProduto } from "@/utils/comClientes";
 import { SeloDaLoja } from "./FiltroDeLoja";
+import { estaNoMinimo } from "./repor/reporRegras";
 
 const fmtBRL = (n: number) =>
   "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 type Props = {
+  /** 28/12/2026: os produtos no mínimo segundo o servidor (Repor estoque). */
+  noMinimo?: ReadonlySet<string> | null;
   items: Product[];
   onEdit?: (p: Product) => void;
   onDelete?: (id: string) => void;
@@ -65,7 +68,7 @@ type Props = {
   linhaDaPecaDe?: (p: Product) => string | null;
 };
 
-export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLojaDe, linhaDaPecaDe }: Props) {
+export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLojaDe, linhaDaPecaDe, noMinimo }: Props) {
   const C = useColors();
   const { isDark } = useThemeStore();
   const { m } = useValoresOcultos();
@@ -124,7 +127,7 @@ export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bul
           {items.map(p => {
             const price = (p as any).price || 0;
             const margin = computeMargin(price, p.cost);
-            const low = p.stock <= p.minStock && p.unit !== "srv";
+            const low = estaNoMinimo(p, noMinimo);
             const sku = (p as any).sku || p.code || (p as any).barcode || "—";
             const variant = [p.color, p.size].filter(Boolean).join(" · ") || nomeDaUnidade(p.unit) || "—";
             const isSelected = bulkSelected.has(p.id);
