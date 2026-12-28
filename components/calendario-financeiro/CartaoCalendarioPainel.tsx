@@ -70,7 +70,7 @@ function Cartao() {
   const dinheiro = useDinheiro();
 
   const dias = diasDaSemana(hoje, semana);
-  const { data: dados, isError, refetch, consolidado, companyId } = useCalendarioFinanceiro({ start: dias[0], end: dias[6] });
+  const { data: dados, isError, consolidado, companyId } = useCalendarioFinanceiro({ start: dias[0], end: dias[6] });
 
   // "Hoje" é o do servidor (o relógio do aparelho pode estar errado, e o
   // Painel fica aberto de um dia para o outro).
@@ -119,7 +119,6 @@ function Cartao() {
   const abrir = (l: LinhaDoCartao) => setJanela(l.alvo);
   const nova = () => setJanela({ tipo: "nova", data: modoAtrasadas ? hoje : dia });
   const aoMudar = () => {
-    refetch();
     qc.invalidateQueries({ queryKey: [CHAVE_DO_CALENDARIO] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
   };
