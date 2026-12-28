@@ -400,9 +400,15 @@ export function conversaoInicial(l: LinhaParaSugerir, produto: ProdutoDaConversa
     const s = sug && sug.medida === venda ? { ...sug, fechado: false } : guardada;
     return { conv: { modo: "pergunta", fator: null, medida: venda }, sugestao: s };
   }
-  if (sug && sug.medida === venda) return { conv: { modo: "pergunta", fator: null, medida: venda }, sugestao: { ...sug, fechado: false } };
-  // Vende por metro e a nota só diz "2 rolos": falta o número.
-  if (ehEmbalagem(l.compra) && ["m", "m²", "m³", "kg", "g", "L", "ml", "ton"].indexOf(venda) >= 0) {
+  const pergunta = (sugestao: Sugestao) => ({ conv: { modo: "pergunta" as const, fator: null, medida: venda }, sugestao: { ...sugestao, medida: venda, fechado: false } });
+  const embalagem = ehEmbalagem(l.compra), vendaFechada = ehEmbalagem(unidadeDe(produto.unidade).um);
+  // "C/12" na caixa de um produto vendido por lata ou por peça: 12 latas, 12 peças.
+  if (sug && (sug.medida === venda || (sug.medida === "un" && (vendaFechada || venda === "pç")))) return pergunta(sug);
+  if (compra === "mlh" && (venda === "un" || venda === "pç")) return pergunta({ de: "nota", fator: 1000, medida: venda, fechado: false });
+  // A nota está em rolo e a loja vende por metro, ou em quilo e a loja vende
+  // por barra: somar um no outro estragaria o estoque. Falta o número.
+  const continua = (x: string) => ["m", "m²", "m³", "kg", "g", "L", "ml", "ton"].indexOf(x) >= 0;
+  if (l.unidadeDaNota && compra !== venda && (continua(venda) || continua(compra) || (embalagem && vendaFechada))) {
     return { conv: { modo: "convertida", fator: null, medida: venda }, sugestao: null };
   }
   return { conv: parada, sugestao: null };

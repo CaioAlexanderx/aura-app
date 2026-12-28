@@ -126,6 +126,14 @@ describe("a sugestão nunca converte sozinha", () => {
     expect(conversaoInicial(linha({ descricao: "CABO" }), { unidade: "m", compraGuardada: null, fatorGuardado: null }).conv)
       .toEqual({ modo: "convertida", fator: null, medida: "m" });
   });
+  test("unidades que não se somam: quilo na nota, barra na loja; caixa na nota, lata na loja; milheiro", () => {
+    const p = (unidade: string) => ({ unidade, compraGuardada: null, fatorGuardado: null });
+    expect(conversaoInicial(linha({ descricao: "VERGALHAO 3/8", compra: "quilo", unidadeDaNota: "KG" }), p("br")).conv).toEqual({ modo: "convertida", fator: null, medida: "br" });
+    expect(conversaoInicial(linha({ descricao: "ESMALTE CX C/12", compra: "caixa", unidadeDaNota: "CX" }), p("lata")).sugestao).toMatchObject({ fator: 12, medida: "lata" });
+    expect(conversaoInicial(linha({ descricao: "TIJOLO 6 FUROS", compra: "milheiro", unidadeDaNota: "MIL" }), p("un")).sugestao).toMatchObject({ fator: 1000, medida: "un" });
+    // Produto que a loja cadastrou por unidade continua somando um a um.
+    expect(conversaoInicial(linha({ descricao: "TORNEIRA", compra: "caixa", unidadeDaNota: "CX" }), p("un")).conv.modo).toBe("fechada");
+  });
   test("nota que já chega em metro soma sem converter", () => {
     expect(conversaoInicial(linha({ compra: "metro", unidadeDaNota: "MT" }), { unidade: "m", compraGuardada: "rolo", fatorGuardado: 50 }).conv.modo).toBe("fechada");
   });

@@ -33,6 +33,10 @@ export type ItemDaNota = {
    *  nLote e dVal ("aaaa-mm-dd"); ausentes quando a nota não traz. */
   lote?: string;
   validade?: string;
+  /** 28/12/2026 (material de construção): uTrib e qTrib, só quando a nota
+   *  traz uma segunda medida ("2 RL" que são "200 M"). */
+  unidadeTributavel?: string;
+  quantidadeTributavel?: number;
 };
 
 export type NotaLida = {
@@ -122,6 +126,11 @@ export function lerNota(xml: string, nomeDoArquivo?: string | null): LeituraDaNo
       if (nLote) doRastro.lote = nLote;
       if (/^\d{4}-\d{2}-\d{2}$/.test(dVal)) doRastro.validade = dVal;
     }
+    // Segunda medida da nota, quando é outra (material de construção).
+    const uTrib = texto(prod, ["uTrib"]);
+    const qTrib = num(texto(prod, ["qTrib"]));
+    const segunda = uTrib && qTrib > 0 && uTrib.toUpperCase() !== texto(prod, ["uCom"]).toUpperCase()
+      ? { unidadeTributavel: uTrib, quantidadeTributavel: qTrib } : {};
     itens.push({
       n: Number.isFinite(nItem) ? nItem : i + 1,
       descricao,
@@ -134,6 +143,7 @@ export function lerNota(xml: string, nomeDoArquivo?: string | null): LeituraDaNo
       custoUnitario,
       total,
       ...doRastro,
+      ...segunda,
     });
   });
   if (!itens.length) return { ok: false, motivo: "nao_e_nota" };
