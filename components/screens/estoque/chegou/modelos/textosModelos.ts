@@ -274,6 +274,11 @@ export const TM = {
   tentarDeNovo: "Tentar de novo",
   erroServidorAntigo:
     "A entrada com cores e tamanhos ainda não está disponível na sua conta. Nada foi gravado e o que você mudou continua aqui. Tente de novo em alguns minutos, ou toque em \"Não agrupar nada desta nota\".",
+  // NOVO (fora do mockup): o mesmo, quando só há mudança em produto da loja.
+  erroServidorAntigoNaLoja:
+    "Mudar cor, tamanho, nome ou preço por aqui ainda não está disponível na sua conta. Nada foi gravado e o que você mudou continua aqui. Tente de novo em alguns minutos.",
+  // NOVO (fora do mockup): preço de vários produtos soltos da loja.
+  precoDeHoje: "o de hoje",
   erroModelos: "Alguns itens voltaram com problema. Nada foi gravado: confira os que estão em vermelho e dê entrada de novo.",
   oErroEm: (quem: string, texto: string) => (quem ? quem + ": " : "") + texto,
 

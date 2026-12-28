@@ -199,7 +199,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   const [ligando, setLigando] = useState<number | null>(null);
   const [prontoDaLista, setProntoDaLista] = useState<{ jaTinha: number; cadastrados: number; naoAchados: number } | null>(null);
   // Nota por modelo: a frase do que voltou com problema.
-  const [recado, setRecado] = useState<string | null>(null);
+  const [recado, setRecado] = useState<{ texto: string; antigo?: boolean } | null>(null);
   const inicioRef = useRef(inicio);
   inicioRef.current = inicio;
 
@@ -508,17 +508,18 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
     modelos.setErros([]);
     const itens = itensDosModelos(conf, semCusto, comLote);
     if (!itens.length) return;
+    const servidorAntigo = { antigo: true, texto: itens.some((i) => !!i.novo && pedeGrade(i)) ? TM.erroServidorAntigo : TM.erroServidorAntigoNaLoja };
     setGravando({ feitos: 0, total: itens.length });
     if (itens.some(pedeGrade) && !(await servidorEntendeGrade(companyId, cnpjDaNota))) {
       setGravando(null);
-      setRecado(TM.erroServidorAntigo);
+      setRecado(servidorAntigo);
       return;
     }
     const partes = partesDosModelos(itens, cabecalho());
     const ok = await enviarPartes(partes, partes.flatMap((p) => p.itens), (e, parte) => {
-      if (recusaDeServidorAntigo(e, parte as ParteDosModelos)) { setRecado(TM.erroServidorAntigo); return; }
+      if (recusaDeServidorAntigo(e, parte as ParteDosModelos)) { setRecado(servidorAntigo); return; }
       modelos.setErros(errosDosModelos(e, parte as ParteDosModelos));
-      setRecado(TM.erroModelos);
+      setRecado({ texto: TM.erroModelos });
     });
     // Só depois de gravada: na próxima nota, a Aura já separa do mesmo jeito.
     if (ok && guardaOJeito) guardarLeitura(companyId, { cnpj: cnpjDaNota, supplier_id: fornecedorId, regras: regrasParaGuardar(conf) });
@@ -526,7 +527,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
 
   function mudarModelo(a: AcaoDoModelo) {
     if (gravando) return;
-    setRecado((r) => (r === TM.erroServidorAntigo ? null : r));
+    setRecado((r) => (r && r.antigo ? null : r));
     modelos.mudar(a);
   }
 
@@ -962,7 +963,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
               estreito={estreito} semCusto={semCusto} comLote={comLote} nota={nota}
               fornecedor={nomeDoFornecedor} guardaOJeito={guardaOJeito}
               produtos={produtosSemKit} erros={modelos.erros} aoMudar={mudarModelo} oculto={!!gravando}
-              topo={recado && (recado === TM.erroServidorAntigo || modelos.erros.length > 0) ? <Recado texto={recado} testID="modelos-recado" /> : null}
+              topo={recado && (recado.antigo || modelos.erros.length > 0) ? <Recado texto={recado.texto} testID="modelos-recado" /> : null}
               fim={(
                 <>
                   {novosNaEntrada > 0 ? <LojasDoChegou lojas={lojasDoLote} nNovos={novosNaEntrada} /> : null}

@@ -107,7 +107,7 @@ export function CorpoDoModelo(p: PropsDoCorpo) {
         </View>
       </View>
 
-      {m.tipo !== "soltos" ? <PrecoDoModelo m={m} estreito={estreito} semCusto={semCusto} aoMudar={aoMudar} /> : null}
+      <PrecoDoModelo m={m} estreito={estreito} semCusto={semCusto} aoMudar={aoMudar} />
       <MinimoDoModelo m={m} estreito={estreito} aoMudar={aoMudar} />
 
       <View style={{ flexDirection: estreito ? "column" : "row", flexWrap: estreito ? "nowrap" : "wrap", gap: 8, borderTopWidth: 1, borderTopColor: C.cel, paddingTop: 12 }}>
@@ -207,7 +207,7 @@ export function CampoDePreco({ m, aoMudar, jeito, estilo }: {
     <Moldura estilo={[{ height: v.h, paddingHorizontal: v.px, borderRadius: v.r, borderWidth: 1.5, borderColor: falta ? C.amber : C.line2, alignSelf: jeito === "cartao" ? "flex-start" : "auto", flexShrink: 0 }, estilo]}>
       <Text style={v.rot}>{jeito === "curto" ? TM.precoCurto : TM.precoVenda}</Text>
       <CampoDinheiro
-        valor={m.preco} rotulo={TM.precoDe(m.nome)} estilo={v.campo} testID={"modelo-" + m.id + "-preco"}
+        valor={m.preco} placeholder={m.tipo === "soltos" ? TM.precoDeHoje : undefined} rotulo={TM.precoDe(m.nome)} estilo={v.campo} testID={"modelo-" + m.id + "-preco"}
         ao={(preco) => aoMudar({ tipo: "mudarPreco", modeloId: m.id, preco })}
       />
     </Moldura>

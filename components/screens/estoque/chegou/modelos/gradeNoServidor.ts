@@ -9,12 +9,16 @@
 import { request } from "@/services/api";
 import type { ItemDosModelos, ParteDosModelos } from "./tipos";
 
+const DO_NCM = ["ncm", "cest", "ncm_origem"];
+/** Só o NCM guardado por tamanho não basta para segurar a entrada. */
+const alemDoNcm = (o: any) => !!o && Object.keys(o).some((k) => !DO_NCM.includes(k));
+
 /** Este item só entra certo num servidor que conhece a grade? */
 export function pedeGrade(i: Pick<ItemDosModelos, "corpo">): boolean {
   const c: any = i.corpo || {};
   return (Array.isArray(c.new_variants) && c.new_variants.length > 0)
-    || (Array.isArray(c.changes) && c.changes.length > 0)
-    || (!!c.product_changes && Object.keys(c.product_changes).length > 0);
+    || (Array.isArray(c.variants) && c.variants.some((v: any) => alemDoNcm(v.changes)))
+    || alemDoNcm(c.product_changes);
 }
 
 let entende = false;
