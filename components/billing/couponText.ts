@@ -122,7 +122,10 @@ var OPEN_STATUSES = ["PENDING", "OVERDUE"];
  */
 export function pickOpenInvoice(invoices: BillingInvoice[] | null | undefined): BillingInvoice | null {
   var open = (invoices || []).filter(function (i) {
-    return OPEN_STATUSES.indexOf(String(i.status).toUpperCase()) >= 0 && !!i.invoice_url;
+    var st = String(i.status).toUpperCase();
+    // Pix de troca de plano que venceu não é mensalidade e não pode esconder a que é.
+    if (st === "OVERDUE" && i.conta_como_atraso === false) return false;
+    return OPEN_STATUSES.indexOf(st) >= 0 && !!i.invoice_url;
   });
   open.sort(function (a, b) { return a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : 0; });
   return open[0] || null;

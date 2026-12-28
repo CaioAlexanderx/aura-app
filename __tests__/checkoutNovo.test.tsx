@@ -488,6 +488,29 @@ describe("28/12/2026 · assinante em atraso só paga a mensalidade em aberto", (
     tree.unmount();
   });
 
+  it("Pix de troca de plano que venceu não é mensalidade: os planos continuam", async () => {
+    mockCompany = { ...mockCompany, billing_status: "active" };
+    mockBilling.status.mockResolvedValue({ billing_status: "active", needs_cpf_cnpj: false, discount: null });
+    mockBilling.invoices.mockResolvedValue({ total: 2, invoices: [{ ...VENCIDA, conta_como_atraso: false }, PAGA] });
+    const tree = await mount();
+    expect(byTestId(tree, "checkout-so-pagar")).toHaveLength(0);
+    expect(byTestId(tree, "mensalidade-em-aberto")).toHaveLength(0);
+    expect(byTestId(tree, "checkout-pagar-pix")).toHaveLength(1);
+    tree.unmount();
+  });
+
+  it("Pix de troca vencido antes da mensalidade: a tela oferece a mensalidade", async () => {
+    const PIX_DA_TROCA = { ...cobranca("p9", "OVERDUE", "2026-12-01"), conta_como_atraso: false };
+    mockBilling.invoices.mockResolvedValue({ total: 3, invoices: [PIX_DA_TROCA, { ...VENCIDA, conta_como_atraso: true }, PAGA] });
+    const tree = await mount();
+    expect(byTestId(tree, "checkout-so-pagar-quantas")).toHaveLength(0);
+    await press(tree, "mensalidade-em-aberto-pagar");
+    expect(abrir).toHaveBeenCalledWith("https://asaas.test/i/p2", "_blank");
+    const { pickOpenInvoice } = require("@/components/billing/couponText");
+    expect(pickOpenInvoice([PIX_DA_TROCA, VENCIDA]).id).toBe("p2");
+    tree.unmount();
+  });
+
   it("nunca pagou nenhuma: continua podendo escolher o plano", async () => {
     mockBilling.invoices.mockResolvedValue({ total: 1, invoices: [VENCIDA] });
     const tree = await mount();

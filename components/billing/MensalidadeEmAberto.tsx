@@ -84,7 +84,7 @@ export function deveMostrarMensalidade(
 ): boolean {
   if (!inv || !inv.invoice_url) return false;
   const st = String(inv.status).toUpperCase();
-  if (st === "OVERDUE") return true;
+  if (st === "OVERDUE") return inv.conta_como_atraso !== false;
   if (st !== "PENDING" || !billingStatus) return false;
   if (billingStatus !== "active") return true;
   if (String(inv.billing_type || "").toUpperCase() === "CREDIT_CARD") return false;
@@ -104,7 +104,7 @@ export function mensalidadeAtrasada(
 ): { cobranca: BillingInvoice; quantas: number } | null {
   const lista = invoices || [];
   if (!lista.some((i) => PAGAS.indexOf(situacao(i)) >= 0)) return null;
-  const vencidas = lista.filter((i) => venceuJa(i) && !!i.invoice_url)
+  const vencidas = lista.filter((i) => venceuJa(i) && i.conta_como_atraso !== false && !!i.invoice_url)
     .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
   return vencidas.length ? { cobranca: vencidas[0], quantas: vencidas.length } : null;
 }
