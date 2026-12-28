@@ -68,7 +68,8 @@ import { IS_WEB, webOnly } from "@/components/screens/pdv/types";
 import type { Product } from "./types";
 import { SecaoItem, type DuplicataRow } from "./item-form/SecaoItem";
 import { SecaoPreco, type MudancaDaCompra } from "./item-form/SecaoPreco";
-import { contaDaCompra } from "./conversao/conversao";
+import { contaDaCompra, mesmaUnidade } from "./conversao/conversao";
+import { TC } from "./conversao/textosConversao";
 import { SecaoEstoque } from "./item-form/SecaoEstoque";
 import { SecaoDescricao } from "./item-form/SecaoDescricao";
 import { SecaoFotos } from "./item-form/SecaoFotos";
@@ -1781,6 +1782,16 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     if (agora.valor || m.valor !== undefined) { setCusto(conta.custo ? mascaraDeValor(conta.custo) : ""); setCustoExato(conta.custo); }
   }
 
+  // Mudou a unidade de venda de um produto que já existe: 1.200 m passariam a
+  // ser 1.200 rolos, a R$ 3,02 o rolo. Some do que a pessoa já corrigiu.
+  const avisoDeUnidade = alvo && isProduto && !mesmaUnidade(alvo.unit && alvo.unit !== "srv" ? alvo.unit : "un", unidade)
+    ? TC.mesmosNumeros({
+      estoque: Number(alvo.stock) > 0 && (stockMode !== "single" || parseQtyInput(estoqueTxt) === Number(alvo.stock)) ? Number(alvo.stock) : null,
+      preco: Number(alvo.price) > 0 && valorDaMascara(preco) === Number(alvo.price) ? preco.trim() : null,
+      sigla: unidade,
+    })
+    : null;
+
   const secPreco = (
     <SecaoPreco
       type={type}
@@ -1793,7 +1804,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       perfil={perfil}
       unidade={unidade} onUnidade={mudarUnidade}
       unidadesDaLoja={matcon.matcon_units}
-      purchaseUnit={purchaseUnit} purchaseFactor={purchaseFactorTxt} onCompra={mudarCompra}
+      purchaseUnit={purchaseUnit} purchaseFactor={purchaseFactorTxt} onCompra={mudarCompra} avisoDeUnidade={avisoDeUnidade}
       chegaram={!modoEdicao && stockMode === "single" ? chegaram : null}
       nome={nome} chave={semente}
       cartao={cartaoCfg.enabled ? {

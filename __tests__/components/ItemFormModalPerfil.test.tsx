@@ -543,6 +543,17 @@ describe("ItemFormModal — como chega do fornecedor (Matcon)", () => {
     tree.unmount();
   });
 
+  test("em edição: mudar a unidade avisa do estoque e do preço, e some do que foi corrigido", () => {
+    const tree = editar();
+    const aviso = () => { const n = tree.root.findAllByProps({ testID: "aviso-mesmos-numeros" })[0]; return n ? n.props.children : null; };
+    expect(aviso()).toBeNull();
+    act(() => { botao(tree, "Vendo a embalagem fechada, sem conversão").props.onPress(); });
+    expect(aviso()).toBe("O estoque (1.200) e o preço (R$ 3,00) continuam com os mesmos números, agora por rolo. Confira os dois antes de salvar.");
+    act(() => { porLabel(tree, "Preço de venda").props.onChangeText("300000"); });
+    expect(aviso()).toBe("O estoque (1.200) continua com o mesmo número, agora por rolo. Confira antes de salvar.");
+    tree.unmount();
+  });
+
   test("em edição: 'vendo a embalagem fechada' pede para limpar a conversão gravada", async () => {
     const tree = editar();
     act(() => { botao(tree, "Vendo a embalagem fechada, sem conversão").props.onPress(); });

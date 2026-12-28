@@ -21,6 +21,8 @@ export const TC = {
   // ── A frase ────────────────────────────────────────────────
   comproPor: "Compro por",
   chegaram: "· chegaram",
+  // Quando a frase quebra em duas linhas (celular).
+  chegaramAbaixo: "Chegaram",
   rs: "· R$",
   cada: "cada",
   campoCompra: "Como você compra",
@@ -70,6 +72,15 @@ export const TC = {
   // NOVO (fora do mockup): o servidor não guarda a data da confirmação ("na nota de 14/11").
   jaGuardada: "Esta conversão já está no cadastro do produto.",
   venderFechada: "Vendo a embalagem fechada, sem conversão",
+  // NOVO (fora do mockup; texto da Nina, 28/12): a unidade de venda mudou num
+  // produto que já existe. A Aura não refaz estoque nem preço: só avisa.
+  mesmosNumeros: ({ estoque, preco, sigla }: { estoque: number | null; preco: string | null; sigla: string }): string | null => {
+    const partes = [estoque ? "O estoque (" + fmtQty(estoque) + ")" : "", preco ? (estoque ? "o" : "O") + " preço (R$ " + preco + ")" : ""].filter(Boolean);
+    if (!partes.length) return null;
+    const dois = partes.length === 2;
+    return partes.join(" e ") + (dois ? " continuam com os mesmos números" : " continua com o mesmo número")
+      + ", agora por " + nomeDaMedida(sigla) + ". Confira" + (dois ? " os dois" : "") + " antes de salvar.";
+  },
 
   // ── Fechada ────────────────────────────────────────────────
   fechada: ({ quantidade, compra, custo, estoque, unidadeDoEstoque }: { quantidade: number; compra: string; custo: number | null; estoque: number | null; unidadeDoEstoque: string }) =>
@@ -97,7 +108,7 @@ export const TC = {
   // O mockup diz "Avisar quando restar"; o aviso ainda não existe.
   minimo: "Estoque mínimo",
   // NOVO (fora do mockup): o que a conferência já deixava mudar.
-  maisDetalhes: "Categoria, cor e código do imposto",
+  maisDetalhes: "Categoria, cor e NCM",
   menosDetalhes: "Fechar os detalhes",
   ncm: "Código do produto na nota (NCM)",
   categoria: "Categoria",
@@ -127,8 +138,8 @@ export const TC = {
   // NOVO (fora do mockup): quando a próxima nota pode não reconhecer o produto.
   apoioSemPromessa: "A Aura guarda a conversão no cadastro de cada produto.",
   // NOVO (fora do mockup)
-  carregando: "Abrindo os produtos da sua loja...",
-  semProdutos: "Não consegui abrir os produtos da sua loja. Sem eles, a nota pode cadastrar de novo o que você já tem.",
+  carregando: "Abrindo os produtos da sua loja…",
+  semProdutos: "Não conseguimos abrir os produtos da sua loja. Sem eles, a nota pode cadastrar de novo o que você já tem.",
   tentarDeNovo: "Tentar de novo",
   categoriaDosNovos: "Categoria dos produtos novos",
   escolher: "Escolher",

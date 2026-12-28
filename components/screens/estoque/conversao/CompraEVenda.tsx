@@ -98,11 +98,18 @@ export type PropsDaCompra = {
   testID?: string;
 };
 
+/** "Compro por [rolo] · chegaram [3] · R$ [189,00] cada" numa linha só. */
+const LARGURA_DA_FRASE = 510;
+
 export function CompraEVenda(p: PropsDaCompra) {
   useEstiloDosModelos();
   const { conv, aoConv, compra } = p;
   // Quem acabou de pedir "É outro número" já cai no campo.
   const [focar, setFocar] = useState(false);
+  // Sem largura para a frase inteira, ela quebra onde faz sentido: "Compro por
+  // rolo" e, embaixo, "Chegaram 3 · R$ 189,00 cada".
+  const [larg, setLarg] = useState(0);
+  const duasLinhas = larg > 0 && larg < LARGURA_DA_FRASE;
   useEffect(() => { setFocar(false); }, [p.chave]);
   const ir = useCallback((c: Conversao) => { setFocar(c.modo === "convertida" && !c.fator); aoConv(c); }, [aoConv]);
 
@@ -148,16 +155,18 @@ export function CompraEVenda(p: PropsDaCompra) {
       : TC.resultadoSemQuantidade(compra, conv.fator, conv.medida);
 
   return (
-    <View {...MARCA} style={{ gap: 10 }} testID={p.testID}>
+    <View {...MARCA} style={{ gap: 10 }} testID={p.testID} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0) setLarg(w); }}>
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
         <Text style={t(13, C.ink2, "600")}>{TC.comproPor}</Text>
         <CampoVivo
           key={"un" + p.chave} aoSair valor={compra} ao={p.aoCompra} limpar={palavra} rotulo={TC.campoCompra} enterLocal={el}
           estilo={{ width: 96, paddingHorizontal: 10, fontWeight: "600" }} testID={id("compra")}
         />
+        {temQuantidade || p.aoValor ? (
+        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, flexBasis: duasLinhas ? "100%" : "auto" }}>
         {temQuantidade ? (
           <>
-            <Text style={t(13, C.ink2, "600")}>{TC.chegaram}</Text>
+            <Text style={t(13, C.ink2, "600")}>{duasLinhas ? TC.chegaramAbaixo : TC.chegaram}</Text>
             <CampoVivo
               key={"q" + p.chave} valor={quantidadeNoCampo(p.quantidade)} ao={(x) => p.aoQuantidade?.(quantidadeDoTexto(x) || null)} limpar={limparQuantidade}
               rotulo={TC.campoQuantidade} numerico placeholder="0" enterLocal={el}
@@ -175,6 +184,8 @@ export function CompraEVenda(p: PropsDaCompra) {
             />
             <Text style={t(13, C.ink2)}>{TC.cada}</Text>
           </>
+        ) : null}
+        </View>
         ) : null}
       </View>
 

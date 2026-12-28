@@ -34,6 +34,7 @@ import {
   ehEmbalagem, ehFeminina, embalagemDoNome, embalagemProvavel, medidaProvavel, palavraDaSigla, qtdPorExtenso, siglaDaCompra, sugerir, unidadeFechada, type Conversao,
 } from "../conversao/conversao";
 import { quantidadeNoCampo } from "../chegou/modelos/vistaModelos";
+import { C as Cores } from "../chegou/modelos/visualModelos";
 import {
   calcMargem, calcMargemNoCartao, valorDaMascara, mascaraDeValor, fmtBRL, duracaoParaMinutos, minutosParaRotulo,
   statusPreco, DURATION_PRESET_MIN, DURATION_OTHER, type ItemType,
@@ -59,6 +60,8 @@ type Props = {
   // mesma da nota (conversao/CompraEVenda). `chegaram` só no produto novo:
   // preenche o estoque e o custo já na medida de venda.
   onCompra?: (m: MudancaDaCompra) => void;
+  /** A unidade de venda mudou num produto que já existe: estoque e preço a conferir. */
+  avisoDeUnidade?: string | null;
   chegaram?: { quantidade: number | null; valor: number | null } | null;
   nome?: string;
   /** Muda quando é outro cadastro (zera o que está sendo digitado na frase). */
@@ -459,10 +462,13 @@ function ComoVoceVende(p: Props) {
           valor={p.chegaram ? p.chegaram.valor : null} aoValor={p.chegaram && !p.semCusto ? (valor) => p.onCompra?.({ valor }) : undefined}
           conv={conv} aoConv={mudarConversao} sugestao={sugestao}
         />
+        {p.avisoDeUnidade ? (
+          <Text accessibilityRole="alert" testID="aviso-mesmos-numeros" style={{ marginTop: 8, fontSize: 12.5, lineHeight: 18, fontWeight: "600", color: Cores.amberT }}>{p.avisoDeUnidade}</Text>
+        ) : null}
         {fator ? (
           <Text style={s.hint}>
             {(precoDaCaixa ? precoDaCaixa + " " : "") +
-              "Com essa frase, a nota do fornecedor entra convertida (" + qtdPorExtenso(10, compra) + " → " +
+              "Com isso, a próxima nota do fornecedor já entra convertida (" + qtdPorExtenso(10, compra) + " → " +
               qtdComUnidade(Math.round(10 * fator * 1000) / 1000, unidade) + ")."}
           </Text>
         ) : null}
