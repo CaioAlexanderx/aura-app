@@ -120,6 +120,7 @@ export function NotificationBell({ tone = 'default', colors }: { tone?: BellTone
             prefsAllMuted={notifs.prefsAllMuted}
             savePrefs={notifs.savePrefs}
             companyId={notifs.companyId}
+            temCrediario={notifs.temCrediario}
             colors={colors}
           />
         )}
@@ -193,6 +194,7 @@ export function NotificationBell({ tone = 'default', colors }: { tone?: BellTone
           prefsAllMuted={notifs.prefsAllMuted}
           savePrefs={notifs.savePrefs}
           companyId={notifs.companyId}
+          temCrediario={notifs.temCrediario}
           colors={colors}
         />
       )}
