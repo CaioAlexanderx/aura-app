@@ -67,7 +67,8 @@ import type { CategorySelection } from "@/components/catalog/CategoryTreePicker"
 import { IS_WEB, webOnly } from "@/components/screens/pdv/types";
 import type { Product } from "./types";
 import { SecaoItem, type DuplicataRow } from "./item-form/SecaoItem";
-import { SecaoPreco } from "./item-form/SecaoPreco";
+import { SecaoPreco, type MudancaDaCompra } from "./item-form/SecaoPreco";
+import { contaDaCompra } from "./conversao/conversao";
 import { SecaoEstoque } from "./item-form/SecaoEstoque";
 import { SecaoDescricao } from "./item-form/SecaoDescricao";
 import { SecaoFotos } from "./item-form/SecaoFotos";
@@ -169,6 +170,9 @@ type Manter = {
   origem: number | null;
 };
 
+const NADA_CHEGOU = { quantidade: null, valor: null };
+// O campo lê "1.200" como 1,2 (parseQtyInput): vai sem ponto de milhar.
+const qtdParaCampo = (n: number) => fmtQty(n).replace(/\./g, "");
 const VAZIO: CategorySelection = { primaryCategoryId: null, alsoInIds: [] };
 
 // A categoria que o "Salvar e cadastrar outro" leva para o próximo item.
@@ -268,6 +272,11 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // na mesma unidade que vende (comportamento de hoje pra quem não mexe).
   const [purchaseUnit, setPurchaseUnit] = useState<string | null>(null);
   const [purchaseFactorTxt, setPurchaseFactorTxt] = useState("");
+  // 28/12/2026 (Matcon, produto novo): "chegaram 2 · R$ 189,00 cada". Enche o
+  // estoque e o custo na medida de venda; mexer neles à mão desliga a conta.
+  const [chegaram, setChegaram] = useState<{ quantidade: number | null; valor: number | null }>(NADA_CHEGOU);
+  // R$ 0,084 não cabe no campo de duas casas: o valor exato vai no corpo.
+  const [custoExato, setCustoExato] = useState<number | null>(null);
   const [duracao, setDuracao] = useState("");
   const [descricao, setDescricao] = useState("");
   const [material, setMaterial] = useState("");
@@ -791,10 +800,12 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     // de sempre (fmtQty de um inteiro sem unit é só o número).
     const unidadeSemente = prod && prod.unit && prod.unit !== "srv" ? prod.unit : "un";
     const decimalNaSemente = matcon.matcon_enabled && estoqueEmDecimal(unidadeSemente);
-    setEstoqueTxt(prod ? (decimalNaSemente ? fmtQty(prod.stock) : String(prod.stock)) : "");
-    setMinimoTxt(prod ? (decimalNaSemente ? fmtQty(prod.minStock) : String(prod.minStock)) : "");
+    setEstoqueTxt(prod ? (decimalNaSemente ? qtdParaCampo(prod.stock) : String(prod.stock)) : "");
+    setMinimoTxt(prod ? (decimalNaSemente ? qtdParaCampo(prod.minStock) : String(prod.minStock)) : "");
+    setChegaram(NADA_CHEGOU);
+    setCustoExato(null);
     setPurchaseUnit(manter ? manter.purchaseUnit : ((prod as any)?.purchaseUnit ?? null));
-    setPurchaseFactorTxt(manter ? manter.purchaseFactorTxt : ((prod as any)?.purchaseFactor != null ? fmtQty((prod as any).purchaseFactor) : ""));
+    setPurchaseFactorTxt(manter ? manter.purchaseFactorTxt : ((prod as any)?.purchaseFactor != null ? qtdParaCampo((prod as any).purchaseFactor) : ""));
     setMarca(prod?.brand || "");
     setPesoTxt(prod?.weightKg != null && prod.weightKg > 0 ? fmtQty(prod.weightKg) : "");
     setLotes([]);
@@ -985,7 +996,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       cardPrice: gravacaoDoPrecoNoCartao(cartaoCfg.enabled, cartaoManual, valorDaMascara(cartaoTxt)),
       // 03/11/2026 — custo oculto: quem não vê o custo não manda o campo
       // (undefined some do JSON e o PATCH não toca no custo gravado).
-      cost: semCusto ? (undefined as any) : valorDaMascara(custo),
+      cost: semCusto ? (undefined as any) : custoExato ?? valorDaMascara(custo),
       // Produto com variantes guarda o estoque NAS variantes (migration
       // que zerou products.stock_qty do pai). Reescrever o total aqui
       // ressuscitaria o estoque fantasma no pai.
@@ -1003,6 +1014,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       // undefined some do PATCH e deixaria uma conversão antiga presa.
       purchaseUnit: isProduto && fatorCompra != null ? (purchaseUnit || null) : null,
       purchaseFactor: isProduto ? (fatorCompra ?? null) : null,
+      // "Vendo a embalagem fechada" num produto que tinha conversão: o corpo
+      // precisa levar null (useProducts.buildBody troca null por "não mexe").
+      ...(perfil.vendoPorNoPreco && isProduto && fatorCompra == null && (alvo as any)?.purchaseFactor ? { limparConversao: true } : {}),
       brand: alvo?.brand || "",
       // A descrição é só a descrição. A duração tem coluna própria desde
       // a migration 323 — e gravar aqui SEM o sufixo é o que tira o
@@ -1691,20 +1705,39 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     if (stockMode === "lots" && !usaLote(matcon, v)) setStockMode("single");
   }
 
+  function mudarCompra(m: MudancaDaCompra) {
+    const un = m.purchaseUnit !== undefined ? m.purchaseUnit : purchaseUnit;
+    const fatorTxt = m.purchaseFactor !== undefined ? m.purchaseFactor : purchaseFactorTxt;
+    const agora = {
+      quantidade: m.quantidade !== undefined ? m.quantidade : chegaram.quantidade,
+      valor: m.valor !== undefined ? m.valor : chegaram.valor,
+    };
+    if (m.purchaseUnit !== undefined) setPurchaseUnit(un);
+    if (m.purchaseFactor !== undefined) setPurchaseFactorTxt(fatorTxt);
+    if (m.unidade !== undefined && m.unidade !== unidade) mudarUnidade(m.unidade);
+    setChegaram(agora);
+    setSujo(true);
+    const emEmbalagem = !!un || !!fatorTxt.trim();
+    const conta = contaDaCompra({ ...agora, custo: agora.valor, fator: emEmbalagem ? parseQtyInput(fatorTxt) : 1 });
+    if (agora.quantidade || m.quantidade !== undefined) setEstoqueTxt(conta.entram ? qtdParaCampo(conta.entram) : "");
+    if (agora.valor || m.valor !== undefined) { setCusto(conta.custo ? mascaraDeValor(conta.custo) : ""); setCustoExato(conta.custo); }
+  }
+
   const secPreco = (
     <SecaoPreco
       type={type}
       narrow={narrow}
       preco={preco} onPreco={(v) => { setPreco(v); setSujo(true); }}
-      custo={custo} onCusto={(v) => { setCusto(v); setSujo(true); }}
+      custo={custo} onCusto={(v) => { setCusto(v); setCustoExato(null); setChegaram((c) => ({ ...c, valor: null })); setSujo(true); }}
       semCusto={semCusto}
       duracao={duracao} onDuracao={(v) => { setDuracao(v); setSujo(true); }}
       onSubmit={() => { if (!modoEdicao) salvar(false); }}
       perfil={perfil}
       unidade={unidade} onUnidade={mudarUnidade}
       unidadesDaLoja={matcon.matcon_units}
-      purchaseUnit={purchaseUnit} onPurchaseUnit={(v) => { setPurchaseUnit(v); setSujo(true); }}
-      purchaseFactor={purchaseFactorTxt} onPurchaseFactor={(v) => { setPurchaseFactorTxt(v); setSujo(true); }}
+      purchaseUnit={purchaseUnit} purchaseFactor={purchaseFactorTxt} onCompra={mudarCompra}
+      chegaram={!modoEdicao && stockMode === "single" ? chegaram : null}
+      nome={nome} chave={semente}
       cartao={cartaoCfg.enabled ? {
         pct: cartaoCfg.pct,
         valor: cartaoTxt,
@@ -1856,7 +1889,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         : null}
       unidade={unidade} onUnidade={mudarUnidade}
       stockMode={stockMode} onStockMode={mudarStockMode}
-      estoque={estoqueTxt} onEstoque={(v) => { setEstoqueTxt(v); setSujo(true); }}
+      estoque={estoqueTxt} onEstoque={(v) => { setEstoqueTxt(v); setChegaram((c) => ({ ...c, quantidade: null })); setSujo(true); }}
       minimo={minimoTxt} onMinimo={(v) => { setMinimoTxt(v); setSujo(true); }}
       cores={cores} onCores={(v) => { setCores(v); gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true); }}
       tamanhos={tamanhos} onTamanhos={(v) => { setTamanhos(v); gradeTocadaRef.current = true; setGradeSuja(true); setSujo(true); }}

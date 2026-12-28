@@ -3,6 +3,7 @@ import {
   contaDaCompra, textoDoCustoUnitario, numeroDoNome, compraDaNota, compraDaLinha, siglaDaCompra, palavraDaSigla,
   unidadeFechada, sugerir, conversaoInicial, proximaMedida, qtdNaMedida, qtdPorExtenso, comDe, dinheiro2,
 } from "@/components/screens/estoque/conversao/conversao";
+import { camposDaCompra } from "@/utils/matconUnits";
 
 describe("a conta: entra na medida de venda e o total é o da nota", () => {
   test("rolo de 50 m por R$ 70 → 50 m a R$ 1,40", () => {
@@ -139,5 +140,13 @@ describe("a sugestão nunca converte sozinha", () => {
   });
   test("sem pista nenhuma entra como está", () => {
     expect(conversaoInicial(linha({ descricao: "TORNEIRA", compra: "unidade", unidadeDaNota: "UN" }), null)).toEqual({ conv: { modo: "fechada", fator: null, medida: "un" }, sugestao: null });
+  });
+});
+
+describe("a conversão no corpo do produto", () => {
+  test("null não mexe (loja sem Matcon); limparConversao manda null de verdade", () => {
+    expect(JSON.stringify(camposDaCompra({ purchaseUnit: null, purchaseFactor: null }))).toBe("{}");
+    expect(camposDaCompra({ purchaseUnit: "rolo", purchaseFactor: 50 })).toEqual({ purchase_unit: "rolo", purchase_factor: 50 });
+    expect(JSON.stringify(camposDaCompra({ purchaseUnit: null, purchaseFactor: null, limparConversao: true }))).toBe('{"purchase_unit":null,"purchase_factor":null}');
   });
 });

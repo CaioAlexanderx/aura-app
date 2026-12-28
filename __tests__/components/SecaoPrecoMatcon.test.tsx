@@ -6,19 +6,20 @@
 //   - perfil Matcon: "Vendo por" (un + matcon_units; o resto em
 //     "+ outras") ANTES do preço, preço e custo "por m²", e "Como chega do
 //     fornecedor" sempre à vista — inclusive em un/pç (decisão do Caio:
-//     caixa com 100 parafusos);
-//   - "Compro por cx de 2,32 m²" mostra o preço da caixa.
+//     caixa com 100 parafusos). Desde 28/12/2026 é a mesma frase da nota
+//     (conversao/CompraEVenda);
+//   - "Cada caixa tem 2,32 metros quadrados" mostra o preço da caixa.
 // ============================================================
 import React, { useState } from "react";
 import renderer, { act } from "react-test-renderer";
-import { Text } from "react-native";
+import { Pressable, Text } from "react-native";
 
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 
 import { SecaoPreco } from "@/components/screens/estoque/item-form/SecaoPreco";
 import { PERFIL_MATCON } from "@/components/screens/estoque/item-form/perfis";
 
-function Harness({ matcon, unidadeInicial = "un" }: { matcon?: boolean; unidadeInicial?: string }) {
+function Harness({ matcon, unidadeInicial = "un", nome = "" }: { matcon?: boolean; unidadeInicial?: string; nome?: string }) {
   const [preco, setPreco] = useState("54,90");
   const [custo, setCusto] = useState("31,20");
   const [unidade, setUnidade] = useState(unidadeInicial);
@@ -35,8 +36,12 @@ function Harness({ matcon, unidadeInicial = "un" }: { matcon?: boolean; unidadeI
       perfil={matcon ? PERFIL_MATCON : undefined}
       unidade={unidade} onUnidade={setUnidade}
       unidadesDaLoja={["m²", "m³", "sc"]}
-      purchaseUnit={purchaseUnit} onPurchaseUnit={setPurchaseUnit}
-      purchaseFactor={purchaseFactor} onPurchaseFactor={setPurchaseFactor}
+      purchaseUnit={purchaseUnit} purchaseFactor={purchaseFactor} nome={nome}
+      onCompra={(m) => {
+        if (m.purchaseUnit !== undefined) setPurchaseUnit(m.purchaseUnit);
+        if (m.purchaseFactor !== undefined) setPurchaseFactor(m.purchaseFactor);
+        if (m.unidade !== undefined) setUnidade(m.unidade);
+      }}
     />
   );
 }
@@ -54,6 +59,10 @@ function textoDoNode(node: any): string {
     const c = t.props.children;
     return Array.isArray(c) ? c.join("") : String(c ?? "");
   }).join(" ");
+}
+
+function botao(tree: any, rotulo: string): any {
+  return tree.root.findAll((n: any) => n.type === Pressable && textoDoNode(n).indexOf(rotulo) >= 0)[0];
 }
 
 describe("SecaoPreco — sem perfil", () => {
@@ -106,34 +115,59 @@ describe("SecaoPreco — perfil Matcon: 'Como você vende'", () => {
     act(() => { porLabel(tree, "m²").props.onPress(); });
     const t = texto(tree);
     expect(t).toContain("por m²");
-    expect(t).toContain("compro e vendo em m²");
     tree.unmount();
   });
 
   test("'Compro por' também em un (caixa com 100 parafusos)", () => {
     let tree: any;
     act(() => { tree = renderer.create(<Harness matcon unidadeInicial="un" />); });
-    expect(texto(tree)).toContain("Nada a converter");
-    expect(texto(tree)).not.toContain("Compro por");
-    act(() => { porLabel(tree, "Em caixa, saco ou fardo").props.onPress(); });
-    expect(texto(tree)).toContain("Compro por");
-    act(() => { porLabel(tree, "Quanto vem em 1 cx, em un").props.onChangeText("100"); });
+    expect(texto(tree)).toContain("Você vende do mesmo jeito que compra.");
+    act(() => { botao(tree, "Compro de um jeito e vendo de outro").props.onPress(); });
+    expect(texto(tree)).toContain("Diga quanto vem em cada caixa.");
+    act(() => { porLabel(tree, "Quanto vem em cada").props.onChangeText("100"); });
+    expect(texto(tree)).toContain("Cada caixa entra como 100 un no estoque.");
     expect(texto(tree)).toContain("10 caixas → 1.000 un");
     tree.unmount();
   });
 
-  test("'Compro por cx de 2,32 m²' calcula o preço da caixa; 'Do mesmo jeito' limpa", () => {
+  test("caixa de 2,32 m² calcula o preço da caixa; 'embalagem fechada' limpa", () => {
     let tree: any;
     act(() => { tree = renderer.create(<Harness matcon unidadeInicial="m²" />); });
-    act(() => { porLabel(tree, "Em caixa, saco ou fardo").props.onPress(); });
-    act(() => { porLabel(tree, "Quanto vem em 1 cx, em m²").props.onChangeText("2,32"); });
+    act(() => { botao(tree, "Compro de um jeito e vendo de outro").props.onPress(); });
+    act(() => { porLabel(tree, "Quanto vem em cada").props.onChangeText("2,32"); });
     const t = texto(tree);
     expect(t).toMatch(/A caixa sai a R\$\s?72,38 de custo e R\$\s?127,37 na venda\./);
     expect(t).toContain("10 caixas → 23,2 m²");
 
-    act(() => { porLabel(tree, "Do mesmo jeito que vendo").props.onPress(); });
-    expect(texto(tree)).not.toContain("Compro por");
-    expect(texto(tree)).toContain("Nada a converter");
+    act(() => { botao(tree, "Vendo a embalagem fechada, sem conversão").props.onPress(); });
+    expect(texto(tree)).toContain("Você vende do mesmo jeito que compra.");
+    expect(texto(tree)).toContain("por caixa");
+    tree.unmount();
+  });
+
+  test("escrever 'rolo' com o número no nome: a Aura pergunta e só converte no Sim", () => {
+    let tree: any;
+    act(() => { tree = renderer.create(<Harness matcon nome="Mangueira cristal 1/2 rolo 50 m" />); });
+    expect(texto(tree)).not.toContain("Cada rolo tem 50 metros?");
+    const campo = porLabel(tree, "Como você compra");
+    act(() => { campo.props.onChangeText("rolo"); });
+    act(() => { porLabel(tree, "Como você compra").props.onBlur(); });
+    expect(texto(tree)).toContain("Cada rolo tem 50 metros?");
+    expect(texto(tree)).not.toContain("entra como");
+    act(() => { botao(tree, "Sim: ").props.onPress(); });
+    expect(texto(tree)).toContain("Cada rolo entra como 50 m no estoque.");
+    expect(texto(tree)).toContain("por metro");
+    tree.unmount();
+  });
+
+  test("a medida troca no toque e o 'Vendo por' acompanha", () => {
+    let tree: any;
+    act(() => { tree = renderer.create(<Harness matcon unidadeInicial="m" />); });
+    act(() => { botao(tree, "Compro de um jeito e vendo de outro").props.onPress(); });
+    expect(texto(tree)).toContain("Diga quanto vem em cada rolo.");
+    act(() => { porLabel(tree, "Trocar a medida de venda, hoje metros").props.onPress(); });
+    expect(porLabel(tree, "Trocar a medida de venda, hoje unidades")).toBeTruthy();
+    expect(texto(tree)).toContain("por unidade");
     tree.unmount();
   });
 });
