@@ -143,3 +143,8 @@ test("limpar o endereço com a página ainda abrindo não derruba a tela: tenta 
     act(() => { t.unmount(); });
   } finally { jest.useRealTimers(); }
 });
+
+test('endereço limpo chega como o texto "undefined" e não vale como link', () => {
+  mockParams = { tab: "calendario", dia: "undefined", conta: "undefined", parcelas: "undefined", ver: "undefined" };
+  expect(um(montar(), "AbaCalendario").props.link).toBeNull();
+});

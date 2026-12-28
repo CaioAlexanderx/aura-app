@@ -202,6 +202,14 @@ const rcv = StyleSheet.create({
 });
 
 // ─── Tela principal ──────────────────────────────────────────
+/**
+ * Depois de setParams({ x: undefined }), o expo-router devolve o TEXTO
+ * "undefined" (decodeURIComponent(undefined)): isso é endereço limpo.
+ */
+function doLink(v: unknown): string | undefined {
+  return typeof v === "string" && v && v !== "undefined" ? v : undefined;
+}
+
 /** Avisa quando o Root Layout já montou e dá para redirecionar. */
 function EsperaDaNavegacao({ onPronta }: { onPronta: () => void }) {
   var pronta = useRootNavigationState()?.key != null;
@@ -232,11 +240,13 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   // para a aba não abre a janela de novo.
   var [pedirNova, setPedirNova] = useState(0);
   var [nosAvisos, setNosAvisos] = useState(false);
-  var temLink = paramTab === "calendario" && !!(params.dia || params.conta || params.parcelas || params.ver);
+  var linkDia = doLink(params.dia), linkConta = doLink(params.conta);
+  var linkParcelas = doLink(params.parcelas) === "1", linkAtrasadas = doLink(params.ver) === "atrasadas";
+  var temLink = paramTab === "calendario" && !!(linkDia || linkConta || linkParcelas || linkAtrasadas);
   var linkDoCalendario = useMemo(function() {
     if (!temLink) return null;
-    return { dia: params.dia, conta: params.conta, parcelas: params.parcelas === "1", atrasadas: params.ver === "atrasadas" };
-  }, [temLink, params.dia, params.conta, params.parcelas, params.ver]);
+    return { dia: linkDia, conta: linkConta, parcelas: linkParcelas, atrasadas: linkAtrasadas };
+  }, [temLink, linkDia, linkConta, linkParcelas, linkAtrasadas]);
   // Com a página abrindo pelo link, o expo-router ainda recusa mexer no
   // endereço ("Attempted to navigate before mounting"): tenta de novo até dar.
   var tentativaDeLimpar = useRef<any>(null);
