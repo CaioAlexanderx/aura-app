@@ -20,6 +20,7 @@ import type {
   ProdutoComGrade, RegrasDoFornecedor, VarianteDaLoja,
 } from "./tipos";
 import { lerComLugar, outrasLeituras, type LinhaLida } from "./lerLinha";
+import { OPCAO_NOVA, OPCAO_VARIOS } from "./tipos";
 import { emFrase } from "./palavras";
 import { chaveDoTamanho, ladoDoTamanho, ordenarGrade, tamanhosParecidos } from "./tamanhos";
 import { montarConferencia, r2, r3 } from "./resumir";
@@ -124,7 +125,7 @@ export function regrasParaGuardar(c: ConferenciaPorModelo): RegrasDoFornecedor {
       if (p.tipo === "estampa") {
         for (const x of Object.values(g.cores || {})) { comNumero.add(x.com); comNumero.add(x.sem); }
       }
-      if (p.tipo === "tamanho" && g.de && g.para && p.resposta) juntar(tamanhos, chaveDoTamanho(g.de), p.resposta === "mesmo" ? g.para : g.de);
+      if ((p.tipo === "tamanho" || (p.tipo === "tamanho_nota" && m.produtoId)) && g.de && g.para && p.resposta) juntar(tamanhos, chaveDoTamanho(g.de), p.resposta === "mesmo" ? g.para : g.de);
     }
     if (m.tipo === "unico" || m.foraDaEntrada) continue;
     for (const cor of m.cores) {
@@ -221,9 +222,20 @@ export function somarCelulas(a: Celula, b: Celula): Celula {
     ...fiscalJunto(a, b),
     preco: a.preco ?? b.preco, minimo: a.minimo ?? b.minimo,
     variantId: a.variantId || b.variantId, estoqueAtual: a.variantId || !b.variantId ? a.estoqueAtual : b.estoqueAtual,
-    linhasDaNota: a.linhasDaNota.concat(b.linhasDaNota), descricao: a.descricao || b.descricao,
+    linhasDaNota: Array.from(new Set(a.linhasDaNota.concat(b.linhasDaNota))), descricao: a.descricao || b.descricao,
     totalDaNota: r2(a.totalDaNota + b.totalDaNota), lote: a.lote || b.lote, ...(a.antesDaLoja || b.antesDaLoja ? { antesDaLoja: a.antesDaLoja || b.antesDaLoja } : {}),
   };
+}
+
+/** Células na mesma cor e tamanho viram uma. */
+export function somarIguais(celulas: Celula[]): Celula[] {
+  const por = new Map<string, Celula>();
+  for (const c of celulas) {
+    const k = (c.corId || "") + "|" + (c.tamanho || "");
+    const ja = por.get(k);
+    por.set(k, !ja ? c : ja.variantId || !c.variantId ? somarCelulas(ja, c) : somarCelulas(c, ja));
+  }
+  return Array.from(por.values());
 }
 
 /** Quem ainda não tem NCM herda do mesmo lado; o herdado se refaz quando os outros mudam. */
@@ -259,7 +271,7 @@ export function arrumarModelo(m: Modelo): Modelo {
   const tams = ordenarGrade(Array.from(new Set(m.celulas.map((c) => c.tamanho).filter((t): t is string => t !== null))));
   const igual = tams.length === m.tamanhos.length && tams.every((t, i) => t === m.tamanhos[i]);
   const cores = m.cores.every((c) => corComCelula.has(c.id)) ? m.cores : m.cores.filter((c) => corComCelula.has(c.id));
-  const emDuvida = new Set(m.perguntas.filter((p) => p.tipo === "tamanho" && p.resposta === null).map((p) => chaveDoTamanho(p.guardado?.de)));
+  const emDuvida = new Set(m.perguntas.filter((p) => (p.tipo === "tamanho" || p.tipo === "tamanho_nota") && p.resposta === null).map((p) => chaveDoTamanho(p.guardado?.de)));
   const daLoja = m.grade ? new Set(m.grade.map((v) => chaveDoTamanho(v.tamanho))) : null;
   const novos = daLoja ? tams.filter((t) => !daLoja.has(chaveDoTamanho(t)) && !emDuvida.has(chaveDoTamanho(t))) : [];
   return { ...m, tamanhos: igual ? m.tamanhos : tams, cores: hexSemRepetir(cores), tamanhosNovos: novos };
@@ -307,12 +319,24 @@ export function desligar(m: Pick<Modelo, "grade">, c: Celula): Celula {
 }
 
 /** "Qual cor e tamanho chegou?" */
-export function perguntaDaVariante(opcoes: VarianteDaLoja[], descricao: string | null): Pergunta {
-  const os = opcoes.map((v) => ({ id: v.id, rotulo: rotuloDaVariante(v) }));
+export function perguntaDaVariante(grade: VarianteDaLoja[], descricao: string | null, quantidade: number): Pergunta {
+  // Grade vazia: não se sabe, valem os dois.
+  const cor = !grade.length || grade.some((v) => v.cor), tamanho = !grade.length || grade.some((v) => v.tamanho);
+  const os = grade.map((v) => ({ id: v.id, rotulo: rotuloDaVariante(v) }));
   return {
-    id: "variante", tipo: "variante", texto: "Qual cor e tamanho chegou?", apoio: descricao ? 'A nota só diz "' + descricao.trim() + '".' : null,
-    opcoes: os, resposta: null, dito: Object.fromEntries(os.map((o) => [o.id, "Chegou " + o.rotulo + "."])),
+    id: "variante", tipo: "variante", texto: cor === tamanho ? "Qual cor e tamanho chegou?" : cor ? "Qual cor chegou?" : "Qual tamanho chegou?",
+    apoio: descricao ? 'A nota só diz "' + descricao.trim() + '".' : null,
+    opcoes: comOpcaoVarios([...os, { id: OPCAO_NOVA, rotulo: "Outra cor ou tamanho" }], quantidade), resposta: null,
+    dito: { ...Object.fromEntries(os.map((o) => [o.id, "Chegou " + o.rotulo + "."])), [OPCAO_NOVA]: "Chegou outra cor ou tamanho.", [OPCAO_VARIOS]: "Chegou mais de um." },
+    eixos: { cor, tamanho }, falta: null,
   };
+}
+
+/** "Chegou mais de um" só existe quando há o que dividir. As mesmas opções quando nada muda. */
+export function comOpcaoVarios(opcoes: Pergunta["opcoes"], quantidade: number): Pergunta["opcoes"] {
+  const cabe = quantidade > 1 && opcoes.some((o) => o.id !== OPCAO_NOVA && o.id !== OPCAO_VARIOS);
+  if (cabe === opcoes.some((o) => o.id === OPCAO_VARIOS)) return opcoes;
+  return cabe ? opcoes.concat({ id: OPCAO_VARIOS, rotulo: "Chegou mais de um" }) : opcoes.filter((o) => o.id !== OPCAO_VARIOS);
 }
 
 // ── Montagem ─────────────────────────────────────────────────
@@ -554,7 +578,7 @@ function comRespostaGuardada(m: Modelo, regras: RegrasDoFornecedor): Modelo {
   let out = m;
   for (const p of m.perguntas) {
     if (p.tipo === "estampa" && regras.numeroNaEstampa) out = responderPergunta(out, p.id, regras.numeroNaEstampa);
-    if (p.tipo === "tamanho" && p.guardado?.de) {
+    if ((p.tipo === "tamanho" || (p.tipo === "tamanho_nota" && m.produtoId)) && p.guardado?.de) {
       const dito = regras.tamanhos?.[chaveDoTamanho(p.guardado.de)];
       if (!dito) continue;
       if (chaveDoTamanho(dito) === chaveDoTamanho(p.guardado.de)) out = responderPergunta(out, p.id, "outro");
@@ -595,6 +619,34 @@ function modeloNovo(ctx: Contexto, idx: number[]) {
   }), ctx.fonte.regras));
 }
 
+/** "2" e "2T" na mesma nota. `para` é o nome que fica. */
+export function perguntaDosDois(de: string, para: string): Pergunta {
+  const [a, b] = ordenarGrade([de, para]);
+  return {
+    id: "tamanho_nota:" + a + ":" + b, tipo: "tamanho_nota", texto: "O tamanho " + a + " e o " + b + " da nota são o mesmo tamanho?",
+    apoio: "Cada um veio em cores diferentes deste modelo.",
+    opcoes: [{ id: "mesmo", rotulo: "É o mesmo: usar " + para }, { id: "outro", rotulo: "São dois tamanhos" }],
+    resposta: null, dito: { mesmo: "O " + de + " da nota entra como " + para + ".", outro: "O " + a + " e o " + b + " são tamanhos diferentes." },
+    guardado: { de, para },
+  };
+}
+
+/** As dúvidas de tamanho de um modelo que a loja já tem. */
+export function perguntasDeTamanho(celulas: Celula[], grade: VarianteDaLoja[] | null): Pergunta[] {
+  const daLoja = Array.from(new Set((grade || []).map((v) => v.tamanho).filter((t): t is string => !!t)));
+  const conhecidos = new Set(daLoja.map(chaveDoTamanho));
+  const coresDe = (t: string) => new Set(celulas.filter((c) => chaveDoTamanho(c.tamanho) === chaveDoTamanho(t)).map((c) => c.corId));
+  const out: Pergunta[] = [], semPar: Celula[] = [];
+  for (const t of ordenarGrade(Array.from(new Set(celulas.map((c) => c.tamanho).filter((x): x is string => !!x && !conhecidos.has(chaveDoTamanho(x))))))) {
+    const para = daLoja.find((x) => tamanhosParecidos(x, t));
+    if (!para) { semPar.push(...celulas.filter((c) => c.tamanho === t)); continue; }
+    // Os dois vieram na nota, em cores diferentes: fica o nome que a loja usa.
+    const a = coresDe(t), b = coresDe(para);
+    out.push(b.size && !Array.from(a).some((x) => b.has(x)) ? perguntaDosDois(t, para) : perguntaDoTamanho(t, para, daLoja));
+  }
+  return out.concat(perguntasDaNota(semPar));
+}
+
 /** "2" numa cor e "2T" em outra, no mesmo modelo novo: podem ser o mesmo tamanho. */
 function perguntasDaNota(celulas: Celula[]): Pergunta[] {
   const tams = ordenarGrade(Array.from(new Set(celulas.map((c) => c.tamanho).filter((t): t is string => !!t))));
@@ -604,14 +656,8 @@ function perguntasDaNota(celulas: Celula[]): Pergunta[] {
     const coresA = new Set(celulas.filter((c) => c.tamanho === tams[a]).map((c) => c.corId));
     // Na mesma cor vieram os dois: são dois tamanhos, sem dúvida.
     if (celulas.some((c) => c.tamanho === tams[b] && coresA.has(c.corId))) continue;
-    const de = tams[a], para = tams[b];
-    out.push({
-      id: "tamanho_nota:" + de + ":" + para, tipo: "tamanho_nota", texto: "O tamanho " + de + " e o " + para + " da nota são o mesmo?",
-      apoio: "Cada um veio em cores diferentes deste modelo.",
-      opcoes: [{ id: "mesmo", rotulo: "É o mesmo: usar " + para }, { id: "outro", rotulo: "São dois tamanhos" }],
-      resposta: null, dito: { mesmo: "O " + de + " da nota entra como " + para + ".", outro: "O " + de + " e o " + para + " são tamanhos diferentes." },
-      guardado: { de, para },
-    });
+    // Sem nenhum dos dois na loja, fica o que diz mais: o 2T.
+    out.push(/T$/.test(tams[a]) && !/T$/.test(tams[b]) ? perguntaDosDois(tams[b], tams[a]) : perguntaDosDois(tams[a], tams[b]));
   }
   return out;
 }
@@ -679,7 +725,7 @@ function modeloDaLoja(ctx: Contexto, pid: string, idx: number[]) {
       && (tam ? chaveDoTamanho(v.tamanho) === chaveDoTamanho(tam) : !v.tamanho || new Set(grade!.map((x) => chaveDoTamanho(x.tamanho))).size === 1));
     if (candidatas.length === 1) { daVariante(i, candidatas[0]); continue; }
     if (grade && grade.length && ((!corNota && !semCorNaLoja && coresDaLoja.size > 1) || (!tam && !semTamNaLoja))) { semLeitura.push(i); continue; }
-    if (!grade && !corNota && !tam) { semLeitura.push(i); continue; }
+    if (!corNota && !tam && (!grade || !grade.length)) { semLeitura.push(i); continue; }
     if (!corNota && coresDaLoja.size === 1 && !semCorNaLoja) corNota = Array.from(coresDaLoja.values())[0];
     const cor = naLoja ? { ...naLoja, lida: corNota?.lida, nomeLido: corNota?.nomeLido } : corNota;
     if (cor && !usadas.has(cor.id)) usadas.set(cor.id, cor);
@@ -688,13 +734,13 @@ function modeloDaLoja(ctx: Contexto, pid: string, idx: number[]) {
 
   const comum = { ...doProduto(p), tipo: "grade" as const, grade, chaveDoNome: normalizarNome(ctx.linhas[idx[0]].chave) };
   for (const i of semLeitura) {
-    // A linha diz só o tamanho (ou só a cor): bastam as que servem.
+    // A linha diz só o tamanho (ou só a cor): as que servem vêm primeiro.
     const t = chaveDoTamanho(ctx.linhas[i].tamanho), cor = cores.find((c) => c.id === corDe.get(i));
-    const servem = (grade || []).filter((v) => (!ctx.linhas[i].tamanho || chaveDoTamanho(v.tamanho) === t) && (!cor || chaveDaCor(v.cor) === chaveDaCor(cor.nome)));
-    const opcoes = servem.length ? servem : grade || [];
+    const serve = (v: VarianteDaLoja) => (!ctx.linhas[i].tamanho || chaveDoTamanho(v.tamanho) === t) && (!cor || chaveDaCor(v.cor) === chaveDaCor(cor.nome));
+    const opcoes = (grade || []).filter(serve).concat((grade || []).filter((v) => !serve(v)));
     guardar(ctx, [i], modeloVazio(idNovo(ctx, "g:" + pid), p.name, {
       ...comum, leitura: ctx.linhas[i].leitura, achadoPor: ctx.pares[i]?.como || "nome", celulas: [{ ...celulaDaLinha(ctx, i, null, null), estoqueAtual: null }],
-      perguntas: opcoes.length ? [perguntaDaVariante(opcoes, ctx.linhas[i].item.descricao)] : [],
+      perguntas: grade ? [perguntaDaVariante(opcoes, ctx.linhas[i].item.descricao, Number(ctx.linhas[i].item.quantidade) || 0)] : [],
     }));
   }
   if (!cels.length) return;
@@ -707,13 +753,7 @@ function modeloDaLoja(ctx: Contexto, pid: string, idx: number[]) {
   if (!celulas.length) { if (outroLote.length === idx.length) for (const i of outroLote) modeloDaLoja(ctx, pid, [i]); return; }
 
   const dentro = idx.filter((i) => !soltas.includes(i) && !semLeitura.includes(i));
-  const tamsDaLoja = Array.from(new Set((grade || []).map((v) => v.tamanho).filter((t): t is string => !!t)));
-  const perguntas: Pergunta[] = [];
-  const soNaNota = new Set(tamsDaLoja.map(chaveDoTamanho));
-  for (const t of ordenarGrade(Array.from(new Set(celulas.map((c) => c.tamanho).filter((x): x is string => !!x && !soNaNota.has(chaveDoTamanho(x))))))) {
-    const para = tamsDaLoja.find((x) => tamanhosParecidos(x, t));
-    if (para) perguntas.push(perguntaDoTamanho(t, para, tamsDaLoja));
-  }
+  const perguntas = perguntasDeTamanho(celulas, grade);
   const novasCores = Object.fromEntries(Object.entries(numeros).filter(([id]) => usadas.has(id) && !Array.from(coresDaLoja.values()).some((c) => c.id === id)));
   const est = perguntaDaEstampa(ctx, dentro, novasCores, Array.from(usadas.values()));
   if (est) perguntas.push(est);
@@ -743,7 +783,8 @@ export function trocarTamanho(m: Modelo, celulas: Celula[], de: string, para: st
   const out: Celula[] = [];
   const k = chaveDoTamanho(para);
   const jaTem = celulas.find((c) => c.tamanho !== de && chaveDoTamanho(c.tamanho) === k)?.tamanho || (m.grade || []).find((v) => chaveDoTamanho(v.tamanho) === k)?.tamanho || para;
-  for (const c of celulas) por(c.tamanho === de ? naGrade(m, { ...desligar(m, c), tamanho: jaTem }) : c);
+  const fica = { ...m, celulas: celulas.filter((c) => c.tamanho !== de) };
+  for (const c of celulas) por(c.tamanho === de ? naGrade(fica, { ...desligar(m, c), tamanho: jaTem }) : c);
   return out;
   function por(c: Celula) {
     const i = out.findIndex((x) => x.corId === c.corId && x.tamanho === c.tamanho);
@@ -765,14 +806,15 @@ export function naGrade(m: Modelo, c: Celula): Celula {
   if (c.variantId || !m.grade || m.tipo !== "grade") return c;
   const cor = c.corId ? m.cores.find((x) => x.id === c.corId) : null;
   const v = m.grade.find((x) => chaveDoTamanho(x.tamanho) === chaveDoTamanho(c.tamanho) && (cor ? !!x.cor && chaveDaCor(x.cor) === chaveDaCor(cor.nome) : !x.cor));
-  if (!v) return c;
+  // Já é de outra célula, que mudou de nome aqui: esta fica como nova.
+  if (!v || m.celulas.some((x) => x.variantId === v.id && (x.corId !== c.corId || x.tamanho !== c.tamanho))) return c;
   return ligarNaVariante(c, v);
 }
 
-/** A resposta (ou null, para a pergunta voltar) aplicada ao modelo. O mesmo objeto quando nada muda. */
+/** A resposta (ou null, para a pergunta voltar) aplicada ao modelo. "Qual chegou?" é em qualChegou.ts. O mesmo objeto quando nada muda. */
 export function responderPergunta(m: Modelo, perguntaId: string, resposta: string | null): Modelo {
   const p = m.perguntas.find((x) => x.id === perguntaId);
-  if (!p || p.resposta === resposta) return m;
+  if (!p || p.resposta === resposta || p.tipo === "variante") return m;
   if (resposta !== null && !p.opcoes.some((o) => o.id === resposta)) return m;
   let { cores, celulas } = m;
   const g = { ...(p.guardado || {}) };
@@ -781,6 +823,8 @@ export function responderPergunta(m: Modelo, perguntaId: string, resposta: strin
       const x = g.cores?.[c.id];
       if (!x) return c;
       const de = resposta === "nao" ? x.com : x.sem, para = resposta === "nao" ? x.sem : x.com;
+      // A lojista já tem outra cor com esse nome: as duas ficam como estão.
+      if (cores.some((y) => y !== c && chaveDoNome(y.nome) === chaveDoNome(para))) return c;
       return c.nome === de ? { ...c, nome: para, hex: c.hex || hexDaCor(para) } : c;
     });
   }
@@ -794,13 +838,13 @@ export function responderPergunta(m: Modelo, perguntaId: string, resposta: strin
     const linhas = (cs: Celula[]) => cs.flatMap((c) => c.linhasDaNota).sort((x, y) => x - y).join();
     if (linhas(agora) !== linhas(eram)) return m;
     const volta = eram.map((a) => {
-      const irmas = p.tipo === "variante" ? eram : eram.filter((x) => x.corId === a.corId);
-      const atual = p.tipo === "variante" ? agora[0] : agora.find((x) => x.corId === a.corId);
+      const irmas = eram.filter((x) => x.corId === a.corId);
+      const atual = agora.find((x) => x.corId === a.corId);
       if (!atual || (irmas.length > 1 && a.tamanho !== g.de)) return a;
       const quantidade = Math.max(0, r3(a.quantidade + atual.quantidade - irmas.reduce((s, x) => s + x.quantidade, 0)));
       return quantidade === a.quantidade ? a : { ...a, quantidade };
     });
-    celulas = celulas.filter((c) => !nelas(c)).concat(volta);
+    celulas = somarIguais(celulas.filter((c) => !nelas(c)).concat(volta));
     delete g.antes; delete g.depois;
   }
   if (resposta === "mesmo" && g.de && g.para) {
@@ -811,15 +855,6 @@ export function responderPergunta(m: Modelo, perguntaId: string, resposta: strin
     g.antes = celulas.filter((c) => quem.has(c.corId) && (c.tamanho === g.de || c.tamanho === para));
     g.depois = Array.from(quem).map((id) => (id || "") + "|" + para);
     celulas = depois;
-  }
-  if (p.tipo === "variante") {
-    const v = (m.grade || []).find((x) => x.id === resposta);
-    cores = v && v.cor ? [{ id: "c:" + chaveDoNome(v.cor).replace(/\s+/g, "-"), nome: v.cor, hex: v.hex }] : [];
-    if (v) {
-      g.antes = celulas;
-      celulas = celulas.map((c) => ligarNaVariante({ ...c, corId: cores.length ? cores[0].id : null, tamanho: v.tamanho }, v));
-      g.depois = celulas.map((c) => (c.corId || "") + "|" + (c.tamanho || ""));
-    }
   }
   const perguntas = m.perguntas.map((x) => (x === p ? { ...p, resposta, guardado: g } : x));
   return arrumarModelo({ ...m, cores, celulas: herdarNcm(celulas, m.grade), perguntas });
