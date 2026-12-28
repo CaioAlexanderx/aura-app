@@ -40,7 +40,8 @@ import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { Icon } from "@/components/Icon";
 import type { CreditAccount, CreditInstallment } from "@/services/creditApi";
-import { organizarCarnes, type ContaDoCarne, type EscopoCarne } from "@/utils/crediarioCarne";
+import { organizarCarnes, type CarneDerivado, type ContaDoCarne, type EscopoCarne } from "@/utils/crediarioCarne";
+import type { CarneParaExcluir } from "@/utils/crediarioExcluirCarne";
 import { dataDoVencimento, diaEmSaoPaulo } from "@/utils/crediarioMovimentacao";
 import { TEXTO_PARCELA_A_CONFERIR } from "@/utils/crediarioDatas";
 import { Button } from "@/components/Button";
@@ -97,7 +98,7 @@ export type TabParcelasProps = {
   /** 10/10/2026: abre o "Juntar carnês". Ausente = menos de 2 carnês com saldo. */
   onJuntar?: () => void;
   /** 09/11/2026: pede a exclusão do carnê (confirmação no shell). Ausente = sem o botão. */
-  onExcluirCarne?: (carne: { id: string; nome: string; falta: number }) => void;
+  onExcluirCarne?: (carne: CarneParaExcluir) => void;
   /** Abre o sheet "Receber pagamento" do shell com valor pré-preenchido.
    *  accountId (10/10/2026): o recebimento mira aquele carnê; sem ele, todos. */
   prefill: (v: number, accountId?: string) => void;
@@ -137,12 +138,22 @@ export function TabParcelas({
     [accounts, openInst],
   );
 
-  // Só carnê de verdade e aberto tem "Excluir carnê": o grupo sem carnê não
-  // tem id, e cancelado/juntado não tem o que excluir (o backend nem manda).
+  // Cancelado/juntado não tem o que excluir (o backend nem manda).
   const excluiveis = useMemo(
     () => new Set(accounts.filter(a => a.id && (!a.status || a.status === "open")).map(a => a.id as string)),
     [accounts],
   );
+
+  // 28/12/2026: quitado e "Compras sem carnê" também (o grupo não tem id).
+  const pedirExclusao = (carne: CarneDerivado<CreditInstallment>) => {
+    if (!onExcluirCarne || (carne.semCarne ? !(carne.falta > 0.009) : !carne.id || !excluiveis.has(carne.id))) return undefined;
+    const conta = accounts.find(a => (a.id ?? null) === carne.id);
+    const deVenda = (conta?.purchases ?? []).some(p => p.manual === false) || carne.parcelasAbertas.some(p => !!p.sale_id);
+    const temPagamento = (conta?.paid_count ?? 0) > 0
+      || carne.parcelasAbertas.some(p => Number(p.covered_amount) > 0.009)
+      || (carne.comprasTotal != null && carne.comprasTotal - carne.devolvido - carne.falta > 0.009);
+    return () => onExcluirCarne({ id: carne.id, nome: carne.nome, falta: carne.falta, deVenda, temPagamento });
+  };
 
   const noAlvo = (ins: CreditInstallment, linha: ReactElement) =>
     ins.id === parcelaAlvo ? <ParcelaAlvo key={ins.id} id={ins.id}>{linha}</ParcelaAlvo> : linha;
@@ -332,9 +343,7 @@ export function TabParcelas({
                   : undefined
             }
             renegociarLabel={podeParcelar ? "Dividir em parcelas" : "Mudar as parcelas"}
-            onExcluir={onExcluirCarne && carne.id && !carne.semCarne && excluiveis.has(carne.id)
-              ? () => onExcluirCarne({ id: carne.id!, nome: carne.nome, falta: carne.falta })
-              : undefined}
+            onExcluir={pedirExclusao(carne)}
           />
         );
       })}
@@ -361,15 +370,26 @@ export function TabParcelas({
           </View>
           {/* 25/11/2026 (movimento): sanfona de 280 ms para abrir e fechar. */}
           <Collapsible open={verQuitados} desmontarFechado>
-            {quitados.map(q => (
+            {quitados.map(q => {
+              const excluir = pedirExclusao(q);
+              return (
               <View key={q.key} style={c.done} testID="carne-quitado">
                 <Text style={c.doneK}>
                   <Text style={{ color: Colors.green, fontWeight: "800" }}>✓ </Text>
                   {q.nome}{q.itensResumo ? ` · ${q.itensResumo}` : ""}
                 </Text>
                 {q.valorOriginal != null && <Text style={c.doneV}>{fmt(q.valorOriginal)}</Text>}
+                {excluir && (
+                  <Pressable
+                    style={[c.link, c.excluirQuitado]} onPress={excluir} accessibilityRole="button"
+                    accessibilityLabel={`Excluir ${q.nome}`} testID={`carne-${q.key}-excluir`}
+                  >
+                    <Text style={[c.linkT, { color: CorDaFicha.vermelhoTexto }]}>Excluir</Text>
+                  </Pressable>
+                )}
               </View>
-            ))}
+              );
+            })}
           </Collapsible>
         </View>
       )}
@@ -448,6 +468,8 @@ const c = StyleSheet.create({
   doneK: { fontFamily: Fonts.body, flex: 1, minWidth: 0, fontSize: 13, color: CorDaFicha.secundario },
   doneV: { fontFamily: Fonts.mono, fontSize: 12.5, color: CorDaFicha.secundario, fontVariant: ["tabular-nums"] as any },
   quitadosT: { fontFamily: Fonts.body, fontSize: 13, color: CorDaFicha.secundario },
+  // O alvo de 44 px não aumenta a linha.
+  excluirQuitado: { marginVertical: -13, paddingLeft: 4 },
   cancelar: { minHeight: 44, justifyContent: "center", paddingHorizontal: 10 },
 });
 

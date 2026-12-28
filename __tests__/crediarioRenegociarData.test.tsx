@@ -37,7 +37,6 @@ jest.mock("@/components/nfse/NfseDaOrigem", () => ({ NfseDaOrigem: () => null })
 jest.mock("@/components/crediario/DevolucaoModal", () => ({ DevolucaoModal: () => null }));
 jest.mock("@/components/crediario/ficha/EditarClienteDaFicha", () => ({ EditarClienteDaFicha: () => null }));
 jest.mock("@/components/crediario/ficha/EditarPagamentoModal", () => ({ EditarPagamentoModal: () => null }));
-jest.mock("@/components/ConfirmDialog", () => ({ ConfirmDialog: () => null }));
 jest.mock("@/components/ResponsiveSheet", () => ({
   ResponsiveSheet: ({ visible, children }: any) => (visible ? children : null),
 }));

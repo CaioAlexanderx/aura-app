@@ -37,10 +37,6 @@ jest.mock("@/components/nfse/NfseDaOrigem", () => ({ NfseDaOrigem: () => null })
 jest.mock("@/components/crediario/DevolucaoModal", () => ({ DevolucaoModal: () => null }));
 jest.mock("@/components/crediario/ficha/EditarClienteDaFicha", () => ({ EditarClienteDaFicha: () => null }));
 jest.mock("@/components/crediario/ficha/EditarPagamentoModal", () => ({ EditarPagamentoModal: () => null }));
-jest.mock("@/components/ConfirmDialog", () => {
-  const R = jest.requireActual("react");
-  return { ConfirmDialog: ({ visible, title }: any) => (visible ? R.createElement("View", { testID: `dialogo-${title}` }) : null) };
-});
 jest.mock("@/components/ResponsiveSheet", () => ({
   ResponsiveSheet: ({ visible, children }: any) => (visible ? children : null),
 }));
@@ -82,6 +78,7 @@ jest.mock("@/services/creditApi", () => ({
     getCustomerHistory: jest.fn(() => Promise.resolve(mockDetail)),
     getHistoryTimeline: jest.fn(() => Promise.resolve({ events: [], next_cursor: null })),
     previewPayment: jest.fn(() => Promise.resolve(null)),
+    deleteCarne: jest.fn(() => Promise.resolve({ deleted: true })),
   },
 }));
 jest.mock("@/services/creditReschedule", () => ({ rescheduleApi: { apply: jest.fn() } }));
@@ -381,20 +378,47 @@ describe("revisão da F3: travas da ficha em tela cheia", () => {
     await esperar();
     act(() => { porId(tree, "carne-k1-mais")[0].props.onPress(); });
     act(() => { porId(tree, "carne-k1-excluir")[0].props.onPress(); });
-    expect(porId(tree, "dialogo-Excluir carnê")).toHaveLength(1);
+    expect(porId(tree, "excluir-carne")).toHaveLength(1);
 
     act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" })); });
     expect(onProxima).not.toHaveBeenCalled();
     act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect(onClose).not.toHaveBeenCalled();
-    expect(porId(tree, "dialogo-Excluir carnê")).toHaveLength(0);
+    expect(porId(tree, "excluir-carne")).toHaveLength(0);
 
     // de novo, e a cliente muda: o diálogo da anterior some
     act(() => { porId(tree, "carne-k1-mais")[0].props.onPress(); });
     act(() => { porId(tree, "carne-k1-excluir")[0].props.onPress(); });
-    expect(porId(tree, "dialogo-Excluir carnê")).toHaveLength(1);
+    expect(porId(tree, "excluir-carne")).toHaveLength(1);
     await act(async () => { tree.update(<Ficha customerId="c2" />); });
-    expect(porId(tree, "dialogo-Excluir carnê")).toHaveLength(0);
+    expect(porId(tree, "excluir-carne")).toHaveLength(0);
+    creditApi.getCustomerHistory.mockImplementation(() => Promise.resolve(mockDetail));
+  });
+
+  test("28/12: excluir permanentemente manda o carnê; registrar recebimento abre o Receber com o que falta", async () => {
+    const { creditApi } = jest.requireMock("@/services/creditApi");
+    creditApi.getCustomerHistory.mockImplementation(() => Promise.resolve(detalheComCarne));
+    const Ficha = arvore({});
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => { tree = renderer.create(<Ficha customerId="c1" />); });
+    await esperar();
+    const abrir = () => {
+      act(() => { porId(tree, "carne-k1-mais")[0].props.onPress(); });
+      act(() => { porId(tree, "carne-k1-excluir")[0].props.onPress(); });
+    };
+
+    abrir();
+    creditApi.previewPayment.mockClear();
+    act(() => { porId(tree, "excluir-carne-receber")[0].props.onPress(); });
+    expect(porId(tree, "excluir-carne")).toHaveLength(0);
+    expect(creditApi.deleteCarne).not.toHaveBeenCalled();
+    expect(tree.root.findAll((n: any) => n.props?.value === "100,00").length).toBeGreaterThan(0);
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+
+    abrir();
+    await act(async () => { await porId(tree, "excluir-carne-excluir")[0].props.onPress(); });
+    expect(creditApi.deleteCarne).toHaveBeenCalledWith("loja1", "c1", "k1");
+    expect(porId(tree, "excluir-carne")).toHaveLength(0);
     creditApi.getCustomerHistory.mockImplementation(() => Promise.resolve(mockDetail));
   });
 

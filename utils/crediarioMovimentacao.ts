@@ -41,6 +41,7 @@ export type EventoDaMovimentacao = {
   occurred_at: string;
   amount: number;
   payment?: { method: string | null; allocations?: AlocacaoDaMovimentacao[] } | null;
+  meta?: { source?: string | null } | null;
 };
 
 /** O que a ficha sabe de uma parcela ainda aberta. */
@@ -161,12 +162,13 @@ export function verboDoPagamento(method: string | null | undefined): string {
 }
 
 /** Verbo no lugar do tipo do razão. */
-export function tituloDoEvento(ev: Pick<EventoDaMovimentacao, "type" | "payment">): string {
+export function tituloDoEvento(ev: Pick<EventoDaMovimentacao, "type" | "payment" | "meta">): string {
   switch (ev?.type) {
     case "payment": return verboDoPagamento(ev.payment?.method);
     case "purchase": return "Comprou";
     case "manual_debit": return "Valor lançado à mão pela loja";
-    case "refund": return "Devolveu itens";
+    // Baixa do "Excluir permanentemente" (28/12/2026).
+    case "refund": return ev.meta?.source === "exclusao_carne" ? "Carnê excluído" : "Devolveu itens";
     case "exchange_credit": return "Ganhou crédito de troca";
     case "credit_use": return "Usou crédito na compra";
     default: return "Movimentação";
