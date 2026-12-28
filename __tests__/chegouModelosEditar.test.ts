@@ -1,5 +1,5 @@
 /** Nota com cores e tamanhos: tudo se edita, tudo se desfaz, nada se perde. */
-import { agruparNota, produtosSemGradeLida } from "@/components/screens/estoque/chegou/modelos/agrupar";
+import { agruparNota, produtosSemGradeLida, regrasParaGuardar } from "@/components/screens/estoque/chegou/modelos/agrupar";
 import { editar, MAX_PASSOS, podeJuntar, podeLigar, receberGrades } from "@/components/screens/estoque/chegou/modelos/editar";
 import { itensDosModelos, partesDosModelos } from "@/components/screens/estoque/chegou/modelos/gravarModelos";
 import { celulaDe, ultimoPasso, type AcaoDoModelo, type ConferenciaPorModelo, type Modelo } from "@/components/screens/estoque/chegou/modelos/tipos";
@@ -169,6 +169,32 @@ describe("modelo da loja", () => {
     expect([m(c).tipo, m(c).situacao, m(c).celulas.every((x) => !x.variantId)]).toEqual(["novo", "falta_preco", true]);
     const v = fazer(c, { tipo: "ligarAoProduto", modeloId: conj, produtoId: "p1" });
     expect(m(v).celulas.map((x) => x.variantId)).toEqual(["v1", null, null]);
+  });
+});
+
+describe("o número da estampa vale para a nota toda", () => {
+  const linhas = ["REGATA", "VESTIDO", "BODY"].flatMap((n) => [n + " G AB2611 ABSTRATO 2611", n + " M AB2611 ABSTRATO 2611"]);
+  const ver = (c: ConferenciaPorModelo) => c.modelos.map((x) => [x.perguntas[0].resposta, x.cores[0].nome]);
+  const responder = (i: number, resposta: string | null): AcaoDoModelo => ({ tipo: "responder", modeloId: agruparNota(nota(linhas), [], null).modelos[i].id, perguntaId: "estampa", resposta });
+
+  test("responder em um vale nos outros; mudar em um muda só nele; desfazer volta todos", () => {
+    const c0 = congelar(agruparNota(nota(linhas), [], null));
+    expect(c0.resumo.faltamRespostas).toBe(3);
+    const c = fazer(c0, responder(0, "nao"));
+    expect(ver(c)).toEqual([["nao", "Abstrato"], ["nao", "Abstrato"], ["nao", "Abstrato"]]);
+    expect(fazer(c, { tipo: "desfazer" })).toEqual(c0);
+    const d = fazer(c, responder(1, null), responder(1, "sim"));
+    expect(ver(d)).toEqual([["nao", "Abstrato"], ["sim", "Abstrato 2611"], ["nao", "Abstrato"]]);
+    // Um modelo diferente não muda a regra guardada do fornecedor.
+    expect(regrasParaGuardar(d).numeroNaEstampa).toBe("nao");
+  });
+
+  test("ajustar a leitura não faz a pergunta de novo", () => {
+    const c = fazer(congelar(agruparNota(nota(linhas), [], null)), responder(0, "nao"));
+    const m = c.modelos[0];
+    const d = fazer(c, { tipo: "ajustarLeitura", modeloId: m.id, leitura: m.leitura.map((p) => (p.papel === "nome" ? { ...p, papel: "cor" as const } : p)) });
+    expect(d).not.toBe(c);
+    expect(d.resumo.faltamRespostas).toBe(0);
   });
 });
 

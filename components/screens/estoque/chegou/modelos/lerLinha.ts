@@ -17,7 +17,7 @@
 import type { ItemDoModeloNaNota, LugarNaLinha, Papel, Pedaco, RegrasDoFornecedor } from "./tipos";
 import { chaveDoTamanho, maiuscula, tamanhoPossivel, type TamanhoPossivel } from "./tamanhos";
 import {
-  corAbreviada, ehAbreviada, ehCodigo, ehComplemento, ehCor, ehCorNoLugar, ehDoProduto, ehEstampa, ehMedida, ehRoupa, ehUnidade, naoEhTamanhoDepoisDe, nomeDaCorLida,
+  corAbreviada, ehAbreviada, ehCodigo, ehComplemento, ehCor, ehCorNoLugar, ehDoProduto, ehEstampa, ehFeitio, ehMedida, ehRoupa, ehUnidade, naoEhTamanhoDepoisDe, nomeDaCorLida,
 } from "./palavras";
 
 export type LinhaLida = {
@@ -353,7 +353,40 @@ function marcarCor(l: Linha, zona: number[]) {
   l.cor = z;
 }
 
+/** O lugar da sigla da cor: duas ou três letras logo depois da referência, com algo em seguida. */
+function lugarDaSigla(ps: Palavra[], uteis: number[]): number {
+  for (let j = uteis.length - 2; j >= 2; j--) {
+    const p = ps[uteis[j]];
+    if (ps[uteis[j - 1]].codigo && /^[A-Z]{2,3}$/.test(p.k) && !p.tam && !p.dito && !ehDoProduto(p.k) && !ehCor(p.k)) return j;
+  }
+  return -1;
+}
+
+/**
+ * A nota prova que ali fica a sigla da cor? Prova: "PT PRETO" (a sigla e a cor
+ * dela), ou duas linhas como "CM OFF WHITE". Devolve as siglas que valem na
+ * nota: as conhecidas e as que apareceram sempre com a mesma cor. Sigla que
+ * acompanha cores diferentes ("ML AZUL", "ML PRETO") não é de cor.
+ */
+function siglasDaNota(linhas: Linha[]): (k: string) => boolean {
+  const cores = new Map<string, Set<string>>();
+  let provas = 0;
+  for (const { ps, tam } of linhas) {
+    const uteis = ps.map((_, i) => i).filter((i) => i !== tam && !ps[i].doCodigo && !ps[i].dito);
+    const j = lugarDaSigla(ps, uteis);
+    if (j < 0) continue;
+    const k = ps[uteis[j]].k, cor = ps[uteis[j + 1]].k;
+    if (!ehCorNoLugar(cor) || ehAbreviada(cor)) continue;
+    if (ehAbreviada(k)) { if (ehSigla(k, cor)) provas += 2; continue; }
+    const s = cores.get(k);
+    if (s) s.add(cor); else cores.set(k, new Set([cor]));
+    provas++;
+  }
+  return (k) => provas >= 2 && (ehAbreviada(k) || cores.get(k)?.size === 1);
+}
+
 function acharCores(linhas: Linha[]) {
+  const valeDeSigla = siglasDaNota(linhas);
   // 1. A cor tem lugar próprio: depois do código (com o tamanho antes) ou depois da referência.
   const soltas: Linha[] = [];
   for (const l of linhas) {
@@ -411,6 +444,19 @@ function acharCores(linhas: Linha[]) {
         // Dois códigos seguidos: o primeiro é a referência, o segundo é o da cor.
         if (r >= 2 && ps[uteis[r - 1]].codigo) { l.escondidos.push(uteis[r]); l.nome = uteis.slice(0, r); }
         marcarCor(l, resto);
+        continue;
+      }
+    }
+
+    // A nota mostra que ali fica a sigla da cor: o que vem depois dela é a cor,
+    // mesmo desconhecido ou nome de tecido ("RS ALGODAO").
+    const s = l.tam >= 0 ? lugarDaSigla(ps, uteis) : -1;
+    if (s >= 0 && valeDeSigla(ps[uteis[s]].k)) {
+      const resto = uteis.slice(s + 1);
+      if (resto.length <= 4 && resto.every((i) => !ps[i].codigo && !ps[i].medida && !ps[i].tam && ps[i].dito !== "nome" && !ehFeitio(ps[i].k))) {
+        l.certa = true;
+        l.nome = uteis.slice(0, s);
+        marcarCor(l, uteis.slice(s));
         continue;
       }
     }

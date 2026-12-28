@@ -103,6 +103,13 @@ export function regrasLidas(x: unknown): RegrasDoFornecedor {
   return r;
 }
 
+/** O que mais modelos responderam sobre o número da estampa: um modelo diferente não muda a regra do fornecedor. */
+export function respostaDaEstampa(modelos: Modelo[]): "sim" | "nao" | null {
+  let sim = 0, nao = 0;
+  for (const m of modelos) for (const p of m.perguntas) if (p.tipo === "estampa") { if (p.resposta === "sim") sim++; if (p.resposta === "nao") nao++; }
+  return sim || nao ? (sim >= nao ? "sim" : "nao") : null;
+}
+
 const TETO_DAS_REGRAS = 19000; // o servidor aceita até 20 KB
 
 /** O jeito deste fornecedor, para o PUT /products/supplier-reading. */
@@ -116,7 +123,6 @@ export function regrasParaGuardar(c: ConferenciaPorModelo): RegrasDoFornecedor {
       const g = p.guardado || {};
       if (p.tipo === "estampa") {
         for (const x of Object.values(g.cores || {})) { comNumero.add(x.com); comNumero.add(x.sem); }
-        if (p.resposta === "sim" || p.resposta === "nao") r.numeroNaEstampa = p.resposta;
       }
       if (p.tipo === "tamanho" && g.de && g.para && p.resposta) juntar(tamanhos, chaveDoTamanho(g.de), p.resposta === "mesmo" ? g.para : g.de);
     }
@@ -130,6 +136,8 @@ export function regrasParaGuardar(c: ConferenciaPorModelo): RegrasDoFornecedor {
     const lido = m.chaveDoNome;
     if (lido && m.tipo !== "soltos" && normalizarNome(m.nome) && normalizarNome(m.nome) !== normalizarNome(lido)) juntar(nomes, lido, m.nome.trim());
   }
+  const estampa = respostaDaEstampa(c.modelos);
+  if (estampa) r.numeroNaEstampa = estampa;
   if (!r.lugarDoTamanho) {
     const { lugarDoTamanho } = lerComLugar(c.fonte.itens, c.fonte.regras);
     if (lugarDoTamanho) r.lugarDoTamanho = lugarDoTamanho;
