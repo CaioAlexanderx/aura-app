@@ -240,7 +240,7 @@ export const TM = {
   // NOVO (fora do mockup): o resto que se edita num item único.
   maisCampos: "Mudar outros dados",
   menosCampos: "Esconder outros dados",
-  estoqueVai: (antes: string, depois: string) => "estoque " + antes + " → " + depois,
+  estoqueVai: (antes: string, depois: string) => "estoque\u00a0" + antes + "\u00a0→\u00a0" + depois,
 
   geral: "Prefere um produto para cada cor e tamanho, como era antes?",
   naoAgruparNada: "Não agrupar nada desta nota",
@@ -295,10 +295,10 @@ export const TM = {
   filtroVazio: "Nada por aqui.",
   tentarDeNovo: "Tentar de novo",
   erroServidorAntigo:
-    "A entrada com cores e tamanhos ainda não está disponível na sua conta. Nada foi gravado e o que você mudou continua aqui. Tente de novo em alguns minutos, ou toque em \"Não agrupar nada desta nota\".",
+    "A entrada com cores e tamanhos não respondeu agora. Nada foi gravado e o que você mudou continua aqui. Tente de novo em alguns minutos, ou toque em \"Não agrupar nada desta nota\".",
   // NOVO (fora do mockup): o mesmo, quando só há mudança em produto da loja.
   erroServidorAntigoNaLoja:
-    "Mudar cor, tamanho, nome ou preço por aqui ainda não está disponível na sua conta. Nada foi gravado e o que você mudou continua aqui. Tente de novo em alguns minutos.",
+    "Mudar cor, tamanho, nome ou preço por aqui não funcionou agora. Nada foi gravado e o que você mudou continua aqui. Tente de novo em alguns minutos.",
   // NOVO (fora do mockup): preço de vários produtos soltos da loja.
   precoDeHoje: "o de hoje",
   erroModelos: "Alguns itens voltaram com problema. Nada foi gravado: confira os que estão em vermelho e dê entrada de novo.",

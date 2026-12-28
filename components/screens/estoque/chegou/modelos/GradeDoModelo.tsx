@@ -75,7 +75,7 @@ export function GradeDoModelo({ m, estreito, semCusto, comLote, semAgrupar, erro
             <Opcao key={k} texto={rotulo} tam={12.5} ligada={p.modo === k} ao={() => setModo(k)} estilo={{ height: alt, paddingHorizontal: 12 }} testID={"modelo-" + m.id + "-modo-" + k} />
           ))}
         </View>
-        <Text style={t(12, C.ink3, "400", { lineHeight: 16, flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 })}>
+        <Text style={t(12, C.ink3, "400", { lineHeight: 16, flexGrow: 1, flexShrink: 1, flexBasis: estreito ? "100%" : 200, minWidth: 0 })}>
           {m.tipo === "soltos" ? TM.mudaNosSoltos : !grava.corETamanho ? TM.mudaSemAgrupar : semCusto ? TM.tudoMudaSemCusto : TM.tudoMuda}
         </Text>
         {grava.corETamanho ? (
