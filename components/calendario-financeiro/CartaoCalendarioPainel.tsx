@@ -365,7 +365,7 @@ const s = StyleSheet.create({
   vazio: { borderTopWidth: 1, borderTopColor: T.casa, paddingVertical: 20, fontSize: 13.5, color: T.tinta2 },
   rodape: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", borderTopWidth: 1, borderTopColor: T.casa, paddingTop: 12 },
   novaTracejada: { height: 44, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: T.linhaForte, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  linkCompacto: { alignSelf: "center", minHeight: 32, justifyContent: "center" },
+  linkCompacto: { alignSelf: "center", minHeight: 44, justifyContent: "center" },
 });
 
 export default CartaoCalendarioPainel;

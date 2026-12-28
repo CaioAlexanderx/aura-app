@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 let mockLargura = 1300;
 jest.mock("react-native", () => Object.assign({}, jest.requireActual("react-native"), { useWindowDimensions: () => ({ width: mockLargura, height: 900, scale: 1, fontScale: 1 }) }));
 let mockParams: any = {};
-jest.mock("expo-router", () => ({ router: { setParams: jest.fn(), push: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => mockParams, useRootNavigationState: () => ({ key: "k" }) }));
+jest.mock("expo-router", () => ({ router: { setParams: jest.fn(), push: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => mockParams, useRootNavigationState: jest.fn(() => ({ key: "k" })) }));
 let mockMods = new Set<string>();
 let mockProntos = true;
 jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => mockMods, useVisibleModulesProntos: () => mockProntos }));
@@ -44,7 +44,7 @@ jest.mock("@/components/screens/financeiro/v2", () => ({ FinanceiroTopbar: "Fina
 jest.mock("@/components/screens/dashboard/ConsolidatedBreakdownCard", () => ({ ConsolidatedBreakdownCard: "ConsolidatedBreakdownCard" }));
 jest.mock("@/components/calendario-financeiro/AbaCalendario", () => ({ AbaCalendario: "AbaCalendario", BotaoNovaConta: "BotaoNovaConta", LARGURA_DO_CELULAR: 768 }));
 
-import { router } from "expo-router";
+import { router, useRootNavigationState } from "expo-router";
 import FinanceiroScreen from "@/app/(tabs)/financeiro";
 import { MOD_CALENDARIO } from "@/components/calendario-financeiro/regras";
 import { TAB_INDEX } from "@/components/screens/financeiro/types";
@@ -102,4 +102,30 @@ test("a lista de abas mostra o Calendário só para quem tem a chave", () => {
   mockMods = new Set(["financeiro"]);
   expect(abas(montar())).not.toContain("Calendário");
   expect(TAB_INDEX.calendario).toBe(1);
+});
+
+// 28/12/2026: ler o estado da navegação na tela derrubava a abertura direta por
+// link (React #185, visto no navegador). Só o redirect de link antigo lê.
+test("abrir direto pelo link não lê o estado da navegação", () => {
+  const t = montar();
+  expect(tem(t, "AbaCalendario")).toBe(true);
+  expect(useRootNavigationState).not.toHaveBeenCalled();
+});
+
+test("link antigo de Retirada e Cupons continua redirecionando quando a navegação está pronta", () => {
+  jest.useFakeTimers();
+  try {
+    for (const [tab, destino] of [["retirada", "/financeiro/retirada"], ["cupons", "/cupons"]]) {
+      mockParams = { tab };
+      (useRootNavigationState as jest.Mock).mockReturnValueOnce({});
+      const t = montar();
+      act(() => { jest.advanceTimersByTime(200); });
+      expect(router.replace).not.toHaveBeenCalled();
+      act(() => { t.update(<QueryClientProvider client={new QueryClient()}><FinanceiroScreen /></QueryClientProvider>); });
+      act(() => { jest.advanceTimersByTime(200); });
+      expect(router.replace).toHaveBeenCalledWith(destino);
+      act(() => { t.unmount(); });
+      (router.replace as jest.Mock).mockClear();
+    }
+  } finally { jest.useRealTimers(); }
 });

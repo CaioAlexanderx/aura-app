@@ -126,8 +126,8 @@ export function TelaDosAvisos({ avisos, temCrediario, onVoltar }: { avisos: Avis
 const s = StyleSheet.create({
   convite: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 14, marginBottom: 14, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: T.violetaD, borderWidth: 1, borderColor: T.linha },
   icone: { width: 44, height: 44, borderRadius: 12, backgroundColor: Colors.violet, alignItems: "center", justifyContent: "center" },
-  ligar: { backgroundColor: Colors.violet, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 14, justifyContent: "center" },
-  agoraNao: { borderWidth: 1, borderColor: T.linha, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, justifyContent: "center" },
+  ligar: { backgroundColor: Colors.violet, borderRadius: 10, minHeight: 44, paddingVertical: 9, paddingHorizontal: 14, justifyContent: "center" },
+  agoraNao: { minHeight: 44, borderWidth: 1, borderColor: T.linha, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, justifyContent: "center" },
   linha: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 11, backgroundColor: Colors.bg2, borderWidth: 1, borderColor: T.casa },
   balao: { position: "absolute", right: 0, top: 44, zIndex: 40, width: 388, maxWidth: "100%", gap: 12, padding: 16, borderRadius: 16, backgroundColor: Colors.bg3, borderWidth: 1, borderColor: T.linhaForte, ...({ boxShadow: T.sombra } as any) },
   secao: { fontSize: 11, fontWeight: "700", letterSpacing: 1, textTransform: "uppercase", color: T.tinta3 },

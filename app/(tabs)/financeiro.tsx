@@ -202,6 +202,13 @@ const rcv = StyleSheet.create({
 });
 
 // ─── Tela principal ──────────────────────────────────────────
+/** Avisa quando o Root Layout já montou e dá para redirecionar. */
+function EsperaDaNavegacao({ onPronta }: { onPronta: () => void }) {
+  var pronta = useRootNavigationState()?.key != null;
+  useEffect(function() { if (pronta) onPronta(); }, [pronta, onPronta]);
+  return null;
+}
+
 // 19/08/2026 (QA — dedup de header): prop `embedded?: boolean` (default
 // false, varejo não muda) repassada ao FinanceiroTopbar pra suprimir só o
 // kicker "FINANCEIRO ·" quando a tela é embutida em
@@ -312,8 +319,13 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   //
   // Mesmo padrao ja usado em app/invite/[token].tsx: espera navState.key e
   // adia o replace, com uma retentativa.
-  var navState = useRootNavigationState();
-  var navReady = navState?.key != null;
+  //
+  // 28/12/2026: quem lê o estado da navegação é <EsperaDaNavegacao/>, e só
+  // quando há redirect. Lido aqui, abrir direto em ?tab=calendario caía em
+  // "Algo deu errado": com a página abrindo, cada leitura devolve um objeto
+  // novo, e a tela se redesenhava sem parar (React #185).
+  var [navReady, setNavReady] = useState(false);
+  var aoFicarPronta = useCallback(function() { setNavReady(true); }, []);
 
   var safeReplace = useCallback(function(target: string) {
     setTimeout(function() {
@@ -512,7 +524,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   };
 
   // Redirect em andamento: nao pinta a tela por baixo (evita flash).
-  if (redirecting) return <View style={{ flex: 1 }} />;
+  if (redirecting) return <View style={{ flex: 1 }}><EsperaDaNavegacao onPronta={aoFicarPronta} /></View>;
 
   return (
     <View style={{ flex: 1 }}>
