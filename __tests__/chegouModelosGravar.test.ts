@@ -8,6 +8,7 @@ import { errosDosModelos, itensDosModelos, partesDosModelos } from "@/components
 import { buscarLeitura, guardarLeitura } from "@/components/screens/estoque/chegou/modelos/leituraDoFornecedor";
 import type { AcaoDoModelo, ConferenciaPorModelo } from "@/components/screens/estoque/chegou/modelos/tipos";
 import type { CabecalhoDaEntrada } from "@/components/screens/estoque/chegou/gravarEntrada";
+import { lerNota, type NotaLida } from "@/components/screens/estoque/chegou/lerNota";
 import { nota, porNome, produto, variante } from "./fixtures/notaComGrade";
 
 const cab: CabecalhoDaEntrada = { chave: "chave-de-teste-1", origem: "nota", fornecedorId: "forn-1", numeroDaNota: "123", chaveDaNota: null, usarMedio: true };
@@ -52,7 +53,7 @@ describe("o corpo", () => {
       { tipo: "mudarBarras", modeloId: m.id, corId: m.cores[0].id, tamanho: "1T", barras: null }, { tipo: "mudarQuantidade", modeloId: m.id, corId: m.cores[0].id, tamanho: "1T", quantidade: 0 });
     const corpo = itensDosModelos(c, false)[1].corpo as any;
     expect(corpo.product_changes).toEqual({ name: "Conjunto moletom flanelado", price: 89.9 });
-    expect(corpo.variants).toEqual([{ variant_id: "v1", quantity: 0, unit_cost: 10, changes: { color_name: "Cinza mescla", barcode: null, ncm: "61091000", ncm_origem: "manual" } }]);
+    expect(corpo.variants).toEqual([{ variant_id: "v1", quantity: 0, unit_cost: 10, changes: { color_name: "Cinza mescla", barcode: null, ncm: "61091000", cest: null, ncm_origem: "manual" } }]);
   });
 
   test("linha sem cor e tamanho vai como hoje", () => {
@@ -86,6 +87,43 @@ describe("o corpo", () => {
   test("o que ficou de fora não vai", () => {
     const c = conf();
     expect(itensDosModelos(fazer(c, { tipo: "deixarDeFora", modeloId: porNome(c, "Body liso").id }), false)).toHaveLength(2);
+  });
+});
+
+describe("CEST: vem sempre de onde veio o NCM", () => {
+  const xml = (dets: string[]) => '<?xml version="1.0"?><nfeProc><NFe><infNFe Id="NFe' + "1".repeat(44) + '"><ide><nNF>77</nNF></ide><emit><CNPJ>11222333000144</CNPJ><xNome>MALHARIA GIRASSOL</xNome></emit>'
+    + dets.map((d, i) => '<det nItem="' + (i + 1) + '"><prod>' + d + "<uCom>UN</uCom><qCom>2</qCom><vUnCom>10</vUnCom><vProd>20.00</vProd></prod></det>").join("")
+    + "<total><ICMSTot><vProd>" + dets.length * 20 + ".00</vProd></ICMSTot></total></infNFe></NFe></nfeProc>";
+  const det = (cod: string, nome: string, ncm: string, cest?: string) =>
+    "<cProd>" + cod + "</cProd><cEAN>SEM GTIN</cEAN><xProd>" + nome + "</xProd><NCM>" + ncm + "</NCM>" + (cest === undefined ? "" : "<CEST>" + cest + "</CEST>");
+  const ler = (dets: string[]) => (lerNota(xml(dets)) as { ok: true; nota: NotaLida }).nota.itens;
+
+  test("lerNota: 7 números ou null", () => {
+    expect(ler([det("1", "A", "61112000", "28.038.00"), det("2", "B", "61112000", "123"), det("3", "C", "61112000")]).map((i) => i.cest)).toEqual(["2803800", null, null]);
+  });
+
+  test("cada tamanho sai com o seu, e o sem CEST fica sem", () => {
+    const c = agruparNota(ler([det("1", "BODY LISO BRANCO P", "61112000", "2803800"), det("2", "BODY LISO BRANCO 8", "61091000")]), [], null);
+    const novas = itensDosModelos(c, false)[0].corpo.new_variants as any[];
+    expect(novas.map((v) => [v.size, v.ncm, v.cest])).toEqual([["P", "61112000", "2803800"], ["8", "61091000", undefined]]);
+  });
+
+  test("duas linhas na mesma célula: o CEST do outro só com o NCM igual", () => {
+    const juntas = (ncm2: string) => agruparNota(ler([det("1", "BODY LISO BRANCO P", "61112000"), det("1", "BODY LISO BRANCO P", ncm2, "2803800"), det("2", "BODY LISO BRANCO M", "61112000", "1111111")]), [], null)
+      .modelos[0].celulas.find((x) => x.tamanho === "P")!;
+    expect([juntas("61091000").linhasDaNota, juntas("61091000").ncm, juntas("61091000").cest]).toEqual([[1, 2], "61112000", null]);
+    expect([juntas("61112000").ncm, juntas("61112000").cest]).toEqual(["61112000", "2803800"]);
+  });
+
+  test("grade da loja: só completa o CEST quando o NCM é o mesmo", () => {
+    const g = (ncm: string | null, cest: string | null, ncmOrigem: "herdado" | "manual") => [produto("p", "Body liso", { has_variants: true, grade: [variante("v", "Branco", "P", { ncm, cest, ncmOrigem })] })];
+    const daNota = (cest?: string) => ler([det("1", "BODY LISO BRANCO P", "61112000", cest)]);
+    const cel = (i: ReturnType<typeof ler>, l: ReturnType<typeof g>) => { const c = agruparNota(i, l, null).modelos[0].celulas[0]; return [c.ncm, c.cest]; };
+    expect(cel(daNota(), g("61091000", "2803800", "herdado"))).toEqual(["61112000", null]);
+    expect(cel(daNota(), g("61112000", "2803800", "herdado"))).toEqual(["61112000", "2803800"]);
+    expect(cel(daNota("2803800"), g("61091000", null, "manual"))).toEqual(["61091000", null]);
+    const c = agruparNota(daNota(), g("61091000", "2803800", "herdado"), null);
+    expect((itensDosModelos(c, false)[0].corpo.variants as any[])[0].changes).toEqual({ ncm: "61112000", cest: null, ncm_origem: "nota" });
   });
 });
 
