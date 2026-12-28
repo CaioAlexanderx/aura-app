@@ -60,6 +60,8 @@ import { router, useLocalSearchParams } from "expo-router";
 // venda, &depois=pdv (fechar depois de salvar leva ao Caixa).
 import { depoisVaiAoCaixa, querNovoProduto, ROTA_CAIXA } from "@/utils/checkinDestino";
 import { ConvitePlanilha } from "@/components/screens/estoque/ConvitePlanilha";
+import { AbrePeloLink } from "@/components/AbrePeloLink";
+import { useLimparEndereco, valorDoLink } from "@/hooks/useLimparEndereco";
 import { temProdutoQueryKey } from "@/hooks/useTemProduto";
 import { Icon } from "@/components/Icon";
 import { productLinksApi, type AggregatedProduct } from "@/services/productLinks";
@@ -716,7 +718,7 @@ export default function EstoqueScreen() {
   // ainda vê-lo); sai da URL quando a pessoa fecha o cadastro. O setParams
   // com undefined vira "undefined", que querNovoProduto rejeita.
   // ?importar=planilha: ConvitePlanilha (mesmo cuidado, mais a marca de sessão).
-  const params = useLocalSearchParams<{ novo?: string; depois?: string; importar?: string; aba?: string }>();
+  const params = useLocalSearchParams<{ novo?: string; depois?: string; importar?: string; aba?: string; chegou?: string }>();
   const caixaDepoisRef = useRef(false);
   const salvouRef = useRef(false);
   const veioPeloParamRef = useRef(false);
@@ -820,6 +822,22 @@ export default function EstoqueScreen() {
     abrirNaEscolha: formEmVarios,
     onChegou: podeChegou ? chegouPeloCadastro : undefined,
   } : undefined;
+
+  // ── Atalhos do Painel (28/12/2026) ───────────────────────
+  // ?chegou=mercadoria e ?novo=varios abrem a mesma janela dos botões da barra.
+  // No consolidado a tela é outra e não cria nada: o pedido só sai do endereço.
+  const pedeChegou = valorDoLink(params.chegou) === "mercadoria";
+  const pedeVarios = valorDoLink(params.novo) === "varios";
+  const limparAtalhos = useLimparEndereco("chegou", "novo");
+  useEffect(() => {
+    if (consolidatedView && (pedeChegou || pedeVarios)) limparAtalhos();
+  }, [consolidatedView, pedeChegou, pedeVarios, limparAtalhos]);
+  const portasDosAtalhos = (
+    <>
+      <AbrePeloLink pedido={pedeChegou ? "chegou" : null} limpar={["chegou"]} mod="estoque" pode={podeChegou} abrir={abrirChegou} />
+      <AbrePeloLink pedido={pedeVarios ? "varios" : null} limpar={["novo"]} mod="estoque" pode={!!acoesCadastrarVarios} abrir={() => abrirCadastro("product", null, true)} />
+    </>
+  );
 
   function aposSalvarItem() {
     salvouRef.current = true;
@@ -1534,6 +1552,7 @@ export default function EstoqueScreen() {
 
       </ScrollView>
 
+      {portasDosAtalhos}
       {/* === Modais e overlays — fora do ScrollView para renderizar fixos na viewport === */}
       <ConfirmDialog visible={!!deleteTarget} title="Excluir produto?" message="Esta ação não pode ser desfeita." confirmLabel="Excluir" destructive onConfirm={() => { if (deleteTarget) { deleteProduct(deleteTarget); setDeleteTarget(null); refetchDupGroups(); } }} onCancel={() => setDeleteTarget(null)} />
       <ConfirmDialog visible={showBulkConfirm} title={`Excluir ${bulkSelected.size} produto${bulkSelected.size > 1 ? "s" : ""}`} message="Esta ação não pode ser desfeita. Todos os produtos selecionados serão removidos permanentemente." confirmLabel="Excluir todos" destructive onConfirm={() => { setShowBulkConfirm(false); handleBulkDelete(); }} onCancel={() => setShowBulkConfirm(false)} />
