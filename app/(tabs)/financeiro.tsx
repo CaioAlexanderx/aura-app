@@ -224,6 +224,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   // ver=atrasadas. Atendido o pedido, saem do endereço: recarregar ou voltar
   // para a aba não abre a janela de novo.
   var [pedirNova, setPedirNova] = useState(0);
+  var [nosAvisos, setNosAvisos] = useState(false);
   var temLink = paramTab === "calendario" && !!(params.dia || params.conta || params.parcelas || params.ver);
   var linkDoCalendario = useMemo(function() {
     if (!temLink) return null;
@@ -288,9 +289,6 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   var abaPropria = naAbaRelatorios || naAbaCalendario;
   var calendarioNoCelular = naAbaCalendario && abaCalendario && vw < LARGURA_DO_CELULAR;
   useEffect(function() {
-    if (naAbaCalendario && modulosProntos && !abaCalendario) setActiveTab(TAB_INDEX.visao);
-  }, [naAbaCalendario, modulosProntos, abaCalendario]);
-  useEffect(function() {
     if (naAbaRelatorios && modulosProntos && !abaRelatorios) setActiveTab(TAB_INDEX.visao);
   }, [naAbaRelatorios, modulosProntos, abaRelatorios]);
   // "Cadastrar custos": a conferência de custo em massa, se a pessoa a vê; senão o Estoque.
@@ -344,6 +342,13 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
       setActiveTab(TAB_KEY_TO_INDEX[paramTab]);
     }
   }, [paramTab, embedded, navReady, safeReplace]);
+
+  // Sem a aba Calendário, o link cai na Visão Geral. Depois do efeito acima de
+  // propósito: antes dele, a leitura do ?tab= desfazia a volta e sobrava uma
+  // tela vazia.
+  useEffect(function() {
+    if (naAbaCalendario && modulosProntos && !abaCalendario) setActiveTab(TAB_INDEX.visao);
+  }, [naAbaCalendario, modulosProntos, abaCalendario]);
 
   // F4 (24/08/2026): a curva ABC virou tela propria (/financeiro/produtos).
   // O deep-link antigo do Painel (?tab=receitas&focus=abc) continua valendo —
@@ -711,7 +716,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
         )}
 
         {naAbaCalendario && abaCalendario && (
-          <AbaCalendario link={linkDoCalendario} onLinkAtendido={limparLink} pedirNova={pedirNova} margem={layout.padding} />
+          <AbaCalendario link={linkDoCalendario} onLinkAtendido={limparLink} pedirNova={pedirNova} onAvisos={setNosAvisos} margem={layout.padding} />
         )}
 
         {activeTab === TAB_INDEX.receitas && !isLoading && !isError && (
@@ -787,7 +792,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
         {isDemo && <View style={s.demoBanner}><Text style={s.demoText}>Modo demonstrativo</Text></View>}
       </ScrollView>
       {/* Fora da rolagem: fica parado acima da barra de baixo. */}
-      {calendarioNoCelular && !consolidatedView && !!company?.id && (
+      {calendarioNoCelular && !nosAvisos && !consolidatedView && !!company?.id && (
         <BotaoNovaConta onPress={function() { setPedirNova(function(n) { return n + 1; }); }} />
       )}
     </View>

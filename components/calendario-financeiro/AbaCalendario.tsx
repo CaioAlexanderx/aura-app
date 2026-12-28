@@ -93,11 +93,13 @@ function ListaDeAtrasadas({ dados, hoje, onAbrir, onVoltar }: { dados: Calendari
   );
 }
 
-export function AbaCalendario({ link, onLinkAtendido, pedirNova = 0, margem = 0 }: {
+export function AbaCalendario({ link, onLinkAtendido, pedirNova = 0, onAvisos, margem = 0 }: {
   link?: LinkDoCalendario | null;
   onLinkAtendido?: () => void;
   /** Sobe a cada toque no botão "Nova conta" do celular, que mora fora da rolagem. */
   pedirNova?: number;
+  /** Abriu ou fechou os avisos: no celular eles são uma tela, sem o botão. */
+  onAvisos?: (abertos: boolean) => void;
   /** Respiro lateral da tela: o painel do dia encosta nas bordas no celular. */
   margem?: number;
 }) {
@@ -171,6 +173,8 @@ export function AbaCalendario({ link, onLinkAtendido, pedirNova = 0, margem = 0 
     pedidoAntes.current = pedirNova;
     if (podeCriar) nova(escolhido);
   }, [pedirNova, podeCriar, escolhido, nova]);
+
+  useEffect(() => { onAvisos?.(verAvisos); }, [verAvisos, onAvisos]);
 
   // Esc fecha o balão dos avisos (as janelas têm o Esc delas).
   useEffect(() => {

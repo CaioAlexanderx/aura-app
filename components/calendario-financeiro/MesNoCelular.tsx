@@ -84,7 +84,7 @@ export function LinhaDoDia({ item, hoje, data, onPress }: { item: ItemDoDia; hoj
   const tom = TONS[item.tom];
   const l = linhaDoItem(item, hoje);
   const corDoNome = item.tom === "feito" ? T.tinta3 : Colors.ink;
-  const valor = item.tipo === "crediario" ? item.dia.total : item.valor;
+  const valor = item.tipo === "crediario" && item.dia.n > 0 ? item.dia.total : item.valor;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={l.nome + ", " + din.reais(valor) + ", " + l.situacao} testID={"cal-item-" + item.chave} style={s.linha}>
       <View style={[s.icone, { backgroundColor: tom.fundo, borderColor: item.tom === "feito" ? T.linha : tom.borda }]}><Icone nome={tom.icone} tam={16} cor={tom.cor} traco={2.4} /></View>
