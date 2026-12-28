@@ -56,6 +56,10 @@ const UNIDADE_DEPOIS = lista("PECAS PECA PCS PC PÇ UN UND UNID UNIDADES UNIDADE
 /** Antes do número, dizem que ele não é tamanho. */
 const ANTES_NAO_E_TAMANHO = lista("KIT C/ COM PACK PCT PACOTE CX CAIXA DUPLA REF REF. REFERENCIA MOD MOD. MODELO ART ART. ARTIGO LINHA COLECAO EDICAO VERSAO NIVEL X FIO PONTO JOGO");
 
+/** Dizem como a peça é feita: nem depois da sigla da cor viram cor. */
+const FEITIO = lista("COM SEM C/ S/ KIT MANGA MANGAS GOLA CAPUZ BOLSO BOLSOS ZIPER BOTAO BOTOES CINTURA ALCA ALCAS CURTA CURTO LONGA LONGO");
+
+export const ehFeitio = (k: string) => FEITIO.has(k);
 export const ehUnidade = (k: string) => UNIDADE_DEPOIS.has(k);
 export const naoEhTamanhoDepoisDe = (k: string) => ANTES_NAO_E_TAMANHO.has(k);
 export const ehRoupa = (k: string) => ROUPA.has(k);

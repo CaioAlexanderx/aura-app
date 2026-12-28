@@ -14,7 +14,7 @@ import { indexarProdutos } from "../chegouRegras";
 import { regrasDoAjuste, separarPalavras } from "./lerLinha";
 import { emFrase, nomeDaCorLida } from "./palavras";
 import {
-  MAX_CORES, MAX_TAMANHOS, arrumarModelo, comAsGrades, desligar, doProduto, perguntaDaVariante, herdarNcm, hexDaCor, modeloVazio, montarModelos, naGrade, ncmValido, responderPergunta,
+  MAX_CORES, MAX_TAMANHOS, arrumarModelo, comAsGrades, desligar, doProduto, perguntaDaVariante, herdarNcm, hexDaCor, modeloVazio, montarModelos, naGrade, ncmValido, responderPergunta, respostaDaEstampa,
   corNaLoja, somarCelulas, tamanhoNaLoja, trocarTamanho,
 } from "./agrupar";
 import { chaveDoTamanho, maiuscula, ordenarGrade, tamanhoPossivel } from "./tamanhos";
@@ -149,7 +149,12 @@ function aplicar(e: Estado, a: AcaoDoModelo): Estado {
     case "naoAgruparNada": return e.semAgrupar ? e : { ...e, semAgrupar: true };
     case "agruparTudo": return e.semAgrupar ? { ...e, semAgrupar: false } : e;
 
-    case "responder": return no(a.modeloId, (m) => responderPergunta(m, a.perguntaId, a.resposta));
+    case "responder": {
+      const feito = no(a.modeloId, (m) => responderPergunta(m, a.perguntaId, a.resposta));
+      if (feito === e || a.resposta === null || a.perguntaId !== "estampa") return feito;
+      // O jeito é do fornecedor: vale também nos modelos ainda sem resposta. O já respondido fica como está.
+      return { ...feito, modelos: feito.modelos.map((m) => estampaSemResposta(m, a.resposta)) };
+    }
     case "separar": return no(a.modeloId, (m) => separar(m, a.tamanhos, a.cores, e.modelos));
     case "juntarDeVolta": {
       const m = e.modelos.find((x) => x.id === a.modeloId);
@@ -173,6 +178,12 @@ function aplicar(e: Estado, a: AcaoDoModelo): Estado {
     case "ajustarLeitura": return ajustarLeitura(e, a.modeloId, a.leitura);
     default: return e;
   }
+}
+
+/** Responde a pergunta da estampa se o modelo ainda não tem resposta. */
+function estampaSemResposta(m: Modelo, resposta: string | null): Modelo {
+  const p = resposta === null ? undefined : m.perguntas.find((x) => x.tipo === "estampa" && x.resposta === null);
+  return p ? responderPergunta(m, p.id, resposta) : m;
 }
 
 const maiorCusto = (m: Modelo) => m.celulas.reduce((v, c) => Math.max(v, c.quantidade > 0 || m.celulas.length === 1 ? c.custo || 0 : 0), 0);
@@ -523,9 +534,11 @@ function ajustarLeitura(e: Estado, modeloId: string, leitura: Modelo["leitura"])
     let id = x.id, k = 2;
     while (ids.has(id)) id = x.id + "." + k++;
     ids.add(id);
-    if (!dono) return { ...x, id };
+    const dita = dono?.perguntas.find((p) => p.tipo === "estampa")?.resposta ?? respostaDaEstampa(e.modelos);
+    const y = estampaSemResposta(x, dita);
+    if (!dono) return { ...y, id };
     return {
-      ...x, id, foraDaEntrada: dono.foraDaEntrada, naoAgrupado: x.tipo === "novo" && dono.naoAgrupado, categoria: x.categoria || dono.categoria,
+      ...y, id, foraDaEntrada: dono.foraDaEntrada, naoAgrupado: x.tipo === "novo" && dono.naoAgrupado, categoria: x.categoria || dono.categoria,
       preco: x.produtoId ? x.preco : dono.produtoId ? null : dono.preco, minimo: x.minimo ?? (dono.produtoId ? null : dono.minimo),
     };
   });

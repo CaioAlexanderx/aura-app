@@ -72,6 +72,31 @@ describe("lerLinhas: cada jeito de escrever", () => {
   });
 });
 
+describe("sigla da cor seguida de um nome que não está na lista", () => {
+  const so = (ds: D[]) => ler(ds).map((x) => x.slice(0, 2));
+
+  test("a nota prova o lugar da sigla: o que vem depois é a cor, mesmo tecido ou desconhecido", () => {
+    const tams = ["RN", "P", "M"];
+    const r = ler(["AZ VENEZA", "CM OFF WHITE", "RS LINHO"].flatMap((c) => tams.map((t) => "MACACAO LONGO 50210 " + c + " " + t)));
+    expect(r).toEqual(["Azul veneza", "Off white", "Rosa linho"].flatMap((c) => tams.map((t) => ["MACACAO LONGO 50210", c, t])));
+    // Uma linha de cada cor, no mesmo tamanho: as outras da nota mostram onde fica o tamanho.
+    expect(ler(["SAIA RODADA 61300 PT PRETO 8", "SAIA RODADA 61300 RS LINHO 8", "BLUSA LISA 61400 BC BRANCO 4", "BLUSA LISA 61400 BC BRANCO 6", "BLUSA LISA 61400 BC BRANCO 8"]).slice(0, 2))
+      .toEqual([["SAIA RODADA 61300", "Preto", "8"], ["SAIA RODADA 61300", "Rosa linho", "8"]]);
+  });
+
+  test("sigla que não está na lista vale quando aparece com a cor em outra linha; a referência separa", () => {
+    expect(ler(["POLO LISA 70110 CM CREME 4", "POLO LISA 70110 CM CREME 6", "BERMUDA SARJA 70220 CM VISCOSE 4", "BERMUDA SARJA 70220 CM VISCOSE 6"])).toEqual([
+      ["POLO LISA 70110", "Creme", "4"], ["POLO LISA 70110", "Creme", "6"], ["BERMUDA SARJA 70220", "Viscose", "4"], ["BERMUDA SARJA 70220", "Viscose", "6"],
+    ]);
+  });
+
+  test("sem prova, com sigla de várias cores ou com palavra de feitio, fica no nome", () => {
+    expect(so(["BERMUDA 70220 CM VISCOSE 4", "BERMUDA 70220 CM VISCOSE 6"])).toEqual([["BERMUDA 70220 CM VISCOSE", null], ["BERMUDA 70220 CM VISCOSE", null]]);
+    expect(so(["BLUSA 70110 ML AZUL P", "BLUSA 70110 ML VERDE P", "BLUSA 70330 ML VISCOSE P", "BLUSA 70330 ML VISCOSE M"]).slice(2)).toEqual([["BLUSA 70330 ML VISCOSE", null], ["BLUSA 70330 ML VISCOSE", null]]);
+    expect(so(["BLUSA 70110 PT PRETO P", "BLUSA 70110 PT PRETO M", "BLUSA 70330 PT COM BOLSO P", "BLUSA 70330 PT COM BOLSO M"])[2]).toEqual(["BLUSA 70330 PT COM BOLSO", null]);
+  });
+});
+
 describe("lerLinhas: número que não é tamanho", () => {
   test("quantidade, medida e número da estampa ficam no nome", () => {
     expect(ler([
