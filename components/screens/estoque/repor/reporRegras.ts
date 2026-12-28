@@ -98,13 +98,13 @@ export type Cartao = Omit<GrupoDoRepor, "id"> & {
 
 /** Um modelo por vez, uma cor por vez, os tamanhos na ordem da grade (RN, P, M,
  *  G...). O modelo e a cor ficam na ordem em que o servidor mandou. */
-export function emOrdemDeGrade(itens: ItemDoRepor[]): ItemDoRepor[] {
-  const modelos = new Map<string, Map<string, ItemDoRepor[]>>();
-  const tamanhoDe = (i: ItemDoRepor) => (i.variacao || "").split(" · ").pop() || "";
+export function emOrdemDeGrade<I extends { product_id: string; variacao: string | null }>(itens: I[]): I[] {
+  const modelos = new Map<string, Map<string, I[]>>();
+  const tamanhoDe = (i: I) => (i.variacao || "").split(" · ").pop() || "";
   itens.forEach((i) => {
     const partes = (i.variacao || "").split(" · ");
     const cor = partes.length > 1 ? partes.slice(0, -1).join(" · ") : "";
-    const cores = modelos.get(i.product_id) || new Map<string, ItemDoRepor[]>();
+    const cores = modelos.get(i.product_id) || new Map<string, I[]>();
     modelos.set(i.product_id, cores);
     cores.set(cor, [...(cores.get(cor) || []), i]);
   });
@@ -175,11 +175,13 @@ export function enderecoDoEmail(para: string | null | undefined, assunto: string
 }
 
 // ── Rodapé, datas ────────────────────────────────────────────
-export function resumoDoRodape(noMinimo: number, cartoes: Cartao[]): string {
-  if (cartoes.length && cartoes.every((c) => c.pedido)) return TR.tudoPedido;
+/** Só o que falta pedir: o que já foi pedido sai da conta. */
+export function resumoDoRodape(aPedir: number, todos: Cartao[]): string {
+  if (todos.length && todos.every((c) => c.pedido)) return TR.tudoPedido;
+  const cartoes = todos.filter((c) => !c.pedido);
   const fornecedores = new Set(cartoes.filter((c) => c.fornecedor).map((c) => c.fornecedor!.id || c.fornecedor!.nome)).size;
   const sem = cartoes.filter((c) => !c.fornecedor).length;
-  return [TR.paraRepor(noMinimo), fornecedores ? TR.fornecedores(fornecedores) : "", sem ? TR.gruposSemFornecedor(sem) : ""].filter(Boolean).join(" · ");
+  return [TR.paraRepor(aPedir), fornecedores ? TR.fornecedores(fornecedores) : "", sem ? TR.gruposSemFornecedor(sem) : ""].filter(Boolean).join(" · ");
 }
 
 const doisDigitos = (n: number) => String(n).padStart(2, "0");

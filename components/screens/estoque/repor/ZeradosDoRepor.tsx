@@ -14,7 +14,7 @@ import { fmtQty, isFractionalUnit } from "@/utils/matconUnits";
 import { C, MONO, t } from "../chegou/modelos/visualModelos";
 import { Campo, Moldura, Recado } from "../chegou/modelos/pecas";
 import { TR } from "./textosRepor";
-import { comUnidade, diaMes, lerQuantidade, nomeCompleto } from "./reporRegras";
+import { comUnidade, diaMes, emOrdemDeGrade, lerQuantidade, nomeCompleto } from "./reporRegras";
 import { BotaoLinha } from "./pecasRepor";
 import { ConviteDoMinimo } from "./ConviteDoMinimo";
 
@@ -57,9 +57,9 @@ export function ZeradosDoRepor({ companyId, grupo, lojaAberta, lista, podeEditar
     staleTime: 30000,
     retry: 0,
   });
-  const extras = ((paginas.data && paginas.data.pages) || []).flatMap((r) => r.zerados.itens);
+  const extras = ((paginas.data && paginas.data.pages) || []).flatMap((r) => emOrdemDeGrade(r.zerados.itens));
   const vistos = new Set<string>();
-  const itens = [...(busca ? [] : lista.zerados.itens), ...extras].filter((i) => !vistos.has(i.chave) && !!vistos.add(i.chave));
+  const itens = [...(busca ? [] : emOrdemDeGrade(lista.zerados.itens)), ...extras].filter((i) => !vistos.has(i.chave) && !!vistos.add(i.chave));
   const temMais = paginas.data ? !!paginas.hasNextPage : !busca && lista.zerados.tem_mais;
   const buscando = !!busca && paginas.isLoading;
 

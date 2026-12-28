@@ -295,7 +295,7 @@ export function ReporEstoqueModal({ companyId, loja, lojas, aviso, abaInicial = 
       : totais ? TR.subtitulo(nomeDaCasca, totais.no_minimo, totais.zerado) : nomeDaCasca;
   const rodape = tela === "fornecedor" ? "" : nota || (tela === "texto" ? (foneAlvo ? TR.peComFone(foneAlvo) : TR.peSemFone)
     : tela === "config" ? (aparelho.estado === "ativo" ? TR.avisosLigados : TR.avisosSemLigar)
-      : totais && cartoes.length ? resumoDoRodape(totais.no_minimo, cartoes) : "");
+      : totais && cartoes.length ? resumoDoRodape(totais.a_pedir, cartoes) : "");
 
   return (
     <View {...MARCA} testID="repor-estoque" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", padding: estreito ? 0 : 24, backgroundColor: estreito ? C.bg2 : C.overlay } as any}>
