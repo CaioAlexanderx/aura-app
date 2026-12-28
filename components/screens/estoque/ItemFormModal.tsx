@@ -145,6 +145,7 @@ import { CadastrarVariosEscolha, FaixaCadastrarVarios, type AcoesCadastrarVarios
 // para o resto, o modal e o corpo do POST são os de hoje.
 import { lojasDoProdutoApi, lojasDoProdutoEdicaoApi, type CampoParaAplicar } from "@/services/lojasDoProdutoApi";
 import { SecaoLojas, ResultadoPorLoja, LojasDaEdicao } from "./item-form/SecaoLojas";
+import { WebPortal } from "@/components/WebPortal";
 import {
   campoDeLojas, lojasEscolhidas, fraseDoRodape, rotuloSalvarNasLojas, textoDeCriado,
   linhaDoResultado, linhasCriando, linhasDeFalhaGeral, mesclarResultado, idsDasVariantes, pedidoDeCopia,
@@ -2221,7 +2222,11 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     />
   ) : null;
 
+  // 28/12/2026: direto no body. A troca de página anima com transform, e aí o
+  // "fixed" se prende à página inteira: no celular a janela ia para o fim dela,
+  // e a escolha "Cadastrar vários", mais baixa, sumia da tela.
   return (
+    <WebPortal active>
     <View style={[s.overlay, narrow && s.overlayNarrow]}>
       <Pressable style={s.backdrop} onPress={pedirFechar} />
       <View
@@ -2560,6 +2565,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         </View>
       )}
     </View>
+    </WebPortal>
   );
 }
 

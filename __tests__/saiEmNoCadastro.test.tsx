@@ -15,6 +15,7 @@ import React from "react";
 import renderer, { act } from "react-test-renderer";
 import { Pressable, Text } from "react-native";
 
+jest.mock("@/components/WebPortal", () => ({ WebPortal: (p: any) => (p.active ? p.children : null) }));
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn(), isLoaded: () => true }));
 jest.mock("@/components/karate/FpktLogo", () => ({ FpktLogo: () => null, default: () => null }));
