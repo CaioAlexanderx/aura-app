@@ -61,6 +61,8 @@ export type AcaoDoQuadro =
   | AcaoDoModelo
   | { tipo: "tirarCor"; hex: string }
   | { tipo: "tirarTamanho"; tamanho: string }
+  /** Volta a última cor ou tamanho tirado, se nada mudou no quadro depois. */
+  | { tipo: "desfazerTirar" }
   | { tipo: "escolherBolinha"; hex: string; para: string };
 
 export type Contexto = {
@@ -391,6 +393,14 @@ export function aplicarNoQuadro(e: EstadoDoQuadro, a: AcaoDoQuadro, ctx: Context
     default: return nada();
   }
 }
+
+/**
+ * "Desfazer": volta a lista de cores e tamanhos de antes de tirar. O que foi
+ * preenchido nas casas nunca saiu do estado, então volta junto.
+ */
+export const voltarOTirado = (agora: EstadoDoQuadro, antes: EstadoDoQuadro | null): EstadoDoQuadro => (
+  antes ? { ...agora, cores: antes.cores, tamanhos: antes.tamanhos, mudancas: antes.mudancas } : agora
+);
 
 /** Só as mudanças das casas que continuam no quadro (o resto o PUT tira). */
 export const mudancasVivas = (mudancas: MudancaDeChave[], chaves: string[]) => {

@@ -24,6 +24,11 @@ const DEFAULT_MANUAL_NOTES = ["lancamento manual", "lançamento manual"];
 export function eventNote(ev: { type: string; meta?: Record<string, any> | null }): string {
   if (!ev || ev.type === "purchase") return "";
   const raw = typeof ev.meta?.notes === "string" ? ev.meta.notes.trim() : "";
+  // Carnê excluído (28/12/2026): o nome do carnê e quem excluiu.
+  if (ev.meta?.source === "exclusao_carne") {
+    const quem = typeof ev.meta?.by_name === "string" ? ev.meta.by_name.trim() : "";
+    return [raw, quem && `por ${quem}`].filter(Boolean).join(" · ");
+  }
   if (!raw) return "";
   if (DEFAULT_MANUAL_NOTES.indexOf(raw.toLowerCase()) >= 0) return "";
   return raw;

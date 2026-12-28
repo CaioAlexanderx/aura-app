@@ -129,8 +129,8 @@ import {
 // 28/12/2026: o quadro de cores e tamanhos da importação da nota, no cadastro
 // de um produto (mockup Cadastro.dc.html). Regras em item-form/quadroRegras.ts.
 import {
-  GRAVA_MINIMO_POR_TAMANHO, aplicarNoQuadro, comOsNomesDeAgora, corGravada, minimosParaGravar, modeloDoCadastro, mudancasVivas,
-  passosDeRenome, usaQuadro, type AcaoDoQuadro, type EstadoDoQuadro, type MudancaDeChave,
+  GRAVA_MINIMO_POR_TAMANHO, aplicarNoQuadro, comOsNomesDeAgora, corGravada, minimosParaGravar, modeloDoCadastro, mudancasVivas, voltarOTirado,
+  passosDeRenome, usaQuadro, type AcaoDoQuadro, type EstadoDoQuadro, type MudancaDeChave, type Resultado,
 } from "./item-form/quadroRegras";
 import { TQ } from "./item-form/textosDoQuadro";
 import { avisoDePromocaoNoCadastro } from "@/components/screens/blackfriday/dePor/regrasDePor";
@@ -400,6 +400,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // com o estoque do banco — venda feita com o editor aberto não volta.
   const gradeLidaRef = useRef<{ pid: string; matriz: Record<string, number> } | null>(null);
   const quadroRef = useRef<EstadoDoQuadro | null>(null);
+  /** O quadro antes da última cor ou tamanho tirado: é o que o "Desfazer" devolve. */
+  const antesDeTirarRef = useRef<EstadoDoQuadro | null>(null);
 
   const modoEdicao = !!alvo;
 
@@ -1961,7 +1963,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     // Antes de a grade gravada chegar, mexer aqui a esconderia.
     if (modoEdicao && !variacoesCarregadas) return TQ.carregando;
     const antes = quadroRef.current!;
-    const r = aplicarNoQuadro(antes, a, { doServidor: chavesDoServidor, outraLoja: outraLojaDaGrade, custoDoProduto: valorDaMascara(custo) });
+    const r = a.tipo === "desfazerTirar" ? { estado: voltarOTirado(antes, antesDeTirarRef.current) } as Resultado : aplicarNoQuadro(antes, a, { doServidor: chavesDoServidor, outraLoja: outraLojaDaGrade, custoDoProduto: valorDaMascara(custo) });
+    antesDeTirarRef.current = a.tipo === "tirarCor" || a.tipo === "tirarTamanho" ? antes : null;
     const d = r.estado;
     if (d === antes) return r.aviso;
     quadroRef.current = d;
@@ -2483,7 +2486,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
           <View style={s.exitCard}>
             <Text style={s.exitTitle}>Tirar da grade com peças no estoque?</Text>
             <Text style={s.exitMsg}>
-              {remocaoPendente.mensagem + " Se remover mesmo assim, essas peças deixam de contar no estoque deste produto."}
+              {remocaoPendente.mensagem + " Se tirar mesmo assim, essas peças deixam de contar no estoque deste produto."}
             </Text>
             <View style={s.exitActions}>
               <Pressable style={s.exitStay} onPress={() => setRemocaoPendente(null)}>
@@ -2499,7 +2502,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
                   void salvar(c);
                 }}
               >
-                <Text style={s.exitLeaveTxt}>Remover mesmo assim</Text>
+                <Text style={s.exitLeaveTxt}>Tirar mesmo assim</Text>
               </Pressable>
             </View>
           </View>

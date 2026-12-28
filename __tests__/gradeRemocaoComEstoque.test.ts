@@ -42,16 +42,16 @@ describe("removidasComEstoque", () => {
 describe("textoDaRemocaoComEstoque", () => {
   test("uma combinação", () => {
     expect(textoDaRemocaoComEstoque([{ chave: "#000000|M", rotulo: "Preto · M", pecas: 2 }]))
-      .toBe("Preto · M ainda tem 2 peças. Zere o estoque ou transfira antes de remover.");
+      .toBe("Preto · M ainda tem 2 peças. Zere o estoque ou transfira antes de tirar.");
   });
   test("uma peça no singular", () => {
     expect(textoDaRemocaoComEstoque([{ chave: "|GG", rotulo: "GG", pecas: 1 }]))
-      .toBe("GG ainda tem 1 peça. Zere o estoque ou transfira antes de remover.");
+      .toBe("GG ainda tem 1 peça. Zere o estoque ou transfira antes de tirar.");
   });
   test("várias somam as peças (mesmo texto do backend)", () => {
     expect(textoDaRemocaoComEstoque([
       { chave: "#000000|M", rotulo: "Preto · M", pecas: 2 },
       { chave: "|GG", rotulo: "GG", pecas: 1 },
-    ])).toBe("Estas cores/tamanhos ainda têm 3 peças: Preto · M (2 peças), GG (1 peça). Zere o estoque ou transfira antes de remover.");
+    ])).toBe("Estas cores/tamanhos ainda têm 3 peças: Preto · M (2 peças), GG (1 peça). Zere o estoque ou transfira antes de tirar.");
   });
 });

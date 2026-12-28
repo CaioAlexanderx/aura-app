@@ -4,7 +4,7 @@
 // O backend passou a atualizar a grade no lugar e recusa tirar da grade
 // uma cor/tamanho com peças sem confirmação. O modal:
 //   1. pergunta ANTES de gravar qualquer coisa (nem o PATCH do produto vai);
-//   2. com "Remover mesmo assim", grava e manda confirmar_remocao_com_estoque;
+//   2. com "Tirar mesmo assim", grava e manda confirmar_remocao_com_estoque;
 //   3. manda matrix_lida (o que a grade leu ao abrir) em todo PUT da edição;
 //   4. mexer só numa célula não pergunta nada;
 //   5. o 409 do servidor abre a mesma pergunta, com o texto dele.
@@ -116,7 +116,7 @@ test("tirar um tamanho com peças pergunta antes e não grava nada", async () =>
 
   const aviso = porId(tree, "confirmar-remocao-com-estoque");
   expect(aviso).toHaveLength(1);
-  expect(textoDe(aviso[0])).toContain("Preto · M ainda tem 2 peças. Zere o estoque ou transfira antes de remover.");
+  expect(textoDe(aviso[0])).toContain("Preto · M ainda tem 2 peças. Zere o estoque ou transfira antes de tirar.");
   expect(mockUpdateProduct).not.toHaveBeenCalled();
   expect(mockSave).not.toHaveBeenCalled();
 
@@ -127,11 +127,11 @@ test("tirar um tamanho com peças pergunta antes e não grava nada", async () =>
   tree.unmount();
 });
 
-test("com \"Remover mesmo assim\" grava e manda a confirmação", async () => {
+test("com \"Tirar mesmo assim\" grava e manda a confirmação", async () => {
   const tree = await montar(<ItemFormModal visible onClose={jest.fn()} editProduct={VESTIDO} />);
   act(() => { secao(tree).props.onTamanhos(["P"]); });
   await act(async () => { await botao(tree, "Salvar alterações").props.onPress(); });
-  await act(async () => { botao(tree, "Remover mesmo assim").props.onPress(); await new Promise((x) => setTimeout(x, 0)); });
+  await act(async () => { botao(tree, "Tirar mesmo assim").props.onPress(); await new Promise((x) => setTimeout(x, 0)); });
 
   expect(mockUpdateProduct).toHaveBeenCalledTimes(1);
   expect(mockSave).toHaveBeenCalledTimes(1);
