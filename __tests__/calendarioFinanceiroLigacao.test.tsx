@@ -68,11 +68,13 @@ test("a aba abre sozinha: sem a barra, os banners e o erro dos lançamentos", ()
 });
 
 test("o link chega inteiro e é limpo do endereço depois de atendido", () => {
-  mockParams = { tab: "calendario", dia: "2027-01-15", parcelas: "1" };
+  mockParams = { tab: "calendario", dia: "2027-01-15", parcelas: "1", loja: "e2" };
   const t = montar();
-  expect(um(t, "AbaCalendario").props.link).toEqual({ dia: "2027-01-15", conta: undefined, parcelas: true, atrasadas: false });
+  expect(um(t, "AbaCalendario").props.link).toEqual({ dia: "2027-01-15", conta: undefined, parcelas: true, atrasadas: false, loja: "e2" });
   act(() => { um(t, "AbaCalendario").props.onLinkAtendido(); });
-  expect(router.setParams).toHaveBeenCalledWith({ dia: undefined, conta: undefined, parcelas: undefined, ver: undefined });
+  const limpo = (router.setParams as jest.Mock).mock.calls[0][0];
+  expect(Object.keys(limpo).sort()).toEqual(["conta", "dia", "loja", "parcelas", "ver"]);
+  expect(Object.values(limpo).every((v) => v === undefined)).toBe(true);
 });
 
 test("sem a permissão, volta para a Visão Geral; enquanto carrega, espera", () => {
@@ -145,6 +147,6 @@ test("limpar o endereço com a página ainda abrindo não derruba a tela: tenta 
 });
 
 test('endereço limpo chega como o texto "undefined" e não vale como link', () => {
-  mockParams = { tab: "calendario", dia: "undefined", conta: "undefined", parcelas: "undefined", ver: "undefined" };
+  mockParams = { tab: "calendario", dia: "undefined", conta: "undefined", parcelas: "undefined", ver: "undefined", loja: "undefined" };
   expect(um(montar(), "AbaCalendario").props.link).toBeNull();
 });
