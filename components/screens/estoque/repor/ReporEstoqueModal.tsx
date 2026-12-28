@@ -198,10 +198,19 @@ export function ReporEstoqueModal({ companyId, loja, lojas, aviso, abaInicial = 
     // Respondeu a pergunta sem sair da lista: a tela fica onde está.
     if (!voltou && !perguntandoAlvo) return;
     if (tela !== "repor" || !alvo || !WEB || typeof document === "undefined") return;
-    const quadro = requestAnimationFrame(() => {
+    // Nos primeiros quadros a lista recém-montada ainda não tem altura para
+    // rolar e o navegador ignora o pedido: tenta de novo até ficar à vista.
+    let quadro = 0, tentativas = 0;
+    const levar = () => {
       const el: any = document.getElementById("repor-pergunta-" + alvo) || document.getElementById("repor-cartao-" + alvo);
-      if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" });
-    });
+      if (el && el.scrollIntoView) {
+        el.scrollIntoView({ block: "center" });
+        const r = el.getBoundingClientRect();
+        if (r.top < window.innerHeight && r.bottom > 0) return;
+      }
+      if (++tentativas < 20) quadro = requestAnimationFrame(levar);
+    };
+    quadro = requestAnimationFrame(levar);
     return () => cancelAnimationFrame(quadro);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tela, perguntandoAlvo]);
