@@ -191,7 +191,12 @@ export function ReporEstoqueModal({ companyId, loja, lojas, aviso, abaInicial = 
   // De volta à lista, a pergunta (ou o cartão do pedido) fica à vista. O cartão
   // pode ser bem mais alto que a tela, então a pergunta manda.
   const perguntandoAlvo = !!alvo && !!perguntas[alvo];
+  const telaAntes = useRef<Tela>(tela);
   useEffect(() => {
+    const voltou = telaAntes.current !== tela;
+    telaAntes.current = tela;
+    // Respondeu a pergunta sem sair da lista: a tela fica onde está.
+    if (!voltou && !perguntandoAlvo) return;
     if (tela !== "repor" || !alvo || !WEB || typeof document === "undefined") return;
     const quadro = requestAnimationFrame(() => {
       const el: any = document.getElementById("repor-pergunta-" + alvo) || document.getElementById("repor-cartao-" + alvo);
