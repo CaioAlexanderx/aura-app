@@ -221,6 +221,10 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // backend (services/modules.js) ainda NAO conhece a chave (mesmo caso de
   // 'conferencia_estoque').
   'financeiro.relatorios': 'essencial',
+  // 28/12/2026 -- a aba Calendario do Financeiro (?tab=calendario) e o cartao
+  // dela no Painel. Aba, nao item de menu, com chave PROPRIA (regra 3).
+  // Essencial, como o Financeiro; o crediario dentro dela segue o plano.
+  'financeiro.calendario': 'essencial',
   // 16/11/2026 -- Personalizados (p-128): a frente Studio dentro do shell
   // Negocio. Mesmo desenho da Otica e do Matcon (sem shell proprio, opt-in
   // por toggle filtrado no _layout), com uma diferenca: plano NEGOCIO, o
@@ -360,7 +364,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 13/11/2026 -- a aba Relatorios do Financeiro (p-115a) acompanha quem ve
   // o Financeiro. Quem nao ve custo continua vendo a aba, sem as colunas e
   // os modelos de custo (a tela e o backend cortam).
-  financeiro:    ['financeiro', 'nfe', 'financeiro.relatorios', 'para_conferir'],
+  financeiro:    ['financeiro', 'nfe', 'financeiro.relatorios', 'financeiro.calendario', 'para_conferir'],
   relatorios:    ['contabilidade', 'suporte'],
   folha:         ['folha', 'agendamento'],
   // 05/10/2026 -- primeiros passos entram na permissao de configuracoes: quem

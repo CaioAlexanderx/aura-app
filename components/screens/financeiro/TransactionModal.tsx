@@ -401,6 +401,7 @@ export function TransactionModal({ visible, onClose, onSave, onSaleCreated, edit
         qc.invalidateQueries({ queryKey: ["dre", company.id] });
         // 28/09/2026: o Quadro do Financeiro também abre este modal (Editar).
         qc.invalidateQueries({ queryKey: ["transactions-board", company.id] });
+        qc.invalidateQueries({ queryKey: ["calendario-financeiro"] });
         // Se vinculado a venda, invalida tambem a sale-detail e listagem
         if (isLinkedToSale) {
           qc.invalidateQueries({ queryKey: ["sales-list", company.id] });
