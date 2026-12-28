@@ -129,3 +129,17 @@ test("link antigo de Retirada e Cupons continua redirecionando quando a navegaç
     }
   } finally { jest.useRealTimers(); }
 });
+
+test("limpar o endereço com a página ainda abrindo não derruba a tela: tenta de novo", () => {
+  jest.useFakeTimers();
+  try {
+    mockParams = { tab: "calendario", ver: "atrasadas" };
+    (router.setParams as jest.Mock).mockImplementationOnce(() => { throw new Error("Attempted to navigate before mounting the Root Layout component."); });
+    const t = montar();
+    act(() => { um(t, "AbaCalendario").props.onLinkAtendido(); });
+    expect(router.setParams).toHaveBeenCalledTimes(1);
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(router.setParams).toHaveBeenCalledTimes(2);
+    act(() => { t.unmount(); });
+  } finally { jest.useRealTimers(); }
+});

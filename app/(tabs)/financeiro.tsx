@@ -237,9 +237,19 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
     if (!temLink) return null;
     return { dia: params.dia, conta: params.conta, parcelas: params.parcelas === "1", atrasadas: params.ver === "atrasadas" };
   }, [temLink, params.dia, params.conta, params.parcelas, params.ver]);
+  // Com a página abrindo pelo link, o expo-router ainda recusa mexer no
+  // endereço ("Attempted to navigate before mounting"): tenta de novo até dar.
+  var tentativaDeLimpar = useRef<any>(null);
   var limparLink = useCallback(function() {
-    router.setParams({ dia: undefined, conta: undefined, parcelas: undefined, ver: undefined } as any);
+    var faltam = 20;
+    function limpar() {
+      try { router.setParams({ dia: undefined, conta: undefined, parcelas: undefined, ver: undefined } as any); }
+      catch { if (--faltam > 0) tentativaDeLimpar.current = setTimeout(limpar, 150); }
+    }
+    clearTimeout(tentativaDeLimpar.current);
+    limpar();
   }, []);
+  useEffect(function() { return function() { clearTimeout(tentativaDeLimpar.current); }; }, []);
   // F4 (29/09/2026): atraso clicado → Lançamentos, no Quadro, no tipo certo.
   // Também por link: ?tab=lancamentos&visao=quadro&tipo=expense.
   var [focoQuadro, setFocoQuadro] = useState<FocoDoQuadro>(
