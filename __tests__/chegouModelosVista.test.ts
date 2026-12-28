@@ -58,7 +58,7 @@ test("outros valores por tamanho e nota grande", () => {
 test("Pronto conta só o que entrou", () => {
   const textos = (c: typeof conf) => linhasDoPronto(c).map((l) => l.texto);
   expect(textos(conf)).toContain(TM.prontoNovos(2));
-  const semBody = { ...conf, modelos: conf.modelos.map((x) => (x.id === "body" ? { ...x, foraDaEntrada: true } : x)), resumo: { ...conf.resumo, itensFora: 3 } };
+  const semBody = { ...conf, modelos: conf.modelos.map((x) => (x.id === "body" ? { ...x, foraDaEntrada: true } : x)), resumo: { ...conf.resumo, itensFora: 3, itensQueNaoEntram: 3 } };
   expect(textos(semBody)).toContain(TM.prontoNovos(1));
   expect(textos(semBody)).toContain(TM.prontoFora(3));
 });

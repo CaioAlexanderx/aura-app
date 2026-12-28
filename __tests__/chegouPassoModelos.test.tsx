@@ -54,6 +54,7 @@ import { esquecerServidor } from "@/components/screens/estoque/chegou/modelos/gr
 import { TM } from "@/components/screens/estoque/chegou/modelos/textosModelos";
 import { conferenciaDeExemplo } from "./fixtures/conferenciaPorModelo";
 
+const PECA = (id: string, name: string, barcode: string) => ({ id, name, barcode, code: "", stock: 4, cost: 5, price: 50, unit: "un", has_variants: false, category: "Roupas" });
 type L = [string, number, number];
 const xml = (linhas: L[]) => `<?xml version="1.0"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe35261211222333000181550010000004511000004510">
 <ide><nNF>451</nNF><dhEmi>2026-12-22T10:20:00-03:00</dhEmi></ide><emit><CNPJ>11222333000181</CNPJ><xNome>Malharia Girassol</xNome></emit>
@@ -240,7 +241,6 @@ describe("produto que já está na loja", () => {
 
 describe("só é campo o que a entrada grava", () => {
   const campo = (tree: any, id: string) => tree.root.findAll((n: any) => n.props && n.props.testID === id && n.props.onChangeText).length > 0;
-  const PECA = (id: string, name: string, barcode: string) => ({ id, name, barcode, code: "", stock: 4, cost: 5, price: 50, unit: "un", has_variants: false, category: "Roupas" });
 
   test("produtos soltos da loja: nome, cor, tamanho e código só para ler; quantidade e preço vão no corpo", async () => {
     const soltos = [PECA("s-p", "Blusa canelada azul P", "7890000000100"), PECA("s-m", "Blusa canelada azul M", "7890000000101")];
@@ -305,15 +305,115 @@ describe("só é campo o que a entrada grava", () => {
     expect(tem(tree, "modelo-" + b + "-ligar-p-simples")).toBe(false);
     expect(texto(tree)).toContain(TM.ligarNenhumServe);
   });
+});
 
-  test("'qual chegou?' em aberto: a grade espera a resposta", async () => {
+describe("qual cor e tamanho chegou?", () => {
+  // Só a primeira linha não diz qual chegou; a segunda entra sem depender dela.
+  const vestido = async (qtd = 6, cores = ["Azul"], tamanhos = ["P", "M"], mais: Record<string, unknown> = {}) => {
     mockQueries["supplier-codes"] = { data: { map: { G1: "p-g" } }, isLoading: false };
-    mockVariants.mockResolvedValue({ variants: ["P", "M"].map((x) => ({ id: "v" + x, attributes: [{ attribute: "Cor", value: "Azul" }, { attribute: "Tamanho", value: x }], stock_qty: 3, is_active: true })) });
-    const { tree } = await abrir([["VESTIDO LONGO", 2, 10]], { products: [{ ...PECA("p-g", "Vestido longo", ""), has_variants: true }] });
-    const id = idDo(tree, "Vestido longo");
-    if (!tem(tree, "modelo-" + id + "-corpo")) await tocar(tree, "modelo-" + id + "-abrir");
-    expect(texto(tree)).toContain(TM.mudaDepoisDeResponder);
-    expect(tem(tree, "modelo-" + id + "-mais-cor")).toBe(false);
+    mockVariants.mockResolvedValue({
+      variants: cores.flatMap((c) => tamanhos.map((x) => ({ id: "v" + c + x, attributes: [{ attribute: "Cor", value: c }, { attribute: "Tamanho", value: x }], stock_qty: 3, is_active: true }))),
+    });
+    const { tree } = await abrir([["VESTIDO LONGO", qtd, 10], ["SACOLA KRAFT", 5, 2]], { products: [{ ...PECA("p-g", "Vestido longo", ""), has_variants: true }], ...mais });
+    if ((global as any).innerWidth < 640) return { tree, id: "g:p-g" };
+    await escrever(tree, "modelo-" + idDo(tree, "SACOLA KRAFT") + "-preco", "500");
+    return { tree, id: idDo(tree, "Vestido longo") };
+  };
+  const corpo = () => mockDarEntrada.mock.calls[0][1];
+  const rodape = (tree: any) => JSON.stringify(porId(tree, "chegou-rodape-info").map((n) => n.props.children));
+
+  test("sem resposta: não trava, o resto entra, e o que ficou não conta no Pronto", async () => {
+    const { tree, id } = await vestido();
+    expect(texto(tree)).toContain("Qual cor e tamanho chegou?");
+    expect(tem(tree, "modelo-" + id + "-ver-todas")).toBe(false);
+    expect(tem(tree, "modelos-esperam")).toBe(true);
+    expect(rodape(tree)).toContain(TM.esperandoCurto(1));
+    await tocar(tree, "chegou-dar-entrada");
+    expect(corpo().items).toHaveLength(1);
+    expect(JSON.stringify(corpo())).not.toContain("p-g");
+    expect(texto(tree)).toContain(TM.prontoFora(1));
+    expect(texto(tree)).not.toContain("Vestido longo");
+  });
+
+  test("um toque na pílula responde, e 'Mudar' traz a pergunta de volta", async () => {
+    const { tree, id } = await vestido();
+    await tocar(tree, "modelo-" + id + "-responde-vAzulM");
+    expect(tem(tree, "modelo-" + id + "-qual")).toBe(false);
+    expect(tem(tree, "modelos-esperam")).toBe(false);
+    await tocar(tree, "modelo-" + id + "-mudar-variante");
+    expect(tem(tree, "modelo-" + id + "-qual")).toBe(true);
+    await tocar(tree, "modelo-" + id + "-responde-vAzulM");
+    await tocar(tree, "chegou-dar-entrada");
+    expect(JSON.stringify(corpo())).toContain("vAzulM");
+  });
+
+  test("mais de 8: as 8 primeiras e 'Ver todas', que abre a grade para escolher", async () => {
+    const { tree, id } = await vestido(1, ["Azul", "Rosa"], ["PP", "P", "M", "G", "GG"]);
+    const pilulas = tree.root.findAll((n: any) => /-responde-v(Azul|Rosa)/.test((n.props && n.props.testID) || "")).map((n: any) => n.props.testID);
+    expect(new Set(pilulas).size).toBe(8);
+    expect(texto(tree)).toContain(TM.verTodas(10));
+    expect(tem(tree, "modelo-" + id + "-responde-varios")).toBe(false); // veio 1 peça só
+    await tocar(tree, "modelo-" + id + "-ver-todas");
+    await tocar(tree, "modelo-" + id + "-todas-vRosaGG");
+    expect(tem(tree, "modelo-" + id + "-qual")).toBe(false);
+    await tocar(tree, "chegou-dar-entrada");
+    expect(JSON.stringify(corpo())).toContain("vRosaGG");
+  });
+
+  test("'Outra cor ou tamanho': diz a cor da loja e o tamanho novo", async () => {
+    const { tree, id } = await vestido();
+    await tocar(tree, "modelo-" + id + "-responde-nova");
+    expect(tem(tree, "modelo-" + id + "-outra")).toBe(true);
+    await tocar(tree, "modelo-" + id + "-outra-cor-Azul");
+    expect(texto(tree)).toContain("Falta o tamanho");
+    expect(rodape(tree)).toContain(TM.esperandoCurto(1));
+    await escrever(tree, "modelo-" + id + "-outra-tamanho", "GG");
+    expect(tem(tree, "modelo-" + id + "-outra")).toBe(false);
+    expect(tem(tree, "modelo-" + id + "-grade")).toBe(true);
+    await tocar(tree, "chegou-dar-entrada");
+    expect(JSON.stringify(corpo())).toContain("GG");
+  });
+
+  test("'Chegou mais de um': divide na grade, mostra o que falta e nunca passa da nota", async () => {
+    const { tree, id } = await vestido();
+    await tocar(tree, "modelo-" + id + "-responde-varios");
+    const celula = (t: string) => "celula-" + id + "-c:azul-" + t;
+    await escrever(tree, celula("P"), "2");
+    expect(texto(tree)).toContain("Faltam 4 de 6");
+    expect(tem(tree, "modelos-esperam")).toBe(true);
+    await escrever(tree, celula("M"), "9");
+    expect(valor(tree, celula("M"))).toBe("4");
+    expect(texto(tree)).toContain(TM.soTrouxe(6, "6"));
+    expect(tem(tree, "modelo-" + id + "-faltam")).toBe(false);
+    expect(tem(tree, "modelos-esperam")).toBe(false);
+    await tocar(tree, "chegou-dar-entrada");
+    const linha = corpo().items.find((l: any) => l.product_id === "p-g");
+    expect(JSON.stringify(linha)).toContain("vAzulP");
+    expect(JSON.stringify(linha)).toContain("vAzulM");
+  });
+
+  test("no celular, 'Chegou mais de um' abre a tela do modelo na grade", async () => {
+    (global as any).innerWidth = 390;
+    const { tree, id } = await vestido();
+    await tocar(tree, "modelo-" + id + "-responde-varios");
+    expect(tem(tree, "modelo-" + id + "-tela")).toBe(true);
+    expect(texto(tree)).toContain("Faltam 6 de 6");
+  });
+});
+
+describe("2 e 2T na mesma nota", () => {
+  test("pergunta uma vez, trava até responder e mostra a resposta com 'Mudar'", async () => {
+    const { tree } = await abrir([["CONJUNTO MOLETOM AZUL 1", 1, 20], ["CONJUNTO MOLETOM AZUL 2", 1, 20], ["CONJUNTO MOLETOM ROSA 1", 1, 20], ["CONJUNTO MOLETOM ROSA 2T", 1, 20]]);
+    const id = idDo(tree, "Conjunto moletom");
+    expect(texto(tree)).toContain("O tamanho 2 e o 2T da nota são o mesmo tamanho?");
+    await escrever(tree, "modelo-" + id + "-preco", "5000");
+    await tocar(tree, "chegou-dar-entrada");
+    expect(mockDarEntrada).not.toHaveBeenCalled();
+    await tocar(tree, "modelo-" + id + "-responde-mesmo");
+    expect(texto(tree)).toContain("O 2 da nota entra como 2T.");
+    expect(tem(tree, "modelo-" + id + "-mudar-tamanho_nota:2:2T")).toBe(true);
+    await tocar(tree, "chegou-dar-entrada");
+    expect(mockDarEntrada).toHaveBeenCalledTimes(1);
   });
 });
 
