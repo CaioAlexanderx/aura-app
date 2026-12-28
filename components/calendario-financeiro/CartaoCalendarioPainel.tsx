@@ -117,6 +117,8 @@ function Cartao() {
   const escolher = (d: string) => { setEscolhido(d); setVerAtrasadas(false); setJanela(null); };
   const alternar = () => { setVerAtrasadas(!modoAtrasadas); setJanela(null); };
   const abrir = (l: LinhaDoCartao) => setJanela(l.alvo);
+  // "Paguei" e "Recebi" vão direto para a confirmação.
+  const agir = (l: LinhaDoCartao) => setJanela(l.alvo.tipo === "conta" ? { ...l.alvo, passo: "confirma" } : l.alvo);
   const nova = () => setJanela({ tipo: "nova", data: modoAtrasadas ? hoje : dia });
   const aoMudar = () => {
     qc.invalidateQueries({ queryKey: [CHAVE_DO_CALENDARIO] });
@@ -195,7 +197,7 @@ function Cartao() {
         </View>
         {linhas.map((l) => (compacto
           ? <LinhaCompacta key={l.chave} linha={l} valor={dinheiro.curto(l.valor)} falado={dinheiro.reais(l.valor)} onPress={() => abrir(l)} />
-          : <LinhaLarga key={l.chave} linha={l} valor={dinheiro.curto(l.valor)} falado={dinheiro.reais(l.valor)} onPress={() => abrir(l)} />
+          : <LinhaLarga key={l.chave} linha={l} valor={dinheiro.curto(l.valor)} falado={dinheiro.reais(l.valor)} onPress={() => abrir(l)} onAcao={() => agir(l)} />
         ))}
         {!linhas.length && chegou && (
           <Text style={[s.vazio, compacto && { paddingVertical: 16 }]}>Nada vence neste dia.</Text>
@@ -294,7 +296,7 @@ function Miolo({ linha, valor, compacto }: { linha: LinhaDoCartao; valor: string
   );
 }
 
-function LinhaLarga({ linha, valor, falado, onPress }: PropsDaLinha) {
+function LinhaLarga({ linha, valor, falado, onPress, onAcao }: PropsDaLinha & { onAcao: () => void }) {
   const cred = linha.alvo.tipo === "parcelas";
   return (
     <View style={s.linha}>
@@ -304,7 +306,7 @@ function LinhaLarga({ linha, valor, falado, onPress }: PropsDaLinha) {
       </Pressable>
       <View style={s.linhaAcao}>
         {!!linha.acao && (
-          <Pressable onPress={onPress} accessibilityRole="button" testID={"painel-acao-" + linha.chave}
+          <Pressable onPress={onAcao} accessibilityRole="button" testID={"painel-acao-" + linha.chave}
             accessibilityLabel={cred ? "Ver parcelas de " + ddmm((linha.alvo as { data: string }).data) : `${linha.acao}: ${linha.nome}`}
             style={({ hovered }: any) => [s.acao, cred ? { backgroundColor: T.credD } : { backgroundColor: T.verdeD, borderColor: T.verde }, hovered && { opacity: 0.85 }]}>
             <Text style={{ fontSize: 12.5, fontWeight: "700", color: cred ? T.credT : T.verdeT }}>{linha.acao}</Text>

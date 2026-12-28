@@ -171,6 +171,9 @@ describe("o cartão", () => {
     const { t } = montar();
     tocar(t, "painel-linha-c-i");
     expect(mockJanelas).toMatchObject({ somenteLeitura: false, companyId: "loja-1", janela: { tipo: "conta", conta: { id: "i" } } });
+    expect(mockJanelas.janela.passo).toBeUndefined();
+    tocar(t, "painel-acao-c-i"); // "Paguei" vai direto para a confirmação
+    expect(mockJanelas.janela).toMatchObject({ tipo: "conta", conta: { id: "i" }, passo: "confirma" });
     tocar(t, "painel-acao-p-2027-01-12");
     expect(mockJanelas.janela).toEqual({ tipo: "parcelas", data: HOJE });
     tocar(t, "painel-dia-2027-01-15");

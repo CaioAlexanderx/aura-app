@@ -37,7 +37,8 @@ import { Botao, CampoData, CampoLista, CampoTexto, ChipDoDia, Escolha, Fechar, I
 import { SELOS, T } from "./tema";
 
 export type JanelaDoCalendario =
-  | { tipo: "conta"; conta: ContaDoCalendario }
+  /** passo "confirma": o "Paguei" do Painel já abre na confirmação. */
+  | { tipo: "conta"; conta: ContaDoCalendario; passo?: "confirma" }
   | { tipo: "nova"; data: string; lado?: "expense" | "income" }
   | { tipo: "parcelas"; data: string }
   | { tipo: "dia"; data: string };
@@ -137,18 +138,18 @@ export function JanelaNova({ data, lado, compacto, salvando, onSalvar, onMaisOpc
 type Passo = "ver" | "confirma" | "data";
 type CampoEmEdicao = "descricao" | "valor" | "categoria" | null;
 
-export function JanelaConta({ conta, hoje, compacto, somenteLeitura, salvando, onMover, onEditar, onMaisOpcoes, onFechar }: {
-  conta: ContaDoCalendario; hoje: string; compacto: boolean; somenteLeitura: boolean; salvando: boolean;
+export function JanelaConta({ conta, passoInicial, hoje, compacto, somenteLeitura, salvando, onMover, onEditar, onMaisOpcoes, onFechar }: {
+  conta: ContaDoCalendario; passoInicial?: "confirma"; hoje: string; compacto: boolean; somenteLeitura: boolean; salvando: boolean;
   onMover: (p: Omit<PedidoDeMovimento, "id">) => void; onEditar: (corpo: Record<string, any>) => void; onMaisOpcoes: () => void; onFechar: () => void;
 }) {
   const din = useDinheiro();
-  const [passo, setPasso] = useState<Passo>("ver");
+  const [passo, setPasso] = useState<Passo>(passoInicial || "ver");
   const [nome, setNome] = useState(conta.description);
   const [valor, setValor] = useState(dinheiro(conta.amount));
   const [editando, setEditando] = useState<CampoEmEdicao>(null);
   const [forma, setForma] = useState("pix");
   const [pagoEm, setPagoEm] = useState(hoje);
-  const [valorPago, setValorPago] = useState("");
+  const [valorPago, setValorPago] = useState(passoInicial ? dinheiro(conta.amount) : "");
   const [novaData, setNovaData] = useState(conta.due_date);
   const { lista } = useFinanceCategories();
   useEffect(() => { setNome(conta.description); setValor(dinheiro(conta.amount)); }, [conta.description, conta.amount]);
@@ -500,7 +501,7 @@ export function JanelasDoCalendario({ janela, dados, companyId, somenteLeitura, 
         <Moldura visivel={visivel} ancora={ancora} largura={LARGURAS[janela.tipo]} rotulo={rotulo} onFechar={fechar}>
           {(compacto) => (
             conta ? (
-              <JanelaConta key={conta.id} conta={conta} hoje={hoje} compacto={compacto} somenteLeitura={somenteLeitura} salvando={acoes.salvando} onFechar={fechar}
+              <JanelaConta key={conta.id + (janela.tipo === "conta" && janela.passo || "")} conta={conta} passoInicial={janela.tipo === "conta" ? janela.passo : undefined} hoje={hoje} compacto={compacto} somenteLeitura={somenteLeitura} salvando={acoes.salvando} onFechar={fechar}
                 onEditar={(corpo) => { acoes.editar(conta, corpo); }}
                 onMover={(p) => { acoes.mover(conta, p).then((ok) => { if (ok) fechar(); }); }}
                 onMaisOpcoes={() => setCompleto({ conta })} />
