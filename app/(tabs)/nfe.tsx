@@ -26,7 +26,7 @@ import { RegimeFiscal } from "@/components/screens/nfe/TabConfig";
 import { RequireCompanyScope } from "@/components/RequireCompanyScope";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { readMatconSettings, type MatconSettings } from "@/constants/matcon";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { querAbaCertificado, querAbaNfce } from "@/utils/checkinDestino";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { AbaEmitirNfce } from "@/components/screens/nfe/AbaEmitirNfce";
@@ -65,7 +65,7 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
   const semCnpj = contaSemCnpj(perfilDaEmpresa);
   // 19/10/2026 (tq-31): quem escolheu "Emitir nota fiscal" no check-in chega
   // com ?tab=certificado e abre direto na aba "Certificado A1".
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; nota?: string }>();
   // 20/12/2026 (F1-8): ?tab=nfce abre direto no "Pronto para emitir?".
   const [tab, setTab] = useState(() => (querAbaNfce(params.tab) ? TAB_NFCE : querAbaCertificado(params.tab) ? TAB_CERTIFICADO : 0));
   useEffect(() => {
@@ -96,6 +96,20 @@ function NfeScreenInner({ embedded }: { embedded?: boolean }) {
   const [reemitLoadingId, setReemitLoadingId] = useState<string | null>(null);
   const [vendaDaPendente, setVendaDaPendente] = useState<string | null>(null);
   const [ncmAberto, setNcmAberto] = useState<string | null>(null);
+
+  // 28/12/2026: ?nota=<id> ("Precisa de você", no Painel) abre a lista nas
+  // pendentes, com o NCM daquela nota aberto. O endereço é limpo um instante
+  // depois (a tela pode montar duas vezes na troca de rota) e devolve "undefined".
+  const notaDoLink = typeof params.nota === "string" && params.nota && params.nota !== "undefined" ? params.nota : null;
+  useEffect(() => {
+    if (!notaDoLink) return;
+    setTab(0);
+    setTipoFilter("all");
+    setStatusFilter("pendente");
+    setNcmAberto(notaDoLink);
+    const t = setTimeout(() => { try { router.setParams({ nota: undefined } as any); } catch { /* fica no endereço */ } }, 500);
+    return () => clearTimeout(t);
+  }, [notaDoLink]);
 
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["nfce-emissions", company?.id],
