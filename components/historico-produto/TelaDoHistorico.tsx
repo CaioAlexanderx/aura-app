@@ -74,6 +74,11 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
   // A última seção espera o resto da tela assentar.
   const comparar = useComparar(alvo, !!dados && !resumo.isPlaceholderData && !linhas.isLoading);
 
+  // A loja fica no endereço: um link daqui pode trocar a loja aberta (ou abrir
+  // "Todas as empresas"), e o voltar precisa trazer este produto desta loja.
+  const semLoja = !!dados && !pedido.loja;
+  useEffect(() => { if (semLoja && companyId) mudar({ loja: companyId }); }, [semLoja, companyId]);
+
   // A lista volta ao começo quando muda o que ela conta.
   const chave = [companyId, pedido.produto, pedido.todas, JSON.stringify(periodo)].join("|");
   useEffect(() => { setFiltro("tudo"); setPessoa(null); setInteira(false); }, [chave]);
