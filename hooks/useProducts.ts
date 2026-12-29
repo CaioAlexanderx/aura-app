@@ -9,6 +9,7 @@ import { lerNotaFiscal } from "@/utils/notaDoItem";
 import { camposDaReserva } from "@/utils/reservaDoPedido";
 import { camposDaCompra } from "@/utils/matconUnits";
 import { camposDeComClientes, camposDeParaResolver } from "@/utils/comClientes";
+import { lerValorDasVariacoes } from "@/utils/valorEstoque";
 
 async function deleteBatched(
   ids: string[],
@@ -49,6 +50,7 @@ export function mapApiProduct(p: any): Product {
     : kitModo === "na_hora" && p.da_para_montar !== undefined && p.da_para_montar !== null
       ? (parseFloat(p.da_para_montar) || 0)
       : rawStock;
+  const valorDasVariacoes = lerValorDasVariacoes(p);
 
   return {
     id: p.id || p.product_id || String(Math.random()),
@@ -136,6 +138,8 @@ export function mapApiProduct(p: any): Product {
     lojaDonaId: p.stock_company_id ? String(p.stock_company_id) : (p.company_id ? String(p.company_id) : null),
     // 18/12/2026 (Perfumaria, fase 2): só o kit ganha a chave.
     ...(kitModo ? { kitModo } : {}),
+    // 29/12/2026 (qa-pf-03): só o produto com variações ganha a chave.
+    ...(valorDasVariacoes ? { valorDasVariacoes } : {}),
     // 17/11/2026 (Pedido, A4): reserva do pedido do balcão. Só entra quando o
     // backend mandou (trava ligada); ausente, o objeto é o de antes.
     ...camposDaReserva(p),

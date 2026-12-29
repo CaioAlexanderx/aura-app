@@ -16,7 +16,8 @@ import { qtdComUnidade } from "@/utils/matconUnits";
 // hover-reveal). Produto sem lots_summary não muda em nada.
 import { resumoDeLotes } from "@/utils/matconLots";
 // 23/09/2026 (QA producao, item 9): margem 100% em produto sem custo.
-import { computeMargin, DICA_MARGEM_SEM_CUSTO } from "@/utils/productMargin";
+import { DICA_MARGEM_SEM_CUSTO } from "@/utils/productMargin";
+import { margemDoItem } from "@/utils/valorEstoque";
 import { VariantesConsulta } from "./VariantesConsulta";
 import { nomeDaCor } from "@/utils/nomeDaCor";
 import { nameToHex } from "@/utils/colorNames";
@@ -92,7 +93,7 @@ export function ProductRow({
   const isLow = !isService && estaNoMinimo(product, noMinimo);
   // 23/09/2026 (QA producao, item 9): sem custo cadastrado (null ou 0) a
   // margem nao existe — "—" em vez do 100% enganoso de antes.
-  const marginValue = computeMargin(product.price, product.cost);
+  const marginValue = margemDoItem(product);
   const margin = marginValue === null ? "—" : marginValue.toFixed(0) + "%";
   const duracao = isService ? minutosParaRotulo(product.durationMinutes) : "";
   const colorName = product.color ? nomeDaCorDoProduto(product.color) : "";
@@ -226,7 +227,7 @@ export function ProductRow({
               <ProductImageUpload productId={product.id} imageUrl={product.image_url} compact />
               <View style={s.detailGrid}>
                 {/* 03/11/2026 — custo oculto: sem Custo, Margem e Valor estoque. */}
-                {((semCusto ? [] : [["Custo", m(fmt(product.cost))], ["Margem", margin], ["Valor estoque", m(fmt(product.stock * product.cost))]]) as Array<[string, string]>)
+                {((semCusto ? [] : [["Custo", m(fmt(product.cost))], ["Margem", margin], ["Valor estoque", m(fmt(product.valorDasVariacoes ? product.valorDasVariacoes.custo : product.stock * product.cost))]]) as Array<[string, string]>)
                   .concat([["Estoque mínimo", qtdComUnidade(product.minStock, product.unit)]]).map(([l, v]) =>
                   <View key={l} style={s.detailItem}><Text style={s.detailLabel}>{l}</Text><Text
                     style={[s.detailValue, l === "Margem" && { color: marginValue === null ? Colors.ink3 : Colors.green }]}

@@ -2,7 +2,12 @@
 // estoque" (Σ estoque × custo) mostrava R$ 250 num estoque de R$ 20.785 a
 // preço de venda. O resumo passa a trazer os dois valores e quantos produtos
 // estão sem custo.
-import { resumoValorEstoque, legendaValorEstoque } from "@/utils/valorEstoque";
+jest.mock("@/services/api", () => ({ companiesApi: {} }));
+jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({}) }));
+jest.mock("@/components/Toast", () => ({ toast: {} }));
+
+import { mapApiProduct } from "@/hooks/useProducts";
+import { resumoValorEstoque, legendaValorEstoque, margemDoItem } from "@/utils/valorEstoque";
 
 const fmt = (n: number) => "R$ " + n.toFixed(2).replace(".", ",");
 
@@ -30,6 +35,37 @@ describe("resumoValorEstoque", () => {
       { stock: 1, cost: 10, price: 20 },
     ]);
     expect(r).toEqual({ custo: 10, venda: 20, semCusto: 0 });
+  });
+});
+
+// 29/12/2026 (qa-pf-03): custo e preço só nas apresentações, e um tester de 1 un.
+describe("produto com variações", () => {
+  const daApi = {
+    id: "p1", name: "Perfume", price: 0, cost_price: 0, stock_qty: 0, has_variants: true, variants_stock_total: 4,
+    variants_cost_value: 400, variants_sale_value: 1000, variants_missing_cost: false, variants_margin_pct: 60,
+  };
+
+  it("vale a soma das variações, sem contar como 'sem custo', e a margem é a delas", () => {
+    const p = mapApiProduct(daApi);
+    expect(p.stock).toBe(4);
+    expect(resumoValorEstoque([p, { stock: 2, cost: 10, price: 20 }])).toEqual({ custo: 420, venda: 1040, semCusto: 0 });
+    expect(margemDoItem(p)).toBe(60);
+  });
+
+  it("variação que se vende sem custo: o produto conta uma vez", () => {
+    const p = mapApiProduct({ ...daApi, variants_missing_cost: true, variants_margin_pct: null });
+    expect(resumoValorEstoque([p]).semCusto).toBe(1);
+    expect(margemDoItem(p)).toBeNull();
+  });
+
+  it("sem os campos (sem internet, servidor antigo) ou sem variações: a conta do produto, sem chave nova", () => {
+    const semCampos = mapApiProduct({ id: "p2", name: "Camiseta", price: 50, cost_price: 20, has_variants: true, variants_stock_total: 3 });
+    const simples = mapApiProduct({ id: "p3", name: "Caneca", price: 50, cost_price: 20, stock_qty: 3 });
+    for (const p of [semCampos, simples]) {
+      expect("valorDasVariacoes" in p).toBe(false);
+      expect(resumoValorEstoque([p])).toEqual({ custo: 60, venda: 150, semCusto: 0 });
+      expect(margemDoItem(p)).toBe(60);
+    }
   });
 });
 
