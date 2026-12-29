@@ -84,7 +84,7 @@ describe("exemplos e perguntas da frente", () => {
   });
   it("a janela do Caixa pergunta do jeito da frente", () => {
     expect(["perfumaria", "joias", "adega", "matcon", "mecanica", "varejo", null].map((s) => perguntaDoSeletor(s))).toEqual([
-      "Qual apresentação?", "Qual tamanho?", "Qual tamanho?", "Qual medida?", "Qual versão?", "Qual variante?", "Qual variante?",
+      "Qual apresentação?", "Qual tamanho?", "Qual tamanho?", "Qual medida?", "Qual versão?", "Qual opção?", "Qual opção?",
     ]);
   });
 });

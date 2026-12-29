@@ -52,7 +52,7 @@ test("joias: colar pergunta o tamanho; produto de outra loja do grupo segue a fr
   expect(colar.textos).toContain("45 cm");
   colar.t.unmount();
   const roupa = await abrir(["34"], { lojaDonaId: "co-2" });
-  expect(roupa.textos).toContain("Qual variante?");
+  expect(roupa.textos).toContain("Qual opção?");
   expect(roupa.textos).toContain("34");
   roupa.t.unmount();
 });
@@ -60,7 +60,7 @@ test("joias: colar pergunta o tamanho; produto de outra loja do grupo segue a fr
 test("varejo: como sempre", async () => {
   mockLoja.segment = "varejo";
   const { t, textos } = await abrir(["18"]);
-  expect(textos).toContain("Qual variante?");
+  expect(textos).toContain("Qual opção?");
   expect(textos).toContain("18");
   t.unmount();
 });

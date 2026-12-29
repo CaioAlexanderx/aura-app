@@ -31,7 +31,7 @@ export const TEXTOS_DA_ORDEM_NO_CAIXA = {
   naoAbriu: "Não deu para abrir a ordem de serviço. Tente de novo.",
   vendaPresa: "Termine a venda que está aberta no Caixa antes de cobrar a ordem.",
   perguntaTitulo: "Já tem uma venda começada",
-  perguntaTexto: (n: string) => `Para cobrar a ordem ${n}, o Caixa precisa limpar a venda que está aberta.`,
+  perguntaTexto: (n: string) => `Para cobrar a ordem ${n}, o Caixa precisa limpar a venda que está aberta. Os itens dela saem do carrinho.`,
   limpar: "Limpar e cobrar a ordem",
   ficar: "Ficar na venda",
 };

@@ -232,7 +232,7 @@ export function FormularioDoVeiculo({ visible, companyId, customerId, veiculo, o
                 <View style={st.escolhido}>
                   <Text style={st.escolhidoT}>{nomeDaMontadora || f.montadora_nome}</Text>
                   <Pressable onPress={() => { setF((p) => ({ ...p, montadora_id: null, montadora_nome: "", modelo_id: null })); }} testID="veiculo-trocar-montadora">
-                    <Text style={st.link}>trocar</Text>
+                    <Text style={st.link}>Trocar</Text>
                   </Pressable>
                 </View>
               ) : (

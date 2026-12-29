@@ -1,5 +1,5 @@
 // p-35 (18/10/2026): ordem de tamanhos e de variantes, compartilhada pelo
-// Caixa ("Qual variante?") e pelo cadastro de tamanhos.
+// Caixa ("Qual opção?") e pelo cadastro de tamanhos.
 import { compararTextoPtBr, ordenarPeloTamanhoNaCor, ordenarTamanhos, ordenarVariantes } from "@/utils/ordemDeTamanhos";
 import { corETamanhoDaVariante } from "@/utils/nomeDaCor";
 

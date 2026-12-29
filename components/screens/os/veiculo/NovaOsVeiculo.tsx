@@ -164,7 +164,7 @@ export function NovaOsVeiculo({ vehicleId, customerIdInicial }: { vehicleId?: st
             <Icon name="check" size={14} color={Colors.green} />
             <Text style={st.selectedName}>{customerName}</Text>
             <Pressable onPress={() => { setCustomerId(null); setCustomerName(""); setVeiculo(null); setKm(""); }} testID="os-trocar-cliente">
-              <Text style={st.changeLink}>trocar</Text>
+              <Text style={st.changeLink}>Trocar</Text>
             </Pressable>
           </View>
         ) : (

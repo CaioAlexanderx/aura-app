@@ -376,7 +376,7 @@ export function perguntaDoSeletor(segment?: string | null): string {
   if (segment === "joias" || segment === "adega") return "Qual tamanho?";
   if (segment === "matcon") return "Qual medida?";
   if (segment === "mecanica") return "Qual versão?";
-  return "Qual variante?";
+  return "Qual opção?";
 }
 
 /**

@@ -1,5 +1,5 @@
 // 17/12/2026: o Enter do leitor não pode "clicar" o botão que ficou com o foco.
-// Bipe em sequência de peças com grade: o seletor "Qual variante?" (Modal de
+// Bipe em sequência de peças com grade: o seletor "Qual opção?" (Modal de
 // verdade do react-native-web, com a armadilha de foco) aberto pelo bipe 1 e o
 // bipe 2 chegando com ele aberto. DOM de verdade (react-dom).
 jest.mock("@/stores/auth", () => ({

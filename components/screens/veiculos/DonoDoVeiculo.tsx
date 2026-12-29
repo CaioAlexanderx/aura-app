@@ -27,7 +27,7 @@ export function DonoDoVeiculo({ dono, onDono, erro }: { dono: Dono | null; onDon
       {dono ? (
         <View style={st.escolhido}>
           <Text style={st.nome}>{dono.nome}</Text>
-          <Pressable onPress={() => onDono(null)} testID="veiculo-trocar-dono"><Text style={st.link}>trocar</Text></Pressable>
+          <Pressable onPress={() => onDono(null)} testID="veiculo-trocar-dono"><Text style={st.link}>Trocar</Text></Pressable>
         </View>
       ) : (
         <>
@@ -46,7 +46,7 @@ export function DonoDoVeiculo({ dono, onDono, erro }: { dono: Dono | null; onDon
             </Pressable>
           ))}
           {busca.trim().length >= 2 && achados.length === 0 && (
-            <Text style={st.meta}>Nenhum cliente encontrado. Cadastre primeiro na aba Clientes.</Text>
+            <Text style={st.meta}>Nenhum cliente encontrado. Cadastre primeiro em Clientes.</Text>
           )}
         </>
       )}
