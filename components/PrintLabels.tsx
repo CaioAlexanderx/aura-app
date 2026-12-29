@@ -181,15 +181,13 @@ export function acharVagaDaBarraNoCelular(el: any): { pai: HTMLElement; antes: N
 /**
  * 29/12/2026: o nome na lista da TELA. O corte em 16 letras do buildLabelName
  * é da etiqueta impressa; aqui o nome só corta quando a linha não tem espaço.
+ * No celular, com tamanho ou cor, ele desce de linha: cortar no fim esconderia
+ * justamente o que diferencia uma linha da outra.
  */
 function NomeNaLista(p: { nome: string; tamanho: string; cor: string; estilo: any }) {
+  var estreita = useWindowDimensions().width < 520;
   var variacao = buildLabelName("", p.tamanho, p.cor);
-  return (
-    <View style={s.nomeNaLista}>
-      <Text style={[p.estilo, s.nomeQueEncolhe]} numberOfLines={1}>{p.nome}</Text>
-      {variacao ? <Text style={[p.estilo, s.variacaoNaLista]} numberOfLines={1}>{variacao}</Text> : null}
-    </View>
-  );
+  return <Text style={[p.estilo, variacao ? s.nomeComVariacao : s.nomeQueEncolhe]} numberOfLines={estreita && variacao ? undefined : 1}>{p.nome + variacao}</Text>;
 }
 
 export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelectionChange, podeMudarDesenho, marcarAoAbrir, pecaPedida }: Props) {
@@ -1996,9 +1994,8 @@ var s = StyleSheet.create({
   verVariantesTxt: { fontSize: 12.5, color: Colors.violet3, fontWeight: "700" },
   // Celular (QA 375 px): segunda linha alinhada com o nome (10 de respiro +
   // 36 do quadradinho), selo e preco lado a lado, "Ver variantes" na direita.
-  nomeNaLista: { flexDirection: "row", flexShrink: 1, minWidth: 0 },
-  // O nome do produto cede primeiro; o tamanho e a cor só depois dele.
-  variacaoNaLista: { flexShrink: 0.001, minWidth: 0 },
+  // Quem cede espaço é o nome; o selo do tamanho, ao lado, fica inteiro.
+  nomeComVariacao: { flexShrink: 1000, minWidth: 0 },
   nomeQueEncolhe: { flexShrink: 1, minWidth: 0 },
   acoesDoPaiEstreita: { flexDirection: "row", alignItems: "center", paddingLeft: 46, paddingRight: 10, paddingBottom: 6, marginTop: -4 },
   colDireitaEstreita: { flexDirection: "row", alignItems: "center", gap: 8, marginLeft: 0 },
