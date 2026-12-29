@@ -132,7 +132,12 @@ export type ItemDaComanda = {
    *  item e o estado de preparo. `preparo` null = vai direto (sem bar nem
    *  cozinha); ausente = backend sem a fase 2. */
   obs?: string | null;
-  preparo?: { setor: "bar" | "cozinha"; status: "novo" | "pronto" | "entregue" } | null;
+  preparo?: {
+    setor: "bar" | "cozinha"; status: "novo" | "pronto" | "entregue";
+    /** 29/12/2026 (qa-ad-05): a hora da entrega (null = não entregue). Ausente
+     *  = backend que ainda não marca a entrega de um item só. */
+    entregue_em?: string | null;
+  } | null;
 };
 
 /** A mesa da comanda (Salão, migration 512). */

@@ -17,6 +17,8 @@ import type { RespostaDoPreparo, FiltroDeSetor, SetorDePreparo } from "@/utils/p
 
 /** O cartão é comanda + rodada + setor. */
 export type AlvoDoCartao = { comanda_id: string; rodada: number; setor: SetorDePreparo };
+/** Um item só do cartão (conta da mesa, qa-ad-05). */
+export type AlvoDoItem = AlvoDoCartao & { item_id: string };
 
 const base = (companyId: string) => "/companies/" + companyId + "/preparo";
 
@@ -32,6 +34,13 @@ export const preparoApi = {
   /** Volta o cartão para novo (engano). */
   desfazer: function (companyId: string, alvo: AlvoDoCartao) {
     return request<{ ok?: boolean }>(base(companyId) + "/desfazer", { method: "POST", body: alvo, retry: 0 });
+  },
+  /** A entrega de um item só. O desfazer volta para "pronto", mesmo repetido. */
+  entregueItem: function (companyId: string, alvo: AlvoDoItem) {
+    return request<{ ok?: boolean }>(base(companyId) + "/entregue", { method: "POST", body: alvo, retry: 0 });
+  },
+  desfazerItem: function (companyId: string, alvo: AlvoDoItem) {
+    return request<{ ok?: boolean }>(base(companyId) + "/desfazer", { method: "POST", body: { ...alvo, para: "pronto" }, retry: 0 });
   },
   /** O garçom levou (idempotente). */
   entregue: function (companyId: string, alvo: AlvoDoCartao) {

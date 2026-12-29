@@ -48,6 +48,9 @@ const mockImprimir = jest.fn();
 jest.mock("@/components/screens/pdv/ComandaModals", () => ({
   chaveDasComandas: (id: string) => ["comandas-abertas", id],
   imprimirOConsumo: (...a: any[]) => mockImprimir(...a),
+  // A caixa do motivo do Caixa (testada em comandaCancelamentoMotivo): aqui,
+  // só as props que a conta da mesa passa a ela.
+  CaixaDoMotivo: "CaixaDoMotivo",
 }));
 
 const mockPush = jest.fn();
@@ -71,7 +74,13 @@ jest.mock("@/services/salaoApi", () => {
   return m;
 });
 const mockComandaGet = jest.fn();
-jest.mock("@/services/comandaApi", () => ({ comandaApi: { get: (...a: any[]) => mockComandaGet(...a) } }));
+const mockRemoveItem = jest.fn();
+jest.mock("@/services/comandaApi", () => ({ comandaApi: { get: (...a: any[]) => mockComandaGet(...a), removeItem: (...a: any[]) => mockRemoveItem(...a) } }));
+const mockEntregueItem = jest.fn();
+const mockDesfazerItem = jest.fn();
+jest.mock("@/services/preparoApi", () => ({
+  preparoApi: { entregueItem: (...a: any[]) => mockEntregueItem(...a), desfazerItem: (...a: any[]) => mockDesfazerItem(...a) },
+}));
 
 let mockProdutos: any[] = [];
 jest.mock("@/hooks/useProducts", () => ({ useProducts: () => ({ products: mockProdutos, isLoading: false }) }));
@@ -532,6 +541,94 @@ describe("Fase 2 — o preparo no Salão", () => {
     expect(texto(porId(tree, "conta-rodada-estado-1"))).toBe("Entregue");
     expect(texto(porId(tree, "conta-rodada-estado-2"))).toBe("Preparando");
     expect(texto(porId(tree, "conta-item-obs-i3"))).toBe("1 sem açúcar");
+  });
+
+  describe("ações do item da conta (qa-ad-05)", () => {
+    const abrirConta = () => {
+      mockDados[JSON.stringify(["salao-comanda", "empresa-1", 14])] = {
+        data: {
+          comanda: {
+            ...COMANDA14,
+            items: [
+              { ...COMANDA14.items[0], preparo: null },
+              { ...COMANDA14.items[1], preparo: { setor: "cozinha", status: "entregue", entregue_em: "2026-12-19T00:22:00Z" } },
+              { ...COMANDA14.items[2], obs: "1 sem açúcar", preparo: { setor: "bar", status: "novo", entregue_em: null } },
+            ],
+            cancelled_items: [
+              { ...COMANDA14.items[3], preparo: null, cancel_reason: "Lançado por engano", cancelled_by_name: "Ana" },
+              { ...COMANDA14.items[0], id: "x9", name: "Chope", rodada: 3, created_at: "2026-12-19T00:10:00Z", cancel_reason: "Cliente desistiu", cancelled_by_name: null },
+            ],
+          },
+        },
+      };
+      const tree = montar(<TelaDoSalao />);
+      act(() => { porId(tree, "salao-mesa-7").props.onPress(); });
+      return tree;
+    };
+    const tocar = (tree: any, id: string) => act(() => { porId(tree, id).props.onPress(); });
+
+    it("cada item de bar e cozinha mostra o seu estado; o toque abre um por vez", () => {
+      const tree = abrirConta();
+      expect(texto(porId(tree, "conta-item-preparo-i2"))).toMatch(/^Entregue às \d{2}h\d{2}$/);
+      expect(texto(porId(tree, "conta-item-preparo-i3"))).toBe("Preparando");
+      expect(texto(porId(tree, "conta-item-i3"))).toContain("Preparando · 1 sem açúcar");
+      expect(porId(tree, "conta-item-preparo-i1")).toBeUndefined();
+      expect(porId(tree, "conta-item-i3").props.accessibilityLabel).toBe("Ações de 2× Caipirinha");
+
+      tocar(tree, "conta-item-i3");
+      expect(texto(porId(tree, "conta-item-acoes-i3"))).toBe("Marcar como entregueCancelar item");
+      tocar(tree, "conta-item-i2");
+      expect(porId(tree, "conta-item-acoes-i3")).toBeUndefined();
+      expect(texto(porId(tree, "conta-item-acoes-i2"))).toBe("Desfazer entregueCancelar item");
+      // Item sem preparo: só cancelar. Tocar de novo fecha.
+      tocar(tree, "conta-item-i1");
+      expect(texto(porId(tree, "conta-item-acoes-i1"))).toBe("Cancelar item");
+      tocar(tree, "conta-item-i1");
+      expect(porId(tree, "conta-item-acoes-i1")).toBeUndefined();
+    });
+
+    it("marca e desfaz a entrega só daquele item, e a tela Bar e cozinha é lida de novo", async () => {
+      mockEntregueItem.mockResolvedValue({}); mockDesfazerItem.mockResolvedValue({});
+      const tree = abrirConta();
+      tocar(tree, "conta-item-i3"); tocar(tree, "conta-item-entregue");
+      await esperar();
+      expect(mockEntregueItem).toHaveBeenCalledWith("empresa-1", { comanda_id: "c7", rodada: 2, setor: "bar", item_id: "i3" });
+      expect(mockToast.success).toHaveBeenCalledWith("Item entregue.");
+      expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["preparo", "empresa-1"] });
+      tocar(tree, "conta-item-i2"); tocar(tree, "conta-item-desfazer");
+      await esperar();
+      expect(mockDesfazerItem).toHaveBeenCalledWith("empresa-1", { comanda_id: "c7", rodada: 1, setor: "cozinha", item_id: "i2" });
+      expect(mockToast.success).toHaveBeenLastCalledWith("Entrega desfeita.");
+    });
+
+    it("cancelar pede o motivo e usa a comanda que o servidor devolve", async () => {
+      const nova = { ...COMANDA14, items: COMANDA14.items.slice(0, 2) };
+      mockRemoveItem.mockResolvedValue({ comanda: nova });
+      const tree = abrirConta();
+      tocar(tree, "conta-item-i3"); tocar(tree, "conta-item-cancelar");
+      const caixa = () => porId(tree, "conta-motivo").props;
+      expect(porId(tree, "conta-item-acoes-i3")).toBeUndefined();
+      expect(caixa()).toMatchObject({ titulo: "Por que cancelar este item?", acao: "Cancelar item", voltar: "Voltar" });
+      act(() => { caixa().onConfirmar(); });
+      expect(mockRemoveItem).not.toHaveBeenCalled(); // sem motivo não cancela
+      act(() => { caixa().onVoltar(); });
+      expect(porId(tree, "conta-item-acoes-i3")).toBeTruthy();
+      tocar(tree, "conta-item-cancelar");
+      act(() => { caixa().onMotivo("Cliente desistiu"); });
+      act(() => { caixa().onConfirmar(); });
+      await esperar();
+      expect(mockRemoveItem).toHaveBeenCalledWith("empresa-1", 14, "i3", "Cliente desistiu");
+      expect(mockSetQueryData).toHaveBeenCalledWith(["salao-comanda", "empresa-1", 14], { comanda: nova });
+      expect(mockToast.success).toHaveBeenCalledWith("Item cancelado.");
+    });
+
+    it("o cancelado fica riscado na rodada dele, sem ações e fora do selo", () => {
+      const tree = abrirConta();
+      expect(texto(porId(tree, "conta-cancelado-i4"))).toBe("1× Tábua de friosCancelado: Lançado por engano · AnaR$ 58,00");
+      expect(porId(tree, "conta-cancelado-i4").props.onPress).toBeUndefined();
+      expect(texto(porId(tree, "conta-cancelado-x9"))).toContain("Cancelado: Cliente desistiu");
+      expect(porId(tree, "conta-rodada-estado-3")).toBeUndefined();
+    });
   });
 
   it("backend sem a fase 2: sem selos nem Pedidos saindo", () => {

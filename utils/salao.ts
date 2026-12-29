@@ -17,7 +17,7 @@
 // ============================================================
 import {
   taxaDeServico, valorDoCouvert, TAXA_DE_SERVICO_PCT, ehIdDeCatalogo, obsDoItem,
-  type Comanda, type CouvertDaComanda, type ItemDaComanda, type ItemParaAComanda,
+  type Comanda, type CouvertDaComanda, type ItemDaComanda, type ItemCancelado, type ItemParaAComanda,
 } from "@/utils/comanda";
 import { promoDoItem } from "@/utils/precoEfetivo";
 
@@ -120,22 +120,26 @@ export type RodadaDaConta = {
   /** "20h14": o primeiro lançamento da rodada. */
   hora: string;
   itens: ItemDaComanda[];
+  /** Os cancelados da rodada (qa-ad-05): riscados no fim dela, fora da conta. */
+  cancelados: ItemCancelado[];
 };
 
 /** Os itens agrupados por rodada, na ordem em que foram lançadas. Os sem
  *  rodada (backend antigo) vêm primeiro, juntos. */
-export function rodadasDaComanda(items: ItemDaComanda[] | null | undefined): RodadaDaConta[] {
+export function rodadasDaComanda(items: ItemDaComanda[] | null | undefined, cancelados?: ItemCancelado[] | null): RodadaDaConta[] {
   const grupos = new Map<string, RodadaDaConta>();
-  for (const it of items || []) {
+  const grupoDe = function (it: ItemDaComanda): RodadaDaConta {
     const r = it.rodada == null ? null : Number(it.rodada);
     const k = r == null || !isFinite(r) ? "sem" : String(r);
     let g = grupos.get(k);
-    if (!g) { g = { rodada: k === "sem" ? null : (r as number), hora: "", itens: [] }; grupos.set(k, g); }
-    g.itens.push(it);
-  }
+    if (!g) { g = { rodada: k === "sem" ? null : (r as number), hora: "", itens: [], cancelados: [] }; grupos.set(k, g); }
+    return g;
+  };
+  for (const it of items || []) grupoDe(it).itens.push(it);
+  for (const it of cancelados || []) grupoDe(it).cancelados.push(it);
   const lista = Array.from(grupos.values());
   lista.forEach(function (g) {
-    const datas = g.itens.map(function (it) { return it.created_at ? Date.parse(it.created_at) : NaN; }).filter(isFinite);
+    const datas = [...g.itens, ...g.cancelados].map(function (it) { return it.created_at ? Date.parse(it.created_at) : NaN; }).filter(isFinite);
     g.hora = datas.length ? horaCurta(new Date(Math.min.apply(null, datas)).toISOString()) : "";
   });
   return lista.sort(function (a, b) {

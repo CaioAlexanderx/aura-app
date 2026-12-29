@@ -254,11 +254,15 @@ type CaixaDoMotivoProps = {
   onConfirmar: () => void;
   onVoltar: () => void;
   ocupado: boolean;
+  /** Conta da mesa (qa-ad-05): o texto de voltar e o botão que cancela sem ser
+   *  cheio, com 44 px de toque. Ausentes = a caixa do Caixa, como sempre. */
+  voltar?: string;
+  tom?: { texto: string; fundo: string; linha: string };
 };
 
 /** Pede o motivo antes de cancelar. Sem motivo o botão não libera. */
-function CaixaDoMotivo(props: CaixaDoMotivoProps) {
-  const { testID, titulo, acao, motivo, onMotivo, onConfirmar, onVoltar, ocupado } = props;
+export function CaixaDoMotivo(props: CaixaDoMotivoProps) {
+  const { testID, titulo, acao, motivo, onMotivo, onConfirmar, onVoltar, ocupado, tom } = props;
   const pronto = !!motivoDoCancelamento(motivo) && !ocupado;
   return (
     <View style={s.motivoBox} testID={testID}>
@@ -290,17 +294,17 @@ function CaixaDoMotivo(props: CaixaDoMotivoProps) {
         style={s.inputNome}
       />
       <View style={s.secundarias}>
-        <Pressable testID={testID + "-voltar"} onPress={onVoltar} style={s.ghost}>
-          <Text style={s.ghostTxt}>Não cancelar</Text>
+        <Pressable testID={testID + "-voltar"} onPress={onVoltar} style={[s.ghost, tom && s.motivoToque]}>
+          <Text style={[s.ghostTxt, tom && { fontSize: 13.5 }]}>{props.voltar || "Não cancelar"}</Text>
         </Pressable>
         <Pressable
           testID={testID + "-confirmar"}
           onPress={function () { if (pronto) onConfirmar(); }}
           disabled={!pronto}
-          style={[s.ghost, s.motivoConfirmar, !pronto && { opacity: 0.5 }]}
+          style={[s.ghost, s.motivoConfirmar, tom && [s.motivoToque, { backgroundColor: tom.fundo, borderColor: tom.linha }], !pronto && { opacity: 0.5 }]}
           accessibilityState={{ disabled: !pronto }}
         >
-          <Text style={[s.ghostTxt, { color: "#fff" }]}>{acao}</Text>
+          <Text style={[s.ghostTxt, { color: tom ? tom.texto : "#fff" }, tom && { fontSize: 13.5 }]}>{acao}</Text>
         </Pressable>
       </View>
     </View>
@@ -993,6 +997,7 @@ const s = StyleSheet.create({
     backgroundColor: Colors.bg4, borderWidth: 1, borderColor: Colors.border,
   },
   motivoChipTxt: { fontSize: 12, color: Colors.ink, fontWeight: "600" },
+  motivoToque: { height: 44, borderRadius: 14, flexBasis: 120 },
   motivoConfirmar: { backgroundColor: Colors.red, borderColor: Colors.red },
   resumo: { marginTop: 10, gap: 2 },
   resumoRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 7 },

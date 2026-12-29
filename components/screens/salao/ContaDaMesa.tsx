@@ -18,6 +18,10 @@
 // ("Preparando", "Pronto", "Entregue", pelos itens que vão para o bar ou a
 // cozinha) e cada item mostra a observação. Backend sem a fase 2: sem selo.
 // A conta se atualiza a cada 15 s.
+// 29/12/2026 (qa-ad-05, desenho da Nina): tocar no item abre, logo abaixo, as
+// ações dele: marcar ou desfazer a entrega (só o que vai para o bar ou a
+// cozinha) e cancelar com motivo, na caixa que o Caixa já usa. Um item aberto
+// por vez. O cancelado fica riscado no fim da rodada, fora da conta.
 // ============================================================
 import { useEffect, useMemo, useState } from "react";
 import { Modal, View, Text, StyleSheet, Pressable, TextInput, Platform, ScrollView, ActivityIndicator, useWindowDimensions } from "react-native";
@@ -28,18 +32,20 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { WebPortal } from "@/components/WebPortal";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
-import { imprimirOConsumo, chaveDasComandas } from "@/components/screens/pdv/ComandaModals";
+import { CaixaDoMotivo, imprimirOConsumo, chaveDasComandas } from "@/components/screens/pdv/ComandaModals";
+import { TOM } from "@/components/painel-vidro/tons";
 import { comandaApi } from "@/services/comandaApi";
+import { preparoApi } from "@/services/preparoApi";
 import { salaoApi, chaveDaComandaNoSalao } from "@/services/salaoApi";
 import {
   htmlDoConsumo, rotuloDaComanda, TAXA_DE_SERVICO_PCT, valorDigitado, valorNoCampo,
-  motivoDoCancelamento, MAX_MOTIVO_DO_CANCELAMENTO, couvertPago, type Comanda,
+  motivoDoCancelamento, MAX_MOTIVO_DO_CANCELAMENTO, couvertPago, textoDoCancelado, type Comanda, type ItemDaComanda,
 } from "@/utils/comanda";
 import {
   contaDaComanda, rodadasDaComanda, reais, rotuloDaMesa, numeroDaMesa, textoDePessoas, horaCurta, textoDoCouvert,
   type MesaDoSalao, type ComandaNoSalao,
 } from "@/utils/salao";
-import { estadoDaRodada, textoDoEstadoDaRodada, obsDoItem, ATUALIZA_PREPARO_MS } from "@/utils/preparo";
+import { estadoDaRodada, textoDoEstadoDaRodada, textoDoPreparoDoItem, obsDoItem, ATUALIZA_PREPARO_MS } from "@/utils/preparo";
 
 export type AlvoDaConta = { mesa: MesaDoSalao } | { comanda: ComandaNoSalao };
 
@@ -101,6 +107,10 @@ export function ContaDaMesa(props: Props) {
   const [painel, setPainel] = useState<Painel>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // O item aberto (um por vez) e a caixa do motivo dele.
+  const [itemAberto, setItemAberto] = useState<string | null>(null);
+  const [cancelando, setCancelando] = useState(false);
+  const [motivoItem, setMotivoItem] = useState("");
   // Couvert
   const [valor, setValor] = useState("");
   const [pessoasCv, setPessoasCv] = useState(1);
@@ -112,7 +122,7 @@ export function ContaDaMesa(props: Props) {
   // PATCH se o garçom mexeu nele (comanda sem pessoas abre com 1 na tela).
   const [pessoasNaAbertura, setPessoasNaAbertura] = useState(1);
 
-  useEffect(function () { setPainel(null); setErro(null); }, [sel]);
+  useEffect(function () { setPainel(null); setErro(null); tocarItem(null); }, [sel]);
 
   // Esc fecha (computador).
   useEffect(function () {
@@ -123,7 +133,7 @@ export function ContaDaMesa(props: Props) {
   }, [onClose]);
 
   const conta = c ? contaDaComanda(c, comServico) : null;
-  const rodadas = c ? rodadasDaComanda(c.items) : [];
+  const rodadas = c ? rodadasDaComanda(c.items, c.cancelled_items) : [];
   // Couvert já cobrado numa venda (`couvert.pago`): fica fora do total e da
   // divisão (contaDaComanda já dá 0) e não se ajusta mais.
   const cvPago = !!c && couvertPago(c.couvert);
@@ -135,6 +145,29 @@ export function ContaDaMesa(props: Props) {
     else qc.invalidateQueries({ queryKey: chaveDaComandaNoSalao(companyId, sel) });
     qc.invalidateQueries({ queryKey: chaveDasComandas(companyId) });
     onMudou();
+  }
+
+  // ── Ações do item ──
+  function tocarItem(id: string | null) {
+    setItemAberto(id); setCancelando(false); setMotivoItem("");
+  }
+  function noItem(p: Promise<unknown>, aviso: string, falhou: string) {
+    setOcupado(true);
+    p.then(function (r: any) { tocarItem(null); atualizou(r?.comanda); toast.success(aviso); })
+      // O item pode ter mudado em outro aparelho: a conta é lida de novo.
+      .catch(function (e: any) { toast.error(textoDoErro(e, falhou)); atualizou(); })
+      .finally(function () { setOcupado(false); qc.invalidateQueries({ queryKey: ["preparo", companyId] }); });
+  }
+  function entrega(it: ItemDaComanda, entregue: boolean) {
+    if (!c || ocupado || !it.preparo) return;
+    const alvo = { comanda_id: c.id, rodada: Number(it.rodada), setor: it.preparo.setor, item_id: it.id };
+    if (entregue) noItem(preparoApi.entregueItem(companyId, alvo), "Item entregue.", "Não deu para marcar a entrega.");
+    else noItem(preparoApi.desfazerItem(companyId, alvo), "Entrega desfeita.", "Não deu para desfazer a entrega.");
+  }
+  function cancelarItem(it: ItemDaComanda) {
+    const m = motivoDoCancelamento(motivoItem);
+    if (!c || ocupado || !m) return;
+    noItem(comandaApi.removeItem(companyId, c.number, it.id, m), "Item cancelado.", "Não deu para cancelar o item.");
   }
 
   // ── Couvert ──
@@ -355,13 +388,86 @@ export function ContaDaMesa(props: Props) {
               </View>
               {r.itens.map(function (it) {
                 const obs = obsDoItem(it.obs);
+                const preparo = textoDoPreparoDoItem(it.preparo);
+                const entregue = it.preparo?.status === "entregue";
+                const aberto = itemAberto === it.id;
+                const nome = String(it.quantity).replace(".", ",") + "× " + it.name;
+                // Só com o servidor que marca a entrega de um item (ele manda `entregue_em`).
+                const daParaMarcar = !!it.preparo && it.preparo.entregue_em !== undefined && it.rodada != null;
                 return (
                   <View key={it.id}>
-                    <View style={s.row}>
-                      <Text style={s.rowTxt} numberOfLines={2}>{String(it.quantity).replace(".", ",")}× {it.name}</Text>
+                    <Pressable
+                      onPress={function () { tocarItem(aberto ? null : it.id); }}
+                      style={[s.item, aberto && s.itemAberto]}
+                      testID={"conta-item-" + it.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={"Ações de " + nome}
+                      accessibilityState={{ expanded: aberto }}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={s.itemTxt} numberOfLines={2}>{nome}</Text>
+                        {(!!preparo || !!obs) && (
+                          <Text style={s.itemSub}>
+                            {!!preparo && <Text style={entregue && { color: TOM.bom.texto }} testID={"conta-item-preparo-" + it.id}>{preparo}</Text>}
+                            {!!preparo && !!obs && " · "}
+                            {!!obs && <Text testID={"conta-item-obs-" + it.id}>{obs}</Text>}
+                          </Text>
+                        )}
+                      </View>
                       <Text style={s.rowVal}>{reais(it.total)}</Text>
+                      <View style={[s.itemMais, !aberto && s.itemPontos]}>
+                        <Icon name={aberto ? "chevron_up" : "more_vertical"} size={18} color={aberto ? Colors.violet3 : Colors.ink3} />
+                      </View>
+                    </Pressable>
+                    {aberto && !cancelando && (
+                      <View style={s.itemAcoes} testID={"conta-item-acoes-" + it.id}>
+                        {daParaMarcar && (
+                          <Pressable
+                            onPress={function () { entrega(it, !entregue); }}
+                            disabled={ocupado}
+                            style={[s.itemBtn, { flexGrow: 1 }, !entregue && { backgroundColor: TOM.bom.fundo, borderColor: TOM.bom.linha }, ocupado && s.off]}
+                            testID={entregue ? "conta-item-desfazer" : "conta-item-entregue"}
+                            accessibilityRole="button"
+                          >
+                            <Text style={[s.itemBtnTxt, !entregue && { color: TOM.bom.texto }]}>{entregue ? "Desfazer entregue" : "Marcar como entregue"}</Text>
+                          </Pressable>
+                        )}
+                        <Pressable
+                          onPress={function () { setMotivoItem(""); setCancelando(true); }}
+                          disabled={ocupado}
+                          style={[s.itemBtn, !daParaMarcar && { flexGrow: 1 }, { backgroundColor: TOM.ruim.fundo, borderColor: TOM.ruim.linha }, ocupado && s.off]}
+                          testID="conta-item-cancelar"
+                          accessibilityRole="button"
+                        >
+                          <Text style={[s.itemBtnTxt, { color: TOM.ruim.texto }]}>Cancelar item</Text>
+                        </Pressable>
+                      </View>
+                    )}
+                    {aberto && cancelando && (
+                      <CaixaDoMotivo
+                        testID="conta-motivo"
+                        titulo="Por que cancelar este item?"
+                        acao="Cancelar item"
+                        voltar="Voltar"
+                        tom={TOM.ruim}
+                        motivo={motivoItem}
+                        onMotivo={setMotivoItem}
+                        onConfirmar={function () { cancelarItem(it); }}
+                        onVoltar={function () { setCancelando(false); setMotivoItem(""); }}
+                        ocupado={ocupado}
+                      />
+                    )}
+                  </View>
+                );
+              })}
+              {r.cancelados.map(function (it) {
+                return (
+                  <View key={it.id} style={s.item} testID={"conta-cancelado-" + it.id}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={[s.itemTxt, s.riscado]} numberOfLines={2}>{String(it.quantity).replace(".", ",")}× {it.name}</Text>
+                      <Text style={s.itemSub}>{textoDoCancelado(it)}</Text>
                     </View>
-                    {!!obs && <Text style={s.obs} testID={"conta-item-obs-" + it.id}>{obs}</Text>}
+                    <Text style={[s.rowVal, s.riscado]}>{reais(it.total)}</Text>
                   </View>
                 );
               })}
@@ -528,14 +634,23 @@ const s = StyleSheet.create({
   box: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: Colors.bg3, borderWidth: 1, borderColor: Colors.border, gap: 4 },
   boxAviso: { borderColor: Colors.amber },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 30 },
-  rowTxt: { flex: 1, minWidth: 0, fontSize: 14, color: Colors.ink },
   rowVal: { fontSize: 14, fontWeight: "700", color: Colors.ink, marginLeft: "auto" as any },
   totLbl: { flexShrink: 1, fontSize: 14, color: Colors.ink2 },
   selo: { height: 22, paddingHorizontal: 9, borderRadius: 999, borderWidth: 1.5, justifyContent: "center" },
   seloOk: { borderColor: Colors.green },
   seloWt: { borderColor: Colors.amber },
   seloTxt: { fontSize: 11, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase" },
-  obs: { fontSize: 12.5, color: Colors.amber, fontWeight: "600", marginTop: -4, marginBottom: 2 },
+  // O item da rodada: a linha inteira é o toque (44 px ou mais).
+  item: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingVertical: 4 },
+  itemAberto: { backgroundColor: Colors.violetD, borderRadius: 12, marginHorizontal: -8, paddingHorizontal: 8 },
+  itemTxt: { fontSize: 14, fontWeight: "500", color: Colors.ink },
+  itemSub: { fontSize: 12.5, color: Colors.ink3, marginTop: 1 },
+  itemMais: { width: 28, height: 32, alignItems: "center", justifyContent: "center" },
+  itemPontos: { transform: [{ rotate: "90deg" }] },
+  itemAcoes: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingTop: 8, paddingBottom: 6 },
+  itemBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: Colors.border2, alignItems: "center", justifyContent: "center" },
+  itemBtnTxt: { fontSize: 13.5, fontWeight: "600", color: Colors.ink },
+  riscado: { textDecorationLine: "line-through", color: Colors.ink3 },
   tg: { height: 30, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1.5, borderColor: Colors.border2, justifyContent: "center" },
   tgTxt: { fontSize: 11, fontWeight: "700", letterSpacing: 0.7, textTransform: "uppercase", color: Colors.ink2 },
   rowTotal: { borderTopWidth: 1, borderTopColor: Colors.border, marginTop: 6, paddingTop: 8 },
