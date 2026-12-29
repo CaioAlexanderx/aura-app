@@ -24,7 +24,7 @@ export function AvisoComDesfazer({ aviso, celular, onFechar, onFalhou }: {
   const barra = (
     <View testID="historico-aviso" accessibilityLiveRegion="polite" {...(WEB ? ({ role: "status" } as any) : null)}
       style={[superficie("solid", 18), { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, paddingVertical: 12, paddingLeft: 18, paddingRight: 12, width: "100%", maxWidth: 720 }, animaRise(0)]}>
-      <Text style={tx(14, C.ink, "600", { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, lineHeight: 20 })}>{aviso.texto}</Text>
+      <Text style={tx(14, C.ink, "600", { flexGrow: 1, flexShrink: 1, flexBasis: celular ? "100%" : 200, minWidth: 0, lineHeight: 20 })}>{aviso.texto}</Text>
       {aviso.desfazer ? <Pilula onPress={desfazer} disabled={desfazendo} testID="historico-aviso-desfazer">{desfazendo ? "Desfazendo…" : "Desfazer"}</Pilula> : null}
       <Pilula onPress={onFechar} testID="historico-aviso-fechar">Fechar</Pilula>
     </View>

@@ -36,7 +36,18 @@ export function FaixaDaVendaNoLugar({ estado, nome, noCarrinho, aviso, ocupado, 
   estado: EstadoDaMudanca | null; nome: string; noCarrinho: boolean; aviso: string | null; ocupado?: boolean;
   onDesistir: () => void; onTrocarDeLoja: () => void; onTentarDeNovo: () => void;
 }) {
-  if (!estado || estado === "perguntando") return null;
+  // No celular a rolagem da tela anterior continua valendo no Caixa: sem isto a
+  // faixa abre fora da vista. De novo quando o produto entra e a tela muda de altura.
+  const naTela = !!estado && estado !== "perguntando";
+  useEffect(() => {
+    if (!naTela || typeof document === "undefined") return;
+    const t = setTimeout(() => {
+      const el: any = document.querySelector("[data-testid='caixa-no-lugar']");
+      if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+    }, 60);
+    return () => clearTimeout(t);
+  }, [naTela, estado]);
+  if (!naTela) return null;
   return (
     <Faixa testID="caixa-no-lugar" titulo={estado === "carregando" ? T.carregando : T.titulo}
       botoes={<>
@@ -98,7 +109,7 @@ export function PerguntaDaVendaComecada({ visivel, aviso, onLancar, onContinuar 
 }
 
 const s = StyleSheet.create({
-  faixa: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 14, borderRadius: 16, backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.border2 },
+  faixa: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 14, scrollMarginTop: 14 as any, borderRadius: 16, backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.border2 },
   titulo: { fontSize: 14, fontWeight: "700", color: Colors.ink, lineHeight: 20 },
   corpo: { fontSize: 13.5, color: Colors.ink2, marginTop: 2, lineHeight: 19 },
   aviso: { fontSize: 13.5, color: Colors.red, marginTop: 2, lineHeight: 19, fontWeight: "600" },
