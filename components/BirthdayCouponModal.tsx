@@ -1,5 +1,5 @@
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput, Platform, ScrollView, Modal as RNModal } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -16,7 +16,7 @@ import {
 } from "@/services/messaging";
 import { useAuthStore } from "@/stores/auth";
 import { formatarTelefone } from "@/utils/telefone";
-import { LUGAR_DO_CODIGO, porCodigoNaMensagem, temLugarDoCodigo } from "@/utils/cupomNaMensagem";
+import { LUGAR_DO_CODIGO, porCodigoNaMensagem, porOfertaNaMensagem, temLugarDoCodigo, type OfertaNaMensagem } from "@/utils/cupomNaMensagem";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 type Props = {
@@ -64,6 +64,8 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
   const [messageText, setMessageText] = useState<string>("");      // editável
   const [creating, setCreating] = useState(false);
   const [sending, setSending] = useState(false);
+  const ofertaEscrita = useRef<OfertaNaMensagem>({ desconto: "", validade: "" });
+
   // Reseta state quando abre com customer novo / settings carregam
   useEffect(() => {
     if (!visible || !settings || !customer) return;
@@ -78,15 +80,17 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
 
     // O código só existe depois de criar: até lá, o lugar dele (utils/cupomNaMensagem).
     const previewExpires = previewExpiresAt(parseInt(String(settings.defaults.validity_days)) || 7);
+    const desconto = formatDiscountDescription(
+      settings.defaults.discount_type,
+      Number(settings.defaults.discount_value) || 10
+    );
+    ofertaEscrita.current = { desconto, validade: previewExpires };
     const initialText = renderTemplate(settings.template, {
       nome: customer.name.split(" ")[0] || customer.name,
       empresa: nomeDaLojaDe(company) || "nossa equipe",
       cupom: LUGAR_DO_CODIGO,
       validade: previewExpires,
-      descricao_desconto: formatDiscountDescription(
-        settings.defaults.discount_type,
-        Number(settings.defaults.discount_value) || 10
-      ),
+      descricao_desconto: desconto,
     });
     setMessageText(initialText);
   }, [visible, settings, customer, nomeDaLojaDe(company)]);
@@ -106,6 +110,22 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
     const d = new Date();
     d.setDate(d.getDate() + days);
     return formatExpiresAt(d.toISOString());
+  }
+
+  /** Desconto ou validade mudou: a mensagem acompanha. Campo vazio no meio da digitação: espera. */
+  function mudarOferta(m: { tipo?: "percent" | "fixed"; valor?: string; dias?: string }) {
+    if (m.tipo !== undefined) setDiscountType(m.tipo);
+    if (m.valor !== undefined) setDiscountValue(m.valor);
+    if (m.dias !== undefined) setValidityDays(m.dias);
+    const valor = parseFloat((m.valor ?? discountValue).replace(",", ".")) || 0;
+    const dias = parseInt(m.dias ?? validityDays, 10) || 0;
+    const antes = ofertaEscrita.current;
+    const agora: OfertaNaMensagem = {
+      desconto: valor > 0 ? formatDiscountDescription(m.tipo ?? discountType, valor) : antes.desconto,
+      validade: dias > 0 ? previewExpiresAt(dias) : antes.validade,
+    };
+    ofertaEscrita.current = agora;
+    setMessageText((texto) => porOfertaNaMensagem(texto, antes, agora));
   }
 
   async function performCreate(): Promise<{ coupon: any } | null> {
@@ -207,13 +227,13 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
             <Text style={s.label}>Tipo de desconto</Text>
             <View style={s.toggleRow}>
               <Pressable
-                onPress={() => setDiscountType("percent")}
+                onPress={() => mudarOferta({ tipo: "percent" })}
                 style={[s.toggleBtn, discountType === "percent" && s.toggleBtnActive]}
               >
                 <Text style={[s.toggleText, discountType === "percent" && s.toggleTextActive]}>Porcentagem (%)</Text>
               </Pressable>
               <Pressable
-                onPress={() => setDiscountType("fixed")}
+                onPress={() => mudarOferta({ tipo: "fixed" })}
                 style={[s.toggleBtn, discountType === "fixed" && s.toggleBtnActive]}
               >
                 <Text style={[s.toggleText, discountType === "fixed" && s.toggleTextActive]}>Valor fixo (R$)</Text>
@@ -228,7 +248,7 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
               <TextInput
                 style={s.input}
                 value={discountValue}
-                onChangeText={setDiscountValue}
+                onChangeText={(v) => mudarOferta({ valor: v })}
                 keyboardType="decimal-pad"
                 placeholder={discountType === "percent" ? "10" : "10,00"}
                 placeholderTextColor={Colors.ink3}
@@ -239,7 +259,7 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
               <TextInput
                 style={s.input}
                 value={validityDays}
-                onChangeText={(v) => setValidityDays(v.replace(/\D/g, ""))}
+                onChangeText={(v) => mudarOferta({ dias: v.replace(/\D/g, "") })}
                 keyboardType="number-pad"
                 placeholder="7"
                 placeholderTextColor={Colors.ink3}

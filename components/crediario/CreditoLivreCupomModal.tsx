@@ -22,7 +22,7 @@
 // ancestral com transform e o modal colaria no topo da página.
 // ============================================================
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   View, Text, StyleSheet, Pressable, TextInput, Platform, ScrollView,
   Modal as RNModal,
@@ -38,10 +38,8 @@ import type { CreditLead } from "@/services/creditLeadsApi";
 import {
   buildWaMeUrl, normalizeBrPhone, formatDiscountDescription, formatExpiresAt,
 } from "@/services/messaging";
-
-// Placeholder trocado pelo código real DEPOIS de criar o cupom — mesmo
-// truque do BirthdayCouponModal, já que o código é gerado no backend.
-const CODE_PLACEHOLDER = "{{cupom_sera_gerado}}";
+import { formatarTelefone } from "@/utils/telefone";
+import { LUGAR_DO_CODIGO, porCodigoNaMensagem, porOfertaNaMensagem, temLugarDoCodigo, type OfertaNaMensagem } from "@/utils/cupomNaMensagem";
 
 type Props = {
   visible: boolean;
@@ -59,6 +57,7 @@ export function CreditoLivreCupomModal({ visible, onClose, lead }: Props) {
   const [messageText, setMessageText] = useState("");
   const [creating, setCreating] = useState(false);
   const [sending, setSending] = useState(false);
+  const ofertaEscrita = useRef<OfertaNaMensagem>({ desconto: "", validade: "" });
 
   // previewExpires precisa existir antes do early return (regra dos hooks).
   const previewExpires = useMemo(() => {
@@ -80,11 +79,14 @@ export function CreditoLivreCupomModal({ visible, onClose, lead }: Props) {
     const empresa = nomeDaLojaDe(company) || "nossa loja";
     const d = new Date();
     d.setDate(d.getDate() + 15);
+    // O código só existe depois de criar: até lá, o lugar dele (utils/cupomNaMensagem).
+    const oferta = { desconto: formatDiscountDescription("percent", 10), validade: formatExpiresAt(d.toISOString()) };
+    ofertaEscrita.current = oferta;
     setMessageText(
       `Oi, ${first}! 💜\n` +
       `Vi que você quitou tudo certinho aqui na ${empresa} — obrigada pela confiança!\n\n` +
-      `Separei um presente: ${formatDiscountDescription("percent", 10)} no cupom *${CODE_PLACEHOLDER}*, ` +
-      `válido até ${formatExpiresAt(d.toISOString())}.\n\n` +
+      `Separei um presente: ${oferta.desconto} no cupom *${LUGAR_DO_CODIGO}*, ` +
+      `válido até ${oferta.validade}.\n\n` +
       `Seu crediário está liberado de novo, se precisar. 😊`
     );
   }, [visible, lead, nomeDaLojaDe(company)]);
@@ -96,6 +98,24 @@ export function CreditoLivreCupomModal({ visible, onClose, lead }: Props) {
   const vdNum = parseInt(validityDays, 10) || 0;
   const canCreate = dvNum > 0 && vdNum > 0 && !creating && !sending;
   const canSend = canCreate && phoneOk;
+
+  /** Desconto ou validade mudou: a mensagem acompanha. Campo vazio no meio da digitação: espera. */
+  function mudarOferta(m: { tipo?: "percent" | "fixed"; valor?: string; dias?: string }) {
+    if (m.tipo !== undefined) setDiscountType(m.tipo);
+    if (m.valor !== undefined) setDiscountValue(m.valor);
+    if (m.dias !== undefined) setValidityDays(m.dias);
+    const valor = parseFloat((m.valor ?? discountValue).replace(",", ".")) || 0;
+    const dias = parseInt(m.dias ?? validityDays, 10) || 0;
+    const antes = ofertaEscrita.current;
+    const vence = new Date();
+    vence.setDate(vence.getDate() + dias);
+    const agora: OfertaNaMensagem = {
+      desconto: valor > 0 ? formatDiscountDescription(m.tipo ?? discountType, valor) : antes.desconto,
+      validade: dias > 0 ? formatExpiresAt(vence.toISOString()) : antes.validade,
+    };
+    ofertaEscrita.current = agora;
+    setMessageText((texto) => porOfertaNaMensagem(texto, antes, agora));
+  }
 
   async function performCreate() {
     if (!company?.id || !lead) return null;
@@ -145,7 +165,7 @@ export function CreditoLivreCupomModal({ visible, onClose, lead }: Props) {
 
     setSending(true);
     try {
-      const finalMessage = messageText.split(CODE_PLACEHOLDER).join(res.coupon.code);
+      const finalMessage = porCodigoNaMensagem(messageText, res.coupon.code);
       const url = buildWaMeUrl(lead.phone || "", finalMessage);
 
       // Loga ANTES de abrir: no web o window.open pode ser bloqueado, e é
@@ -208,7 +228,7 @@ export function CreditoLivreCupomModal({ visible, onClose, lead }: Props) {
           <Text style={s.label}>Tipo de desconto</Text>
           <View style={s.toggleRow}>
             <Pressable
-              onPress={() => setDiscountType("percent")}
+              onPress={() => mudarOferta({ tipo: "percent" })}
               style={[s.toggleBtn, discountType === "percent" && s.toggleBtnActive]}
             >
               <Text style={[s.toggleText, discountType === "percent" && s.toggleTextActive]}>
@@ -216,7 +236,7 @@ export function CreditoLivreCupomModal({ visible, onClose, lead }: Props) {
               </Text>
             </Pressable>
             <Pressable
-              onPress={() => setDiscountType("fixed")}
+              onPress={() => mudarOferta({ tipo: "fixed" })}
               style={[s.toggleBtn, discountType === "fixed" && s.toggleBtnActive]}
             >
               <Text style={[s.toggleText, discountType === "fixed" && s.toggleTextActive]}>
@@ -232,7 +252,7 @@ export function CreditoLivreCupomModal({ visible, onClose, lead }: Props) {
             <TextInput
               style={s.input}
               value={discountValue}
-              onChangeText={setDiscountValue}
+              onChangeText={(v) => mudarOferta({ valor: v })}
               keyboardType="decimal-pad"
               placeholder={discountType === "percent" ? "10" : "10,00"}
               placeholderTextColor={Colors.ink3}
@@ -243,7 +263,7 @@ export function CreditoLivreCupomModal({ visible, onClose, lead }: Props) {
             <TextInput
               style={s.input}
               value={validityDays}
-              onChangeText={(v) => setValidityDays(v.replace(/[^0-9]/g, ""))}
+              onChangeText={(v) => mudarOferta({ dias: v.replace(/[^0-9]/g, "") })}
               keyboardType="number-pad"
               placeholder="15"
               placeholderTextColor={Colors.ink3}
@@ -264,10 +284,13 @@ export function CreditoLivreCupomModal({ visible, onClose, lead }: Props) {
             placeholder="Texto da mensagem..."
             placeholderTextColor={Colors.ink3}
           />
+          {temLugarDoCodigo(messageText) && (
+            <Text style={s.helper} testID="cupom-lugar-do-codigo">O código entra aqui quando você criar.</Text>
+          )}
           <Text style={s.helper}>
             {lead.phone
               ? phoneOk
-                ? `O código entra no lugar de ${CODE_PLACEHOLDER}. Vai abrir o WhatsApp para ${lead.phone}`
+                ? `Vai abrir o WhatsApp para ${formatarTelefone(lead.phone)}`
                 : "⚠ Telefone inválido — confira o DDD"
               : "⚠ Cliente sem telefone — dá pra criar o cupom e entregar na loja"}
           </Text>

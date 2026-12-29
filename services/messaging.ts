@@ -134,6 +134,19 @@ export function resolveChannel(companyOverrides?: Record<string, boolean>): Mess
   return companyOverrides?.whatsapp_api === true ? "wa_api" : "wa_link";
 }
 
+/**
+ * Abre em outra aba e diz se abriu. Com "noopener" nas opções o navegador
+ * devolve null mesmo quando abre, e quem perguntava achava que o pop-up tinha
+ * sido bloqueado: a aba da Aura também ia para o WhatsApp (28/12/2026).
+ */
+export function abrirEmNovaAba(url: string): boolean {
+  if (typeof window === "undefined" || typeof window.open !== "function") return false;
+  const aba = window.open(url, "_blank");
+  if (!aba) return false;
+  try { aba.opener = null; } catch { /* outra origem: segue aberta */ }
+  return true;
+}
+
 // ── Envio principal ────────────────────────────────────────
 // Estratégias separadas; futuramente é só plugar a wa_api.
 export async function sendBirthdayMessage(
@@ -162,12 +175,7 @@ async function sendViaWaLink(payload: BirthdayMessagePayload): Promise<BirthdayS
 
   // Web: window.open. RN nativo seria Linking.openURL — mas o aura-app
   // é web-first (Cloudflare Pages); cobrimos só a janela aqui.
-  let opened: Window | null = null;
-  if (typeof window !== "undefined" && typeof window.open === "function") {
-    opened = window.open(url, "_blank", "noopener,noreferrer");
-  }
-
-  if (!opened && typeof window !== "undefined") {
+  if (!abrirEmNovaAba(url) && typeof window !== "undefined") {
     // popup bloqueado: tenta navegação direta como último recurso
     try { (window as any).location.href = url; }
     catch { return { ok: false, reason: "popup_blocked" }; }
