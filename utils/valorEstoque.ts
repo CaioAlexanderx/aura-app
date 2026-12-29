@@ -31,7 +31,19 @@ export function lerValorDasVariacoes(p: any): ValorDasVariacoes | null {
   };
 }
 
-type ItemDeEstoque = { stock: number; cost: number; price: number; unit?: string; valorDasVariacoes?: ValorDasVariacoes | null };
+type ItemDeEstoque = {
+  stock: number; cost: number; price: number; unit?: string; valorDasVariacoes?: ValorDasVariacoes | null;
+  kitModo?: "na_hora" | "pronto";
+};
+
+/**
+ * 29/12/2026: no kit montado na hora, o estoque da lista é o "Dá para
+ * montar"; as peças são dos itens dele, que já contam. O kit pronto tem
+ * estoque próprio e conta como produto.
+ */
+export function pecasEmEstoque(p: { stock: number; kitModo?: "na_hora" | "pronto" }): number {
+  return p.kitModo === "na_hora" ? 0 : p.stock;
+}
 
 /** A margem da lista do Estoque: a das variações, ou preço e custo do produto. */
 export function margemDoItem(p: { price: number; cost: number; valorDasVariacoes?: ValorDasVariacoes | null }): number | null {
@@ -58,7 +70,7 @@ export function resumoValorEstoque(produtos: ItemDeEstoque[]): ResumoValorEstoqu
       if (v.semCusto) semCusto++;
       continue;
     }
-    const qtd = p.stock > 0 ? p.stock : 0;
+    const qtd = Math.max(0, pecasEmEstoque(p));
     if (!qtd) continue;
     custo += qtd * (p.cost || 0);
     venda += qtd * (p.price || 0);

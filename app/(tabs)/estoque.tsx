@@ -47,7 +47,7 @@ import {
   SELECAO_VAZIA, filtroDaBusca, linhaDaPeca, marcasDaLista, naMarca, resumoPorVeiculo, textoDaBuscaVazia, textoExtraDaPeca,
   type SelecaoDoVeiculo,
 } from "@/utils/aplicacoes";
-import { resumoValorEstoque, legendaValorEstoque } from "@/utils/valorEstoque";
+import { resumoValorEstoque, legendaValorEstoque, pecasEmEstoque } from "@/utils/valorEstoque";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
 import { pedidoLiberado } from "@/utils/pedidoLiberado";
@@ -738,7 +738,7 @@ export default function EstoqueScreen() {
   const estoqueBaixo = repor.lista ? repor.lista.totais.no_minimo : products.filter(p => estaNoMinimo(p)).length;
   const verEstoqueBaixo = estoqueBaixo > 0 ? () => (repor.lista ? repor.abrir() : setActiveTab(1)) : undefined;
   const valorEstoque = resumoValorEstoque(products);
-  const totalItems = products.reduce((acc, p) => acc + p.stock, 0);
+  const totalItems = products.reduce((acc, p) => acc + pecasEmEstoque(p), 0);
   const serviceCount = products.filter(p => p.category === "Servicos" || p.unit === "srv").length;
 
   // 09/09/2026: o modal cuida de tudo num Salvar só (POST/PATCH +

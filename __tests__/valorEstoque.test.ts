@@ -7,7 +7,7 @@ jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({}) }));
 jest.mock("@/components/Toast", () => ({ toast: {} }));
 
 import { mapApiProduct } from "@/hooks/useProducts";
-import { resumoValorEstoque, legendaValorEstoque, margemDoItem } from "@/utils/valorEstoque";
+import { resumoValorEstoque, legendaValorEstoque, margemDoItem, pecasEmEstoque } from "@/utils/valorEstoque";
 
 const fmt = (n: number) => "R$ " + n.toFixed(2).replace(".", ",");
 
@@ -66,6 +66,24 @@ describe("produto com variações", () => {
       expect(resumoValorEstoque([p])).toEqual({ custo: 60, venda: 150, semCusto: 0 });
       expect(margemDoItem(p)).toBe(60);
     }
+  });
+});
+
+// 29/12/2026: o kit na hora somava o "Dá para montar" a preço de venda.
+describe("kit", () => {
+  const caneca = mapApiProduct({ id: "p1", name: "Caneca", price: 50, cost_price: 20, stock_qty: 6 });
+  const naHora = mapApiProduct({ id: "k1", name: "Kit", price: 300, cost_price: 0, stock_qty: 6, kit_modo: "na_hora" });
+  const pronto = mapApiProduct({ id: "k2", name: "Kit pronto", price: 300, cost_price: 80, stock_qty: 2, kit_modo: "pronto" });
+
+  it("montado na hora: fora do valor, do 'sem custo' e das unidades; os itens dele já contam", () => {
+    expect(resumoValorEstoque([caneca, naHora])).toEqual({ custo: 120, venda: 300, semCusto: 0 });
+    expect([caneca, naHora].map(pecasEmEstoque)).toEqual([6, 0]);
+    expect(naHora.stock).toBe(6); // a lista segue mostrando o que dá para montar
+  });
+
+  it("pronto: tem estoque próprio e conta como produto", () => {
+    expect(resumoValorEstoque([caneca, pronto])).toEqual({ custo: 280, venda: 900, semCusto: 0 });
+    expect(pecasEmEstoque(pronto)).toBe(2);
   });
 });
 
