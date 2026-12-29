@@ -33,8 +33,12 @@ jest.mock("@/stores/auth", () => ({
 
 let mockParams: any = {};
 jest.mock("expo-router", () => ({
+  router: { setParams: jest.fn() },
   useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }),
   useLocalSearchParams: () => mockParams,
+}));
+jest.mock("@/hooks/useVisibleModules", () => ({
+  useVisibleModules: () => new Set(["canal"]), useVisibleModulesProntos: () => true, useModulosPorLoja: () => [],
 }));
 jest.mock("@/hooks/useDigitalChannel", () => ({
   useDigitalChannel: () => ({

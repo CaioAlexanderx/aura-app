@@ -1,7 +1,7 @@
 // "Tudo o que entrou e saiu": o texto de cada linha e os filtros.
 // Só vira link o que abre aquele acontecimento; o resto é texto.
 import type { AcoesDoHistorico, FiltroDasLinhas, LinhaDoHistorico, VendaCurta } from "../tipos";
-import { rotaDaVenda, rotaDoCliente } from "../links";
+import { rotaDaVenda, rotaDoCliente, rotaDoPedidoOnline } from "../links";
 import { botaoDoMotivo, podeDizerMotivo } from "./acoes";
 import { brl, comSinal, contaPorPeca, diaCurto, diaSP, horaCurta, num, pecas as textoDasPecas } from "./textos";
 
@@ -17,9 +17,10 @@ export function filtrosComContagem(contagem: Partial<Record<FiltroDasLinhas, num
 }
 
 /** O que a pessoa pode abrir. */
-export type Portas = { vendas: boolean; clientes: boolean };
+export type Portas = { vendas: boolean; clientes: boolean; pedidos?: boolean };
 /** `rotaEmTodas`: o endereço quando o app está em "Todas as lojas", dizendo de que loja é. */
-export type Destino = { texto: string; rota: string; rotaEmTodas: string; loja: string | null };
+/** `soNaLoja`: a tela não existe em "Todas as lojas"; o app entra na loja antes. */
+export type Destino = { texto: string; rota: string; rotaEmTodas: string; loja: string | null; soNaLoja?: boolean };
 export function destinoDaVenda(id: string, loja: string | null, texto = "Abrir a venda"): Destino {
   return { texto, rota: rotaDaVenda(id), rotaEmTodas: rotaDaVenda(id, loja), loja };
 }
@@ -29,7 +30,7 @@ export function destinoDoCliente(id: string, loja: string | null, nome: string):
 
 export type LinhaPronta = {
   id: string;
-  /** Tudo o que esta linha pode abrir em Vendas: serve para destacar a de onde a pessoa veio. */
+  /** A venda, a devolução ou o pedido desta linha: serve para destacar a de onde a pessoa veio. */
   vendas: string[];
   quando: string;
   titulo: string;
@@ -96,9 +97,14 @@ export function variacaoDaLinha(l: LinhaDoHistorico): string {
   return l.variacoes.length > 1 ? JUNTAS : l.variacoes.length ? l.variacoes[0].rotulo : "";
 }
 
-/** A devolução e a troca abrem a própria folha; o resto, a venda. Pedido e entrada ainda não têm endereço próprio. */
-function destinoDaLinha(l: LinhaDoHistorico): Destino | null {
+/** A devolução e a troca abrem a própria folha; o resto, a venda ou o pedido da loja online. Entrada ainda não tem endereço próprio. */
+function destinoDaLinha(l: LinhaDoHistorico, portas: Portas): Destino | null {
   if (l.restrita) return null;
+  if (l.pedido && !l.venda && !l.devolucao) {
+    const rota = rotaDoPedidoOnline(l.pedido.id);
+    return portas.pedidos ? { texto: "Abrir o pedido", rota, rotaEmTodas: rota, loja: l.loja, soNaLoja: true } : null;
+  }
+  if (!portas.vendas) return null;
   if (l.devolucao) return destinoDaVenda(l.devolucao.id, l.loja, /^troca/.test(l.tipo) ? "Abrir a troca" : "Abrir a devolução");
   return l.venda ? destinoDaVenda(l.venda.id, l.loja) : null;
 }
@@ -135,7 +141,7 @@ export function prepararLinha(l: LinhaDoHistorico, p: { portas: Portas; lojaDe: 
   const quem = l.quem || (l.grupo === "vendas" && l.venda ? l.venda.vendedor : null);
   return {
     id: l.id,
-    vendas: [l.venda?.id, l.devolucao?.id].filter(Boolean) as string[],
+    vendas: [l.venda?.id, l.devolucao?.id, l.pedido?.id].filter(Boolean) as string[],
     quando: diaCurto(l.quando) + " · " + horaCurta(l.quando),
     titulo,
     sub: partes.filter(Boolean).join(" · "),
@@ -145,7 +151,7 @@ export function prepararLinha(l: LinhaDoHistorico, p: { portas: Portas; lojaDe: 
     quem: quem ? verbo + " " + quem : "",
     valor, extra,
     cliente: l.cliente ? { nome: l.cliente.nome, destino: l.cliente.id && p.portas.clientes ? destinoDoCliente(l.cliente.id, l.loja, l.cliente.nome) : null } : null,
-    destino: p.portas.vendas ? destinoDaLinha(l) : null,
+    destino: destinoDaLinha(l, p.portas),
     aviso: l.semMotivo,
     dizer: podeDizerMotivo(l, { acoes: p.acoes || null })
       ? { texto: botaoDoMotivo(l.pecas), aria: botaoDoMotivo(l.pecas) + ": " + [titulo, variacao, diaCurto(l.quando)].filter(Boolean).join(", "), linha: l } : null,
