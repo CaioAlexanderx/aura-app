@@ -5,10 +5,12 @@ import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
 import { TelaDeUmaLoja } from "@/components/TelaDeUmaLoja";
 import { useDigitalChannel } from "@/hooks/useDigitalChannel";
+import { valorDoLink } from "@/hooks/useLimparEndereco";
 import { ScreenHero, ScreenTabs } from "@/components/ScreenHero";
 import { Icon } from "@/components/Icon";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { AbrePeloLink } from "@/components/AbrePeloLink";
 import { WebPortal } from "@/components/WebPortal";
 import { IS_WIDE, TABS } from "@/components/screens/canal/shared";
 import { TabMeuSite } from "@/components/screens/canal/TabMeuSite";
@@ -49,7 +51,10 @@ export default function CanalDigitalScreen() {
 function CanalDigital() {
   const params = useLocalSearchParams<{ tab?: string; order_id?: string }>();
   const [tab, setTab] = useState(() => abaDoEndereco(params.tab) ?? 0);
-  const pedidoDoEndereco = typeof params.order_id === "string" ? params.order_id : undefined;
+  const pedidoDoEndereco = valorDoLink(params.order_id);
+  // O pedido sai do endereço depois de aberto (AbrePeloLink) e espera aqui a aba Pedidos montar.
+  const [pedidoPedido, setPedidoPedido] = useState<string | undefined>(undefined);
+  const pedidoEntregue = useCallback(() => setPedidoPedido(undefined), []);
   // 19/10/2026 (tq-49): Meu Site avisa quando tem alteração não salva
   // (contrato `onAlteracoes`). Trocar de aba nesse estado joga a edição fora;
   // então pergunta antes. NÃO há gravação automática: salvar é sempre decisão
@@ -163,6 +168,7 @@ function CanalDigital() {
           </Pressable>
         ) : undefined}
       />
+      <AbrePeloLink pedido={pedidoDoEndereco} limpar={["order_id"]} mod="canal" abrir={() => setPedidoPedido(pedidoDoEndereco)} />
       <ScreenTabs
         tabs={TABS.map((t) => ({ key: t, label: t }))}
         active={TABS[tab]}
@@ -201,7 +207,7 @@ function CanalDigital() {
               TabPedidos derivava o cid de `orders[0]?.company_id` e fazia
               early-return mudo quando a lista não trazia esse campo. O hook
               ainda cai na empresa do store se a prop vier undefined. */}
-          {tab === 4 && <TabPedidos companyId={company?.id} orderIdInicial={pedidoDoEndereco} />}
+          {tab === 4 && <TabPedidos companyId={company?.id} orderIdInicial={pedidoPedido} onAberto={pedidoEntregue} />}
         </>
       )}
       <WebPortal active={abaPendente !== null}>

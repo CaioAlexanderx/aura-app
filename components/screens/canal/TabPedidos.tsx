@@ -87,7 +87,7 @@ const estiloMini = StyleSheet.create({
 
 type Confirmacao = { tipo: "cancelar" | "excluir"; id: string } | null;
 
-export function TabPedidos({ companyId, orderIdInicial }: { companyId?: string; orderIdInicial?: string } = {}) {
+export function TabPedidos({ companyId, orderIdInicial, onAberto }: { companyId?: string; orderIdInicial?: string; onAberto?: () => void } = {}) {
   const cs = useChannelStyles();
   const accent = useAccent();
   const s = useMemo(() => buildStyles(accent), [accent]);
@@ -118,7 +118,10 @@ export function TabPedidos({ companyId, orderIdInicial }: { companyId?: string; 
 
   // Link do aviso (/canal?tab=pedidos&order_id=...) chegando com a tela aberta.
   useEffect(() => {
-    if (orderIdInicial) setAbertoId(orderIdInicial);
+    if (!orderIdInicial) return;
+    setAbertoId(orderIdInicial);
+    onAberto?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderIdInicial]);
 
   const {
@@ -225,6 +228,14 @@ export function TabPedidos({ companyId, orderIdInicial }: { companyId?: string; 
   const detalhe = useDigitalOrderDetail(abertoId, companyId);
   // Enquanto o detalhe carrega, o card da lista já desenha o cabeçalho.
   const pedidoAberto: any = detalhe.data || orders.find((o: any) => o.id === abertoId) || null;
+
+  // Pedido que não existe mais, ou de outra loja: avisa e a fila fica. Sem isto, a folha carregava para sempre.
+  const naoAbriu = !!abertoId && !pedidoAberto && detalhe.isError;
+  useEffect(() => {
+    if (!naoAbriu) return;
+    toast.error("Não deu para abrir o pedido");
+    setAbertoId(null);
+  }, [naoAbriu]);
 
   const pedidosFiltrados = useMemo(() => filtrarPorGrupo(orders as PedidoDaFila[], filter), [orders, filter]);
   const grupos = contagemDosGrupos(counts);

@@ -29,7 +29,7 @@ import { useAcoesDoHistorico } from "./acoes/useAcoesDoHistorico";
 import { TEXTOS_DA_MUDANCA, rotaDaVendaNoLugar } from "@/utils/vendaNoLugar";
 import { semInternet } from "@/utils/semInternet";
 import { rotaDeEditar, type PedidoDoHistorico } from "./links";
-import { prepararLinha, type Destino, type Portas } from "./regras/linhas";
+import { prepararLinha, type Destino, type LinhaPronta, type Portas } from "./regras/linhas";
 import { filtroDaLista, useLinhasDoHistorico, useResumoDoHistorico, type PessoaDaLista } from "./useHistoricoDoProduto";
 import { BaixarLista } from "./BaixarLista";
 import { CabecalhoDoHistorico, VoltarAoEstoque } from "./CabecalhoDoHistorico";
@@ -39,6 +39,7 @@ import { QuemComprou, QuemVendeu } from "./Pessoas";
 import { PorCorETamanho } from "./PorCorETamanho";
 import { Resultado } from "./Resultado";
 import { sub } from "./pecas";
+import { guardarLinhaAberta, linhaDaVolta } from "./voltaDaLinha";
 
 const LARGURA_DA_TABELA = 1280;
 const POR_PAGINA = 50;
@@ -62,7 +63,10 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
   const alvo: AlvoDoHistorico | null = companyId ? { companyId, produto: pedido.produto, periodo, todas: !!pedido.todas } : null;
   const resumo = useResumoDoHistorico(alvo, true);
   const filtros = filtroDaLista(filtro, pessoa);
-  const linhas = useLinhasDoHistorico(alvo, filtros, pedido.venda ? PAGINA_DA_BUSCA : POR_PAGINA, true);
+  // A venda ou o pedido de onde a pessoa veio: pelo voltar do navegador ou escrito no endereço.
+  const [volta] = useState(() => linhaDaVolta(pedido.produto));
+  const deOnde = volta || pedido.venda || null;
+  const linhas = useLinhasDoHistorico(alvo, filtros, deOnde ? PAGINA_DA_BUSCA : POR_PAGINA, true);
   const dados = resumo.data;
 
   // A lista volta ao começo quando muda o que ela conta.
@@ -74,6 +78,7 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
   const portas: Portas = {
     vendas: !!dados?.permissoes.vendas && visiveis.has("vendas"),
     clientes: !!dados?.permissoes.clientes && visiveis.has("clientes"),
+    pedidos: visiveis.has("canal"),
   };
   const lojaDe = (id: string | null): string | null => {
     if (!dados || !id || (!dados.todas && id === dados.loja?.id)) return null;
@@ -82,14 +87,14 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
   const paginas = linhas.data?.pages || [];
   const prontas = useMemo(
     () => paginas.flatMap((p) => p.linhas).map((l) => prepararLinha(l, { portas, lojaDe, acoes: dados?.acoes, unidade: dados?.produto.unidade })),
-    [linhas.data, dados, portas.vendas, portas.clientes],
+    [linhas.data, dados, portas.vendas, portas.clientes, portas.pedidos],
   );
   const total = paginas[0]?.total || 0;
 
-  // A venda de onde a pessoa veio: acha nas páginas e deixa à vista.
-  const daVenda = pedido.venda ? prontas.findIndex((l) => l.vendas.includes(pedido.venda as string)) : -1;
+  // Acha a linha nas páginas e deixa à vista.
+  const daVenda = deOnde ? prontas.findIndex((l) => l.vendas.includes(deOnde)) : -1;
   const destaque = daVenda >= 0 ? prontas[daVenda].id : null;
-  const procurando = !!pedido.venda && daVenda < 0 && linhas.hasNextPage && paginas.length < MAX_PAGINAS_DA_BUSCA;
+  const procurando = !!deOnde && daVenda < 0 && linhas.hasNextPage && paginas.length < MAX_PAGINAS_DA_BUSCA;
   useEffect(() => {
     if (procurando && !linhas.isFetchingNextPage && !linhas.isError) linhas.fetchNextPage();
   }, [procurando, linhas.isFetchingNextPage, linhas.isError, paginas.length]);
@@ -109,6 +114,7 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
     if (l) mudar({ produto: l.produto, loja: l.id, ...(pedido.todas ? { escopo: "" } : {}) });
   }
   function onOutraLoja(d: Destino) { if (d.loja) abrirNaLoja(d.loja, d.rota, d.rota); }
+  function onAbrir(l: LinhaPronta) { if (l.vendas[0]) guardarLinhaAberta(pedido.produto, l.vendas[0]); }
   function onVendasDe(p: PessoaDaLista) { setPessoa(p); setFiltro("tudo"); setInteira(true); }
 
   // O cadastro abre na loja do produto. Em "Todas as lojas" não há uma loja só.
@@ -193,7 +199,7 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
           carregando={linhas.isLoading || linhas.isPlaceholderData || linhas.isFetchingNextPage}
           erro={linhas.isError && !prontas.length} onTentar={() => linhas.refetch()}
           pessoa={pessoa ? pessoa.texto : null} onTirarPessoa={() => { setPessoa(null); setInteira(false); }}
-          destaque={destaque} celular={celular} tabela={width >= LARGURA_DA_TABELA} onOutraLoja={onOutraLoja}
+          destaque={destaque} celular={celular} tabela={width >= LARGURA_DA_TABELA} onOutraLoja={onOutraLoja} onAbrir={onAbrir}
           onDizer={(l, b) => { if (l.dizer) onDizer(l.dizer.linha, b); }}
           rodape={total > 0 && alvo ? <BaixarLista alvo={alvo} filtro={filtros} dados={dados} lojaDe={(id) => dados.lojas.find((l) => l.id === id)?.nome || null} /> : null}
         />

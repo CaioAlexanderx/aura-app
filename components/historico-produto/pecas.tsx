@@ -53,15 +53,15 @@ export function TituloComPeriodo({ titulo, periodo, frase, celular }: { titulo: 
  * link de verdade, que abre em outra aba; de outra loja, um botão que antes
  * troca para ela.
  */
-export function LinkDoDestino({ destino, aria, onOutraLoja, altura = 44, estilo, testID, children }: {
-  destino: Destino; aria?: string; onOutraLoja: (d: Destino) => void; altura?: number; estilo?: any; testID?: string; children: ReactNode;
+export function LinkDoDestino({ destino, aria, onOutraLoja, aoAbrir, altura = 44, estilo, testID, children }: {
+  destino: Destino; aria?: string; onOutraLoja: (d: Destino) => void; aoAbrir?: () => void; altura?: number; estilo?: any; testID?: string; children: ReactNode;
 }) {
   const { company, consolidatedView } = useAuthStore();
   const caixa = [{ minHeight: altura, justifyContent: "center" as const, alignItems: "flex-start" as const }, estilo];
-  const daqui = consolidatedView || !destino.loja || destino.loja === company?.id;
+  const daqui = consolidatedView ? !destino.soNaLoja || !destino.loja : !destino.loja || destino.loja === company?.id;
   if (daqui) {
     return (
-      <LinkDeRota href={consolidatedView ? destino.rotaEmTodas : destino.rota} label={aria} testID={testID} style={caixa}
+      <LinkDeRota href={consolidatedView ? destino.rotaEmTodas : destino.rota} label={aria} testID={testID} style={caixa} aoAbrir={aoAbrir}
         estiloWeb={{ display: "inline-flex", maxWidth: "100%" }}>{children}</LinkDeRota>
     );
   }

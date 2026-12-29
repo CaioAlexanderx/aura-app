@@ -115,6 +115,15 @@ describe("tudo o que entrou e saiu", () => {
     expect(linha(outra("c1"))).toMatchObject({ titulo: "Contagem", sub: "Bateu com a Aura", pecas: "0", tom: "neutro" });
     expect(linha(outra("r1"))).toMatchObject({ sub: "em outra loja", destino: null, quem: "" });
   });
+  test("o pedido da loja online abre AQUELE pedido, só para quem tem a loja online", () => {
+    const p = linha(outra("p1"), { portas: { vendas: false, clientes: false, pedidos: true } });
+    const id = lerLinha(outra("p1") as any).pedido!.id;
+    expect(p.destino).toMatchObject({ texto: "Abrir o pedido", rota: "/canal?tab=pedidos&order_id=" + id, soNaLoja: true });
+    expect(p.vendas).toEqual([id]);
+    expect(linha(outra("p1"), { portas: { vendas: true, clientes: true, pedidos: false } }).destino).toBeNull();
+    // A venda continua abrindo a venda.
+    expect(linha(LINHA_VENDA, { portas: { ...portas, pedidos: true } }).destino).toMatchObject({ texto: "Abrir a venda" });
+  });
   test("sem permissão de clientes a linha não fala do cliente", () => {
     const { cliente, ...sem } = LINHA_VENDA;
     expect(linha(sem).sub).toBe("Azul · P");
@@ -195,5 +204,20 @@ describe("endereços e rotas", () => {
     ]);
     pega.mockResolvedValue({ qualquer: 1 });
     await expect(historicoProdutoApi.diferencas("L1", ["P1"])).rejects.toThrow();
+  });
+});
+
+describe("a volta do navegador", () => {
+  test("só quem voltou agora, e no mesmo produto, cai na linha de onde saiu", () => {
+    const m = require("@/components/historico-produto/voltaDaLinha");
+    const agora = jest.spyOn(Date, "now").mockReturnValue(100000);
+    m.guardarLinhaAberta("P1", "V1");
+    expect(m.linhaDaVolta("P1")).toBeNull();
+    window.dispatchEvent(new Event("popstate"));
+    expect(m.linhaDaVolta("P1")).toBe("V1");
+    expect(m.linhaDaVolta("P2")).toBeNull();
+    agora.mockReturnValue(110000);
+    expect(m.linhaDaVolta("P1")).toBeNull();
+    agora.mockRestore();
   });
 });

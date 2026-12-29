@@ -32,6 +32,8 @@ type Props = {
   /** Palpite pela janela, até a lista medir o próprio espaço. */
   tabela: boolean;
   onOutraLoja: (d: Destino) => void;
+  /** A pessoa abriu a venda ou o pedido da linha: na volta, a linha está destacada. */
+  onAbrir: (l: LinhaPronta) => void;
   onDizer: (l: LinhaPronta, botao: string) => void;
   rodape?: ReactNode;
 };
@@ -41,10 +43,10 @@ const COL = { quando: 100, pecas: 60, ficou: 92, quem: 104, valor: 112, acao: 13
 const LARGURA_DA_TABELA = 920;
 const DIREITA = { textAlign: "right" as const };
 
-function Nome({ l, onOutraLoja, altura }: { l: LinhaPronta; onOutraLoja: (d: Destino) => void; altura: number }) {
+function Nome({ l, onOutraLoja, onAbrir, altura }: { l: LinhaPronta; onOutraLoja: (d: Destino) => void; onAbrir: Props["onAbrir"]; altura: number }) {
   if (!l.destino) return <Text style={tx(14, C.ink, "700")}>{l.titulo}</Text>;
   return (
-    <LinkDoDestino destino={l.destino} altura={altura} onOutraLoja={onOutraLoja} testID={"linha-titulo-" + l.id}
+    <LinkDoDestino destino={l.destino} altura={altura} onOutraLoja={onOutraLoja} aoAbrir={() => onAbrir(l)} testID={"linha-titulo-" + l.id}
       aria={l.destino.texto + ": " + l.titulo}>
       <Text style={tx(14, Colors.violet3, "700", SUBLINHADO)}>{l.titulo}</Text>
     </LinkDoDestino>
@@ -65,15 +67,15 @@ function fundoDa(l: LinhaPronta, destaque: boolean): string {
   return destaque ? C.sel : l.aviso ? AVISO.fundo : "transparent";
 }
 
-type UmaLinha = { l: LinhaPronta; destaque: boolean; onOutraLoja: (d: Destino) => void; onDizer: Props["onDizer"] };
-function LinhaDaTabela({ l, destaque, onOutraLoja, onDizer }: UmaLinha) {
+type UmaLinha = { l: LinhaPronta; destaque: boolean; onOutraLoja: (d: Destino) => void; onAbrir: Props["onAbrir"]; onDizer: Props["onDizer"] };
+function LinhaDaTabela({ l, destaque, onOutraLoja, onAbrir, onDizer }: UmaLinha) {
   const { m } = useValoresOcultos();
   return (
     <View testID={"linha-" + l.id} {...(WEB ? ({ role: "row" } as any) : null)}
       style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 6, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: C.line, borderRadius: 12, backgroundColor: fundoDa(l, destaque), ...(destaque && WEB ? ({ boxShadow: "inset 0 0 0 1px " + C.selb } as any) : null) }}>
       <Text style={mini(C.ink3, "400", { width: COL.quando, fontFamily: MONO })}>{l.quando}</Text>
       <View style={{ flex: 1.6, minWidth: 0, alignItems: "flex-start" }}>
-        <Nome l={l} onOutraLoja={onOutraLoja} altura={28} />
+        <Nome l={l} onOutraLoja={onOutraLoja} onAbrir={onAbrir} altura={28} />
         {l.sub ? <Text style={mini()}>{l.sub}</Text> : null}
       </View>
       <Text style={[numero(17, 22), DIREITA, { width: COL.pecas, color: CORES[l.tom] }]}>{l.pecas}</Text>
@@ -89,20 +91,20 @@ function LinhaDaTabela({ l, destaque, onOutraLoja, onDizer }: UmaLinha) {
         {l.extra ? <Text style={mini(C.ink3, "400", DIREITA)}>{m(l.extra)}</Text> : null}
       </View>
       <View style={{ width: COL.acao, alignItems: "flex-end" }}>
-        {l.destino ? <LinkDoDestino destino={l.destino} onOutraLoja={onOutraLoja} testID={"linha-abrir-" + l.id}><Text style={tx(13.5, Colors.violet3, "600")}>{l.destino.texto}</Text></LinkDoDestino> : <Dizer l={l} onDizer={onDizer} />}
+        {l.destino ? <LinkDoDestino destino={l.destino} onOutraLoja={onOutraLoja} aoAbrir={() => onAbrir(l)} testID={"linha-abrir-" + l.id}><Text style={tx(13.5, Colors.violet3, "600")}>{l.destino.texto}</Text></LinkDoDestino> : <Dizer l={l} onDizer={onDizer} />}
       </View>
     </View>
   );
 }
 
-function CartaoDaLinha({ l, destaque, onOutraLoja, onDizer }: UmaLinha) {
+function CartaoDaLinha({ l, destaque, onOutraLoja, onAbrir, onDizer }: UmaLinha) {
   const { m } = useValoresOcultos();
   const temLinks = !!l.destino || !!l.cliente || !!l.dizer;
   return (
     <View testID={"linha-" + l.id} style={{ gap: 4, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: destaque ? C.selb : C.line2, backgroundColor: fundoDa(l, destaque) }}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
         <View style={{ flex: 1, minWidth: 0, alignItems: "flex-start" }}>
-          <Nome l={l} onOutraLoja={onOutraLoja} altura={44} />
+          <Nome l={l} onOutraLoja={onOutraLoja} onAbrir={onAbrir} altura={44} />
           {l.sub ? <Text style={mini()}>{l.sub}</Text> : null}
         </View>
         <View style={{ alignItems: "flex-end" }}>
@@ -121,7 +123,7 @@ function CartaoDaLinha({ l, destaque, onOutraLoja, onDizer }: UmaLinha) {
           {l.cliente ? (l.cliente.destino
             ? <LinkDoDestino destino={l.cliente.destino} onOutraLoja={onOutraLoja} aria={"Abrir o cadastro de " + l.cliente.nome}><Text style={tx(13.5, Colors.violet3, "600")}>{l.cliente.nome}</Text></LinkDoDestino>
             : <Text style={mini(C.ink, "600")}>{l.cliente.nome}</Text>) : null}
-          {l.destino ? <LinkDoDestino destino={l.destino} onOutraLoja={onOutraLoja} testID={"linha-abrir-" + l.id}><Text style={tx(13.5, Colors.violet3, "600")}>{l.destino.texto}</Text></LinkDoDestino> : <Dizer l={l} onDizer={onDizer} />}
+          {l.destino ? <LinkDoDestino destino={l.destino} onOutraLoja={onOutraLoja} aoAbrir={() => onAbrir(l)} testID={"linha-abrir-" + l.id}><Text style={tx(13.5, Colors.violet3, "600")}>{l.destino.texto}</Text></LinkDoDestino> : <Dizer l={l} onDizer={onDizer} />}
         </View>
       ) : null}
     </View>
@@ -182,7 +184,7 @@ export function Movimentos(p: Props) {
         {tabela && p.linhas.length ? <Cabecalho /> : null}
         {p.linhas.map((l) => {
           const destaque = l.id === p.destaque;
-          return <View key={l.id} ref={destaque ? alvo : undefined}><Um l={l} destaque={destaque} onOutraLoja={p.onOutraLoja} onDizer={p.onDizer} /></View>;
+          return <View key={l.id} ref={destaque ? alvo : undefined}><Um l={l} destaque={destaque} onOutraLoja={p.onOutraLoja} onAbrir={p.onAbrir} onDizer={p.onDizer} /></View>;
         })}
       </View>
       {p.erro ? (
