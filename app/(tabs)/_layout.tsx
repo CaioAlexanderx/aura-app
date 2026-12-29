@@ -565,7 +565,7 @@ function MBar() {
     ];
     ordenado.push({ r: "/configuracoes", l: "Configurações", ic: "settings" });
     return ordenado;
-  }, [filteredNav, MTABS.length]);
+  }, [filteredNav, MTABS.map(t => t.r).join()]);
 
   const filteredTabs = MTABS.filter(t => visibleMods.has(t.mod));
 
