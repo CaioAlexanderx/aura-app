@@ -8,6 +8,7 @@
 // por fora.
 // ============================================================
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, screen, fireEvent, configure, act } from "@testing-library/react-native";
 import {
   podeAceitar, textoDoPedidoParado, pedidosParaRepetirAviso, horaPrevista, proximoPasso,
@@ -153,6 +154,14 @@ describe("TabPedidos com aceite", () => {
     expect(mockFila.acceptOrder).toHaveBeenCalledWith("o1", 60);
     expect(screen.getByText(/Pedido #0412 aceito\. Avise a cliente:/)).toBeTruthy();
     expect(screen.getByText("Avisar no WhatsApp")).toBeTruthy();
+  });
+
+  test("receita do dia acima de mil: ponto no milhar, num cartão que cresce com o valor", () => {
+    preparar([], { kpi: { revenue_today: 1637.1 } });
+    render(<TabPedidos />);
+    expect(screen.getByText("R$ 1.637,10")).toBeTruthy();
+    const cartao = screen.UNSAFE_getAllByProps({ testID: "kpi-receita-hoje" })[0];
+    expect(StyleSheet.flatten(cartao.props.style).flexBasis).toBe("auto");
   });
 
   test("pedido parado há mais de 10 min: destaque e o aviso toca uma vez", () => {
