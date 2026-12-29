@@ -124,10 +124,10 @@ test("4. o resumo do salão: ocupadas X de Y, pessoas, couvert e os cartões em 
   expect(resumoDoSalao(null, AGORA)).toMatchObject({ ocupadas: 0, totalDeMesas: 0, cartoes: [], balcao: [] });
 });
 
-test("4c. barra de baixo do celular: Salão depois do Caixa só na frente adega e com o item no menu (qa-ad-09)", () => {
+test("4c. barra de baixo do celular: Salão no lugar do Financeiro só na frente adega e com o item no menu (qa-ad-09)", () => {
   const abas = [{ r: "/" }, { r: "/pdv" }, { r: "/financeiro" }, { r: "/estoque" }];
   const rotas = (seg: string | null, noMenu: boolean) => abasComSalao(abas, { r: "/salao" }, seg, noMenu).map((a) => a.r);
-  expect(rotas("adega", true)).toEqual(["/", "/pdv", "/salao", "/financeiro", "/estoque"]);
+  expect(rotas("adega", true)).toEqual(["/", "/pdv", "/salao", "/estoque"]);
   expect(rotas("adega", false)).toEqual(["/", "/pdv", "/financeiro", "/estoque"]);
   expect(rotas("varejo", true)).toEqual(["/", "/pdv", "/financeiro", "/estoque"]);
   expect(rotas(null, true)).toEqual(["/", "/pdv", "/financeiro", "/estoque"]);

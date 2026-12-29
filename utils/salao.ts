@@ -258,13 +258,12 @@ export function rotuloDoBalcao(c: Pick<ComandaNoSalao, "number" | "name" | "subt
   return "Nº " + c.number + (nome ? " · " + nome : "") + " · " + reaisCurto(c.subtotal);
 }
 
-/** Barra de baixo do celular: na frente Adega e bar o Salão entra logo depois
- *  do Caixa (qa-ad-09). `noMenu` = o item Salão está no menu desta pessoa
+/** Barra de baixo do celular: na frente Adega e bar o Salão fica no lugar do
+ *  Financeiro, que passa para o "Mais" (qa-ad-09; escolha da Nina, 29/12). `noMenu` = o item Salão está no menu desta pessoa
  *  (comandas ligadas, plano, permissão e não escondido por ela). */
 export function abasComSalao<T extends { r: string }>(abas: T[], salao: T, segment: string | null | undefined, noMenu: boolean): T[] {
   if (segment !== "adega" || !noMenu) return abas;
-  const i = abas.findIndex(function (a) { return a.r === "/pdv"; });
-  return [...abas.slice(0, i + 1), salao, ...abas.slice(i + 1)];
+  return abas.map(function (a) { return a.r === "/financeiro" ? salao : a; });
 }
 
 /** Todos os números de comanda abertos no salão (mesas e balcão). */

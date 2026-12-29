@@ -13,7 +13,7 @@ import { router } from "expo-router";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { numeroDaComanda, nomeDaComanda, MAX_NOME_DA_COMANDA } from "@/utils/comanda";
-import { numeroDaMesa, reaisCurto, textoDoCouvert, type MesaDoSalao, type NoiteAgora } from "@/utils/salao";
+import { numeroDaMesa, reais, type MesaDoSalao, type NoiteAgora } from "@/utils/salao";
 
 type Props = {
   visible: boolean;
@@ -138,7 +138,7 @@ export function AbrirMesaModal(props: Props) {
 
           {unit > 0 && (
             <Text style={s.couvert} testID="abrir-mesa-couvert">
-              Couvert da noite: {textoDoCouvert({ unit, pessoas: pagantes } as any)} = {reaisCurto(unit * pagantes)}. Já entra na conta.
+              Couvert da noite: {pagantes} × {reais(unit)} = {reais(unit * pagantes)}. Já entra na conta.
             </Text>
           )}
 

@@ -530,7 +530,7 @@ function MBar() {
   );
 
   // 4 tabs fixas no rodape (nao editaveis pelo cliente). Na frente Adega e bar
-  // o Salao entra como quinta (qa-ad-09).
+  // o Salao fica no lugar do Financeiro, que vai para o "Mais" (qa-ad-09).
   const MTABS = abasComSalao([
     { r: "/", l: "Painel", ic: "dashboard", mod: "painel" },
     { r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },
