@@ -130,7 +130,7 @@ function Miolo({ estado, dados, alvo, celular, relatorios, onOutraLoja }: Props)
           </View>
           {celular ? <Divisa /> : null}
           <View style={celular ? null : { flexGrow: 1, flexShrink: 1, flexBasis: 380, minWidth: 0 }}>
-            <Fila c={c} linhas={filaPronta(c, { unidade, m, lojaDe })} rotaDe={rotaDe} comparando={outro ? outro.id : null} onComparar={setEscolhido} celular={celular}
+            <Fila c={c} linhas={filaPronta(c, { m, lojaDe })} rotaDe={rotaDe} comparando={outro ? outro.id : null} onComparar={setEscolhido} celular={celular}
               relatorio={relatorios ? destinoDoRelatorio(c, alvo) : null} onOutraLoja={onOutraLoja} />
           </View>
         </View>

@@ -153,9 +153,10 @@ describe("lado a lado", () => {
     const v = lerComparacao(COMPARAR()).vizinhos;
     expect(atalhos(v, v[1])).toEqual(v);
     expect(atalhos(v, { id: "X", nome: "Outro" }).map((x) => x.id)).toEqual(["P2", "P3", "P4", "X"]);
-    expect(detalheDoAchado({ id: "1", nome: "a", categoria: "Calças", vendidas: 22 })).toBe("Calças · 22 vendidas");
-    expect(detalheDoAchado({ id: "1", nome: "a", categoria: null, vendidas: 1 })).toBe("1 vendida");
-    expect(detalheDoAchado({ id: "1", nome: "a", categoria: null, vendidas: 0 })).toBe("sem venda");
+    expect(detalheDoAchado({ id: "1", nome: "a", categoria: "Calças", unidade: "un", vendidas: 22 })).toBe("Calças · 22 vendidas");
+    expect(detalheDoAchado({ id: "1", nome: "a", categoria: null, unidade: "un", vendidas: 1 })).toBe("1 vendida");
+    expect(detalheDoAchado({ id: "1", nome: "a", categoria: null, unidade: "un", vendidas: 0 })).toBe("sem venda");
+    expect(detalheDoAchado({ id: "1", nome: "a", categoria: "Tecidos", unidade: "m", vendidas: 12.5 })).toBe("Tecidos · 12,5 m vendidos");
   });
 });
 

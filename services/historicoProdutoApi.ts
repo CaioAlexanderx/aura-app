@@ -215,7 +215,7 @@ export function lerComparacao(r: any): Comparacao {
     medida: existe(r.medida) ? r.medida : "pecas", medidas,
     fila: lista(r.fila).filter((l) => l && l.id && ouNull(l.posicao)).map((l) => {
       const lojas = lista(l.por_loja).filter((x) => x && t(x.nome)).map((x) => ({ nome: t(x.nome) as string, valor: n(x.valor) }));
-      return { ...curto(l), posicao: n(l.posicao), categoria: t(l.categoria), valor: ouNull(l.valor), este: l.este === true, loja: t(l.loja_id), porLoja: lojas.length ? lojas : null };
+      return { ...curto(l), posicao: n(l.posicao), categoria: t(l.categoria), unidade: t(l.unidade), valor: ouNull(l.valor), este: l.este === true, loja: t(l.loja_id), porLoja: lojas.length ? lojas : null };
     }),
     vizinhos: lista(r.vizinhos).filter((v) => v && v.id).map(curto),
   };
@@ -264,5 +264,5 @@ export const historicoProdutoApi = {
   /** Sem texto, os que mais venderam. */
   buscar: (a: AlvoDoHistorico, texto: string): Promise<Achado[]> =>
     request<any>("/companies/" + a.companyId + "/products/historico/buscar" + query([["q", texto], ["fora", a.produto], ...comuns(a)]), { retry: 0, timeout: 20000 })
-      .then((r) => lista(r && r.itens).filter((i) => i && i.id).map((i) => ({ ...curto(i), categoria: t(i.categoria), vendidas: n(i.vendidas) }))),
+      .then((r) => lista(r && r.itens).filter((i) => i && i.id).map((i) => ({ ...curto(i), categoria: t(i.categoria), unidade: t(i.unidade), vendidas: n(i.vendidas) }))),
 };

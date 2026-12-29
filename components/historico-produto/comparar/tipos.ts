@@ -6,7 +6,7 @@ export type Ambito = "categoria" | "loja";
 /** null = o produto não entra nesta fila (lucro e margem de quem não vendeu ou não tem custo) ou nunca vendeu. */
 export type MedidaComparada = { chave: Medida; este: number | null; media: number | null; posicao: number | null; de: number };
 export type LinhaDaFila = {
-  posicao: number; id: string; nome: string; categoria: string | null; valor: number | null; este: boolean; loja: string | null;
+  posicao: number; id: string; nome: string; categoria: string | null; unidade: string | null; valor: number | null; este: boolean; loja: string | null;
   /** Só em "Todas as lojas" e quando somou mais de uma. */
   porLoja: Array<{ nome: string; valor: number }> | null;
 };
@@ -40,4 +40,4 @@ export type Par = {
   barrasPor: "semana" | "mes";
   barras: Array<{ de: string; ate: string; este: number; outro: number }>;
 };
-export type Achado = ProdutoCurto & { categoria: string | null; vendidas: number };
+export type Achado = ProdutoCurto & { categoria: string | null; unidade: string | null; vendidas: number };

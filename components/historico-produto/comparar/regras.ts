@@ -99,10 +99,10 @@ export const tituloDaFila = (c: Comparacao): string => MEDIDAS[c.medida].fila + 
 export const NOTA_SEM_VENDA = "Conta perda, defeito, brinde, uso da loja, furto e o que ficou sem motivo.";
 
 export type FilaPronta = { linha: LinhaDaFila; posicao: string; valor: string; detalhe: string | null; largura: number; salto: boolean };
-export function filaPronta(c: Comparacao, o: { unidade?: string | null; m?: Mascara; lojaDe: (id: string | null) => string | null }): FilaPronta[] {
+export function filaPronta(c: Comparacao, o: { m?: Mascara; lojaDe: (id: string | null) => string | null }): FilaPronta[] {
   const maior = Math.max(0.01, ...c.fila.map((l) => naBarra(c.medida, l.valor)));
   return c.fila.map((l, i) => {
-    const como = { m: o.m, unidade: l.este ? o.unidade : null };
+    const como = { m: o.m, unidade: l.unidade };
     // Em todas as lojas: de onde veio a soma, ou a única loja que tem o produto.
     const loja = c.todas && MEDIDAS[c.medida].soma && !l.porLoja ? o.lojaDe(l.loja) : null;
     const lojas = l.porLoja ? l.porLoja.map((x) => x.nome + " " + valorDaMedida(c.medida, x.valor, como)).join(" · ") : loja ? "só na " + loja : null;

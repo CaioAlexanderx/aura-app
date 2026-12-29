@@ -1,7 +1,7 @@
 // "Lado a lado com outro produto": a frase, a tabela, as barras e a busca.
 import { normalizeUnit } from "@/utils/matconUnits";
 import { TITULO_DAS_BARRAS, barrasProntas, etiqueta } from "../regras/resultado";
-import { contaPorPeca, num, pecas, umaCasa } from "../regras/textos";
+import { contaPorPeca, pecas, umaCasa } from "../regras/textos";
 import { haDias, quantidade, saiuSemVenda, valorDaMedida, type Mascara } from "./regras";
 import type { Achado, LadoDoPar, Par, ProdutoCurto } from "./tipos";
 
@@ -79,8 +79,8 @@ export function atalhos(vizinhos: ProdutoCurto[], outro: ProdutoCurto | null): P
   return !outro || quatro.some((v) => v.id === outro.id) ? quatro : [...quatro.slice(0, 3), outro];
 }
 
-/** "Calças · 22 vendidas", "sem venda". */
+/** "Calças · 22 vendidas", "Tecidos · 12,5 m vendidos", "sem venda". */
 export function detalheDoAchado(a: Achado): string {
-  const vendas = a.vendidas > 0 ? num(a.vendidas) + (a.vendidas === 1 ? " vendida" : " vendidas") : "sem venda";
+  const vendas = a.vendidas > 0 ? quantidade(a.vendidas, a.unidade) + (!contaPorPeca(a.unidade) ? " vendidos" : a.vendidas === 1 ? " vendida" : " vendidas") : "sem venda";
   return [a.categoria, vendas].filter(Boolean).join(" · ");
 }
