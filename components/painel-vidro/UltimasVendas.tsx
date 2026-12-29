@@ -34,7 +34,7 @@ export function UltimasVendas({ linhas, escopo, entra, celular, onAbrir, onVerHo
   else if (visto.ids.join() !== ids.join()) setVisto({ escopo, ids, novas: vendasQueChegaram(visto.ids, ids) });
   if (linhas.length === 0) return null;
   return (
-    <Cartao variante="dry" celular={celular} entra={entra} rotulo="Últimas vendas" testID="painel-ultimas-vendas"
+    <Cartao nivel="segundo" celular={celular} entra={entra} rotulo="Últimas vendas" testID="painel-ultimas-vendas"
       style={celular ? null : { flexGrow: 1.4, flexShrink: 1, flexBasis: 420 }}>
       <TituloDoCartao direita={onVerHoje ? <LinkTexto onPress={onVerHoje} celular={celular} testID="ultimas-ver-hoje">Ver as de hoje</LinkTexto> : undefined}>Últimas vendas</TituloDoCartao>
       {linhas.map((v) => {

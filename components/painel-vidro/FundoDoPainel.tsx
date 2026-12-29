@@ -7,7 +7,7 @@ import { View } from "react-native";
 import { ANIMA, WEB } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { amostra, modoLeve } from "@/components/whatsapp/waVisual";
 import { CSS_DO_MOVIMENTO } from "./movimento";
-import { MANCHAS } from "./tons";
+import { MANCHAS, SECAO } from "./tons";
 
 // Só translate e scale, sem desfoque: o degradê já nasce macio.
 const LUZES = [
@@ -60,7 +60,7 @@ export function FundoDoPainel({ celular }: { celular: boolean }) {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: CSS + CSS_DO_MOVIMENTO }} />
-      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, overflow: "hidden", zIndex: 0 }}>
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, overflow: "hidden", zIndex: 0, backgroundColor: SECAO.pagina }}>
         {LUZES.map((l, i) => (
           <View key={l.deriva} testID={"painel-luz-" + l.deriva} style={[{ position: "absolute", borderRadius: 9999 }, (celular ? l.estreito : l.largo) as any, {
             backgroundImage: `radial-gradient(closest-side,${MANCHAS[i]},transparent)`,

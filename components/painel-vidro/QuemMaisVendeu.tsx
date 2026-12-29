@@ -30,7 +30,7 @@ export function QuemMaisVendeu({ hoje, celular, entra, onVer }: { hoje: string; 
   const maior = Math.max(...top.map((e) => Number(e.total_revenue) || 0));
 
   return (
-    <Cartao variante="dry" celular={celular} entra={entra} gap={10} rotulo="Quem mais vendeu" testID="painel-ranking">
+    <Cartao nivel="segundo" celular={celular} entra={entra} gap={10} rotulo="Quem mais vendeu" testID="painel-ranking">
       <TituloDoCartao mb={0} direita={onVer ? <LinkTexto onPress={onVer} celular={celular} testID="ranking-ver">Ver o ranking</LinkTexto> : undefined}>
         {"Quem mais vendeu em " + NOMES_DOS_MESES[Number(hoje.slice(5, 7)) - 1]}
       </TituloDoCartao>

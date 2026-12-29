@@ -27,11 +27,11 @@ import { resultadoDoPeriodo, VENDIDO_NO_MES, type NumerosDoPainel, type PeriodoD
 import { barrasPorHora, linhaDeVenda, type LinhaDeVenda, type VendaDoPainel } from "./regras/vendas";
 import { useAnalise, useVendasDoPainel } from "./useDadosDoPainel";
 import type { GraficoMei } from "@/utils/painelMei";
-import { TOM } from "./tons";
+import { TOM, segundoNivel } from "./tons";
 
 // O "Resumo por empresa" também mora no Financeiro; aqui ele veste as cores do Painel.
 const CORES_POR_LOJA = { bom: TOM.bom.texto, ruim: TOM.ruim.texto };
-const SEM_DESFOQUE: any = WEB ? { backdropFilter: "none", WebkitBackdropFilter: "none" } : null;
+const CARTAO_POR_LOJA: any = { ...segundoNivel(20), ...(WEB ? { backdropFilter: "none", WebkitBackdropFilter: "none", boxShadow: "none" } : {}) };
 
 type Props = {
   d: NumerosDoPainel & { recentSales?: any[]; breakdown?: any[] | null; avgTicket?: number };
@@ -104,7 +104,7 @@ export function PainelVidro(p: Props) {
         <Resultado r={r} escopo={p.escopo} entra={0.15} periodo={periodo} celular={celular} onPeriodo={isDemo ? undefined : setPeriodo} onVer={veVendas ? onAbrir : undefined} />
       </View>
       {p.mei ? <AnoDoMei mei={p.mei} onAbrir={p.onAbrirMei} celular={celular} /> : null}
-      {consolidado && d.breakdown && d.breakdown.length > 0 ? <View style={{ marginBottom: -24 }}><ConsolidatedBreakdownCard cores={CORES_POR_LOJA} estilo={SEM_DESFOQUE} breakdown={d.breakdown} /></View> : null}
+      {consolidado && d.breakdown && d.breakdown.length > 0 ? <View style={{ marginBottom: -24 }}><ConsolidatedBreakdownCard cores={CORES_POR_LOJA} estilo={CARTAO_POR_LOJA} breakdown={d.breakdown} /></View> : null}
       {p.verCalendario ? <CartaoCalendarioPainel /> : null}
       <View style={[lado, { alignItems: celular ? "stretch" : "flex-start" }]}>
         <UltimasVendas linhas={linhas} escopo={p.escopo} entra={0.25} celular={celular} onAbrir={onAbrir} onVerHoje={veVendas ? () => onAbrir("/vendas?periodo=hoje") : undefined} />

@@ -7,7 +7,7 @@ import { OlhoValores } from "@/components/OlhoValores";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
 import { BarrasDoResultado } from "./BarrasDoResultado";
 import { NumeroQueConta, enche } from "./movimento";
-import { Cartao, LinkTexto, Selo, Traco, numero } from "./pecas";
+import { CabecaDoCartao, Cartao, LinkTexto, Selo, Traco, numero } from "./pecas";
 import { PERIODOS_DO_PAINEL, reaisComSinal, type PeriodoDoPainel, type ResultadoDoPeriodo } from "./regras/resultado";
 import { ICONE, TOM, cheia } from "./tons";
 
@@ -56,22 +56,24 @@ export function Resultado({ r, escopo, entra, periodo, onPeriodo, onVer, celular
   // O selo também conta o valor.
   const selo = ocultos ? null : r.selo;
   return (
-    <Cartao variante="glass" celular={celular} entra={entra} gap={14} rotulo="Resultado" testID="painel-resultado"
+    <Cartao nivel="principal" celular={celular} entra={entra} gap={14} rotulo="Resultado" testID="painel-resultado"
       style={celular ? null : { flexGrow: 1.25, flexShrink: 1, flexBasis: 440 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Meta tamanho={celular ? 11 : 12} testID="resultado-meta" style={{ flexShrink: 1 }}>{r.meta}</Meta>
-          <OlhoValores size={16} color={C.ink3} />
-        </View>
-        {onPeriodo ? (
-          <View accessibilityLabel="Período" {...(WEB ? ({ role: "group" } as any) : null)} style={{ flexDirection: "row", gap: 6 }}>
-            {PERIODOS_DO_PAINEL.map((p) => (
-              <Pilula key={p.chave} peq={!celular} on={p.chave === periodo} onPress={() => onPeriodo(p.chave)} testID={"resultado-" + p.chave}
-                extra={WEB ? { "aria-pressed": p.chave === periodo } : undefined}>{p.nome}</Pilula>
-            ))}
+      <CabecaDoCartao celular={celular} mb={celular ? 0 : 4}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Meta tamanho={celular ? 11 : 12} testID="resultado-meta" style={{ flexShrink: 1 }}>{r.meta}</Meta>
+            <OlhoValores size={16} color={C.ink3} />
           </View>
-        ) : null}
-      </View>
+          {onPeriodo ? (
+            <View accessibilityLabel="Período" {...(WEB ? ({ role: "group" } as any) : null)} style={{ flexDirection: "row", gap: 6 }}>
+              {PERIODOS_DO_PAINEL.map((p) => (
+                <Pilula key={p.chave} peq={!celular} on={p.chave === periodo} onPress={() => onPeriodo(p.chave)} testID={"resultado-" + p.chave}
+                  extra={WEB ? { "aria-pressed": p.chave === periodo } : undefined}>{p.nome}</Pilula>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      </CabecaDoCartao>
       <View style={{ flexDirection: "row", rowGap: celular ? 14 : 18, columnGap: celular ? 14 : 26, flexWrap: "wrap", alignItems: "flex-end" }}>
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: celular ? 220 : 270, minWidth: 0, gap: 6 }}>
           <Text style={tx(13, C.ink3)}>{r.rotulo}</Text>
