@@ -189,6 +189,10 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
     config.delivery_pricing_mode === "neighborhood" && !temRegrasNovas ? "flat" : lerModo(config.delivery_pricing_mode);
   const [pricingMode, setPricingMode] = useState<PricingMode>(modoSalvo);
   const [bairros, setBairros] = useState<LinhaDeBairro[]>(linhasDosBairros(config.delivery_neighborhoods));
+  // Nenhum bairro valendo na loja. Com uma linha pela metade, quem vale ainda é
+  // a lista já salva: o aviso só aparece quando é verdade.
+  const semBairroValendo = bairrosParaSalvar(bairros).length === 0
+    && (modoSalvo !== "neighborhood" || !bairros.length || !config.delivery_neighborhoods?.length);
   const [minimoText, setMinimoText] = useState<string>(fmtMoney(config.delivery_min_order_amount));
 
   const [deliveryFeeText, setDeliveryFeeText] = useState<string>(
@@ -630,7 +634,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                   <Text style={s.helper}>
                     Bairro, taxa e tempo. O cliente escolhe nesta lista, e fora dela não dá para pedir entrega.
                   </Text>
-                  {bairrosParaSalvar(bairros).length === 0 ? (
+                  {semBairroValendo ? (
                     <View style={s.warnBox} accessibilityRole="alert">
                       <Icon name="alert" size={14} color={p.amber} />
                       <Text style={s.warnText}>

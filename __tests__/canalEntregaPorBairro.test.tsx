@@ -134,6 +134,13 @@ describe("a aba", () => {
     expect(saveConfig).toHaveBeenLastCalledWith({ delivery_neighborhoods: [] });
   });
 
+  test("refazendo a taxa do único bairro: a lista salva ainda vale, não diz que a loja ficou sem entrega", () => {
+    montar({ delivery_pricing_mode: "neighborhood", delivery_neighborhoods: [CENTRO] });
+    digitar("Taxa de Centro", ""); passar();
+    expect(screen.getByText("Preencha a taxa. Para entrega grátis, use 0,00.")).toBeTruthy();
+    expect(screen.queryByText(/fica sem entrega/)).toBeNull();
+  });
+
   test("trocar de modo manda só o modo: a lista e as faixas ficam", () => {
     const { saveConfig } = montar({ delivery_pricing_mode: "neighborhood", delivery_neighborhoods: [CENTRO] });
     fireEvent.press(screen.getByText("Taxa única")); passar();
