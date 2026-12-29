@@ -8,6 +8,7 @@ jest.mock("@/services/historicoProdutoApi", () => ({ historicoProdutoApi: { dife
 jest.mock("@/components/screens/estoque/ProductRow", () => ({ ProductRow: (p: any) => { const { View } = jest.requireActual("react-native"); return <View testID="stub-linha" {...{ dados: p }} />; } }));
 jest.mock("@/components/screens/estoque/ProductTableWeb", () => ({ ProductTableWeb: (p: any) => { const { View } = jest.requireActual("react-native"); return <View testID="stub-linha" {...{ dados: p }} />; } }));
 import React from "react";
+import { act } from "react-test-renderer";
 
 const P = { id: "P1", name: "Vestido midi floral", price: 100, cost: 50, stock: 6, minStock: 0, category: "Vestidos", unit: "un", barcode: "", sku: "", code: "", created_at: "2026-11-01T10:00:00Z" };
 prepararOsTestes(["estoque", "estoque.historico_produto"]);
@@ -24,6 +25,15 @@ test("abre o cadastro daquele produto", async () => {
   const t = await abrirTela(EstoqueDeTeste, { editar: "P1" });
   expect(form(t).editProduct).toMatchObject({ id: "P1" });
   expect(form(t).initialType).toBe("product");
+});
+test("com campo=categoria, já na escolha da categoria; o próximo cadastro abre normal", async () => {
+  const t = await abrirTela(EstoqueDeTeste, { editar: "P1", campo: "categoria" });
+  expect(form(t)).toMatchObject({ visible: true, abrirNaCategoria: true });
+  await passar(1000);
+  expect(mockMundo.endereco).toMatchObject({ editar: "undefined", campo: "undefined" });
+  await act(async () => { form(t).onClose(); });
+  await act(async () => { linha(t).onEdit(P); });
+  expect(form(t)).toMatchObject({ visible: true, abrirNaCategoria: false });
 });
 test("produto que não está nesta loja: não abre nada e o endereço fica limpo", async () => {
   const t = await abrirTela(EstoqueDeTeste, { editar: "outro" });

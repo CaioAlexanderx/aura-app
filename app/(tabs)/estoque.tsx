@@ -508,6 +508,7 @@ export default function EstoqueScreen() {
   const [formOpen, setFormOpen] = useState(false);
   const [formType, setFormType] = useState<"product" | "service">("product");
   const [editProduct, setEditProduct] = useState<Product | null>(null);
+  const [naCategoria, setNaCategoria] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [labelSelection, setLabelSelection] = useState<string[]>([]);
 
@@ -747,7 +748,7 @@ export default function EstoqueScreen() {
   // ainda vê-lo); sai da URL quando a pessoa fecha o cadastro. O setParams
   // com undefined vira "undefined", que querNovoProduto rejeita.
   // ?importar=planilha: ConvitePlanilha (mesmo cuidado, mais a marca de sessão).
-  const params = useLocalSearchParams<{ novo?: string; depois?: string; importar?: string; aba?: string; chegou?: string; editar?: string }>();
+  const params = useLocalSearchParams<{ novo?: string; depois?: string; importar?: string; aba?: string; chegou?: string; editar?: string; campo?: string }>();
   const caixaDepoisRef = useRef(false);
   const salvouRef = useRef(false);
   const veioPeloParamRef = useRef(false);
@@ -777,6 +778,7 @@ export default function EstoqueScreen() {
     setEditProduct(prod || null);
     setFormType(prod ? (prod.unit === "srv" ? "service" : "product") : tipo);
     setFormOpen(true);
+    setNaCategoria(false);
     setActiveTab(0);
   }
 
@@ -859,13 +861,16 @@ export default function EstoqueScreen() {
   // No consolidado a tela é outra e não cria nada: o pedido só sai do endereço.
   const pedeChegou = valorDoLink(params.chegou) === "mercadoria";
   const pedeVarios = valorDoLink(params.novo) === "varios";
-  // /estoque?editar=<id>: "Editar produto", no histórico, abre o cadastro dele.
+  // /estoque?editar=<id>: "Editar produto", no histórico, abre o cadastro dele;
+  // com &campo=categoria, já na escolha da categoria ("Escolher a categoria").
   const produtoDoLink = valorDoLink(params.editar);
   function abrirCadastroDoLink() {
     const alvo = products.find((p) => String(p.id) === produtoDoLink);
-    if (alvo) handleEdit(alvo);
+    if (!alvo) return;
+    handleEdit(alvo);
+    setNaCategoria(valorDoLink(params.campo) === "categoria");
   }
-  const limparAtalhos = useLimparEndereco("chegou", "novo", "editar");
+  const limparAtalhos = useLimparEndereco("chegou", "novo", "editar", "campo");
   useEffect(() => {
     if (consolidatedView && (pedeChegou || pedeVarios || produtoDoLink)) limparAtalhos();
   }, [consolidatedView, pedeChegou, pedeVarios, produtoDoLink, limparAtalhos]);
@@ -873,7 +878,7 @@ export default function EstoqueScreen() {
     <>
       <AbrePeloLink pedido={pedeChegou ? "chegou" : null} limpar={["chegou"]} mod="estoque" pode={podeChegou} abrir={abrirChegou} />
       <AbrePeloLink pedido={pedeVarios ? "varios" : null} limpar={["novo"]} mod="estoque" pode={!!acoesCadastrarVarios} abrir={() => abrirCadastro("product", null, true)} />
-      <AbrePeloLink pedido={produtoDoLink} limpar={["editar"]} mod="estoque" pode={!isDemo && !consulta} pronto={!isLoading && !consultaCarregando} abrir={abrirCadastroDoLink} />
+      <AbrePeloLink pedido={produtoDoLink} limpar={["editar", "campo"]} mod="estoque" pode={!isDemo && !consulta} pronto={!isLoading && !consultaCarregando} abrir={abrirCadastroDoLink} />
     </>
   );
 
@@ -1777,6 +1782,7 @@ export default function EstoqueScreen() {
         onClose={fecharCadastro}
         initialType={formType}
         editProduct={editProduct}
+        abrirNaCategoria={naCategoria}
         onSaved={aposSalvarItem}
         cadastrarVarios={acoesCadastrarVarios}
         // 18/12/2026 (Joias, fase 0): "Imprimir etiquetas" da ficha da peça abre
