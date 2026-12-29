@@ -23,9 +23,9 @@ test("sem marcador antes de criar; depois, o código e o desconto do cupom", asy
   const campo = (dica: string) => t.root.findAll((n: any) => n.props?.placeholder === dica && typeof n.props.onChangeText === "function")[0].props;
   const tela = JSON.stringify(t.toJSON());
   expect(tela).not.toMatch(/\{\{|gerado/);
-  expect(tela).toContain("O código entra aqui quando você criar.");
+  expect(tela).toContain("O código entra no lugar de [código] quando você criar.");
   expect(tela).toContain("Vai abrir o WhatsApp para (11) 99999-0000");
-  expect(campo("Texto da mensagem...").value.replace(/\u00A0/g, " ")).toContain("10% de desconto no cupom *o código do cupom*");
+  expect(campo("Texto da mensagem...").value).toContain("10% de desconto no cupom *[código]*");
 
   await act(async () => { campo("10").onChangeText("15"); });
   const botao = t.root.findAll((n: any) => typeof n.props?.onPress === "function" && n.findAll((x: any) => x.props?.children === "Criar e enviar").length > 0).pop()!;

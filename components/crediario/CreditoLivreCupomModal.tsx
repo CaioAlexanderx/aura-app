@@ -39,7 +39,7 @@ import {
   buildWaMeUrl, normalizeBrPhone, formatDiscountDescription, formatExpiresAt,
 } from "@/services/messaging";
 import { formatarTelefone } from "@/utils/telefone";
-import { LUGAR_DO_CODIGO, porCodigoNaMensagem, porOfertaNaMensagem, temLugarDoCodigo, type OfertaNaMensagem } from "@/utils/cupomNaMensagem";
+import { DICA_DO_CODIGO, LUGAR_DO_CODIGO, porCodigoNaMensagem, porOfertaNaMensagem, temLugarDoCodigo, type OfertaNaMensagem } from "@/utils/cupomNaMensagem";
 
 type Props = {
   visible: boolean;
@@ -285,7 +285,7 @@ export function CreditoLivreCupomModal({ visible, onClose, lead }: Props) {
             placeholderTextColor={Colors.ink3}
           />
           {temLugarDoCodigo(messageText) && (
-            <Text style={s.helper} testID="cupom-lugar-do-codigo">O código entra aqui quando você criar.</Text>
+            <Text style={s.helper} testID="cupom-lugar-do-codigo">{DICA_DO_CODIGO}</Text>
           )}
           <Text style={s.helper}>
             {lead.phone

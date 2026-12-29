@@ -19,7 +19,7 @@ import { LUGAR_DO_CODIGO, porCodigoNaMensagem, porOfertaNaMensagem, temLugarDoCo
 const MODELO = "Oi, {{nome}}! 🎉\nA {{empresa}} preparou {{descricao_desconto}} usando o cupom *{{cupom}}*, válido até {{validade}}.";
 const ANA: any = { id: "c1", name: "Ana Teste", phone: "5511999990000", days_until: 0, is_today: true };
 const CODIGO = "ANIV-ANA-26";
-const DICA = "O código entra aqui quando você criar.";
+const DICA = "O código entra no lugar de [código] quando você criar.";
 
 let t: renderer.ReactTestRenderer;
 let abriu: jest.Mock;
@@ -31,7 +31,6 @@ async function montar(pessoa = ANA, template = MODELO) {
 }
 const campo = () => t.root.findAll((n: any) => n.props?.placeholder === "Texto da mensagem..." && typeof n.props.onChangeText === "function")[0].props;
 const tela = () => JSON.stringify(t.toJSON());
-const comum = (s: string) => s.replace(/\u00A0/g, " ");
 async function criarEEnviar() {
   const botao = t.root.findAll((n: any) => typeof n.props?.onPress === "function" && n.findAll((x: any) => x.props?.children === "Criar e enviar").length > 0).pop()!;
   await act(async () => { await botao.props.onPress(); });
@@ -48,7 +47,7 @@ afterEach(() => { act(() => t?.unmount()); });
 
 test("antes de criar: texto de gente, a linha embaixo e nenhum marcador", async () => {
   await montar();
-  expect(comum(campo().value)).toContain("usando o cupom *o código do cupom*, válido");
+  expect(campo().value).toContain("usando o cupom *[código]*, válido");
   expect(tela()).toContain(DICA);
   expect(tela()).not.toMatch(/\{\{|gerado/);
 });
@@ -71,7 +70,7 @@ test("criado o cupom, a cliente recebe o código de verdade, e é isso que fica 
   await montar();
   await criarEEnviar();
   expect(mensagemEnviada()).toContain("usando o cupom *" + CODIGO + "*, válido");
-  expect(comum(mensagemEnviada())).not.toContain("o código do cupom");
+  expect(mensagemEnviada()).not.toContain("[código]");
   expect(mockRegistrar.mock.calls[0][1]).toMatchObject({ coupon_id: "k1", message: mensagemEnviada() });
 });
 
@@ -129,8 +128,8 @@ test("porOfertaNaMensagem: o que a lojista reescreveu fica", () => {
   expect(porOfertaNaMensagem("um mimo até 04/01", antes, agora)).toBe("um mimo até 11/01");
 });
 
-test("porCodigoNaMensagem: frase reescrita à mão e código com cifrão", () => {
-  expect(porCodigoNaMensagem("Cupom: o código do cupom", "A$&B")).toBe("Cupom: A$&B");
+test("porCodigoNaMensagem: todos os lugares, e código com cifrão", () => {
+  expect(porCodigoNaMensagem("Cupom: " + LUGAR_DO_CODIGO, "A$&B")).toBe("Cupom: A$&B");
   expect(porCodigoNaMensagem(LUGAR_DO_CODIGO + " e " + LUGAR_DO_CODIGO, "X1")).toBe("X1 e X1");
   expect(temLugarDoCodigo("sem nada")).toBe(false);
 });

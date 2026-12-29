@@ -16,7 +16,7 @@ import {
 } from "@/services/messaging";
 import { useAuthStore } from "@/stores/auth";
 import { formatarTelefone } from "@/utils/telefone";
-import { LUGAR_DO_CODIGO, porCodigoNaMensagem, porOfertaNaMensagem, temLugarDoCodigo, type OfertaNaMensagem } from "@/utils/cupomNaMensagem";
+import { DICA_DO_CODIGO, LUGAR_DO_CODIGO, porCodigoNaMensagem, porOfertaNaMensagem, temLugarDoCodigo, type OfertaNaMensagem } from "@/utils/cupomNaMensagem";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 type Props = {
@@ -315,7 +315,7 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
               placeholderTextColor={Colors.ink3}
             />
             {temLugarDoCodigo(messageText) && (
-              <Text style={s.helper} testID="cupom-lugar-do-codigo">O código entra aqui quando você criar.</Text>
+              <Text style={s.helper} testID="cupom-lugar-do-codigo">{DICA_DO_CODIGO}</Text>
             )}
             <Text style={s.helper}>
               {customer.phone
