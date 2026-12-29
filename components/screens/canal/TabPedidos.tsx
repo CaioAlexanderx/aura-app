@@ -329,7 +329,7 @@ export function TabPedidos({ companyId, nomeDaLoja, orderIdInicial, onAberto }: 
           <Text style={s.kpiNum}>{grupos.emCurso}</Text>
           <Text style={s.kpiLabel}>Em curso</Text>
         </View>
-        <View style={s.kpiCard}>
+        <View style={s.kpiCard} testID="kpi-receita-hoje">
           <View style={[s.kpiBarra, { backgroundColor: Colors.green }]} />
           <Text style={s.kpiNum} numberOfLines={1} adjustsFontSizeToFit>{formatarReais(kpi.revenue_today)}</Text>
           <Text style={s.kpiLabel}>Receita hoje</Text>
@@ -918,7 +918,9 @@ export function TabPedidos({ companyId, nomeDaLoja, orderIdInicial, onAberto }: 
 function buildStyles(accent: AccentTokens) {
   return StyleSheet.create({
     kpiRow: { flexDirection: "row", gap: 10, marginBottom: 14 },
-    kpiCard: { flex: 1, backgroundColor: Colors.bg3, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: Colors.border, alignItems: "center", overflow: "hidden" },
+    // Largura pelo conteúdo, e a sobra dividida: "R$ 1.637,10" não cabe num terço
+    // da tela do celular (e adjustsFontSizeToFit não funciona no navegador).
+    kpiCard: { flexGrow: 1, flexShrink: 1, flexBasis: "auto", backgroundColor: Colors.bg3, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: Colors.border, alignItems: "center", overflow: "hidden" },
     kpiBarra: { position: "absolute", top: 0, left: 0, right: 0, height: 2 },
     kpiNum: { fontSize: 18, fontWeight: "800", color: Colors.ink, marginBottom: 3 },
     kpiLabel: { fontSize: 10, color: Colors.ink3, fontWeight: "600", textAlign: "center" },
