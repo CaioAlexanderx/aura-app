@@ -25,6 +25,10 @@
 // de observação opcional ("1 sem açúcar", até 80 caracteres), que vai como
 // `obs` no item e aparece no cartão do bar/cozinha e no papel. Tirar o
 // produto da rodada apaga a observação dele.
+// 29/12/2026 (QA 21/12, qa-ad-03): no celular a página inteira rola (a casca
+// do app não limita a altura da tela), e o total e o botão iam para o fim
+// dos produtos. O rodapé fica preso ao pé da área que rola (sticky), logo
+// acima da barra de baixo.
 // ============================================================
 import { useMemo, useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput, Platform, ScrollView, ActivityIndicator, useWindowDimensions } from "react-native";
@@ -51,6 +55,9 @@ export type ParamsDaRodada = { comanda?: string; numero?: string; mesa?: string;
 
 /** Quantos produtos a grade mostra sem busca (o resto aparece buscando). */
 export const PRODUTOS_SEM_BUSCA = 40;
+
+/** Até aqui a casca do app é a do celular (app/(tabs)/_layout.tsx). */
+const LARGURA_DO_CELULAR = 768;
 
 /** O que a rota diz sobre a comanda: a que já existe ou a que vai nascer. */
 export function lerParamsDaRodada(p: ParamsDaRodada): {
@@ -233,12 +240,13 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
 
   // Comanda aberta ainda carregando (sem o id dela) ou que mudou: não envia.
   const bloqueada = mudou || (!!alvo.existente && !existente);
+  const celular = Platform.OS === "web" && width <= LARGURA_DO_CELULAR;
   const colunas = width >= 900 ? 4 : width >= 600 ? 3 : 2;
   const largura = "calc(" + (100 / colunas) + "% - " + ((10 * (colunas - 1)) / colunas) + "px)";
 
   return (
     <View style={s.tela} testID="tela-nova-rodada">
-      <View style={s.in}>
+      <View style={[s.in, celular && s.inCelular]}>
         <View style={s.topo}>
           <Pressable onPress={voltar} hitSlop={10} style={s.voltar} accessibilityLabel="Voltar ao salão" testID="rodada-voltar">
             <Icon name="chevron_left" size={20} color={Colors.ink2} />
@@ -308,7 +316,7 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
             </View>
           )}
         </ScrollView>
-        <View style={s.pe}>
+        <View style={[s.pe, celular && s.peFixo]} testID="rodada-pe">
           <View style={s.peLinha}>
             <Text style={s.peTxt} testID="rodada-itens">{textoDeItens(resumo.unidades)}</Text>
             <Text style={s.peTotal} testID="rodada-total">{reais(resumo.total)}</Text>
@@ -360,6 +368,12 @@ const s = StyleSheet.create({
     backgroundColor: Colors.bg2, borderWidth: 1, borderColor: Colors.border2, alignItems: "center", justifyContent: "center",
   },
   pe: { paddingTop: 12 },
+  // Celular: poucos produtos também deixam o rodapé embaixo (minHeight).
+  inCelular: { minHeight: "calc(100vh - 116px)" as any, paddingBottom: 0 },
+  peFixo: {
+    position: "sticky" as any, bottom: 0, zIndex: 5, marginHorizontal: -18, marginTop: 12, paddingHorizontal: 18, paddingBottom: 12,
+    backgroundColor: Colors.bg2, borderTopWidth: 1, borderTopColor: Colors.border,
+  },
   peLinha: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
   peTxt: { fontSize: 14, color: Colors.ink2 },
   peTotal: { marginLeft: "auto" as any, fontSize: 20, fontWeight: "700", color: Colors.amber },

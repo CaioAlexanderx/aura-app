@@ -360,6 +360,21 @@ describe("Tela 4 — a rodada do garçom", () => {
     expect(mockReplace).toHaveBeenCalledWith("/salao");
   });
 
+  it("no celular o rodapé com total e botão fica preso ao pé da tela (qa-ad-03)", () => {
+    const pe = (largura: number) => {
+      mockLargura = largura;
+      let tree!: renderer.ReactTestRenderer;
+      act(() => { tree = renderer.create(<NovaRodada params={{ numero: "1", mesa: "m2", m: "2", pessoas: "4" }} />); });
+      arvores.push(tree);
+      const rodape = porId(tree, "rodada-pe");
+      expect(rodape.findAll((n: any) => n.props.testID === "rodada-enviar").length).toBeGreaterThan(0);
+      expect(rodape.findAll((n: any) => n.props.testID === "rodada-total").length).toBeGreaterThan(0);
+      return Object.assign({}, ...[rodape.props.style].flat(2).filter(Boolean));
+    };
+    expect(pe(390)).toEqual(expect.objectContaining({ position: "sticky", bottom: 0 }));
+    expect(pe(1280).position).toBeUndefined();
+  });
+
   it("número já aberto: não lança (a rodada cairia na comanda de outra pessoa)", async () => {
     mockProdutos = [{ id: LONG, name: "Long neck", price: 12 }];
     mockComandaGet.mockResolvedValue({ comanda: { ...COMANDA14, number: 1 } });
