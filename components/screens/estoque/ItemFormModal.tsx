@@ -94,7 +94,7 @@ import {
 } from "@/utils/nfseServico";
 import { CategoriaSheet, useBreadcrumbLabel } from "./item-form/CategorySelector";
 import { useGaleriaDoProduto } from "./item-form/GaleriaDeFotos";
-import { PERFIL_PADRAO, perfilDoCadastro } from "./item-form/perfis";
+import { PERFIL_PADRAO, comExemplosDaFrente, perfilDoCadastro } from "./item-form/perfis";
 import { apresentacoesDoServidor, mapasDaApresentacao } from "./item-form/apresentacao";
 import { usaLote } from "@/utils/matconLots";
 // 03/11/2026 — custo oculto (utils/estoqueConsulta.ts, podeVerCusto).
@@ -262,7 +262,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // ativa (usePdvSettings), então no multi-CNPJ cada loja tem a sua cara.
   // 17/12/2026: a frente perfumaria (company.segment) liga a ficha de
   // perfumaria; Matcon ligado continua vencendo.
-  const perfilDaLoja = perfilDoCadastro(pdvSettings, (company as any)?.segment ?? null);
+  const perfilDaLoja = comExemplosDaFrente(perfilDoCadastro(pdvSettings, (company as any)?.segment ?? null), (company as any)?.segment ?? null);
   // 22/09/2026 (preço no cartão, docs/mockups/preco-no-cartao.html tela 2).
   // Desligada: `cartaoCfg.enabled` false, a seção Preço é a de hoje e o
   // Salvar nem manda card_price (undefined some do PATCH).

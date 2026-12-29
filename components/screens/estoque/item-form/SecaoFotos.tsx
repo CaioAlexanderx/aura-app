@@ -158,10 +158,8 @@ export function SecaoFotos(p: Props) {
           </View>
           <Text style={s.hint}>Sem foto própria, a cor usa a foto principal.</Text>
         </Campo>
-      ) : perfil.fotos.lojaOnline ? (
-        <Text style={s.hint}>
-          Tem cores? Marque "por cor e tamanho" em Estoque e cada cor ganha sua fileira aqui.
-        </Text>
+      ) : perfil.fotos.dicaDeCores ? (
+        <Text style={s.hint}>{perfil.fotos.dicaDeCores}</Text>
       ) : perfil.fotos.dica ? (
         <Text style={s.hint}>{perfil.fotos.dica}</Text>
       ) : null)}

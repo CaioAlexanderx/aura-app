@@ -686,9 +686,9 @@ export function SecaoEstoque(p: Props) {
                 <Chip label={perfil.estoque.botaoDeTamanho} dashed onPress={() => setAbrirTam(!abrirTam)} />
                 {/* 18/10/2026 (p-35): grades prontas num toque, mescladas com o
                    que já existe. Fora do Matcon (lá são medidas). Some quando
-                   todos os tamanhos do atalho já estão na lista. Em joias não há
-                   P M G nem numeração de roupa. */}
-                {!matcon && perfil.id !== "joias" && ATALHOS_DE_TAMANHO.map((a) => (
+                   todos os tamanhos do atalho já estão na lista. Só nas
+                   frentes que vendem roupa (perfil.estoque.atalhosDeRoupa). */}
+                {perfil.estoque.atalhosDeRoupa && ATALHOS_DE_TAMANHO.map((a) => (
                   faltaAlgum(a.tamanhos) ? (
                     <Chip
                       key={a.rotulo}
