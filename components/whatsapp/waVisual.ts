@@ -67,15 +67,27 @@ export function intervaloTipico(ds: number[], oculta: boolean): number | null {
   const s = [...ds].sort((a, b) => a - b);
   return s[Math.floor(s.length * 0.75)];
 }
-/** Mede os quadros por até 2,5 s. */
-export function amostra(cb: (q: number | null) => void) {
+/** Já à vista, faz agora; aberta em segundo plano, espera a pessoa chegar e a tela assentar. */
+function comAAbaAVista(faz: () => void) {
+  if (!document.hidden) return faz();
+  const chegou = () => {
+    if (document.hidden) return;
+    document.removeEventListener("visibilitychange", chegou);
+    setTimeout(() => comAAbaAVista(faz), 1500);
+  };
+  document.addEventListener("visibilitychange", chegou);
+}
+/** Mede os quadros por até 2,5 s, sempre com a aba à vista: se ela sumir no meio, mede de novo na volta. */
+export function amostra(cb: (q: number | null) => void) { comAAbaAVista(() => medeQuadros(cb)); }
+function medeQuadros(cb: (q: number | null) => void) {
   let n = 0, last = 0, fim = false, oculta = false;
   const ds: number[] = [];
   const t0 = performance.now();
   const acaba = () => {
     if (fim) return;
     fim = true;
-    cb(intervaloTipico(ds, oculta || document.hidden));
+    if (oculta || document.hidden) return amostra(cb);
+    cb(intervaloTipico(ds, false));
   };
   const f = (t: number) => {
     if (fim) return;
