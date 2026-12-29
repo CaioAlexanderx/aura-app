@@ -16,7 +16,11 @@
 // ============================================================
 import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "@/components/Toast";
+import { useLoteValidade } from "@/hooks/useLoteValidade";
+import { validadesApi } from "@/services/validadesApi";
+import { chaveDoVencido, mapaDoVencido } from "@/utils/vencidoNoCaixa";
 import { useGravarKit, useKit } from "@/hooks/useKits";
 import {
   MSG_QUANTIDADE, brl, camposDoKit, custoAusente, camposVazios, custoDoKit, daParaMontar, juntarItem, lerFormularioDoKit, lerPreco, lerQuantidade,
@@ -108,7 +112,21 @@ export function EditorDoKit({ companyId, kitId: kitIdInicial, compacto, semCusto
 
   const custo = useMemo(() => custoDoKit(campos.itens), [campos.itens]);
   const separados = useMemo(() => somaSeparados(campos.itens), [campos.itens]);
-  const montaveis = useMemo(() => daParaMontar(campos.itens), [campos.itens]);
+  // 29/12/2026 (qa-pf-05): unidade vencida não conta. A mesma leitura do Caixa;
+  // sem o controle de lote ligado, nenhuma chamada.
+  const { ligado: comLote } = useLoteValidade();
+  const vencidos = useQuery({
+    queryKey: ["validades-caixa", companyId],
+    queryFn: () => validadesApi.doCaixa(companyId),
+    enabled: comLote && !!companyId,
+    staleTime: 60000,
+    refetchOnMount: "always",
+    retry: 1,
+  });
+  const montaveis = useMemo(() => {
+    const mapa = mapaDoVencido(comLote ? vencidos.data : null);
+    return daParaMontar(campos.itens, (i) => Number(mapa.get(chaveDoVencido(i.product_id, i.variant_id))?.vencidas) || 0);
+  }, [campos.itens, comLote, vencidos.data]);
   const preco = lerPreco(campos.preco);
   const margem = margemDoKit(preco, custo);
   const salvo = leitura.data && leitura.data.kit ? leitura.data.kit : null;

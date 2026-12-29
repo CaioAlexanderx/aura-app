@@ -103,7 +103,8 @@ import { FreteSection, type FreteProps } from "./FreteSection";
 import { CalculadoraAmbiente } from "@/components/matcon/CalculadoraAmbiente";
 import { LoteDoItem } from "@/components/matcon/LotePicker";
 import type { LotAllocation } from "@/services/matconApi";
-import { rotuloDaComanda } from "@/utils/comanda";
+import { useTemTeclado } from "@/hooks/useTemTeclado";
+import { ehTaxaOuCouvert, nomeEConta, rotuloDaComanda } from "@/utils/comanda";
 import { GuardarMenu } from "./GuardarMenu";
 import { contarProdutosDoCarrinho } from "@/utils/contarProdutosDoCarrinho";
 import { estadoDoDoc, mascararDoc, mensagemDoDoc } from "@/utils/nfseAutomatica";
@@ -244,7 +245,7 @@ type Props = {
     onList: () => void;
     /** Quantas estão abertas (0 = sem contagem no botão). */
     openCount?: number;
-    charging: { number: number; name?: string | null; feePct: number; onCancel: () => void } | null;
+    charging: { number: number; name?: string | null; feePct: number; /** Só alguns itens: a comanda não fecha. */ parcial?: boolean; onCancel: () => void } | null;
   } | null;
   /** 30/10/2026 (Frete no Caixa, mockup docs/mockups/frete-no-caixa.html).
    *  Com ele: atalho "Frete" na linha de atalhos; aberto, a seção "Frete /
@@ -355,6 +356,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
   } = props;
 
   const marca = useMerchantBrand();
+  const comTeclado = useTemTeclado();
   // 22/09/2026 (Matcon M0): o toggle e o "arredondar para embalagem" vêm de
   // pdv_settings. Loja sem Matcon lê `matcon_enabled: false` (o default do
   // readMatconSettings) e daqui pra baixo nada do Matcon existe.
@@ -881,18 +883,19 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
         {comanda && comanda.charging && (
           <View style={s.quoteCard} testID="comanda-cobrando">
             <View style={s.quoteCardHead}>
-              <Text style={s.quoteCardTitle} numberOfLines={1}>
+              <Text style={s.quoteCardTitle} numberOfLines={2}>
                 Cobrando a comanda {rotuloDaComanda(comanda.charging.number, comanda.charging.name)}
               </Text>
-              <Pressable onPress={comanda.charging.onCancel} style={s.quoteCardGhostBtn} testID="comanda-cancelar-cobranca">
+              <Pressable onPress={comanda.charging.onCancel} style={[s.quoteCardGhostBtn, { flexGrow: 0 }]} testID="comanda-cancelar-cobranca">
                 <Text style={s.quoteCardGhostTxt} numberOfLines={1}>Cancelar</Text>
               </Pressable>
             </View>
             <Text style={s.quoteCardSub}>
-              {comanda.charging.feePct > 0
-                ? "Consumo com a taxa de serviço de " + comanda.charging.feePct + "%. "
-                : ""}
-              Ao finalizar a venda a comanda fecha. Cancelar deixa a comanda aberta.
+              {comanda.charging.parcial
+                ? "Só os itens marcados" + (comanda.charging.feePct > 0 ? ", com a taxa de serviço de " + comanda.charging.feePct + "%" : "") + ". A comanda continua aberta com o resto."
+                : (comanda.charging.feePct > 0
+                  ? "Consumo com a taxa de serviço de " + comanda.charging.feePct + "%. "
+                  : "") + "Ao finalizar a venda a comanda fecha. Cancelar deixa a comanda aberta."}
             </Text>
           </View>
         )}
@@ -979,8 +982,11 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
             ganha a própria linha, largura cheia, e Limpar/Orçamento dividem
             a linha de cima. Evita truncar/estourar fora da tela. */}
         {(() => {
+          // 29/12/2026: numa linha só, cada botão tem a largura do próprio texto e
+          // divide a sobra; em partes fixas, "Finalizar venda" e "Comandas" cortavam.
+          const naLinha = compact ? null : s.ctaNaLinha;
           const clearBtn = (
-            <Pressable onPress={condicional ? condicional.onSair : onClear} style={[s.ctaSec]} testID={condicional ? "cond-sair-carrinho" : undefined}>
+            <Pressable onPress={condicional ? condicional.onSair : onClear} style={[s.ctaSec, naLinha]} testID={condicional ? "cond-sair-carrinho" : undefined}>
               <Text style={s.ctaSecTxt} numberOfLines={1}>{condicional ? condicional.textoSair : "Limpar"}</Text>
             </Pressable>
           );
@@ -1009,7 +1015,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               onOrcamento={acaoDoOrcamento}
               disabled={items.length === 0 || !!isProcessing}
               busy={quoteSaveMode && !!savingQuote}
-              style={s.ctaAlt}
+              style={[s.ctaAlt, naLinha]}
               textStyle={s.ctaAltTxt}
             />
           ) : comandasNoRodape && comanda ? (
@@ -1017,10 +1023,11 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               testID="cta-comandas"
               onPress={comanda.onList}
               disabled={!!isProcessing}
-              style={[s.ctaAlt, isProcessing && { opacity: 0.5 }]}
+              style={[s.ctaAlt, naLinha, isProcessing && { opacity: 0.5 }]}
               accessibilityLabel={comanda.openCount ? "Comandas, " + comanda.openCount + " abertas" : "Comandas"}
             >
-              <Icon name="clipboard" size={15} color={Colors.violet3} />
+              {/* Na linha do computador, com a contagem, o ícone não cabe. */}
+              {compact || !comanda.openCount ? <Icon name="clipboard" size={15} color={Colors.violet3} /> : null}
               <Text style={s.ctaAltTxt} numberOfLines={1}>Comandas</Text>
               {!!comanda.openCount && comanda.openCount > 0 && (
                 <View style={s.comandasBadge} testID="cta-comandas-contagem">
@@ -1033,7 +1040,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               testID="cta-salvar-orcamento"
               onPress={onSaveQuote}
               disabled={!!savingQuote || items.length === 0}
-              style={[s.ctaAlt, (savingQuote || items.length === 0) && { opacity: 0.5 }]}
+              style={[s.ctaAlt, naLinha, (savingQuote || items.length === 0) && { opacity: 0.5 }]}
             >
               {savingQuote ? (
                 <ActivityIndicator color={Colors.violet3} size="small" />
@@ -1045,7 +1052,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               )}
             </Pressable>
           ) : showOrcamento && onGenerateQuote ? (
-            <Pressable onPress={onGenerateQuote} disabled={!!isProcessing} style={[s.ctaAlt, isProcessing && { opacity: 0.5 }]}>
+            <Pressable onPress={onGenerateQuote} disabled={!!isProcessing} style={[s.ctaAlt, naLinha, isProcessing && { opacity: 0.5 }]}>
               <Icon name="file_text" size={15} color={Colors.violet3} />
               <Text style={s.ctaAltTxt} numberOfLines={1}>Orçamento</Text>
             </Pressable>
@@ -1102,7 +1109,9 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
                 </>
               ) : (
                 <>
-                  <Icon name="check" size={16} color="#fff" />
+                  {/* Na linha do computador a tecla fica no lugar do ícone: com os dois,
+                      faltava espaço para "Limpar" e "Comandas". */}
+                  {compact || !comTeclado ? <Icon name="check" size={16} color="#fff" /> : null}
                   <Text style={s.ctaPriTxt} numberOfLines={1}>{condicional ? condicional.textoDoBotao : "Finalizar venda"}</Text>
                   <EtiquetaDeTecla acao="finalizar" inv />
                 </>
@@ -1560,8 +1569,8 @@ function CartItem({
         <View style={[s.itemImg, Platform.OS === "web" ? (imgBg as any) : { backgroundColor: accent + "22", borderWidth: 1, borderColor: accent + "44" }]}>
           <Text style={s.itemLetter}>{letter}</Text>
         </View>
-        <Text numberOfLines={1} style={s.itemName}>
-          {item.name}
+        <Text numberOfLines={ehTaxaOuCouvert(item.productId) ? 2 : 1} style={s.itemName}>
+          {ehTaxaOuCouvert(item.productId) ? <>{nomeEConta(item.name)[0]}<Text style={{ whiteSpace: "nowrap" } as any}>{nomeEConta(item.name)[1]}</Text></> : item.name}
         </Text>
         <Text style={s.itemPrice} numberOfLines={1}>
           {fmtCurrency(item.price * item.qty)}
@@ -1581,7 +1590,9 @@ function CartItem({
         )}
       </View>
 
-      {/* Linha 2: indent | preço unitário editável | spacer | qtyCtrl */}
+      {/* Linha 2: indent | preço unitário editável | spacer | qtyCtrl.
+          A taxa de serviço e o couvert da comanda não têm: tirar é na lixeira. */}
+      {ehTaxaOuCouvert(item.productId) ? null : (
       <View style={s.itemRow2}>
         <View style={s.itemIndent} />
         {isEditingPrice ? (
@@ -1715,6 +1726,7 @@ function CartItem({
           </View>
         )}
       </View>
+      )}
 
       {/* Linha 3 (só Matcon): "= 6 caixas · 13,92 m² · sobra 1,42 m²".
           É o momento "olha isso" do M0 (§4b do doc) — e é só informação:
@@ -2074,7 +2086,8 @@ const s = StyleSheet.create({
   hintChipTxt: { fontSize: 10, color: Colors.amber, fontWeight: "700" },
   ctaRow: { flexDirection: "row", gap: 8 },
   ctaRowTop: { flexDirection: "row", gap: 8 },
-  ctaPriRow: { flex: 1.7 },
+  ctaPriRow: { flexGrow: 1, flexShrink: 0, flexBasis: "auto" as any, paddingHorizontal: 8 },
+  ctaNaLinha: { flexGrow: 1, flexShrink: 1, flexBasis: "auto" as any, paddingHorizontal: 8 },
   ctaPriFull: { alignSelf: "stretch", width: "100%" },
   ctaSec: { flex: 1, height: 46, borderRadius: 12, backgroundColor: Glass.lineFaint, borderWidth: 1, borderColor: Glass.lineBorderCard, alignItems: "center", justifyContent: "center" },
   ctaSecTxt: { fontSize: 13, color: Colors.ink, fontWeight: "700" },

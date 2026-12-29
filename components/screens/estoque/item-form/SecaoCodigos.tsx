@@ -100,7 +100,7 @@ export function SecaoCodigos(p: Props) {
 
       <Campo label={perfil.id === "mecanica" ? "Código da marca" : "Código interno (SKU)"}>
         <View style={s.linha2}>
-          <Entrada value={p.sku} onChangeText={p.onSku} placeholder="VES-001" style={{ flex: 1 }} />
+          <Entrada value={p.sku} onChangeText={p.onSku} placeholder={perfil.item.exemploDoCodigo} style={{ flex: 1 }} />
           <MiniBtn label="Gerar" onPress={() => p.onSku(gerarSku(p.nome))} />
         </View>
       </Campo>
@@ -109,7 +109,10 @@ export function SecaoCodigos(p: Props) {
         {temVariantes ? (
           <Nota>
             <Text style={s.hint}>
-              {p.gradeDeApresentacao ? "Cada apresentação tem o seu." : "Com cores e tamanhos, cada combinação tem o seu."}
+              {p.gradeDeApresentacao ? "Cada apresentação tem o seu."
+                // Joias só com aros (ou comprimentos): "Cada aro tem o seu."
+                : perfil.id === "joias" && p.cores.length === 0 ? "Cada " + perfil.estoque.botaoDeTamanho.replace("+", "").trim().toLowerCase() + " tem o seu."
+                : "Com cores e tamanhos, cada combinação tem o seu."}
               {" "}Preencha na grade em <Text style={{ color: Colors.ink, fontWeight: "700" }}>Estoque</Text>.
             </Text>
           </Nota>

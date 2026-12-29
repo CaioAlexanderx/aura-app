@@ -156,7 +156,7 @@ describe("Caixa · bipe do código de uma variante achado no servidor (perfumari
     expect(st.pendingProduct).toBeNull();
     expect(st.pendingBipe).toBeNull();
     expect(carrinho()).toHaveLength(0);
-    expect(document.body.textContent).not.toContain("Qual variante?");
+    expect(document.body.textContent).not.toMatch(/Qual (opção|apresentação)\?/);
   });
 
   it("tester sem aviso na resposta: usa a frase padrão", async () => {

@@ -389,6 +389,18 @@ describe("a tela", () => {
     expect(mockToast.success).toHaveBeenCalledWith("Kit salvo.");
   });
 
+  test("qa-pf-05: 'Dá para montar' do editor não conta unidade vencida", async () => {
+    backend(LISTA);
+    const normal = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((p: string, o: any) => p === "/companies/c1/validades/caixa"
+      ? Promise.resolve({ controle: true, vencido_no_caixa: "avisa", itens: [{ product_id: "p1", variant_id: "v1", antes_do_vencido: 2, lote: "L1", validade: "2026-01-31", vencidas: 7 }] })
+      : normal(p, o));
+    const t = await montar();
+    await apertar(t, "kit-k1");
+    // Colônia: 9 no estoque, 7 vencidas. O item continua mostrando o estoque.
+    expect(textoDe(t, "kit-da-para-montar")).toBe("Dá para montar 2");
+    expect(textoDe(t, "kit-item-0")).toContain("9");
+  });
   test("item arquivado ou que virou tester depois de entrar no kit: o editor avisa no item", async () => {
     detalhe = { ...DETALHE, itens: DETALHE.itens.map((i: any, n: number) => (n === 0 ? { ...i, fora_de_venda: "tester" } : n === 1 ? { ...i, fora_de_venda: "arquivado" } : i)) };
     try {

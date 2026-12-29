@@ -29,7 +29,7 @@
 // número "Bar · N". Backend antigo (sem o campo) continua igual.
 // ============================================================
 import { obsDoItem, MAX_OBS_DO_ITEM, type ItemDaComanda } from "@/utils/comanda";
-import { numeroDaMesa, tempoNaMesa } from "@/utils/salao";
+import { horaCurta, numeroDaMesa, tempoNaMesa } from "@/utils/salao";
 
 export type SetorDePreparo = "bar" | "cozinha";
 /** O setor da categoria: `direto` (padrão) não aparece na tela. */
@@ -37,10 +37,11 @@ export type SetorDaCategoria = SetorDePreparo | "direto";
 export type StatusDoCartao = "novo" | "pronto" | "entregue" | "cancelado";
 export type FiltroDeSetor = "todos" | SetorDePreparo;
 
-export type ItemDoCartao = { item_id: string; nome: string; quantidade: number; obs?: string | null; pronto?: boolean; cancelado?: boolean };
+export type ItemDoCartao = { item_id: string; nome: string; quantidade: number; obs?: string | null; pronto?: boolean; cancelado?: boolean; /** Entregue sozinho, pela conta da mesa. */ entregue?: boolean };
 
 /** A palavra ao lado do item riscado e a etiqueta do cartão cancelado. */
 export const TEXTO_CANCELADO = "Cancelado";
+export const TEXTO_ENTREGUE = "Entregue";
 
 /** Item cancelado na comanda (vem riscado no cartão). */
 export function itemCancelado(it: Pick<ItemDoCartao, "cancelado"> | null | undefined): boolean {
@@ -210,7 +211,7 @@ export function comMarca(r: RespostaDoPreparo | null | undefined, chave: string,
     ...r,
     cartoes: r.cartoes.map(function (c) {
       if (c.chave !== chave) return c;
-      if (marca === "desfazer") return { ...c, status: "novo" as StatusDoCartao, itens: c.itens.map(function (it) { return { ...it, pronto: false }; }) };
+      if (marca === "desfazer") return { ...c, status: "novo" as StatusDoCartao, itens: c.itens.map(function (it) { return { ...it, pronto: false, ...(it.entregue ? { entregue: false } : {}) }; }) };
       if (marca === "pronto") return { ...c, status: "pronto" as StatusDoCartao, atrasado: false, itens: c.itens.map(function (it) { return { ...it, pronto: true }; }) };
       return { ...c, status: "entregue" as StatusDoCartao, atrasado: false };
     }),
@@ -236,6 +237,15 @@ export function estadoDaRodada(itens: Pick<ItemDaComanda, "preparo">[] | null | 
 /** "Preparando" / "Pronto" / "Entregue" (o selo da rodada, tela 2). */
 export function textoDoEstadoDaRodada(e: EstadoDaRodada): string {
   return e === "preparando" ? "Preparando" : e === "pronto" ? "Pronto" : "Entregue";
+}
+
+/** O estado de um item na conta da mesa (qa-ad-05): "Preparando", "Pronto",
+ *  "Entregue às 21h22". Item sem preparo → "" (não mostra estado). */
+export function textoDoPreparoDoItem(p: ItemDaComanda["preparo"]): string {
+  if (!p) return "";
+  if (p.status !== "entregue") return p.status === "pronto" ? "Pronto" : "Preparando";
+  const h = horaCurta(p.entregue_em);
+  return h ? "Entregue às " + h : "Entregue";
 }
 
 export type EstadoDaMesa = { tipo: "pronto" | "atrasado"; texto: string };

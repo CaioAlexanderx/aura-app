@@ -18,7 +18,7 @@
 import {
   contaDaComanda, resumoDoSalao, rodadasDaComanda, mudarNaRodada, itensDaRodada, resumoDaRodada,
   proximoNumeroLivre, numerosAbertos, reaisCurto, numeroDaMesa, tempoNaMesa, rotuloDoBalcao, textoDoCouvert,
-  avisoDeEstoque, filtrarProdutosDaRodada, numeroDeMesaDigitado, horaCurta, produtosDaRodada, type DadosDoSalao,
+  avisoDeEstoque, filtrarProdutosDaRodada, numeroDeMesaDigitado, horaCurta, produtosDaRodada, abasComSalao, type DadosDoSalao,
 } from "@/utils/salao";
 import {
   linhasParaOCarrinho, comandaSoComOsItens, valorDoCouvert, nomeDaLinhaDoCouvert, htmlDoConsumo, couvertPago,
@@ -114,13 +114,28 @@ test("4. o resumo do salão: ocupadas X de Y, pessoas, couvert e os cartões em 
   const r = resumoDoSalao(SALAO, AGORA);
   expect([r.ocupadas, r.totalDeMesas, r.pessoas, r.couvert]).toEqual([2, 4, 8, 90]);
   expect(r.cartoes.map((c) => [c.mesa.numero, c.ocupada, c.linha, c.total])).toEqual([
-    [1, true, "4 pessoas · 48 min", 164],
+    // com os 10% de cada comanda (qa-ad-10), sem 10% sobre o couvert
+    [1, true, "4 pessoas · 48 min", 180.4],
     [2, false, "Livre · 2 lugares", 0],
     [4, false, "Livre", 0],
-    [7, true, "4 pessoas · 1h12 · 2 comandas", 178.5],
+    [7, true, "4 pessoas · 1h12 · 2 comandas", 226.35],
   ]);
   expect(r.balcao.map(rotuloDoBalcao)).toEqual(["Nº 22 · João · R$ 32"]);
+  // O couvert entra (sem 10%); o já pago, não.
+  const balcao = { number: 5, name: null, subtotal: 29.8, couvert_total: 15 };
+  expect(rotuloDoBalcao(balcao)).toBe("Nº 5 · R$ 44,80");
+  expect(rotuloDoBalcao({ ...balcao, couvert_pago: true })).toBe("Nº 5 · R$ 29,80");
+  expect(rotuloDoBalcao({ ...balcao, couvert: { pago: true } })).toBe("Nº 5 · R$ 29,80");
   expect(resumoDoSalao(null, AGORA)).toMatchObject({ ocupadas: 0, totalDeMesas: 0, cartoes: [], balcao: [] });
+});
+
+test("4c. barra de baixo do celular: Salão no lugar do Financeiro só na frente adega e com o item no menu (qa-ad-09)", () => {
+  const abas = [{ r: "/" }, { r: "/pdv" }, { r: "/financeiro" }, { r: "/estoque" }];
+  const rotas = (seg: string | null, noMenu: boolean) => abasComSalao(abas, { r: "/salao" }, seg, noMenu).map((a) => a.r);
+  expect(rotas("adega", true)).toEqual(["/", "/pdv", "/salao", "/estoque"]);
+  expect(rotas("adega", false)).toEqual(["/", "/pdv", "/financeiro", "/estoque"]);
+  expect(rotas("varejo", true)).toEqual(["/", "/pdv", "/financeiro", "/estoque"]);
+  expect(rotas(null, true)).toEqual(["/", "/pdv", "/financeiro", "/estoque"]);
 });
 
 test("4b. formatos da tela 1", () => {

@@ -1,4 +1,4 @@
-// 19/10/2026 — INC-2026-10-19-01. O seletor "Qual variante?" mostrava a
+// 19/10/2026 — INC-2026-10-19-01. O seletor "Qual opção?" mostrava a
 // linha do produto pai ("Sem variante específica") sempre que o estoque do
 // pai era > 0. Vender por ela baixava products.stock_qty e nenhum tamanho,
 // e Caixa, Estoque e Painel mostram a soma das variantes: a peça vendida
@@ -232,7 +232,7 @@ describe("Troca · seletor sem a linha do pai", () => {
     await abrirTroca();
     await act(() => { clicarNoTexto("Escolher tamanho"); });
     await esperarVariantes();
-    expect(textoDaTela()).toContain("Qual variante?");
+    expect(textoDaTela()).toContain("Qual opção?");
     expect(linhaDoPai()).toBeNull();
     expect(textoDaTela()).not.toContain("Sem variante específica");
     expect(linhas()).toEqual(["v38", "v39", "v40"]);
@@ -248,7 +248,7 @@ describe("Troca · seletor sem a linha do pai", () => {
     mockScan.mockImplementation(() => Promise.resolve({ match: "exact", source: "barcode", product: { id: "p1" } }));
     await abrirTroca();
     await biparNaTroca(CODIGO_DO_PAI);
-    expect(textoDaTela()).toContain("Qual variante?");
+    expect(textoDaTela()).toContain("Qual opção?");
     expect(linhaDoPai()).toBeNull();
     expect(marcada()).toBeNull();
     expect(onChangeEntries).not.toHaveBeenCalled();
@@ -260,6 +260,6 @@ describe("Troca · seletor sem a linha do pai", () => {
     expect(onChangeEntries).toHaveBeenCalledWith([
       expect.objectContaining({ product_id: "p2", variant_id: null, quantity: 1 }),
     ]);
-    expect(textoDaTela()).not.toContain("Qual variante?");
+    expect(textoDaTela()).not.toContain("Qual opção?");
   });
 });

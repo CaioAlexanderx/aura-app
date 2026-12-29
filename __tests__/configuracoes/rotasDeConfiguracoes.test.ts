@@ -15,6 +15,7 @@ jest.mock("@/stores/auth", () => ({ useAuthStore: Object.assign(() => ({}), { ge
 import { nomeDaTela } from "@/services/registroDeTelas";
 import { destinoSemAssinatura } from "@/utils/muroDeAssinatura";
 import { destinoSeguro } from "@/utils/destinoDepoisDoLogin";
+import { rotaDoMenuAberta } from "@/utils/rotaDoMenu";
 import { MODULE_PLAN_MAP } from "@/hooks/useVisibleModules";
 import { CHAVES_DOS_GRUPOS } from "@/components/screens/configuracoes/casca/grupos";
 
@@ -55,7 +56,11 @@ describe("permissão e menu do app", () => {
 
   test("o item 'Configurações' do menu fica ativo em /configuracoes/<grupo> (isA procura o nome da rota)", () => {
     const layout = ler("app", "(tabs)", "_layout.tsx");
-    expect(layout).toContain('return p.includes(r.replace("/", ""));');
+    expect(layout).toContain("const isA = rotaDoMenuAberta;");
+    ["/configuracoes", ...CHAVES_DOS_GRUPOS.map((g) => "/configuracoes/" + g)].forEach((caminho) => {
+      expect(rotaDoMenuAberta(caminho, "/configuracoes")).toBe(true);
+    });
+    expect(rotaDoMenuAberta("/estoque", "/configuracoes")).toBe(false);
     // e nenhuma comparação exata com a rota de Configurações
     expect(layout).not.toMatch(/pathname\s*===\s*["']\/configuracoes["']/);
     expect(layout).not.toMatch(/p\s*===\s*["']\/configuracoes["']/);

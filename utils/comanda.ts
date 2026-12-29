@@ -132,7 +132,12 @@ export type ItemDaComanda = {
    *  item e o estado de preparo. `preparo` null = vai direto (sem bar nem
    *  cozinha); ausente = backend sem a fase 2. */
   obs?: string | null;
-  preparo?: { setor: "bar" | "cozinha"; status: "novo" | "pronto" | "entregue" } | null;
+  preparo?: {
+    setor: "bar" | "cozinha"; status: "novo" | "pronto" | "entregue";
+    /** 29/12/2026 (qa-ad-05): a hora da entrega (null = não entregue). Ausente
+     *  = backend que ainda não marca a entrega de um item só. */
+    entregue_em?: string | null;
+  } | null;
 };
 
 /** A mesa da comanda (Salão, migration 512). */
@@ -222,6 +227,33 @@ export function valorDoCouvert(cv: CouvertDaComanda | null | undefined): number 
   return v > 0 ? v : 0;
 }
 
+/** A comanda de mesa nasce com os 10% marcados, como na conta da mesa; a do
+ *  balcão, não. É só o começo: quem cobra marca ou desmarca. */
+export function servicoVemMarcado(c: { mesa?: MesaDaComanda | null } | null | undefined): boolean {
+  return !!c && !!c.mesa;
+}
+
+/** Quanto a comanda vai cobrar do jeito que ela abre: consumo, os 10% da
+ *  mesa e o couvert ainda não pago. É o total da conta da mesa, da lista de
+ *  comandas e do carrinho (QA 21/12, qa-ad-02). */
+export function totalACobrar(c: { subtotal: number; mesa?: MesaDaComanda | null; couvert?: CouvertDaComanda | null }): number {
+  const servico = servicoVemMarcado(c) ? taxaDeServico(c.subtotal, TAXA_DE_SERVICO_PCT) : 0;
+  return round2((Number(c.subtotal) || 0) + servico + valorDoCouvert(c.couvert));
+}
+
+/** "Mesa 01 · João", "Mesa 01", "João" ou "" (balcão sem nome). */
+export function mesaENome(c: { name?: string | null; mesa?: MesaDaComanda | null }): string {
+  const mesa = c.mesa ? "Mesa " + String(c.mesa.numero).padStart(2, "0") : "";
+  return [mesa, nomeDaComanda(c.name)].filter(Boolean).join(" · ");
+}
+
+/** "Couvert artístico (3 × R$ 15,00)" em duas partes, para a tela não quebrar
+ *  a linha entre "R$" e o valor. O nome inteiro é o que vai na venda. */
+export function nomeEConta(nome: string): [string, string] {
+  const i = nome.lastIndexOf(" (");
+  return i < 0 ? [nome, ""] : [nome.slice(0, i + 1), nome.slice(i + 1)];
+}
+
 /** O couvert desta comanda já foi cobrado numa venda. */
 export function couvertPago(cv: CouvertDaComanda | null | undefined): boolean {
   return !!cv && cv.pago === true;
@@ -279,6 +311,13 @@ export function linhasParaOCarrinho(comanda: Comanda, taxaPct: number = 0): Linh
 
 export function chaveDaTaxa(comandaId: string): string {
   return "comanda-taxa-" + comandaId;
+}
+
+/** Linha do carrinho que é a taxa de serviço ou o couvert de uma comanda.
+ *  Vai na venda e na nota como sempre foi; só na tela do Caixa ela não é
+ *  produto (sem quantidade, sem preço editável, fora da contagem). */
+export function ehTaxaOuCouvert(chave: string | null | undefined): boolean {
+  return /^comanda-(taxa|couvert)-/.test(String(chave || ""));
 }
 
 function esc(s: string): string {
@@ -381,14 +420,15 @@ function semAcento(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-/** Busca do painel: número que começa com o digitado ou nome que contém o
- *  texto (sem diferença de acento nem de maiúscula). */
-export function filtrarComandas<T extends { number: number; name?: string | null }>(lista: T[], busca: string): T[] {
+/** Busca do painel: número que começa com o digitado, ou mesa e nome que
+ *  contêm o texto (sem diferença de acento nem de maiúscula). */
+export function filtrarComandas<T extends { number: number; name?: string | null; mesa?: MesaDaComanda | null }>(lista: T[], busca: string): T[] {
   const q = semAcento(String(busca || "").trim());
   if (!q) return lista;
   return lista.filter(function (c) {
     if (/^\d+$/.test(q) && String(c.number).startsWith(q)) return true;
-    return !!c.name && semAcento(c.name).includes(q);
+    // Só número: é o da comanda. A mesa se acha por "mesa 1".
+    return semAcento(/^\d+$/.test(q) ? nomeDaComanda(c.name) : mesaENome(c)).includes(q);
   });
 }
 
@@ -478,6 +518,59 @@ export function itensCobrados(c: Comanda, sel: SelecaoDeItens): { ids: string[];
     if (q < (Number(it.quantity) || 0)) qtd[it.id] = q;
   }
   return { ids: ids, qtd: qtd };
+}
+
+/** Os itens da comanda por trás de cada linha do carrinho, quando a venda
+ *  cobra só uma parte. `fora` = itens sem linha no carrinho; `couvert` = a
+ *  linha do couvert por cobrar, que só entra se a parte virar a comanda toda. */
+export type ItensPorLinha = {
+  linhas: Record<string, { id: string; q: number }[]>; fora: number;
+  couvert?: { key: string; name: string; price: number };
+};
+
+/** Liga cada linha do carrinho aos itens da comanda que ela pode cobrar: os
+ *  marcados primeiro e, depois, os do mesmo produto e preço que ficaram. */
+export function itensPorLinha(c: Comanda, sel: SelecaoDeItens): ItensPorLinha {
+  const linhas = linhasParaOCarrinho(comandaSoComOsItens(c, sel));
+  const out: ItensPorLinha = { linhas: {}, fora: 0 };
+  const couvert = linhasParaOCarrinho(c).find(function (l) { return l.key === chaveDoCouvert(c.id); });
+  if (couvert) out.couvert = { key: couvert.key, name: couvert.name, price: couvert.price };
+  const itens = c.items || [];
+  const marcado = function (it: ItemDaComanda) { return qtdNaSelecao(it, sel) > 0; };
+  for (const it of itens.filter(marcado).concat(itens.filter(function (i) { return !marcado(i); }))) {
+    const propria = "comanda-" + c.id + "-" + it.id;
+    const base = it.product_id ? it.product_id + (it.variant_id ? "__" + it.variant_id : "") : propria;
+    const linha = linhas.find(function (l) { return l.key === propria || (l.key === base && l.price === round2(it.unit_price)); });
+    if (!linha) { out.fora++; continue; }
+    (out.linhas[linha.key] = out.linhas[linha.key] || []).push({ id: it.id, q: Number(it.quantity) || 0 });
+  }
+  return out;
+}
+
+/** 29/12/2026: a quantidade pode mudar no carrinho depois de "Alguns itens".
+ *  O que a venda cobra da comanda é o que está no carrinho AGORA: se a venda
+ *  leva 3 e a comanda só soubesse de 1, os outros 2 seriam cobrados de novo.
+ *  `sobra` = fica alguma coisa na comanda depois desta venda. */
+export function cobradoNoCarrinho(
+  por: ItensPorLinha, cart: { productId: string; qty: number }[],
+): { ids: string[]; qtd: Record<string, number>; sobra: boolean } {
+  const ids: string[] = [];
+  const qtd: Record<string, number> = {};
+  let sobra = por.fora > 0;
+  for (const chave of Object.keys(por.linhas)) {
+    let resta = cart
+      .filter(function (i) { return i.productId.replace(/~c[0-9]+$/, "") === chave; })
+      .reduce(function (s, i) { return s + (Number(i.qty) || 0); }, 0);
+    for (const it of por.linhas[chave]) {
+      const q = Math.round(Math.min(resta, it.q) * 1000) / 1000;
+      if (q < it.q) sobra = true;
+      if (q <= 0) continue;
+      ids.push(it.id);
+      if (q < it.q) qtd[it.id] = q;
+      resta -= q;
+    }
+  }
+  return { ids: ids, qtd: qtd, sobra: sobra };
 }
 
 /** A seleção cobre a comanda inteira (todos os itens, cada um na quantidade

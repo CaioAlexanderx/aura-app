@@ -51,6 +51,8 @@ export type ItemVencidoNoCaixa = {
   lote: string | null;
   validade: string | null;
   vencidas: number | string;
+  /** Kit montado na hora com item vencido: `antes_do_vencido` conta kits. */
+  kit?: boolean;
 };
 
 export type RespostaDoCaixa = {

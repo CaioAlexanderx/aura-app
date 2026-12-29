@@ -14,6 +14,8 @@
 //   · rótulos de data da tela Validades.
 // ============================================================
 
+import { hojeEmBrasilia } from "@/utils/crediarioRecebimento";
+
 export const LOTE_MAX = 40;
 
 export type ModoVencidoNoCaixa = "avisa" | "trava";
@@ -60,6 +62,12 @@ export function validadeDoTexto(texto: string | null | undefined): { ok: true; i
   return { ok: true, iso: ano + "-" + pad2(mes) + "-" + pad2(dia) };
 }
 
+/** A validade digitada já passou? No próprio dia ainda vale. Vazia ou inválida: não. */
+export function validadeJaVenceu(texto: string | null | undefined, hoje: string = hojeEmBrasilia()): boolean {
+  const v = validadeDoTexto(texto);
+  return v.ok && !!v.iso && v.iso < hoje;
+}
+
 /** Só dígitos e barra, até 10 caracteres (o campo de validade). */
 export function mascaraDaValidade(t: string): string {
   return String(t || "").replace(/[^\d/]/g, "").slice(0, 10);
@@ -88,6 +96,8 @@ export const TEXTOS_DO_LOTE = {
   placeholderLote: "Ex.: L2311",
   placeholderValidade: "MM/AAAA",
   validadeInvalida: "Validade inválida. Use MM/AAAA ou DD/MM/AAAA.",
+  // 29/12/2026 (qa-pf-05): só avisa; a entrada segue.
+  validadeVencida: "Esta validade já venceu. Confira a data na embalagem.",
   loteLongo: "O lote tem no máximo 40 caracteres.",
 };
 

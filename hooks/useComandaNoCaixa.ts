@@ -40,6 +40,9 @@
 // sempre já na comanda, no modo "Dividir a conta" e com o 10% como estava
 // na mesa. O couvert entra no carrinho como linha sem produto
 // (linhasParaOCarrinho), só na cobrança da comanda inteira.
+//
+// 29/12/2026: com outra venda começada, cobrar pergunta antes de limpar o
+// carrinho (a mesma janela da ordem do carro, useOrdemNoCaixa).
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -49,13 +52,25 @@ import { chaveDasComandas } from "@/components/screens/pdv/ComandaModals";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { novaChaveDaVenda } from "@/utils/chaveDaVenda";
 import {
-  itensParaAComanda, linhasParaOCarrinho, nomeDaComanda, rotuloDaComanda, cobraEmPartes, comandaSoComOsItens, itensCobrados, selecaoEhAComandaToda,
+  itensParaAComanda, linhasParaOCarrinho, nomeDaComanda, rotuloDaComanda, cobraEmPartes, comandaSoComOsItens, itensCobrados, itensPorLinha, selecaoEhAComandaToda, ehTaxaOuCouvert,
   type Comanda, type ItemDoCarrinho, type OpcoesDaCobranca, type ParteDaConta,
 } from "@/utils/comanda";
+import { numeroDaMesa } from "@/utils/salao";
 import type { ComandaNoCarrinho } from "@/hooks/useCart";
 
 /** Como o modal de cobrar abre quando vem da conta da mesa (Salão). */
 export type InicioDaCobranca = { taxa: boolean; modo: "tudo" | "dividir" };
+
+export const TEXTOS_DA_COMANDA_NO_CAIXA = {
+  perguntaTitulo: "Já tem uma venda começada",
+  perguntaTexto: (o: string) => `Para cobrar ${o}, o Caixa precisa limpar a venda que está aberta. Os itens dela saem do carrinho.`,
+  limparMesa: "Limpar e cobrar a mesa",
+  limparComanda: "Limpar e cobrar a comanda",
+  ficar: "Ficar na venda",
+};
+
+/** Uma cobrança pedida, à espera do carrinho (ou da resposta da pergunta). */
+type CobrancaPedida = { comanda: Comanda; taxaPct: number; opcoes?: OpcoesDaCobranca; aoTerminar?: () => void };
 
 type ProdutoDoCatalogo = { id: string; price: number; cardPrice?: number | null };
 
@@ -75,6 +90,10 @@ export type UseComandaNoCaixaParams = {
   /** Liga o dividido do carrinho com estas partes (useCart.dividirPagamento).
    *  Sem ele, "Dividir a conta" cobra como "Cobrar tudo". */
   dividir?: (partes: ParteDaConta[]) => void;
+  /** false = catálogo carregando ou venda sendo gravada: a cobrança espera. */
+  pronto?: boolean;
+  /** A comanda acabou de entrar no carrinho (o celular rola até ele). */
+  aoPorNoCarrinho?: () => void;
 };
 
 
@@ -175,8 +194,8 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
     comandaApi.get(p.companyId, numero)
       .then(function (r) {
         if (ciclo && !ciclo.vivo()) return;
-        cobrar(r.comanda, taxaPct);
-        ciclo?.aoTerminar?.();
+        setPerguntando(false);
+        setPedida({ comanda: r.comanda, taxaPct, aoTerminar: ciclo?.aoTerminar });
       })
       .catch(function (e: any) {
         if (ciclo && !ciclo.vivo()) return;
@@ -229,12 +248,49 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
       .finally(function () { setLancando(false); });
   }
 
+  // Roda num render depois do pedido: a venda recuperada já está no carrinho.
+  const [pedida, setPedida] = useState<CobrancaPedida | null>(null);
+  const [perguntando, setPerguntando] = useState(false);
+  const pronto = p.pronto !== false;
+  useEffect(function () {
+    if (!pedida || !pronto || perguntando) return;
+    if (temOutraVenda(pedida.comanda)) { setPerguntando(true); return; }
+    confirmarCobranca();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedida, pronto, perguntando]);
+
+  /** Há no carrinho algo que não é desta comanda (trazê-la de novo não perde nada). */
+  function temOutraVenda(c: Comanda): boolean {
+    if (p.cart.length === 0) return false;
+    if (!p.comanda || p.comanda.id !== c.id) return true;
+    const dela = linhasParaOCarrinho(c, 0).map(function (l) { return l.key; });
+    return p.cart.some(function (i) { return !ehTaxaOuCouvert(i.productId) && dela.indexOf(i.productId) < 0; });
+  }
+  function encerrar() {
+    pedida?.aoTerminar?.();
+    setPedida(null);
+    setPerguntando(false);
+  }
+  function confirmarCobranca() {
+    if (!pedida) return;
+    porNoCarrinho(pedida.comanda, pedida.taxaPct, pedida.opcoes);
+    p.aoPorNoCarrinho?.();
+    encerrar();
+  }
+
+  /** "Cobrar": com outra venda começada, pergunta antes. */
+  function cobrar(c: Comanda, taxaPct: number, opcoes?: OpcoesDaCobranca) {
+    if (opcoes && opcoes.itens && itensCobrados(c, opcoes.itens).ids.length === 0) return;
+    setShowFechar(false);
+    setPerguntando(false);
+    setPedida({ comanda: c, taxaPct, opcoes });
+  }
+
   /** O consumo da comanda vira o carrinho. O que estava no balcão sai: a
    *  venda que fecha a comanda tem que ser a comanda e mais nada. */
-  function cobrar(c: Comanda, taxaPct: number, opcoes?: OpcoesDaCobranca) {
+  function porNoCarrinho(c: Comanda, taxaPct: number, opcoes?: OpcoesDaCobranca) {
     // "Alguns itens": o carrinho é só a parte marcada (a taxa sai sobre ela).
     const sel = opcoes && opcoes.itens ? itensCobrados(c, opcoes.itens) : null;
-    if (sel && sel.ids.length === 0) return;
     const parte = sel && opcoes && opcoes.itens ? comandaSoComOsItens(c, opcoes.itens) : c;
     // Com o backend da 392 a venda sempre diz quais itens cobra: "Cobrar
     // tudo" manda os que estavam na tela.
@@ -246,7 +302,11 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
     p.limpar();
     // A comanda inteira (mesmo pelo "Alguns itens" com tudo marcado) leva o
     // couvert; uma parte, não.
-    linhasParaOCarrinho(ehParte ? parte : c, taxaPct).forEach(function (l) {
+    const cobrada = ehParte ? parte : c;
+    const linhas = linhasParaOCarrinho(cobrada, taxaPct);
+    const doConsumo = linhas.filter(function (l) { return !ehTaxaOuCouvert(l.key); });
+    const soma = doConsumo.reduce(function (s, l) { return s + l.price * l.qty; }, 0);
+    linhas.forEach(function (l) {
       const doCatalogo = p.products.find(function (x) { return x.id === l.key.split("__")[0]; });
       p.addToCart({
         id: l.key, name: l.name, price: l.price, unit: l.unit,
@@ -260,8 +320,12 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
       ...(c.name ? { name: c.name } : {}),
       ...(ids.length > 0 ? { itemIds: ids } : {}),
       ...(Object.keys(qtd).length > 0 ? { itemQty: qtd } : {}),
+      ...(ehParte && opcoes?.itens ? { parcial: true, porLinha: itensPorLinha(c, opcoes.itens) } : {}),
+      ...(taxaPct > 0 ? { taxaSobre: {
+        linhas: doConsumo.map(function (l) { return l.key; }),
+        ajuste: Math.round((cobrada.subtotal - soma) * 100) / 100,
+      } } : {}),
     });
-    setShowFechar(false);
     if (ehParte) {
       const n = parte.items.length;
       toast.success(
@@ -286,8 +350,17 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
     if (c) toast.info("A comanda " + rotuloDaComanda(c.number, c.name) + " continua aberta");
   }
 
+  const T = TEXTOS_DA_COMANDA_NO_CAIXA;
+  const mesa = pedida?.comanda.mesa;
   return {
     enabled: p.enabled,
+    pergunta: perguntando && pedida ? {
+      titulo: T.perguntaTitulo,
+      texto: T.perguntaTexto(mesa ? "a mesa " + numeroDaMesa(mesa.numero) : "a comanda " + pedida.comanda.number),
+      limpar: mesa ? T.limparMesa : T.limparComanda,
+      ficar: T.ficar,
+    } : null,
+    confirmarCobranca, ficarNaVenda: encerrar,
     showAdicionar, abrirAdicionar, fecharAdicionar: () => setShowAdicionar(false),
     showFechar, abrirFechar: () => { setNumeroParaCobrar(null); setInicioDaCobranca(null); setShowFechar(true); }, fecharFechar: () => setShowFechar(false),
     showPainel, abrirPainel: () => setShowPainel(true), fecharPainel: () => setShowPainel(false),

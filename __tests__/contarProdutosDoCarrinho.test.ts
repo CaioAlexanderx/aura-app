@@ -18,6 +18,12 @@ describe("contarProdutosDoCarrinho", () => {
       { qty: 20, unit: "sc" }, { qty: 6, unit: "cx" }, { qty: 3, unit: "m³" },
     ])).toBe(6);
   });
+  test("a taxa de serviço e o couvert da comanda não contam", () => {
+    expect(contarProdutosDoCarrinho([
+      { productId: "p1", qty: 2 }, { productId: "comanda-c1-i2", qty: 1 },
+      { productId: "comanda-taxa-c1", qty: 1 }, { productId: "comanda-couvert-c1", qty: 1 },
+    ])).toBe(3);
+  });
   test("quantidade fracionária sem unidade conta 1", () => {
     expect(contarProdutosDoCarrinho([{ qty: 1.5 }])).toBe(1);
   });

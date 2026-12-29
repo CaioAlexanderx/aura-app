@@ -43,15 +43,19 @@ export function CategoryTreePicker({ value, onChange, productId }: Props) {
     persist({ primaryCategoryId: cat.id, alsoInIds: value.alsoInIds.filter((id) => id !== cat.id) });
   }
 
+  // Sem principal, o "+" escolhe a principal: só com "também em" nada era
+  // salvo (o servidor exige a principal) e a escolha se perdia.
   function toggleAlso(cat: Category) {
     if (cat.id === value.primaryCategoryId) return;
+    if (!value.primaryCategoryId) { selectPrimary(cat); return; }
     const has = value.alsoInIds.includes(cat.id);
     const next = has ? value.alsoInIds.filter((id) => id !== cat.id) : [...value.alsoInIds, cat.id];
     persist({ ...value, alsoInIds: next });
   }
 
   function removeChip(id: string) {
-    if (id === value.primaryCategoryId) persist({ primaryCategoryId: null, alsoInIds: value.alsoInIds });
+    // Tirou a principal: a primeira das outras assume o lugar.
+    if (id === value.primaryCategoryId) persist({ primaryCategoryId: value.alsoInIds[0] || null, alsoInIds: value.alsoInIds.slice(1) });
     else persist({ ...value, alsoInIds: value.alsoInIds.filter((x) => x !== id) });
   }
 

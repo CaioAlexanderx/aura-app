@@ -16,8 +16,8 @@
 // Visual: index.html da pasta adegas-bares-16-12, telas 1, 2 e 4.
 // ============================================================
 import {
-  taxaDeServico, valorDoCouvert, TAXA_DE_SERVICO_PCT, ehIdDeCatalogo, obsDoItem,
-  type Comanda, type CouvertDaComanda, type ItemDaComanda, type ItemParaAComanda,
+  taxaDeServico, valorDoCouvert, totalACobrar, TAXA_DE_SERVICO_PCT, ehIdDeCatalogo, obsDoItem,
+  type Comanda, type CouvertDaComanda, type ItemDaComanda, type ItemCancelado, type ItemParaAComanda,
 } from "@/utils/comanda";
 import { promoDoItem } from "@/utils/precoEfetivo";
 
@@ -120,22 +120,26 @@ export type RodadaDaConta = {
   /** "20h14": o primeiro lançamento da rodada. */
   hora: string;
   itens: ItemDaComanda[];
+  /** Os cancelados da rodada (qa-ad-05): riscados no fim dela, fora da conta. */
+  cancelados: ItemCancelado[];
 };
 
 /** Os itens agrupados por rodada, na ordem em que foram lançadas. Os sem
  *  rodada (backend antigo) vêm primeiro, juntos. */
-export function rodadasDaComanda(items: ItemDaComanda[] | null | undefined): RodadaDaConta[] {
+export function rodadasDaComanda(items: ItemDaComanda[] | null | undefined, cancelados?: ItemCancelado[] | null): RodadaDaConta[] {
   const grupos = new Map<string, RodadaDaConta>();
-  for (const it of items || []) {
+  const grupoDe = function (it: ItemDaComanda): RodadaDaConta {
     const r = it.rodada == null ? null : Number(it.rodada);
     const k = r == null || !isFinite(r) ? "sem" : String(r);
     let g = grupos.get(k);
-    if (!g) { g = { rodada: k === "sem" ? null : (r as number), hora: "", itens: [] }; grupos.set(k, g); }
-    g.itens.push(it);
-  }
+    if (!g) { g = { rodada: k === "sem" ? null : (r as number), hora: "", itens: [], cancelados: [] }; grupos.set(k, g); }
+    return g;
+  };
+  for (const it of items || []) grupoDe(it).itens.push(it);
+  for (const it of cancelados || []) grupoDe(it).cancelados.push(it);
   const lista = Array.from(grupos.values());
   lista.forEach(function (g) {
-    const datas = g.itens.map(function (it) { return it.created_at ? Date.parse(it.created_at) : NaN; }).filter(isFinite);
+    const datas = [...g.itens, ...g.cancelados].map(function (it) { return it.created_at ? Date.parse(it.created_at) : NaN; }).filter(isFinite);
     g.hora = datas.length ? horaCurta(new Date(Math.min.apply(null, datas)).toISOString()) : "";
   });
   return lista.sort(function (a, b) {
@@ -195,7 +199,7 @@ export type CartaoDaMesa = {
   ocupada: boolean;
   /** "4 pessoas · 48 min" (ocupada) ou "Livre · 2 lugares". */
   linha: string;
-  /** Total da mesa (só ocupada). */
+  /** Total da mesa (só ocupada), com os 10%: o mesmo da conta e da lista de Comandas. */
   total: number;
 };
 
@@ -226,7 +230,8 @@ export function resumoDoSalao(dados: DadosDoSalao | null | undefined, agora: num
     ocupadas++;
     const p = m.pessoas != null ? Math.floor(Number(m.pessoas) || 0) : somaDasComandas(cs, "pessoas");
     pessoas += p;
-    couvert += somaDasComandas(cs.filter(function (c) { return c.couvert_pago !== true && c.couvert?.pago !== true; }), "couvert_total");
+    const couvertDaMesa = somaDasComandas(cs.filter(couvertPendente), "couvert_total");
+    couvert += couvertDaMesa;
     const desde = m.aberta_desde || cs.reduce(function (a: string | null, c) {
       return !a || Date.parse(c.opened_at) < Date.parse(a) ? c.opened_at : a;
     }, null);
@@ -235,7 +240,10 @@ export function resumoDoSalao(dados: DadosDoSalao | null | undefined, agora: num
     const t = tempoNaMesa(minutosDesde(desde, agora));
     if (t) partes.push(t);
     if (cs.length > 1) partes.push(cs.length + " comandas");
-    const total = m.total != null && isFinite(Number(m.total)) ? round2(Number(m.total)) : somaDasComandas(cs, "subtotal");
+    // O servidor manda consumo + couvert a cobrar; os 10% entram por comanda, só
+    // sobre o consumo, como na conta da mesa.
+    const semServico = m.total != null && isFinite(Number(m.total)) ? Number(m.total) : somaDasComandas(cs, "subtotal") + couvertDaMesa;
+    const total = round2(semServico + cs.reduce(function (s, c) { return s + taxaDeServico(c.subtotal, TAXA_DE_SERVICO_PCT); }, 0));
     return { mesa: m, ocupada, total, linha: partes.join(" · ") };
   });
   return {
@@ -244,10 +252,25 @@ export function resumoDoSalao(dados: DadosDoSalao | null | undefined, agora: num
   };
 }
 
-/** "Nº 14 · João · R$ 32" (a comanda do balcão, tela 1). */
-export function rotuloDoBalcao(c: Pick<ComandaNoSalao, "number" | "name" | "subtotal">): string {
+/** O couvert desta comanda ainda não foi cobrado numa venda. */
+function couvertPendente(c: Pick<ComandaNoSalao, "couvert_pago" | "couvert">): boolean {
+  return c.couvert_pago !== true && c.couvert?.pago !== true;
+}
+
+/** "Nº 14 · João · R$ 32" (a comanda do balcão, tela 1). O valor é o que ela
+ *  vai cobrar, o mesmo da lista de comandas e da conta: consumo e couvert, sem
+ *  os 10%, que só a mesa traz marcados. */
+export function rotuloDoBalcao(c: Pick<ComandaNoSalao, "number" | "name" | "subtotal" | "couvert_total" | "couvert_pago" | "couvert">): string {
   const nome = String(c.name || "").trim();
-  return "Nº " + c.number + (nome ? " · " + nome : "") + " · " + reaisCurto(c.subtotal);
+  return "Nº " + c.number + (nome ? " · " + nome : "") + " · " + reaisCurto(totalACobrar({ subtotal: c.subtotal, couvert: { unit: 0, pessoas: 0, total: Number(c.couvert_total) || 0, pago: !couvertPendente(c) } }));
+}
+
+/** Barra de baixo do celular: na frente Adega e bar o Salão fica no lugar do
+ *  Financeiro, que passa para o "Mais" (qa-ad-09; escolha da Nina, 29/12). `noMenu` = o item Salão está no menu desta pessoa
+ *  (comandas ligadas, plano, permissão e não escondido por ela). */
+export function abasComSalao<T extends { r: string }>(abas: T[], salao: T, segment: string | null | undefined, noMenu: boolean): T[] {
+  if (segment !== "adega" || !noMenu) return abas;
+  return abas.map(function (a) { return a.r === "/financeiro" ? salao : a; });
 }
 
 /** Todos os números de comanda abertos no salão (mesas e balcão). */
@@ -286,7 +309,7 @@ export function quantidadeDePessoas(texto: string | number | null | undefined): 
 /** id do produto → quantidade escolhida. */
 export type RodadaEmMontagem = Record<string, number>;
 
-export type ProdutoDaRodada = { id: string; name: string; price: number; unit?: string | null };
+export type ProdutoDaRodada = { id: string; name: string; price: number; unit?: string | null; category?: string | null };
 
 /** O catálogo (useProducts) → os produtos da rodada, pela mesma regra de
  *  preço do Caixa (useCart.addToCart): produto em promoção (De/Por) vale o
@@ -297,7 +320,7 @@ export function produtosDaRodada(products: any[] | null | undefined): ProdutoDaR
     .filter(function (p) { return p && p.id && !p.has_variants; })
     .map(function (p) {
       const promo = promoDoItem(p);
-      return { id: String(p.id), name: String(p.name || ""), price: promo ? promo.por : (Number(p.price) || 0), unit: p.unit || null };
+      return { id: String(p.id), name: String(p.name || ""), price: promo ? promo.por : (Number(p.price) || 0), unit: p.unit || null, category: p.category || null };
     })
     .sort(function (a, b) { return a.name.localeCompare(b.name, "pt-BR"); });
 }
@@ -359,6 +382,42 @@ export function filtrarProdutosDaRodada<T extends { name: string }>(lista: T[], 
   const q = semAcento(String(busca || "").trim());
   if (!q) return lista;
   return lista.filter(function (p) { return semAcento(String(p.name || "")).includes(q); });
+}
+
+// ── As categorias da Nova rodada (29/12/2026, qa-ad-06) ──────
+
+export const SEM_CATEGORIA = "Outros";
+/** O que o catálogo escreve em produto sem categoria (useProducts). */
+const PADRAO_DO_CATALOGO = "Produtos";
+
+export type GrupoDaRodada<T> = { nome: string; produtos: T[] };
+
+/** Os produtos por categoria, na ordem do cadastro da loja (`ordem`: os nomes,
+ *  como em Organizar categorias). Categoria sem produto não aparece; a que não
+ *  está no cadastro vem depois, em ordem alfabética; sem categoria → "Outros",
+ *  no fim. Dentro do grupo, a ordem que os produtos já trazem (alfabética). */
+export function agruparPorCategoria<T extends { category?: string | null }>(produtos: T[], ordem: string[]): GrupoDaRodada<T>[] {
+  const chave = function (n: string) { return semAcento(n.trim()); };
+  const posicao = new Map<string, number>();
+  ordem.forEach(function (n, i) { if (!posicao.has(chave(n))) posicao.set(chave(n), i); });
+  const grupos = new Map<string, GrupoDaRodada<T>>();
+  for (const p of produtos) {
+    const c = String(p.category || "").trim();
+    const semCategoria = !c || (c === PADRAO_DO_CATALOGO && !posicao.has(chave(c)));
+    const nome = semCategoria ? SEM_CATEGORIA : c;
+    let g = grupos.get(chave(nome));
+    if (!g) { g = { nome, produtos: [] }; grupos.set(chave(nome), g); }
+    g.produtos.push(p);
+  }
+  const peso = function (g: GrupoDaRodada<T>): number {
+    const i = posicao.get(chave(g.nome));
+    if (i !== undefined) return i;
+    return chave(g.nome) === chave(SEM_CATEGORIA) ? Infinity : ordem.length;
+  };
+  return Array.from(grupos.values()).sort(function (a, b) {
+    const x = peso(a), y = peso(b);
+    return x === y ? a.nome.localeCompare(b.nome, "pt-BR") : x - y;
+  });
 }
 
 // ── Depois da venda ──────────────────────────────────────────

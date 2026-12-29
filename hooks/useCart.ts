@@ -18,7 +18,7 @@ import { toast } from "@/components/Toast";
 import { avisoDeEstoque } from "@/utils/salao";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { aoRecarregar, apagarVendaGuardada, guardarVenda, recuperarVenda } from "@/utils/vendaGuardada";
-import { ehIdDeCatalogo } from "@/utils/comanda";
+import { chaveDaTaxa, cobradoNoCarrinho, ehIdDeCatalogo, taxaDeServico, type ItensPorLinha } from "@/utils/comanda";
 import { camposDaCondicionalNaVenda, ehErroDaCondicional } from "@/utils/condicionalNoCaixa";
 import { TEXTOS_DA_MUDANCA, avisoDaVendaNoLugar, camposDaMudancaNaVenda, ehRecusaDaMudanca, ehVendaNoLugar, itensQueBaixam, lerNoLugar, levouDoProduto, type ControleDaMudanca } from "@/utils/vendaNoLugar";
 import { linhaDoFrete, valorDoFrete } from "@/utils/frete";
@@ -160,6 +160,16 @@ export { novaChaveDaVenda };
 export type ComandaNoCarrinho = {
   id: string; number: number; feePct: number; name?: string | null;
   itemIds?: string[]; itemQty?: Record<string, number>;
+  /** Só uma parte da comanda: ela continua aberta depois da venda. É da tela;
+   *  não vai no POST. */
+  parcial?: boolean;
+  /** Na cobrança de uma parte: os itens da comanda por trás de cada linha, para
+   *  a venda cobrar o que ficou no carrinho. É da tela; não vai no POST. */
+  porLinha?: ItensPorLinha;
+  /** De onde sai a taxa de serviço: as linhas da comanda no carrinho e o que
+   *  falta nelas para dar o consumo do servidor (centavos de arredondamento).
+   *  É da tela; não vai no POST. */
+  taxaSobre?: { linhas: string[]; ajuste: number };
 };
 
 /** C12: o que o Caixa da condicional entrega ao carrinho (hooks/useCondicionalNoCaixa). */
@@ -670,9 +680,53 @@ export function useCart(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, usuarioId, retomada]);
 
+  // 29/12/2026: mudou a quantidade ou o preço do consumo da comanda, a taxa de
+  // serviço muda junto (o preço dela não se edita). Só o valor da linha: sem
+  // mexer no carrinho ele é o de sempre. Taxa excluída não volta.
+  useEffect(() => {
+    if (!comanda || !comanda.taxaSobre) return;
+    const chave = chaveDaTaxa(comanda.id);
+    const linha = cart.find(function(i) { return i.productId === chave; });
+    if (!linha) return;
+    const { linhas, ajuste } = comanda.taxaSobre;
+    const doConsumo = cart.filter(function(i) { return linhas.indexOf(i.productId) >= 0; });
+    const consumo = doConsumo.reduce(function(s, i) { return s + i.price * i.qty; }, 0);
+    const taxa = doConsumo.length > 0 ? taxaDeServico(r2(consumo + ajuste), comanda.feePct) : 0;
+    if (Math.abs(taxa - linha.price) < 0.005) return;
+    setCart(function(prev) {
+      if (!(taxa > 0)) return prev.filter(function(i) { return i.productId !== chave; });
+      return prev.map(function(i) {
+        if (i.productId !== chave) return i;
+        const noCartaoNovo = i.cardPrice != null ? precoNoCartaoDoItem(taxa, null, cardCfg) : null;
+        return {
+          ...i, price: taxa, listPrice: taxa,
+          ...(noCartaoNovo != null ? { cardPrice: noCartaoNovo, cardListPrice: noCartaoNovo } : {}),
+        };
+      });
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, comanda]);
+
+  // 29/12/2026: a parte aumentada no carrinho até virar a comanda inteira leva
+  // o couvert, como quem marca tudo; diminuiu de novo, ele sai. Sem isto o
+  // servidor só recusava a venda no fim, com o cliente esperando.
+  useEffect(() => {
+    const por = comanda ? comanda.porLinha : null;
+    if (!por || !por.couvert) return;
+    const couvert = por.couvert;
+    const cabe = !cobradoNoCarrinho(por, cart).sobra;
+    const esta = cart.some(function(i) { return i.productId === couvert.key; });
+    if (cabe && !esta) addToCart({ id: couvert.key, name: couvert.name, price: couvert.price });
+    else if (!cabe && esta) setCart(function(prev) { return prev.filter(function(i) { return i.productId !== couvert.key; }); });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, comanda]);
+
   useEffect(() => {
     if (comanda && cart.length === 0) setComanda(null);
-    if (cart.length === 0) setOrdens(function (prev) { return Object.keys(prev).length ? {} : prev; });
+    // 29/12/2026 (qa-me-01): olha as ordens DESTE desenho da tela, como a comanda
+    // acima. Com a função (prev), a limpeza apagava também as ordens que a
+    // recuperação da venda acabou de repor, e a ordem podia ser cobrada de novo.
+    if (cart.length === 0 && Object.keys(ordens).length) setOrdens({});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart.length]);
 
@@ -1151,6 +1205,11 @@ export function useCart(
   }
 
   function removeItem(productId: string) {
+    // A parte virou a comanda inteira: a linha voltaria na hora, sem explicação.
+    if (comanda && comanda.porLinha && comanda.porLinha.couvert && comanda.porLinha.couvert.key === productId) {
+      toast.warning("O couvert entra quando a comanda inteira é cobrada. Para tirar ou mudar, use \"Ajustar\" na conta da mesa.");
+      return;
+    }
     setCart(function(prev) { return prev.filter(function(i) { return i.productId !== productId; }); });
     setLotAllocations(productId, []);
     if (couponApplied) setCouponApplied(null);
@@ -1285,6 +1344,13 @@ export function useCart(
       });
     }
 
+    // 29/12/2026: cobrando uma parte da comanda, vale o que ficou no carrinho.
+    var daParte = comanda && comanda.porLinha ? cobradoNoCarrinho(comanda.porLinha, cartSnapshot) : null;
+    var idsDaComanda = daParte ? daParte.ids : (comanda && comanda.itemIds) || [];
+    var qtdsDaComanda = daParte ? daParte.qtd : (comanda && comanda.itemQty) || {};
+    // Nada da comanda sobrou no carrinho: a venda não é dela (sem os itens, o
+    // servidor entenderia a comanda inteira).
+    var comandaDaVenda = daParte && idsDaComanda.length === 0 ? null : comanda;
     var saleData: any = {
       items: cartSnapshot.map(function(i, idx) {
         var decomposed = decomposeCartKey(i.productId);
@@ -1329,14 +1395,13 @@ export function useCart(
       employee_id: selectedEmployeeId || undefined,
       seller_name: effectiveSellerName || undefined,
       quote_id: quoteId || undefined,
-      comanda_id: comanda ? comanda.id : undefined,
+      comanda_id: comandaDaVenda ? comandaDaVenda.id : undefined,
       // qa-me-01: ordens com linha no carrinho. Nenhuma: campo ausente.
       service_order_ids: idsDasOrdensNaVenda(ordens, cart),
-      comanda_service_fee_pct: comanda && comanda.feePct > 0 ? comanda.feePct : undefined,
+      comanda_service_fee_pct: comandaDaVenda && comandaDaVenda.feePct > 0 ? comandaDaVenda.feePct : undefined,
       // tc-04: só estes itens da comanda (sem eles, a comanda inteira).
-      comanda_item_ids: comanda && comanda.itemIds && comanda.itemIds.length > 0 ? comanda.itemIds : undefined,
-      comanda_item_qty: comanda && comanda.itemIds && comanda.itemIds.length > 0 && comanda.itemQty && Object.keys(comanda.itemQty).length > 0
-        ? comanda.itemQty : undefined,
+      comanda_item_ids: comandaDaVenda && idsDaComanda.length > 0 ? idsDaComanda : undefined,
+      comanda_item_qty: comandaDaVenda && idsDaComanda.length > 0 && Object.keys(qtdsDaComanda).length > 0 ? qtdsDaComanda : undefined,
       referred_by_professional_id: referredProfessionalId || undefined,
       // C12: peças da condicional que esta venda cobra. Sem condicional: nada.
       ...camposDaCondicionalNaVenda(opcoes.condicional && opcoes.condicional.current ? opcoes.condicional.current.naVenda : null),
@@ -1771,6 +1836,7 @@ export function useCart(
     comanda, setComanda,
     // qa-me-01: usePdvState registra a ordem lançada no carrinho.
     registrarOrdemNoCarrinho,
+    ordensNaVenda: idsDasOrdensNaVenda(ordens, cart) || [],
     // 30/10/2026 (Frete no Caixa): o texto do campo e o valor que vale.
     freteValor, setFreteValor, frete,
     // 09/11/2026 (entrega, parte 2): o que a trava do frete juntou.

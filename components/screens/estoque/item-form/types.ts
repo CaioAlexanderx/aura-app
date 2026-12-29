@@ -406,9 +406,17 @@ export function statusPreco(preco: number): Selo {
   return (Number(preco) || 0) > 0 ? null : { tom: "err", texto: "falta o preço" };
 }
 
+/** Sem cor sobra espaço: "3 tamanhos" por extenso, "3 tam." só ao lado da cor. */
+function porExtenso(n: number, abreviacao?: string): string {
+  const a = abreviacao || "tam.";
+  const palavra = a === "tam." ? "tamanho" : a === "med." ? "medida" : a === "comp." ? "comprimento" : null;
+  return n + " " + (palavra ? palavra + (n === 1 ? "" : "s") : a);
+}
+
 /**
  * O selo de Estoque conta o que a lojista montou, não o que falta:
- * "2 cores · 3 tam." é a confirmação de que a grade existe. Em
+ * "2 cores · 3 tam." é a confirmação de que a grade existe (sem cor, só
+ * "3 tamanhos"). Em
  * quantidade única, estoque zerado não é erro nenhum (peça encomendada
  * ainda não chegou), então o selo simplesmente some.
  */
@@ -425,7 +433,7 @@ export function statusEstoque(
     const nc = (cores || []).length;
     const nz = (tamanhos || []).length;
     if (nc + nz === 0) return { tom: "rec", texto: "adicione cores ou " + (extra?.tamanhos || "tamanhos") };
-    return { tom: "ok", texto: nc + (nc === 1 ? " cor · " : " cores · ") + nz + " " + (extra?.abreviacao || "tam.") };
+    return { tom: "ok", texto: nc === 0 ? porExtenso(nz, extra?.abreviacao) : nc + (nc === 1 ? " cor · " : " cores · ") + nz + " " + (extra?.abreviacao || "tam.") };
   }
   if (stockMode === "lots") {
     const n = extra?.lotes || 0;
@@ -532,6 +540,8 @@ export function resumoDoItem(o: {
   abreviacaoDoTamanho?: string;
   // 17/12/2026 (perfumaria): grade sem cor diz "3 apresentações".
   apresentacoes?: boolean;
+  // 29/12/2026 (joias): grade de aro diz "3 aros" ("1 cor · 3 aros").
+  aros?: boolean;
 }): string {
   const partes = [(o.nome || "").trim(), fmtBRL(o.preco)];
   if (o.isProduto) {
@@ -539,8 +549,11 @@ export function resumoDoItem(o: {
     const nz = (o.tamanhos || []).length;
     if (o.stockMode === "variants" && o.apresentacoes && nc === 0 && nz > 0) {
       partes.push(nz + (nz === 1 ? " apresentação" : " apresentações"));
+    } else if (o.stockMode === "variants" && o.aros && nz > 0) {
+      if (nc > 0) partes.push(nc + (nc === 1 ? " cor" : " cores"));
+      partes.push(nz + (nz === 1 ? " aro" : " aros"));
     } else if (o.stockMode === "variants" && nc + nz > 0) {
-      partes.push(nc + (nc === 1 ? " cor" : " cores") + " · " + nz + " " + (o.abreviacaoDoTamanho || "tam."));
+      partes.push(nc === 0 ? porExtenso(nz, o.abreviacaoDoTamanho) : nc + (nc === 1 ? " cor" : " cores") + " · " + nz + " " + (o.abreviacaoDoTamanho || "tam."));
     }
   } else {
     const dur = minutosParaRotulo(o.minutos);

@@ -50,8 +50,9 @@ const mockUpdateProduct = jest.fn();
 jest.mock("@/hooks/useProducts", () => ({
   useProducts: () => ({ products: [], addProduct: mockAddProduct, updateProduct: mockUpdateProduct }),
 }));
+let mockCategorias: any = {};
 jest.mock("@/hooks/useCategories", () => ({
-  useCategories: () => ({ byId: {}, assignProductCategories: jest.fn(), flattened: [], tree: [] }),
+  useCategories: () => ({ byId: mockCategorias, assignProductCategories: jest.fn(), flattened: [], tree: [] }),
 }));
 jest.mock("@/hooks/useProductCategories", () => ({
   useProductCategories: () => ({ categories: [] }),
@@ -134,6 +135,27 @@ beforeEach(() => {
   mockUpdateProduct.mockReset().mockResolvedValue(true);
   mockCreateLot.mockReset().mockResolvedValue({ lot: {} });
   (global as any).innerWidth = 1024;
+});
+
+describe("ItemFormModal — categoria na edição", () => {
+  const produto: any = { id: "p-1", name: "Vestido", category: "Vestidos", price: 10, cost: 0, stock: 1, minStock: 0, unit: "un", code: "", barcode: "" };
+  const folha = () => {
+    let tree: any;
+    act(() => { tree = renderer.create(<ItemFormModal visible onClose={jest.fn()} editProduct={produto} abrirNaCategoria />); });
+    const selecao = tree.root.findByType(CategoriaSheet).props.selecao;
+    act(() => { tree.unmount(); });
+    return selecao;
+  };
+  afterEach(() => { mockCategorias = {}; });
+
+  test("a categoria do produto já vem como principal: o '+' acrescenta, não troca", () => {
+    mockCategorias = { "c-1": { id: "c-1", name: "Vestidos" }, "c-2": { id: "c-2", name: "Festa" } };
+    expect(folha()).toEqual({ primaryCategoryId: "c-1", alsoInIds: [] });
+  });
+  test("nome repetido na árvore: não adivinha", () => {
+    mockCategorias = { "c-1": { id: "c-1", name: "Vestidos" }, "c-3": { id: "c-3", name: "Vestidos" } };
+    expect(folha()).toEqual({ primaryCategoryId: null, alsoInIds: [] });
+  });
 });
 
 describe("ItemFormModal — sem Matcon: não vaza nada do perfil", () => {

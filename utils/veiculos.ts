@@ -289,11 +289,25 @@ export const PASSOS_DA_BARRA: { label: string; etapas: EtapaVeiculo[] }[] = [
   { label: "Retirada", etapas: ["pronto_retirada"] },
 ];
 
-export type EstadoDoPasso = "feito" | "agora" | "depois";
+export type EstadoDoPasso = "feito" | "agora" | "depois" | "pulado";
 
-export function estadoDosPassos(etapa: EtapaVeiculo | null | undefined, encerrada = false): EstadoDoPasso[] {
+/**
+ * `diagnosticoEm` (order.diagnostico_em): null = a ordem passou direto, e o
+ * passo não fica verde (qa-me-09). undefined = o servidor não disse.
+ */
+export function estadoDosPassos(etapa: EtapaVeiculo | null | undefined, encerrada = false, diagnosticoEm?: string | null): EstadoDoPasso[] {
   const i = PASSOS_DA_BARRA.findIndex((p) => !!etapa && p.etapas.includes(etapa));
-  return PASSOS_DA_BARRA.map((_, k) => (encerrada ? "feito" : i < 0 ? "depois" : k < i ? "feito" : k === i ? "agora" : "depois"));
+  return PASSOS_DA_BARRA.map((p, k) => {
+    if (!encerrada && (i < 0 || k > i)) return "depois";
+    if (!encerrada && k === i) return "agora";
+    return diagnosticoEm === null && p.etapas.includes("em_diagnostico") ? "pulado" : "feito";
+  });
+}
+
+/** Para o leitor de tela: "Etapa 2, Diagnóstico, pulada". */
+export function rotuloDoPasso(i: number, nome: string, estado: EstadoDoPasso): string {
+  const como = estado === "feito" ? ", concluída" : estado === "pulado" ? ", pulada" : estado === "agora" ? ", etapa atual" : "";
+  return "Etapa " + (i + 1) + ", " + nome + como;
 }
 
 export const TEXTO_SEM_APROVACAO = "O cliente ainda não aprovou o orçamento. Marque a aprovação antes de começar o serviço.";
@@ -334,8 +348,8 @@ const PRINCIPAL: Record<EtapaVeiculo, EtapaVeiculo[]> = {
 /**
  * Os botões da etapa: [0] é o principal. Entrar em execução sem a aprovação
  * do cliente fica travado (o servidor também recusa: 409 ORCAMENTO_NAO_APROVADO).
- * Na retirada, o principal é cobrar no Caixa: aqui só sobra voltar, como
- * botão secundário (sem principal na tela).
+ * Na retirada, o principal é cobrar no Caixa ou entregar (saidaDaOrdem): dos
+ * caminhos da etapa só sobra voltar, como botão secundário.
  */
 export function botoesDaEtapa(etapa: EtapaVeiculo | null | undefined, aprovado: boolean): BotaoDaEtapa[] {
   if (!etapa || !PRINCIPAL[etapa]) return [];
@@ -347,6 +361,29 @@ export function botoesDaEtapa(etapa: EtapaVeiculo | null | undefined, aprovado: 
       if (etapa === "pronto_retirada") b.secundario = true;
       return b;
     });
+}
+
+export const TEXTOS_DA_RETIRADA = {
+  cobrar: "Cobrar no Caixa",
+  entregar: "Entregar ao cliente",
+  jaCobrada: "Já cobrada no Caixa. Quando o carro sair, toque em Entregar ao cliente.",
+  semValor: "Nada para cobrar nesta ordem. Quando o carro sair, toque em Entregar ao cliente.",
+  entregue: "Carro entregue",
+};
+
+/**
+ * O botão principal da ordem pronta para retirar (qa-me-02): cobrar no
+ * Caixa; já cobrada (ou sem valor), entregar. Pago não é entregue: quem diz
+ * que o carro saiu é a pessoa.
+ */
+export function saidaDaOrdem(
+  os: { status?: string | null; etapa_veiculo?: string | null; sale_id?: string | null }, total: number,
+): { fazer: "cobrar" | "entregar"; label: string; texto: string | null } | null {
+  if (os.status !== "pronta" || os.etapa_veiculo !== "pronto_retirada") return null;
+  const T = TEXTOS_DA_RETIRADA;
+  if (os.sale_id) return { fazer: "entregar", label: T.entregar, texto: T.jaCobrada };
+  if (!(total > 0)) return { fazer: "entregar", label: T.entregar, texto: T.semValor };
+  return { fazer: "cobrar", label: T.cobrar, texto: null };
 }
 
 // ─── as linhas da ordem ─────────────────────────────────────
@@ -403,6 +440,8 @@ export type LinhaParaOCarrinho = {
   unit_price: number;
   unit?: string;
   notaFiscal?: NotaFiscal;
+  /** Só na mesma peça com um segundo preço: a linha dela no carrinho ("<id>~c2"). */
+  chave?: string;
 };
 
 /**
@@ -411,6 +450,11 @@ export type LinhaParaOCarrinho = {
  * estoque leva o product_id (a venda baixa o estoque), a mão de obra e o
  * feito fora vão como item avulso com unit 'srv' e nota 'nfse' (saem da
  * NFC-e). Linha sem valor fica fora (não há o que cobrar).
+ *
+ * 29/12/2026 (qa-me-02): a linha do carrinho é a peça. A mesma peça em dois
+ * serviços da ordem virava uma linha só, com a quantidade do último, e a
+ * venda cobrava a menos. Mesmo preço soma; preço diferente ganha linha
+ * própria (a chave "~cN" que o carrinho já entende, hooks/useCart).
  */
 export function linhasDoCarrinho(itens: ItemDoCaixa[] | null | undefined): LinhaParaOCarrinho[] {
   const out: LinhaParaOCarrinho[] = [];
@@ -427,32 +471,74 @@ export function linhasDoCarrinho(itens: ItemDoCaixa[] | null | undefined): Linha
     const servico = it.unit === "srv" || it.nota_fiscal === "nfse";
     if (servico) { linha.unit = "srv"; linha.notaFiscal = "nfse"; }
     else if (!it.product_id && it.unit) linha.unit = it.unit;
+    const daMesmaPeca = linha.product_id ? out.filter((l) => l.product_id === linha.product_id) : [];
+    const igual = daMesmaPeca.find((l) => l.unit_price === preco);
+    if (igual) { igual.quantity += linha.quantity; continue; }
+    if (daMesmaPeca.length) linha.chave = linha.product_id + "~c" + (daMesmaPeca.length + 1);
     out.push(linha);
   }
   return out;
 }
 
-export type AvisoDoCaixa = { code: string; texto: string; linhas?: number };
+export type AvisoDoCaixa = { code: string; texto: string; linhas?: number; pecas?: { product_id: string | null; nome: string }[] };
+export type CaixaComAvisos = { itens?: ItemDoCaixa[] | null; avisos?: AvisoDoCaixa[] | null; nfce_vai_recusar?: boolean } | null | undefined;
+export type AvisoDaPeca = { texto: string; produtoId: string | null };
 
-/** Os avisos de nota que o servidor mandou, prontos para a tela (sem repetir). */
-export function avisosDaOrdem(caixa: { avisos?: AvisoDoCaixa[] | null; nfce_vai_recusar?: boolean } | null | undefined): string[] {
-  if (!caixa) return [];
-  const textos = (caixa.avisos || []).map((a) => String(a.texto || "").trim()).filter(Boolean);
-  if (textos.length === 0 && caixa.nfce_vai_recusar) textos.push(TEXTO_NFCE_VAI_RECUSAR);
-  return Array.from(new Set(textos));
-}
+export const BOTAO_COMPLETAR_CADASTRO = "Completar o cadastro";
+export const TEXTO_NOTA_PENDENTE = "Tem peça com o cadastro incompleto. A nota fiscal desta venda fica pendente.";
+export const textoPecaIncompleta = (nome: string) => nome + ": o cadastro está incompleto. A nota fiscal desta venda fica pendente.";
+export const textoPecaSemCadastro = (nome: string) => nome + ": a peça não tem cadastro no estoque. A nota fiscal desta venda fica pendente.";
 
 /**
- * Na tela do mecânico (a OS), o aviso de nota é um só, sem NCM nem Sefaz.
- * O texto do servidor, com o detalhe, fica para o Caixa.
+ * As peças que deixam a nota fiscal pendente, uma por aviso, com o nome
+ * (qa-me-07). O texto é daqui: o do servidor fala o nome técnico do código.
+ * `produtoId` abre o cadastro; a peça digitada não tem o que abrir. Servidor
+ * sem `pecas`: a digitada sai de `itens`; a cadastrada, num aviso geral.
  */
-export const TEXTO_AVISO_FISCAL_OFICINA = "Sem o código fiscal da peça, a nota fiscal será recusada.";
-export function avisosNaOficina(caixa: Parameters<typeof avisosDaOrdem>[0]): string[] {
-  return avisosDaOrdem(caixa).length ? [TEXTO_AVISO_FISCAL_OFICINA] : [];
+export function avisosDaOrdem(caixa: CaixaComAvisos): AvisoDaPeca[] {
+  if (!caixa) return [];
+  const out = new Map<string, AvisoDaPeca>();
+  const por = (texto: string, produtoId: string | null = null) => out.set((produtoId || "") + texto, { texto, produtoId });
+  for (const a of caixa.avisos || []) {
+    const digitada = a.code === "PECA_DIGITADA_SEM_NCM";
+    const pecas = a.pecas || (digitada ? (caixa.itens || []).filter((it) => it.sem_cadastro).map((it) => ({ product_id: null, nome: it.description })) : []);
+    for (const p of pecas) por(p.product_id ? textoPecaIncompleta(p.nome) : textoPecaSemCadastro(p.nome), p.product_id);
+    if (!pecas.length) por(TEXTO_NOTA_PENDENTE);
+  }
+  if (!out.size && caixa.nfce_vai_recusar) por(TEXTO_NOTA_PENDENTE);
+  return Array.from(out.values());
 }
 
-export const TEXTO_NFCE_VAI_RECUSAR = "Esta ordem tem peça sem NCM: a nota fiscal do Caixa vai ser recusada pela Sefaz. Acerte o cadastro da peça antes de cobrar.";
 export const TEXTO_PECA_DO_CLIENTE_FORA = "A peça trazida pelo cliente não entra na cobrança.";
+
+// ─── orçamento pelo WhatsApp ────────────────────────────────
+
+/**
+ * O texto pronto do "Mandar orçamento" (qa-me-08). Vai no endereço do
+ * wa.me, então sem placa. Nunca leva o custo nem o nome da oficina parceira.
+ */
+export function textoDoOrcamento({ cliente, loja, veiculo, jobs, items }: {
+  cliente?: string | null; loja?: string | null; veiculo?: VeiculoMin | null;
+  jobs: { id?: string; titulo: string }[];
+  items: (LinhaMin & { description: string })[];
+}): string {
+  const linha = (l: LinhaMin & { description: string }) => {
+    if (l.kind === "peca_do_cliente") return "- " + l.description + ": peça trazida por você";
+    const q = Number(l.quantity) || 1;
+    return "- " + (q !== 1 ? String(q).replace(".", ",") + " x " : "") + l.description + ": " + fmtReais(totalDaLinha(l));
+  };
+  const blocos = jobs.map((j) => ({ titulo: j.titulo, linhas: items.filter((it) => it.job_id && String(it.job_id) === String(j.id)) }));
+  const soltas = items.filter((it) => !blocos.some((b) => b.linhas.includes(it)));
+  if (soltas.length) blocos.push({ titulo: "Outros itens", linhas: soltas });
+  const nome = String(cliente || "").trim().split(/\s+/)[0];
+  const carro = nomeComAno(veiculo);
+  return [
+    "Olá" + (nome ? ", " + nome : "") + "!" + (loja ? " Aqui é da " + loja + "." : "") + " Este é o orçamento do seu " + (carro === "Veículo" ? "veículo" : carro) + ":",
+    ...blocos.map((b) => ["*" + b.titulo + "*", ...b.linhas.map(linha)].join("\n")),
+    "*Total: " + fmtReais(totalDaOrdem(items)) + "*",
+    "Podemos fazer o serviço?",
+  ].join("\n\n");
+}
 
 // ─── rascunho dos serviços (nova OS e edição antes da aprovação) ─────
 
@@ -480,8 +566,7 @@ export function novoServico(): ServicoRascunho {
   return { _key: novaChave("s"), titulo: "", mechanic_id: null, linhas: [] };
 }
 
-// A peça digitada sem cadastro, na tela do mecânico: o mesmo aviso curto.
-export const TEXTO_PECA_DIGITADA = TEXTO_AVISO_FISCAL_OFICINA;
+export const TEXTO_PECA_DIGITADA = "Peça sem cadastro no estoque. A nota fiscal desta venda fica pendente.";
 
 export function textoPecaNaoMarcada(modelo: string | null | undefined, ano: number | null | undefined): string {
   const carro = [modelo, ano].filter((x) => x != null && String(x).trim() !== "").join(" ") || "este carro";

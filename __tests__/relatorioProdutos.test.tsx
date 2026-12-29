@@ -52,7 +52,7 @@ jest.mock("@/services/api", () => {
 import {
   MODELOS, estadoDoModelo, estadoInicial, estadoReducer, parametrosDaQuery, sugestaoDeCompra,
   fraseResposta, textoDaFrase, kpisDoModelo, colunasVisiveis, modelosVisiveis, ordemEfetiva,
-  faixaDoPeriodo, celula, colunasDoCartao, avisoDeCobertura,
+  faixaDoPeriodo, celula, codigoDaLinha, colunasDoCartao, avisoDeCobertura,
   type LinhaRelatorio, type ContextoDaResposta, type RespostaRelatorio,
 } from "@/utils/relatorioProdutos";
 import { TabRelatorios } from "@/components/screens/financeiro/relatorios/TabRelatorios";
@@ -329,11 +329,47 @@ describe("TabRelatorios", () => {
     expect(cols).toEqual(["vendidos", "estoque", "faturamento"]);
   });
 
+  // 29/12/2026: "Perfume Noite · Eau de Parf…" e "EAU DE PAR" nas duas linhas.
+  var apresentacao = (ml: string) => linha({
+    chave: "v:" + ml, variant_id: ml, nome: "Perfume Noite", variante: "Eau de Parfum · " + ml, nome_exibicao: "Perfume Noite · Eau de Parfum · " + ml, sku: "EAU DE PAR",
+  });
+
+  it("um tamanho por linha: a variação aparece inteira, e o pedaço do nome não vira código", async () => {
+    mockResposta = resposta({ linhas: [apresentacao("50 ml"), apresentacao("100 ml")], total_linhas: 2 });
+    var tree = await montar();
+    ["50 ml", "100 ml"].forEach((ml) => {
+      expect(textoDe(tree, "relatorio-variacao-v:" + ml)).toBe("Eau de Parfum · " + ml);
+      porId(tree, "relatorio-variacao-v:" + ml).forEach((n: any) => expect(n.props.numberOfLines).toBeUndefined());
+    });
+    expect(textoDe(tree, "relatorio-tabela")).not.toContain("EAU DE PAR");
+  });
+
+  it("no celular o nome com variação não tem limite de linhas", async () => {
+    mockLargura = 375;
+    mockResposta = resposta({ linhas: [apresentacao("50 ml"), linha()], total_linhas: 2 });
+    var tree = await montar();
+    var nome = tree.root.findAll((n: any) => n.props.children === "Perfume Noite · Eau de Parfum · 50 ml" && "numberOfLines" in n.props);
+    expect(nome.length).toBeGreaterThan(0);
+    nome.forEach((n: any) => expect(n.props.numberOfLines).toBeFalsy());
+    expect(textoDe(tree, "relatorio-cartoes")).not.toContain("EAU DE PAR");
+  });
+
   it("consolidado: a coluna Loja entra", async () => {
     mockResposta = resposta({ escopo: "grupo", empresas: ["empresa-1", "empresa-2"] });
     var tree = await montar();
     var cabecalhos = textoDe(tree, "relatorio-tabela");
     expect(cabecalhos).toContain("Loja");
+  });
+});
+
+describe("o código da linha", () => {
+  it("pedaço do nome da variação não é código; código próprio e o da loja de roupa seguem", () => {
+    expect(codigoDaLinha({ sku: "EAU DE PAR", codigo_barras: null, variante: "Eau de Parfum · 100 ml" })).toBeNull();
+    expect(codigoDaLinha({ sku: "EAU DE PAR", codigo_barras: "7890000000017", variante: "Eau de Parfum · 100 ml" })).toBe("7890000000017");
+    expect(codigoDaLinha({ sku: "PERF-9-EAU DE PAR", codigo_barras: null, variante: "Eau de Parfum · 100 ml" })).toBe("PERF-9-EAU DE PAR");
+    expect(codigoDaLinha({ sku: "AZUL-M", codigo_barras: null, variante: "Azul / M" })).toBe("AZUL-M");
+    expect(codigoDaLinha({ sku: "CAM-01", codigo_barras: null, variante: null })).toBe("CAM-01");
+    expect(celula(linha({ sku: "EAU DE PAR", variante: "Eau de Parfum · 100 ml" }), "codigo", "2026-11-13").texto).toBe("—");
   });
 });
 

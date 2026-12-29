@@ -1,6 +1,6 @@
 // ============================================================
 // AURA. -- Ordem de tamanhos e de variantes (p-35, 18/10/2026)
-// Funções puras, sem React. Usadas pelo seletor "Qual variante?" do Caixa
+// Funções puras, sem React. Usadas pelo seletor "Qual opção?" do Caixa
 // (VariantPickerModal) e pelo cadastro de tamanhos (SecaoEstoque).
 //
 // Ordem do tamanho:

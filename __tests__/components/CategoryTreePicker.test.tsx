@@ -214,6 +214,18 @@ describe("CategoryTreePicker", () => {
     expect(onChange).toHaveBeenCalledWith({ primaryCategoryId: "cat-feminino", alsoInIds: ["cat-masculino"] });
   });
 
+  it("sem principal, o '+' escolhe a principal (so 'tambem em' nao salvava nada)", () => {
+    const { renderer, onChange } = renderPicker(EMPTY);
+    act(() => { renderer.root.findByProps({ accessibilityLabel: "Também em Masculino" }).props.onPress(); });
+    expect(onChange).toHaveBeenCalledWith({ primaryCategoryId: "cat-masculino", alsoInIds: [] });
+  });
+
+  it("tirar a principal passa o lugar para a primeira das outras", () => {
+    const { renderer, onChange } = renderPicker({ primaryCategoryId: "cat-feminino", alsoInIds: ["cat-masculino", "cat-infantil"] });
+    act(() => { renderer.root.findByProps({ accessibilityLabel: "Remover Feminino" }).props.onPress(); });
+    expect(onChange).toHaveBeenCalledWith({ primaryCategoryId: "cat-masculino", alsoInIds: ["cat-infantil"] });
+  });
+
   it("remove chip de also_in pelo x", () => {
     const value: CategorySelection = { primaryCategoryId: "cat-feminino", alsoInIds: ["cat-masculino"] };
     const { renderer, onChange } = renderPicker(value);

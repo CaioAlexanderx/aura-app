@@ -64,6 +64,19 @@ test("perfumaria: Lote e Validade; MM/AAAA vai como o último dia do mês, ao la
   expect(mockDarEntrada).toHaveBeenCalledWith("c1", "p1", { quantity: 3, lote: "L2311", validade: "2027-02-28" }, expect.any(String));
 });
 
+test("qa-pf-05: validade que já venceu avisa e deixa gravar", async () => {
+  mockSegmento = "perfumaria";
+  const tree = montar();
+  act(() => { achar(tree, "entrada-quantidade")[0].props.onChangeText("3"); });
+  act(() => { achar(tree, "entrada-validade")[0].props.onChangeText("12/2099"); });
+  expect(achar(tree, "entrada-validade-vencida")).toHaveLength(0);
+  act(() => { achar(tree, "entrada-validade")[0].props.onChangeText("01/2020"); });
+  expect(achar(tree, "entrada-validade-vencida").length).toBeGreaterThan(0);
+  expect(achar(tree, "entrada-validade-erro")).toHaveLength(0);
+  await act(async () => { achar(tree, "entrada-confirmar")[0].props.onPress(); });
+  expect(mockDarEntrada).toHaveBeenCalledWith("c1", "p1", { quantity: 3, validade: "2020-01-31" }, expect.any(String));
+});
+
 test("validade inválida não deixa gravar", async () => {
   mockSettings = { lote_validade: true };
   const tree = montar();

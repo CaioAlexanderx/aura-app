@@ -1,5 +1,5 @@
 // 19/10/2026 — tq-30, continuação do INC-2026-10-19-01. O app#1103 tirou a
-// linha do pai do seletor "Qual variante?", mas dois caminhos punham o pai no
+// linha do pai do seletor "Qual opção?", mas dois caminhos punham o pai no
 // carrinho SEM abrir o seletor: o bipe que o servidor acha (código de barras
 // ou SKU do pai) e que não está na lista local, no Caixa (usePdvState) e na
 // Troca (Step3NewItems). Regra (Produto): com pelo menos uma variante ativa,
@@ -185,7 +185,7 @@ describe("Caixa · bipe achado no servidor, produto fora da lista local", () => 
     expect(st.pendingProduct).toEqual(expect.objectContaining({ id: "p1", name: PAI.name }));
     expect(st.pendingBipe).toEqual({ code: CODIGO_DO_PAI });
     expect(carrinho()).toHaveLength(0);
-    expect(textoDaTela()).toContain("Qual variante?");
+    expect(textoDaTela()).toContain("Qual opção?");
     expect(linhas()).toEqual(["v38", "v39", "v40"]);
     expect(marcada()).toBeNull();
     // O scan já trouxe as variantes: nenhuma consulta a mais para decidir.
@@ -205,7 +205,7 @@ describe("Caixa · bipe achado no servidor, produto fora da lista local", () => 
     expect(mockVariants).toHaveBeenCalledWith("co-1", "p1");
     expect(st.pendingBipe).toEqual({ code: SKU_DO_PAI });
     expect(carrinho()).toHaveLength(0);
-    expect(textoDaTela()).toContain("Qual variante?");
+    expect(textoDaTela()).toContain("Qual opção?");
     expect(marcada()).toBeNull();
   });
 
@@ -229,7 +229,7 @@ describe("Caixa · bipe achado no servidor, produto fora da lista local", () => 
     expect(await biparNoCaixa("7890000000999")).toBe(true);
     expect(st.pendingProduct).toBeNull();
     expect(carrinho()).toEqual([expect.objectContaining({ productId: "p2", qty: 1 })]);
-    expect(textoDaTela()).not.toContain("Qual variante?");
+    expect(textoDaTela()).not.toContain("Qual opção?");
     expect(mockVariants).not.toHaveBeenCalled();
   });
 
@@ -273,7 +273,7 @@ describe("Troca · bipe achado no servidor, produto fora da lista local", () => 
     await abrirTroca();
     await biparNaTroca(CODIGO_DO_PAI);
     expect(onChangeEntries).not.toHaveBeenCalled();
-    expect(textoDaTela()).toContain("Qual variante?");
+    expect(textoDaTela()).toContain("Qual opção?");
     expect(linhas()).toEqual(["v38", "v39", "v40"]);
     expect(marcada()).toBeNull();
     await act(() => { (document.querySelector('[data-testid="variante-v39"]') as HTMLElement).click(); });
@@ -288,7 +288,7 @@ describe("Troca · bipe achado no servidor, produto fora da lista local", () => 
     await biparNaTroca(SKU_DO_PAI);
     expect(mockVariants).toHaveBeenCalledWith("co-1", "p1");
     expect(onChangeEntries).not.toHaveBeenCalled();
-    expect(textoDaTela()).toContain("Qual variante?");
+    expect(textoDaTela()).toContain("Qual opção?");
   });
 
   it("código de um tamanho: entra com o variant_id (caminho de antes, sem mudança)", async () => {
@@ -312,6 +312,6 @@ describe("Troca · bipe achado no servidor, produto fora da lista local", () => 
     expect(onChangeEntries).toHaveBeenCalledWith([
       expect.objectContaining({ product_id: "p2", variant_id: null, quantity: 1, unit_price: 19.9 }),
     ]);
-    expect(textoDaTela()).not.toContain("Qual variante?");
+    expect(textoDaTela()).not.toContain("Qual opção?");
   });
 });

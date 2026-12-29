@@ -58,7 +58,8 @@ jest.mock("@tanstack/react-query", () => ({
 import { ComandasAbertasPanel, ATUALIZA_PAINEL_MS } from "@/components/screens/pdv/ComandasAbertasPanel";
 import { AdicionarAComandaModal, FecharComandaModal } from "@/components/screens/pdv/ComandaModals";
 import { useComandaNoCaixa } from "@/hooks/useComandaNoCaixa";
-import { minutosAberta, tempoDaComanda, comandaVelha, ordenarComandas, filtrarComandas } from "@/utils/comanda";
+import { minutosAberta, tempoDaComanda, comandaVelha, ordenarComandas, filtrarComandas, totalACobrar, linhasParaOCarrinho } from "@/utils/comanda";
+import { contaDaComanda } from "@/utils/salao";
 
 const AGORA = Date.parse("2026-10-17T23:40:00-03:00");
 function abertaHa(min: number) { return new Date(AGORA - min * 60000).toISOString(); }
@@ -320,6 +321,69 @@ describe("modais com numeroInicial", () => {
     expect(texto(porId(tree, "fechar-comanda-consumo"))).toContain("Consumo da comanda 3 · Mesa do fundo");
     act(() => { porId(tree, "fechar-comanda-cobrar").props.onPress(); });
     expect(onCobrar).toHaveBeenCalledWith(expect.objectContaining({ number: 3 }), 0);
+  });
+});
+
+// ── Comanda de mesa (QA 21/12, qa-ad-02) ─────────────────────
+// A lista, a conta da mesa e o Caixa têm de dizer o mesmo total: consumo
+// 61, 10% (6,10) e couvert (30).
+const DA_MESA = {
+  id: "m1", number: 1, name: null, status: "open", opened_at: abertaHa(40), items_count: 1, subtotal: 61,
+  mesa: { id: "mesa1", numero: 1 }, pessoas: 2, couvert: { unit: 15, pessoas: 2, total: 30 },
+  items: [{ id: "i1", product_id: null, variant_id: null, name: "Chopp", unit: null, quantity: 1, unit_price: 61, total: 61 }],
+};
+const DO_BALCAO = { ...DA_MESA, id: "b2", number: 2, mesa: null, couvert: null };
+
+async function montarFechar(c: any, extra: any = {}) {
+  mockApi.get.mockResolvedValue({ comanda: c });
+  const onCobrar = jest.fn();
+  let tree!: renderer.ReactTestRenderer;
+  act(() => {
+    tree = renderer.create(
+      <FecharComandaModal visible companyId="e1" loja="Bar" onClose={jest.fn()} onCobrar={onCobrar} numeroInicial={c.number} {...extra} />
+    );
+  });
+  arvores.push(tree);
+  await esperar();
+  return { tree, onCobrar };
+}
+
+describe("comanda de mesa na lista de Comandas", () => {
+  it("a lista mostra a mesa e o total com os 10% e o couvert", () => {
+    mockAbertas = [DA_MESA, { ...DA_MESA, id: "m3", number: 3, name: "João", mesa: { id: "mesa2", numero: 2 } }, DO_BALCAO];
+    const { tree } = montarPainel();
+    expect(texto(porId(tree, "painel-comanda-nome-1"))).toBe("Mesa 01");
+    expect(texto(porId(tree, "painel-comanda-nome-3"))).toBe("Mesa 02 · João");
+    expect(texto(porId(tree, "painel-comanda-nome-2"))).toBe("sem nome");
+    expect(texto(porId(tree, "painel-comanda-total-1"))).toBe("R$ 97,10");
+    expect(texto(porId(tree, "painel-comanda-total-2"))).toBe("R$ 61,00");
+    expect(texto(porId(tree, "painel-comandas-resumo"))).toBe("3 abertas · R$ 255,20 a receber");
+    act(() => { porId(tree, "painel-comandas-busca").props.onChangeText("mesa 01"); });
+    expect(ordemNaTela(tree)).toEqual([1]);
+  });
+
+  it("cobrar pela lista: os 10% vêm marcados e o total é o mesmo", async () => {
+    const { tree, onCobrar } = await montarFechar(DA_MESA);
+    expect(porId(tree, "fechar-comanda-taxa").props.accessibilityState).toEqual({ checked: true });
+    expect(texto(porId(tree, "fechar-comanda-total"))).toBe("R$ 97,10");
+    act(() => { porId(tree, "fechar-comanda-cobrar").props.onPress(); });
+    expect(onCobrar).toHaveBeenCalledWith(expect.objectContaining({ number: 1 }), 10);
+  });
+
+  it("balcão continua sem os 10%; e quem tirou na conta da mesa abre sem", async () => {
+    const balcao = await montarFechar(DO_BALCAO);
+    expect(porId(balcao.tree, "fechar-comanda-taxa").props.accessibilityState).toEqual({ checked: false });
+    const tirado = await montarFechar(DA_MESA, { taxaInicial: false, modoInicial: "dividir" });
+    expect(porId(tirado.tree, "fechar-comanda-taxa").props.accessibilityState).toEqual({ checked: false });
+  });
+
+  it("lista, conta da mesa e carrinho dão o mesmo total", () => {
+    const carrinho = linhasParaOCarrinho(DA_MESA as any, 10).reduce((s, l) => s + l.price * l.qty, 0);
+    expect(totalACobrar(DA_MESA)).toBe(97.1);
+    expect(contaDaComanda(DA_MESA, true).total).toBe(97.1);
+    expect(carrinho).toBeCloseTo(97.1, 2);
+    // Couvert já cobrado sai dos três.
+    expect(totalACobrar({ ...DA_MESA, couvert: { ...DA_MESA.couvert, pago: true } })).toBe(67.1);
   });
 });
 

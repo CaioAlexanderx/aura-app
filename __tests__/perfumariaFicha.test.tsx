@@ -16,7 +16,7 @@ import {
   PERFIL_PADRAO, PERFIL_MATCON, PERFIL_PERFUMARIA, perfilDoCadastro,
 } from "@/components/screens/estoque/item-form/perfis";
 import {
-  CONCENTRACOES, rotuloDaApresentacao, mlDoTexto, margemDaApresentacao, fmtMargem,
+  CONCENTRACOES, EXEMPLO_DO_ML, rotuloDaApresentacao, mlDoTexto, margemDaApresentacao, fmtMargem,
   mapasDaApresentacao, apresentacoesDoServidor, mascaraDaApresentacao, valorParaGravar,
 } from "@/components/screens/estoque/item-form/apresentacao";
 import { normalizarMapaDaGrade, resumoDoItem } from "@/components/screens/estoque/item-form/types";
@@ -167,7 +167,7 @@ describe("mapas do PUT e leitura do GET", () => {
   it("o rodapé diz \"3 apresentações\" só na perfumaria", () => {
     const base = { nome: "Noite", preco: 10, isProduto: true, stockMode: "variants" as const, cores: [], tamanhos: ["a", "b", "c"], minutos: null };
     expect(resumoDoItem({ ...base, apresentacoes: true })).toBe("Noite · R$ 10,00 · 3 apresentações");
-    expect(resumoDoItem(base)).toBe("Noite · R$ 10,00 · 0 cores · 3 tam.");
+    expect(resumoDoItem(base)).toBe("Noite · R$ 10,00 · 3 tamanhos");
   });
 });
 
@@ -241,6 +241,18 @@ describe("SecaoEstoque — grade de apresentação", () => {
     expect(textoDe(tree.root)).toContain("Apresentação");
     expect(textoDe(tree.root)).toContain("Cor e tamanho");
     expect(textoDe(tree.root)).toContain("Preço vazio usa o preço do produto.");
+  });
+
+  it("qa-pf-06: os códigos de barras já vêm abertos na apresentação; dá para fechar; na cor e tamanho seguem fechados", () => {
+    const codigos = (t: any) => t.root.findAll((n: any) => n.type === TextInput && /^Código de barras de /.test(String(n.props.accessibilityLabel))).length;
+    const perfumaria = PERFIL_PERFUMARIA;
+    const tree = montarSecao({ perfil: perfumaria, tamanhos: ["Parfum · 75 ml", "Parfum · 50 ml"], apresentacao: apresentacao() });
+    expect(codigos(tree)).toBe(2);
+    const cab = tree.root.findAll((n: any) => n.type === Pressable && /^Códigos de barras, /.test(String(n.props.accessibilityLabel)))[0];
+    act(() => { cab.props.onPress(); });
+    expect(codigos(tree)).toBe(0);
+    const comCor = montarSecao({ perfil: perfumaria, tamanhos: ["P", "M"], cores: [{ hex: "#ffffff", name: "Branco" }], apresentacao: apresentacao() });
+    expect(codigos(comCor)).toBe(0);
   });
 
   it("preço vazio não é preenchido: o campo fica vazio e o placeholder mostra o do produto", () => {
@@ -371,6 +383,22 @@ describe("GradeDeApresentacao — Nova apresentação", () => {
     expect(props.apresentacao.onNaoVende).not.toHaveBeenCalled();
     // Nunca preenche preço.
     expect(props.apresentacao.onPreco).not.toHaveBeenCalled();
+  });
+
+  it("qa-pf-06: o campo de ml diz \"Ex.:\" e, com o + apagado, a tela diz o que falta", () => {
+    const { tree } = montar({ exemploDoMl: EXEMPLO_DO_ML });
+    tocar(tree, "Nova apresentação");
+    const campo = tree.root.findAll((n: any) => n.type === TextInput && n.props.accessibilityLabel === "Tamanho em ml")[0];
+    expect(campo.props.placeholder).toBe("Ex.: 100");
+    const falta = () => textoDe(porId(tree, "apresentacao-falta")[0]);
+    expect(falta()).toBe("Escolha a concentração e digite o tamanho em ml.");
+    digitarMl(tree, "100");
+    expect(falta()).toBe("Escolha a concentração para adicionar.");
+    digitarMl(tree, "");
+    tocar(tree, "Eau de Parfum");
+    expect(falta()).toBe("Digite o tamanho em ml para adicionar.");
+    digitarMl(tree, "100");
+    expect(porId(tree, "apresentacao-falta")).toHaveLength(0);
   });
 
   it("tester entra marcado como Não vende", () => {

@@ -169,14 +169,15 @@ export function somaSeparados(itens: ItemNoEditor[]): number {
   return centavos(itens.reduce((t, i) => t + num(i.preco_sozinho) * num(i.quantidade), 0));
 }
 
-/** "Dá para montar N": o menor de (estoque ÷ quantidade), para baixo. Sem itens, 0. */
-export function daParaMontar(itens: ItemNoEditor[]): number {
+/** "Dá para montar N": o menor de (estoque ÷ quantidade), para baixo. Sem itens, 0.
+ *  `vencidasDe`: as unidades vencidas do item, que não contam (qa-pf-05). */
+export function daParaMontar(itens: ItemNoEditor[], vencidasDe?: (i: ItemNoEditor) => number): number {
   if (!itens.length) return 0;
   let menor = Infinity;
   for (const i of itens) {
     const q = num(i.quantidade);
     if (q <= 0) continue;
-    const e = Math.max(0, num(i.estoque));
+    const e = Math.max(0, num(i.estoque) - (vencidasDe ? num(vencidasDe(i)) : 0));
     menor = Math.min(menor, Math.floor(e / q + 1e-9));
   }
   return menor === Infinity ? 0 : menor;

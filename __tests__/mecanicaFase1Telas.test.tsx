@@ -28,7 +28,8 @@ var mockAuth: any = { company: { id: "loja-1", segment: "mecanica" }, consolidat
 jest.mock("@/stores/auth", () => ({ useAuthStore: Object.assign((sel?: any) => (typeof sel === "function" ? sel(mockAuth) : mockAuth), { getState: () => mockAuth }) }));
 var mockSettings: any = { os_enabled: true };
 jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: mockSettings }) }));
-jest.mock("@/hooks/useViewport", () => ({ useViewport: () => ({ wide: true, width: 1440 }) }));
+var mockLargura = 1440;
+jest.mock("@/hooks/useViewport", () => ({ useViewport: () => ({ wide: mockLargura >= 1024, width: mockLargura }) }));
 jest.mock("@/hooks/useProducts", () => ({ useProducts: () => ({ products: [] }) }));
 jest.mock("@/hooks/useIndiceDePecas", () => ({ useIndiceDePecas: () => ({ ligado: false, indice: { montadoras: [], pecas: new Map() } }) }));
 jest.mock("@/services/api", () => ({ request: jest.fn(), employeesApi: { list: jest.fn() }, BASE_URL: "" }));
@@ -75,10 +76,14 @@ import { FichaDaOs } from "@/components/screens/os/veiculo/FichaDaOs";
 import { ListaDeVeiculos } from "@/components/screens/veiculos/ListaDeVeiculos";
 import { FichaDoVeiculo, tituloDaOrdem } from "@/components/screens/veiculos/FichaDoVeiculo";
 import { fmtData } from "@/utils/veiculos";
+import { toast } from "@/components/Toast";
 
 const porId = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n: any) => n.props?.testID === id && n.props.onPress)[0];
 const tem = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n: any) => n.props?.testID === id).length > 0;
 const textoDe = (inst: any) => Array.from(new Set(inst.findAll((n: any) => typeof n.props?.children === "string").map((n: any) => n.props.children))).join("");
+function textoDaInstancia(n: any): string {
+  return typeof n === "string" ? n : (n.children || []).map(textoDaInstancia).join("");
+}
 function texto(node: any): string {
   if (node == null) return "";
   if (typeof node === "string") return node;
@@ -125,6 +130,7 @@ beforeEach(() => {
   mockAuth = { company: { id: "loja-1", segment: "mecanica" }, consolidatedView: false };
   mockSettings = { os_enabled: true };
   mockParams = {};
+  mockLargura = 1440;
 });
 
 describe("Caixa: Carros deste cliente", () => {
@@ -137,7 +143,8 @@ describe("Caixa: Carros deste cliente", () => {
     const txt = texto(t.toJSON());
     expect(txt).toContain("Carros deste cliente");
     expect(txt).toContain("Onix 1.0 LT 2020 · XYZ9K88 · pronto para retirar · R$ 985,00");
-    expect(txt).toContain("A peça trazida pelo cliente não entra na cobrança.");
+    // qa-me-09: só depois de lançar, e só quando a ordem tem peça trazida
+    expect(txt).not.toContain("A peça trazida pelo cliente");
     await act(async () => { await porId(t, "carro-lancar-214").props.onPress(); });
     expect(mockGet).toHaveBeenCalledWith("loja-1", "os-carro-1");
     const [osId, linhas] = onLancar.mock.calls[0];
@@ -148,8 +155,32 @@ describe("Caixa: Carros deste cliente", () => {
       { description: "Alinhamento", product_id: null, quantity: 1, unit_price: 150, unit: "srv", notaFiscal: "nfse" },
       { description: "Parafuso avulso", product_id: null, quantity: 4, unit_price: 2.5, unit: "un" },
     ]);
+    // os avisos vêm com a ordem no carrinho
+    mockDados["service-order"] = RESPOSTA;
+    act(() => { t.update(<CarrosDoClienteBox companyId="loja-1" customerId="cli-1" noCarrinho={["os-carro-1"]} onLancarNoCarrinho={onLancar} />); });
     expect(tem(t, "carro-aviso-214")).toBe(true);
-    expect(texto(t.toJSON())).toContain(PECA_DIGITADA);
+    expect(texto(t.toJSON())).toContain("Parafuso avulso: a peça não tem cadastro no estoque.");
+    expect(texto(t.toJSON())).not.toMatch(/NCM|Sefaz/);
+    expect(texto(t.toJSON())).toContain("A peça trazida pelo cliente não entra na cobrança.");
+  });
+
+  test("qa-me-01: ordem que já está no carrinho não é oferecida de novo, mesmo na caixa recém-aberta", () => {
+    mockDados["carros-no-caixa"] = { orders: [ORDEM_PRONTA] };
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<CarrosDoClienteBox companyId="loja-1" customerId="cli-1" noCarrinho={["os-carro-1"]} onLancarNoCarrinho={jest.fn()} />); });
+    expect(tem(t, "carro-lancar-214")).toBe(false);
+    expect(tem(t, "carro-lancada-214")).toBe(true);
+  });
+
+  test("qa-me-01: cobrada em outro aparelho com a lista velha na tela: avisa e não lança", async () => {
+    mockDados["carros-no-caixa"] = { orders: [ORDEM_PRONTA] };
+    mockGet.mockResolvedValue({ ...RESPOSTA, order: { ...ORDEM_PRONTA, sale_id: "venda-9" } });
+    const onLancar = jest.fn();
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<CarrosDoClienteBox companyId="loja-1" customerId="cli-1" onLancarNoCarrinho={onLancar} />); });
+    await act(async () => { await porId(t, "carro-lancar-214").props.onPress(); });
+    expect(onLancar).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledWith("A ordem 214 já foi cobrada.");
   });
 
   test("sem carro pronto, a caixa não aparece", () => {
@@ -160,7 +191,7 @@ describe("Caixa: Carros deste cliente", () => {
   });
 
   test("OsActions (tela final) entrega o carro vinculando a venda", async () => {
-    mockDados["service-orders"] = { orders: [ORDEM_PRONTA] };
+    mockDados["service-orders"] = { orders: [{ ...ORDEM_PRONTA, sale_id: "venda-9" }] };
     let t!: renderer.ReactTestRenderer;
     act(() => { t = renderer.create(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
     expect(texto(t.toJSON())).toContain("Onix 1.0 LT 2020 · XYZ9K88");
@@ -168,12 +199,39 @@ describe("Caixa: Carros deste cliente", () => {
     expect(mockSetStatus).toHaveBeenCalledWith("loja-1", "os-carro-1", "entregue", { sale_id: "venda-9" });
   });
 
+  test("a ordem do carro que ninguém cobrou não aparece: entregar daqui a marcaria como paga", () => {
+    mockDados["service-orders"] = { orders: [ORDEM_PRONTA] };
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    expect(t.toJSON()).toBeNull();
+    act(() => { t.unmount(); });
+
+    // A venda que levou uma ordem também não oferece o conserto que ficou de fora.
+    const conserto = { ...ORDEM_PRONTA, id: "os-2", os_number: 215, kind: "reparo", sale_id: null };
+    mockDados["service-orders"] = { orders: [{ ...ORDEM_PRONTA, sale_id: "venda-9" }, conserto] };
+    act(() => { t = renderer.create(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    expect(texto(t.toJSON())).toContain("#214");
+    expect(texto(t.toJSON())).not.toContain("#215");
+    // Entregue, a ordem sai da lista: o conserto continua de fora.
+    mockDados["service-orders"] = { orders: [conserto] };
+    act(() => { t.update(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    expect(t.toJSON()).toBeNull();
+  });
+
   test("qa-me-01: a ordem que já nasceu ligada a ESTA venda continua para entregar; a de outra venda, não", async () => {
     mockDados["service-orders"] = { orders: [{ ...ORDEM_PRONTA, sale_id: "venda-9" }] };
     let t!: renderer.ReactTestRenderer;
     act(() => { t = renderer.create(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    expect(texto(t.toJSON())).toContain("Ordem pronta deste cliente, já cobrada nesta venda.");
+    expect(texto(t.toJSON())).not.toContain("vincula");
     await act(async () => { await porId(t, "os-entregar-214").props.onPress(); });
     expect(mockSetStatus).toHaveBeenCalledWith("loja-1", "os-carro-1", "entregue", { sale_id: "venda-9" });
+    expect(toast.success).toHaveBeenLastCalledWith("Ordem 214 entregue.");
+    // Entregue, ela sai da lista de prontas: fica só para reimprimir, sem frase.
+    mockDados["service-orders"] = { orders: [] };
+    act(() => { t.update(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    expect(porId(t, "os-reimprimir-214")).toBeTruthy();
+    expect(texto(t.toJSON())).not.toContain("deste cliente");
     act(() => { t.unmount(); });
 
     mockDados["service-orders"] = { orders: [{ ...ORDEM_PRONTA, sale_id: "venda-outra" }] };
@@ -229,8 +287,8 @@ describe("ficha da OS do carro", () => {
     expect(txt).toContain("Feito fora, na Oficina Parceira");
     expect(tem(t, "os-selo-aguardando-pecas")).toBe(true);
     expect(tem(t, "os-etapa-3-agora")).toBe(true);
-    // na tela do mecânico, sem NCM nem Sefaz (revisão do app#1592)
-    expect(txt).toContain("Sem o código fiscal da peça, a nota fiscal será recusada.");
+    // sem NCM nem Sefaz (revisão do app#1592), com o nome da peça (qa-me-07)
+    expect(txt).toContain("Parafuso avulso: a peça não tem cadastro no estoque. A nota fiscal desta venda fica pendente.");
     expect(txt).not.toMatch(/NCM|Sefaz/);
     expect(textoDe(porId(t, "os-etapa-principal"))).toBe("A peça chegou");
     expect(txt).not.toMatch(/RENAVAM|Chassi/);
@@ -263,10 +321,79 @@ describe("ficha da OS do carro: revisão do app#1592", () => {
     }
   });
 
-  test("pronto para retirada: Voltar para execução é botão secundário, sem principal", () => {
+  test("qa-me-06: no celular só a etapa de agora leva o nome; as outras, o número", () => {
+    mockLargura = 390;
+    const t = montar({ status: "aberta", etapa_veiculo: "em_diagnostico", approved_at: null });
+    expect(textoDaInstancia(t.root.findAll((n: any) => n.props?.testID === "os-etapas")[0])).toBe("1Diagnóstico3456");
+  });
+
+  test("no celular a ordem entregue diz Entregue; cada número leva o nome e o estado no rótulo", () => {
+    mockLargura = 390;
+    const t = montar({ status: "entregue", etapa_veiculo: "pronto_retirada", diagnostico_em: null });
+    expect(textoDaInstancia(t.root.findAll((n: any) => n.props?.testID === "os-etapas")[0])).toBe("12345Entregue");
+    expect(tem(t, "os-etapa-5-feito")).toBe(true);
+    const rotulo = (id: string) => t.root.findAll((n: any) => n.props?.testID === id)[0].props.accessibilityLabel;
+    expect(rotulo("os-etapa-1-pulado")).toBe("Etapa 2, Diagnóstico, pulada");
+    expect(rotulo("os-etapa-3-feito")).toBe("Etapa 4, Execução, concluída");
+    act(() => { t.unmount(); });
+    const agora = montar({ status: "aberta", etapa_veiculo: "em_diagnostico", approved_at: null });
+    expect(agora.root.findAll((n: any) => n.props?.testID === "os-etapa-1-agora")[0].props.accessibilityLabel).toBe("Etapa 2, Diagnóstico, etapa atual");
+    mockLargura = 1440;
+  });
+
+  test("qa-me-07: Completar o cadastro abre a peça", () => {
+    const caixa = { ...RESPOSTA.caixa, avisos: [{ code: "PECA_SEM_NCM", texto: "x", linhas: 1, pecas: [{ product_id: "prod-1", nome: "Pastilha dianteira" }] }] };
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<FichaDaOs companyId="loja-1" data={{ ...RESPOSTA, caixa } as any} />); });
+    act(() => { porId(t, "os-aviso-nota-cadastro-prod-1").props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith("/estoque?editar=prod-1");
+  });
+
+  test("qa-me-08: Mandar orçamento abre o WhatsApp do cliente; sem telefone, avisa; aprovado, some", () => {
+    const abrir = jest.fn();
+    const antes = (global as any).window?.open;
+    (window as any).open = abrir;
+    const base = { status: "aberta", etapa_veiculo: "aguardando_aprovacao", approved_at: null, customer_name: "Cliente Teste" };
+    let t = montar({ ...base, customer_phone: "(11) 90000-0000" });
+    act(() => { porId(t, "os-mandar-orcamento").props.onPress(); });
+    const url = String(abrir.mock.calls[0][0]);
+    expect(url).toMatch(/^https:\/\/wa\.me\/5511900000000\?text=/);
+    expect(decodeURIComponent(url)).toContain("Pastilha dianteira: R$ 185,00");
+    expect(url).not.toContain("XYZ9K88");
+    act(() => { t.unmount(); });
+    t = montar({ ...base, customer_phone: "" });
+    act(() => { porId(t, "os-mandar-orcamento").props.onPress(); });
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalled();
+    act(() => { t.unmount(); });
+    expect(tem(montar({ ...base, approved_at: "2026-12-19T12:58:00Z" }), "os-mandar-orcamento")).toBe(false);
+    (window as any).open = antes;
+  });
+
+  // qa-me-02 (29/12/2026)
+  test("pronto para retirada: o principal é Cobrar no Caixa, e leva a ordem", () => {
     const t = montar({ status: "pronta", etapa_veiculo: "pronto_retirada", approved_at: "2026-12-19T12:58:00Z" });
     expect(tem(t, "os-etapa-principal")).toBe(false);
     expect(textoDe(porId(t, "os-etapa-em_execucao"))).toBe("Voltar para execução");
+    expect(textoDe(porId(t, "os-cobrar"))).toBe("Cobrar no Caixa");
+    act(() => { porId(t, "os-cobrar").props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith("/pdv?ordem=os-carro-1");
+    expect(mockSetStatus).not.toHaveBeenCalled();
+  });
+
+  // qa-me-01: pago não é entregue. Quem fechou a tela final entrega por aqui.
+  test("já cobrada: não cobra de novo, e o principal é Entregar ao cliente", async () => {
+    const t = montar({ status: "pronta", etapa_veiculo: "pronto_retirada", approved_at: "2026-12-19T12:58:00Z", sale_id: "venda-9" });
+    expect(tem(t, "os-cobrar")).toBe(false);
+    expect(texto(t.toJSON())).toContain("Já cobrada no Caixa. Quando o carro sair, toque em Entregar ao cliente.");
+    await act(async () => { await porId(t, "os-entregar").props.onPress(); });
+    expect(mockSetStatus).toHaveBeenCalledWith("loja-1", "os-carro-1", "entregue");
+  });
+
+  test("fora da retirada, sem cobrar nem entregar", () => {
+    const t = montar({ status: "em_execucao", etapa_veiculo: "em_execucao", approved_at: "2026-12-19T12:58:00Z" });
+    expect(tem(t, "os-cobrar")).toBe(false);
+    expect(tem(t, "os-entregar")).toBe(false);
   });
 });
 
@@ -310,17 +437,17 @@ describe("lista de veículos", () => {
     expect(JSON.stringify(mockListar.mock.calls)).not.toContain("ABC1D23");
   });
 
-  // Revisão do app#1592: sem cliente o servidor só recusava (404) depois de
-  // tudo preenchido. O botão aparece só na garagem de um cliente.
-  test("+ Veículo só com o cliente (?customer_id=)", () => {
-    mockDados["veiculos"] = { veiculos: [LINHA] };
+  // 29/12/2026 (qa-me-09): sem cliente, o formulário pergunta de quem é o
+  // carro (o servidor recusa veículo sem dono). "Todas as lojas" não cria.
+  test("+ Veículo também na lista vazia, sem cliente escolhido; em Todas as lojas, não", () => {
+    mockDados["veiculos"] = { veiculos: [] };
     let t!: renderer.ReactTestRenderer;
     act(() => { t = renderer.create(<ListaDeVeiculos />); });
-    expect(tem(t, "veiculos-novo")).toBe(false);
-    act(() => { t.unmount(); });
-    mockParams = { customer_id: "cli-1" };
-    act(() => { t = renderer.create(<ListaDeVeiculos />); });
     expect(tem(t, "veiculos-novo")).toBe(true);
+    act(() => { t.unmount(); });
+    mockAuth = { ...mockAuth, consolidatedView: true };
+    act(() => { t = renderer.create(<ListaDeVeiculos />); });
+    expect(tem(t, "veiculos-novo")).toBe(false);
   });
 
   test("vazia: o texto do contrato", () => {

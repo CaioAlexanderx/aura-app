@@ -48,6 +48,10 @@ function parseNumero(s: string): number {
   return isFinite(n) && n >= 0 ? n : 0;
 }
 
+/** "79,90" (até 4 casas quando o preço do cadastro tem mais). */
+export const fmtPreco = (n: number | null | undefined) =>
+  n ? Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false }) : "";
+
 const fmtQtd = (n: number) => String(n).replace(".", ",");
 
 // A quantidade aceita fração ("0,5" litro, "1,5" m). O texto digitado fica
@@ -196,7 +200,7 @@ export function ServicosDaOs({ servicos, onChange, mecanicos, produtos, carro }:
                   {l.kind !== "peca_do_cliente" ? (
                     <View style={{ flex: 1 }}>
                       <Text style={st.lbl}>{l.kind === "servico" ? "Valor da mão de obra" : l.kind === "feito_fora" ? "Valor cobrado do cliente" : "Valor unitário"}</Text>
-                      <TextInput style={st.input} defaultValue={l.unit_price ? String(l.unit_price).replace(".", ",") : ""} keyboardType="numeric" placeholder="0,00"
+                      <TextInput style={st.input} defaultValue={fmtPreco(l.unit_price)} keyboardType="numeric" placeholder="0,00"
                         placeholderTextColor={Colors.ink3} onChangeText={(v) => mudarLinha(s._key, l._key, { unit_price: parseNumero(v) })} testID={`servico-${i}-linha-${k}-preco`} />
                     </View>
                   ) : (
@@ -211,7 +215,7 @@ export function ServicosDaOs({ servicos, onChange, mecanicos, produtos, carro }:
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={st.lbl}>Quanto a oficina pagou (opcional)</Text>
-                      <TextInput style={st.input} defaultValue={l.unit_cost ? String(l.unit_cost).replace(".", ",") : ""} keyboardType="numeric" placeholder="0,00" placeholderTextColor={Colors.ink3}
+                      <TextInput style={st.input} defaultValue={fmtPreco(l.unit_cost)} keyboardType="numeric" placeholder="0,00" placeholderTextColor={Colors.ink3}
                         onChangeText={(v) => mudarLinha(s._key, l._key, { unit_cost: parseNumero(v) || null })} testID={`servico-${i}-linha-${k}-custo`} />
                     </View>
                   </View>

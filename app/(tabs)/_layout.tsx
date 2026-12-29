@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from "react-native";
 import { Slot, usePathname, useRouter } from "expo-router";
+import { rotaDoMenuAberta } from "@/utils/rotaDoMenu";
 // 05/10/2026: tour dos primeiros passos (spotlight no botao da tela alvo).
 import { PendingTourHost } from "@/components/onboarding/PendingTourHost";
 // 27/11/2026: anúncio do WhatsApp no Painel (alvo nav.whatsapp), atrás da trava da tela nova.
@@ -21,6 +22,7 @@ import { loteValidadeLigado } from "@/utils/loteValidade";
 import { lerKitsEnabled } from "@/utils/kits";
 import { painelNaFrente } from "@/utils/painelPerfumaria";
 import { useFrenteMecanica } from "@/hooks/useFrenteMecanica";
+import { abasComSalao } from "@/utils/salao";
 import { useSidebarLayout, applyLayoutToNav } from "@/hooks/useSidebarLayout";
 import { moduloEstaOculto } from "@/constants/modulosOcultos";
 import { linhaDoPlanoNoMenu } from "@/utils/planoDoGrupo";
@@ -291,10 +293,7 @@ function useScreenWidth() {
   return width;
 }
 
-function isA(p: string, r: string) {
-  if (r === "/") return p === "/" || p === "" || p.endsWith("/index") || p === "/(tabs)";
-  return p.includes(r.replace("/", ""));
-}
+const isA = rotaDoMenuAberta;
 
 // ============================================================
 // Helper: monta o NAV "cru" — filtrado por plano/staff/vertical,
@@ -513,15 +512,6 @@ function MBar() {
   const lojasComPersonalizados = useLojasComPersonalizados();
   const personalizadosNoMenu = personalizadosOn || lojasComPersonalizados.ligadas.size > 0;
 
-  // 4 tabs fixas no rodape (nao editaveis pelo cliente).
-  const MTABS = [
-    { r: "/", l: "Painel", ic: "dashboard", mod: "painel" },
-    { r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },
-    { r: "/financeiro", l: "Financeiro", ic: "wallet", mod: "financeiro" },
-    { r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },
-  ];
-  const fixedTabKeys = new Set(MTABS.map(t => t.r));
-
   // rawFilteredNav: mesma logica do desktop, base unica de items disponiveis.
   // 16/12/2026 (ap-34): numero de pendencias abertas das vendas offline.
   const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
@@ -536,6 +526,16 @@ function MBar() {
     () => applyLayoutToNav(rawFilteredNav, layout),
     [rawFilteredNav, layout]
   );
+
+  // 4 tabs fixas no rodape (nao editaveis pelo cliente). Na frente Adega e bar
+  // o Salao fica no lugar do Financeiro, que vai para o "Mais" (qa-ad-09).
+  const MTABS = abasComSalao([
+    { r: "/", l: "Painel", ic: "dashboard", mod: "painel" },
+    { r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },
+    { r: "/financeiro", l: "Financeiro", ic: "wallet", mod: "financeiro" },
+    { r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },
+  ], { r: "/salao", l: "Salão", ic: "users", mod: "salao" }, (co as any)?.segment, filteredNav.some(sec => sec.i.some(i => i.r === "/salao")));
+  const fixedTabKeys = new Set(MTABS.map(t => t.r));
 
   // Items pro menu "Mais" = todos do filteredNav que NAO estao nas tabs fixas.
   //
@@ -563,7 +563,7 @@ function MBar() {
     ];
     ordenado.push({ r: "/configuracoes", l: "Configurações", ic: "settings" });
     return ordenado;
-  }, [filteredNav]);
+  }, [filteredNav, MTABS.map(t => t.r).join()]);
 
   const filteredTabs = MTABS.filter(t => visibleMods.has(t.mod));
 

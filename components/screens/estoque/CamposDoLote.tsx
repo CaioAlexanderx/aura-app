@@ -9,7 +9,7 @@
 import { View, Text, TextInput, StyleSheet } from "react-native";
 import { Colors } from "@/constants/colors";
 import {
-  LOTE_MAX, TEXTOS_DO_LOTE as T, mascaraDaValidade, validadeDoTexto, type LoteDigitado,
+  LOTE_MAX, TEXTOS_DO_LOTE as T, mascaraDaValidade, validadeDoTexto, validadeJaVenceu, type LoteDigitado,
 } from "@/utils/loteValidade";
 
 type Props = {
@@ -57,6 +57,7 @@ export function CamposDoLote({ valor, onChange, testIDPrefixo = "entrada", compa
         </View>
       </View>
       {invalida ? <Text style={s.erro} testID={testIDPrefixo + "-validade-erro"}>{T.validadeInvalida}</Text> : null}
+      {validadeJaVenceu(valor.validade) ? <Text style={s.aviso} testID={testIDPrefixo + "-validade-vencida"}>{T.validadeVencida}</Text> : null}
     </View>
   );
 }
@@ -69,4 +70,5 @@ const s = StyleSheet.create({
   compacto: { minHeight: 36, paddingVertical: 6, fontSize: 13 },
   inputErro: { borderColor: Colors.red },
   erro: { fontSize: 12, color: Colors.red },
+  aviso: { fontSize: 12, color: Colors.amber },
 });

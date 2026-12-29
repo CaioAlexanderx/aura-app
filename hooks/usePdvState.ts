@@ -57,6 +57,8 @@
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { decisaoDoEnter, indiceDoDestaque, moverDestaque } from "@/utils/destaqueDaBusca";
 import { marcarEntrada } from "@/services/temposDaVenda";
+import { useOrdemNoCaixa } from "@/hooks/useOrdemNoCaixa";
+import { osDeVeiculoLigada } from "@/utils/frenteMecanica";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 // 18/12/2026 (Perfumaria, fase 4): filtro por família e busca pela nota.
@@ -103,7 +105,7 @@ import { useOrcamentoNoCaixa, chaveDoOrcamento } from "@/hooks/useOrcamentoNoCai
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useComandaNoCaixa } from "@/hooks/useComandaNoCaixa";
 import { useComandasAbertas } from "@/components/screens/pdv/ComandasAbertasPanel";
-import { lerComandaEnabled, ehIdDeCatalogo, numeroDaComanda, TAXA_DE_SERVICO_PCT } from "@/utils/comanda";
+import { lerComandaEnabled, ehIdDeCatalogo, numeroDaComanda, cobradoNoCarrinho, TAXA_DE_SERVICO_PCT } from "@/utils/comanda";
 import { lerFreteEnabled } from "@/utils/frete";
 import {
   precisaPedirEntrega, entregaValeParaACliente,
@@ -159,7 +161,9 @@ import type { TextInput } from "react-native";
 import { marcarOcupado } from "@/lib/atualizacaoDesktop";
 import { validadesApi } from "@/services/validadesApi";
 import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
-import { chaveDaLinha, chaveDoVencido, limparConferidos, mapaDoVencido, noCarrinhoDe, precisaPerguntar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
+import { chaveDaLinha, chaveDoVencido, kitsComVencido, limparConferidos, mapaDoVencido, primeiroVencidoSemConferir, vencidoAoLancar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
+import { lerItensDosKits } from "@/services/kitsApi";
+import { KIT_QUERY_KEY } from "@/hooks/useKits";
 
 const PAGE_SIZE = 12;
 
@@ -356,7 +360,7 @@ export function usePdvState() {
   // restaura a venda guardada por cima (o useCart decide isso só na
   // montagem). Os parâmetros sobem para cá; a esteira do orçamento (mais
   // abaixo) lê os mesmos.
-  const quoteRouteParams = useLocalSearchParams<{ quote?: string; edit?: string; condicional?: string; loja?: string; itens?: string; comanda?: string; taxa?: string; modo?: string; mudanca?: string; produto?: string; variacao?: string; pecas?: string }>();
+  const quoteRouteParams = useLocalSearchParams<{ quote?: string; edit?: string; condicional?: string; loja?: string; itens?: string; comanda?: string; taxa?: string; modo?: string; mudanca?: string; produto?: string; variacao?: string; pecas?: string; ordem?: string }>();
   // C12: Caixa aberto por "Cobrar no Caixa". Sem a trava os parâmetros não
   // valem nada (condNaUrl null) e o Caixa abre como sempre.
   const condNaUrl = comClientesLiberado ? condicionalDaUrl(quoteRouteParams) : null;
@@ -369,7 +373,7 @@ export function usePdvState() {
     addToCart, setQty, updateQty, setUnitPrice, removeItem, finalizeSale, newSale: rawNewSale,
     setQuoteId, retomarGuardada, guardarVendaDaTela,
     comanda: comandaNoCarrinho, setComanda,
-    registrarOrdemNoCarrinho,
+    registrarOrdemNoCarrinho, ordensNaVenda,
     freteValor, setFreteValor, frete,
     entrega, setEntrega,
     entregaDispensada, setEntregaDispensada,
@@ -405,6 +409,9 @@ export function usePdvState() {
     // ap-37: sem internet, a venda pela fila também exige caixa aberto.
     caixaObrigatorio: caixaEnabled,
   });
+  // "Alguns itens": o que desta cobrança ainda está no carrinho. Sem nada
+  // dela, a venda já não é da comanda e a faixa sai.
+  const daParte = comandaNoCarrinho?.porLinha ? cobradoNoCarrinho(comandaNoCarrinho.porLinha, cart) : null;
 
   // ── Vale-presente (22/12/2026, hooks/useValeNoCaixa) ─────────────────
   // Vender e usar, sempre da loja aberta: em "Todas as lojas" e no modo
@@ -638,6 +645,8 @@ export function usePdvState() {
     setQty,
     products,
     dividir: dividirPagamento,
+    pronto: !!user?.id && !carregandoProdutos && !isProcessing,
+    aoPorNoCarrinho: rolarAteOCarrinho,
   });
   // 17/10/2026 (tc-02): quantas estão abertas, para o "Comandas (N)" do
   // rodapé. Mesma chave do painel e dos modais.
@@ -754,6 +763,15 @@ export function usePdvState() {
     retry: 1,
   });
   const mapaVencidos = useMemo(() => mapaDoVencido(loteNoCaixa ? vencidosDoCaixa.data : null), [loteNoCaixa, vencidosDoCaixa.data]);
+  // 29/12/2026 (qa-pf-01): o que os kits com item vencido levam, para somar
+  // com o mesmo item avulso. Sem kit assim, nenhuma chamada.
+  const kitsVencidos = useMemo(() => kitsComVencido(mapaVencidos), [mapaVencidos]);
+  const itensDosKits = useQuery({
+    queryKey: [KIT_QUERY_KEY, company?.id, "itens", kitsVencidos],
+    queryFn: () => lerItensDosKits(company!.id, kitsVencidos),
+    enabled: loteNoCaixa && !!company?.id && kitsVencidos.length > 0,
+    staleTime: 5 * 60000,
+  }).data;
   useEffect(function() {
     if (!lastSale || !loteNoCaixa || !company?.id) return;
     qc.invalidateQueries({ queryKey: ["validades-caixa", company.id] });
@@ -761,7 +779,7 @@ export function usePdvState() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastSale]);
   // Item que saiu do carrinho (ou carrinho vazio) volta a perguntar.
-  useEffect(function() { limparConferidos(vencidoConferido.current, cart as any); }, [cart]);
+  useEffect(function() { limparConferidos(vencidoConferido.current, cart as any, itensDosKits); }, [cart, itensDosKits]);
   /** Lançar mais uma unidade pega lote vencido? Abre o aviso e devolve true
    *  (quem chama para; "A embalagem está no prazo" segue com `vender`). */
   function perguntarSeVencido(productId: string, variantId: string | null, nome: string, vender: () => void): boolean {
@@ -769,9 +787,11 @@ export function usePdvState() {
   }
   function perguntarVencidoPelaChave(chave: string, nome: string, entra: number, vender: () => void): boolean {
     if (!loteNoCaixa || mapaVencidos.size === 0 || !(entra > 0)) return false;
-    const item = mapaVencidos.get(chave);
-    if (!precisaPerguntar({ modo: modoDoVencido, conferidos: vencidoConferido.current, chave, item, noCarrinho: noCarrinhoDe(cart as any, chave), entra })) return false;
-    setAvisoVencido({ nome: nome || "", lote: item!.lote || null, validade: item!.validade || null, modo: modoDoVencido, chave, vender });
+    const v = vencidoAoLancar({ modo: modoDoVencido, conferidos: vencidoConferido.current, chave, nome: nome || "", entra, cart: cart as any, mapa: mapaVencidos, kits: itensDosKits });
+    if (!v) return false;
+    // O kit pode levar dois itens vencidos: conferido um, pergunta do outro.
+    const seguir = () => { if (!perguntarVencidoPelaChave(chave, nome, entra, vender)) vender(); };
+    setAvisoVencido({ nome: v.nome, lote: v.item.lote || null, validade: v.item.validade || null, modo: modoDoVencido, chave: v.chave, vender: seguir });
     return true;
   }
   /** 21/12/2026 (qa-pf-01): o "+" e a quantidade digitada no carrinho
@@ -779,6 +799,17 @@ export function usePdvState() {
   function perguntarSeVencidoNaLinha(id: string, entra: number, vender: () => void): boolean {
     const linha = (cart as any[]).find((i) => i.productId === id);
     return perguntarVencidoPelaChave(chaveDaLinha(id), linha?.name || "", entra, vender);
+  }
+  /** 29/12/2026 (qa-pf-01): antes de cobrar, o mesmo aviso para o que entrou
+   *  de uma vez (comanda, orçamento, ordem, venda recuperada). Só no "Só
+   *  avisar": no "Não deixar vender" quem recusa a venda é o servidor. As
+   *  peças da condicional e da venda no lugar já saíram do estoque. */
+  function perguntarVencidoAoFinalizar(): boolean {
+    if (!loteNoCaixa || modoDoVencido === "trava" || vendaPresa) return false;
+    const v = primeiroVencidoSemConferir(cart as any[], mapaVencidos, vencidoConferido.current, itensDosKits);
+    if (!v) return false;
+    setAvisoVencido({ nome: v.nome, lote: v.item.lote || null, validade: v.item.validade || null, modo: modoDoVencido, chave: v.chave, vender: handleFinalize });
+    return true;
   }
   function confirmarEntrega(e: EntregaDaVenda, cliente?: { id: string; name: string; phone?: string | null } | null) {
     if (cliente) selectCustomer(cliente.id, cliente.name, cliente.phone || null);
@@ -870,14 +901,16 @@ export function usePdvState() {
   // mão de obra e feito fora chegam com unit 'srv' e nota 'nfse' e saem da
   // NFC-e; a peça do cliente nem chega. Sem os dois campos (ótica), igual a
   // antes: a nota vem do cadastro.
-  function lancarOsNoCarrinho(osId: string, itens: { description: string; product_id?: string | null; quantity: number | string; unit_price: number | string; unit?: string | null; notaFiscal?: NotaFiscal | null }[]) {
+  function lancarOsNoCarrinho(osId: string, itens: { description: string; product_id?: string | null; quantity: number | string; unit_price: number | string; unit?: string | null; notaFiscal?: NotaFiscal | null; chave?: string }[]) {
     if (condTravada) { avisarTravada(); return; }
     if (mudanca.ativa) { toast.info(TEXTOS_DA_MUDANCA.semMistura); return; }
     // 21/12/2026 (qa-me-01): a venda leva service_order_ids com esta ordem
     // (useCart) e já nasce ligada a ela; entregar na tela final é opcional.
-    registrarOrdemNoCarrinho(osId, itens.map((it, idx) => it.product_id || ("os-" + osId + "-" + idx)));
+    // `chave`: a mesma peça com dois preços na ordem do carro (utils/veiculos).
+    const chaveDe = (it: (typeof itens)[number], idx: number) => it.chave || it.product_id || ("os-" + osId + "-" + idx);
+    registrarOrdemNoCarrinho(osId, itens.map(chaveDe));
     itens.forEach((it, idx) => {
-      const key = it.product_id || ("os-" + osId + "-" + idx);
+      const key = chaveDe(it, idx);
       const doCatalogo = it.product_id ? products.find(p => p.id === it.product_id) : undefined;
       addToCart({
         id: key, name: it.description, price: Number(it.unit_price) || 0,
@@ -889,6 +922,28 @@ export function usePdvState() {
       setQty(key, Number(it.quantity) || 1);
     });
   }
+
+  // 29/12/2026 (qa-me-02): "Cobrar no Caixa" na ordem do carro abre o Caixa
+  // por ?ordem=, já com o cliente e os itens. Só na oficina com OS ligada.
+  const osDeCarro = osDeVeiculoLigada((company as any)?.segment ?? null, (pdvSettings as any)?.os_enabled);
+  const ordemNoCaixa = useOrdemNoCaixa({
+    ordemParam: quoteRouteParams.ordem,
+    companyId: company?.id,
+    ligado: osDeCarro && !isDemo,
+    pronto: !!user?.id && !carregandoProdutos && !isProcessing && itensDaProximaVenda.length === 0,
+    vendaPresa,
+    temVenda: !nadaNaVenda,
+    ordensNoCarrinho: ordensNaVenda,
+    limpar: () => newSale(),
+    selectCustomer,
+    lancar: (osId, itens) => { lancarOsNoCarrinho(osId, itens); rolarAteOCarrinho(); },
+  });
+  // A venda mudou a ordem (cobrada): a ficha e a caixa do cliente leem de novo.
+  useEffect(() => {
+    if (!lastSale || !osDeCarro) return;
+    for (const chave of ["service-order", "service-orders", "carros-no-caixa"]) qc.invalidateQueries({ queryKey: [chave] });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastSale]);
 
   // ── Viewport ──────────────────────────────────────────────────────────────
   const vp         = useViewport();
@@ -904,6 +959,12 @@ export function usePdvState() {
 
   // ── Ref do CartPanel (flyToCart) ────────────────────────────────────────────────
   const cartHeadRef = useRef<any>(null);
+  // No celular o carrinho fica abaixo dos produtos: a mesa ou a ordem que
+  // chega para cobrar leva a tela até ele. A espera é a de o carrinho crescer.
+  function rolarAteOCarrinho() {
+    if (wide || !IS_WEB) return;
+    setTimeout(() => { cartHeadRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }); }, 150);
+  }
 
   // ── Refs dos seletores da ActionToolbar (29/08/2026) ───────────────────────
   // Os popovers de vendedora/cliente são estado interno do ActPerson. Em vez de
@@ -1373,6 +1434,9 @@ export function usePdvState() {
     // 22/12/2026: vale-presente se paga em dinheiro, Pix ou cartão.
     if (valeSemPagamento && (!splitMode || splitIsBalanced)) { toast.error(TEXTOS_DO_VALE.pagoEmDinheiro); return; }
 
+    // 29/12/2026 (qa-pf-01): vencido que entrou sem perguntar.
+    if (perguntarVencidoAoFinalizar()) return;
+
     // 12/11/2026: desconto manual acima de 50% pede confirmação antes de
     // qualquer outro passo (entrega, crediário, troco). "Confirmar desconto"
     // retoma o Finalizar; "Voltar" para aqui e nada é vendido.
@@ -1648,7 +1712,8 @@ export function usePdvState() {
     !comandas.showAdicionar &&
     !comandas.showFechar &&
     // Busca do painel das abertas também é digitada.
-    !comandas.showPainel;
+    !comandas.showPainel &&
+    !comandas.pergunta;
   useGlobalBarcodeScanner({
     onScan: (code: string) => {
       if (lastSaleRef.current && dialogoAbertoNaTela()) return;
@@ -1673,10 +1738,12 @@ export function usePdvState() {
     showCrediario ||
     novaVendedora !== null ||
     !!pedidoDeEntrega ||
+    !!ordemNoCaixa.pergunta ||
     !!confirmacaoDoDesconto?.aberta ||
     !!comandas.showAdicionar ||
     !!comandas.showFechar ||
     !!comandas.showPainel ||
+    !!comandas.pergunta ||
     showPedido ||
     !!avisoReserva ||
     !!avisoComClientes ||
@@ -1898,8 +1965,8 @@ export function usePdvState() {
           onAdd:   comandas.abrirAdicionar,
           onList:  comandas.abrirPainel,
           openCount: comandasAbertasCount,
-          charging: comandaNoCarrinho
-            ? { number: comandaNoCarrinho.number, name: comandaNoCarrinho.name ?? null, feePct: comandaNoCarrinho.feePct, onCancel: comandas.cancelarCobranca }
+          charging: comandaNoCarrinho && !(daParte && daParte.ids.length === 0)
+            ? { number: comandaNoCarrinho.number, name: comandaNoCarrinho.name ?? null, feePct: comandaNoCarrinho.feePct, parcial: daParte ? daParte.sobra : comandaNoCarrinho.parcial === true, onCancel: comandas.cancelarCobranca }
             : null,
         }
       : null,
@@ -2009,6 +2076,8 @@ export function usePdvState() {
     selectedCustomerId, selectedCustomerName, selectCustomer,
     // p-208: a OS de ótica sem sinal vira venda no carrinho.
     lancarOsNoCarrinho,
+    // qa-me-02: ordens com itens no carrinho e a pergunta do ?ordem=.
+    ordensNaVenda, ordemNoCaixa,
     selectedEmployeeId, selectedEmployeeName, selectEmployee,
     sellerName, setSellerName,
     couponApplied, setCouponApplied, clearCoupon, setCouponCode,

@@ -13,7 +13,7 @@
 // pronta, não renderiza nada — a tela de sucesso não ganha ruído pra
 // quem não usa o módulo.
 // ============================================================
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, Platform, ActivityIndicator } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Colors } from "@/constants/colors";
@@ -34,7 +34,8 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
   const { settings } = usePdvSettings();
   const qc = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [delivered, setDelivered] = useState<Record<string, boolean>>({});
+  const [delivered, setDelivered] = useState<Record<string, ServiceOrder>>({});
+  const levouOrdem = useRef<string | null>(null);
 
   const reparoOn = settings.os_enabled === true;
   const oticaOn = settings.otica_enabled === true;
@@ -54,7 +55,9 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
   // da venda do sinal, e vincular esta venda cobraria o cliente duas vezes
   // (o backend também recusa, 409 OS_JA_TEM_VENDA). Ela é recebida na faixa
   // "Óculos deste cliente", sem venda nova.
-  const orders: ServiceOrder[] = (data?.orders || []).filter((o: any) => {
+  // 29/12/2026: a ordem cobrada pelo Caixa já nasce ligada a esta venda.
+  const jaLigada = (o: any) => !!o.sale_id && String(o.sale_id) === String(saleId);
+  const candidatas: ServiceOrder[] = (data?.orders || []).filter((o: any) => {
     const kind = o.kind || "reparo";
     if (kind === "reparo") return reparoOn;
     // 19/12/2026 (Mecânica, fase 1): o carro "Disponível para retirada"
@@ -65,19 +68,30 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
     // ligada a ela (service_order_ids). A ordem DESTA venda continua aqui
     // para entregar e imprimir; a de outra venda, não.
     const semOutraVenda = !o.sale_id || String(o.sale_id) === String(saleId);
-    if (kind === "veiculo") return reparoOn && semOutraVenda;
+    // 29/12/2026: a do carro só aparece se foi cobrada nesta venda. Entregar
+    // outra daqui marcaria como paga uma ordem que ninguém cobrou.
+    if (kind === "veiculo") return reparoOn && jaLigada(o);
     return oticaOn && kind === "otica" && !o.deposit_sale_id && semOutraVenda;
   });
-  if (!isLoading && orders.length === 0 && Object.keys(delivered).length === 0) return null;
+  // Pelo mesmo motivo, a venda que já levou uma ordem mostra só as dela
+  // (também depois de entregue, quando ela sai desta lista).
+  if (candidatas.some(jaLigada)) levouOrdem.current = saleId;
+  const prontas = levouOrdem.current === saleId ? candidatas.filter(jaLigada) : candidatas;
+  // A entregue sai da lista de prontas: fica aqui, para reimprimir.
+  const orders = Object.values(delivered).filter((d) => !prontas.some((o) => o.id === d.id)).concat(prontas);
+  if (!isLoading && orders.length === 0) return null;
+
+  const porEntregar = orders.filter((o) => !delivered[o.id]);
+  const todasLigadas = porEntregar.length > 0 && porEntregar.every(jaLigada);
 
   async function handleDeliver(os: ServiceOrder) {
     if (busyId) return;
     setBusyId(os.id);
     try {
       await serviceOrdersApi.setStatus(companyId, os.id, "entregue", { sale_id: saleId });
-      setDelivered((prev) => ({ ...prev, [os.id]: true }));
+      setDelivered((prev) => ({ ...prev, [os.id]: os }));
       qc.invalidateQueries({ queryKey: ["service-orders"] });
-      toast.success(`OS #${os.os_number} entregue e vinculada à venda`);
+      toast.success(jaLigada(os) ? `Ordem ${os.os_number} entregue.` : `OS #${os.os_number} entregue e vinculada à venda`);
       if (Platform.OS === "web") printOs(companyId, os.id);
     } catch (err: any) {
       toast.error(err?.data?.error || "Erro ao entregar a OS");
@@ -129,7 +143,11 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
           );
         })
       )}
-      <Text style={st.hint}>Prontas deste cliente — entregar vincula a OS a esta venda.</Text>
+      {porEntregar.length > 0 && <Text style={st.hint}>
+        {todasLigadas
+          ? porEntregar.length === 1 ? "Ordem pronta deste cliente, já cobrada nesta venda." : "Ordens prontas deste cliente, já cobradas nesta venda."
+          : "Prontas deste cliente — entregar vincula a OS a esta venda."}
+      </Text>}
     </View>
   );
 }

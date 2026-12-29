@@ -140,6 +140,20 @@ describe("FecharComandaModal — Alguns itens", () => {
     return { tree, onCobrar };
   }
 
+  it("o couvert ainda não pago entra no que fica na comanda", async () => {
+    const { tree } = await abrir({ ...COMANDA, couvert: { unit: 15, pessoas: 2, total: 30 } });
+    act(() => { porId(tree, "fechar-comanda-modo-itens").props.onPress(); });
+    act(() => { porId(tree, "itens-marcar-i3").props.onPress(); });
+    act(() => { porId(tree, "itens-marcar-i4").props.onPress(); });
+    expect(texto(porId(tree, "fechar-comanda-fica"))).toBe("R$ 124,00");
+    expect(texto(porId(tree, "fechar-comanda-consumo"))).toContain("Fica na comanda, com o couvert");
+    // tudo marcado: o couvert vai junto, nada fica
+    act(() => { porId(tree, "itens-marcar-i1").props.onPress(); });
+    act(() => { porId(tree, "itens-marcar-i2").props.onPress(); });
+    expect(texto(porId(tree, "fechar-comanda-fica"))).toBe("R$ 0,00");
+    expect(texto(porId(tree, "fechar-comanda-consumo"))).not.toContain("com o couvert");
+  });
+
   it("sem o backend novo o modo não aparece", async () => {
     const { tree } = await abrir(COMANDA_ANTIGA);
     expect(porId(tree, "fechar-comanda-modo-dividir")).toBeDefined();
@@ -247,6 +261,17 @@ describe("no Caixa: a venda leva só os itens marcados", () => {
     tree.unmount();
   });
 
+  it("o carrinho sabe se é uma parte: a faixa não promete fechar a comanda", () => {
+    const tree = montar();
+    act(() => { comandas.cobrar(COMANDA, 0, { itens: { i1: 2 } }); });
+    expect(cart.comanda?.parcial).toBe(true);
+    act(() => { cart.newSale(); });
+    act(() => { comandas.cobrar(COMANDA, 0); });
+    expect(cart.comanda).toBeTruthy();
+    expect(cart.comanda?.parcial).toBeUndefined();
+    tree.unmount();
+  });
+
   it("parte de uma linha: manda a quantidade cobrada", () => {
     const tree = montar();
     act(() => { comandas.cobrar(COMANDA, 0, { itens: { i1: 2 } }); });
@@ -254,6 +279,60 @@ describe("no Caixa: a venda leva só os itens marcados", () => {
     act(() => { cart.finalizeSale(); });
     expect(mockBodies[0].comanda_item_ids).toEqual(["i1"]);
     expect(mockBodies[0].comanda_item_qty).toEqual({ i1: 2 });
+    tree.unmount();
+  });
+
+  it("mudou a quantidade no carrinho: a comanda é avisada do que a venda levou", () => {
+    const chopp = { product_id: "p1", variant_id: null, name: "Chopp", unit: null, unit_price: 14 };
+    const mesa: Comanda = { ...COMANDA, items: [
+      { id: "a", ...chopp, quantity: 2, total: 28 }, { id: "b", ...chopp, quantity: 1, total: 14 },
+      { id: "x", ...chopp, product_id: "p2", name: "Água", quantity: 1, total: 14 },
+    ] };
+    const vende = (qtd: number, sel: Record<string, number> = { a: 1 }) => {
+      const tree = montar();
+      act(() => { comandas.cobrar(mesa, 0, { itens: sel }); });
+      act(() => { cart.setQty("p1", qtd); });
+      act(() => { cart.finalizeSale(); });
+      tree.unmount();
+      const b = mockBodies[mockBodies.length - 1];
+      return [b.comanda_item_ids, b.comanda_item_qty];
+    };
+    expect(vende(1)).toEqual([["a"], { a: 1 }]);
+    expect(vende(2)).toEqual([["a"], undefined]);
+    // As duas rodadas do mesmo chopp; o que passa da comanda é venda avulsa.
+    expect(vende(3)).toEqual([["a", "b"], undefined]);
+    expect(vende(5)).toEqual([["a", "b"], undefined]);
+    // Marcou 2 e levou 1: o outro fica na comanda.
+    expect(vende(1, { a: 2 })).toEqual([["a"], { a: 1 }]);
+  });
+
+  it("a parte virou a comanda inteira no carrinho: o couvert entra; diminuiu, ele sai", () => {
+    const tree = montar();
+    const mesa = { ...COMANDA, items: [{ ...COMANDA.items[0], product_id: "p1" }], couvert: { unit: 15, pessoas: 2, total: 30, pago: false } } as any;
+    act(() => { comandas.cobrar(mesa, 0, { itens: { i1: 1 } }); });
+    expect(cart.cart.map((i) => i.price)).toEqual([14]);
+    act(() => { cart.setQty("p1", 4); });
+    expect(cart.cart.map((i) => [i.price, i.qty])).toEqual([[14, 4], [30, 1]]);
+    act(() => { cart.setQty("p1", 3); });
+    expect(cart.cart.map((i) => [i.price, i.qty])).toEqual([[14, 3]]);
+    act(() => { cart.setQty("p1", 4); });
+    act(() => { cart.removeItem(cart.cart[1].productId); });
+    expect(cart.cart).toHaveLength(2);
+    act(() => { cart.finalizeSale(); });
+    expect(mockBodies[0].items.map((i: any) => i.product_name_snapshot)).toEqual(["Heineken 600 ml", "Couvert artístico (2 × R$ 15,00)"]);
+    expect(mockBodies[0].comanda_item_ids).toEqual(["i1"]);
+    tree.unmount();
+  });
+
+  it("tirou do carrinho tudo o que era da comanda: a venda não fecha a comanda", () => {
+    const tree = montar();
+    act(() => { comandas.cobrar(COMANDA, 0, { itens: { i4: 2 } }); });
+    const daComanda = cart.cart[0].productId;
+    act(() => { cart.addToCart({ id: "avulso", name: "Gelo", price: 10 }); });
+    act(() => { cart.removeItem(daComanda); });
+    act(() => { cart.finalizeSale(); });
+    expect(mockBodies[0].comanda_id).toBeUndefined();
+    expect(mockBodies[0].comanda_item_ids).toBeUndefined();
     tree.unmount();
   });
 

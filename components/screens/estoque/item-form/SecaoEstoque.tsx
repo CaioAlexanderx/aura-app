@@ -173,7 +173,9 @@ export type EstoqueDasLojas = {
 export function SecaoEstoque(p: Props) {
   const [abrirTam, setAbrirTam] = useState(false);
   const [novoTam, setNovoTam] = useState("");
-  const [abrirBarras, setAbrirBarras] = useState(false);
+  // null = ninguém tocou: aberta na grade de apresentação (qa-pf-06, 29/12/2026),
+  // onde quase todo perfume tem código; fechada na cor × tamanho.
+  const [barrasTocada, setAbrirBarras] = useState<boolean | null>(null);
   const perfil = p.perfil || PERFIL_PADRAO;
   const lojas = p.lojas && p.lojas.linhas.length >= 2 ? p.lojas : null;
   // p-201: até 560 px a matriz cor × tamanho vira um cartão por cor.
@@ -231,6 +233,7 @@ export function SecaoEstoque(p: Props) {
   const umEixo = !matriz && (C.length > 0 || Z.length > 0);
   // Perfumaria: a grade é de apresentação (só o eixo de tamanho).
   const modoApr = !!p.apresentacao && p.apresentacao.ativa && perfil.estoque.apresentacoes && C.length === 0;
+  const abrirBarras = barrasTocada ?? modoApr;
 
   // Uma linha por combinação cor × tamanho, na ordem da grade. Na
   // perfumaria, uma por apresentação (sem amostra de cor).
@@ -437,7 +440,7 @@ export function SecaoEstoque(p: Props) {
             lotes: lotesValidos.length,
           })
         : p.joia && p.joia.eixo
-        // Joias: "0 cores · 5 aros" / "1 cor · 3 comp." (e não "tam.").
+        // Joias: "5 aros" / "1 cor · 3 comp." (e não "tam.").
         ? statusEstoque(p.stockMode, C, Z, p.estoque, {
             tamanhos: perfil.estoque.rotuloDosTamanhos.toLowerCase(),
             abreviacao: p.joia.eixo === "aro" ? (Z.length === 1 ? "aro" : "aros") : perfil.estoque.abreviacaoDoTamanho,
@@ -666,7 +669,7 @@ export function SecaoEstoque(p: Props) {
             </Campo>
           ) : (
           <View style={[s.linha2, p.narrow && { flexDirection: "column", gap: 0 }]}>
-            <Campo label="Cores" style={{ flex: 1 }}>
+            <Campo label="Cores" style={p.narrow ? null : { flex: 1 }}>
               {/* 14/11/2026 (CP4a): paleta com nome e busca, nome próprio com
                   amostra e renomear tocando na cor (EditorDeCor.tsx). */}
               <EditorDeCor
@@ -675,7 +678,9 @@ export function SecaoEstoque(p: Props) {
               />
             </Campo>
 
-            <Campo label={perfil.estoque.rotuloDosTamanhos} style={{ flex: 1 }}>
+            {/* No celular a linha vira coluna: com flex o campo encolhia e a
+                grade cobria o "14, 15, 16…". */}
+            <Campo label={perfil.estoque.rotuloDosTamanhos} style={p.narrow ? null : { flex: 1 }}>
               <View style={s.chips}>
                 {Z.map((z) => (
                   <Chip key={z} valor label={p.joia ? rotuloDaLinha(p.joia.eixo, z) : z} onRemove={() => p.onTamanhos(Z.filter((x) => x !== z))} removeLabel={"Remover " + z} />
@@ -683,8 +688,9 @@ export function SecaoEstoque(p: Props) {
                 <Chip label={perfil.estoque.botaoDeTamanho} dashed onPress={() => setAbrirTam(!abrirTam)} />
                 {/* 18/10/2026 (p-35): grades prontas num toque, mescladas com o
                    que já existe. Fora do Matcon (lá são medidas). Some quando
-                   todos os tamanhos do atalho já estão na lista. */}
-                {!matcon && !(p.joia && p.joia.eixo) && ATALHOS_DE_TAMANHO.map((a) => (
+                   todos os tamanhos do atalho já estão na lista. Só nas
+                   frentes que vendem roupa (perfil.estoque.atalhosDeRoupa). */}
+                {perfil.estoque.atalhosDeRoupa && ATALHOS_DE_TAMANHO.map((a) => (
                   faltaAlgum(a.tamanhos) ? (
                     <Chip
                       key={a.rotulo}
@@ -849,16 +855,22 @@ export function SecaoEstoque(p: Props) {
 
           {umEixo && !modoApr && (
             <View style={st.grade}>
-              <View style={[st.linha, st.linhaCab]}>
-                <Text style={[st.cab, { flex: 1 }]}>{C.length ? "Cor" : (matcon ? "Medida" : p.joia && p.joia.eixo === "aro" ? "Aro" : p.joia && p.joia.eixo === "comprimento" ? "Comprimento" : "Tamanho")}</Text>
+              {/* Cabeçalho com as mesmas colunas das linhas: o botão mora
+                  dentro da coluna do código (no celular, na linha de baixo). */}
+              <View style={[st.linha, st.linhaCab, p.narrow && { flexWrap: "wrap" as const }]}>
+                <Text style={[st.cab, { flex: 1, minWidth: 90 }]}>{C.length ? "Cor" : (matcon ? "Medida" : p.joia && p.joia.eixo === "aro" ? "Aro" : p.joia && p.joia.eixo === "comprimento" ? "Comprimento" : "Tamanho")}</Text>
                 <Text style={[st.cab, { width: 72 }]}>Estoque</Text>
-                {!p.narrow && <Text style={[st.cab, { flex: 1 }]}>Cód. barras</Text>}
-                {faltamUmEixo > 0 && (
-                  <View style={st.miniCaixa}>
-                    <MiniBtn
-                      label={p.narrow ? "Gerar códigos (" + faltamUmEixo + ")" : "Gerar os que faltam (" + faltamUmEixo + ")"}
-                      onPress={() => gerarFaltantes(linhasUmEixo.map((r) => r.k))}
-                    />
+                {(!p.narrow || faltamUmEixo > 0) && (
+                  <View style={[st.cabDoCodigo, p.narrow ? { width: "100%" as any } : st.colCodigo]} testID="grade-cab-codigo">
+                    {!p.narrow && <Text style={[st.cab, { flexShrink: 1 }]} numberOfLines={1}>Cód. barras</Text>}
+                    {faltamUmEixo > 0 && (
+                      <View style={st.miniCaixa}>
+                        <MiniBtn
+                          label={p.narrow ? "Gerar códigos (" + faltamUmEixo + ")" : "Gerar os que faltam (" + faltamUmEixo + ")"}
+                          onPress={() => gerarFaltantes(linhasUmEixo.map((r) => r.k))}
+                        />
+                      </View>
+                    )}
                   </View>
                 )}
               </View>
@@ -881,11 +893,11 @@ export function SecaoEstoque(p: Props) {
                   />
                   {/* Celular: o código de barras não cabe ao lado — cai para a
                       linha de baixo, inteiro, em vez de sumir. */}
-                  <View style={[st.barraComGerar, p.narrow ? { width: "100%" as any } : { flex: 1 }]}>
+                  <View style={[st.barraComGerar, p.narrow ? { width: "100%" as any } : st.colCodigo]}>
                     <Entrada
                       value={p.barras[r.k] ?? ""}
                       onChangeText={(v: string) => p.onBarra(r.k, v)}
-                      placeholder="Cód. barras: bipe, digite ou gere"
+                      placeholder={p.joia ? "Bipe, digite ou gere" : "Cód. barras: bipe, digite ou gere"}
                       accessibilityLabel={"Código de barras de " + r.nome}
                       dataSet={ENTER_LOCAL}
                       style={[{ flex: 1 }, st.celula]}
@@ -1113,6 +1125,9 @@ const st = {
   barrasToggle: { flex: 1, flexDirection: "row" as const, alignItems: "center" as const, gap: 8 },
   // MiniBtn não tem padding vertical: esta caixa dá a altura da linha a ele.
   miniCaixa: { alignSelf: "stretch" as const, flexDirection: "row" as const, minHeight: 30 },
+  // Grade de uma coluna só: cabeçalho e linhas dividem a largura igual.
+  colCodigo: { flex: 1.4 },
+  cabDoCodigo: { flexDirection: "row" as const, alignItems: "center" as const, gap: 8 },
   barraComGerar: { flexDirection: "row" as const, alignItems: "stretch" as const, gap: 6 },
   barrasTit: { flex: 1, fontSize: 12.5, color: Colors.ink, fontWeight: "700" as const, paddingVertical: 4 },
   barrasConta: { color: Colors.ink3, fontWeight: "500" as const },

@@ -8,8 +8,11 @@
 //
 // 409 KM_MENOR: "O km é menor que o da última visita ({km} km). O painel foi
 // trocado?" com "Sim, gravar {km} km" (manda confirmar_km_menor).
+//
+// 29/12/2026 (qa-me-03): o que falta aparece no próprio campo, e a tela rola
+// até o primeiro. Antes era só um aviso que sumia no topo.
 // ============================================================
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput } from "react-native";
 import { router } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,6 +27,7 @@ import { employeesApi } from "@/services/api";
 import { serviceOrdersApi } from "@/services/serviceOrdersApi";
 import { veiculosApi, type VeiculoDaLista } from "@/services/veiculosApi";
 import { erroDosServicos, fmtKm, fmtReais, servicosDoCorpo, totalDaOrdem, type ServicoRascunho } from "@/utils/veiculos";
+import { rolarAte } from "@/utils/rolarAte";
 import { BlocoVeiculo } from "./BlocoVeiculo";
 import { ServicosDaOs } from "./ServicosDaOs";
 
@@ -33,6 +37,10 @@ function parsePrazo(s: string): string | null {
   const d = new Date(`${m[3]}-${m[2]}-${m[1]}T12:00:00`);
   return isNaN(d.getTime()) ? null : d.toISOString();
 }
+
+// Na ordem da tela: a rolagem vai ao primeiro que falta.
+const CAMPOS = ["cliente", "veiculo", "contou", "servicos", "prazo"] as const;
+type Campo = (typeof CAMPOS)[number];
 
 export function textoKmMenor(kmAtual: number | string): string {
   return "O km é menor que o da última visita (" + fmtKm(kmAtual) + " km). O painel foi trocado?";
@@ -63,6 +71,12 @@ export function NovaOsVeiculo({ vehicleId, customerIdInicial }: { vehicleId?: st
   const [notas, setNotas] = useState("");
   const [saving, setSaving] = useState(false);
   const [kmMenor, setKmMenor] = useState<number | null>(null);
+  const [erros, setErros] = useState<Partial<Record<Campo, string>>>({});
+  const refs = useRef<Partial<Record<Campo, View | null>>>({});
+  const refDe = (c: Campo) => (el: View | null) => { refs.current[c] = el; };
+  function corrigiu(...campos: Campo[]) {
+    setErros((e) => (campos.some((c) => e[c]) ? { ...e, ...Object.fromEntries(campos.map((c) => [c, undefined])) } : e));
+  }
 
   // Vindo da ficha do veículo: cliente e carro já escolhidos.
   const { data: ficha } = useQuery({
@@ -95,12 +109,17 @@ export function NovaOsVeiculo({ vehicleId, customerIdInicial }: { vehicleId?: st
 
   async function salvar(confirmarKm = false) {
     if (!company?.id || saving) return;
-    if (!customerId) { toast.error("Selecione o cliente: é para ele que o carro volta"); return; }
-    if (!veiculo) { toast.error("Escolha o veículo ou cadastre um novo"); return; }
-    if (!contou.trim()) { toast.error("Anote o que o cliente contou"); return; }
-    const erro = erroDosServicos(servicos);
-    if (erro) { toast.error(erro); return; }
-    if (prazo.trim() && !parsePrazo(prazo)) { toast.error("Prazo inválido — use DD/MM/AAAA"); return; }
+    const faltas: Partial<Record<Campo, string>> = {
+      cliente: !customerId ? "Escolha o cliente." : undefined,
+      veiculo: customerId && !veiculo ? "Escolha o carro ou cadastre um novo." : undefined,
+      contou: !contou.trim() ? "Anote o que o cliente contou." : undefined,
+      servicos: erroDosServicos(servicos) || undefined,
+      prazo: prazo.trim() && !parsePrazo(prazo) ? "Confira o prazo: use DD/MM/AAAA." : undefined,
+    };
+    setErros(faltas);
+    const primeira = CAMPOS.find((c) => faltas[c]);
+    if (primeira) { rolarAte(() => refs.current[primeira]); return; }
+    if (!customerId || !veiculo) return;
     setSaving(true);
     try {
       const res = await serviceOrdersApi.create(company.id, {
@@ -138,14 +157,14 @@ export function NovaOsVeiculo({ vehicleId, customerIdInicial }: { vehicleId?: st
       </Pressable>
       <Text style={st.pageTitle} {...tourTarget("os.nova_titulo")}>Nova Ordem de Serviço</Text>
 
-      <Text style={st.sectionTitle}>Cliente</Text>
-      <View style={st.card}>
+      <Text style={st.sectionTitle}>Cliente *</Text>
+      <View style={[st.card, !!erros.cliente && st.comErro]} ref={refDe("cliente")}>
         {customerId ? (
           <View style={st.selectedRow}>
             <Icon name="check" size={14} color={Colors.green} />
             <Text style={st.selectedName}>{customerName}</Text>
             <Pressable onPress={() => { setCustomerId(null); setCustomerName(""); setVeiculo(null); setKm(""); }} testID="os-trocar-cliente">
-              <Text style={st.changeLink}>trocar</Text>
+              <Text style={st.changeLink}>Trocar</Text>
             </Pressable>
           </View>
         ) : (
@@ -155,7 +174,7 @@ export function NovaOsVeiculo({ vehicleId, customerIdInicial }: { vehicleId?: st
               <TextInput style={st.searchInput} value={customerQuery} onChangeText={setCustomerQuery} placeholder="Nome ou telefone do cliente" placeholderTextColor={Colors.ink3} testID="os-busca-cliente" />
             </View>
             {customerMatches.map((c) => (
-              <Pressable key={c.id} onPress={() => { setCustomerId(c.id); setCustomerName(c.name); setCustomerQuery(""); setVeiculo(null); setKm(""); }} style={st.matchRow} testID={`os-cliente-${c.id}`}>
+              <Pressable key={c.id} onPress={() => { corrigiu("cliente"); setCustomerId(c.id); setCustomerName(c.name); setCustomerQuery(""); setVeiculo(null); setKm(""); }} style={st.matchRow} testID={`os-cliente-${c.id}`}>
                 <Text style={st.matchName}>{c.name}</Text>
                 {!!c.phone && <Text style={st.matchMeta}>{c.phone}</Text>}
               </Pressable>
@@ -165,24 +184,31 @@ export function NovaOsVeiculo({ vehicleId, customerIdInicial }: { vehicleId?: st
             )}
           </>
         )}
+        {!!erros.cliente && <Text style={st.erro} testID="os-erro-cliente">{erros.cliente}</Text>}
       </View>
 
-      <Text style={st.sectionTitle}>Veículo</Text>
-      <View style={st.card}>
+      <Text style={st.sectionTitle}>Veículo *</Text>
+      <View style={[st.card, !!erros.veiculo && st.comErro]}>
         <BlocoVeiculo
           companyId={company?.id || ""}
           customerId={customerId}
           veiculo={veiculo}
-          onVeiculo={setVeiculo}
+          onVeiculo={(v) => { setVeiculo(v); if (v) corrigiu("veiculo"); }}
           km={km}
           onKm={(v) => { setKm(v); setKmMenor(null); }}
           contou={contou}
-          onContou={setContou}
+          onContou={(v) => { setContou(v); corrigiu("contou"); }}
+          erros={erros}
+          refVeiculo={refDe("veiculo")}
+          refContou={refDe("contou")}
         />
       </View>
 
       <Text style={st.sectionTitle}>Serviços</Text>
-      <ServicosDaOs servicos={servicos} onChange={setServicos} mecanicos={mecanicos} produtos={products as any} carro={veiculo} />
+      <View ref={refDe("servicos")}>
+        <ServicosDaOs servicos={servicos} onChange={(s) => { setServicos(s); corrigiu("servicos"); }} mecanicos={mecanicos} produtos={products as any} carro={veiculo} />
+        {!!erros.servicos && <Text style={st.erro} testID="os-erro-servicos">{erros.servicos}</Text>}
+      </View>
       {servicos.length > 0 && (
         <View style={st.totalRow}>
           <Text style={st.totalLabel}>Total</Text>
@@ -193,9 +219,10 @@ export function NovaOsVeiculo({ vehicleId, customerIdInicial }: { vehicleId?: st
       <Text style={st.sectionTitle}>Prazo e garantia</Text>
       <View style={st.card}>
         <View style={st.row2}>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1 }} ref={refDe("prazo")}>
             <Text style={st.lbl}>Prazo prometido</Text>
-            <TextInput style={st.input} value={prazo} onChangeText={setPrazo} placeholder="DD/MM/AAAA" placeholderTextColor={Colors.ink3} />
+            <TextInput style={[st.input, !!erros.prazo && st.comErro]} value={prazo} onChangeText={(v) => { setPrazo(v); corrigiu("prazo"); }} placeholder="DD/MM/AAAA" placeholderTextColor={Colors.ink3} testID="os-prazo" />
+            {!!erros.prazo && <Text style={st.erro} testID="os-erro-prazo">{erros.prazo}</Text>}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={st.lbl}>Garantia (dias)</Text>
@@ -232,6 +259,8 @@ const st = StyleSheet.create({
   pageTitle: { fontSize: 22, fontWeight: "800", color: Colors.ink, marginBottom: 6, letterSpacing: -0.4 },
   sectionTitle: { fontSize: 10, fontWeight: "800", letterSpacing: 1, color: Colors.ink3, textTransform: "uppercase", marginBottom: 10, marginTop: 18 },
   card: { backgroundColor: Colors.bg3, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: Colors.border },
+  comErro: { borderColor: Colors.red },
+  erro: { fontSize: 12, color: Colors.red, marginTop: 8, lineHeight: 16 },
   row2: { flexDirection: "row", gap: 12 },
   lbl: { fontSize: 12, fontWeight: "600", color: Colors.ink2, marginBottom: 7 },
   input: { backgroundColor: Colors.bg2, borderWidth: 1, borderColor: Colors.border2, borderRadius: 10, paddingHorizontal: 13, paddingVertical: 11, fontSize: 14, color: Colors.ink },

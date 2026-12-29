@@ -110,6 +110,7 @@ import { notaNaFaixa } from "@/utils/faixaDaVendaAnterior";
 import { marcarCupom } from "@/stores/vendaAnterior";
 import { TEXTOS_DA_TELA_FINAL as TF } from "./textosDaTelaFinal";
 import { AjudaFiscal } from "@/components/nfse/AjudaFiscal";
+import { ehTaxaOuCouvert } from "@/utils/comanda";
 import {
   caixinhaDaEntrega, encadearPapelA4, gravarFormatoDoPapel, lerFormatoDoPapel, rotaDoCupom, rotaDoPapelA4,
   type FormatoDoPapel,
@@ -301,7 +302,8 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
 
   // QA 23/09/2026: conta PRODUTOS (linhas) — somar quantidades misturava
   // unidades (10 m² + 500 tijolos = "510 produtos").
-  const totalProdutos = sale.items.length;
+  // A taxa de serviço e o couvert da comanda não são produto.
+  const totalProdutos = sale.items.filter((i) => !ehTaxaOuCouvert(i.productId)).length;
 
   // 01/09/2026 — número de venda de verdade. Vem sequencial POR EMPRESA, então
   // é o que o lojista dita no balcão. Quando vier null (venda de ambiente não

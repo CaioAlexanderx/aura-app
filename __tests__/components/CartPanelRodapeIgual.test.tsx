@@ -8,6 +8,8 @@
 // Cada cenário renderiza o carrinho inteiro (rodapé, atalhos, cartões do
 // Matcon e da Comanda) e compara o sha256 da árvore com a impressão
 // gravada. Qualquer diferença de texto, testID, estilo ou ordem quebra.
+// 29/12/2026: regravadas porque os botões da linha do computador passaram a ter
+// a largura do próprio texto (os dois cenários compactos não mudaram).
 //
 // Cenários sem `pedido` (como antes) e com `pedido={null}` (o que o Caixa
 // passa com a trava PEDIDO_LIBERADO desligada, sem o módulo, no consolidado

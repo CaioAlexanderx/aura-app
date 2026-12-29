@@ -12,6 +12,31 @@ import type { ItemDoKitApi, KitDetalhe, KitParaGravar, KitResumo } from "@/utils
 
 const base = (companyId: string) => "/companies/" + companyId + "/kits";
 
+/** O que um kit montado na hora tira do estoque, por id do kit. */
+export type ItensDosKits = Record<string, Array<{ product_id: string; variant_id: string | null; quantidade: number; nome: string }>>;
+
+/**
+ * 29/12/2026 (qa-pf-01): os itens de cada kit, para o aviso de vencido somar
+ * o que sai avulso e dentro de kit. Kit que não abriu fica de fora: vale a
+ * conta do próprio kit, que o servidor já manda.
+ */
+export async function lerItensDosKits(companyId: string, kitIds: string[]): Promise<ItensDosKits> {
+  const saida: ItensDosKits = {};
+  await Promise.all(kitIds.map(async function (id) {
+    try {
+      const r = await kitsApi.abrir(companyId, id);
+      const itens = (r && (r.itens || (r.kit && r.kit.itens))) || [];
+      saida[id] = itens.map((i) => ({
+        product_id: String(i.product_id),
+        variant_id: i.variant_id ? String(i.variant_id) : null,
+        quantidade: Number(i.quantidade) || 0,
+        nome: [i.nome, i.apresentacao].filter(Boolean).join(" · "),
+      }));
+    } catch { /* segue com a conta do próprio kit */ }
+  }));
+  return saida;
+}
+
 export const kitsApi = {
   listar: function (companyId: string) {
     return request<{ kits: KitResumo[] }>(base(companyId), { retry: 1 });

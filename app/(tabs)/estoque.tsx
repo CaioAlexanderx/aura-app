@@ -47,7 +47,7 @@ import {
   SELECAO_VAZIA, filtroDaBusca, linhaDaPeca, marcasDaLista, naMarca, resumoPorVeiculo, textoDaBuscaVazia, textoExtraDaPeca,
   type SelecaoDoVeiculo,
 } from "@/utils/aplicacoes";
-import { resumoValorEstoque, legendaValorEstoque } from "@/utils/valorEstoque";
+import { resumoValorEstoque, legendaValorEstoque, pecasEmEstoque } from "@/utils/valorEstoque";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
 import { pedidoLiberado } from "@/utils/pedidoLiberado";
@@ -526,6 +526,8 @@ export default function EstoqueScreen() {
   const [ultimosAberto, setUltimosAberto] = useState(false);
   // p-53: "Reimprimir etiquetas" abre a aba Etiquetas com os reajustados marcados.
   const [etiquetasDoReajuste, setEtiquetasDoReajuste] = useState<string[] | undefined>(undefined);
+  // Joias: a peça do "Imprimir etiquetas" do cadastro. Trocar de aba esquece.
+  const [pecaDaEtiqueta, setPecaDaEtiqueta] = useState<string | undefined>(undefined);
 
   const [showMergeModal, setShowMergeModal] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
@@ -736,7 +738,7 @@ export default function EstoqueScreen() {
   const estoqueBaixo = repor.lista ? repor.lista.totais.no_minimo : products.filter(p => estaNoMinimo(p)).length;
   const verEstoqueBaixo = estoqueBaixo > 0 ? () => (repor.lista ? repor.abrir() : setActiveTab(1)) : undefined;
   const valorEstoque = resumoValorEstoque(products);
-  const totalItems = products.reduce((acc, p) => acc + p.stock, 0);
+  const totalItems = products.reduce((acc, p) => acc + pecasEmEstoque(p), 0);
   const serviceCount = products.filter(p => p.category === "Servicos" || p.unit === "srv").length;
 
   // 09/09/2026: o modal cuida de tudo num Salvar só (POST/PATCH +
@@ -908,7 +910,7 @@ export default function EstoqueScreen() {
     abrirCadastro(product.unit === "srv" ? "service" : "product", product);
   }
 
-  function handleTabSelect(i: number) { setActiveTab(i); scrollRef.current?.scrollTo?.({ y: 0, animated: true }); }
+  function handleTabSelect(i: number) { setActiveTab(i); setPecaDaEtiqueta(undefined); scrollRef.current?.scrollTo?.({ y: 0, animated: true }); }
 
   function applyScan() {
     const cleaned = (scanText || "").trim();
@@ -1638,7 +1640,7 @@ export default function EstoqueScreen() {
           />
         )}
         {/* Aba 2: Etiquetas (era 3 antes da Curva ABC migrar) */}
-        {activeTab === 2 && !consulta && <PrintLabels products={products} selectedIds={labelSelection} onSelectionChange={setLabelSelection} podeMudarDesenho={podeMudarDesenho} marcarAoAbrir={etiquetasDoReajuste} />}
+        {activeTab === 2 && !consulta && <PrintLabels products={products} selectedIds={labelSelection} onSelectionChange={setLabelSelection} podeMudarDesenho={podeMudarDesenho} marcarAoAbrir={etiquetasDoReajuste} pecaPedida={pecaDaEtiqueta} />}
 
       </ScrollView>
 
@@ -1795,6 +1797,7 @@ export default function EstoqueScreen() {
           setLabelSelection([id]);
           setEtiquetasDoReajuste([id]);
           handleTabSelect(TABS.indexOf("Etiquetas"));
+          setPecaDaEtiqueta(id);
         }}
       />
     </View>

@@ -14,14 +14,18 @@
 //
 // O Fecho fica desabilitado com a grade no aro ("Não se aplica a anel"); o
 // que estiver gravado não é apagado.
+//
+// 29/12/2026: o card vem depois do preço e abre recolhido, com o resumo do que
+// já está preenchido. A garantia só aparece quando a peça tem banho.
 // ============================================================
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Colors } from "@/constants/colors";
+import { Icon } from "@/components/Icon";
 import { Campo, Chip, Entrada, Secao, s } from "./ui";
 import {
-  BANHOS, LIMITES, MATERIAIS, TEXTO_NAO_SE_APLICA_A_ANEL, TEXTO_PECA_CARREGANDO, TEXTO_PECA_ERRO, TIPOS_DA_PECA,
-  fichaDaPecaVazia, type FichaDaPeca,
+  BANHOS, LIMITES, MATERIAIS, SEM_BANHO, TEXTO_GARANTIA_EM_BRANCO, TEXTO_PECA_RECOLHIDA, TEXTO_NAO_SE_APLICA_A_ANEL, TEXTO_PECA_CARREGANDO, TEXTO_PECA_ERRO, TIPOS_DA_PECA,
+  fichaDaPecaVazia, resumoDaPeca, temGarantiaDoBanho, type FichaDaPeca,
 } from "./joia";
 
 type Props = {
@@ -37,6 +41,8 @@ type Props = {
   /** Quem só consulta o estoque vê e não mexe. */
   soLeitura?: boolean;
   narrow?: boolean;
+  /** A grade é mesmo de aro (tem aros marcados): o fecho não se aplica. */
+  ehAnel?: boolean;
 };
 
 /** Chips de uma lista + "Outro" com o campo de texto. O valor fora da lista
@@ -89,7 +95,10 @@ function ChipsComOutro({
   );
 }
 
-export function SecaoPeca({ ficha, onFicha, material, onMaterial, medidas, onMedidas, estado = "pronto", onTentarDeNovo, soLeitura, narrow }: Props) {
+export function SecaoPeca({ ficha, onFicha, material, onMaterial, medidas, onMedidas, estado = "pronto", onTentarDeNovo, soLeitura, narrow, ehAnel = ficha.eixo === "aro" }: Props) {
+  const [abriu, setAbriu] = useState(false);
+  // Com erro, o aviso e o "Tentar de novo" não podem ficar escondidos.
+  const aberta = abriu || estado === "erro";
   const pronto = estado === "pronto";
   const muda = (parte: Partial<FichaDaPeca>) => { if (!soLeitura && pronto) onFicha({ ...ficha, ...parte }); };
   const cel = narrow ? null : st.cel;
@@ -129,7 +138,27 @@ export function SecaoPeca({ ficha, onFicha, material, onMaterial, medidas, onMed
       icon="sparkles"
       titulo="Peça"
       selo={!pronto || (fichaDaPecaVazia(ficha) && !material.trim() && !medidas.trim()) ? { tom: "", texto: "opcional" } : { tom: "ok", texto: "preenchido" }}
+      acao={estado === "erro" ? undefined : (
+        <Pressable
+          onPress={() => setAbriu(!abriu)}
+          style={st.abrir}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: aberta }}
+          accessibilityLabel={aberta ? "Fechar a ficha da peça" : "Abrir a ficha da peça"}
+          testID="peca-abrir"
+        >
+          <Text style={st.abrirTxt}>{aberta ? "Fechar" : "Abrir"}</Text>
+          <Icon name={aberta ? "chevron_down" : "chevron_right"} size={14} color={Colors.violet3} />
+        </Pressable>
+      )}
     >
+      {!aberta ? (
+        <Pressable onPress={() => setAbriu(true)} accessibilityRole="button" testID="peca-resumo">
+          <Text style={st.resumo} numberOfLines={2}>
+            {pronto ? resumoDaPeca(ficha, material, medidas) || TEXTO_PECA_RECOLHIDA : TEXTO_PECA_CARREGANDO}
+          </Text>
+        </Pressable>
+      ) : <>
       {pronto ? (
         <Campo label="Tipo">
           <View style={s.chips} testID="peca-tipo">
@@ -162,7 +191,7 @@ export function SecaoPeca({ ficha, onFicha, material, onMaterial, medidas, onMed
       ) : (
         <>
           <Campo label="Banho">
-            <ChipsComOutro opcoes={BANHOS} valor={ficha.banho} onValor={(v) => muda({ banho: v.slice(0, LIMITES.banho) })} max={LIMITES.banho} travado={soLeitura} testID="peca-banho" />
+            <ChipsComOutro opcoes={BANHOS} valor={ficha.banho} onValor={(v) => muda(v === SEM_BANHO ? { banho: v, garantia: "" } : { banho: v.slice(0, LIMITES.banho) })} max={LIMITES.banho} travado={soLeitura} testID="peca-banho" />
           </Campo>
           <View style={[st.grade, narrow && { flexDirection: "column" }]}>
             {texto("pedra", "Pedra", "Ex.: zircônia, sintética")}
@@ -184,7 +213,7 @@ export function SecaoPeca({ ficha, onFicha, material, onMaterial, medidas, onMed
             {dimensoes}
             {texto("modelo", "Modelo", "Ex.: solitário")}
             <Campo label="Fecho" style={cel}>
-              {ficha.eixo === "aro" ? (
+              {ehAnel ? (
                 <View style={[s.input, st.desligado]} testID="peca-fecho-desligado" accessibilityState={{ disabled: true }}>
                   <Text style={st.desligadoTxt}>{TEXTO_NAO_SE_APLICA_A_ANEL}</Text>
                 </View>
@@ -202,18 +231,20 @@ export function SecaoPeca({ ficha, onFicha, material, onMaterial, medidas, onMed
           </View>
         </>
       )}
+      </>}
     </Secao>
   );
 }
 
-/** "Garantia do banho · Prazo desta peça [12] meses" — abaixo da grade (mockup). */
+/** "Garantia do banho · Prazo desta peça [12] meses" — abaixo da grade
+ *  (mockup). Só com banho; em branco é em branco (sem número de exemplo). */
 export function BlocoGarantiaDoBanho({ ficha, onFicha, estado = "pronto", soLeitura }: {
   ficha: FichaDaPeca;
   onFicha: (f: FichaDaPeca) => void;
   estado?: "pronto" | "carregando" | "erro";
   soLeitura?: boolean;
 }) {
-  if (estado !== "pronto") return null;
+  if (estado !== "pronto" || !temGarantiaDoBanho(ficha)) return null;
   return (
     <Secao icon="shield" titulo="Garantia do banho">
       <View style={st.garantia} testID="peca-garantia">
@@ -222,7 +253,6 @@ export function BlocoGarantiaDoBanho({ ficha, onFicha, estado = "pronto", soLeit
           <Entrada
             value={ficha.garantia}
             onChangeText={(v: string) => { if (!soLeitura) onFicha({ ...ficha, garantia: v.replace(/\D/g, "").slice(0, 3) }); }}
-            placeholder="12"
             keyboardType="number-pad"
             editable={!soLeitura}
             style={{ width: 72, textAlign: "right" }}
@@ -232,6 +262,7 @@ export function BlocoGarantiaDoBanho({ ficha, onFicha, estado = "pronto", soLeit
           <Text style={st.sufixo}>meses</Text>
         </View>
       </View>
+      {ficha.garantia.trim() ? null : <Text style={s.hint} testID="peca-garantia-em-branco">{TEXTO_GARANTIA_EM_BRANCO}</Text>}
     </Secao>
   );
 }
@@ -241,6 +272,10 @@ const st = {
   cel: { width: "48%" as any, flexGrow: 1 },
   aviso: { fontSize: 12, color: Colors.ink3, marginTop: 6, marginBottom: 6 },
   tentar: { alignSelf: "flex-start" as const, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: Colors.border },
+  // 44 de toque sem engordar o cabeçalho (como o "Ver histórico" do Estoque).
+  abrir: { marginLeft: "auto" as any, minHeight: 44, marginVertical: -10, paddingLeft: 6, flexDirection: "row" as const, alignItems: "center" as const, gap: 4 },
+  abrirTxt: { fontSize: 12, color: Colors.violet3, fontWeight: "700" as const },
+  resumo: { fontSize: 12.5, color: Colors.ink3, lineHeight: 18, paddingVertical: 4 },
   sufixo: { fontSize: 13, color: Colors.ink3, fontWeight: "600" as const },
   desligado: { opacity: 0.7, justifyContent: "center" as const },
   desligadoTxt: { fontSize: 13, color: Colors.ink3, fontStyle: "italic" as const },
