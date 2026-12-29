@@ -14,7 +14,7 @@ import { useAbrirNaLoja } from "@/hooks/useAbrirNaLoja";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { C, WEB, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
-import { FundoDoPainel } from "@/components/painel-vidro/FundoDoPainel";
+import { FundoDoHistorico } from "./FundoDoHistorico";
 import { Skeleton, SkeletonStyle } from "@/components/Skeleton";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 import type { AlvoDoHistorico } from "@/services/historicoProdutoApi";
@@ -226,7 +226,7 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
 
   return (
     <View testID="historico-produto" style={{ flex: 1, position: "relative" }} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
-      <FundoDoPainel />
+      <FundoDoHistorico />
       <SkeletonStyle />
       <ScrollView style={{ flex: 1, position: "relative", zIndex: 1 }}
         contentContainerStyle={celular

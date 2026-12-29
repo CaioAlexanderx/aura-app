@@ -5,7 +5,10 @@ import { Meta, TituloCfg } from "@/components/screens/configuracoes/casca/cfgUi"
 import { C, WEB, animaRise, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { GRAD_BTN } from "@/components/whatsapp/waVisual";
-import { Traco } from "./pecas";
+import { Ponto } from "./movimento";
+import { Selo, Traco } from "./pecas";
+import type { SeloDoPainel } from "./regras/comparacao";
+import { TOM } from "./tons";
 
 export type OpcaoDeLoja = { id: string; nome: string; ativa: boolean };
 
@@ -27,11 +30,13 @@ export function BotaoNovaVenda({ onPress, celular }: { onPress: () => void; celu
   );
 }
 
-export function Cabecalho({ meta, saudacao, frase, celular, lojas, onLoja, onNovaVenda }: {
+export function Cabecalho({ meta, saudacao, frase, selo, celular, lojas, onLoja, onNovaVenda }: {
   meta: string;
   saudacao: string;
   /** null enquanto os números não chegam. */
   frase: string | null;
+  /** Hoje contra o mesmo dia da semana passada. Sem o que comparar, não existe. */
+  selo?: SeloDoPainel | null;
   celular: boolean;
   /** Só com mais de uma loja, e só no computador (no celular, a troca é no "Mais"). */
   lojas: OpcaoDeLoja[];
@@ -49,7 +54,13 @@ export function Cabecalho({ meta, saudacao, frase, celular, lojas, onLoja, onNov
         <Meta tamanho={celular ? 11 : 12} testID="painel-meta">{meta}</Meta>
         <TituloCfg tamanho={celular ? 40 : 60} testID="painel-saudacao">{saudacao}</TituloCfg>
         {frase ? (
-          <Text testID="painel-frase" style={tx(celular ? 14 : 16.5, C.ink2, "400", { lineHeight: celular ? 20 : 24, maxWidth: 720 })}>{frase}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", rowGap: 8, columnGap: celular ? 10 : 12, maxWidth: 880 }}>
+            <View style={{ flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+              <Ponto cor={TOM.bom.cheio} estilo={{ marginTop: celular ? 6 : 8 }} />
+              <Text testID="painel-frase" style={tx(celular ? 14 : 16.5, C.ink2, "400", { lineHeight: celular ? 20 : 24, flexShrink: 1, minWidth: 0 })}>{frase}</Text>
+            </View>
+            {selo ? <Selo tom={selo.tom} seta={selo.seta} testID="painel-selo" style={{ alignSelf: "center" }}>{selo.texto}</Selo> : null}
+          </View>
         ) : null}
       </View>
       {comLojas || onNovaVenda ? (

@@ -48,14 +48,15 @@ function useEscopo() {
   return { consolidado, cid, escopo: consolidado ? "me" : cid, pronto: !!token && !isDemo && (consolidado || !!cid) };
 }
 
+/** Hoje se compara pelo /dashboard (salesTodayPrev); 7 dias e Mês, por aqui. */
 export function useAnalise(periodo: PeriodoDoPainel, ligado: boolean) {
   const { consolidado, cid, escopo, pronto } = useEscopo();
   const p = PERIODO_DA_ANALISE[periodo];
   return useQuery<AnaliseDeVendas>({
     queryKey: ["salesAnalytics", escopo, p, "day", "painel"],
     queryFn: () => (consolidado
-      ? meAggregatesApi.salesAnalytics({ period: p, group_by: "day" }) as Promise<AnaliseDeVendas>
-      : companiesApi.salesAnalytics(cid as string, p, "day")),
+      ? meAggregatesApi.salesAnalytics({ period: p, group_by: "day", comparar: periodo !== "hoje" }) as Promise<AnaliseDeVendas>
+      : companiesApi.salesAnalytics(cid as string, p, "day", periodo !== "hoje")),
     enabled: pronto && ligado,
     staleTime: 15_000,
     retry: 1,

@@ -6,11 +6,38 @@ import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { OlhoValores } from "@/components/OlhoValores";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
 import { BarrasDoResultado } from "./BarrasDoResultado";
-import { Cartao, LinkTexto, numero } from "./pecas";
+import { NumeroQueConta, enche } from "./movimento";
+import { Cartao, LinkTexto, Selo, Traco, numero } from "./pecas";
 import { PERIODOS_DO_PAINEL, reaisComSinal, type PeriodoDoPainel, type ResultadoDoPeriodo } from "./regras/resultado";
+import { ICONE, TOM, cheia } from "./tons";
 
-export function Resultado({ r, periodo, onPeriodo, onVer, celular }: {
+/** O que entrou e o que saiu: a barra dividida e os dois valores, com seta. */
+function EntrouSaiu({ entrou, saiu, chave, m }: { entrou: number; saiu: number; chave: string; m: (t: string) => string }) {
+  const lado = (tom: "bom" | "ruim", icone: string, valor: number, fim: string) => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+      <Traco d={icone} tam={13} cor={TOM[tom].texto} traco={2.6} />
+      <NumeroQueConta valor={valor} chave={chave} formata={(v) => m(reaisComSinal(v || 0)) + fim} style={tx(13, TOM[tom].texto, "600", { lineHeight: 18 })} />
+    </View>
+  );
+  return (
+    <View testID="resultado-entrou-saiu" style={{ gap: 7, marginTop: 4 }}>
+      <View {...(WEB ? ({ "aria-hidden": true } as any) : null)} style={{ flexDirection: "row", gap: 3, height: 10 }}>
+        {entrou > 0 ? <View style={[{ flexGrow: entrou, flexShrink: 1, flexBasis: 0, minWidth: 6, borderRadius: 5 }, cheia("bom"), enche()]} /> : null}
+        {saiu > 0 ? <View style={[{ flexGrow: saiu, flexShrink: 1, flexBasis: 0, minWidth: 6, borderRadius: 5 }, cheia("ruim"), enche(0.12)]} /> : null}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", rowGap: 4, columnGap: 14 }}>
+        {lado("bom", ICONE.entra, entrou, " entraram")}
+        {lado("ruim", ICONE.sai, saiu, " saíram")}
+      </View>
+    </View>
+  );
+}
+
+export function Resultado({ r, escopo, entra, periodo, onPeriodo, onVer, celular }: {
   r: ResultadoDoPeriodo;
+  /** De quem são os números (a loja, ou todas): trocou, eles contam de novo do zero. */
+  escopo: string;
+  entra?: number;
   periodo: PeriodoDoPainel;
   /** Sem ela (demonstração), só o mês. */
   onPeriodo?: (p: PeriodoDoPainel) => void;
@@ -21,9 +48,12 @@ export function Resultado({ r, periodo, onPeriodo, onVer, celular }: {
   const { m, ocultos } = useValoresOcultos();
   const dinheiro = (v: number | null) => (v == null ? "–" : m(reaisComSinal(v)));
   // Olho fechado: a cor também conta o valor.
-  const cor = (v: number | null) => (v != null && v < 0 && !ocultos ? { color: C.erro } : null);
+  const cor = (v: number | null) => (v != null && v < 0 && !ocultos ? { color: TOM.ruim.texto } : null);
+  const chave = escopo + periodo;
+  // O selo também conta o valor.
+  const selo = ocultos ? null : r.selo;
   return (
-    <Cartao variante="glass" celular={celular} gap={celular ? 12 : 14} rotulo="Resultado" testID="painel-resultado"
+    <Cartao variante="glass" celular={celular} entra={entra} gap={14} rotulo="Resultado" testID="painel-resultado"
       style={celular ? null : { flexGrow: 1.25, flexShrink: 1, flexBasis: 440 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -39,24 +69,37 @@ export function Resultado({ r, periodo, onPeriodo, onVer, celular }: {
           </View>
         ) : null}
       </View>
-      <View style={{ flexDirection: "row", gap: celular ? 14 : 22, flexWrap: "wrap", alignItems: "flex-end" }}>
-        <View style={{ flexShrink: 1, minWidth: 0, gap: 4 }}>
+      <View style={{ flexDirection: "row", rowGap: celular ? 14 : 18, columnGap: celular ? 14 : 26, flexWrap: "wrap", alignItems: "flex-end" }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: celular ? 220 : 270, minWidth: 0, gap: 6 }}>
           <Text style={tx(13, C.ink3)}>{r.rotulo}</Text>
-          <Text testID="resultado-valor" style={[numero(celular ? 36 : 46, celular ? 40 : 50), cor(r.valor)]}>{dinheiro(r.valor)}</Text>
+          <NumeroQueConta testID="resultado-valor" valor={r.valor} chave={chave} formata={dinheiro} style={[numero(celular ? 36 : 46, celular ? 40 : 50), cor(r.valor)]} />
+          {selo ? (
+            <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", rowGap: 6, columnGap: 8, minHeight: 24 }}>
+              <Selo tom={selo.tom} seta={selo.seta} testID="resultado-selo">{selo.texto}</Selo>
+              {r.contra ? <Text testID="resultado-contra" style={tx(13, C.ink2, "400", { lineHeight: 18 })}>{r.contra}</Text> : null}
+            </View>
+          ) : null}
+          {r.entrouSaiu && !ocultos ? <EntrouSaiu key={chave} {...r.entrouSaiu} chave={chave} m={m} /> : null}
           {r.sub.length ? (
             <Text testID="resultado-sub" style={tx(13, C.ink2, "400", { lineHeight: 18 })}>
               {r.sub.map((s) => (typeof s === "number" ? m(reaisComSinal(s)) : s)).join("")}
             </Text>
           ) : null}
         </View>
-        {r.barras.length ? <BarrasDoResultado barras={r.barras} aria={r.aria} celular={celular} /> : null}
+        {r.barras.length ? <BarrasDoResultado key={chave} barras={r.barras} legenda={r.legenda} aria={r.aria} celular={celular} /> : null}
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14 }}>
         {r.apoios.map((k) => (
-          <View key={k.rotulo} testID={"apoio-" + k.rotulo} style={{ flexGrow: 1, flexShrink: 1, flexBasis: celular ? 96 : 130, minWidth: 0, gap: 3 }}>
-            <Text style={tx(celular ? 12 : 13, C.ink3)}>{k.rotulo}</Text>
-            <Text style={[numero(celular ? 17 : 22, celular ? 22 : 26), cor(k.valor)]}>{dinheiro(k.valor)}</Text>
-            {k.ajuda ? <Text style={tx(12.5, C.ink3)}>{k.ajuda}</Text> : null}
+          <View key={k.rotulo} testID={"apoio-" + k.rotulo} style={{ flexGrow: 1, flexShrink: 1, flexBasis: celular ? 132 : 130, minWidth: 0, gap: 3 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              {k.ponto ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: TOM.bom.cheio }} /> : null}
+              <Text style={tx(celular ? 12 : 13, C.ink3)}>{k.rotulo}</Text>
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", rowGap: 4, columnGap: 8 }}>
+              <NumeroQueConta valor={k.valor} chave={chave} formata={dinheiro} style={[numero(celular ? 17 : 22, celular ? 22 : 26), cor(k.valor)]} />
+              {k.selo && !ocultos ? <Selo peq tom={k.selo.tom} seta={k.selo.seta} testID={"apoio-selo-" + k.rotulo} style={{ alignSelf: "center" }}>{k.selo.texto}</Selo> : null}
+            </View>
+            {k.ajuda ? <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{k.ajuda + (k.contra && !ocultos ? " · " + k.contra : "")}</Text> : null}
           </View>
         ))}
       </View>

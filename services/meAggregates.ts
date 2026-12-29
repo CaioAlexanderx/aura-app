@@ -277,6 +277,8 @@ export type SalesAnalyticsFilters = {
   start_date?: string;
   end_date?: string;
   company_id?: string;
+  /** Junta `comparacao`, as vendas do período de antes até esta hora. */
+  comparar?: boolean;
 };
 
 export type SalesAnalyticsConsolidatedResponse = {
@@ -428,6 +430,7 @@ export var meAggregatesApi = {
     if (filters?.start_date) qs.push("start_date=" + encodeURIComponent(filters.start_date));
     if (filters?.end_date) qs.push("end_date=" + encodeURIComponent(filters.end_date));
     if (filters?.company_id) qs.push("company_id=" + encodeURIComponent(filters.company_id));
+    if (filters?.comparar) qs.push("comparar=1");
     var suffix = qs.length ? "?" + qs.join("&") : "";
     return request<SalesAnalyticsConsolidatedResponse>("/me/sales/analytics" + suffix, { retry: 1 });
   },
