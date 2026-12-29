@@ -5,7 +5,7 @@
 // GET /companies/:id/validades/caixa ao abrir e depois de cada venda. Para
 // cada produto (ou tamanho) com lote vencido no estoque vem
 // `antes_do_vencido`: quantas unidades saem antes de chegar nele (o Caixa
-// tira primeiro o lote que vence primeiro). Se o carrinho passa disso, o
+// tira primeiro o que está sem lote e depois o lote que vence primeiro). Se o carrinho passa disso, o
 // item que entra é vencido:
 //   - "avisa": "Confira a validade", com o lote e a validade, e "A embalagem
 //     está no prazo" (segue a venda) / "Não vender";

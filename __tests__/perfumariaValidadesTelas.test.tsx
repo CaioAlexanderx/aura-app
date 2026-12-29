@@ -102,7 +102,7 @@ describe("tela Validades", () => {
     const t = todoTexto(tree);
     for (const s of ["Validades", "Vencidos na prateleira", "7 unidades", "Vencem em 30 dias", "12 unidades", "Vencem em 60 dias", "31 unidades", "Testers abertos", "14",
       "Produto", "Lote", "Validade", "Qtd.", "O que fazer", "Venceu 30/11", "28/12", "Tirar do estoque", "Fazer promoção", "Chegou mercadoria",
-      "No Caixa, o lote que vence primeiro é o estimado para sair. Produto vencido avisa antes de vender; a loja escolhe se só avisa ou se trava."]) {
+      "No Caixa, a estimativa é sair primeiro o estoque sem lote e depois o lote que vence primeiro. Produto vencido avisa antes de vender; a loja escolhe se só avisa ou se trava."]) {
       expect(t).toContain(s);
     }
     expect(t).toContain("Hidratante Flor de Algodão · 200 ml");
