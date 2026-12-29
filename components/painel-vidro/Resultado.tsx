@@ -11,7 +11,7 @@ import { Cartao, LinkTexto, Selo, Traco, numero } from "./pecas";
 import { PERIODOS_DO_PAINEL, reaisComSinal, type PeriodoDoPainel, type ResultadoDoPeriodo } from "./regras/resultado";
 import { ICONE, TOM, cheia } from "./tons";
 
-/** O que entrou e o que saiu: a barra dividida e os dois valores, com seta. */
+/** O que já foi recebido e pago: a barra dividida e os dois valores, com seta. */
 function EntrouSaiu({ entrou, saiu, chave, m }: { entrou: number; saiu: number; chave: string; m: (t: string) => string }) {
   const lado = (tom: "bom" | "ruim", icone: string, valor: number, fim: string) => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
@@ -26,8 +26,8 @@ function EntrouSaiu({ entrou, saiu, chave, m }: { entrou: number; saiu: number; 
         {saiu > 0 ? <View style={[{ flexGrow: saiu, flexShrink: 1, flexBasis: 0, minWidth: 6, borderRadius: 5 }, cheia("ruim"), enche(0.12)]} /> : null}
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", rowGap: 4, columnGap: 14 }}>
-        {lado("bom", ICONE.entra, entrou, " entraram")}
-        {lado("ruim", ICONE.sai, saiu, " saíram")}
+        {lado("bom", ICONE.entra, entrou, " recebidos")}
+        {lado("ruim", ICONE.sai, saiu, " pagos")}
       </View>
     </View>
   );

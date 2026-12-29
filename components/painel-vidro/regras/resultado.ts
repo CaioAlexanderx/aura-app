@@ -53,7 +53,7 @@ export type ResultadoDoPeriodo = {
   /** O selo ao lado do número, e contra o que ele compara. */
   selo: SeloDoPainel | null;
   contra: string;
-  /** Mês: a barra do que entrou e do que saiu. */
+  /** Mês: a barra do que já foi recebido e pago. */
   entrouSaiu: { entrou: number; saiu: number } | null;
   barras: Barra[];
   /** O que cada cor do gráfico quer dizer. `melhor` null quando não há barra em destaque. */
@@ -63,6 +63,10 @@ export type ResultadoDoPeriodo = {
   link: string;
   rota: string;
 };
+
+/** Toda venda do mês, paga ou não: base diferente do saldo, que só conta o que já foi recebido e pago. */
+export const VENDIDO_NO_MES = "Vendido no mês";
+const vendidas = (n: number): string => plural(n, "venda", "vendas") + (n === 0 ? "" : n === 1 ? ", recebida ou a receber" : ", recebidas ou a receber");
 
 /** Dinheiro com o sinal antes do R$: "− R$ 2.729,90". */
 export const reaisComSinal = (v: number): string => (v < 0 ? "− " : "") + reais(Math.abs(v));
@@ -176,7 +180,7 @@ export function resultadoDoPeriodo(p: {
   }
 
   const projecao = projecaoDoMes(d, hoje);
-  const dia = Number(hoje.slice(8, 10));
+  const [ano, mesN, dia] = hoje.split("-").map(Number);
   const mexeu = d.revenue !== 0 || d.expenses !== 0;
   const barras = comMelhor(analise ? barrasDoMes(analise, hoje) : []);
   const totalDoMes = resumo ? Number(resumo.total_revenue) || 0 : null;
@@ -188,9 +192,9 @@ export function resultadoDoPeriodo(p: {
     barras, legenda: legenda(barras, "hoje", "melhor dia"),
     aria: "Vendas de " + mes + " por dia, " + (dia > 1 ? "do dia 1 ao dia " + dia + "." : "no dia 1."),
     apoios: [
-      { rotulo: "Vendas no mês", valor: totalDoMes, ajuda: resumo ? vendas(resumo.total_sales) : "", ...(doMes ? { selo: doMes, contra: contraQuem(doMes, antes) } : {}) },
+      { rotulo: VENDIDO_NO_MES, valor: totalDoMes, ajuda: resumo ? vendidas(Number(resumo.total_sales) || 0) : "", ...(doMes ? { selo: doMes, contra: contraQuem(doMes, antes) } : {}) },
       ticket,
-      ...(projecao ? [{ rotulo: "Projeção do fim do mês", valor: projecao, ajuda: "no ritmo de hoje" }] : []),
+      ...(projecao ? [{ rotulo: "Saldo previsto no dia " + daysInMonth(ano, mesN), valor: projecao, ajuda: "no ritmo de hoje" }] : []),
     ],
     link: "Ver as vendas de " + mes, rota,
   };

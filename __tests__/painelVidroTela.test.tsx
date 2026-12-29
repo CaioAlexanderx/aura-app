@@ -200,7 +200,7 @@ describe("a dona, no Negócio", () => {
     const t = textoDe(tree);
     expect(t).toContain("2.652,20");
     expect(t).toContain("742,60");
-    expect(t).toContain("Projeção do fim do mês");
+    expect(t).toContain("Saldo previsto no dia ");
     expect(t).not.toContain("Editar atalhos");
     expect(atalhos(tree)).toEqual(["produto", "chegou", "etiquetas", "importar", "receber", "troca", "cliente", "despesa"]);
     ["Calendario", "Aniversarios", "Ranking", "DataDoComercio", "Fila", "PrimeirosPassos", "ConfigurarJuntos", "AvisoDeAtraso"].forEach((p) => expect(temPeca(tree, p)).toBe(true));
@@ -290,7 +290,7 @@ describe("cor e comparação", () => {
     expect(ler(tree, "painel-selo")).toMatch(/^18% contra [ao] /);
     expect(mockAnalise).toHaveBeenLastCalledWith("A", "month", "day", true);
     expect(ler(tree, "resultado-selo")).toBe("No azul");
-    expect(ler(tree, "apoio-selo-Vendas no mês")).toBe("8%");
+    expect(ler(tree, "apoio-selo-Vendido no mês")).toBe("8%");
     await apertar(tree, "resultado-hoje"); await flush();
     expect(ler(tree, "resultado-selo")).toBe("18%");
     expect(mockAnalise).toHaveBeenLastCalledWith("A", "today", "day", false);
@@ -298,7 +298,7 @@ describe("cor e comparação", () => {
   test("servidor antigo, sem o número: nenhum selo de comparação", async () => {
     const { tree } = await montar();
     expect(tem(tree, "painel-selo")).toBe(false);
-    expect(tem(tree, "apoio-selo-Vendas no mês")).toBe(false);
+    expect(tem(tree, "apoio-selo-Vendido no mês")).toBe(false);
     expect(textoDe(tree)).not.toContain("contra ");
   });
   test("olho fechado: nem selo, nem a barra do que entrou e saiu", async () => {
@@ -306,13 +306,15 @@ describe("cor e comparação", () => {
     mockDashboard.mockResolvedValue({ ...NUMEROS, salesTodayPrev: 629.4 });
     mockAnalise.mockResolvedValue({ ...ANALISE, comparacao: { total_revenue: 5622 } });
     const { tree } = await montar();
-    ["painel-selo", "resultado-selo", "resultado-entrou-saiu", "apoio-selo-Vendas no mês"].forEach((id) => expect(tem(tree, id)).toBe(false));
+    ["painel-selo", "resultado-selo", "resultado-entrou-saiu", "apoio-selo-Vendido no mês"].forEach((id) => expect(tem(tree, id)).toBe(false));
     expect(textoDe(tree)).not.toContain("contra ");
   });
   test("as muletas de texto saíram", async () => {
     const { tree } = await montar();
     ["Entrou menos saiu", "A última saiu", "a última há"].forEach((t) => expect(textoDe(tree)).not.toContain(t));
     expect(textoDe(tree)).toContain("Saldo do mês");
+    expect(textoDe(tree)).toMatch(/5\.171,80 recebidos[\s\S]*2\.519,60 pagos/);
+    expect(textoDe(tree)).not.toMatch(/entraram|saíram/);
   });
 });
 
@@ -339,7 +341,7 @@ describe("ao vivo", () => {
     const { tree } = await montar();
     await flush(10);
     expect(mockErro).toHaveBeenCalledTimes(1);
-    expect(textoDe(tree)).not.toContain("0,00 entraram");
+    expect(textoDe(tree)).not.toContain("0,00 recebidos");
     expect(textoDe(tree)).not.toContain("Ainda sem vendas hoje");
     expect(temPeca(tree, "MesZerado")).toBe(false);
   });
