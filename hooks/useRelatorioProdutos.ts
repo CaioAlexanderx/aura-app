@@ -20,6 +20,8 @@ import {
   lerModeloLembrado, guardarModeloLembrado,
   PERIODO_INICIAL, type EstadoRelatorio, type ModeloId, type PeriodoRelatorio, type RespostaRelatorio,
 } from "@/utils/relatorioProdutos";
+import { estadoDoPedido, type PedidoDoRelatorio } from "@/utils/relatorioPeloLink";
+import { isoToBRDate } from "@/utils/mask";
 
 // p-115b: abre no último modelo escolhido por esta pessoa nesta empresa (ou
 // no consolidado), lido uma vez na montagem. Só `escolherModelo` grava: o
@@ -56,7 +58,16 @@ export function useEstadoDoRelatorio(chaveLembrada?: string | null) {
     despachar({ type: "modelo", modelo: m });
     guardarModeloLembrado(chaveLembrada || null, m);
   }, [chaveLembrada]);
-  return { estado, despachar: despacharDaPessoa, escolherModelo, periodo, setPeriodo, deBR, setDeBR, ateBR, setAteBR };
+  // 29/12/2026: aberto por um link. Não grava: o último modelo da pessoa fica.
+  var abrirPeloLink = useCallback(function(p: PedidoDoRelatorio) {
+    mexeu.current = true;
+    despachar({ type: "link", estado: estadoDoPedido(p) });
+    if (!p.de || !p.ate) return;
+    setDeBR(isoToBRDate(p.de));
+    setAteBR(isoToBRDate(p.ate));
+    setPeriodo("personalizado");
+  }, []);
+  return { estado, despachar: despacharDaPessoa, escolherModelo, abrirPeloLink, periodo, setPeriodo, deBR, setDeBR, ateBR, setAteBR };
 }
 
 export type ErroDoRelatorio = {

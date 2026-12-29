@@ -233,6 +233,8 @@ export type EstadoRelatorio = {
 export type AcaoRelatorio =
   | { type: "modelo"; modelo: ModeloId }
   | { type: "personalizado" }
+  /** Aberto por um link (utils/relatorioPeloLink.ts). */
+  | { type: "link"; estado: EstadoRelatorio }
   | { type: "filtro"; campo: keyof FiltrosRelatorio; valor: FiltrosRelatorio[keyof FiltrosRelatorio] }
   | { type: "colunas"; colunas: ColunaId[] }
   | { type: "alternarColuna"; coluna: ColunaId }
@@ -259,6 +261,8 @@ export function estadoReducer(estado: EstadoRelatorio, acao: AcaoRelatorio): Est
   switch (acao.type) {
     case "modelo":
       return estadoDoModelo(acao.modelo);
+    case "link":
+      return acao.estado;
     case "personalizado":
       return estado.escolha === "personalizado" ? estado : Object.assign({}, estado, { escolha: "personalizado" as Escolha });
     case "filtro": {
