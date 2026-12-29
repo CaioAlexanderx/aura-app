@@ -35,7 +35,8 @@ export const preparoApi = {
   desfazer: function (companyId: string, alvo: AlvoDoCartao) {
     return request<{ ok?: boolean }>(base(companyId) + "/desfazer", { method: "POST", body: alvo, retry: 0 });
   },
-  /** A entrega de um item só. O desfazer volta para "pronto", mesmo repetido. */
+  /** A entrega de um item só. O desfazer tira a entrega, mesmo repetido:
+   *  o item volta para "pronto", ou "preparando" se ninguém o tinha aprontado. */
   entregueItem: function (companyId: string, alvo: AlvoDoItem) {
     return request<{ ok?: boolean }>(base(companyId) + "/entregue", { method: "POST", body: alvo, retry: 0 });
   },

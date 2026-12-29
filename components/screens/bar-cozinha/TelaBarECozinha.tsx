@@ -32,7 +32,7 @@ import { useAuthStore } from "@/stores/auth";
 import { preparoApi, chaveDoPreparo, preparoIndisponivel, type AlvoDoCartao } from "@/services/preparoApi";
 import {
   ATUALIZA_PREPARO_MS, DESFAZER_MS, quadroDoPreparo, atrasoDaResposta, desvioDoRelogio, comMarca,
-  rotuloDoCartao, textoDoItem, obsDoItem, itemCancelado, TEXTO_CANCELADO,
+  rotuloDoCartao, textoDoItem, obsDoItem, itemCancelado, TEXTO_CANCELADO, TEXTO_ENTREGUE,
   tempoDoCartao, linhaDoPronto, relogio, lerPreferencias, gravarPreferencias,
   type Cartao, type CartaoNaTela, type FiltroDeSetor, type PreferenciasDoAparelho,
   type RespostaDoPreparo, type MarcaDoPreparo,
@@ -276,19 +276,22 @@ function Itens(props: { c: CartaoNaTela }) {
   return (
     <>
       {props.c.itens.map(function (it) {
-        if (itemCancelado(it)) {
-          // Cancelado: riscado e apagado, com a palavra ao lado, sem a
-          // observação em destaque (a cozinha para de fazer).
+        const cancelado = itemCancelado(it);
+        if (cancelado || it.entregue === true) {
+          // Cancelado ou já entregue pela conta da mesa: riscado e apagado,
+          // com a palavra ao lado, sem a observação em destaque (não é para
+          // fazer).
+          const marca = cancelado ? "cancelado" : "entregue";
           return (
             <View
-              key={it.item_id + ":cancelado"}
+              key={it.item_id + ":" + marca}
               style={s.itemLinha}
-              testID={"preparo-item-cancelado-" + it.item_id}
+              testID={"preparo-item-" + marca + "-" + it.item_id}
               accessible
-              accessibilityLabel={textoDoItem(it) + ", item cancelado"}
+              accessibilityLabel={textoDoItem(it) + (cancelado ? ", item cancelado" : ", item já entregue")}
             >
               <Text style={[s.item, s.itemCancelado]}>{textoDoItem(it)}</Text>
-              <Text style={s.itemCanceladoTxt}>{TEXTO_CANCELADO}</Text>
+              <Text style={[s.itemCanceladoTxt, !cancelado && { color: Colors.green }]}>{cancelado ? TEXTO_CANCELADO : TEXTO_ENTREGUE}</Text>
             </View>
           );
         }
