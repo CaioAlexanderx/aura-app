@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
+import { View, Text, Pressable, StyleSheet, Platform, useWindowDimensions } from "react-native";
 import { Colors } from "@/constants/colors";
 
 type Props = {
@@ -16,8 +16,12 @@ type Props = {
 };
 
 export function ConfirmDialog({ visible, title, message, confirmLabel = "Confirmar", cancelLabel = "Cancelar", destructive = true, onConfirm, onCancel, secondaryLabel, onSecondary }: Props) {
+  const { width } = useWindowDimensions();
   if (!visible) return null;
   const isWeb = Platform.OS === "web";
+  // No celular, texto que não cabe em meio botão: um embaixo do outro, com a
+  // largura inteira e a ação em cima (29/12/2026).
+  const empilha = width < 480 && Math.max(confirmLabel.length, cancelLabel.length) > 16;
   // Use fixed on web so the dialog stays in the viewport regardless of scroll position
   const overlayPosition = isWeb ? "fixed" : "absolute";
   return (
@@ -34,11 +38,11 @@ export function ConfirmDialog({ visible, title, message, confirmLabel = "Confirm
             <Text style={s.secondaryText}>{secondaryLabel}</Text>
           </Pressable>
         ) : null}
-        <View style={s.actions}>
-          <Pressable onPress={onCancel} style={s.cancelBtn}>
+        <View style={[s.actions, empilha && s.actionsEmpilhadas]}>
+          <Pressable onPress={onCancel} style={[s.cancelBtn, empilha && s.btnEmpilhado]}>
             <Text style={s.cancelText}>{cancelLabel}</Text>
           </Pressable>
-          <Pressable onPress={onConfirm} style={[s.confirmBtn, destructive && { backgroundColor: Colors.red }]}>
+          <Pressable onPress={onConfirm} style={[s.confirmBtn, destructive && { backgroundColor: Colors.red }, empilha && s.btnEmpilhado]}>
             <Text style={s.confirmText}>{confirmLabel}</Text>
           </Pressable>
         </View>
@@ -79,6 +83,8 @@ const s = StyleSheet.create({
   title: { fontSize: 18, fontWeight: "700", color: Colors.ink, marginBottom: 8, textAlign: "center" },
   message: { fontSize: 13, color: Colors.ink3, lineHeight: 20, textAlign: "center", marginBottom: 24 },
   actions: { flexDirection: "row", gap: 10, width: "100%" },
+  actionsEmpilhadas: { flexDirection: "column-reverse" },
+  btnEmpilhado: { flex: 0, flexBasis: "auto" as any, width: "100%" },
   cancelBtn: {
     flex: 1, paddingVertical: 13, borderRadius: 12,
     borderWidth: 1, borderColor: Colors.border,

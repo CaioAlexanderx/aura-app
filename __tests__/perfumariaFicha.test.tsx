@@ -167,7 +167,7 @@ describe("mapas do PUT e leitura do GET", () => {
   it("o rodapé diz \"3 apresentações\" só na perfumaria", () => {
     const base = { nome: "Noite", preco: 10, isProduto: true, stockMode: "variants" as const, cores: [], tamanhos: ["a", "b", "c"], minutos: null };
     expect(resumoDoItem({ ...base, apresentacoes: true })).toBe("Noite · R$ 10,00 · 3 apresentações");
-    expect(resumoDoItem(base)).toBe("Noite · R$ 10,00 · 3 tam.");
+    expect(resumoDoItem(base)).toBe("Noite · R$ 10,00 · 3 tamanhos");
   });
 });
 
