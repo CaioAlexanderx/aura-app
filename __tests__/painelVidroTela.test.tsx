@@ -291,6 +291,8 @@ describe("cor e comparação", () => {
     expect(mockAnalise).toHaveBeenLastCalledWith("A", "month", "day", true);
     expect(ler(tree, "resultado-selo")).toBe("No azul");
     expect(ler(tree, "apoio-selo-Vendido no mês")).toBe("8%");
+    // O que explica o selo vem logo abaixo dele, antes de quantas vendas foram.
+    expect(ler(tree, "apoio-Vendido no mês")).toMatch(/8%.*contra .*vendas, recebidas/);
     await apertar(tree, "resultado-hoje"); await flush();
     expect(ler(tree, "resultado-selo")).toBe("18%");
     expect(mockAnalise).toHaveBeenLastCalledWith("A", "today", "day", false);
