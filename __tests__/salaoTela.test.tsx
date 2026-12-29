@@ -104,7 +104,7 @@ jest.mock("@tanstack/react-query", () => ({
 
 import { TelaDoSalao } from "@/components/screens/salao/TelaDoSalao";
 import { NovaRodada } from "@/components/screens/salao/NovaRodada";
-import { linhasParaOCarrinho, type Comanda } from "@/utils/comanda";
+import { linhasParaOCarrinho, totalACobrar, type Comanda } from "@/utils/comanda";
 
 const AGORA = Date.parse("2026-12-19T00:12:00Z");
 const SALAO = {
@@ -339,6 +339,42 @@ describe("Tela 2 — a conta da mesa", () => {
     act(() => { porId(tree, "conta-couvert-salvar").props.onPress(); });
     await esperar();
     expect(mockSalao.couvert).toHaveBeenCalledWith("empresa-1", 14, { unit: 15, pessoas: 4, motivo: "Um saiu antes do show" });
+  });
+});
+
+describe("Comanda de balcão: um total só", () => {
+  // 2 chopes (29,80) + couvert (15): 44,80 no cartão, na lista de comandas,
+  // na conta e no carrinho. Os 10% só se quem cobra marcar.
+  const DO_BALCAO: Comanda = {
+    ...COMANDA14, id: "d", number: 22, name: "João", mesa: null, pessoas: 1, subtotal: 29.8, items: [COMANDA14.items[0]],
+    couvert: { unit: 15, pessoas: 1, total: 15 },
+  };
+  const DA_LISTA = { id: "d", number: 22, name: "João", subtotal: 29.8, items_count: 2, opened_at: "2026-12-19T00:00:00Z", couvert_total: 15 };
+  function abrir() {
+    mockDados[JSON.stringify(["salao", "empresa-1"])] = { data: { ...SALAO, balcao: [DA_LISTA] } };
+    mockDados[JSON.stringify(["salao-comanda", "empresa-1", 22])] = { data: { comanda: DO_BALCAO } };
+    return montar(<TelaDoSalao />);
+  }
+
+  it("cartão, conta e carrinho batem com a lista de comandas", () => {
+    const tree = abrir();
+    expect(texto(porId(tree, "salao-balcao-22"))).toBe("Nº 22 · João · R$ 44,80");
+    expect(totalACobrar(DO_BALCAO)).toBe(44.8);
+    act(() => { porId(tree, "salao-balcao-22").props.onPress(); });
+    expect(texto(porId(tree, "conta-servico-valor"))).toBe("—");
+    expect(texto(porId(tree, "conta-total"))).toBe("R$ 44,80");
+    act(() => { porId(tree, "conta-cobrar").props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith("/pdv?comanda=22&taxa=0");
+  });
+
+  it("quem cobra pode marcar os 10%", () => {
+    const tree = abrir();
+    act(() => { porId(tree, "salao-balcao-22").props.onPress(); });
+    expect(texto(porId(tree, "conta-servico"))).toBe("Pôr");
+    act(() => { porId(tree, "conta-servico").props.onPress(); });
+    expect(texto(porId(tree, "conta-total"))).toBe("R$ 47,78");
+    act(() => { porId(tree, "conta-cobrar").props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith("/pdv?comanda=22&taxa=10");
   });
 });
 

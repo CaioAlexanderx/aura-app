@@ -121,6 +121,11 @@ test("4. o resumo do salão: ocupadas X de Y, pessoas, couvert e os cartões em 
     [7, true, "4 pessoas · 1h12 · 2 comandas", 226.35],
   ]);
   expect(r.balcao.map(rotuloDoBalcao)).toEqual(["Nº 22 · João · R$ 32"]);
+  // O couvert entra (sem 10%); o já pago, não.
+  const balcao = { number: 5, name: null, subtotal: 29.8, couvert_total: 15 };
+  expect(rotuloDoBalcao(balcao)).toBe("Nº 5 · R$ 44,80");
+  expect(rotuloDoBalcao({ ...balcao, couvert_pago: true })).toBe("Nº 5 · R$ 29,80");
+  expect(rotuloDoBalcao({ ...balcao, couvert: { pago: true } })).toBe("Nº 5 · R$ 29,80");
   expect(resumoDoSalao(null, AGORA)).toMatchObject({ ocupadas: 0, totalDeMesas: 0, cartoes: [], balcao: [] });
 });
 

@@ -16,7 +16,7 @@
 // Visual: index.html da pasta adegas-bares-16-12, telas 1, 2 e 4.
 // ============================================================
 import {
-  taxaDeServico, valorDoCouvert, TAXA_DE_SERVICO_PCT, ehIdDeCatalogo, obsDoItem,
+  taxaDeServico, valorDoCouvert, totalACobrar, TAXA_DE_SERVICO_PCT, ehIdDeCatalogo, obsDoItem,
   type Comanda, type CouvertDaComanda, type ItemDaComanda, type ItemCancelado, type ItemParaAComanda,
 } from "@/utils/comanda";
 import { promoDoItem } from "@/utils/precoEfetivo";
@@ -230,7 +230,7 @@ export function resumoDoSalao(dados: DadosDoSalao | null | undefined, agora: num
     ocupadas++;
     const p = m.pessoas != null ? Math.floor(Number(m.pessoas) || 0) : somaDasComandas(cs, "pessoas");
     pessoas += p;
-    const couvertDaMesa = somaDasComandas(cs.filter(function (c) { return c.couvert_pago !== true && c.couvert?.pago !== true; }), "couvert_total");
+    const couvertDaMesa = somaDasComandas(cs.filter(couvertPendente), "couvert_total");
     couvert += couvertDaMesa;
     const desde = m.aberta_desde || cs.reduce(function (a: string | null, c) {
       return !a || Date.parse(c.opened_at) < Date.parse(a) ? c.opened_at : a;
@@ -252,10 +252,17 @@ export function resumoDoSalao(dados: DadosDoSalao | null | undefined, agora: num
   };
 }
 
-/** "Nº 14 · João · R$ 32" (a comanda do balcão, tela 1). */
-export function rotuloDoBalcao(c: Pick<ComandaNoSalao, "number" | "name" | "subtotal">): string {
+/** O couvert desta comanda ainda não foi cobrado numa venda. */
+function couvertPendente(c: Pick<ComandaNoSalao, "couvert_pago" | "couvert">): boolean {
+  return c.couvert_pago !== true && c.couvert?.pago !== true;
+}
+
+/** "Nº 14 · João · R$ 32" (a comanda do balcão, tela 1). O valor é o que ela
+ *  vai cobrar, o mesmo da lista de comandas e da conta: consumo e couvert, sem
+ *  os 10%, que só a mesa traz marcados. */
+export function rotuloDoBalcao(c: Pick<ComandaNoSalao, "number" | "name" | "subtotal" | "couvert_total" | "couvert_pago" | "couvert">): string {
   const nome = String(c.name || "").trim();
-  return "Nº " + c.number + (nome ? " · " + nome : "") + " · " + reaisCurto(c.subtotal);
+  return "Nº " + c.number + (nome ? " · " + nome : "") + " · " + reaisCurto(totalACobrar({ subtotal: c.subtotal, couvert: { unit: 0, pessoas: 0, total: Number(c.couvert_total) || 0, pago: !couvertPendente(c) } }));
 }
 
 /** Barra de baixo do celular: na frente Adega e bar o Salão fica no lugar do

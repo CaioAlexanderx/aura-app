@@ -39,7 +39,7 @@ import { preparoApi } from "@/services/preparoApi";
 import { salaoApi, chaveDaComandaNoSalao } from "@/services/salaoApi";
 import {
   htmlDoConsumo, rotuloDaComanda, TAXA_DE_SERVICO_PCT, valorDigitado, valorNoCampo,
-  motivoDoCancelamento, MAX_MOTIVO_DO_CANCELAMENTO, couvertPago, textoDoCancelado, type Comanda, type ItemDaComanda,
+  motivoDoCancelamento, MAX_MOTIVO_DO_CANCELAMENTO, couvertPago, servicoVemMarcado, textoDoCancelado, type Comanda, type ItemDaComanda,
 } from "@/utils/comanda";
 import {
   contaDaComanda, rodadasDaComanda, reais, rotuloDaMesa, numeroDaMesa, textoDePessoas, horaCurta, textoDoCouvert,
@@ -103,7 +103,10 @@ export function ContaDaMesa(props: Props) {
   });
   const c: Comanda | null = q.data?.comanda || null;
 
-  const [comServico, setComServico] = useState(true);
+  // A mesa nasce com os 10%, o balcão não (a regra é uma só: servicoVemMarcado).
+  // null = quem cobra ainda não mexeu.
+  const [servicoEscolhido, setServicoEscolhido] = useState<boolean | null>(null);
+  const comServico = servicoEscolhido ?? (!!daMesa || servicoVemMarcado(c));
   const [painel, setPainel] = useState<Painel>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -483,8 +486,8 @@ export function ContaDaMesa(props: Props) {
             </View>
             <View style={s.row}>
               <Text style={s.totLbl}>Serviço {TAXA_DE_SERVICO_PCT}% · opcional, só sobre o consumo</Text>
-              <Pressable onPress={function () { setComServico(!comServico); }} style={s.tg} testID="conta-servico" accessibilityRole="button">
-                <Text style={s.tgTxt}>{comServico ? "Tirar" : "Pôr de volta"}</Text>
+              <Pressable onPress={function () { setServicoEscolhido(!comServico); }} style={s.tg} testID="conta-servico" accessibilityRole="button">
+                <Text style={s.tgTxt}>{comServico ? "Tirar" : daMesa ? "Pôr de volta" : "Pôr"}</Text>
               </Pressable>
               <Text style={s.rowVal} testID="conta-servico-valor">{comServico ? reais(conta.servico) : "—"}</Text>
             </View>
