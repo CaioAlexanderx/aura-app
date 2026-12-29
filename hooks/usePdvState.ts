@@ -640,6 +640,7 @@ export function usePdvState() {
     setQty,
     products,
     dividir: dividirPagamento,
+    pronto: !!user?.id && !carregandoProdutos && !isProcessing,
   });
   // 17/10/2026 (tc-02): quantas estão abertas, para o "Comandas (N)" do
   // rodapé. Mesma chave do painel e dos modais.
@@ -1688,7 +1689,8 @@ export function usePdvState() {
     !comandas.showAdicionar &&
     !comandas.showFechar &&
     // Busca do painel das abertas também é digitada.
-    !comandas.showPainel;
+    !comandas.showPainel &&
+    !comandas.pergunta;
   useGlobalBarcodeScanner({
     onScan: (code: string) => {
       if (lastSaleRef.current && dialogoAbertoNaTela()) return;
@@ -1718,6 +1720,7 @@ export function usePdvState() {
     !!comandas.showAdicionar ||
     !!comandas.showFechar ||
     !!comandas.showPainel ||
+    !!comandas.pergunta ||
     showPedido ||
     !!avisoReserva ||
     !!avisoComClientes ||

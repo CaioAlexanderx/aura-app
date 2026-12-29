@@ -620,6 +620,20 @@ function CaixaScreenInner() {
         />
       </WebPortal>
     )}
+    {/* 29/12/2026: a mesa (ou a comanda) chegou com outra venda começada. */}
+    {!!st.comandas?.pergunta && (
+      <WebPortal active>
+        <ConfirmDialog
+          visible
+          title={st.comandas.pergunta.titulo}
+          message={st.comandas.pergunta.texto}
+          confirmLabel={st.comandas.pergunta.limpar}
+          cancelLabel={st.comandas.pergunta.ficar}
+          onConfirm={st.comandas.confirmarCobranca}
+          onCancel={st.comandas.ficarNaVenda}
+        />
+      </WebPortal>
+    )}
     </>
   );
 

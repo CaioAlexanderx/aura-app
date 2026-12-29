@@ -123,9 +123,15 @@ test("1b. carrinho vazio não abre o modal", () => {
 
 test("2. cobrar: o consumo vira o carrinho com a taxa, e a venda fecha a comanda", () => {
   const tree = montar();
-  // o que estava no balcão sai: a venda é a comanda e mais nada
+  // o que estava no balcão sai, depois da pergunta: a venda é a comanda e mais nada
   act(() => { cart.addToCart({ id: CERVEJA, name: "Cerveja avulsa", price: 12 }); });
   act(() => { comandas.cobrar(COMANDA, 10); });
+  expect(comandas.pergunta).toMatchObject({
+    texto: "Para cobrar a comanda 12, o Caixa precisa limpar a venda que está aberta. Os itens dela saem do carrinho.",
+    limpar: "Limpar e cobrar a comanda",
+  });
+  expect(cart.cart.map((i) => i.name)).toEqual(["Cerveja avulsa"]);
+  act(() => { comandas.confirmarCobranca(); });
 
   expect(cart.cart.map((i) => [i.name, i.qty, i.price])).toEqual([
     ["Copão Gin", 3, 25],
