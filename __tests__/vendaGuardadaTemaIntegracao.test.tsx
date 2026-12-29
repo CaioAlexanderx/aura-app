@@ -133,7 +133,7 @@ function texto(n: any): string {
 }
 
 function clicarEmTrocarTema(p: Pagina) {
-  const botoes = p.arvore.root.findAll((n: any) => n.type === "button" && /Modo (claro|escuro)/.test(texto(n)));
+  const botoes = p.arvore.root.findAll((n: any) => n.type === "button" && /Modo (claro|escuro)/.test(String(n.props["aria-label"] || "")));
   expect(botoes).toHaveLength(1);
   p.renderer.act(() => { botoes[0].props.onClick({ preventDefault() {} }); });
 }

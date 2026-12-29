@@ -24,9 +24,8 @@ export function algumaLojaNoNegocio(lojas: readonly LojaComPlano[] | null | unde
 }
 
 /**
- * A linha embaixo do nome, no rodapé do menu. Numa loja: o plano dela, como
- * sempre. Em "Todas as lojas": o plano, se for o mesmo em todas; senão, "Todas
- * as lojas". Sem empresa ainda (carregando): só "Membro", sem inventar plano.
+ * A linha embaixo do nome, no menu da conta. Numa loja: o plano dela. Em "Todas as lojas": o plano, se for o mesmo em todas; senão, "Todas
+ * as lojas". Sem empresa ainda (carregando): nada, sem inventar plano.
  */
 export function linhaDoPlanoNoMenu(p: {
   company: LojaComPlano | null | undefined;
@@ -35,8 +34,8 @@ export function linhaDoPlanoNoMenu(p: {
 }): string {
   if (p.consolidado && !p.company) {
     const rotulo = ROTULO[planoDoGrupo(p.lojas) || ""];
-    return rotulo ? "Membro " + rotulo : "Todas as lojas";
+    return rotulo ? "Plano " + rotulo : "Todas as lojas";
   }
-  if (!p.company) return "Membro";
-  return "Membro " + (ROTULO[chave(p.company.plan)] || "Essencial");
+  if (!p.company) return "";
+  return "Plano " + (ROTULO[chave(p.company.plan)] || "Essencial");
 }
