@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import { View, Text, StyleSheet, Pressable, Platform } from "react-native";
 import { Colors } from "@/constants/colors";
 import type { Product } from "./types";
@@ -45,9 +45,11 @@ type Props = {
   /** 28/12/2026: com o Repor estoque no ar, o mesmo número do topo da tela e a
    *  porta para o pedido, no lugar de uma segunda lista com outra conta. */
   repor?: { noMinimo: number; aPedir: number; semMinimo: number; custo: number; abrir: (aba?: "minimo" | "zerado") => void } | null;
+  /** 28/12/2026: o grupo "Estoque que não fecha"; sem nenhum produto, null. */
+  naoFecham?: ReactNode;
 };
 
-export function AlertsList({ products, matconOn, emiteNota, onUpdateCest, consulta, repor }: Props) {
+export function AlertsList({ products, matconOn, emiteNota, onUpdateCest, consulta, repor, naoFecham }: Props) {
   const { m } = useValoresOcultos();
   const [gapsOpen, setGapsOpen] = useState(false);
   const lowStock = products.filter(p => estaNoMinimo(p)).sort((a, b) => (a.stock / (a.minStock || 1)) - (b.stock / (b.minStock || 1)));
@@ -87,6 +89,7 @@ export function AlertsList({ products, matconOn, emiteNota, onUpdateCest, consul
 
   if (repor) return (
     <View testID="alertas-repor">
+      {naoFecham}
       <View style={s.reporCard}>
         <Text style={s.reporTitle}>{repor.noMinimo > 0 ? TR.cartaoTitulo(repor.noMinimo) : TR.cartaoVazio}</Text>
         {repor.noMinimo > 0 ? <Text style={s.reporText}>{repor.aPedir > 0 ? TR.cartaoTexto : TR.cartaoTudoPedido}</Text> : null}
@@ -111,13 +114,15 @@ export function AlertsList({ products, matconOn, emiteNota, onUpdateCest, consul
 
   if (lowStock.length === 0) return (
     <View>
-      <View style={s.allGood}><Text style={s.allGoodIcon}>OK</Text><Text style={s.allGoodTitle}>Estoque em dia!</Text><Text style={s.allGoodSub}>Nenhum produto no estoque mínimo.</Text></View>
+      {/* Com produto que não fecha, "Estoque em dia!" não seria verdade. */}
+      {naoFecham || <View style={s.allGood}><Text style={s.allGoodIcon}>OK</Text><Text style={s.allGoodTitle}>Estoque em dia!</Text><Text style={s.allGoodSub}>Nenhum produto no estoque mínimo.</Text></View>}
       {avisoFiscal}
     </View>
   );
 
   return (
     <View>
+      {naoFecham}
       <View style={s.alertHeader}><Text style={s.alertHeaderText}>{lowStock.length} produto{lowStock.length > 1 ? "s" : ""} no estoque mínimo</Text></View>
       <View style={s.listCard}>{lowStock.map(p => <AlertRow key={p.id} product={p} consulta={consulta} />)}</View>
       {!consulta && <View style={s.reorderCard}><Text style={s.reorderTitle}>Custo estimado de reposição</Text><Text style={s.reorderValue}>{m(fmt(lowStock.reduce((s, p) => s + (p.minStock - p.stock) * p.cost, 0)))}</Text><Text style={s.reorderHint}>Para repor todos ao estoque mínimo</Text></View>}

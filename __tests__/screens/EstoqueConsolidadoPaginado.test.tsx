@@ -18,7 +18,9 @@ jest.mock("@/services/productLinks", () => {
   return { ...actual, productLinksApi: { ...actual.productLinksApi, aggregated: (...a: any[]) => mockAggregated(...a) } };
 });
 const mockDiferencas = jest.fn();
-jest.mock("@/services/historicoProdutoApi", () => ({ historicoProdutoApi: { diferencas: (...a: any[]) => mockDiferencas(...a) } }));
+const mockNaoFecham = jest.fn();
+let mockParams: any = {};
+jest.mock("@/services/historicoProdutoApi", () => ({ historicoProdutoApi: { diferencas: (...a: any[]) => mockDiferencas(...a), naoFecham: (...a: any[]) => mockNaoFecham(...a) } }));
 jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn(), isLoaded: () => true }));
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(async () => null),
@@ -37,7 +39,7 @@ jest.mock("expo-router", () => {
   return {
     router: r,
     useRouter: () => r,
-    useLocalSearchParams: () => ({}),
+    useLocalSearchParams: () => mockParams,
     useNavigation: () => ({ getState: () => ({ index: 0, routes: [] }) }),
     useSegments: () => ["(tabs)", "estoque"],
     usePathname: () => "/estoque",
@@ -186,6 +188,8 @@ beforeEach(() => {
   window.localStorage.clear();
   mockAggregated.mockReset();
   mockDiferencas.mockReset().mockRejectedValue(new Error("404"));
+  mockNaoFecham.mockReset().mockRejectedValue(new Error("404"));
+  mockParams = {};
   mockAggregated.mockResolvedValue({ products: GRUPOS, total: GRUPOS.length, searched_companies: 2 });
 });
 
@@ -220,4 +224,36 @@ test("Histórico na linha: soma as lojas; com o servidor antigo, a linha de semp
   expect(links(r)).toHaveLength(20);
   expect(links(r)[0]).toBe("/estoque/historico?produto=p0000&loja=loja-matriz&escopo=todas");
   act(() => { r.unmount(); });
+});
+
+// 28/12/2026: a aba Alertas em "Todas as lojas" (estoque que não fecha).
+describe("aba Alertas", () => {
+  const ITEM = { produto: "p0001", loja: FILIAL, nomeDaLoja: "Filial", nome: "Produto 0001", diferenca: -2, ultima: null };
+  const assenta = () => act(async () => { await new Promise((ok) => setTimeout(ok, 10)); });
+  const texto = (r: any) => JSON.stringify(r.toJSON());
+
+  test("só existe quando há algum; cada linha abre na loja dela", async () => {
+    let r = await montar(); await assenta();
+    expect(porTestID(r, "estoque-consolidado-alertas")).toHaveLength(0);
+    act(() => { r.unmount(); });
+    mockNaoFecham.mockResolvedValue({ total: 1, itens: [ITEM] });
+    r = await montar(); await assenta();
+    expect(mockNaoFecham).toHaveBeenLastCalledWith(MATRIZ, { todas: true, limite: 50 });
+    act(() => { porTestID(r, "estoque-consolidado-alertas")[0].props.onPress(); });
+    expect(r.root.findAll((n: any) => n.type === "a").map((n: any) => n.props.href)).toEqual(["/estoque/historico?produto=p0001&loja=loja-filial"]);
+    act(() => { r.unmount(); });
+  });
+  test("pelo Painel (?aba=alertas) já abre nela; resolvido ou fora do ar, diz o que é", async () => {
+    mockParams = { aba: "alertas" };
+    mockAggregated.mockResolvedValue({ products: [], total: 0, searched_companies: 2 });
+    mockNaoFecham.mockResolvedValue({ total: 0, itens: [] });
+    let r = await montar(); await assenta();
+    expect(texto(r)).toContain("Nenhum produto com estoque que não fecha.");
+    act(() => { r.unmount(); });
+    mockNaoFecham.mockRejectedValue(new Error("500"));
+    r = await montar(); await assenta();
+    expect(texto(r)).toContain("A lista não abriu agora.");
+    expect(texto(r)).not.toContain("Nenhum produto com estoque");
+    act(() => { r.unmount(); });
+  });
 });
