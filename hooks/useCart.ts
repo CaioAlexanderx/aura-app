@@ -1771,6 +1771,7 @@ export function useCart(
     comanda, setComanda,
     // qa-me-01: usePdvState registra a ordem lançada no carrinho.
     registrarOrdemNoCarrinho,
+    ordensNaVenda: idsDasOrdensNaVenda(ordens, cart) || [],
     // 30/10/2026 (Frete no Caixa): o texto do campo e o valor que vale.
     freteValor, setFreteValor, frete,
     // 09/11/2026 (entrega, parte 2): o que a trava do frete juntou.

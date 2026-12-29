@@ -334,8 +334,8 @@ const PRINCIPAL: Record<EtapaVeiculo, EtapaVeiculo[]> = {
 /**
  * Os botões da etapa: [0] é o principal. Entrar em execução sem a aprovação
  * do cliente fica travado (o servidor também recusa: 409 ORCAMENTO_NAO_APROVADO).
- * Na retirada, o principal é cobrar no Caixa: aqui só sobra voltar, como
- * botão secundário (sem principal na tela).
+ * Na retirada, o principal é cobrar no Caixa ou entregar (saidaDaOrdem): dos
+ * caminhos da etapa só sobra voltar, como botão secundário.
  */
 export function botoesDaEtapa(etapa: EtapaVeiculo | null | undefined, aprovado: boolean): BotaoDaEtapa[] {
   if (!etapa || !PRINCIPAL[etapa]) return [];
@@ -347,6 +347,29 @@ export function botoesDaEtapa(etapa: EtapaVeiculo | null | undefined, aprovado: 
       if (etapa === "pronto_retirada") b.secundario = true;
       return b;
     });
+}
+
+export const TEXTOS_DA_RETIRADA = {
+  cobrar: "Cobrar no Caixa",
+  entregar: "Entregar ao cliente",
+  jaCobrada: "Já cobrada no Caixa. Quando o carro sair, toque em Entregar ao cliente.",
+  semValor: "Nada para cobrar nesta ordem. Quando o carro sair, toque em Entregar ao cliente.",
+  entregue: "Carro entregue",
+};
+
+/**
+ * O botão principal da ordem pronta para retirar (qa-me-02): cobrar no
+ * Caixa; já cobrada (ou sem valor), entregar. Pago não é entregue: quem diz
+ * que o carro saiu é a pessoa.
+ */
+export function saidaDaOrdem(
+  os: { status?: string | null; etapa_veiculo?: string | null; sale_id?: string | null }, total: number,
+): { fazer: "cobrar" | "entregar"; label: string; texto: string | null } | null {
+  if (os.status !== "pronta" || os.etapa_veiculo !== "pronto_retirada") return null;
+  const T = TEXTOS_DA_RETIRADA;
+  if (os.sale_id) return { fazer: "entregar", label: T.entregar, texto: T.jaCobrada };
+  if (!(total > 0)) return { fazer: "entregar", label: T.entregar, texto: T.semValor };
+  return { fazer: "cobrar", label: T.cobrar, texto: null };
 }
 
 // ─── as linhas da ordem ─────────────────────────────────────
@@ -403,6 +426,8 @@ export type LinhaParaOCarrinho = {
   unit_price: number;
   unit?: string;
   notaFiscal?: NotaFiscal;
+  /** Só na mesma peça com um segundo preço: a linha dela no carrinho ("<id>~c2"). */
+  chave?: string;
 };
 
 /**
@@ -411,6 +436,11 @@ export type LinhaParaOCarrinho = {
  * estoque leva o product_id (a venda baixa o estoque), a mão de obra e o
  * feito fora vão como item avulso com unit 'srv' e nota 'nfse' (saem da
  * NFC-e). Linha sem valor fica fora (não há o que cobrar).
+ *
+ * 29/12/2026 (qa-me-02): a linha do carrinho é a peça. A mesma peça em dois
+ * serviços da ordem virava uma linha só, com a quantidade do último, e a
+ * venda cobrava a menos. Mesmo preço soma; preço diferente ganha linha
+ * própria (a chave "~cN" que o carrinho já entende, hooks/useCart).
  */
 export function linhasDoCarrinho(itens: ItemDoCaixa[] | null | undefined): LinhaParaOCarrinho[] {
   const out: LinhaParaOCarrinho[] = [];
@@ -427,6 +457,10 @@ export function linhasDoCarrinho(itens: ItemDoCaixa[] | null | undefined): Linha
     const servico = it.unit === "srv" || it.nota_fiscal === "nfse";
     if (servico) { linha.unit = "srv"; linha.notaFiscal = "nfse"; }
     else if (!it.product_id && it.unit) linha.unit = it.unit;
+    const daMesmaPeca = linha.product_id ? out.filter((l) => l.product_id === linha.product_id) : [];
+    const igual = daMesmaPeca.find((l) => l.unit_price === preco);
+    if (igual) { igual.quantity += linha.quantity; continue; }
+    if (daMesmaPeca.length) linha.chave = linha.product_id + "~c" + (daMesmaPeca.length + 1);
     out.push(linha);
   }
   return out;

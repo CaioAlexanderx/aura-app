@@ -75,6 +75,7 @@ import { FichaDaOs } from "@/components/screens/os/veiculo/FichaDaOs";
 import { ListaDeVeiculos } from "@/components/screens/veiculos/ListaDeVeiculos";
 import { FichaDoVeiculo, tituloDaOrdem } from "@/components/screens/veiculos/FichaDoVeiculo";
 import { fmtData } from "@/utils/veiculos";
+import { toast } from "@/components/Toast";
 
 const porId = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n: any) => n.props?.testID === id && n.props.onPress)[0];
 const tem = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n: any) => n.props?.testID === id).length > 0;
@@ -148,8 +149,30 @@ describe("Caixa: Carros deste cliente", () => {
       { description: "Alinhamento", product_id: null, quantity: 1, unit_price: 150, unit: "srv", notaFiscal: "nfse" },
       { description: "Parafuso avulso", product_id: null, quantity: 4, unit_price: 2.5, unit: "un" },
     ]);
+    // os avisos vêm com a ordem no carrinho
+    mockDados["service-order"] = RESPOSTA;
+    act(() => { t.update(<CarrosDoClienteBox companyId="loja-1" customerId="cli-1" noCarrinho={["os-carro-1"]} onLancarNoCarrinho={onLancar} />); });
     expect(tem(t, "carro-aviso-214")).toBe(true);
     expect(texto(t.toJSON())).toContain(PECA_DIGITADA);
+  });
+
+  test("qa-me-01: ordem que já está no carrinho não é oferecida de novo, mesmo na caixa recém-aberta", () => {
+    mockDados["carros-no-caixa"] = { orders: [ORDEM_PRONTA] };
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<CarrosDoClienteBox companyId="loja-1" customerId="cli-1" noCarrinho={["os-carro-1"]} onLancarNoCarrinho={jest.fn()} />); });
+    expect(tem(t, "carro-lancar-214")).toBe(false);
+    expect(tem(t, "carro-lancada-214")).toBe(true);
+  });
+
+  test("qa-me-01: cobrada em outro aparelho com a lista velha na tela: avisa e não lança", async () => {
+    mockDados["carros-no-caixa"] = { orders: [ORDEM_PRONTA] };
+    mockGet.mockResolvedValue({ ...RESPOSTA, order: { ...ORDEM_PRONTA, sale_id: "venda-9" } });
+    const onLancar = jest.fn();
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<CarrosDoClienteBox companyId="loja-1" customerId="cli-1" onLancarNoCarrinho={onLancar} />); });
+    await act(async () => { await porId(t, "carro-lancar-214").props.onPress(); });
+    expect(onLancar).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledWith("A ordem 214 já foi cobrada.");
   });
 
   test("sem carro pronto, a caixa não aparece", () => {
@@ -263,10 +286,30 @@ describe("ficha da OS do carro: revisão do app#1592", () => {
     }
   });
 
-  test("pronto para retirada: Voltar para execução é botão secundário, sem principal", () => {
+  // qa-me-02 (29/12/2026)
+  test("pronto para retirada: o principal é Cobrar no Caixa, e leva a ordem", () => {
     const t = montar({ status: "pronta", etapa_veiculo: "pronto_retirada", approved_at: "2026-12-19T12:58:00Z" });
     expect(tem(t, "os-etapa-principal")).toBe(false);
     expect(textoDe(porId(t, "os-etapa-em_execucao"))).toBe("Voltar para execução");
+    expect(textoDe(porId(t, "os-cobrar"))).toBe("Cobrar no Caixa");
+    act(() => { porId(t, "os-cobrar").props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith("/pdv?ordem=os-carro-1");
+    expect(mockSetStatus).not.toHaveBeenCalled();
+  });
+
+  // qa-me-01: pago não é entregue. Quem fechou a tela final entrega por aqui.
+  test("já cobrada: não cobra de novo, e o principal é Entregar ao cliente", async () => {
+    const t = montar({ status: "pronta", etapa_veiculo: "pronto_retirada", approved_at: "2026-12-19T12:58:00Z", sale_id: "venda-9" });
+    expect(tem(t, "os-cobrar")).toBe(false);
+    expect(texto(t.toJSON())).toContain("Já cobrada no Caixa. Quando o carro sair, toque em Entregar ao cliente.");
+    await act(async () => { await porId(t, "os-entregar").props.onPress(); });
+    expect(mockSetStatus).toHaveBeenCalledWith("loja-1", "os-carro-1", "entregue");
+  });
+
+  test("fora da retirada, sem cobrar nem entregar", () => {
+    const t = montar({ status: "em_execucao", etapa_veiculo: "em_execucao", approved_at: "2026-12-19T12:58:00Z" });
+    expect(tem(t, "os-cobrar")).toBe(false);
+    expect(tem(t, "os-entregar")).toBe(false);
   });
 });
 

@@ -57,6 +57,8 @@
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { decisaoDoEnter, indiceDoDestaque, moverDestaque } from "@/utils/destaqueDaBusca";
 import { marcarEntrada } from "@/services/temposDaVenda";
+import { useOrdemNoCaixa } from "@/hooks/useOrdemNoCaixa";
+import { osDeVeiculoLigada } from "@/utils/frenteMecanica";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 // 18/12/2026 (Perfumaria, fase 4): filtro por família e busca pela nota.
@@ -356,7 +358,7 @@ export function usePdvState() {
   // restaura a venda guardada por cima (o useCart decide isso só na
   // montagem). Os parâmetros sobem para cá; a esteira do orçamento (mais
   // abaixo) lê os mesmos.
-  const quoteRouteParams = useLocalSearchParams<{ quote?: string; edit?: string; condicional?: string; loja?: string; itens?: string; comanda?: string; taxa?: string; modo?: string; mudanca?: string; produto?: string; variacao?: string; pecas?: string }>();
+  const quoteRouteParams = useLocalSearchParams<{ quote?: string; edit?: string; condicional?: string; loja?: string; itens?: string; comanda?: string; taxa?: string; modo?: string; mudanca?: string; produto?: string; variacao?: string; pecas?: string; ordem?: string }>();
   // C12: Caixa aberto por "Cobrar no Caixa". Sem a trava os parâmetros não
   // valem nada (condNaUrl null) e o Caixa abre como sempre.
   const condNaUrl = comClientesLiberado ? condicionalDaUrl(quoteRouteParams) : null;
@@ -369,7 +371,7 @@ export function usePdvState() {
     addToCart, setQty, updateQty, setUnitPrice, removeItem, finalizeSale, newSale: rawNewSale,
     setQuoteId, retomarGuardada, guardarVendaDaTela,
     comanda: comandaNoCarrinho, setComanda,
-    registrarOrdemNoCarrinho,
+    registrarOrdemNoCarrinho, ordensNaVenda,
     freteValor, setFreteValor, frete,
     entrega, setEntrega,
     entregaDispensada, setEntregaDispensada,
@@ -881,14 +883,16 @@ export function usePdvState() {
   // mão de obra e feito fora chegam com unit 'srv' e nota 'nfse' e saem da
   // NFC-e; a peça do cliente nem chega. Sem os dois campos (ótica), igual a
   // antes: a nota vem do cadastro.
-  function lancarOsNoCarrinho(osId: string, itens: { description: string; product_id?: string | null; quantity: number | string; unit_price: number | string; unit?: string | null; notaFiscal?: NotaFiscal | null }[]) {
+  function lancarOsNoCarrinho(osId: string, itens: { description: string; product_id?: string | null; quantity: number | string; unit_price: number | string; unit?: string | null; notaFiscal?: NotaFiscal | null; chave?: string }[]) {
     if (condTravada) { avisarTravada(); return; }
     if (mudanca.ativa) { toast.info(TEXTOS_DA_MUDANCA.semMistura); return; }
     // 21/12/2026 (qa-me-01): a venda leva service_order_ids com esta ordem
     // (useCart) e já nasce ligada a ela; entregar na tela final é opcional.
-    registrarOrdemNoCarrinho(osId, itens.map((it, idx) => it.product_id || ("os-" + osId + "-" + idx)));
+    // `chave`: a mesma peça com dois preços na ordem do carro (utils/veiculos).
+    const chaveDe = (it: (typeof itens)[number], idx: number) => it.chave || it.product_id || ("os-" + osId + "-" + idx);
+    registrarOrdemNoCarrinho(osId, itens.map(chaveDe));
     itens.forEach((it, idx) => {
-      const key = it.product_id || ("os-" + osId + "-" + idx);
+      const key = chaveDe(it, idx);
       const doCatalogo = it.product_id ? products.find(p => p.id === it.product_id) : undefined;
       addToCart({
         id: key, name: it.description, price: Number(it.unit_price) || 0,
@@ -900,6 +904,28 @@ export function usePdvState() {
       setQty(key, Number(it.quantity) || 1);
     });
   }
+
+  // 29/12/2026 (qa-me-02): "Cobrar no Caixa" na ordem do carro abre o Caixa
+  // por ?ordem=, já com o cliente e os itens. Só na oficina com OS ligada.
+  const osDeCarro = osDeVeiculoLigada((company as any)?.segment ?? null, (pdvSettings as any)?.os_enabled);
+  const ordemNoCaixa = useOrdemNoCaixa({
+    ordemParam: quoteRouteParams.ordem,
+    companyId: company?.id,
+    ligado: osDeCarro && !isDemo,
+    pronto: !!user?.id && !carregandoProdutos && !isProcessing && itensDaProximaVenda.length === 0,
+    vendaPresa,
+    temVenda: !nadaNaVenda,
+    ordensNoCarrinho: ordensNaVenda,
+    limpar: () => newSale(),
+    selectCustomer,
+    lancar: lancarOsNoCarrinho,
+  });
+  // A venda mudou a ordem (cobrada): a ficha e a caixa do cliente leem de novo.
+  useEffect(() => {
+    if (!lastSale || !osDeCarro) return;
+    for (const chave of ["service-order", "service-orders", "carros-no-caixa"]) qc.invalidateQueries({ queryKey: [chave] });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastSale]);
 
   // ── Viewport ──────────────────────────────────────────────────────────────
   const vp         = useViewport();
@@ -1687,6 +1713,7 @@ export function usePdvState() {
     showCrediario ||
     novaVendedora !== null ||
     !!pedidoDeEntrega ||
+    !!ordemNoCaixa.pergunta ||
     !!confirmacaoDoDesconto?.aberta ||
     !!comandas.showAdicionar ||
     !!comandas.showFechar ||
@@ -2023,6 +2050,8 @@ export function usePdvState() {
     selectedCustomerId, selectedCustomerName, selectCustomer,
     // p-208: a OS de ótica sem sinal vira venda no carrinho.
     lancarOsNoCarrinho,
+    // qa-me-02: ordens com itens no carrinho e a pergunta do ?ordem=.
+    ordensNaVenda, ordemNoCaixa,
     selectedEmployeeId, selectedEmployeeName, selectEmployee,
     sellerName, setSellerName,
     couponApplied, setCouponApplied, clearCoupon, setCouponCode,

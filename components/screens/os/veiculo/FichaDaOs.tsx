@@ -26,7 +26,7 @@ import { serviceOrdersApi, printOs, type RespostaDaOs, type ServiceOrderItem } f
 import { Placa } from "@/components/screens/veiculos/Placa";
 import {
   avisosNaOficina, botoesDaEtapa, contaDoServico, erroDosServicos, estadoDosPassos, fmtKm, fmtReais, nomeComAno,
-  PASSOS_DA_BARRA, rascunhoDaOs, servicosDoCorpo, totalDaOrdem, type EtapaVeiculo, type ServicoRascunho,
+  PASSOS_DA_BARRA, rascunhoDaOs, saidaDaOrdem, servicosDoCorpo, TEXTOS_DA_RETIRADA, totalDaOrdem, type EtapaVeiculo, type ServicoRascunho,
 } from "@/utils/veiculos";
 import { ServicosDaOs } from "./ServicosDaOs";
 
@@ -104,6 +104,7 @@ export function FichaDaOs({ data, companyId }: Props) {
   // Na tela do mecânico o aviso é curto, sem NCM nem Sefaz.
   const avisos = fechada ? [] : avisosNaOficina(data.caixa);
   const total = totalDaOrdem(items as any);
+  const saida = fechada || editando ? null : saidaDaOrdem(os, total);
 
   function invalidar(r?: RespostaDaOs) {
     if (r) qc.setQueryData(["service-order", companyId, os.id], r);
@@ -139,6 +140,13 @@ export function FichaDaOs({ data, companyId }: Props) {
     if (erro) { toast.error(erro); return; }
     const ok = await run(() => serviceOrdersApi.putServicos(companyId, os.id, servicosDoCorpo(editando)), "Serviços salvos");
     if (ok) setEditando(null);
+  }
+
+  function sair() {
+    if (!saida) return;
+    if (saida.fazer === "cobrar") { router.push(("/pdv?ordem=" + os.id) as any); return; }
+    // A resposta do status não traz os serviços: relê a ordem inteira.
+    void run(() => serviceOrdersApi.setStatus(companyId, os.id, "entregue").then(() => undefined), TEXTOS_DA_RETIRADA.entregue);
   }
 
   function imprimir() {
@@ -258,6 +266,7 @@ export function FichaDaOs({ data, companyId }: Props) {
         {!fechada && botoes.some((b) => b.travado) && (
           <Text style={st.trava} testID="os-trava-aprovacao">{botoes.find((b) => b.travado)!.motivo}</Text>
         )}
+        {!!saida?.texto && <Text style={st.saida} testID="os-saida-texto">{saida.texto}</Text>}
         {cancelando && (
           <View style={{ paddingHorizontal: 24, paddingBottom: 8, gap: 8 }}>
             <Text style={st.small}>Motivo do cancelamento</Text>
@@ -290,6 +299,11 @@ export function FichaDaOs({ data, companyId }: Props) {
               testID={"os-etapa-principal"}
             >
               {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={st.goT}>{principal.label}</Text>}
+            </Pressable>
+          )}
+          {saida && (
+            <Pressable onPress={sair} style={[st.go, { flex: 1 }, busy && st.off]} disabled={busy} testID={"os-" + saida.fazer}>
+              {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={st.goT}>{saida.label}</Text>}
             </Pressable>
           )}
         </View>
@@ -331,6 +345,7 @@ const st = StyleSheet.create({
   TT: { fontSize: 16, fontWeight: "800", color: Colors.ink },
   TV: { marginLeft: "auto", fontSize: 27, fontWeight: "800", color: Colors.amber, letterSpacing: -0.5 },
   trava: { paddingHorizontal: 24, paddingBottom: 6, fontSize: 12.5, color: Colors.amber, lineHeight: 17 },
+  saida: { paddingHorizontal: 24, paddingBottom: 6, fontSize: 12.5, color: Colors.ink2, lineHeight: 17 },
   df: { flexDirection: "row", gap: 10, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: Colors.border, flexWrap: "wrap" },
   acoes: { flexDirection: "row", gap: 10, justifyContent: "flex-end" },
   go: { backgroundColor: Colors.violet, borderRadius: 999, height: 44, paddingHorizontal: 20, alignItems: "center", justifyContent: "center", minWidth: 180 },

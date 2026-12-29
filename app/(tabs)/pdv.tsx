@@ -72,6 +72,9 @@ import { ValePresenteBox } from "@/components/screens/pdv/ValePresenteBox";
 import { OculosDoClienteBox } from "@/components/screens/pdv/OculosDoClienteBox";
 import { CarrosDoClienteBox } from "@/components/screens/pdv/CarrosDoClienteBox";
 import { osDeVeiculoLigada } from "@/utils/frenteMecanica";
+import { TEXTOS_DA_ORDEM_NO_CAIXA } from "@/hooks/useOrdemNoCaixa";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { WebPortal } from "@/components/WebPortal";
 // 18/12/2026 (Perfumaria, fase 4): "Do que o cliente gosta" e os chips de família.
 import { GostoDoClienteBox } from "@/components/screens/pdv/GostoDoClienteBox";
 // 18/12/2026 (Perfumaria, fase 5): "Parecido com" / "Pode gostar" e "Combina com a compra".
@@ -245,6 +248,7 @@ function CaixaScreenInner() {
       key={"carros-" + st.selectedCustomerId}
       companyId={company.id}
       customerId={st.selectedCustomerId}
+      noCarrinho={st.ordensNaVenda}
       disabled={st.isProcessing}
       onLancarNoCarrinho={st.lancarOsNoCarrinho}
     />
@@ -601,6 +605,20 @@ function CaixaScreenInner() {
     )}
     {!!st.condicionalDoCaixa?.guardada && (
       <CondicionalGuardadaAviso guardada={st.condicionalDoCaixa.guardada} onFechar={st.condicionalDoCaixa.fecharAviso} />
+    )}
+    {/* 29/12/2026 (qa-me-02): a ordem do carro chegou com outra venda começada. */}
+    {!!st.ordemNoCaixa?.pergunta && (
+      <WebPortal active>
+        <ConfirmDialog
+          visible
+          title={TEXTOS_DA_ORDEM_NO_CAIXA.perguntaTitulo}
+          message={TEXTOS_DA_ORDEM_NO_CAIXA.perguntaTexto(st.ordemNoCaixa.pergunta.numero)}
+          confirmLabel={TEXTOS_DA_ORDEM_NO_CAIXA.limpar}
+          cancelLabel={TEXTOS_DA_ORDEM_NO_CAIXA.ficar}
+          onConfirm={st.ordemNoCaixa.confirmar}
+          onCancel={st.ordemNoCaixa.ficar}
+        />
+      </WebPortal>
     )}
     </>
   );
