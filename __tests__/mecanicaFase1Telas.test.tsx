@@ -191,12 +191,31 @@ describe("Caixa: Carros deste cliente", () => {
   });
 
   test("OsActions (tela final) entrega o carro vinculando a venda", async () => {
-    mockDados["service-orders"] = { orders: [ORDEM_PRONTA] };
+    mockDados["service-orders"] = { orders: [{ ...ORDEM_PRONTA, sale_id: "venda-9" }] };
     let t!: renderer.ReactTestRenderer;
     act(() => { t = renderer.create(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
     expect(texto(t.toJSON())).toContain("Onix 1.0 LT 2020 · XYZ9K88");
     await act(async () => { await porId(t, "os-entregar-214").props.onPress(); });
     expect(mockSetStatus).toHaveBeenCalledWith("loja-1", "os-carro-1", "entregue", { sale_id: "venda-9" });
+  });
+
+  test("a ordem do carro que ninguém cobrou não aparece: entregar daqui a marcaria como paga", () => {
+    mockDados["service-orders"] = { orders: [ORDEM_PRONTA] };
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    expect(t.toJSON()).toBeNull();
+    act(() => { t.unmount(); });
+
+    // A venda que levou uma ordem também não oferece o conserto que ficou de fora.
+    const conserto = { ...ORDEM_PRONTA, id: "os-2", os_number: 215, kind: "reparo", sale_id: null };
+    mockDados["service-orders"] = { orders: [{ ...ORDEM_PRONTA, sale_id: "venda-9" }, conserto] };
+    act(() => { t = renderer.create(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    expect(texto(t.toJSON())).toContain("#214");
+    expect(texto(t.toJSON())).not.toContain("#215");
+    // Entregue, a ordem sai da lista: o conserto continua de fora.
+    mockDados["service-orders"] = { orders: [conserto] };
+    act(() => { t.update(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    expect(t.toJSON()).toBeNull();
   });
 
   test("qa-me-01: a ordem que já nasceu ligada a ESTA venda continua para entregar; a de outra venda, não", async () => {

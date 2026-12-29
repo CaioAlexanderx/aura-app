@@ -282,6 +282,42 @@ describe("no Caixa: a venda leva só os itens marcados", () => {
     tree.unmount();
   });
 
+  it("mudou a quantidade no carrinho: a comanda é avisada do que a venda levou", () => {
+    const chopp = { product_id: "p1", variant_id: null, name: "Chopp", unit: null, unit_price: 14 };
+    const mesa: Comanda = { ...COMANDA, items: [
+      { id: "a", ...chopp, quantity: 2, total: 28 }, { id: "b", ...chopp, quantity: 1, total: 14 },
+      { id: "x", ...chopp, product_id: "p2", name: "Água", quantity: 1, total: 14 },
+    ] };
+    const vende = (qtd: number, sel: Record<string, number> = { a: 1 }) => {
+      const tree = montar();
+      act(() => { comandas.cobrar(mesa, 0, { itens: sel }); });
+      act(() => { cart.setQty("p1", qtd); });
+      act(() => { cart.finalizeSale(); });
+      tree.unmount();
+      const b = mockBodies[mockBodies.length - 1];
+      return [b.comanda_item_ids, b.comanda_item_qty];
+    };
+    expect(vende(1)).toEqual([["a"], { a: 1 }]);
+    expect(vende(2)).toEqual([["a"], undefined]);
+    // As duas rodadas do mesmo chopp; o que passa da comanda é venda avulsa.
+    expect(vende(3)).toEqual([["a", "b"], undefined]);
+    expect(vende(5)).toEqual([["a", "b"], undefined]);
+    // Marcou 2 e levou 1: o outro fica na comanda.
+    expect(vende(1, { a: 2 })).toEqual([["a"], { a: 1 }]);
+  });
+
+  it("tirou do carrinho tudo o que era da comanda: a venda não fecha a comanda", () => {
+    const tree = montar();
+    act(() => { comandas.cobrar(COMANDA, 0, { itens: { i4: 2 } }); });
+    const daComanda = cart.cart[0].productId;
+    act(() => { cart.addToCart({ id: "avulso", name: "Gelo", price: 10 }); });
+    act(() => { cart.removeItem(daComanda); });
+    act(() => { cart.finalizeSale(); });
+    expect(mockBodies[0].comanda_id).toBeUndefined();
+    expect(mockBodies[0].comanda_item_ids).toBeUndefined();
+    tree.unmount();
+  });
+
   it("cobrar tudo: com o backend novo vão os ids da tela; com o antigo, nada muda", () => {
     const tree = montar();
     act(() => { comandas.cobrar(COMANDA, 0); });

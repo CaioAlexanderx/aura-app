@@ -82,15 +82,15 @@ const s = StyleSheet.create({
   cancelBtn: {
     flex: 1, paddingVertical: 13, borderRadius: 12,
     borderWidth: 1, borderColor: Colors.border,
-    alignItems: "center",
+    alignItems: "center", justifyContent: "center", paddingHorizontal: 10,
   },
-  cancelText: { fontSize: 14, color: Colors.ink3, fontWeight: "600" },
+  cancelText: { fontSize: 14, color: Colors.ink3, fontWeight: "600", textAlign: "center" },
   confirmBtn: {
     flex: 1, paddingVertical: 13, borderRadius: 12,
     backgroundColor: Colors.violet,
-    alignItems: "center",
+    alignItems: "center", justifyContent: "center", paddingHorizontal: 10,
   },
-  confirmText: { fontSize: 14, color: "#fff", fontWeight: "700" },
+  confirmText: { fontSize: 14, color: "#fff", fontWeight: "700", textAlign: "center" },
   secondaryBtn: {
     width: "100%", paddingVertical: 12, borderRadius: 12, marginBottom: 10,
     backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.violet2,

@@ -13,7 +13,7 @@
 // pronta, não renderiza nada — a tela de sucesso não ganha ruído pra
 // quem não usa o módulo.
 // ============================================================
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, Platform, ActivityIndicator } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Colors } from "@/constants/colors";
@@ -35,6 +35,7 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
   const qc = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [delivered, setDelivered] = useState<Record<string, boolean>>({});
+  const levouOrdem = useRef<string | null>(null);
 
   const reparoOn = settings.os_enabled === true;
   const oticaOn = settings.otica_enabled === true;
@@ -54,7 +55,9 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
   // da venda do sinal, e vincular esta venda cobraria o cliente duas vezes
   // (o backend também recusa, 409 OS_JA_TEM_VENDA). Ela é recebida na faixa
   // "Óculos deste cliente", sem venda nova.
-  const orders: ServiceOrder[] = (data?.orders || []).filter((o: any) => {
+  // 29/12/2026: a ordem cobrada pelo Caixa já nasce ligada a esta venda.
+  const jaLigada = (o: any) => !!o.sale_id && String(o.sale_id) === String(saleId);
+  const candidatas: ServiceOrder[] = (data?.orders || []).filter((o: any) => {
     const kind = o.kind || "reparo";
     if (kind === "reparo") return reparoOn;
     // 19/12/2026 (Mecânica, fase 1): o carro "Disponível para retirada"
@@ -65,13 +68,17 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
     // ligada a ela (service_order_ids). A ordem DESTA venda continua aqui
     // para entregar e imprimir; a de outra venda, não.
     const semOutraVenda = !o.sale_id || String(o.sale_id) === String(saleId);
-    if (kind === "veiculo") return reparoOn && semOutraVenda;
+    // 29/12/2026: a do carro só aparece se foi cobrada nesta venda. Entregar
+    // outra daqui marcaria como paga uma ordem que ninguém cobrou.
+    if (kind === "veiculo") return reparoOn && jaLigada(o);
     return oticaOn && kind === "otica" && !o.deposit_sale_id && semOutraVenda;
   });
+  // Pelo mesmo motivo, a venda que já levou uma ordem mostra só as dela
+  // (também depois de entregue, quando ela sai desta lista).
+  if (candidatas.some(jaLigada)) levouOrdem.current = saleId;
+  const orders = levouOrdem.current === saleId ? candidatas.filter(jaLigada) : candidatas;
   if (!isLoading && orders.length === 0 && Object.keys(delivered).length === 0) return null;
 
-  // 29/12/2026: a ordem cobrada pelo Caixa já nasce ligada a esta venda.
-  const jaLigada = (o: ServiceOrder) => !!o.sale_id && String(o.sale_id) === String(saleId);
   const todasLigadas = orders.length > 0 && orders.every(jaLigada);
 
   async function handleDeliver(os: ServiceOrder) {

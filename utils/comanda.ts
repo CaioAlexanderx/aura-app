@@ -520,6 +520,53 @@ export function itensCobrados(c: Comanda, sel: SelecaoDeItens): { ids: string[];
   return { ids: ids, qtd: qtd };
 }
 
+/** Os itens da comanda por trás de cada linha do carrinho, quando a venda
+ *  cobra só uma parte. `fora` = itens sem linha no carrinho. */
+export type ItensPorLinha = { linhas: Record<string, { id: string; q: number }[]>; fora: number };
+
+/** Liga cada linha do carrinho aos itens da comanda que ela pode cobrar: os
+ *  marcados primeiro e, depois, os do mesmo produto e preço que ficaram. */
+export function itensPorLinha(c: Comanda, sel: SelecaoDeItens): ItensPorLinha {
+  const linhas = linhasParaOCarrinho(comandaSoComOsItens(c, sel));
+  const out: ItensPorLinha = { linhas: {}, fora: 0 };
+  const itens = c.items || [];
+  const marcado = function (it: ItemDaComanda) { return qtdNaSelecao(it, sel) > 0; };
+  for (const it of itens.filter(marcado).concat(itens.filter(function (i) { return !marcado(i); }))) {
+    const propria = "comanda-" + c.id + "-" + it.id;
+    const base = it.product_id ? it.product_id + (it.variant_id ? "__" + it.variant_id : "") : propria;
+    const linha = linhas.find(function (l) { return l.key === propria || (l.key === base && l.price === round2(it.unit_price)); });
+    if (!linha) { out.fora++; continue; }
+    (out.linhas[linha.key] = out.linhas[linha.key] || []).push({ id: it.id, q: Number(it.quantity) || 0 });
+  }
+  return out;
+}
+
+/** 29/12/2026: a quantidade pode mudar no carrinho depois de "Alguns itens".
+ *  O que a venda cobra da comanda é o que está no carrinho AGORA: se a venda
+ *  leva 3 e a comanda só soubesse de 1, os outros 2 seriam cobrados de novo.
+ *  `sobra` = fica alguma coisa na comanda depois desta venda. */
+export function cobradoNoCarrinho(
+  por: ItensPorLinha, cart: { productId: string; qty: number }[],
+): { ids: string[]; qtd: Record<string, number>; sobra: boolean } {
+  const ids: string[] = [];
+  const qtd: Record<string, number> = {};
+  let sobra = por.fora > 0;
+  for (const chave of Object.keys(por.linhas)) {
+    let resta = cart
+      .filter(function (i) { return i.productId.replace(/~c[0-9]+$/, "") === chave; })
+      .reduce(function (s, i) { return s + (Number(i.qty) || 0); }, 0);
+    for (const it of por.linhas[chave]) {
+      const q = Math.round(Math.min(resta, it.q) * 1000) / 1000;
+      if (q < it.q) sobra = true;
+      if (q <= 0) continue;
+      ids.push(it.id);
+      if (q < it.q) qtd[it.id] = q;
+      resta -= q;
+    }
+  }
+  return { ids: ids, qtd: qtd, sobra: sobra };
+}
+
 /** A seleção cobre a comanda inteira (todos os itens, cada um na quantidade
  *  toda)? Aí "Alguns itens" é a comanda toda e leva o couvert — o total do
  *  botão e o carrinho usam esta mesma regra. */

@@ -105,7 +105,7 @@ import { useOrcamentoNoCaixa, chaveDoOrcamento } from "@/hooks/useOrcamentoNoCai
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useComandaNoCaixa } from "@/hooks/useComandaNoCaixa";
 import { useComandasAbertas } from "@/components/screens/pdv/ComandasAbertasPanel";
-import { lerComandaEnabled, ehIdDeCatalogo, numeroDaComanda, TAXA_DE_SERVICO_PCT } from "@/utils/comanda";
+import { lerComandaEnabled, ehIdDeCatalogo, numeroDaComanda, cobradoNoCarrinho, TAXA_DE_SERVICO_PCT } from "@/utils/comanda";
 import { lerFreteEnabled } from "@/utils/frete";
 import {
   precisaPedirEntrega, entregaValeParaACliente,
@@ -1963,7 +1963,7 @@ export function usePdvState() {
           onList:  comandas.abrirPainel,
           openCount: comandasAbertasCount,
           charging: comandaNoCarrinho
-            ? { number: comandaNoCarrinho.number, name: comandaNoCarrinho.name ?? null, feePct: comandaNoCarrinho.feePct, parcial: comandaNoCarrinho.parcial === true, onCancel: comandas.cancelarCobranca }
+            ? { number: comandaNoCarrinho.number, name: comandaNoCarrinho.name ?? null, feePct: comandaNoCarrinho.feePct, parcial: comandaNoCarrinho.porLinha ? cobradoNoCarrinho(comandaNoCarrinho.porLinha, cart).sobra : comandaNoCarrinho.parcial === true, onCancel: comandas.cancelarCobranca }
             : null,
         }
       : null,

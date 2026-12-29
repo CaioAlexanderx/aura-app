@@ -52,7 +52,7 @@ import { chaveDasComandas } from "@/components/screens/pdv/ComandaModals";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { novaChaveDaVenda } from "@/utils/chaveDaVenda";
 import {
-  itensParaAComanda, linhasParaOCarrinho, nomeDaComanda, rotuloDaComanda, cobraEmPartes, comandaSoComOsItens, itensCobrados, selecaoEhAComandaToda, ehTaxaOuCouvert,
+  itensParaAComanda, linhasParaOCarrinho, nomeDaComanda, rotuloDaComanda, cobraEmPartes, comandaSoComOsItens, itensCobrados, itensPorLinha, selecaoEhAComandaToda, ehTaxaOuCouvert,
   type Comanda, type ItemDoCarrinho, type OpcoesDaCobranca, type ParteDaConta,
 } from "@/utils/comanda";
 import { numeroDaMesa } from "@/utils/salao";
@@ -320,7 +320,7 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
       ...(c.name ? { name: c.name } : {}),
       ...(ids.length > 0 ? { itemIds: ids } : {}),
       ...(Object.keys(qtd).length > 0 ? { itemQty: qtd } : {}),
-      ...(ehParte ? { parcial: true } : {}),
+      ...(ehParte && opcoes?.itens ? { parcial: true, porLinha: itensPorLinha(c, opcoes.itens) } : {}),
       ...(taxaPct > 0 ? { taxaSobre: {
         linhas: doConsumo.map(function (l) { return l.key; }),
         ajuste: Math.round((cobrada.subtotal - soma) * 100) / 100,

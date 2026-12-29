@@ -980,8 +980,11 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
             ganha a própria linha, largura cheia, e Limpar/Orçamento dividem
             a linha de cima. Evita truncar/estourar fora da tela. */}
         {(() => {
+          // 29/12/2026: numa linha só, cada botão tem a largura do próprio texto e
+          // divide a sobra; em partes fixas, "Finalizar venda" e "Comandas" cortavam.
+          const naLinha = compact ? null : s.ctaNaLinha;
           const clearBtn = (
-            <Pressable onPress={condicional ? condicional.onSair : onClear} style={[s.ctaSec]} testID={condicional ? "cond-sair-carrinho" : undefined}>
+            <Pressable onPress={condicional ? condicional.onSair : onClear} style={[s.ctaSec, naLinha]} testID={condicional ? "cond-sair-carrinho" : undefined}>
               <Text style={s.ctaSecTxt} numberOfLines={1}>{condicional ? condicional.textoSair : "Limpar"}</Text>
             </Pressable>
           );
@@ -1010,7 +1013,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               onOrcamento={acaoDoOrcamento}
               disabled={items.length === 0 || !!isProcessing}
               busy={quoteSaveMode && !!savingQuote}
-              style={s.ctaAlt}
+              style={[s.ctaAlt, naLinha]}
               textStyle={s.ctaAltTxt}
             />
           ) : comandasNoRodape && comanda ? (
@@ -1018,10 +1021,11 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               testID="cta-comandas"
               onPress={comanda.onList}
               disabled={!!isProcessing}
-              style={[s.ctaAlt, isProcessing && { opacity: 0.5 }]}
+              style={[s.ctaAlt, naLinha, isProcessing && { opacity: 0.5 }]}
               accessibilityLabel={comanda.openCount ? "Comandas, " + comanda.openCount + " abertas" : "Comandas"}
             >
-              <Icon name="clipboard" size={15} color={Colors.violet3} />
+              {/* Na linha do computador, com a contagem, o ícone não cabe. */}
+              {compact || !comanda.openCount ? <Icon name="clipboard" size={15} color={Colors.violet3} /> : null}
               <Text style={s.ctaAltTxt} numberOfLines={1}>Comandas</Text>
               {!!comanda.openCount && comanda.openCount > 0 && (
                 <View style={s.comandasBadge} testID="cta-comandas-contagem">
@@ -1034,7 +1038,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               testID="cta-salvar-orcamento"
               onPress={onSaveQuote}
               disabled={!!savingQuote || items.length === 0}
-              style={[s.ctaAlt, (savingQuote || items.length === 0) && { opacity: 0.5 }]}
+              style={[s.ctaAlt, naLinha, (savingQuote || items.length === 0) && { opacity: 0.5 }]}
             >
               {savingQuote ? (
                 <ActivityIndicator color={Colors.violet3} size="small" />
@@ -1046,7 +1050,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               )}
             </Pressable>
           ) : showOrcamento && onGenerateQuote ? (
-            <Pressable onPress={onGenerateQuote} disabled={!!isProcessing} style={[s.ctaAlt, isProcessing && { opacity: 0.5 }]}>
+            <Pressable onPress={onGenerateQuote} disabled={!!isProcessing} style={[s.ctaAlt, naLinha, isProcessing && { opacity: 0.5 }]}>
               <Icon name="file_text" size={15} color={Colors.violet3} />
               <Text style={s.ctaAltTxt} numberOfLines={1}>Orçamento</Text>
             </Pressable>
@@ -2078,7 +2082,8 @@ const s = StyleSheet.create({
   hintChipTxt: { fontSize: 10, color: Colors.amber, fontWeight: "700" },
   ctaRow: { flexDirection: "row", gap: 8 },
   ctaRowTop: { flexDirection: "row", gap: 8 },
-  ctaPriRow: { flex: 1.7 },
+  ctaPriRow: { flexGrow: 1, flexShrink: 0, flexBasis: "auto" as any, paddingHorizontal: 8 },
+  ctaNaLinha: { flexGrow: 1, flexShrink: 1, flexBasis: "auto" as any, paddingHorizontal: 8 },
   ctaPriFull: { alignSelf: "stretch", width: "100%" },
   ctaSec: { flex: 1, height: 46, borderRadius: 12, backgroundColor: Glass.lineFaint, borderWidth: 1, borderColor: Glass.lineBorderCard, alignItems: "center", justifyContent: "center" },
   ctaSecTxt: { fontSize: 13, color: Colors.ink, fontWeight: "700" },
