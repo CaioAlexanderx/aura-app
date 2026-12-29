@@ -110,6 +110,15 @@ test("'Aro 16, 18, 20' em ordem na lista e no que vai para a impressão, sem 'PA
   t.unmount();
 });
 
+test("a lista mostra o nome inteiro; o que vai para a impressão é o de sempre", async () => {
+  const t = await abrir([{ ...ANEL, name: "Anel Solitário Quadrado" }], "anel");
+  expect(flatten(t.toJSON())).toContain("Anel Solitário Quadrado - Aro 16");
+  expect(flatten(t.toJSON())).not.toContain("...");
+  await act(async () => { acha(t, "etiquetas-ver-tamanho-real")[0].props.onPress(); });
+  expect(mockPreview.mock.calls[0][0][0]).toMatchObject({ name: "Anel Solitário Quadrado", size: "Aro 16" });
+  t.unmount();
+});
+
 test("aro sem código não sai marcado; ganhou o código aqui, fica marcado", async () => {
   variantes = [v("16", "2", ""), v("18", "3", "")];
   const semCodigo = { ...ANEL, barcode: "", code: "---" };

@@ -178,6 +178,20 @@ export function acharVagaDaBarraNoCelular(el: any): { pai: HTMLElement; antes: N
   return { pai: shell, antes: rolagem.nextSibling };
 }
 
+/**
+ * 29/12/2026: o nome na lista da TELA. O corte em 16 letras do buildLabelName
+ * é da etiqueta impressa; aqui o nome só corta quando a linha não tem espaço.
+ */
+function NomeNaLista(p: { nome: string; tamanho: string; cor: string; estilo: any }) {
+  var variacao = buildLabelName("", p.tamanho, p.cor);
+  return (
+    <View style={s.nomeNaLista}>
+      <Text style={[p.estilo, s.nomeQueEncolhe]} numberOfLines={1}>{p.nome}</Text>
+      {variacao ? <Text style={[p.estilo, s.variacaoNaLista]} numberOfLines={1}>{variacao}</Text> : null}
+    </View>
+  );
+}
+
 export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelectionChange, podeMudarDesenho, marcarAoAbrir, pecaPedida }: Props) {
   var { company, token, availableCompanies } = useAuthStore() as any;
   // 30/10/2026 (card p-75): codigo gerado aqui entra na hora (produto ->
@@ -1443,7 +1457,6 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
 
           if (!p.has_variants || (variantCache[p.id] && variantCache[p.id].length === 0)) {
             var qty = getQty(p.id);
-            var labelPreview = buildLabelName(p.name, tamanhoNaTela(p, p.size || ""), p.color || "");
             var cardPriceDisplay = cartaoCfg.enabled ? cardPriceFor(p.price, p) : null;
             var semCod = produtoSemCodigo(p);
             var nomeLoja = nomeDaLojaDona(ctxLojas, lojaDonaDoProduto(p));
@@ -1453,7 +1466,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
                   <View style={[s.checkbox, sel && s.checkboxSelected, semCod && !sel && s.checkboxDesligado]}>{sel && <Icon name="check" size={10} color="#fff" />}</View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                      <Text style={[s.itemName, !!nomeLoja && s.nomeQueEncolhe]} numberOfLines={1}>{labelPreview}</Text>
+                      <NomeNaLista nome={p.name} tamanho={tamanhoNaTela(p, p.size || "")} cor={p.color || ""} estilo={s.itemName} />
                       {p.has_variants && <Text style={s.varBadge}>V</Text>}
                       <SeloDaLoja nome={nomeLoja} testID={"etiquetas-loja-do-" + p.id} />
                     </View>
@@ -1503,7 +1516,6 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
           var nMarcadas = visiveis.filter(function(v: any) { return selVars.has(v.id); }).length;
           var estado: "none" | "some" | "all" = !sel ? "none" : !carregado ? "all" : nMarcadas === 0 ? (parentChecked ? "some" : "none") : nMarcadas >= visiveis.length ? "all" : "some";
           var aberto = !!abertos[p.id];
-          var parentLabelPreview = buildLabelName(p.name, tamanhoNaTela(p, p.size || ""), p.color || "");
           var nomeLojaPai = nomeDaLojaDona(ctxLojas, lojaDonaDoProduto(p));
           var parentQty = getQty(p.id);
           var parentCardPriceDisplay = cartaoCfg.enabled ? cardPriceFor(p.price, p) : null;
@@ -1536,7 +1548,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
                 <Pressable onPress={function() { alternarAberto(p.id); }} style={{ flex: 1, minWidth: 0 }} testID={"etiquetas-nome-" + p.id} accessibilityRole="button" accessibilityLabel={(aberto ? "Fechar as variantes de " : "Ver as variantes de ") + p.name}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     {renderColorIndicator(p.color)}
-                    <Text style={[s.itemName, (estreita || !!nomeLojaPai) && s.nomeQueEncolhe]} numberOfLines={1}>{parentLabelPreview}</Text>
+                    <NomeNaLista nome={p.name} tamanho={tamanhoNaTela(p, p.size || "")} cor={p.color || ""} estilo={s.itemName} />
                     <Text style={s.varBadge}>V</Text>
                     {p.size ? <Text style={s.sizeBadge}>{tamanhoNaTela(p, p.size)}</Text> : null}
                     <SeloDaLoja nome={nomeLojaPai} testID={"etiquetas-loja-do-" + p.id} />
@@ -1563,7 +1575,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                             {renderColorIndicator(p.color)}
-                            <Text style={s.variantName} numberOfLines={1}>{parentLabelPreview}</Text>
+                            <NomeNaLista nome={p.name} tamanho={tamanhoNaTela(p, p.size || "")} cor={p.color || ""} estilo={s.variantName} />
                             {p.size ? <Text style={s.sizeBadge}>{tamanhoNaTela(p, p.size)}</Text> : null}
                           </View>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 1 }}>
@@ -1605,7 +1617,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                               {renderColorIndicator(sc.color)}
-                              <Text style={s.variantName} numberOfLines={1}>{vlabel}</Text>
+                              <NomeNaLista nome={p.name} tamanho={tamanhoNaTela(p, sc.size)} cor={sc.color} estilo={s.variantName} />
                               {sc.size ? <Text style={s.sizeBadge}>{tamanhoNaTela(p, sc.size)}</Text> : null}
                             </View>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 1 }}>
@@ -1984,6 +1996,9 @@ var s = StyleSheet.create({
   verVariantesTxt: { fontSize: 12.5, color: Colors.violet3, fontWeight: "700" },
   // Celular (QA 375 px): segunda linha alinhada com o nome (10 de respiro +
   // 36 do quadradinho), selo e preco lado a lado, "Ver variantes" na direita.
+  nomeNaLista: { flexDirection: "row", flexShrink: 1, minWidth: 0 },
+  // O nome do produto cede primeiro; o tamanho e a cor só depois dele.
+  variacaoNaLista: { flexShrink: 0.001, minWidth: 0 },
   nomeQueEncolhe: { flexShrink: 1, minWidth: 0 },
   acoesDoPaiEstreita: { flexDirection: "row", alignItems: "center", paddingLeft: 46, paddingRight: 10, paddingBottom: 6, marginTop: -4 },
   colDireitaEstreita: { flexDirection: "row", alignItems: "center", gap: 8, marginLeft: 0 },
