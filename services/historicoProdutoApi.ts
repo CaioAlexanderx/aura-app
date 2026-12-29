@@ -1,0 +1,172 @@
+// ============================================================
+// AURA. — Histórico do produto: leitura (entrega 2, 28/12/2026)
+//
+//   GET /companies/:id/products/:pid/historico          resumo do período
+//   GET /companies/:id/products/:pid/historico/linhas   o que entrou e saiu, em páginas
+//   GET /companies/:id/products/:pid/historico/lista    a lista inteira, para a planilha
+//   GET /companies/:id/products/historico/diferencas    "Faltam N" de vários produtos
+//
+// Só leitura. Custo, lucro e margem só existem na resposta para quem pode ver;
+// aqui eles viram null, nunca zero.
+// ============================================================
+import { request } from "@/services/api";
+import type {
+  FiltroDasLinhas, HistoricoDoProduto, LinhaDoHistorico, PaginaDeLinhas, Pessoa, VendaCurta,
+} from "@/components/historico-produto/tipos";
+import type { PeriodoDoHistorico } from "@/components/historico-produto/links";
+
+/** De quem é o histórico: a loja, o produto como ele se chama nela, o período e se soma as lojas. */
+export type AlvoDoHistorico = { companyId: string; produto: string; periodo: PeriodoDoHistorico; todas: boolean };
+export type FiltroDaLista = { tipo: FiltroDasLinhas; cliente?: string | null; vendedor?: string | null };
+
+const n = (v: any): number => { const x = Number(v); return isFinite(x) ? x : 0; };
+const ouNull = (v: any): number | null => (v === null || v === undefined || v === "" || !isFinite(Number(v)) ? null : Number(v));
+const t = (v: any): string | null => { const s = v === null || v === undefined ? "" : String(v).trim(); return s || null; };
+const lista = (v: any): any[] => (Array.isArray(v) ? v : []);
+
+function pessoa(v: any): Pessoa | null {
+  const nome = v && t(v.nome);
+  return nome ? { id: t(v.id), nome } : null;
+}
+function vendaCurta(v: any): VendaCurta {
+  return { id: String(v.id), numero: ouNull(v.numero), quando: String(v.quando || ""), loja: t(v.loja_id) };
+}
+const vendas = (v: any): VendaCurta[] => lista(v).filter((x) => x && x.id).map(vendaCurta);
+const comId = (v: any): { id: string; numero: number | null } | null => (v && v.id ? { id: String(v.id), numero: ouNull(v.numero) } : null);
+
+export function lerLinha(l: any): LinhaDoHistorico {
+  // A linha de "sem motivo" do resumo traz a cor em `variacao`; a da lista, em `variacoes`.
+  const variacoes = l.variacao ? [{ ...l.variacao, pecas: l.pecas, de: l.de, para: l.para }] : lista(l.variacoes);
+  const uma = variacoes.length === 1 ? variacoes[0] : null;
+  return {
+    id: String(l.id),
+    quando: String(l.quando || ""),
+    tipo: String(l.tipo || ""),
+    grupo: l.grupo || null,
+    pecas: n(l.pecas),
+    ficou: ouNull(l.estoque_depois),
+    variacoes: variacoes.map((v) => ({ id: t(v.id), rotulo: t(v.rotulo) || "", pecas: n(v.pecas), de: ouNull(v.de), para: ouNull(v.para) })),
+    de: ouNull(uma ? uma.de : l.de),
+    para: ouNull(uma ? uma.para : l.para),
+    venda: comId(l.venda) ? { ...comId(l.venda)!, vendedor: t(l.venda.vendedor) } : null,
+    devolucao: comId(l.devolucao),
+    pedido: l.pedido && l.pedido.id ? { id: String(l.pedido.id), numero: t(l.pedido.numero) } : null,
+    loja: t(l.loja_id),
+    cliente: l.cliente === undefined ? undefined : pessoa(l.cliente),
+    quem: t(l.quem && l.quem.nome),
+    notaFiscal: t(l.entrada && l.entrada.nota),
+    fornecedor: t(l.entrada && l.entrada.fornecedor && l.entrada.fornecedor.nome),
+    outraLoja: t(l.transferencia && (typeof l.transferencia.outra_loja === "object" ? l.transferencia.outra_loja && l.transferencia.outra_loja.nome : l.transferencia.outra_loja)),
+    kit: t(l.kit && l.kit.nome),
+    observacao: t(l.nota_do_movimento),
+    motivo: t(l.motivo && l.motivo.texto),
+    semMotivo: l.sem_motivo === true,
+    cancelada: l.cancelada === true,
+    desfeita: l.desfeita === true,
+    restrita: l.restrita === true,
+    semEstoque: l.sem_estoque === true,
+    valor: ouNull(l.valor),
+    custo: ouNull(l.custo),
+    lucro: ouNull(l.lucro),
+    custoUnitario: ouNull(l.custo_unitario),
+  };
+}
+
+export function lerResumo(r: any): HistoricoDoProduto {
+  const p = (r && r.produto) || {};
+  const c = r && r.conta;
+  const res = (r && r.resultado) || {};
+  const per = (r && r.periodo) || {};
+  const perm = (r && r.permissoes) || {};
+  const pv = r && r.por_variacao;
+  const qc = r && r.quem_comprou;
+  const sc = qc && qc.sem_cliente;
+  const sm = (r && r.sem_motivo) || {};
+  const uv = res.ultima_venda;
+  const et = p.etiqueta;
+  return {
+    produto: {
+      id: String(p.id || ""), nome: t(p.nome) || "Produto", categoria: t(p.categoria), codigo: t(p.codigo_barras) || t(p.sku), unidade: t(p.unidade),
+      etiqueta: et && ouNull(et.menor) != null ? { menor: n(et.menor), maior: n(et.maior ?? et.menor) } : null,
+      estoque: n(p.estoque), compartilhado: p.compartilhado === true,
+    },
+    todas: r.escopo === "todas",
+    loja: r.loja && r.loja.company_id ? { id: String(r.loja.company_id), nome: t(r.loja.nome) || "Loja" } : null,
+    lojas: lista(r.lojas).filter((l) => l && l.company_id && l.product_id)
+      .map((l) => ({ id: String(l.company_id), nome: t(l.nome) || "Loja", produto: String(l.product_id), atual: l.atual === true })),
+    permissoes: { custo: perm.custo === true, clientes: perm.clientes === true, vendas: perm.vendas === true },
+    periodo: { de: String(per.de || ""), ate: String(per.ate || ""), hoje: String(per.hoje || per.ate || "") },
+    conta: c ? {
+      desde: String(c.desde || per.de || ""), limitada: c.limitada === true,
+      doCadastro: !!c.inicial && c.inicial.tipo === "cadastro",
+      tinhaEm: String((c.inicial && c.inicial.em) || ""), tinha: n(c.inicial && c.inicial.pecas),
+      entrou: n(c.entrou), vendeu: n(c.vendeu), voltou: n(c.voltou), outras: n(c.outras_saidas),
+      esperado: n(c.era_para_ter), tem: n(c.tem), diferenca: n(c.diferenca),
+    } : null,
+    semConta: t(r.sem_conta),
+    semMotivo: { total: n(sm.total), itens: lista(sm.itens).map((x) => lerLinha({ grupo: "mao", sem_motivo: true, ...x })) },
+    resultado: {
+      pecas: n(res.vendeu), voltaram: n(res.voltou), vendas: n(res.vendas), faturamento: n(res.faturou), precoMedio: ouNull(res.preco_medio),
+      ultima: uv && uv.dia ? { dia: String(uv.dia), diasSemVender: n(uv.dias_sem_vender), venda: uv.venda && uv.venda.id ? vendaCurta(uv.venda) : null, vendedor: t(uv.vendedor) } : null,
+      custo: perm.custo === true && "tem_custo" in res
+        ? { tem: res.tem_custo === true, total: ouNull(res.custo), medio: ouNull(res.custo_medio), lucro: ouNull(res.lucro), margem: ouNull(res.margem) } : null,
+      barras: lista(res.barras && res.barras.itens).map((b) => ({ de: String(b.de || ""), ate: String(b.ate || ""), pecas: n(b.pecas) })),
+      barrasPor: res.barras && res.barras.por === "mes" ? "mes" : "semana",
+      ritmo: res.ritmo ? { porSemana: n(res.ritmo.pecas_por_semana) } : null,
+    },
+    grade: pv ? lista(pv.itens).map((v, i) => ({
+      id: t(v.variant_id) || "v" + i, cor: t(v.cor), corHex: t(v.cor_hex), tamanho: t(v.tamanho), rotulo: t(v.rotulo) || "", vendidas: n(v.vendeu), tem: n(v.tem),
+    })) : null,
+    semVariacao: n(pv && pv.sem_variacao),
+    compraram: qc ? {
+      lista: lista(qc.clientes).map((x) => ({ id: String(x.id), nome: t(x.nome) || "Cliente", pecas: n(x.pecas), vendas: vendas(x.vendas), total: n(x.total_vendas) })),
+      semCliente: sc && n(sc.total_vendas) > 0 ? { pecas: n(sc.pecas), vendas: vendas(sc.vendas), total: n(sc.total_vendas) } : null,
+    } : null,
+    venderam: lista(r && r.quem_vendeu).map((x) => ({
+      chave: String(x.chave || "sem"), nome: t(x.nome), pecas: n(x.pecas), faturamento: n(x.faturou), vendas: vendas(x.vendas), total: n(x.total_vendas),
+    })),
+  };
+}
+
+export function lerPagina(r: any): PaginaDeLinhas {
+  const linhas = lista(r && r.linhas).map(lerLinha);
+  return {
+    linhas, contagem: (r && r.filtros) || {}, total: r && r.total != null ? n(r.total) : linhas.length,
+    proximo: t(r && r.proximo), truncada: !!r && r.truncada === true,
+  };
+}
+
+function query(p: Array<[string, string | number | null | undefined]>): string {
+  const q = p.filter((x) => x[1] !== null && x[1] !== undefined && x[1] !== "").map((x) => x[0] + "=" + encodeURIComponent(String(x[1])));
+  return q.length ? "?" + q.join("&") : "";
+}
+function comuns(a: AlvoDoHistorico): Array<[string, string | null]> {
+  const per = a.periodo;
+  return [
+    ["periodo", per.tipo === "faixa" ? null : per.tipo],
+    ["de", per.tipo === "faixa" ? per.de : null],
+    ["ate", per.tipo === "faixa" ? per.ate : null],
+    ["escopo", a.todas ? "todas" : null],
+  ];
+}
+const base = (a: AlvoDoHistorico) => "/companies/" + a.companyId + "/products/" + encodeURIComponent(a.produto) + "/historico";
+const filtro = (f: FiltroDaLista): Array<[string, string | null | undefined]> =>
+  [["tipo", f.tipo === "tudo" ? null : f.tipo], ["cliente", f.cliente], ["vendedor", f.vendedor]];
+
+export const historicoProdutoApi = {
+  resumo: (a: AlvoDoHistorico): Promise<HistoricoDoProduto> =>
+    request<any>(base(a) + query(comuns(a)), { retry: 1, timeout: 20000 }).then(lerResumo),
+  linhas: (a: AlvoDoHistorico, f: FiltroDaLista, p: { limite: number; cursor?: string | null }): Promise<PaginaDeLinhas> =>
+    request<any>(base(a) + "/linhas" + query([...comuns(a), ...filtro(f), ["limite", p.limite], ["cursor", p.cursor]]), { retry: 1, timeout: 20000 }).then(lerPagina),
+  lista: (a: AlvoDoHistorico, f: FiltroDaLista): Promise<PaginaDeLinhas> =>
+    request<any>(base(a) + "/lista" + query([...comuns(a), ...filtro(f)]), { retry: 1, timeout: 60000 }).then(lerPagina),
+  /** produto → diferença; só quem não fecha. Servidor antigo: 404 (quem chama trata). */
+  diferencas: (companyId: string, ids: string[]): Promise<Record<string, number>> =>
+    request<any>("/companies/" + companyId + "/products/historico/diferencas" + query([["ids", ids.join(",")]]), { retry: 0, timeout: 20000 })
+      .then((r) => {
+        if (!r || !Array.isArray(r.itens)) throw new Error("resposta sem itens");
+        const mapa: Record<string, number> = {};
+        r.itens.forEach((i: any) => { if (i && i.product_id && n(i.diferenca)) mapa[String(i.product_id)] = n(i.diferenca); });
+        return mapa;
+      }),
+};

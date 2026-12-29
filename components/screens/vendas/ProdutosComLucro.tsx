@@ -14,18 +14,21 @@ import { router } from "expo-router";
 import type { LucroDaVenda, SaleDetailsItem } from "@/services/salesApi";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { C, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { NomeDoProduto } from "@/components/historico-produto/Encaixes";
 import { avisoSemCustoNoDetalhe, brl, destinoDosCustos, linhaDoItem, margemTexto } from "@/utils/lucroDaVenda";
 import { AvisoAmbar, LinkAmbar, NUM, SeloSemCusto, TH, corDoLucro } from "./vendasVidro";
 
 // Custo com folga para o selo "sem custo" numa linha só (bancada, 09/12).
 const W = { receita: 110, custo: 120, lucro: 150 };
 
-export function ProdutosComLucro({ itens, lucro, estreito, aoSair }: {
+export function ProdutosComLucro({ itens, lucro, estreito, aoSair, historicoDe }: {
   itens: SaleDetailsItem[];
   lucro: LucroDaVenda;
   estreito?: boolean;
   /** Fecha o detalhe antes de ir para outra tela. */
   aoSair?: () => void;
+  /** 28/12/2026: o endereço do histórico do produto; null = só o nome. */
+  historicoDe?: (produtoId: string | null) => string | null;
 }) {
   const visiveis = useVisibleModules();
   const hrefCustos = destinoDosCustos(visiveis);
@@ -59,7 +62,7 @@ export function ProdutosComLucro({ itens, lucro, estreito, aoSair }: {
           return (
             <View key={it.id || String(i)} testID={"venda-item-lucro-" + (it.id || i)} style={{ flexDirection: "row", borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.line }}>
               <View style={[td, { flex: 1, minWidth: 0 }]}>
-                <Text style={tx(14.5, C.ink, "700")} numberOfLines={2}>{it.product_name}</Text>
+                <NomeDoProduto href={historicoDe ? historicoDe(it.product_id) : null} nome={it.product_name} estilo={tx(14.5, C.ink, "700")} aoAbrir={aoSair} testID={"venda-historico-" + (it.id || i)} />
                 <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", marginTop: 3 }}>
                   <Text style={tx(12.5, C.ink3)}>{linhaDoItem(it.quantity, it.unit_price, total, l ? l.receita : null)}</Text>
                   {semCusto && hrefCustos ? (

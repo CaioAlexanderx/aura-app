@@ -173,7 +173,7 @@ test("produto da loja com conversão guardada: entra direto, soma no estoque e n
   expect(ler(t, "matcon-1-resultado")).toBe("Entram 50 m no estoque · custo R$ 1,40 o metro · estoque de 120 para 170 m");
   expect(texto(t.toJSON())).toContain("Você vende a R$ 3,90 o metro.");
   await tocar(t, "danfe-importar");
-  expect(mockUpdate).toHaveBeenCalledWith("loja-2", "p1", { stock_qty: 170, cost_price: 1.4 });
+  expect(mockUpdate).toHaveBeenCalledWith("loja-2", "p1", { stock_qty: 170, entrada_da_nota: true, cost_price: 1.4 });
   expect(mockCreate).not.toHaveBeenCalled();
   expect(mockLigar).toHaveBeenCalledWith("loja-2", "forn-1", [{ product_id: "p1", supplier_code: "F1" }], false);
 });
@@ -192,14 +192,14 @@ test("produto da loja vendido por metro nunca recebe rolo: falta o número, e el
   expect(um(t, "matcon-1-fechar")).toBeUndefined();
   await escrever(t, "matcon-1-fator", "100");
   await tocar(t, "danfe-importar");
-  expect(mockUpdate).toHaveBeenCalledWith("loja-2", "p1", { stock_qty: 210, cost_price: 1, purchase_unit: "rolo", purchase_factor: 100 });
+  expect(mockUpdate).toHaveBeenCalledWith("loja-2", "p1", { stock_qty: 210, entrada_da_nota: true, cost_price: 1, purchase_unit: "rolo", purchase_factor: 100 });
 });
 
 test("nota já em metro num produto com conversão: a compra registrada dá a mesma quantidade no servidor", async () => {
   mockProdutos = [{ id: "p1", name: "Cabo", unit: "m", purchase_unit: "rolo", purchase_factor: "100", stock_qty: "0", price: "3" }];
   const t = await abrir(nota(det(1, "CABO", "MT", 50, "1.00", "50.00")));
   await tocar(t, "danfe-importar");
-  expect(mockUpdate.mock.calls[0][2]).toEqual({ stock_qty: 50, cost_price: 1 });
+  expect(mockUpdate.mock.calls[0][2]).toEqual({ stock_qty: 50, entrada_da_nota: true, cost_price: 1 });
   // O servidor multiplica pelo fator guardado (100): 0,5 rolo a R$ 100 = 50 m a R$ 1.
   expect((mockRegister.mock.calls[0] as any)[1].items).toEqual([{ product_id: "p1", quantity: 0.5, unit_cost: 100 }]);
 });

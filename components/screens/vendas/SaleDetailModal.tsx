@@ -41,6 +41,10 @@ import { C, superficie, tx, estiloMeta, useCfgBase } from "@/components/screens/
 import { linhaDoValor, textoDoDesconto } from "@/utils/lucroDaVenda";
 import { dataHoraSP } from "@/utils/planilhaDeVendas";
 import { ProdutosComLucro } from "./ProdutosComLucro";
+import { NomeDoProduto } from "@/components/historico-produto/Encaixes";
+import { useLinkDoHistorico } from "@/components/historico-produto/useHistoricoDoProduto";
+import { periodoDaVenda } from "@/components/historico-produto/links";
+import { hojeEmSaoPaulo } from "@/components/calendario-financeiro/regras";
 import { NotaPendente, type PreenchidoAgora } from "@/components/nfe55/NotaPendente";
 import { esperaNcm, semNcmDoErro, TEXTOS_NOTA_PENDENTE, type NcmAvulso } from "@/utils/notaSemNcm";
 import { COR_CANC, COR_TROCA, FUNDO_AVISO, FUNDO_CANC, FUNDO_TROCA, Pilula } from "./vendasVidro";
@@ -152,6 +156,10 @@ export function SaleDetailModal({
   const avulsosRef = useRef<{ saleId: string; lista: NcmAvulso[] } | null>(null);
   const { company } = useAuthStore();
   const effectiveCompanyId = companyId || company?.id;
+  // 28/12/2026: o nome do produto abre o histórico dele, com esta venda destacada.
+  const linkHistorico = useLinkDoHistorico(effectiveCompanyId, visible ? (detail?.items || []).find((i) => i.product_id)?.product_id : null);
+  const historicoDe = (produto: string | null): string | null => (linkHistorico && produto && saleId
+    ? linkHistorico({ produto, venda: saleId, periodo: periodoDaVenda(detail?.sale?.created_at, hojeEmSaoPaulo()) }) : null);
   // 22/09/2026 (Matcon M1): selo "saldo a entregar" — só com o toggle ligado.
   const { settings: pdvSettings } = usePdvSettings();
   // 12/11/2026: o vale-troca da 2ª via segue a loja QUE VENDEU (no consolidado
@@ -648,7 +656,7 @@ export function SaleDetailModal({
               {textoDesconto ? <Text testID="venda-desconto-dividido" style={tx(13.5, C.ink3, "400", { lineHeight: 19 })}>{textoDesconto}</Text> : null}
             </View>
             {lucroDaVenda ? (
-              <ProdutosComLucro itens={items} lucro={lucroDaVenda} estreito={estreito} aoSair={onClose} />
+              <ProdutosComLucro itens={items} lucro={lucroDaVenda} estreito={estreito} aoSair={onClose} historicoDe={historicoDe} />
             ) : (
             <View style={s.itemsBox}>
               {items.length === 0 && <Text style={s.noItems}>Esta venda não tem produtos.</Text>}
@@ -660,7 +668,7 @@ export function SaleDetailModal({
                       {item.image_url ? <Image source={{ uri: item.image_url }} style={s.itemImageInner} /> : <Icon name="package" size={14} color={C.ink3} />}
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={s.itemName} numberOfLines={2}>{item.product_name}</Text>
+                      <NomeDoProduto href={historicoDe(item.product_id)} nome={item.product_name} estilo={s.itemName} aoAbrir={onClose} testID={"venda-historico-" + (item.id || idx)} />
                       <Text style={s.itemMeta}>
                         {item.quantity} × {brl(item.unit_price)}
                         {item.discount > 0 ? "  - " + brl(item.discount) : ""}

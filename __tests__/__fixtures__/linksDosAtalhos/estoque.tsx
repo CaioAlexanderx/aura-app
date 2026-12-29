@@ -1,8 +1,8 @@
 // A tela do Estoque de verdade, com o que é pesado trocado por marcadores.
 // Importe depois de ./base e antes da tela.
 jest.mock("expo-secure-store", () => ({ getItemAsync: jest.fn(async () => null), setItemAsync: jest.fn(async () => undefined), deleteItemAsync: jest.fn(async () => undefined) }));
-export const mockEstoque = { consulta: false };
-jest.mock("@/hooks/useProducts", () => ({ useProducts: () => ({ products: [], categories: [], isLoading: false, isDemo: false, deleteProduct: jest.fn(), bulkDeleteProducts: jest.fn(), mergeSuggestion: null, clearMergeSuggestion: jest.fn(), updateProduct: jest.fn() }) }));
+export const mockEstoque = { consulta: false, produtos: [] as any[] };
+jest.mock("@/hooks/useProducts", () => ({ useProducts: () => ({ products: mockEstoque.produtos, categories: [], isLoading: false, isDemo: false, deleteProduct: jest.fn(), bulkDeleteProducts: jest.fn(), mergeSuggestion: null, clearMergeSuggestion: jest.fn(), updateProduct: jest.fn() }) }));
 jest.mock("@/hooks/useCategories", () => ({ ...jest.requireActual("@/hooks/useCategories"), useCategories: () => ({ tree: [], flattened: [], isLoading: false, refetch: jest.fn() }) }));
 jest.mock("@/hooks/useProductCategories", () => ({ useProductCategories: () => ({ categoryNames: [], categories: [], refetch: jest.fn() }) }));
 jest.mock("@/hooks/useEstoqueConsulta", () => ({ useEstoqueConsulta: () => ({ consulta: mockEstoque.consulta, carregando: false, semCusto: false }) }));

@@ -11,6 +11,7 @@
 // customer_id) — reaproveitado aqui em vez de duplicar lógica ou
 // mandar pra aba Vendas.
 // ============================================================
+import { useState } from "react";
 import { View, Text, StyleSheet, ActivityIndicator, ScrollView, Pressable } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Colors } from "@/constants/colors";
@@ -18,6 +19,12 @@ import { Icon } from "@/components/Icon";
 import { ResponsiveSheet } from "@/components/ResponsiveSheet";
 import { salesApi, type SalesListItem } from "@/services/salesApi";
 import { fmt } from "./types";
+import { useAuthStore } from "@/stores/auth";
+import { useVisibleModules } from "@/hooks/useVisibleModules";
+import { LinkDoHistorico, NomeDoProduto } from "@/components/historico-produto/Encaixes";
+import { useLinkDoHistorico } from "@/components/historico-produto/useHistoricoDoProduto";
+import { periodoDaVenda, rotaDaVenda } from "@/components/historico-produto/links";
+import { hojeEmSaoPaulo } from "@/components/calendario-financeiro/regras";
 
 type Props = {
   visible: boolean;
@@ -51,6 +58,42 @@ function itemsLabel(count: number): string {
   return count === 1 ? "1 item" : `${count} itens`;
 }
 
+/** Os produtos de uma compra e o caminho para ela. Só busca quando a pessoa abre. */
+function ProdutosDaCompra({ sale, companyId, onClose }: { sale: SalesListItem; companyId: string; onClose: () => void }) {
+  const visiveis = useVisibleModules();
+  const { consolidatedView } = useAuthStore();
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["customer-sale-items", companyId, sale.id],
+    queryFn: () => salesApi.get(companyId, sale.id),
+    staleTime: 60_000,
+    retry: 0,
+  });
+  const itens = (data && data.items) || [];
+  const link = useLinkDoHistorico(companyId, itens.find((i) => i.product_id)?.product_id);
+  const periodo = periodoDaVenda(sale.created_at, hojeEmSaoPaulo());
+  return (
+    <View style={s.itens} testID={"historico-compras-produtos-" + sale.id}>
+      {isLoading ? <ActivityIndicator color={Colors.violet3} style={{ alignSelf: "flex-start" }} /> : null}
+      {isError ? <Text style={s.saleMeta}>Os produtos não abriram agora.</Text> : null}
+      {itens.map((i, k) => (
+        <View key={i.id || k} style={s.item}>
+          <Text style={s.itemQtd}>{i.quantity + " ×"}</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <NomeDoProduto href={link && i.product_id ? link({ produto: i.product_id, venda: sale.id, periodo }) : null}
+              nome={i.product_name} estilo={s.itemNome} alto aoAbrir={onClose} testID={"historico-compras-produto-" + (i.id || k)} />
+          </View>
+        </View>
+      ))}
+      {visiveis.has("vendas") ? (
+        <LinkDoHistorico href={rotaDaVenda(sale.id, consolidatedView ? companyId : null)} label={"Abrir a venda de " + fmtSaleDate(sale.created_at)} aoAbrir={onClose}
+          testID={"historico-compras-abrir-" + sale.id} estilo={{ minHeight: 44, justifyContent: "center" }}>
+          <Text style={s.retryTxt}>Abrir a venda</Text>
+        </LinkDoHistorico>
+      ) : null}
+    </View>
+  );
+}
+
 export function HistoricoComprasModal({ visible, onClose, companyId, customerId, customerName }: Props) {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["customer-sales-history", companyId, customerId],
@@ -60,6 +103,7 @@ export function HistoricoComprasModal({ visible, onClose, companyId, customerId,
   });
 
   const sales: SalesListItem[] = data?.sales || [];
+  const [aberta, setAberta] = useState<string | null>(null);
 
   return (
     <ResponsiveSheet visible={visible} onClose={onClose} maxWidth={480}>
@@ -100,7 +144,9 @@ export function HistoricoComprasModal({ visible, onClose, companyId, customerId,
           const isCancelled = sale.status === "cancelled";
           const method = paymentLabel(sale.payment_method);
           return (
-            <View key={sale.id} style={s.saleRow} testID={`historico-compras-item-${sale.id}`}>
+            <View key={sale.id} style={s.sale}>
+            <Pressable style={s.saleRow} testID={`historico-compras-item-${sale.id}`} disabled={!sale.items_count}
+              onPress={() => setAberta(aberta === sale.id ? null : sale.id)} accessibilityRole="button" accessibilityState={{ expanded: aberta === sale.id }}>
               <View style={{ flex: 1 }}>
                 <Text style={s.saleDate}>{fmtSaleDate(sale.created_at)}</Text>
                 <Text style={s.saleMeta}>
@@ -112,7 +158,10 @@ export function HistoricoComprasModal({ visible, onClose, companyId, customerId,
                   {fmt(sale.net_amount ?? sale.total_amount)}
                 </Text>
                 {isCancelled && <Text style={s.cancelledTag}>Cancelada</Text>}
+                {sale.items_count ? <Text style={s.verItens}>{aberta === sale.id ? "Esconder" : "Ver produtos"}</Text> : null}
               </View>
+            </Pressable>
+            {aberta === sale.id ? <ProdutosDaCompra sale={sale} companyId={companyId} onClose={onClose} /> : null}
             </View>
           );
         })}
@@ -134,8 +183,14 @@ const s = StyleSheet.create({
   emptyTitle: { fontSize: 13, color: Colors.ink3, textAlign: "center" },
   saleRow: {
     flexDirection: "row", justifyContent: "space-between", alignItems: "center",
-    paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: Colors.border,
+    paddingVertical: 12,
   },
+  sale: { borderBottomWidth: 1, borderBottomColor: Colors.border },
+  verItens: { fontSize: 12, color: Colors.violet3, fontWeight: "600", marginTop: 4 },
+  itens: { paddingBottom: 10 },
+  item: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32 },
+  itemQtd: { fontSize: 12, color: Colors.ink3, minWidth: 28 },
+  itemNome: { fontSize: 13, color: Colors.ink, fontWeight: "600" },
   saleDate: { fontSize: 13, color: Colors.ink, fontWeight: "600" },
   saleMeta: { fontSize: 11, color: Colors.ink3, marginTop: 2 },
   saleAmount: { fontSize: 14, color: Colors.green, fontWeight: "700" },

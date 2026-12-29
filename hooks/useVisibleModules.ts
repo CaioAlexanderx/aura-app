@@ -33,6 +33,11 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // 3), mesmo plano do Estoque. O menu so mostra com "Vender kits" ligado
   // (pdv_settings.kits; ausente = so a frente perfumaria).
   kits: 'essencial',
+  // 28/12/2026 -- Historico do produto (/estoque/historico): o que entrou, saiu
+  // e o que falta de um produto. Chave PROPRIA (regra 3), mesmo plano do
+  // Estoque, sem item no menu: abre pela linha do Estoque, pelo cadastro, pela
+  // venda e pelo Relatorio. O backend confere a permissao de Estoque.
+  'estoque.historico_produto': 'essencial',
   // 13/10/2026 -- pagina "Black Friday" (/black-friday): funcoes da temporada
   // de fim de ano reunidas (o que vai faltar, assento de temporada, vale-troca
   // no cupom). Chave PROPRIA (regra 3), mesmo plano do Estoque
@@ -337,7 +342,9 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 18/12/2026 -- Validades (perfumaria, fase 1) acompanha o Estoque.
   // 18/12/2026 -- Kits (Perfumaria, fase 2): quem cuida do Estoque monta os
   // kits. Estoque so consulta nao entra: a tela mostra custo e margem.
-  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits'],
+  // 28/12/2026 -- Historico do produto: tambem com o Estoque. Estoque so
+  // consulta nao entra: a tela mostra precos, faturamento e clientes.
+  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits', 'estoque.historico_produto'],
   // 30/10/2026 -- Estoque so consulta: mesma tela, mesmo modulo, sem mod novo
   // porque e variacao da tela (utils/estoqueConsulta.ts). So o modulo estoque:
   // Black Friday e Fornecedores mostram valores e nao entram.
@@ -433,6 +440,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   validades: 'estoque',
   // 18/12/2026 -- kits (fase 2): o kit e produto do Estoque; sem Estoque, some junto.
   kits: 'estoque',
+  // 28/12/2026 -- historico do produto: a tela e do Estoque.
+  'estoque.historico_produto': 'estoque',
   // 18/12/2026 -- painel_perfumaria (fase 6): sem o Painel, some junto.
   painel_perfumaria: 'painel',
   // 18/12/2026 -- recomendador_perfumaria (fase 5): mora no Caixa; sem Caixa, some junto.

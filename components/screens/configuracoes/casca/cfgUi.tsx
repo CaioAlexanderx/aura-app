@@ -10,6 +10,7 @@ import { View, Text, Pressable } from "react-native";
 import Svg, { Path, Rect, Circle } from "react-native-svg";
 import { useRouter } from "expo-router";
 import { C, ESTILO_PONTO, WEB, estiloMeta, estiloTitulo, tx } from "./cfgVisual";
+import { cliqueNormal } from "./cliqueNormal";
 import type { PrimitivaDeIcone } from "./grupos";
 
 export function IconeCfg({ prim, size = 18, cor = "currentColor", espessura = 1.8 }: { prim: PrimitivaDeIcone[]; size?: number; cor?: string; espessura?: number }) {
@@ -38,13 +39,7 @@ export function TituloCfg({ children, tamanho = 50, testID }: { children?: React
   );
 }
 
-/** Abre a rota com o clique normal; com Ctrl, Cmd ou botão do meio, deixa o navegador abrir em outra aba. */
-export function cliqueNormal(e: any): boolean {
-  if (!e) return true;
-  if (e.defaultPrevented) return false;
-  if (typeof e.button === "number" && e.button !== 0) return false;
-  return !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
-}
+export { cliqueNormal };
 
 type LinkProps = {
   href: string;

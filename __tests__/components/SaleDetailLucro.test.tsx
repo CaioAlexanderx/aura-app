@@ -27,7 +27,8 @@ jest.mock("expo-router", () => ({ router: { push: (...a: any[]) => mockPush(...a
 jest.mock("@/services/api", () => ({ request: jest.fn(), employeesApi: { list: jest.fn() }, BASE_URL: "http://x" }));
 jest.mock("@/services/printWindow", () => ({ openPrintWindow: jest.fn() }));
 jest.mock("@/components/crediario/DevolucaoModal", () => ({ DevolucaoModal: () => null }));
-jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: undefined, isLoading: false }) }));
+let mockHistoricoNoAr = false;
+jest.mock("@tanstack/react-query", () => ({ useQuery: (o: any) => ({ data: mockHistoricoNoAr && o?.queryKey?.[0] === "historico-produto" && o.enabled ? true : undefined, isLoading: false }) }));
 jest.mock("@/stores/auth", () => {
   const useAuthStore: any = () => ({ company: { id: "empresa-1", name: "Loja Exemplo" } });
   useAuthStore.getState = () => ({ token: "tk" });
@@ -36,7 +37,7 @@ jest.mock("@/stores/auth", () => {
 jest.mock("@/hooks/usePdvSettings", () => ({
   usePdvSettings: () => ({ settings: { matcon_enabled: false }, isLoading: false, error: null, invalidate: jest.fn() }),
 }));
-jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => new Set(["conferencia_estoque", "estoque"]) }));
+jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => new Set(["conferencia_estoque", "estoque", "estoque.historico_produto"]), useVisibleModulesProntos: () => true }));
 
 let mockDetail: any = null;
 let mockPodeVerCusto = true;
@@ -87,7 +88,7 @@ function texto(node: any): string {
 }
 const porId = (tree: renderer.ReactTestRenderer, testID: string) => tree.root.findAllByProps({ testID }, { deep: false });
 
-beforeEach(() => { mockPodeVerCusto = true; mockDetail = detalhe(); mockPush.mockReset(); });
+beforeEach(() => { mockHistoricoNoAr = false; mockPodeVerCusto = true; mockDetail = detalhe(); mockPush.mockReset(); });
 
 test("quem vê custo: Produtos com receita, custo, lucro e o aviso do item sem custo", () => {
   const tree = montar();
@@ -119,4 +120,21 @@ test("sem permissão de custo: Produtos como antes, sem custo nem lucro", () => 
   expect(tudo).not.toContain("Lucro da venda");
   expect(tudo).not.toContain("sem custo");
   expect(porId(tree, "venda-desconto-dividido").length).toBe(0);
+});
+
+// 28/12/2026: o nome do produto abre o histórico dele, com esta venda.
+test.each([[true], [false]])("nome do produto abre o histórico com a venda destacada (com lucro: %s)", (comLucro) => {
+  mockHistoricoNoAr = true;
+  mockPodeVerCusto = comLucro;
+  mockDetail = detalhe();
+  mockDetail.sale.created_at = new Date().toISOString();
+  if (!comLucro) { mockDetail.lucro = undefined; mockDetail.pode_ver_custo = false; mockDetail.items.forEach((i: any) => { i.lucro = undefined; }); }
+  const tree = montar();
+  const link = tree.root.findAll((n: any) => n.type === "a" && n.props["data-testid"] === "venda-historico-i1")[0];
+  expect(link.props.href).toBe("/estoque/historico?produto=p1&venda=venda-1");
+  expect(porId(tree, "venda-produtos-lucro").length).toBe(comLucro ? 1 : 0);
+});
+test("sem o servidor novo, só o nome", () => {
+  const tree = montar();
+  expect(tree.root.findAll((n: any) => n.type === "a" && /historico/.test(n.props.href || ""))).toHaveLength(0);
 });
