@@ -6,8 +6,8 @@ import { numero } from "@/components/painel-vidro/pecas";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
 import type { HistoricoDoProduto, VendaCurta } from "./tipos";
 import type { PessoaDaLista } from "./useHistoricoDoProduto";
-import { destinoDaVenda, destinoDoCliente, eloDaVenda, type Destino, type Portas } from "./regras/linhas";
-import { MAX_CLIENTES, SEM_VENDEDOR, fraseSemCliente, larguraDaBarra } from "./regras/pessoasEGrade";
+import { destinoDaCompra, destinoDoCliente, eloDaVenda, type Destino, type Portas } from "./regras/linhas";
+import { MAX_CLIENTES, SEM_VENDEDOR, fraseSemCliente, larguraDaBarra, tituloDasVendasDe } from "./regras/pessoasEGrade";
 import { brl, pecas } from "./regras/textos";
 import { CartaoHist, LinkDoDestino, SUBLINHADO, Titulo, mini, sub } from "./pecas";
 
@@ -19,9 +19,8 @@ type Comum = { dados: HistoricoDoProduto; portas: Portas; celular: boolean; onOu
 function Vendas({ vendas, total, portas, onOutraLoja, onTodas }: {
   vendas: VendaCurta[]; total: number; portas: Portas; onOutraLoja: (d: Destino) => void; onTodas: () => void;
 }) {
-  const texto = (v: VendaCurta) => {
+  const texto = (v: VendaCurta, link: boolean) => {
     const e = eloDaVenda(v);
-    const link = portas.vendas && !!v.id;
     return (
       <Text style={tx(13, link ? Colors.violet3 : C.ink2, "600", { lineHeight: 18 })}>
         <Text style={link ? SUBLINHADO : undefined}>{e.texto}</Text>
@@ -31,9 +30,12 @@ function Vendas({ vendas, total, portas, onOutraLoja, onTodas }: {
   };
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 14 }}>
-      {vendas.map((v) => portas.vendas
-        ? <LinkVenda key={v.id} v={v} onOutraLoja={onOutraLoja}>{texto(v)}</LinkVenda>
-        : <View key={v.id} style={{ minHeight: 28, justifyContent: "center" }}>{texto(v)}</View>)}
+      {vendas.map((v) => {
+        const destino = destinoDaCompra(v, portas);
+        return destino
+          ? <LinkDoDestino key={v.id} destino={destino} aria={eloDaVenda(v).aria} onOutraLoja={onOutraLoja} testID={(v.pedido ? "abrir-pedido-" : "abrir-venda-") + v.id}>{texto(v, true)}</LinkDoDestino>
+          : <View key={v.id} style={{ minHeight: 28, justifyContent: "center" }}>{texto(v, false)}</View>;
+      })}
       {total > vendas.length ? (
         <Pressable onPress={onTodas} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}>
           <Text style={tx(13, Colors.violet3, "700")}>{"Ver todas (" + total + ")"}</Text>
@@ -41,9 +43,6 @@ function Vendas({ vendas, total, portas, onOutraLoja, onTodas }: {
       ) : null}
     </View>
   );
-}
-function LinkVenda({ v, onOutraLoja, children }: { v: VendaCurta; onOutraLoja: (d: Destino) => void; children: any }) {
-  return <LinkDoDestino destino={destinoDaVenda(v.id, v.loja)} aria={eloDaVenda(v).aria} onOutraLoja={onOutraLoja} testID={"abrir-venda-" + v.id}>{children}</LinkDoDestino>;
 }
 
 export function QuemComprou({ dados, portas, celular, onOutraLoja, onVendasDe }: Comum) {
@@ -95,7 +94,7 @@ export function QuemVendeu({ dados, portas, celular, onOutraLoja, onVendasDe }: 
           <View {...(WEB ? ({ "aria-hidden": true } as any) : null)} style={{ height: 6, borderRadius: 3, backgroundColor: C.line }}>
             <View style={{ width: (larguraDaBarra(v.pecas, total) + "%") as any, height: "100%", borderRadius: 3, backgroundColor: C.acc2 }} />
           </View>
-          <Vendas vendas={v.vendas} total={v.total} portas={portas} onOutraLoja={onOutraLoja} onTodas={() => onVendasDe({ tipo: "vendedor", chave: v.chave, texto: v.nome ? "Vendas de " + v.nome : "Vendas sem vendedor" })} />
+          <Vendas vendas={v.vendas} total={v.total} portas={portas} onOutraLoja={onOutraLoja} onTodas={() => onVendasDe({ tipo: "vendedor", chave: v.chave, texto: tituloDasVendasDe(v) })} />
         </View>
       ))}
       {!dados.venderam.length ? <Text style={sub()}>Nenhuma venda neste período.</Text> : null}

@@ -24,6 +24,15 @@ export type Destino = { texto: string; rota: string; rotaEmTodas: string; loja: 
 export function destinoDaVenda(id: string, loja: string | null, texto = "Abrir a venda"): Destino {
   return { texto, rota: rotaDaVenda(id), rotaEmTodas: rotaDaVenda(id, loja), loja };
 }
+function destinoDoPedido(id: string, loja: string | null): Destino {
+  const rota = rotaDoPedidoOnline(id);
+  return { texto: "Abrir o pedido", rota, rotaEmTodas: rota, loja, soNaLoja: true };
+}
+/** Onde abre cada compra de "Quem comprou", "Quem vendeu" e "Última venda"; null = a pessoa não abre essa tela. */
+export function destinoDaCompra(v: VendaCurta, portas: Portas): Destino | null {
+  if (v.pedido) return portas.pedidos ? destinoDoPedido(v.id, v.loja) : null;
+  return portas.vendas ? destinoDaVenda(v.id, v.loja) : null;
+}
 export function destinoDoCliente(id: string, loja: string | null, nome: string): Destino {
   return { texto: nome, rota: rotaDoCliente(id), rotaEmTodas: rotaDoCliente(id), loja };
 }
@@ -101,8 +110,7 @@ export function variacaoDaLinha(l: LinhaDoHistorico): string {
 function destinoDaLinha(l: LinhaDoHistorico, portas: Portas): Destino | null {
   if (l.restrita) return null;
   if (l.pedido && !l.venda && !l.devolucao) {
-    const rota = rotaDoPedidoOnline(l.pedido.id);
-    return portas.pedidos ? { texto: "Abrir o pedido", rota, rotaEmTodas: rota, loja: l.loja, soNaLoja: true } : null;
+    return portas.pedidos ? destinoDoPedido(l.pedido.id, l.loja) : null;
   }
   if (!portas.vendas) return null;
   if (l.devolucao) return destinoDaVenda(l.devolucao.id, l.loja, /^troca/.test(l.tipo) ? "Abrir a troca" : "Abrir a devolução");
@@ -133,7 +141,7 @@ export function prepararLinha(l: LinhaDoHistorico, p: { portas: Portas; lojaDe: 
     if (l.grupo === "vendas" && l.cliente === null && !l.restrita) partes.push("sem cliente identificado");
     if (l.semEstoque) partes.push("não mexeu no estoque");
     if (!valor && l.grupo === "saidas" && l.custo != null) valor = "custo " + brl(l.custo);
-    if (l.lucro != null && l.tipo === "venda") extra = "lucro " + brl(l.lucro);
+    if (l.lucro != null && (l.tipo === "venda" || l.tipo === "pedido_online")) extra = "lucro " + brl(l.lucro);
   }
   if (l.restrita) partes.push("em outra loja");
   else { const loja = p.lojaDe(l.loja); if (loja) partes.push(loja); }
@@ -169,9 +177,13 @@ export function textoNoLugar(l: LinhaDoHistorico, unidade?: string | null): stri
   return lancada + quantas + "no lugar de uma mudança à mão";
 }
 
-/** "Venda nº 1290 · 06/12" */
+/** "Venda nº 1290 · 06/12"; na loja online, "Pedido nº 0012 · 06/12". */
 export function eloDaVenda(v: VendaCurta): { texto: string; dia: string; aria: string } {
   const dia = diaCurto(v.quando);
+  if (v.pedido) {
+    const texto = v.pedido.numero ? "Pedido nº " + v.pedido.numero : "Pedido da loja online";
+    return { texto, dia, aria: "Abrir o p" + texto.slice(1) + (v.pedido.numero ? " da loja online" : "") + ", de " + dia };
+  }
   const texto = v.numero != null ? "Venda nº " + v.numero : "Venda";
   return { texto, dia, aria: "Abrir a " + texto.charAt(0).toLowerCase() + texto.slice(1) + ", de " + dia };
 }

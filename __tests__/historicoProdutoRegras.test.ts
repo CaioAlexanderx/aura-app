@@ -6,8 +6,8 @@ import { historicoProdutoApi, lerLinha, lerPagina, lerResumo } from "@/services/
 import { lerPedido, periodoDaVenda, rotaDoHistorico } from "@/components/historico-produto/links";
 import { celulasDaConta, fraseDaConta, fraseLimitada, fraseSemConta, fraseSemMotivo, seloDaConta } from "@/components/historico-produto/regras/conta";
 import { barrasProntas, estoqueDoRitmo, fraseDoRitmo, numerosDoResultado } from "@/components/historico-produto/regras/resultado";
-import { eloDaVenda, filtrosComContagem, prepararLinha, nomeDaLinha } from "@/components/historico-produto/regras/linhas";
-import { fraseSemCliente, gradePronta, larguraDaBarra } from "@/components/historico-produto/regras/pessoasEGrade";
+import { destinoDaCompra, eloDaVenda, filtrosComContagem, prepararLinha, nomeDaLinha } from "@/components/historico-produto/regras/linhas";
+import { fraseSemCliente, gradePronta, larguraDaBarra, tituloDasVendasDe } from "@/components/historico-produto/regras/pessoasEGrade";
 import { avisoDeCorte, colunasDaLista, montarLista, nomeDoArquivo } from "@/components/historico-produto/regras/planilha";
 import { LINHA_A_MAO, LINHA_VENDA, OUTRAS_LINHAS, PAGINA, RESUMO } from "./fixtures/historicoProduto";
 
@@ -149,6 +149,20 @@ describe("cores, clientes e vendedores", () => {
     expect(gradePronta(d.grade!.map((c) => ({ ...c, tamanho: null })))!.colunas).toEqual([]);
     expect(fraseSemCliente(d.compraram!.semCliente!, "un")).toBe("1 peça em 1 venda sem cliente identificado:");
     expect(larguraDaBarra(1, 2)).toBe(50);
+  });
+  test("o pedido da loja online tem o número dele e abre o pedido, nunca uma venda", () => {
+    const pedido = { id: "D1", numero: null, online: true, pedido_numero: "0012", quando: "2026-12-15T15:00:00.000Z", pecas: 1, loja_id: "L1" };
+    const [c] = lerResumo(RESUMO({ quem_comprou: { clientes: [{ id: "C1", nome: "Marina Alves", pecas: 1, total_vendas: 1, vendas: [pedido] }] } })).compraram!.lista;
+    expect(eloDaVenda(c.vendas[0])).toEqual({ texto: "Pedido nº 0012", dia: "15/12", aria: "Abrir o pedido nº 0012 da loja online, de 15/12" });
+    expect(eloDaVenda({ ...c.vendas[0], pedido: { numero: null } }).aria).toBe("Abrir o pedido da loja online, de 15/12");
+    expect(destinoDaCompra(c.vendas[0], { ...portas, pedidos: true })).toMatchObject({ rota: "/canal?tab=pedidos&order_id=D1", loja: "L1", soNaLoja: true });
+    expect(destinoDaCompra(c.vendas[0], portas)).toBeNull();
+    const venda = lerResumo(RESUMO()).compraram!.lista[0].vendas[0];
+    expect(venda).not.toHaveProperty("pedido");
+    expect(destinoDaCompra(venda, portas)!.rota).toBe("/vendas?venda=S13");
+    expect(destinoDaCompra(venda, { ...portas, vendas: false, pedidos: true })).toBeNull();
+    expect([{ chave: "online", nome: "Loja online" }, { chave: "e:E1", nome: "Bia" }, { chave: "sem", nome: null }].map(tituloDasVendasDe))
+      .toEqual(["Pedidos da loja online", "Vendas de Bia", "Vendas sem vendedor"]);
   });
   test("sem permissão de clientes, null; sem venda avulsa, sem a frase", () => {
     expect(lerResumo(RESUMO({ quem_comprou: null })).compraram).toBeNull();

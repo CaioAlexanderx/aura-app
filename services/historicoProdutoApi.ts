@@ -34,7 +34,10 @@ function pessoa(v: any): Pessoa | null {
   return nome ? { id: t(v.id), nome } : null;
 }
 function vendaCurta(v: any): VendaCurta {
-  return { id: String(v.id), numero: ouNull(v.numero), quando: String(v.quando || ""), loja: t(v.loja_id) };
+  return {
+    id: String(v.id), numero: ouNull(v.numero), quando: String(v.quando || ""), loja: t(v.loja_id),
+    ...(v.online === true ? { pedido: { numero: t(v.pedido_numero) } } : {}),
+  };
 }
 const vendas = (v: any): VendaCurta[] => lista(v).filter((x) => x && x.id).map(vendaCurta);
 const comId = (v: any): { id: string; numero: number | null } | null => (v && v.id ? { id: String(v.id), numero: ouNull(v.numero) } : null);

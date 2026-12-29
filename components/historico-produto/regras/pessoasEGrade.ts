@@ -57,3 +57,8 @@ export function larguraDaBarra(vendeu: number, total: number): number {
 /** Clientes no cartão, como no mockup. */
 export const MAX_CLIENTES = 5;
 export const SEM_VENDEDOR = "Sem vendedor";
+/** "Ver todas" de quem vendeu. A loja online vem na lista como quem vendeu, com a chave `online`. */
+export function tituloDasVendasDe(v: { chave: string; nome: string | null }): string {
+  if (v.chave === "online") return "Pedidos da loja online";
+  return v.nome ? "Vendas de " + v.nome : "Vendas sem vendedor";
+}
