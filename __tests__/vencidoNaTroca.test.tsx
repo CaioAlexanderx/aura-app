@@ -5,6 +5,7 @@
 //   2. "Não vender" deixa como estava; "no prazo" soma e não repete
 //   3. "Não deixar vender": só "Entendi"
 //   4. controle desligado: nenhuma chamada
+//   5. o mesmo item avulso e dentro de kit soma
 // ============================================================
 import React from "react";
 
@@ -21,8 +22,14 @@ jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({ company: { id: "co-1"
 let mockSettings: any = {};
 jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: mockSettings, isLoading: false, invalidate: jest.fn() }) }));
 jest.mock("@/services/pdvApi", () => ({ pdvApi: { scan: jest.fn() } }));
-jest.mock("@/services/api", () => ({ request: jest.fn(), companiesApi: {} }));
+// GET /kits/:id: o kit leva 1 perfume.
+const mockRequest = jest.fn((..._a: any[]) => Promise.resolve({ kit: { id: "k1", itens: [
+  { product_id: "p1", variant_id: null, nome: "Perfume", apresentacao: null, quantidade: "1" },
+] } }));
+jest.mock("@/services/api", () => ({ request: (...a: any[]) => mockRequest(...a), companiesApi: {} }));
+let mockComKit = false;
 const mockDoCaixa = jest.fn((..._a: any[]) => Promise.resolve({ controle: true, vencido_no_caixa: "avisa", itens: [
+  ...(mockComKit ? [{ product_id: "k1", variant_id: null, antes_do_vencido: 1, lote: "H2207", validade: "2026-11-30", vencidas: 1, kit: true }] : []),
   { product_id: "p1", variant_id: null, antes_do_vencido: 1, lote: "H2207", validade: "2026-11-30", vencidas: 4 },
 ] }));
 jest.mock("@/services/validadesApi", () => ({ validadesApi: { doCaixa: (...a: any[]) => mockDoCaixa(...a) } }));
@@ -37,13 +44,14 @@ function Tela() {
   const [e, setE] = React.useState<NewEntry[]>([]);
   entradas = e;
   return (
-    <Step3NewItems products={[{ id: "p1", name: "Perfume", price: 100, stock_qty: 5 }]} newEntries={e} onChangeEntries={setE}
+    <Step3NewItems products={[{ id: "p1", name: "Perfume", price: 100, stock_qty: 5 }, { id: "k1", name: "Kit Dia", price: 150, stock_qty: 5 }]} newEntries={e} onChangeEntries={setE}
       returnedValue={0} newValue={0} netAmount={0} />
   );
 }
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   mockSettings = { lote_validade: true };
+  mockComKit = false;
   jest.clearAllMocks();
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -83,6 +91,22 @@ describe("Troca: item novo vencido", () => {
     await mais();
     expect(aviso()).toBeNull();
     expect(qtd()).toEqual([3]);
+  });
+  it("1 avulso (o bom) e depois o kit que leva outro: pergunta e diz qual item", async () => {
+    mockComKit = true;
+    await abrir();
+    await tocar();
+    expect(aviso()).toBeNull();
+    await clicar(porTexto("Kit Dia")[0]);
+    expect(aviso()).not.toBeNull();
+    expect(aviso()!.textContent).toContain("Kit Dia · Perfume");
+    expect(qtd()).toEqual([1]);
+    await clicar(botao("aviso-vencido-no-prazo"));
+    expect(qtd()).toEqual([1, 1]);
+  });
+  it("sem kit com item vencido: nenhuma leitura de kit", async () => {
+    await abrir();
+    expect(mockRequest).not.toHaveBeenCalled();
   });
   it("Não deixar vender: não passa do lote bom", async () => {
     mockSettings = { lote_validade: true, vencido_no_caixa: "trava" };

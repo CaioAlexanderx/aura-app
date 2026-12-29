@@ -161,7 +161,9 @@ import type { TextInput } from "react-native";
 import { marcarOcupado } from "@/lib/atualizacaoDesktop";
 import { validadesApi } from "@/services/validadesApi";
 import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
-import { chaveDaLinha, chaveDoVencido, limparConferidos, mapaDoVencido, noCarrinhoDe, precisaPerguntar, primeiroVencidoSemConferir, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
+import { chaveDaLinha, chaveDoVencido, kitsComVencido, limparConferidos, mapaDoVencido, primeiroVencidoSemConferir, vencidoAoLancar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
+import { lerItensDosKits } from "@/services/kitsApi";
+import { KIT_QUERY_KEY } from "@/hooks/useKits";
 
 const PAGE_SIZE = 12;
 
@@ -758,6 +760,15 @@ export function usePdvState() {
     retry: 1,
   });
   const mapaVencidos = useMemo(() => mapaDoVencido(loteNoCaixa ? vencidosDoCaixa.data : null), [loteNoCaixa, vencidosDoCaixa.data]);
+  // 29/12/2026 (qa-pf-01): o que os kits com item vencido levam, para somar
+  // com o mesmo item avulso. Sem kit assim, nenhuma chamada.
+  const kitsVencidos = useMemo(() => kitsComVencido(mapaVencidos), [mapaVencidos]);
+  const itensDosKits = useQuery({
+    queryKey: [KIT_QUERY_KEY, company?.id, "itens", kitsVencidos],
+    queryFn: () => lerItensDosKits(company!.id, kitsVencidos),
+    enabled: loteNoCaixa && !!company?.id && kitsVencidos.length > 0,
+    staleTime: 5 * 60000,
+  }).data;
   useEffect(function() {
     if (!lastSale || !loteNoCaixa || !company?.id) return;
     qc.invalidateQueries({ queryKey: ["validades-caixa", company.id] });
@@ -765,7 +776,7 @@ export function usePdvState() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastSale]);
   // Item que saiu do carrinho (ou carrinho vazio) volta a perguntar.
-  useEffect(function() { limparConferidos(vencidoConferido.current, cart as any); }, [cart]);
+  useEffect(function() { limparConferidos(vencidoConferido.current, cart as any, itensDosKits); }, [cart, itensDosKits]);
   /** Lançar mais uma unidade pega lote vencido? Abre o aviso e devolve true
    *  (quem chama para; "A embalagem está no prazo" segue com `vender`). */
   function perguntarSeVencido(productId: string, variantId: string | null, nome: string, vender: () => void): boolean {
@@ -773,9 +784,11 @@ export function usePdvState() {
   }
   function perguntarVencidoPelaChave(chave: string, nome: string, entra: number, vender: () => void): boolean {
     if (!loteNoCaixa || mapaVencidos.size === 0 || !(entra > 0)) return false;
-    const item = mapaVencidos.get(chave);
-    if (!precisaPerguntar({ modo: modoDoVencido, conferidos: vencidoConferido.current, chave, item, noCarrinho: noCarrinhoDe(cart as any, chave), entra })) return false;
-    setAvisoVencido({ nome: nome || "", lote: item!.lote || null, validade: item!.validade || null, modo: modoDoVencido, chave, vender });
+    const v = vencidoAoLancar({ modo: modoDoVencido, conferidos: vencidoConferido.current, chave, nome: nome || "", entra, cart: cart as any, mapa: mapaVencidos, kits: itensDosKits });
+    if (!v) return false;
+    // O kit pode levar dois itens vencidos: conferido um, pergunta do outro.
+    const seguir = () => { if (!perguntarVencidoPelaChave(chave, nome, entra, vender)) vender(); };
+    setAvisoVencido({ nome: v.nome, lote: v.item.lote || null, validade: v.item.validade || null, modo: modoDoVencido, chave: v.chave, vender: seguir });
     return true;
   }
   /** 21/12/2026 (qa-pf-01): o "+" e a quantidade digitada no carrinho
@@ -790,9 +803,9 @@ export function usePdvState() {
    *  peças da condicional e da venda no lugar já saíram do estoque. */
   function perguntarVencidoAoFinalizar(): boolean {
     if (!loteNoCaixa || modoDoVencido === "trava" || vendaPresa) return false;
-    const v = primeiroVencidoSemConferir(cart as any[], mapaVencidos, vencidoConferido.current);
+    const v = primeiroVencidoSemConferir(cart as any[], mapaVencidos, vencidoConferido.current, itensDosKits);
     if (!v) return false;
-    setAvisoVencido({ nome: v.linha.name || "", lote: v.item.lote || null, validade: v.item.validade || null, modo: modoDoVencido, chave: v.chave, vender: handleFinalize });
+    setAvisoVencido({ nome: v.nome, lote: v.item.lote || null, validade: v.item.validade || null, modo: modoDoVencido, chave: v.chave, vender: handleFinalize });
     return true;
   }
   function confirmarEntrega(e: EntregaDaVenda, cliente?: { id: string; name: string; phone?: string | null } | null) {

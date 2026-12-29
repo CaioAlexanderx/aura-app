@@ -42,7 +42,7 @@ export function AvisoDeVencido({ aviso, onNaoVender, onVender }: {
       <View style={s.caixa} {...dialogo} accessibilityRole="alert">
         <Icon name="alert" size={16} color={Colors.red} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.nome} numberOfLines={1}>{aviso.nome}</Text>
+          <Text style={s.nome} numberOfLines={2}>{aviso.nome}</Text>
           <Text style={s.tit} testID="aviso-vencido-titulo">{titulo}</Text>
           <Text style={s.txt} testID="aviso-vencido-texto">
             {trava ? T.trava(aviso.lote, aviso.validade) : T.avisa(aviso.lote, aviso.validade)}

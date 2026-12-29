@@ -9,6 +9,7 @@
 //   4. "Não deixar vender": o "+" nunca passa
 //   5. 29/12/2026: o que entra de uma vez (ordem, comanda, orçamento, venda
 //      recuperada) pergunta no Finalizar, antes de cobrar; é aviso, não trava
+//   6. 29/12/2026: o mesmo item avulso e dentro de kit soma, em qualquer ordem
 // ============================================================
 import React from "react";
 
@@ -33,10 +34,16 @@ jest.mock("@/components/Toast", () => ({ toast: { error: jest.fn(), success: jes
 // p1: 2 unidades saem antes do lote vencido (antes_do_vencido = 2).
 const mockVencidos = { controle: true, vencido_no_caixa: "avisa", itens: [
   { product_id: "perfume06", variant_id: null, antes_do_vencido: 2, lote: "H2207", validade: "2026-11-30", vencidas: 4 },
+  // O kit leva 1 perfume: sozinho, 2 kits saem antes do vencido.
+  { product_id: "kitDia", variant_id: null, antes_do_vencido: 2, lote: "H2207", validade: "2026-11-30", vencidas: 1, kit: true },
+] };
+const mockItensDosKits = { kitDia: [
+  { product_id: "perfume06", variant_id: null, quantidade: 1, nome: "Perfume" },
+  { product_id: "sabonete", variant_id: null, quantidade: 1, nome: "Sabonete" },
 ] };
 let mockSettings: any = { lote_validade: true };
 jest.mock("@tanstack/react-query", () => ({
-  useQuery: (o: any) => ({ data: o && o.queryKey && o.queryKey[0] === "validades-caixa" ? mockVencidos : undefined, isLoading: false }),
+  useQuery: (o: any) => ({ data: o && o.queryKey && o.queryKey[0] === "validades-caixa" ? mockVencidos : o && o.queryKey && o.queryKey[0] === "kit" ? mockItensDosKits : undefined, isLoading: false }),
   useQueryClient: () => ({ invalidateQueries: jest.fn(), setQueryData: jest.fn(), getQueryData: jest.fn() }),
   // A venda volta na hora com o número 1048.
   useMutation: (cfg: any) => ({
@@ -58,6 +65,7 @@ const mockProdutos = [
   { id: "cordao243", name: "Cordão", price: 60, stock: 5, stock_qty: 5, barcode: "243", is_active: true },
   { id: "vestido43", name: "Vestido Laço", price: 79.9, stock: 6, stock_qty: 6, barcode: "", has_variants: true, variant_barcodes: ["43"], is_active: true },
   { id: "perfume06", name: "Perfume", price: 329.9, stock: 6, stock_qty: 6, barcode: "06", is_active: true },
+  { id: "kitDia", name: "Kit Dia", price: 399, stock: 6, stock_qty: 6, barcode: "", kitModo: "na_hora", is_active: true },
   { id: "conjunto65", name: "Conjunto Coração", price: 69.9, stock: 1, stock_qty: 1, barcode: "", has_variants: true, variant_barcodes: ["65"], is_active: true },
   { id: "macaquinho65", name: "Macaquinho Bordado", price: 129.9, stock: 4, stock_qty: 4, barcode: "65", is_active: true },
   { id: "tenisDaLoja", name: "Tênis da Loja", price: 200, stock: 4, stock_qty: 4, barcode: "7890000000011", lojaDonaId: "co-1", is_active: true },
@@ -204,6 +212,78 @@ describe("vencido no + e na quantidade digitada", () => {
     await act(async () => { st.venderVencido(); });
     await esperar();
     expect(carrinho()).toEqual(["perfume06×2"]);
+  });
+});
+
+describe("o mesmo item avulso e dentro do kit", () => {
+  const kit = () => mockProdutos.find((p) => p.id === "kitDia") as any;
+  const tocarKit = async () => { await act(async () => { st.handleAddProduct(kit()); }); await esperar(); };
+  const finalizar = async () => { await act(async () => { st.handleFinalize(); }); await esperar(); };
+
+  it("2 avulsos e depois o kit: o kit pergunta e diz qual item", async () => {
+    await abrirCaixa();
+    await tocar();
+    await mais();
+    expect(st.avisoVencido).toBeNull();
+    await tocarKit();
+    expect(st.avisoVencido).toMatchObject({ lote: "H2207", nome: "Kit Dia · Perfume", modo: "avisa" });
+    expect(carrinho()).toEqual(["perfume06×2"]);
+    await act(async () => { st.venderVencido(); });
+    await esperar();
+    expect(carrinho().sort()).toEqual(["kitDia×1", "perfume06×2"]);
+    // Conferido: nem o + nem o Finalizar perguntam de novo.
+    await mais();
+    expect(st.avisoVencido).toBeNull();
+    await act(async () => { st.cartProps.onPay("pix" as any); });
+    await finalizar();
+    expect(st.avisoVencido).toBeNull();
+    expect(mockCreateSale).toHaveBeenCalledTimes(1);
+  });
+
+  it("kit primeiro: o primeiro avulso ainda passa, o segundo pergunta", async () => {
+    await abrirCaixa();
+    await tocarKit();
+    await tocar();
+    expect(st.avisoVencido).toBeNull();
+    await mais();
+    expect(st.avisoVencido).toMatchObject({ nome: "Perfume" });
+    expect(carrinho().sort()).toEqual(["kitDia×1", "perfume06×1"]);
+  });
+
+  it("o que entrou de uma vez (kit e avulsos): Finalizar pergunta", async () => {
+    await abrirCaixa();
+    await act(async () => { st.cartProps.onPay("pix" as any); });
+    await act(async () => {
+      st.lancarOsNoCarrinho("os-1", [
+        { description: "Perfume", product_id: "perfume06", quantity: 2, unit_price: 329.9 },
+        { description: "Kit Dia", product_id: "kitDia", quantity: 1, unit_price: 399 },
+      ]);
+    });
+    await finalizar();
+    expect(st.avisoVencido).toMatchObject({ lote: "H2207" });
+    expect(mockCreateSale).not.toHaveBeenCalled();
+  });
+
+  it("Não deixar vender: o kit que passa do lote bom não entra", async () => {
+    mockSettings = { lote_validade: true, vencido_no_caixa: "trava" };
+    await abrirCaixa();
+    await tocar();
+    await mais();
+    await tocarKit();
+    expect(st.avisoVencido).toMatchObject({ modo: "trava" });
+    await act(async () => { st.venderVencido(); });
+    await esperar();
+    expect(carrinho()).toEqual(["perfume06×2"]);
+  });
+
+  it("dentro do lote bom: 1 avulso e 1 kit vendem direto", async () => {
+    await abrirCaixa();
+    await act(async () => { st.cartProps.onPay("pix" as any); });
+    await tocar();
+    await tocarKit();
+    await finalizar();
+    expect(st.avisoVencido).toBeNull();
+    expect(mockCreateSale).toHaveBeenCalledTimes(1);
   });
 });
 

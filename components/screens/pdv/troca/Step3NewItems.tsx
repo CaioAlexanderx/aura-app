@@ -260,7 +260,7 @@ export function Step3NewItems({
       onChangeEntries(next);
     };
     const e = newEntries[idx];
-    if (e?.product_id && qty > e.quantity && vencido.perguntar({ product_id: e.product_id, variant_id: e.variant_id, name: e.product_name_snapshot }, mudar)) return;
+    if (e?.product_id && qty > e.quantity && vencido.perguntar({ product_id: e.product_id, variant_id: e.variant_id, name: e.product_name_snapshot }, mudar, qty - e.quantity)) return;
     mudar();
   }
 

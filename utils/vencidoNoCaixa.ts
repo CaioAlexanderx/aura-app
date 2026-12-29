@@ -15,6 +15,7 @@
 // põe), que o Caixa mostra.
 // ============================================================
 import type { ItemVencidoNoCaixa, RespostaDoCaixa } from "@/services/validadesApi";
+import type { ItensDosKits } from "@/services/kitsApi";
 import { textoDaValidade, type ModoVencidoNoCaixa } from "@/utils/loteValidade";
 
 export const CODIGO_PRODUTO_VENCIDO = "PRODUTO_VENCIDO";
@@ -87,11 +88,28 @@ export function mapaDoVencido(resp: RespostaDoCaixa | null | undefined): Map<str
   return m;
 }
 
-/** Quanto do item já está no carrinho (as linhas `~cN` do mesmo item contam). */
-export function noCarrinhoDe(cart: Array<{ productId: string; qty: number | string }>, chave: string): number {
-  return (cart || [])
-    .filter((i) => String(i.productId || "").replace(/~c[0-9]+$/, "") === chave)
-    .reduce((t, i) => t + (Number(i.qty) || 0), 0);
+/** Os kits montados na hora que têm item com lote vencido (o servidor marca). */
+export function kitsComVencido(mapa: Map<string, ItemVencidoNoCaixa>): string[] {
+  return Array.from(mapa.values()).filter((i) => i.kit === true).map((i) => String(i.product_id)).sort();
+}
+
+/**
+ * Quanto do item sai do estoque por este carrinho: as linhas dele (as `~cN`
+ * contam) e, desde 29/12/2026, o que os kits montados na hora levam dele.
+ */
+export function noCarrinhoDe(
+  cart: Array<{ productId: string; qty: number | string }>, chave: string, kits?: ItensDosKits | null,
+): number {
+  let total = 0;
+  for (const linha of cart || []) {
+    const qtd = Number(linha.qty) || 0;
+    const daLinha = chaveDaLinha(linha.productId);
+    if (daLinha === chave) total += qtd;
+    for (const i of (kits && kits[daLinha]) || []) {
+      if (chaveDoVencido(i.product_id, i.variant_id) === chave) total += qtd * i.quantidade;
+    }
+  }
+  return total;
 }
 
 /** Mais uma unidade no carrinho passa do que sai antes do lote vencido? */
@@ -127,28 +145,78 @@ export function chaveDaLinha(id: string): string {
   return String(id || "").replace(/~c[0-9]+$/, "");
 }
 
+/** O que uma unidade da linha tira do estoque: ela mesma ou, no kit montado
+ *  na hora com os itens já lidos, cada item dele. */
+function saidasDaLinha(chave: string, kits?: ItensDosKits | null): Array<{ chave: string; quantidade: number; nome: string }> {
+  const doKit = kits && kits[chave];
+  if (!doKit || !doKit.length) return [{ chave, quantidade: 1, nome: "" }];
+  return doKit.map((i) => ({ chave: chaveDoVencido(i.product_id, i.variant_id), quantidade: i.quantidade, nome: i.nome }));
+}
+
+/** O nome no aviso. No kit, também o item que pode estar vencido. */
+function nomeNoAviso(daLinha: string, doItem: string): string {
+  return [daLinha, doItem].filter(Boolean).join(" · ");
+}
+
+/** O vencido que a mudança alcança: a chave que foi conferida e o que mostrar. */
+export type VencidoEncontrado = { chave: string; item: ItemVencidoNoCaixa; nome: string };
+
+/**
+ * Lançar `entra` unidades de `chave` alcança um lote vencido sem conferir?
+ * Soma o que o mesmo item já sai por todas as linhas, avulsas e em kits.
+ */
+export function vencidoAoLancar(a: {
+  modo: ModoVencidoNoCaixa;
+  conferidos: Set<string>;
+  chave: string;
+  nome: string;
+  entra: number;
+  cart: Array<{ productId: string; qty: number | string }>;
+  mapa: Map<string, ItemVencidoNoCaixa>;
+  kits?: ItensDosKits | null;
+}): VencidoEncontrado | null {
+  if (a.mapa.size === 0 || !(a.entra > 0)) return null;
+  for (const s of saidasDaLinha(a.chave, a.kits)) {
+    const item = a.mapa.get(s.chave);
+    const noCarrinho = noCarrinhoDe(a.cart, s.chave, a.kits);
+    if (item && precisaPerguntar({ modo: a.modo, conferidos: a.conferidos, chave: s.chave, item, noCarrinho, entra: a.entra * s.quantidade })) {
+      return { chave: s.chave, item, nome: nomeNoAviso(a.nome, s.nome) };
+    }
+  }
+  return null;
+}
+
 /**
  * 29/12/2026 (qa-pf-01): o que chegou ao carrinho sem passar pelo toque,
  * pelo bipe ou pelo "+" (comanda, orçamento, ordem de serviço, venda
  * recuperada). O primeiro item que alcança o lote vencido e que ninguém
  * conferiu ainda, ou null.
  */
-export function primeiroVencidoSemConferir<L extends { productId: string; qty: number | string }>(
-  cart: L[], mapa: Map<string, ItemVencidoNoCaixa>, conferidos: Set<string>,
-): { chave: string; item: ItemVencidoNoCaixa; linha: L } | null {
+export function primeiroVencidoSemConferir(
+  cart: Array<{ productId: string; qty: number | string; name?: string | null }>,
+  mapa: Map<string, ItemVencidoNoCaixa>, conferidos: Set<string>, kits?: ItensDosKits | null,
+): VencidoEncontrado | null {
   if (mapa.size === 0) return null;
   for (const linha of cart || []) {
-    const chave = chaveDaLinha(linha.productId);
-    const item = mapa.get(chave);
-    if (item && !conferidos.has(chave) && entraVencido(item, noCarrinhoDe(cart, chave), 0)) return { chave, item, linha };
+    for (const s of saidasDaLinha(chaveDaLinha(linha.productId), kits)) {
+      const item = mapa.get(s.chave);
+      if (item && !conferidos.has(s.chave) && entraVencido(item, noCarrinhoDe(cart, s.chave, kits), 0)) {
+        return { chave: s.chave, item, nome: nomeNoAviso(linha.name || "", s.nome) };
+      }
+    }
   }
   return null;
 }
 
 /** Tira dos conferidos o que saiu do carrinho (carrinho vazio limpa tudo). */
-export function limparConferidos(conferidos: Set<string>, cart: Array<{ productId: string }>): void {
+export function limparConferidos(conferidos: Set<string>, cart: Array<{ productId: string }>, kits?: ItensDosKits | null): void {
   if (conferidos.size === 0) return;
-  const noCarrinho = new Set((cart || []).map((i) => String(i.productId || "").replace(/~c[0-9]+$/, "")));
+  const noCarrinho = new Set<string>();
+  for (const linha of cart || []) {
+    const daLinha = chaveDaLinha(linha.productId);
+    noCarrinho.add(daLinha);
+    saidasDaLinha(daLinha, kits).forEach((s) => noCarrinho.add(s.chave));
+  }
   Array.from(conferidos).forEach((chave) => { if (!noCarrinho.has(chave)) conferidos.delete(chave); });
 }
 
