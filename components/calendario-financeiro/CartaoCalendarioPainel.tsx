@@ -348,7 +348,7 @@ const s = StyleSheet.create({
   cartaoCompacto: { padding: 16, gap: 10 },
   cabecalho: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
   selo: { width: 36, height: 36, borderRadius: 10, backgroundColor: T.violetaD, alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  titulos: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: 1 },
+  titulos: { flexGrow: 1, flexShrink: 1, flexBasis: 168, minWidth: 0, gap: 1 },
   titulo: { fontSize: 16, fontWeight: "700", color: Colors.ink },
   apoio: { fontSize: 12, color: T.tinta3 },
   semana: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: T.linha, borderRadius: 10 },
