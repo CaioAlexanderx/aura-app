@@ -5,7 +5,7 @@ const V = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 // loja -> vendas que o servidor conhece
 const mockServidor: { vendas: Record<string, string[]>; atraso: number } = { vendas: {}, atraso: 0 };
 const mockGet = jest.fn();
-const mockLista: { sales: any[]; isLoading: boolean } = { sales: [], isLoading: false };
+const mockLista: { sales: any[]; isLoading: boolean; filtros?: any } = { sales: [], isLoading: false };
 jest.mock("@/services/api", () => ({ request: jest.fn(async () => ({})), salesApi: { list: jest.fn(), get: async (loja: string, id: string) => {
   mockGet(loja, id);
   if (mockServidor.atraso) await new Promise((r) => setTimeout(r, mockServidor.atraso));
@@ -13,7 +13,7 @@ jest.mock("@/services/api", () => ({ request: jest.fn(async () => ({})), salesAp
   return { sale: { id }, items: [] };
 } } }));
 jest.mock("@/hooks/useSales", () => ({ ...jest.requireActual("@/hooks/useSales"),
-  useSalesList: () => ({ sales: mockLista.sales, stats: null, total: mockLista.sales.length, isLoading: mockLista.isLoading, isFetching: false, error: null, refetch: jest.fn(), breakdown: [], companyCount: 2 }),
+  useSalesList: (f: any) => ((mockLista.filtros = f), { sales: mockLista.sales, stats: null, total: mockLista.sales.length, isLoading: mockLista.isLoading, isFetching: false, error: null, refetch: jest.fn(), breakdown: [], companyCount: 2 }),
   useHideSale: () => ({ hideSale: jest.fn(), isHiding: false }),
 }));
 jest.mock("@/hooks/useEstoqueConsulta", () => ({ useEstoqueConsulta: () => ({ semCusto: true }) }));
@@ -32,6 +32,7 @@ jest.mock("@/hooks/useAbaCondicionais", () => ({ useAbaCondicionais: () => ({ vi
 jest.mock("@/hooks/useCondicionais", () => ({ useCondicionais: () => ({ contagem: null }) }));
 jest.mock("@/components/screens/vendas/condicionais/AbaCondicionais", () => ({ AbaCondicionais: () => null, TEXTOS_DAS_CONDICIONAIS: { aba: "", subtitulo: "" } }));
 import VendasScreen from "@/app/(tabs)/vendas";
+import { periodToRange } from "@/utils/vendasPeriodo";
 const { toast } = jest.requireMock("@/components/Toast");
 
 prepararOsTestes(["vendas"]);
@@ -91,4 +92,29 @@ test("sem a permissão, nem pergunta ao servidor", async () => {
   mockMundo.sessao = { ...mockMundo.sessao, mods: [] };
   await abrirTela(VendasScreen, { venda: V });
   expect(mockGet).not.toHaveBeenCalled();
+});
+
+describe("/vendas?periodo=: o \"Ver as vendas\" do Painel", () => {
+  const inicio = (p: any) => periodToRange(p).from;
+
+  test.each([["hoje", "today"], ["7dias", "week"], ["mes", "month"]])("%s abre a lista daquele período e limpa o endereço", async (link, periodo) => {
+    await abrirTela(VendasScreen, { periodo: link });
+    await passar(1000);
+    expect(mockLista.filtros.date_from).toBe(inicio(periodo));
+    expect(mockLista.filtros.status).toBe("all");
+    expect(mockMundo.endereco.periodo).toBe("undefined");
+  });
+
+  test("vale em \"Todas as lojas\"", async () => {
+    mockMundo.sessao = { ...mockMundo.sessao, consolidado: true, company: null };
+    await abrirTela(VendasScreen, { periodo: "hoje" });
+    await passar(1000);
+    expect(mockLista.filtros.date_from).toBe(inicio("today"));
+  });
+
+  test("valor desconhecido: segue no mês", async () => {
+    await abrirTela(VendasScreen, { periodo: "ano" });
+    await passar(1000);
+    expect(mockLista.filtros.date_from).toBe(inicio("month"));
+  });
 });

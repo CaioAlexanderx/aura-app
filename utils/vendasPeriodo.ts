@@ -20,6 +20,11 @@
 
 export type PeriodKey = "today" | "week" | "month" | "custom" | "all";
 
+/** /vendas?periodo=hoje|7dias|mes: os "Ver as vendas" do Painel (28/12/2026). */
+export function periodoDoLink(v: string | null | undefined): PeriodKey | null {
+  return v === "hoje" ? "today" : v === "7dias" ? "week" : v === "mes" ? "month" : null;
+}
+
 export const PAGE_SIZE = 30;
 
 export const MONTH_NAMES = [
