@@ -25,7 +25,7 @@ import { MODULE_PLAN_MAP, PERM_TO_MODULES } from "@/hooks/useVisibleModules";
 import { FRENTES, SEGMENT_LABEL, SEGMENTOS } from "@/constants/primeirosPassos";
 import { veiculosApi } from "@/services/veiculosApi";
 import {
-  avisosDaOrdem, botoesDaEtapa, corpoDoFormulario, erroDosServicos, errosDoFormulario, estadoDosPassos,
+  avisosDaOrdem, botoesDaEtapa, corpoDoFormulario, erroDosServicos, errosDoFormulario, estadoDosPassos, textoDoOrcamento,
   FORMULARIO_VAZIO, linhasDoCarrinho, normalizarPlaca, placaChave, rascunhoDaOs, servicosDoCorpo,
   TEXTO_SEM_APROVACAO, totalDaOrdem, validarChassi, validarRenavam, veiculoPassaNaBusca, contaDoServico,
   textoPecaNaoMarcada,
@@ -144,6 +144,14 @@ describe("etapas: o botão principal e a trava da aprovação", () => {
     expect(estadoDosPassos("recebido")[0]).toBe("agora");
     expect(estadoDosPassos("pronto_retirada", true).every((x) => x === "feito")).toBe(true);
   });
+
+  test("qa-me-09: o diagnóstico pulado não fica como feito, nem depois de entregue", () => {
+    expect(estadoDosPassos("em_execucao", false, null)).toEqual(["feito", "pulado", "feito", "agora", "depois", "depois"]);
+    expect(estadoDosPassos("em_execucao", false, "2026-12-19T12:00:00Z")[1]).toBe("feito");
+    expect(estadoDosPassos("pronto_retirada", true, null)[1]).toBe("pulado");
+    expect(estadoDosPassos("recebido", false, null)[1]).toBe("depois");
+    expect(estadoDosPassos("em_diagnostico", false, null)[1]).toBe("agora");
+  });
 });
 
 describe("Caixa: o que entra no carrinho", () => {
@@ -169,10 +177,42 @@ describe("Caixa: o que entra no carrinho", () => {
     expect(l.some((x) => /trazido/.test(x.description))).toBe(false);
   });
 
-  test("os avisos de nota, sem repetir; nfce_vai_recusar sozinho também avisa", () => {
-    expect(avisosDaOrdem(caixa)).toEqual([caixa.avisos[0].texto]);
-    expect(avisosDaOrdem({ avisos: [], nfce_vai_recusar: true })[0]).toMatch(/Sefaz/);
+  test("qa-me-07: um aviso por peça, com o nome e sem jargão; servidor sem `pecas` também avisa", () => {
+    const sem = (nome: string) => ({ texto: nome + ": a peça não tem cadastro no estoque. A nota fiscal desta venda fica pendente.", produtoId: null });
+    expect(avisosDaOrdem(caixa)).toEqual([sem("Parafuso avulso")]);
+    const novo = avisosDaOrdem({
+      avisos: [
+        { code: "PECA_SEM_NCM", texto: "x", linhas: 2, pecas: [{ product_id: "p1", nome: "Pastilha" }, { product_id: "p1", nome: "Pastilha" }] },
+        { code: "PECA_DIGITADA_SEM_NCM", texto: "x", linhas: 1, pecas: [{ product_id: null, nome: "Parafuso" }] },
+      ],
+    });
+    expect(novo).toEqual([
+      { texto: "Pastilha: o cadastro está incompleto. A nota fiscal desta venda fica pendente.", produtoId: "p1" }, sem("Parafuso"),
+    ]);
+    const geral = [{ texto: "Tem peça com o cadastro incompleto. A nota fiscal desta venda fica pendente.", produtoId: null }];
+    expect(avisosDaOrdem({ avisos: [{ code: "PECA_SEM_NCM", texto: "sem NCM", linhas: 1 }] })).toEqual(geral);
+    expect(avisosDaOrdem({ avisos: [], nfce_vai_recusar: true })).toEqual(geral);
     expect(avisosDaOrdem({ avisos: [], nfce_vai_recusar: false })).toEqual([]);
+  });
+
+  test("qa-me-08: o orçamento com itens e total; peça do cliente sem valor; sem placa nem oficina parceira", () => {
+    const t = textoDoOrcamento({
+      cliente: "Cliente Teste", loja: "Oficina Fixture", veiculo: { modelo: "Onix", versao: "1.0 LT", ano_modelo: 2020, placa: "XYZ9K88" },
+      jobs: [{ id: "j1", titulo: "Freios" }],
+      items: [
+        { kind: "servico", description: "Troca", quantity: 1, unit_price: 260, job_id: "j1" },
+        { kind: "peca", description: "Fluido", quantity: 0.5, unit_price: 40, job_id: "j1" },
+        { kind: "peca_do_cliente", description: "Óleo", quantity: 1, unit_price: 0, job_id: "j1" },
+        { kind: "feito_fora", description: "Alinhamento", quantity: 1, unit_price: 150, job_id: null, terceiro: "Parceira" } as any,
+      ],
+    });
+    expect(t).toBe([
+      "Olá, Cliente! Aqui é da Oficina Fixture. Este é o orçamento do seu Onix 1.0 LT 2020:",
+      "*Freios*\n- Troca: R$ 260,00\n- 0,5 x Fluido: R$ 20,00\n- Óleo: peça trazida por você",
+      "*Outros itens*\n- Alinhamento: R$ 150,00",
+      "*Total: R$ 430,00*",
+      "Podemos fazer o serviço?",
+    ].join("\n\n"));
   });
 
   test("a conta da ordem não soma a peça do cliente", () => {

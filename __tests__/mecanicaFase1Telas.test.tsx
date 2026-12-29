@@ -28,7 +28,8 @@ var mockAuth: any = { company: { id: "loja-1", segment: "mecanica" }, consolidat
 jest.mock("@/stores/auth", () => ({ useAuthStore: Object.assign((sel?: any) => (typeof sel === "function" ? sel(mockAuth) : mockAuth), { getState: () => mockAuth }) }));
 var mockSettings: any = { os_enabled: true };
 jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: mockSettings }) }));
-jest.mock("@/hooks/useViewport", () => ({ useViewport: () => ({ wide: true, width: 1440 }) }));
+var mockLargura = 1440;
+jest.mock("@/hooks/useViewport", () => ({ useViewport: () => ({ wide: mockLargura >= 1024, width: mockLargura }) }));
 jest.mock("@/hooks/useProducts", () => ({ useProducts: () => ({ products: [] }) }));
 jest.mock("@/hooks/useIndiceDePecas", () => ({ useIndiceDePecas: () => ({ ligado: false, indice: { montadoras: [], pecas: new Map() } }) }));
 jest.mock("@/services/api", () => ({ request: jest.fn(), employeesApi: { list: jest.fn() }, BASE_URL: "" }));
@@ -80,6 +81,9 @@ import { toast } from "@/components/Toast";
 const porId = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n: any) => n.props?.testID === id && n.props.onPress)[0];
 const tem = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n: any) => n.props?.testID === id).length > 0;
 const textoDe = (inst: any) => Array.from(new Set(inst.findAll((n: any) => typeof n.props?.children === "string").map((n: any) => n.props.children))).join("");
+function textoDaInstancia(n: any): string {
+  return typeof n === "string" ? n : (n.children || []).map(textoDaInstancia).join("");
+}
 function texto(node: any): string {
   if (node == null) return "";
   if (typeof node === "string") return node;
@@ -126,6 +130,7 @@ beforeEach(() => {
   mockAuth = { company: { id: "loja-1", segment: "mecanica" }, consolidatedView: false };
   mockSettings = { os_enabled: true };
   mockParams = {};
+  mockLargura = 1440;
 });
 
 describe("Caixa: Carros deste cliente", () => {
@@ -138,7 +143,8 @@ describe("Caixa: Carros deste cliente", () => {
     const txt = texto(t.toJSON());
     expect(txt).toContain("Carros deste cliente");
     expect(txt).toContain("Onix 1.0 LT 2020 · XYZ9K88 · pronto para retirar · R$ 985,00");
-    expect(txt).toContain("A peça trazida pelo cliente não entra na cobrança.");
+    // qa-me-09: só depois de lançar, e só quando a ordem tem peça trazida
+    expect(txt).not.toContain("A peça trazida pelo cliente");
     await act(async () => { await porId(t, "carro-lancar-214").props.onPress(); });
     expect(mockGet).toHaveBeenCalledWith("loja-1", "os-carro-1");
     const [osId, linhas] = onLancar.mock.calls[0];
@@ -153,7 +159,9 @@ describe("Caixa: Carros deste cliente", () => {
     mockDados["service-order"] = RESPOSTA;
     act(() => { t.update(<CarrosDoClienteBox companyId="loja-1" customerId="cli-1" noCarrinho={["os-carro-1"]} onLancarNoCarrinho={onLancar} />); });
     expect(tem(t, "carro-aviso-214")).toBe(true);
-    expect(texto(t.toJSON())).toContain(PECA_DIGITADA);
+    expect(texto(t.toJSON())).toContain("Parafuso avulso: a peça não tem cadastro no estoque.");
+    expect(texto(t.toJSON())).not.toMatch(/NCM|Sefaz/);
+    expect(texto(t.toJSON())).toContain("A peça trazida pelo cliente não entra na cobrança.");
   });
 
   test("qa-me-01: ordem que já está no carrinho não é oferecida de novo, mesmo na caixa recém-aberta", () => {
@@ -252,8 +260,8 @@ describe("ficha da OS do carro", () => {
     expect(txt).toContain("Feito fora, na Oficina Parceira");
     expect(tem(t, "os-selo-aguardando-pecas")).toBe(true);
     expect(tem(t, "os-etapa-3-agora")).toBe(true);
-    // na tela do mecânico, sem NCM nem Sefaz (revisão do app#1592)
-    expect(txt).toContain("Sem o código fiscal da peça, a nota fiscal será recusada.");
+    // sem NCM nem Sefaz (revisão do app#1592), com o nome da peça (qa-me-07)
+    expect(txt).toContain("Parafuso avulso: a peça não tem cadastro no estoque. A nota fiscal desta venda fica pendente.");
     expect(txt).not.toMatch(/NCM|Sefaz/);
     expect(textoDe(porId(t, "os-etapa-principal"))).toBe("A peça chegou");
     expect(txt).not.toMatch(/RENAVAM|Chassi/);
@@ -284,6 +292,41 @@ describe("ficha da OS do carro: revisão do app#1592", () => {
       expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["service-order", "loja-1", "os-carro-1"] });
       act(() => { t.unmount(); });
     }
+  });
+
+  test("qa-me-06: no celular só a etapa de agora leva o nome; as outras, o número", () => {
+    mockLargura = 390;
+    const t = montar({ status: "aberta", etapa_veiculo: "em_diagnostico", approved_at: null });
+    expect(textoDaInstancia(t.root.findAll((n: any) => n.props?.testID === "os-etapas")[0])).toBe("1Diagnóstico3456");
+  });
+
+  test("qa-me-07: Completar o cadastro abre a peça", () => {
+    const caixa = { ...RESPOSTA.caixa, avisos: [{ code: "PECA_SEM_NCM", texto: "x", linhas: 1, pecas: [{ product_id: "prod-1", nome: "Pastilha dianteira" }] }] };
+    let t!: renderer.ReactTestRenderer;
+    act(() => { t = renderer.create(<FichaDaOs companyId="loja-1" data={{ ...RESPOSTA, caixa } as any} />); });
+    act(() => { porId(t, "os-aviso-nota-cadastro-prod-1").props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith("/estoque?editar=prod-1");
+  });
+
+  test("qa-me-08: Mandar orçamento abre o WhatsApp do cliente; sem telefone, avisa; aprovado, some", () => {
+    const abrir = jest.fn();
+    const antes = (global as any).window?.open;
+    (window as any).open = abrir;
+    const base = { status: "aberta", etapa_veiculo: "aguardando_aprovacao", approved_at: null, customer_name: "Cliente Teste" };
+    let t = montar({ ...base, customer_phone: "(11) 90000-0000" });
+    act(() => { porId(t, "os-mandar-orcamento").props.onPress(); });
+    const url = String(abrir.mock.calls[0][0]);
+    expect(url).toMatch(/^https:\/\/wa\.me\/5511900000000\?text=/);
+    expect(decodeURIComponent(url)).toContain("Pastilha dianteira: R$ 185,00");
+    expect(url).not.toContain("XYZ9K88");
+    act(() => { t.unmount(); });
+    t = montar({ ...base, customer_phone: "" });
+    act(() => { porId(t, "os-mandar-orcamento").props.onPress(); });
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalled();
+    act(() => { t.unmount(); });
+    expect(tem(montar({ ...base, approved_at: "2026-12-19T12:58:00Z" }), "os-mandar-orcamento")).toBe(false);
+    (window as any).open = antes;
   });
 
   // qa-me-02 (29/12/2026)

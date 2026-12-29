@@ -93,6 +93,8 @@ export type ServiceOrder = {
   vehicle_id?: string | null;
   km_entrada?: number | null;
   etapa_veiculo?: EtapaVeiculo | null;
+  /** Migration 539. null = a ordem passou direto pelo diagnóstico. */
+  diagnostico_em?: string | null;
 };
 
 /** Um serviço da OS de veículo (título + mecânico). */

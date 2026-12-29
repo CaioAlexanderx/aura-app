@@ -17,8 +17,8 @@
 // desta caixa: trocar de tela, recuperar a venda ou chegar pelo "Cobrar no
 // Caixa" não oferece a mesma ordem de novo.
 //
-// Os avisos de nota (peça sem NCM: a nota fica pendente) aparecem aqui, em âmbar,
-// assim que as linhas entram no carrinho: ANTES de cobrar.
+// O aviso da peça que deixa a nota pendente aparece aqui, em âmbar, com o
+// atalho do cadastro, assim que as linhas entram no carrinho: ANTES de cobrar.
 //
 // Sem RENAVAM e chassi aqui (só na ficha do veículo).
 // ============================================================
@@ -30,9 +30,8 @@ import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { TEXTOS_DA_ORDEM_NO_CAIXA } from "@/hooks/useOrdemNoCaixa";
 import { serviceOrdersApi, type ServiceOrder } from "@/services/serviceOrdersApi";
-import {
-  avisosDaOrdem, fmtReais, linhasDoCarrinho, TEXTO_PECA_DO_CLIENTE_FORA, type LinhaParaOCarrinho,
-} from "@/utils/veiculos";
+import { AvisosDaPeca } from "@/components/screens/os/veiculo/AvisosDaPeca";
+import { fmtReais, linhasDoCarrinho, TEXTO_PECA_DO_CLIENTE_FORA, type LinhaParaOCarrinho } from "@/utils/veiculos";
 
 type Props = {
   companyId: string;
@@ -54,19 +53,14 @@ function OrdemLancada({ companyId, os }: { companyId: string; os: ServiceOrder }
   const { data } = useQuery({
     queryKey: ["service-order", companyId, os.id],
     queryFn: () => serviceOrdersApi.get(companyId, os.id),
-    staleTime: 60_000, // acabou de ser lida para entrar no carrinho
+    staleTime: 5_000, // acabou de ser lida; na volta do cadastro, lê de novo
   });
   const doCliente = (data?.items || []).some((it) => it.kind === "peca_do_cliente");
   return (
     <>
       <Text style={st.ok} testID={`carro-lancada-${os.os_number}`}>No carrinho. É só finalizar a venda. Se o carro já for sair, toque em "Entregar e imprimir" na tela final.</Text>
       {doCliente && <Text style={st.hint}>{TEXTO_PECA_DO_CLIENTE_FORA}</Text>}
-      {avisosDaOrdem(data?.caixa).map((t) => (
-        <View key={t} style={st.aviso} testID={`carro-aviso-${os.os_number}`}>
-          <Icon name="alert" size={13} color={Colors.amber} />
-          <Text style={st.avisoT}>{t}</Text>
-        </View>
-      ))}
+      <AvisosDaPeca caixa={data?.caixa} testID={`carro-aviso-${os.os_number}`} />
     </>
   );
 }
@@ -129,7 +123,6 @@ export function CarrosDoClienteBox({ companyId, customerId, noCarrinho, disabled
                 >
                   {busy === os.id ? <ActivityIndicator color="#fff" size="small" /> : <Text style={st.btnT}>Pôr no carrinho</Text>}
                 </Pressable>
-                <Text style={st.hint}>{TEXTO_PECA_DO_CLIENTE_FORA}</Text>
               </View>
             )}
           </View>
@@ -152,6 +145,4 @@ const st = StyleSheet.create({
   hint: { fontSize: 10.5, color: Colors.ink3, lineHeight: 15, flexShrink: 1 },
   ok: { fontSize: 11.5, color: Colors.green, lineHeight: 16 },
   link: { color: Colors.violet3, fontWeight: "700" },
-  aviso: { flexDirection: "row", gap: 6, alignItems: "flex-start", backgroundColor: Colors.amber + "18", borderRadius: 8, borderWidth: 1, borderColor: Colors.amber + "55", padding: 8 },
-  avisoT: { fontSize: 11.5, color: Colors.amber, lineHeight: 16, flex: 1, fontWeight: "600" },
 });

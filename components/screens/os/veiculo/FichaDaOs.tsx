@@ -8,8 +8,11 @@
 // serviço; o total e a aprovação; um botão principal pela etapa.
 //
 // "Começar o serviço" fica travado até o cliente aprovar (o servidor também
-// recusa: 409 ORCAMENTO_NAO_APROVADO). O aviso de nota que vai ser recusada
-// (peça sem código fiscal) aparece aqui, curto, antes de chegar ao Caixa.
+// recusa: 409 ORCAMENTO_NAO_APROVADO). A peça que vai deixar a nota fiscal
+// pendente aparece aqui, com o atalho do cadastro, antes de chegar ao Caixa.
+//
+// 29/12/2026 (QA): "Mandar orçamento" abre o WhatsApp com o texto pronto, quem
+// envia é a pessoa; no celular a barra mostra o nome só da etapa de agora.
 //
 // Sem RENAVAM e chassi (só na ficha do veículo).
 // ============================================================
@@ -23,11 +26,15 @@ import { toast } from "@/components/Toast";
 import { useProducts } from "@/hooks/useProducts";
 import { employeesApi } from "@/services/api";
 import { serviceOrdersApi, printOs, type RespostaDaOs, type ServiceOrderItem } from "@/services/serviceOrdersApi";
+import { useAuthStore } from "@/stores/auth";
+import { useViewport } from "@/hooks/useViewport";
+import { openWhatsApp } from "@/utils/whatsapp";
 import { Placa } from "@/components/screens/veiculos/Placa";
 import {
-  avisosNaOficina, botoesDaEtapa, contaDoServico, erroDosServicos, estadoDosPassos, fmtKm, fmtReais, nomeComAno,
-  PASSOS_DA_BARRA, rascunhoDaOs, saidaDaOrdem, servicosDoCorpo, TEXTOS_DA_RETIRADA, totalDaOrdem, type EtapaVeiculo, type ServicoRascunho,
+  botoesDaEtapa, contaDoServico, erroDosServicos, estadoDosPassos, fmtKm, fmtReais, nomeComAno,
+  PASSOS_DA_BARRA, rascunhoDaOs, saidaDaOrdem, servicosDoCorpo, textoDoOrcamento, TEXTOS_DA_RETIRADA, totalDaOrdem, type EtapaVeiculo, type ServicoRascunho,
 } from "@/utils/veiculos";
+import { AvisosDaPeca } from "./AvisosDaPeca";
 import { ServicosDaOs } from "./ServicosDaOs";
 
 function partesDaHora(iso: string | null | undefined): { dia: string; hora: string } | null {
@@ -84,6 +91,9 @@ function EditorDosServicos({ companyId, servicos, onChange, carro }: {
 
 export function FichaDaOs({ data, companyId }: Props) {
   const qc = useQueryClient();
+  const { width } = useViewport();
+  const estreita = width < 600;
+  const { company } = useAuthStore();
   const [busy, setBusy] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -95,14 +105,12 @@ export function FichaDaOs({ data, companyId }: Props) {
   const etapa = (os.etapa_veiculo || null) as EtapaVeiculo | null;
   const fechada = os.status === "entregue" || os.status === "cancelada";
   const aprovado = !!os.approved_at;
-  const passos = estadoDosPassos(etapa, os.status === "entregue");
+  const passos = estadoDosPassos(etapa, os.status === "entregue", os.diagnostico_em);
   // Editando os serviços, nada de aprovar nem mudar de etapa: aprovaria o
   // orçamento antigo, ainda sem as mudanças.
   const botoes = fechada || editando ? [] : botoesDaEtapa(etapa, aprovado);
   const principal = botoes.find((b) => !b.secundario) || null;
   const secundarios = botoes.filter((b) => b !== principal);
-  // Na tela do mecânico o aviso é curto, sem NCM nem Sefaz.
-  const avisos = fechada ? [] : avisosNaOficina(data.caixa);
   const total = totalDaOrdem(items as any);
   const saida = fechada || editando ? null : saidaDaOrdem(os, total);
 
@@ -149,6 +157,12 @@ export function FichaDaOs({ data, companyId }: Props) {
     void run(() => serviceOrdersApi.setStatus(companyId, os.id, "entregue").then(() => undefined), TEXTOS_DA_RETIRADA.entregue);
   }
 
+  function mandarOrcamento() {
+    const loja = company?.id === companyId ? company?.trade_name || company?.name : null;
+    const texto = textoDoOrcamento({ cliente: os.customer_name, loja, veiculo: v, jobs, items: items as any });
+    if (!openWhatsApp(os.customer_phone, texto)) toast.error("Este cliente está sem telefone. Coloque o telefone no cadastro dele e tente de novo.");
+  }
+
   function imprimir() {
     if (Platform.OS !== "web") { toast.info("Impressão disponível apenas na versão web"); return; }
     printOs(companyId, os.id);
@@ -176,8 +190,8 @@ export function FichaDaOs({ data, companyId }: Props) {
           ) : (
             <View style={st.steps} testID="os-etapas">
               {PASSOS_DA_BARRA.map((p, i) => (
-                <View key={p.label} style={[st.step, passos[i] === "feito" && st.stepDn, passos[i] === "agora" && st.stepNw]} testID={"os-etapa-" + i + "-" + passos[i]}>
-                  <Text style={[st.stepT, passos[i] === "feito" && st.stepTDn, passos[i] === "agora" && st.stepTNw]}>{p.label}</Text>
+                <View key={p.label} accessibilityLabel={p.label} style={[st.step, estreita && passos[i] === "agora" && st.stepNome, passos[i] === "feito" && st.stepDn, passos[i] === "agora" && st.stepNw]} testID={"os-etapa-" + i + "-" + passos[i]}>
+                  <Text style={[st.stepT, passos[i] === "feito" && st.stepTDn, passos[i] === "agora" && st.stepTNw]} numberOfLines={1}>{estreita && passos[i] !== "agora" ? i + 1 : p.label}</Text>
                   {p.label === "Execução" && etapa === "aguardando_pecas" && (
                     <Text style={st.selo} testID="os-selo-aguardando-pecas">Aguardando peças</Text>
                   )}
@@ -200,12 +214,7 @@ export function FichaDaOs({ data, companyId }: Props) {
             {!!os.reported_issue && <Text style={st.small}>Contou: “{os.reported_issue}”</Text>}
           </View>
 
-          {avisos.map((t) => (
-            <View key={t} style={st.aviso} testID="os-aviso-nota">
-              <Icon name="alert" size={13} color={Colors.amber} />
-              <Text style={st.avisoT}>{t}</Text>
-            </View>
-          ))}
+          {!fechada && <AvisosDaPeca caixa={data.caixa} testID="os-aviso-nota" />}
 
           {editando ? (
             <View style={{ gap: 10 }}>
@@ -256,9 +265,16 @@ export function FichaDaOs({ data, companyId }: Props) {
             {aprovado ? (
               <Text style={st.small} testID="os-aprovado-em">{textoDaAprovacao(os.approved_at)}</Text>
             ) : !fechada && !editando ? (
-              <Pressable onPress={() => run(() => serviceOrdersApi.approve(companyId, os.id), "Orçamento aprovado")} style={[st.gh, { alignSelf: "flex-start", marginTop: 6 }]} disabled={busy} testID="os-aprovar">
-                <Text style={st.ghT}>Cliente aprovou o orçamento</Text>
-              </Pressable>
+              <View style={st.orcamento}>
+                {total > 0 && (
+                  <Pressable onPress={mandarOrcamento} style={st.gh} testID="os-mandar-orcamento">
+                    <Text style={st.ghT}>Mandar orçamento</Text>
+                  </Pressable>
+                )}
+                <Pressable onPress={() => run(() => serviceOrdersApi.approve(companyId, os.id), "Orçamento aprovado")} style={st.gh} disabled={busy} testID="os-aprovar">
+                  <Text style={st.ghT}>Cliente aprovou o orçamento</Text>
+                </Pressable>
+              </View>
             ) : null}
           </View>
         </View>
@@ -324,6 +340,8 @@ const st = StyleSheet.create({
   h4T: { fontSize: 27, fontWeight: "800", color: Colors.ink, letterSpacing: -0.9 },
   steps: { flexDirection: "row", gap: 6, marginTop: 10 },
   step: { flex: 1, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: Colors.bg4, borderWidth: 1, borderColor: Colors.border, position: "relative" },
+  stepNome: { flexGrow: 0, flexShrink: 0, flexBasis: "auto", paddingHorizontal: 12 },
+  orcamento: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   stepDn: { borderColor: "rgba(110,231,168,0.5)" },
   stepNw: { backgroundColor: Colors.violet, borderColor: "transparent" },
   stepT: { fontSize: 11.5, fontWeight: "700", color: Colors.ink3 },
@@ -339,8 +357,6 @@ const st = StyleSheet.create({
   small: { fontSize: 12.5, color: Colors.ink3, lineHeight: 17 },
   p: { fontSize: 14, fontWeight: "700", color: Colors.ink },
   tg: { fontSize: 11, fontWeight: "700", letterSpacing: 0.7, textTransform: "uppercase", color: Colors.ink2, borderWidth: 1.5, borderColor: Colors.border2, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2, overflow: "hidden" },
-  aviso: { flexDirection: "row", gap: 6, alignItems: "flex-start", backgroundColor: Colors.amber + "18", borderRadius: 12, borderWidth: 1, borderColor: Colors.amber + "66", padding: 10 },
-  avisoT: { fontSize: 12.5, color: Colors.amber, flex: 1, lineHeight: 17, fontWeight: "600" },
   T: { borderTopWidth: 0, marginTop: 2 },
   TT: { fontSize: 16, fontWeight: "800", color: Colors.ink },
   TV: { marginLeft: "auto", fontSize: 27, fontWeight: "800", color: Colors.amber, letterSpacing: -0.5 },
