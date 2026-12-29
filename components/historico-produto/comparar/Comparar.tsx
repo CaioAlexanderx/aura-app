@@ -22,7 +22,7 @@ import { rotaDeEditar, rotaDoHistorico } from "../links";
 import type { Destino } from "../regras/linhas";
 import { CartaoHist, LinkDoDestino, Titulo, sub } from "../pecas";
 import type { Ambito, Comparacao, ProdutoCurto } from "./tipos";
-import { filaPronta, fraseDoTopo, lugar, nomeDoAmbitoLoja, rotaDaFilaToda, soEleNaCategoria } from "./regras";
+import { filaPronta, fraseDoTopo, lugar, medidaMarcada, nomeDoAmbitoLoja, rotaDaFilaToda, soEleNaCategoria } from "./regras";
 import type { EstadoDeComparar } from "./useComparar";
 import { dono } from "../useHistoricoDoProduto";
 import { Fila } from "./Fila";
@@ -97,7 +97,7 @@ function Miolo({ estado, dados, alvo, celular, relatorios, onOutraLoja }: Props)
   }
 
   const ambito: Ambito = c.categoria ? estado.ambito : "loja";
-  const medida = c.medidas.some((x) => x.chave === estado.medida) ? estado.medida : c.medida;
+  const medida = medidaMarcada(c, estado.medida);
   const outro = escolhido || c.vizinhos[0] || null;
   const unidade = dados.produto.unidade;
   const pilula = (a: Ambito, texto: string) => (

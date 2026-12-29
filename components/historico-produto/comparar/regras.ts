@@ -72,6 +72,9 @@ const largura = (n: number, maior: number): number => Math.max(Math.round((n / m
 
 /** O que é peça num produto e metro no outro não entra em média nem em fila. */
 const semComparar = (chave: Medida, misturadas?: boolean): boolean => !!misturadas && (chave === "pecas" || chave === "sem_venda");
+/** O cartão marcado: o que a pessoa tocou, se ele tem fila aqui; senão, o da fila que veio. */
+export const medidaMarcada = (c: Comparacao, tocada: Medida): Medida =>
+  c.medidas.some((x) => x.chave === tocada) && !semComparar(tocada, c.unidadesMisturadas) ? tocada : c.medida;
 
 export type MedidaPronta = { chave: Medida; rotulo: string; posicao: string | null; este: string; /** null = só o valor deste produto, sem fila. */ media: string | null; larguraEste: number; larguraMedia: number; aviso: boolean };
 export function medidaPronta(x: MedidaComparada, o: { unidade?: string | null; m?: Mascara; misturadas?: boolean } = {}): MedidaPronta {

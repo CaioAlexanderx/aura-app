@@ -2,7 +2,7 @@
 jest.mock("@/services/api", () => ({ request: jest.fn() }));
 jest.mock("expo-router", () => ({ router: {} }));
 import { lerComparacao, lerPar } from "@/services/historicoProdutoApi";
-import { fatiaPronta, filaPronta, fraseDoTopo, haDias, medidaPronta, notasDasMedidas, quantosProdutos, rotaDaFilaToda, saiuSemVenda, soEleNaCategoria, tituloDaFila } from "@/components/historico-produto/comparar/regras";
+import { fatiaPronta, filaPronta, fraseDoTopo, haDias, medidaMarcada, medidaPronta, notasDasMedidas, quantosProdutos, rotaDaFilaToda, saiuSemVenda, soEleNaCategoria, tituloDaFila } from "@/components/historico-produto/comparar/regras";
 import { atalhos, barrasDoPar, detalheDoAchado, fraseDoPar, linhasDoPar, ritmo } from "@/components/historico-produto/comparar/regrasDoPar";
 import { estadoDoPedido, lerPedidoDoRelatorio } from "@/utils/relatorioPeloLink";
 import { COMPARAR, LADO, PAR } from "./fixtures/historicoComparar";
@@ -57,6 +57,10 @@ describe("medidas", () => {
     expect(de("pecas", 4, null, null, { misturadas: true })).toMatchObject({ rotulo: "Quantidade vendida", este: "4", media: null, posicao: null });
     expect(de("sem_venda", 4, null, null, { misturadas: true })).toMatchObject({ rotulo: "Saiu sem venda", este: "4 peças", media: null, aviso: false });
     expect(de("faturamento", 4, 8, 2, { misturadas: true }).posicao).toBe("2º de 6");
+  });
+  test("unidades misturadas: a marca fica na medida da fila que veio", () => {
+    const c = lerComparacao(COMPARAR({ unidades_misturadas: true, medida: "faturamento" }));
+    expect([medidaMarcada(c, "pecas"), medidaMarcada(c, "margem"), medidaMarcada({ ...c, unidadesMisturadas: false }, "pecas")]).toEqual(["faturamento", "margem", "pecas"]);
   });
   test("letras miúdas: o que a média não conta", () => {
     const notas = (o: any, de = 6) => notasDasMedidas(lerComparacao(COMPARAR({ ...o, medidas: COMPARAR().medidas.map((x: any) => (x.chave === "lucro" ? { ...x, de } : x)) })));
