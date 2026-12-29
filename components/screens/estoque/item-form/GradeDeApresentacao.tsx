@@ -154,7 +154,7 @@ export function GradeDeApresentacao(p: Props) {
                   />
                 ))}
                 {a.semCusto ? null : cel("Margem", COL.margem, (
-                  <Text style={[st.margem, st.r]} testID={"margem-" + z}>{fmtMargem(margem)}</Text>
+                  <Text style={[st.margem, !p.narrow && st.r]} testID={"margem-" + z}>{fmtMargem(margem)}</Text>
                 ))}
                 <View style={p.narrow ? st.celNarrow : { width: COL.naoVende, alignItems: "center" }}>
                   <Pressable
