@@ -303,6 +303,20 @@ describe("ficha da OS do carro: revisão do app#1592", () => {
     expect(textoDaInstancia(t.root.findAll((n: any) => n.props?.testID === "os-etapas")[0])).toBe("1Diagnóstico3456");
   });
 
+  test("no celular a ordem entregue diz Entregue; cada número leva o nome e o estado no rótulo", () => {
+    mockLargura = 390;
+    const t = montar({ status: "entregue", etapa_veiculo: "pronto_retirada", diagnostico_em: null });
+    expect(textoDaInstancia(t.root.findAll((n: any) => n.props?.testID === "os-etapas")[0])).toBe("12345Entregue");
+    expect(tem(t, "os-etapa-5-feito")).toBe(true);
+    const rotulo = (id: string) => t.root.findAll((n: any) => n.props?.testID === id)[0].props.accessibilityLabel;
+    expect(rotulo("os-etapa-1-pulado")).toBe("Etapa 2, Diagnóstico, pulada");
+    expect(rotulo("os-etapa-3-feito")).toBe("Etapa 4, Execução, concluída");
+    act(() => { t.unmount(); });
+    const agora = montar({ status: "aberta", etapa_veiculo: "em_diagnostico", approved_at: null });
+    expect(agora.root.findAll((n: any) => n.props?.testID === "os-etapa-1-agora")[0].props.accessibilityLabel).toBe("Etapa 2, Diagnóstico, etapa atual");
+    mockLargura = 1440;
+  });
+
   test("qa-me-07: Completar o cadastro abre a peça", () => {
     const caixa = { ...RESPOSTA.caixa, avisos: [{ code: "PECA_SEM_NCM", texto: "x", linhas: 1, pecas: [{ product_id: "prod-1", nome: "Pastilha dianteira" }] }] };
     let t!: renderer.ReactTestRenderer;

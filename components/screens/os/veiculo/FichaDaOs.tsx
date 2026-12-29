@@ -32,7 +32,7 @@ import { openWhatsApp } from "@/utils/whatsapp";
 import { Placa } from "@/components/screens/veiculos/Placa";
 import {
   botoesDaEtapa, contaDoServico, erroDosServicos, estadoDosPassos, fmtKm, fmtReais, nomeComAno,
-  PASSOS_DA_BARRA, rascunhoDaOs, saidaDaOrdem, servicosDoCorpo, textoDoOrcamento, TEXTOS_DA_RETIRADA, totalDaOrdem, type EtapaVeiculo, type ServicoRascunho,
+  PASSOS_DA_BARRA, rascunhoDaOs, rotuloDoPasso, saidaDaOrdem, servicosDoCorpo, textoDoOrcamento, TEXTOS_DA_RETIRADA, totalDaOrdem, type EtapaVeiculo, type ServicoRascunho,
 } from "@/utils/veiculos";
 import { AvisosDaPeca } from "./AvisosDaPeca";
 import { ServicosDaOs } from "./ServicosDaOs";
@@ -106,6 +106,11 @@ export function FichaDaOs({ data, companyId }: Props) {
   const fechada = os.status === "entregue" || os.status === "cancelada";
   const aprovado = !!os.approved_at;
   const passos = estadoDosPassos(etapa, os.status === "entregue", os.diagnostico_em);
+  // No celular só um passo leva o nome: o de agora ou, com o carro entregue,
+  // o último, que diz "Entregue" (29/12/2026).
+  const carroSaiu = (i: number) => estreita && os.status === "entregue" && i === PASSOS_DA_BARRA.length - 1;
+  const comNome = (i: number) => estreita && (passos[i] === "agora" || carroSaiu(i));
+  const nomes = PASSOS_DA_BARRA.map((p, i) => (carroSaiu(i) ? "Entregue" : p.label));
   // Editando os serviços, nada de aprovar nem mudar de etapa: aprovaria o
   // orçamento antigo, ainda sem as mudanças.
   const botoes = fechada || editando ? [] : botoesDaEtapa(etapa, aprovado);
@@ -188,10 +193,10 @@ export function FichaDaOs({ data, companyId }: Props) {
           {os.status === "cancelada" ? (
             <Text style={[st.tg, { marginTop: 10, alignSelf: "flex-start" }]}>Cancelada</Text>
           ) : (
-            <View style={st.steps} testID="os-etapas">
+            <View role="list" style={st.steps} testID="os-etapas">
               {PASSOS_DA_BARRA.map((p, i) => (
-                <View key={p.label} accessibilityLabel={p.label} style={[st.step, estreita && passos[i] === "agora" && st.stepNome, passos[i] === "feito" && st.stepDn, passos[i] === "agora" && st.stepNw]} testID={"os-etapa-" + i + "-" + passos[i]}>
-                  <Text style={[st.stepT, passos[i] === "feito" && st.stepTDn, passos[i] === "agora" && st.stepTNw]} numberOfLines={1}>{estreita && passos[i] !== "agora" ? i + 1 : p.label}</Text>
+                <View key={p.label} role="listitem" accessibilityLabel={rotuloDoPasso(i, nomes[i], passos[i])} style={[st.step, comNome(i) && st.stepNome, passos[i] === "feito" && st.stepDn, passos[i] === "agora" && st.stepNw]} testID={"os-etapa-" + i + "-" + passos[i]}>
+                  <Text style={[st.stepT, passos[i] === "feito" && st.stepTDn, passos[i] === "agora" && st.stepTNw]} numberOfLines={1}>{estreita && !comNome(i) ? i + 1 : nomes[i]}</Text>
                   {p.label === "Execução" && etapa === "aguardando_pecas" && (
                     <Text style={st.selo} testID="os-selo-aguardando-pecas">Aguardando peças</Text>
                   )}

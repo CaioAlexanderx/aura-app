@@ -304,6 +304,12 @@ export function estadoDosPassos(etapa: EtapaVeiculo | null | undefined, encerrad
   });
 }
 
+/** Para o leitor de tela: "Etapa 2, Diagnóstico, pulada". */
+export function rotuloDoPasso(i: number, nome: string, estado: EstadoDoPasso): string {
+  const como = estado === "feito" ? ", concluída" : estado === "pulado" ? ", pulada" : estado === "agora" ? ", etapa atual" : "";
+  return "Etapa " + (i + 1) + ", " + nome + como;
+}
+
 export const TEXTO_SEM_APROVACAO = "O cliente ainda não aprovou o orçamento. Marque a aprovação antes de começar o serviço.";
 
 export type BotaoDaEtapa = { label: string; para: EtapaVeiculo; travado?: boolean; motivo?: string; secundario?: boolean };
