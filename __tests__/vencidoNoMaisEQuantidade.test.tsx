@@ -7,6 +7,8 @@
 //   2. quantidade digitada que passa: aviso; "Não vender" deixa como estava
 //   3. diminuir ou ficar dentro do bom: nada pergunta
 //   4. "Não deixar vender": o "+" nunca passa
+//   5. 29/12/2026: o que entra de uma vez (ordem, comanda, orçamento, venda
+//      recuperada) pergunta no Finalizar, antes de cobrar; é aviso, não trava
 // ============================================================
 import React from "react";
 
@@ -202,5 +204,64 @@ describe("vencido no + e na quantidade digitada", () => {
     await act(async () => { st.venderVencido(); });
     await esperar();
     expect(carrinho()).toEqual(["perfume06×2"]);
+  });
+});
+
+describe("vencido que entrou de uma vez no carrinho", () => {
+  const lancar = (qtd: number) => act(async () => {
+    st.lancarOsNoCarrinho("os-1", [{ description: "Perfume", product_id: "perfume06", quantity: qtd, unit_price: 329.9 }]);
+  });
+  const finalizar = async () => { await act(async () => { st.handleFinalize(); }); await esperar(); };
+
+  it("ordem ou comanda com 3 (2 bons): Finalizar pergunta; \"no prazo\" vende sem perguntar de novo", async () => {
+    await abrirCaixa();
+    await act(async () => { st.cartProps.onPay("pix" as any); });
+    await lancar(3);
+    await finalizar();
+    expect(st.avisoVencido).toMatchObject({ lote: "H2207", nome: "Perfume", modo: "avisa" });
+    expect(mockCreateSale).not.toHaveBeenCalled();
+    await act(async () => { st.naoVenderVencido(); });
+    await esperar();
+    expect(carrinho()).toEqual(["perfume06×3"]);
+    await finalizar();
+    await act(async () => { st.venderVencido(); });
+    await esperar();
+    expect(st.avisoVencido).toBeNull();
+    expect(mockCreateSale).toHaveBeenCalledTimes(1);
+  });
+
+  it("dentro do lote bom: vende direto", async () => {
+    await abrirCaixa();
+    await act(async () => { st.cartProps.onPay("pix" as any); });
+    await lancar(2);
+    await finalizar();
+    expect(st.avisoVencido).toBeNull();
+    expect(mockCreateSale).toHaveBeenCalledTimes(1);
+  });
+
+  it("venda recuperada: a resposta de antes não vale; pergunta no Finalizar", async () => {
+    await abrirCaixa();
+    await act(async () => { st.cartProps.onPay("pix" as any); });
+    await tocar();
+    await digitar(3);
+    await act(async () => { st.venderVencido(); });
+    await esperar();
+    await act(async () => { root.unmount(); });
+    root = createRoot(host);
+    await abrirCaixa();
+    expect(carrinho()).toEqual(["perfume06×3"]);
+    await finalizar();
+    expect(st.avisoVencido).not.toBeNull();
+    expect(mockCreateSale).not.toHaveBeenCalled();
+  });
+
+  it("controle desligado: nada pergunta", async () => {
+    mockSettings = { lote_validade: false };
+    await abrirCaixa();
+    await act(async () => { st.cartProps.onPay("pix" as any); });
+    await lancar(3);
+    await finalizar();
+    expect(st.avisoVencido).toBeNull();
+    expect(mockCreateSale).toHaveBeenCalledTimes(1);
   });
 });

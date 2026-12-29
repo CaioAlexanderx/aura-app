@@ -159,7 +159,7 @@ import type { TextInput } from "react-native";
 import { marcarOcupado } from "@/lib/atualizacaoDesktop";
 import { validadesApi } from "@/services/validadesApi";
 import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
-import { chaveDaLinha, chaveDoVencido, limparConferidos, mapaDoVencido, noCarrinhoDe, precisaPerguntar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
+import { chaveDaLinha, chaveDoVencido, limparConferidos, mapaDoVencido, noCarrinhoDe, precisaPerguntar, primeiroVencidoSemConferir, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
 
 const PAGE_SIZE = 12;
 
@@ -780,6 +780,17 @@ export function usePdvState() {
     const linha = (cart as any[]).find((i) => i.productId === id);
     return perguntarVencidoPelaChave(chaveDaLinha(id), linha?.name || "", entra, vender);
   }
+  /** 29/12/2026 (qa-pf-01): antes de cobrar, o mesmo aviso para o que entrou
+   *  de uma vez (comanda, orçamento, ordem, venda recuperada). Só no "Só
+   *  avisar": no "Não deixar vender" quem recusa a venda é o servidor. As
+   *  peças da condicional e da venda no lugar já saíram do estoque. */
+  function perguntarVencidoAoFinalizar(): boolean {
+    if (!loteNoCaixa || modoDoVencido === "trava" || vendaPresa) return false;
+    const v = primeiroVencidoSemConferir(cart as any[], mapaVencidos, vencidoConferido.current);
+    if (!v) return false;
+    setAvisoVencido({ nome: v.linha.name || "", lote: v.item.lote || null, validade: v.item.validade || null, modo: modoDoVencido, chave: v.chave, vender: handleFinalize });
+    return true;
+  }
   function confirmarEntrega(e: EntregaDaVenda, cliente?: { id: string; name: string; phone?: string | null } | null) {
     if (cliente) selectCustomer(cliente.id, cliente.name, cliente.phone || null);
     if (cliente && cadastroSemEndereco === cliente.id) setCadastroSemEndereco(null);
@@ -1372,6 +1383,9 @@ export function usePdvState() {
 
     // 22/12/2026: vale-presente se paga em dinheiro, Pix ou cartão.
     if (valeSemPagamento && (!splitMode || splitIsBalanced)) { toast.error(TEXTOS_DO_VALE.pagoEmDinheiro); return; }
+
+    // 29/12/2026 (qa-pf-01): vencido que entrou sem perguntar.
+    if (perguntarVencidoAoFinalizar()) return;
 
     // 12/11/2026: desconto manual acima de 50% pede confirmação antes de
     // qualquer outro passo (entrega, crediário, troco). "Confirmar desconto"

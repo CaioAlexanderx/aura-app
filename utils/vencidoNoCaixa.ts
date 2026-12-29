@@ -127,6 +127,24 @@ export function chaveDaLinha(id: string): string {
   return String(id || "").replace(/~c[0-9]+$/, "");
 }
 
+/**
+ * 29/12/2026 (qa-pf-01): o que chegou ao carrinho sem passar pelo toque,
+ * pelo bipe ou pelo "+" (comanda, orçamento, ordem de serviço, venda
+ * recuperada). O primeiro item que alcança o lote vencido e que ninguém
+ * conferiu ainda, ou null.
+ */
+export function primeiroVencidoSemConferir<L extends { productId: string; qty: number | string }>(
+  cart: L[], mapa: Map<string, ItemVencidoNoCaixa>, conferidos: Set<string>,
+): { chave: string; item: ItemVencidoNoCaixa; linha: L } | null {
+  if (mapa.size === 0) return null;
+  for (const linha of cart || []) {
+    const chave = chaveDaLinha(linha.productId);
+    const item = mapa.get(chave);
+    if (item && !conferidos.has(chave) && entraVencido(item, noCarrinhoDe(cart, chave), 0)) return { chave, item, linha };
+  }
+  return null;
+}
+
 /** Tira dos conferidos o que saiu do carrinho (carrinho vazio limpa tudo). */
 export function limparConferidos(conferidos: Set<string>, cart: Array<{ productId: string }>): void {
   if (conferidos.size === 0) return;
