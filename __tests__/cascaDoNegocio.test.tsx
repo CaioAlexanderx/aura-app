@@ -101,7 +101,7 @@ describe("estilo", () => {
     expect(CSS_DA_CASCA).toContain(".casca-grupo-nome::after");
   });
   test("botões do topo: 36 px no desenho, 44 px no toque, também no celular", () => {
-    expect(CSS_DA_CASCA).toMatch(/\.casca-topo \.casca-botao::after[^{]*\.casca-topo-celular>\[role=button\]::after\{[^}]*inset:-4px/);
+    expect(CSS_DA_CASCA).toMatch(/\.casca-topo \.casca-botao::after[^{]*\.casca-topo-celular>\[role=button\]::after\{[^}]*inset:-5px/);
   });
   test("o realce do mouse só existe para mouse", () => {
     const antes = CSS_DA_CASCA.slice(0, CSS_DA_CASCA.indexOf("@media (hover:hover)"));
