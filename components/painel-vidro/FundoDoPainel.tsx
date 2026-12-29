@@ -2,9 +2,10 @@
 // (movimento.tsx) e o CSS que os cartões mais antigos
 // ainda usam (mês zerado e "por loja"): giro do anel e o realce ao passar o
 // mouse, que nunca esconde nada em tela de toque.
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { ANIMA, WEB } from "@/components/screens/configuracoes/casca/cfgVisual";
-import { modoLeve } from "@/components/whatsapp/waVisual";
+import { amostra, modoLeve } from "@/components/whatsapp/waVisual";
 import { CSS_DO_MOVIMENTO } from "./movimento";
 import { MANCHAS } from "./tons";
 
@@ -25,10 +26,37 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){[data-aura-hover="card"]{transition:none}[data-aura-hover="card"]:hover{transform:none}}
 `;
 
-/** Aparelho que não acompanha (modo leve, medido ao abrir) ou pediu menos movimento: as luzes ficam paradas. */
+/** Mais que isto entre um quadro e outro (menos de 30 por segundo) e o fundo pesa neste aparelho. */
+const PESA_MS = 34;
+const GUARDADO = "aura-fundo-parado";
+const jaPesou = (): boolean => { try { return sessionStorage.getItem(GUARDADO) === "1"; } catch { return false; } };
+
+/** Mede com o Painel já em movimento, duas vezes. Se pesar, o fundo para até a pessoa abrir o app de novo. */
+function useFundoPesa(anda: boolean): boolean {
+  const [pesa, setPesa] = useState(() => anda && jaPesou());
+  useEffect(() => {
+    if (!anda || pesa) return;
+    let vivo = true;
+    let espera: any = null;
+    const lento = (q: number | null) => vivo && q != null && q > PESA_MS;
+    espera = setTimeout(() => amostra((q) => {
+      if (!lento(q)) return;
+      espera = setTimeout(() => amostra((q2) => {
+        if (!lento(q2)) return;
+        try { sessionStorage.setItem(GUARDADO, "1"); } catch { /* sem onde guardar, mede de novo */ }
+        setPesa(true);
+      }), 600);
+    }), 2500);
+    return () => { vivo = false; clearTimeout(espera); };
+  }, [anda, pesa]);
+  return pesa;
+}
+
+/** Aparelho que não acompanha ou pediu menos movimento: as luzes ficam paradas. */
 export function FundoDoPainel({ celular }: { celular: boolean }) {
+  const quer = WEB && ANIMA && !modoLeve();
+  const anda = !useFundoPesa(quer) && quer;
   if (!WEB) return null;
-  const anda = ANIMA && !modoLeve();
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: CSS + CSS_DO_MOVIMENTO }} />

@@ -57,20 +57,29 @@ function mudaLite(on: boolean, salva: boolean) {
 }
 try { if (typeof document !== "undefined" && liteAgora) document.documentElement.setAttribute("data-lite", "1"); } catch { /* ok */ }
 
-/** Intervalo entre quadros que 75% dos quadros cumprem; null se não deu para medir (aba oculta). */
-function amostra(cb: (q: number | null) => void) {
-  let n = 0, last = 0, fim = false;
+/**
+ * O intervalo que 75% dos quadros cumprem; null com a aba oculta ou quadros de
+ * menos. O mínimo é baixo de propósito: a 15 quadros por segundo cabem só uns 37
+ * na medição, e exigir 40 deixava de fora justamente os aparelhos mais lentos.
+ */
+export function intervaloTipico(ds: number[], oculta: boolean): number | null {
+  if (oculta || ds.length < 12) return null;
+  const s = [...ds].sort((a, b) => a - b);
+  return s[Math.floor(s.length * 0.75)];
+}
+/** Mede os quadros por até 2,5 s. */
+export function amostra(cb: (q: number | null) => void) {
+  let n = 0, last = 0, fim = false, oculta = false;
   const ds: number[] = [];
   const t0 = performance.now();
   const acaba = () => {
     if (fim) return;
     fim = true;
-    if (ds.length < 40) return cb(null);
-    ds.sort((a, b) => a - b);
-    cb(ds[Math.floor(ds.length * 0.75)]);
+    cb(intervaloTipico(ds, oculta || document.hidden));
   };
   const f = (t: number) => {
     if (fim) return;
+    if (document.hidden) oculta = true;
     if (last) ds.push(t - last);
     last = t;
     if (++n < 90 && t - t0 < 2500 && !document.hidden) requestAnimationFrame(f); else acaba();
