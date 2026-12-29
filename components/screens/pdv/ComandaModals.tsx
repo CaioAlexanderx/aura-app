@@ -44,7 +44,7 @@ import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop
 import {
   numeroDaComanda, taxaDeServico, htmlDoConsumo, TAXA_DE_SERVICO_PCT, type Comanda,
   valorDoCouvert, nomeDaLinhaDoCouvert, selecaoEhAComandaToda, couvertPago,
-  nomeDaComanda, rotuloDaComanda, MAX_NOME_DA_COMANDA,
+  nomeDaComanda, rotuloDaComanda, MAX_NOME_DA_COMANDA, mesaENome, servicoVemMarcado, totalACobrar,
   minutosAberta, tempoDaComanda,
   PESSOAS_NA_DIVISAO, FORMAS_NA_DIVISAO, partesIguais, somaDasPartes, diferencaDaDivisao, divisaoConfere,
   valorDigitado, valorNoCampo, type OpcoesDaCobranca,
@@ -80,7 +80,7 @@ function focar(ref: React.RefObject<TextInput | null>) {
   }, 60);
 }
 
-function Abertas(props: { lista: ComandaResumo[]; onPick: (n: number) => void; ativa: number | null }) {
+function Abertas(props: { lista: ComandaResumo[]; onPick: (n: number) => void; ativa: number | null; aCobrar?: boolean }) {
   if (props.lista.length === 0) return null;
   return (
     <View style={{ marginTop: 14 }}>
@@ -96,10 +96,10 @@ function Abertas(props: { lista: ComandaResumo[]; onPick: (n: number) => void; a
               style={[s.chip, on && s.chipOn]}
             >
               <Text style={[s.chipNum, on && { color: "#fff" }]}>{c.number}</Text>
-              {!!c.name && (
-                <Text style={[s.chipNome, on && { color: "rgba(255,255,255,0.9)" }]} numberOfLines={1}>{c.name}</Text>
+              {!!mesaENome(c) && (
+                <Text style={[s.chipNome, on && { color: "rgba(255,255,255,0.9)" }]} numberOfLines={1}>{mesaENome(c)}</Text>
               )}
-              <Text style={[s.chipVal, on && { color: "rgba(255,255,255,0.85)" }]}>{fmt(c.subtotal)}</Text>
+              <Text style={[s.chipVal, on && { color: "rgba(255,255,255,0.85)" }]}>{fmt(props.aCobrar ? totalACobrar(c) : c.subtotal)}</Text>
             </Pressable>
           );
         })}
@@ -352,7 +352,7 @@ type FecharProps = {
    *  comanda, direto na conferência. */
   numeroInicial?: number | null;
   /** Salão (16/12/2026): o 10% e o modo com que o modal abre. Ausentes =
-   *  sem taxa e "Cobrar tudo", como sempre. */
+   *  "Cobrar tudo", e o 10% marcado só na comanda de mesa. */
   taxaInicial?: boolean;
   modoInicial?: ModoDeCobrar;
 };
@@ -412,6 +412,11 @@ export function FecharComandaModal(props: FecharProps) {
       .then(function (r) {
         if (vez !== buscaRef.current) return;
         setComanda(r.comanda);
+        // Mesa: os 10% já vêm marcados, como na conta da mesa (qa-ad-02).
+        // Aberto por ela, vale o que estava lá. Balcão: como sempre.
+        if (n !== numeroInicial || taxaInicial === undefined) {
+          setComTaxa(function (antes) { return servicoVemMarcado(r.comanda) || (antes && !servicoVemMarcado(comanda)); });
+        }
         if (modoAoAbrir && modoAoAbrir !== "itens") setModo(modoAoAbrir);
       })
       .catch(function (e: any) {
@@ -582,6 +587,7 @@ export function FecharComandaModal(props: FecharProps) {
               <Abertas
                 lista={lista}
                 ativa={null}
+                aCobrar
                 onPick={function (n) { setTexto(String(n)); buscar(n); }}
               />
             )}

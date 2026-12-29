@@ -21,7 +21,7 @@
 //     em vez de lançar de novo.
 // ============================================================
 import { request } from "./api";
-import type { Comanda, ItemParaAComanda } from "@/utils/comanda";
+import type { Comanda, CouvertDaComanda, ItemParaAComanda, MesaDaComanda } from "@/utils/comanda";
 
 export type ComandaResumo = {
   id: string;
@@ -38,6 +38,11 @@ export type ComandaResumo = {
   parcial?: boolean;
   /** Consumo já cobrado (o "já pago" do painel). */
   paid_subtotal?: number;
+  /** Salão (migration 512): a mesa e o couvert, para a lista dizer onde a
+   *  comanda está e quanto ela vai cobrar. Ausentes = backend sem o Salão. */
+  mesa?: MesaDaComanda | null;
+  pessoas?: number | null;
+  couvert?: CouvertDaComanda | null;
 };
 
 const base = (companyId: string) => "/companies/" + companyId + "/comandas";

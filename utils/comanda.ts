@@ -222,6 +222,26 @@ export function valorDoCouvert(cv: CouvertDaComanda | null | undefined): number 
   return v > 0 ? v : 0;
 }
 
+/** A comanda de mesa nasce com os 10% marcados, como na conta da mesa; a do
+ *  balcão, não. É só o começo: quem cobra marca ou desmarca. */
+export function servicoVemMarcado(c: { mesa?: MesaDaComanda | null } | null | undefined): boolean {
+  return !!c && !!c.mesa;
+}
+
+/** Quanto a comanda vai cobrar do jeito que ela abre: consumo, os 10% da
+ *  mesa e o couvert ainda não pago. É o total da conta da mesa, da lista de
+ *  comandas e do carrinho (QA 21/12, qa-ad-02). */
+export function totalACobrar(c: { subtotal: number; mesa?: MesaDaComanda | null; couvert?: CouvertDaComanda | null }): number {
+  const servico = servicoVemMarcado(c) ? taxaDeServico(c.subtotal, TAXA_DE_SERVICO_PCT) : 0;
+  return round2((Number(c.subtotal) || 0) + servico + valorDoCouvert(c.couvert));
+}
+
+/** "Mesa 01 · João", "Mesa 01", "João" ou "" (balcão sem nome). */
+export function mesaENome(c: { name?: string | null; mesa?: MesaDaComanda | null }): string {
+  const mesa = c.mesa ? "Mesa " + String(c.mesa.numero).padStart(2, "0") : "";
+  return [mesa, nomeDaComanda(c.name)].filter(Boolean).join(" · ");
+}
+
 /** O couvert desta comanda já foi cobrado numa venda. */
 export function couvertPago(cv: CouvertDaComanda | null | undefined): boolean {
   return !!cv && cv.pago === true;
@@ -381,14 +401,15 @@ function semAcento(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-/** Busca do painel: número que começa com o digitado ou nome que contém o
- *  texto (sem diferença de acento nem de maiúscula). */
-export function filtrarComandas<T extends { number: number; name?: string | null }>(lista: T[], busca: string): T[] {
+/** Busca do painel: número que começa com o digitado, ou mesa e nome que
+ *  contêm o texto (sem diferença de acento nem de maiúscula). */
+export function filtrarComandas<T extends { number: number; name?: string | null; mesa?: MesaDaComanda | null }>(lista: T[], busca: string): T[] {
   const q = semAcento(String(busca || "").trim());
   if (!q) return lista;
   return lista.filter(function (c) {
     if (/^\d+$/.test(q) && String(c.number).startsWith(q)) return true;
-    return !!c.name && semAcento(c.name).includes(q);
+    // Só número: é o da comanda. A mesa se acha por "mesa 1".
+    return semAcento(/^\d+$/.test(q) ? nomeDaComanda(c.name) : mesaENome(c)).includes(q);
   });
 }
 
