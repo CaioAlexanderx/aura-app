@@ -272,6 +272,9 @@ describe("Todas as lojas", () => {
     consolidado();
     const { tree } = await montar();
     expect(temPeca(tree, "PorLoja")).toBe(true);
+    // As cores do Painel, não o verde e o vermelho de fábrica do Financeiro.
+    const { TOM } = require("@/components/painel-vidro/tons");
+    expect(tree.root.findAll((n: any) => n.type === "PorLoja")[0].props.cores).toEqual({ bom: TOM.bom.texto, ruim: TOM.ruim.texto });
     expect(textoDe(tree)).toContain("Loja Norte");
     ["Fila", "PrimeirosPassos", "ConfigurarJuntos", "Ranking", "DataDoComercio"].forEach((p) => expect(temPeca(tree, p)).toBe(false));
     expect(mockNotas).not.toHaveBeenCalled();
