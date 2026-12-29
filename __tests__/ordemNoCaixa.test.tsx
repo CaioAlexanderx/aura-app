@@ -138,6 +138,18 @@ test("1. abre com o cliente e os itens da ordem, e a venda leva a ordem", async 
   expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["carros-no-caixa"] });
 });
 
+test("1b. no celular, a tela rola até o carrinho", async () => {
+  const antes = window.innerWidth;
+  (window as any).innerWidth = 390;
+  await abrir({});
+  const rolar = jest.fn();
+  (st.cartHeadRef as any).current = { scrollIntoView: rolar };
+  await irPara({ ordem: OS });
+  await act(async () => { await new Promise((ok) => setTimeout(ok, 250)); });
+  (window as any).innerWidth = antes;
+  expect(rolar).toHaveBeenCalledTimes(1);
+});
+
 test("2. o endereço fica limpo, e abrir de novo com a ordem no carrinho só avisa", async () => {
   await abrir({ ordem: OS });
   expect(mockSetParams).toHaveBeenCalledWith({ ordem: undefined });

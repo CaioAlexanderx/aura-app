@@ -92,6 +92,8 @@ export type UseComandaNoCaixaParams = {
   dividir?: (partes: ParteDaConta[]) => void;
   /** false = catálogo carregando ou venda sendo gravada: a cobrança espera. */
   pronto?: boolean;
+  /** A comanda acabou de entrar no carrinho (o celular rola até ele). */
+  aoPorNoCarrinho?: () => void;
 };
 
 
@@ -272,6 +274,7 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
   function confirmarCobranca() {
     if (!pedida) return;
     porNoCarrinho(pedida.comanda, pedida.taxaPct, pedida.opcoes);
+    p.aoPorNoCarrinho?.();
     encerrar();
   }
 

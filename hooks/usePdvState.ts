@@ -641,6 +641,7 @@ export function usePdvState() {
     products,
     dividir: dividirPagamento,
     pronto: !!user?.id && !carregandoProdutos && !isProcessing,
+    aoPorNoCarrinho: rolarAteOCarrinho,
   });
   // 17/10/2026 (tc-02): quantas estão abertas, para o "Comandas (N)" do
   // rodapé. Mesma chave do painel e dos modais.
@@ -919,7 +920,7 @@ export function usePdvState() {
     ordensNoCarrinho: ordensNaVenda,
     limpar: () => newSale(),
     selectCustomer,
-    lancar: lancarOsNoCarrinho,
+    lancar: (osId, itens) => { lancarOsNoCarrinho(osId, itens); rolarAteOCarrinho(); },
   });
   // A venda mudou a ordem (cobrada): a ficha e a caixa do cliente leem de novo.
   useEffect(() => {
@@ -942,6 +943,12 @@ export function usePdvState() {
 
   // ── Ref do CartPanel (flyToCart) ────────────────────────────────────────────────
   const cartHeadRef = useRef<any>(null);
+  // No celular o carrinho fica abaixo dos produtos: a mesa ou a ordem que
+  // chega para cobrar leva a tela até ele. A espera é a de o carrinho crescer.
+  function rolarAteOCarrinho() {
+    if (wide || !IS_WEB) return;
+    setTimeout(() => { cartHeadRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }); }, 150);
+  }
 
   // ── Refs dos seletores da ActionToolbar (29/08/2026) ───────────────────────
   // Os popovers de vendedora/cliente são estado interno do ActPerson. Em vez de

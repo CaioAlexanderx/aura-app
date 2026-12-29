@@ -294,6 +294,30 @@ describe("cobrar a mesa com uma venda começada", () => {
   });
 });
 
+describe("no celular, a tela rola até o carrinho", () => {
+  const larguraDeAntes = window.innerWidth;
+  afterEach(() => { (window as any).innerWidth = larguraDeAntes; });
+  async function rolagens(largura: number) {
+    (window as any).innerWidth = largura;
+    const rolar = jest.fn();
+    await abrirCaixa();
+    (st.cartHeadRef as any).current = { scrollIntoView: rolar };
+    mockGetComanda.mockResolvedValue({ comanda: MESA });
+    mockUrl = { comanda: "14", taxa: "10" };
+    await act(async () => { root.render(<Caixa />); });
+    await esperar();
+    await act(async () => { await new Promise((ok) => setTimeout(ok, 250)); });
+    expect(linhas()).toEqual(ESPERADO);
+    return rolar.mock.calls;
+  }
+  it("em 390 px, uma vez, com o topo do carrinho no topo da tela", async () => {
+    expect(await rolagens(390)).toEqual([[{ behavior: "smooth", block: "start" }]]);
+  });
+  it("no computador o carrinho já está à vista: não rola", async () => {
+    expect(await rolagens(1300)).toEqual([]);
+  });
+});
+
 describe("busca da comanda que falha", () => {
   it("avisa, limpa a URL e o próximo toque na mesma mesa busca de novo", async () => {
     mockGetComanda.mockRejectedValueOnce({ status: 0 });
