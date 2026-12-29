@@ -94,6 +94,7 @@ export const CSS_DA_CASCA = `
 .casca-topo.aberto{z-index:60}
 .casca-botao{position:relative;flex:none;width:40px;height:40px;box-sizing:border-box;border-radius:20px;border:1px solid ${C.line2};background:${C.d2};display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:background-color .16s}
 .casca-topo .casca-botao,.casca-barra .casca-botao{color:${C.ink2}}
+.casca-topo .casca-botao[aria-current="page"]{color:${V.cantoAtual};background:${C.sel}}
 .casca-barra .casca-botao.pequeno{width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:${C.ink3}}
 .casca-botao.pequeno::after{content:"";position:absolute;inset:-6px}
 .casca-botao svg{transition:transform .3s ${MOLA}}

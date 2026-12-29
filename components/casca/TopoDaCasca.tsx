@@ -24,10 +24,12 @@ export function papelNaConta(papel: unknown): string | null {
   return r.charAt(0).toUpperCase() + r.slice(1);
 }
 
-export function TopoDaCasca({ escuro, nome, linha, onTema, onConfiguracoes, onConta, onSair, children }: {
+export function TopoDaCasca({ escuro, nome, linha, emConfiguracoes = false, onTema, onConfiguracoes, onConta, onSair, children }: {
   escuro: boolean; nome: string | null | undefined;
   /** Papel e plano: "Gerente · Plano Negócio". */
   linha: string;
+  /** A pessoa está em Configurações: a engrenagem se marca como o item atual da barra. */
+  emConfiguracoes?: boolean;
   onTema: () => void; onConfiguracoes: () => void; onConta: () => void; onSair: () => void;
   /** Suporte e sino. */
   children: ReactNode;
@@ -60,7 +62,7 @@ export function TopoDaCasca({ escuro, nome, linha, onTema, onConfiguracoes, onCo
     <div className={"casca-topo" + (aberto ? " aberto" : "")} data-testid="casca-topo">
       {children}
       <button type="button" className="casca-botao gira" onClick={onTema} title={rotuloDoTema} aria-label={rotuloDoTema}><Traco d={escuro ? SOL : LUA} /></button>
-      <button type="button" className="casca-botao gira" onClick={onConfiguracoes} title="Configurações" aria-label="Configurações"><Traco d={ENGRENAGEM} /></button>
+      <button type="button" className="casca-botao gira" onClick={onConfiguracoes} title="Configurações" aria-label="Configurações" aria-current={emConfiguracoes ? "page" : undefined}><Traco d={ENGRENAGEM} /></button>
       <span className="casca-fio" aria-hidden="true" />
       <button type="button" ref={botao} className="casca-conta" data-testid="casca-conta" onClick={() => setAberto(!aberto)} aria-haspopup="menu" aria-expanded={aberto} aria-label={"Sua conta, " + primeiroNomeDe(nome)}>
         <span className="casca-avatar" aria-hidden="true">{inicial}</span>

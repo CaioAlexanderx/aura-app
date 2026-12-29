@@ -472,11 +472,11 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
 // O topo do computador: Suporte, sino, tema, Configuracoes e a conta.
 function TopoDoComputador() {
   const { isDark, toggle } = useThemeStore();
-  const ro = useRouter();
+  const ro = useRouter(), p = usePathname();
   const { user, company, logout, consolidatedView, availableCompanies } = useAuthStore();
   const linha = [papelNaConta((company as any)?.member_role), linhaDoPlanoNoMenu({ company, consolidado: consolidatedView === true, lojas: availableCompanies })].filter(Boolean).join(" · ");
   return (
-    <TopoDaCasca escuro={isDark} nome={user?.name} linha={linha} onTema={toggle} onConfiguracoes={() => ro.push("/configuracoes" as any)} onConta={() => ro.push(rotaDoGrupo("conta") as any)} onSair={logout}>
+    <TopoDaCasca escuro={isDark} nome={user?.name} linha={linha} emConfiguracoes={isA(p, "/configuracoes")} onTema={toggle} onConfiguracoes={() => ro.push("/configuracoes" as any)} onConta={() => ro.push(rotaDoGrupo("conta") as any)} onSair={logout}>
       <SuporteButton />
       <NotificationBell redondo />
     </TopoDaCasca>

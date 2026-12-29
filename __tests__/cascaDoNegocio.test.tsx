@@ -75,6 +75,11 @@ describe("topo", () => {
   test("o tema diz para onde vai", () => {
     expect(monta({ escuro: true }).t.root.findAll((n) => n.type === "button" && n.props["aria-label"] === "Modo claro")).toHaveLength(1);
   });
+  test("em Configurações, a engrenagem se marca; fora, não", () => {
+    const engrenagem = (p?: any) => monta(p).t.root.findAll((n) => n.type === "button" && n.props["aria-label"] === "Configurações")[0];
+    expect(engrenagem({ emConfiguracoes: true }).props["aria-current"]).toBe("page");
+    expect(engrenagem().props["aria-current"]).toBeUndefined();
+  });
   test("papel e primeiro nome", () => {
     expect([papelNaConta("owner"), papelNaConta("member"), papelNaConta("gerente"), papelNaConta(null)]).toEqual(["Titular", "Equipe", "Gerente", null]);
     expect([primeiroNomeDe("  Marina Alves "), primeiroNomeDe(null)]).toEqual(["Marina", "Conta"]);
