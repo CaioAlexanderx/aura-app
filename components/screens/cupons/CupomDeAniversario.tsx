@@ -85,7 +85,7 @@ export function CupomDeAniversario() {
       ) : null}
       {aberto && busca.isSuccess && lista.length === 0 ? (
         <View style={s.centro}>
-          <Text style={s.nome}>Nenhum aniversariante nos próximos 7 dias</Text>
+          <Text style={s.nome}>Ninguém faz aniversário nos próximos 7 dias.</Text>
           <Text style={[s.sub, { textAlign: "center" }]}>Quando aparecer alguém aqui, você pode mandar um cupom em 1 clique.</Text>
         </View>
       ) : null}

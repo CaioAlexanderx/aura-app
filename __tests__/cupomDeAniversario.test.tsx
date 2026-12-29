@@ -54,7 +54,7 @@ test("a linha abre a lista e a pessoa abre a mesma janela do cupom", async () =>
 test("semana sem aniversário", async () => {
   mockAniversarios.mockResolvedValue({ customers: [] });
   const t = await montar(); await abrir(t);
-  expect(texto(t)).toContain("Nenhum aniversariante nos próximos 7 dias");
+  expect(texto(t)).toContain("Ninguém faz aniversário nos próximos 7 dias.");
 });
 test("quem não vê Clientes, ou plano sem aniversários, não tem a linha", async () => {
   mockModulos = new Set(["cupons"]);
