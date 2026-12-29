@@ -329,7 +329,7 @@ export default function CrediarioScreen() {
       if (web) {
         try { window.sessionStorage.removeItem("aura_post_switch_redirect"); } catch {}
       }
-      toast.error("Não foi possível abrir a outra loja. Troque pelo seletor de empresa.");
+      toast.error("Não conseguimos abrir a loja. Troque de loja no alto do menu.");
     }
   }
 
