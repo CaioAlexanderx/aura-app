@@ -199,6 +199,9 @@ export type LabelItem = {
   // produto, impresso como "Cod: 221" so no desenho "tag vertical". Os
   // outros desenhos nao leem este campo (HTML byte a byte igual).
   sku?: string;
+  // 29/12/2026 (Joias): `size` já vem escrito ("Aro 18"), então a tag vertical
+  // e a boutique não põem "T:" / "Tam" na frente. Ausente = byte a byte igual.
+  tamanhoEscrito?: boolean;
 };
 
 // ----- Presets de tamanho de etiqueta -----
@@ -582,7 +585,7 @@ export function buildLabelHtml(items: LabelItem[], options: BuildOptions): strin
             (storeHeader ? '<div class="store">' + storeHeader + '</div>' : '') +
             '<div class="name">' + esc(item.name) + '</div>' +
             (sku ? '<div class="cod">Cód: ' + esc(sku) + '</div>' : '') +
-            (cor || tam ? '<div class="var">' + (cor ? '<span>C: ' + esc(cor) + '</span>' : '') + (tam ? '<span>T: ' + esc(tam) + '</span>' : '') + '</div>' : '') +
+            (cor || tam ? '<div class="var">' + (cor ? '<span>C: ' + esc(cor) + '</span>' : '') + (tam ? '<span>' + (item.tamanhoEscrito ? '' : 'T: ') + esc(tam) + '</span>' : '') + '</div>' : '') +
             '<div class="bc-box"><svg id="bc-' + labelIdx + '" data-code="' + code + '"></svg></div>' +
             '</div></div><div class="tv-bot">' +
             '<div class="price"><span class="cur">R$</span>' + priceBr(item.price) + '</div>' +
@@ -597,7 +600,7 @@ export function buildLabelHtml(items: LabelItem[], options: BuildOptions): strin
           (storeHeader ? '<div class="store">' + storeHeader + '</div>' : '') +
           '<div class="name">' + esc(item.name) + '</div>' +
           (sku ? '<div class="cod">Cód: ' + esc(sku) + '</div>' : '') +
-          (cor || tam ? '<div class="var">' + (cor ? '<span>C: ' + esc(cor) + '</span>' : '') + (tam ? '<span>T: ' + esc(tam) + '</span>' : '') + '</div>' : '') +
+          (cor || tam ? '<div class="var">' + (cor ? '<span>C: ' + esc(cor) + '</span>' : '') + (tam ? '<span>' + (item.tamanhoEscrito ? '' : 'T: ') + esc(tam) + '</span>' : '') + '</div>' : '') +
           '<div class="bc-box"><svg id="bc-' + labelIdx + '" data-code="' + code + '"></svg></div>' +
           '<div class="price"><span class="cur">R$</span>' + priceBr(item.price) + '</div>' +
           (hasCard ? '<div class="card-line">Cartão <b>R$ ' + priceBr(item.cardPrice as number) + '</b></div>' : '') +
@@ -614,7 +617,7 @@ export function buildLabelHtml(items: LabelItem[], options: BuildOptions): strin
         // some (produtos da Lulume tem cor/tam no nome e os campos vazios).
         const corBq = labelColorName(item.color);
         const tamBq = item.size ? String(item.size).trim() : "";
-        const varBq = [corBq ? corBq : "", tamBq ? "Tam " + tamBq : ""].filter(Boolean).join(" • ");
+        const varBq = [corBq ? corBq : "", tamBq ? (item.tamanhoEscrito ? "" : "Tam ") + tamBq : ""].filter(Boolean).join(" • ");
         cells.push(
           '<td class="cell"><div class="bc-inner bq">' +
           (storeHeader ? '<div class="bq-band"><span class="bq-store">' + storeHeader + '</span></div>' : '') +

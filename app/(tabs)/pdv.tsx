@@ -91,6 +91,7 @@ import { querAbrirTroca } from "@/utils/devolucaoOuTroca";
 import { productMinCardFor } from "@/hooks/useViewport";
 import type { Product } from "@/components/screens/estoque/types";
 import { useAuthStore } from "@/stores/auth";
+import { itensComAro } from "@/utils/aroNaTela";
 import { AvisoAssine } from "@/components/screens/pdv/AvisoAssine";
 import { NovaVendedoraModal } from "@/components/screens/pdv/NovaVendedoraModal";
 import { EntregaModal } from "@/components/screens/pdv/EntregaModal";
@@ -194,6 +195,13 @@ function CaixaScreenInner() {
   // usePdvState). totalFinal é o total ATUAL do carrinho (subtotal −
   // descontos), o mesmo número que o CartPanel mostra em "Total".
   const { referral, totalFinal } = st;
+  // 29/12/2026: em Joias o carrinho mostra "Aro 18". Só o que se lê aqui: a
+  // venda (e a nota) segue com o nome do item como sempre.
+  const frenteDaLoja = (auth.company as any)?.segment ?? null;
+  const linhasDoCarrinho = {
+    items: itensComAro(frenteDaLoja, cartProps.items),
+    proximaVenda: cartProps.proximaVenda && itensComAro(frenteDaLoja, cartProps.proximaVenda),
+  };
 
   // 16/06/2026: grid de produtos fluido + crediário só como modalidade de
   // pagamento (card removido da toolbar). Gateamos o chip por crediarioEnabled.
@@ -789,7 +797,7 @@ function CaixaScreenInner() {
             { width: st.cartWidth },
             IS_WEB && ({ height: "100%" } as any),
           ]}>
-            <CartPanel ref={cartHeadRef} {...cartProps} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} fill />
+            <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} fill />
           </View>
         </View>
 
@@ -916,7 +924,7 @@ function CaixaScreenInner() {
         <ProductSection {...gradeProps} columns={2} dense />
 
         <View style={{ marginTop: 20 }}>
-          <CartPanel ref={cartHeadRef} {...cartProps} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} />
+          <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} />
         </View>
       </ScrollView>
 

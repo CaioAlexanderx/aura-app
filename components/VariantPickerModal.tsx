@@ -53,6 +53,8 @@ import { ordenarVariantes, type ChaveDeVariante } from "@/utils/ordemDeTamanhos"
 import { precoDaVariante } from "@/utils/precoEfetivo";
 import { variacoesEmCache, guardarVariacoes, mesmasVariacoes } from "@/utils/cacheDeVariacoes";
 import { varianteNaoVende, MSG_TESTER_NAO_VENDE, ROTULO_TESTER_NO_SELETOR } from "@/utils/testerNoCaixa";
+import { comAro, ehAro, rotuloComAro, segmentoDaLoja } from "@/utils/aroNaTela";
+import { perguntaDoSeletor } from "@/components/screens/estoque/item-form/perfis";
 import { toast } from "@/components/Toast";
 
 /** Tempo em que o Enter e ignorado logo depois de o seletor marcar o tamanho
@@ -136,7 +138,7 @@ export function VariantPickerModal({
   keyboard = false, preselectVariantId = null, preselectBarcode = null, onScanAgain, aceitaCurto, onTesterBipado,
 }: {
   visible: boolean;
-  product: { id: string; name: string; price: number; color?: string; size?: string; stock?: number; emPromocao?: boolean; precoEfetivo?: number | null } | null;
+  product: { id: string; name: string; price: number; color?: string; size?: string; stock?: number; emPromocao?: boolean; precoEfetivo?: number | null; lojaDonaId?: string | null } | null;
   onSelect: (variant: VariantChoice) => void;
   onClose: () => void;
   blockOutOfStock?: boolean;
@@ -153,7 +155,7 @@ export function VariantPickerModal({
   /** O bipe caiu num tester (nao vende): o aviso ja saiu; quem usa decide o resto. */
   onTesterBipado?: () => void;
 }) {
-  var { company } = useAuthStore();
+  var { company, availableCompanies } = useAuthStore();
   var [variants, setVariants] = useState<any[]>([]);
   var [loading, setLoading] = useState(false);
   var [selId, setSelId] = useState<string | null>(null);
@@ -328,19 +330,24 @@ export function VariantPickerModal({
 
   if (!visible || !product) return null;
   var parentHex = parentColor ? toHex(parentColor) : null;
+  // 29/12/2026: "Aro 18" e "Qual aro?" em Joias; a pergunta segue a frente da
+  // loja dona do produto. O rótulo que vai para a venda continua o gravado.
+  var frente = segmentoDaLoja(company, availableCompanies, product.lojaDonaId);
+  var soAros = activeVariants.length > 0 && activeVariants.every(function(v: any) { return ehAro(frente, chaveDaVariante(v).tamanho); });
+  var pergunta = soAros ? "Qual aro?" : perguntaDoSeletor(frente);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={s.backdrop}>
         <View style={s.sheet}>
           <View style={s.header}>
-            <Text style={s.title}>Qual variante?</Text>
+            <Text style={s.title}>{pergunta}</Text>
             <Pressable onPress={onClose} style={s.closeBtn}><Text style={s.closeText}>x</Text></Pressable>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 20, marginBottom: 8 }}>
             {parentColor ? <View style={[s.parentDot, { backgroundColor: parentHex || parentColor }]} /> : null}
             <Text style={s.productName} numberOfLines={1}>{product.name}</Text>
-            {parentSize ? <Text style={s.sizeBadge}>{parentSize}</Text> : null}
+            {parentSize ? <Text style={s.sizeBadge}>{comAro(frente, parentSize)}</Text> : null}
           </View>
 
           {loading ? (
@@ -379,7 +386,7 @@ export function VariantPickerModal({
                     {hex && <View style={[s.colorDot, { backgroundColor: hex }]} />}
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                        <Text style={s.variantLabel}>{label}</Text>
+                        <Text style={s.variantLabel}>{rotuloComAro(frente, label)}</Text>
                         {bipadoId === v.id && <Text style={s.bipadoBadge}>Bipado</Text>}
                       </View>
                       <Text style={s.variantMeta}>
