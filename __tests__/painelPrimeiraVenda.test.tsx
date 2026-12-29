@@ -83,7 +83,7 @@ const botao = (t: any) => t.root.findAll((n: any) => n.props && n.props.testID =
 describe("o botão no Painel de conta nova", () => {
   beforeEach(resetar);
 
-  test("aparece em conta sem venda, como botão principal acima dos outros três", async () => {
+  test("aparece em conta sem venda, em cima dos outros três", async () => {
     const tree = await montar();
     expect(botao(tree).length).toBeGreaterThan(0);
     const json = JSON.stringify(tree.toJSON());

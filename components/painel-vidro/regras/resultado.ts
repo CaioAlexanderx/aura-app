@@ -6,7 +6,7 @@
 //   apoio        /sales/analytics (total, ticket médio, formas, série por dia)
 // O que o servidor não manda não aparece ("Clientes novos na semana", p. ex.).
 // ============================================================
-import { DIAS_CURTOS, DIAS_DA_SEMANA, NOMES_DOS_MESES, diaDaSemana, diaEMes, plural, somarDias } from "@/components/calendario-financeiro/regras";
+import { DIAS_CURTOS, DIAS_DA_SEMANA, NOMES_DOS_MESES, diaDaSemana, diaEMes, plural, reais, somarDias } from "@/components/calendario-financeiro/regras";
 import { daysInMonth } from "@/components/screens/dashboard/types";
 import { normalizarMetodo } from "@/components/screens/vendas/editarVendaUtils";
 import type { Barra } from "./vendas";
@@ -44,6 +44,9 @@ export type ResultadoDoPeriodo = {
   link: string;
   rota: string;
 };
+
+/** Dinheiro com o sinal antes do R$: "− R$ 2.729,90". */
+export const reaisComSinal = (v: number): string => (v < 0 ? "− " : "") + reais(Math.abs(v));
 
 /**
  * Projeção do fim do mês: o saldo de hoje no ritmo dos dias que passaram.

@@ -22,7 +22,7 @@ import { AvisoVenceHojeNoPainel } from "@/components/billing/AvisoVenceHojeNoPai
 import { SkeletonDashboard, SkeletonStyle } from "@/components/Skeleton";
 import { toast } from "@/components/Toast";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
-import { useVisibleModules, useVisibleModulesProntos } from "@/hooks/useVisibleModules";
+import { useModulosPorLoja, useVisibleModules, useVisibleModulesProntos } from "@/hooks/useVisibleModules";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
 import { useCheckinGate } from "@/hooks/useCheckin";
@@ -53,7 +53,7 @@ import { PrecisaDeVoce } from "@/components/painel-vidro/PrecisaDeVoce";
 import { primeiraTelaLiberada } from "@/components/painel-vidro/portas";
 import { LINK_NOVA_VENDA, atalhosDoPainel } from "@/components/painel-vidro/regras/atalhos";
 import { fraseDoDia, metaDoPainel } from "@/components/painel-vidro/regras/cabecalho";
-import { lojasParaAbrir, pilulasDeLoja } from "@/components/painel-vidro/regras/lojas";
+import { lojasParaAbrir, modulosDeAlgumaLoja, pilulasDeLoja } from "@/components/painel-vidro/regras/lojas";
 import { ultimaVendaDeHoje } from "@/components/painel-vidro/regras/vendas";
 import { AO_VIVO, CHAVE_DAS_VENDAS_DO_PAINEL, useAgora, useVendasDoPainel } from "@/components/painel-vidro/useDadosDoPainel";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
@@ -66,6 +66,7 @@ export default function DashboardScreen() {
   var queryClient = useQueryClient();
   var { width } = useWindowDimensions();
   var visibleMods = useVisibleModules();
+  var modsPorLoja = useModulosPorLoja();
   // 22/12/2026: ver utils/portaDoPainel (os números já vão carregando).
   var modulosProntos = useVisibleModulesProntos();
   var { isOnline } = useNetworkStatus();
@@ -83,7 +84,7 @@ export default function DashboardScreen() {
   var { abrir: abrirNaLoja, abrindo } = useAbrirNaLoja();
   var [redirecting, setRedirecting] = useState(false);
   var [refreshing, setRefreshing] = useState(false);
-  var [emQualLoja, setEmQualLoja] = useState<{ nome: string; link: string } | null>(null);
+  var [emQualLoja, setEmQualLoja] = useState<{ nome: string; link: string; mod: string } | null>(null);
 
   // Os números se atualizam sozinhos (AO_VIVO), menos com a aba escondida.
   var { data, isLoading, isError, error: erroDoPainel } = useQuery({
@@ -164,11 +165,11 @@ export default function DashboardScreen() {
   var nomeDaLoja = tradeName || nomeDaLojaDe(company);
   var firstName = user?.name?.split(" ")[0] || "";
   // Em "Todas as lojas", o que cria alguma coisa pergunta a loja antes.
-  var abrirAcao = function(nome: string, link: string) {
-    if (consolidado) setEmQualLoja({ nome: nome, link: link });
+  var abrirAcao = function(nome: string, link: string, mod: string) {
+    if (consolidado) setEmQualLoja({ nome: nome, link: link, mod: mod });
     else go(link);
   };
-  var atalhos = atalhosDoPainel({ visiveis: visibleMods, semMexerNoEstoque: estoque.consulta || estoque.carregando });
+  var atalhos = atalhosDoPainel({ visiveis: consolidado ? modulosDeAlgumaLoja(modsPorLoja) : visibleMods, semMexerNoEstoque: estoque.consulta || estoque.carregando });
 
   return (
     <View style={{ flex: 1, position: "relative" }} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
@@ -195,15 +196,15 @@ export default function DashboardScreen() {
           })}
           lojas={isDemo ? [] : pilulasDeLoja({ consolidado: consolidado, atual: company as any, nomeAtual: nomeDaLoja, lojas: lojas })}
           onLoja={function(id) { switchCompany(id as any).catch(function(e: any) { toast.error(e?.message || "Não foi possível trocar de loja"); }); }}
-          onNovaVenda={visibleMods.has("pdv") ? function() { abrirAcao("Nova venda", LINK_NOVA_VENDA); } : undefined}
+          onNovaVenda={visibleMods.has("pdv") ? function() { abrirAcao("Nova venda", LINK_NOVA_VENDA, "pdv"); } : undefined}
         />
 
         {!isDemo && !consolidatedView && <FilaDeAvisos celular={celular} />}
 
         <View style={{ gap: 12, marginBottom: celular ? 4 : 22 }}>
-          <Atalhos lista={atalhos} celular={celular} onAbrir={function(a) { abrirAcao(a.nome, a.link); }} />
+          <Atalhos lista={atalhos} celular={celular} onAbrir={function(a) { abrirAcao(a.nome, a.link, a.mod); }} />
           {consolidado && emQualLoja ? (
-            <EscolherLoja acao={emQualLoja.nome} lojas={lojasParaAbrir(lojas)} abrindo={abrindo} celular={celular}
+            <EscolherLoja acao={emQualLoja.nome} lojas={lojasParaAbrir(lojas, modsPorLoja, emQualLoja.mod)} abrindo={abrindo} celular={celular}
               onEscolher={function(id) { abrirNaLoja(id, emQualLoja!.link, id); }} onVoltar={function() { setEmQualLoja(null); }} />
           ) : null}
         </View>
@@ -224,7 +225,7 @@ export default function DashboardScreen() {
             {pendencias && pendencias.length > 0 ? <PrecisaDeVoce lista={pendencias} celular={celular} onAbrir={go} /> : null}
             {/* Na loja MEI o ano aparece mesmo com o mês zerado (senão some todo dia 1º). */}
             {painelMei.grafico ? <AnoDoMei mei={painelMei.grafico} onAbrir={abrirMei} celular={celular} /> : null}
-            <DashboardEmptyState name={firstName || "usuário"} data={d} onPress={go} visiveis={visibleMods} />
+            <DashboardEmptyState name={firstName} data={d} onPress={go} visiveis={visibleMods} />
             {/* Mês zerado é quando mais importa ver o que vence. */}
             {verCalendarioDeContas && <CartaoCalendarioPainel />}
           </View>

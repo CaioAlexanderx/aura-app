@@ -14,4 +14,10 @@ export function pilulasDeLoja(p: { consolidado: boolean; atual: Loja | null; nom
     { id: "all", nome: "Todas as lojas", ativa: p.consolidado },
   ];
 }
-export const lojasParaAbrir = (lojas: Loja[]) => lojas.map((l) => ({ id: l.id, nome: nomeDaLojaDe(l) || "Loja" }));
+type ModulosDaLoja = { id: string; modulos: Set<string> };
+/** As lojas em que a pessoa pode fazer aquilo. */
+export const lojasParaAbrir = (lojas: Loja[], porLoja: ModulosDaLoja[], mod: string) => lojas
+  .filter((l) => porLoja.some((x) => x.id === l.id && x.modulos.has(mod)))
+  .map((l) => ({ id: l.id, nome: nomeDaLojaDe(l) || "Loja" }));
+/** O que existe em pelo menos uma loja. */
+export const modulosDeAlgumaLoja = (porLoja: ModulosDaLoja[]): Set<string> => new Set(porLoja.flatMap((x) => [...x.modulos]));

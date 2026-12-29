@@ -1,7 +1,7 @@
 // Últimas vendas: cada linha abre aquela venda.
 import { Text, View } from "react-native";
 import { C, MONO, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
-import { reais } from "@/components/calendario-financeiro/regras";
+import { reaisComSinal } from "./regras/resultado";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
 import { Cartao, Linha, LinkTexto, TituloDoCartao, numero } from "./pecas";
 import type { LinhaDeVenda } from "./regras/vendas";
@@ -21,7 +21,7 @@ export function UltimasVendas({ linhas, celular, onAbrir, onVerHoje }: {
       <TituloDoCartao direita={onVerHoje ? <LinkTexto onPress={onVerHoje} celular={celular} testID="ultimas-ver-hoje">Ver as de hoje</LinkTexto> : undefined}>Últimas vendas</TituloDoCartao>
       {linhas.map((v) => {
         const rota = v.rota;
-        const valor = m(reais(v.valor));
+        const valor = m(reaisComSinal(v.valor));
         return (
           <Linha key={v.id} altura={54} onPress={rota ? () => onAbrir(rota) : undefined} rotulo={v.aria + ", " + valor} testID={"venda-" + v.id}>
             <Text style={tx(12.5, C.ink3, "400", { fontFamily: MONO, width: 42, flexShrink: 0 })}>{v.hora}</Text>

@@ -54,7 +54,7 @@ export function linhaDeVenda(v: VendaDoPainel, hoje: string, consolidado: boolea
   const nome = (v.customer?.name || "").trim();
   const valor = valorDaVenda(v);
   const troca = v.type === "troca" || v.type === "devolucao";
-  // NOVO (fora do mockup): "Devolução" e "Misto".
+  // "Misto" é a palavra que a lista de Vendas já usa.
   const prefixo = v.type === "devolucao" ? "Devolução" : "Troca";
   const quem = troca ? prefixo + (nome ? " · " + nome : "") : nome || "Venda no balcão";
   let meio = troca && valor === 0 ? "Sem diferença" : v.payment_method === "misto" ? "Misto" : v.payment_method ? rotuloDaForma(v.payment_method) : "";

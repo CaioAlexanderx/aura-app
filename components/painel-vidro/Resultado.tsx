@@ -4,11 +4,10 @@ import { Meta } from "@/components/screens/configuracoes/casca/cfgUi";
 import { C, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { OlhoValores } from "@/components/OlhoValores";
-import { reais } from "@/components/calendario-financeiro/regras";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
 import { BarrasDoResultado } from "./BarrasDoResultado";
 import { Cartao, LinkTexto, numero } from "./pecas";
-import { PERIODOS_DO_PAINEL, type PeriodoDoPainel, type ResultadoDoPeriodo } from "./regras/resultado";
+import { PERIODOS_DO_PAINEL, reaisComSinal, type PeriodoDoPainel, type ResultadoDoPeriodo } from "./regras/resultado";
 
 export function Resultado({ r, periodo, onPeriodo, onVer, celular }: {
   r: ResultadoDoPeriodo;
@@ -19,8 +18,10 @@ export function Resultado({ r, periodo, onPeriodo, onVer, celular }: {
   onVer?: (rota: string) => void;
   celular: boolean;
 }) {
-  const { m } = useValoresOcultos();
-  const dinheiro = (v: number | null) => (v == null ? "–" : m(reais(v)));
+  const { m, ocultos } = useValoresOcultos();
+  const dinheiro = (v: number | null) => (v == null ? "–" : m(reaisComSinal(v)));
+  // Olho fechado: a cor também conta o valor.
+  const cor = (v: number | null) => (v != null && v < 0 && !ocultos ? { color: C.erro } : null);
   return (
     <Cartao variante="glass" celular={celular} gap={celular ? 12 : 14} rotulo="Resultado" testID="painel-resultado"
       style={celular ? null : { flexGrow: 1.25, flexShrink: 1, flexBasis: 440 }}>
@@ -41,10 +42,10 @@ export function Resultado({ r, periodo, onPeriodo, onVer, celular }: {
       <View style={{ flexDirection: "row", gap: celular ? 14 : 22, flexWrap: "wrap", alignItems: "flex-end" }}>
         <View style={{ flexShrink: 1, minWidth: 0, gap: 4 }}>
           <Text style={tx(13, C.ink3)}>{r.rotulo}</Text>
-          <Text testID="resultado-valor" style={numero(celular ? 36 : 46, celular ? 40 : 50)}>{dinheiro(r.valor)}</Text>
+          <Text testID="resultado-valor" style={[numero(celular ? 36 : 46, celular ? 40 : 50), cor(r.valor)]}>{dinheiro(r.valor)}</Text>
           {r.sub.length ? (
             <Text testID="resultado-sub" style={tx(13, C.ink2, "400", { lineHeight: 18 })}>
-              {r.sub.map((s) => (typeof s === "number" ? m(reais(s)) : s)).join("")}
+              {r.sub.map((s) => (typeof s === "number" ? m(reaisComSinal(s)) : s)).join("")}
             </Text>
           ) : null}
         </View>
@@ -54,7 +55,7 @@ export function Resultado({ r, periodo, onPeriodo, onVer, celular }: {
         {r.apoios.map((k) => (
           <View key={k.rotulo} testID={"apoio-" + k.rotulo} style={{ flexGrow: 1, flexShrink: 1, flexBasis: celular ? 96 : 130, minWidth: 0, gap: 3 }}>
             <Text style={tx(celular ? 12 : 13, C.ink3)}>{k.rotulo}</Text>
-            <Text style={numero(celular ? 17 : 22, celular ? 22 : 26)}>{dinheiro(k.valor)}</Text>
+            <Text style={[numero(celular ? 17 : 22, celular ? 22 : 26), cor(k.valor)]}>{dinheiro(k.valor)}</Text>
             {k.ajuda ? <Text style={tx(12.5, C.ink3)}>{k.ajuda}</Text> : null}
           </View>
         ))}

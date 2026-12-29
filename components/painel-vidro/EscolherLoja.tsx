@@ -26,7 +26,7 @@ export function EscolherLoja({ acao, lojas, abrindo, celular, onEscolher, onVolt
           <Pilula key={l.id} disabled={!!abrindo} onPress={() => onEscolher(l.id)} testID={"painel-abrir-em-" + l.id}>{l.nome}</Pilula>
         ))}
       </View>
-      <Pilula onPress={onVoltar} disabled={!!abrindo} testID="painel-voltar" estilo={{ alignSelf: "flex-start" }}>Voltar ao Painel</Pilula>
+      <Pilula onPress={onVoltar} disabled={!!abrindo} testID="painel-voltar" estilo={{ alignSelf: "flex-start" }}>Agora não</Pilula>
     </View>
   );
 }

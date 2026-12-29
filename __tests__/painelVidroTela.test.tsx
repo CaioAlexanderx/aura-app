@@ -18,7 +18,10 @@ let mockModulos = new Set<string>();
 let mockProntos = true;
 jest.mock("@/hooks/useVisibleModules", () => {
   const real = jest.requireActual("@/hooks/useVisibleModules");
-  return { ...real, useVisibleModules: () => mockModulos, useVisibleModulesProntos: () => mockProntos };
+  return {
+    ...real, useVisibleModules: () => mockModulos, useVisibleModulesProntos: () => mockProntos,
+    useModulosPorLoja: () => (mockAuth.availableCompanies || []).map((l: any) => ({ id: l.id, modulos: real.computeVisibleModules(l.plan, null, null) })),
+  };
 });
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -83,6 +86,7 @@ import renderer, { act } from "react-test-renderer";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import DashboardScreen from "@/app/(tabs)/index";
 import { computeVisibleModules } from "@/hooks/useVisibleModules";
+import { C } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { hojeEmSaoPaulo } from "@/components/calendario-financeiro/regras";
 
 jest.setTimeout(60000);
@@ -336,5 +340,44 @@ describe("itens no mínimo", () => {
     const { tree } = await montar();
     expect(textoDe(tree)).not.toContain("no mínimo");
     expect(mockErro).not.toHaveBeenCalled();
+  });
+});
+
+describe("Todas as lojas: os atalhos seguem o plano de cada loja", () => {
+  const comPlanos = (a: string, b: string) => {
+    consolidado();
+    mockModulos = computeVisibleModules(undefined, null, null); // sem empresa atual, como no app
+    mockAuth.availableCompanies = [{ ...LOJAS[0], plan: a }, { ...LOJAS[1], plan: b }];
+  };
+  test("Negócio continua com Receber parcela, e só pergunta entre as lojas que têm crediário", async () => {
+    comPlanos("negocio", "essencial");
+    const { tree } = await montar();
+    expect(atalhos(tree)).toContain("receber");
+    expect(atalhos(tree)).not.toContain("nota");
+    await apertar(tree, "atalho-receber");
+    expect(tem(tree, "painel-abrir-em-A")).toBe(true);
+    expect(tem(tree, "painel-abrir-em-B")).toBe(false);
+    expect(textoDe(tree)).toContain("Agora não");
+    await apertar(tree, "atalho-cliente");
+    expect(tem(tree, "painel-abrir-em-B")).toBe(true);
+  });
+  test("nenhuma loja com crediário: sem o atalho", async () => {
+    comPlanos("essencial", "essencial");
+    const { tree } = await montar();
+    expect(atalhos(tree)).not.toContain("receber");
+  });
+});
+
+describe("resultado negativo", () => {
+  test("sinal antes do R$, em vermelho; de olho fechado, nem o sinal nem a cor", async () => {
+    mockDashboard.mockResolvedValue({ ...NUMEROS, net: -2729.9 });
+    const cor = (t: any) => JSON.stringify(porId(t, "resultado-valor").props.style).includes(C.erro);
+    let { tree } = await montar();
+    expect(textoDe(tree)).toContain("− R$ 2.729,90");
+    expect(cor(tree)).toBe(true);
+    mockOlhoFechado = true;
+    ({ tree } = await montar());
+    expect(textoDe(tree)).not.toContain("−");
+    expect(cor(tree)).toBe(false);
   });
 });
