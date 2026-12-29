@@ -409,6 +409,9 @@ export function usePdvState() {
     // ap-37: sem internet, a venda pela fila também exige caixa aberto.
     caixaObrigatorio: caixaEnabled,
   });
+  // "Alguns itens": o que desta cobrança ainda está no carrinho. Sem nada
+  // dela, a venda já não é da comanda e a faixa sai.
+  const daParte = comandaNoCarrinho?.porLinha ? cobradoNoCarrinho(comandaNoCarrinho.porLinha, cart) : null;
 
   // ── Vale-presente (22/12/2026, hooks/useValeNoCaixa) ─────────────────
   // Vender e usar, sempre da loja aberta: em "Todas as lojas" e no modo
@@ -1962,8 +1965,8 @@ export function usePdvState() {
           onAdd:   comandas.abrirAdicionar,
           onList:  comandas.abrirPainel,
           openCount: comandasAbertasCount,
-          charging: comandaNoCarrinho
-            ? { number: comandaNoCarrinho.number, name: comandaNoCarrinho.name ?? null, feePct: comandaNoCarrinho.feePct, parcial: comandaNoCarrinho.porLinha ? cobradoNoCarrinho(comandaNoCarrinho.porLinha, cart).sobra : comandaNoCarrinho.parcial === true, onCancel: comandas.cancelarCobranca }
+          charging: comandaNoCarrinho && !(daParte && daParte.ids.length === 0)
+            ? { number: comandaNoCarrinho.number, name: comandaNoCarrinho.name ?? null, feePct: comandaNoCarrinho.feePct, parcial: daParte ? daParte.sobra : comandaNoCarrinho.parcial === true, onCancel: comandas.cancelarCobranca }
             : null,
         }
       : null,

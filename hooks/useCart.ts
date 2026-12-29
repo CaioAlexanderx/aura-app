@@ -707,6 +707,20 @@ export function useCart(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart, comanda]);
 
+  // 29/12/2026: a parte aumentada no carrinho até virar a comanda inteira leva
+  // o couvert, como quem marca tudo; diminuiu de novo, ele sai. Sem isto o
+  // servidor só recusava a venda no fim, com o cliente esperando.
+  useEffect(() => {
+    const por = comanda ? comanda.porLinha : null;
+    if (!por || !por.couvert) return;
+    const couvert = por.couvert;
+    const cabe = !cobradoNoCarrinho(por, cart).sobra;
+    const esta = cart.some(function(i) { return i.productId === couvert.key; });
+    if (cabe && !esta) addToCart({ id: couvert.key, name: couvert.name, price: couvert.price });
+    else if (!cabe && esta) setCart(function(prev) { return prev.filter(function(i) { return i.productId !== couvert.key; }); });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, comanda]);
+
   useEffect(() => {
     if (comanda && cart.length === 0) setComanda(null);
     // 29/12/2026 (qa-me-01): olha as ordens DESTE desenho da tela, como a comanda

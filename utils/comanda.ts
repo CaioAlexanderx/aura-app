@@ -521,14 +521,20 @@ export function itensCobrados(c: Comanda, sel: SelecaoDeItens): { ids: string[];
 }
 
 /** Os itens da comanda por trás de cada linha do carrinho, quando a venda
- *  cobra só uma parte. `fora` = itens sem linha no carrinho. */
-export type ItensPorLinha = { linhas: Record<string, { id: string; q: number }[]>; fora: number };
+ *  cobra só uma parte. `fora` = itens sem linha no carrinho; `couvert` = a
+ *  linha do couvert por cobrar, que só entra se a parte virar a comanda toda. */
+export type ItensPorLinha = {
+  linhas: Record<string, { id: string; q: number }[]>; fora: number;
+  couvert?: { key: string; name: string; price: number };
+};
 
 /** Liga cada linha do carrinho aos itens da comanda que ela pode cobrar: os
  *  marcados primeiro e, depois, os do mesmo produto e preço que ficaram. */
 export function itensPorLinha(c: Comanda, sel: SelecaoDeItens): ItensPorLinha {
   const linhas = linhasParaOCarrinho(comandaSoComOsItens(c, sel));
   const out: ItensPorLinha = { linhas: {}, fora: 0 };
+  const couvert = linhasParaOCarrinho(c).find(function (l) { return l.key === chaveDoCouvert(c.id); });
+  if (couvert) out.couvert = { key: couvert.key, name: couvert.name, price: couvert.price };
   const itens = c.items || [];
   const marcado = function (it: ItemDaComanda) { return qtdNaSelecao(it, sel) > 0; };
   for (const it of itens.filter(marcado).concat(itens.filter(function (i) { return !marcado(i); }))) {

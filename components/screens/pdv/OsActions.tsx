@@ -34,7 +34,7 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
   const { settings } = usePdvSettings();
   const qc = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [delivered, setDelivered] = useState<Record<string, boolean>>({});
+  const [delivered, setDelivered] = useState<Record<string, ServiceOrder>>({});
   const levouOrdem = useRef<string | null>(null);
 
   const reparoOn = settings.os_enabled === true;
@@ -76,17 +76,20 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
   // Pelo mesmo motivo, a venda que já levou uma ordem mostra só as dela
   // (também depois de entregue, quando ela sai desta lista).
   if (candidatas.some(jaLigada)) levouOrdem.current = saleId;
-  const orders = levouOrdem.current === saleId ? candidatas.filter(jaLigada) : candidatas;
-  if (!isLoading && orders.length === 0 && Object.keys(delivered).length === 0) return null;
+  const prontas = levouOrdem.current === saleId ? candidatas.filter(jaLigada) : candidatas;
+  // A entregue sai da lista de prontas: fica aqui, para reimprimir.
+  const orders = Object.values(delivered).filter((d) => !prontas.some((o) => o.id === d.id)).concat(prontas);
+  if (!isLoading && orders.length === 0) return null;
 
-  const todasLigadas = orders.length > 0 && orders.every(jaLigada);
+  const porEntregar = orders.filter((o) => !delivered[o.id]);
+  const todasLigadas = porEntregar.length > 0 && porEntregar.every(jaLigada);
 
   async function handleDeliver(os: ServiceOrder) {
     if (busyId) return;
     setBusyId(os.id);
     try {
       await serviceOrdersApi.setStatus(companyId, os.id, "entregue", { sale_id: saleId });
-      setDelivered((prev) => ({ ...prev, [os.id]: true }));
+      setDelivered((prev) => ({ ...prev, [os.id]: os }));
       qc.invalidateQueries({ queryKey: ["service-orders"] });
       toast.success(jaLigada(os) ? `Ordem ${os.os_number} entregue.` : `OS #${os.os_number} entregue e vinculada à venda`);
       if (Platform.OS === "web") printOs(companyId, os.id);
@@ -140,11 +143,11 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
           );
         })
       )}
-      <Text style={st.hint}>
+      {porEntregar.length > 0 && <Text style={st.hint}>
         {todasLigadas
-          ? orders.length === 1 ? "Ordem pronta deste cliente, já cobrada nesta venda." : "Ordens prontas deste cliente, já cobradas nesta venda."
+          ? porEntregar.length === 1 ? "Ordem pronta deste cliente, já cobrada nesta venda." : "Ordens prontas deste cliente, já cobradas nesta venda."
           : "Prontas deste cliente — entregar vincula a OS a esta venda."}
-      </Text>
+      </Text>}
     </View>
   );
 }

@@ -103,6 +103,7 @@ import { FreteSection, type FreteProps } from "./FreteSection";
 import { CalculadoraAmbiente } from "@/components/matcon/CalculadoraAmbiente";
 import { LoteDoItem } from "@/components/matcon/LotePicker";
 import type { LotAllocation } from "@/services/matconApi";
+import { useTemTeclado } from "@/hooks/useTemTeclado";
 import { ehTaxaOuCouvert, nomeEConta, rotuloDaComanda } from "@/utils/comanda";
 import { GuardarMenu } from "./GuardarMenu";
 import { contarProdutosDoCarrinho } from "@/utils/contarProdutosDoCarrinho";
@@ -355,6 +356,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
   } = props;
 
   const marca = useMerchantBrand();
+  const comTeclado = useTemTeclado();
   // 22/09/2026 (Matcon M0): o toggle e o "arredondar para embalagem" vêm de
   // pdv_settings. Loja sem Matcon lê `matcon_enabled: false` (o default do
   // readMatconSettings) e daqui pra baixo nada do Matcon existe.
@@ -1107,7 +1109,9 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
                 </>
               ) : (
                 <>
-                  <Icon name="check" size={16} color="#fff" />
+                  {/* Na linha do computador a tecla fica no lugar do ícone: com os dois,
+                      faltava espaço para "Limpar" e "Comandas". */}
+                  {compact || !comTeclado ? <Icon name="check" size={16} color="#fff" /> : null}
                   <Text style={s.ctaPriTxt} numberOfLines={1}>{condicional ? condicional.textoDoBotao : "Finalizar venda"}</Text>
                   <EtiquetaDeTecla acao="finalizar" inv />
                 </>

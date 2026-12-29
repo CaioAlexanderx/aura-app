@@ -227,6 +227,11 @@ describe("Caixa: Carros deste cliente", () => {
     await act(async () => { await porId(t, "os-entregar-214").props.onPress(); });
     expect(mockSetStatus).toHaveBeenCalledWith("loja-1", "os-carro-1", "entregue", { sale_id: "venda-9" });
     expect(toast.success).toHaveBeenLastCalledWith("Ordem 214 entregue.");
+    // Entregue, ela sai da lista de prontas: fica só para reimprimir, sem frase.
+    mockDados["service-orders"] = { orders: [] };
+    act(() => { t.update(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    expect(porId(t, "os-reimprimir-214")).toBeTruthy();
+    expect(texto(t.toJSON())).not.toContain("deste cliente");
     act(() => { t.unmount(); });
 
     mockDados["service-orders"] = { orders: [{ ...ORDEM_PRONTA, sale_id: "venda-outra" }] };

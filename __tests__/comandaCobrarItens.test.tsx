@@ -306,6 +306,22 @@ describe("no Caixa: a venda leva só os itens marcados", () => {
     expect(vende(1, { a: 2 })).toEqual([["a"], { a: 1 }]);
   });
 
+  it("a parte virou a comanda inteira no carrinho: o couvert entra; diminuiu, ele sai", () => {
+    const tree = montar();
+    const mesa = { ...COMANDA, items: [{ ...COMANDA.items[0], product_id: "p1" }], couvert: { unit: 15, pessoas: 2, total: 30, pago: false } } as any;
+    act(() => { comandas.cobrar(mesa, 0, { itens: { i1: 1 } }); });
+    expect(cart.cart.map((i) => i.price)).toEqual([14]);
+    act(() => { cart.setQty("p1", 4); });
+    expect(cart.cart.map((i) => [i.price, i.qty])).toEqual([[14, 4], [30, 1]]);
+    act(() => { cart.setQty("p1", 3); });
+    expect(cart.cart.map((i) => [i.price, i.qty])).toEqual([[14, 3]]);
+    act(() => { cart.setQty("p1", 4); });
+    act(() => { cart.finalizeSale(); });
+    expect(mockBodies[0].items.map((i: any) => i.product_name_snapshot)).toEqual(["Heineken 600 ml", "Couvert artístico (2 × R$ 15,00)"]);
+    expect(mockBodies[0].comanda_item_ids).toEqual(["i1"]);
+    tree.unmount();
+  });
+
   it("tirou do carrinho tudo o que era da comanda: a venda não fecha a comanda", () => {
     const tree = montar();
     act(() => { comandas.cobrar(COMANDA, 0, { itens: { i4: 2 } }); });
