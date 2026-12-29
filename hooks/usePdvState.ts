@@ -370,7 +370,7 @@ export function usePdvState() {
   const {
     cart, payment, setPayment, lastSale, total: totalRaw, totalAfterCoupon,
     itemCount, isProcessing,
-    addToCart, setQty, updateQty, setUnitPrice, removeItem, finalizeSale, newSale: rawNewSale,
+    addToCart, setQty, updateQty, setUnitPrice, removeItem, tirarDoCarrinho, linhaSaindo, finalizeSale, newSale: rawNewSale,
     setQuoteId, retomarGuardada, guardarVendaDaTela,
     comanda: comandaNoCarrinho, setComanda,
     registrarOrdemNoCarrinho, ordensNaVenda,
@@ -1921,7 +1921,8 @@ export function usePdvState() {
     onLotAllocations:  setLotAllocations,
     onPriceChange:     setUnitPrice,
     onRemove:          (id: string) => { if (condTravada) { avisarTravada(TCOND.travadoPeca); return; } removeItem(id); },
-    onClear:           () => { if (condTravada) { cond.sair(); return; } if (mudanca.ativa) { mudanca.encerrar(); return; } cart.forEach(i => removeItem(i.productId)); vales.forEach(v => removerVale(v.id)); setValesLidos(() => []); valeNoCaixa.reiniciar(); clearCoupon(); },
+    onClear:           () => { if (condTravada) { cond.sair(); return; } if (mudanca.ativa) { mudanca.encerrar(); return; } cart.forEach(i => tirarDoCarrinho(i.productId)); vales.forEach(v => removerVale(v.id)); setValesLidos(() => []); valeNoCaixa.reiniciar(); clearCoupon(); },
+    linhaSaindo,
     onFinalize:        handleFinalize,
     // 17/11/2026 (p-157): bipe com o cursor num campo do carrinho.
     onScan:            (code: string) => { handleScan(code); },

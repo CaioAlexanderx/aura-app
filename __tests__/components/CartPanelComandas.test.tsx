@@ -117,6 +117,21 @@ describe("taxa de serviço e couvert no carrinho", () => {
     expect(flattenText(porTestID(tree, "carrinho-produtos")[0].children)).toBe("3");
     tree.unmount();
   });
+
+  // 29/12/2026: a lixeira do couvert espera o servidor.
+  test("a linha que está saindo fica esmaecida e sem segundo toque; as outras não", () => {
+    const tree = montar(null, {
+      items: [linha("p1", "Chopp", 20), linha("comanda-couvert-c1", "Couvert artístico (2 × R$ 15,00)", 30)],
+      linhaSaindo: "comanda-couvert-c1",
+    });
+    const lixeiras = tree.root.findAll((n) => n.type === ("Icon" as any) && n.props.name === "trash" && n.props.size === 13)
+      .map((n) => { let p = n.parent; while (p && !p.props.onPress) p = p.parent; return !!p!.props.disabled; });
+    expect(lixeiras).toEqual([false, true]);
+    const meia = tree.root.findAll((n) => Array.isArray(n.props.style) && n.props.style.some((x: any) => x && x.opacity === 0.5), { deep: false });
+    expect(meia).toHaveLength(1);
+    expect(flattenText(meia[0])).toContain("Couvert artístico");
+    tree.unmount();
+  });
 });
 
 describe("loja Matcon com comanda ligada (27/10/2026)", () => {
