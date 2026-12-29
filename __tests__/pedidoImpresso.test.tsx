@@ -72,6 +72,9 @@ describe("o papel", () => {
     expect(html).not.toContain("<img");
     expect(html.split("&lt;img src=x onerror=&quot;a()&quot;&gt;&#39;").length - 1).toBe(17);
   });
+  test("milhar com ponto", () => {
+    expect(texto(htmlDoPedido({ ...PEDIDO, subtotal: "1086.80", total: "1092.80" }, ""))).toContain("Produtos R$ 1.086,80 Taxa de entrega R$ 6,00 TOTAL R$ 1.092,80");
+  });
   test("retirada não mostra endereço; Pix pago com desconto fecha a conta", () => {
     const t = texto(htmlDoPedido({ ...PEDIDO, delivery_type: "pickup", payment_method: "pix", payment_status: "confirmed", pagamento_na_entrega: null, delivery_fee: "0", discount_amount: "7.20", total: "64.80", notes: null }, ""));
     expect(t).toContain("RETIRADA");

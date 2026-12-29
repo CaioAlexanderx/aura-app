@@ -195,5 +195,5 @@ export function tempoDesde(iso: string, agora: number = Date.now()): string {
 export function formatarReais(v: number | string | null | undefined): string {
   const n = Number(v);
   if (v === null || v === undefined || v === "" || !Number.isFinite(n)) return "R$ —";
-  return "R$ " + n.toFixed(2).replace(".", ",");
+  return "R$ " + n.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+,)/g, ".");
 }
