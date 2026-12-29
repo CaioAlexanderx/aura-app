@@ -32,9 +32,10 @@ export function haDias(n: number | null): string {
   const d = Math.round(n);
   return d <= 0 ? "hoje" : "há " + d + (d === 1 ? " dia" : " dias");
 }
+const NENHUMA = "nenhuma";
 /** "nenhuma", "1 peça", "1,1 peças". */
 export function saiuSemVenda(n: number, unidade?: string | null): string {
-  if (n === 0) return "nenhuma";
+  if (n === 0) return NENHUMA;
   return contaPorPeca(unidade) ? quantidade(n) + (n === 1 ? " peça" : " peças") : pecas(Math.round(n * 100) / 100, unidade);
 }
 export function valorDaMedida(chave: Medida, n: number | null, o: { unidade?: string | null; m?: Mascara } = {}): string {
@@ -69,21 +70,39 @@ const TETO_DIAS = 120;
 const naBarra = (chave: Medida, n: number | null): number => (chave === "ultima_venda" ? Math.min(n ?? TETO_DIAS, TETO_DIAS) : n ?? 0);
 const largura = (n: number, maior: number): number => Math.max(Math.round((n / maior) * 100), 2);
 
-export type MedidaPronta = { chave: Medida; rotulo: string; posicao: string | null; este: string; media: string; larguraEste: number; larguraMedia: number; aviso: boolean };
-export function medidaPronta(x: MedidaComparada, o: { unidade?: string | null; m?: Mascara } = {}): MedidaPronta {
+/** O que é peça num produto e metro no outro não entra em média nem em fila. */
+const semComparar = (chave: Medida, misturadas?: boolean): boolean => !!misturadas && (chave === "pecas" || chave === "sem_venda");
+
+export type MedidaPronta = { chave: Medida; rotulo: string; posicao: string | null; este: string; /** null = só o valor deste produto, sem fila. */ media: string | null; larguraEste: number; larguraMedia: number; aviso: boolean };
+export function medidaPronta(x: MedidaComparada, o: { unidade?: string | null; m?: Mascara; misturadas?: boolean } = {}): MedidaPronta {
+  const sozinha = semComparar(x.chave, o.misturadas);
   const este = naBarra(x.chave, x.este);
   const media = naBarra(x.chave, x.media);
   const maior = Math.max(este, media, 0.01) * 1.08;
   return {
-    chave: x.chave, rotulo: MEDIDAS[x.chave].rotulo,
-    posicao: x.posicao ? num(x.posicao) + "º de " + num(x.de) : null,
-    este: x.chave === "pecas" && x.este === 0 ? "nenhuma" : valorDaMedida(x.chave, x.este, o),
+    chave: x.chave, rotulo: x.chave === "pecas" && (sozinha || !contaPorPeca(o.unidade)) ? "Quantidade vendida" : MEDIDAS[x.chave].rotulo,
+    posicao: x.posicao && !sozinha ? num(x.posicao) + "º de " + num(x.de) : null,
+    este: x.chave === "pecas" && x.este === 0 ? NENHUMA : valorDaMedida(x.chave, x.este, o),
     // Média sem ninguém na fila: não há número, nem "sem venda".
-    media: x.media === null ? "—" : valorDaMedida(x.chave, x.media, o),
+    media: sozinha ? null : x.media === null ? "—" : valorDaMedida(x.chave, x.media, o),
     larguraEste: x.este === null && x.chave !== "ultima_venda" ? 0 : largura(este, maior),
     larguraMedia: x.media === null ? 0 : largura(media, maior),
-    aviso: x.chave === "sem_venda" && (x.este || 0) > (x.media || 0),
+    aviso: !sozinha && x.chave === "sem_venda" && (x.este || 0) > (x.media || 0),
   };
+}
+
+/** As letras miúdas embaixo das medidas: o que a média não conta. */
+export function notasDasMedidas(c: Comparacao): string[] {
+  const notas: string[] = [];
+  if (c.unidadesMisturadas) {
+    const quem = c.ambito === "categoria" && c.categoria ? c.categoria.nome + " tem produtos" : c.todas ? "As lojas vendem" : "A loja vende";
+    notas.push(quem + " em unidades diferentes. Aqui a comparação vale pelo faturamento.");
+  }
+  const lucro = c.medidas.find((x) => x.chave === "lucro");
+  if (lucro && lucro.de > 0 && lucro.de < c.produtos) {
+    notas.push("Lucro e margem contam só " + (lucro.de === 1 ? "o produto que vendeu e tem" : "os " + num(lucro.de) + " produtos que venderam e têm") + " custo cadastrado.");
+  }
+  return notas;
 }
 
 export function fatiaPronta(c: Comparacao): { texto: string; largura: number | null } {
@@ -96,7 +115,7 @@ export function fatiaPronta(c: Comparacao): { texto: string; largura: number | n
 
 // ── Fila ────────────────────────────────────────────────────
 export const tituloDaFila = (c: Comparacao): string => MEDIDAS[c.medida].fila + " " + lugar(c).na;
-export const NOTA_SEM_VENDA = "Conta perda, defeito, brinde, uso da loja, furto e o que ficou sem motivo.";
+export const NOTA_SEM_VENDA = "Conta tudo o que saiu do estoque sem uma venda: perda, defeito, brinde, uso da loja, furto e o que ficou sem motivo.";
 
 export type FilaPronta = { linha: LinhaDaFila; posicao: string; valor: string; detalhe: string | null; largura: number; salto: boolean };
 export function filaPronta(c: Comparacao, o: { m?: Mascara; lojaDe: (id: string | null) => string | null }): FilaPronta[] {
@@ -107,10 +126,10 @@ export function filaPronta(c: Comparacao, o: { m?: Mascara; lojaDe: (id: string 
     const loja = c.todas && MEDIDAS[c.medida].soma && !l.porLoja ? o.lojaDe(l.loja) : null;
     const lojas = l.porLoja ? l.porLoja.map((x) => x.nome + " " + valorDaMedida(c.medida, x.valor, como)).join(" · ") : loja ? "só na " + loja : null;
     return {
-      linha: l, posicao: num(l.posicao) + "º", valor: valorDaMedida(c.medida, l.valor, como),
+      linha: l, posicao: num(l.posicao) + "º", valor: c.medida === "pecas" && l.valor === 0 ? NENHUMA : valorDaMedida(c.medida, l.valor, como),
       detalhe: [c.ambito === "loja" && !l.este ? l.categoria : null, lojas].filter(Boolean).join(" · ") || null,
       largura: largura(naBarra(c.medida, l.valor), maior),
-      salto: i > 0 && l.posicao > c.fila[i - 1].posicao + 1,
+      salto: i > 0 && l.lugar > c.fila[i - 1].lugar + 1,
     };
   });
 }

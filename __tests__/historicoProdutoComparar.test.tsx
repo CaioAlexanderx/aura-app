@@ -162,7 +162,7 @@ describe("a seção", () => {
     await toca(id("comparar-medida-sem_venda"));
     expect(comparacoes().pop()).toContain("medida=sem_venda");
     expect(id("comparar-medida-sem_venda")!.getAttribute("aria-pressed")).toBe("true");
-    expect(texto(id("comparar-fila"))).toContain("Conta perda, defeito, brinde, uso da loja, furto e o que ficou sem motivo.");
+    expect(texto(id("comparar-fila"))).toContain("Conta tudo o que saiu do estoque sem uma venda: perda, defeito, brinde, uso da loja, furto e o que ficou sem motivo.");
   });
   test("na loja inteira: textos da loja e a categoria embaixo do nome", async () => {
     await montar();

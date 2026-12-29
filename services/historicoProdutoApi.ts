@@ -212,10 +212,11 @@ export function lerComparacao(r: any): Comparacao {
     ambito: r.ambito === "categoria" && cat ? "categoria" : "loja",
     categoria: cat ? { nome: cat, filtro: t(r.categoria.filtro) || t(r.categoria.id) || cat } : null,
     produtos: n(r.produtos), faturamentoTotal: n(r.faturamento_total), fatia: ouNull(r.fatia),
+    unidadesMisturadas: r.unidades_misturadas === true,
     medida: existe(r.medida) ? r.medida : "pecas", medidas,
     fila: lista(r.fila).filter((l) => l && l.id && ouNull(l.posicao)).map((l) => {
       const lojas = lista(l.por_loja).filter((x) => x && t(x.nome)).map((x) => ({ nome: t(x.nome) as string, valor: n(x.valor) }));
-      return { ...curto(l), posicao: n(l.posicao), categoria: t(l.categoria), unidade: t(l.unidade), valor: ouNull(l.valor), este: l.este === true, loja: t(l.loja_id), porLoja: lojas.length ? lojas : null };
+      return { ...curto(l), lugar: n(l.lugar) || n(l.posicao), posicao: n(l.posicao), categoria: t(l.categoria), unidade: t(l.unidade), valor: ouNull(l.valor), este: l.este === true, loja: t(l.loja_id), porLoja: lojas.length ? lojas : null };
     }),
     vizinhos: lista(r.vizinhos).filter((v) => v && v.id).map(curto),
   };

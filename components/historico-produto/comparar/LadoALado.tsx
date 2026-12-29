@@ -21,8 +21,11 @@ const DIREITA: any = { flex: 1, minWidth: 0, textAlign: "right" };
 function Celula({ texto, melhor, apagada }: { texto: string; melhor: boolean; apagada?: boolean }) {
   return (
     <View {...web({ role: "cell" })} accessibilityLabel={melhor ? texto + ", melhor nesta linha" : undefined} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}>
-      {melhor ? <View {...web({ "aria-hidden": true })} testID="comparar-ponto" style={{ width: 6, height: 6, marginRight: 6, borderRadius: 3, backgroundColor: C.acc2 }} /> : null}
-      <Text style={[numero(14, 18), { flexShrink: 1, textAlign: "right" }, web({ whiteSpace: "normal" }), apagada ? { color: C.ink2 } : null]}>{texto}</Text>
+      <Text style={[numero(14, 18), { flexShrink: 1, textAlign: "right" }, web({ whiteSpace: "normal" }), apagada ? { color: C.ink2 } : null]}>
+        {/* Dentro do texto: quando ele quebra em duas linhas, o ponto fica junto da primeira palavra. */}
+        {melhor ? <View {...web({ "aria-hidden": true })} testID="comparar-ponto" style={[{ width: 6, height: 6, marginRight: 6, borderRadius: 3, backgroundColor: C.acc2 }, web({ verticalAlign: "middle" })]} /> : null}
+        {texto}
+      </Text>
     </View>
   );
 }

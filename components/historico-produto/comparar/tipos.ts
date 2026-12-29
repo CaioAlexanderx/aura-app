@@ -6,7 +6,8 @@ export type Ambito = "categoria" | "loja";
 /** null = o produto não entra nesta fila (lucro e margem de quem não vendeu ou não tem custo) ou nunca vendeu. */
 export type MedidaComparada = { chave: Medida; este: number | null; media: number | null; posicao: number | null; de: number };
 export type LinhaDaFila = {
-  posicao: number; id: string; nome: string; categoria: string | null; unidade: string | null; valor: number | null; este: boolean; loja: string | null;
+  /** `lugar` é a linha na fila; `posicao` é a do selo: quem empata divide a melhor. */
+  lugar: number; posicao: number; id: string; nome: string; categoria: string | null; unidade: string | null; valor: number | null; este: boolean; loja: string | null;
   /** Só em "Todas as lojas" e quando somou mais de uma. */
   porLoja: Array<{ nome: string; valor: number }> | null;
 };
@@ -22,6 +23,8 @@ export type Comparacao = {
   faturamentoTotal: number;
   /** Em %; null = ninguém vendeu no âmbito. */
   fatia: number | null;
+  /** Metro com peça no mesmo âmbito: quantidade não tem média, posição nem fila. */
+  unidadesMisturadas: boolean;
   medida: Medida;
   medidas: MedidaComparada[];
   fila: LinhaDaFila[];

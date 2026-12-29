@@ -2,7 +2,7 @@
 jest.mock("@/services/api", () => ({ request: jest.fn() }));
 jest.mock("expo-router", () => ({ router: {} }));
 import { lerComparacao, lerPar } from "@/services/historicoProdutoApi";
-import { fatiaPronta, filaPronta, fraseDoTopo, haDias, medidaPronta, quantosProdutos, rotaDaFilaToda, saiuSemVenda, soEleNaCategoria, tituloDaFila } from "@/components/historico-produto/comparar/regras";
+import { fatiaPronta, filaPronta, fraseDoTopo, haDias, medidaPronta, notasDasMedidas, quantosProdutos, rotaDaFilaToda, saiuSemVenda, soEleNaCategoria, tituloDaFila } from "@/components/historico-produto/comparar/regras";
 import { atalhos, barrasDoPar, detalheDoAchado, fraseDoPar, linhasDoPar, ritmo } from "@/components/historico-produto/comparar/regrasDoPar";
 import { estadoDoPedido, lerPedidoDoRelatorio } from "@/utils/relatorioPeloLink";
 import { COMPARAR, LADO, PAR } from "./fixtures/historicoComparar";
@@ -52,6 +52,21 @@ describe("medidas", () => {
     expect(de("sem_venda", 1, 1.1).aviso).toBe(false);
     expect(de("pecas", 9, 1).aviso).toBe(false);
   });
+  test("vendido por medida ou unidades misturadas", () => {
+    expect(de("pecas", 4, 8, 2, { unidade: "m²" }).rotulo).toBe("Quantidade vendida");
+    expect(de("pecas", 4, null, null, { misturadas: true })).toMatchObject({ rotulo: "Quantidade vendida", este: "4", media: null, posicao: null });
+    expect(de("sem_venda", 4, null, null, { misturadas: true })).toMatchObject({ rotulo: "Saiu sem venda", este: "4 peças", media: null, aviso: false });
+    expect(de("faturamento", 4, 8, 2, { misturadas: true }).posicao).toBe("2º de 6");
+  });
+  test("letras miúdas: o que a média não conta", () => {
+    const notas = (o: any, de = 6) => notasDasMedidas(lerComparacao(COMPARAR({ ...o, medidas: COMPARAR().medidas.map((x: any) => (x.chave === "lucro" ? { ...x, de } : x)) })));
+    expect(notas({})).toEqual([]);
+    expect(notas({}, 4)).toEqual(["Lucro e margem contam só os 4 produtos que venderam e têm custo cadastrado."]);
+    expect(notas({}, 1)).toEqual(["Lucro e margem contam só o produto que vendeu e tem custo cadastrado."]);
+    expect(notas({}, 0)).toEqual([]);
+    expect(notas({ unidades_misturadas: true })).toEqual(["Vestidos tem produtos em unidades diferentes. Aqui a comparação vale pelo faturamento."]);
+    expect(notas({ unidades_misturadas: true, ambito: "loja" })).toEqual(["A loja vende em unidades diferentes. Aqui a comparação vale pelo faturamento."]);
+  });
   test("dinheiro escondido; peças, não", () => {
     const m = () => "••";
     expect(de("lucro", 1, 1, 1, { m }).este).toBe("••");
@@ -86,6 +101,15 @@ describe("fila", () => {
     const base = COMPARAR().fila;
     const r = fila(COMPARAR({ fila: [base[0], base[2], { ...base[1], posicao: 41 }] }));
     expect(r.map((l) => [l.posicao, l.salto, l.largura])).toEqual([["1º", false, 100], ["3º", true, 33], ["41º", true, 44]]);
+  });
+  test("empatados têm a mesma posição, sem parecer que falta alguém no meio", () => {
+    const [a, b, c] = COMPARAR().fila;
+    const r = fila(COMPARAR({ medida: "sem_venda", fila: [{ ...a, lugar: 1, posicao: 1, valor: 0 }, { ...c, lugar: 2, posicao: 1, valor: 0 }, { ...b, lugar: 9, posicao: 1, valor: 0 }] }));
+    expect(r.map((l) => [l.posicao, l.salto, l.valor])).toEqual([["1º", false, "nenhuma"], ["1º", false, "nenhuma"], ["1º", true, "nenhuma"]]);
+  });
+  test("quem não vendeu: nenhuma, igual à medida", () => {
+    const [a] = COMPARAR().fila;
+    expect(fila(COMPARAR({ fila: [{ ...a, valor: 0 }] }))[0].valor).toBe("nenhuma");
   });
   test("na loja inteira a categoria vai embaixo do nome, menos no próprio produto", () => {
     expect(fila(COMPARAR({ ambito: "loja" })).map((l) => l.detalhe).slice(0, 2)).toEqual(["Vestidos", null]);
