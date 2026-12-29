@@ -103,7 +103,7 @@ import { FreteSection, type FreteProps } from "./FreteSection";
 import { CalculadoraAmbiente } from "@/components/matcon/CalculadoraAmbiente";
 import { LoteDoItem } from "@/components/matcon/LotePicker";
 import type { LotAllocation } from "@/services/matconApi";
-import { rotuloDaComanda } from "@/utils/comanda";
+import { ehTaxaOuCouvert, rotuloDaComanda } from "@/utils/comanda";
 import { GuardarMenu } from "./GuardarMenu";
 import { contarProdutosDoCarrinho } from "@/utils/contarProdutosDoCarrinho";
 import { estadoDoDoc, mascararDoc, mensagemDoDoc } from "@/utils/nfseAutomatica";
@@ -1581,7 +1581,9 @@ function CartItem({
         )}
       </View>
 
-      {/* Linha 2: indent | preço unitário editável | spacer | qtyCtrl */}
+      {/* Linha 2: indent | preço unitário editável | spacer | qtyCtrl.
+          A taxa de serviço e o couvert da comanda não têm: tirar é na lixeira. */}
+      {ehTaxaOuCouvert(item.productId) ? null : (
       <View style={s.itemRow2}>
         <View style={s.itemIndent} />
         {isEditingPrice ? (
@@ -1715,6 +1717,7 @@ function CartItem({
           </View>
         )}
       </View>
+      )}
 
       {/* Linha 3 (só Matcon): "= 6 caixas · 13,92 m² · sobra 1,42 m²".
           É o momento "olha isso" do M0 (§4b do doc) — e é só informação:

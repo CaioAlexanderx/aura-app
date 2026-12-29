@@ -94,6 +94,31 @@ describe("botão Comandas no rodapé", () => {
   });
 });
 
+// QA 21/12 (qa-ad-07): a taxa e o couvert não são produto.
+describe("taxa de serviço e couvert no carrinho", () => {
+  const linha = (productId: string, name: string, price: number, qty = 1) => ({ productId, productBaseId: productId, name, price, qty });
+  test("sem quantidade nem preço editável, com valor e lixeira, fora de 'Produtos'", () => {
+    const tree = montar(null, {
+      subtotal: 97.1, total: 97.1, itemCount: 5, onSetQty: jest.fn(), onPriceChange: jest.fn(),
+      items: [
+        linha("p1", "Chopp", 20.33, 3),
+        linha("comanda-taxa-c1", "Taxa de serviço (10%)", 6.1),
+        linha("comanda-couvert-c1", "Couvert artístico (2 × R$ 15,00)", 30),
+      ],
+    });
+    expect(porTestID(tree, "carrinho-qty-p1")).toHaveLength(1);
+    expect(porTestID(tree, "carrinho-preco-p1")).toHaveLength(1);
+    for (const k of ["comanda-taxa-c1", "comanda-couvert-c1"]) {
+      for (const c of ["qty", "inc", "dec", "preco"]) expect(porTestID(tree, "carrinho-" + c + "-" + k)).toHaveLength(0);
+    }
+    const tela = flattenText(tree.toJSON());
+    expect(tela).toContain("Taxa de serviço (10%)");
+    expect(tela.replace(/\u00a0/g, " ")).toContain("R$ 30,00");
+    expect(flattenText(porTestID(tree, "carrinho-produtos")[0].children)).toBe("3");
+    tree.unmount();
+  });
+});
+
 describe("loja Matcon com comanda ligada (27/10/2026)", () => {
   beforeEach(() => { mockPdvSettings = { matcon_enabled: true }; });
   afterEach(() => { mockPdvSettings = {}; });

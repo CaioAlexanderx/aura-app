@@ -206,6 +206,27 @@ describe("conta da mesa abrindo o Caixa", () => {
   });
 });
 
+// 29/12/2026 (qa-ad-07): a taxa e o couvert deixam de parecer produto só NA
+// TELA. A venda (e a nota, que sai dela) vai com as mesmas linhas e valores.
+describe("a venda da mesa continua a mesma", () => {
+  it("linhas, valores e total do POST", async () => {
+    mockGetComanda.mockResolvedValue({ comanda: MESA });
+    mockUrl = { comanda: "14", taxa: "10" };
+    await abrirCaixa();
+    await act(async () => { st.cartProps.onFinalize(); });
+    await esperar();
+    expect(mockCreateSale).toHaveBeenCalledTimes(1);
+    const corpo: any = mockCreateSale.mock.calls[0][1];
+    expect(corpo.items.map((i: any) => [i.product_id, i.product_name_snapshot, i.quantity, i.unit_price])).toEqual([
+      [undefined, "Long neck", 5, 12],
+      [undefined, "Porção", 1, 40],
+      [undefined, "Taxa de serviço (10%)", 1, 10],
+      [undefined, "Couvert artístico (4 × R$ 15,00)", 1, 60],
+    ]);
+    expect(corpo).toMatchObject({ payment_method: "pix", comanda_service_fee_pct: 10 });
+  });
+});
+
 describe("busca da comanda que falha", () => {
   it("avisa, limpa a URL e o próximo toque na mesma mesa busca de novo", async () => {
     mockGetComanda.mockRejectedValueOnce({ status: 0 });

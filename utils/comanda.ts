@@ -301,6 +301,13 @@ export function chaveDaTaxa(comandaId: string): string {
   return "comanda-taxa-" + comandaId;
 }
 
+/** Linha do carrinho que é a taxa de serviço ou o couvert de uma comanda.
+ *  Vai na venda e na nota como sempre foi; só na tela do Caixa ela não é
+ *  produto (sem quantidade, sem preço editável, fora da contagem). */
+export function ehTaxaOuCouvert(chave: string | null | undefined): boolean {
+  return /^comanda-(taxa|couvert)-/.test(String(chave || ""));
+}
+
 function esc(s: string): string {
   return String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
