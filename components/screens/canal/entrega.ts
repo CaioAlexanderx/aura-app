@@ -104,3 +104,60 @@ export function avisoDoDia(s: SituacaoDoDia): string {
   if (s === "formato") return "Use HH:MM, de 00:00 a 23:59.";
   return "";
 }
+
+// ============================================================
+// Pedido mínimo e taxa por bairro (tq-45 e tq-46, 29/12/2026)
+//
+// As mesmas regras do servidor (services/regrasDaEntrega.js): bairro
+// repetido é o mesmo nome sem olhar acento, maiúscula e espaço.
+// ============================================================
+
+/** Uma linha da lista como a lojista digita. */
+export type LinhaDeBairro = { nome: string; taxa: string; tempo: string };
+/** Um bairro como o servidor guarda. */
+export type BairroDaEntrega = { name: string; fee: number; eta: string | null };
+
+const limpo = (v: string) => (v || "").replace(/\s+/g, " ").trim();
+
+/** "12", "12,50", "12.50" e "1.200,50" viram número; vazio ou inválido, null. */
+export function lerValor(texto: string): number | null {
+  let t = (texto || "").replace(/[R$\s]/g, "");
+  if (!t) return null;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  else if (!/^\d+\.\d{1,2}$/.test(t)) t = t.replace(/\./g, "");
+  return /^\d+(\.\d*)?$|^\.\d+$/.test(t) ? Math.round(parseFloat(t) * 100) / 100 : null;
+}
+
+export function chaveDoBairro(nome: string): string {
+  return limpo(nome).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+export function linhasDosBairros(lista: any): LinhaDeBairro[] {
+  if (!Array.isArray(lista)) return [];
+  return lista.map((b: any) => ({
+    nome: String(b?.name ?? ""),
+    taxa: Number.isFinite(Number(b?.fee)) ? Number(b.fee).toFixed(2).replace(".", ",") : "",
+    tempo: String(b?.eta ?? ""),
+  }));
+}
+
+/** O que falta em cada linha; "" quando ela já vale na loja. */
+export function avisosDosBairros(linhas: LinhaDeBairro[]): string[] {
+  const vistos = new Set<string>();
+  return linhas.map((l) => {
+    const chave = chaveDoBairro(l.nome);
+    if (!chave) return l.taxa.trim() || l.tempo.trim() ? "Escreva o nome do bairro." : "";
+    if (vistos.has(chave)) return "Este bairro já está na lista. Esta linha não foi salva.";
+    vistos.add(chave);
+    if (lerValor(l.taxa) == null) return "Preencha a taxa. Para entrega grátis, use 0,00.";
+    return "";
+  });
+}
+
+/** Só as linhas completas e sem repetição vão para o servidor. */
+export function bairrosParaSalvar(linhas: LinhaDeBairro[]): BairroDaEntrega[] {
+  const avisos = avisosDosBairros(linhas);
+  return linhas
+    .filter((l, i) => !avisos[i] && !!chaveDoBairro(l.nome))
+    .map((l) => ({ name: limpo(l.nome), fee: lerValor(l.taxa) as number, eta: limpo(l.tempo) || null }));
+}

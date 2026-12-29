@@ -2,7 +2,7 @@
 // AURA. — Canal Digital · Aba Entrega (Fase 5 + polish 20/05/2026)
 // Configura retirada e entrega:
 //  • Retirada: endereço + ETA livre
-//  • Entrega: modo de cobrança (flat | distance), CEP origem,
+//  • Entrega: modo de cobrança (flat | distance | neighborhood), CEP origem,
 //    faixas por km (até 3), frete grátis acima de, ETA livre
 //  • Horário de funcionamento (seg–dom)
 //  • Preview do checkout do cliente
@@ -33,7 +33,9 @@ import {
   AVISO_SEM_RECEBIMENTO, desligarPedeConfirmacao, semComoReceber, textosDoPrazo,
   type CampoDeRecebimento,
   avisoDoDia, horarioPodeSalvar, situacaoDoDia,
+  bairrosParaSalvar, lerValor, linhasDosBairros, type LinhaDeBairro,
 } from "./entrega";
+import { BairrosDaEntrega } from "./BairrosDaEntrega";
 
 // Narrow mode: phones estreitas (<480px) precisam stack do mode-grid
 const NARROW = Dimensions.get("window").width < 480;
@@ -41,7 +43,11 @@ const NARROW = Dimensions.get("window").width < 480;
 // ============================================================
 // Tipos & defaults
 // ============================================================
-type PricingMode = "flat" | "distance";
+type PricingMode = "flat" | "distance" | "neighborhood";
+
+function lerModo(v: any): PricingMode {
+  return v === "distance" || v === "neighborhood" ? v : "flat";
+}
 
 type DistanceTier = { max_km: number; fee: number };
 
@@ -175,9 +181,15 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
   const [pickupEtaText, setPickupEtaText] = useState<string>(config.pickup_eta_text || "");
   const [deliveryEtaText, setDeliveryEtaText] = useState<string>(config.delivery_eta_text || "");
 
-  const [pricingMode, setPricingMode] = useState<PricingMode>(
-    config.delivery_pricing_mode === "distance" ? "distance" : "flat"
-  );
+  // Pedido mínimo e taxa por bairro (tq-45 e tq-46): só com o servidor que
+  // já conhece os campos. A vitrine Studio tem checkout próprio, que não os
+  // usa: lá a tela segue com as duas opções de sempre.
+  const temRegrasNovas = vitrine !== "studio" && Array.isArray(config.delivery_neighborhoods);
+  const modoSalvo: PricingMode =
+    config.delivery_pricing_mode === "neighborhood" && !temRegrasNovas ? "flat" : lerModo(config.delivery_pricing_mode);
+  const [pricingMode, setPricingMode] = useState<PricingMode>(modoSalvo);
+  const [bairros, setBairros] = useState<LinhaDeBairro[]>(linhasDosBairros(config.delivery_neighborhoods));
+  const [minimoText, setMinimoText] = useState<string>(fmtMoney(config.delivery_min_order_amount));
 
   const [deliveryFeeText, setDeliveryFeeText] = useState<string>(
     fmtMoney(config.delivery_fee)
@@ -206,9 +218,20 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
   useEffect(() => { setPickupAddress(config.pickup_address || ""); }, [config.pickup_address]);
   useEffect(() => { setPickupEtaText(config.pickup_eta_text || ""); }, [config.pickup_eta_text]);
   useEffect(() => { setDeliveryEtaText(config.delivery_eta_text || ""); }, [config.delivery_eta_text]);
+  useEffect(() => { setPricingMode(modoSalvo); }, [modoSalvo]);
+  // A resposta do próprio salvamento não mexe no que está na tela: a lojista
+  // pode já estar digitando a próxima linha.
+  const bairrosEnviados = useRef<string | null>(null);
+  const bairrosDoServidor = JSON.stringify(config.delivery_neighborhoods ?? null);
   useEffect(() => {
-    setPricingMode(config.delivery_pricing_mode === "distance" ? "distance" : "flat");
-  }, [config.delivery_pricing_mode]);
+    if (bairrosEnviados.current === bairrosDoServidor) return;
+    bairrosEnviados.current = null;
+    setBairros(linhasDosBairros(config.delivery_neighborhoods));
+  }, [bairrosDoServidor]);
+  useEffect(() => {
+    const salvo = config.delivery_min_order_amount ?? null;
+    setMinimoText((atual) => ((lerValor(atual) || null) === salvo ? atual : fmtMoney(salvo)));
+  }, [config.delivery_min_order_amount]);
   useEffect(() => { setDeliveryFeeText(fmtMoney(config.delivery_fee)); }, [config.delivery_fee]);
   useEffect(() => { setOriginZipMasked(maskZip(config.origin_zip || "")); }, [config.origin_zip]);
   useEffect(() => {
@@ -308,7 +331,34 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
   // --- Modo de cobrança ---------------------------------------
   function handlePricingMode(v: PricingMode) {
     setPricingMode(v);
+    // Por bairro sem nenhum bairro deixaria a loja sem entrega: o modo só
+    // vale quando o primeiro bairro estiver pronto (handleBairros).
+    if (v === "neighborhood" && bairrosParaSalvar(bairros).length === 0) {
+      scheduleSave({ delivery_pricing_mode: modoSalvo });
+      return;
+    }
     scheduleSave({ delivery_pricing_mode: v });
+  }
+
+  function handleBairros(linhas: LinhaDeBairro[]) {
+    const tirouLinha = linhas.length < bairros.length;
+    setBairros(linhas);
+    const lista = bairrosParaSalvar(linhas);
+    // Todas as linhas pela metade: espera terminar, em vez de apagar a lista.
+    if (!lista.length && !tirouLinha) return;
+    bairrosEnviados.current = JSON.stringify(lista);
+    scheduleSave({
+      delivery_neighborhoods: lista,
+      ...(lista.length ? { delivery_pricing_mode: "neighborhood" } : {}),
+    });
+  }
+
+  // --- Pedido mínimo ------------------------------------------
+  function handleMinimo(v: string) {
+    setMinimoText(v);
+    const n = lerValor(v);
+    if (v.trim() && n == null) return;
+    scheduleSave({ delivery_min_order_amount: n || null });
   }
 
   // --- Taxa única ---------------------------------------------
@@ -557,7 +607,42 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                     Valor varia com km do cliente
                   </Text>
                 </Pressable>
+                {temRegrasNovas ? (
+                  <Pressable
+                    style={[s.modeCard, pricingMode === "neighborhood" && s.modeCardActive]}
+                    onPress={() => handlePricingMode("neighborhood")}
+                  >
+                    <Text style={[s.modeCardName, pricingMode === "neighborhood" && s.modeCardNameActive]}>
+                      Por bairro
+                    </Text>
+                    <Text style={s.modeCardDesc}>
+                      Cada bairro com sua taxa e seu tempo
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
+
+              {/* --- Por bairro --- */}
+              {pricingMode === "neighborhood" && (
+                <>
+                  <View style={s.sectionSep} />
+                  <Text style={cs.fieldLabel}>Bairros que você atende</Text>
+                  <Text style={s.helper}>
+                    Bairro, taxa e tempo. O cliente escolhe nesta lista, e fora dela não dá para pedir entrega.
+                  </Text>
+                  {bairrosParaSalvar(bairros).length === 0 ? (
+                    <View style={s.warnBox} accessibilityRole="alert">
+                      <Icon name="alert" size={14} color={p.amber} />
+                      <Text style={s.warnText}>
+                        {modoSalvo === "neighborhood"
+                          ? "Sem nenhum bairro, a loja fica sem entrega. Adicione um bairro ou escolha outro modo de cobrança."
+                          : "Adicione o primeiro bairro. Até lá, a loja continua cobrando como antes."}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <BairrosDaEntrega linhas={bairros} aoMudar={handleBairros} />
+                </>
+              )}
 
               {/* --- Flat --- */}
               {pricingMode === "flat" && (
@@ -725,6 +810,30 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                 </Text>
               </View>
 
+              {temRegrasNovas ? (
+                <>
+                  <View style={s.sectionSep} />
+                  <Text style={cs.fieldLabel}>Pedido mínimo</Text>
+                  <View style={s.inlineInput}>
+                    <View style={s.inlinePrefixWrap}>
+                      <Text style={s.inlinePrefix}>R$</Text>
+                    </View>
+                    <TextInput
+                      style={s.inlineField}
+                      value={minimoText}
+                      onChangeText={handleMinimo}
+                      placeholder="0,00"
+                      placeholderTextColor={p.ink3}
+                      accessibilityLabel="Pedido mínimo"
+                      keyboardType="decimal-pad"
+                    />
+                  </View>
+                  <Text style={s.helper}>
+                    Opcional. Conta o valor dos produtos, sem a taxa. Vale para entrega, não para retirada.
+                  </Text>
+                </>
+              ) : null}
+
               <View style={s.sectionSep} />
 
               {/* --- ETA --- */}
@@ -735,7 +844,9 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                 placeholder={prazo.entregaPlaceholder}
               />
               <Text style={s.helper}>
-                {prazo.entregaAjuda}
+                {pricingMode === "neighborhood"
+                  ? "Aparece nos bairros em que você não preencheu o tempo."
+                  : prazo.entregaAjuda}
               </Text>
             </View>
           ) : (
@@ -884,12 +995,14 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
               <View style={{ flex: 1 }}>
                 <Text style={s.previewTitle}>Entrega a domicílio</Text>
                 <Text style={s.previewSub} numberOfLines={2}>
-                  {previewTierLabel ? `${previewTierLabel}` : "Cobertura conforme distância"}
-                  {deliveryEtaText ? ` · ${deliveryEtaText}` : ""}
+                  {pricingMode === "neighborhood"
+                    ? "A taxa depende do bairro"
+                    : previewTierLabel ? `${previewTierLabel}` : "Cobertura conforme distância"}
+                  {pricingMode !== "neighborhood" && deliveryEtaText ? ` · ${deliveryEtaText}` : ""}
                 </Text>
               </View>
               <Text style={s.previewPrice}>
-                {previewFlatPrice > 0 ? `R$ ${fmtMoney(previewFlatPrice)}` : "—"}
+                {pricingMode === "neighborhood" ? "A calcular" : previewFlatPrice > 0 ? `R$ ${fmtMoney(previewFlatPrice)}` : "—"}
               </Text>
             </View>
           )}
