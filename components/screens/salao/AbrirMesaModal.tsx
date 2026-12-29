@@ -13,7 +13,7 @@ import { router } from "expo-router";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { numeroDaComanda, nomeDaComanda, MAX_NOME_DA_COMANDA } from "@/utils/comanda";
-import { numeroDaMesa, type MesaDoSalao } from "@/utils/salao";
+import { numeroDaMesa, reaisCurto, textoDoCouvert, type MesaDoSalao, type NoiteAgora } from "@/utils/salao";
 
 type Props = {
   visible: boolean;
@@ -23,6 +23,8 @@ type Props = {
   mesaInicial: string | null;
   livres: MesaDoSalao[];
   numeroSugerido: number;
+  /** A noite de agora: o couvert dela já nasce na conta (o servidor põe). */
+  noite?: NoiteAgora | null;
   onClose: () => void;
 };
 
@@ -54,6 +56,8 @@ export function AbrirMesaModal(props: Props) {
     setErro(null);
   }, [visible]);
 
+  const unit = Number(props.noite?.couvert) || 0;
+  const pagantes = balcao ? 1 : pessoas;
   const mesa = balcao ? null : livres.find(function (x) { return x.id === mesaId; }) || null;
 
   function seguir() {
@@ -132,6 +136,12 @@ export function AbrirMesaModal(props: Props) {
             </View>
           </View>
 
+          {unit > 0 && (
+            <Text style={s.couvert} testID="abrir-mesa-couvert">
+              Couvert da noite: {textoDoCouvert({ unit, pessoas: pagantes } as any)} = {reaisCurto(unit * pagantes)}. Já entra na conta.
+            </Text>
+          )}
+
           {!!erro && <Text style={s.erro} testID="abrir-mesa-erro">{erro}</Text>}
 
           <Pressable onPress={seguir} style={s.go} testID="abrir-mesa-seguir" accessibilityRole="button">
@@ -162,6 +172,7 @@ const s = StyleSheet.create({
     height: 44, borderRadius: 12, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg, paddingHorizontal: 14, fontSize: 16, color: Colors.ink,
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
   },
+  couvert: { marginTop: 14, fontSize: 14, lineHeight: 20, color: Colors.ink2 },
   erro: { marginTop: 12, fontSize: 13, color: Colors.red },
   go: { marginTop: 20, height: 50, borderRadius: 999, backgroundColor: Colors.violet, alignItems: "center", justifyContent: "center" },
   goTxt: { color: "#fff", fontSize: 16, fontWeight: "700" },

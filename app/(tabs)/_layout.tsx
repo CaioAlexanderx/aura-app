@@ -21,6 +21,7 @@ import { loteValidadeLigado } from "@/utils/loteValidade";
 import { lerKitsEnabled } from "@/utils/kits";
 import { painelNaFrente } from "@/utils/painelPerfumaria";
 import { useFrenteMecanica } from "@/hooks/useFrenteMecanica";
+import { abasComSalao } from "@/utils/salao";
 import { useSidebarLayout, applyLayoutToNav } from "@/hooks/useSidebarLayout";
 import { moduloEstaOculto } from "@/constants/modulosOcultos";
 import { linhaDoPlanoNoMenu } from "@/utils/planoDoGrupo";
@@ -513,15 +514,6 @@ function MBar() {
   const lojasComPersonalizados = useLojasComPersonalizados();
   const personalizadosNoMenu = personalizadosOn || lojasComPersonalizados.ligadas.size > 0;
 
-  // 4 tabs fixas no rodape (nao editaveis pelo cliente).
-  const MTABS = [
-    { r: "/", l: "Painel", ic: "dashboard", mod: "painel" },
-    { r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },
-    { r: "/financeiro", l: "Financeiro", ic: "wallet", mod: "financeiro" },
-    { r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },
-  ];
-  const fixedTabKeys = new Set(MTABS.map(t => t.r));
-
   // rawFilteredNav: mesma logica do desktop, base unica de items disponiveis.
   // 16/12/2026 (ap-34): numero de pendencias abertas das vendas offline.
   const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
@@ -536,6 +528,16 @@ function MBar() {
     () => applyLayoutToNav(rawFilteredNav, layout),
     [rawFilteredNav, layout]
   );
+
+  // 4 tabs fixas no rodape (nao editaveis pelo cliente). Na frente Adega e bar
+  // o Salao entra como quinta (qa-ad-09).
+  const MTABS = abasComSalao([
+    { r: "/", l: "Painel", ic: "dashboard", mod: "painel" },
+    { r: "/pdv", l: "Caixa", ic: "cart", mod: "pdv" },
+    { r: "/financeiro", l: "Financeiro", ic: "wallet", mod: "financeiro" },
+    { r: "/estoque", l: "Estoque", ic: "package", mod: "estoque" },
+  ], { r: "/salao", l: "Salão", ic: "users", mod: "salao" }, (co as any)?.segment, filteredNav.some(sec => sec.i.some(i => i.r === "/salao")));
+  const fixedTabKeys = new Set(MTABS.map(t => t.r));
 
   // Items pro menu "Mais" = todos do filteredNav que NAO estao nas tabs fixas.
   //
@@ -563,7 +565,7 @@ function MBar() {
     ];
     ordenado.push({ r: "/configuracoes", l: "Configurações", ic: "settings" });
     return ordenado;
-  }, [filteredNav]);
+  }, [filteredNav, MTABS.length]);
 
   const filteredTabs = MTABS.filter(t => visibleMods.has(t.mod));
 

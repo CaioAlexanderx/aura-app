@@ -162,7 +162,7 @@ describe("Tela 1 — o salão", () => {
     expect(texto(porId(tree, "salao-kpi-pessoas"))).toBe("Pessoas nas mesas8");
     expect(texto(porId(tree, "salao-kpi-couvert"))).toBe("Couvert nas mesasR$ 120");
     expect(texto(porId(tree, "salao-mesa-linha-1"))).toBe("4 pessoas · 48 min");
-    expect(texto(porId(tree, "salao-mesa-total-1"))).toBe("R$ 164");
+    expect(texto(porId(tree, "salao-mesa-total-1"))).toBe("R$ 180,40"); // 164 + 10%
     expect(texto(porId(tree, "salao-mesa-linha-2"))).toBe("Livre · 2 lugares");
     expect(porId(tree, "salao-mesa-total-2")).toBeUndefined();
     expect(texto(porId(tree, "salao-mesa-linha-7"))).toBe("4 pessoas · 1h12 · 2 comandas");
@@ -171,6 +171,42 @@ describe("Tela 1 — o salão", () => {
     expect(tudo).not.toContain("Ao vivo");
     expect(tudo).not.toContain("Pedidos saindo");
     expect(tudo).not.toContain("Reservada");
+  });
+
+  it("várias mesas: a faixa ao contrário vale, e cada erro aparece no seu bloco (qa-ad-10)", async () => {
+    const tree = montar(<TelaDoSalao />);
+    act(() => { porId(tree, "salao-mesas").props.onPress(); });
+    const ordem = () => tree.root.findAll((n) => ["mesa-salvar", "mesas-criar", "mesas-erro", "mesa-item-1"].includes(n.props.testID), { deep: false }).map((n) => n.props.testID);
+    // já existem 1, 2 e 7: "de 8 até 6" cria a 6 e a 8
+    mockSalao.criarMesa.mockResolvedValue({});
+    act(() => { porId(tree, "mesas-de").props.onChangeText("8"); porId(tree, "mesas-ate").props.onChangeText("6"); });
+    await act(async () => { porId(tree, "mesas-criar").props.onPress(); });
+    await esperar();
+    expect(mockSalao.criarMesa.mock.calls.map((c) => c[1])).toEqual([{ numero: 6 }, { numero: 8 }]);
+    expect(porId(tree, "mesas-erro")).toBeUndefined();
+    // número repetido na mesa sozinha: o erro fica logo abaixo dela
+    mockSalao.criarMesa.mockRejectedValue({ data: { code: "MESA_NUMERO_EM_USO" } });
+    act(() => { porId(tree, "mesa-numero").props.onChangeText("7"); });
+    await act(async () => { porId(tree, "mesa-salvar").props.onPress(); });
+    await esperar();
+    expect(texto(porId(tree, "mesas-erro"))).toBe("Já existe a mesa 07.");
+    expect(ordem()).toEqual(["mesa-salvar", "mesas-erro", "mesas-criar", "mesa-item-1"]);
+    // erro das várias: abaixo delas
+    await act(async () => { porId(tree, "mesas-criar").props.onPress(); });
+    expect(ordem()).toEqual(["mesa-salvar", "mesas-criar", "mesas-erro", "mesa-item-1"]);
+  });
+
+  it("abrir mesa em noite com couvert mostra o couvert, pelas pessoas; sem couvert, nada (qa-ad-10)", () => {
+    mockDados[JSON.stringify(["salao", "empresa-1"])] = { data: { ...SALAO, noite_agora: { id: "n1", atracao: "Trio", hora: "21:00", couvert: "15.00" } } };
+    const tree = montar(<TelaDoSalao />);
+    act(() => { porId(tree, "salao-mesa-2").props.onPress(); });
+    expect(texto(porId(tree, "abrir-mesa-couvert"))).toBe("Couvert da noite: 2 × R$ 15 = R$ 30. Já entra na conta.");
+    act(() => { porId(tree, "abrir-mesa-mais").props.onPress(); });
+    expect(texto(porId(tree, "abrir-mesa-couvert"))).toBe("Couvert da noite: 3 × R$ 15 = R$ 45. Já entra na conta.");
+    mockDados[JSON.stringify(["salao", "empresa-1"])] = { data: { ...SALAO, noite_agora: { id: "n1", atracao: "Trio", hora: "21:00", couvert: 0 } } };
+    const outra = montar(<TelaDoSalao />);
+    act(() => { porId(outra, "salao-mesa-2").props.onPress(); });
+    expect(porId(outra, "abrir-mesa-couvert")).toBeUndefined();
   });
 
   it("backend sem o Salão (404): aviso curto e o caminho do Caixa", () => {
@@ -468,8 +504,9 @@ describe("Fase 2 — o preparo no Salão", () => {
     const tree = montar(<TelaDoSalao />);
     expect(texto(porId(tree, "salao-kpi-saindo"))).toBe("Pedidos saindo5");
     expect(texto(porId(tree, "salao-mesa-estado-1"))).toBe("Pronto para levar");
-    expect(porId(tree, "salao-mesa-linha-1")).toBeUndefined();
-    expect(texto(porId(tree, "salao-mesa-total-1"))).toBe("R$ 164");
+    // qa-ad-10: o selo não esconde mais pessoas e tempo.
+    expect(texto(porId(tree, "salao-mesa-linha-1"))).toBe("4 pessoas · 48 min");
+    expect(texto(porId(tree, "salao-mesa-total-1"))).toBe("R$ 180,40");
     expect(texto(porId(tree, "salao-mesa-estado-7"))).toBe("Atrasado na cozinha");
     // mesa livre nunca ganha selo
     expect(porId(tree, "salao-mesa-estado-2")).toBeUndefined();

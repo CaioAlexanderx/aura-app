@@ -195,7 +195,7 @@ export type CartaoDaMesa = {
   ocupada: boolean;
   /** "4 pessoas · 48 min" (ocupada) ou "Livre · 2 lugares". */
   linha: string;
-  /** Total da mesa (só ocupada). */
+  /** Total da mesa (só ocupada), com os 10%: o mesmo da conta e da lista de Comandas. */
   total: number;
 };
 
@@ -226,7 +226,8 @@ export function resumoDoSalao(dados: DadosDoSalao | null | undefined, agora: num
     ocupadas++;
     const p = m.pessoas != null ? Math.floor(Number(m.pessoas) || 0) : somaDasComandas(cs, "pessoas");
     pessoas += p;
-    couvert += somaDasComandas(cs.filter(function (c) { return c.couvert_pago !== true && c.couvert?.pago !== true; }), "couvert_total");
+    const couvertDaMesa = somaDasComandas(cs.filter(function (c) { return c.couvert_pago !== true && c.couvert?.pago !== true; }), "couvert_total");
+    couvert += couvertDaMesa;
     const desde = m.aberta_desde || cs.reduce(function (a: string | null, c) {
       return !a || Date.parse(c.opened_at) < Date.parse(a) ? c.opened_at : a;
     }, null);
@@ -235,7 +236,10 @@ export function resumoDoSalao(dados: DadosDoSalao | null | undefined, agora: num
     const t = tempoNaMesa(minutosDesde(desde, agora));
     if (t) partes.push(t);
     if (cs.length > 1) partes.push(cs.length + " comandas");
-    const total = m.total != null && isFinite(Number(m.total)) ? round2(Number(m.total)) : somaDasComandas(cs, "subtotal");
+    // O servidor manda consumo + couvert a cobrar; os 10% entram por comanda, só
+    // sobre o consumo, como na conta da mesa.
+    const semServico = m.total != null && isFinite(Number(m.total)) ? Number(m.total) : somaDasComandas(cs, "subtotal") + couvertDaMesa;
+    const total = round2(semServico + cs.reduce(function (s, c) { return s + taxaDeServico(c.subtotal, TAXA_DE_SERVICO_PCT); }, 0));
     return { mesa: m, ocupada, total, linha: partes.join(" · ") };
   });
   return {
@@ -248,6 +252,15 @@ export function resumoDoSalao(dados: DadosDoSalao | null | undefined, agora: num
 export function rotuloDoBalcao(c: Pick<ComandaNoSalao, "number" | "name" | "subtotal">): string {
   const nome = String(c.name || "").trim();
   return "Nº " + c.number + (nome ? " · " + nome : "") + " · " + reaisCurto(c.subtotal);
+}
+
+/** Barra de baixo do celular: na frente Adega e bar o Salão entra logo depois
+ *  do Caixa (qa-ad-09). `noMenu` = o item Salão está no menu desta pessoa
+ *  (comandas ligadas, plano, permissão e não escondido por ela). */
+export function abasComSalao<T extends { r: string }>(abas: T[], salao: T, segment: string | null | undefined, noMenu: boolean): T[] {
+  if (segment !== "adega" || !noMenu) return abas;
+  const i = abas.findIndex(function (a) { return a.r === "/pdv"; });
+  return [...abas.slice(0, i + 1), salao, ...abas.slice(i + 1)];
 }
 
 /** Todos os números de comanda abertos no salão (mesas e balcão). */
