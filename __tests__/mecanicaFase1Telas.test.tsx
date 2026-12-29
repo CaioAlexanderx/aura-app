@@ -353,17 +353,17 @@ describe("lista de veículos", () => {
     expect(JSON.stringify(mockListar.mock.calls)).not.toContain("ABC1D23");
   });
 
-  // Revisão do app#1592: sem cliente o servidor só recusava (404) depois de
-  // tudo preenchido. O botão aparece só na garagem de um cliente.
-  test("+ Veículo só com o cliente (?customer_id=)", () => {
-    mockDados["veiculos"] = { veiculos: [LINHA] };
+  // 29/12/2026 (qa-me-09): sem cliente, o formulário pergunta de quem é o
+  // carro (o servidor recusa veículo sem dono). "Todas as lojas" não cria.
+  test("+ Veículo também na lista vazia, sem cliente escolhido; em Todas as lojas, não", () => {
+    mockDados["veiculos"] = { veiculos: [] };
     let t!: renderer.ReactTestRenderer;
     act(() => { t = renderer.create(<ListaDeVeiculos />); });
-    expect(tem(t, "veiculos-novo")).toBe(false);
-    act(() => { t.unmount(); });
-    mockParams = { customer_id: "cli-1" };
-    act(() => { t = renderer.create(<ListaDeVeiculos />); });
     expect(tem(t, "veiculos-novo")).toBe(true);
+    act(() => { t.unmount(); });
+    mockAuth = { ...mockAuth, consolidatedView: true };
+    act(() => { t = renderer.create(<ListaDeVeiculos />); });
+    expect(tem(t, "veiculos-novo")).toBe(false);
   });
 
   test("vazia: o texto do contrato", () => {
