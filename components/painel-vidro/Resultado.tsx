@@ -33,6 +33,9 @@ function EntrouSaiu({ entrou, saiu, chave, m }: { entrou: number; saiu: number; 
   );
 }
 
+/** Na coluna estreita, quebra antes de "até o dia 29", nunca no meio. */
+const juntoNoFim = (t: string): string => t.replace(/até o dia \d+/, (fim) => fim.replace(/ /g, "\u00A0"));
+
 export function Resultado({ r, escopo, entra, periodo, onPeriodo, onVer, celular }: {
   r: ResultadoDoPeriodo;
   /** De quem são os números (a loja, ou todas): trocou, eles contam de novo do zero. */
@@ -100,7 +103,7 @@ export function Resultado({ r, escopo, entra, periodo, onPeriodo, onVer, celular
               {k.selo && !ocultos ? <Selo peq tom={k.selo.tom} seta={k.selo.seta} testID={"apoio-selo-" + k.rotulo} style={{ alignSelf: "center" }}>{k.selo.texto}</Selo> : null}
             </View>
             {k.ajuda ? <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{k.ajuda}</Text> : null}
-            {k.contra && !ocultos ? <Text testID={"apoio-contra-" + k.rotulo} style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{k.contra}</Text> : null}
+            {k.contra && !ocultos ? <Text testID={"apoio-contra-" + k.rotulo} style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{juntoNoFim(k.contra)}</Text> : null}
           </View>
         ))}
       </View>
