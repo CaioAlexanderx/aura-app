@@ -179,6 +179,10 @@ describe("Editar cliente: Perfume que gosta", () => {
   test("cadastro novo: sem bloco (o cliente ainda não existe)", async () => {
     const tree = await montar(<AddCustomerForm onSave={jest.fn()} onCancel={jest.fn()} olfativo={{ companyId: "co-1" }} />);
     expect(porId(tree, "cliente-perfume")).toHaveLength(0);
+    // qa-pf-04: o exemplo de Observações não pede dado de saúde.
+    const exemplos = tree.root.findAll((n: any) => !!n.props?.onChangeText).map((n: any) => String(n.props.placeholder));
+    expect(exemplos).toContain("Ex.: prefere falar pelo WhatsApp");
+    expect(exemplos.join(" ")).not.toContain("alergias");
     expect(mockLeituras.filter((l) => l.chave.startsWith("olfativo") && l.enabled)).toHaveLength(0);
     tree.unmount();
   });

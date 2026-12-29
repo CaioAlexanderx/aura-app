@@ -161,8 +161,8 @@ export default function ClientesScreen() {
   const oticaLigada = pdvDoForm.settings.otica_enabled === true;
   // Perfumaria (frente da loja ativa): o cliente é do dono, então qualquer
   // loja dele grava; vai a do cadastro do cliente, ou a ativa.
-  const olfativoDoForm = mapaOlfativoLigado((company as any)?.segment ?? null) && !isDemo && editTarget
-    ? { companyId: String(editTarget.company_id || company?.id || "") }
+  const olfativoDoForm = mapaOlfativoLigado((company as any)?.segment ?? null) && !isDemo
+    ? { companyId: String(editTarget?.company_id || company?.id || "") }
     : null;
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
