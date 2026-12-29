@@ -961,6 +961,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
 
           {conferindoModelos && nota ? (
             <PassoModelos
+              companyId={companyId}
               key={chaveDaNota + "|" + (fornecedorId || "")}
               conf={modelos.conf} falhou={modelos.falhou} aoTentar={modelos.tentar}
               estreito={estreito} semCusto={semCusto} comLote={comLote} nota={nota}

@@ -198,7 +198,7 @@ describe("SecaoEstoque — perfil Matcon", () => {
     expect(t).toContain("Total 148,48 m² em 2 lotes");
     expect(t).toContain("(= 64 caixas)");
     expect(t).toContain("41 caixas");
-    expect(t).toContain("Me avise abaixo de");
+    expect(t).toContain("Me avise quando restar");
     expect(t).toContain("o lote entra sozinho");
 
     tree.unmount();

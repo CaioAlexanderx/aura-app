@@ -20,7 +20,7 @@
 // 22/09/2026 — PERFIL MATCON (docs/mockups/matcon-cadastro-produto.html,
 // ponto ⑤ e tela 3). A unidade e o "Compro por" saíram daqui para o card
 // "Como você vende" (SecaoPreco). O estoque vira a frase "Tenho [x] m² em
-// estoque (≈ 64 caixas), e me avise abaixo de [y] m²." em qualquer unidade
+// estoque (≈ 64 caixas), e me avise quando restar [y] m²." em qualquer unidade
 // (vírgula só nas fracionadas), e a UNIDADE decide a segunda opção:
 // m²/m³ com lote ligado → "Por lote e tonalidade" (só no cadastro: as
 // pilhas que já estão na prateleira); o resto → "Por cor e medida" (a
@@ -70,6 +70,7 @@ import { rotuloDaLojaNaGrade, rotuloDoMinimo } from "./lojasDoCadastro";
 import { RolagemComSetas } from "./RolagemComSetas";
 import { GradeDeApresentacao, type ApresentacaoDaGrade } from "./GradeDeApresentacao";
 import { seloDasApresentacoes, BOTAO_NOVA_APRESENTACAO, ROTULO_APRESENTACOES, EXEMPLO_DO_ML } from "./apresentacao";
+import { TR } from "../repor/textosRepor";
 import { QuadroDeCoresETamanhos, type QuadroDoCadastro } from "./QuadroDeCoresETamanhos";
 import { EIXOS_DA_GRADE, cabecalhoDaGrade, normalizarTamanhoDoEixo, rotuloDaLinha, seloDaLinha, type EixoDaGrade } from "./joia";
 
@@ -406,7 +407,7 @@ export function SecaoEstoque(p: Props) {
             />
             <Text style={s.hint}>{TEXTO_ESTOQUE_DO_KIT}</Text>
           </Campo>
-          <Campo label="Avisar quando chegar em" style={{ flex: 1, marginBottom: 0 }}>
+          <Campo label="Estoque mínimo" style={{ flex: 1, marginBottom: 0 }}>
             <Entrada
               value={p.minimo}
               onChangeText={(v: string) => p.onMinimo(v.replace(/\D/g, ""))}
@@ -414,7 +415,7 @@ export function SecaoEstoque(p: Props) {
               placeholder="0"
               keyboardType="number-pad"
             />
-            <Text style={s.hint}>Estoque mínimo. Aparece na aba Alertas.</Text>
+            <Text style={s.hint}>{TR.dicaDoMinimoDoKit}</Text>
           </Campo>
         </View>
       </Secao>
@@ -554,7 +555,7 @@ export function SecaoEstoque(p: Props) {
             </View>
           </View>
           <View style={[fr.frase, { marginTop: 8 }]}>
-            <Text style={fr.fraseTxt}>Me avise abaixo de</Text>
+            <Text style={fr.fraseTxt}>Me avise quando restar</Text>
             {minimoNaFrase}
             <Text style={fr.fraseTxt}>{unidadeFrase + "."}</Text>
           </View>
@@ -594,11 +595,11 @@ export function SecaoEstoque(p: Props) {
               {caixasDoEstoque ? (
                 <Text style={fr.fraseMono}>{"(≈ " + caixasDoEstoque + "),"}</Text>
               ) : null}
-              <Text style={fr.fraseTxt}>e me avise abaixo de</Text>
+              <Text style={fr.fraseTxt}>e me avise quando restar</Text>
               {minimoNaFrase}
               <Text style={fr.fraseTxt}>{unidadeFrase + "."}</Text>
             </View>
-            <Text style={s.hint}>Estoque mínimo. Aparece na aba Alertas.</Text>
+            <Text style={s.hint}>{TR.dicaDoMinimo}</Text>
           </View>
         ) : (
         <View style={[s.linha2, p.narrow && { flexDirection: "column", gap: 0 }]}>
@@ -619,7 +620,7 @@ export function SecaoEstoque(p: Props) {
               placeholder="0"
               keyboardType="number-pad"
             />
-            <Text style={s.hint}>Estoque mínimo. Aparece na aba Alertas.</Text>
+            <Text style={s.hint}>{TR.dicaDoMinimo}</Text>
           </Campo>
         </View>
         )}

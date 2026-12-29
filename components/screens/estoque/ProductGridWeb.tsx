@@ -28,11 +28,14 @@ import { fmtQty, unidadeParaQuantidade, nomeDaUnidade } from "@/utils/matconUnit
 import { faltaCodigoNfse } from "@/utils/nfseServico";
 import { DICA_FALTA_NFSE, SELO_FALTA_NFSE } from "./nfseNaLista";
 import { SeloDaLoja } from "./FiltroDeLoja";
+import { estaNoMinimo } from "./repor/reporRegras";
 
 const fmtBRL = (n: number) =>
   "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 type Props = {
+  /** 28/12/2026: os produtos no mínimo segundo o servidor (Repor estoque). */
+  noMinimo?: ReadonlySet<string> | null;
   items: Product[];
   onEdit?: (p: Product) => void;
   onDelete?: (id: string) => void;
@@ -47,7 +50,7 @@ type Props = {
   nomeDaLojaDe?: (p: Product) => string | null;
 };
 
-export function ProductGridWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, emiteNfse, nomeDaLojaDe }: Props) {
+export function ProductGridWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, emiteNfse, nomeDaLojaDe, noMinimo }: Props) {
   const C = useColors();
   const { isDark } = useThemeStore();
   const { m } = useValoresOcultos();
@@ -99,7 +102,7 @@ export function ProductGridWeb({ items, onEdit, onDelete, onLink, bulkMode, bulk
     } as any}>
       {items.map(p => {
         const price = (p as any).price || 0;
-        const low = p.stock <= p.minStock && p.unit !== "srv";
+        const low = estaNoMinimo(p, noMinimo);
         const sku = (p as any).sku || p.code || "—";
         const isSelected = bulkSelected.has(p.id);
         const variant = [p.color, p.size].filter(Boolean).join(" · ") || nomeDaUnidade(p.unit);

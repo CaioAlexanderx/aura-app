@@ -27,6 +27,7 @@ import { ReservaNaLinha } from "./ReservaNaLinha";
 import { reservadoDoProduto } from "@/utils/reservaDoPedido";
 import { comClientesDoProduto, paraResolverDoProduto } from "@/utils/comClientes";
 import { SeloDaLoja } from "./FiltroDeLoja";
+import { estaNoMinimo } from "./repor/reporRegras";
 
 // 14/11/2026 (CP2b da revisão de cores): a tabela própria desta lista (24
 // hex exatos; o resto saía como o hex cru, "#C3B091") saiu. A cor do
@@ -46,9 +47,11 @@ function isServiceProduct(p: Product) {
 
 export function ProductRow({
   product, onDelete, onEdit, onLink,
-  isSelected, onSelect, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLoja = null, linhaDaPeca = null,
+  isSelected, onSelect, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLoja = null, linhaDaPeca = null, noMinimo = null,
 }: {
   product: Product;
+  /** 28/12/2026: os produtos no mínimo segundo o servidor (Repor estoque). */
+  noMinimo?: ReadonlySet<string> | null;
   onDelete?: (id: string) => void;
   onEdit?: (product: Product) => void;
   // M-STOCKLINK MSL-05: callback opcional pra abrir modal de vínculo
@@ -82,7 +85,8 @@ export function ProductRow({
   const isWeb = Platform.OS === "web";
   const isService = isServiceProduct(product);
   // Servico nao tem estoque, entao nunca esta "baixo"
-  const isLow = !isService && product.stock <= product.minStock;
+  // 28/12/2026: só quem tem mínimo (a mesma regra do número do topo).
+  const isLow = !isService && estaNoMinimo(product, noMinimo);
   // 23/09/2026 (QA producao, item 9): sem custo cadastrado (null ou 0) a
   // margem nao existe — "—" em vez do 100% enganoso de antes.
   const marginValue = computeMargin(product.price, product.cost);

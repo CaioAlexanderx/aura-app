@@ -127,11 +127,12 @@ export function CampoDinheiro({ valor, ao, estilo, placeholder = "0,00", ...p }:
   );
 }
 
-export function CampoQuantidade({ valor, ao, estilo, placeholder = "0", ...p }: PropsDoNumero & { ao: (v: number) => void }) {
+/** `comZero`: mostra o 0 gravado e diz se o campo ficou vazio (vazio e 0 são respostas diferentes). */
+export function CampoQuantidade({ valor, ao, estilo, placeholder = "0", comZero, ...p }: PropsDoNumero & { ao: (v: number, vazio: boolean) => void; comZero?: boolean }) {
   return (
     <Campo
-      {...p} numerico placeholder={placeholder} valor={quantidadeNoCampo(valor)} estilo={[MONO, estilo]}
-      limpar={limparQuantidade} ao={(x) => ao(quantidadeDoTexto(x))}
+      {...p} numerico placeholder={placeholder} valor={comZero && valor === 0 ? "0" : quantidadeNoCampo(valor)} estilo={[MONO, estilo]}
+      limpar={limparQuantidade} ao={(x) => ao(quantidadeDoTexto(x), !x.trim())}
     />
   );
 }
