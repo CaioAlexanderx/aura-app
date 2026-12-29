@@ -303,7 +303,7 @@ export function quantidadeDePessoas(texto: string | number | null | undefined): 
 /** id do produto → quantidade escolhida. */
 export type RodadaEmMontagem = Record<string, number>;
 
-export type ProdutoDaRodada = { id: string; name: string; price: number; unit?: string | null };
+export type ProdutoDaRodada = { id: string; name: string; price: number; unit?: string | null; category?: string | null };
 
 /** O catálogo (useProducts) → os produtos da rodada, pela mesma regra de
  *  preço do Caixa (useCart.addToCart): produto em promoção (De/Por) vale o
@@ -314,7 +314,7 @@ export function produtosDaRodada(products: any[] | null | undefined): ProdutoDaR
     .filter(function (p) { return p && p.id && !p.has_variants; })
     .map(function (p) {
       const promo = promoDoItem(p);
-      return { id: String(p.id), name: String(p.name || ""), price: promo ? promo.por : (Number(p.price) || 0), unit: p.unit || null };
+      return { id: String(p.id), name: String(p.name || ""), price: promo ? promo.por : (Number(p.price) || 0), unit: p.unit || null, category: p.category || null };
     })
     .sort(function (a, b) { return a.name.localeCompare(b.name, "pt-BR"); });
 }
@@ -376,6 +376,42 @@ export function filtrarProdutosDaRodada<T extends { name: string }>(lista: T[], 
   const q = semAcento(String(busca || "").trim());
   if (!q) return lista;
   return lista.filter(function (p) { return semAcento(String(p.name || "")).includes(q); });
+}
+
+// ── As categorias da Nova rodada (29/12/2026, qa-ad-06) ──────
+
+export const SEM_CATEGORIA = "Outros";
+/** O que o catálogo escreve em produto sem categoria (useProducts). */
+const PADRAO_DO_CATALOGO = "Produtos";
+
+export type GrupoDaRodada<T> = { nome: string; produtos: T[] };
+
+/** Os produtos por categoria, na ordem do cadastro da loja (`ordem`: os nomes,
+ *  como em Organizar categorias). Categoria sem produto não aparece; a que não
+ *  está no cadastro vem depois, em ordem alfabética; sem categoria → "Outros",
+ *  no fim. Dentro do grupo, a ordem que os produtos já trazem (alfabética). */
+export function agruparPorCategoria<T extends { category?: string | null }>(produtos: T[], ordem: string[]): GrupoDaRodada<T>[] {
+  const chave = function (n: string) { return semAcento(n.trim()); };
+  const posicao = new Map<string, number>();
+  ordem.forEach(function (n, i) { if (!posicao.has(chave(n))) posicao.set(chave(n), i); });
+  const grupos = new Map<string, GrupoDaRodada<T>>();
+  for (const p of produtos) {
+    const c = String(p.category || "").trim();
+    const semCategoria = !c || (c === PADRAO_DO_CATALOGO && !posicao.has(chave(c)));
+    const nome = semCategoria ? SEM_CATEGORIA : c;
+    let g = grupos.get(chave(nome));
+    if (!g) { g = { nome, produtos: [] }; grupos.set(chave(nome), g); }
+    g.produtos.push(p);
+  }
+  const peso = function (g: GrupoDaRodada<T>): number {
+    const i = posicao.get(chave(g.nome));
+    if (i !== undefined) return i;
+    return chave(g.nome) === chave(SEM_CATEGORIA) ? Infinity : ordem.length;
+  };
+  return Array.from(grupos.values()).sort(function (a, b) {
+    const x = peso(a), y = peso(b);
+    return x === y ? a.nome.localeCompare(b.nome, "pt-BR") : x - y;
+  });
 }
 
 // ── Depois da venda ──────────────────────────────────────────
