@@ -26,6 +26,7 @@ import { useEstadoDoRelatorio, useRelatorioProdutos } from "@/hooks/useRelatorio
 import { maskDateBR, brDateToISO } from "@/utils/mask";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { ResultadoDoRelatorio } from "./ResultadoDoRelatorio";
+import { useLinkDoHistorico } from "@/components/historico-produto/useHistoricoDoProduto";
 import { AjustarRelatorio, type CategoriaDoPainel } from "./AjustarRelatorio";
 import { useCategories } from "@/hooks/useCategories";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
@@ -34,7 +35,7 @@ import { formatarCnpj, TETO_DO_ARQUIVO, type Empresa } from "@/utils/relatorioAr
 import {
   MODELOS, PERIODOS, MODELO_INICIAL, modelosVisiveis, colunasVisiveis, ordemEfetiva, faixaDoPeriodo,
   fraseResposta, kpisDoModelo, avisoDeCobertura, hojeSP, textoDaFrase, chaveDoModeloLembrado,
-  type PeriodoRelatorio,
+  type PeriodoRelatorio, type LinhaRelatorio,
 } from "@/utils/relatorioProdutos";
 
 var LARGURA_COMPACTA = 600;
@@ -104,6 +105,16 @@ export function TabRelatorios({ hrefCustos }: Props) {
   var consolidado = r.resposta ? r.resposta.escopo === "grupo" : r.consolidado;
   var cols = colunasVisiveis(estado, { podeVerCusto: podeVerCusto, consolidado: consolidado });
   var ordem = ordemEfetiva(estado, podeVerCusto);
+
+  // 28/12/2026: o nome abre o histórico do produto no período do relatório. Em
+  // "Todas as lojas", a linha que soma lojas não diz de qual é: fica sem link.
+  var primeira = r.linhas[0];
+  var lojaDaLinha = primeira ? (primeira.loja ? primeira.loja.company_id : consolidado ? null : companyId) : null;
+  var linkHistorico = useLinkDoHistorico(lojaDaLinha, primeira ? primeira.product_id : null);
+  var historicoDe = linkHistorico && faixa ? function(l: LinhaRelatorio) {
+    if (consolidado && !l.loja) return null;
+    return linkHistorico!({ produto: l.product_id, periodo: { tipo: "faixa", de: faixa!.de, ate: faixa!.ate }, ...(l.loja ? { loja: l.loja.company_id } : {}) });
+  } : undefined;
 
   var ctx = r.resposta ? {
     escolha: estado.escolha,
@@ -324,6 +335,7 @@ export function TabRelatorios({ hrefCustos }: Props) {
               temMais={r.temMais}
               carregandoMais={r.carregandoMais}
               onMostrarMais={r.mostrarMais}
+              historicoDe={historicoDe}
             />
           )}
 

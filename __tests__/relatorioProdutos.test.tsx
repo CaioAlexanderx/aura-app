@@ -29,6 +29,9 @@ jest.mock("@/stores/auth", () => ({
   },
 }));
 
+var mockModulos = new Set<string>(["financeiro"]);
+jest.mock("@/hooks/useVisibleModules", () => Object.assign({}, jest.requireActual("@/hooks/useVisibleModules"), { useVisibleModules: () => mockModulos, useVisibleModulesProntos: () => true }));
+
 var mockConsulta = { consulta: false, carregando: false, semCusto: false };
 jest.mock("@/hooks/useEstoqueConsulta", () => ({ useEstoqueConsulta: () => mockConsulta }));
 
@@ -350,5 +353,30 @@ describe("chave de módulo da aba", () => {
 describe("definições", () => {
   it("modelos de custo marcados", () => {
     expect(Object.keys(MODELOS).filter((m) => (MODELOS as any)[m].custo)).toEqual(["mais_lucrativos", "margem_baixa", "sem_custo"]);
+  });
+});
+
+// 28/12/2026: a linha abre o histórico do produto no período do relatório.
+describe("nome do produto", () => {
+  const links = (tree: any) => tree.root.findAll((n: any) => n.type === "a" && /historico/.test(n.props.href || "")).map((n: any) => n.props.href);
+  beforeEach(() => { mockLargura = 1200; mockUrls = []; });
+  afterEach(() => { mockModulos = new Set(["financeiro"]); });
+
+  it("quem vê o Estoque: link com as mesmas datas; em todas as lojas, só a linha que diz a loja", async () => {
+    mockModulos = new Set(["financeiro", "estoque", "estoque.historico_produto"]);
+    mockResposta = (url: string) => (url.includes("/diferencas") ? { itens: [] } : resposta({ linhas: [linha(), linha({ chave: "p2", product_id: "p2", loja: { company_id: "empresa-2", nome: "Filial" } }), linha({ chave: "p3", loja: null })], escopo: "grupo" }));
+    var tree = await montar();
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    var q = new URLSearchParams(mockUrls[0].split("?")[1]);
+    var datas = "&de=" + q.get("de") + "&ate=" + q.get("ate");
+    expect(q.get("de")).toMatch(/^\d{4}-/);
+    expect(links(tree)).toEqual(["/estoque/historico?produto=p1" + datas, "/estoque/historico?produto=p2" + datas + "&loja=empresa-2"]);
+  });
+
+  it("quem só vê o Financeiro: sem link e sem pergunta ao servidor", async () => {
+    mockResposta = resposta();
+    var tree = await montar();
+    expect(links(tree)).toEqual([]);
+    expect(mockUrls.some((u) => u.includes("historico"))).toBe(false);
   });
 });
