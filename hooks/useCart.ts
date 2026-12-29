@@ -18,7 +18,7 @@ import { toast } from "@/components/Toast";
 import { avisoDeEstoque } from "@/utils/salao";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { aoRecarregar, apagarVendaGuardada, guardarVenda, recuperarVenda } from "@/utils/vendaGuardada";
-import { ehIdDeCatalogo } from "@/utils/comanda";
+import { chaveDaTaxa, ehIdDeCatalogo, taxaDeServico } from "@/utils/comanda";
 import { camposDaCondicionalNaVenda, ehErroDaCondicional } from "@/utils/condicionalNoCaixa";
 import { TEXTOS_DA_MUDANCA, avisoDaVendaNoLugar, camposDaMudancaNaVenda, ehRecusaDaMudanca, ehVendaNoLugar, itensQueBaixam, lerNoLugar, levouDoProduto, type ControleDaMudanca } from "@/utils/vendaNoLugar";
 import { linhaDoFrete, valorDoFrete } from "@/utils/frete";
@@ -163,6 +163,10 @@ export type ComandaNoCarrinho = {
   /** Só uma parte da comanda: ela continua aberta depois da venda. É da tela;
    *  não vai no POST. */
   parcial?: boolean;
+  /** De onde sai a taxa de serviço: as linhas da comanda no carrinho e o que
+   *  falta nelas para dar o consumo do servidor (centavos de arredondamento).
+   *  É da tela; não vai no POST. */
+  taxaSobre?: { linhas: string[]; ajuste: number };
 };
 
 /** C12: o que o Caixa da condicional entrega ao carrinho (hooks/useCondicionalNoCaixa). */
@@ -672,6 +676,33 @@ export function useCart(
     aplicarGuardada([]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, usuarioId, retomada]);
+
+  // 29/12/2026: mudou a quantidade ou o preço do consumo da comanda, a taxa de
+  // serviço muda junto (o preço dela não se edita). Só o valor da linha: sem
+  // mexer no carrinho ele é o de sempre. Taxa excluída não volta.
+  useEffect(() => {
+    if (!comanda || !comanda.taxaSobre) return;
+    const chave = chaveDaTaxa(comanda.id);
+    const linha = cart.find(function(i) { return i.productId === chave; });
+    if (!linha) return;
+    const { linhas, ajuste } = comanda.taxaSobre;
+    const doConsumo = cart.filter(function(i) { return linhas.indexOf(i.productId) >= 0; });
+    const consumo = doConsumo.reduce(function(s, i) { return s + i.price * i.qty; }, 0);
+    const taxa = doConsumo.length > 0 ? taxaDeServico(r2(consumo + ajuste), comanda.feePct) : 0;
+    if (Math.abs(taxa - linha.price) < 0.005) return;
+    setCart(function(prev) {
+      if (!(taxa > 0)) return prev.filter(function(i) { return i.productId !== chave; });
+      return prev.map(function(i) {
+        if (i.productId !== chave) return i;
+        const noCartaoNovo = i.cardPrice != null ? precoNoCartaoDoItem(taxa, null, cardCfg) : null;
+        return {
+          ...i, price: taxa, listPrice: taxa,
+          ...(noCartaoNovo != null ? { cardPrice: noCartaoNovo, cardListPrice: noCartaoNovo } : {}),
+        };
+      });
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, comanda]);
 
   useEffect(() => {
     if (comanda && cart.length === 0) setComanda(null);

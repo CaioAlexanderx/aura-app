@@ -302,7 +302,11 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
     p.limpar();
     // A comanda inteira (mesmo pelo "Alguns itens" com tudo marcado) leva o
     // couvert; uma parte, não.
-    linhasParaOCarrinho(ehParte ? parte : c, taxaPct).forEach(function (l) {
+    const cobrada = ehParte ? parte : c;
+    const linhas = linhasParaOCarrinho(cobrada, taxaPct);
+    const doConsumo = linhas.filter(function (l) { return !ehTaxaOuCouvert(l.key); });
+    const soma = doConsumo.reduce(function (s, l) { return s + l.price * l.qty; }, 0);
+    linhas.forEach(function (l) {
       const doCatalogo = p.products.find(function (x) { return x.id === l.key.split("__")[0]; });
       p.addToCart({
         id: l.key, name: l.name, price: l.price, unit: l.unit,
@@ -317,6 +321,10 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
       ...(ids.length > 0 ? { itemIds: ids } : {}),
       ...(Object.keys(qtd).length > 0 ? { itemQty: qtd } : {}),
       ...(ehParte ? { parcial: true } : {}),
+      ...(taxaPct > 0 ? { taxaSobre: {
+        linhas: doConsumo.map(function (l) { return l.key; }),
+        ajuste: Math.round((cobrada.subtotal - soma) * 100) / 100,
+      } } : {}),
     });
     if (ehParte) {
       const n = parte.items.length;
