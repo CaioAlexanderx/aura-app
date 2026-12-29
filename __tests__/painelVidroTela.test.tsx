@@ -315,6 +315,7 @@ describe("cor e comparação", () => {
     expect(textoDe(tree)).toContain("Saldo do mês");
     expect(textoDe(tree)).toMatch(/5\.171,80 recebidos[\s\S]*2\.519,60 pagos/);
     expect(textoDe(tree)).not.toMatch(/entraram|saíram/);
+    expect(textoDe(tree)).toMatch(/vendas, recebidas\u00A0ou\u00A0a\u00A0receber/);
   });
 });
 

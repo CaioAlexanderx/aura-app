@@ -33,8 +33,8 @@ function EntrouSaiu({ entrou, saiu, chave, m }: { entrou: number; saiu: number; 
   );
 }
 
-/** Na coluna estreita, quebra antes de "até o dia 29", nunca no meio. */
-const juntoNoFim = (t: string): string => t.replace(/até o dia \d+/, (fim) => fim.replace(/ /g, "\u00A0"));
+/** Na coluna estreita, quebra antes de "até o dia 29" e de "recebidas ou a receber", nunca no meio. */
+const juntoNoFim = (t: string): string => t.replace(/até o dia \d+|recebidas? ou a receber/, (fim) => fim.replace(/ /g, "\u00A0"));
 
 export function Resultado({ r, escopo, entra, periodo, onPeriodo, onVer, celular }: {
   r: ResultadoDoPeriodo;
@@ -102,7 +102,7 @@ export function Resultado({ r, escopo, entra, periodo, onPeriodo, onVer, celular
               <NumeroQueConta valor={k.valor} chave={chave} formata={dinheiro} style={[numero(celular ? 17 : 22, celular ? 22 : 26), cor(k.valor)]} />
               {k.selo && !ocultos ? <Selo peq tom={k.selo.tom} seta={k.selo.seta} testID={"apoio-selo-" + k.rotulo} style={{ alignSelf: "center" }}>{k.selo.texto}</Selo> : null}
             </View>
-            {k.ajuda ? <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{k.ajuda}</Text> : null}
+            {k.ajuda ? <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{juntoNoFim(k.ajuda)}</Text> : null}
             {k.contra && !ocultos ? <Text testID={"apoio-contra-" + k.rotulo} style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{juntoNoFim(k.contra)}</Text> : null}
           </View>
         ))}
