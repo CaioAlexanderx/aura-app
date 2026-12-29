@@ -22,7 +22,7 @@ function Botao({ cheio, onPress, testID, travado, children }: { cheio?: boolean;
 }
 function Faixa({ testID, titulo, children, botoes }: { testID: string; titulo: string; children?: ReactNode; botoes?: ReactNode }) {
   return (
-    <View testID={testID} style={s.faixa} {...({ role: "status", "aria-live": "polite" } as any)}>
+    <View testID={testID} style={[s.faixa, { scrollMarginTop: 14 } as any]} {...({ role: "status", "aria-live": "polite" } as any)}>
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 }}>
         <Text style={s.titulo}>{titulo}</Text>
         {children}
@@ -109,7 +109,7 @@ export function PerguntaDaVendaComecada({ visivel, aviso, onLancar, onContinuar 
 }
 
 const s = StyleSheet.create({
-  faixa: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 14, scrollMarginTop: 14 as any, borderRadius: 16, backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.border2 },
+  faixa: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 14, borderRadius: 16, backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.border2 },
   titulo: { fontSize: 14, fontWeight: "700", color: Colors.ink, lineHeight: 20 },
   corpo: { fontSize: 13.5, color: Colors.ink2, marginTop: 2, lineHeight: 19 },
   aviso: { fontSize: 13.5, color: Colors.red, marginTop: 2, lineHeight: 19, fontWeight: "600" },
