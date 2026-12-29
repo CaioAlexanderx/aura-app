@@ -4,7 +4,7 @@
 // A lista que a cliente vê no checkout. Cada linha: bairro, taxa e tempo.
 // Linha incompleta ou repetida avisa ali mesmo e fica fora do que é salvo.
 // ============================================================
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
 import { Icon } from "@/components/Icon";
 import { useAccent, type AccentTokens } from "@/contexts/AccentTheme";
@@ -13,25 +13,32 @@ import { avisosDosBairros, type LinhaDeBairro } from "./entrega";
 
 type Props = { linhas: LinhaDeBairro[]; aoMudar: (linhas: LinhaDeBairro[]) => void };
 
+// Abaixo disto os quatro campos não cabem numa linha.
+const LARGURA_DE_UMA_LINHA = 480;
+
 export function BairrosDaEntrega({ linhas, aoMudar }: Props) {
   const accent = useAccent();
   const p = usePaletaDoCanal();
   const s = useMemo(() => estilos(accent, p), [accent, p]);
   const avisos = avisosDosBairros(linhas);
+  const [estreito, setEstreito] = useState(false);
+  // A linha que acabou de nascer: o cursor já entra no nome dela.
+  const [nova, setNova] = useState(-1);
   const mudar = (i: number, parte: Partial<LinhaDeBairro>) =>
     aoMudar(linhas.map((l, k) => (k === i ? { ...l, ...parte } : l)));
 
   return (
-    <View>
+    <View testID="bairros" onLayout={(e) => setEstreito(e.nativeEvent.layout.width < LARGURA_DE_UMA_LINHA)}>
       {linhas.map((l, i) => {
         const nome = l.nome.trim() || `bairro ${i + 1}`;
         return (
-          <View key={i} style={s.bloco} testID={`bairro-${i}`}>
+          <View key={i} style={[s.bloco, estreito && s.cartao]} testID={`bairro-${i}`}>
             <View style={s.linha}>
-              <View style={[s.campo, s.campoNome]}>
+              <View style={[s.campo, s.campoNome, estreito && s.nomeNoCartao]}>
                 <TextInput
                   style={s.input}
                   value={l.nome}
+                  autoFocus={i === nova}
                   onChangeText={(v) => mudar(i, { nome: v })}
                   placeholder="Bairro"
                   placeholderTextColor={p.ink3}
@@ -39,7 +46,7 @@ export function BairrosDaEntrega({ linhas, aoMudar }: Props) {
                   maxLength={80}
                 />
               </View>
-              <View style={[s.campo, s.campoTaxa]}>
+              <View style={[s.campo, s.campoTaxa, estreito && s.taxaNoCartao]}>
                 <Text style={s.prefixo}>R$</Text>
                 <TextInput
                   style={s.input}
@@ -51,7 +58,7 @@ export function BairrosDaEntrega({ linhas, aoMudar }: Props) {
                   keyboardType="decimal-pad"
                 />
               </View>
-              <View style={[s.campo, s.campoTempo]}>
+              <View style={[s.campo, s.campoTempo, estreito && s.tempoNoCartao]}>
                 <TextInput
                   style={s.input}
                   value={l.tempo}
@@ -63,10 +70,10 @@ export function BairrosDaEntrega({ linhas, aoMudar }: Props) {
                 />
               </View>
               <Pressable
-                onPress={() => aoMudar(linhas.filter((_, k) => k !== i))}
+                onPress={() => { setNova(-1); aoMudar(linhas.filter((_, k) => k !== i)); }}
                 style={s.remover}
                 accessibilityRole="button"
-                accessibilityLabel={`Remover ${nome}`}
+                accessibilityLabel={l.nome.trim() ? `Tirar o bairro ${l.nome.trim()}` : "Tirar este bairro"}
               >
                 <Icon name="x" size={14} color={p.ink3} />
               </Pressable>
@@ -77,7 +84,7 @@ export function BairrosDaEntrega({ linhas, aoMudar }: Props) {
       })}
       <Pressable
         style={s.adicionar}
-        onPress={() => aoMudar([...linhas, { nome: "", taxa: "", tempo: "" }])}
+        onPress={() => { setNova(linhas.length); aoMudar([...linhas, { nome: "", taxa: "", tempo: "" }]); }}
         accessibilityRole="button"
       >
         <Icon name="plus" size={14} color={accent.primaryStrong} />
@@ -90,7 +97,11 @@ export function BairrosDaEntrega({ linhas, aoMudar }: Props) {
 function estilos(accent: AccentTokens, p: PaletaDoCanalTokens) {
   return StyleSheet.create({
     bloco: { marginTop: 8 },
-    // No celular o nome ocupa a linha e a taxa, o tempo e o X descem juntos.
+    // No celular, um cartão por bairro: nome e taxa em cima, tempo e X embaixo.
+    cartao: { marginTop: 12, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: p.border },
+    nomeNoCartao: { flexBasis: "50%" },
+    taxaNoCartao: { flexBasis: "36%" },
+    tempoNoCartao: { flexBasis: "60%" },
     linha: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
     campo: {
       flexDirection: "row", alignItems: "center", height: 44, paddingHorizontal: 10,

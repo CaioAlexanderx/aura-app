@@ -5,6 +5,7 @@
 // vai no corpo do salvar e quando os campos aparecem.
 // ============================================================
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, screen, fireEvent, configure, act } from "@testing-library/react-native";
 
 configure({
@@ -121,7 +122,7 @@ describe("a aba", () => {
 
   test("tirar o último bairro avisa que a loja fica sem entrega", () => {
     const { saveConfig } = montar({ delivery_pricing_mode: "neighborhood", delivery_neighborhoods: [CENTRO] });
-    fireEvent.press(screen.getByLabelText("Remover Centro")); passar();
+    fireEvent.press(screen.getByLabelText("Tirar o bairro Centro")); passar();
     expect(saveConfig).toHaveBeenLastCalledWith({ delivery_neighborhoods: [] });
     expect(screen.getByText("Sem nenhum bairro, a loja fica sem entrega. Adicione um bairro ou escolha outro modo de cobrança.")).toBeTruthy();
   });
@@ -130,7 +131,7 @@ describe("a aba", () => {
     const { saveConfig } = montar({ delivery_pricing_mode: "neighborhood", delivery_neighborhoods: [CENTRO] });
     fireEvent.press(screen.getByText("Adicionar bairro"));
     digitar("Nome do bairro 2", "Vila"); passar();
-    fireEvent.press(screen.getByLabelText("Remover Centro")); passar();
+    fireEvent.press(screen.getByLabelText("Tirar o bairro Centro")); passar();
     expect(saveConfig).toHaveBeenLastCalledWith({ delivery_neighborhoods: [] });
   });
 
@@ -139,6 +140,25 @@ describe("a aba", () => {
     digitar("Taxa de Centro", ""); passar();
     expect(screen.getByText("Preencha a taxa. Para entrega grátis, use 0,00.")).toBeTruthy();
     expect(screen.queryByText(/fica sem entrega/)).toBeNull();
+  });
+
+  test("Adicionar bairro leva o cursor ao nome da linha nova", () => {
+    montar({ delivery_pricing_mode: "neighborhood", delivery_neighborhoods: [CENTRO] });
+    expect(screen.getByLabelText("Nome do bairro 1").props.autoFocus).toBe(false);
+    fireEvent.press(screen.getByText("Adicionar bairro"));
+    expect(screen.getByLabelText("Nome do bairro 2").props.autoFocus).toBe(true);
+    expect(screen.getByLabelText("Tirar este bairro")).toBeTruthy();
+  });
+
+  test("no celular, um cartão por bairro; no computador, uma linha", () => {
+    montar({ delivery_pricing_mode: "neighborhood", delivery_neighborhoods: [CENTRO] });
+    const achar = (id: string) => screen.UNSAFE_getAllByProps({ testID: id })[0];
+    const medir = (width: number) => act(() => achar("bairros").props.onLayout({ nativeEvent: { layout: { width } } }));
+    const estilo = () => StyleSheet.flatten(achar("bairro-0").props.style);
+    medir(300);
+    expect(estilo()).toMatchObject({ marginTop: 12, borderWidth: 1 });
+    medir(700);
+    expect(estilo()).toEqual({ marginTop: 8 });
   });
 
   test("trocar de modo manda só o modo: a lista e as faixas ficam", () => {
