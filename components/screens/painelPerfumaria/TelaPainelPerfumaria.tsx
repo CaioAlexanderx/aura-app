@@ -74,15 +74,16 @@ function Cabeca({ children, topo }: { children: string; topo?: boolean }) {
   );
 }
 
-/** .row do mockup: nome à esquerda, valor à direita, linha embaixo; barra opcional de proporção. */
-function Linha({ nome, valor, sub, barra, ultima, testID, tom }: {
-  nome: string; valor?: string | null; sub?: string | null; barra?: number; ultima?: boolean; testID?: string; tom?: "erro";
+/** .row do mockup: nome à esquerda, valor à direita, linha embaixo; barra opcional de proporção.
+ *  `quebra`: valor comprido ("R$ 4.960 a custo + 2 sem custo") desce de linha em vez de cortar o nome (qa-pf-06). */
+function Linha({ nome, valor, sub, barra, ultima, testID, tom, quebra }: {
+  nome: string; valor?: string | null; sub?: string | null; barra?: number; ultima?: boolean; testID?: string; tom?: "erro"; quebra?: boolean;
 }) {
   return (
     <View testID={testID} style={{ paddingVertical: 8, borderBottomWidth: ultima ? 0 : 1, borderBottomColor: C.line }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
-        <Text style={tx(14, C.ink, "500", { flex: 1, minWidth: 0 })} numberOfLines={2}>{nome}</Text>
-        {valor ? <Text style={tx(14, tom === "erro" ? ERRO : C.ink, "700", { fontFamily: MONO, whiteSpace: "nowrap" })}>{valor}</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: "baseline", columnGap: 10, flexWrap: quebra ? "wrap" : "nowrap" }}>
+        <Text style={tx(14, C.ink, "500", quebra ? { flexGrow: 1, flexShrink: 0, maxWidth: "100%" } : { flex: 1, minWidth: 0 })} numberOfLines={2}>{nome}</Text>
+        {valor ? <Text style={tx(14, tom === "erro" ? ERRO : C.ink, "700", { fontFamily: MONO, ...(quebra ? { maxWidth: "100%" } : { whiteSpace: "nowrap" }) })}>{valor}</Text> : null}
       </View>
       {sub ? <Text style={tx(12, C.ink3, "400", { marginTop: 2 })}>{sub}</Text> : null}
       {barra !== undefined ? (
@@ -145,7 +146,7 @@ function Paineis({ d, base, comKits, comValidades }: { d: RespostaPainelPerfumar
         <Cabeca>{T.parados}</Cabeca>
         {d.parados.produtos === 0 ? <Vazio>{T.semParados}</Vazio> : (
           <>
-            <Linha nome={fragrancias(d.parados.produtos)} valor={custo ? comSemCusto(d.parados.valor_custo, d.parados.sem_custo, d.parados.itens, aCusto) : null} ultima />
+            <Linha nome={fragrancias(d.parados.produtos)} valor={custo ? comSemCusto(d.parados.valor_custo, d.parados.sem_custo, d.parados.itens, aCusto) : null} quebra ultima />
             <Acao onPress={() => setVerParados((v) => !v)} testID="painel-ver-parados">{verParados ? T.esconderLista : T.verLista}</Acao>
             {verParados ? (
               <View testID="painel-lista-parados" style={{ marginTop: 4 }}>
@@ -169,12 +170,12 @@ function Paineis({ d, base, comKits, comValidades }: { d: RespostaPainelPerfumar
         <Cabeca>{T.validadeETesters}</Cabeca>
         {d.validade.controle ? (
           <>
-            <Linha nome={T.vencidos} sub={unidades(d.validade.vencidos.unidades)} valor={custo ? comSemCusto(d.validade.vencidos.valor_custo, d.validade.vencidos.sem_custo, d.validade.vencidos.unidades, reais) : null}
+            <Linha nome={T.vencidos} sub={unidades(d.validade.vencidos.unidades)} valor={custo ? comSemCusto(d.validade.vencidos.valor_custo, d.validade.vencidos.sem_custo, d.validade.vencidos.unidades, reais) : null} quebra
               tom={d.validade.vencidos.unidades > 0 ? "erro" : undefined} />
-            <Linha nome={T.vencem60} sub={unidades(d.validade.ate_60.unidades)} valor={custo ? comSemCusto(d.validade.ate_60.valor_custo, d.validade.ate_60.sem_custo, d.validade.ate_60.unidades, reais) : null} />
+            <Linha nome={T.vencem60} sub={unidades(d.validade.ate_60.unidades)} valor={custo ? comSemCusto(d.validade.ate_60.valor_custo, d.validade.ate_60.sem_custo, d.validade.ate_60.unidades, reais) : null} quebra />
           </>
         ) : <Vazio testID="painel-sem-lote">{T.semLote}</Vazio>}
-        <Linha nome={T.testersAbertos} sub={unidades(d.testers.unidades)} valor={custo ? comSemCusto(d.testers.valor_custo, d.testers.sem_custo, d.testers.unidades, reais) : null} ultima />
+        <Linha nome={T.testersAbertos} sub={unidades(d.testers.unidades)} valor={custo ? comSemCusto(d.testers.valor_custo, d.testers.sem_custo, d.testers.unidades, reais) : null} quebra ultima />
         {comValidades && d.validade.controle ? <Acao onPress={() => router.push("/validades" as any)} testID="painel-abrir-validades">{T.abrirValidades}</Acao> : null}
       </Painel>
 

@@ -359,6 +359,25 @@ describe("Bar e cozinha — item cancelado", () => {
     expect(mockApi.pronto).not.toHaveBeenCalled();
   });
 
+  it("o item já entregue pela conta da mesa fica riscado, com Entregue, e o que falta não", () => {
+    const r = resposta();
+    r.cartoes = [cartao({ chave: "b7", comanda_id: "c7", rodada: 2, itens: [
+      { item_id: "i1", nome: "Caipirinha", quantidade: 2, obs: "1 sem açúcar", pronto: true, entregue: true },
+      { item_id: "i2", nome: "Chope", quantidade: 1, obs: null, pronto: false },
+    ] })];
+    mockDados[CHAVE] = { data: r };
+    const tree = montar();
+    const linha = tree.root.findAll((n) => n.props.testID === "preparo-item-entregue-i1", { deep: false })[0];
+    expect(texto(linha)).toBe("2× CaipirinhaEntregue");
+    expect(linha.props.accessibilityLabel).toBe("2× Caipirinha, item já entregue");
+    const nome = linha.findAll((n) => (n.type as any) === "Text", { deep: false })[0];
+    expect(Object.assign({}, ...[].concat(nome.props.style).filter(Boolean)).textDecorationLine).toBe("line-through");
+    const b7 = texto(porId(tree, "preparo-cartao-b7"));
+    expect(b7).toContain("1× Chope");
+    expect(b7).not.toContain("1 sem açúcar");
+    expect(porId(tree, "preparo-item-entregue-i2")).toBeUndefined();
+  });
+
   it("o mesmo item ativo e cancelado no cartão não se confunde", () => {
     mockDados[CHAVE] = { data: comCancelados() };
     const tree = montar();

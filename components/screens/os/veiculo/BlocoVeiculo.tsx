@@ -5,7 +5,7 @@
 // "Km na entrada" (vem com o km atual do carro) e "O que o cliente contou".
 // Sem RENAVAM e chassi aqui.
 // ============================================================
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Ref } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput, ActivityIndicator } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Colors } from "@/constants/colors";
@@ -22,9 +22,13 @@ type Props = {
   onKm: (v: string) => void;
   contou: string;
   onContou: (v: string) => void;
+  /** qa-me-03: o erro no próprio campo, e as refs para a tela rolar até ele. */
+  erros?: { veiculo?: string; contou?: string };
+  refVeiculo?: Ref<View>;
+  refContou?: Ref<View>;
 };
 
-export function BlocoVeiculo({ companyId, customerId, veiculo, onVeiculo, km, onKm, contou, onContou }: Props) {
+export function BlocoVeiculo({ companyId, customerId, veiculo, onVeiculo, km, onKm, contou, onContou, erros, refVeiculo, refContou }: Props) {
   const qc = useQueryClient();
   const [novo, setNovo] = useState(false);
   const { data, isLoading } = useQuery({
@@ -47,6 +51,7 @@ export function BlocoVeiculo({ companyId, customerId, veiculo, onVeiculo, km, on
 
   return (
     <View testID="bloco-veiculo">
+      <View ref={refVeiculo}>
       {!customerId ? (
         <Text style={st.hint}>Escolha o cliente para ver os carros dele.</Text>
       ) : isLoading ? (
@@ -63,6 +68,8 @@ export function BlocoVeiculo({ companyId, customerId, veiculo, onVeiculo, km, on
           </Pressable>
         </View>
       )}
+      {!!erros?.veiculo && <Text style={st.erro} testID="os-erro-veiculo">{erros.veiculo}</Text>}
+      </View>
 
       <View style={[st.row, { marginTop: 12 }]}>
         <View style={{ flex: 1, maxWidth: 220 }}>
@@ -78,10 +85,10 @@ export function BlocoVeiculo({ companyId, customerId, veiculo, onVeiculo, km, on
           />
         </View>
       </View>
-      <View style={{ marginTop: 12 }}>
-        <Text style={st.lbl}>O que o cliente contou</Text>
+      <View style={{ marginTop: 12 }} ref={refContou}>
+        <Text style={st.lbl}>O que o cliente contou *</Text>
         <TextInput
-          style={[st.input, { minHeight: 72, textAlignVertical: "top" }]}
+          style={[st.input, !!erros?.contou && st.inputErro, { minHeight: 72, textAlignVertical: "top" }]}
           value={contou}
           onChangeText={onContou}
           placeholder="Nas palavras do cliente (ex.: freio fazendo barulho e pedal baixo)"
@@ -89,6 +96,7 @@ export function BlocoVeiculo({ companyId, customerId, veiculo, onVeiculo, km, on
           multiline
           testID="os-contou"
         />
+        {!!erros?.contou && <Text style={st.erro} testID="os-erro-contou">{erros.contou}</Text>}
       </View>
 
       {!!customerId && (
@@ -112,6 +120,8 @@ const st = StyleSheet.create({
   row: { flexDirection: "row", gap: 12 },
   lbl: { fontSize: 12, fontWeight: "600", color: Colors.ink2, marginBottom: 7 },
   input: { backgroundColor: Colors.bg2, borderWidth: 1, borderColor: Colors.border2, borderRadius: 10, paddingHorizontal: 13, paddingVertical: 11, fontSize: 14, color: Colors.ink },
+  inputErro: { borderColor: Colors.red },
+  erro: { fontSize: 12, color: Colors.red, marginTop: 6, lineHeight: 16 },
   hint: { fontSize: 12, color: Colors.ink3 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg2 },

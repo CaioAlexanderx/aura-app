@@ -43,8 +43,8 @@ import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop";
 import {
   numeroDaComanda, taxaDeServico, htmlDoConsumo, TAXA_DE_SERVICO_PCT, type Comanda,
-  valorDoCouvert, nomeDaLinhaDoCouvert, selecaoEhAComandaToda, couvertPago,
-  nomeDaComanda, rotuloDaComanda, MAX_NOME_DA_COMANDA,
+  valorDoCouvert, nomeDaLinhaDoCouvert, nomeEConta, selecaoEhAComandaToda, couvertPago,
+  nomeDaComanda, rotuloDaComanda, MAX_NOME_DA_COMANDA, mesaENome, servicoVemMarcado, totalACobrar,
   minutosAberta, tempoDaComanda,
   PESSOAS_NA_DIVISAO, FORMAS_NA_DIVISAO, partesIguais, somaDasPartes, diferencaDaDivisao, divisaoConfere,
   valorDigitado, valorNoCampo, type OpcoesDaCobranca,
@@ -80,7 +80,7 @@ function focar(ref: React.RefObject<TextInput | null>) {
   }, 60);
 }
 
-function Abertas(props: { lista: ComandaResumo[]; onPick: (n: number) => void; ativa: number | null }) {
+function Abertas(props: { lista: ComandaResumo[]; onPick: (n: number) => void; ativa: number | null; aCobrar?: boolean }) {
   if (props.lista.length === 0) return null;
   return (
     <View style={{ marginTop: 14 }}>
@@ -96,10 +96,10 @@ function Abertas(props: { lista: ComandaResumo[]; onPick: (n: number) => void; a
               style={[s.chip, on && s.chipOn]}
             >
               <Text style={[s.chipNum, on && { color: "#fff" }]}>{c.number}</Text>
-              {!!c.name && (
-                <Text style={[s.chipNome, on && { color: "rgba(255,255,255,0.9)" }]} numberOfLines={1}>{c.name}</Text>
+              {!!mesaENome(c) && (
+                <Text style={[s.chipNome, on && { color: "rgba(255,255,255,0.9)" }]} numberOfLines={1}>{mesaENome(c)}</Text>
               )}
-              <Text style={[s.chipVal, on && { color: "rgba(255,255,255,0.85)" }]}>{fmt(c.subtotal)}</Text>
+              <Text style={[s.chipVal, on && { color: "rgba(255,255,255,0.85)" }]}>{fmt(props.aCobrar ? totalACobrar(c) : c.subtotal)}</Text>
             </Pressable>
           );
         })}
@@ -228,7 +228,7 @@ export function AdicionarAComandaModal(props: AdicionarProps) {
             >
               {saving
                 ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={[s.btnPriTxt, !pronto && { color: "rgba(255,255,255,0.55)" }]}>
+                : <Text style={[s.btnPriTxt, !pronto && s.btnPriTxtOff]}>
                     {numero != null ? "Lançar na comanda " + numero : "Lançar na comanda"}
                   </Text>}
             </Pressable>
@@ -254,11 +254,15 @@ type CaixaDoMotivoProps = {
   onConfirmar: () => void;
   onVoltar: () => void;
   ocupado: boolean;
+  /** Conta da mesa (qa-ad-05): o texto de voltar e o botão que cancela sem ser
+   *  cheio, com 44 px de toque. Ausentes = a caixa do Caixa, como sempre. */
+  voltar?: string;
+  tom?: { texto: string; fundo: string; linha: string };
 };
 
 /** Pede o motivo antes de cancelar. Sem motivo o botão não libera. */
-function CaixaDoMotivo(props: CaixaDoMotivoProps) {
-  const { testID, titulo, acao, motivo, onMotivo, onConfirmar, onVoltar, ocupado } = props;
+export function CaixaDoMotivo(props: CaixaDoMotivoProps) {
+  const { testID, titulo, acao, motivo, onMotivo, onConfirmar, onVoltar, ocupado, tom } = props;
   const pronto = !!motivoDoCancelamento(motivo) && !ocupado;
   return (
     <View style={s.motivoBox} testID={testID}>
@@ -290,17 +294,17 @@ function CaixaDoMotivo(props: CaixaDoMotivoProps) {
         style={s.inputNome}
       />
       <View style={s.secundarias}>
-        <Pressable testID={testID + "-voltar"} onPress={onVoltar} style={s.ghost}>
-          <Text style={s.ghostTxt}>Não cancelar</Text>
+        <Pressable testID={testID + "-voltar"} onPress={onVoltar} style={[s.ghost, tom && s.motivoToque]}>
+          <Text style={[s.ghostTxt, tom && { fontSize: 13.5 }]}>{props.voltar || "Não cancelar"}</Text>
         </Pressable>
         <Pressable
           testID={testID + "-confirmar"}
           onPress={function () { if (pronto) onConfirmar(); }}
           disabled={!pronto}
-          style={[s.ghost, s.motivoConfirmar, !pronto && { opacity: 0.5 }]}
+          style={[s.ghost, s.motivoConfirmar, tom && [s.motivoToque, { backgroundColor: tom.fundo, borderColor: tom.linha }], !pronto && { opacity: 0.5 }]}
           accessibilityState={{ disabled: !pronto }}
         >
-          <Text style={[s.ghostTxt, { color: "#fff" }]}>{acao}</Text>
+          <Text style={[s.ghostTxt, { color: tom ? tom.texto : "#fff" }, tom && { fontSize: 13.5 }]}>{acao}</Text>
         </Pressable>
       </View>
     </View>
@@ -352,7 +356,7 @@ type FecharProps = {
    *  comanda, direto na conferência. */
   numeroInicial?: number | null;
   /** Salão (16/12/2026): o 10% e o modo com que o modal abre. Ausentes =
-   *  sem taxa e "Cobrar tudo", como sempre. */
+   *  "Cobrar tudo", e o 10% marcado só na comanda de mesa. */
   taxaInicial?: boolean;
   modoInicial?: ModoDeCobrar;
 };
@@ -412,6 +416,11 @@ export function FecharComandaModal(props: FecharProps) {
       .then(function (r) {
         if (vez !== buscaRef.current) return;
         setComanda(r.comanda);
+        // Mesa: os 10% já vêm marcados, como na conta da mesa (qa-ad-02).
+        // Aberto por ela, vale o que estava lá. Balcão: como sempre.
+        if (n !== numeroInicial || taxaInicial === undefined) {
+          setComTaxa(function (antes) { return servicoVemMarcado(r.comanda) || (antes && !servicoVemMarcado(comanda)); });
+        }
         if (modoAoAbrir && modoAoAbrir !== "itens") setModo(modoAoAbrir);
       })
       .catch(function (e: any) {
@@ -479,7 +488,9 @@ export function FecharComandaModal(props: FecharProps) {
   const soUmaParte = porItens && !!comanda && !selecaoEhAComandaToda(comanda, sel);
   const couvert = comanda && !soUmaParte ? valorDoCouvert(comanda.couvert) : 0;
   const totalFinal = comanda ? Math.round((base + taxa + couvert) * 100) / 100 : 0;
-  const ficaNaComanda = comanda ? Math.round((comanda.subtotal - base) * 100) / 100 : 0;
+  // Cobrando só uma parte, o couvert ainda não pago também fica na comanda.
+  const couvertQueFica = comanda && soUmaParte ? valorDoCouvert(comanda.couvert) : 0;
+  const ficaNaComanda = comanda ? Math.round((comanda.subtotal - base + couvertQueFica) * 100) / 100 : 0;
   const temConsumo = !!comanda && comanda.items.length > 0;
 
   // Dividir: as partes iguais se refazem quando muda o número de pessoas ou
@@ -566,7 +577,7 @@ export function FecharComandaModal(props: FecharProps) {
                 inputMode="numeric"
                 placeholder="Ex.: 12"
                 placeholderTextColor={Colors.ink3}
-                style={[s.input, { flex: 1 }]}
+                style={[s.input, { flex: 1, minWidth: 0 }]}
               />
               <Pressable
                 testID="fechar-comanda-buscar"
@@ -582,6 +593,7 @@ export function FecharComandaModal(props: FecharProps) {
               <Abertas
                 lista={lista}
                 ativa={null}
+                aCobrar
                 onPick={function (n) { setTexto(String(n)); buscar(n); }}
               />
             )}
@@ -725,7 +737,7 @@ export function FecharComandaModal(props: FecharProps) {
                   </Pressable>
                   {couvert > 0 && comanda.couvert && (
                     <View style={s.resumoRow} testID="fechar-comanda-couvert">
-                      <Text style={s.resumoLbl}>{nomeDaLinhaDoCouvert(comanda.couvert)}</Text>
+                      <Text style={s.resumoLbl}>{nomeEConta(nomeDaLinhaDoCouvert(comanda.couvert))[0]}<Text style={s.junto}>{nomeEConta(nomeDaLinhaDoCouvert(comanda.couvert))[1]}</Text></Text>
                       <Text style={s.resumoVal}>{fmt(couvert)}</Text>
                     </View>
                   )}
@@ -740,7 +752,7 @@ export function FecharComandaModal(props: FecharProps) {
                   </View>
                   {porItens && (
                     <View style={s.resumoRow}>
-                      <Text style={s.resumoLbl}>Fica na comanda</Text>
+                      <Text style={s.resumoLbl}>{couvertQueFica > 0 ? "Fica na comanda, com o couvert" : "Fica na comanda"}</Text>
                       <Text style={s.resumoVal} testID="fechar-comanda-fica">{fmt(ficaNaComanda)}</Text>
                     </View>
                   )}
@@ -802,7 +814,7 @@ export function FecharComandaModal(props: FecharProps) {
               disabled={!podeCobrar}
               style={[s.btnPri, !podeCobrar && s.btnPriOff]}
             >
-              <Text style={[s.btnPriTxt, !podeCobrar && { color: "rgba(255,255,255,0.55)" }]}>
+              <Text style={[s.btnPriTxt, !podeCobrar && s.btnPriTxtOff]}>
                 {!temConsumo ? "Cobrar no Caixa" : (porItens && base <= 0 ? "Marque os itens" : "Cobrar " + fmt(totalFinal))}
               </Text>
             </Pressable>
@@ -948,7 +960,7 @@ const s = StyleSheet.create({
   hint: { fontSize: 12, color: Colors.ink2, marginTop: 8 },
   erro: { fontSize: 12, color: Colors.red, marginTop: 8, fontWeight: "600" },
   buscaRow: { flexDirection: "row", gap: 8, alignItems: "stretch" },
-  buscaBtn: { minWidth: 92, borderRadius: 12, backgroundColor: Colors.violet, alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
+  buscaBtn: { minWidth: 92, flexShrink: 0, borderRadius: 12, backgroundColor: Colors.violet, alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     minWidth: 76, maxWidth: 150, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, alignItems: "center",
@@ -987,6 +999,7 @@ const s = StyleSheet.create({
     backgroundColor: Colors.bg4, borderWidth: 1, borderColor: Colors.border,
   },
   motivoChipTxt: { fontSize: 12, color: Colors.ink, fontWeight: "600" },
+  motivoToque: { height: 44, borderRadius: 14, flexBasis: 120 },
   motivoConfirmar: { backgroundColor: Colors.red, borderColor: Colors.red },
   resumo: { marginTop: 10, gap: 2 },
   resumoRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 7 },
@@ -1013,6 +1026,8 @@ const s = StyleSheet.create({
   btnPri: { flex: 1.4, paddingVertical: 12, borderRadius: 10, backgroundColor: Colors.violet, alignItems: "center", justifyContent: "center" },
   btnPriOff: { backgroundColor: Colors.violetD },
   btnPriTxt: { fontSize: 13, fontWeight: "600", color: "#fff" },
+  btnPriTxtOff: { color: Colors.ink3 },
+  junto: { whiteSpace: "nowrap" } as any,
   // tc-04: modos e divisão. Alvos de toque >= 42 px, nada de hover.
   seg: { flexDirection: "row", borderWidth: 1, borderColor: Colors.border2, borderRadius: 12, overflow: "hidden" as any, marginBottom: 6 },
   segBtn: { flex: 1, minHeight: 42, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },

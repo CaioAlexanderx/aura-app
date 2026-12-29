@@ -44,6 +44,8 @@ export function CadastroDeMesas(props: Props) {
   const [ate, setAte] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // O erro aparece embaixo do que o causou: a mesa sozinha, as várias ou a lista.
+  const [ondeErrou, setOndeErrou] = useState<"uma" | "varias" | "lista">("uma");
   const [tirando, setTirando] = useState<string | null>(null);
 
   function limpar() {
@@ -59,6 +61,7 @@ export function CadastroDeMesas(props: Props) {
   }
 
   function salvar() {
+    setOndeErrou("uma");
     const n = numeroDeMesaDigitado(numero);
     if (n == null) { setErro("Digite o número da mesa (1 a 999)."); return; }
     const lug = lugares.trim() ? quantidadeDePessoas(lugares) : null;
@@ -76,8 +79,12 @@ export function CadastroDeMesas(props: Props) {
   }
 
   async function criarVarias() {
-    const a = numeroDeMesaDigitado(de), b = numeroDeMesaDigitado(ate);
-    if (a == null || b == null || b < a) { setErro("Diga de qual a qual número (1 a 999)."); return; }
+    setOndeErrou("varias");
+    const n1 = numeroDeMesaDigitado(de), n2 = numeroDeMesaDigitado(ate);
+    // "De 8 até 1" é o mesmo pedido que "de 1 até 8".
+    const a = n1 != null && n2 != null ? Math.min(n1, n2) : null;
+    const b = n1 != null && n2 != null ? Math.max(n1, n2) : null;
+    if (a == null || b == null) { setErro("Diga de qual a qual número (1 a 999)."); return; }
     if (b - a + 1 > MAX_MESAS_DE_UMA_VEZ) { setErro("Até " + MAX_MESAS_DE_UMA_VEZ + " mesas de uma vez."); return; }
     const existentes = new Set(mesas.map(function (m) { return m.numero; }));
     setOcupado(true); setErro(null);
@@ -95,6 +102,7 @@ export function CadastroDeMesas(props: Props) {
   }
 
   function tirar(m: MesaDoSalao) {
+    setOndeErrou("lista");
     if (tirando !== m.id) { setTirando(m.id); setErro(null); return; }
     setOcupado(true);
     salaoApi.tirarMesa(companyId, m.id)
@@ -102,6 +110,8 @@ export function CadastroDeMesas(props: Props) {
       .catch(function (e: any) { setErro(erroDaMesa(e, m.numero)); setTirando(null); })
       .finally(function () { setOcupado(false); });
   }
+
+  const linhaDoErro = <Text style={s.erro} testID="mesas-erro">{erro}</Text>;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -130,6 +140,8 @@ export function CadastroDeMesas(props: Props) {
               </Pressable>
             </View>
 
+            {!!erro && ondeErrou === "uma" && linhaDoErro}
+
             {!editando && (
               <>
                 <Text style={s.label}>Várias de uma vez</Text>
@@ -145,10 +157,11 @@ export function CadastroDeMesas(props: Props) {
               </>
             )}
 
-            {!!erro && <Text style={s.erro} testID="mesas-erro">{erro}</Text>}
+            {!!erro && ondeErrou === "varias" && linhaDoErro}
             {ocupado && <ActivityIndicator color={Colors.violet3} style={{ marginTop: 10 }} />}
 
             <Text style={s.label}>{ordenadas.length === 0 ? "Nenhuma mesa ainda" : "Cadastradas"}</Text>
+            {!!erro && ondeErrou === "lista" && linhaDoErro}
             {ordenadas.map(function (m) {
               const lug = Number(m.lugares) || 0;
               const nomeM = String(m.nome || "").trim();

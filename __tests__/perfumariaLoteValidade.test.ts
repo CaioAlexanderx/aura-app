@@ -247,8 +247,8 @@ describe("Caixa: produto vencido", () => {
     expect(src).toMatch(/seguraEnterDesligado: true/);
     // "Não deixar vender" nunca lança; "A embalagem está no prazo" guarda a resposta.
     expect(src).toMatch(/if \(!a \|\| a\.modo === "trava"\) return;\s+vencidoConferido\.current\.add\(a\.chave\);\s+a\.vender\(\);/);
-    expect(src).toMatch(/precisaPerguntar\(\{ modo: modoDoVencido, conferidos: vencidoConferido\.current/);
-    expect(src).toMatch(/useEffect\(function\(\) \{ limparConferidos\(vencidoConferido\.current, cart as any\); \}, \[cart\]\);/);
+    expect(src).toMatch(/vencidoAoLancar\(\{ modo: modoDoVencido, conferidos: vencidoConferido\.current/);
+    expect(src).toMatch(/useEffect\(function\(\) \{ limparConferidos\(vencidoConferido\.current, cart as any, itensDosKits\); \}, \[cart, itensDosKits\]\);/);
   });
 });
 

@@ -72,6 +72,9 @@ import { ValePresenteBox } from "@/components/screens/pdv/ValePresenteBox";
 import { OculosDoClienteBox } from "@/components/screens/pdv/OculosDoClienteBox";
 import { CarrosDoClienteBox } from "@/components/screens/pdv/CarrosDoClienteBox";
 import { osDeVeiculoLigada } from "@/utils/frenteMecanica";
+import { TEXTOS_DA_ORDEM_NO_CAIXA } from "@/hooks/useOrdemNoCaixa";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { WebPortal } from "@/components/WebPortal";
 // 18/12/2026 (Perfumaria, fase 4): "Do que o cliente gosta" e os chips de família.
 import { GostoDoClienteBox } from "@/components/screens/pdv/GostoDoClienteBox";
 // 18/12/2026 (Perfumaria, fase 5): "Parecido com" / "Pode gostar" e "Combina com a compra".
@@ -91,6 +94,7 @@ import { querAbrirTroca } from "@/utils/devolucaoOuTroca";
 import { productMinCardFor } from "@/hooks/useViewport";
 import type { Product } from "@/components/screens/estoque/types";
 import { useAuthStore } from "@/stores/auth";
+import { itensComAro } from "@/utils/aroNaTela";
 import { AvisoAssine } from "@/components/screens/pdv/AvisoAssine";
 import { NovaVendedoraModal } from "@/components/screens/pdv/NovaVendedoraModal";
 import { EntregaModal } from "@/components/screens/pdv/EntregaModal";
@@ -194,6 +198,13 @@ function CaixaScreenInner() {
   // usePdvState). totalFinal é o total ATUAL do carrinho (subtotal −
   // descontos), o mesmo número que o CartPanel mostra em "Total".
   const { referral, totalFinal } = st;
+  // 29/12/2026: em Joias o carrinho mostra "Aro 18". Só o que se lê aqui: a
+  // venda (e a nota) segue com o nome do item como sempre.
+  const frenteDaLoja = (auth.company as any)?.segment ?? null;
+  const linhasDoCarrinho = {
+    items: itensComAro(frenteDaLoja, cartProps.items),
+    proximaVenda: cartProps.proximaVenda && itensComAro(frenteDaLoja, cartProps.proximaVenda),
+  };
 
   // 16/06/2026: grid de produtos fluido + crediário só como modalidade de
   // pagamento (card removido da toolbar). Gateamos o chip por crediarioEnabled.
@@ -237,6 +248,7 @@ function CaixaScreenInner() {
       key={"carros-" + st.selectedCustomerId}
       companyId={company.id}
       customerId={st.selectedCustomerId}
+      noCarrinho={st.ordensNaVenda}
       disabled={st.isProcessing}
       onLancarNoCarrinho={st.lancarOsNoCarrinho}
     />
@@ -594,6 +606,34 @@ function CaixaScreenInner() {
     {!!st.condicionalDoCaixa?.guardada && (
       <CondicionalGuardadaAviso guardada={st.condicionalDoCaixa.guardada} onFechar={st.condicionalDoCaixa.fecharAviso} />
     )}
+    {/* 29/12/2026 (qa-me-02): a ordem do carro chegou com outra venda começada. */}
+    {!!st.ordemNoCaixa?.pergunta && (
+      <WebPortal active>
+        <ConfirmDialog
+          visible
+          title={TEXTOS_DA_ORDEM_NO_CAIXA.perguntaTitulo}
+          message={TEXTOS_DA_ORDEM_NO_CAIXA.perguntaTexto(st.ordemNoCaixa.pergunta.numero)}
+          confirmLabel={TEXTOS_DA_ORDEM_NO_CAIXA.limpar}
+          cancelLabel={TEXTOS_DA_ORDEM_NO_CAIXA.ficar}
+          onConfirm={st.ordemNoCaixa.confirmar}
+          onCancel={st.ordemNoCaixa.ficar}
+        />
+      </WebPortal>
+    )}
+    {/* 29/12/2026: a mesa (ou a comanda) chegou com outra venda começada. */}
+    {!!st.comandas?.pergunta && (
+      <WebPortal active>
+        <ConfirmDialog
+          visible
+          title={st.comandas.pergunta.titulo}
+          message={st.comandas.pergunta.texto}
+          confirmLabel={st.comandas.pergunta.limpar}
+          cancelLabel={st.comandas.pergunta.ficar}
+          onConfirm={st.comandas.confirmarCobranca}
+          onCancel={st.comandas.ficarNaVenda}
+        />
+      </WebPortal>
+    )}
     </>
   );
 
@@ -789,7 +829,7 @@ function CaixaScreenInner() {
             { width: st.cartWidth },
             IS_WEB && ({ height: "100%" } as any),
           ]}>
-            <CartPanel ref={cartHeadRef} {...cartProps} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} fill />
+            <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} fill />
           </View>
         </View>
 
@@ -916,7 +956,7 @@ function CaixaScreenInner() {
         <ProductSection {...gradeProps} columns={2} dense />
 
         <View style={{ marginTop: 20 }}>
-          <CartPanel ref={cartHeadRef} {...cartProps} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} />
+          <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} />
         </View>
       </ScrollView>
 

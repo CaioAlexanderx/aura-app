@@ -50,6 +50,8 @@ import {
   lembreteNaEntrega, tituloDoAviso, type AvisoWhatsapp,
 } from "@/utils/filaComAceite";
 import { tocarAvisoDePedido } from "@/utils/somDePedido";
+import { podeImprimirPedido } from "@/utils/pedidoImpresso";
+import { imprimirPedidoOnline } from "@/services/imprimirPedidoOnline";
 
 function coresDoTom(tom: Tom): { cor: string; fundo: string } {
   switch (tom) {
@@ -87,7 +89,8 @@ const estiloMini = StyleSheet.create({
 
 type Confirmacao = { tipo: "cancelar" | "excluir"; id: string } | null;
 
-export function TabPedidos({ companyId, orderIdInicial, onAberto }: { companyId?: string; orderIdInicial?: string; onAberto?: () => void } = {}) {
+/** `nomeDaLoja`: o da empresa de `companyId`, para o papel do pedido (tq-48). */
+export function TabPedidos({ companyId, nomeDaLoja, orderIdInicial, onAberto }: { companyId?: string; nomeDaLoja?: string; orderIdInicial?: string; onAberto?: () => void } = {}) {
   const cs = useChannelStyles();
   const accent = useAccent();
   const s = useMemo(() => buildStyles(accent), [accent]);
@@ -326,7 +329,7 @@ export function TabPedidos({ companyId, orderIdInicial, onAberto }: { companyId?
           <Text style={s.kpiNum}>{grupos.emCurso}</Text>
           <Text style={s.kpiLabel}>Em curso</Text>
         </View>
-        <View style={s.kpiCard}>
+        <View style={s.kpiCard} testID="kpi-receita-hoje">
           <View style={[s.kpiBarra, { backgroundColor: Colors.green }]} />
           <Text style={s.kpiNum} numberOfLines={1} adjustsFontSizeToFit>{formatarReais(kpi.revenue_today)}</Text>
           <Text style={s.kpiLabel}>Receita hoje</Text>
@@ -661,6 +664,14 @@ export function TabPedidos({ companyId, orderIdInicial, onAberto }: { companyId?
                       </Pressable>
                     )}
 
+                    {/* tq-48: só com o detalhe na mão, que é quem traz os itens. */}
+                    {!!detalhe.data && podeImprimirPedido(o, filaComAceite) && (
+                      <Pressable onPress={() => imprimirPedidoOnline(o, nomeDaLoja)} style={s.btnImprimir} accessibilityRole="button" testID="detalhe-imprimir">
+                        <Icon name="printer" size={14} color={Colors.ink2} />
+                        <Text style={s.btnSecundarioTexto}>Imprimir pedido</Text>
+                      </Pressable>
+                    )}
+
                     {!!o.devolver_por_fora && (
                       <View style={[cs.card, s.caixaAtencao]}>
                         <Text style={s.dLine}>A cliente pagou {cartao ? "no cartão" : "o Pix"} e o pedido foi recusado.</Text>
@@ -907,7 +918,9 @@ export function TabPedidos({ companyId, orderIdInicial, onAberto }: { companyId?
 function buildStyles(accent: AccentTokens) {
   return StyleSheet.create({
     kpiRow: { flexDirection: "row", gap: 10, marginBottom: 14 },
-    kpiCard: { flex: 1, backgroundColor: Colors.bg3, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: Colors.border, alignItems: "center", overflow: "hidden" },
+    // Largura pelo conteúdo, e a sobra dividida: "R$ 1.637,10" não cabe num terço
+    // da tela do celular (e adjustsFontSizeToFit não funciona no navegador).
+    kpiCard: { flexGrow: 1, flexShrink: 1, flexBasis: "auto", backgroundColor: Colors.bg3, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: Colors.border, alignItems: "center", overflow: "hidden" },
     kpiBarra: { position: "absolute", top: 0, left: 0, right: 0, height: 2 },
     kpiNum: { fontSize: 18, fontWeight: "800", color: Colors.ink, marginBottom: 3 },
     kpiLabel: { fontSize: 10, color: Colors.ink3, fontWeight: "600", textAlign: "center" },
@@ -990,6 +1003,7 @@ function buildStyles(accent: AccentTokens) {
     avisoTexto: { fontSize: 12, color: Colors.ink2, marginTop: 2, lineHeight: 17 },
     btnWhats: { backgroundColor: "#1f9d55", borderRadius: 9, paddingVertical: 9, paddingHorizontal: 12 },
     btnWhatsLargo: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "#1f9d55", borderRadius: 10, paddingVertical: 11, marginBottom: 8 },
+    btnImprimir: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, backgroundColor: Colors.bg4, borderWidth: 1, borderColor: Colors.border, borderRadius: 10, marginBottom: 8 },
     btnWhatsTexto: { color: "#fff", fontSize: 12.5, fontWeight: "700" },
     parado: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start", backgroundColor: Colors.redD, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
     paradoTexto: { fontSize: 11, fontWeight: "700", color: Colors.red },

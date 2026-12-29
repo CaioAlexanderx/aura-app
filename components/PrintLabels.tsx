@@ -50,6 +50,8 @@ import {
 import { CalendarioDoDia } from "@/components/CalendarioDoDia";
 // 18/11/2026 (INC-2026-11-18-01): filtro "Loja" e selo da loja dona quando a
 // lista mistura lojas do grupo. Só a lista muda; a etiqueta impressa não.
+import { comAro, ehAro, segmentoDaLoja } from "@/utils/aroNaTela";
+import { ordenarPeloTamanhoNaCor } from "@/utils/ordemDeTamanhos";
 import { contextoDeLojas, filtrarPorLoja, nomeDaLojaDona, lojaDonaDoProduto, TODAS_AS_LOJAS } from "@/utils/lojaDona";
 import { useFiltroDeLoja } from "@/hooks/useFiltroDeLoja";
 import { FiltroDeLoja, SeloDaLoja } from "@/components/screens/estoque/FiltroDeLoja";
@@ -69,6 +71,10 @@ type Props = {
   // marcados como um toque faria (variantes padrão e quantidade). Ausente =
   // nada muda.
   marcarAoAbrir?: string[];
+  // 29/12/2026 (Joias): "Imprimir etiquetas" da ficha da peça. A peça vem no
+  // topo, aberta e marcada mesmo sem estoque; a variação que ganha código aqui
+  // também fica marcada. Ausente = nada muda.
+  pecaPedida?: string;
 };
 
 type EAN13Entry = { name: string; originalCode: string; generated: string; productId?: string; variantId?: string };
@@ -172,7 +178,19 @@ export function acharVagaDaBarraNoCelular(el: any): { pai: HTMLElement; antes: N
   return { pai: shell, antes: rolagem.nextSibling };
 }
 
-export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelectionChange, podeMudarDesenho, marcarAoAbrir }: Props) {
+/**
+ * 29/12/2026: o nome na lista da TELA. O corte em 16 letras do buildLabelName
+ * é da etiqueta impressa; aqui o nome só corta quando a linha não tem espaço.
+ * No celular, com tamanho ou cor, ele desce de linha: cortar no fim esconderia
+ * justamente o que diferencia uma linha da outra.
+ */
+function NomeNaLista(p: { nome: string; tamanho: string; cor: string; estilo: any }) {
+  var estreita = useWindowDimensions().width < 520;
+  var variacao = buildLabelName("", p.tamanho, p.cor);
+  return <Text style={[p.estilo, variacao ? s.nomeComVariacao : s.nomeQueEncolhe]} numberOfLines={estreita && variacao ? undefined : 1}>{p.nome + variacao}</Text>;
+}
+
+export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelectionChange, podeMudarDesenho, marcarAoAbrir, pecaPedida }: Props) {
   var { company, token, availableCompanies } = useAuthStore() as any;
   // 30/10/2026 (card p-75): codigo gerado aqui entra na hora (produto ->
   // barcode); a lista do Estoque pega o mesmo valor do cadastro ao recarregar.
@@ -473,8 +491,11 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
 
   var filtroAtual = { busca: search, ordem: ordem, periodo: periodo, dia: dia, categoria: categoria, soComEstoque: soComEstoque };
   var filtered = useMemo(function() {
-    return filtrarEtiquetas(filtrarPorLoja(productsWithCode, ctxLojas, lojaFiltro, lojaDonaDoProduto), filtroAtual);
-  }, [productsWithCode, search, ordem, periodo, dia, categoria, soComEstoque, ctxLojas, lojaFiltro]);
+    var lista = filtrarEtiquetas(filtrarPorLoja(productsWithCode, ctxLojas, lojaFiltro, lojaDonaDoProduto), filtroAtual);
+    // A peça pedida vem primeiro, mesmo sem estoque; busca e filtros valem para ela também.
+    var pedida = pecaPedida && !search.trim() && periodo === "todos" && !categoria ? productsWithCode.find(function(p) { return p.id === pecaPedida; }) : null;
+    return pedida ? [pedida].concat(lista.filter(function(p) { return p.id !== pecaPedida; })) : lista;
+  }, [productsWithCode, search, ordem, periodo, dia, categoria, soComEstoque, ctxLojas, lojaFiltro, pecaPedida]);
   var categorias = useMemo(function() { return categoriasDe(productsWithCode); }, [productsWithCode]);
   var diasCadastro = useMemo(function() { return diasComCadastro(productsWithCode); }, [productsWithCode]);
   var nFiltros = filtrosAtivos(filtroAtual);
@@ -504,6 +525,15 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
     marcarAoCarregarRef.current = new Set();
   }
 
+  // 29/12/2026 (Joias): "Aro 18" na lista e na etiqueta, e os aros em ordem
+  // (16, 18, 20). Vale a frente da loja dona do produto; nas outras, o tamanho
+  // e a ordem de sempre.
+  function frenteDo(p: any): string | null { return segmentoDaLoja(company, availableCompanies, p ? lojaDonaDoProduto(p) : null); }
+  function tamanhoNaTela(p: any, tamanho: string): string { return comAro(frenteDo(p), tamanho); }
+  function tamanhoNaEtiqueta(p: any, tamanho: string): { size: string; tamanhoEscrito?: boolean } {
+    return ehAro(frenteDo(p), tamanho) ? { size: tamanhoNaTela(p, tamanho), tamanhoEscrito: true } : { size: tamanho };
+  }
+
   function aplicarVariantes(cid: string, mapa: Record<string, any[]>) {
     if (cid !== cidDoCacheRef.current) return; // resposta de outra empresa
     var ativos: Record<string, any[]> = {};
@@ -511,8 +541,11 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
     Object.keys(mapa).forEach(function(pid) {
       carregandoRef.current.delete(pid);
       var active = (mapa[pid] || []).filter(function(v: any) { return v.is_active !== false; });
-      ativos[pid] = active;
       var prod = products.find(function(pr) { return pr.id === pid; });
+      if (prod && frenteDo(prod) === "joias") {
+        active = ordenarPeloTamanhoNaCor(active, function(v: any) { var sc = variantSizeColor(v); return { cor: sc.color, tamanho: sc.size }; });
+      }
+      ativos[pid] = active;
       var productUnit = prod ? prod.unit : undefined;
       // Quantidade de hoje: o estoque da variante (sem estoque = 1), com a
       // excecao de unidade fracionada/milheiro do Matcon.
@@ -579,6 +612,8 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
     var dono = products.find(function(pr) { return pr.id === productId; });
     var comCodigo = dono ? active.filter(function(v: any) { return !varianteSemCodigo(v, dono as Product); }) : active;
     var varIds = new Set(variantesParaMarcar(comCodigo, comEstoque));
+    // A peça pedida sem nenhuma unidade em estoque vem marcada assim mesmo.
+    if (productId === pecaPedida && varIds.size === 0) varIds = new Set(variantesParaMarcar(comCodigo, false));
     setSelectedVariants(function(prev) { return { ...prev, [productId]: varIds }; });
   }
 
@@ -622,6 +657,9 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
     marcarAoAbrir.forEach(function(id) { if (selectedIds.includes(id)) marcarProduto(id); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marcarAoAbrir]);
+  useEffect(function() {
+    if (pecaPedida) setAbertos(function(prev) { return { ...prev, [pecaPedida as string]: true }; });
+  }, [pecaPedida]);
 
   function toggleSelect(id: string) {
     if (selectedIds.includes(id)) {
@@ -778,6 +816,10 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
         });
         return n;
       });
+      var daPeca = pecaPedida ? deVariante[pecaPedida] : null;
+      if (daPeca && selectedIds.includes(pecaPedida as string)) {
+        setSelectedVariants(function(prev) { return { ...prev, [pecaPedida as string]: new Set([...Array.from(prev[pecaPedida as string] || []), ...Object.keys(daPeca as object)]) }; });
+      }
     }
   }
   function gravarCodigos() {
@@ -865,7 +907,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
 
       if (hasAnyVariant) {
         if (includeParentInPrint[id]) {
-          items.push({ name: p.name, price: p.price, barcode: p.barcode || p.code, size: p.size || "", color: p.color || "", qty: getQty(id), productId: id, sku: skuDoProduto(p), ...comCartao(p.price, p) });
+          items.push({ name: p.name, price: p.price, barcode: p.barcode || p.code, ...tamanhoNaEtiqueta(p, p.size || ""), color: p.color || "", qty: getQty(id), productId: id, sku: skuDoProduto(p), ...comCartao(p.price, p) });
         }
         if (selVars && selVars.size > 0) {
           variants.forEach(function(v: any) {
@@ -873,11 +915,11 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
             var sc = variantSizeColor(v);
             var effectivePrice = v.price_override ? parseFloat(v.price_override) : p.price;
             var effectiveBarcode = v.barcode || p.barcode || p.code;
-            items.push({ name: p.name, price: effectivePrice, barcode: effectiveBarcode, size: sc.size, color: sc.color, qty: getQty(id + "__" + v.id), productId: id, variantId: v.id, sku: skuDoProduto(p as Product), ...comCartao(effectivePrice, p as Product) });
+            items.push({ name: p.name, price: effectivePrice, barcode: effectiveBarcode, ...tamanhoNaEtiqueta(p, sc.size), color: sc.color, qty: getQty(id + "__" + v.id), productId: id, variantId: v.id, sku: skuDoProduto(p as Product), ...comCartao(effectivePrice, p as Product) });
           });
         }
       } else {
-        items.push({ name: p.name, price: p.price, barcode: p.barcode || p.code, size: p.size || "", color: p.color || "", qty: getQty(id), productId: id, sku: skuDoProduto(p), ...comCartao(p.price, p) });
+        items.push({ name: p.name, price: p.price, barcode: p.barcode || p.code, ...tamanhoNaEtiqueta(p, p.size || ""), color: p.color || "", qty: getQty(id), productId: id, sku: skuDoProduto(p), ...comCartao(p.price, p) });
       }
     });
     return items;
@@ -1413,7 +1455,6 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
 
           if (!p.has_variants || (variantCache[p.id] && variantCache[p.id].length === 0)) {
             var qty = getQty(p.id);
-            var labelPreview = buildLabelName(p.name, p.size || "", p.color || "");
             var cardPriceDisplay = cartaoCfg.enabled ? cardPriceFor(p.price, p) : null;
             var semCod = produtoSemCodigo(p);
             var nomeLoja = nomeDaLojaDona(ctxLojas, lojaDonaDoProduto(p));
@@ -1423,7 +1464,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
                   <View style={[s.checkbox, sel && s.checkboxSelected, semCod && !sel && s.checkboxDesligado]}>{sel && <Icon name="check" size={10} color="#fff" />}</View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                      <Text style={[s.itemName, !!nomeLoja && s.nomeQueEncolhe]} numberOfLines={1}>{labelPreview}</Text>
+                      <NomeNaLista nome={p.name} tamanho={tamanhoNaTela(p, p.size || "")} cor={p.color || ""} estilo={s.itemName} />
                       {p.has_variants && <Text style={s.varBadge}>V</Text>}
                       <SeloDaLoja nome={nomeLoja} testID={"etiquetas-loja-do-" + p.id} />
                     </View>
@@ -1433,7 +1474,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
                         : null}
                       <Text style={s.itemCode} numberOfLines={1}>{semCod ? "" : productCode + " | "}{p.stock} {unitLabelForList(p.unit)}</Text>
                       {renderColorIndicator(p.color)}
-                      {p.size ? <Text style={s.sizeBadge}>{p.size}</Text> : null}
+                      {p.size ? <Text style={s.sizeBadge}>{tamanhoNaTela(p, p.size)}</Text> : null}
                       {!semCod && renderEan13Badge(productCode)}
                     </View>
                   </View>
@@ -1473,7 +1514,6 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
           var nMarcadas = visiveis.filter(function(v: any) { return selVars.has(v.id); }).length;
           var estado: "none" | "some" | "all" = !sel ? "none" : !carregado ? "all" : nMarcadas === 0 ? (parentChecked ? "some" : "none") : nMarcadas >= visiveis.length ? "all" : "some";
           var aberto = !!abertos[p.id];
-          var parentLabelPreview = buildLabelName(p.name, p.size || "", p.color || "");
           var nomeLojaPai = nomeDaLojaDona(ctxLojas, lojaDonaDoProduto(p));
           var parentQty = getQty(p.id);
           var parentCardPriceDisplay = cartaoCfg.enabled ? cardPriceFor(p.price, p) : null;
@@ -1506,13 +1546,13 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
                 <Pressable onPress={function() { alternarAberto(p.id); }} style={{ flex: 1, minWidth: 0 }} testID={"etiquetas-nome-" + p.id} accessibilityRole="button" accessibilityLabel={(aberto ? "Fechar as variantes de " : "Ver as variantes de ") + p.name}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     {renderColorIndicator(p.color)}
-                    <Text style={[s.itemName, (estreita || !!nomeLojaPai) && s.nomeQueEncolhe]} numberOfLines={1}>{parentLabelPreview}</Text>
+                    <NomeNaLista nome={p.name} tamanho={tamanhoNaTela(p, p.size || "")} cor={p.color || ""} estilo={s.itemName} />
                     <Text style={s.varBadge}>V</Text>
-                    {p.size ? <Text style={s.sizeBadge}>{p.size}</Text> : null}
+                    {p.size ? <Text style={s.sizeBadge}>{tamanhoNaTela(p, p.size)}</Text> : null}
                     <SeloDaLoja nome={nomeLojaPai} testID={"etiquetas-loja-do-" + p.id} />
                   </View>
                   <Text style={s.variantHint} numberOfLines={1}>
-                    {produtoSemCodigo(p) ? "Sem código" : productCode}{carregado ? " · " + visiveis.length + (visiveis.length === 1 ? " variante" : " variantes") : ""}{sel && carregado ? " · " + nMarcadas + (nMarcadas === 1 ? " marcada" : " marcadas") + (parentChecked ? " + etiqueta do pai" : "") : ""}
+                    {produtoSemCodigo(p) ? "Sem código" : productCode}{carregado ? " · " + visiveis.length + (visiveis.length === 1 ? " variante" : " variantes") : ""}{sel && carregado ? " · " + nMarcadas + (nMarcadas === 1 ? " marcada" : " marcadas") + (parentChecked ? " + etiqueta do produto" : "") : ""}
                   </Text>
                 </Pressable>
                 {!estreita && acoesDoPai}
@@ -1533,9 +1573,8 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                             {renderColorIndicator(p.color)}
-                            <Text style={s.variantName} numberOfLines={1}>{parentLabelPreview}</Text>
-                            <Text style={s.parentSelfBadge}>PAI</Text>
-                            {p.size ? <Text style={s.sizeBadge}>{p.size}</Text> : null}
+                            <NomeNaLista nome={p.name} tamanho={tamanhoNaTela(p, p.size || "")} cor={p.color || ""} estilo={s.variantName} />
+                            {p.size ? <Text style={s.sizeBadge}>{tamanhoNaTela(p, p.size)}</Text> : null}
                           </View>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 1 }}>
                             <Text style={s.variantMeta}>{produtoSemCodigo(p) ? "Sem código" : productCode} | {p.stock} {unitLabelForList(p.unit)}</Text>
@@ -1563,7 +1602,7 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
                     var vkey = p.id + "__" + v.id;
                     var vqty = getQty(vkey);
                     var sc = variantSizeColor(v);
-                    var vlabel = buildLabelName(p.name, sc.size, sc.color);
+                    var vlabel = buildLabelName(p.name, tamanhoNaTela(p, sc.size), sc.color);
                     var effectivePrice = v.price_override ? parseFloat(v.price_override) : p.price;
                     var vBarcode = v.barcode || p.barcode || p.code;
                     var vEstoque = estoqueDaVariante(v);
@@ -1576,8 +1615,8 @@ export function PrintLabels({ products: produtosDoEstoque, selectedIds, onSelect
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                               {renderColorIndicator(sc.color)}
-                              <Text style={s.variantName} numberOfLines={1}>{vlabel}</Text>
-                              {sc.size ? <Text style={s.sizeBadge}>{sc.size}</Text> : null}
+                              <NomeNaLista nome={p.name} tamanho={tamanhoNaTela(p, sc.size)} cor={sc.color} estilo={s.variantName} />
+                              {sc.size ? <Text style={s.sizeBadge}>{tamanhoNaTela(p, sc.size)}</Text> : null}
                             </View>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 1 }}>
                               {vSemCod ? <Text style={s.semCodigoPill} testID={"etiquetas-sem-codigo-" + v.id}>Sem código</Text> : <Text style={s.variantMeta}>{vBarcode}</Text>}
@@ -1910,7 +1949,6 @@ var s = StyleSheet.create({
   colorBadge: { fontSize: 9, fontWeight: "600", color: Colors.ink2, backgroundColor: Colors.bg4, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, overflow: "hidden" },
   sizeBadge: { fontSize: 9, fontWeight: "700", color: Colors.violet3, backgroundColor: Colors.violetD, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, overflow: "hidden" },
   varBadge: { fontSize: 8, fontWeight: "700", color: "#06b6d4", backgroundColor: "rgba(6,182,212,0.12)", paddingHorizontal: 4, paddingVertical: 1, borderRadius: 3, overflow: "hidden" },
-  parentSelfBadge: { fontSize: 8, fontWeight: "800", color: "#f59e0b", backgroundColor: "rgba(245,158,11,0.15)", paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3, overflow: "hidden", letterSpacing: 0.3 },
   parentSelfRow: { borderLeftColor: "#f59e0b" + "55" },
   variantHint: { fontSize: 10, color: Colors.ink3, marginTop: 2 },
   toggleAllVarsBtn: { backgroundColor: Colors.bg4, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: Colors.border },
@@ -1956,6 +1994,8 @@ var s = StyleSheet.create({
   verVariantesTxt: { fontSize: 12.5, color: Colors.violet3, fontWeight: "700" },
   // Celular (QA 375 px): segunda linha alinhada com o nome (10 de respiro +
   // 36 do quadradinho), selo e preco lado a lado, "Ver variantes" na direita.
+  // Quem cede espaço é o nome; o selo do tamanho, ao lado, fica inteiro.
+  nomeComVariacao: { flexShrink: 1000, minWidth: 0 },
   nomeQueEncolhe: { flexShrink: 1, minWidth: 0 },
   acoesDoPaiEstreita: { flexDirection: "row", alignItems: "center", paddingLeft: 46, paddingRight: 10, paddingBottom: 6, marginTop: -4 },
   colDireitaEstreita: { flexDirection: "row", alignItems: "center", gap: 8, marginLeft: 0 },

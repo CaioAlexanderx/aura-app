@@ -26,8 +26,8 @@ export const TEXTOS_VALIDADES = {
   tirar: "Tirar do estoque", // (mockup)
   promocao: "Fazer promoção", // (mockup)
   // 18/12/2026 (revisão, parecer da Célia): o lote da venda é estimado.
-  // Mockup: "No Caixa, sai primeiro o lote que vence primeiro. ..."
-  rodape: "No Caixa, o lote que vence primeiro é o estimado para sair. Produto vencido avisa antes de vender; a loja escolhe se só avisa ou se trava.",
+  // 29/12/2026 (qa-pf-05): antes dele sai o que está sem lote (contrato da fase 1).
+  rodape: "No Caixa, a Aura considera que sai primeiro o estoque sem lote e depois o lote que vence primeiro. Se o produto estiver vencido, a Aura avisa antes da venda; a loja escolhe se só avisa ou se trava.",
   vazioTitulo: "Nenhum lote vencido ou vencendo nos próximos 60 dias.",
   vazioTexto: "Os lotes entram com a validade em Chegou mercadoria ou na entrada de um produto.",
   erroAoCarregar: "Não deu para carregar as validades agora.",

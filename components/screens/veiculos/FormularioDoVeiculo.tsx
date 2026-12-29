@@ -8,10 +8,11 @@
 //
 // 409 PLACA_JA_CADASTRADA: "Esta placa já está na garagem de {cliente}."
 // com "Abrir a ficha" e "Passar para este cliente" (o histórico vai junto).
+// Se a garagem já é a deste cliente: "Usar este carro" (qa-me-09).
 //
 // RENAVAM e chassi só aqui e na ficha. A placa nunca vai para a URL.
 // ============================================================
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, Modal, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -22,8 +23,29 @@ import {
   COMBUSTIVEIS, TIPOS_DE_VEICULO, FORMULARIO_VAZIO, corpoDoFormulario, errosDoFormulario,
   type ErrosDoFormulario, type FormularioDoVeiculo as Form,
 } from "@/utils/veiculos";
+import { rolarAte } from "@/utils/rolarAte";
+import { DonoDoVeiculo, type Dono } from "./DonoDoVeiculo";
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+// 29/12/2026 (qa-me-04): a lista vem em ordem alfabética e só os 12 primeiros
+// cabiam (de Audi a Harley). As que mais aparecem na oficina vêm antes.
+const COMUNS = ["fiat", "volkswagen", "chevrolet", "ford", "hyundai", "toyota", "renault", "honda", "jeep", "nissan", "peugeot", "citroen"];
+const COMUNS_POR_TIPO: Record<string, string[]> = {
+  moto: ["honda", "yamaha", "suzuki", "shineray", "haojue", "bmw", "kawasaki", "royal enfield", "dafra", "triumph", "harley-davidson"],
+  caminhao: ["mercedes-benz", "volkswagen", "volvo", "scania", "iveco", "ford"],
+};
+
+/** As mais comuns do tipo, na ordem acima. Nenhuma na lista: as 12 primeiras. */
+export function montadorasComuns<M extends { nome: string }>(montadoras: M[], tipo: string): M[] {
+  const comuns = (COMUNS_POR_TIPO[tipo] || COMUNS)
+    .map((nome) => montadoras.find((m) => semAcento(m.nome) === nome))
+    .filter((m): m is M => !!m);
+  return comuns.length ? comuns : montadoras.slice(0, 12);
+}
+
+// Na ordem da tela: a rolagem vai ao primeiro com erro.
+const CAMPOS_COM_ERRO = ["placa", "ano_fabricacao", "ano_modelo", "km_atual", "renavam", "chassi"] as const;
 
 export const TEXTO_TIRAR_DA_GARAGEM = "Tirar este veículo da garagem? O histórico continua guardado.";
 
@@ -40,7 +62,7 @@ function formDoVeiculo(v: VeiculoCompleto): Form {
 type Props = {
   visible: boolean;
   companyId: string;
-  /** Novo veículo: o dono. Editar: ignorado. */
+  /** Novo veículo: o dono (sem ele, o formulário pergunta). Editar: ignorado. */
   customerId?: string | null;
   veiculo?: VeiculoCompleto | null;
   onClose: () => void;
@@ -53,14 +75,20 @@ export function FormularioDoVeiculo({ visible, companyId, customerId, veiculo, o
   const [f, setF] = useState<Form>(veiculo ? formDoVeiculo(veiculo) : FORMULARIO_VAZIO);
   const [erros, setErros] = useState<ErrosDoFormulario>({});
   const [busy, setBusy] = useState(false);
-  const [repetida, setRepetida] = useState<{ texto: string; id: string } | null>(null);
+  const [repetida, setRepetida] = useState<{ texto: string; id: string; doCliente: FichaDoVeiculo | null } | null>(null);
   const [buscaMontadora, setBuscaMontadora] = useState("");
+  const [todasMontadoras, setTodasMontadoras] = useState(false);
   const [confirmarTirar, setConfirmarTirar] = useState(false);
+  const [donoEscolhido, setDonoEscolhido] = useState<Dono | null>(null);
+  const [erroDoDono, setErroDoDono] = useState<string | null>(null);
+  const donoId = customerId || donoEscolhido?.id || null;
+  const refs = useRef<Record<string, View | null>>({});
 
   useEffect(() => {
     if (!visible) return;
     setF(veiculo ? formDoVeiculo(veiculo) : FORMULARIO_VAZIO);
     setErros({}); setRepetida(null); setBuscaMontadora(""); setConfirmarTirar(false);
+    setTodasMontadoras(false); setDonoEscolhido(null); setErroDoDono(null);
   }, [visible, veiculo]);
 
   const { data: catalogo } = useQuery({
@@ -74,9 +102,9 @@ export function FormularioDoVeiculo({ visible, companyId, customerId, veiculo, o
 
   const montadorasDaBusca = useMemo(() => {
     const q = semAcento(buscaMontadora);
-    if (!q) return montadoras.slice(0, 12);
+    if (!q) return todasMontadoras ? montadoras : montadorasComuns(montadoras, f.tipo);
     return montadoras.filter((m) => semAcento(m.nome).includes(q) || (m.apelidos || []).some((a) => semAcento(a).includes(q))).slice(0, 12);
-  }, [montadoras, buscaMontadora]);
+  }, [montadoras, buscaMontadora, todasMontadoras, f.tipo]);
 
   const modelosDaMontadora = useMemo(() => {
     if (!f.montadora_id) return [];
@@ -91,25 +119,37 @@ export function FormularioDoVeiculo({ visible, companyId, customerId, veiculo, o
     if (erros[k as keyof ErrosDoFormulario] || erros.geral) setErros((e) => ({ ...e, [k]: undefined, geral: undefined }));
   }
 
+  function mostrarErros(e: ErrosDoFormulario) {
+    setErros(e);
+    const primeiro = CAMPOS_COM_ERRO.find((k) => e[k]);
+    if (primeiro) rolarAte(() => refs.current[primeiro]);
+  }
+
   async function salvar() {
     if (busy) return;
     const e = errosDoFormulario(f);
-    setErros(e);
-    if (Object.values(e).some(Boolean)) return;
+    const semDono = !editando && !donoId;
+    setErroDoDono(semDono ? "Escolha de quem é o carro." : null);
+    mostrarErros(e);
+    if (semDono) rolarAte(() => refs.current.dono);
+    if (semDono || Object.values(e).some(Boolean)) return;
     setBusy(true);
     setRepetida(null);
     try {
       const corpo = corpoDoFormulario(f);
       const ficha = editando
         ? await veiculosApi.editar(companyId, veiculo!.id, corpo as any)
-        : await veiculosApi.criar(companyId, { ...(corpo as any), customer_id: customerId || undefined });
+        : await veiculosApi.criar(companyId, { ...(corpo as any), customer_id: donoId || undefined });
       onSaved(ficha);
     } catch (err: any) {
       const d = err?.data || {};
       if (d.code === "PLACA_JA_CADASTRADA" && d.veiculo?.id) {
-        setRepetida({ texto: d.error, id: String(d.veiculo.id) });
+        const id = String(d.veiculo.id);
+        // A placa pode ser de um carro deste mesmo cliente: aí é só usar.
+        const ficha = donoId && !editando ? await veiculosApi.ficha(companyId, id).catch(() => null) : null;
+        setRepetida({ texto: d.error, id, doCliente: ficha && ficha.veiculo.customer_id === donoId ? ficha : null });
       } else if (d.campo && d.error) {
-        setErros({ [d.campo]: d.error } as any);
+        mostrarErros({ [d.campo]: d.error } as any);
       } else {
         setErros({ geral: d.error || "Não foi possível salvar agora. Tente de novo." });
       }
@@ -119,10 +159,10 @@ export function FormularioDoVeiculo({ visible, companyId, customerId, veiculo, o
   }
 
   async function passarParaEsteCliente() {
-    if (!repetida || !customerId || busy) return;
+    if (!repetida || !donoId || busy) return;
     setBusy(true);
     try {
-      const ficha = await veiculosApi.transferir(companyId, repetida.id, customerId);
+      const ficha = await veiculosApi.transferir(companyId, repetida.id, donoId);
       toast.success("Veículo na garagem deste cliente");
       onSaved(ficha);
     } catch (err: any) {
@@ -146,7 +186,7 @@ export function FormularioDoVeiculo({ visible, companyId, customerId, veiculo, o
   }
 
   const campo = (k: keyof Form, rotulo: string, extra?: { placeholder?: string; numero?: boolean; max?: number; maiusculo?: boolean }) => (
-    <View style={st.col}>
+    <View style={st.col} ref={(el) => { refs.current[k] = el; }}>
       <Text style={st.lbl}>{rotulo}</Text>
       <TextInput
         style={[st.input, erros[k as keyof ErrosDoFormulario] && st.inputErro]}
@@ -169,6 +209,11 @@ export function FormularioDoVeiculo({ visible, companyId, customerId, veiculo, o
         <View style={st.sheet} testID="formulario-veiculo">
           <Text style={st.titulo}>{editando ? "Editar veículo" : "Novo veículo"}</Text>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12, paddingBottom: 4 }} keyboardShouldPersistTaps="handled">
+            {!editando && !customerId && visible && (
+              <View ref={(el) => { refs.current.dono = el; }}>
+                <DonoDoVeiculo dono={donoEscolhido} onDono={(d) => { setDonoEscolhido(d); setErroDoDono(null); setRepetida(null); }} erro={erroDoDono} />
+              </View>
+            )}
             <View>
               <Text style={st.lbl}>Tipo</Text>
               <View style={st.chips}>
@@ -187,7 +232,7 @@ export function FormularioDoVeiculo({ visible, companyId, customerId, veiculo, o
                 <View style={st.escolhido}>
                   <Text style={st.escolhidoT}>{nomeDaMontadora || f.montadora_nome}</Text>
                   <Pressable onPress={() => { setF((p) => ({ ...p, montadora_id: null, montadora_nome: "", modelo_id: null })); }} testID="veiculo-trocar-montadora">
-                    <Text style={st.link}>trocar</Text>
+                    <Text style={st.link}>Trocar</Text>
                   </Pressable>
                 </View>
               ) : (
@@ -206,6 +251,11 @@ export function FormularioDoVeiculo({ visible, companyId, customerId, veiculo, o
                         <Text style={st.chipT}>{m.nome}</Text>
                       </Pressable>
                     ))}
+                    {!buscaMontadora.trim() && !todasMontadoras && montadoras.length > montadorasDaBusca.length && (
+                      <Pressable onPress={() => setTodasMontadoras(true)} style={[st.chip, st.chipNovo]} testID="veiculo-ver-todas-montadoras">
+                        <Text style={st.chipT}>Ver todas</Text>
+                      </Pressable>
+                    )}
                     {!!buscaMontadora.trim() && (
                       <Pressable onPress={() => { setF((p) => ({ ...p, montadora_id: null, montadora_nome: buscaMontadora.trim(), modelo_id: null })); setBuscaMontadora(""); }} style={[st.chip, st.chipNovo]} testID="veiculo-outra-montadora">
                         <Text style={st.chipT}>Outra montadora: “{buscaMontadora.trim()}”</Text>
@@ -277,7 +327,11 @@ export function FormularioDoVeiculo({ visible, companyId, customerId, veiculo, o
                 <Pressable onPress={() => { onClose(); router.push(("/veiculos/" + repetida.id) as any); }} style={st.ghost} testID="veiculo-abrir-ficha">
                   <Text style={st.ghostT}>Abrir a ficha</Text>
                 </Pressable>
-                {!!customerId && !editando && (
+                {repetida.doCliente ? (
+                  <Pressable onPress={() => onSaved(repetida.doCliente!)} style={st.btn} testID="veiculo-usar-este">
+                    <Text style={st.btnT}>Usar este carro</Text>
+                  </Pressable>
+                ) : !!donoId && !editando && (
                   <Pressable onPress={passarParaEsteCliente} style={st.btn} disabled={busy} testID="veiculo-passar">
                     <Text style={st.btnT}>Passar para este cliente</Text>
                   </Pressable>

@@ -94,7 +94,7 @@ import {
 } from "@/utils/nfseServico";
 import { CategoriaSheet, useBreadcrumbLabel } from "./item-form/CategorySelector";
 import { useGaleriaDoProduto } from "./item-form/GaleriaDeFotos";
-import { PERFIL_PADRAO, perfilDoCadastro } from "./item-form/perfis";
+import { PERFIL_PADRAO, comExemplosDaFrente, perfilDoCadastro } from "./item-form/perfis";
 import { apresentacoesDoServidor, mapasDaApresentacao } from "./item-form/apresentacao";
 import { usaLote } from "@/utils/matconLots";
 // 03/11/2026 — custo oculto (utils/estoqueConsulta.ts, podeVerCusto).
@@ -131,7 +131,7 @@ import { SecaoPeca, BlocoGarantiaDoBanho } from "./item-form/SecaoPeca";
 import { joiaApi } from "@/services/joiaApi";
 import {
   FICHA_DA_PECA_VAZIA, TEXTO_PECA_NAO_SALVOU, TEXTO_SALVE_ANTES_DE_IMPRIMIR,
-  etiquetaDaPeca, fichaDaPecaDoServidor, perfilComEixo, type FichaDaPeca,
+  eixoAoLigarAGrade, etiquetaDaPeca, fichaDaPecaDoServidor, perfilComEixo, type FichaDaPeca,
 } from "./item-form/joia";
 // 28/12/2026: o quadro de cores e tamanhos da importação da nota, no cadastro
 // de um produto (mockup Cadastro.dc.html). Regras em item-form/quadroRegras.ts.
@@ -262,7 +262,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // ativa (usePdvSettings), então no multi-CNPJ cada loja tem a sua cara.
   // 17/12/2026: a frente perfumaria (company.segment) liga a ficha de
   // perfumaria; Matcon ligado continua vencendo.
-  const perfilDaLoja = perfilDoCadastro(pdvSettings, (company as any)?.segment ?? null);
+  const perfilDaLoja = comExemplosDaFrente(perfilDoCadastro(pdvSettings, (company as any)?.segment ?? null), (company as any)?.segment ?? null);
   // 22/09/2026 (preço no cartão, docs/mockups/preco-no-cartao.html tela 2).
   // Desligada: `cartaoCfg.enabled` false, a seção Preço é a de hoje e o
   // Salvar nem manda card_price (undefined some do PATCH).
@@ -945,6 +945,13 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   const categoriaRotulo = selecao.primaryCategoryId
     ? (breadcrumbLabel(selecao.primaryCategoryId) || noEscolhido?.name || legado)
     : legado;
+  // Na edição a tela só conhece o nome da categoria. Se ele é de uma
+  // categoria só da árvore, a folha já abre com ela como principal: o "+"
+  // acrescenta outra em vez de trocar a que o produto tem.
+  const daArvore = !selecao.primaryCategoryId && legado
+    ? Object.values(categoriaPorId || {}).filter((c) => c.name === legado)
+    : [];
+  const selecaoDaFolha = daArvore.length === 1 ? { ...selecao, primaryCategoryId: daArvore[0].id } : selecao;
   const categoriaFinal = noEscolhido ? noEscolhido.name : (legado || (isProduto ? "Produtos" : "Servicos"));
   const categoriaEscolhida = noEscolhido ? noEscolhido.name : (legado || null);
   const categoriasLegado = useMemo(
@@ -1723,6 +1730,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
           minutos: duracaoParaMinutos(duracao),
           abreviacaoDoTamanho: perfil.estoque.abreviacaoDoTamanho,
           apresentacoes: gradeDeApresentacao,
+          aros: comPeca && peca.eixo === "aro",
         }));
   const atalho = modoEdicao ? "Ctrl+Enter" : "Enter";
   // A1 (mockup a, b e f): com o campo de lojas à vista, o rodapé diz em
@@ -1939,6 +1947,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       onTentarDeNovo={() => { void recarregarPeca(); }}
       soLeitura={soConsulta}
       narrow={narrow}
+      ehAnel={peca.eixo === "aro" && stockMode === "variants" && tamanhos.length > 0}
+      // Cada produto abre com a ficha recolhida.
+      key={"peca-" + semente}
     />
   ) : null;
   const secGarantia = comPeca ? (
@@ -1958,6 +1969,12 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         ? "Para voltar à quantidade única, remova antes as apresentações."
         : "Para voltar à quantidade única, remova antes as cores e os " + perfil.estoque.rotuloDosTamanhos.toLowerCase() + ".");
       return;
+    }
+    // Joias: a grade começa no aro (a lojista troca nos chips). Vai na ficha,
+    // no Salvar, como quando ela toca no chip.
+    if (v === "variants" && comPeca && estadoDaPeca === "pronto") {
+      const eixo = eixoAoLigarAGrade(peca.eixo, tamanhos, alvo?.size);
+      if (eixo !== peca.eixo) mudarPeca({ ...peca, eixo });
     }
     // 15/12/2026: "Por cor e tamanho" num produto simples com cor/tamanho
     // no cadastro leva esses dados (e a quantidade de agora) para a grade.
@@ -2366,9 +2383,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
               <View style={s.cols}>
                 <View style={s.colEsq}>
                   {secItem}
-                  {secPeca}
                   {secLojas}
                   {secPrecoComAviso}
+                  {secPeca}
                   {secFornecedores}
                   {secEstoque}
                   {secGarantia}
@@ -2389,9 +2406,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
             ) : (
               <View style={{ gap: 12 }}>
                 {secItem}
-                {secPeca}
                 {secLojas}
                 {secPrecoComAviso}
+                {secPeca}
                 {secFornecedores}
                 {secEstoque}
                 {secGarantia}
@@ -2413,9 +2430,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
                 {secItem}
                 {secCodigosDaPeca}
                 {secAplicacoes}
-                {secPeca}
                 {secLojas}
                 {secPrecoComAviso}
+                {secPeca}
                 {secFornecedores}
                 {secEstoque}
                 {secGarantia}
@@ -2436,9 +2453,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
               {secItem}
               {secCodigosDaPeca}
               {secAplicacoes}
-              {secPeca}
               {secLojas}
               {secPrecoComAviso}
+              {secPeca}
               {secFornecedores}
               {secEstoque}
               {secGarantia}
@@ -2514,7 +2531,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         {catSheet && (
           <CategoriaSheet
             type={type}
-            selecao={selecao}
+            selecao={selecaoDaFolha}
             onChangeSelecao={(v) => { setSelecao(v); setUltimaUsada(false); setCategoriaSuja(true); setSujo(true); }}
             legado={legado}
             onChangeLegado={(v) => { setLegado(v); setUltimaUsada(false); setSujo(true); }}

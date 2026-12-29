@@ -207,7 +207,7 @@ function CanalDigital() {
               TabPedidos derivava o cid de `orders[0]?.company_id` e fazia
               early-return mudo quando a lista não trazia esse campo. O hook
               ainda cai na empresa do store se a prop vier undefined. */}
-          {tab === 4 && <TabPedidos companyId={company?.id} orderIdInicial={pedidoPedido} onAberto={pedidoEntregue} />}
+          {tab === 4 && <TabPedidos companyId={company?.id} nomeDaLoja={company?.name} orderIdInicial={pedidoPedido} onAberto={pedidoEntregue} />}
         </>
       )}
       <WebPortal active={abaPendente !== null}>

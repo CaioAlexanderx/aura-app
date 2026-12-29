@@ -180,6 +180,35 @@ describe("Sua frente — dono da conta", () => {
     tree.unmount();
   });
 
+  // QA 21/12 (qa-ad-08): trocar para adega e bar liga as comandas, e avisa.
+  it("trocar para Adega e bar diz, antes e depois, que as Comandas ficam ligadas", async () => {
+    mockSettings = { comanda_enabled: false };
+    mockAuth = auth({}, { segment: "varejo" });
+    mockRequest.mockResolvedValue(ok("adega", { comanda_enabled: true }));
+    const tree = await mount();
+    await press(tree, "pdv-settings-frente-trocar");
+    await press(tree, "pdv-settings-frente-opcao-adega");
+    await press(tree, "pdv-settings-frente-salvar");
+    expect(flatten(byId(tree, "pdv-settings-frente-confirmacao")[0].props.children))
+      .toContain("A função Comandas fica ligada. Se não usar, desligue em Funções da loja.");
+    await press(tree, "pdv-settings-frente-confirmar");
+    await flush();
+    expect(toast.success).toHaveBeenCalledWith("Frente trocada: Adega e bar. Comandas ligadas.");
+    expect(invalidou("pdv-settings")).toBe(true);
+    tree.unmount();
+  });
+
+  it("sair da Adega e bar com as comandas ligadas diz que elas continuam", async () => {
+    mockSettings = { comanda_enabled: true };
+    mockAuth = auth({}, { segment: "adega" });
+    const tree = await mount();
+    await press(tree, "pdv-settings-frente-trocar");
+    await press(tree, "pdv-settings-frente-opcao-varejo");
+    await press(tree, "pdv-settings-frente-salvar");
+    expect(flatten(byId(tree, "pdv-settings-frente-confirmacao")[0].props.children)).toContain("As Comandas continuam ligadas.");
+    tree.unmount();
+  });
+
   it("cancelar a confirmação não chama a API", async () => {
     const tree = await mount();
     await press(tree, "pdv-settings-frente-trocar");

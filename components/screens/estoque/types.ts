@@ -1,4 +1,5 @@
 import type { NotaFiscal } from "@/utils/notaDoItem";
+import type { ValorDasVariacoes } from "@/utils/valorEstoque";
 
 export type Product = {
   id: string;
@@ -52,6 +53,8 @@ export type Product = {
   durationMinutes?: number | null;
   image_url?: string;
   has_variants?: boolean;
+  // 29/12/2026 (qa-pf-03): só no produto com variações, quando o servidor manda.
+  valorDasVariacoes?: ValorDasVariacoes | null;
   // 19/05/2026: barcodes das variantes ativas vinculadas a este pai.
   // Backend GET /products devolve via ARRAY_AGG; usado pelo scanner local
   // do Estoque pra achar o pai bipando barcode de uma variante.

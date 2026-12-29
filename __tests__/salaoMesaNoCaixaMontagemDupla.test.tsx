@@ -206,6 +206,118 @@ describe("conta da mesa abrindo o Caixa", () => {
   });
 });
 
+// 29/12/2026 (qa-ad-07): a taxa e o couvert deixam de parecer produto só NA
+// TELA. A venda (e a nota, que sai dela) vai com as mesmas linhas e valores.
+describe("a venda da mesa continua a mesma", () => {
+  it("linhas, valores e total do POST", async () => {
+    mockGetComanda.mockResolvedValue({ comanda: MESA });
+    mockUrl = { comanda: "14", taxa: "10" };
+    await abrirCaixa();
+    await act(async () => { st.cartProps.onFinalize(); });
+    await esperar();
+    expect(mockCreateSale).toHaveBeenCalledTimes(1);
+    const corpo: any = mockCreateSale.mock.calls[0][1];
+    expect(corpo.items.map((i: any) => [i.product_id, i.product_name_snapshot, i.quantity, i.unit_price])).toEqual([
+      [undefined, "Long neck", 5, 12],
+      [undefined, "Porção", 1, 40],
+      [undefined, "Taxa de serviço (10%)", 1, 10],
+      [undefined, "Couvert artístico (4 × R$ 15,00)", 1, 60],
+    ]);
+    expect(corpo).toMatchObject({ payment_method: "pix", comanda_service_fee_pct: 10 });
+  });
+});
+
+// 29/12/2026: cobrar a mesa apagava em silêncio a venda que estava no Caixa.
+describe("cobrar a mesa com uma venda começada", () => {
+  async function comVenda() {
+    await abrirCaixa();
+    await enterNaBusca("243");
+    mockGetComanda.mockResolvedValue({ comanda: MESA });
+    mockUrl = { comanda: "14", taxa: "10" };
+    await act(async () => { root.render(<Caixa />); });
+    await esperar();
+  }
+
+  it("pergunta antes; Ficar na venda não mexe em nada e limpa o endereço", async () => {
+    await comVenda();
+    expect(linhas()).toEqual(["Cordão×1"]);
+    expect(st.comandas.pergunta).toEqual({
+      titulo: "Já tem uma venda começada",
+      texto: "Para cobrar a mesa 07, o Caixa precisa limpar a venda que está aberta. Os itens dela saem do carrinho.",
+      limpar: "Limpar e cobrar a mesa",
+      ficar: "Ficar na venda",
+    });
+    await act(async () => { st.comandas.ficarNaVenda(); });
+    await esperar();
+    expect(st.comandas.pergunta).toBeNull();
+    expect(linhas()).toEqual(["Cordão×1"]);
+    expect(mockUrl.comanda).toBe("undefined");
+  });
+
+  it("Limpar e cobrar: só a comanda no carrinho, e a venda dela é a de sempre", async () => {
+    await comVenda();
+    await act(async () => { st.comandas.confirmarCobranca(); });
+    await esperar();
+    expect(st.comandas.pergunta).toBeNull();
+    expect(linhas()).toEqual(ESPERADO);
+    expect(mockUrl.comanda).toBe("undefined");
+    await act(async () => { st.cartProps.onFinalize(); });
+    await esperar();
+    const corpo: any = mockCreateSale.mock.calls[0][1];
+    expect(corpo.items.map((i: any) => [i.product_name_snapshot, i.quantity, i.unit_price])).toEqual([
+      ["Long neck", 5, 12], ["Porção", 1, 40], ["Taxa de serviço (10%)", 1, 10], ["Couvert artístico (4 × R$ 15,00)", 1, 60],
+    ]);
+  });
+
+  it("a venda recuperada ao abrir o Caixa também conta", async () => {
+    await abrirCaixa();
+    await enterNaBusca("243");
+    await act(async () => { root.unmount(); });
+    root = createRoot(host);
+    mockGetComanda.mockResolvedValue({ comanda: MESA });
+    mockUrl = { comanda: "14", taxa: "10" };
+    await abrirCaixa();
+    expect(st.comandas.pergunta).toBeTruthy();
+    expect(linhas()).toEqual(["Cordão×1"]);
+  });
+
+  it("a mesma comanda que já está no carrinho entra de novo sem pergunta", async () => {
+    mockGetComanda.mockResolvedValue({ comanda: MESA });
+    mockUrl = { comanda: "14", taxa: "10" };
+    await abrirCaixa();
+    await act(async () => { root.render(<Caixa />); });
+    mockUrl = { comanda: "14", taxa: "0" };
+    await act(async () => { root.render(<Caixa />); });
+    await esperar();
+    expect(st.comandas.pergunta).toBeNull();
+    expect(linhas()).toEqual(["Long neck×5", "Porção×1", "Couvert artístico (4 × R$ 15,00)×1"]);
+  });
+});
+
+describe("no celular, a tela rola até o carrinho", () => {
+  const larguraDeAntes = window.innerWidth;
+  afterEach(() => { (window as any).innerWidth = larguraDeAntes; });
+  async function rolagens(largura: number) {
+    (window as any).innerWidth = largura;
+    const rolar = jest.fn();
+    await abrirCaixa();
+    (st.cartHeadRef as any).current = { scrollIntoView: rolar };
+    mockGetComanda.mockResolvedValue({ comanda: MESA });
+    mockUrl = { comanda: "14", taxa: "10" };
+    await act(async () => { root.render(<Caixa />); });
+    await esperar();
+    await act(async () => { await new Promise((ok) => setTimeout(ok, 250)); });
+    expect(linhas()).toEqual(ESPERADO);
+    return rolar.mock.calls;
+  }
+  it("em 390 px, uma vez, com o topo do carrinho no topo da tela", async () => {
+    expect(await rolagens(390)).toEqual([[{ behavior: "smooth", block: "start" }]]);
+  });
+  it("no computador o carrinho já está à vista: não rola", async () => {
+    expect(await rolagens(1300)).toEqual([]);
+  });
+});
+
 describe("busca da comanda que falha", () => {
   it("avisa, limpa a URL e o próximo toque na mesma mesa busca de novo", async () => {
     mockGetComanda.mockRejectedValueOnce({ status: 0 });

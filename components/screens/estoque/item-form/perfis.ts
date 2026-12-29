@@ -57,6 +57,8 @@ export type PerfilDoCadastro = {
     eixoDaDuplicata: string;
     /** Sugestões do ramo na folha de categoria, quando a loja ainda não tem nenhuma. */
     categoriasSugeridas: readonly string[];
+    /** Exemplo do código interno. */
+    exemploDoCodigo: string;
   };
   /** "Vendo por" antes do preço, preço "por m²" e "Como chega do fornecedor"
    *  no mesmo card. false = unidade no Estoque, como hoje. */
@@ -75,6 +77,8 @@ export type PerfilDoCadastro = {
     /** Perfumaria: a grade é de apresentação (sem cor), com custo, preço,
      *  margem e "Não vende" por apresentação. false = a grade de hoje. */
     apresentacoes: boolean;
+    /** Atalhos de roupa ("P M G GG", "34 a 44") na lista de tamanhos. */
+    atalhosDeRoupa: boolean;
   };
   /** Card "Entrega" com o peso (weight_kg). */
   entrega: boolean;
@@ -86,6 +90,8 @@ export type PerfilDoCadastro = {
     lojaOnline: boolean;
     aviso: string | null;
     dica: string | null;
+    /** Produto sem cor: o convite para as fotos por cor. null = sem convite. */
+    dicaDeCores: string | null;
   };
   descricao: {
     placeholder: string;
@@ -109,6 +115,7 @@ export const PERFIL_PADRAO: PerfilDoCadastro = {
     dicaDoNome: null,
     eixoDaDuplicata: "cor ou tamanho",
     categoriasSugeridas: [],
+    exemploDoCodigo: "VES-001",
   },
   vendoPorNoPreco: false,
   estoque: {
@@ -120,6 +127,7 @@ export const PERFIL_PADRAO: PerfilDoCadastro = {
     abreviacaoDoTamanho: "tam.",
     lotes: false,
     apresentacoes: false,
+    atalhosDeRoupa: true,
   },
   entrega: false,
   notaFiscalSeparada: false,
@@ -127,6 +135,7 @@ export const PERFIL_PADRAO: PerfilDoCadastro = {
     lojaOnline: true,
     aviso: null,
     dica: null,
+    dicaDeCores: 'Tem cores? Marque "por cor e tamanho" em Estoque e cada cor ganha sua fileira aqui.',
   },
   descricao: {
     placeholder: "Do que é feito, como veste, como cuidar.",
@@ -153,6 +162,8 @@ export const PERFIL_MATCON: PerfilDoCadastro = {
       "Pisos e revestimentos", "Cimento e argamassa", "Tintas", "Elétrica",
       "Hidráulica", "Ferragens", "Telhas e tijolos", "Ferramentas",
     ],
+    // Não aparece: no Matcon o exemplo nasce do nome (exemploDeCodigo).
+    exemploDoCodigo: "CIM-001",
   },
   vendoPorNoPreco: true,
   estoque: {
@@ -164,6 +175,7 @@ export const PERFIL_MATCON: PerfilDoCadastro = {
     abreviacaoDoTamanho: "med.",
     lotes: true,
     apresentacoes: false,
+    atalhosDeRoupa: false,
   },
   entrega: true,
   notaFiscalSeparada: true,
@@ -171,6 +183,7 @@ export const PERFIL_MATCON: PerfilDoCadastro = {
     lojaOnline: false,
     aviso: "Aparece na lista, no Caixa e no link do produto que você manda. Até 4; duas já resolvem.",
     dica: "Foto da caixa e do piso assentado ajudam o cliente a escolher.",
+    dicaDeCores: null,
   },
   descricao: {
     placeholder: "Onde usar, como assentar, o que vem na caixa.",
@@ -199,6 +212,7 @@ export const PERFIL_PERFUMARIA: PerfilDoCadastro = {
     dicaDoNome: "O nome da fragrância. Os tamanhos e as versões entram no Estoque, como apresentação.",
     eixoDaDuplicata: "apresentação",
     categoriasSugeridas: [],
+    exemploDoCodigo: "NOI-001",
   },
   vendoPorNoPreco: false,
   estoque: {
@@ -209,10 +223,12 @@ export const PERFIL_PERFUMARIA: PerfilDoCadastro = {
     rotuloDaGrade: "Cor e tamanho",
     rotuloDosTamanhos: "Tamanhos",
     botaoDeTamanho: "+ Tamanho",
-    exemploDeTamanho: "P, M, G, 38, 500ml…",
+    exemploDeTamanho: "30 ml, 50 ml, 100 ml…",
     abreviacaoDoTamanho: "tam.",
     lotes: false,
     apresentacoes: true,
+    // "Cor e tamanho" é a grade de sempre, com os atalhos (revisão da Nina).
+    atalhosDeRoupa: true,
   },
   entrega: false,
   notaFiscalSeparada: false,
@@ -220,14 +236,17 @@ export const PERFIL_PERFUMARIA: PerfilDoCadastro = {
     lojaOnline: true,
     aviso: null,
     dica: null,
+    dicaDeCores: 'Batom ou esmalte em várias cores? Marque "Cor e tamanho" em Estoque e cada cor ganha sua fileira aqui.',
   },
   descricao: {
     placeholder: "Como é a fragrância e como usar.",
     ficha: [
       { campo: "brand", rotulo: "Marca", placeholder: "Marca" },
-      { campo: "material", rotulo: "Material", placeholder: "Material" },
-      { campo: "medidas", rotulo: "Medidas", placeholder: "Medidas" },
-      { campo: "cuidados", rotulo: "Cuidados", placeholder: "Cuidados" },
+      // As mesmas colunas de sempre (material, medidas e cuidados), com a
+      // pergunta do ramo.
+      { campo: "material", rotulo: "Frasco", placeholder: "Ex.: vidro com spray" },
+      { campo: "medidas", rotulo: "Tamanho da embalagem", placeholder: "Ex.: 5 × 5 × 15 cm" },
+      { campo: "cuidados", rotulo: "Como guardar", placeholder: "Ex.: longe do sol e do calor" },
     ],
     // Rótulo acima de cada campo: é o jeito de a ficha mostrar a Marca
     // (o desenho sem rótulos só tem material, medidas e cuidados).
@@ -246,6 +265,7 @@ export const PERFIL_JOIAS: PerfilDoCadastro = {
     dicaDoNome: null,
     eixoDaDuplicata: "aro, comprimento ou cor",
     categoriasSugeridas: [],
+    exemploDoCodigo: "ANE-001",
   },
   vendoPorNoPreco: false,
   estoque: {
@@ -255,10 +275,11 @@ export const PERFIL_JOIAS: PerfilDoCadastro = {
     rotuloDaGrade: "Por aro, comprimento ou cor",
     rotuloDosTamanhos: "Tamanhos",
     botaoDeTamanho: "+ Tamanho",
-    exemploDeTamanho: "P, M, G, 38, 500ml…",
+    exemploDeTamanho: "pequeno, médio, grande…",
     abreviacaoDoTamanho: "tam.",
     lotes: false,
     apresentacoes: false,
+    atalhosDeRoupa: false,
   },
   entrega: false,
   notaFiscalSeparada: false,
@@ -266,6 +287,7 @@ export const PERFIL_JOIAS: PerfilDoCadastro = {
     lojaOnline: true,
     aviso: null,
     dica: null,
+    dicaDeCores: 'Tem mais de uma cor? Marque "Por aro, comprimento ou cor" em Estoque e cada cor ganha sua fileira aqui.',
   },
   descricao: {
     placeholder: "Como é a peça e como usar.",
@@ -296,8 +318,10 @@ export const PERFIL_MECANICA: PerfilDoCadastro = {
     dicaDoNome: null,
     eixoDaDuplicata: "versão",
     categoriasSugeridas: ["Freios", "Suspensão", "Motor", "Filtros", "Elétrica", "Arrefecimento", "Transmissão", "Óleos e fluidos"],
+    exemploDoCodigo: "PAS-001",
   },
-  fotos: { lojaOnline: true, aviso: null, dica: null },
+  estoque: { ...PERFIL_PADRAO.estoque, exemploDeTamanho: "1 L, 5 L, 20 L…", atalhosDeRoupa: false },
+  fotos: { lojaOnline: true, aviso: null, dica: null, dicaDeCores: null },
   descricao: {
     placeholder: "Para que serve, o que vem no jogo, cuidados na instalação.",
     ficha: [
@@ -309,6 +333,56 @@ export const PERFIL_MECANICA: PerfilDoCadastro = {
     fichaAutomatica: false,
   },
 };
+
+/**
+ * 29/12/2026: frentes sem perfil próprio (o cadastro é o padrão, com o quadro
+ * de cores e tamanhos), só com os exemplos trocados: a adega não cadastra
+ * vestido.
+ */
+const EXEMPLOS_DA_ADEGA: PerfilDoCadastro = {
+  ...PERFIL_PADRAO,
+  item: { ...PERFIL_PADRAO.item, exemploDoNome: "Ex.: Vinho tinto seco 750 ml", exemploDoCodigo: "VIN-001" },
+  estoque: { ...PERFIL_PADRAO.estoque, exemploDeTamanho: "350 ml, 750 ml, 1 L…", atalhosDeRoupa: false },
+  fotos: { ...PERFIL_PADRAO.fotos, dicaDeCores: null },
+  descricao: {
+    ...PERFIL_PADRAO.descricao,
+    placeholder: "Como é o sabor, com o que combina, como servir.",
+  },
+};
+const EXEMPLOS_DA_OTICA: PerfilDoCadastro = {
+  ...PERFIL_PADRAO,
+  item: { ...PERFIL_PADRAO.item, exemploDoNome: "Ex.: Armação retangular preta", exemploDoCodigo: "ARM-001" },
+  descricao: { ...PERFIL_PADRAO.descricao, placeholder: "Do que é feita, para qual formato de rosto, como cuidar." },
+};
+const EXEMPLOS_DA_ASSISTENCIA: PerfilDoCadastro = {
+  ...PERFIL_PADRAO,
+  item: { ...PERFIL_PADRAO.item, exemploDoNome: "Ex.: Carregador USB-C 20 W", exemploDoCodigo: "CAR-001" },
+  descricao: { ...PERFIL_PADRAO.descricao, placeholder: "Para que serve, com quais aparelhos funciona." },
+};
+
+/** O perfil com os exemplos da frente. Frente com perfil próprio, ou sem
+ *  exemplos aqui (varejo, sem frente): o MESMO objeto que entrou. */
+export function comExemplosDaFrente(perfil: PerfilDoCadastro, segment?: string | null): PerfilDoCadastro {
+  if (perfil !== PERFIL_PADRAO) return perfil;
+  if (segment === "adega") return EXEMPLOS_DA_ADEGA;
+  if (segment === "otica") return EXEMPLOS_DA_OTICA;
+  if (segment === "assistencia") return EXEMPLOS_DA_ASSISTENCIA;
+  return perfil;
+}
+
+/** O título da janela que escolhe a variação no Caixa, na troca e na venda. */
+export function perguntaDoSeletor(segment?: string | null): string {
+  if (segment === "perfumaria") return "Qual apresentação?";
+  if (segment === "joias" || segment === "adega") return "Qual tamanho?";
+  if (segment === "matcon") return "Qual medida?";
+  if (segment === "mecanica") return "Qual versão?";
+  return "Qual opção?";
+}
+
+/** "↑ ↓ troca …" no pé da mesma janela (em aro, quem chama diz "o aro"). */
+export function trocaDoSeletor(segment?: string | null): string {
+  return segment === "perfumaria" || segment === "mecanica" || segment === "matcon" ? "a opção" : "o tamanho";
+}
 
 /**
  * O perfil do cadastro de produto da empresa ativa, pelo pdv_settings dela.

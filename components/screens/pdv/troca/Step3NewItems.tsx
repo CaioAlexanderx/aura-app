@@ -75,6 +75,7 @@ import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { readMatconSettings } from "@/constants/matcon";
 import type { NewEntry } from "./types";
 import { VoltaParaOVale } from "./ValeNaTroca";
+import { useVencidoNaTroca } from "./useVencidoNaTroca";
 import { TEXTOS_DO_VALE_DEPOIS } from "@/utils/valePresentePapel";
 import { fmtBRL } from "./types";
 import { promoDoItem } from "@/utils/precoEfetivo";
@@ -171,10 +172,21 @@ export function Step3NewItems({
     }).slice(0, 50);
   }, [products, query]);
 
+  // 29/12/2026 (qa-pf-01): lote vencido pergunta antes, como no Caixa.
+  const vencido = useVencidoNaTroca(company?.id, newEntries);
+
+  type Entrada = Parameters<typeof inserir>[0];
+  /** Põe no carrinho da troca, ou abre o aviso do vencido (false: ainda não entrou). */
+  function pushEntry(args: Entrada): boolean {
+    if (vencido.perguntar(args, () => inserir(args))) return false;
+    inserir(args);
+    return true;
+  }
+
   // Insere/incrementa uma entrada no carrinho da troca. Dedup por
   // (product_id, variant_id) pra tamanhos diferentes do mesmo produto
   // contarem como linhas separadas.
-  function pushEntry(args: {
+  function inserir(args: {
     product_id: string;
     variant_id?: string | null;
     unit_price: number;
@@ -207,14 +219,14 @@ export function Step3NewItems({
 
   // Toque no catalogo / produto bipado: se tem variantes, abre o seletor
   // de tamanho; senao entra direto.
-  function addProduct(p: any, via: "search" | "barcode" = "search") {
+  function addProduct(p: any, via: "search" | "barcode" = "search"): boolean {
     if (p?.has_variants) {
       setPendingProduct(p);
-      return;
+      return false;
     }
     // De/Por (p-87): produto em promoção entra pelo preço da promoção.
     const promo = promoDoItem(p);
-    pushEntry({
+    return pushEntry({
       product_id: p.id,
       unit_price: promo ? promo.por : Number(p.price ?? p.unit_price ?? 0),
       name: p.name || p.title || "Produto",
@@ -242,9 +254,14 @@ export function Step3NewItems({
       onChangeEntries(newEntries.filter((_, i) => i !== idx));
       return;
     }
-    const next = [...newEntries];
-    next[idx] = { ...next[idx], quantity: qty };
-    onChangeEntries(next);
+    const mudar = () => {
+      const next = [...newEntries];
+      next[idx] = { ...next[idx], quantity: qty };
+      onChangeEntries(next);
+    };
+    const e = newEntries[idx];
+    if (e?.product_id && qty > e.quantity && vencido.perguntar({ product_id: e.product_id, variant_id: e.variant_id, name: e.product_name_snapshot }, mudar, qty - e.quantity)) return;
+    mudar();
   }
 
   // 29/10/2026: lápis do preço. Atualiza enquanto digita (como o Caixa), pra
@@ -263,7 +280,7 @@ export function Step3NewItems({
 
   async function handleScanSubmit() {
     const code = scanBuffer.trim();
-    if (!code) return;
+    if (!code || vencido.aberto) return;
     const list = Array.isArray(products) ? products : [];
 
     // 1) Lookup local: barcode/sku do pai OU barcode de variante conhecido.
@@ -277,8 +294,8 @@ export function Step3NewItems({
 
     // 2) Se acertou o barcode do pai e nao tem variantes, entra direto.
     if (localParent && !localParent.has_variants) {
-      addProduct(localParent, "barcode");
-      toast.success(`✓ ${localParent.name || localParent.title}`);
+      const entrou = addProduct(localParent, "barcode");
+      if (entrou) toast.success(`✓ ${localParent.name || localParent.title}`);
       setScanBuffer("");
       return;
     }
@@ -294,22 +311,22 @@ export function Step3NewItems({
           // De/Por: `preco_efetivo` do bipe quando vier; senão o de sempre.
           const doBipe = Number(res.preco_efetivo) || 0;
           const price = doBipe > 0 ? doBipe : (res.effective_price || parent?.price || (res.product as any).price || 0);
-          pushEntry({
+          const entrou = pushEntry({
             product_id: res.product.id,
             variant_id: res.variant_id,
             unit_price: Number(price),
             name: `${pname} (${suffix})`,
             via: "barcode",
           });
-          toast.success(`✓ ${pname} · ${suffix}`);
+          if (entrou) toast.success(`✓ ${pname} · ${suffix}`);
           setScanBuffer("");
           return;
         }
         if (res?.match === "exact" && res.product) {
           const full = list.find((p) => p.id === res.product.id);
           if (full) {
-            addProduct(full, "barcode"); // abre seletor se has_variants
-            if (!full.has_variants) toast.success(`✓ ${full.name || full.title}`);
+            const entrou = addProduct(full, "barcode"); // abre seletor se has_variants
+            if (entrou) toast.success(`✓ ${full.name || full.title}`);
             setScanBuffer("");
             return;
           }
@@ -329,13 +346,13 @@ export function Step3NewItems({
             return;
           }
           const promoBipe = promoDoItem(res.product);
-          pushEntry({
+          const entrou = pushEntry({
             product_id: res.product.id,
             unit_price: promoBipe ? promoBipe.por : Number(res.effective_price || (res.product as any).price || 0),
             name: (res.product as any).name || "Produto",
             via: "barcode",
           });
-          toast.success(`✓ ${(res.product as any).name || "Produto"}`);
+          if (entrou) toast.success(`✓ ${(res.product as any).name || "Produto"}`);
           setScanBuffer("");
           return;
         }
@@ -361,6 +378,7 @@ export function Step3NewItems({
 
   return (
     <>
+    {vencido.janela}
     <View style={isWide ? s.gridWide : undefined}>
       <View style={isWide ? { flex: 1, minWidth: 0 } : undefined}>
         <Text style={s.question}>O que o cliente vai fazer com o crédito?</Text>

@@ -50,7 +50,8 @@ type Props = {
   camposExtras?: CampoExtra[];
   /** 18/12/2026 (Perfumaria, fase 4): a loja de onde gravar as preferências
    *  olfativas. Só a frente perfumaria passa; o bloco "Perfume que gosta"
-   *  aparece só na edição (o cliente novo ainda não existe). */
+   *  aparece só na edição (o cliente novo ainda não existe). Com ela, o
+   *  exemplo de Observações não fala em saúde (qa-pf-04). */
   olfativo?: { companyId: string } | null;
 };
 
@@ -240,7 +241,7 @@ export function AddCustomerForm({ onSave, onCancel, initialData, focoNoTelefone 
       )}
 
       <Text style={s.label}>Observações</Text>
-      <TextInput style={[s.input, { minHeight: 70, textAlignVertical: "top" }]} value={notes} onChangeText={setNotes} placeholder="Preferências, alergias..." placeholderTextColor={Colors.ink3} multiline numberOfLines={3} />
+      <TextInput style={[s.input, { minHeight: 70, textAlignVertical: "top" }]} value={notes} onChangeText={setNotes} placeholder={olfativo ? "Ex.: prefere falar pelo WhatsApp" : "Preferências, alergias..."} placeholderTextColor={Colors.ink3} multiline numberOfLines={3} />
 
       <View style={s.footer}>
         <Pressable onPress={onCancel} style={s.cancelBtn}><Text style={s.cancelText}>Cancelar</Text></Pressable>

@@ -42,7 +42,9 @@ export type TrocarFrenteResponse = {
   segment: Segmento | null;
   segment_source: "cnae" | "landing" | "user" | "staff" | null;
   vertical_active: string | null;
-  flags: { matcon_enabled: boolean; otica_enabled: boolean; os_enabled: boolean; studio_enabled: boolean };
+  flags: { matcon_enabled: boolean; otica_enabled: boolean; os_enabled: boolean; studio_enabled: boolean;
+    /** Só vem quando ligada (trocar para adega e bar liga as comandas). */
+    comanda_enabled?: boolean };
 };
 
 export var frenteApi = {

@@ -343,7 +343,9 @@ describe("a tela", () => {
     expect(tudo(t)).toContain("Nova noite");
     await apertar(t, "noite-salvar");
     expect(tudo(t)).toContain("Confira a data: dia/mês, como 18/12.");
-    await digitar(t, "noite-campo-data", "19/12");
+    // qa-ad-10: a data abre no calendário do navegador (type="date").
+    const campoData = t.root.findAll((n) => n.type === ("input" as any) && n.props.type === "date")[0];
+    await act(async () => { campoData.props.onChange({ target: { value: "2026-12-19" } }); });
     await digitar(t, "noite-campo-hora", "21h30");
     await digitar(t, "noite-campo-atracao", "Banda Quintal");
     await digitar(t, "noite-campo-couvert", "20");

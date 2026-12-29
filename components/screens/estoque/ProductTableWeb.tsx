@@ -22,7 +22,8 @@ import { fmtQty, unidadeParaQuantidade, qtdComUnidade, nomeDaUnidade } from "@/u
 // lotes" e a pilha abre no clique — nunca no hover (regra 7 do CLAUDE.md).
 import { resumoDeLotes } from "@/utils/matconLots";
 // 23/09/2026 (QA producao, item 9): margem 100% em produto sem custo.
-import { computeMargin, DICA_MARGEM_SEM_CUSTO } from "@/utils/productMargin";
+import { DICA_MARGEM_SEM_CUSTO } from "@/utils/productMargin";
+import { margemDoItem } from "@/utils/valorEstoque";
 import { VariantesConsulta } from "./VariantesConsulta";
 // 10/11/2026 (NFS-e do serviço): selo "Falta código da NFS-e".
 import { faltaCodigoNfse } from "@/utils/nfseServico";
@@ -129,7 +130,7 @@ export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bul
         <tbody>
           {items.map(p => {
             const price = (p as any).price || 0;
-            const margin = computeMargin(price, p.cost);
+            const margin = margemDoItem(p);
             const low = estaNoMinimo(p, noMinimo);
             const sku = (p as any).sku || p.code || (p as any).barcode || "—";
             const variant = [p.color, p.size].filter(Boolean).join(" · ") || nomeDaUnidade(p.unit) || "—";

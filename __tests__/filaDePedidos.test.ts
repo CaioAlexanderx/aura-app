@@ -111,6 +111,7 @@ describe("textos do card", () => {
   });
   test("valores, pagamento e entrega", () => {
     expect(formatarReais("129.9")).toBe("R$ 129,90");
+    expect([999.9, 1092.8, 1234567].map(formatarReais)).toEqual(["R$ 999,90", "R$ 1.092,80", "R$ 1.234.567,00"]);
     expect(formatarReais(undefined)).toBe("R$ —");
     expect(rotuloDoPagamento("card")).toBe("Cartão");
     expect(rotuloDoPagamento("pix")).toBe("Pix");

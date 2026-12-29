@@ -13,8 +13,9 @@
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { C, WEB, alvo, superficie, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { CampoData } from "@/components/calendario-financeiro/pecas";
 import { Interruptor, RotuloDoCampo } from "@/components/screens/configuracoes/casca/pecas";
-import { CONFIRMA_CANCELAR_NOITE, camposDaNoite, camposVazios, lerFormulario, type CamposDaNoite, type Noite, type NoiteParaGravar } from "@/utils/noites";
+import { CONFIRMA_CANCELAR_NOITE, camposDaNoite, camposVazios, dataNoCampo, lerData, lerFormulario, type CamposDaNoite, type Noite, type NoiteParaGravar } from "@/utils/noites";
 
 export const BOTAO_GRADIENTE = "linear-gradient(135deg,#8b5cf6,#7c3aed 45%,#6d28d9)";
 
@@ -110,7 +111,14 @@ export function FormularioDaNoite({ aberto, noite, salvando, cancelando, erroDoS
               </Text>
 
               <View style={{ flexDirection: "row", gap: 12, flexWrap: "wrap" }}>
-                <Campo rotulo="Data" value={campos.data} onChangeText={mudar("data")} placeholder="18/12" testID="noite-campo-data" teclado="numbers-and-punctuation" maximo={10} />
+                {WEB ? (
+                  <View style={{ gap: 6, flex: 1, minWidth: 140 }} testID="noite-campo-data">
+                    <RotuloDoCampo>Data</RotuloDoCampo>
+                    <CampoData rotulo="Data" compacto valor={lerData(campos.data) || ""} onMudar={(iso) => mudar("data")(dataNoCampo(iso))} />
+                  </View>
+                ) : (
+                  <Campo rotulo="Data" value={campos.data} onChangeText={mudar("data")} placeholder="18/12" testID="noite-campo-data" teclado="numbers-and-punctuation" maximo={10} />
+                )}
                 <Campo rotulo="Hora" value={campos.hora} onChangeText={mudar("hora")} placeholder="21:00" testID="noite-campo-hora" teclado="numbers-and-punctuation" maximo={5} />
               </View>
               <Campo rotulo="Atração" value={campos.atracao} onChangeText={mudar("atracao")} placeholder="Trio, banda, DJ" testID="noite-campo-atracao" maximo={80} />

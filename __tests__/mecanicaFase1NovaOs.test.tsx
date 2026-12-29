@@ -57,6 +57,7 @@ jest.mock("@/services/serviceOrdersApi", () => ({ serviceOrdersApi: { create: (.
 jest.mock("@/services/veiculosApi", () => ({ veiculosApi: { ficha: jest.fn(), listar: jest.fn(), catalogo: jest.fn() } }));
 
 import { NovaOsVeiculo } from "@/components/screens/os/veiculo/NovaOsVeiculo";
+import { fmtPreco } from "@/components/screens/os/veiculo/ServicosDaOs";
 
 const porId = (t: renderer.ReactTestRenderer, id: string, prop = "onPress") => t.root.findAll((n: any) => n.props?.testID === id && n.props[prop])[0];
 const tem = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n: any) => n.props?.testID === id).length > 0;
@@ -171,4 +172,38 @@ test("quantidade fracionada: digitar 0,5 e 1,5 tecla a tecla", async () => {
   const itens = mockCreate.mock.calls[0][1].jobs[0].itens;
   expect(itens[0].quantity).toBe(0.5);
   expect(itens[1].quantity).toBe(1.5);
+});
+
+// qa-me-03 (29/12/2026): era só um aviso no topo, que sumia.
+test("faltando o obrigatório: o erro fica no campo, some ao corrigir, e nada é enviado", async () => {
+  delete mockDados.veiculo;
+  mockDados.veiculos = { veiculos: [VEICULO, { ...VEICULO, id: "vei-2" }] };
+  let t!: renderer.ReactTestRenderer;
+  act(() => { t = renderer.create(<NovaOsVeiculo />); });
+  const txt = () => texto(t.toJSON());
+  expect(txt()).toContain("O que o cliente contou *");
+  await act(async () => { await porId(t, "os-salvar").props.onPress(); });
+  expect(tem(t, "os-erro-cliente")).toBe(true);
+  expect(tem(t, "os-erro-contou")).toBe(true);
+  expect(txt()).toContain("Anote o que o cliente contou.");
+
+  act(() => { porId(t, "os-busca-cliente", "onChangeText").props.onChangeText("cliente"); });
+  act(() => { porId(t, "os-cliente-cli-1").props.onPress(); });
+  expect(tem(t, "os-erro-cliente")).toBe(false);
+  await act(async () => { await porId(t, "os-salvar").props.onPress(); });
+  expect(tem(t, "os-erro-veiculo")).toBe(true);
+  act(() => { porId(t, "garagem-chip-vei-1").props.onPress(); });
+  act(() => { porId(t, "os-contou", "onChangeText").props.onChangeText("freio fazendo barulho"); });
+  expect(tem(t, "os-erro-veiculo")).toBe(false);
+  expect(tem(t, "os-erro-contou")).toBe(false);
+
+  act(() => { porId(t, "os-prazo", "onChangeText").props.onChangeText("5/1"); });
+  await act(async () => { await porId(t, "os-salvar").props.onPress(); });
+  expect(txt()).toContain("Confira o prazo: use DD/MM/AAAA.");
+  expect(mockCreate).not.toHaveBeenCalled();
+});
+
+// qa-me-09: o preço do cadastro aparecia "79,9".
+test("preço da peça com duas casas", () => {
+  expect([79.9, 185, 0.084, 0, null].map(fmtPreco)).toEqual(["79,90", "185,00", "0,084", "", ""]);
 });

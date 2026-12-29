@@ -60,6 +60,8 @@ export function useGravarKit(companyId: string | null | undefined) {
     void qc.invalidateQueries({ queryKey: [KITS_QUERY_KEY, companyId] });
     void qc.invalidateQueries({ queryKey: [KIT_QUERY_KEY, companyId] });
     void qc.invalidateQueries({ queryKey: ["products", companyId] });
+    // Montar e desmontar mexem nos lotes: o "Dá para montar" lê os vencidos de novo.
+    void qc.invalidateQueries({ queryKey: ["validades-caixa", companyId] });
   };
   const salvar = useMutation({
     mutationFn: (v: { id?: string | null; corpo: KitParaGravar }) =>

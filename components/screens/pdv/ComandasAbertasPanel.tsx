@@ -38,7 +38,7 @@ import { comandaApi, type ComandaResumo } from "@/services/comandaApi";
 import { chaveDasComandas } from "@/components/screens/pdv/ComandaModals";
 import {
   minutosAberta, tempoDaComanda, comandaVelha, ordenarComandas, filtrarComandas,
-  nomeDaComanda, type OrdemDasComandas,
+  mesaENome, totalACobrar, type OrdemDasComandas,
 } from "@/utils/comanda";
 
 /** Com o painel aberto a lista se atualiza neste intervalo. */
@@ -114,7 +114,7 @@ function PainelAberto(props: Props) {
   const lista = useMemo(function () {
     return filtrarComandas(ordenarComandas(todas, ordem), busca);
   }, [todas, ordem, busca]);
-  const aReceber = todas.reduce(function (s, c) { return s + (Number(c.subtotal) || 0); }, 0);
+  const aReceber = todas.reduce(function (s, c) { return s + totalACobrar(c); }, 0);
 
   const cabecalho = (
     <View style={[s.head, !gaveta && s.headSheet]}>
@@ -253,7 +253,7 @@ function Cartao(props: {
   const { c, agora, gaveta, cartItemCount } = props;
   const min = minutosAberta(c.opened_at, agora);
   const velha = comandaVelha(min);
-  const nome = nomeDaComanda(c.name);
+  const nome = mesaENome(c);
   const itens = Number(c.items_count) || 0;
   const parcial = c.parcial === true;
   const lancar = cartItemCount > 0
@@ -285,7 +285,7 @@ function Cartao(props: {
           </View>
         </View>
         <View style={{ alignItems: "flex-end" }}>
-          <Text style={s.total}>{fmt(c.subtotal)}</Text>
+          <Text style={s.total} testID={"painel-comanda-total-" + c.number}>{fmt(totalACobrar(c))}</Text>
           {parcial && (
             <Text style={s.jaPago} testID={"painel-comanda-pago-" + c.number}>já pago {fmt(c.paid_subtotal || 0)}</Text>
           )}

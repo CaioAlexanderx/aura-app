@@ -121,11 +121,79 @@ test("1b. carrinho vazio não abre o modal", () => {
   tree.unmount();
 });
 
+describe("a taxa acompanha as linhas da comanda no carrinho", () => {
+  const precoDaTaxa = () => cart.cart.find((i) => i.name.startsWith("Taxa"))?.price;
+  const chave = (nome: string) => cart.cart.find((i) => i.name === nome)!.productId;
+  function cobrando(pct = 10, c: Comanda = COMANDA) {
+    const tree = montar();
+    act(() => { comandas.cobrar(c, pct); });
+    return tree;
+  }
+
+  test("quantidade, preço e linha tirada mudam a taxa; a venda leva o valor novo", () => {
+    const tree = cobrando();
+    expect(precoDaTaxa()).toBe(9.9);
+    act(() => { cart.updateQty(chave("Copão Gin"), 1); });
+    expect(precoDaTaxa()).toBe(12.4); // 124,00
+    act(() => { cart.setUnitPrice(chave("Copão Gin"), 20); });
+    expect(precoDaTaxa()).toBe(10.4); // 104,00
+    act(() => { cart.removeItem(chave("Cerveja (600 ml)")); });
+    expect(precoDaTaxa()).toBe(8);
+    act(() => { cart.finalizeSale(); });
+    const corpo = mockBodies[0];
+    expect(corpo.items.map((i: any) => [i.product_name_snapshot, i.quantity, i.unit_price, i.item_discount])).toEqual([["Copão Gin", 4, 25, 20], ["Taxa de serviço (10%)", 1, 8, undefined]]);
+    expect(corpo.comanda_service_fee_pct).toBe(10);
+    tree.unmount();
+  });
+
+  test("sem mexer no carrinho, o valor é o de sempre, mesmo quando o consumo do servidor tem centavo de arredondamento", () => {
+    const tree = cobrando(10, { ...COMANDA, subtotal: 99.1 });
+    expect(precoDaTaxa()).toBe(9.91);
+    act(() => { cart.updateQty(chave("Copão Gin"), 1); });
+    act(() => { cart.updateQty(chave("Copão Gin"), -1); });
+    expect(precoDaTaxa()).toBe(9.91);
+    tree.unmount();
+  });
+
+  test("produto de fora da comanda e couvert não entram na conta", () => {
+    const tree = cobrando(10, { ...COMANDA, couvert: { unit: 15, pessoas: 2, total: 30 } });
+    act(() => { cart.addToCart({ id: "99999999-9999-4999-8999-999999999999", name: "Avulso", price: 50 }); });
+    expect(precoDaTaxa()).toBe(9.9);
+    tree.unmount();
+  });
+
+  test("taxa excluída não volta, e a comanda sem taxa não ganha uma", () => {
+    const tree = cobrando();
+    act(() => { cart.removeItem(chave("Taxa de serviço (10%)")); });
+    act(() => { cart.updateQty(chave("Copão Gin"), 1); });
+    expect(precoDaTaxa()).toBeUndefined();
+    act(() => { cart.newSale(); });
+    act(() => { comandas.cobrar(COMANDA, 0); });
+    act(() => { cart.updateQty(chave("Copão Gin"), 1); });
+    expect(precoDaTaxa()).toBeUndefined();
+    tree.unmount();
+  });
+
+  test("sem consumo da comanda no carrinho, a taxa sai junto", () => {
+    const tree = cobrando(10, { ...COMANDA, couvert: { unit: 15, pessoas: 2, total: 30 } });
+    act(() => { cart.removeItem(chave("Copão Gin")); });
+    act(() => { cart.removeItem(chave("Cerveja (600 ml)")); });
+    expect(cart.cart.map((i) => i.name)).toEqual(["Couvert artístico (2 × R$ 15,00)"]);
+    tree.unmount();
+  });
+});
+
 test("2. cobrar: o consumo vira o carrinho com a taxa, e a venda fecha a comanda", () => {
   const tree = montar();
-  // o que estava no balcão sai: a venda é a comanda e mais nada
+  // o que estava no balcão sai, depois da pergunta: a venda é a comanda e mais nada
   act(() => { cart.addToCart({ id: CERVEJA, name: "Cerveja avulsa", price: 12 }); });
   act(() => { comandas.cobrar(COMANDA, 10); });
+  expect(comandas.pergunta).toMatchObject({
+    texto: "Para cobrar a comanda 12, o Caixa precisa limpar a venda que está aberta. Os itens dela saem do carrinho.",
+    limpar: "Limpar e cobrar a comanda",
+  });
+  expect(cart.cart.map((i) => i.name)).toEqual(["Cerveja avulsa"]);
+  act(() => { comandas.confirmarCobranca(); });
 
   expect(cart.cart.map((i) => [i.name, i.qty, i.price])).toEqual([
     ["Copão Gin", 3, 25],
@@ -133,7 +201,7 @@ test("2. cobrar: o consumo vira o carrinho com a taxa, e a venda fecha a comanda
     ["Taxa de serviço (10%)", 1, 9.9],
   ]);
   expect(cart.total).toBe(108.9);
-  expect(cart.comanda).toEqual({ id: COMANDA.id, number: 12, feePct: 10 });
+  expect(cart.comanda).toMatchObject({ id: COMANDA.id, number: 12, feePct: 10 });
 
   act(() => { cart.finalizeSale(); });
   expect(mockBodies).toHaveLength(1);

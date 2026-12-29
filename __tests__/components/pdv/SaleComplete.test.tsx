@@ -14,7 +14,8 @@ jest.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ company: { id: "empresa-1" }, token: "t", isDemo: false }),
 }));
 jest.mock("@/services/api", () => ({ BASE_URL: "http://api" }));
-jest.mock("@/components/screens/pdv/NfceActions", () => ({ NfceActions: () => null }));
+const mockNota = jest.fn();
+jest.mock("@/components/screens/pdv/NfceActions", () => ({ NfceActions: (p: any) => { mockNota(p); return null; } }));
 jest.mock("@/components/screens/pdv/OsActions", () => ({ OsActions: () => null }));
 jest.mock("@/services/printWindow", () => ({ openPrintWindow: jest.fn() }));
 jest.mock("@/utils/clipboard", () => ({ copyText: jest.fn() }));
@@ -91,6 +92,26 @@ describe("tela final da venda", () => {
     const um = montar({ ...VENDA_176, items: [VENDA_176.items[0]] }, false);
     expect(textoDe(um, "venda-produtos")).toBe("1 produto");
     um.unmount();
+  });
+
+  test("taxa e couvert da comanda: fora da contagem, dentro da nota como sempre (qa-ad-07)", () => {
+    mockNota.mockClear();
+    const tree = montar({
+      ...VENDA_176, total: 97.09, subtotal: 97.09, discount: 0, couponCode: undefined, couponDiscount: 0, payments: undefined,
+      items: [
+        { productId: "p1", name: "Chopp", price: 20.33, qty: 3 },
+        { productId: "comanda-taxa-c1", name: "Taxa de serviço (10%)", price: 6.1, qty: 1 },
+        { productId: "comanda-couvert-c1", name: "Couvert artístico (2 × R$ 15,00)", price: 30, qty: 1 },
+      ],
+    }, false);
+    expect(textoDe(tree, "venda-produtos")).toBe("1 produto");
+    const daNota = mockNota.mock.calls.map(([p]) => p).find((p) => p.items);
+    expect(daNota.items.map((i: any) => [i.product_id, i.product_name, i.quantity, i.unit_price])).toEqual([
+      ["p1", "Chopp", 3, 20.33],
+      ["comanda-taxa-c1", "Taxa de serviço (10%)", 1, 6.1],
+      ["comanda-couvert-c1", "Couvert artístico (2 × R$ 15,00)", 1, 30],
+    ]);
+    tree.unmount();
   });
 
   test("cupom + desconto manual: cada um na sua linha e a conta fecha", () => {
