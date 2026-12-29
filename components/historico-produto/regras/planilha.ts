@@ -2,7 +2,7 @@
 // SheetJS chega por parâmetro (require na hora do clique), como em Vendas.
 import { FORMATO_QTD, FORMATO_VALOR, dataHoraSP, type Celula } from "@/utils/planilhaDeVendas";
 import type { LinhaDoHistorico } from "../tipos";
-import { nomeDaLinha } from "./linhas";
+import { nomeDaLinha, textoNoLugar } from "./linhas";
 import { num } from "./textos";
 
 export type OpcoesDaLista = { comCusto: boolean; lojaDe: (id: string | null) => string | null; comLoja: boolean };
@@ -21,10 +21,10 @@ export function linhasDaLista(linhas: LinhaDoHistorico[], o: OpcoesDaLista): Cel
     const uma = l.variacoes.length === 1 ? l.variacoes[0].rotulo : l.variacoes.map((v) => v.rotulo + " (" + num(Math.abs(v.pecas)) + ")").join(", ");
     const c = [
       txt(dataHoraSP(l.quando)),
-      txt([nomeDaLinha(l).titulo, l.notaFiscal ? "Nota " + l.notaFiscal : "", l.fornecedor || "", l.cancelada ? "cancelada depois" : ""].filter(Boolean).join(" · ")),
+      txt([nomeDaLinha(l).titulo, l.notaFiscal ? "Nota " + l.notaFiscal : "", l.fornecedor || "", l.cancelada ? "cancelada depois" : "", l.noLugar ? textoNoLugar(l.noLugar.lancadaEm) : ""].filter(Boolean).join(" · ")),
       txt(uma),
       qtd(l.pecas), qtd(l.ficou),
-      txt(l.motivo || (l.semMotivo ? "sem motivo" : l.observacao || "")),
+      txt([l.motivo || (l.semMotivo ? "sem motivo" : l.observacao || ""), l.recado || ""].filter(Boolean).join(" · ")),
       txt(l.cliente ? l.cliente.nome : ""),
       txt(l.quem || (l.venda && l.venda.vendedor) || ""),
     ];

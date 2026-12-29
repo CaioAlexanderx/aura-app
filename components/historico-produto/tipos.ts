@@ -33,12 +33,21 @@ export type LinhaDoHistorico = {
   fornecedor: string | null;
   outraLoja: string | null;
   kit: string | null;
+  /** O que a Aura anotou sozinha no movimento. */
   observacao: string | null;
   motivo: string | null;
+  motivoChave: string | null;
+  /** O que a pessoa escreveu ao dizer o motivo. */
+  recado: string | null;
   semMotivo: boolean;
+  /** Mudança que aceita motivo; null = não aceita. */
+  historicoId: string | null;
+  podeLancarVenda: boolean;
+  /** Venda lançada depois, no lugar de uma mudança à mão. */
+  noLugar: { historicoId: string; lancadaEm: string } | null;
   /** A venda foi cancelada depois. */
   cancelada: boolean;
-  /** A contagem foi desfeita. */
+  /** A contagem ou a saída foi desfeita. */
   desfeita: boolean;
   /** Aconteceu numa loja que a pessoa não abre: só peças e dia. */
   restrita: boolean;
@@ -83,12 +92,20 @@ export type ResultadoDoProduto = {
   ritmo: { porSemana: number } | null;
 };
 
-export type CelulaDaGrade = { id: string; cor: string | null; corHex: string | null; tamanho: string | null; rotulo: string; vendidas: number; tem: number };
+/** `variantes`: em "Todas as lojas", a mesma cor e tamanho de cada loja vem junta. */
+export type CelulaDaGrade = { id: string; variantes: string[]; ativa: boolean; cor: string | null; corHex: string | null; tamanho: string | null; rotulo: string; vendidas: number; tem: number };
 export type QuemComprou = { id: string; nome: string; pecas: number; vendas: VendaCurta[]; total: number };
 export type SemCliente = { pecas: number; vendas: VendaCurta[]; total: number };
 export type QuemVendeu = { chave: string; nome: string | null; pecas: number; faturamento: number; vendas: VendaCurta[]; total: number };
 
-export type LojaDoProduto = { id: string; nome: string; produto: string; atual: boolean };
+/** O que dá para fazer nesta tela. Servidor antigo não manda: null, e nenhum botão existe. */
+export type AcoesDoHistorico = {
+  dizerMotivo: boolean; registrarSaida: boolean; contar: boolean; lancarVenda: boolean;
+  /** Peças em condicional, que contam no estoque mas não estão na loja: id da variação ("" no produto simples) → peças. */
+  comClientes: Record<string, number>;
+};
+
+export type LojaDoProduto = { id: string; nome: string; produto: string; atual: boolean; estoque: number | null };
 
 export type HistoricoDoProduto = {
   produto: {
@@ -103,6 +120,7 @@ export type HistoricoDoProduto = {
   loja: { id: string; nome: string } | null;
   lojas: LojaDoProduto[];
   permissoes: { custo: boolean; clientes: boolean; vendas: boolean };
+  acoes: AcoesDoHistorico | null;
   periodo: { de: string; ate: string; hoje: string };
   /** null = o produto não tem estoque próprio (`semConta` diz por quê). */
   conta: ContaDoEstoque | null;

@@ -3,7 +3,7 @@ import { ScrollView, Text, View } from "react-native";
 import { Colors } from "@/constants/colors";
 import { LinkDeRota, Meta, TituloCfg } from "@/components/screens/configuracoes/casca/cfgUi";
 import { C, WEB, animaRise, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
-import { Pilula } from "@/components/screens/vendas/vendasVidro";
+import { BotaoSolido, Pilula } from "@/components/screens/vendas/vendasVidro";
 import { Traco } from "@/components/painel-vidro/pecas";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
 import type { HistoricoDoProduto } from "./tipos";
@@ -43,13 +43,14 @@ function Grupo({ rotulo, celular, children }: { rotulo: string; celular: boolean
   );
 }
 
-export function CabecalhoDoHistorico({ dados, periodo, celular, onPeriodo, onLoja, onEditar }: {
+export function CabecalhoDoHistorico({ dados, periodo, celular, onPeriodo, onLoja, onEditar, onSaida }: {
   dados: HistoricoDoProduto; periodo: PeriodoDoHistorico; celular: boolean;
   onPeriodo: (p: "30" | "90" | "tudo") => void;
   /** null = todas as lojas. */
   onLoja: (id: string | null) => void;
   /** Sem ele, o botão não existe. */
   onEditar?: () => void;
+  onSaida?: (botao: string) => void;
 }) {
   const { m } = useValoresOcultos();
   const p = dados.produto;
@@ -68,7 +69,11 @@ export function CabecalhoDoHistorico({ dados, periodo, celular, onPeriodo, onLoj
       ))}
     </Grupo>
   );
-  const editar = onEditar ? <Pilula onPress={onEditar} testID="historico-editar" estilo={celular ? { alignSelf: "flex-start" } : undefined}>Editar produto</Pilula> : null;
+  const editar = onEditar ? <Pilula onPress={onEditar} testID="historico-editar">Editar produto</Pilula> : null;
+  const saida = onSaida ? <BotaoSolido seta onPress={() => onSaida("historico-registrar-saida")} testID="historico-registrar-saida">Registrar saída</BotaoSolido> : null;
+  const botoes = editar || saida ? (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>{celular ? <>{saida}{editar}</> : <>{editar}{saida}</>}</View>
+  ) : null;
   const lojas = varias ? (
     <Grupo rotulo="Loja" celular={celular}>
       {dados.lojas.map((l) => {
@@ -92,7 +97,7 @@ export function CabecalhoDoHistorico({ dados, periodo, celular, onPeriodo, onLoj
         </View>
         {lojas}
       </View>
-      {celular ? <>{periodos}{editar}</> : <View style={{ alignItems: "flex-end", gap: 12 }}>{periodos}{editar}</View>}
+      {celular ? <>{periodos}{botoes}</> : <View style={{ alignItems: "flex-end", gap: 12 }}>{periodos}{botoes}</View>}
     </View>
   );
 }

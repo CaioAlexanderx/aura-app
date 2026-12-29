@@ -66,3 +66,11 @@ export const PAGINA = (o: any = {}): any => ({
   filtros: { tudo: 3, vendas: 2, entradas: 0, devolucoes: 0, saidas: 0, mao: 1, canceladas: 0 }, total: 3,
   linhas: [LINHA_A_MAO, LINHA_VENDA, LINHA_VENDA_2], proximo: null, ...o,
 });
+
+// ── Entrega 3 ───────────────────────────────────────────────
+export const ACOES = { dizer_motivo: true, registrar_saida: true, contar: true, lancar_venda: true };
+export const RESUMO_3 = (o: any = {}): any => {
+  const r = RESUMO();
+  return { ...r, acoes: ACOES, sem_motivo: { total: 1, itens: [{ ...r.sem_motivo.itens[0], variacao: undefined, variacoes: [{ id: "V1", rotulo: "Azul · M", pecas: -2, de: 4, para: 2 }], pode_lancar_venda: true }] }, ...o };
+};
+export const LINHA_SAIDA = { ...base, id: "s1", quando: "2026-12-20T12:00:00.000Z", tipo: "saida_registrada", grupo: "saidas", pecas: -1, estoque_depois: 5, variacoes: [{ id: "V1", rotulo: "Azul · M", pecas: -1, de: 2, para: 1 }], quem: { id: "U1", nome: "Bia" }, motivo: { chave: "brinde", texto: "Brinde ou doação" }, sem_motivo: false, observacao: "Para a vizinha", historico_id: "8200", operacao_id: "OP1" };
