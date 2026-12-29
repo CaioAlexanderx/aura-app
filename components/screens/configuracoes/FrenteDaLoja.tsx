@@ -142,10 +142,17 @@ export function FrenteDaLoja({ display, onChanged, paleta, novo }: { display: Pa
 
   const saindoDoStudio = vertical === "studio" && !!selecionada && selecionada !== "studio";
 
+  // Trocar para adega e bar liga as comandas; sair dela não desliga (pode haver
+  // comanda aberta). services/segment.js, no servidor.
+  const comandasLigadas = display.comanda_enabled === true;
+  const ligaComandas = mudouFrente && selecionada === "adega" && !comandasLigadas;
+
   const textoConfirmacao = !selecionada ? "" : mudouFrente && saindoDoStudio
     ? "Sua Aura volta a abrir como " + SEGMENT_LABEL[selecionada] + ". Você sai do Aura Studio; seu catálogo e seus pedidos continuam guardados."
     : mudouFrente
     ? "Sua Aura passa a abrir como " + SEGMENT_LABEL[selecionada] + ". O que a frente anterior ligava fica desligado."
+      + (ligaComandas ? " A função Comandas fica ligada. Se não usar, desligue em Funções da loja." : "")
+      + (atual === "adega" && comandasLigadas ? " As Comandas continuam ligadas." : "")
       + (selecionada === "studio" ? " Você vai para o Aura Studio." : "")
     : (extraOs ? "A Ordem de Serviço fica ligada na sua loja." : "A Ordem de Serviço fica desligada na sua loja.");
 
@@ -162,7 +169,7 @@ export function FrenteDaLoja({ display, onChanged, paleta, novo }: { display: Pa
         // Assistência vive de OS; nas outras, a lista vazia desliga o extra.
         extras: nova === "assistencia" || extraOs ? ["os"] : [],
       });
-      toast.success(trocou ? "Frente trocada: " + SEGMENT_LABEL[nova] : "Ordem de Serviço " + (extraOs ? "ligada" : "desligada"));
+      toast.success(trocou ? "Frente trocada: " + SEGMENT_LABEL[nova] + (ligaComandas && res.flags?.comanda_enabled ? ". Comandas ligadas." : "") : "Ordem de Serviço " + (extraOs ? "ligada" : "desligada"));
       if (onChanged) onChanged();
       qc.invalidateQueries({ queryKey: ["pdv-settings"] });
       qc.invalidateQueries({ queryKey: ["first-steps"] });
