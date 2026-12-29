@@ -1,5 +1,5 @@
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput, Platform, ScrollView, Modal as RNModal } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -9,13 +9,14 @@ import { birthdayApi, type BirthdayCustomer, type BirthdaySettings } from "@/ser
 import {
   sendBirthdayMessage,
   renderTemplate,
-  buildWaMeUrl,
   formatDiscountDescription,
   formatExpiresAt,
   resolveChannel,
   normalizeBrPhone,
 } from "@/services/messaging";
 import { useAuthStore } from "@/stores/auth";
+import { formatarTelefone } from "@/utils/telefone";
+import { LUGAR_DO_CODIGO, porCodigoNaMensagem, temLugarDoCodigo } from "@/utils/cupomNaMensagem";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 type Props = {
@@ -75,12 +76,12 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
     setCreating(false);
     setSending(false);
 
-    // Texto inicial = template renderizado com placeholder de cupom
+    // O código só existe depois de criar: até lá, o lugar dele (utils/cupomNaMensagem).
     const previewExpires = previewExpiresAt(parseInt(String(settings.defaults.validity_days)) || 7);
     const initialText = renderTemplate(settings.template, {
       nome: customer.name.split(" ")[0] || customer.name,
       empresa: nomeDaLojaDe(company) || "nossa equipe",
-      cupom: "{{cupom_será_gerado}}",
+      cupom: LUGAR_DO_CODIGO,
       validade: previewExpires,
       descricao_desconto: formatDiscountDescription(
         settings.defaults.discount_type,
@@ -89,16 +90,6 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
     });
     setMessageText(initialText);
   }, [visible, settings, customer, nomeDaLojaDe(company)]);
-
-  // Preview ao vivo da URL — DEVE ficar ANTES do early return para não
-  // violar a regra dos hooks (React error #310: hook count mudaria a cada
-  // abertura/fechamento do modal).
-  const previewUrl = useMemo(
-    () => customer
-      ? buildWaMeUrl(customer.phone, messageText.replace(/\{\{cupom_será_gerado\}\}/g, "ANIV-XXX-XX"))
-      : "",
-    [customer, messageText]
-  );
 
   if (!visible || !customer) return null;
 
@@ -160,8 +151,8 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
 
     setSending(true);
     try {
-      // Substitui o placeholder do código pelo real ANTES de mandar
-      const finalMessage = messageText.replace(/\{\{cupom_será_gerado\}\}/g, res.coupon.code);
+      // O código de verdade entra no lugar reservado ANTES de mandar.
+      const finalMessage = porCodigoNaMensagem(messageText, res.coupon.code);
 
       const channel = resolveChannel(company?.module_overrides);
       const result = await sendBirthdayMessage({
@@ -205,7 +196,7 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
               <Text style={s.eyebrow}>Cupom de aniversário</Text>
               <Text style={s.title}>{customer.name}</Text>
               {customer.is_today
-                ? <Text style={s.subtitle}>🎂 Faz aniversário hoje</Text>
+                ? <Text style={s.subtitle}>Faz aniversário hoje</Text>
                 : <Text style={s.subtitle}>Aniversário em {customer.days_until} {customer.days_until === 1 ? "dia" : "dias"}</Text>}
             </View>
             <Pressable onPress={onClose} style={s.closeBtn}><Icon name="x" size={16} color={Colors.ink3} /></Pressable>
@@ -303,10 +294,13 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
               placeholder="Texto da mensagem..."
               placeholderTextColor={Colors.ink3}
             />
+            {temLugarDoCodigo(messageText) && (
+              <Text style={s.helper} testID="cupom-lugar-do-codigo">O código entra aqui quando você criar.</Text>
+            )}
             <Text style={s.helper}>
               {customer.phone
                 ? phoneValid
-                  ? `Vai abrir WhatsApp para ${customer.phone}`
+                  ? `Vai abrir WhatsApp para ${formatarTelefone(customer.phone)}`
                   : "⚠ Telefone inválido — confira DDD"
                 : "⚠ Cliente sem telefone — só dá pra criar o cupom"}
             </Text>
