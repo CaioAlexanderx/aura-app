@@ -18,7 +18,7 @@
 // "Enviar WhatsApp" — em vez de fingir um endpoint que não dá pra
 // alimentar direito. Detalhe explicado no PR.
 // ============================================================
-import { buildWaMeUrl, normalizeBrPhone } from "@/services/messaging";
+import { abrirEmNovaAba, buildWaMeUrl, normalizeBrPhone } from "@/services/messaging";
 
 /** Primeiro nome — usado nas saudações ("Oi, {nome}!"). */
 export function firstName(fullName: string | null | undefined): string {
@@ -65,11 +65,7 @@ export function buildReviewRequestWaLink(
 /** Abre uma URL externa em nova aba (web); cai pra navegação direta se o popup for bloqueado. */
 export function openExternalUrl(url: string): void {
   if (typeof window === "undefined") return;
-  let opened: Window | null = null;
-  if (typeof window.open === "function") {
-    opened = window.open(url, "_blank", "noopener,noreferrer");
-  }
-  if (!opened) {
+  if (!abrirEmNovaAba(url)) {
     try { (window as any).location.href = url; } catch { /* sem navegação disponível — noop */ }
   }
 }

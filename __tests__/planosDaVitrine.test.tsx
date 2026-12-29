@@ -24,11 +24,15 @@ jest.mock("@/components/Toast", () => ({ toast: { info: jest.fn(), success: jest
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 
 var mockPlanoAtual = "essencial";
+// pv-01: em "Todas as lojas" não há empresa atual.
+var mockLojasDoGrupo: any[] | null = null;
 jest.mock("@/stores/auth", () => ({
   useAuthStore: Object.assign(
     function (selector: any) {
       var state = {
-        company: { id: "loja-1", name: "Loja Exemplo", plan: mockPlanoAtual },
+        company: mockLojasDoGrupo ? null : { id: "loja-1", name: "Loja Exemplo", plan: mockPlanoAtual },
+        consolidatedView: !!mockLojasDoGrupo,
+        availableCompanies: mockLojasDoGrupo || [],
         token: "t",
         isDemo: false,
         // tq-43: a tela revalida /auth/me no mount.
@@ -101,6 +105,19 @@ describe("planos na vitrine", () => {
     expect(temTestId(tree, "plano-card-essencial")).toBe(true);
     expect(temTestId(tree, "plano-card-negocio")).toBe(true);
     expect(temTestId(tree, "plano-card-expansao")).toBe(false);
+  });
+
+  it("em Todas as lojas: \"Plano atual\" só se todas têm o mesmo; diferentes ou carregando, nenhum", async () => {
+    const atuais = (tree: any) => ["essencial", "negocio"].filter((p) => textoDe(tree.root.findAllByProps({ testID: `plano-card-${p}` })[0]).includes("Plano atual"));
+    try {
+      mockLojasDoGrupo = [{ id: "a", plan: "essencial" }, { id: "b", plan: "negocio" }];
+      expect(atuais(await montar())).toEqual([]);
+      mockLojasDoGrupo = [{ id: "a", plan: "negocio" }, { id: "b", plan: "negocio" }];
+      expect(atuais(await montar())).toEqual(["negocio"]);
+      mockLojasDoGrupo = [];
+      expect(atuais(await montar())).toEqual([]);
+    } finally { mockLojasDoGrupo = null; }
+    expect(atuais(await montar())).toEqual(["essencial"]);
   });
 
   it("quem já está no Expansão continua entrando na tela sem card órfão", async () => {

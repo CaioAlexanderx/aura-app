@@ -565,26 +565,50 @@ function useMinhasPermissoes() {
   });
 }
 
+/** Os módulos de uma loja do seletor (GET /auth/companies). */
+function modulosDaLojaDoSeletor(loja: any, permData: any): Set<string> {
+  // O seletor ainda não manda module_overrides (as liberações avulsas da
+  // loja); se passar a mandar, entram na conta.
+  return computeVisibleModules(loja.plan, loja.module_overrides, permData, loja.whatsapp_loja);
+}
+
+/**
+ * Módulos visíveis para a pessoa. Numa loja: o plano, as liberações e a
+ * permissão dela. 28/12/2026 (pv-01): em "Todas as lojas" não há empresa
+ * atual (`company` null), e a conta caía no Essencial: o Crediário e o resto
+ * do Negócio sumiam do menu. Ali vale o que ALGUMA das lojas libera. A
+ * permissão continua valendo: no consolidado o /auth/my-permissions só libera
+ * o que a pessoa pode em TODAS as lojas. Enquanto a lista de lojas não chega
+ * (ou se falhar), segue o Essencial, que nunca mostra de mais.
+ */
 export function useVisibleModules(): Set<string> {
-  var { company } = useAuthStore();
+  var { company, consolidatedView, availableCompanies } = useAuthStore();
   var { data: permData } = useMinhasPermissoes();
+  var lojasDoGrupo = consolidatedView === true && !company ? availableCompanies : null;
 
   return useMemo(function() {
+    if (lojasDoGrupo && lojasDoGrupo.length) {
+      var deAlguma = new Set<string>();
+      lojasDoGrupo.forEach(function(l: any) {
+        modulosDaLojaDoSeletor(l, permData).forEach(function(m) { deAlguma.add(m); });
+      });
+      return deAlguma;
+    }
     return computeVisibleModules(company?.plan, (company as any)?.module_overrides, permData, (company as any)?.whatsapp_loja);
-  }, [company?.plan, (company as any)?.module_overrides, permData, (company as any)?.whatsapp_loja]);
+  }, [lojasDoGrupo, company?.plan, (company as any)?.module_overrides, permData, (company as any)?.whatsapp_loja]);
 }
 
 /**
  * 28/12/2026 (Painel): os módulos de CADA loja do seletor, para o que pergunta
- * "Em qual loja?" em "Todas as lojas". Ali não há empresa atual e
- * useVisibleModules cai no Essencial, que esconderia o crediário de quem o tem.
- * O seletor traz o plano, não as liberações avulsas da loja.
+ * "Em qual loja?" em "Todas as lojas": useVisibleModules diz o que ALGUMA
+ * loja tem; aqui se sabe QUAL. O seletor traz o plano, não as liberações
+ * avulsas da loja.
  */
 export function useModulosPorLoja(): { id: string; modulos: Set<string> }[] {
   var { availableCompanies } = useAuthStore();
   var { data: permData } = useMinhasPermissoes();
   return useMemo(function() {
-    return (availableCompanies || []).map(function(l: any) { return { id: String(l.id), modulos: computeVisibleModules(l.plan, null, permData) }; });
+    return (availableCompanies || []).map(function(l: any) { return { id: String(l.id), modulos: modulosDaLojaDoSeletor(l, permData) }; });
   }, [availableCompanies, permData]);
 }
 
@@ -595,11 +619,14 @@ export function useModulosPorLoja(): { id: string; modulos: Set<string> }[] {
  * disso o conjunto é um palpite: sem empresa, ou só pelo plano, sem a
  * permissão do membro. Sem sessão devolve false: quem leva ao login é o
  * AuthGuard (app/_layout), não a tela.
+ * 28/12/2026 (pv-01): em "Todas as lojas" espera também a lista de lojas que
+ * está a caminho. Se ela falhar, decide sem ela (nada fica esperando).
  */
 export function useVisibleModulesProntos(): boolean {
-  var { isHydrated, token } = useAuthStore();
+  var { isHydrated, token, company, consolidatedView, availableCompanies, companiesLoading } = useAuthStore();
   var { isPending } = useMinhasPermissoes();
-  return !!isHydrated && !!token && !isPending;
+  var lojasACaminho = consolidatedView === true && !company && !!companiesLoading && !(availableCompanies || []).length;
+  return !!isHydrated && !!token && !isPending && !lojasACaminho;
 }
 
 export { MODULE_PLAN_MAP, PLAN_LEVEL, PERM_TO_MODULES };

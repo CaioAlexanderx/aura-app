@@ -9,15 +9,12 @@
 // "clientes.reativacao" segue nos mapas como legado.
 // ============================================================
 import { Redirect } from "expo-router";
-import { useAuthStore } from "@/stores/auth";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
-import { modulosDoMenu } from "@/utils/whatsappConsolidado";
 import { ChamarSumidos } from "@/components/screens/clientes/ChamarSumidos";
 
 export default function ReativacaoScreen() {
   const modulos = useVisibleModules();
-  const { consolidatedView, availableCompanies } = useAuthStore();
-  const temWhatsapp = modulosDoMenu(modulos, consolidatedView === true, availableCompanies as any).has("whatsapp");
+  const temWhatsapp = modulos.has("whatsapp");
   if (temWhatsapp) return <Redirect href={"/whatsapp?aba=fila" as any} />;
   return <ChamarSumidos />;
 }

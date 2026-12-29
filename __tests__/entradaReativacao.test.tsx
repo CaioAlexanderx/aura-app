@@ -285,10 +285,34 @@ describe("a porta abre com a tela: aba Lista de Clientes", () => {
     expect(tem(tree, "clientes-ir-para-reativacao")).toBe(true);
     tree.unmount();
     mockLojas = [{ id: "a", plan: "essencial" }, { id: "b", plan: "negocio" }];
+    mockModulos = ["whatsapp"]; // o que useVisibleModules devolve com essas lojas (todasAsLojasModulos.test)
     let tree2: any;
     await act(async () => { tree2 = montarTela(); });
     expect(tem(tree2, "clientes-ir-para-reativacao")).toBe(false);
     tree2.unmount();
+    mockLojas = [];
+    mockModulos = [];
+  });
+
+  // pv-01 (28/12/2026): em "Todas as lojas" o plano vinha "essencial" e as abas pediam upgrade.
+  it("abas do Negócio no consolidado: abertas se alguma loja tem o plano; Essencial em todas, seguem travadas", async () => {
+    const travadas = (tree: any) => tree.root.findAll((n: any) => Array.isArray(n.props?.tabs))[0].props.tabs.filter((x: any) => x.locked).map((x: any) => x.label);
+    mockHook = estado({ consolidatedView: true, companyCount: 2, plan: "essencial" });
+    mockLojas = [{ id: "a", plan: "essencial" }, { id: "b", plan: "negocio" }];
+    let tree: any;
+    await act(async () => { tree = montarTela(); });
+    expect(travadas(tree)).toEqual([]);
+    tree.unmount();
+    mockLojas = [{ id: "a", plan: "essencial" }, { id: "b", plan: "essencial" }];
+    await act(async () => { tree = montarTela(); });
+    expect(travadas(tree)).toEqual(["Ranking", "Retenção", "Avaliações"]);
+    tree.unmount();
+    // Uma loja só: vale o plano dela, não o das outras do seletor.
+    mockHook = estado({ consolidatedView: false, plan: "essencial" });
+    mockLojas = [{ id: "a", plan: "essencial" }, { id: "b", plan: "negocio" }];
+    await act(async () => { tree = montarTela(); });
+    expect(travadas(tree)).toEqual(["Ranking", "Retenção", "Avaliações"]);
+    tree.unmount();
     mockLojas = [];
   });
 

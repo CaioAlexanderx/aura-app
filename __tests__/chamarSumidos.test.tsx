@@ -277,6 +277,7 @@ describe("tela do Essencial", () => {
   test("no consolidado, uma loja do grupo com o WhatsApp basta para redirecionar", async () => {
     mockConsolidado = true;
     mockLojas = [{ id: "a", plan: "essencial" }, { id: "b", plan: "negocio" }];
+    mockModulos = ["whatsapp"]; // o que useVisibleModules devolve com essas lojas (todasAsLojasModulos.test)
     let t: any;
     await act(async () => { t = renderer.create(<ReativacaoScreen />); });
     expect(achar(t, "redirect")[0].props.href).toBe("/whatsapp?aba=fila");

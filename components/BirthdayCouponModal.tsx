@@ -1,5 +1,5 @@
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput, Platform, ScrollView, Modal as RNModal } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -9,13 +9,14 @@ import { birthdayApi, type BirthdayCustomer, type BirthdaySettings } from "@/ser
 import {
   sendBirthdayMessage,
   renderTemplate,
-  buildWaMeUrl,
   formatDiscountDescription,
   formatExpiresAt,
   resolveChannel,
   normalizeBrPhone,
 } from "@/services/messaging";
 import { useAuthStore } from "@/stores/auth";
+import { formatarTelefone } from "@/utils/telefone";
+import { DICA_DO_CODIGO, LUGAR_DO_CODIGO, porCodigoNaMensagem, porOfertaNaMensagem, temLugarDoCodigo, type OfertaNaMensagem } from "@/utils/cupomNaMensagem";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 type Props = {
@@ -63,6 +64,8 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
   const [messageText, setMessageText] = useState<string>("");      // editável
   const [creating, setCreating] = useState(false);
   const [sending, setSending] = useState(false);
+  const ofertaEscrita = useRef<OfertaNaMensagem>({ desconto: "", validade: "" });
+
   // Reseta state quando abre com customer novo / settings carregam
   useEffect(() => {
     if (!visible || !settings || !customer) return;
@@ -75,30 +78,22 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
     setCreating(false);
     setSending(false);
 
-    // Texto inicial = template renderizado com placeholder de cupom
+    // O código só existe depois de criar: até lá, o lugar dele (utils/cupomNaMensagem).
     const previewExpires = previewExpiresAt(parseInt(String(settings.defaults.validity_days)) || 7);
+    const desconto = formatDiscountDescription(
+      settings.defaults.discount_type,
+      Number(settings.defaults.discount_value) || 10
+    );
+    ofertaEscrita.current = { desconto, validade: previewExpires };
     const initialText = renderTemplate(settings.template, {
       nome: customer.name.split(" ")[0] || customer.name,
       empresa: nomeDaLojaDe(company) || "nossa equipe",
-      cupom: "{{cupom_será_gerado}}",
+      cupom: LUGAR_DO_CODIGO,
       validade: previewExpires,
-      descricao_desconto: formatDiscountDescription(
-        settings.defaults.discount_type,
-        Number(settings.defaults.discount_value) || 10
-      ),
+      descricao_desconto: desconto,
     });
     setMessageText(initialText);
   }, [visible, settings, customer, nomeDaLojaDe(company)]);
-
-  // Preview ao vivo da URL — DEVE ficar ANTES do early return para não
-  // violar a regra dos hooks (React error #310: hook count mudaria a cada
-  // abertura/fechamento do modal).
-  const previewUrl = useMemo(
-    () => customer
-      ? buildWaMeUrl(customer.phone, messageText.replace(/\{\{cupom_será_gerado\}\}/g, "ANIV-XXX-XX"))
-      : "",
-    [customer, messageText]
-  );
 
   if (!visible || !customer) return null;
 
@@ -115,6 +110,22 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
     const d = new Date();
     d.setDate(d.getDate() + days);
     return formatExpiresAt(d.toISOString());
+  }
+
+  /** Desconto ou validade mudou: a mensagem acompanha. Campo vazio no meio da digitação: espera. */
+  function mudarOferta(m: { tipo?: "percent" | "fixed"; valor?: string; dias?: string }) {
+    if (m.tipo !== undefined) setDiscountType(m.tipo);
+    if (m.valor !== undefined) setDiscountValue(m.valor);
+    if (m.dias !== undefined) setValidityDays(m.dias);
+    const valor = parseFloat((m.valor ?? discountValue).replace(",", ".")) || 0;
+    const dias = parseInt(m.dias ?? validityDays, 10) || 0;
+    const antes = ofertaEscrita.current;
+    const agora: OfertaNaMensagem = {
+      desconto: valor > 0 ? formatDiscountDescription(m.tipo ?? discountType, valor) : antes.desconto,
+      validade: dias > 0 ? previewExpiresAt(dias) : antes.validade,
+    };
+    ofertaEscrita.current = agora;
+    setMessageText((texto) => porOfertaNaMensagem(texto, antes, agora));
   }
 
   async function performCreate(): Promise<{ coupon: any } | null> {
@@ -160,8 +171,8 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
 
     setSending(true);
     try {
-      // Substitui o placeholder do código pelo real ANTES de mandar
-      const finalMessage = messageText.replace(/\{\{cupom_será_gerado\}\}/g, res.coupon.code);
+      // O código de verdade entra no lugar reservado ANTES de mandar.
+      const finalMessage = porCodigoNaMensagem(messageText, res.coupon.code);
 
       const channel = resolveChannel(company?.module_overrides);
       const result = await sendBirthdayMessage({
@@ -205,7 +216,7 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
               <Text style={s.eyebrow}>Cupom de aniversário</Text>
               <Text style={s.title}>{customer.name}</Text>
               {customer.is_today
-                ? <Text style={s.subtitle}>🎂 Faz aniversário hoje</Text>
+                ? <Text style={s.subtitle}>Faz aniversário hoje</Text>
                 : <Text style={s.subtitle}>Aniversário em {customer.days_until} {customer.days_until === 1 ? "dia" : "dias"}</Text>}
             </View>
             <Pressable onPress={onClose} style={s.closeBtn}><Icon name="x" size={16} color={Colors.ink3} /></Pressable>
@@ -216,13 +227,13 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
             <Text style={s.label}>Tipo de desconto</Text>
             <View style={s.toggleRow}>
               <Pressable
-                onPress={() => setDiscountType("percent")}
+                onPress={() => mudarOferta({ tipo: "percent" })}
                 style={[s.toggleBtn, discountType === "percent" && s.toggleBtnActive]}
               >
                 <Text style={[s.toggleText, discountType === "percent" && s.toggleTextActive]}>Porcentagem (%)</Text>
               </Pressable>
               <Pressable
-                onPress={() => setDiscountType("fixed")}
+                onPress={() => mudarOferta({ tipo: "fixed" })}
                 style={[s.toggleBtn, discountType === "fixed" && s.toggleBtnActive]}
               >
                 <Text style={[s.toggleText, discountType === "fixed" && s.toggleTextActive]}>Valor fixo (R$)</Text>
@@ -237,7 +248,7 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
               <TextInput
                 style={s.input}
                 value={discountValue}
-                onChangeText={setDiscountValue}
+                onChangeText={(v) => mudarOferta({ valor: v })}
                 keyboardType="decimal-pad"
                 placeholder={discountType === "percent" ? "10" : "10,00"}
                 placeholderTextColor={Colors.ink3}
@@ -248,7 +259,7 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
               <TextInput
                 style={s.input}
                 value={validityDays}
-                onChangeText={(v) => setValidityDays(v.replace(/\D/g, ""))}
+                onChangeText={(v) => mudarOferta({ dias: v.replace(/\D/g, "") })}
                 keyboardType="number-pad"
                 placeholder="7"
                 placeholderTextColor={Colors.ink3}
@@ -303,10 +314,13 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
               placeholder="Texto da mensagem..."
               placeholderTextColor={Colors.ink3}
             />
+            {temLugarDoCodigo(messageText) && (
+              <Text style={s.helper} testID="cupom-lugar-do-codigo">{DICA_DO_CODIGO}</Text>
+            )}
             <Text style={s.helper}>
               {customer.phone
                 ? phoneValid
-                  ? `Vai abrir WhatsApp para ${customer.phone}`
+                  ? `Vai abrir WhatsApp para ${formatarTelefone(customer.phone)}`
                   : "⚠ Telefone inválido — confira DDD"
                 : "⚠ Cliente sem telefone — só dá pra criar o cupom"}
             </Text>

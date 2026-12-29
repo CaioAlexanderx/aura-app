@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { View, Text, ScrollView, StyleSheet, Pressable, Linking, Platform } from "react-native";
 import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
+import { TelaDeUmaLoja } from "@/components/TelaDeUmaLoja";
 import { useDigitalChannel } from "@/hooks/useDigitalChannel";
 import { ScreenHero, ScreenTabs } from "@/components/ScreenHero";
 import { Icon } from "@/components/Icon";
@@ -36,7 +37,16 @@ function abaDoEndereco(valor: unknown): number | null {
 // O que NÃO foi tocado: o preview da loja dentro das abas — é o melhor
 // elemento da tela.
 
+/** Em "Todas as lojas" pede a loja antes (pv-01); numa loja, abre direto. */
 export default function CanalDigitalScreen() {
+  return (
+    <TelaDeUmaLoja mod="canal" acao="cuidar da loja online" descricao="O Canal Digital é de cada loja.">
+      <CanalDigital />
+    </TelaDeUmaLoja>
+  );
+}
+
+function CanalDigital() {
   const params = useLocalSearchParams<{ tab?: string; order_id?: string }>();
   const [tab, setTab] = useState(() => abaDoEndereco(params.tab) ?? 0);
   const pedidoDoEndereco = typeof params.order_id === "string" ? params.order_id : undefined;

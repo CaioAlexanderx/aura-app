@@ -9,6 +9,7 @@ import { billingApi } from "@/services/api";
 import { discountInEffectText, pickOpenInvoice } from "@/components/billing/couponText";
 import { MensalidadeEmAberto, deveMostrarMensalidade, abrirFatura } from "@/components/billing/MensalidadeEmAberto";
 import { FaixaDoTrial } from "@/components/billing/FaixaDoTrial";
+import { planoDoGrupo } from "@/utils/planoDoGrupo";
 import { router } from "expo-router";
 import { waAura } from "@/constants/suporteAura";
 import { useWaRespostasAura } from "@/stores/waRespostasAura";
@@ -244,13 +245,15 @@ const fmtR = (n: number) => "R$ " + n.toLocaleString("pt-BR", { minimumFractionD
 
 export default function PlanosScreen() {
   const [annual, setAnnual] = useState(false);
-  const { company, token, isDemo, refreshMe, user, consolidatedView } = useAuthStore();
+  const { company, token, isDemo, refreshMe, user, consolidatedView, availableCompanies } = useAuthStore();
   // Trava do WhatsApp oficial: ligada ou equipe Aura (26/11/2026).
   const waOficial = whatsappOficialLiberadoPara(user);
   // E10: só lê as respostas da Aura quando a trava de tela está aberta e há uma loja (sem loja/sessão: desligado, nada quebra).
   const respostasLidas = useWaRespostasAura(company?.id, waOficial && !!company?.id && !isDemo && consolidatedView !== true);
   const respostasDaAura = waOficial && respostasLidas.estado === "ok";
-  const currentPlan = (company?.plan as string) || "essencial";
+  // 28/12/2026 (pv-01): em "Todas as lojas" só marca "Plano atual" se todas têm
+  // o mesmo; senão nenhum cartão fica marcado (o checkout pede a empresa).
+  const currentPlan = (company?.plan as string) || (consolidatedView ? planoDoGrupo(availableCompanies) : "essencial");
   const discount = 1 / 6;
 
   const { data: billingStatus } = useQuery({

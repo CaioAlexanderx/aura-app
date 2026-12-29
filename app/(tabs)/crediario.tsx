@@ -39,6 +39,7 @@ import {
 } from "@/utils/crediarioMensagem";
 import { ParcelasDeHoje } from "@/components/crediario/ParcelasDeHoje";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
+import { TelaDeUmaLoja } from "@/components/TelaDeUmaLoja";
 import { valorDoLink } from "@/hooks/useLimparEndereco";
 import { CreditoLivreTab } from "@/components/crediario/CreditoLivreTab";
 import { GlassCard } from "@/components/GlassCard";
@@ -238,7 +239,50 @@ function HeroStat({ dot, label, value, sub, color, onPress, active }: {
   );
 }
 
+/**
+ * 28/12/2026 (pv-01): em "Todas as lojas" o Crediário entrou no menu, e a
+ * carteira é de uma loja: pede a loja antes (o ?cliente=, ?receber= e ?novo=
+ * do endereço vão junto). ?parcelas=hoje continua lendo o grupo inteiro; quem
+ * chega por ele não é interrompido pela janela.
+ */
 export default function CrediarioScreen() {
+  const params = useLocalSearchParams<{ parcelas?: string }>();
+  const parcelas = valorDoLink(params.parcelas) === "hoje";
+  const [veioVerParcelas] = useState(parcelas);
+  return (
+    <TelaDeUmaLoja
+      mod="crediario"
+      acao="abrir o Crediário"
+      descricao="O Crediário mostra uma loja por vez."
+      semPerguntar={veioVerParcelas}
+      junto={<ParcelasDeHojePeloLink pedido={parcelas} />}
+    >
+      <Crediario />
+    </TelaDeUmaLoja>
+  );
+}
+
+function ParcelasDeHojePeloLink({ pedido }: { pedido: boolean }) {
+  const { consolidatedView } = useAuthStore();
+  const [aberta, setAberta] = useState(false);
+  const fechar = useCallback(() => setAberta(false), []);
+  return (
+    <>
+      {/* Em "Todas as lojas" não há plano de uma loja para olhar: vale a permissão
+          de Vendas, e o servidor diz se alguma loja tem crediário. */}
+      <AbrePeloLink
+        pedido={pedido ? "parcelas" : null}
+        limpar={["parcelas"]}
+        mod={consolidatedView ? "vendas" : "crediario"}
+        noConsolidado
+        abrir={() => setAberta(true)}
+      />
+      {aberta && <ParcelasDeHoje onFechar={fechar} />}
+    </>
+  );
+}
+
+function Crediario() {
   const { company, refreshMe, consolidatedView } = useAuthStore();
   // Olho: só o que aparece na tela passa por m(). A mensagem de cobrança
   // (WhatsApp) usa fmt() direto — vai para o cliente com o valor real.
@@ -655,9 +699,6 @@ export default function CrediarioScreen() {
     buscaRef.current.focus();
     if (IS_WEB) try { (buscaRef.current as any).scrollIntoView?.({ block: "center" }); } catch {}
   }, [irParaBusca, isLoading, modalCust, activeTab]);
-  // /crediario?parcelas=hoje: a janela das parcelas que vencem hoje.
-  const [parcelasDeHoje, setParcelasDeHoje] = useState(false);
-  const fecharParcelasDeHoje = useCallback(() => setParcelasDeHoje(false), []);
 
   const pad = isWide ? 32 : 16;
 
@@ -1130,16 +1171,8 @@ export default function CrediarioScreen() {
       </>)}
 
       <AbrePeloLink pedido={valorDoLink(params.receber) === "1" ? "receber" : null} limpar={["receber"]} mod="crediario" abrir={receberParcela} />
-      {/* Em "Todas as lojas" não há plano de uma loja para olhar: vale a permissão
-          de Vendas, e o servidor diz se alguma loja tem crediário. */}
-      <AbrePeloLink
-        pedido={valorDoLink(params.parcelas) === "hoje" ? "parcelas" : null}
-        limpar={["parcelas"]}
-        mod={consolidatedView ? "vendas" : "crediario"}
-        noConsolidado
-        abrir={() => setParcelasDeHoje(true)}
-      />
-      {parcelasDeHoje && <ParcelasDeHoje onFechar={fecharParcelasDeHoje} />}
+      {/* /crediario?parcelas=hoje: a janela das parcelas que vencem hoje. */}
+      <ParcelasDeHojePeloLink pedido={valorDoLink(params.parcelas) === "hoje"} />
 
       <CriarLancamentoModal visible={showCriar} onClose={fecharCriar} recentes={recentesDoLancamento} />
 

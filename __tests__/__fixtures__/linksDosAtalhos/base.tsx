@@ -37,6 +37,7 @@ jest.mock("expo-router", () => {
 jest.mock("@/hooks/useVisibleModules", () => ({
   useVisibleModules: () => new Set(mockMundo.usar(() => mockMundo.sessao).mods),
   useVisibleModulesProntos: () => mockMundo.usar(() => mockMundo.sessao).prontos,
+  useModulosPorLoja: () => { const { mods } = mockMundo.usar(() => mockMundo.sessao); return LOJAS.map((l) => ({ id: l.id, modulos: new Set(mods) })); },
   computeVisibleModules: () => new Set(),
 }));
 export const LOJAS = [{ id: "c1", name: "Loja Um", trade_name: "Loja Um", plan: "negocio" }, { id: "c2", name: "Loja Dois", trade_name: "Loja Dois", plan: "negocio" }];
@@ -94,6 +95,8 @@ type Caso = {
   /** Leitura: em "Todas as lojas" também abre. */
   noConsolidado?: boolean;
   linkNoConsolidado?: Endereco;
+  /** Em "Todas as lojas" a tela pede a loja, e o link espera a escolha no endereço. */
+  pedeALoja?: boolean;
 };
 
 /** O que vale para todo link; cada arquivo acrescenta o que é só dele. */
@@ -171,7 +174,8 @@ export function provarOLink(c: Caso) {
     const t = await abrirTela(c.tela(), c.linkNoConsolidado || c.link);
     await passar(1000);
     expect(c.aberta(t)).toBe(!!c.noConsolidado);
-    expect(limpo()).toBe(true);
+    expect(limpo()).toBe(!c.pedeALoja);
+    if (c.pedeALoja) expect(textos(t)).toContain("Escolha uma loja");
     expect(jest.requireMock("@/components/Toast").toast.error).not.toHaveBeenCalled();
   });
 

@@ -46,6 +46,18 @@ test('"Todas as lojas": a loja em cada parcela, sem Receber', async () => {
   expect(porId(t, "cal-receber-p1")).toHaveLength(0);
 });
 
+test('"Todas as lojas": a janela da loja não passa por cima das parcelas; fechou, fica o pedido da loja', async () => {
+  mockCal.resposta = { crediario: crediario("Loja Dois") };
+  mockMundo.sessao = { ...mockMundo.sessao, consolidado: true, company: null };
+  const t = await abrirTela(CrediarioDeTeste, { parcelas: "hoje" });
+  await passar(3000);
+  expect(aberta(t)).toBe(true);
+  expect(textos(t)).not.toContain("Selecionar empresa");
+  await act(async () => { fechar(t); });
+  expect(aberta(t)).toBe(false);
+  expect(textos(t)).toContain("O Crediário mostra uma loja por vez.");
+});
+
 test("não abre vazia: espera os dados chegarem", async () => {
   mockCal.resposta = null;
   const t = await abrirTela(CrediarioDeTeste, { parcelas: "hoje" });

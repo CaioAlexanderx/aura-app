@@ -10,6 +10,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/components/Toast";
 import { waAura } from "@/constants/suporteAura";
+import { algumaLojaNoNegocio } from "@/utils/planoDoGrupo";
 
 var API = "https://aura-backend-production-f805.up.railway.app/api/v1";
 var AURA_EMAIL = "suporte@getaura.com.br";
@@ -29,7 +30,7 @@ var STATUS_LABELS: Record<string, { color: string; label: string }> = {
 };
 
 export default function SuporteScreen() {
-  var { company, token, user } = useAuthStore();
+  var { company, token, user, consolidatedView, availableCompanies } = useAuthStore();
   var cid = company?.id;
   var qc = useQueryClient();
   var [view, setView] = useState<'home' | 'new' | 'chat'>('home');
@@ -100,8 +101,8 @@ export default function SuporteScreen() {
   var tickets = data?.tickets || [];
   var messages = convo?.messages || [];
   var ticket = convo?.ticket;
-  var plan = company?.plan || 'essencial';
-  var isNegocio = plan === 'negocio' || plan === 'expansao';
+  // 28/12/2026 (pv-01): em "Todas as lojas" não há empresa atual; vale se alguma loja está no Negócio.
+  var isNegocio = algumaLojaNoNegocio(consolidatedView ? availableCompanies : [company || {}]);
 
   function openChat(tid: string) { setSelectedTicket(tid); setView('chat'); }
 

@@ -106,7 +106,7 @@ jest.mock("@/services/waApi", () => {
 import WhatsAppScreen from "@/app/(tabs)/whatsapp";
 import { WHATSAPP_OFICIAL_LIBERADO } from "@/utils/whatsappOficialLiberado";
 import { computeVisibleModules } from "@/hooks/useVisibleModules";
-import { modulosDoMenu, lojasComWhatsapp } from "@/utils/whatsappConsolidado";
+import { lojasComWhatsapp } from "@/utils/whatsappConsolidado";
 
 async function flush() { await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); }); }
 const tem = (t: any, id: string) => t.root.findAllByProps({ testID: id }).length > 0;
@@ -207,12 +207,21 @@ describe("a virada: a constante e a loja comum", () => {
       { id: "b", plan: "essencial", trade_name: "Loja B" },
       { id: "c", plan: "essencial", trade_name: "Loja C", whatsapp_loja: { liberado: true } },
     ];
-    mockModulos = [];
+    mockModulos = ["whatsapp"];
     const t = await montar();
     expect(tem(t, "wa-varejo-escolha-loja")).toBe(true);
     expect(tem(t, "wa-varejo-loja-a")).toBe(true);
     expect(tem(t, "wa-varejo-loja-b")).toBe(false);
     expect(tem(t, "wa-varejo-loja-c")).toBe(true);
+    t.unmount();
+  });
+
+  it("consolidado, membro sem a permissão do WhatsApp: volta ao Painel, mesmo com loja liberada", async () => {
+    mockConsolidado = true;
+    mockLojas = [{ id: "a", plan: "negocio", trade_name: "Loja A" }];
+    mockModulos = ["painel", "vendas"];
+    const t = await montar();
+    expect(achar(t, "redirect").props.href).toBe("/");
     t.unmount();
   });
 
@@ -248,11 +257,8 @@ describe("quem o servidor libera (módulos), com a trava ligada", () => {
     expect(plano("negocio", { liberado: false, fase: "fechado" }).has("whatsapp")).toBe(false);
   });
 
-  it("consolidado: o item entra se ao menos uma loja do grupo tem o WhatsApp", () => {
-    const sem = [{ id: "a", plan: "essencial" }, { id: "b", plan: "essencial", whatsapp_loja: { liberado: false } }];
-    const com = [...sem, { id: "c", plan: "negocio" }];
-    expect(modulosDoMenu(new Set<string>(), true, sem).has("whatsapp")).toBe(false);
-    expect(modulosDoMenu(new Set<string>(), true, com).has("whatsapp")).toBe(true);
+  it("consolidado: as lojas do grupo que têm o WhatsApp", () => {
+    const com = [{ id: "a", plan: "essencial" }, { id: "b", plan: "essencial", whatsapp_loja: { liberado: false } }, { id: "c", plan: "negocio" }];
     expect(lojasComWhatsapp(com).map((l) => l.id)).toEqual(["c"]);
   });
 });

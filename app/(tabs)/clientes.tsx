@@ -30,7 +30,8 @@ import { arrayToCSV, downloadCSV, CUSTOMER_COLUMNS } from "@/utils/csv";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
-import { modulosDoMenu } from "@/utils/whatsappConsolidado";
+import { algumaLojaNoNegocio } from "@/utils/planoDoGrupo";
+import { TelaDeUmaLoja } from "@/components/TelaDeUmaLoja";
 import { useQueryClient } from "@tanstack/react-query";
 import { RetentionCard } from "@/components/RetentionCard";
 import { ReviewsList } from "@/components/ReviewsList";
@@ -149,7 +150,9 @@ export default function ClientesScreen() {
   // (usePdvSettings é chamado depois de editTarget existir, mais abaixo.)
   const qc = useQueryClient();
   const scrollRef = useRef<any>(null);
-  const [tab, setTab] = useState(0);
+  // 28/12/2026 (pv-01): ?aba=avaliacoes, de quem escolheu a loja na aba.
+  const abaDoLink = useLocalSearchParams<{ aba?: string }>().aba;
+  const [tab, setTab] = useState(abaDoLink === "avaliacoes" ? 3 : 0);
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
@@ -171,27 +174,15 @@ export default function ClientesScreen() {
   const [dupPending, setDupPending] = useState<{ newCustomer: Customer; existing: Customer } | null>(null);
 
   // PLAN-01: tabs avancadas (Ranking, Retencao, Avaliacoes) sao Negocio+.
-  const isEssencial = plan === "essencial";
+  // 28/12/2026 (pv-01): em "Todas as lojas" `plan` vem sempre "essencial" (não
+  // há empresa atual) e as três abas pediam upgrade a quem tem o Negócio. Ali
+  // vale se ALGUMA loja da pessoa tem o plano. (Era só na Retenção, C1.8.)
+  const isEssencial = consolidatedView ? !algumaLojaNoNegocio(availableCompanies) : plan === "essencial";
   // 30/11/2026 (virada do WhatsApp): com o WhatsApp da loja liberado pelo servidor, quem sumiu está na Fila do dia
   // (WhatsApp › Fila do dia, "faz tempo que não compra") e a porta da Reativação some daqui. Sem o WhatsApp liberado
   // (Essencial fora do período) a porta fica: ela leva ao "Chamar quem sumiu" pelo wa.me, um toque por cliente.
   const modulosDaLoja = useVisibleModules();
-  const temWhatsapp = modulosDoMenu(modulosDaLoja, consolidatedView === true, availableCompanies as any).has("whatsapp");
-
-  // MULTICNPJ Fase 1 (C1.8): `plan` acima vem de useCustomers(), que no
-  // consolidado devolve sempre "essencial" -- `company` e null quando
-  // consolidatedView=true (stores/auth.ts), entao `company?.plan` nunca
-  // resolve. Sem este calculo, RetentionCard e a aba Retencao nunca
-  // apareceriam no consolidado nem para quem tem Negocio/Expansao --
-  // travados pelo mesmo isEssencial que bloqueia o Essencial de verdade.
-  //
-  // Escopo de proposito ESTREITO: so a Retencao usa isto. Ranking,
-  // Avaliacoes e a porta da reativacao continuam com o isEssencial de
-  // sempre -- essas telas nao foram auditadas nesta frente, e mudar o
-  // gate delas tambem e risco fora do pedido.
-  const retencaoBloqueada = consolidatedView
-    ? !(availableCompanies || []).some((c) => c.plan === "negocio" || c.plan === "expansao")
-    : isEssencial;
+  const temWhatsapp = modulosDaLoja.has("whatsapp");
 
   // Formulario de cliente (add e editar) — bottom sheet, mesmo padrao do estoque.
   const formOpen = showAdd || !!editTarget;
@@ -320,7 +311,7 @@ export default function ClientesScreen() {
   const TABS_CLIENTES: ScreenTabItem[] = [
     { key: "0", label: "Lista" },
     { key: "1", label: "Ranking",    locked: isEssencial },
-    { key: "2", label: "Retenção",   locked: retencaoBloqueada },
+    { key: "2", label: "Retenção",   locked: isEssencial },
     { key: "3", label: "Avaliações", locked: isEssencial },
   ];
 
@@ -400,7 +391,7 @@ export default function ClientesScreen() {
           <View style={s.planBlock}><Text style={s.planBlockText}>Sem acesso ao módulo de clientes neste momento.</Text></View>
         )}
 
-        {tab === 0 && !planBlocked && !isDemo && !retencaoBloqueada && <RetentionCard />}
+        {tab === 0 && !planBlocked && !isDemo && !isEssencial && <RetentionCard />}
 
         <ScreenTabs
           tabs={TABS_CLIENTES}
@@ -593,7 +584,7 @@ export default function ClientesScreen() {
                 idBase="clientes-retencao-ir-para-reativacao"
               />
             )}
-            {retencaoBloqueada ? (
+            {isEssencial ? (
               <UpgradeCard
                 title="Retenção e clientes em risco"
                 description="Saiba quem voltou e quem não voltou. Reaja antes de perder um bom cliente."
@@ -621,7 +612,14 @@ export default function ClientesScreen() {
               "Notificação quando você recebe uma avaliação",
             ]}
           />
-        ) : <ReviewsList />)}
+        ) : (
+          // As avaliações são lidas de uma loja por vez. "canal" (Canal
+          // Digital) tem o mesmo plano e a mesma permissão desta aba.
+          <TelaDeUmaLoja mod="canal" contexto="avaliacoes" semPerguntar destino="/clientes?aba=avaliacoes"
+            acao="ver as avaliações" descricao="As avaliações são de cada loja.">
+            <ReviewsList />
+          </TelaDeUmaLoja>
+        ))}
 
         {isDemo && <View style={s.demoBanner}><Text style={s.demoText}>Modo demonstrativo</Text></View>}
       </ScrollView>
