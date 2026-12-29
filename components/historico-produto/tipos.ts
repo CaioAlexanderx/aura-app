@@ -8,6 +8,9 @@ export type VendaCurta = { id: string; numero: number | null; quando: string; lo
 export type Pessoa = { id: string | null; nome: string };
 export type VariacaoDaLinha = { id: string | null; rotulo: string; pecas: number; de: number | null; para: number | null };
 
+/** Falta: saiu do estoque. Sobra: entrou. */
+export type SentidoDaMudanca = "falta" | "sobra";
+
 export type LinhaDoHistorico = {
   id: string;
   quando: string;
