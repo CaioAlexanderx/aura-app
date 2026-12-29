@@ -7,6 +7,7 @@
 // da ordem primeiro. Nada depende de hover.
 // Rodapé: "Mostrando X de Y" e "Mostrar mais" (próxima página da API).
 // ============================================================
+import { useState } from "react";
 import { View, Text, Pressable, ScrollView, StyleSheet } from "react-native";
 import { Colors } from "@/constants/colors";
 import {
@@ -17,6 +18,7 @@ import { LinkDoHistorico, NomeDoProduto } from "@/components/historico-produto/E
 
 var LARGURA_PRODUTO = 230;
 var ALTURA_LINHA = 52;
+var LARGURA_PRODUTO_MAX = 400;
 var LARGURA_PONTO = 11;
 var ALTURA_CABECALHO = 38;
 
@@ -123,7 +125,7 @@ function Cabecalho({ rotulo, ordemDaColuna, p, largura, alinhar }: {
 }) {
   var ativo = !!ordemDaColuna && p.ordem === ordemDaColuna;
   var seta = ativo ? (p.direcao === "asc" ? " ▲" : " ▼") : "";
-  var estilo = [s.th, largura ? { flexGrow: 1, flexBasis: largura, minWidth: largura } : { width: LARGURA_PRODUTO }];
+  var estilo = [s.th, largura ? { flexGrow: 1, flexBasis: largura, minWidth: largura } : null];
   var texto = <Text style={[s.thTexto, { textAlign: alinhar }, ativo && { color: Colors.violet3 }]} numberOfLines={1}>{rotulo}{seta}</Text>;
   if (!ordemDaColuna) return <View style={estilo}>{texto}</View>;
   return (
@@ -140,9 +142,14 @@ function Cabecalho({ rotulo, ordemDaColuna, p, largura, alinhar }: {
 }
 
 function Tabela(p: Props & { mostrarCodigo: boolean }) {
+  // O espaço que as colunas não usam vai para o nome do produto, que assim
+  // aparece inteiro; com muitas colunas ele volta à largura de sempre.
+  var [total, setTotal] = useState(0);
+  var sobra = total - p.colunas.reduce(function(soma, c) { return soma + larguraDa(c); }, 0);
+  var larguraDoNome = Math.round(Math.min(LARGURA_PRODUTO_MAX, Math.max(LARGURA_PRODUTO, sobra)));
   return (
-    <View style={{ flexDirection: "row" }} testID="relatorio-tabela">
-      <View style={[s.colunaFixa, { width: LARGURA_PRODUTO }]}>
+    <View style={{ flexDirection: "row" }} testID="relatorio-tabela" onLayout={function(e) { setTotal(e.nativeEvent.layout.width); }}>
+      <View style={[s.colunaFixa, { width: larguraDoNome }]}>
         <Cabecalho rotulo="Produto" ordemDaColuna="nome" p={p} alinhar="left" />
         {p.linhas.map(function(l, i) {
           var det = detalheDoNome(l, p.mostrarCodigo, p.agrupar);

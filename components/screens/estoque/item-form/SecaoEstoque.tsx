@@ -669,7 +669,7 @@ export function SecaoEstoque(p: Props) {
             </Campo>
           ) : (
           <View style={[s.linha2, p.narrow && { flexDirection: "column", gap: 0 }]}>
-            <Campo label="Cores" style={{ flex: 1 }}>
+            <Campo label="Cores" style={p.narrow ? null : { flex: 1 }}>
               {/* 14/11/2026 (CP4a): paleta com nome e busca, nome próprio com
                   amostra e renomear tocando na cor (EditorDeCor.tsx). */}
               <EditorDeCor
@@ -678,7 +678,9 @@ export function SecaoEstoque(p: Props) {
               />
             </Campo>
 
-            <Campo label={perfil.estoque.rotuloDosTamanhos} style={{ flex: 1 }}>
+            {/* No celular a linha vira coluna: com flex o campo encolhia e a
+                grade cobria o "14, 15, 16…". */}
+            <Campo label={perfil.estoque.rotuloDosTamanhos} style={p.narrow ? null : { flex: 1 }}>
               <View style={s.chips}>
                 {Z.map((z) => (
                   <Chip key={z} valor label={p.joia ? rotuloDaLinha(p.joia.eixo, z) : z} onRemove={() => p.onTamanhos(Z.filter((x) => x !== z))} removeLabel={"Remover " + z} />
