@@ -185,7 +185,8 @@ test("grade de aro: 'Grade · numeração do aro', Aro 14 a 18 em ordem, Em falt
   for (const t of ["Aro 14", "Aro 15", "Aro 16", "Aro 17", "Aro 18", "Numeração do aro", "Comprimento", "Tamanho", "Aros"]) {
     expect(txt).toContain(t);
   }
-  expect(txt).toContain("0 cores · 5 aros");
+  expect(txt).toContain("5 aros");
+  expect(txt).not.toContain("0 cores");
   expect(porId(tree, "selo-linha-falta")).toHaveLength(1);
   expect(porId(tree, "selo-linha-ultimo")).toHaveLength(1);
   // trocar para Comprimento muda os textos e o eixo vai junto no Salvar

@@ -374,6 +374,7 @@ describe("6. os selos de cada seção", () => {
     expect(statusEstoque("variants", [], [], "")).toEqual({ tom: "rec", texto: "adicione cores ou tamanhos" });
     expect(statusEstoque("variants", [{ hex: "#A", name: "A" }], ["P", "M"], "")).toEqual({ tom: "ok", texto: "1 cor · 2 tam." });
     expect(statusEstoque("variants", [{ hex: "#A", name: "A" }, { hex: "#B", name: "B" }], [], "")).toEqual({ tom: "ok", texto: "2 cores · 0 tam." });
+    expect(statusEstoque("variants", [], ["P", "M", "G"], "")).toEqual({ tom: "ok", texto: "3 tam." });
     expect(statusEstoque("single", [], [], "")).toBeNull();
     expect(statusEstoque("single", [], [], "12")).toEqual({ tom: "ok", texto: "preenchido" });
   });

@@ -70,6 +70,10 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
   });
   if (!isLoading && orders.length === 0 && Object.keys(delivered).length === 0) return null;
 
+  // 29/12/2026: a ordem cobrada pelo Caixa já nasce ligada a esta venda.
+  const jaLigada = (o: ServiceOrder) => !!o.sale_id && String(o.sale_id) === String(saleId);
+  const todasLigadas = orders.length > 0 && orders.every(jaLigada);
+
   async function handleDeliver(os: ServiceOrder) {
     if (busyId) return;
     setBusyId(os.id);
@@ -77,7 +81,7 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
       await serviceOrdersApi.setStatus(companyId, os.id, "entregue", { sale_id: saleId });
       setDelivered((prev) => ({ ...prev, [os.id]: true }));
       qc.invalidateQueries({ queryKey: ["service-orders"] });
-      toast.success(`OS #${os.os_number} entregue e vinculada à venda`);
+      toast.success(jaLigada(os) ? `OS #${os.os_number} entregue` : `OS #${os.os_number} entregue e vinculada à venda`);
       if (Platform.OS === "web") printOs(companyId, os.id);
     } catch (err: any) {
       toast.error(err?.data?.error || "Erro ao entregar a OS");
@@ -129,7 +133,11 @@ export function OsActions({ companyId, saleId, customerId }: Props) {
           );
         })
       )}
-      <Text style={st.hint}>Prontas deste cliente — entregar vincula a OS a esta venda.</Text>
+      <Text style={st.hint}>
+        {todasLigadas
+          ? orders.length === 1 ? "Pronta deste cliente e já ligada a esta venda." : "Prontas deste cliente e já ligadas a esta venda."
+          : "Prontas deste cliente — entregar vincula a OS a esta venda."}
+      </Text>
     </View>
   );
 }

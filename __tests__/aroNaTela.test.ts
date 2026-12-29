@@ -5,7 +5,7 @@ import { buildLabelHtml, LABEL_SIZE_KEYS } from "@/components/screens/estoque/la
 import { MEDIDA_DOCE_ENCANTO } from "./fixtures/etiquetas-tag-vertical/casos";
 import { MEDIDA_LULUME } from "./fixtures/etiquetas-boutique/casos";
 import {
-  PERFIL_JOIAS, PERFIL_PADRAO, PERFIL_PERFUMARIA, comExemplosDaFrente, perguntaDoSeletor,
+  PERFIL_JOIAS, PERFIL_PADRAO, PERFIL_PERFUMARIA, comExemplosDaFrente, perguntaDoSeletor, trocaDoSeletor,
 } from "@/components/screens/estoque/item-form/perfis";
 
 describe("aroNaTela", () => {
@@ -86,5 +86,6 @@ describe("exemplos e perguntas da frente", () => {
     expect(["perfumaria", "joias", "adega", "matcon", "mecanica", "varejo", null].map((s) => perguntaDoSeletor(s))).toEqual([
       "Qual apresentação?", "Qual tamanho?", "Qual tamanho?", "Qual medida?", "Qual versão?", "Qual opção?", "Qual opção?",
     ]);
+    expect(["perfumaria", "joias", "varejo", null].map((s) => trocaDoSeletor(s))).toEqual(["a opção", "o tamanho", "o tamanho", "o tamanho"]);
   });
 });

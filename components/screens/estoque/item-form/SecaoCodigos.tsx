@@ -109,7 +109,10 @@ export function SecaoCodigos(p: Props) {
         {temVariantes ? (
           <Nota>
             <Text style={s.hint}>
-              {p.gradeDeApresentacao ? "Cada apresentação tem o seu." : "Com cores e tamanhos, cada combinação tem o seu."}
+              {p.gradeDeApresentacao ? "Cada apresentação tem o seu."
+                // Joias só com aros (ou comprimentos): "Cada aro tem o seu."
+                : perfil.id === "joias" && p.cores.length === 0 ? "Cada " + perfil.estoque.botaoDeTamanho.replace("+", "").trim().toLowerCase() + " tem o seu."
+                : "Com cores e tamanhos, cada combinação tem o seu."}
               {" "}Preencha na grade em <Text style={{ color: Colors.ink, fontWeight: "700" }}>Estoque</Text>.
             </Text>
           </Nota>

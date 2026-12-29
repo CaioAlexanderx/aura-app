@@ -440,7 +440,7 @@ export function SecaoEstoque(p: Props) {
             lotes: lotesValidos.length,
           })
         : p.joia && p.joia.eixo
-        // Joias: "0 cores · 5 aros" / "1 cor · 3 comp." (e não "tam.").
+        // Joias: "5 aros" / "1 cor · 3 comp." (e não "tam.").
         ? statusEstoque(p.stockMode, C, Z, p.estoque, {
             tamanhos: perfil.estoque.rotuloDosTamanhos.toLowerCase(),
             abreviacao: p.joia.eixo === "aro" ? (Z.length === 1 ? "aro" : "aros") : perfil.estoque.abreviacaoDoTamanho,

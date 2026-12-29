@@ -408,7 +408,8 @@ export function statusPreco(preco: number): Selo {
 
 /**
  * O selo de Estoque conta o que a lojista montou, não o que falta:
- * "2 cores · 3 tam." é a confirmação de que a grade existe. Em
+ * "2 cores · 3 tam." é a confirmação de que a grade existe (sem cor, só
+ * "3 tam."). Em
  * quantidade única, estoque zerado não é erro nenhum (peça encomendada
  * ainda não chegou), então o selo simplesmente some.
  */
@@ -425,7 +426,7 @@ export function statusEstoque(
     const nc = (cores || []).length;
     const nz = (tamanhos || []).length;
     if (nc + nz === 0) return { tom: "rec", texto: "adicione cores ou " + (extra?.tamanhos || "tamanhos") };
-    return { tom: "ok", texto: nc + (nc === 1 ? " cor · " : " cores · ") + nz + " " + (extra?.abreviacao || "tam.") };
+    return { tom: "ok", texto: (nc === 0 ? "" : nc + (nc === 1 ? " cor · " : " cores · ")) + nz + " " + (extra?.abreviacao || "tam.") };
   }
   if (stockMode === "lots") {
     const n = extra?.lotes || 0;
@@ -545,7 +546,7 @@ export function resumoDoItem(o: {
       if (nc > 0) partes.push(nc + (nc === 1 ? " cor" : " cores"));
       partes.push(nz + (nz === 1 ? " aro" : " aros"));
     } else if (o.stockMode === "variants" && nc + nz > 0) {
-      partes.push(nc + (nc === 1 ? " cor" : " cores") + " · " + nz + " " + (o.abreviacaoDoTamanho || "tam."));
+      partes.push((nc === 0 ? "" : nc + (nc === 1 ? " cor" : " cores") + " · ") + nz + " " + (o.abreviacaoDoTamanho || "tam."));
     }
   } else {
     const dur = minutosParaRotulo(o.minutos);

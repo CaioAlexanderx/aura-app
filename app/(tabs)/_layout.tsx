@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from "react-native";
 import { Slot, usePathname, useRouter } from "expo-router";
+import { rotaDoMenuAberta } from "@/utils/rotaDoMenu";
 // 05/10/2026: tour dos primeiros passos (spotlight no botao da tela alvo).
 import { PendingTourHost } from "@/components/onboarding/PendingTourHost";
 // 27/11/2026: anúncio do WhatsApp no Painel (alvo nav.whatsapp), atrás da trava da tela nova.
@@ -292,10 +293,7 @@ function useScreenWidth() {
   return width;
 }
 
-function isA(p: string, r: string) {
-  if (r === "/") return p === "/" || p === "" || p.endsWith("/index") || p === "/(tabs)";
-  return p.includes(r.replace("/", ""));
-}
+const isA = rotaDoMenuAberta;
 
 // ============================================================
 // Helper: monta o NAV "cru" — filtrado por plano/staff/vertical,

@@ -54,7 +54,7 @@ import { precoDaVariante } from "@/utils/precoEfetivo";
 import { variacoesEmCache, guardarVariacoes, mesmasVariacoes } from "@/utils/cacheDeVariacoes";
 import { varianteNaoVende, MSG_TESTER_NAO_VENDE, ROTULO_TESTER_NO_SELETOR } from "@/utils/testerNoCaixa";
 import { comAro, ehAro, rotuloComAro, segmentoDaLoja } from "@/utils/aroNaTela";
-import { perguntaDoSeletor } from "@/components/screens/estoque/item-form/perfis";
+import { perguntaDoSeletor, trocaDoSeletor } from "@/components/screens/estoque/item-form/perfis";
 import { toast } from "@/components/Toast";
 
 /** Tempo em que o Enter e ignorado logo depois de o seletor marcar o tamanho
@@ -415,7 +415,7 @@ export function VariantPickerModal({
           {isWeb && keyboard && !loading && activeVariants.length > 0 && (
             <View style={s.footer}>
               <Text style={s.footerText}>
-                {selId ? "Enter confirma · ↑ ↓ troca o tamanho · Esc cancela" : "↑ ↓ escolhe · Enter confirma · Esc cancela"}
+                {selId ? "Enter confirma · ↑ ↓ troca " + (soAros ? "o aro" : trocaDoSeletor(frente)) + " · Esc cancela" : "↑ ↓ escolhe · Enter confirma · Esc cancela"}
               </Text>
             </View>
           )}

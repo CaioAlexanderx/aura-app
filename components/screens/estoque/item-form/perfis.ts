@@ -379,6 +379,11 @@ export function perguntaDoSeletor(segment?: string | null): string {
   return "Qual opção?";
 }
 
+/** "↑ ↓ troca …" no pé da mesma janela (em aro, quem chama diz "o aro"). */
+export function trocaDoSeletor(segment?: string | null): string {
+  return segment === "perfumaria" || segment === "mecanica" || segment === "matcon" ? "a opção" : "o tamanho";
+}
+
 /**
  * O perfil do cadastro de produto da empresa ativa, pelo pdv_settings dela.
  * Sem Matcon devolve PERFIL_PADRAO — o mesmo objeto, nunca uma cópia.

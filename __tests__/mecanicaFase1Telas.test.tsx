@@ -203,8 +203,11 @@ describe("Caixa: Carros deste cliente", () => {
     mockDados["service-orders"] = { orders: [{ ...ORDEM_PRONTA, sale_id: "venda-9" }] };
     let t!: renderer.ReactTestRenderer;
     act(() => { t = renderer.create(<OsActions companyId="loja-1" saleId="venda-9" customerId="cli-1" />); });
+    expect(texto(t.toJSON())).toContain("Pronta deste cliente e já ligada a esta venda.");
+    expect(texto(t.toJSON())).not.toContain("vincula");
     await act(async () => { await porId(t, "os-entregar-214").props.onPress(); });
     expect(mockSetStatus).toHaveBeenCalledWith("loja-1", "os-carro-1", "entregue", { sale_id: "venda-9" });
+    expect(toast.success).toHaveBeenLastCalledWith("OS #214 entregue");
     act(() => { t.unmount(); });
 
     mockDados["service-orders"] = { orders: [{ ...ORDEM_PRONTA, sale_id: "venda-outra" }] };
