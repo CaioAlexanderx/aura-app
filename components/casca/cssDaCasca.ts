@@ -103,6 +103,7 @@ export const CSS_DA_CASCA = `
 .casca-botao svg{transition:transform .3s ${MOLA}}
 .casca-botao:active svg{transform:scale(.9)}
 .casca-topo .casca-botao{width:36px;height:36px}
+.casca-topo .casca-botao::after,.casca-topo .casca-conta::after,.casca-topo-celular>[role=button]::after{content:"";position:absolute;inset:-4px}
 .casca-topo .casca-suporte{width:auto;padding:0 16px;gap:8px;font-size:13px;font-weight:600;color:${C.ink}}
 .casca-fio{width:1px;height:22px;margin:0 4px;background:${C.line2}}
 .casca-conta{position:relative;height:36px;box-sizing:border-box;padding:0 10px 0 3px;border-radius:20px;border:1px solid ${C.line2};background:${C.d2};display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:background-color .16s}

@@ -655,7 +655,7 @@ export default function TabsLayout() {
   if (w && isNarrow) return (
     <div key={themeKey} style={{ display: "flex", flexDirection: "column", height: "100vh", width: "100%", background: grad, position: "relative", overflow: "hidden" } as any}>
       {/* Topbar sininho */}
-      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", padding: "8px 16px", flexShrink: 0 } as any}>
+      <div className="casca-topo-celular" style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", padding: "8px 16px", flexShrink: 0 } as any}>
         <SuporteButton compact />
         <NotificationBell />
       </div>
