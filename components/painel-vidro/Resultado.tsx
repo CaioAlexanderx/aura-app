@@ -99,7 +99,8 @@ export function Resultado({ r, escopo, entra, periodo, onPeriodo, onVer, celular
               <NumeroQueConta valor={k.valor} chave={chave} formata={dinheiro} style={[numero(celular ? 17 : 22, celular ? 22 : 26), cor(k.valor)]} />
               {k.selo && !ocultos ? <Selo peq tom={k.selo.tom} seta={k.selo.seta} testID={"apoio-selo-" + k.rotulo} style={{ alignSelf: "center" }}>{k.selo.texto}</Selo> : null}
             </View>
-            {k.ajuda ? <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{k.ajuda + (k.contra && !ocultos ? " · " + k.contra : "")}</Text> : null}
+            {k.ajuda ? <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{k.ajuda}</Text> : null}
+            {k.contra && !ocultos ? <Text testID={"apoio-contra-" + k.rotulo} style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{k.contra}</Text> : null}
           </View>
         ))}
       </View>
