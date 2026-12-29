@@ -177,7 +177,7 @@ export default function DashboardScreen() {
   return (
     <View style={{ flex: 1, position: "relative" }} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
       <FundoDoPainel celular={celular} />
-      <TrialBanner />
+      <TrialBanner celular={celular} />
       {/* Mensalidade em aberto, antes da pausa das telas; no dia do vencimento, o lembrete. */}
       <AvisoDeAtrasoNoPainel />
       <AvisoVenceHojeNoPainel />

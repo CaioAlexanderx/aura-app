@@ -1,13 +1,17 @@
 import { View, Text, Pressable, StyleSheet, Linking } from "react-native";
 import { useRouter } from "expo-router";
-import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
 import { Icon } from "@/components/Icon";
 import { avisoDoTrial, diasLegado, lerTrial, rotuloDoPlano } from "@/utils/trialAviso";
 import { temCaixaVivo } from "@/utils/muroDeAssinatura";
 import { linkPedidoDeAjuda } from "@/utils/mensagensDoApp";
+import { C } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { estiloDaLuz, marca } from "@/components/painel-vidro/movimento";
 
-export function TrialBanner() {
+// 29/12/2026: a faixa chama pela luz (vidro neutro, contorno violeta que respira),
+// sem âmbar nem vermelho. No fim do teste a luz é a mais forte. Só o Painel a usa,
+// e é ele que traz o CSS do movimento.
+export function TrialBanner({ celular = false }: { celular?: boolean } = {}) {
   const { trialActive, trialEndsAt, isDemo, isStaff, company } = useAuthStore();
   const router = useRouter();
 
@@ -32,11 +36,12 @@ export function TrialBanner() {
   const urgent = aviso.urgente;
 
   return (
-    <View style={[s.banner, urgent && s.bannerUrgent]}>
+    <View style={[s.lugar, celular ? s.lugarCelular : null]}>
+    <View {...marca(urgent ? "luz-forte" : "luz")} style={[estiloDaLuz, s.banner]}>
       <View style={s.left}>
-        <Icon name="star" size={16} color={urgent ? Colors.red : Colors.amber} />
+        <Icon name="star" size={16} color={C.acc} />
         <View style={s.textWrap}>
-          <Text testID="trial-banner-titulo" style={[s.title, urgent && { color: Colors.red }]}>
+          <Text testID="trial-banner-titulo" style={s.title}>
             {aviso.titulo}
           </Text>
           <Text testID="trial-banner-corpo" style={s.sub}>{aviso.corpo}</Text>
@@ -59,23 +64,24 @@ export function TrialBanner() {
         </Pressable>
       </View>
     </View>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
+  lugar: { width: "100%", maxWidth: 1160, alignSelf: "center", paddingHorizontal: 32, paddingTop: 12, zIndex: 1 },
+  lugarCelular: { paddingHorizontal: 16 },
   banner: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    backgroundColor: Colors.amberD, borderRadius: 12, padding: 14, marginBottom: 16,
-    borderWidth: 1, borderColor: Colors.amber + "33", flexWrap: "wrap", gap: 10,
+    paddingVertical: 12, paddingHorizontal: 16, flexWrap: "wrap", gap: 10,
   },
-  bannerUrgent: { backgroundColor: Colors.redD, borderColor: Colors.red + "33" },
   left: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 200 },
   textWrap: { flex: 1 },
-  title: { fontSize: 13, fontWeight: "700", color: Colors.amber },
-  sub: { fontSize: 11, color: Colors.ink3, marginTop: 2 },
+  title: { fontSize: 13, fontWeight: "700", color: C.ink },
+  sub: { fontSize: 11, color: C.ink2, marginTop: 2 },
   btns: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
-  btnAjuda: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: Colors.violet },
-  btnAjudaText: { color: Colors.violet3, fontSize: 12, fontWeight: "700" },
-  btn: { backgroundColor: Colors.violet, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 9 },
+  btnAjuda: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: C.db },
+  btnAjudaText: { color: C.ink, fontSize: 12, fontWeight: "700" },
+  btn: { backgroundColor: "#7c3aed", borderRadius: 10, paddingHorizontal: 16, paddingVertical: 9 },
   btnText: { color: "#fff", fontSize: 12, fontWeight: "700" },
 });

@@ -36,6 +36,7 @@ jest.mock("@/components/verticals/OdontoScreen", () => () => null);
 jest.mock("@/components/verticals/BarberScreen", () => () => null);
 
 import { TrialBanner } from "@/components/TrialBanner";
+import { Colors } from "@/constants/colors";
 import { ReferralCard } from "@/components/ReferralCard";
 import VerticalTab from "@/app/(tabs)/vertical";
 import { COMO_FUNCIONA_INDICACAO, MSG_PEDIDO_DE_AJUDA } from "@/utils/mensagensDoApp";
@@ -66,6 +67,12 @@ function banner(company: any) {
 }
 
 describe("TrialBanner", () => {
+  it("chama pela luz, sem âmbar nem vermelho, até no último dia", () => {
+    const { r } = banner({ plan: "negocio", vertical_active: null, trial: trial() });
+    const tela = JSON.stringify(r.toJSON()).toLowerCase();
+    for (const cor of [Colors.amber, Colors.amberD, Colors.red, Colors.redD]) expect(tela).not.toContain(String(cor).toLowerCase());
+  });
+
   it("varejo, teste acabando: cita o Caixa", () => {
     const { corpo } = banner({ plan: "negocio", vertical_active: null, trial: vendeu });
     expect(corpo).toBe("Seu teste está acabando. Se estiver gostando, é só escolher o plano. O Caixa continua com você de qualquer jeito.");
