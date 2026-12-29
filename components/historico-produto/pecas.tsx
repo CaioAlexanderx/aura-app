@@ -2,9 +2,8 @@
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { LinkDeRota } from "@/components/screens/configuracoes/casca/cfgUi";
-import { C, ESCURO, ESTILO_PONTO, WEB, animaRise, estiloMeta, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, ESCURO, ESTILO_PONTO, WEB, animaRise, estiloMeta, superficie, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { BORDA_AVISO, COR_CANC, FUNDO_AVISO } from "@/components/screens/vendas/vendasVidro";
-import { Cartao } from "@/components/painel-vidro/pecas";
 import { useAuthStore } from "@/stores/auth";
 import type { Destino } from "./regras/linhas";
 
@@ -16,15 +15,21 @@ export const SUBLINHADO: any = { textDecorationLine: "underline", ...(WEB ? { te
 export const mini = (cor: string = C.ink3, peso: any = "400", extra?: any) => tx(12.5, cor, peso, { lineHeight: 17, ...extra });
 export const sub = (cor: string = C.ink2) => tx(13.5, cor, "400", { lineHeight: 20 });
 
+/** O vidro da casa, sem o desfoque do que está atrás: rolar a tela com ele fica pesado. */
+function vidro(raio: number): any {
+  const { backdropFilter, WebkitBackdropFilter, ...resto } = superficie("glass", raio);
+  return resto;
+}
+
 export function CartaoHist({ rotulo, celular, atraso = 0, base, cresce = 1, gap = 14, testID, children }: {
   rotulo: string; celular: boolean; atraso?: number; base?: number; cresce?: number; gap?: number; testID?: string; children: ReactNode;
 }) {
   const lado = !celular && base ? { flexGrow: cresce, flexShrink: 1, flexBasis: base } : null;
   return (
-    <Cartao variante="glass" celular={celular} rotulo={rotulo} testID={testID} gap={celular ? 12 : gap}
-      style={[celular ? { padding: 18, borderRadius: 24 } : { padding: 24 }, lado, animaRise(atraso)]}>
+    <View testID={testID} accessibilityLabel={rotulo} {...(WEB ? ({ role: "region" } as any) : null)}
+      style={[vidro(celular ? 24 : 28), { padding: celular ? 18 : 24, gap: celular ? 12 : gap, minWidth: 0 }, lado, animaRise(atraso)]}>
       {children}
-    </Cartao>
+    </View>
   );
 }
 

@@ -6,6 +6,8 @@ import renderer, { act } from "react-test-renderer";
 import { StyleSheet, Text } from "react-native";
 import { CabecaDoCartao, Cartao } from "@/components/painel-vidro/pecas";
 import { cabecaDoCartao, cartaoPrincipal, segundoNivel } from "@/components/painel-vidro/tons";
+import { CartaoHist } from "@/components/historico-produto/pecas";
+import { superficie } from "@/components/screens/configuracoes/casca/cfgVisual";
 
 test("principal com sombra, segundo nível sem, e nenhum com desfoque", () => {
   const p = cartaoPrincipal(28), s = segundoNivel(20);
@@ -25,4 +27,14 @@ test.each([[false, 22, 64], [true, 16, 56]])("o cabeçalho vai de borda a borda 
   expect(plano(cartao).padding).toBe(dentro);
   expect(plano(cabeca)).toMatchObject({ marginTop: -dentro, marginHorizontal: -dentro, paddingHorizontal: dentro, minHeight: altura, borderTopLeftRadius: 27 });
   expect(cabecaDoCartao(28, dentro, celular).borderBottomWidth).toBe(1);
+});
+
+test.each([[false, 28, 24, 14], [true, 24, 18, 12]])("o cartão do Histórico do produto segue de vidro, sem desfoque (celular: %s)", async (celular, raio, dentro, gap) => {
+  let t: any;
+  await act(async () => { t = renderer.create(<CartaoHist rotulo="Resultado" celular={celular} testID="hist"><Text>Oi</Text></CartaoHist>); });
+  const e = StyleSheet.flatten(t.root.findAll((n: any) => n.props.testID === "hist" && n.props.style)[0].props.style) as any;
+  const { backdropFilter, WebkitBackdropFilter, ...vidro } = superficie("glass", raio) as any;
+  expect(e).toMatchObject({ ...vidro, padding: dentro, gap, minWidth: 0 });
+  expect(e.backdropFilter).toBeUndefined();
+  expect(e.WebkitBackdropFilter).toBeUndefined();
 });
