@@ -895,7 +895,7 @@ export function SecaoEstoque(p: Props) {
                     <Entrada
                       value={p.barras[r.k] ?? ""}
                       onChangeText={(v: string) => p.onBarra(r.k, v)}
-                      placeholder="Cód. barras: bipe, digite ou gere"
+                      placeholder={p.joia ? "Bipe, digite ou gere" : "Cód. barras: bipe, digite ou gere"}
                       accessibilityLabel={"Código de barras de " + r.nome}
                       dataSet={ENTER_LOCAL}
                       style={[{ flex: 1 }, st.celula]}
