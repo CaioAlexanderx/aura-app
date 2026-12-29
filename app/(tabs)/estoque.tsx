@@ -137,6 +137,11 @@ import { avisoDoFiltroNfse, servicosSemCodigoNfse, SELO_FALTA_NFSE } from "@/com
 import { contextoDeLojas, filtrarPorLoja, nomeDaLojaDona, lojaDonaDoProduto } from "@/utils/lojaDona";
 import { useFiltroDeLoja } from "@/hooks/useFiltroDeLoja";
 import { FiltroDeLoja, SeloDaLoja } from "@/components/screens/estoque/FiltroDeLoja";
+// 28/12/2026: "Repor estoque" (o que chegou ao mínimo, um pedido por
+// fornecedor). Painel dentro do Estoque, sem rota nem módulo próprio.
+import { useReporNoEstoque } from "@/components/screens/estoque/repor/useReporNoEstoque";
+import { custoDeRepor, estaNoMinimo } from "@/components/screens/estoque/repor/reporRegras";
+import { TR as TEXTOS_REPOR } from "@/components/screens/estoque/repor/textosRepor";
 // import { EstoqueRightRail } from "@/components/screens/estoque/EstoqueRightRail"; // Phase 2 — right rail
 
 const IS_WIDE = (typeof window !== "undefined" ? window.innerWidth : Dimensions.get("window").width) > 768;
@@ -704,7 +709,16 @@ export default function EstoqueScreen() {
   // Pagination key inclui catsMulti pra resetar página quando user
   // troca categorias no wide layout (multi-select dropdown).
   const { paginated, page, totalPages, total: filteredTotal, goTo } = usePagination(sorted, PAGE_SIZE, search + catFilter + catsMulti.join(",") + sortOrder + (filtroNfseAtivo ? "|nfse" : "") + "|loja:" + lojaEstoque + "|vista:" + vistaPecas + JSON.stringify(selVeiculo) + (marcaSel || ""));
-  const lowStock = products.filter(p => p.stock <= p.minStock && p.unit !== "srv");
+  // 28/12/2026: um número só na página inteira (frase do topo, cartão e aba
+  // Alertas). Com o Repor no ar, o do servidor, que conta cada cor e tamanho;
+  // sem ele, os produtos do cadastro que têm mínimo e estão nele.
+  const repor = useReporNoEstoque({
+    company, lojas: availableCompanies, consolidado: !!consolidatedView, produtos: products,
+    ligado: !isDemo && !consulta && !consultaCarregando && !listaDoPc,
+  });
+  const noMinimo = repor.noMinimo;
+  const estoqueBaixo = repor.lista ? repor.lista.totais.no_minimo : products.filter(p => estaNoMinimo(p)).length;
+  const verEstoqueBaixo = estoqueBaixo > 0 ? () => (repor.lista ? repor.abrir() : setActiveTab(1)) : undefined;
   const valorEstoque = resumoValorEstoque(products);
   const totalItems = products.reduce((acc, p) => acc + p.stock, 0);
   const serviceCount = products.filter(p => p.category === "Servicos" || p.unit === "srv").length;
@@ -921,13 +935,23 @@ export default function EstoqueScreen() {
     );
   }
 
+  // "Repor estoque": link discreto junto dos outros. Só com a lista no ar.
+  const EntradaDoRepor = () => (
+    <Pressable onPress={() => repor.abrir()} style={s.ultimosLink} testID="estoque-repor" accessibilityRole="button">
+      <Icon name="package" size={13} color={Colors.violet3} />
+      <Text style={s.ultimosLinkText}>{TEXTOS_REPOR.entrada}</Text>
+    </Pressable>
+  );
+
   if (consolidatedView) {
     return (
+      <>
       <ScrollView ref={scrollRef} style={s.screen} contentContainerStyle={visaoConsolidado === "por_loja" && isWebWide ? s.contentWide : s.content}>
         <View style={s.headerRow}>
           <View style={{ flex: 1 }}>
             <Text style={s.pageTitle}>Estoque consolidado</Text>
           </View>
+          {repor.lista && EntradaDoRepor()}
         </View>
         <ScreenTabs
           tabs={[
@@ -939,6 +963,8 @@ export default function EstoqueScreen() {
         />
         {visaoConsolidado === "por_loja" ? <EstoquePorLoja semPreco={consulta} mascarar={m} /> : <AggregatedView />}
       </ScrollView>
+      {repor.painel}
+      </>
     );
   }
 
@@ -1076,11 +1102,11 @@ export default function EstoqueScreen() {
                 <>
                   {fmtInt(products.length)} produtos cadastrados · {fmtInt(totalItems)} unidades em prateleira ·
                   <Text style={{
-                    color: lowStock.length > 0 ? (isDark ? "#fbbf24" : "#b45309") : (isDark ? "#34d399" : "#059669"),
+                    color: estoqueBaixo > 0 ? (isDark ? "#fbbf24" : "#b45309") : (isDark ? "#34d399" : "#059669"),
                     fontWeight: "600",
                   }}>
-                    {" " + (lowStock.length > 0
-                      ? pluralize(lowStock.length, "alerta") + " de estoque baixo"
+                    {" " + (estoqueBaixo > 0
+                      ? pluralize(estoqueBaixo, "alerta") + " de estoque baixo"
                       : "tudo em ordem")}
                   </Text>
                 </>
@@ -1120,8 +1146,9 @@ export default function EstoqueScreen() {
           </View>
         )}
 
-        {(temUltimosReajustes || podeTransferir) && (
+        {(temUltimosReajustes || podeTransferir || !!repor.lista) && (
           <View style={s.linksTopo}>
+            {repor.lista && EntradaDoRepor()}
             {podeTransferir && (
               <Pressable
                 onPress={() => setTransferenciasAberto(true)}
@@ -1173,15 +1200,15 @@ export default function EstoqueScreen() {
               withoutCost={valorEstoque.semCusto}
               totalProducts={products.length}
               totalUnits={totalItems}
-              lowCount={lowStock.length}
-              onLowClick={lowStock.length > 0 ? () => setActiveTab(1) : undefined}
+              lowCount={estoqueBaixo}
+              onLowClick={verEstoqueBaixo}
               semValores={consulta || semCusto}
             />
           ) : (
             <View style={s.summaryRow}>
               <SummaryCard label="TOTAL PRODUTOS" value={String(products.length)} sub={legendaUnidadesEServicos(totalItems, serviceCount)} />
               {!consulta && !semCusto && <SummaryCard label="VALOR EM ESTOQUE" value={m(fmt(valorEstoque.custo))} sub={legendaValorEstoque(valorEstoque, n => m(fmt(n)))} />}
-              <SummaryCard label="ESTOQUE BAIXO" value={String(lowStock.length)} color={lowStock.length > 0 ? Colors.red : Colors.green} sub={lowStock.length > 0 ? "Ver alertas" : "Tudo OK"} onPress={lowStock.length > 0 ? () => setActiveTab(1) : undefined} />
+              <SummaryCard label="ESTOQUE BAIXO" value={String(estoqueBaixo)} color={estoqueBaixo > 0 ? Colors.red : Colors.green} sub={estoqueBaixo > 0 ? (repor.lista ? TEXTOS_REPOR.entrada : "Ver alertas") : "Tudo OK"} onPress={verEstoqueBaixo} />
             </View>
           )
         )}
@@ -1474,6 +1501,7 @@ export default function EstoqueScreen() {
                 {view === "table" || consulta ? (
                   <ProductTableWeb
                     items={paginated}
+                    noMinimo={noMinimo}
                     consulta={consulta}
                     semCusto={semCusto}
                     onEntrada={podeDarEntrada ? abrirEntrada : undefined}
@@ -1494,6 +1522,7 @@ export default function EstoqueScreen() {
                 ) : (
                   <ProductGridWeb
                     items={paginated}
+                    noMinimo={noMinimo}
                     onEdit={!isDemo ? handleEdit : undefined}
                     onDelete={!isDemo ? (id) => setDeleteTarget(id) : undefined}
                     onLink={canLinkProducts ? (p) => setLinkTarget(p) : undefined}
@@ -1512,6 +1541,7 @@ export default function EstoqueScreen() {
                   <ProductRow
                     key={p.id}
                     product={p}
+                    noMinimo={noMinimo}
                     consulta={consulta}
                     semCusto={semCusto}
                     onEntrada={podeDarEntrada && !bulkMode ? abrirEntrada : undefined}
@@ -1545,6 +1575,13 @@ export default function EstoqueScreen() {
             emiteNota={emiteNotaEstoque}
             onUpdateCest={(product, cest) => updateProduct({ ...product, cest })}
             consulta={consulta || semCusto}
+            repor={repor.lista ? {
+              noMinimo: estoqueBaixo,
+              aPedir: repor.lista.totais.a_pedir,
+              semMinimo: repor.semMinimo,
+              custo: consulta || semCusto ? 0 : custoDeRepor(repor.lista, Object.fromEntries(products.map((p) => [p.id, p.cost || 0]))),
+              abrir: repor.abrir,
+            } : null}
           />
         )}
         {/* Aba 2: Etiquetas (era 3 antes da Curva ABC migrar) */}
@@ -1593,6 +1630,7 @@ export default function EstoqueScreen() {
           }}
         />
       </WebPortal>
+      {repor.painel}
       <WebPortal active={ultimosAberto && temUltimosReajustes && !!company?.id}>
         <UltimosReajustesModal
           companyId={company?.id || ""}

@@ -13,6 +13,8 @@ import { qtdComUnidade } from "@/utils/matconUnits";
 // código fiscal (CEST). Calculado no front, sem chamada nova.
 import { calcularFiscalGaps } from "@/utils/cest";
 import { FiscalGapsModal } from "./FiscalGapsModal";
+import { estaNoMinimo } from "./repor/reporRegras";
+import { TR } from "./repor/textosRepor";
 
 function AlertRow({ product, consulta }: { product: Product; consulta?: boolean }) {
   const [hovered, setHovered] = useState(false);
@@ -40,12 +42,15 @@ type Props = {
   // 30/10/2026 — Estoque só consulta: sem custo de reposição.
   // 03/11/2026 — o Estoque passa `consulta || semCusto` (custo oculto).
   consulta?: boolean;
+  /** 28/12/2026: com o Repor estoque no ar, o mesmo número do topo da tela e a
+   *  porta para o pedido, no lugar de uma segunda lista com outra conta. */
+  repor?: { noMinimo: number; aPedir: number; semMinimo: number; custo: number; abrir: (aba?: "minimo" | "zerado") => void } | null;
 };
 
-export function AlertsList({ products, matconOn, emiteNota, onUpdateCest, consulta }: Props) {
+export function AlertsList({ products, matconOn, emiteNota, onUpdateCest, consulta, repor }: Props) {
   const { m } = useValoresOcultos();
   const [gapsOpen, setGapsOpen] = useState(false);
-  const lowStock = products.filter(p => p.stock <= p.minStock).sort((a, b) => (a.stock / (a.minStock || 1)) - (b.stock / (b.minStock || 1)));
+  const lowStock = products.filter(p => estaNoMinimo(p)).sort((a, b) => (a.stock / (a.minStock || 1)) - (b.stock / (b.minStock || 1)));
 
   // Só calcula com o módulo ligado: loja sem Matcon nem varre a lista.
   const fiscalGaps = useMemo(
@@ -80,16 +85,40 @@ export function AlertsList({ products, matconOn, emiteNota, onUpdateCest, consul
     </>
   ) : null;
 
+  if (repor) return (
+    <View testID="alertas-repor">
+      <View style={s.reporCard}>
+        <Text style={s.reporTitle}>{repor.noMinimo > 0 ? TR.cartaoTitulo(repor.noMinimo) : TR.cartaoVazio}</Text>
+        {repor.noMinimo > 0 ? <Text style={s.reporText}>{repor.aPedir > 0 ? TR.cartaoTexto : TR.cartaoTudoPedido}</Text> : null}
+        {repor.noMinimo > 0 ? (
+          <Pressable onPress={() => repor.abrir("minimo")} style={s.reporBtn} accessibilityRole="button" testID="alertas-abrir-repor">
+            <Text style={s.reporBtnText}>{TR.entrada}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {repor.semMinimo > 0 ? (
+        <View style={s.reporCard}>
+          <Text style={s.reporText}>{TR.zeradosSemMinimo(repor.semMinimo)}</Text>
+          <Pressable onPress={() => repor.abrir("zerado")} style={[s.reporBtn, s.reporBtnLinha]} accessibilityRole="button" testID="alertas-abrir-zerados">
+            <Text style={[s.reporBtnText, { color: Colors.violet3 }]}>{TR.verZerados}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {!consulta && repor.custo > 0 ? <View style={s.reorderCard}><Text style={s.reorderTitle}>{TR.custo}</Text><Text style={s.reorderValue}>{m(fmt(repor.custo))}</Text><Text style={s.reorderHint}>{TR.custoTexto}</Text></View> : null}
+      {avisoFiscal}
+    </View>
+  );
+
   if (lowStock.length === 0) return (
     <View>
-      <View style={s.allGood}><Text style={s.allGoodIcon}>OK</Text><Text style={s.allGoodTitle}>Estoque em dia!</Text><Text style={s.allGoodSub}>Nenhum produto abaixo do estoque mínimo.</Text></View>
+      <View style={s.allGood}><Text style={s.allGoodIcon}>OK</Text><Text style={s.allGoodTitle}>Estoque em dia!</Text><Text style={s.allGoodSub}>Nenhum produto no estoque mínimo.</Text></View>
       {avisoFiscal}
     </View>
   );
 
   return (
     <View>
-      <View style={s.alertHeader}><Text style={s.alertHeaderText}>{lowStock.length} produto{lowStock.length > 1 ? "s" : ""} abaixo do estoque minimo</Text></View>
+      <View style={s.alertHeader}><Text style={s.alertHeaderText}>{lowStock.length} produto{lowStock.length > 1 ? "s" : ""} no estoque mínimo</Text></View>
       <View style={s.listCard}>{lowStock.map(p => <AlertRow key={p.id} product={p} consulta={consulta} />)}</View>
       {!consulta && <View style={s.reorderCard}><Text style={s.reorderTitle}>Custo estimado de reposição</Text><Text style={s.reorderValue}>{m(fmt(lowStock.reduce((s, p) => s + (p.minStock - p.stock) * p.cost, 0)))}</Text><Text style={s.reorderHint}>Para repor todos ao estoque mínimo</Text></View>}
       {avisoFiscal}
@@ -113,6 +142,12 @@ const s = StyleSheet.create({
   allGoodIcon: { fontSize: 32, color: Colors.green, fontWeight: "800" },
   allGoodTitle: { fontSize: 18, color: Colors.ink, fontWeight: "700" },
   allGoodSub: { fontSize: 13, color: Colors.ink3 },
+  reporCard: { backgroundColor: Colors.bg3, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: Colors.border2, marginBottom: 16, gap: 8, alignItems: "flex-start" },
+  reporTitle: { fontSize: 15, color: Colors.ink, fontWeight: "700" },
+  reporText: { fontSize: 13, color: Colors.ink2, lineHeight: 19 },
+  reporBtn: { minHeight: 44, paddingHorizontal: 18, borderRadius: 11, backgroundColor: Colors.violet, alignItems: "center", justifyContent: "center" },
+  reporBtnLinha: { backgroundColor: "transparent", borderWidth: 1, borderColor: Colors.border2 },
+  reporBtnText: { fontSize: 13.5, color: "#fff", fontWeight: "700" },
   reorderCard: { backgroundColor: Colors.bg3, borderRadius: 14, padding: 20, borderWidth: 1, borderColor: Colors.border2, alignItems: "center", gap: 6 },
   reorderTitle: { fontSize: 12, color: Colors.ink3, textTransform: "uppercase", letterSpacing: 0.8 },
   reorderValue: { fontSize: 28, color: Colors.amber, fontWeight: "800", letterSpacing: -0.5 },

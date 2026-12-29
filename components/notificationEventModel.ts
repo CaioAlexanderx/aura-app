@@ -76,9 +76,16 @@ const CATALOG: Record<string, CatalogEntry> = {
     ctaLabel: 'Ver pedido', fallbackRoute: '/canal',
   },
   loja_estoque_baixo: {
-    label: 'Estoque abaixo do mínimo', severity: 'atencao', requiresAction: true,
+    label: 'Chegou ao mínimo', severity: 'atencao', requiresAction: true,
     accent: 'amber', icon: 'caixa', glyph: '📦',
-    ctaLabel: 'Ver produto', fallbackRoute: '/estoque',
+    ctaLabel: 'Ver pedido', fallbackRoute: '/estoque?repor=1',
+  },
+  // 28/12/2026: os dois abrem o pedido pronto (cta_route do servidor traz o
+  // aviso); a queda daqui abre o Repor estoque, nunca a tela geral.
+  loja_estoque_zerado: {
+    label: 'Acabou no estoque', severity: 'atencao', requiresAction: true,
+    accent: 'amber', icon: 'caixa', glyph: '📦',
+    ctaLabel: 'Ver pedido', fallbackRoute: '/estoque?repor=1',
   },
   // 25/09/2026: lembretes do Financeiro (backend jobs/expenseDueReminderJob).
   // Somem depois de vistos — ver SOME_AO_VER.
@@ -528,7 +535,8 @@ export const PREF_SECTIONS: PrefSection[] = [
   {
     titulo: 'Estoque e loja',
     linhas: [
-      { type: 'loja_estoque_baixo', nome: 'Estoque abaixo do mínimo', desc: 'Venda online derrubou o saldo do produto.', padrao: true },
+      { type: 'loja_estoque_baixo',  nome: 'Produto chegou ao mínimo', desc: 'Na hora em que chega ao mínimo. Mais um aviso às 8h do dia seguinte, se ainda estiver no mínimo e sem pedido enviado.', padrao: true },
+      { type: 'loja_estoque_zerado', nome: 'Produto acabou',           desc: 'Na hora em que zera um produto que tem mínimo.', padrao: true },
       { type: 'app_banner',         nome: 'Novidades da Aura',        desc: 'Recursos novos e avisos do time.', padrao: true },
     ],
   },

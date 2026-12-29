@@ -248,7 +248,7 @@ export function CampoDeMinimo({ m, estreito, aoMudar }: { m: Modelo; estreito: b
   );
 }
 
-/** `porTamanho` false: o cadastro de um produto ainda não grava o mínimo de cada tamanho. */
+/** `porTamanho` false: só um mínimo para o modelo inteiro. */
 export function MinimoDoModelo({ m, estreito, aoMudar, porTamanho = true }: { m: Modelo; estreito: boolean; aoMudar: (a: AcaoDoModelo) => void; porTamanho?: boolean }) {
   const outros = valoresPorTamanho(m, "minimo");
   const [aberto, setAberto] = useState(false);
@@ -318,7 +318,8 @@ export function OutroValor({ m, campo, estreito, aoMudar }: { m: Modelo; campo: 
         {ehPreco ? (
           <CampoDinheiro valor={valor} rotulo={TM.precoDestesCampo} ao={mudarValor} estilo={estreito ? { width: 90, fontSize: 16, textAlign: "right" } : { width: 70, fontSize: 14 }} testID={"modelo-" + m.id + "-preco-destes"} />
         ) : (
-          <CampoQuantidade valor={valor} rotulo={TM.minimoDestes} ao={(q) => mudarValor(q || null)} estilo={{ width: 40, fontSize: 14, textAlign: "right" }} testID={"modelo-" + m.id + "-minimo-destes"} />
+          // 0 é "estes tamanhos não têm mínimo"; vazio volta ao do modelo.
+          <CampoQuantidade comZero valor={valor} rotulo={TM.minimoDestes} ao={(q, vazio) => mudarValor(vazio ? null : q)} estilo={{ width: 40, fontSize: 14, textAlign: "right" }} testID={"modelo-" + m.id + "-minimo-destes"} />
         )}
       </Moldura>
       {valor !== null && !ligados.length ? (

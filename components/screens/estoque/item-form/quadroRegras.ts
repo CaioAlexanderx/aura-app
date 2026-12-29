@@ -29,12 +29,8 @@ export const MAX_CORES = 30;
 export const MAX_TAMANHOS = 30;
 export const ID_DO_QUADRO = "cadastro";
 
-/**
- * O servidor já grava estoque mínimo por tamanho no PUT /variations? Enquanto
- * não grava, a tela não oferece "Outro mínimo para alguns tamanhos" (pedido em
- * PEDIDOS-AO-SERVIDOR-CADASTRO.md). Ligar aqui quando a rota estiver no ar.
- */
-export const GRAVA_MINIMO_POR_TAMANHO: boolean = false;
+/** O PUT /variations grava o estoque mínimo de cada tamanho (`stock_min`, 28/12/2026). */
+export const GRAVA_MINIMO_POR_TAMANHO: boolean = true;
 
 type Textos = Record<string, string>;
 /** A linha `de` do servidor aparece na tela como `para`. */
@@ -130,7 +126,7 @@ export function modeloDoCadastro(e: EstadoDoQuadro, o: {
           custo: valorOuNulo(e.custos[k]) ?? (o.custo > 0 ? o.custo : null), custoDaNota: null,
           barras: (e.barras[k] || "").trim() || null, codigoFornecedor: null,
           ncm: o.ncm || null, cest: null, ncmOrigem: null,
-          preco: valorOuNulo(e.precos[k]), minimo: min ? Number(min) || null : null,
+          preco: valorOuNulo(e.precos[k]), minimo: min ? Number(min) : null,
           variantId: null, estoqueAtual: null, linhasDaNota: [], produtoId: null, descricao: null, totalDaNota: 0, lote: null,
         });
       }
@@ -323,7 +319,7 @@ export function aplicarNoQuadro(e: EstadoDoQuadro, a: AcaoDoQuadro, ctx: Context
       return nosTamanhos("custos", a.tamanho === undefined ? todos() : [a.tamanho], igualAoDoProduto ? "" : textoDoValor(a.custo));
     }
     case "mudarPrecoDosTamanhos": return nosTamanhos("precos", a.tamanhos || todos(), textoDoValor(a.preco));
-    case "mudarMinimoDosTamanhos": return nosTamanhos("minimos", a.tamanhos || todos(), texto(a.minimo));
+    case "mudarMinimoDosTamanhos": return nosTamanhos("minimos", a.tamanhos || todos(), a.minimo === 0 ? "0" : texto(a.minimo));
 
     case "acrescentarTamanho": {
       const tem = new Set(e.tamanhos.map(chaveDoTamanho));
@@ -408,7 +404,14 @@ export const mudancasVivas = (mudancas: MudancaDeChave[], chaves: string[]) => {
   return mudancas.filter((x) => vivas.has(x.para));
 };
 
-/** O mapa do PUT com o mínimo de cada casa; ausente = vale o do produto. */
+/** O que está gravado, para a tela: null fica de fora, 0 (tamanho sem mínimo) fica. */
+export function minimosLidos(doServidor: Record<string, number | null>): Textos {
+  return Object.fromEntries(Object.keys(doServidor)
+    .filter((k) => doServidor[k] !== null && doServidor[k] !== undefined && Number(doServidor[k]) >= 0)
+    .map((k) => [k, String(Number(doServidor[k]))]));
+}
+
+/** O mapa do PUT com o mínimo de cada casa: null = vale o do produto; 0 = sem mínimo. */
 export function minimosParaGravar(chaves: string[], minimos: Textos): Record<string, number | null> {
-  return Object.fromEntries(chaves.map((k) => [k, Number(minimos[k]) || null]));
+  return Object.fromEntries(chaves.map((k) => [k, minimos[k] ? Number(minimos[k]) : null]));
 }

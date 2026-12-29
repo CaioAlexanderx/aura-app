@@ -23,8 +23,11 @@ import {
 } from "./vistaModelos";
 import { podeJuntar } from "./editar";
 import type { AcaoDoModelo, ConferenciaPorModelo, ErroNoModelo, Modelo } from "./tipos";
+import { ConviteDoMinimo } from "../../repor/ConviteDoMinimo";
 
 type Props = {
+  /** A loja da entrada, para o convite de avisos. */
+  companyId?: string | null;
   conf: ConferenciaPorModelo | null;
   /** As cores e os tamanhos da loja não vieram. */
   falhou: boolean;
@@ -71,7 +74,7 @@ export function PassoModelos(p: Props) {
 }
 
 function Conferindo({
-  conf, estreito, semCusto, comLote, nota, fornecedor, guardaOJeito, produtos, erros, aoMudar, topo, fim, oculto,
+  companyId, conf, estreito, semCusto, comLote, nota, fornecedor, guardaOJeito, produtos, erros, aoMudar, topo, fim, oculto,
 }: Props & { conf: ConferenciaPorModelo }) {
   const [filtro, setFiltro] = useState<Filtro>("tudo");
   const [guardados, setGuardados] = useState<Set<string>>(() => recolhidos(conf.modelos.filter((m) => !unicoOuNao(m))));
@@ -164,6 +167,8 @@ function Conferindo({
           estreito={estreito} filtro={filtro} aoFiltrar={setFiltro} total={modelos.length} falta={r.faltaDecidir} prontos={r.prontos}
           comMargem={!semCusto && temNovo} comFiltro={!estreito || modelos.length > NOTA_GRANDE} aoMudar={aoMudar}
         />
+
+        <ConviteDoMinimo companyId={companyId} visivel={modelos.some((m) => !m.foraDaEntrada && (Number(m.minimo) > 0 || m.celulas.some((c) => Number(c.minimo) > 0)))} />
 
         {lista.map((m) => estreito
           ? <CartaoDoCelular key={m.id} m={m} semAgrupar={semAgrupar} erros={errosDe.get(m.id) || NENHUM} aoMudar={aoMudar} aoEscolher={escolher} aoAbrir={focar} />

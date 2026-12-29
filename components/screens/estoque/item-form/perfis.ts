@@ -62,7 +62,7 @@ export type PerfilDoCadastro = {
    *  no mesmo card. false = unidade no Estoque, como hoje. */
   vendoPorNoPreco: boolean;
   estoque: {
-    /** Frase "Tenho [x] m² em estoque, e me avise abaixo de [y] m²." em
+    /** Frase "Tenho [x] m² em estoque, e me avise quando restar [y] m²." em
      *  qualquer unidade (inteira ou com vírgula). */
     fraseDoEstoque: boolean;
     rotuloDaGrade: string;
