@@ -124,6 +124,8 @@ describe("regras", () => {
     const hoje = new Date().toISOString();
     expect(prepararLinha(lerLinha({ ...LINHA_VENDA, no_lugar: { historico_id: "8123", lancada_em: hoje } }), p).sub).toContain("lançada hoje, no lugar de uma mudança à mão");
     expect(prepararLinha(lerLinha({ ...LINHA_VENDA, no_lugar: { historico_id: "8123", lancada_em: "2026-01-05T15:00:00.000Z" } }), p).sub).toContain("lançada em 05/01, no lugar");
+    // Só parte da venda é da mudança; e, com a mudança antes do período, a linha já é a do dia da venda.
+    expect(prepararLinha(lerLinha({ ...LINHA_VENDA, pecas: -3, no_lugar: { historico_id: "8123", pecas: 2, lancada_em: LINHA_VENDA.quando } }), p).sub).toContain("· 2 das 3 no lugar de uma mudança à mão");
     // Sobra, linha de outra loja que ela não abre e servidor antigo.
     expect(prepararLinha(lerLinha({ ...LINHA_A_MAO, pecas: 2 }), p).dizer!.texto).toBe("Dizer de onde veio");
     expect(prepararLinha(lerLinha({ ...LINHA_A_MAO, restrita: true }), p).dizer).toBeNull();

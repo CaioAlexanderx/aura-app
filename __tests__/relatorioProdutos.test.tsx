@@ -21,10 +21,11 @@ jest.mock("react-native", () => {
   return Object.assign({}, rn, { useWindowDimensions: () => ({ width: mockLargura, height: 800, scale: 1, fontScale: 1 }) });
 });
 
+var mockConsolidado = false;
 var mockRefreshMe = jest.fn(async () => {});
 jest.mock("@/stores/auth", () => ({
   useAuthStore: function (selector: any) {
-    var state = { company: { id: "empresa-1" }, consolidatedView: false, token: "t", isDemo: false, refreshMe: mockRefreshMe };
+    var state = { company: { id: "empresa-1" }, availableCompanies: [{ id: "empresa-1" }, { id: "empresa-2" }], consolidatedView: mockConsolidado, token: "t", isDemo: false, refreshMe: mockRefreshMe };
     return typeof selector === "function" ? selector(state) : state;
   },
 }));
@@ -378,5 +379,33 @@ describe("nome do produto", () => {
     var tree = await montar();
     expect(links(tree)).toEqual([]);
     expect(mockUrls.some((u) => u.includes("historico"))).toBe(false);
+  });
+});
+
+describe("o nome abre o histórico do produto", () => {
+  afterEach(() => { mockConsolidado = false; mockModulos = new Set(["financeiro"]); });
+  var rotas = async (linhas: any[]) => {
+    mockModulos = new Set(["financeiro", "estoque", "estoque.historico_produto"]); mockLargura = 1200;
+    mockResposta = (url: string) => (/historico\/diferencas/.test(url) ? { itens: [] } : resposta({ escopo: mockConsolidado ? "grupo" : "loja", linhas: linhas }));
+    var tree = await montar();
+    for (var i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    return linhas.map((l) => { var n = porId(tree, "relatorio-historico-" + l.chave)[0]; return n ? n.props.href || null : null; });
+  };
+  var LOJA_2 = { company_id: "empresa-2", nome: "Loja Norte" };
+
+  it("numa loja, no período do relatório", async () => {
+    var r = await rotas([linha()]);
+    expect(r[0]).toMatch(/^\/estoque\/historico\?produto=p1&de=\d{4}-\d\d-\d\d&ate=\d{4}-\d\d-\d\d$/);
+  });
+  it("Todas as lojas: o produto dividido entre as lojas abre somando todas; o de uma loja, nela; sem loja, sem link", async () => {
+    mockConsolidado = true;
+    var r = await rotas([
+      linha({ chave: "p1", loja: LOJA_2, compartilhado: true }),
+      linha({ chave: "p2", product_id: "p2", loja: LOJA_2 }),
+      linha({ chave: "p3", product_id: "p3", loja: null }),
+    ]);
+    expect(r[0]).toMatch(/^\/estoque\/historico\?produto=p1&.*loja=empresa-2&escopo=todas$/);
+    expect(r[1]).toMatch(/loja=empresa-2$/); expect(r[1]).not.toContain("escopo");
+    expect(r[2]).toBeNull();
   });
 });

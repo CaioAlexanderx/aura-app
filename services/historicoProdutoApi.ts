@@ -65,7 +65,7 @@ export function lerLinha(l: any): LinhaDoHistorico {
     recado: t(l.observacao),
     historicoId: t(l.historico_id),
     podeLancarVenda: l.pode_lancar_venda === true,
-    noLugar: l.no_lugar && l.no_lugar.historico_id ? { historicoId: String(l.no_lugar.historico_id), lancadaEm: String(l.no_lugar.lancada_em || l.quando || "") } : null,
+    noLugar: l.no_lugar && l.no_lugar.historico_id ? { historicoId: String(l.no_lugar.historico_id), lancadaEm: String(l.no_lugar.lancada_em || l.quando || ""), pecas: ouNull(l.no_lugar.pecas) } : null,
     semMotivo: l.sem_motivo === true,
     cancelada: l.cancelada === true,
     desfeita: l.desfeita === true,

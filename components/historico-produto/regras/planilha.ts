@@ -21,7 +21,7 @@ export function linhasDaLista(linhas: LinhaDoHistorico[], o: OpcoesDaLista): Cel
     const uma = l.variacoes.length === 1 ? l.variacoes[0].rotulo : l.variacoes.map((v) => v.rotulo + " (" + num(Math.abs(v.pecas)) + ")").join(", ");
     const c = [
       txt(dataHoraSP(l.quando)),
-      txt([nomeDaLinha(l).titulo, l.notaFiscal ? "Nota " + l.notaFiscal : "", l.fornecedor || "", l.cancelada ? "cancelada depois" : "", l.noLugar ? textoNoLugar(l.noLugar.lancadaEm) : ""].filter(Boolean).join(" · ")),
+      txt([nomeDaLinha(l).titulo, l.notaFiscal ? "Nota " + l.notaFiscal : "", l.fornecedor || "", l.cancelada ? "cancelada depois" : "", textoNoLugar(l)].filter(Boolean).join(" · ")),
       txt(uma),
       qtd(l.pecas), qtd(l.ficou),
       txt([l.motivo || (l.semMotivo ? "sem motivo" : l.observacao || ""), l.recado || ""].filter(Boolean).join(" · ")),

@@ -46,8 +46,8 @@ export type LinhaDoHistorico = {
   /** Mudança que aceita motivo; null = não aceita. */
   historicoId: string | null;
   podeLancarVenda: boolean;
-  /** Venda lançada depois, no lugar de uma mudança à mão. */
-  noLugar: { historicoId: string; lancadaEm: string } | null;
+  /** Venda lançada depois, no lugar de uma mudança à mão. `pecas`: quantas da venda são da mudança; null = o servidor não disse. */
+  noLugar: { historicoId: string; lancadaEm: string; pecas: number | null } | null;
   /** A venda foi cancelada depois. */
   cancelada: boolean;
   /** A contagem ou a saída foi desfeita. */

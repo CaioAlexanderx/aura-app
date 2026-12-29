@@ -107,13 +107,14 @@ export function TabRelatorios({ hrefCustos }: Props) {
   var ordem = ordemEfetiva(estado, podeVerCusto);
 
   // 28/12/2026: o nome abre o histórico do produto no período do relatório. Em
-  // "Todas as lojas", a linha que soma lojas não diz de qual é: fica sem link.
-  var primeira = r.linhas[0];
+  // "Todas as lojas", o produto que as lojas dividem abre somando todas; a linha
+  // sem loja soma produtos diferentes e fica sem link.
+  var primeira = r.linhas.filter(function(l) { return !!l.loja; })[0] || r.linhas[0];
   var lojaDaLinha = primeira ? (primeira.loja ? primeira.loja.company_id : consolidado ? null : companyId) : null;
   var linkHistorico = useLinkDoHistorico(lojaDaLinha, primeira ? primeira.product_id : null);
   var historicoDe = linkHistorico && faixa ? function(l: LinhaRelatorio) {
     if (consolidado && !l.loja) return null;
-    return linkHistorico!({ produto: l.product_id, periodo: { tipo: "faixa", de: faixa!.de, ate: faixa!.ate }, ...(l.loja ? { loja: l.loja.company_id } : {}) });
+    return linkHistorico!({ produto: l.product_id, periodo: { tipo: "faixa", de: faixa!.de, ate: faixa!.ate }, ...(l.loja ? { loja: l.loja.company_id } : {}), todas: consolidado && l.compartilhado });
   } : undefined;
 
   var ctx = r.resposta ? {

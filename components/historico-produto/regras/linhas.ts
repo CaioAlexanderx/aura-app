@@ -122,7 +122,7 @@ export function prepararLinha(l: LinhaDoHistorico, p: { portas: Portas; lojaDe: 
     else partes.push(variacao, mudou, l.semMotivo ? "sem motivo" : l.motivo || "", l.recado || "");
   } else {
     partes.push(variacao, l.kit ? "kit " + l.kit : "", l.semMotivo ? "sem motivo" : l.motivo || l.observacao || "", l.recado || "");
-    if (l.noLugar) partes.push(textoNoLugar(l.noLugar.lancadaEm));
+    if (l.noLugar) partes.push(textoNoLugar(l));
     if (l.cancelada) partes.push("venda cancelada depois");
     if (l.grupo === "vendas" && l.cliente === null && !l.restrita) partes.push("sem cliente identificado");
     if (l.semEstoque) partes.push("não mexeu no estoque");
@@ -153,8 +153,15 @@ export function prepararLinha(l: LinhaDoHistorico, p: { portas: Portas; lojaDe: 
 }
 
 /** A venda lançada depois: "lançada hoje, no lugar de uma mudança à mão". */
-export const textoNoLugar = (iso: string): string =>
-  "lançada " + (diaSP(iso) === diaSP(new Date().toISOString()) ? "hoje" : "em " + diaCurto(iso)) + ", no lugar de uma mudança à mão";
+export function textoNoLugar(l: LinhaDoHistorico): string {
+  if (!l.noLugar) return "";
+  const { lancadaEm, pecas } = l.noLugar;
+  const total = Math.abs(l.pecas);
+  // Na data da própria venda (a mudança é de antes do período), o dia não se repete.
+  const lancada = lancadaEm && diaSP(lancadaEm) !== diaSP(l.quando) ? "lançada " + (diaSP(lancadaEm) === diaSP(new Date().toISOString()) ? "hoje" : "em " + diaCurto(lancadaEm)) + ", " : "";
+  const quantas = pecas != null && total > 1 && pecas < total ? num(pecas) + " das " + num(total) + " " : "";
+  return lancada + quantas + "no lugar de uma mudança à mão";
+}
 
 /** "Venda nº 1290 · 06/12" */
 export function eloDaVenda(v: VendaCurta): { texto: string; dia: string; aria: string } {
