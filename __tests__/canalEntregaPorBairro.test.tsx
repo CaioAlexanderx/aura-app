@@ -27,7 +27,7 @@ jest.mock("react-native-svg", () => {
 jest.mock("@/components/Toast", () => ({ toast: { show: jest.fn(), error: jest.fn(), success: jest.fn(), info: jest.fn() } }));
 
 import { TabEntrega } from "@/components/screens/canal/TabEntrega";
-import { avisosDosBairros, bairrosParaSalvar, lerValor, linhasDosBairros } from "@/components/screens/canal/entrega";
+import { avisosDosBairros, bairrosParaSalvar, escreverValor, lerValor, linhasDosBairros } from "@/components/screens/canal/entrega";
 
 const linha = (nome: string, taxa: string, tempo = "") => ({ nome, taxa, tempo });
 
@@ -35,6 +35,11 @@ describe("regras", () => {
   test("lê o valor como a lojista digita", () => {
     expect(["12", "12,5", "12.50", "1.200,50", "1.200", "R$ 6", "0,00"].map(lerValor)).toEqual([12, 12.5, 12.5, 1200.5, 1200, 6, 0]);
     expect(["", "  ", "abc", "-3"].map(lerValor)).toEqual([null, null, null, null]);
+  });
+  test("escreve o valor com ponto no milhar, e lê de volta igual", () => {
+    expect([7, 1200.5, 1234567, 0, null].map(escreverValor)).toEqual(["7,00", "1.200,50", "1.234.567,00", "0,00", ""]);
+    expect(linhasDosBairros([{ name: "Centro", fee: 1200.5, eta: null }])[0].taxa).toBe("1.200,50");
+    expect(lerValor(escreverValor(1200.5))).toBe(1200.5);
   });
   test("repetido não olha acento, maiúscula nem espaço: avisa e fica fora do salvar", () => {
     const linhas = [linha("São José", "8,50", " 35 a  50 min "), linha(" sao  JOSE", "1"), linha("Centro", "6")];
@@ -71,6 +76,35 @@ describe("a aba", () => {
   const passar = () => act(() => { jest.advanceTimersByTime(900); });
   const digitar = (rotulo: string, v: string) => fireEvent.changeText(screen.getByLabelText(rotulo), v);
   const CENTRO = { name: "Centro", fee: 6, eta: "25 a 40 min" };
+
+  test("faixa por distância: dá para digitar 12,50 e 2,5 km, tecla por tecla", () => {
+    const base = { delivery_pricing_mode: "distance", delivery_distance_tiers: [{ max_km: 5, fee: 0 }] };
+    const { saveConfig, trocar } = montar(base);
+    for (const v of ["1", "12", "12,", "12,5", "12,50"]) {
+      digitar("Taxa da faixa 1", v);
+      expect(screen.getByLabelText("Taxa da faixa 1").props.value).toBe(v);
+    }
+    for (const v of ["", "2", "2,", "2,5"]) digitar("Distância da faixa 1", v);
+    passar();
+    expect(saveConfig).toHaveBeenLastCalledWith({ delivery_distance_tiers: [{ max_km: 2.5, fee: 12.5 }] });
+    // A resposta do salvamento não mexe no texto; valor vindo de fora, sim.
+    digitar("Taxa da faixa 1", "12,5");
+    trocar({ ...base, delivery_distance_tiers: [{ fee: 12.5, max_km: 2.5 }] });
+    expect(screen.getByLabelText("Taxa da faixa 1").props.value).toBe("12,5");
+    trocar({ ...base, delivery_distance_tiers: [{ fee: 1300, max_km: 8 }] });
+    expect(screen.getByLabelText("Taxa da faixa 1").props.value).toBe("1.300,00");
+    expect(screen.getByLabelText("Distância da faixa 1").props.value).toBe("8");
+  });
+  test("taxa única: 7.50 é sete e cinquenta, e valor pela metade não é salvo", () => {
+    const { saveConfig, trocar } = montar();
+    const campo = () => screen.getByDisplayValue(/^(7|abc)/);
+    fireEvent.changeText(campo(), "7.50"); passar();
+    expect(saveConfig).toHaveBeenLastCalledWith({ delivery_fee: 7.5 });
+    trocar({ delivery_fee: 7.5 });
+    expect(campo().props.value).toBe("7.50");
+    fireEvent.changeText(campo(), "abc"); passar();
+    expect(saveConfig).toHaveBeenCalledTimes(1);
+  });
 
   test("servidor que ainda não conhece os campos, e a vitrine Studio: tela de sempre", () => {
     montar({ delivery_neighborhoods: undefined });

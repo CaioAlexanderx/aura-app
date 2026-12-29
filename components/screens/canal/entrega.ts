@@ -1,6 +1,7 @@
 // ============================================================
 // Canal digital · aba Entrega — regras puras (QA 26/09)
 // ============================================================
+import { formatarReais } from "@/utils/filaDePedidos";
 
 export type CampoDeRecebimento = "pickup_enabled" | "delivery_enabled";
 
@@ -128,6 +129,11 @@ export function lerValor(texto: string): number | null {
   return /^\d+(\.\d*)?$|^\.\d+$/.test(t) ? Math.round(parseFloat(t) * 100) / 100 : null;
 }
 
+/** O número como aparece no campo: 1200.5 vira "1.200,50"; sem valor, vazio. */
+export function escreverValor(n: number | null | undefined): string {
+  return n == null || !Number.isFinite(n) ? "" : formatarReais(n).replace("R$ ", "");
+}
+
 export function chaveDoBairro(nome: string): string {
   return limpo(nome).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
@@ -136,7 +142,7 @@ export function linhasDosBairros(lista: any): LinhaDeBairro[] {
   if (!Array.isArray(lista)) return [];
   return lista.map((b: any) => ({
     nome: String(b?.name ?? ""),
-    taxa: Number.isFinite(Number(b?.fee)) ? Number(b.fee).toFixed(2).replace(".", ",") : "",
+    taxa: escreverValor(Number(b?.fee)),
     tempo: String(b?.eta ?? ""),
   }));
 }

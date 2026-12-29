@@ -22,6 +22,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import {
   View, Text, StyleSheet, Pressable, TextInput, Switch, ActivityIndicator, Dimensions,
+  type TextInputProps,
 } from "react-native";
 import { usePaletaDoCanal, type PaletaDoCanalTokens } from "./paletaDoCanal";
 import { Icon } from "@/components/Icon";
@@ -33,7 +34,7 @@ import {
   AVISO_SEM_RECEBIMENTO, desligarPedeConfirmacao, semComoReceber, textosDoPrazo,
   type CampoDeRecebimento,
   avisoDoDia, horarioPodeSalvar, situacaoDoDia,
-  bairrosParaSalvar, lerValor, linhasDosBairros, type LinhaDeBairro,
+  bairrosParaSalvar, escreverValor, lerValor, linhasDosBairros, type LinhaDeBairro,
 } from "./entrega";
 import { BairrosDaEntrega } from "./BairrosDaEntrega";
 
@@ -118,15 +119,30 @@ function normalizeTiers(input: any): DistanceTier[] {
 // ============================================================
 // Helpers de parse/format
 // ============================================================
-function parseMoney(v: string): number {
-  if (!v) return 0;
-  const n = parseFloat(String(v).replace(/\./g, "").replace(",", "."));
-  return Number.isFinite(n) ? n : 0;
-}
+/** O texto digitado fica como está quando já diz o valor salvo. */
+const manterTexto = (salvo: number | null) => (atual: string) =>
+  lerValor(atual) === salvo ? atual : escreverValor(salvo);
 
-function fmtMoney(n: number | null | undefined): string {
-  if (n == null || !Number.isFinite(n)) return "";
-  return n.toFixed(2).replace(".", ",");
+/** Campo de número que guarda o texto da lojista: "12," não vira "12,00" no meio da digitação. */
+function CampoDeNumero({ valor, escrever, aoMudar, ...resto }: {
+  valor: number; escrever: (n: number) => string; aoMudar: (n: number) => void;
+} & Omit<TextInputProps, "value" | "onChangeText">) {
+  const [texto, setTexto] = useState(escrever(valor));
+  useEffect(() => {
+    setTexto((atual) => ((lerValor(atual) ?? 0) === valor ? atual : escrever(valor)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valor]);
+  return (
+    <TextInput
+      {...resto}
+      value={texto}
+      onChangeText={(v) => {
+        setTexto(v);
+        const n = lerValor(v);
+        if (n != null || !v.trim()) aoMudar(n ?? 0);
+      }}
+    />
+  );
 }
 
 function maskZip(v: string): string {
@@ -193,10 +209,10 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
   // a lista já salva: o aviso só aparece quando é verdade.
   const semBairroValendo = bairrosParaSalvar(bairros).length === 0
     && (modoSalvo !== "neighborhood" || !bairros.length || !config.delivery_neighborhoods?.length);
-  const [minimoText, setMinimoText] = useState<string>(fmtMoney(config.delivery_min_order_amount));
+  const [minimoText, setMinimoText] = useState<string>(escreverValor(config.delivery_min_order_amount));
 
   const [deliveryFeeText, setDeliveryFeeText] = useState<string>(
-    fmtMoney(config.delivery_fee)
+    escreverValor(config.delivery_fee)
   );
 
   const [originZipMasked, setOriginZipMasked] = useState<string>(maskZip(config.origin_zip || ""));
@@ -204,7 +220,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
   const [tiers, setTiers] = useState<DistanceTier[]>(normalizeTiers(config.delivery_distance_tiers));
 
   const [freeAboveText, setFreeAboveText] = useState<string>(
-    config.delivery_free_above_amount != null ? fmtMoney(config.delivery_free_above_amount) : ""
+    config.delivery_free_above_amount != null ? escreverValor(config.delivery_free_above_amount) : ""
   );
 
   const [businessHours, setBusinessHours] = useState<BusinessHours>(
@@ -234,15 +250,19 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
   }, [bairrosDoServidor]);
   useEffect(() => {
     const salvo = config.delivery_min_order_amount ?? null;
-    setMinimoText((atual) => ((lerValor(atual) || null) === salvo ? atual : fmtMoney(salvo)));
+    setMinimoText((atual) => ((lerValor(atual) || null) === salvo ? atual : escreverValor(salvo)));
   }, [config.delivery_min_order_amount]);
-  useEffect(() => { setDeliveryFeeText(fmtMoney(config.delivery_fee)); }, [config.delivery_fee]);
+  useEffect(() => { setDeliveryFeeText(manterTexto(config.delivery_fee ?? null)); }, [config.delivery_fee]);
   useEffect(() => { setOriginZipMasked(maskZip(config.origin_zip || "")); }, [config.origin_zip]);
+  const faixasEnviadas = useRef<string | null>(null);
+  const faixasDoServidor = JSON.stringify(normalizeTiers(config.delivery_distance_tiers));
   useEffect(() => {
+    if (faixasEnviadas.current === faixasDoServidor) return;
+    faixasEnviadas.current = null;
     setTiers(normalizeTiers(config.delivery_distance_tiers));
-  }, [JSON.stringify(config.delivery_distance_tiers)]);
+  }, [faixasDoServidor]);
   useEffect(() => {
-    setFreeAboveText(config.delivery_free_above_amount != null ? fmtMoney(config.delivery_free_above_amount) : "");
+    setFreeAboveText(manterTexto(config.delivery_free_above_amount ?? null));
   }, [config.delivery_free_above_amount]);
   useEffect(() => {
     setBusinessHours(normalizeHours(config.business_hours));
@@ -368,7 +388,9 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
   // --- Taxa única ---------------------------------------------
   function handleDeliveryFee(v: string) {
     setDeliveryFeeText(v);
-    scheduleSave({ delivery_fee: parseMoney(v) });
+    const n = lerValor(v);
+    if (v.trim() && n == null) return;
+    scheduleSave({ delivery_fee: n ?? 0 });
   }
 
   // --- CEP origem ---------------------------------------------
@@ -385,11 +407,9 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
   // --- Frete grátis acima --------------------------------------
   function handleFreeAbove(v: string) {
     setFreeAboveText(v);
-    if (!v || v.trim() === "") {
-      scheduleSave({ delivery_free_above_amount: null });
-    } else {
-      scheduleSave({ delivery_free_above_amount: parseMoney(v) });
-    }
+    const n = lerValor(v);
+    if (v.trim() && n == null) return;
+    scheduleSave({ delivery_free_above_amount: n });
   }
 
   // --- Tiers --------------------------------------------------
@@ -402,6 +422,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
       }))
       .filter((t) => t.max_km > 0 && t.fee >= 0)
       .sort((a, b) => a.max_km - b.max_km);
+    faixasEnviadas.current = JSON.stringify(cleaned);
     scheduleSave({ delivery_distance_tiers: cleaned });
   }
 
@@ -462,7 +483,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
   // --- Preview do checkout -------------------------------------
   const previewFlatPrice =
     pricingMode === "flat"
-      ? parseMoney(deliveryFeeText)
+      ? lerValor(deliveryFeeText) ?? 0
       : tiers.length > 0
         ? tiers[0].fee
         : 0;
@@ -733,13 +754,12 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                       {tiers.map((t, idx) => (
                         <View key={idx} style={s.tierRow}>
                           <View style={s.tierField}>
-                            <TextInput
+                            <CampoDeNumero
                               style={s.tierInput}
-                              value={String(t.max_km || "")}
-                              onChangeText={(v) => {
-                                const num = parseFloat(String(v).replace(",", "."));
-                                updateTier(idx, { max_km: Number.isFinite(num) ? num : 0 });
-                              }}
+                              valor={t.max_km}
+                              escrever={(n) => (n ? String(n).replace(".", ",") : "")}
+                              aoMudar={(n) => updateTier(idx, { max_km: n })}
+                              accessibilityLabel={`Distância da faixa ${idx + 1}`}
                               placeholder="0"
                               placeholderTextColor={p.ink3}
                               keyboardType="decimal-pad"
@@ -750,12 +770,12 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                             <View style={s.inlinePrefixWrapSm}>
                               <Text style={s.tierPrefix}>R$</Text>
                             </View>
-                            <TextInput
+                            <CampoDeNumero
                               style={s.tierInput}
-                              value={fmtMoney(t.fee)}
-                              onChangeText={(v) => {
-                                updateTier(idx, { fee: parseMoney(v) });
-                              }}
+                              valor={t.fee}
+                              escrever={escreverValor}
+                              aoMudar={(n) => updateTier(idx, { fee: n })}
+                              accessibilityLabel={`Taxa da faixa ${idx + 1}`}
                               placeholder="0,00"
                               placeholderTextColor={p.ink3}
                               keyboardType="decimal-pad"
@@ -780,7 +800,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
 
                       <Text style={s.helper}>
                         Exemplo: {tiers
-                          .map((t) => `Até ${t.max_km} km = R$${fmtMoney(t.fee)}`)
+                          .map((t) => `Até ${t.max_km} km = R$${escreverValor(t.fee)}`)
                           .join(" · ")}.
                       </Text>
                     </>
@@ -1006,7 +1026,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                 </Text>
               </View>
               <Text style={s.previewPrice}>
-                {pricingMode === "neighborhood" ? "A calcular" : previewFlatPrice > 0 ? `R$ ${fmtMoney(previewFlatPrice)}` : "—"}
+                {pricingMode === "neighborhood" ? "A calcular" : previewFlatPrice > 0 ? `R$ ${escreverValor(previewFlatPrice)}` : "—"}
               </Text>
             </View>
           )}
