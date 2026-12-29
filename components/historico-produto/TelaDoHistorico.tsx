@@ -28,6 +28,7 @@ import { PainelSaida } from "./acoes/PainelSaida";
 import { useAcoesDoHistorico } from "./acoes/useAcoesDoHistorico";
 import { TEXTOS_DA_MUDANCA, rotaDaVendaNoLugar } from "@/utils/vendaNoLugar";
 import { semInternet } from "@/utils/semInternet";
+import { MOD_RELATORIOS } from "@/utils/relatorioProdutos";
 import { rotaDeEditar, type PedidoDoHistorico } from "./links";
 import { prepararLinha, type Destino, type LinhaPronta, type Portas } from "./regras/linhas";
 import { filtroDaLista, useLinhasDoHistorico, useResumoDoHistorico, type PessoaDaLista } from "./useHistoricoDoProduto";
@@ -38,6 +39,8 @@ import { Movimentos } from "./Movimentos";
 import { QuemComprou, QuemVendeu } from "./Pessoas";
 import { PorCorETamanho } from "./PorCorETamanho";
 import { Resultado } from "./Resultado";
+import { Comparar } from "./comparar/Comparar";
+import { useComparar } from "./comparar/useComparar";
 import { sub } from "./pecas";
 import { guardarLinhaAberta, linhaDaVolta } from "./voltaDaLinha";
 
@@ -68,6 +71,8 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
   const deOnde = volta || pedido.venda || null;
   const linhas = useLinhasDoHistorico(alvo, filtros, deOnde ? PAGINA_DA_BUSCA : POR_PAGINA, true);
   const dados = resumo.data;
+  // A última seção espera o resto da tela assentar.
+  const comparar = useComparar(alvo, !!dados && !resumo.isPlaceholderData && !linhas.isLoading);
 
   // A lista volta ao começo quando muda o que ela conta.
   const chave = [companyId, pedido.produto, pedido.todas, JSON.stringify(periodo)].join("|");
@@ -183,7 +188,8 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
     <>
       <VoltarAoEstoque celular={celular} categoria={dados.produto.categoria} nome={dados.produto.nome} />
       <CabecalhoDoHistorico dados={dados} periodo={periodo} celular={celular} onPeriodo={onPeriodo} onLoja={onLoja} onEditar={podeEditar && !painel ? onEditar : undefined}
-        onSaida={pode?.registrarSaida && !painel ? (b) => acoes.abrir({ tipo: "saida" }, b) : undefined} />
+        onSaida={pode?.registrarSaida && !painel ? (b) => acoes.abrir({ tipo: "saida" }, b) : undefined}
+        onComparar={comparar.visivel && !painel ? comparar.ir : undefined} />
       <View style={{ gap: celular ? 12 : 20, opacity: resumo.isPlaceholderData ? 0.55 : 1 }}>
         <View style={celular ? { gap: 12 } : { flexDirection: "row", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
           <ContaDoEstoque dados={dados} celular={celular} onSemMotivo={() => { setPessoa(null); setFiltro("mao"); setInteira(true); }}
@@ -203,11 +209,12 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
           onDizer={(l, b) => { if (l.dizer) onDizer(l.dizer.linha, b); }}
           rodape={total > 0 && alvo ? <BaixarLista alvo={alvo} filtro={filtros} dados={dados} lojaDe={(id) => dados.lojas.find((l) => l.id === id)?.nome || null} /> : null}
         />
-        <View style={celular ? { gap: 12 } : { flexDirection: "row", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
+        <View ref={comparar.antes} style={celular ? { gap: 12 } : { flexDirection: "row", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
           {dados.grade ? <PorCorETamanho grade={dados.grade} semVariacao={dados.semVariacao} celular={celular} /> : null}
           <QuemComprou dados={dados} portas={portas} celular={celular} onOutraLoja={onOutraLoja} onVendasDe={onVendasDe} />
           <QuemVendeu dados={dados} portas={portas} celular={celular} onOutraLoja={onOutraLoja} onVendasDe={onVendasDe} />
         </View>
+        {alvo ? <Comparar estado={comparar} dados={dados} alvo={alvo} celular={celular} relatorios={visiveis.has(MOD_RELATORIOS)} onOutraLoja={onOutraLoja} /> : null}
       </View>
     </>
   );

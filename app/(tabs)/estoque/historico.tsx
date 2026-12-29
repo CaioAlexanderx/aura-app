@@ -25,5 +25,6 @@ export default function HistoricoDoProdutoScreen() {
   if (!meAtualizado || !prontos) return null;
   if (!visiveis.has(MOD_HISTORICO)) return <Redirect href={"/" as any} />;
   if (!pedido || isDemo) return <Redirect href={"/estoque" as any} />;
-  return <TelaDoHistorico pedido={pedido} />;
+  // Outro produto (Comparar abre o histórico dele) é outra tela: começa do alto.
+  return <TelaDoHistorico key={pedido.produto} pedido={pedido} />;
 }

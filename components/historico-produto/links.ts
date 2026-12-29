@@ -73,4 +73,5 @@ export function rotaDaVenda(vendaId: string, loja?: string | null): string {
 /** O pedido da loja online abre na fila dele, com a folha do pedido por cima. */
 export const rotaDoPedidoOnline = (pedidoId: string): string => endereco("/canal", [["tab", "pedidos"], ["order_id", pedidoId]]);
 export const rotaDoCliente = (clienteId: string): string => endereco("/clientes", [["cliente", clienteId]]);
-export const rotaDeEditar = (produtoId: string): string => endereco("/estoque", [["editar", produtoId]]);
+/** `campo`: o cadastro já abre na escolha da categoria. */
+export const rotaDeEditar = (produtoId: string, campo?: "categoria"): string => endereco("/estoque", [["editar", produtoId], ["campo", campo]]);

@@ -14,7 +14,7 @@ import type { FiltroDasLinhas } from "./tipos";
 import { MOD_HISTORICO, rotaDoHistorico, type PedidoDoHistorico } from "./links";
 import type { HistoricoDaLista } from "./Encaixes";
 
-const CHAVE = "historico-produto";
+export const CHAVE = "historico-produto";
 /** "Ver todas" as vendas de um cliente ou de quem vendeu. */
 export type PessoaDaLista = { tipo: "cliente" | "vendedor"; chave: string; texto: string };
 
@@ -92,10 +92,10 @@ export function useNaoFecham({ limite, ligado }: { limite: number; ligado: boole
   return { dados: pode && ligado && !q.isError ? q.data || null : null, carregando: q.isLoading };
 }
 
-const dono = (a: AlvoDoHistorico | null): string => (a ? [a.companyId, a.produto, a.todas ? "todas" : "loja"].join("|") : "");
-const periodo = (a: AlvoDoHistorico | null): string => (!a ? "" : a.periodo.tipo === "faixa" ? a.periodo.de + "_" + a.periodo.ate : a.periodo.tipo);
+export const dono = (a: AlvoDoHistorico | null): string => (a ? [a.companyId, a.produto, a.todas ? "todas" : "loja"].join("|") : "");
+export const periodo = (a: AlvoDoHistorico | null): string => (!a ? "" : a.periodo.tipo === "faixa" ? a.periodo.de + "_" + a.periodo.ate : a.periodo.tipo);
 /** Trocar de período ou de filtro mantém a tela de pé; de loja ou de produto, não. */
-function mantem<T>(d: string) {
+export function mantem<T>(d: string) {
   return (antes: T | undefined, consulta: any): T | undefined => (consulta && consulta.queryKey[2] === d ? keepPreviousData(antes) : undefined);
 }
 

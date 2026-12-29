@@ -43,7 +43,7 @@ function Grupo({ rotulo, celular, children }: { rotulo: string; celular: boolean
   );
 }
 
-export function CabecalhoDoHistorico({ dados, periodo, celular, onPeriodo, onLoja, onEditar, onSaida }: {
+export function CabecalhoDoHistorico({ dados, periodo, celular, onPeriodo, onLoja, onEditar, onSaida, onComparar }: {
   dados: HistoricoDoProduto; periodo: PeriodoDoHistorico; celular: boolean;
   onPeriodo: (p: "30" | "90" | "tudo") => void;
   /** null = todas as lojas. */
@@ -51,6 +51,8 @@ export function CabecalhoDoHistorico({ dados, periodo, celular, onPeriodo, onLoj
   /** Sem ele, o botão não existe. */
   onEditar?: () => void;
   onSaida?: (botao: string) => void;
+  /** Desce até a seção Comparar. */
+  onComparar?: () => void;
 }) {
   const { m } = useValoresOcultos();
   const p = dados.produto;
@@ -71,8 +73,9 @@ export function CabecalhoDoHistorico({ dados, periodo, celular, onPeriodo, onLoj
   );
   const editar = onEditar ? <Pilula onPress={onEditar} testID="historico-editar">Editar produto</Pilula> : null;
   const saida = onSaida ? <BotaoSolido seta onPress={() => onSaida("historico-registrar-saida")} testID="historico-registrar-saida">Registrar saída</BotaoSolido> : null;
-  const botoes = editar || saida ? (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>{celular ? <>{saida}{editar}</> : <>{editar}{saida}</>}</View>
+  const comparar = onComparar ? <Pilula onPress={onComparar} testID="historico-ir-comparar">Comparar</Pilula> : null;
+  const botoes = editar || saida || comparar ? (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>{celular ? <>{saida}{editar}{comparar}</> : <>{comparar}{editar}{saida}</>}</View>
   ) : null;
   const lojas = varias ? (
     <Grupo rotulo="Loja" celular={celular}>
