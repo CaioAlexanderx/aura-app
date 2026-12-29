@@ -33,11 +33,15 @@ export const TEXTOS_DA_MUDANCA = {
   semVariacao: "Não encontramos esta cor e tamanho no Caixa. Confira se ela está ativa no Estoque.",
   semInternet: "Sem internet agora. Para lançar esta venda, espere a conexão voltar.",
   semInternetNaVenda: "Sem internet agora. Esta venda ainda não foi registrada e o carrinho continua aqui. Tente de novo quando a conexão voltar.",
+  semMistura: "Termine esta venda ou desista dela antes de lançar uma ordem de serviço.",
   naoPronta: "Espere o produto entrar no carrinho.",
   perguntaTitulo: "Já existe uma venda começada",
   perguntaCorpo: "O Caixa tem uma venda começada. Se você lançar esta agora, a outra fica guardada e volta quando você terminar.",
   lancarEsta: "Lançar esta agora",
   continuarAOutra: "Continuar a que estava",
+  naoGuardou: "Não deu para guardar a venda que estava começada. Termine ela primeiro e depois lance esta.",
+  recusada: "Não deu para registrar a venda. Tente de novo.",
+  voltarAoHistorico: "Voltar ao histórico",
 } as const;
 
 const texto = (v: unknown): string => {
@@ -109,3 +113,17 @@ export function itensQueBaixam(itens: ItemVendido[], l: NoLugar | null, p: { pro
     return { ...i, quantity: Math.round((q - tira) * 1000) / 1000 };
   });
 }
+
+/** O que o Caixa entrega ao carrinho (hooks/useCart): um ref lido na hora de vender. */
+export type ControleDaMudanca = {
+  /** Vai em `no_lugar_da_mudanca`; null = o produto não está no carrinho, a venda sai sem o campo. */
+  naVenda: string | null;
+  produto: string;
+  variacao: string | null;
+  aoErro: (err: any) => void;
+  aoVender: () => void;
+};
+
+const RECUSAS = ["LINHA_NAO_ENCONTRADA", "MUDANCA_COM_VENDA", "MUDANCA_SEM_VENDA", "SEM_ACESSO_AO_ESTOQUE", "VENDA_NO_LUGAR_NAO_ACEITA", "SCHEMA_PENDENTE"];
+/** O servidor recusou ESTA venda por causa da mudança (nada foi gravado). */
+export const ehRecusaDaMudanca = (err: any): boolean => RECUSAS.includes(err?.data?.code || err?.code);

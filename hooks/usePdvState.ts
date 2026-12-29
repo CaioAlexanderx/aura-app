@@ -134,6 +134,9 @@ import { useCondicionalLiberada } from "@/hooks/useCondicionalLiberada";
 import { useCondicionalNoCaixa } from "@/hooks/useCondicionalNoCaixa";
 import { condicionalDaUrl, TEXTOS_DO_CAIXA_CONDICIONAL as TCOND } from "@/utils/condicionalNoCaixa";
 import type { ControleDaCondicional } from "@/hooks/useCart";
+// 28/12/2026: "Lançar a venda" do histórico do produto (só com ?mudanca= na URL).
+import { useVendaNoLugarNoCaixa } from "@/hooks/useVendaNoLugarNoCaixa";
+import { mudancaDaUrl, TEXTOS_DA_MUDANCA, type ControleDaMudanca } from "@/utils/vendaNoLugar";
 import type { AvisoDeCondicionalDados } from "@/components/screens/pdv/AvisoDeCondicional";
 import type { AvisoDeReservaDados } from "@/components/screens/pdv/AvisoDeReserva";
 import type { CartDisplayItem, PayChip, RequiredHint } from "@/components/screens/pdv/CartPanel";
@@ -199,7 +202,7 @@ export function usePdvState() {
   const qc = useQueryClient();
   const companyLogo = useAuthStore(s => s.companyLogo);
   const perfilDaEmpresa = useCompanyProfile();
-  const { products } = useProducts();
+  const { products, isLoading: carregandoProdutos } = useProducts();
   // D2 (F0): arvore para expandir o filtro de categoria na subarvore.
   const { flattened: categoriasFlat } = useCategories();
   // ?sort=recent: o seletor de cliente do balcão abre pelo último atendido.
@@ -353,17 +356,18 @@ export function usePdvState() {
   // restaura a venda guardada por cima (o useCart decide isso só na
   // montagem). Os parâmetros sobem para cá; a esteira do orçamento (mais
   // abaixo) lê os mesmos.
-  const quoteRouteParams = useLocalSearchParams<{ quote?: string; edit?: string; condicional?: string; loja?: string; itens?: string; comanda?: string; taxa?: string; modo?: string }>();
+  const quoteRouteParams = useLocalSearchParams<{ quote?: string; edit?: string; condicional?: string; loja?: string; itens?: string; comanda?: string; taxa?: string; modo?: string; mudanca?: string; produto?: string; variacao?: string; pecas?: string }>();
   // C12: Caixa aberto por "Cobrar no Caixa". Sem a trava os parâmetros não
   // valem nada (condNaUrl null) e o Caixa abre como sempre.
   const condNaUrl = comClientesLiberado ? condicionalDaUrl(quoteRouteParams) : null;
   const condControle = useRef<ControleDaCondicional | null>(null);
+  const mudancaControle = useRef<ControleDaMudanca | null>(null);
   const valeNoCaixaRef = useRef<ReturnType<typeof useValeNoCaixa> | null>(null);
   const {
     cart, payment, setPayment, lastSale, total: totalRaw, totalAfterCoupon,
     itemCount, isProcessing,
     addToCart, setQty, updateQty, setUnitPrice, removeItem, finalizeSale, newSale: rawNewSale,
-    setQuoteId, retomarGuardada,
+    setQuoteId, retomarGuardada, guardarVendaDaTela,
     comanda: comandaNoCarrinho, setComanda,
     registrarOrdemNoCarrinho,
     freteValor, setFreteValor, frete,
@@ -390,8 +394,9 @@ export function usePdvState() {
     vales, adicionarVale, removerVale, mudarValorDoVale, valesVendidos, valeSemPagamento,
     valesLidos, setValesLidos, usadoDeCadaVale, valeUsado, nadaNaVenda, vendaDeOutraOrigem,
   } = useCart(cardCfg, {
-    recuperar: !quoteRouteParams.quote && !condNaUrl,
+    recuperar: !quoteRouteParams.quote && !condNaUrl && !mudancaDaUrl(quoteRouteParams),
     condicional: condControle,
+    mudanca: mudancaControle,
     // 09/11/2026: 422 DELIVERY_ADDRESS_REQUIRED — o cadastro não tinha o
     // endereço que a lista mostrava. A próxima tentativa pergunta.
     aoFaltarEntrega: (id) => { if (id) setCadastroSemEndereco(id); },
@@ -569,7 +574,32 @@ export function usePdvState() {
   /** Peça da condicional não muda no Caixa: avisa e não faz. */
   function avisarTravada(mensagem: string = TCOND.travado) { toast.info(mensagem); }
 
-  function newSale(opts?: { manterGuarda?: boolean; manterVales?: boolean }) {
+  // Venda no lugar de uma mudança à mão: carrinho livre, só não se mistura com
+  // o que vira outra coisa (orçamento, pedido, comanda, condicional, OS).
+  const mudanca = useVendaNoLugarNoCaixa({
+    rota: quoteRouteParams,
+    companyId: company?.id,
+    usuarioId: user?.id,
+    isDemo,
+    temItens: !nadaNaVenda || itensDaProximaVenda.length > 0,
+    itens: cart,
+    guardar: guardarVendaDaTela,
+    limpar: () => newSale({ manterGuarda: true, novaChave: true }),
+    retomar: retomarGuardada,
+    addToCart, setQty,
+    produtos: products as any[], carregandoProdutos: !!carregandoProdutos,
+    trocarDeLoja: switchCompany,
+  });
+  mudancaControle.current = mudanca.controle;
+  const vendaPresa = cond.ativa || mudanca.ativa;
+  /** Até o produto entrar no carrinho, nada mais entra nem se conclui. */
+  function esperandoAMudanca(): boolean {
+    if (!mudanca.ativa || mudanca.estado === "pronta") return false;
+    toast.info(mudanca.aviso || TEXTOS_DA_MUDANCA.naoPronta);
+    return true;
+  }
+
+  function newSale(opts?: { manterGuarda?: boolean; manterVales?: boolean; novaChave?: boolean }) {
     lastSaleRef.current = null;
     valeNoCaixa.reiniciar();
     matconReferral.clear();
@@ -842,6 +872,7 @@ export function usePdvState() {
   // antes: a nota vem do cadastro.
   function lancarOsNoCarrinho(osId: string, itens: { description: string; product_id?: string | null; quantity: number | string; unit_price: number | string; unit?: string | null; notaFiscal?: NotaFiscal | null }[]) {
     if (condTravada) { avisarTravada(); return; }
+    if (mudanca.ativa) { toast.info(TEXTOS_DA_MUDANCA.semMistura); return; }
     // 21/12/2026 (qa-me-01): a venda leva service_order_ids com esta ordem
     // (useCart) e já nasce ligada a ela; entregar na tela final é opcional.
     registrarOrdemNoCarrinho(osId, itens.map((it, idx) => it.product_id || ("os-" + osId + "-" + idx)));
@@ -1115,6 +1146,7 @@ export function usePdvState() {
     }
     // C12: na condicional o bipe não acrescenta nada.
     if (condTravada) { avisarTravada(); return false; }
+    if (esperandoAMudanca()) return false;
     marcarEntrada(origem); // p-152
     // 17/11/2026 (p-147): bipe com a tela de venda concluída na frente. A
     // venda nova começa só quando o código lança algo (produto, seletor de
@@ -1277,6 +1309,7 @@ export function usePdvState() {
     origem: "grade" | "busca" = "grade",
   ) {
     if (condTravada) { avisarTravada(); return; }
+    if (esperandoAMudanca()) return;
     marcarEntrada(origem); // p-152
     if (p.has_variants) { setPendingBipe(null); setPendingProduct(p); return; }
     // 18/12/2026 (perfumaria, fase 1): lote vencido pergunta antes de tudo.
@@ -1321,6 +1354,7 @@ export function usePdvState() {
       toast.error(cond.aviso || TCOND.naoFinalizar);
       return;
     }
+    if (esperandoAMudanca()) return;
     if (caixaEnabled && !isAberto) {
       toast.error("Abra o caixa antes de finalizar a venda");
       setShowCaixaModal(true);
@@ -1705,7 +1739,7 @@ export function usePdvState() {
   // telefone) — senão a venda sairia e a garantia não, e o aviso viria tarde.
   const warrantyDraft = useWarrantyDraft();
   const warrantyItems = Object.keys(diasValidos(warrantyDraft.days, cart.map(i => i.productId)));
-  const warrantyActive = pdvSettings.os_enabled === true && warrantyDraft.on && warrantyItems.length > 0 && !cond.ativa;
+  const warrantyActive = pdvSettings.os_enabled === true && warrantyDraft.on && warrantyItems.length > 0 && !vendaPresa;
   const warrantyCheck = useQuery({
     queryKey: ["warranty-customer-check", company?.id, selectedCustomerId],
     queryFn: () => warrantiesApi.customerCheck(company!.id, selectedCustomerId as string),
@@ -1820,15 +1854,15 @@ export function usePdvState() {
     onLotAllocations:  setLotAllocations,
     onPriceChange:     setUnitPrice,
     onRemove:          (id: string) => { if (condTravada) { avisarTravada(TCOND.travadoPeca); return; } removeItem(id); },
-    onClear:           () => { if (condTravada) { cond.sair(); return; } cart.forEach(i => removeItem(i.productId)); vales.forEach(v => removerVale(v.id)); setValesLidos(() => []); valeNoCaixa.reiniciar(); clearCoupon(); },
+    onClear:           () => { if (condTravada) { cond.sair(); return; } if (mudanca.ativa) { mudanca.encerrar(); return; } cart.forEach(i => removeItem(i.productId)); vales.forEach(v => removerVale(v.id)); setValesLidos(() => []); valeNoCaixa.reiniciar(); clearCoupon(); },
     onFinalize:        handleFinalize,
     // 17/11/2026 (p-157): bipe com o cursor num campo do carrinho.
     onScan:            (code: string) => { handleScan(code); },
     // 17/11/2026 (p-147): o que espera a próxima venda, no aviso "Finalizando".
     proximaVenda:      itensDaProximaVenda,
     onGenerateQuote:   () => handleGenerateQuote(),
-    showOrcamento:     !condTravada,
-    onSaveQuote:       condTravada ? undefined : matconQuote.saveQuote,
+    showOrcamento:     !vendaPresa,
+    onSaveQuote:       vendaPresa ? undefined : matconQuote.saveQuote,
     savingQuote:       matconQuote.saving,
     savedQuote:        matconQuote.savedQuote,
     editingQuote:      editingQuote ? { number: editingQuote.number, onCancel: newSale } : null,
@@ -1851,15 +1885,15 @@ export function usePdvState() {
         }
       : null,
     // Pedido (A1): null com a trava desligada ou sem o módulo = rodapé de sempre.
-    pedido: pedidoAtivo && !cond.ativa ? { onNovoPedido: () => setShowPedido(true) } : null,
+    pedido: pedidoAtivo && !vendaPresa ? { onNovoPedido: () => setShowPedido(true) } : null,
     // Condicional (Opções): null com o interruptor desligado = rodapé de sempre.
-    condicionalMenu: condicionalNoMenu && !cond.ativa && !comandaNoCarrinho ? { onAbrir: () => setShowCondicional(true) } : null,
+    condicionalMenu: condicionalNoMenu && !vendaPresa && !comandaNoCarrinho ? { onAbrir: () => setShowCondicional(true) } : null,
     // C12: a condicional no Caixa (null = Caixa de sempre).
     condicional: cond.ativa
       ? { numero: cond.numero, cliente: cond.cliente, travada: condTravada, onSair: cond.sair, textoDoBotao: TCOND.concluir, textoSair: TCOND.sair }
       : null,
     // Comandas: null com a chave desligada = rodapé de sempre.
-    comanda: comandaEnabled && !cond.ativa
+    comanda: comandaEnabled && !vendaPresa
       ? {
           onAdd:   comandas.abrirAdicionar,
           onList:  comandas.abrirPainel,
@@ -1986,7 +2020,7 @@ export function usePdvState() {
     // 22/12/2026: vale-presente (null = sem botão, sem caixa).
     vale: valeLigado
       ? {
-          podeVender: lerValePresenteLigado(pdvSettings) && !vendaDeOutraOrigem && !cond.ativa && !editingQuote,
+          podeVender: lerValePresenteLigado(pdvSettings) && !vendaDeOutraOrigem && !vendaPresa && !editingQuote,
           validoAte: validadeDoVale,
           vender: (v: { valor: number; paraQuem: string | null }) => adicionarVale(v),
           carrinhoVazio: cart.length === 0,
@@ -2030,12 +2064,14 @@ export function usePdvState() {
       ativa: cond.ativa, travada: condTravada, naVenda: cond.naVenda, estado: cond.estado, numero: cond.numero, cliente: cond.cliente, aviso: cond.aviso,
       sair: cond.sair, voltarACondicional: cond.voltarACondicional, trocarDeLoja: cond.trocarDeLoja, tentarDeNovo: cond.tentarDeNovo,
     },
+    // "Lançar a venda" do histórico do produto (ativa=false: nada na tela).
+    mudanca,
     // Pedido separado de venda (A1): o Novo pedido abre pelo Guardar.
     pedidoAtivo, showPedido,
     // Condicional no Caixa (Opções): a "Nova condicional" com a cliente e as peças do carrinho.
     // visible=false (ou ativo=false) = nada montado.
     condicionalDoCaixa: {
-      ativo: condicionalNoMenu && !cond.ativa && !comandaNoCarrinho,
+      ativo: condicionalNoMenu && !vendaPresa && !comandaNoCarrinho,
       visible: showCondicional,
       doCaixa: {
         cliente: selectedCustomerId ? { id: selectedCustomerId, name: selectedCustomerName || "", phone: selectedCustomerPhone || null } : null,

@@ -20,6 +20,7 @@ import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { aoRecarregar, apagarVendaGuardada, guardarVenda, recuperarVenda } from "@/utils/vendaGuardada";
 import { ehIdDeCatalogo } from "@/utils/comanda";
 import { camposDaCondicionalNaVenda, ehErroDaCondicional } from "@/utils/condicionalNoCaixa";
+import { TEXTOS_DA_MUDANCA, avisoDaVendaNoLugar, camposDaMudancaNaVenda, ehRecusaDaMudanca, ehVendaNoLugar, itensQueBaixam, lerNoLugar, levouDoProduto, type ControleDaMudanca } from "@/utils/vendaNoLugar";
 import { linhaDoFrete, valorDoFrete } from "@/utils/frete";
 import { camposDaEntregaNaVenda, entregaValeParaACliente, type EntregaDaVenda } from "@/utils/entregaDaVenda";
 import { enderecoDoCliente, type Endereco } from "@/components/endereco/endereco";
@@ -179,6 +180,8 @@ export type SaleResult = {
   offline?: boolean;
   /** C12: venda que cobrou uma condicional (sem garantia de rascunho antigo). */
   daCondicional?: boolean;
+  /** 28/12/2026: venda lançada pelo histórico do produto, no lugar de uma mudança à mão. */
+  noLugar?: { texto: string; produto: string };
   // 01/09/2026: sequencial legivel por empresa que o backend passou a devolver
   // em body.sale.sale_number. SO EXIBICAO (recibo) — `id` continua sendo a
   // chave de toda rota. null/undefined em venda antiga ou fallback offline.
@@ -297,6 +300,9 @@ export function useCart(
      *  de vender: sem condicional (o caso de sempre) é null e o POST, a guarda
      *  da venda e os erros são exatamente os de antes. */
     condicional?: { current: ControleDaCondicional | null };
+    /** 28/12/2026: o Caixa aberto por "Lançar a venda" do histórico do produto.
+     *  Mesmo desenho da condicional: null = a venda de sempre, sem campo a mais. */
+    mudanca?: { current: ControleDaMudanca | null };
     /** ap-37 (22/12/2026): a loja exige caixa aberto (pdv_settings.caixa_enabled).
      *  No app para PC sem internet, a venda pela fila sem sessão de caixa
      *  (aberta online ou neste computador) é barrada como online. */
@@ -525,7 +531,12 @@ export function useCart(
   }
   // C12: no modo condicional a venda guardada da lojista não é gravada nem apagada.
   function condAtiva(): boolean {
-    return !!(opcoes.condicional && opcoes.condicional.current);
+    return !!(opcoes.condicional && opcoes.condicional.current) || !!(opcoes.mudanca && opcoes.mudanca.current);
+  }
+  /** "Lançar esta agora": a venda em memória vai para a guarda. false = não guardou. */
+  function guardarVendaDaTela(): boolean {
+    if (demoRef.current || finalizandoRef.current || !vendaRef.current) return false;
+    return guardarVenda(empresaRef.current, usuarioRef.current, vendaRef.current);
   }
   // Venda da condicional concluída: a próxima "Nova venda" não apaga a guardada, recupera.
   const condVendaRef = useRef(false);
@@ -696,6 +707,8 @@ export function useCart(
       // venda. Agora o estoque dos itens vendidos baixa no cache na hora e a
       // conferência com o servidor vem uma vez, depois da última venda.
       var itensVendidos = Array.isArray(body?.items) ? body.items : [];
+      // Venda no lugar de uma mudança à mão: aquelas peças já tinham saído.
+      itensVendidos = itensQueBaixam(itensVendidos, lerNoLugar(_res), (opcoes.mudanca && opcoes.mudanca.current) || null);
       if (typeof qc.setQueriesData === "function") {
         qc.setQueriesData({ queryKey: ["products", companyId] }, function(old: any) { return baixarEstoqueNoCache(old, itensVendidos); });
       }
@@ -1327,7 +1340,10 @@ export function useCart(
       referred_by_professional_id: referredProfessionalId || undefined,
       // C12: peças da condicional que esta venda cobra. Sem condicional: nada.
       ...camposDaCondicionalNaVenda(opcoes.condicional && opcoes.condicional.current ? opcoes.condicional.current.naVenda : null),
+      // Venda que ficou no lugar de uma mudança à mão. Venda comum: nada.
+      ...camposDaMudancaNaVenda(opcoes.mudanca && opcoes.mudanca.current ? opcoes.mudanca.current.naVenda : null),
     };
+    var produtoDaMudanca = opcoes.mudanca && opcoes.mudanca.current ? opcoes.mudanca.current.produto : null;
 
     // Frete: uma linha sem produto de cadastro (utils/frete). O servidor
     // fecha a conta pelas linhas, então é assim que o frete entra no total,
@@ -1506,7 +1522,11 @@ export function useCart(
           // recibo cai no UUID encurtado nesse caso.
           var saleNumber = typeof res?.sale?.sale_number === "number" ? res.sale.sale_number : null;
           tempos.aoResponder(true, res?.sale?.id || (res as any)?.id || null);
-          concluirVenda(buildLastSale(String(saleId), saleNumber, res?.sale, res?.matcon, false, valesDaResposta(res)), "Venda registrada!");
+          var vendaFeita = buildLastSale(String(saleId), saleNumber, res?.sale, res?.matcon, false, valesDaResposta(res));
+          var textoNoLugar = produtoDaMudanca && ehVendaNoLugar(saleData)
+            ? avisoDaVendaNoLugar(saleNumber, lerNoLugar(res), levouDoProduto(saleData.items, produtoDaMudanca)) : null;
+          if (textoNoLugar && produtoDaMudanca) vendaFeita.noLugar = { texto: textoNoLugar, produto: produtoDaMudanca };
+          concluirVenda(vendaFeita, "Venda registrada!");
           // Salão (16/12/2026): a venda da comanda passa mesmo sem estoque;
           // o aviso vem depois, curto.
           var avisoDoEstoque = avisoDeEstoque(res?.avisos_estoque);
@@ -1526,6 +1546,13 @@ export function useCart(
             erroDaVenda(err, err?.isNetworkError === true && err?.code !== "timeout"
               ? TEXTOS_DO_VALE.precisaDeInternet + ". " + TEXTOS_DO_VALE.porqueInternet
               : undefined);
+            return;
+          }
+          // 28/12/2026: a venda no lugar de uma mudança NUNCA vai para a fila (o
+          // estoque baixaria de novo). Prazo vencido segue com a frase de sempre:
+          // ela pode ter sido gravada, e a mesma chave não duplica.
+          if (ehVendaNoLugar(saleData)) {
+            erroDaVenda(err, err?.isNetworkError === true && err?.code !== "timeout" ? TEXTOS_DA_MUDANCA.semInternetNaVenda : undefined);
             return;
           }
           if (falhaDeConexao(err) && companyId && ehDesktop()) {
@@ -1617,6 +1644,7 @@ export function useCart(
     function concluirVenda(resultado: SaleResult, aviso: string) {
       setLastSale(resultado);
       if (opcoes.condicional && opcoes.condicional.current && opcoes.condicional.current.naVenda) { condVendaRef.current = true; opcoes.condicional.current.aoVender(); }
+      if (opcoes.mudanca && opcoes.mudanca.current) { condVendaRef.current = true; opcoes.mudanca.current.aoVender(); }
       // tq-15: venda concluída — a próxima é outra venda, com outra chave.
       setChaveDaVenda(novaChaveDaVenda());
       finalizandoRef.current = false;
@@ -1650,6 +1678,9 @@ export function useCart(
       if (condErro && condErro.naVenda && ehErroDaCondicional(err)) {
         // C12: a frase do servidor aparece na faixa do Caixa, com "Voltar à condicional".
         condErro.aoErro(err);
+      } else if (opcoes.mudanca && opcoes.mudanca.current && ehRecusaDaMudanca(err)) {
+        // A frase do servidor fica na faixa do Caixa; o carrinho não muda.
+        opcoes.mudanca.current.aoErro(err);
       } else if (errCode === "CREDIARIO_REQUIRES_CUSTOMER") {
         toast.error("Selecione um cliente antes de finalizar no crediário.");
       } else if (errCode === "DELIVERY_ADDRESS_REQUIRED") {
@@ -1693,7 +1724,9 @@ export function useCart(
     setPayment("pix");
   }
 
-  function newSale(opts?: { manterGuarda?: boolean; manterVales?: boolean }) {
+  function newSale(opts?: { manterGuarda?: boolean; manterVales?: boolean; novaChave?: boolean }) {
+    // novaChave: a venda guardada fica com a chave dela; esta que começa tem a sua.
+    if (opts && opts.novaChave === true) setChaveDaVenda(novaChaveDaVenda());
     // 14/10/2026: nova venda / Limpar / lançar na comanda: a guarda sai junto.
     // C12: depois de uma venda da condicional (ou ao esvaziar para montá-la) a
     // guarda da lojista fica; ela volta pela retomada.
@@ -1733,7 +1766,7 @@ export function useCart(
 
   return {
     // C12: depois de Sair da condicional o Caixa recupera a venda guardada.
-    retomarGuardada,
+    retomarGuardada, guardarVendaDaTela,
     quoteId, setQuoteId,
     comanda, setComanda,
     // qa-me-01: usePdvState registra a ordem lançada no carrinho.
