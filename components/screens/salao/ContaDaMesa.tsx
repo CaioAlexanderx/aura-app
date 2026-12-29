@@ -634,7 +634,7 @@ const s = StyleSheet.create({
   box: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: Colors.bg3, borderWidth: 1, borderColor: Colors.border, gap: 4 },
   boxAviso: { borderColor: Colors.amber },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 30 },
-  rowVal: { fontSize: 14, fontWeight: "700", color: Colors.ink, marginLeft: "auto" as any },
+  rowVal: { fontSize: 14, fontWeight: "700", color: Colors.ink, marginLeft: "auto" as any, flexShrink: 0 },
   totLbl: { flexShrink: 1, fontSize: 14, color: Colors.ink2 },
   selo: { height: 22, paddingHorizontal: 9, borderRadius: 999, borderWidth: 1.5, justifyContent: "center" },
   seloOk: { borderColor: Colors.green },
