@@ -58,7 +58,8 @@ export const TIPOS_DA_PECA: { id: TipoDaPeca; rotulo: string }[] = [
 
 /** Chips do mockup. O que não estiver na lista vai em "Outro". */
 export const MATERIAIS = ["Latão", "Prata 925", "Aço inox", "Ouro"] as const;
-export const BANHOS = ["Ouro 18k", "Ródio", "Prata", "Sem banho"] as const;
+export const SEM_BANHO = "Sem banho";
+export const BANHOS = ["Ouro 18k", "Ródio", "Prata", SEM_BANHO] as const;
 
 export const LIMITES = { banho: 40, pedra: 80, acabamento: 80, modelo: 60, fecho: 60, colecao: 60 } as const;
 
@@ -68,6 +69,8 @@ export const TEXTO_PECA_ERRO = "Não deu para abrir a ficha da peça agora. O re
 export const TEXTO_PECA_NAO_SALVOU = "O produto foi salvo, mas a ficha da peça não. Salve de novo.";
 export const TEXTO_SALVE_ANTES_DE_IMPRIMIR = "Salve antes de imprimir as etiquetas.";
 export const TEXTO_NAO_SE_APLICA_A_ANEL = "Não se aplica a anel";
+export const TEXTO_PECA_RECOLHIDA = "Tipo, material, banho, pedra, peso e dimensões.";
+export const TEXTO_GARANTIA_EM_BRANCO = "Em branco, a peça fica sem prazo de garantia.";
 export const ETIQUETA_DA_FRENTE = "joias e semijoias";
 
 /** A frente joias liga a ficha da peça (company.segment). */
@@ -104,6 +107,20 @@ export function pesoDigitado(v: string): number | null {
 export function fichaDaPecaVazia(f: FichaDaPeca): boolean {
   return !f.tipo && !f.eixo && [f.banho, f.pedra, f.acabamento, f.peso, f.modelo, f.fecho, f.colecao, f.garantia]
     .every((v) => !String(v || "").trim());
+}
+
+/** A garantia do banho só faz sentido na peça banhada. Prazo já gravado
+ *  continua à vista (nunca esconder o que a lojista preencheu). */
+export function temGarantiaDoBanho(f: FichaDaPeca): boolean {
+  const banho = f.banho.trim();
+  return (banho !== "" && banho !== SEM_BANHO) || f.garantia.trim() !== "";
+}
+
+/** O card recolhido: "Semijoia · Latão · Ouro 18k · 3,2 g". Vazio: "". */
+export function resumoDaPeca(f: FichaDaPeca, material: string, medidas: string): string {
+  const tipo = TIPOS_DA_PECA.find((t) => t.id === f.tipo);
+  return [tipo ? tipo.rotulo : "", material, f.banho, f.pedra, f.acabamento, f.peso.trim() ? f.peso.trim() + " g" : "", medidas, f.modelo, f.fecho, f.colecao]
+    .map((v) => String(v || "").trim()).filter(Boolean).join(" · ");
 }
 
 /**
@@ -155,6 +172,17 @@ export function normalizarTamanhoDoEixo(eixo: EixoDaGrade, tamanho: string): str
   const t = String(tamanho || "").trim();
   if (eixo === "comprimento" && /^\d+([.,]\d+)?$/.test(t)) return t + " cm";
   return t;
+}
+
+/**
+ * O eixo ao ligar a grade: em joias ela começa no aro. Quem já escolheu um
+ * eixo, já tem tamanhos ou tem no cadastro um tamanho que não é número
+ * ("P", "45 cm") continua como está.
+ */
+export function eixoAoLigarAGrade(eixo: EixoDaGrade, tamanhos: string[], tamanhoDoProduto?: string | null): EixoDaGrade {
+  const t = String(tamanhoDoProduto || "").trim();
+  if (eixo !== null || tamanhos.length > 0 || (t !== "" && !/^\d+([.,]\d+)?$/.test(t))) return eixo;
+  return "aro";
 }
 
 /** Os textos da grade no eixo escolhido; "Tamanho" = os de sempre. */

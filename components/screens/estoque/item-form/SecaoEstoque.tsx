@@ -686,8 +686,9 @@ export function SecaoEstoque(p: Props) {
                 <Chip label={perfil.estoque.botaoDeTamanho} dashed onPress={() => setAbrirTam(!abrirTam)} />
                 {/* 18/10/2026 (p-35): grades prontas num toque, mescladas com o
                    que já existe. Fora do Matcon (lá são medidas). Some quando
-                   todos os tamanhos do atalho já estão na lista. */}
-                {!matcon && !(p.joia && p.joia.eixo) && ATALHOS_DE_TAMANHO.map((a) => (
+                   todos os tamanhos do atalho já estão na lista. Em joias não há
+                   P M G nem numeração de roupa. */}
+                {!matcon && perfil.id !== "joias" && ATALHOS_DE_TAMANHO.map((a) => (
                   faltaAlgum(a.tamanhos) ? (
                     <Chip
                       key={a.rotulo}
@@ -852,16 +853,22 @@ export function SecaoEstoque(p: Props) {
 
           {umEixo && !modoApr && (
             <View style={st.grade}>
-              <View style={[st.linha, st.linhaCab]}>
-                <Text style={[st.cab, { flex: 1 }]}>{C.length ? "Cor" : (matcon ? "Medida" : p.joia && p.joia.eixo === "aro" ? "Aro" : p.joia && p.joia.eixo === "comprimento" ? "Comprimento" : "Tamanho")}</Text>
+              {/* Cabeçalho com as mesmas colunas das linhas: o botão mora
+                  dentro da coluna do código (no celular, na linha de baixo). */}
+              <View style={[st.linha, st.linhaCab, p.narrow && { flexWrap: "wrap" as const }]}>
+                <Text style={[st.cab, { flex: 1, minWidth: 90 }]}>{C.length ? "Cor" : (matcon ? "Medida" : p.joia && p.joia.eixo === "aro" ? "Aro" : p.joia && p.joia.eixo === "comprimento" ? "Comprimento" : "Tamanho")}</Text>
                 <Text style={[st.cab, { width: 72 }]}>Estoque</Text>
-                {!p.narrow && <Text style={[st.cab, { flex: 1 }]}>Cód. barras</Text>}
-                {faltamUmEixo > 0 && (
-                  <View style={st.miniCaixa}>
-                    <MiniBtn
-                      label={p.narrow ? "Gerar códigos (" + faltamUmEixo + ")" : "Gerar os que faltam (" + faltamUmEixo + ")"}
-                      onPress={() => gerarFaltantes(linhasUmEixo.map((r) => r.k))}
-                    />
+                {(!p.narrow || faltamUmEixo > 0) && (
+                  <View style={[st.cabDoCodigo, p.narrow ? { width: "100%" as any } : st.colCodigo]} testID="grade-cab-codigo">
+                    {!p.narrow && <Text style={[st.cab, { flexShrink: 1 }]} numberOfLines={1}>Cód. barras</Text>}
+                    {faltamUmEixo > 0 && (
+                      <View style={st.miniCaixa}>
+                        <MiniBtn
+                          label={p.narrow ? "Gerar códigos (" + faltamUmEixo + ")" : "Gerar os que faltam (" + faltamUmEixo + ")"}
+                          onPress={() => gerarFaltantes(linhasUmEixo.map((r) => r.k))}
+                        />
+                      </View>
+                    )}
                   </View>
                 )}
               </View>
@@ -884,7 +891,7 @@ export function SecaoEstoque(p: Props) {
                   />
                   {/* Celular: o código de barras não cabe ao lado — cai para a
                       linha de baixo, inteiro, em vez de sumir. */}
-                  <View style={[st.barraComGerar, p.narrow ? { width: "100%" as any } : { flex: 1 }]}>
+                  <View style={[st.barraComGerar, p.narrow ? { width: "100%" as any } : st.colCodigo]}>
                     <Entrada
                       value={p.barras[r.k] ?? ""}
                       onChangeText={(v: string) => p.onBarra(r.k, v)}
@@ -1116,6 +1123,9 @@ const st = {
   barrasToggle: { flex: 1, flexDirection: "row" as const, alignItems: "center" as const, gap: 8 },
   // MiniBtn não tem padding vertical: esta caixa dá a altura da linha a ele.
   miniCaixa: { alignSelf: "stretch" as const, flexDirection: "row" as const, minHeight: 30 },
+  // Grade de uma coluna só: cabeçalho e linhas dividem a largura igual.
+  colCodigo: { flex: 1.4 },
+  cabDoCodigo: { flexDirection: "row" as const, alignItems: "center" as const, gap: 8 },
   barraComGerar: { flexDirection: "row" as const, alignItems: "stretch" as const, gap: 6 },
   barrasTit: { flex: 1, fontSize: 12.5, color: Colors.ink, fontWeight: "700" as const, paddingVertical: 4 },
   barrasConta: { color: Colors.ink3, fontWeight: "500" as const },

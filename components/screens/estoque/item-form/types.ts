@@ -532,6 +532,8 @@ export function resumoDoItem(o: {
   abreviacaoDoTamanho?: string;
   // 17/12/2026 (perfumaria): grade sem cor diz "3 apresentações".
   apresentacoes?: boolean;
+  // 29/12/2026 (joias): grade de aro diz "3 aros" ("1 cor · 3 aros").
+  aros?: boolean;
 }): string {
   const partes = [(o.nome || "").trim(), fmtBRL(o.preco)];
   if (o.isProduto) {
@@ -539,6 +541,9 @@ export function resumoDoItem(o: {
     const nz = (o.tamanhos || []).length;
     if (o.stockMode === "variants" && o.apresentacoes && nc === 0 && nz > 0) {
       partes.push(nz + (nz === 1 ? " apresentação" : " apresentações"));
+    } else if (o.stockMode === "variants" && o.aros && nz > 0) {
+      if (nc > 0) partes.push(nc + (nc === 1 ? " cor" : " cores"));
+      partes.push(nz + (nz === 1 ? " aro" : " aros"));
     } else if (o.stockMode === "variants" && nc + nz > 0) {
       partes.push(nc + (nc === 1 ? " cor" : " cores") + " · " + nz + " " + (o.abreviacaoDoTamanho || "tam."));
     }
