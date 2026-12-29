@@ -53,7 +53,7 @@ export function lugar(c: Pick<Comparacao, "ambito" | "categoria" | "todas">): { 
     return { da: "de " + nome, na: "em " + nome, semVenda: nome + " não teve venda neste período.", verTudo: "Ver a categoria toda" };
   }
   return c.todas
-    ? { da: "das lojas", na: "nas lojas", semVenda: "As lojas não tiveram venda neste período.", verTudo: "Ver todas as lojas" }
+    ? { da: "das lojas", na: "nas lojas", semVenda: "As lojas não tiveram venda neste período.", verTudo: "Ver a fila de todas as lojas" }
     : { da: "da loja", na: "na loja", semVenda: "A loja não teve venda neste período.", verTudo: "Ver a loja toda" };
 }
 export const nomeDoAmbitoLoja = (todas: boolean): string => (todas ? "Em todas as lojas" : "Na loja inteira");

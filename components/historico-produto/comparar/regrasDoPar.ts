@@ -6,7 +6,7 @@ import { haDias, quantidade, saiuSemVenda, valorDaMedida, type Mascara } from ".
 import type { Achado, LadoDoPar, Par, ProdutoCurto } from "./tipos";
 
 /** Peça com peça, metro com metro: só assim "a mais" quer dizer alguma coisa. */
-function mesmaMedida(p: Par): boolean {
+export function mesmaMedida(p: Par): boolean {
   const a = p.este.unidade, b = p.outro.unidade;
   return contaPorPeca(a) ? contaPorPeca(b) : normalizeUnit(a) === normalizeUnit(b);
 }
@@ -41,8 +41,10 @@ export function linhasDoPar(p: Par, m: Mascara): LinhaDoPar[] {
     return { rotulo, este: escreve(p.este), outro: escreve(p.outro), melhor: a === null || b === null || a === b ? null : a > b ? "este" : "outro" };
   };
   const emPecas = (nota: (l: LadoDoPar) => number) => (comparavel ? nota : undefined);
+  // "Nenhuma" ganha de qualquer quantidade, em peça ou em metro.
+  const umNaoPerdeu = p.este.semVenda === 0 || p.outro.semVenda === 0;
   return [
-    linha("Peças vendidas", (l) => quantidade(l.pecas, l.unidade), emPecas((l) => l.pecas)),
+    linha(comparavel ? "Peças vendidas" : "Quantidade vendida", (l) => quantidade(l.pecas, l.unidade), emPecas((l) => l.pecas)),
     linha("Faturamento", (l) => valorDaMedida("faturamento", l.faturamento, { m }), (l) => l.faturamento),
     ...(p.custo ? [
       linha("Lucro", (l) => valorDaMedida("lucro", l.lucro, { m }), (l) => l.lucro),
@@ -50,7 +52,7 @@ export function linhasDoPar(p: Par, m: Mascara): LinhaDoPar[] {
     ] : []),
     linha("Ritmo", ritmo, emPecas((l) => l.porSemana)),
     linha("Última venda", (l) => haDias(l.ultimaVenda), (l) => -(l.ultimaVenda ?? Infinity)),
-    linha("Saiu sem venda", (l) => saiuSemVenda(l.semVenda, l.unidade), emPecas((l) => -l.semVenda)),
+    linha("Saiu sem venda", (l) => saiuSemVenda(l.semVenda, l.unidade), comparavel || umNaoPerdeu ? (l) => -l.semVenda : undefined),
     // Preço e estoque não têm melhor nem pior.
     linha("Preço na etiqueta", (l) => valorDaMedida("faturamento", l.preco, { m })),
     linha("No estoque hoje", (l) => (l.estoque === null ? "—" : quantidade(l.estoque, l.unidade))),

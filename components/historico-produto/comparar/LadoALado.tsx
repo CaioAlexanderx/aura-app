@@ -11,7 +11,7 @@ import type { AlvoDoHistorico } from "@/services/historicoProdutoApi";
 import { SEM_QUEBRA, mini, sub } from "../pecas";
 import type { Par, ProdutoCurto } from "./tipos";
 import type { Mascara } from "./regras";
-import { atalhos, barrasDoPar, fraseDoPar, linhasDoPar } from "./regrasDoPar";
+import { atalhos, barrasDoPar, fraseDoPar, linhasDoPar, mesmaMedida } from "./regrasDoPar";
 import { useLadoALado } from "./useComparar";
 import { BuscarOutro } from "./BuscarOutro";
 import { Faixa, NaoAbriu, Subtitulo, apagado, web } from "./pecasDoComparar";
@@ -121,7 +121,7 @@ export function LadoALado({ alvo, vizinhos, outro, onEscolher, rotaDe, m, celula
           <View style={celular ? { gap: 12 } : { flexDirection: "row", flexWrap: "wrap", rowGap: 24, columnGap: 40, alignItems: "flex-start" }}>
             <View style={celular ? null : { flexGrow: 1.3, flexShrink: 1, flexBasis: 440, minWidth: 0 }}><Tabela par={par} m={m} /></View>
             <View style={celular ? { gap: 12, paddingTop: 6 } : { flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0, gap: 14, paddingTop: 2 }}>
-              <BarrasGemeas par={par} />
+              {mesmaMedida(par) ? <BarrasGemeas par={par} /> : null}
               <LinkDeRota href={rotaDe(par.outro)} testID="comparar-abrir-outro" estiloWeb={{ display: "inline-flex", alignSelf: "flex-start", maxWidth: "100%" }} style={{ minHeight: 44, justifyContent: "center" }}>
                 <Text style={tx(13.5, Colors.violet3, "600")}>{"Abrir o histórico de " + par.outro.nome}</Text>
               </LinkDeRota>

@@ -226,6 +226,13 @@ describe("a seção", () => {
 });
 
 describe("quando falta alguma coisa", () => {
+  test("peça contra metro: a tabela fica, as barras não", async () => {
+    mockComparar = responde({}, PAR({ outro: LADO("P2", "Porcelanato cinza", { unidade: "m²", pecas: 12.5 }) }));
+    await montar();
+    expect(texto(id("comparar-tabela"))).toContain("Quantidade vendida");
+    expect(id("comparar-barras")).toBeNull();
+    expect(id("comparar-abrir-outro")).not.toBeNull();
+  });
   test("só ele na categoria: o lado a lado segue", async () => {
     mockComparar = responde({ produtos: 1, categoria: { id: "K2", nome: "Aventais", filtro: "K2" } });
     await montar();

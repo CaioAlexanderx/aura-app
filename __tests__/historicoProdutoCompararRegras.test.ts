@@ -115,7 +115,13 @@ describe("lado a lado", () => {
   test("medidas de venda diferentes: diz as duas e não marca o melhor em peças", () => {
     const p = par({ pecas: 4 }, { pecas: 12.5, unidade: "m²", ...igualSemVenda });
     expect(fraseDoPar(p)).toBe("Este produto vendeu 4 peças e Vestido liso vendeu 12,5 m² neste período.");
-    expect(linhasDoPar(p, igual)[0].melhor).toBeNull();
+    const de = (x: typeof p, rotulo: string) => linhasDoPar(x, igual).find((l) => l.rotulo === rotulo);
+    expect(de(p, "Peças vendidas")).toBeUndefined();
+    expect(de(p, "Quantidade vendida")).toMatchObject({ este: "4", outro: "12,5 m²", melhor: null });
+    expect(de(p, "Ritmo")!.melhor).toBeNull();
+    // 2 peças ou 2 m² perdidos não se comparam; perder nada é melhor que perder algo.
+    expect(de(par({ sem_venda: 2 }, { sem_venda: 3, unidade: "m²" }), "Saiu sem venda")!.melhor).toBeNull();
+    expect(de(par({ sem_venda: 2 }, { sem_venda: 0, unidade: "m²" }), "Saiu sem venda")!.melhor).toBe("outro");
   });
   test("ritmo", () => {
     expect([0, 0.23, 0.47, 0.93, 1, 2.3].map((porSemana) => ritmo({ porSemana, unidade: "un" }))).toEqual(["sem venda", "1 a cada 4 semanas", "1 a cada 2 semanas", "1 por semana", "1 por semana", "2,3 por semana"]);
