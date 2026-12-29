@@ -10,7 +10,7 @@ const busca = (t: Tela) => t.root.findAll((n: any) => n.props?.placeholder === "
 // Aberta = a busca pegou o foco desde a última vez que a pessoa saiu dela.
 provarOLink({
   tela: () => CrediarioDeTeste, link: { receber: "1" }, mod: "crediario",
-  aberta: () => mockFoco.mock.calls.length > 0, fechar: () => { mockFoco.mockClear(); },
+  aberta: () => mockFoco.mock.calls.length > 0, fechar: () => { mockFoco.mockClear(); }, pedeALoja: true,
 });
 
 test("espera a carteira carregar: a busca não existe antes", async () => {

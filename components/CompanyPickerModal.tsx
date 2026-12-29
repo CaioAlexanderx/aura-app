@@ -14,7 +14,7 @@
 //   />
 
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Modal, View, Text, Pressable, StyleSheet, ScrollView, Platform } from "react-native";
 import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
@@ -52,16 +52,24 @@ export function CompanyPickerModal({
   visible,
   context,
   actionLabel,
+  lojas,
   onPick,
   onCancel,
 }: {
   visible: boolean;
   context: string;
   actionLabel: string;
+  /** 28/12/2026 (pv-01): só estas lojas aparecem. Vazio ou ausente: todas. */
+  lojas?: string[];
   onPick: (companyId: string) => void;
   onCancel?: () => void;
 }) {
-  const { user, availableCompanies, switching } = useAuthStore();
+  const { user, availableCompanies: todas, switching } = useAuthStore();
+  const so = (lojas || []).join(",");
+  const availableCompanies = useMemo(
+    () => (so ? (todas || []).filter((c) => so.split(",").includes(String(c.id))) : todas),
+    [todas, so],
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {

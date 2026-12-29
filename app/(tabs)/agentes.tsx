@@ -5,6 +5,7 @@ import { View, Text, ScrollView, StyleSheet, Pressable, Platform, TextInput, Act
 import { Colors } from "@/constants/colors";
 import { IS_WIDE } from "@/constants/helpers";
 import { useAuthStore } from "@/stores/auth";
+import { TelaDeUmaLoja } from "@/components/TelaDeUmaLoja";
 import { ScreenHero } from "@/components/ScreenHero";
 import { Icon } from "@/components/Icon";
 import { EmptyState } from "@/components/EmptyState";
@@ -56,7 +57,16 @@ function ActivityRow({ item }: { item: any }) {
   );
 }
 
+/** Em "Todas as lojas" pede a loja antes (pv-01); numa loja, abre direto. */
 export default function AgentesScreen() {
+  return (
+    <TelaDeUmaLoja mod="agentes" acao="usar os agentes" descricao="Os Agentes trabalham em uma loja por vez.">
+      <Agentes />
+    </TelaDeUmaLoja>
+  );
+}
+
+function Agentes() {
   const { isDemo, company, token } = useAuthStore();
 
   // Fetch real activity from API

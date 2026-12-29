@@ -30,6 +30,9 @@ export function RequireCompanyScope({
   descricao,
   rotuloDoBotao,
   abaixo,
+  lojas,
+  semPerguntar,
+  destino,
   children,
 }: {
   /** identificador unico do contexto (ex: "pdv", "nfe", "folha", "config") */
@@ -45,6 +48,14 @@ export function RequireCompanyScope({
   /** 20/12/2026 (F1-8): conteúdo do grupo mostrado abaixo do recado, para a
    *  tela que tem algo a dizer de todas as empresas. */
   abaixo?: React.ReactNode;
+  /** 28/12/2026 (pv-01): só estas lojas podem ser escolhidas (as que têm o
+   *  módulo da tela; ver TelaDeUmaLoja). Vazio ou ausente: todas. */
+  lojas?: string[];
+  /** 28/12/2026 (pv-01): não troca nem abre a janela sozinho; só no botão. */
+  semPerguntar?: boolean;
+  /** 28/12/2026 (pv-01): rota que abre na loja escolhida, para a parte da
+   *  tela que não está no endereço (uma aba). Sem ela, o endereço de agora. */
+  destino?: string;
   children: React.ReactNode;
 }) {
   const { consolidatedView, company, switchCompany, user } = useAuthStore();
@@ -56,10 +67,10 @@ export function RequireCompanyScope({
   // picker. Se nao, abre o picker.
   useEffect(() => {
     if (!consolidatedView || !user?.id) return;
-    if (autoSwitching) return;
+    if (autoSwitching || semPerguntar) return;
 
     const remembered = getRememberedCompanyId(user.id, context);
-    if (remembered) {
+    if (remembered && (!lojas?.length || lojas.includes(remembered))) {
       setAutoSwitching(true);
       saveRedirectAndSwitch(remembered);
     } else {
@@ -71,7 +82,7 @@ export function RequireCompanyScope({
   function saveRedirectAndSwitch(companyId: string) {
     if (Platform.OS === "web" && typeof window !== "undefined") {
       try {
-        const path = window.location.pathname + window.location.search;
+        const path = destino || window.location.pathname + window.location.search;
         if (path && path !== "/") {
           window.sessionStorage.setItem("aura_post_switch_redirect", path);
         }
@@ -111,6 +122,7 @@ export function RequireCompanyScope({
         visible={pickerOpen}
         context={context}
         actionLabel={actionLabel}
+        lojas={lojas}
         onPick={handlePick}
         onCancel={() => setPickerOpen(false)}
       />

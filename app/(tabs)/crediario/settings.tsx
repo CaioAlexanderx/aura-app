@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { useAuthStore } from "@/stores/auth";
+import { TelaDeUmaLoja } from "@/components/TelaDeUmaLoja";
 import { creditApi, type PeriodUnit } from "@/services/creditApi";
 import { toast } from "@/components/Toast";
 import { MensagensDeCobranca } from "@/components/crediario/mensagens/MensagensDeCobranca";
@@ -98,7 +99,16 @@ function monthlyPctToDaily(monthlyPctStr: string): number {
   return +(num(monthlyPctStr) / 100 / 30).toFixed(8);
 }
 
+/** Em "Todas as lojas" pede a loja antes (pv-01); numa loja, abre direto. */
 export default function CrediarioSettingsScreen() {
+  return (
+    <TelaDeUmaLoja mod="crediario.config" acao="ajustar o crediário" descricao="As regras do crediário são de cada loja.">
+      <ConfigDoCrediario />
+    </TelaDeUmaLoja>
+  );
+}
+
+function ConfigDoCrediario() {
   const { company } = useAuthStore();
   const qc = useQueryClient();
   const [dirty, setDirty] = useState(false);

@@ -2,9 +2,9 @@
 // AURA. — WhatsApp na visão consolidada multi-CNPJ (29/11/2026)
 //
 // O WhatsApp é por loja: no consolidado a tela só pede para escolher uma
-// (e nenhuma chamada de WhatsApp é feita). Para essa frase ser alcançável,
-// o item precisa estar no menu quando ao menos uma loja do grupo tem o
-// WhatsApp liberado.
+// (e nenhuma chamada de WhatsApp é feita). O item está no menu quando ao
+// menos uma loja do grupo tem o WhatsApp: desde 28/12/2026 (pv-01) quem diz
+// isso é useVisibleModules, que também respeita a permissão da pessoa.
 //
 // O consolidado não carrega `whatsapp_loja` (esse campo vem do /auth/me da
 // loja ativa). O item do seletor (GET /auth/companies) traz o plano de cada
@@ -33,21 +33,4 @@ export function lojaTemWhatsapp(loja: LojaDoSeletor | null | undefined): boolean
 /** As lojas do grupo com o WhatsApp liberado, na ordem recebida. */
 export function lojasComWhatsapp<T extends LojaDoSeletor>(lojas: readonly T[] | null | undefined): T[] {
   return (lojas || []).filter(lojaTemWhatsapp);
-}
-
-/**
- * Módulos do menu: no consolidado, com ao menos uma loja liberada, o item
- * WhatsApp entra. Fora do consolidado devolve o mesmo conjunto, sem copiar.
- * (A trava da tela nova continua sendo aplicada pelo menu, em buildRawNav.)
- */
-export function modulosDoMenu(
-  modulos: Set<string>,
-  consolidado: boolean,
-  lojas: readonly LojaDoSeletor[] | null | undefined,
-): Set<string> {
-  if (!consolidado || modulos.has("whatsapp")) return modulos;
-  if (lojasComWhatsapp(lojas).length === 0) return modulos;
-  const novo = new Set(modulos);
-  novo.add("whatsapp");
-  return novo;
 }

@@ -23,7 +23,7 @@ import { painelNaFrente } from "@/utils/painelPerfumaria";
 import { useFrenteMecanica } from "@/hooks/useFrenteMecanica";
 import { useSidebarLayout, applyLayoutToNav } from "@/hooks/useSidebarLayout";
 import { moduloEstaOculto } from "@/constants/modulosOcultos";
-import { modulosDoMenu } from "@/utils/whatsappConsolidado";
+import { linhaDoPlanoNoMenu } from "@/utils/planoDoGrupo";
 import { MODULO_WHATSAPP_OFICIAL, empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
 import { personalizadosAtivo } from "@/utils/personalizados";
 import { usePersonalizadosLiberado } from "@/hooks/usePersonalizadosLiberado";
@@ -616,24 +616,17 @@ function FooterRow({ icon, label, onPress, danger, collapsed, C }: { icon: strin
   );
 }
 
-// 29/11/2026 — no consolidado o WhatsApp entra no menu quando ao menos uma loja do grupo o tem
-// (a tela pede para escolher a loja). Fora do consolidado, o conjunto é o de sempre.
-function useModulosDoMenu(): Set<string> {
-  const mods = useVisibleModules();
-  const { consolidatedView, availableCompanies } = useAuthStore();
-  return useMemo(() => modulosDoMenu(mods, consolidatedView === true, availableCompanies as any), [mods, consolidatedView, availableCompanies]);
-}
-
 function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const C = useColors();
   const { isDark, toggle } = useThemeStore();
-  const p = usePathname(), ro = useRouter(), { user: u, company: co, logout, consolidatedView } = useAuthStore();
-  const visibleMods = useModulosDoMenu();
+  const p = usePathname(), ro = useRouter(), { user: u, company: co, logout, consolidatedView, availableCompanies } = useAuthStore();
+  // 28/12/2026 (pv-01): em "Todas as lojas", o que alguma loja da pessoa tem.
+  const visibleMods = useVisibleModules();
   const vistosWa = useWaGuias((s) => s.vistos);
   const { layout } = useSidebarLayout();
   const [editorOpen, setEditorOpen] = useState(false);
   const planoAtual = (co?.plan || "essencial") as string;
-  const pl = planoAtual === "negocio" ? "Negócio" : planoAtual === "expansao" ? "Expansão" : "Essencial";
+  const linhaDoPlano = linhaDoPlanoNoMenu({ company: co, consolidado: consolidatedView === true, lojas: availableCompanies });
   const sw = collapsed ? 64 : 280;
   const isStaff = (u as any)?.is_staff === true;
   // Ordem de Servico no menu so quando o toggle da loja esta ligado.
@@ -825,7 +818,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
               )}
               {collapsed && <div style={{ height: 1, background: C.border, margin: "8px 4px" } as any} />}
               {s.i.map(i => (
-                <NavItemRow key={i.r} l={i.l} ic={i.ic} a={isA(p, i.r)} onP={() => ro.push(i.r as any)} soon={i.soon} C={C} collapsed={collapsed} pl={i.r === "/whatsapp" && ((co as any)?.whatsapp_loja?.liberado === true || consolidatedView) ? null : planoExigidoSeBloqueado(i.mod, planoAtual)} isDark={isDark} tour={i.r === "/whatsapp" ? "nav.whatsapp" : undefined} badge={i.r === "/whatsapp" && seloNovoWhatsapp(co, vistosWa) ? "novo" : i.r === "/para-conferir" && abertasParaConferir > 0 ? String(abertasParaConferir) : undefined} />
+                <NavItemRow key={i.r} l={i.l} ic={i.ic} a={isA(p, i.r)} onP={() => ro.push(i.r as any)} soon={i.soon} C={C} collapsed={collapsed} pl={consolidatedView || (i.r === "/whatsapp" && (co as any)?.whatsapp_loja?.liberado === true) ? null : planoExigidoSeBloqueado(i.mod, planoAtual)} isDark={isDark} tour={i.r === "/whatsapp" ? "nav.whatsapp" : undefined} badge={i.r === "/whatsapp" && seloNovoWhatsapp(co, vistosWa) ? "novo" : i.r === "/para-conferir" && abertasParaConferir > 0 ? String(abertasParaConferir) : undefined} />
               ))}
             </div>
           ))}
@@ -866,7 +859,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
                 </div>
                 <div style={{ flex: 1, minWidth: 0 } as any}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: C.ink, letterSpacing: "-0.1px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as any}>{u?.name || "---"}</div>
-                  <div style={{ marginTop: 3, fontSize: 11, fontWeight: 600, color: C.violet3, letterSpacing: "0.3px", textTransform: "uppercase" } as any}>{"Membro " + pl}</div>
+                  <div style={{ marginTop: 3, fontSize: 11, fontWeight: 600, color: C.violet3, letterSpacing: "0.3px", textTransform: "uppercase" } as any}>{linhaDoPlano}</div>
                 </div>
               </div>
               {/* Actions */}
@@ -918,7 +911,7 @@ function MBar() {
   const C = useColors();
   const p = usePathname(), ro = useRouter();
   const { user: u, company: co, logout } = useAuthStore();
-  const visibleMods = useModulosDoMenu();
+  const visibleMods = useVisibleModules();
   const { layout } = useSidebarLayout();
   const [showMore, setShowMore] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);

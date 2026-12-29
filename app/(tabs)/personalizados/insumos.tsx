@@ -38,9 +38,12 @@ import { TemaDoNegocio } from "@/components/personalizados/TemaDoNegocio";
 import { TelaDeInsumos } from "@/components/studio/TelaDeInsumos";
 import { ComposicaoEmTelaCheia } from "@/components/personalizados/ComposicaoEmTelaCheia";
 import { insumosNoNegocioLigados, TEXTOS_DOS_INSUMOS_NO_NEGOCIO } from "@/components/personalizados/regrasDosInsumos";
+import { useLojasComPersonalizados } from "@/hooks/useLojasComPersonalizados";
 import type { CompositionSummary } from "@/services/studioApi";
 
 export default function PersonalizadosInsumos() {
+  // 28/12/2026 (pv-01): em "Todas as lojas" o item está no menu; só as lojas com a frente ligada servem aqui.
+  const { ligadas } = useLojasComPersonalizados();
   return (
     <RequireCompanyScope
       context="personalizados"
@@ -48,6 +51,7 @@ export default function PersonalizadosInsumos() {
       titulo="Escolha uma loja"
       descricao="Os insumos e as fichas técnicas são de cada loja. Escolha a loja para ver e editar."
       rotuloDoBotao="Escolher loja"
+      lojas={[...ligadas]}
     >
       <Tela />
     </RequireCompanyScope>

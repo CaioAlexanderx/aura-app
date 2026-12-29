@@ -22,7 +22,7 @@
 import { useState, useRef, useEffect } from "react";
 import { View, Text, ScrollView, StyleSheet, Pressable, Dimensions, ActivityIndicator, Platform } from "react-native";
 import { router, Redirect, useLocalSearchParams } from "expo-router";
-import { lojasComWhatsapp, modulosDoMenu } from "@/utils/whatsappConsolidado";
+import { lojasComWhatsapp } from "@/utils/whatsappConsolidado";
 import { ehEquipeAura } from "@/utils/equipeAura";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { empresaSandbox, faixaEmTestesVisivel, whatsappOficialLiberadoPara, whatsappOficialVisivel } from "@/utils/whatsappOficialLiberado";
@@ -242,7 +242,7 @@ export default function WhatsAppScreen() {
   // depois do /me confirmado. Equipe Aura e empresa sandbox abrem sempre; o consolidado vale se alguma loja do grupo tem.
   // (Com a trava fechada valia só o status da conexão, acima: este bloco não entra.)
   if (!demo && novas && !ehEquipeAura(user) && !empresaSandbox(company, consolidatedView === true)
-    && !modulosDoMenu(modulosVisiveis, consolidatedView === true, availableCompanies as any).has("whatsapp")) {
+    && !modulosVisiveis.has("whatsapp")) {
     if (!meConfirmado || (!company && consolidatedView !== true)) return null;
     return <Redirect href={"/" as any} />;
   }

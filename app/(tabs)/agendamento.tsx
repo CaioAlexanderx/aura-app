@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { View, Text, ScrollView, StyleSheet, Pressable, Platform } from "react-native";
 import { Colors } from "@/constants/colors";
+import { TelaDeUmaLoja } from "@/components/TelaDeUmaLoja";
 import { IS_WIDE, fmt } from "@/constants/helpers";
 import { HoverCard } from "@/components/HoverCard";
 import { Icon } from "@/components/Icon";
@@ -193,7 +194,16 @@ const cfg = StyleSheet.create({
   value: { fontSize: 13, fontWeight: "600", color: Colors.ink },
 });
 
+/** Em "Todas as lojas" pede a loja antes (pv-01); numa loja, abre direto. */
 export default function AgendamentoScreen() {
+  return (
+    <TelaDeUmaLoja mod="agendamento" acao="ver a agenda" descricao="A Agenda mostra uma loja por vez.">
+      <Agenda />
+    </TelaDeUmaLoja>
+  );
+}
+
+function Agenda() {
   const [tab, setTab] = useState(0);
   const { appointments, kpis, isLoading, updateAppointment, cancelAppointment } = useAppointments();
 
