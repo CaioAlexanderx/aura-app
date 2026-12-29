@@ -247,6 +247,17 @@ describe("no Caixa: a venda leva só os itens marcados", () => {
     tree.unmount();
   });
 
+  it("o carrinho sabe se é uma parte: a faixa não promete fechar a comanda", () => {
+    const tree = montar();
+    act(() => { comandas.cobrar(COMANDA, 0, { itens: { i1: 2 } }); });
+    expect(cart.comanda?.parcial).toBe(true);
+    act(() => { cart.newSale(); });
+    act(() => { comandas.cobrar(COMANDA, 0); });
+    expect(cart.comanda).toBeTruthy();
+    expect(cart.comanda?.parcial).toBeUndefined();
+    tree.unmount();
+  });
+
   it("parte de uma linha: manda a quantidade cobrada", () => {
     const tree = montar();
     act(() => { comandas.cobrar(COMANDA, 0, { itens: { i1: 2 } }); });

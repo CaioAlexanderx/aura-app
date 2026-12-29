@@ -160,6 +160,9 @@ export { novaChaveDaVenda };
 export type ComandaNoCarrinho = {
   id: string; number: number; feePct: number; name?: string | null;
   itemIds?: string[]; itemQty?: Record<string, number>;
+  /** Só uma parte da comanda: ela continua aberta depois da venda. É da tela;
+   *  não vai no POST. */
+  parcial?: boolean;
 };
 
 /** C12: o que o Caixa da condicional entrega ao carrinho (hooks/useCondicionalNoCaixa). */

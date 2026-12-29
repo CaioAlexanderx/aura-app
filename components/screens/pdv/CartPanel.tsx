@@ -244,7 +244,7 @@ type Props = {
     onList: () => void;
     /** Quantas estão abertas (0 = sem contagem no botão). */
     openCount?: number;
-    charging: { number: number; name?: string | null; feePct: number; onCancel: () => void } | null;
+    charging: { number: number; name?: string | null; feePct: number; /** Só alguns itens: a comanda não fecha. */ parcial?: boolean; onCancel: () => void } | null;
   } | null;
   /** 30/10/2026 (Frete no Caixa, mockup docs/mockups/frete-no-caixa.html).
    *  Com ele: atalho "Frete" na linha de atalhos; aberto, a seção "Frete /
@@ -889,10 +889,11 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               </Pressable>
             </View>
             <Text style={s.quoteCardSub}>
-              {comanda.charging.feePct > 0
-                ? "Consumo com a taxa de serviço de " + comanda.charging.feePct + "%. "
-                : ""}
-              Ao finalizar a venda a comanda fecha. Cancelar deixa a comanda aberta.
+              {comanda.charging.parcial
+                ? "Só os itens marcados" + (comanda.charging.feePct > 0 ? ", com a taxa de serviço de " + comanda.charging.feePct + "%" : "") + ". A comanda continua aberta com o resto."
+                : (comanda.charging.feePct > 0
+                  ? "Consumo com a taxa de serviço de " + comanda.charging.feePct + "%. "
+                  : "") + "Ao finalizar a venda a comanda fecha. Cancelar deixa a comanda aberta."}
             </Text>
           </View>
         )}

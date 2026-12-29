@@ -1950,7 +1950,7 @@ export function usePdvState() {
           onList:  comandas.abrirPainel,
           openCount: comandasAbertasCount,
           charging: comandaNoCarrinho
-            ? { number: comandaNoCarrinho.number, name: comandaNoCarrinho.name ?? null, feePct: comandaNoCarrinho.feePct, onCancel: comandas.cancelarCobranca }
+            ? { number: comandaNoCarrinho.number, name: comandaNoCarrinho.name ?? null, feePct: comandaNoCarrinho.feePct, parcial: comandaNoCarrinho.parcial === true, onCancel: comandas.cancelarCobranca }
             : null,
         }
       : null,

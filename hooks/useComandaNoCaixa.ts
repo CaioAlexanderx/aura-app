@@ -316,6 +316,7 @@ export function useComandaNoCaixa(p: UseComandaNoCaixaParams) {
       ...(c.name ? { name: c.name } : {}),
       ...(ids.length > 0 ? { itemIds: ids } : {}),
       ...(Object.keys(qtd).length > 0 ? { itemQty: qtd } : {}),
+      ...(ehParte ? { parcial: true } : {}),
     });
     if (ehParte) {
       const n = parte.items.length;

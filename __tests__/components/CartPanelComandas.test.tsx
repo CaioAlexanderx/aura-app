@@ -157,4 +157,18 @@ describe("loja Matcon com comanda ligada (27/10/2026)", () => {
     expect(porTestID(tree, "cta-salvar-orcamento")).toHaveLength(1);
     tree.unmount();
   });
+
+  test("a faixa diz se a comanda fecha ou continua aberta", () => {
+    const faixa = (extra: any) => {
+      const tree = montar({ onAdd: jest.fn(), onList: jest.fn(), openCount: 1, charging: { number: 12, name: "João", feePct: 10, onCancel: jest.fn(), ...extra } }, {});
+      const t = flattenText(porTestID(tree, "comanda-cobrando")[0]);
+      tree.unmount();
+      return t;
+    };
+    expect(faixa({})).toContain("Consumo com a taxa de serviço de 10%. Ao finalizar a venda a comanda fecha. Cancelar deixa a comanda aberta.");
+    const parte = faixa({ parcial: true });
+    expect(parte).toContain("Só os itens marcados, com a taxa de serviço de 10%. A comanda continua aberta com o resto.");
+    expect(parte).not.toContain("a comanda fecha");
+    expect(faixa({ parcial: true, feePct: 0 })).toContain("Só os itens marcados. A comanda continua aberta com o resto.");
+  });
 });
