@@ -21,6 +21,7 @@ import {
   TextInput,
 } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
+import { lerOrdensDeNovo } from "@/utils/lerOrdensDeNovo";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { useAuthStore } from "@/stores/auth";
@@ -159,6 +160,8 @@ export function DevolucaoModal({ visible, onClose, companyId, sale, onDone }: Pr
       qc.invalidateQueries({ queryKey: ["credit-balances", companyId] });
       qc.invalidateQueries({ queryKey: ["credit-dashboard", companyId] });
       qc.invalidateQueries({ queryKey: ["credit-aging", companyId] });
+      // Venda de ordem de serviço devolvida inteira: a ordem se solta.
+      lerOrdensDeNovo(qc);
       if (onDone) onDone(res);
     } catch (err: any) {
       const msg = err?.data?.error || err?.message || "Erro ao processar devolução";

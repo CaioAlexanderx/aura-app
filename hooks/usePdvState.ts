@@ -145,6 +145,7 @@ import type { CartDisplayItem, PayChip, RequiredHint } from "@/components/screen
 import type { PersonPickerHandle } from "@/components/screens/pdv/ActionToolbar";
 import type { Product } from "@/components/screens/estoque/types";
 import type { CrediarioConfirmPayload } from "@/components/screens/pdv/PdvModals";
+import { lerOrdensDeNovo } from "@/utils/lerOrdensDeNovo";
 
 import { openQuotePdf, type QuoteItem } from "@/utils/quotePdf";
 import { descontoDoCupom, lerConfigDoCartao, precoNoCartaoNaGrade, type RefDoProdutoNaGrade } from "@/utils/precoNoCartao";
@@ -941,7 +942,7 @@ export function usePdvState() {
   // A venda mudou a ordem (cobrada): a ficha e a caixa do cliente leem de novo.
   useEffect(() => {
     if (!lastSale || !osDeCarro) return;
-    for (const chave of ["service-order", "service-orders", "carros-no-caixa"]) qc.invalidateQueries({ queryKey: [chave] });
+    lerOrdensDeNovo(qc);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastSale]);
 
@@ -2127,7 +2128,8 @@ export function usePdvState() {
     showTroca,
     valeTroca,
     openTroca:  () => { setValeTroca(null); setShowTroca(true); },
-    closeTroca: () => { setShowTroca(false); setValeTroca(null); },
+    // A troca pode ter soltado a ordem de serviço da venda original.
+    closeTroca: () => { setShowTroca(false); setValeTroca(null); lerOrdensDeNovo(qc); },
     // C12: a faixa "Cobrando a condicional" (ativa=false: nada na tela).
     condicional: {
       ativa: cond.ativa, travada: condTravada, naVenda: cond.naVenda, estado: cond.estado, numero: cond.numero, cliente: cond.cliente, aviso: cond.aviso,

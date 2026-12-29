@@ -4,6 +4,7 @@ import { salesApi as salesApiDireto, type EmitNfceBody, type SaleEditBody, type 
 import { meAggregatesApi, type SalesFilters, type SalesConsolidatedResponse } from "@/services/meAggregates";
 import { useAuthStore } from "@/stores/auth";
 import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
+import { lerOrdensDeNovo } from "@/utils/lerOrdensDeNovo";
 
 // ============================================================
 // AURA. — Hooks da tela de Vendas (Item 3 Eryca)
@@ -149,6 +150,8 @@ export function useCancelSale(companyId?: string) {
     qc.invalidateQueries({ queryKey: ["me-dashboard"] });
     qc.invalidateQueries({ queryKey: ["dre"] });
     qc.invalidateQueries({ queryKey: ["products"] });
+    // A ordem de serviço que esta venda cobrava volta a poder ser cobrada.
+    lerOrdensDeNovo(qc);
   }
 
   const mutation = useMutation({

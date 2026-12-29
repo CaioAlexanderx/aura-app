@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { transactionSaleApi, type SaleDetails } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
+import { lerOrdensDeNovo } from "@/utils/lerOrdensDeNovo";
 
 // ============================================================
 // AURA. — Hook para detalhes de venda vinculada a transacao
@@ -51,7 +52,8 @@ export function useTransactionSale(txId: string | null | undefined) {
     mutationFn: function(itemId: string) {
       return transactionSaleApi.removeItem(company!.id, txId!, itemId);
     },
-    onSuccess: invalidateAll,
+    // O último item cancela a venda, e a ordem de serviço dela se solta.
+    onSuccess: function() { invalidateAll(); lerOrdensDeNovo(qc); },
   });
 
   // EXTRA C: adicionar produto a venda existente
