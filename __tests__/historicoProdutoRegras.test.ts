@@ -6,7 +6,7 @@ import { historicoProdutoApi, lerLinha, lerPagina, lerResumo } from "@/services/
 import { lerPedido, periodoDaVenda, rotaDoHistorico } from "@/components/historico-produto/links";
 import { celulasDaConta, fraseDaConta, fraseLimitada, fraseSemConta, fraseSemMotivo, seloDaConta } from "@/components/historico-produto/regras/conta";
 import { barrasProntas, estoqueDoRitmo, fraseDoRitmo, numerosDoResultado } from "@/components/historico-produto/regras/resultado";
-import { eloDaVenda, filtrosComContagem, prepararLinha } from "@/components/historico-produto/regras/linhas";
+import { eloDaVenda, filtrosComContagem, prepararLinha, nomeDaLinha } from "@/components/historico-produto/regras/linhas";
 import { fraseSemCliente, gradePronta, larguraDaBarra } from "@/components/historico-produto/regras/pessoasEGrade";
 import { avisoDeCorte, colunasDaLista, montarLista, nomeDoArquivo } from "@/components/historico-produto/regras/planilha";
 import { LINHA_A_MAO, LINHA_VENDA, OUTRAS_LINHAS, PAGINA, RESUMO } from "./fixtures/historicoProduto";
@@ -66,6 +66,9 @@ describe("o resultado", () => {
     expect(numerosDoResultado(de({ voltou: 3 }), d.produto)[0].sub).toBe("3 peças voltaram em troca ou devolução");
     expect(numerosDoResultado(de({ voltou: 0 }), d.produto)[0].sub).toBe("");
     expect(semCusto.some((x) => x.chave === "lucro")).toBe(false);
+  });
+  test("dois cadastros unidos não viram entrada de mercadoria", () => {
+    expect(nomeDaLinha({ tipo: "unificado", grupo: "entradas" } as any)).toEqual({ titulo: "Cadastros unificados", verbo: "unificou" });
   });
   test("ritmo e quanto dura", () => {
     expect(fraseDoRitmo(d.resultado.ritmo, "un", 6)).toBe("Sai 1 peça a cada 2 semanas. Nesse ritmo, o que tem hoje dura umas 12 semanas.");

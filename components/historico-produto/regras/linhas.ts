@@ -65,6 +65,7 @@ export function nomeDaLinha(l: LinhaDoHistorico): Texto {
     case "cadastro": return { titulo: "Cadastro do produto", verbo: "cadastrou" };
     case "transferencia_entrada": return { titulo: "Veio" + (l.outraLoja ? " de " + l.outraLoja : " de outra loja"), verbo: "transferiu" };
     case "transferencia_saida": return { titulo: "Foi para " + (l.outraLoja || "outra loja"), verbo: "transferiu" };
+    case "unificado": return { titulo: "Cadastros unificados", verbo: "unificou" };
     case "kit_montado": return { titulo: "Kit montado", verbo: "montou" };
     case "kit_desmontado": return { titulo: "Kit desmontado", verbo: "desmontou" };
     case "devolucao": return { titulo: "Devolução" + (daVenda || nd), verbo: "recebeu" };
