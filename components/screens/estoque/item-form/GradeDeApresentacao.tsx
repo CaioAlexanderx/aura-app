@@ -21,7 +21,7 @@ import { juntarTamanhos } from "@/utils/dividirTamanhos";
 import { Chip, Entrada, s } from "./ui";
 import { mascaraDeValor, valorDaMascara } from "./types";
 import {
-  CONCENTRACOES, fmtMargem, margemDaApresentacao, mascaraDaApresentacao, rotuloDaApresentacao,
+  CONCENTRACOES, faltaNaApresentacao, fmtMargem, margemDaApresentacao, mascaraDaApresentacao, rotuloDaApresentacao,
   type Concentracao,
 } from "./apresentacao";
 
@@ -228,7 +228,8 @@ export function GradeDeApresentacao(p: Props) {
               <Icon name="plus" size={14} color="#fff" />
             </Pressable>
           </View>
-          {novo ? <Text style={s.hint} testID="apresentacao-previa">{"Entra como " + novo}</Text> : null}
+          {novo ? <Text style={s.hint} testID="apresentacao-previa">{"Entra como " + novo}</Text>
+            : <Text style={s.hint} testID="apresentacao-falta">{faltaNaApresentacao(conc, ml)}</Text>}
         </View>
       ) : null}
     </View>

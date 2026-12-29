@@ -21,7 +21,7 @@ import { mascaraDeValor, valorDaMascara } from "./types";
 // perfumaria, a grade de "Cor e tamanho" usa os textos de sempre do perfil.
 export const ROTULO_APRESENTACOES = "Apresentações";
 export const BOTAO_NOVA_APRESENTACAO = "Nova apresentação";
-export const EXEMPLO_DO_ML = "100";
+export const EXEMPLO_DO_ML = "Ex.: 100";
 
 export const CONCENTRACOES = [
   "Eau de Cologne",
@@ -67,6 +67,12 @@ export function rotuloDaApresentacao(o: {
     : String(o.concentracao || "").trim();
   if (o.tester) return "Tester · " + (nome ? nome + " " : "") + ml + " ml";
   return (nome ? nome + " · " : "") + ml + " ml";
+}
+
+/** O que falta para o "+" adicionar (29/12/2026, qa-pf-06). */
+export function faltaNaApresentacao(concentracao: string | null | undefined, ml: string | null | undefined): string {
+  if (!concentracao) return mlDoTexto(ml) ? "Escolha a concentração para adicionar." : "Escolha a concentração e digite o tamanho em ml.";
+  return "Digite o tamanho em ml para adicionar.";
 }
 
 /** Valor digitado: só dígitos, em reais. Apagar tudo (ou zerar) deixa vazio,

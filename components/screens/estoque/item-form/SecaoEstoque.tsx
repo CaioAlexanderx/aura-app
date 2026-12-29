@@ -173,7 +173,9 @@ export type EstoqueDasLojas = {
 export function SecaoEstoque(p: Props) {
   const [abrirTam, setAbrirTam] = useState(false);
   const [novoTam, setNovoTam] = useState("");
-  const [abrirBarras, setAbrirBarras] = useState(false);
+  // null = ninguém tocou: aberta na grade de apresentação (qa-pf-06, 29/12/2026),
+  // onde quase todo perfume tem código; fechada na cor × tamanho.
+  const [barrasTocada, setAbrirBarras] = useState<boolean | null>(null);
   const perfil = p.perfil || PERFIL_PADRAO;
   const lojas = p.lojas && p.lojas.linhas.length >= 2 ? p.lojas : null;
   // p-201: até 560 px a matriz cor × tamanho vira um cartão por cor.
@@ -231,6 +233,7 @@ export function SecaoEstoque(p: Props) {
   const umEixo = !matriz && (C.length > 0 || Z.length > 0);
   // Perfumaria: a grade é de apresentação (só o eixo de tamanho).
   const modoApr = !!p.apresentacao && p.apresentacao.ativa && perfil.estoque.apresentacoes && C.length === 0;
+  const abrirBarras = barrasTocada ?? modoApr;
 
   // Uma linha por combinação cor × tamanho, na ordem da grade. Na
   // perfumaria, uma por apresentação (sem amostra de cor).
