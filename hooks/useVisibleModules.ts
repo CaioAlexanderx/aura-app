@@ -566,6 +566,20 @@ export function useVisibleModules(): Set<string> {
 }
 
 /**
+ * 28/12/2026 (Painel): os módulos de CADA loja do seletor, para o que pergunta
+ * "Em qual loja?" em "Todas as lojas". Ali não há empresa atual e
+ * useVisibleModules cai no Essencial, que esconderia o crediário de quem o tem.
+ * O seletor traz o plano, não as liberações avulsas da loja.
+ */
+export function useModulosPorLoja(): { id: string; modulos: Set<string> }[] {
+  var { availableCompanies } = useAuthStore();
+  var { data: permData } = useMinhasPermissoes();
+  return useMemo(function() {
+    return (availableCompanies || []).map(function(l: any) { return { id: String(l.id), modulos: computeVisibleModules(l.plan, null, permData) }; });
+  }, [availableCompanies, permData]);
+}
+
+/**
  * 08/11/2026 (QA De/Por): o conjunto de useVisibleModules já pode ser lido
  * para DECIDIR (deixar ficar na tela ou mandar embora)? Só depois de a sessão
  * hidratar (/auth/me) e de /auth/my-permissions responder (ou falhar). Antes

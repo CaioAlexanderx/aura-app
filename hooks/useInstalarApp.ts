@@ -4,7 +4,7 @@
 // Criado: 22/09/2026 (PWA Fase 1)
 //
 // Embrulho em React de services/instalarApp.ts. O card do Painel
-// (components/InstallBanner.tsx) e o de Configurações
+// (components/painel-vidro/useAvisosDaConta.ts) e o de Configurações
 // (components/screens/configuracoes/AuraNoCelularCard.tsx) leem daqui, e
 // ninguém detecta plataforma na mão.
 // ============================================================

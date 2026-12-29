@@ -5,7 +5,7 @@
 // Criado: 22/09/2026 (PWA Fase 1)
 //
 // A porta permanente para instalar a Aura como app. O card do Painel
-// (InstallBanner) some depois de "Agora não" e só existe em tela de
+// (fila de avisos) some depois de "Agora não" e só existe em tela de
 // celular; este fica sempre aqui, para quem dispensou, para quem quer um
 // segundo aparelho e para quem abriu no computador e precisa do endereço.
 //

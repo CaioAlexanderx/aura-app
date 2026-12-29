@@ -33,9 +33,12 @@ type Props = {
   /** Estamos nos primeiros dias do mês (fuso BR)? Muda só o título. */
   early: boolean;
   onPress: (path: string) => void;
+  /** Módulos da pessoa: ação sem acesso não aparece. Sem a lista, as duas. */
+  visiveis?: Set<string>;
 };
 
-export function NewMonthCard({ monthLabel, prevMonthLabel, prevTotals, early, onPress }: Props) {
+export function NewMonthCard({ monthLabel, prevMonthLabel, prevTotals, early, onPress, visiveis }: Props) {
+  const pode = (mod: string) => !visiveis || visiveis.has(mod);
   const { m } = useValoresOcultos();
   const webCard = webOnly({
     background: "linear-gradient(135deg, rgba(124,58,237,0.15), rgba(79,91,213,0.05))",
@@ -93,7 +96,7 @@ export function NewMonthCard({ monthLabel, prevMonthLabel, prevTotals, early, on
 
       <View style={s.actions}>
         {/* CTA da operação do dia — não de cadastro inicial. */}
-        <Pressable
+        {pode("pdv") && <Pressable
           style={[s.action, s.actionPrimary]}
           onPress={() => onPress("/pdv")}
           accessibilityRole="button"
@@ -101,10 +104,10 @@ export function NewMonthCard({ monthLabel, prevMonthLabel, prevTotals, early, on
         >
           <Icon name="cart" size={18} color="#fff" />
           <Text style={[s.actionText, { color: "#fff" }]}>Abrir o Caixa</Text>
-        </Pressable>
+        </Pressable>}
         {/* Atalho pro fechamento: a Visão geral do Financeiro abre já com o
             comparativo mês x mês anterior. */}
-        <Pressable
+        {pode("financeiro") && <Pressable
           style={s.action}
           onPress={() => onPress("/financeiro?tab=visao")}
           accessibilityRole="button"
@@ -112,7 +115,7 @@ export function NewMonthCard({ monthLabel, prevMonthLabel, prevTotals, early, on
         >
           <Icon name="bar_chart" size={18} color={Colors.violet3} />
           <Text style={s.actionText}>Ver o fechamento de {prevMonthLabel}</Text>
-        </Pressable>
+        </Pressable>}
       </View>
     </View>
   );
@@ -149,8 +152,8 @@ const s = StyleSheet.create({
   actions: { flexDirection: IS_WIDE ? "row" : "column", gap: 10, width: "100%" },
   action: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10,
-    backgroundColor: "rgba(14,18,40,0.55)", borderRadius: 14,
-    padding: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)",
+    backgroundColor: Colors.bg3, borderRadius: 14,
+    padding: 14, borderWidth: 1, borderColor: Colors.border,
     flex: 1,
   },
   actionPrimary: { backgroundColor: Colors.violet, borderColor: "rgba(255,255,255,0.18)" },

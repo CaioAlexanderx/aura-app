@@ -116,7 +116,7 @@ describe("o botao mudou de nome", () => {
     for (const arq of [
       ["components", "screens", "configuracoes", "AuraNoCelularCard.tsx"],
       ["components", "NotificationPrefs.tsx"],
-      ["components", "InstallBanner.tsx"],
+      ["components", "painel-vidro", "useAvisosDaConta.ts"],
     ]) {
       const jsx = ler(...arq).split(/export function|function Linha/).slice(1).join("\n");
       expect(jsx).not.toMatch(/Aviso de pedido novo/);
@@ -126,8 +126,8 @@ describe("o botao mudou de nome", () => {
     expect(ler("components", "NotificationPrefs.tsx")).toMatch(/>Avisos neste aparelho</);
   });
 
-  test("o convite esta no Painel e no Caixa, fora do demo", () => {
-    expect(ler("app", "(tabs)", "index.tsx")).toMatch(/\{!isDemo && <ConviteDeAvisos \/>\}/);
+  test("o convite esta na fila de avisos do Painel e no Caixa, fora do demo", () => {
+    expect(ler("app", "(tabs)", "index.tsx")).toContain("{!isDemo && !consolidatedView && <FilaDeAvisos celular={celular} />}");
     expect(ler("app", "(tabs)", "pdv.tsx")).toMatch(/\{!auth\.isDemo && <ConviteDeAvisos \/>\}/);
     expect(TEXTO_DO_CONVITE.titulo).toBe("Saiba de cada venda no celular");
   });

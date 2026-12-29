@@ -234,15 +234,11 @@ describe("Fase 2: nova versão, iPhone instalado e medição", () => {
 });
 
 describe("encaixe nas telas", () => {
-  test("Painel: InstallBanner na pilha de avisos, junto de ProfileBanner e VerifyEmailBanner", () => {
+  test("Painel: o convite para instalar é um dos avisos da fila, antes dos números", () => {
     const painel = ler("app", "(tabs)", "index.tsx");
-    expect(painel).toMatch(/import \{ InstallBanner \} from "@\/components\/InstallBanner";/);
-    const posProfile = painel.indexOf("<ProfileBanner />");
-    const posInstall = painel.indexOf("<InstallBanner />");
-    const posSkeleton = painel.indexOf("<SkeletonDashboard />");
-    expect(posProfile).toBeGreaterThan(-1);
-    expect(posInstall).toBeGreaterThan(posProfile);
-    expect(posInstall).toBeLessThan(posSkeleton);
+    expect(painel.indexOf("<FilaDeAvisos ")).toBeGreaterThan(-1);
+    expect(painel.indexOf("<FilaDeAvisos ")).toBeLessThan(painel.indexOf("<SkeletonDashboard />"));
+    expect(ler("components", "painel-vidro", "useAvisosDaConta.ts")).toMatch(/chave: "instalar"/);
   });
 
   test("Configurações: o Aplicativo mora em 'Este aparelho', depois de 'Seu acesso', logo depois do tema", () => {

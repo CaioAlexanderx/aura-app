@@ -60,7 +60,7 @@ jest.mock("@/stores/auth", () => ({
   ),
 }));
 
-import { HeroCard } from "@/components/screens/dashboard/HeroCard";
+import { AnoDoMei } from "@/components/painel-vidro/AnoDoMei";
 import { FaixaNotaFiscalMei } from "@/components/screens/dashboard/FaixaNotaFiscalMei";
 import { TabRetirada } from "@/components/screens/financeiro/TabRetirada";
 import { usePainelMei, type PainelMei } from "@/hooks/usePainelMei";
@@ -260,7 +260,7 @@ describe("cor pelo alert_level do servidor", () => {
     ["critical", "#fb923c"],
   ])("no cartão: %s pinta a curva e o percentual de %s", async (nivel, cor) => {
     const g = grafico({ situacao: { used_pct: 65.3, alert_level: nivel } });
-    const t = await montar(<HeroCard net={3180} sparkNet={[1, 2, 3]} revenue={9740} expenses={6560} mei={g} />);
+    const t = await montar(<AnoDoMei celular={false} mei={g} />);
     expect(svgDe(t, "grafico-mei-curva")[0].props.stroke).toBe(cor);
     const pct = t.root.findAll((n) => n.props?.testID === "grafico-mei-pct")[0];
     expect(JSON.stringify(pct.props.style)).toContain(cor);
@@ -268,10 +268,10 @@ describe("cor pelo alert_level do servidor", () => {
 });
 
 // ── 4. cartão principal ───────────────────────────────────────
-describe("HeroCard", () => {
-  test("MEI: o ano no lugar da linha de 7 dias, só números", async () => {
-    const t = await montar(<HeroCard net={3180} sparkNet={[1, 2, 3, 4, 5, 6, 7]} revenue={9740} expenses={6560} mei={grafico()} onAbrirMei={() => { }} />);
-    expect(tem(t, "hero-mei")).toBe(true);
+describe("cartão do ano", () => {
+  test("o ano contra o limite, só números", async () => {
+    const t = await montar(<AnoDoMei celular={false} mei={grafico()} onAbrir={() => { }} />);
+    expect(tem(t, "painel-mei")).toBe(true);
     expect(t.root.findAll((n) => n.type === "path").length).toBeGreaterThan(0);
     const g = tela(t);
     expect(g).toContain("MEI 2026");
@@ -283,15 +283,9 @@ describe("HeroCard", () => {
     expect(g).not.toContain("Você já usou");
   });
 
-  test("sem MEI: a linha de hoje", async () => {
-    const t = await montar(<HeroCard net={3180} sparkNet={[1, 2, 3]} revenue={9740} expenses={6560} />);
-    expect(tem(t, "hero-mei")).toBe(false);
-    expect(tela(t)).not.toContain("MEI");
-  });
-
   test("olho fechado: somem valor, percentual e curva; ficam o teto e o limite", async () => {
     useValoresOcultosStore.setState({ ocultos: true });
-    const t = await montar(<HeroCard net={3180} revenue={9740} expenses={6560} mei={grafico()} />);
+    const t = await montar(<AnoDoMei celular={false} mei={grafico()} />);
     const g = tela(t);
     expect(g).not.toContain("52.900");
     expect(g).not.toContain("65%");
@@ -308,7 +302,7 @@ describe("toque no gráfico", () => {
     expect(rotaDoGraficoMei(new Set(["painel", "financeiro"]))).toBe(ROTA_DO_QUADRO_MEI);
     expect(ROTA_DO_QUADRO_MEI).toBe("/financeiro/retirada?quadro=mei");
     const abrir = jest.fn();
-    const t = await montar(<HeroCard net={1} mei={grafico()} onAbrirMei={abrir} />);
+    const t = await montar(<AnoDoMei celular={false} mei={grafico()} onAbrir={abrir} />);
     expect(t.root.findAll((n) => (n.type as any) === "Icon" && n.props.name === "chevron_right")).toHaveLength(1);
     await tocar(t, "grafico-mei");
     expect(abrir).toHaveBeenCalledTimes(1);
@@ -316,7 +310,7 @@ describe("toque no gráfico", () => {
 
   test("sem o Financeiro: não clicável e sem a setinha", async () => {
     expect(rotaDoGraficoMei(new Set(["painel", "pdv"]))).toBeNull();
-    const t = await montar(<HeroCard net={1} mei={grafico()} />);
+    const t = await montar(<AnoDoMei celular={false} mei={grafico()} />);
     const alvo = t.root.findAll((n) => n.props?.testID === "grafico-mei" && typeof n.props.onPress === "function");
     expect(alvo).toHaveLength(0);
     expect(t.root.findAll((n) => (n.type as any) === "Icon" && n.props.name === "chevron_right")).toHaveLength(0);
@@ -328,7 +322,7 @@ describe("toque no gráfico", () => {
     const src = fs.readFileSync(path.join(__dirname, "..", "app", "(tabs)", "index.tsx"), "utf8");
     expect(src).toContain("rotaDoGraficoMei(visibleMods)");
     expect(src).toContain("mei={painelMei.grafico}");
-    expect(src).toContain("{isEmpty && painelMei.grafico && cartaoPrincipal}");
+    expect(src).toContain("{painelMei.grafico ? <AnoDoMei mei={painelMei.grafico} onAbrir={abrirMei} celular={celular} /> : null}");
   });
 });
 

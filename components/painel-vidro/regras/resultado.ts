@@ -1,0 +1,168 @@
+// ============================================================
+// AURA. — Resultado do Painel: Hoje, 7 dias e Mês (28/12/2026)
+//
+// Só contas, sem React. Os números vêm de onde o Painel sempre leu:
+//   Hoje e Mês   /dashboard (salesToday, net, revenue, expenses)
+//   apoio        /sales/analytics (total, ticket médio, formas, série por dia)
+// O que o servidor não manda não aparece ("Clientes novos na semana", p. ex.).
+// ============================================================
+import { DIAS_CURTOS, DIAS_DA_SEMANA, NOMES_DOS_MESES, diaDaSemana, diaEMes, plural, reais, somarDias } from "@/components/calendario-financeiro/regras";
+import { daysInMonth } from "@/components/screens/dashboard/types";
+import { normalizarMetodo } from "@/components/screens/vendas/editarVendaUtils";
+import type { Barra } from "./vendas";
+
+export type PeriodoDoPainel = "hoje" | "semana" | "mes";
+export const PERIODOS_DO_PAINEL: { chave: PeriodoDoPainel; nome: string }[] = [
+  { chave: "hoje", nome: "Hoje" }, { chave: "semana", nome: "7 dias" }, { chave: "mes", nome: "Mês" },
+];
+
+/** O período de cada um em /sales/analytics e em /vendas?periodo=. */
+export const PERIODO_DA_ANALISE: Record<PeriodoDoPainel, "today" | "week" | "month"> = { hoje: "today", semana: "week", mes: "month" };
+
+export type AnaliseDeVendas = {
+  summary?: { total_sales: number; total_revenue: number; avg_ticket: number } | null;
+  series?: { period: string; total_sales: number; total_revenue: number }[] | null;
+  by_payment?: { method: string | null; total_sales: number; total_revenue: number }[] | null;
+};
+
+/** Os números de /dashboard que o Resultado usa. */
+export type NumerosDoPainel = {
+  net: number; revenue: number; expenses: number; projection?: number | null;
+  salesToday: number; salesCountToday?: number;
+};
+
+export type Apoio = { rotulo: string; valor: number | null; ajuda: string };
+export type ResultadoDoPeriodo = {
+  meta: string;
+  rotulo: string;
+  valor: number | null;
+  /** Partes: número vira dinheiro na tela (e some com o olho fechado). */
+  sub: (string | number)[];
+  barras: Barra[];
+  aria: string;
+  apoios: Apoio[];
+  link: string;
+  rota: string;
+};
+
+/** Dinheiro com o sinal antes do R$: "− R$ 2.729,90". */
+export const reaisComSinal = (v: number): string => (v < 0 ? "− " : "") + reais(Math.abs(v));
+
+/**
+ * Projeção do fim do mês: o saldo de hoje no ritmo dos dias que passaram.
+ * O servidor pode mandar pronta. null quando não há o que projetar.
+ */
+export function projecaoDoMes(d: NumerosDoPainel, hoje: string): number | null {
+  if (d.projection) return d.projection > 0 ? d.projection : null;
+  if (!d.revenue) return null;
+  const [ano, mes, dia] = hoje.split("-").map(Number);
+  const p = Math.round(d.net * (daysInMonth(ano, mes) / Math.max(dia, 1)));
+  return p > 0 ? p : null;
+}
+
+function porDia(a: AnaliseDeVendas | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of a?.series || []) {
+    const dia = String(s.period).slice(0, 10);
+    out[dia] = (out[dia] || 0) + (Number(s.total_revenue) || 0);
+  }
+  return out;
+}
+
+export function barrasDaSemana(a: AnaliseDeVendas | undefined, hoje: string): { barras: Barra[]; melhor: { dia: string; valor: number } | null } {
+  const v = porDia(a);
+  const dias = [-6, -5, -4, -3, -2, -1, 0].map((n) => somarDias(hoje, n));
+  const barras = dias.map((d) => ({ rotulo: DIAS_CURTOS[diaDaSemana(d)].toLowerCase(), valor: v[d] || 0, atual: d === hoje }));
+  const topo = dias.reduce((m, d) => ((v[d] || 0) > (v[m] || 0) ? d : m), dias[0]);
+  return { barras, melhor: v[topo] > 0 ? { dia: DIAS_DA_SEMANA[diaDaSemana(topo)], valor: v[topo] } : null };
+}
+
+/** Do dia 1 até hoje. Com o mês adiantado, o rótulo vai de 5 em 5 para caber. */
+export function barrasDoMes(a: AnaliseDeVendas | undefined, hoje: string): Barra[] {
+  const v = porDia(a);
+  const n = Number(hoje.slice(8, 10));
+  return Array.from({ length: n }, (_, i) => {
+    const dia = i + 1;
+    const cabe = n <= 12 || dia === n || dia === 1 || (dia % 5 === 0 && n - dia > 1);
+    return { rotulo: cabe ? String(dia) : "", valor: v[hoje.slice(0, 8) + String(dia).padStart(2, "0")] || 0, atual: dia === n };
+  });
+}
+
+/** Quanto entrou numa forma. `cartao` junta crédito e débito. */
+export function somaDaForma(a: AnaliseDeVendas | undefined, forma: "pix" | "crediario" | "cartao"): { valor: number; n: number } {
+  let valor = 0, n = 0;
+  for (const p of a?.by_payment || []) {
+    const m = normalizarMetodo(p.method);
+    if (m === forma || (forma === "cartao" && m === "debito")) { valor += Number(p.total_revenue) || 0; n += Number(p.total_sales) || 0; }
+  }
+  return { valor, n };
+}
+
+export function resultadoDoPeriodo(p: {
+  periodo: PeriodoDoPainel;
+  d: NumerosDoPainel;
+  analise?: AnaliseDeVendas;
+  /** "2026-01-12", em São Paulo. */
+  hoje: string;
+  horas?: { barras: Barra[]; pico: string | null } | null;
+  /** "há 12 minutos". */
+  ultimaHa?: string | null;
+  temCrediario: boolean;
+  lojas?: number;
+}): ResultadoDoPeriodo {
+  const { d, analise, hoje } = p;
+  const lojas = p.lojas ? " · " + plural(p.lojas, "loja", "lojas") : "";
+  const resumo = analise?.summary;
+  const vendas = (n: number) => plural(n, "venda", "vendas");
+  const ticket: Apoio = { rotulo: "Ticket médio", valor: resumo ? Number(resumo.avg_ticket) || 0 : null, ajuda: "por venda" };
+  const mes = NOMES_DOS_MESES[Number(hoje.slice(5, 7)) - 1];
+  const rota = "/vendas?periodo=" + (p.periodo === "semana" ? "7dias" : p.periodo);
+
+  if (p.periodo === "hoje") {
+    const n = d.salesCountToday || 0;
+    const forma = (f: "pix" | "crediario" | "cartao", rotulo: string): Apoio => {
+      const s = somaDaForma(analise, f);
+      return { rotulo, valor: analise ? s.valor : null, ajuda: analise ? vendas(s.n) : "" };
+    };
+    return {
+      meta: "Hoje, " + diaEMes(hoje) + lojas, rotulo: "Vendas de hoje", valor: d.salesToday,
+      sub: [vendas(n) + (n > 0 && p.ultimaHa ? " · a última " + p.ultimaHa : "")],
+      barras: p.horas?.barras || [],
+      aria: "Vendas de hoje por hora" + (p.horas?.pico ? ": o pico foi às " + p.horas.pico + "." : "."),
+      apoios: [
+        { ...ticket, valor: n > 0 ? Math.round((d.salesToday / n) * 100) / 100 : 0 },
+        forma("pix", "No Pix"),
+        p.temCrediario ? forma("crediario", "No crediário") : forma("cartao", "No cartão"),
+      ],
+      link: "Ver as vendas de hoje", rota,
+    };
+  }
+
+  if (p.periodo === "semana") {
+    const { barras, melhor } = barrasDaSemana(analise, hoje);
+    const total = resumo ? Number(resumo.total_revenue) || 0 : null;
+    return {
+      meta: "Últimos 7 dias" + lojas, rotulo: "Vendas", valor: total,
+      sub: resumo ? [vendas(resumo.total_sales) + " · média de ", Math.round(((total || 0) / 7) * 100) / 100, " por dia"] : [],
+      barras: analise ? barras : [],
+      aria: "Vendas dos últimos 7 dias" + (melhor ? ": o melhor dia foi " + melhor.dia + "." : "."),
+      apoios: melhor ? [ticket, { rotulo: "Melhor dia", valor: melhor.valor, ajuda: melhor.dia }] : [ticket],
+      link: "Ver as vendas dos 7 dias", rota,
+    };
+  }
+
+  const projecao = projecaoDoMes(d, hoje);
+  const dia = Number(hoje.slice(8, 10));
+  return {
+    meta: "Resultado de " + mes + lojas, rotulo: "Entrou menos saiu", valor: d.net,
+    sub: [d.revenue, " entraram · ", d.expenses, " saíram"],
+    barras: analise ? barrasDoMes(analise, hoje) : [],
+    aria: "Vendas de " + mes + " por dia, " + (dia > 1 ? "do dia 1 ao dia " + dia + "." : "no dia 1."),
+    apoios: [
+      { rotulo: "Vendas no mês", valor: resumo ? Number(resumo.total_revenue) || 0 : null, ajuda: resumo ? vendas(resumo.total_sales) : "" },
+      ticket,
+      ...(projecao ? [{ rotulo: "Projeção do fim do mês", valor: projecao, ajuda: "no ritmo de hoje" }] : []),
+    ],
+    link: "Ver as vendas de " + mes, rota,
+  };
+}

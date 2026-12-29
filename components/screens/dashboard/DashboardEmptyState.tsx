@@ -39,12 +39,14 @@ type Props = {
   /** Payload do dashboard (usamos só as sparklines como sinal barato). */
   data: any;
   onPress: (path: string) => void;
+  /** Módulos da pessoa: ação sem acesso não aparece. */
+  visiveis?: Set<string>;
 };
 
 /** A partir de que dia do mês o texto deixa de ser "mês começando". */
 const EARLY_MONTH_DAYS = 5;
 
-export function DashboardEmptyState({ name, data, onPress }: Props) {
+export function DashboardEmptyState({ name, data, onPress, visiveis }: Props) {
   // Fuso do Brasil: em UTC a virada acontece às 21h do dia anterior.
   const today = brToday();
   const prev = previousMonthOf(today);
@@ -71,6 +73,7 @@ export function DashboardEmptyState({ name, data, onPress }: Props) {
       <EmptyDashboard
         name={name}
         onPress={onPress}
+        visiveis={visiveis}
         onPrimeiraVenda={primeiraVenda.mostrar ? () => { void primeiraVenda.ir(); } : undefined}
       />
     );
@@ -83,6 +86,7 @@ export function DashboardEmptyState({ name, data, onPress }: Props) {
       prevTotals={prevTotals}
       early={today.day <= EARLY_MONTH_DAYS}
       onPress={onPress}
+      visiveis={visiveis}
     />
   );
 }

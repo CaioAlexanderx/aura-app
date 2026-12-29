@@ -11,10 +11,10 @@
 //   1) `companies/:id/profile.logo_url` — fonte canônica, é o que a tela de
 //      Configurações › Perfil grava (useConfigProfile → companiesApi
 //      .updateProfile) depois de subir o arquivo pro storage da empresa.
-//      Chega aqui pelo useCompanyProfile, o mesmo hook da BrandBanner.
+//      Chega aqui pelo useCompanyProfile, o hook do perfil da empresa.
 //   2) `useAuthStore().companyLogo` — espelho do mesmo logo_url, hidratado do
 //      /auth/me. Serve de fallback enquanto o profile não respondeu, igual ao
-//      que a ProfileBanner já faz.
+//      que a fila de avisos do Painel já faz.
 //   A chave `aura_company_logo` do localStorage é só um cache de escrita do
 //   ProfileHero: ninguém lê ela de volta hoje, então não entra aqui.
 //   O logo do Canal Digital é outro registro (config do site), não é o da

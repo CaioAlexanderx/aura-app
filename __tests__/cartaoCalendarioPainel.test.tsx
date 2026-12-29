@@ -260,11 +260,14 @@ describe("o cartão", () => {
 
 describe("no Painel", () => {
   const fonte = fs.readFileSync(path.join(__dirname, "..", "app", "(tabs)", "index.tsx"), "utf8");
-  test("só com o módulo próprio, fora do demo, logo depois da Visão geral", () => {
+  const corpo = fs.readFileSync(path.join(__dirname, "..", "components", "painel-vidro", "PainelVidro.tsx"), "utf8");
+  test("só com o módulo próprio, fora do demo, logo depois do Resultado", () => {
     expect(fonte).toContain("var verCalendarioDeContas = !isDemo && visibleMods.has(MOD_CALENDARIO);");
-    expect(fonte.match(/verCalendarioDeContas && <CartaoCalendarioPainel \/>/g)).toHaveLength(2);
-    const kpi = fonte.indexOf("<KPIGrid"); const cartao = fonte.indexOf("<CartaoCalendarioPainel />", kpi); const vendas = fonte.indexOf("<SalesAnalyticsCard");
-    expect(kpi).toBeLessThan(cartao);
+    expect(fonte).toContain("{verCalendarioDeContas && <CartaoCalendarioPainel />}");
+    expect(corpo).toContain("{p.verCalendario ? <CartaoCalendarioPainel /> : null}");
+    const resultado = corpo.indexOf("<Resultado "); const cartao = corpo.indexOf("<CartaoCalendarioPainel />"); const vendas = corpo.indexOf("<UltimasVendas ");
+    expect(resultado).toBeGreaterThan(-1);
+    expect(resultado).toBeLessThan(cartao);
     expect(cartao).toBeLessThan(vendas);
   });
   test("puxar para atualizar também atualiza o calendário", () => {

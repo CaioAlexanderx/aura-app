@@ -1,7 +1,7 @@
 import { useState, useRef, useMemo } from "react";
 import { tourTarget } from "@/utils/tourTarget";
 import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, Platform, Dimensions, ActivityIndicator } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Colors } from "@/constants/colors";
 import { useCustomers } from "@/hooks/useCustomers";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -9,6 +9,8 @@ import { ImportExportBar } from "@/components/ImportExportBar";
 import { Pagination } from "@/components/Pagination";
 import { usePagination } from "@/hooks/usePagination";
 import { AddCustomerForm } from "@/components/screens/clientes/AddCustomerForm";
+import { AbrePeloLink } from "@/components/AbrePeloLink";
+import { valorDoLink } from "@/hooks/useLimparEndereco";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 // 18/12/2026 (Perfumaria, fase 4): "Perfume que gosta" no Editar cliente.
 import { mapaOlfativoLigado } from "@/utils/olfativo";
@@ -194,6 +196,8 @@ export default function ClientesScreen() {
   // Formulario de cliente (add e editar) — bottom sheet, mesmo padrao do estoque.
   const formOpen = showAdd || !!editTarget;
   function closeFormModal() { setShowAdd(false); setEditTarget(null); }
+  function abrirNovoCliente() { setShowAdd(true); setEditTarget(null); setTab(0); }
+  const linkNovo = useLocalSearchParams<{ novo?: string }>().novo;
 
   const filtered = customers.filter(c => {
     if (!search) return true;
@@ -328,6 +332,15 @@ export default function ClientesScreen() {
 
   return (
     <View style={s.wrapper}>
+      {/* 28/12/2026: /clientes?novo=cliente (atalho "Novo cliente" do Painel).
+          Com a ótica, "Dados completos" depende do que a lista responde. */}
+      <AbrePeloLink
+        pedido={valorDoLink(linkNovo) === "cliente" ? "cliente" : null}
+        limpar={["novo"]}
+        mod="clientes"
+        pronto={!pdvDoForm.isLoading && !(oticaLigada && isLoading)}
+        abrir={abrirNovoCliente}
+      />
       <ScrollView ref={scrollRef} style={s.screen} contentContainerStyle={s.content}>
         {/* 29/08/2026: mesmo cabecalho editorial de /estoque e /vendas. */}
         <ScreenHero
@@ -335,7 +348,7 @@ export default function ClientesScreen() {
           title="Clientes"
           subtitle={heroSub}
           actions={
-            <Pressable onPress={() => { setShowAdd(true); setEditTarget(null); setTab(0); }} style={s.addBtn} {...tourTarget("clientes.novo")}>
+            <Pressable onPress={abrirNovoCliente} style={s.addBtn} {...tourTarget("clientes.novo")}>
               <Text style={s.addBtnText}>+ Adicionar cliente</Text>
             </Pressable>
           }

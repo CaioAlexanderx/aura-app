@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect, createElement, type ReactNode } from "react";
+import { useState, useMemo, useRef, useEffect, useCallback, createElement, type ReactNode } from "react";
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, useWindowDimensions } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -8,6 +8,9 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { WebPortal } from "@/components/WebPortal";
 import { toast } from "@/components/Toast";
 import { SaleDetailModal } from "@/components/screens/vendas/SaleDetailModal";
+import { VendaDoLink, type VendaAberta } from "@/components/screens/vendas/VendaDoLink";
+import { valorDoLink } from "@/hooks/useLimparEndereco";
+import { AbrePeloLink } from "@/components/AbrePeloLink";
 import { FechamentosTab } from "@/components/screens/vendas/FechamentosTab";
 import { SalesRanking } from "@/components/screens/vendas/SalesRanking";
 import { VendasFiltros, type StatusKey } from "@/components/screens/vendas/VendasFiltros";
@@ -17,7 +20,7 @@ import type { SalesBreakdown } from "@/services/meAggregates";
 import { useLocalSearchParams, router } from "expo-router";
 import { vazioDeVendas } from "@/utils/mensagensDoApp";
 import {
-  periodToRange, spCurrentMonth,
+  periodToRange, periodoDoLink, spCurrentMonth,
   PAGE_SIZE, MONTH_NAMES,
   type PeriodKey, type MonthAnchor,
 } from "@/utils/vendasPeriodo";
@@ -156,7 +159,7 @@ export default function VendasScreen() {
   const [customToIso, setCustomToIso] = useState<string | null>(null);
   const [status, setStatus] = useState<StatusKey>("all");
   const [search, setSearch] = useState("");
-  const [selectedSale, setSelectedSale] = useState<SaleListRow | null>(null);
+  const [selectedSale, setSelectedSale] = useState<VendaAberta | null>(null);
   // Venda cancelada que a pessoa pediu para excluir da lista (confirmacao aberta).
   const [hideTarget, setHideTarget] = useState<SaleListRow | null>(null);
   const { hideSale, isHiding } = useHideSale();
@@ -168,7 +171,7 @@ export default function VendasScreen() {
   // 02/08/2026: aba "Ranking" entra no meio (Vendas | Ranking | Fechamentos).
   // Veio da tela de Folha; ranking por vendedor e leitura de venda, nao de
   // folha — e assim o plano Essencial (que nao tem folha) tambem enxerga.
-  const params = useLocalSearchParams<{ tab?: string; condicional?: string; loja?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; condicional?: string; loja?: string; venda?: string; periodo?: string }>();
   const paramTab = typeof params.tab === "string" ? params.tab : undefined;
   // C12: "Voltar à condicional" do Caixa (?tab=condicionais&condicional=<id>&loja=<id>).
   const idDaVolta = typeof params.condicional === "string" && params.condicional && params.condicional !== "undefined" ? params.condicional : null;
@@ -244,6 +247,20 @@ export default function VendasScreen() {
 
   // MULTICNPJ Onda 2.4: badge da loja so quando o user tem 2+ empresas
   const showCompanyBadge = (companyCount || 1) > 1;
+
+  // 28/12/2026: /vendas?venda=<id> abre aquela venda ("Últimas vendas" do Painel).
+  const vendaDoLink = valorDoLink(params.venda);
+  // /vendas?periodo=hoje mostra a lista daquele período, sem busca nem filtro que
+  // tenham ficado de antes: o número do Painel tem de ser o que aparece aqui.
+  const periodoPedido = periodoDoLink(valorDoLink(params.periodo));
+  const mostrarPeriodoPedido = useCallback(function() {
+    if (!periodoPedido) return;
+    setActiveTab("vendas");
+    setStatus("all");
+    setSearch("");
+    setMonthAnchor(spCurrentMonth());
+    setPeriod(periodoPedido);
+  }, [periodoPedido]);
 
   function handleSaleClick(sale: SaleListRow) {
     setSelectedSale(sale);
@@ -511,6 +528,18 @@ export default function VendasScreen() {
 
         </>)}
       </View>
+
+      <AbrePeloLink pedido={periodoPedido} limpar={["periodo"]} mod="vendas" noConsolidado abrir={mostrarPeriodoPedido} />
+      {vendaDoLink ? (
+        <VendaDoLink
+          key={vendaDoLink}
+          venda={vendaDoLink}
+          loja={valorDoLink(params.loja)}
+          lojaDaLinha={(sales as SaleListRow[]).find(function(v) { return v.id === vendaDoLink; })?.company_id}
+          listaPronta={!isLoading}
+          onAbrir={setSelectedSale}
+        />
+      ) : null}
 
       {/* MODAL DE DETALHES — em consolidated, passa companyId+companyName do sale clicado */}
       <SaleDetailModal

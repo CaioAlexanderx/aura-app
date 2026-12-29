@@ -346,7 +346,7 @@ export function BirthdayCouponModal({ visible, onClose, customer, onSuccess }: P
 
   // Web: portal no document.body + backdrop cobrindo a viewport inteira.
   //
-  // O portal NAO e cosmetico. Este modal e montado de dentro do BirthdaysCard,
+  // O portal NAO e cosmetico. Este modal era montado de dentro de um cartao
   // que vive no meio do conteudo scrollavel do painel. Basta um ancestral com
   // transform/filter/backdrop-filter (o shell tem varios: orbs com blur, aurora
   // da sidebar, hover transforms) pra esse ancestral virar o containing block

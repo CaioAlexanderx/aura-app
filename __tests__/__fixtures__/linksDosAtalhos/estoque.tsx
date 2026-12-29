@@ -1,0 +1,36 @@
+// A tela do Estoque de verdade, com o que é pesado trocado por marcadores.
+// Importe depois de ./base e antes da tela.
+jest.mock("expo-secure-store", () => ({ getItemAsync: jest.fn(async () => null), setItemAsync: jest.fn(async () => undefined), deleteItemAsync: jest.fn(async () => undefined) }));
+export const mockEstoque = { consulta: false };
+jest.mock("@/hooks/useProducts", () => ({ useProducts: () => ({ products: [], categories: [], isLoading: false, isDemo: false, deleteProduct: jest.fn(), bulkDeleteProducts: jest.fn(), mergeSuggestion: null, clearMergeSuggestion: jest.fn(), updateProduct: jest.fn() }) }));
+jest.mock("@/hooks/useCategories", () => ({ ...jest.requireActual("@/hooks/useCategories"), useCategories: () => ({ tree: [], flattened: [], isLoading: false, refetch: jest.fn() }) }));
+jest.mock("@/hooks/useProductCategories", () => ({ useProductCategories: () => ({ categoryNames: [], categories: [], refetch: jest.fn() }) }));
+jest.mock("@/hooks/useEstoqueConsulta", () => ({ useEstoqueConsulta: () => ({ consulta: mockEstoque.consulta, carregando: false, semCusto: false }) }));
+jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: {} }) }));
+jest.mock("@/hooks/useImportProdutos", () => ({ useImportProdutos: () => ({ aberto: false, ocupado: false, escolherArquivo: jest.fn(), fase: "fechado", fechar: jest.fn() }) }));
+jest.mock("@/hooks/useReajusteDisponivel", () => ({ useReajusteDisponivel: () => false }));
+jest.mock("@/hooks/useUltimosReajustes", () => ({ useUltimosReajustes: () => false, ultimosReajustesQueryKey: (id: string) => ["ultimos", id] }));
+jest.mock("@/hooks/useEmiteNfse", () => ({ useEmiteNfse: () => false }));
+jest.mock("@/components/screens/estoque/useEstoquePremiumStyles", () => ({ useEstoquePremiumStyles: () => {} }));
+jest.mock("@/components/screens/estoque/ImportPlanilhaModal", () => ({ ImportPlanilhaModal: () => null }));
+jest.mock("@/components/screens/estoque/chegou/ChegouMercadoriaModal", () => ({ ChegouMercadoriaModal: (p: any) => { const { View } = jest.requireActual("react-native"); return <View testID="stub-chegou" {...{ dados: p }} />; } }));
+jest.mock("@/components/screens/estoque/ItemFormModal", () => ({ ItemFormModal: (p: any) => { const { View } = jest.requireActual("react-native"); return <View testID="stub-item-form" {...{ dados: p }} />; } }));
+jest.mock("@/components/screens/estoque/AlertsList", () => ({ AlertsList: () => null }));
+jest.mock("@/components/PrintLabels", () => ({ PrintLabels: () => null }));
+jest.mock("@/components/MergeDuplicatesModal", () => ({ MergeDuplicatesModal: () => null }));
+jest.mock("@/components/QuickBatchProductsModal", () => ({ QuickBatchProductsModal: () => null }));
+jest.mock("@/components/LinkProductModal", () => ({ LinkProductModal: () => null }));
+jest.mock("@/components/screens/estoque/ConvitePlanilha", () => ({ ConvitePlanilha: () => null }));
+jest.mock("@/components/screens/estoque/EstoqueKpiStrip", () => ({ EstoqueKpiStrip: () => null }));
+jest.mock("@/components/screens/estoque/nomesDeCor/ConferirNomesDeCor", () => ({ ConferirNomesDeCor: () => null }));
+jest.mock("@/components/screens/estoque/EntradaMercadoriaModal", () => ({ EntradaMercadoriaModal: () => null }));
+jest.mock("@/components/screens/estoque/DefinirFornecedorModal", () => ({ DefinirFornecedorModal: () => null }));
+jest.mock("@/components/screens/estoque/reajuste/AjustarPrecoModal", () => ({ AjustarPrecoModal: () => null }));
+jest.mock("@/components/screens/estoque/reajuste/UltimosReajustesModal", () => ({ UltimosReajustesModal: () => null }));
+jest.mock("@/components/screens/estoque/transferencia/TransferirModal", () => ({ TransferirModal: () => null }));
+jest.mock("@/components/screens/estoque/transferencia/TransferenciasModal", () => ({ TransferenciasModal: () => null }));
+jest.mock("@/components/screens/estoque/transferencia/EstoquePorLoja", () => ({ EstoquePorLoja: () => null }));
+jest.mock("@/components/screens/estoque/transferencia/BotaoTransferir", () => ({ BotaoTransferir: () => null }));
+jest.mock("@/components/ImportExportBar", () => ({ ImportExportBar: () => null }));
+import React from "react";
+export const EstoqueDeTeste = () => { const Tela = require("@/app/(tabs)/estoque").default; return <Tela />; };

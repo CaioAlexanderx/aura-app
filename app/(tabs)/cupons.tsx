@@ -7,6 +7,7 @@ import { useAuthStore } from "@/stores/auth";
 import { ScreenHero } from "@/components/ScreenHero";
 import { Icon } from "@/components/Icon";
 import { EmptyState } from "@/components/EmptyState";
+import { CupomDeAniversario } from "@/components/screens/cupons/CupomDeAniversario";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "@/components/Toast";
 import { pluralize } from "@/utils/plural";
@@ -228,6 +229,8 @@ export default function CuponsScreen() {
           </Pressable>
         ) : undefined}
       />
+
+      <CupomDeAniversario />
 
       {/* KPIs */}
       <View style={z.kpiRow}>
