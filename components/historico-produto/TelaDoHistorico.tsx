@@ -81,7 +81,7 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
   };
   const paginas = linhas.data?.pages || [];
   const prontas = useMemo(
-    () => paginas.flatMap((p) => p.linhas).map((l) => prepararLinha(l, { portas, lojaDe, acoes: dados?.acoes })),
+    () => paginas.flatMap((p) => p.linhas).map((l) => prepararLinha(l, { portas, lojaDe, acoes: dados?.acoes, unidade: dados?.produto.unidade })),
     [linhas.data, dados, portas.vendas, portas.clientes],
   );
   const total = paginas[0]?.total || 0;

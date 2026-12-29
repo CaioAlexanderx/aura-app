@@ -23,8 +23,8 @@ export function EscolherLoja({ titulo, lojas, periodo, pode, acoes, children }: 
   return (
     <Painel rotulo={titulo} titulo={titulo} testID="painel-loja" travado={false} onFechar={acoes.fechar}>
       <View style={{ gap: 8 }}>
-        <Rotulo>De qual loja</Rotulo>
-        <View accessibilityLabel="De qual loja" {...(WEB ? ({ role: "group" } as any) : null)} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <Rotulo>De qual loja?</Rotulo>
+        <View accessibilityLabel="De qual loja?" {...(WEB ? ({ role: "group" } as any) : null)} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {lojas.map((l) => <Pilula key={l.id} on={l.id === id} onPress={() => (l.id === id && resumo.isError ? resumo.refetch() : setId(l.id))} testID={"acao-loja-" + l.id} extra={WEB ? { "aria-pressed": l.id === id } : undefined}>{l.nome}</Pilula>)}
         </View>
       </View>

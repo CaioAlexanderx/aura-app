@@ -49,9 +49,12 @@ export function Resultado({ dados, celular, portas, onOutraLoja }: { dados: Hist
             <Text style={mini(C.ink3, "600")}>{k.rotulo}</Text>
             <Text style={numero(celular ? 17 : 20, celular ? 22 : 26)}>{m(k.valor)}</Text>
             {k.sub && k.chave === "ultima" && ultima ? (
+              <>
               <LinkDoDestino destino={destinoDaVenda(ultima.id, ultima.loja)} aria={eloDaVenda(ultima).aria} onOutraLoja={onOutraLoja} testID="resultado-abrir-ultima">
                 <Text style={mini(Colors.violet3, "600", SUBLINHADO)}>{eloDaVenda(ultima).texto + " · " + eloDaVenda(ultima).dia}</Text>
               </LinkDoDestino>
+              {r.ultima?.vendedor ? <Text style={mini()}>{"vendeu " + r.ultima.vendedor}</Text> : null}
+              </>
             ) : k.sub ? <Text style={mini()}>{m(k.sub)}</Text> : null}
           </View>
         ))}
