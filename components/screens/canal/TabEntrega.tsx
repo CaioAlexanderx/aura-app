@@ -123,6 +123,9 @@ function normalizeTiers(input: any): DistanceTier[] {
 const manterTexto = (salvo: number | null) => (atual: string) =>
   lerValor(atual) === salvo ? atual : escreverValor(salvo);
 
+/** 2.5 vira "2,5"; zero, vazio. */
+const escreverKm = (n: number) => (n ? String(n).replace(".", ",") : "");
+
 /** Campo de número que guarda o texto da lojista: "12," não vira "12,00" no meio da digitação. */
 function CampoDeNumero({ valor, escrever, aoMudar, ...resto }: {
   valor: number; escrever: (n: number) => string; aoMudar: (n: number) => void;
@@ -489,7 +492,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
         : 0;
   const previewTierLabel =
     pricingMode === "distance" && tiers.length > 0
-      ? `Até ${tiers[0].max_km} km`
+      ? `Até ${escreverKm(tiers[0].max_km)} km`
       : "";
   const prazo = textosDoPrazo(vitrine);
   const titulo = (icone: string, texto: string) => (
@@ -757,7 +760,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                             <CampoDeNumero
                               style={s.tierInput}
                               valor={t.max_km}
-                              escrever={(n) => (n ? String(n).replace(".", ",") : "")}
+                              escrever={escreverKm}
                               aoMudar={(n) => updateTier(idx, { max_km: n })}
                               accessibilityLabel={`Distância da faixa ${idx + 1}`}
                               placeholder="0"
@@ -800,7 +803,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
 
                       <Text style={s.helper}>
                         Exemplo: {tiers
-                          .map((t) => `Até ${t.max_km} km = R$${escreverValor(t.fee)}`)
+                          .map((t) => `Até ${escreverKm(t.max_km)} km = R$${escreverValor(t.fee)}`)
                           .join(" · ")}.
                       </Text>
                     </>

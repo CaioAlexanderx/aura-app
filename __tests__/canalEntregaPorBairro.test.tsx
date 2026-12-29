@@ -87,6 +87,7 @@ describe("a aba", () => {
     for (const v of ["", "2", "2,", "2,5"]) digitar("Distância da faixa 1", v);
     passar();
     expect(saveConfig).toHaveBeenLastCalledWith({ delivery_distance_tiers: [{ max_km: 2.5, fee: 12.5 }] });
+    expect(screen.getByText(/Exemplo: Até 2,5 km = R\$12,50/)).toBeTruthy();
     // A resposta do salvamento não mexe no texto; valor vindo de fora, sim.
     digitar("Taxa da faixa 1", "12,5");
     trocar({ ...base, delivery_distance_tiers: [{ fee: 12.5, max_km: 2.5 }] });
