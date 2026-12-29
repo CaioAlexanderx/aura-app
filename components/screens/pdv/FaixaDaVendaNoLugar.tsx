@@ -113,7 +113,7 @@ const s = StyleSheet.create({
   titulo: { fontSize: 14, fontWeight: "700", color: Colors.ink, lineHeight: 20 },
   corpo: { fontSize: 13.5, color: Colors.ink2, marginTop: 2, lineHeight: 19 },
   aviso: { fontSize: 13.5, color: Colors.red, marginTop: 2, lineHeight: 19, fontWeight: "600" },
-  acoes: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  acoes: { flexDirection: "row", flexWrap: "wrap", gap: 8, flexShrink: 1, minWidth: 0, maxWidth: "100%" },
   botao: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg3, alignItems: "center", justifyContent: "center" },
   botaoCheio: { backgroundColor: Colors.violet, borderColor: Colors.violet },
   botaoTxt: { fontSize: 14, fontWeight: "700", color: Colors.ink },
