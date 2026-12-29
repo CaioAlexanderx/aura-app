@@ -23,7 +23,7 @@ import { QuemMaisVendeu } from "./QuemMaisVendeu";
 import { Resultado } from "./Resultado";
 import { UltimasVendas } from "./UltimasVendas";
 import type { Pendencia } from "./regras/precisaDeVoce";
-import { resultadoDoPeriodo, type NumerosDoPainel, type PeriodoDoPainel } from "./regras/resultado";
+import { resultadoDoPeriodo, VENDIDO_NO_MES, type NumerosDoPainel, type PeriodoDoPainel } from "./regras/resultado";
 import { barrasPorHora, linhaDeVenda, type LinhaDeVenda, type VendaDoPainel } from "./regras/vendas";
 import { useAnalise, useVendasDoPainel } from "./useDadosDoPainel";
 import type { GraficoMei } from "@/utils/painelMei";
@@ -91,7 +91,7 @@ export function PainelVidro(p: Props) {
   if (isDemo) {
     // A demonstração não tem vendas por dia: fica o que ela tem.
     r.barras = [];
-    r.apoios = r.apoios.filter((a) => a.rotulo !== "Vendas no mês");
+    r.apoios = r.apoios.filter((a) => a.rotulo !== VENDIDO_NO_MES);
   }
 
   const linhas = veVendas ? p.vendas.map((v) => linhaDeVenda(v, hoje, consolidado)) : linhasDoResumo(d.recentSales, consolidado);

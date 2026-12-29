@@ -69,13 +69,24 @@ describe("Resultado", () => {
 
   test("a projeção aparece: saldo no ritmo dos dias que passaram", () => {
     expect(projecaoDoMes(d, HOJE)).toBe(Math.round(2652.2 * (31 / 12)));
-    expect(r("mes").apoios.map((a) => a.rotulo)).toEqual(["Vendas no mês", "Ticket médio", "Projeção do fim do mês"]);
+    expect(r("mes").apoios.map((a) => a.rotulo)).toEqual(["Vendido no mês", "Ticket médio", "Saldo previsto no dia 31"]);
     expect(projecaoDoMes({ ...d, projection: 9000 }, HOJE)).toBe(9000);
+  });
+  test("o saldo previsto diz o último dia do mês corrente", () => {
+    const ultimo = (hoje: string) => r("mes", { hoje }).apoios[2].rotulo;
+    expect(["2027-02-10", "2028-02-10", "2027-04-10", "2026-12-29"].map(ultimo)).toEqual([28, 29, 30, 31].map((n) => "Saldo previsto no dia " + n));
+  });
+  test("o vendido avisa que inclui o que falta receber; Hoje e 7 dias ficam como estavam", () => {
+    const ajuda = (n: number) => r("mes", { analise: { ...analise, summary: { ...analise.summary, total_sales: n } } }).apoios[0].ajuda;
+    expect(ajuda(85)).toBe("85 vendas, recebidas ou a receber");
+    expect(ajuda(1)).toBe("1 venda, recebida ou a receber");
+    expect(ajuda(0)).toBe("0 vendas");
+    expect(JSON.stringify([r("hoje"), r("semana")])).not.toMatch(/a receber|Vendido no mês|previsto/);
   });
   test("sem entrada, ou no vermelho, não há projeção", () => {
     expect(projecaoDoMes({ ...d, revenue: 0 }, HOJE)).toBeNull();
     expect(projecaoDoMes({ ...d, net: -100 }, HOJE)).toBeNull();
-    expect(r("mes", { d: { ...d, net: -100 } }).apoios.map((a: any) => a.rotulo)).toEqual(["Vendas no mês", "Ticket médio"]);
+    expect(r("mes", { d: { ...d, net: -100 } }).apoios.map((a: any) => a.rotulo)).toEqual(["Vendido no mês", "Ticket médio"]);
   });
   test("Mês: saldo, entradas e saídas do /dashboard; barras do dia 1 até hoje", () => {
     const m = r("mes");

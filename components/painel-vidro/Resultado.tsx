@@ -11,7 +11,7 @@ import { Cartao, LinkTexto, Selo, Traco, numero } from "./pecas";
 import { PERIODOS_DO_PAINEL, reaisComSinal, type PeriodoDoPainel, type ResultadoDoPeriodo } from "./regras/resultado";
 import { ICONE, TOM, cheia } from "./tons";
 
-/** O que entrou e o que saiu: a barra dividida e os dois valores, com seta. */
+/** O que já foi recebido e pago: a barra dividida e os dois valores, com seta. */
 function EntrouSaiu({ entrou, saiu, chave, m }: { entrou: number; saiu: number; chave: string; m: (t: string) => string }) {
   const lado = (tom: "bom" | "ruim", icone: string, valor: number, fim: string) => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
@@ -26,15 +26,15 @@ function EntrouSaiu({ entrou, saiu, chave, m }: { entrou: number; saiu: number; 
         {saiu > 0 ? <View style={[{ flexGrow: saiu, flexShrink: 1, flexBasis: 0, minWidth: 6, borderRadius: 5 }, cheia("ruim"), enche(0.12)]} /> : null}
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", rowGap: 4, columnGap: 14 }}>
-        {lado("bom", ICONE.entra, entrou, " entraram")}
-        {lado("ruim", ICONE.sai, saiu, " saíram")}
+        {lado("bom", ICONE.entra, entrou, " recebidos")}
+        {lado("ruim", ICONE.sai, saiu, " pagos")}
       </View>
     </View>
   );
 }
 
-/** Na coluna estreita, quebra antes de "até o dia 29", nunca no meio. */
-const juntoNoFim = (t: string): string => t.replace(/até o dia \d+/, (fim) => fim.replace(/ /g, "\u00A0"));
+/** Na coluna estreita, quebra antes de "até o dia 29" e de "recebidas ou a receber", nunca no meio. */
+const juntoNoFim = (t: string): string => t.replace(/até o dia \d+|recebidas? ou a receber/, (fim) => fim.replace(/ /g, "\u00A0"));
 
 export function Resultado({ r, escopo, entra, periodo, onPeriodo, onVer, celular }: {
   r: ResultadoDoPeriodo;
@@ -102,8 +102,8 @@ export function Resultado({ r, escopo, entra, periodo, onPeriodo, onVer, celular
               <NumeroQueConta valor={k.valor} chave={chave} formata={dinheiro} style={[numero(celular ? 17 : 22, celular ? 22 : 26), cor(k.valor)]} />
               {k.selo && !ocultos ? <Selo peq tom={k.selo.tom} seta={k.selo.seta} testID={"apoio-selo-" + k.rotulo} style={{ alignSelf: "center" }}>{k.selo.texto}</Selo> : null}
             </View>
-            {k.ajuda ? <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{k.ajuda}</Text> : null}
             {k.contra && !ocultos ? <Text testID={"apoio-contra-" + k.rotulo} style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{juntoNoFim(k.contra)}</Text> : null}
+            {k.ajuda ? <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{juntoNoFim(k.ajuda)}</Text> : null}
           </View>
         ))}
       </View>
