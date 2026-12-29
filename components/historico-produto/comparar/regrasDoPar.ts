@@ -2,7 +2,7 @@
 import { normalizeUnit } from "@/utils/matconUnits";
 import { TITULO_DAS_BARRAS, barrasProntas, etiqueta } from "../regras/resultado";
 import { contaPorPeca, pecas, umaCasa } from "../regras/textos";
-import { haDias, quantidade, saiuSemVenda, valorDaMedida, type Mascara } from "./regras";
+import { NENHUMA, haDias, quantidade, saiuSemVenda, valorDaMedida, type Mascara } from "./regras";
 import type { Achado, LadoDoPar, Par, ProdutoCurto } from "./tipos";
 
 /** Peça com peça, metro com metro: só assim "a mais" quer dizer alguma coisa. */
@@ -44,7 +44,7 @@ export function linhasDoPar(p: Par, m: Mascara): LinhaDoPar[] {
   // "Nenhuma" ganha de qualquer quantidade, em peça ou em metro.
   const umNaoPerdeu = p.este.semVenda === 0 || p.outro.semVenda === 0;
   return [
-    linha(comparavel ? "Peças vendidas" : "Quantidade vendida", (l) => quantidade(l.pecas, l.unidade), emPecas((l) => l.pecas)),
+    linha(comparavel ? "Peças vendidas" : "Quantidade vendida", (l) => (l.pecas === 0 ? NENHUMA : quantidade(l.pecas, l.unidade)), emPecas((l) => l.pecas)),
     linha("Faturamento", (l) => valorDaMedida("faturamento", l.faturamento, { m }), (l) => l.faturamento),
     ...(p.custo ? [
       linha("Lucro", (l) => valorDaMedida("lucro", l.lucro, { m }), (l) => l.lucro),

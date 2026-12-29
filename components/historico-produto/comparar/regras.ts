@@ -32,7 +32,7 @@ export function haDias(n: number | null): string {
   const d = Math.round(n);
   return d <= 0 ? "hoje" : "há " + d + (d === 1 ? " dia" : " dias");
 }
-const NENHUMA = "nenhuma";
+export const NENHUMA = "nenhuma";
 /** "nenhuma", "1 peça", "1,1 peças". */
 export function saiuSemVenda(n: number, unidade?: string | null): string {
   if (n === 0) return NENHUMA;

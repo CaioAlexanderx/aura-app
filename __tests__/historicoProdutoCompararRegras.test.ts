@@ -130,6 +130,11 @@ describe("fila", () => {
 });
 
 describe("lado a lado", () => {
+  test("quem não vendeu: nenhuma, como na medida e na fila", () => {
+    const base = lerPar(PAR());
+    const l = linhasDoPar({ ...base, este: { ...base.este, pecas: 0 } }, (v) => v)[0];
+    expect([l.este, l.melhor]).toEqual(["nenhuma", "outro"]);
+  });
   const par = (este: any = {}, outro: any = {}, o: any = {}) => lerPar(PAR({ este: LADO("P1", "Este", este), outro: LADO("P2", "Vestido liso", outro), ...o }));
   const igualSemVenda = { sem_venda: 2 };
   test("a frase, com singular e plural", () => {
