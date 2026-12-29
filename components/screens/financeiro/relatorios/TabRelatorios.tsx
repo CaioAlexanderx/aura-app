@@ -31,9 +31,11 @@ import { AjustarRelatorio, type CategoriaDoPainel } from "./AjustarRelatorio";
 import { useCategories } from "@/hooks/useCategories";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { BaixarRelatorio } from "./BaixarRelatorio";
+import { AbrePeloLink } from "@/components/AbrePeloLink";
+import { PARAMS_DO_RELATORIO, type PedidoDoRelatorio } from "@/utils/relatorioPeloLink";
 import { formatarCnpj, TETO_DO_ARQUIVO, type Empresa } from "@/utils/relatorioArquivo";
 import {
-  MODELOS, PERIODOS, MODELO_INICIAL, modelosVisiveis, colunasVisiveis, ordemEfetiva, faixaDoPeriodo,
+  MOD_RELATORIOS, MODELOS, PERIODOS, MODELO_INICIAL, modelosVisiveis, colunasVisiveis, ordemEfetiva, faixaDoPeriodo,
   fraseResposta, kpisDoModelo, avisoDeCobertura, hojeSP, textoDaFrase, chaveDoModeloLembrado,
   type PeriodoRelatorio, type LinhaRelatorio,
 } from "@/utils/relatorioProdutos";
@@ -43,9 +45,11 @@ var LARGURA_COMPACTA = 600;
 type Props = {
   /** Para onde "Cadastrar custos" leva. null = sem link (Studio, ou sem acesso ao Estoque). */
   hrefCustos?: string | null;
+  /** 29/12/2026: categoria, período e ordem escritos no endereço (utils/relatorioPeloLink.ts). */
+  link?: PedidoDoRelatorio | null;
 };
 
-export function TabRelatorios({ hrefCustos }: Props) {
+export function TabRelatorios({ hrefCustos, link }: Props) {
   var { width } = useWindowDimensions();
   var compacto = width < LARGURA_COMPACTA;
 
@@ -70,6 +74,8 @@ export function TabRelatorios({ hrefCustos }: Props) {
   var chaveLembrada = chaveDoModeloLembrado(userId, consolidatedView ? "todas" : companyId);
   var st = useEstadoDoRelatorio(chaveLembrada);
   var estado = st.estado;
+  // Aberto por um link: espera ele valer, para não buscar o último modelo à toa.
+  var [linkAberto, setLinkAberto] = useState(false);
   var hoje = useMemo(function() { return hojeSP(); }, []);
 
   // Personalizado incompleto ou inválido: a tela segue no último período válido.
@@ -78,7 +84,7 @@ export function TabRelatorios({ hrefCustos }: Props) {
   if ("de" in faixaAgora) ultimaFaixa.current = { de: faixaAgora.de, ate: faixaAgora.ate, periodo: st.periodo };
   var faixa = ultimaFaixa.current;
 
-  var r = useRelatorioProdutos({ estado: estado, faixa: faixa, podeVerCusto: podeVerCusto, habilitado: !permissaoCarregando });
+  var r = useRelatorioProdutos({ estado: estado, faixa: faixa, podeVerCusto: podeVerCusto, habilitado: !permissaoCarregando && (!link || linkAberto) });
 
   // Custo cortado pelo backend (consolidado com loja restrita, ou 403).
   useEffect(function() {
@@ -209,6 +215,8 @@ export function TabRelatorios({ hrefCustos }: Props) {
 
   return (
     <View testID="relatorios-tab" style={{ gap: 14 }}>
+      <AbrePeloLink pedido={link ? JSON.stringify(link) : null} limpar={PARAMS_DO_RELATORIO} mod={MOD_RELATORIOS} noConsolidado
+        abrir={function() { st.abrirPeloLink(link!); setLinkAberto(true); }} />
       <View style={[s.topo, compacto && { flexDirection: "column", alignItems: "stretch" }]}>
         <View style={{ flex: compacto ? undefined : 1 }}>
           <Text style={s.titulo}>Relatórios</Text>

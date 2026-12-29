@@ -38,6 +38,7 @@ import { textoDaImportacao, TEXTO_ARQUIVO_VAZIO, COLUNAS_DO_MODELO, LINHAS_DO_MO
 import { MSG_SESSAO_TERMINOU, MSG_ERRO_SEM_EXPLICACAO } from "@/utils/mensagensDoApp";
 import { TabRelatorios } from "@/components/screens/financeiro/relatorios/TabRelatorios";
 import { MOD_RELATORIOS } from "@/utils/relatorioProdutos";
+import { PARAMS_DO_RELATORIO, lerPedidoDoRelatorio } from "@/utils/relatorioPeloLink";
 import { AbaCalendario, BotaoNovaConta, LARGURA_DO_CELULAR } from "@/components/calendario-financeiro/AbaCalendario";
 import { MOD_CALENDARIO } from "@/components/calendario-financeiro/regras";
 import { useVisibleModules, useVisibleModulesProntos } from "@/hooks/useVisibleModules";
@@ -223,7 +224,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   var layout = getLayoutForWidth(vw);
   var IS_NARROW = vw < 480;
 
-  var params = useLocalSearchParams<{ tab?: string; focus?: string; visao?: string; tipo?: string; dia?: string; conta?: string; parcelas?: string; ver?: string; loja?: string; novo?: string }>();
+  var params = useLocalSearchParams<{ tab?: string; focus?: string; visao?: string; tipo?: string; dia?: string; conta?: string; parcelas?: string; ver?: string; loja?: string; novo?: string; categoria?: string; de?: string; ate?: string; ordem?: string }>();
   var paramTab = typeof params.tab === "string" ? params.tab : undefined;
   var paramFocus = typeof params.focus === "string" ? params.focus : undefined;
   var initialTab = paramTab && TAB_KEY_TO_INDEX[paramTab] !== undefined ? TAB_KEY_TO_INDEX[paramTab] : TAB_INDEX.visao;
@@ -243,6 +244,9 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
     return { dia: linkDia, conta: linkConta, parcelas: linkParcelas, atrasadas: linkAtrasadas, loja: linkLoja };
   }, [temLink, linkDia, linkConta, linkParcelas, linkAtrasadas, linkLoja]);
   var limparLink = useLimparEndereco("dia", "conta", "parcelas", "ver", "loja");
+  // 29/12/2026: "Ver a categoria toda", no histórico do produto.
+  var linkDoRelatorio = paramTab === "relatorios" ? lerPedidoDoRelatorio(params) : null;
+  var limparRelatorio = useLimparEndereco(...PARAMS_DO_RELATORIO);
   // F4 (29/09/2026): atraso clicado → Lançamentos, no Quadro, no tipo certo.
   // Também por link: ?tab=lancamentos&visao=quadro&tipo=expense.
   var [focoQuadro, setFocoQuadro] = useState<FocoDoQuadro>(
@@ -294,6 +298,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   var { consulta: soConsulta } = useEstoqueConsulta();
   var abaRelatorios = !isDemo && !soConsulta && visiveis.has(MOD_RELATORIOS);
   var naAbaRelatorios = activeTab === TAB_INDEX.relatorios;
+  var temLinkDoRelatorio = !!linkDoRelatorio;
   // 28/12/2026: aba Calendário, com a própria consulta e o próprio mês. A
   // Topbar, os banners e o erro dos lançamentos não valem nela.
   var abaCalendario = !isDemo && visiveis.has(MOD_CALENDARIO);
@@ -301,8 +306,10 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   var abaPropria = naAbaRelatorios || naAbaCalendario;
   var calendarioNoCelular = naAbaCalendario && abaCalendario && vw < LARGURA_DO_CELULAR;
   useEffect(function() {
-    if (naAbaRelatorios && modulosProntos && !abaRelatorios) setActiveTab(TAB_INDEX.visao);
-  }, [naAbaRelatorios, modulosProntos, abaRelatorios]);
+    if (!naAbaRelatorios || !modulosProntos || abaRelatorios) return;
+    setActiveTab(TAB_INDEX.visao);
+    if (temLinkDoRelatorio) limparRelatorio();
+  }, [naAbaRelatorios, modulosProntos, abaRelatorios, temLinkDoRelatorio, limparRelatorio]);
   // "Cadastrar custos": a conferência de custo em massa, se a pessoa a vê; senão o Estoque.
   // No Studio a rota de (tabs) tiraria a pessoa do shell: sem link.
   // 09/12/2026: a mesma regra serve a Vendas (lucro por venda): utils/lucroDaVenda.
@@ -797,7 +804,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
         )}
 
         {/* 13/11/2026 (p-115a): não depende da query dos lançamentos. */}
-        {naAbaRelatorios && abaRelatorios && <TabRelatorios hrefCustos={hrefCustos} />}
+        {naAbaRelatorios && abaRelatorios && <TabRelatorios hrefCustos={hrefCustos} link={linkDoRelatorio} />}
 
         <ResultadoImportacaoModal
           visible={!!resultadoImport}

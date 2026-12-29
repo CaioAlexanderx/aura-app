@@ -128,6 +128,14 @@ describe("a tela", () => {
     expect(mockUrls[mockUrls.length - 1]).not.toContain("tipo=");
     expect(texto()).toContain("Vendas para Marina Alves");
   });
+  test("a loja entra no endereço ao abrir, para o voltar achar o produto depois de trocar de loja", async () => {
+    await montar();
+    expect(mockSetParams.mock.calls).toEqual([[{ loja: "L1" }]]);
+    await act(async () => { root.unmount(); }); mockSetParams.mockClear();
+    mockParams = { produto: "P1", loja: "L1" };
+    await montar();
+    expect(mockSetParams).not.toHaveBeenCalled();
+  });
   test("período e lojas ficam no endereço", async () => {
     await montar();
     await toca(id("periodo-90"));

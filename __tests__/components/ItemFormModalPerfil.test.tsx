@@ -73,6 +73,7 @@ jest.mock("@/services/matconApi", () => ({
 }));
 
 import { ItemFormModal } from "@/components/screens/estoque/ItemFormModal";
+import { CategoriaSheet } from "@/components/screens/estoque/item-form/CategorySelector";
 
 // Rótulos, exemplos e perguntas que só o perfil Matcon mostra.
 const SO_DO_MATCON = [
@@ -597,6 +598,15 @@ describe("Ver histórico", () => {
     act(() => { link(tree).props.onClick(clique()); });
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith("/estoque/historico?produto=p9");
+    tree.unmount();
+  });
+  test("vindo de Escolher a categoria (Comparar), a escolha já está aberta, uma vez por abertura", () => {
+    const aberta = (t: any) => t.root.findAllByType(CategoriaSheet as any).length === 1;
+    const normal = abrir({ editProduct: PRODUTO }).tree; expect(aberta(normal)).toBe(false); normal.unmount();
+    const { tree } = abrir({ editProduct: PRODUTO, abrirNaCategoria: true });
+    expect(aberta(tree)).toBe(true);
+    act(() => { tree.root.findByType(CategoriaSheet as any).props.onClose(); });
+    expect(aberta(tree)).toBe(false);
     tree.unmount();
   });
   test("no cadastro novo, ou sem a porta, não aparece", () => {

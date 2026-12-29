@@ -6,6 +6,9 @@
 //   GET /companies/:id/products/:pid/historico/lista    a lista inteira, para a planilha
 //   GET /companies/:id/products/historico/diferencas    "Faltam N" de vários produtos
 //   GET /companies/:id/products/historico/nao-fecham    os produtos que não fecham (Alertas e Painel)
+//   GET /companies/:id/products/:pid/historico/comparar          este produto perto dos outros (entrega 4)
+//   GET /companies/:id/products/:pid/historico/comparar/:outro   lado a lado com um deles
+//   GET /companies/:id/products/historico/buscar        qualquer produto da loja, para o lado a lado
 //
 // Só leitura; o que grava está em historicoProdutoAcoesApi.ts. Custo, lucro e margem só existem na resposta para quem pode ver;
 // aqui eles viram null, nunca zero.
@@ -15,6 +18,7 @@ import type {
   AcoesDoHistorico, FiltroDasLinhas, HistoricoDoProduto, LinhaDoHistorico, PaginaDeLinhas, Pessoa, VendaCurta,
 } from "@/components/historico-produto/tipos";
 import type { PeriodoDoHistorico } from "@/components/historico-produto/links";
+import type { Achado, Ambito, Comparacao, LadoDoPar, Medida, Par, ProdutoCurto } from "@/components/historico-produto/comparar/tipos";
 
 /** De quem é o histórico: a loja, o produto como ele se chama nela, o período e se soma as lojas. */
 export type AlvoDoHistorico = { companyId: string; produto: string; periodo: PeriodoDoHistorico; todas: boolean };
@@ -188,6 +192,52 @@ function lerNaoFecham(r: any): NaoFecham {
   return { itens, total: Math.max(n(r.total), itens.length) };
 }
 
+// ── Comparar (entrega 4) ────────────────────────────────────
+const MEDIDAS: Medida[] = ["pecas", "faturamento", "lucro", "margem", "ultima_venda", "sem_venda"];
+const curto = (v: any): ProdutoCurto => ({ id: String(v.id), nome: t(v.nome) || "Produto" });
+/** Resposta sem o que a seção precisa vale o mesmo que servidor sem a rota. */
+const semRota = () => Object.assign(new Error("resposta sem comparação"), { status: 404 });
+
+export function lerComparacao(r: any): Comparacao {
+  const veCusto = !!r && !!r.permissoes && r.permissoes.custo === true;
+  const existe = (m: any): boolean => MEDIDAS.includes(m) && (veCusto || (m !== "lucro" && m !== "margem"));
+  const medidas = lista(r && r.medidas).filter((x) => x && existe(x.chave))
+    .map((x) => ({ chave: x.chave as Medida, este: ouNull(x.este), media: ouNull(x.media), posicao: ouNull(x.posicao), de: n(x.de) }));
+  if (!medidas.length) throw semRota();
+  const per = r.periodo || {};
+  const cat = r.categoria && t(r.categoria.nome);
+  return {
+    todas: r.escopo === "todas",
+    periodo: { de: String(per.de || ""), ate: String(per.ate || "") },
+    ambito: r.ambito === "categoria" && cat ? "categoria" : "loja",
+    categoria: cat ? { nome: cat, filtro: t(r.categoria.filtro) || t(r.categoria.id) || cat } : null,
+    produtos: n(r.produtos), faturamentoTotal: n(r.faturamento_total), fatia: ouNull(r.fatia),
+    unidadesMisturadas: r.unidades_misturadas === true,
+    medida: existe(r.medida) ? r.medida : "pecas", medidas,
+    fila: lista(r.fila).filter((l) => l && l.id && ouNull(l.posicao)).map((l) => {
+      const lojas = lista(l.por_loja).filter((x) => x && t(x.nome)).map((x) => ({ nome: t(x.nome) as string, valor: n(x.valor) }));
+      return { ...curto(l), lugar: n(l.lugar) || n(l.posicao), posicao: n(l.posicao), categoria: t(l.categoria), unidade: t(l.unidade), valor: ouNull(l.valor), este: l.este === true, loja: t(l.loja_id), porLoja: lojas.length ? lojas : null };
+    }),
+    vizinhos: lista(r.vizinhos).filter((v) => v && v.id).map(curto),
+  };
+}
+
+function lerLado(l: any): LadoDoPar {
+  return {
+    ...curto(l), unidade: t(l.unidade), loja: t(l.loja_id),
+    pecas: n(l.pecas), faturamento: n(l.faturamento), lucro: ouNull(l.lucro), margem: ouNull(l.margem), porSemana: n(l.pecas_por_semana),
+    ultimaVenda: ouNull(l.ultima_venda), semVenda: n(l.sem_venda), preco: ouNull(l.preco), precoMaior: ouNull(l.preco_maior), estoque: ouNull(l.estoque),
+  };
+}
+export function lerPar(r: any): Par {
+  if (!r || !r.este || !r.outro || !r.outro.id) throw new Error("resposta sem os dois produtos");
+  return {
+    custo: !!r.permissoes && r.permissoes.custo === true, este: lerLado(r.este), outro: lerLado(r.outro),
+    barrasPor: r.barras && r.barras.por === "mes" ? "mes" : "semana",
+    barras: lista(r.barras && r.barras.itens).map((b) => ({ de: String(b.de || ""), ate: String(b.ate || ""), este: n(b.este), outro: n(b.outro) })),
+  };
+}
+
 export const historicoProdutoApi = {
   resumo: (a: AlvoDoHistorico): Promise<HistoricoDoProduto> =>
     request<any>(base(a) + query(comuns(a)), { retry: 1, timeout: 20000 }).then(lerResumo),
@@ -207,4 +257,13 @@ export const historicoProdutoApi = {
   /** Servidor antigo responde 404: quem chama trata como "nada a mostrar". */
   naoFecham: (companyId: string, p: { todas: boolean; limite: number }): Promise<NaoFecham> =>
     request<any>("/companies/" + companyId + "/products/historico/nao-fecham" + query([["escopo", p.todas ? "todas" : "loja"], ["periodo", "30"], ["limite", p.limite]]), { retry: 0, timeout: 20000 }).then(lerNaoFecham),
+  /** Servidor antigo: 404 sem código, ou 503 (quem chama trata). */
+  comparar: (a: AlvoDoHistorico, p: { ambito: Ambito; medida: Medida }): Promise<Comparacao> =>
+    request<any>(base(a) + "/comparar" + query([...comuns(a), ["ambito", p.ambito], ["medida", p.medida]]), { retry: 0, timeout: 20000 }).then(lerComparacao),
+  compararCom: (a: AlvoDoHistorico, outro: string): Promise<Par> =>
+    request<any>(base(a) + "/comparar/" + encodeURIComponent(outro) + query(comuns(a)), { retry: 1, timeout: 20000 }).then(lerPar),
+  /** Sem texto, os que mais venderam. */
+  buscar: (a: AlvoDoHistorico, texto: string): Promise<Achado[]> =>
+    request<any>("/companies/" + a.companyId + "/products/historico/buscar" + query([["q", texto], ["fora", a.produto], ...comuns(a)]), { retry: 0, timeout: 20000 })
+      .then((r) => lista(r && r.itens).filter((i) => i && i.id).map((i) => ({ ...curto(i), categoria: t(i.categoria), unidade: t(i.unidade), vendidas: n(i.vendidas) }))),
 };

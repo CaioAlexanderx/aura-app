@@ -237,9 +237,11 @@ type Props = {
   onImprimirEtiquetas?: (productId: string) => void;
   /** 28/12/2026: o endereço do histórico do produto. Ausente: sem "Ver histórico". */
   historicoDe?: (productId: string) => string;
+  /** 29/12/2026: abre já na escolha da categoria (/estoque?editar=<id>&campo=categoria). */
+  abrirNaCategoria?: boolean;
 };
 
-export function ItemFormModal({ visible, onClose, initialType = "product", editProduct, onSaved, cadastrarVarios, onImprimirEtiquetas, historicoDe }: Props) {
+export function ItemFormModal({ visible, onClose, initialType = "product", editProduct, onSaved, cadastrarVarios, onImprimirEtiquetas, historicoDe, abrirNaCategoria }: Props) {
   const largura = useLarguraDaJanela();
   const duasColunas = usaDuasColunas(largura, IS_WEB);
   const narrow = !duasColunas;
@@ -929,6 +931,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   useEffect(() => {
     if (!visible) return;
     semear(editProduct || null, initialType);
+    setCatSheet(!!abrirNaCategoria);
     setSaidaParaVarios(false);
     setVarios(!!cadastrarVarios?.abrirNaEscolha && !editProduct && initialType === "product");
     // Semeia UMA vez por abertura: o modal é dono do próprio estado
