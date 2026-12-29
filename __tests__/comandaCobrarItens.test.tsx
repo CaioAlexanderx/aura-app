@@ -140,6 +140,20 @@ describe("FecharComandaModal — Alguns itens", () => {
     return { tree, onCobrar };
   }
 
+  it("o couvert ainda não pago entra no que fica na comanda", async () => {
+    const { tree } = await abrir({ ...COMANDA, couvert: { unit: 15, pessoas: 2, total: 30 } });
+    act(() => { porId(tree, "fechar-comanda-modo-itens").props.onPress(); });
+    act(() => { porId(tree, "itens-marcar-i3").props.onPress(); });
+    act(() => { porId(tree, "itens-marcar-i4").props.onPress(); });
+    expect(texto(porId(tree, "fechar-comanda-fica"))).toBe("R$ 124,00");
+    expect(texto(porId(tree, "fechar-comanda-consumo"))).toContain("Fica na comanda, com o couvert");
+    // tudo marcado: o couvert vai junto, nada fica
+    act(() => { porId(tree, "itens-marcar-i1").props.onPress(); });
+    act(() => { porId(tree, "itens-marcar-i2").props.onPress(); });
+    expect(texto(porId(tree, "fechar-comanda-fica"))).toBe("R$ 0,00");
+    expect(texto(porId(tree, "fechar-comanda-consumo"))).not.toContain("com o couvert");
+  });
+
   it("sem o backend novo o modo não aparece", async () => {
     const { tree } = await abrir(COMANDA_ANTIGA);
     expect(porId(tree, "fechar-comanda-modo-dividir")).toBeDefined();

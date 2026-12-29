@@ -262,7 +262,7 @@ function CartaoMesa(props: { c: CartaoDaMesa; colunas: number; onPress: (c: Cart
         </View>
       )}
       <View style={[s.mesaPe, colunas === 2 && s.mesaPeEstreito]}>
-        <Text style={[s.mesaLinha, colunas === 2 && s.mesaLinhaEstreita]} numberOfLines={colunas === 2 ? 2 : 1} testID={"salao-mesa-linha-" + c.mesa.numero}>{c.linha}</Text>
+        <Text style={[s.mesaLinha, colunas === 2 && s.mesaLinhaEstreita]} numberOfLines={2} testID={"salao-mesa-linha-" + c.mesa.numero}>{c.linha}</Text>
         {c.ocupada && <Text style={s.mesaValor} testID={"salao-mesa-total-" + c.mesa.numero}>{reaisCurto(c.total)}</Text>}
       </View>
     </Pressable>

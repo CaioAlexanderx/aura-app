@@ -103,7 +103,7 @@ import { FreteSection, type FreteProps } from "./FreteSection";
 import { CalculadoraAmbiente } from "@/components/matcon/CalculadoraAmbiente";
 import { LoteDoItem } from "@/components/matcon/LotePicker";
 import type { LotAllocation } from "@/services/matconApi";
-import { ehTaxaOuCouvert, rotuloDaComanda } from "@/utils/comanda";
+import { ehTaxaOuCouvert, nomeEConta, rotuloDaComanda } from "@/utils/comanda";
 import { GuardarMenu } from "./GuardarMenu";
 import { contarProdutosDoCarrinho } from "@/utils/contarProdutosDoCarrinho";
 import { estadoDoDoc, mascararDoc, mensagemDoDoc } from "@/utils/nfseAutomatica";
@@ -881,10 +881,10 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
         {comanda && comanda.charging && (
           <View style={s.quoteCard} testID="comanda-cobrando">
             <View style={s.quoteCardHead}>
-              <Text style={s.quoteCardTitle} numberOfLines={1}>
+              <Text style={s.quoteCardTitle} numberOfLines={2}>
                 Cobrando a comanda {rotuloDaComanda(comanda.charging.number, comanda.charging.name)}
               </Text>
-              <Pressable onPress={comanda.charging.onCancel} style={s.quoteCardGhostBtn} testID="comanda-cancelar-cobranca">
+              <Pressable onPress={comanda.charging.onCancel} style={[s.quoteCardGhostBtn, { flexGrow: 0 }]} testID="comanda-cancelar-cobranca">
                 <Text style={s.quoteCardGhostTxt} numberOfLines={1}>Cancelar</Text>
               </Pressable>
             </View>
@@ -1561,8 +1561,8 @@ function CartItem({
         <View style={[s.itemImg, Platform.OS === "web" ? (imgBg as any) : { backgroundColor: accent + "22", borderWidth: 1, borderColor: accent + "44" }]}>
           <Text style={s.itemLetter}>{letter}</Text>
         </View>
-        <Text numberOfLines={1} style={s.itemName}>
-          {item.name}
+        <Text numberOfLines={ehTaxaOuCouvert(item.productId) ? 2 : 1} style={s.itemName}>
+          {ehTaxaOuCouvert(item.productId) ? <>{nomeEConta(item.name)[0]}<Text style={{ whiteSpace: "nowrap" } as any}>{nomeEConta(item.name)[1]}</Text></> : item.name}
         </Text>
         <Text style={s.itemPrice} numberOfLines={1}>
           {fmtCurrency(item.price * item.qty)}

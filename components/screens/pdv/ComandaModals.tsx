@@ -43,7 +43,7 @@ import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { podeImprimirDireto, tentarImprimirDireto } from "@/lib/impressaoDesktop";
 import {
   numeroDaComanda, taxaDeServico, htmlDoConsumo, TAXA_DE_SERVICO_PCT, type Comanda,
-  valorDoCouvert, nomeDaLinhaDoCouvert, selecaoEhAComandaToda, couvertPago,
+  valorDoCouvert, nomeDaLinhaDoCouvert, nomeEConta, selecaoEhAComandaToda, couvertPago,
   nomeDaComanda, rotuloDaComanda, MAX_NOME_DA_COMANDA, mesaENome, servicoVemMarcado, totalACobrar,
   minutosAberta, tempoDaComanda,
   PESSOAS_NA_DIVISAO, FORMAS_NA_DIVISAO, partesIguais, somaDasPartes, diferencaDaDivisao, divisaoConfere,
@@ -228,7 +228,7 @@ export function AdicionarAComandaModal(props: AdicionarProps) {
             >
               {saving
                 ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={[s.btnPriTxt, !pronto && { color: "rgba(255,255,255,0.55)" }]}>
+                : <Text style={[s.btnPriTxt, !pronto && s.btnPriTxtOff]}>
                     {numero != null ? "Lançar na comanda " + numero : "Lançar na comanda"}
                   </Text>}
             </Pressable>
@@ -488,7 +488,9 @@ export function FecharComandaModal(props: FecharProps) {
   const soUmaParte = porItens && !!comanda && !selecaoEhAComandaToda(comanda, sel);
   const couvert = comanda && !soUmaParte ? valorDoCouvert(comanda.couvert) : 0;
   const totalFinal = comanda ? Math.round((base + taxa + couvert) * 100) / 100 : 0;
-  const ficaNaComanda = comanda ? Math.round((comanda.subtotal - base) * 100) / 100 : 0;
+  // Cobrando só uma parte, o couvert ainda não pago também fica na comanda.
+  const couvertQueFica = comanda && soUmaParte ? valorDoCouvert(comanda.couvert) : 0;
+  const ficaNaComanda = comanda ? Math.round((comanda.subtotal - base + couvertQueFica) * 100) / 100 : 0;
   const temConsumo = !!comanda && comanda.items.length > 0;
 
   // Dividir: as partes iguais se refazem quando muda o número de pessoas ou
@@ -575,7 +577,7 @@ export function FecharComandaModal(props: FecharProps) {
                 inputMode="numeric"
                 placeholder="Ex.: 12"
                 placeholderTextColor={Colors.ink3}
-                style={[s.input, { flex: 1 }]}
+                style={[s.input, { flex: 1, minWidth: 0 }]}
               />
               <Pressable
                 testID="fechar-comanda-buscar"
@@ -735,7 +737,7 @@ export function FecharComandaModal(props: FecharProps) {
                   </Pressable>
                   {couvert > 0 && comanda.couvert && (
                     <View style={s.resumoRow} testID="fechar-comanda-couvert">
-                      <Text style={s.resumoLbl}>{nomeDaLinhaDoCouvert(comanda.couvert)}</Text>
+                      <Text style={s.resumoLbl}>{nomeEConta(nomeDaLinhaDoCouvert(comanda.couvert))[0]}<Text style={s.junto}>{nomeEConta(nomeDaLinhaDoCouvert(comanda.couvert))[1]}</Text></Text>
                       <Text style={s.resumoVal}>{fmt(couvert)}</Text>
                     </View>
                   )}
@@ -750,7 +752,7 @@ export function FecharComandaModal(props: FecharProps) {
                   </View>
                   {porItens && (
                     <View style={s.resumoRow}>
-                      <Text style={s.resumoLbl}>Fica na comanda</Text>
+                      <Text style={s.resumoLbl}>{couvertQueFica > 0 ? "Fica na comanda, com o couvert" : "Fica na comanda"}</Text>
                       <Text style={s.resumoVal} testID="fechar-comanda-fica">{fmt(ficaNaComanda)}</Text>
                     </View>
                   )}
@@ -812,7 +814,7 @@ export function FecharComandaModal(props: FecharProps) {
               disabled={!podeCobrar}
               style={[s.btnPri, !podeCobrar && s.btnPriOff]}
             >
-              <Text style={[s.btnPriTxt, !podeCobrar && { color: "rgba(255,255,255,0.55)" }]}>
+              <Text style={[s.btnPriTxt, !podeCobrar && s.btnPriTxtOff]}>
                 {!temConsumo ? "Cobrar no Caixa" : (porItens && base <= 0 ? "Marque os itens" : "Cobrar " + fmt(totalFinal))}
               </Text>
             </Pressable>
@@ -958,7 +960,7 @@ const s = StyleSheet.create({
   hint: { fontSize: 12, color: Colors.ink2, marginTop: 8 },
   erro: { fontSize: 12, color: Colors.red, marginTop: 8, fontWeight: "600" },
   buscaRow: { flexDirection: "row", gap: 8, alignItems: "stretch" },
-  buscaBtn: { minWidth: 92, borderRadius: 12, backgroundColor: Colors.violet, alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
+  buscaBtn: { minWidth: 92, flexShrink: 0, borderRadius: 12, backgroundColor: Colors.violet, alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     minWidth: 76, maxWidth: 150, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, alignItems: "center",
@@ -1024,6 +1026,8 @@ const s = StyleSheet.create({
   btnPri: { flex: 1.4, paddingVertical: 12, borderRadius: 10, backgroundColor: Colors.violet, alignItems: "center", justifyContent: "center" },
   btnPriOff: { backgroundColor: Colors.violetD },
   btnPriTxt: { fontSize: 13, fontWeight: "600", color: "#fff" },
+  btnPriTxtOff: { color: Colors.ink3 },
+  junto: { whiteSpace: "nowrap" } as any,
   // tc-04: modos e divisão. Alvos de toque >= 42 px, nada de hover.
   seg: { flexDirection: "row", borderWidth: 1, borderColor: Colors.border2, borderRadius: 12, overflow: "hidden" as any, marginBottom: 6 },
   segBtn: { flex: 1, minHeight: 42, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },

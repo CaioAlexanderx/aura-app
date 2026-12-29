@@ -497,7 +497,7 @@ export function ContaDaMesa(props: Props) {
               </View>
             ) : (
             <View style={s.row}>
-              <Text style={s.totLbl}>Couvert artístico{temCouvert && c.couvert ? " · " + textoDoCouvert(c.couvert) : ""}</Text>
+              <Text style={s.totLbl}>Couvert artístico{temCouvert && c.couvert ? <> · <Text style={s.junto}>{textoDoCouvert(c.couvert)}</Text></> : null}</Text>
               <Pressable onPress={painel === "couvert" ? function () { setPainel(null); } : abrirCouvert} style={s.tg} testID="conta-couvert" accessibilityRole="button">
                 <Text style={s.tgTxt}>{temCouvert ? "Ajustar" : "Lançar"}</Text>
               </Pressable>
@@ -638,6 +638,7 @@ const s = StyleSheet.create({
   boxAviso: { borderColor: Colors.amber },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 30 },
   rowVal: { fontSize: 14, fontWeight: "700", color: Colors.ink, marginLeft: "auto" as any, flexShrink: 0 },
+  junto: { whiteSpace: "nowrap" } as any,
   totLbl: { flexShrink: 1, fontSize: 14, color: Colors.ink2 },
   selo: { height: 22, paddingHorizontal: 9, borderRadius: 999, borderWidth: 1.5, justifyContent: "center" },
   seloOk: { borderColor: Colors.green },

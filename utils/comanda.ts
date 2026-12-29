@@ -247,6 +247,13 @@ export function mesaENome(c: { name?: string | null; mesa?: MesaDaComanda | null
   return [mesa, nomeDaComanda(c.name)].filter(Boolean).join(" · ");
 }
 
+/** "Couvert artístico (3 × R$ 15,00)" em duas partes, para a tela não quebrar
+ *  a linha entre "R$" e o valor. O nome inteiro é o que vai na venda. */
+export function nomeEConta(nome: string): [string, string] {
+  const i = nome.lastIndexOf(" (");
+  return i < 0 ? [nome, ""] : [nome.slice(0, i + 1), nome.slice(i + 1)];
+}
+
 /** O couvert desta comanda já foi cobrado numa venda. */
 export function couvertPago(cv: CouvertDaComanda | null | undefined): boolean {
   return !!cv && cv.pago === true;
