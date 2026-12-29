@@ -277,10 +277,11 @@ describe("módulo próprio (regra 3)", () => {
     expect(computeVisibleModules("essencial", { pdv: false }, null).has("para_conferir")).toBe(false);
   });
 
-  test("item próprio no NAV (Vendas), só com pendência aberta, com o número", () => {
+  test("item próprio no NAV (Vendas), só com pendência aberta, e sem número (29/12/2026)", () => {
     const LAYOUT = require("fs").readFileSync(require("path").join(__dirname, "..", "app", "(tabs)", "_layout.tsx"), "utf8");
     expect(LAYOUT).toContain('{ r: "/para-conferir", l: "Para conferir", ic: "clipboard", mod: "para_conferir", soComPendencia: true }');
     expect(LAYOUT).toContain("if (item.soComPendencia && paraConferirNoMenu !== true) return false;");
-    expect(LAYOUT).toContain('i.r === "/para-conferir" && abertasParaConferir > 0 ? String(abertasParaConferir)');
+    expect(LAYOUT).toContain('const paraConferirNoMenu = abertasParaConferir > 0 || isA(p || "", "/para-conferir");');
+    expect(LAYOUT).not.toContain("String(abertasParaConferir)");
   });
 });

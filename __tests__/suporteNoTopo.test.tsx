@@ -27,8 +27,8 @@ describe("botão Suporte ao lado do sino", () => {
     mockVisible.mockReturnValue(new Set(["painel", "suporte"]));
     let tree!: renderer.ReactTestRenderer;
     act(() => { tree = renderer.create(<SuporteButton />); });
-    const btn = tree.root.findByProps({ testID: "suporte-button" });
-    act(() => { btn.props.onPress(); });
+    const btn = tree.root.find((n) => n.type === "button" && n.props["data-testid"] === "suporte-button");
+    act(() => { btn.props.onClick(); });
     expect(mockPush).toHaveBeenCalledWith("/suporte");
   });
 
@@ -36,7 +36,7 @@ describe("botão Suporte ao lado do sino", () => {
     mockVisible.mockReturnValue(new Set(["painel"]));
     let tree!: renderer.ReactTestRenderer;
     act(() => { tree = renderer.create(<SuporteButton />); });
-    expect(tree.root.findAllByProps({ testID: "suporte-button" })).toHaveLength(0);
+    expect(tree.root.findAll((n) => n.props.testID === "suporte-button" || n.props["data-testid"] === "suporte-button")).toHaveLength(0);
   });
 });
 

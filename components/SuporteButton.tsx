@@ -3,7 +3,7 @@
 // sidebar e o Suporte virou este atalho. Mesmo destino do antigo "Seu
 // Analista" (/suporte) e mesma chave de modulo ("suporte"): sem o modulo, o
 // botao nao aparece. Desktop e celular usam o mesmo componente.
-import { Pressable, Text } from "react-native";
+import { Platform, Pressable, Text } from "react-native";
 import { useRouter } from "expo-router";
 import { Icon } from "@/components/Icon";
 import { useColors } from "@/constants/colors";
@@ -14,6 +14,13 @@ export function SuporteButton({ compact = false }: { compact?: boolean }) {
   const ro = useRouter();
   const visibleMods = useVisibleModules();
   if (!visibleMods.has("suporte")) return null;
+  if (!compact && Platform.OS === "web") {
+    return (
+      <button type="button" data-testid="suporte-button" className="casca-botao casca-suporte" onClick={() => ro.push("/suporte" as any)}>
+        <Icon name={"headset" as any} size={16} color="currentColor" />Suporte
+      </button>
+    );
+  }
   return (
     <Pressable
       testID="suporte-button"

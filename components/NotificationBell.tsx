@@ -70,7 +70,10 @@ function BellSVG({ color, size = 18 }: { color: string; size?: number }) {
   ) as any;
 }
 
-export function NotificationBell({ tone = 'default', colors }: { tone?: BellTone; colors?: AuraColors } = {}) {
+export function NotificationBell({ tone = 'default', colors, redondo = false }: { tone?: BellTone; colors?: AuraColors; redondo?: boolean } = {}) {
+  // `redondo` (29/12/2026): o sino do topo novo do Negócio. Redondo, e um ponto
+  // no lugar do número; a quantidade segue no rótulo para leitor de tela.
+  if (redondo && Platform.OS !== 'web') redondo = false;
   // `colors`: paleta por fora (ex.: StudioShell passa studioNotificationColors)
   // pra seguir o tema do shell hospedeiro em vez do tema GLOBAL do app
   // (achado do QA LJ-29, 28/09/2026 — ver constants/studio-tokens.ts).
@@ -137,16 +140,18 @@ export function NotificationBell({ tone = 'default', colors }: { tone?: BellTone
         aria-label={count > 0 ? `Notificações — ${count} não vistas` : 'Notificações'}
         onKeyDown={(e: any) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpen(); } }}
         title="Notificações"
+        className={redondo ? 'casca-botao' : undefined}
         style={{
           position:       'relative',
           display:        'inline-flex',
           alignItems:     'center',
           justifyContent: 'center',
-          width:          36,
-          height:         36,
-          borderRadius:   10,
-          border:         `1px solid ${onDark ? 'rgba(255,255,255,0.30)' : C.border}`,
-          background:     onDark ? 'rgba(255,255,255,0.12)' : C.bg3,
+          width:          redondo ? 40 : 36,
+          height:         redondo ? 40 : 36,
+          boxSizing:      'border-box',
+          borderRadius:   redondo ? 20 : 10,
+          border:         redondo ? undefined : `1px solid ${onDark ? 'rgba(255,255,255,0.30)' : C.border}`,
+          background:     redondo ? undefined : onDark ? 'rgba(255,255,255,0.12)' : C.bg3,
           cursor:         'pointer',
           flexShrink:     0,
           // QA mobile do Studio (05/10/2026): com paleta por fora o fundo só
@@ -154,14 +159,17 @@ export function NotificationBell({ tone = 'default', colors }: { tone?: BellTone
           // transição deixava o sino para trás (escuro no tema claro) onde
           // a animação não anda — visto no navegador embutido. Sem `colors`
           // (Negócio e demais shells) nada muda.
-          transition:     colors ? undefined : 'background 0.15s',
+          transition:     colors || redondo ? undefined : 'background 0.15s',
           animation:      glow
             ? `${onDark ? 'auraBellGlowOnDark' : 'auraBellGlow'} 2.2s ease-in-out infinite`
             : undefined,
         } as any}
       >
-        <BellSVG color={onDark ? '#fff' : glow ? '#7c3aed' : C.ink3} size={18} />
-        {count > 0 && (
+        <BellSVG color={redondo ? 'currentColor' : onDark ? '#fff' : glow ? '#7c3aed' : C.ink3} size={redondo ? 17 : 18} />
+        {count > 0 && redondo && (
+          <div data-testid="sino-ponto" style={{ position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 8, background: '#7c3aed', boxShadow: `0 0 0 2px ${C.bg}` } as any} />
+        )}
+        {count > 0 && !redondo && (
           <div style={{
             position:       'absolute',
             top:            -5,

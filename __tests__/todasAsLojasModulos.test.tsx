@@ -162,20 +162,20 @@ describe("uma loja só: igual a antes", () => {
   });
 });
 
-describe("a linha do plano no rodapé do menu", () => {
+describe("a linha do plano no menu da conta", () => {
   const linha = (company: any, consolidado: boolean, lojas: any[]) => linhaDoPlanoNoMenu({ company, consolidado, lojas });
   test("numa loja, o plano dela", () => {
-    expect(linha(ESS, false, [ESS, NEG])).toBe("Membro Essencial");
-    expect(linha(NEG, false, [ESS, NEG])).toBe("Membro Negócio");
-    expect(linha(EXP, false, [EXP])).toBe("Membro Expansão");
+    expect(linha(ESS, false, [ESS, NEG])).toBe("Plano Essencial");
+    expect(linha(NEG, false, [ESS, NEG])).toBe("Plano Negócio");
+    expect(linha(EXP, false, [EXP])).toBe("Plano Expansão");
   });
   test("em Todas as lojas: o plano só se for o mesmo em todas", () => {
-    expect(linha(null, true, [NEG, NEG2])).toBe("Membro Negócio");
+    expect(linha(null, true, [NEG, NEG2])).toBe("Plano Negócio");
     expect(linha(null, true, [ESS, NEG])).toBe("Todas as lojas");
   });
   test("carregando: não inventa plano", () => {
     expect(linha(null, true, [])).toBe("Todas as lojas");
-    expect(linha(null, false, [])).toBe("Membro");
+    expect(linha(null, false, [])).toBe("");
   });
   test("planoDoGrupo e algumaLojaNoNegocio", () => {
     expect(planoDoGrupo([ESS, NEG])).toBeNull();
@@ -186,9 +186,8 @@ describe("a linha do plano no rodapé do menu", () => {
   });
   test("o menu usa a linha e não põe selo de plano no consolidado", () => {
     const layout = fs.readFileSync(path.join(__dirname, "..", "app/(tabs)/_layout.tsx"), "utf8");
-    expect(layout).toContain("{linhaDoPlano}");
-    expect(layout).not.toContain('"Membro "');
-    expect(layout).toContain("pl={consolidatedView || ");
+    expect(layout).toContain("linhaDoPlanoNoMenu({ company, consolidado: consolidatedView === true, lojas: availableCompanies })");
+    expect(layout).toContain("const exigido = consolidatedView || ");
   });
 });
 
