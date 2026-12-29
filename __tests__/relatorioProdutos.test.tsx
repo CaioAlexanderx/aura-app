@@ -335,7 +335,7 @@ describe("TabRelatorios", () => {
   });
 
   it("um tamanho por linha: a variação aparece inteira, e o pedaço do nome não vira código", async () => {
-    mockResposta = resposta({ linhas: [apresentacao("50 ml"), apresentacao("100 ml")], total: 2 });
+    mockResposta = resposta({ linhas: [apresentacao("50 ml"), apresentacao("100 ml")], total_linhas: 2 });
     var tree = await montar();
     ["50 ml", "100 ml"].forEach((ml) => {
       expect(textoDe(tree, "relatorio-variacao-v:" + ml)).toBe("Eau de Parfum · " + ml);
@@ -346,7 +346,7 @@ describe("TabRelatorios", () => {
 
   it("no celular o nome com variação não tem limite de linhas", async () => {
     mockLargura = 375;
-    mockResposta = resposta({ linhas: [apresentacao("50 ml"), linha()], total: 2 });
+    mockResposta = resposta({ linhas: [apresentacao("50 ml"), linha()], total_linhas: 2 });
     var tree = await montar();
     var nome = tree.root.findAll((n: any) => n.props.children === "Perfume Noite · Eau de Parfum · 50 ml" && "numberOfLines" in n.props);
     expect(nome.length).toBeGreaterThan(0);
