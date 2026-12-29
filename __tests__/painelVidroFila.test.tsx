@@ -29,6 +29,8 @@ const mockAtivar = jest.fn();
 jest.mock("@/services/webPush", () => ({ estadoDoAviso: () => Promise.resolve(mockEstadoPush), ativarAviso: (...a: any[]) => mockAtivar(...a) }));
 let mockInstalar: any = {};
 jest.mock("@/hooks/useInstalarApp", () => ({ useInstalarApp: () => mockInstalar }));
+let mockModulos = new Set<string>();
+jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => mockModulos }));
 jest.mock("@/components/GuiaInstalarIphone", () => ({ GuiaInstalarIphone: "GuiaIphone" }));
 jest.mock("@/components/Toast", () => ({ toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() } }));
 
@@ -55,7 +57,7 @@ async function montar() {
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
-  mockLargura = 1400; mockEstadoPush = "ativo";
+  mockLargura = 1400; mockEstadoPush = "ativo"; mockModulos = new Set(["painel", "configuracoes"]);
   mockAuth = { user: { id: "u1", email: "a@b.c", email_verified: true }, company: { id: "A", member_role: "owner" }, companyLogo: "y", token: "t", isDemo: false, isStaff: false, consolidatedView: false };
   mockMe.mockResolvedValue({}); mockPerfil.mockResolvedValue(COMPLETO); mockPerms.mockResolvedValue({ is_owner: true });
   mockEmail.mockResolvedValue({ already_verified: false });
@@ -83,6 +85,13 @@ test("um por vez, na ordem; Agora não passa ao próximo e fica lembrado", async
   act(() => t.unmount());
   t = await montar();
   expect(qual(t)).toBe("cadastro");
+});
+
+test("completar o cadastro: só para quem abre as Configurações", async () => {
+  mockPerfil.mockResolvedValue({ ...COMPLETO, phone: "" });
+  expect(qual(await montar())).toBe("cadastro");
+  mockModulos = new Set(["painel", "pdv"]);
+  expect(qual(await montar())).toBeNull();
 });
 
 test("a lembrança vale 14 dias", async () => {
@@ -146,4 +155,15 @@ test("demonstração e Todas as lojas: nada, e nada é pedido", async () => {
   expect(qual(await montar())).toBeNull();
   expect(mockMe).not.toHaveBeenCalled();
   expect(mockPerfil).not.toHaveBeenCalled();
+});
+
+test("loja nova: cada botão só para quem tem a tela", () => {
+  const { EmptyDashboard } = jest.requireActual("@/components/screens/dashboard/EmptyDashboard");
+  let t: any;
+  act(() => { t = renderer.create(<EmptyDashboard name="Ana" onPress={jest.fn()} visiveis={new Set(["painel", "clientes"])} />); });
+  expect(texto(t)).toContain("Cadastrar cliente");
+  expect(texto(t)).not.toContain("Cadastrar produto");
+  expect(texto(t)).not.toContain("Lançar receita");
+  act(() => { t = renderer.create(<EmptyDashboard name="Ana" onPress={jest.fn()} />); });
+  expect(texto(t)).toContain("Cadastrar produto");
 });

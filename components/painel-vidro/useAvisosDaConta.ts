@@ -17,6 +17,7 @@ import { authApi, companiesApi, request } from "@/services/api";
 import { ativarAviso, estadoDoAviso, type EstadoDoAviso } from "@/services/webPush";
 import { useAuthStore } from "@/stores/auth";
 import { useInstalarApp } from "@/hooks/useInstalarApp";
+import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { toast } from "@/components/Toast";
 import { TEXTO_DO_CONVITE, conviteDispensado, dispensarConvite, podeVerConvite } from "@/utils/avisosNoCelular";
 import { permissionsQueryKey } from "@/utils/permissionsQueryKey";
@@ -48,6 +49,8 @@ export function useAvisosDaConta(): { fila: AvisoDaConta[]; guiaDoIphone: boolea
   const [ocupado, setOcupado] = useState<ChaveDeAviso | null>(null);
   const [guiaDoIphone, setGuia] = useState(false);
   const instalar = useInstalarApp();
+  // Completar o cadastro é nas Configurações: sem acesso a elas, sem aviso.
+  const podeCadastro = useVisibleModules().has("configuracoes");
 
   const idDaLembranca = (c: ChaveDeAviso) => c + "." + (c === "email" ? user?.id : cid);
   const calado = (c: ChaveDeAviso) => adiados.includes(idDaLembranca(c)) || foiAdiado(idDaLembranca(c));
@@ -151,7 +154,7 @@ export function useAvisosDaConta(): { fila: AvisoDaConta[]; guiaDoIphone: boolea
     });
   }
 
-  const falta = perfil.isSuccess ? faltaNoCadastro({ perfil: perfil.data, company, email: user?.email, logo: companyLogo }) : [];
+  const falta = podeCadastro && perfil.isSuccess ? faltaNoCadastro({ perfil: perfil.data, company, email: user?.email, logo: companyLogo }) : [];
   if (falta.length) fila.push({
     chave: "cadastro", texto: textoDoCadastro(falta), botao: "Completar nas Configurações",
     agir: () => router.push("/configuracoes" as any),

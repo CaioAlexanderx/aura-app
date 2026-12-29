@@ -9,11 +9,14 @@ import { IS_WIDE, webOnly } from "./types";
 // de antes.
 export const TEXTO_PRIMEIRA_VENDA = "Fazer a primeira venda";
 
-export function EmptyDashboard({ name, onPress, onPrimeiraVenda }: {
+export function EmptyDashboard({ name, onPress, onPrimeiraVenda, visiveis }: {
   name: string;
   onPress: (p: string) => void;
   onPrimeiraVenda?: () => void;
+  /** Módulos da pessoa: ação sem acesso não aparece. Sem a lista, as três. */
+  visiveis?: Set<string>;
 }) {
+  const pode = (mod: string) => !visiveis || visiveis.has(mod);
   const webCard = webOnly({
     background: "linear-gradient(135deg, rgba(124,58,237,0.15), rgba(79,91,213,0.05))",
     backdropFilter: "blur(18px) saturate(140%)",
@@ -45,18 +48,18 @@ export function EmptyDashboard({ name, onPress, onPrimeiraVenda }: {
         </Pressable>
       )}
       <View style={s.actions}>
-        <Pressable style={s.action} onPress={() => onPress("/financeiro")} accessibilityRole="button" {...({ dataSet: { auraHover: "card" } } as any)}>
+        {pode("financeiro") && <Pressable style={s.action} onPress={() => onPress("/financeiro")} accessibilityRole="button" {...({ dataSet: { auraHover: "card" } } as any)}>
           <Icon name="dollar" size={18} color={Colors.green} />
           <Text style={s.actionText}>Lançar receita</Text>
-        </Pressable>
-        <Pressable style={s.action} onPress={() => onPress("/estoque")} accessibilityRole="button" {...({ dataSet: { auraHover: "card" } } as any)}>
+        </Pressable>}
+        {pode("estoque") && <Pressable style={s.action} onPress={() => onPress("/estoque")} accessibilityRole="button" {...({ dataSet: { auraHover: "card" } } as any)}>
           <Icon name="package" size={18} color={Colors.amber} />
           <Text style={s.actionText}>Cadastrar produto</Text>
-        </Pressable>
-        <Pressable style={s.action} onPress={() => onPress("/clientes")} accessibilityRole="button" {...({ dataSet: { auraHover: "card" } } as any)}>
+        </Pressable>}
+        {pode("clientes") && <Pressable style={s.action} onPress={() => onPress("/clientes")} accessibilityRole="button" {...({ dataSet: { auraHover: "card" } } as any)}>
           <Icon name="user_plus" size={18} color={Colors.violet3} />
           <Text style={s.actionText}>Cadastrar cliente</Text>
-        </Pressable>
+        </Pressable>}
       </View>
     </View>
   );
@@ -83,8 +86,8 @@ const s = StyleSheet.create({
   actions: { flexDirection: IS_WIDE ? "row" : "column", gap: 10, width: "100%" },
   action: {
     flexDirection: "row", alignItems: "center", gap: 10,
-    backgroundColor: "rgba(14,18,40,0.55)", borderRadius: 14,
-    padding: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)",
+    backgroundColor: Colors.bg3, borderRadius: 14,
+    padding: 14, borderWidth: 1, borderColor: Colors.border,
     flex: 1,
   },
   actionText: { fontSize: 13, color: Colors.ink, fontWeight: "600" },

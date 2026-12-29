@@ -224,7 +224,7 @@ export default function DashboardScreen() {
             {pendencias && pendencias.length > 0 ? <PrecisaDeVoce lista={pendencias} celular={celular} onAbrir={go} /> : null}
             {/* Na loja MEI o ano aparece mesmo com o mês zerado (senão some todo dia 1º). */}
             {painelMei.grafico ? <AnoDoMei mei={painelMei.grafico} onAbrir={abrirMei} celular={celular} /> : null}
-            <DashboardEmptyState name={firstName || "usuário"} data={d} onPress={go} />
+            <DashboardEmptyState name={firstName || "usuário"} data={d} onPress={go} visiveis={visibleMods} />
             {/* Mês zerado é quando mais importa ver o que vence. */}
             {verCalendarioDeContas && <CartaoCalendarioPainel />}
           </View>
