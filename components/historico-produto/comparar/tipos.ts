@@ -33,7 +33,7 @@ export type LadoDoPar = {
   pecas: number; faturamento: number; lucro: number | null; margem: number | null; porSemana: number;
   /** Em dias; null = sem venda. */
   ultimaVenda: number | null;
-  semVenda: number; preco: number | null; estoque: number | null;
+  semVenda: number; preco: number | null; precoMaior: number | null; estoque: number | null;
 };
 export type Par = {
   custo: boolean; este: LadoDoPar; outro: LadoDoPar;

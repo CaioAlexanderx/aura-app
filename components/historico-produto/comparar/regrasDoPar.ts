@@ -1,6 +1,6 @@
 // "Lado a lado com outro produto": a frase, a tabela, as barras e a busca.
 import { normalizeUnit } from "@/utils/matconUnits";
-import { TITULO_DAS_BARRAS, barrasProntas } from "../regras/resultado";
+import { TITULO_DAS_BARRAS, barrasProntas, etiqueta } from "../regras/resultado";
 import { contaPorPeca, num, pecas, umaCasa } from "../regras/textos";
 import { haDias, quantidade, saiuSemVenda, valorDaMedida, type Mascara } from "./regras";
 import type { Achado, LadoDoPar, Par, ProdutoCurto } from "./tipos";
@@ -54,7 +54,7 @@ export function linhasDoPar(p: Par, m: Mascara): LinhaDoPar[] {
     linha("Última venda", (l) => haDias(l.ultimaVenda), (l) => -(l.ultimaVenda ?? Infinity)),
     linha("Saiu sem venda", (l) => saiuSemVenda(l.semVenda, l.unidade), comparavel || umNaoPerdeu ? (l) => -l.semVenda : undefined),
     // Preço e estoque não têm melhor nem pior.
-    linha("Preço na etiqueta", (l) => valorDaMedida("faturamento", l.preco, { m })),
+    linha("Preço na etiqueta", (l) => (l.preco === null ? "—" : m(etiqueta({ menor: l.preco, maior: l.precoMaior ?? l.preco })))),
     linha("No estoque hoje", (l) => (l.estoque === null ? "—" : quantidade(l.estoque, l.unidade))),
   ];
 }

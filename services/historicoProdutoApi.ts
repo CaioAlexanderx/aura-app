@@ -225,7 +225,7 @@ function lerLado(l: any): LadoDoPar {
   return {
     ...curto(l), unidade: t(l.unidade), loja: t(l.loja_id),
     pecas: n(l.pecas), faturamento: n(l.faturamento), lucro: ouNull(l.lucro), margem: ouNull(l.margem), porSemana: n(l.pecas_por_semana),
-    ultimaVenda: ouNull(l.ultima_venda), semVenda: n(l.sem_venda), preco: ouNull(l.preco), estoque: ouNull(l.estoque),
+    ultimaVenda: ouNull(l.ultima_venda), semVenda: n(l.sem_venda), preco: ouNull(l.preco), precoMaior: ouNull(l.preco_maior), estoque: ouNull(l.estoque),
   };
 }
 export function lerPar(r: any): Par {
