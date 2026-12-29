@@ -44,6 +44,11 @@ export type ApresentacaoDaGrade = {
   onModo: (apresentacao: boolean) => void;
 };
 
+// 29/12/2026: as colunas do cabeçalho e das linhas saem daqui. O cartão tem
+// uns 530 px no computador: somadas às folgas, sobra o resto para o nome e o
+// "Remover" fica dentro.
+const COL = { estoque: 58, dinheiro: 78, margem: 52, naoVende: 46, remover: 24 };
+
 type Props = {
   narrow: boolean;
   tamanhos: string[];
@@ -94,13 +99,13 @@ export function GradeDeApresentacao(p: Props) {
         <View style={st.grade}>
           {!p.narrow && (
             <View style={[st.linha, st.linhaCab]}>
-              <Text style={[st.cab, { flex: 1 }]}>Apresentação</Text>
-              <Text style={[st.cab, st.r, { width: 64 }]}>Estoque</Text>
-              {a.semCusto ? null : <Text style={[st.cab, st.r, { width: 92 }]}>Custo</Text>}
-              <Text style={[st.cab, st.r, { width: 92 }]}>Preço</Text>
-              {a.semCusto ? null : <Text style={[st.cab, st.r, { width: 60 }]}>Margem</Text>}
-              <Text style={[st.cab, { width: 66, textAlign: "center" }]}>Não vende</Text>
-              <View style={{ width: 22 }} />
+              <Text style={[st.cab, { flex: 1, minWidth: 0 }]}>Apresentação</Text>
+              <Text style={[st.cab, st.r, { width: COL.estoque }]}>Estoque</Text>
+              {a.semCusto ? null : <Text style={[st.cab, st.r, { width: COL.dinheiro }]}>Custo</Text>}
+              <Text style={[st.cab, st.r, { width: COL.dinheiro }]}>Preço</Text>
+              {a.semCusto ? null : <Text style={[st.cab, st.r, { width: COL.margem }]}>Margem</Text>}
+              <Text style={[st.cab, { width: COL.naoVende, textAlign: "center" }]}>Não vende</Text>
+              <View style={{ width: COL.remover }} />
             </View>
           )}
           {p.tamanhos.map((z) => {
@@ -113,8 +118,8 @@ export function GradeDeApresentacao(p: Props) {
             });
             return (
               <View key={k} style={[st.linha, p.narrow && st.linhaNarrow]} testID={"apresentacao-" + z}>
-                <Text style={[st.nome, p.narrow && { width: "100%" as any }]} numberOfLines={2}>{z}</Text>
-                {cel("Estoque", 64, (
+                <Text style={p.narrow ? [st.nome, { flexBasis: "100%" as any }] : st.nome}>{z}</Text>
+                {cel("Estoque", COL.estoque, (
                   <Entrada
                     value={p.celulas[k] ?? ""}
                     onChangeText={(v: string) => p.onCelula(k, v.replace(/\D/g, ""))}
@@ -126,7 +131,7 @@ export function GradeDeApresentacao(p: Props) {
                     style={[st.celula, st.r]}
                   />
                 ))}
-                {a.semCusto ? null : cel("Custo", 92, (
+                {a.semCusto ? null : cel("Custo", COL.dinheiro, (
                   <Entrada
                     value={a.custos[k] ?? ""}
                     onChangeText={(v: string) => a.onCusto(k, mascaraDaApresentacao(v))}
@@ -137,7 +142,7 @@ export function GradeDeApresentacao(p: Props) {
                     style={[st.celula, st.r]}
                   />
                 ))}
-                {cel("Preço", 92, (
+                {cel("Preço", COL.dinheiro, (
                   <Entrada
                     value={a.precos[k] ?? ""}
                     onChangeText={(v: string) => a.onPreco(k, mascaraDaApresentacao(v))}
@@ -148,10 +153,10 @@ export function GradeDeApresentacao(p: Props) {
                     style={[st.celula, st.r]}
                   />
                 ))}
-                {a.semCusto ? null : cel("Margem", 60, (
+                {a.semCusto ? null : cel("Margem", COL.margem, (
                   <Text style={[st.margem, st.r]} testID={"margem-" + z}>{fmtMargem(margem)}</Text>
                 ))}
-                <View style={p.narrow ? st.celNarrow : { width: 66, alignItems: "center" }}>
+                <View style={p.narrow ? st.celNarrow : { width: COL.naoVende, alignItems: "center" }}>
                   <Pressable
                     onPress={() => a.onNaoVende(k, !naoVende)}
                     accessibilityRole="checkbox"
@@ -242,7 +247,7 @@ const st = {
     backgroundColor: Colors.bg3, overflow: "hidden" as const,
   },
   linha: {
-    flexDirection: "row" as const, alignItems: "center" as const, gap: 8,
+    flexDirection: "row" as const, alignItems: "center" as const, gap: 6,
     paddingHorizontal: 10, paddingVertical: 5,
     borderBottomWidth: 1, borderBottomColor: Colors.border,
   },
@@ -250,7 +255,7 @@ const st = {
   linhaCab: { backgroundColor: Colors.bg4 },
   cab: { fontSize: 10.5, letterSpacing: 0.3, textTransform: "uppercase" as const, color: Colors.ink3, fontWeight: "700" as const },
   r: { textAlign: "right" as const },
-  nome: { flex: 1, minWidth: 120, fontSize: 12.5, color: Colors.ink, fontWeight: "700" as const },
+  nome: { flex: 1, minWidth: 0, fontSize: 12.5, color: Colors.ink, fontWeight: "700" as const },
   celula: { paddingHorizontal: 8, paddingVertical: 6, fontSize: 12.5 },
   celNarrow: { width: "30%" as any, flexGrow: 1 },
   mini: { fontSize: 10.5, color: Colors.ink3, fontWeight: "700" as const, marginBottom: 4 },
@@ -262,7 +267,7 @@ const st = {
     alignItems: "center" as const, justifyContent: "center" as const,
   },
   caixaOn: { backgroundColor: Colors.violet, borderColor: Colors.violet },
-  rm: { width: 22, alignItems: "center" as const, justifyContent: "center" as const, minHeight: 32 },
+  rm: { width: COL.remover, alignItems: "center" as const, justifyContent: "center" as const, minHeight: 32 },
   form: {
     marginTop: 8, padding: 12, borderRadius: 9, borderWidth: 1, borderColor: Colors.border,
     backgroundColor: Colors.bg3,
