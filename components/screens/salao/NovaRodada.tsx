@@ -388,7 +388,7 @@ export function NovaRodada(props: { params: ParamsDaRodada }) {
           />
         </View>
         {grupos.length > 1 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={!celular} style={s.faixa} contentContainerStyle={s.faixaIn} keyboardShouldPersistTaps="handled" testID="rodada-categorias">
+          <ScrollView horizontal={celular} showsHorizontalScrollIndicator={false} style={s.faixa} contentContainerStyle={[s.faixaIn, !celular && s.faixaQuebra]} keyboardShouldPersistTaps="handled" testID="rodada-categorias">
             {[null as string | null].concat(grupos.map(function (g) { return g.nome; })).map(function (nome) {
               const on = nome === (escolhida ? escolhida.nome : null);
               return (
@@ -490,6 +490,8 @@ const s = StyleSheet.create({
   // Faixa de categorias: 40 px de altura, 44 de toque.
   faixa: { flexGrow: 0, flexShrink: 0, marginTop: 10, marginHorizontal: -18 },
   faixaIn: { flexDirection: "row", gap: 8, paddingHorizontal: 18 },
+  // No computador a faixa quebra a linha em vez de cortar na borda.
+  faixaQuebra: { flexWrap: "wrap", rowGap: 4 },
   chipToque: { height: 44, justifyContent: "center" },
   chip: {
     height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: Colors.border2,

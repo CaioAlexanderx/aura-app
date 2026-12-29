@@ -174,12 +174,12 @@ export function TelaDoSalao() {
   } else {
     corpo = (
       <>
-        <View style={s.kpis} testID="salao-indicadores">
-          <Kpi rotulo="Mesas ocupadas" valor={resumo.ocupadas + " de " + resumo.totalDeMesas} testID="salao-kpi-ocupadas" />
-          <Kpi rotulo="Pessoas nas mesas" valor={String(resumo.pessoas)} testID="salao-kpi-pessoas" />
-          <Kpi rotulo="Couvert nas mesas" valor={reaisCurto(resumo.couvert)} testID="salao-kpi-couvert" />
+        <View style={[s.kpis, estreita && s.kpisEstreito]} testID="salao-indicadores">
+          <Kpi estreita={estreita} rotulo="Mesas ocupadas" valor={resumo.ocupadas + " de " + resumo.totalDeMesas} testID="salao-kpi-ocupadas" />
+          <Kpi estreita={estreita} rotulo="Pessoas nas mesas" valor={String(resumo.pessoas)} testID="salao-kpi-pessoas" />
+          <Kpi estreita={estreita} rotulo="Couvert nas mesas" valor={reaisCurto(resumo.couvert)} testID="salao-kpi-couvert" />
           {typeof q.data?.pedidos_saindo === "number" && (
-            <Kpi rotulo="Pedidos saindo" valor={String(q.data.pedidos_saindo)} testID="salao-kpi-saindo" />
+            <Kpi estreita={estreita} rotulo="Pedidos saindo" valor={String(q.data.pedidos_saindo)} testID="salao-kpi-saindo" />
           )}
         </View>
         <View style={s.grade}>
@@ -229,9 +229,9 @@ export function TelaDoSalao() {
   );
 }
 
-function Kpi(props: { rotulo: string; valor: string; testID: string }) {
+function Kpi(props: { rotulo: string; valor: string; testID: string; estreita: boolean }) {
   return (
-    <View style={s.kpi} testID={props.testID}>
+    <View style={[s.kpi, props.estreita && s.kpiEstreito]} testID={props.testID}>
       <Text style={s.kpiRot}>{props.rotulo}</Text>
       <Text style={s.kpiVal}>{props.valor}</Text>
     </View>
@@ -324,6 +324,9 @@ const s = StyleSheet.create({
   liveLinha: { fontSize: 14, color: Colors.ink2 },
   kpis: { flexDirection: "row", flexWrap: "wrap", gap: 14, marginTop: 16 },
   kpi: { flexGrow: 1, flexBasis: 180, paddingVertical: 13, paddingHorizontal: 16, borderRadius: 16, backgroundColor: Colors.bg3, borderWidth: 1, borderColor: Colors.border },
+  // Celular: dois por linha, para as mesas subirem.
+  kpisEstreito: { gap: 10 },
+  kpiEstreito: { flexBasis: "calc(50% - 5px)" as any, minWidth: 0 },
   kpiRot: { fontSize: 13, fontWeight: "600", color: Colors.ink2 },
   kpiVal: { fontSize: 28, fontWeight: "800", letterSpacing: -0.8, color: Colors.ink, marginTop: 2 },
   grade: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 14 },
