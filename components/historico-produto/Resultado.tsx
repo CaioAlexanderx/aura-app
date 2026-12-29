@@ -7,7 +7,7 @@ import { useValoresOcultos } from "@/stores/valoresOcultos";
 import type { HistoricoDoProduto } from "./tipos";
 import { TITULO_DAS_BARRAS, barrasProntas, estoqueDoRitmo, fraseDoRitmo, numerosDoResultado } from "./regras/resultado";
 import { faixaCurta } from "./regras/textos";
-import { destinoDaVenda, eloDaVenda, type Destino, type Portas } from "./regras/linhas";
+import { destinoDaCompra, eloDaVenda, type Destino, type Portas } from "./regras/linhas";
 import { CartaoHist, LinkDoDestino, SEM_QUEBRA, SUBLINHADO, TituloComPeriodo, mini, sub } from "./pecas";
 
 function Barras({ dados, celular }: { dados: HistoricoDoProduto; celular: boolean }) {
@@ -38,7 +38,8 @@ export function Resultado({ dados, celular, portas, onOutraLoja }: { dados: Hist
   const p = dados.produto;
   const r = dados.resultado;
   const kpis = numerosDoResultado(r, p);
-  const ultima = portas.vendas && r.ultima ? r.ultima.venda : null;
+  const ultima = r.ultima ? r.ultima.venda : null;
+  const abreUltima = ultima ? destinoDaCompra(ultima, portas) : null;
   return (
     <CartaoHist rotulo="Resultado no período" celular={celular} atraso={0.1} base={400} gap={16} testID="historico-resultado">
       <TituloComPeriodo titulo="Resultado" periodo={faixaCurta(dados.periodo.de, dados.periodo.ate)} celular={celular} />
@@ -48,9 +49,9 @@ export function Resultado({ dados, celular, portas, onOutraLoja }: { dados: Hist
             style={[superficie("dry", celular ? 14 : 16), { flexGrow: 1, flexShrink: 1, flexBasis: celular ? "46%" : 150, minWidth: 0, paddingVertical: celular ? 10 : 12, paddingHorizontal: celular ? 12 : 14, gap: 4 }]}>
             <Text style={mini(C.ink3, "600")}>{k.rotulo}</Text>
             <Text style={numero(celular ? 17 : 20, celular ? 22 : 26)}>{m(k.valor)}</Text>
-            {k.sub && k.chave === "ultima" && ultima ? (
+            {k.sub && k.chave === "ultima" && ultima && abreUltima ? (
               <>
-              <LinkDoDestino destino={destinoDaVenda(ultima.id, ultima.loja)} aria={eloDaVenda(ultima).aria} onOutraLoja={onOutraLoja} testID="resultado-abrir-ultima">
+              <LinkDoDestino destino={abreUltima} aria={eloDaVenda(ultima).aria} onOutraLoja={onOutraLoja} testID="resultado-abrir-ultima">
                 <Text style={mini(Colors.violet3, "600", SUBLINHADO)}>{eloDaVenda(ultima).texto + " · " + eloDaVenda(ultima).dia}</Text>
               </LinkDoDestino>
               {r.ultima?.vendedor ? <Text style={mini()}>{"vendeu " + r.ultima.vendedor}</Text> : null}

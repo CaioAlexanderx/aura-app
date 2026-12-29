@@ -4,7 +4,8 @@ export type GrupoDaLinha = "vendas" | "entradas" | "devolucoes" | "saidas" | "ma
 export type FiltroDasLinhas = "tudo" | GrupoDaLinha;
 
 /** De quem é a venda, na loja em que ela aconteceu. */
-export type VendaCurta = { id: string; numero: number | null; quando: string; loja: string | null };
+/** `pedido`: é um pedido da loja online, e o `id` é o dele. */
+export type VendaCurta = { id: string; numero: number | null; quando: string; loja: string | null; pedido?: { numero: string | null } };
 export type Pessoa = { id: string | null; nome: string };
 export type VariacaoDaLinha = { id: string | null; rotulo: string; pecas: number; de: number | null; para: number | null };
 

@@ -103,6 +103,32 @@ describe("a tela", () => {
     await toca(id("resultado-abrir-ultima"));
     expect(mockPush).toHaveBeenCalledWith("/vendas?venda=S14");
   });
+  test("com pedido da loja online: ele abre o pedido; quem não vê a loja online lê o número sem link", async () => {
+    const pedido = { id: "D1", numero: null, online: true, pedido_numero: "0012", quando: "2026-12-15T15:00:00.000Z", pecas: 1, loja_id: "L1" };
+    const base = RESUMO();
+    const comPedido = RESUMO({
+      resultado: { ...base.resultado, ultima_venda: { dia: "2026-12-15", dias_sem_vender: 13, venda: pedido, vendedor: null } },
+      quem_comprou: { ...base.quem_comprou, clientes: [{ ...base.quem_comprou.clientes[0], vendas: [pedido, ...base.quem_comprou.clientes[0].vendas] }] },
+      quem_vendeu: [{ chave: "online", nome: "Loja online", pecas: 1, faturou: 189.9, total_vendas: 7, vendas: [pedido] }],
+    });
+    mockResponde = (url) => (url.includes("/linhas") ? PAGINA() : comPedido);
+    mockVisiveis = new Set([...mockVisiveis, "canal"]);
+    await montar();
+    expect(texto(id("resultado-abrir-ultima"))).toBe("Pedido nº 0012 · 15/12");
+    expect(id("abrir-pedido-D1")!.getAttribute("href")).toBe("/canal?tab=pedidos&order_id=D1");
+    expect(hrefs()).not.toContain("/vendas?venda=D1");
+    const todas = Array.from(document.querySelectorAll("[role=button]")).filter((e) => texto(e) === "Ver todas (7)") as HTMLElement[];
+    await toca(todas[0]);
+    expect(mockUrls[mockUrls.length - 1]).toContain("vendedor=online");
+    expect(texto()).toContain("Pedidos da loja online");
+
+    await act(async () => { root.unmount(); });
+    mockVisiveis = new Set([...mockVisiveis].filter((m) => m !== "canal"));
+    await montar();
+    expect([id("abrir-pedido-D1"), id("resultado-abrir-ultima")]).toEqual([null, null]);
+    expect(texto()).toContain("Pedido nº 0012 · 15/12");
+    expect(hrefs()).not.toContain("/vendas?venda=D1");
+  });
   test("celular: cartões, voltar ao Estoque e a lista cortada em 5", async () => {
     mockLargura = 375;
     const linhas = [LINHA_A_MAO, LINHA_VENDA, LINHA_VENDA_2, ...OUTRAS_LINHAS].slice(0, 7);
