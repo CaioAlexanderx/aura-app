@@ -672,7 +672,10 @@ export function useCart(
 
   useEffect(() => {
     if (comanda && cart.length === 0) setComanda(null);
-    if (cart.length === 0) setOrdens(function (prev) { return Object.keys(prev).length ? {} : prev; });
+    // 29/12/2026 (qa-me-01): olha as ordens DESTE desenho da tela, como a comanda
+    // acima. Com a função (prev), a limpeza apagava também as ordens que a
+    // recuperação da venda acabou de repor, e a ordem podia ser cobrada de novo.
+    if (cart.length === 0 && Object.keys(ordens).length) setOrdens({});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart.length]);
 
