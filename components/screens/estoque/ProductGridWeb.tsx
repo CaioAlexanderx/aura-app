@@ -29,6 +29,7 @@ import { faltaCodigoNfse } from "@/utils/nfseServico";
 import { DICA_FALTA_NFSE, SELO_FALTA_NFSE } from "./nfseNaLista";
 import { SeloDaLoja } from "./FiltroDeLoja";
 import { estaNoMinimo } from "./repor/reporRegras";
+import { LinkDoHistorico, SeloQueNaoFecha, type HistoricoDaLista } from "@/components/historico-produto/Encaixes";
 
 const fmtBRL = (n: number) =>
   "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -48,9 +49,11 @@ type Props = {
   emiteNfse?: boolean;
   // 18/11/2026 (INC-2026-11-18-01): loja dona no grupo. Ausente = sem selo.
   nomeDaLojaDe?: (p: Product) => string | null;
+  /** 28/12/2026: "Histórico" e "Faltam N", sempre à vista. */
+  historico?: HistoricoDaLista;
 };
 
-export function ProductGridWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, emiteNfse, nomeDaLojaDe, noMinimo }: Props) {
+export function ProductGridWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, emiteNfse, nomeDaLojaDe, noMinimo, historico }: Props) {
   const C = useColors();
   const { isDark } = useThemeStore();
   const { m } = useValoresOcultos();
@@ -215,6 +218,13 @@ export function ProductGridWeb({ items, onEdit, onDelete, onLink, bulkMode, bulk
                   {" "}<span style={{ fontFamily: Fonts.body, fontWeight: 400 } as any}>{unidadeParaQuantidade(p.stock, p.unit || "un")}</span>
                 </span>
               </div>
+              {!bulkMode && historico && p.unit !== "srv" ? (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4, minHeight: 32 } as any}>
+                  <LinkDoHistorico href={historico.rota(p.id)} label={"Histórico de " + p.name} testID={"estoque-historico-" + p.id}
+                    css={{ minHeight: 32, color: accent, fontSize: 12, fontWeight: 600 }}>Histórico</LinkDoHistorico>
+                  <SeloQueNaoFecha diferenca={historico.diferencas[p.id]} href={historico.rota(p.id)} nome={p.name} testID={"estoque-nao-fecha-" + p.id} />
+                </div>
+              ) : null}
             </div>
           </div>
         );

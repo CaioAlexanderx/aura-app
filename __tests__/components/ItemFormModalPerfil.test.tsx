@@ -23,6 +23,7 @@ import { Pressable, Text } from "react-native";
 
 jest.mock("@/components/WebPortal", () => ({ WebPortal: (p: any) => (p.active ? p.children : null) }));
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
+jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn(), isLoaded: () => true }));
 jest.mock("@/components/karate/FpktLogo", () => ({ FpktLogo: () => null, default: () => null }));
 jest.mock("@/components/Toast", () => ({
@@ -562,5 +563,44 @@ describe("ItemFormModal — como chega do fornecedor (Matcon)", () => {
     const corpo = mockUpdateProduct.mock.calls[0].find((x: any) => x && typeof x === "object");
     expect(corpo).toMatchObject({ unit: "rolo", purchaseUnit: null, purchaseFactor: null, limparConversao: true });
     tree.unmount();
+  });
+});
+
+// 28/12/2026: o link para o histórico do produto, só no que já existe.
+describe("Ver histórico", () => {
+  const { router } = jest.requireMock("expo-router");
+  const link = (tree: any) => tree.root.findAll((n: any) => n.type === "a" && n.props["data-testid"] === "cadastro-ver-historico")[0];
+  const clique = () => ({ stopPropagation: jest.fn(), preventDefault: jest.fn(), button: 0 });
+  const abrir = (props: any = {}) => {
+    const onClose = jest.fn(); let tree: any;
+    act(() => { tree = renderer.create(<ItemFormModal visible onClose={onClose} historicoDe={(id: string) => "/estoque/historico?produto=" + id} {...props} />); });
+    return { tree, onClose };
+  };
+  const PRODUTO = { id: "p9", name: "Vestido midi floral", price: 100, cost: 40, stock: 6, minStock: 0, unit: "un", category: "", code: "", barcode: "", brand: "", notes: "", color: "", size: "" };
+  beforeEach(() => router.push.mockClear());
+
+  test("na edição, fecha o cadastro e abre; com algo por salvar, pergunta antes", () => {
+    const { tree, onClose } = abrir({ editProduct: PRODUTO });
+    expect(link(tree).props.href).toBe("/estoque/historico?produto=p9");
+    act(() => { inputPorPlaceholder(tree, "Ex.: Vestido midi floral").props.onChangeText("Outro nome"); });
+    act(() => { link(tree).props.onClick(clique()); });
+    expect(router.push).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(texto(tree)).toContain("Sair sem salvar?");
+    act(() => { tree.root.findAllByProps({ testID: "confirmar-saida-sair" })[0].props.onPress(); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith("/estoque/historico?produto=p9");
+    tree.unmount();
+  });
+  test("sem nada por salvar vai direto", () => {
+    const { tree, onClose } = abrir({ editProduct: PRODUTO });
+    act(() => { link(tree).props.onClick(clique()); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith("/estoque/historico?produto=p9");
+    tree.unmount();
+  });
+  test("no cadastro novo, ou sem a porta, não aparece", () => {
+    const novo = abrir().tree; expect(link(novo)).toBeUndefined(); novo.unmount();
+    const semPorta = abrir({ editProduct: PRODUTO, historicoDe: undefined }).tree; expect(link(semPorta)).toBeUndefined(); semPorta.unmount();
   });
 });

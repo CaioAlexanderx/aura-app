@@ -61,6 +61,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { depoisVaiAoCaixa, querNovoProduto, ROTA_CAIXA } from "@/utils/checkinDestino";
 import { ConvitePlanilha } from "@/components/screens/estoque/ConvitePlanilha";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
+import { LinkDoHistorico } from "@/components/historico-produto/Encaixes";
+import { useHistoricoDaLista, useLinkDoHistorico } from "@/components/historico-produto/useHistoricoDoProduto";
 import { useLimparEndereco, valorDoLink } from "@/hooks/useLimparEndereco";
 import { temProdutoQueryKey } from "@/hooks/useTemProduto";
 import { Icon } from "@/components/Icon";
@@ -270,6 +272,10 @@ function AggregatedView() {
   const { paginated: paginaAgg, page: pagAgg, totalPages: totPagAgg, total: totAgg, goTo: irAgg } =
     usePagination(ordenados, PAGE_SIZE, search + "|" + ordemVista + "|loja:" + lojaConsolidado);
 
+  // 28/12/2026: o histórico somando as lojas, a partir da primeira que tem o produto.
+  const primeiro = paginaAgg.find((g: AggregatedProduct) => g.items && g.items[0])?.items[0];
+  const linkHistorico = useLinkDoHistorico(consulta ? null : primeiro?.company_id, primeiro?.product_id);
+
   const linkedCount = groups.filter((g: AggregatedProduct) => g.is_linked).length;
   const totalUnits = groups.reduce((acc: number, g: AggregatedProduct) => acc + g.total_stock, 0);
 
@@ -371,6 +377,12 @@ function AggregatedView() {
               <Text style={agg.totalStock}>{fmtQty(g.total_stock)}</Text>
               <Text style={agg.totalStockLabel}>{unidadeParaQuantidade(g.total_stock, g.unit || "un")}</Text>
               {!consulta && <Text style={agg.price}>{m(fmt(g.avg_price))}</Text>}
+              {linkHistorico && g.items && g.items[0] && g.unit !== "srv" ? (
+                <LinkDoHistorico href={linkHistorico({ produto: g.items[0].product_id, loja: g.items[0].company_id, todas: true })} label={"Histórico de " + g.name}
+                  testID={"estoque-consolidado-historico-" + g.group_key} estilo={{ minHeight: 44, justifyContent: "center" }}>
+                  <Text style={agg.historico}>Histórico</Text>
+                </LinkDoHistorico>
+              ) : null}
             </View>
           </View>
         ))}
@@ -402,6 +414,7 @@ const agg = StyleSheet.create({
     backgroundColor: "#7c3aed20", borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2,
     borderWidth: 1, borderColor: "#7c3aed40",
   },
+  historico: { fontSize: 12, color: Colors.violet3, fontWeight: "600" },
   linkedBadgeText: { fontSize: 10, color: "#7c3aed", fontWeight: "700" },
   meta: { fontSize: 11, color: Colors.ink3, marginTop: 4 },
   itemsList: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 8 },
@@ -732,7 +745,7 @@ export default function EstoqueScreen() {
   // ainda vê-lo); sai da URL quando a pessoa fecha o cadastro. O setParams
   // com undefined vira "undefined", que querNovoProduto rejeita.
   // ?importar=planilha: ConvitePlanilha (mesmo cuidado, mais a marca de sessão).
-  const params = useLocalSearchParams<{ novo?: string; depois?: string; importar?: string; aba?: string; chegou?: string }>();
+  const params = useLocalSearchParams<{ novo?: string; depois?: string; importar?: string; aba?: string; chegou?: string; editar?: string }>();
   const caixaDepoisRef = useRef(false);
   const salvouRef = useRef(false);
   const veioPeloParamRef = useRef(false);
@@ -842,16 +855,29 @@ export default function EstoqueScreen() {
   // No consolidado a tela é outra e não cria nada: o pedido só sai do endereço.
   const pedeChegou = valorDoLink(params.chegou) === "mercadoria";
   const pedeVarios = valorDoLink(params.novo) === "varios";
-  const limparAtalhos = useLimparEndereco("chegou", "novo");
+  // /estoque?editar=<id>: "Editar produto", no histórico, abre o cadastro dele.
+  const produtoDoLink = valorDoLink(params.editar);
+  function abrirCadastroDoLink() {
+    const alvo = products.find((p) => String(p.id) === produtoDoLink);
+    if (alvo) handleEdit(alvo);
+  }
+  const limparAtalhos = useLimparEndereco("chegou", "novo", "editar");
   useEffect(() => {
-    if (consolidatedView && (pedeChegou || pedeVarios)) limparAtalhos();
-  }, [consolidatedView, pedeChegou, pedeVarios, limparAtalhos]);
+    if (consolidatedView && (pedeChegou || pedeVarios || produtoDoLink)) limparAtalhos();
+  }, [consolidatedView, pedeChegou, pedeVarios, produtoDoLink, limparAtalhos]);
   const portasDosAtalhos = (
     <>
       <AbrePeloLink pedido={pedeChegou ? "chegou" : null} limpar={["chegou"]} mod="estoque" pode={podeChegou} abrir={abrirChegou} />
       <AbrePeloLink pedido={pedeVarios ? "varios" : null} limpar={["novo"]} mod="estoque" pode={!!acoesCadastrarVarios} abrir={() => abrirCadastro("product", null, true)} />
+      <AbrePeloLink pedido={produtoDoLink} limpar={["editar"]} mod="estoque" pode={!isDemo && !consulta} pronto={!isLoading && !consultaCarregando} abrir={abrirCadastroDoLink} />
     </>
   );
+
+  // ── Histórico do produto (28/12/2026) ────────────────────
+  // "Histórico" e "Faltam N" na linha: chegam depois da lista e à parte.
+  // Servidor antigo ou sem resposta: a lista fica como sempre foi.
+  const podeHistorico = !isDemo && !consolidatedView && !consulta && !consultaCarregando && !listaDoPc;
+  const historico = useHistoricoDaLista(company?.id, paginated.filter((p) => p.unit !== "srv").map((p) => String(p.id)), podeHistorico);
 
   function aposSalvarItem() {
     salvouRef.current = true;
@@ -1518,6 +1544,7 @@ export default function EstoqueScreen() {
                     comClientesLiberado={comClientesLiberado}
                     nomeDaLojaDe={seloDaLojaDe}
                     linhaDaPecaDe={linhaDaPecaDe}
+                    historico={historico}
                   />
                 ) : (
                   <ProductGridWeb
@@ -1532,6 +1559,7 @@ export default function EstoqueScreen() {
                     canLink={canLinkProducts}
                     emiteNfse={emiteNfseEstoque}
                     nomeDaLojaDe={seloDaLojaDe}
+                    historico={historico}
                   />
                 )}
               </View>
@@ -1556,6 +1584,7 @@ export default function EstoqueScreen() {
                     comClientesLiberado={comClientesLiberado}
                     nomeDaLoja={seloDaLojaDe ? seloDaLojaDe(p) : null}
                     linhaDaPeca={linhaDaPecaDe ? linhaDaPecaDe(p) : null}
+                    historico={historico}
                   />
                 ))}
                 {filtered.length === 0 && <View style={{ alignItems: "center", paddingVertical: 40 }}><Text style={{ fontSize: 13, color: Colors.ink3 }}>Nenhum produto encontrado</Text></View>}
@@ -1734,6 +1763,7 @@ export default function EstoqueScreen() {
         // 18/12/2026 (Joias, fase 0): "Imprimir etiquetas" da ficha da peça abre
         // a aba Etiquetas com o produto marcado (o caminho do p-53). Sem a aba
         // (estoque só consulta), o botão não aparece.
+        historicoDe={historico ? historico.rota : undefined}
         onImprimirEtiquetas={consulta ? undefined : (id) => {
           setFormOpen(false);
           setEditProduct(null);

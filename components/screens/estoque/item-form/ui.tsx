@@ -138,11 +138,13 @@ export function Radio({
 // Cabeçalho fino (ícone, título, selo) e o corpo sempre à vista. Nada
 // desmonta, nada colapsa: no formulário aberto o custo de "ver" é zero.
 export function Secao({
-  icon, titulo, selo, children, style,
+  icon, titulo, selo, acao, children, style,
 }: {
   icon: string;
   titulo: string;
   selo?: Selo;
+  /** Um link no canto do cabeçalho ("Ver histórico"). */
+  acao?: ReactNode;
   children: ReactNode;
   style?: any;
 }) {
@@ -171,6 +173,7 @@ export function Secao({
             </Text>
           </View>
         ) : null}
+        {acao}
       </View>
       {children}
     </View>

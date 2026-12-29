@@ -49,7 +49,7 @@
 // tamanho" é o mesmo quadro da importação da nota, no lugar dos chips, da
 // grade e da lista de códigos daqui. Sem `quadro`, a seção é a de sempre.
 // ============================================================
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View, Text, Pressable, useWindowDimensions } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -91,6 +91,8 @@ export const ATALHOS_DE_TAMANHO: { rotulo: string; acessivel: string; tamanhos: 
 type Props = {
   narrow: boolean;
   modoEdicao: boolean;
+  /** 28/12/2026: "Ver histórico", só no produto que já existe. */
+  verHistorico?: ReactNode;
   unidade: string; onUnidade: (v: string) => void;
   stockMode: StockMode; onStockMode: (v: StockMode) => void;
   estoque: string; onEstoque: (v: string) => void;
@@ -393,7 +395,7 @@ export function SecaoEstoque(p: Props) {
 
   if (p.estoqueDoKit) {
     return (
-      <Secao icon="box" titulo="Estoque" selo={statusEstoque("single", C, Z, p.estoque)}>
+      <Secao icon="box" titulo="Estoque" selo={statusEstoque("single", C, Z, p.estoque)} acao={p.verHistorico}>
         <View testID="estoque-do-kit" style={[s.linha2, p.narrow && { flexDirection: "column", gap: 0 }]}>
           <Campo label="Quantidade atual" style={{ flex: 1, marginBottom: 0 }}>
             <Entrada
@@ -441,6 +443,7 @@ export function SecaoEstoque(p: Props) {
             abreviacao: p.joia.eixo === "aro" ? (Z.length === 1 ? "aro" : "aros") : perfil.estoque.abreviacaoDoTamanho,
           })
         : statusEstoque(p.stockMode, C, Z, p.estoque)}
+      acao={p.verHistorico}
     >
       {!matcon && (
         <Campo label="Unidade de venda">

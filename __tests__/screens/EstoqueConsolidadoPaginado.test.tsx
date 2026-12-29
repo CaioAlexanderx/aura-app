@@ -17,6 +17,8 @@ jest.mock("@/services/productLinks", () => {
   const actual = jest.requireActual("@/services/productLinks");
   return { ...actual, productLinksApi: { ...actual.productLinksApi, aggregated: (...a: any[]) => mockAggregated(...a) } };
 });
+const mockDiferencas = jest.fn();
+jest.mock("@/services/historicoProdutoApi", () => ({ historicoProdutoApi: { diferencas: (...a: any[]) => mockDiferencas(...a) } }));
 jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn(), isLoaded: () => true }));
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(async () => null),
@@ -98,7 +100,7 @@ jest.mock("@/hooks/useEstoqueConsulta", () => ({ useEstoqueConsulta: () => ({ co
 jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: {} }) }));
 jest.mock("@/hooks/useVisibleModules", () => {
   const actual = jest.requireActual("@/hooks/useVisibleModules");
-  return { ...actual, useVisibleModules: () => new Set(["estoque", "configuracoes"]) };
+  return { ...actual, useVisibleModules: () => new Set(["estoque", "configuracoes", "estoque.historico_produto"]), useVisibleModulesProntos: () => true };
 });
 jest.mock("@/hooks/useImportProdutos", () => ({
   useImportProdutos: () => ({ aberto: false, ocupado: false, escolherArquivo: jest.fn(), fase: "fechado", fechar: jest.fn() }),
@@ -183,6 +185,7 @@ async function montar() {
 beforeEach(() => {
   window.localStorage.clear();
   mockAggregated.mockReset();
+  mockDiferencas.mockReset().mockRejectedValue(new Error("404"));
   mockAggregated.mockResolvedValue({ products: GRUPOS, total: GRUPOS.length, searched_companies: 2 });
 });
 
@@ -200,5 +203,21 @@ test("filtro Loja vê as duas lojas e acha os da filial depois do 500º", async 
   act(() => { porTestID(r, "estoque-consolidado-loja-" + FILIAL)[0].props.onPress(); });
   expect(paginacao(r).total).toBe(80);
   expect(linhas(r)[0].props.testID).toBe("estoque-consolidado-item-solo:p0520");
+  act(() => { r.unmount(); });
+});
+
+// 28/12/2026: o histórico somando as lojas, a partir da loja do produto.
+test("Histórico na linha: soma as lojas; com o servidor antigo, a linha de sempre", async () => {
+  const links = (r: any) => r.root.findAll((n: any) => n.type === "a" && /historico/.test(n.props.href || "")).map((n: any) => n.props.href);
+  let r = await montar();
+  await act(async () => { await new Promise((ok) => setTimeout(ok, 10)); });
+  expect(links(r)).toEqual([]);
+  act(() => { r.unmount(); });
+  mockDiferencas.mockResolvedValue({});
+  r = await montar();
+  await act(async () => { await new Promise((ok) => setTimeout(ok, 10)); });
+  expect(mockDiferencas).toHaveBeenLastCalledWith(MATRIZ, ["p0000"]);
+  expect(links(r)).toHaveLength(20);
+  expect(links(r)[0]).toBe("/estoque/historico?produto=p0000&loja=loja-matriz&escopo=todas");
   act(() => { r.unmount(); });
 });
