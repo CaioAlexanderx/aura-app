@@ -28,6 +28,7 @@ import { reservadoDoProduto } from "@/utils/reservaDoPedido";
 import { comClientesDoProduto, paraResolverDoProduto } from "@/utils/comClientes";
 import { SeloDaLoja } from "./FiltroDeLoja";
 import { estaNoMinimo } from "./repor/reporRegras";
+import { LinkDoHistorico, SeloQueNaoFecha, type HistoricoDaLista } from "@/components/historico-produto/Encaixes";
 
 // 14/11/2026 (CP2b da revisão de cores): a tabela própria desta lista (24
 // hex exatos; o resto saía como o hex cru, "#C3B091") saiu. A cor do
@@ -47,7 +48,7 @@ function isServiceProduct(p: Product) {
 
 export function ProductRow({
   product, onDelete, onEdit, onLink,
-  isSelected, onSelect, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLoja = null, linhaDaPeca = null, noMinimo = null,
+  isSelected, onSelect, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLoja = null, linhaDaPeca = null, noMinimo = null, historico,
 }: {
   product: Product;
   /** 28/12/2026: os produtos no mínimo segundo o servidor (Repor estoque). */
@@ -77,6 +78,8 @@ export function ProductRow({
   nomeDaLoja?: string | null;
   /** 18/12/2026 (Mecânica, fase 2): "Freiomax · cód. FM-1042 · serve em 6 veículos" no lugar de código / categoria. */
   linhaDaPeca?: string | null;
+  /** 28/12/2026: "Histórico" na linha aberta e "Faltam N" ao lado do estoque. */
+  historico?: HistoricoDaLista;
 }) {
   const [hovered, setHovered] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -178,6 +181,7 @@ export function ProductRow({
                 </Pressable>
               ) : null}
               <ReservaNaLinha estoque={product.stock} reservado={reservadoDoProduto(product, reservaLiberada)} comClientes={comClientesDoProduto(product, comClientesLiberado)} paraResolver={paraResolverDoProduto(product, comClientesLiberado)} testID={"estoque-reservado-" + product.id} />
+              {historico && !onSelect ? <SeloQueNaoFecha alto diferenca={historico.diferencas[product.id]} href={historico.rota(product.id)} nome={product.name} testID={"estoque-nao-fecha-" + product.id} /> : null}
             </View>
           )}
           {!consulta && <Text style={s.price}>{m(fmt(product.price))}</Text>}
@@ -269,6 +273,11 @@ export function ProductRow({
           {product.notes ? <Text style={s.notesText}>{product.notes}</Text> : null}
           <View style={s.actionsRow}>
             {onEdit && <Pressable onPress={() => onEdit(product)} style={s.editBtn}><Text style={s.editBtnText}>{isService ? "Editar serviço" : "Editar produto"}</Text></Pressable>}
+            {historico && !isService ? (
+              <LinkDoHistorico href={historico.rota(product.id)} label={"Histórico de " + product.name} testID={"estoque-historico-" + product.id} estilo={s.historicoBtn}>
+                <Text style={s.linkBtnText}>Histórico</Text>
+              </LinkDoHistorico>
+            ) : null}
             {showLinkBtn && (
               <Pressable onPress={() => onLink!(product)} style={s.linkBtn}>
                 <Text style={s.linkBtnText}>{"🔗 Vincular CNPJ"}</Text>
@@ -340,6 +349,7 @@ const s = StyleSheet.create({
   editBtn: { flex: 1, minWidth: 100, paddingVertical: 10, borderRadius: 8, backgroundColor: Colors.violetD, borderWidth: 1, borderColor: Colors.border2, alignItems: "center" },
   editBtnText: { fontSize: 12, color: Colors.violet3, fontWeight: "600" },
   linkBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, backgroundColor: "#7c3aed15", borderWidth: 1, borderColor: "#7c3aed40", alignItems: "center" },
+  historicoBtn: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderStyle: "solid", borderColor: Colors.border2 },
   linkBtnText: { fontSize: 12, color: "#7c3aed", fontWeight: "700" },
   deleteBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8, backgroundColor: Colors.redD, borderWidth: 1, borderColor: Colors.red + "33", alignItems: "center" },
   deleteBtnText: { fontSize: 12, color: Colors.red, fontWeight: "600" },

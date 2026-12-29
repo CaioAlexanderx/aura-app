@@ -13,6 +13,7 @@ import {
   COLUNAS, celula, colunasDoCartao, textoDasVariantes,
   type ColunaId, type LinhaRelatorio, type OrdemApi, type Direcao, type Tom, type Agrupar,
 } from "@/utils/relatorioProdutos";
+import { NomeDoProduto } from "@/components/historico-produto/Encaixes";
 
 var LARGURA_PRODUTO = 230;
 var ALTURA_LINHA = 52;
@@ -53,6 +54,8 @@ type Props = {
   temMais: boolean;
   carregandoMais: boolean;
   onMostrarMais: () => void;
+  /** 28/12/2026: o histórico do produto da linha, no mesmo período; null = só o nome. */
+  historicoDe?: (l: LinhaRelatorio) => string | null;
 };
 
 export function ResultadoDoRelatorio(p: Props) {
@@ -110,7 +113,7 @@ function Tabela(p: Props & { mostrarCodigo: boolean }) {
           var det = detalheDoNome(l, p.mostrarCodigo, p.agrupar);
           return (
             <View key={l.chave} style={[s.td, s.tdNome, i === p.linhas.length - 1 && s.ultima]}>
-              <Text style={s.nome} numberOfLines={1}>{l.nome_exibicao || l.nome}</Text>
+              <NomeDoProduto href={p.historicoDe ? p.historicoDe(l) : null} nome={l.nome_exibicao || l.nome} linhas={1} estilo={s.nome} testID={"relatorio-historico-" + l.chave} />
               {!!det && <Text style={s.codigo} numberOfLines={1}>{det}</Text>}
             </View>
           );
@@ -157,7 +160,7 @@ function Cartoes(p: Props & { mostrarCodigo: boolean }) {
         var det = detalheDoNome(l, true, p.agrupar);
         return (
           <View key={l.chave} style={[s.cartao, i === p.linhas.length - 1 && s.ultima]} testID="relatorio-cartao">
-            <Text style={s.nome} numberOfLines={2}>{l.nome_exibicao || l.nome}</Text>
+            <NomeDoProduto href={p.historicoDe ? p.historicoDe(l) : null} nome={l.nome_exibicao || l.nome} estilo={s.nome} alto testID={"relatorio-historico-" + l.chave} />
             {!!det && <Text style={s.codigo} numberOfLines={1}>{det}</Text>}
             <View style={s.grade}>
               {cols.map(function(c) {

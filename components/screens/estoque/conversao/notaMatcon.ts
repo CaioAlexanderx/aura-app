@@ -191,6 +191,8 @@ export function corpoDoExistente(l: LinhaMatcon, estoqueAtual: number) {
   const mudouAConversao = convertida(l) && (l.conv.fator !== p.fatorGuardado || !p.compraGuardada || (!l.conv.guardada && !mesmaUnidade(l.compra, p.compraGuardada)));
   return {
     stock_qty: Math.round((estoqueAtual + (l.conta.entram || 0)) * 1000) / 1000,
+    // No histórico do produto, é entrada de mercadoria e não mudança à mão.
+    entrada_da_nota: true,
     ...(l.conta.custo ? { cost_price: l.conta.custo } : {}),
     ...(nome && nome !== p.name ? { name: nome } : {}),
     ...(l.minimo !== null && l.minimo !== p.minimo ? { min_stock: l.minimo } : {}),

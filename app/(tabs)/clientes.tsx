@@ -188,7 +188,17 @@ export default function ClientesScreen() {
   const formOpen = showAdd || !!editTarget;
   function closeFormModal() { setShowAdd(false); setEditTarget(null); }
   function abrirNovoCliente() { setShowAdd(true); setEditTarget(null); setTab(0); }
-  const linkNovo = useLocalSearchParams<{ novo?: string }>().novo;
+  const doEndereco = useLocalSearchParams<{ novo?: string; cliente?: string }>();
+  const linkNovo = doEndereco.novo;
+  // 28/12/2026: /clientes?cliente=<id> (histórico do produto) abre a ficha dela.
+  const clienteDoLink = valorDoLink(doEndereco.cliente);
+  function abrirClienteDoLink() {
+    const alvo = customers.find((c) => String(c.id) === clienteDoLink);
+    if (!alvo) return;
+    setTab(0);
+    setSearch(alvo.name);
+    setExpandedId(alvo.id);
+  }
 
   const filtered = customers.filter(c => {
     if (!search) return true;
@@ -332,6 +342,7 @@ export default function ClientesScreen() {
         pronto={!pdvDoForm.isLoading && !(oticaLigada && isLoading)}
         abrir={abrirNovoCliente}
       />
+      <AbrePeloLink pedido={clienteDoLink} limpar={["cliente"]} mod="clientes" noConsolidado pronto={!isLoading} abrir={abrirClienteDoLink} />
       <ScrollView ref={scrollRef} style={s.screen} contentContainerStyle={s.content}>
         {/* 29/08/2026: mesmo cabecalho editorial de /estoque e /vendas. */}
         <ScreenHero

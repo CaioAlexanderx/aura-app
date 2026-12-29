@@ -32,6 +32,7 @@ import { reservadoDoProduto } from "@/utils/reservaDoPedido";
 import { comClientesDoProduto, paraResolverDoProduto } from "@/utils/comClientes";
 import { SeloDaLoja } from "./FiltroDeLoja";
 import { estaNoMinimo } from "./repor/reporRegras";
+import { LinkDoHistorico, SeloQueNaoFecha, type HistoricoDaLista } from "@/components/historico-produto/Encaixes";
 
 const fmtBRL = (n: number) =>
   "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -66,9 +67,11 @@ type Props = {
   nomeDaLojaDe?: (p: Product) => string | null;
   /** 18/12/2026 (Mecânica, fase 2): "Freiomax · cód. FM-1042 · serve em 6 veículos" no lugar da marca. */
   linhaDaPecaDe?: (p: Product) => string | null;
+  /** 28/12/2026: "Histórico" e "Faltam N". Ausente: a pessoa não vê ou o servidor ainda não responde. */
+  historico?: HistoricoDaLista;
 };
 
-export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLojaDe, linhaDaPecaDe, noMinimo }: Props) {
+export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLojaDe, linhaDaPecaDe, noMinimo, historico }: Props) {
   const C = useColors();
   const { isDark } = useThemeStore();
   const { m } = useValoresOcultos();
@@ -223,6 +226,9 @@ export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bul
                     fontVariantNumeric: "tabular-nums",
                   } as any}>{fmtQty(p.stock)}{" "}<span style={{ fontFamily: Fonts.body, fontSize: 11, fontWeight: 400, opacity: 0.7 } as any}>{unidadeParaQuantidade(p.stock, p.unit || "un")}</span></span>
                   <ReservaNaLinha estoque={p.stock} reservado={reservadoDoProduto(p, reservaLiberada)} comClientes={comClientesDoProduto(p, comClientesLiberado)} paraResolver={paraResolverDoProduto(p, comClientesLiberado)} testID={"estoque-reservado-" + p.id} />
+                  {historico && p.unit !== "srv" && historico.diferencas[p.id] ? (
+                    <div><SeloQueNaoFecha diferenca={historico.diferencas[p.id]} href={historico.rota(p.id)} nome={p.name} testID={"estoque-nao-fecha-" + p.id} /></div>
+                  ) : null}
                   {lotes && (
                     <div>
                       <button
@@ -291,6 +297,10 @@ export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bul
                         background: surfaceSolid, color: C.ink2, cursor: "pointer", fontSize: 12, fontWeight: 600,
                         verticalAlign: "middle",
                       } as any} title="Conferir estoque sem internet">✓ Conferir</button>
+                  )}
+                  {!bulkMode && historico && p.unit !== "srv" && (
+                    <LinkDoHistorico href={historico.rota(p.id)} label={"Histórico de " + p.name} testID={"estoque-historico-" + p.id}
+                      css={{ height: 30, padding: "0 10px", borderRadius: 8, border: "1px solid " + border, marginRight: 4, background: surfaceSolid, color: C.ink2, fontSize: 12, fontWeight: 600, verticalAlign: "middle" } as any}>Histórico</LinkDoHistorico>
                   )}
                   <div className="aura-est-row-actions" style={{
                     display: "inline-flex", justifyContent: "flex-end", gap: 4, opacity: 0, verticalAlign: "middle",

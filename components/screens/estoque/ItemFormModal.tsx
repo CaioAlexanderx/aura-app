@@ -42,6 +42,7 @@
 // num card próprio. Sem Matcon: PERFIL_PADRAO e o modal de antes.
 // ============================================================
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { router } from "expo-router";
 import {
   View, Text, Pressable, ScrollView, StyleSheet,
   ActivityIndicator, Platform, Dimensions,
@@ -71,6 +72,7 @@ import { SecaoPreco, type MudancaDaCompra } from "./item-form/SecaoPreco";
 import { contaDaCompra, mesmaUnidade } from "./conversao/conversao";
 import { TC } from "./conversao/textosConversao";
 import { SecaoEstoque } from "./item-form/SecaoEstoque";
+import { LinkDoHistorico } from "@/components/historico-produto/Encaixes";
 import { ConviteDoMinimo } from "./repor/ConviteDoMinimo";
 import { TR } from "./repor/textosRepor";
 import { SecaoDescricao } from "./item-form/SecaoDescricao";
@@ -230,9 +232,11 @@ type Props = {
    *  peça abre a aba Etiquetas com o produto marcado (caminho do p-53).
    *  Ausente: o botão não aparece. */
   onImprimirEtiquetas?: (productId: string) => void;
+  /** 28/12/2026: o endereço do histórico do produto. Ausente: sem "Ver histórico". */
+  historicoDe?: (productId: string) => string;
 };
 
-export function ItemFormModal({ visible, onClose, initialType = "product", editProduct, onSaved, cadastrarVarios, onImprimirEtiquetas }: Props) {
+export function ItemFormModal({ visible, onClose, initialType = "product", editProduct, onSaved, cadastrarVarios, onImprimirEtiquetas, historicoDe }: Props) {
   const largura = useLarguraDaJanela();
   const duasColunas = usaDuasColunas(largura, IS_WEB);
   const narrow = !duasColunas;
@@ -371,6 +375,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // algo digitado, a confirmação de saída leva para lá em vez de fechar.
   const [varios, setVarios] = useState(false);
   const [saidaParaVarios, setSaidaParaVarios] = useState(false);
+  // 28/12/2026: "Ver histórico" com algo por salvar passa pela mesma pergunta.
+  const [saidaParaHistorico, setSaidaParaHistorico] = useState<string | null>(null);
   // p-178: a ficha técnica (composição) aberta por cima do cadastro.
   const [composicaoAberta, setComposicaoAberta] = useState(false);
   // 20/11/2026 (A1): lojas marcadas além da ativa (a ativa está sempre),
@@ -1541,8 +1547,14 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       return;
     }
     setSaidaParaVarios(false);
+    setSaidaParaHistorico(null);
     if (temProgresso) setConfirmarSaida(true);
     else onClose();
+  }
+  /** Antes de abrir o histórico: com algo por salvar, pergunta e não sai. */
+  function sairParaOHistorico(rota: string): void | false {
+    if (temProgresso) { setSaidaParaVarios(false); setSaidaParaHistorico(rota); setConfirmarSaida(true); return false; }
+    onClose();
   }
 
   // ── A1: depois do Salvar em várias lojas ─────────────────
@@ -2010,6 +2022,12 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       quadro={quadro}
       nomeDoProduto={nome}
       modoEdicao={modoEdicao}
+      verHistorico={modoEdicao && alvo && historicoDe ? (
+        <LinkDoHistorico href={historicoDe(String(alvo.id))} label={"Histórico de " + (alvo.name || nome)} testID="cadastro-ver-historico"
+          aoAbrir={() => sairParaOHistorico(historicoDe(String(alvo.id)))} estilo={{ minHeight: 44, marginVertical: -10, justifyContent: "center", paddingHorizontal: 6 }}>
+          <Text style={{ fontSize: 13, fontWeight: "600", color: Colors.violet3 }}>Ver histórico</Text>
+        </LinkDoHistorico>
+      ) : null}
       avisoDoPai={stockMode === "variants" ? avisoPai : null}
       ofertaDoPai={stockMode === "single" && paiPendente && alvo
         ? ofertaDoPai({ paiCor: alvo.color, paiTamanho: alvo.size, hexParaNome: (h) => hexToName(h) || null, rotuloDaGrade: perfil.estoque.rotuloDaGrade })
@@ -2556,6 +2574,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
                   setConfirmarSaida(false);
                   if (saidaParaVarios) { entrarEmVarios(); return; }
                   onClose();
+                  if (saidaParaHistorico) { setSaidaParaHistorico(null); router.push(saidaParaHistorico as any); }
                 }}
               >
                 <Text style={s.exitLeaveTxt}>{dupPendente ? "Descartar e abrir" : "Sair sem salvar"}</Text>
