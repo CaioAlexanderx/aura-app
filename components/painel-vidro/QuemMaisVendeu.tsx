@@ -7,11 +7,13 @@ import { useAuthStore } from "@/stores/auth";
 import { C, MONO, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { NOMES_DOS_MESES, reais } from "@/components/calendario-financeiro/regras";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
+import { enche } from "./movimento";
 import { Cartao, LinkTexto, TituloDoCartao, numero } from "./pecas";
+import { cheia } from "./tons";
 
 type Ranking = { ranking: { position: number; full_name: string; total_revenue: number }[] };
 
-export function QuemMaisVendeu({ hoje, celular, onVer }: { hoje: string; celular: boolean; onVer?: () => void }) {
+export function QuemMaisVendeu({ hoje, celular, entra, onVer }: { hoje: string; celular: boolean; entra?: number; onVer?: () => void }) {
   const { company, consolidatedView } = useAuthStore();
   const { ocultos, m } = useValoresOcultos();
   const plano = company?.plan || "";
@@ -28,7 +30,7 @@ export function QuemMaisVendeu({ hoje, celular, onVer }: { hoje: string; celular
   const maior = Math.max(...top.map((e) => Number(e.total_revenue) || 0));
 
   return (
-    <Cartao variante="dry" celular={celular} gap={10} rotulo="Quem mais vendeu" testID="painel-ranking">
+    <Cartao variante="dry" celular={celular} entra={entra} gap={10} rotulo="Quem mais vendeu" testID="painel-ranking">
       <TituloDoCartao mb={0} direita={onVer ? <LinkTexto onPress={onVer} celular={celular} testID="ranking-ver">Ver o ranking</LinkTexto> : undefined}>
         {"Quem mais vendeu em " + NOMES_DOS_MESES[Number(hoje.slice(5, 7)) - 1]}
       </TituloDoCartao>
@@ -40,7 +42,7 @@ export function QuemMaisVendeu({ hoje, celular, onVer }: { hoje: string; celular
           <Text numberOfLines={1} accessibilityLabel={e.full_name} style={tx(14, C.ink, "600", { width: 62, flexShrink: 0 })}>{(e.full_name || "").trim().split(/\s+/)[0]}</Text>
           <View style={{ flex: 1, minWidth: 0, height: 8, borderRadius: 4, backgroundColor: C.line, flexDirection: "row" }}>
             {/* Olho fechado: a barra também conta o valor. */}
-            {!ocultos && maior > 0 ? <View style={{ width: `${Math.round(((Number(e.total_revenue) || 0) / maior) * 100)}%`, borderRadius: 4, backgroundColor: C.selb }} /> : null}
+            {!ocultos && maior > 0 ? <View key={company!.id} style={[{ width: `${Math.round(((Number(e.total_revenue) || 0) / maior) * 100)}%`, borderRadius: 4 }, i === 0 ? cheia("acao") : { backgroundColor: C.selb }, enche(0.2 + i * 0.1)]} /> : null}
           </View>
           <Text style={[numero(13.5, 18), { flexShrink: 0 }]}>{m(reais(Number(e.total_revenue) || 0))}</Text>
         </View>

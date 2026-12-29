@@ -9,15 +9,18 @@ jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({}) }));
 
 import { computeVisibleModules } from "@/hooks/useVisibleModules";
 import { CATALOGO_DE_ATALHOS, atalhosDoPainel } from "@/components/painel-vidro/regras/atalhos";
-import { fraseDoDia, haQuanto, metaDoPainel } from "@/components/painel-vidro/regras/cabecalho";
+import { fraseDoDia, metaDoPainel } from "@/components/painel-vidro/regras/cabecalho";
 import { comArtigo, proximaData, textoDaData, tituloDaData } from "@/components/painel-vidro/regras/dataDoComercio";
 import { pilulasDeLoja } from "@/components/painel-vidro/regras/lojas";
-import { juntarNomes, pendenciasDoDia } from "@/components/painel-vidro/regras/precisaDeVoce";
+import { juntarNomes, pendenciasDoDia, parcelasDeHoje, tomMaisGrave } from "@/components/painel-vidro/regras/precisaDeVoce";
 import { barrasDoMes, projecaoDoMes, resultadoDoPeriodo } from "@/components/painel-vidro/regras/resultado";
-import { barrasPorHora, linhaDeVenda, ultimaVendaDeHoje, type VendaDoPainel } from "@/components/painel-vidro/regras/vendas";
+import { barrasPorHora, linhaDeVenda, vendasQueChegaram, comMelhor, type VendaDoPainel } from "@/components/painel-vidro/regras/vendas";
 import { mensagemDeParabens, quandoFazAniversario } from "@/components/painel-vidro/regras/aniversarios";
 import { faltaNoCadastro, textoDoCadastro } from "@/components/painel-vidro/regras/cadastro";
 import { primeiraTelaLiberada } from "@/components/painel-vidro/portas";
+
+import { comparar, contraQuem, periodoDeAntes } from "@/components/painel-vidro/regras/comparacao";
+import { passoDaContagem } from "@/components/painel-vidro/movimento";
 
 const HOJE = "2026-01-12";
 const chaves = (v: Set<string>, extra: any = {}) => atalhosDoPainel({ visiveis: v, ...extra }).map((a) => a.chave);
@@ -77,9 +80,12 @@ describe("Resultado", () => {
   test("Mês: saldo, entradas e saídas do /dashboard; barras do dia 1 até hoje", () => {
     const m = r("mes");
     expect(m.valor).toBe(2652.2);
-    expect(m.sub).toEqual([5171.8, " entraram · ", 2519.6, " saíram"]);
+    expect(m).toMatchObject({ rotulo: "Saldo do mês", sub: [], entrouSaiu: { entrou: 5171.8, saiu: 2519.6 }, selo: { tom: "bom", seta: null, texto: "No azul" } });
+    expect(r("mes", { d: { ...d, net: -5 } }).selo).toEqual({ tom: "ruim", seta: null, texto: "No vermelho" });
+    expect(r("mes", { d: { ...d, net: 0, revenue: 0, expenses: 0 } })).toMatchObject({ selo: null, entrouSaiu: null });
     expect(m.barras).toHaveLength(12);
-    expect(m.barras[9]).toEqual({ rotulo: "10", valor: 912, atual: false });
+    expect(m.barras[9]).toEqual({ rotulo: "10", valor: 912, atual: false, melhor: true });
+    expect(m.legenda).toEqual({ atual: "hoje", melhor: "melhor dia" });
     expect(m.barras[11]).toEqual({ rotulo: "12", valor: 742.6, atual: true });
     expect(m.aria).toBe("Vendas de janeiro por dia, do dia 1 ao dia 12.");
     expect(m.link).toBe("Ver as vendas de janeiro");
@@ -89,10 +95,10 @@ describe("Resultado", () => {
     expect(rot).toEqual(["1", "5", "10", "15", "20", "25", "31"]);
   });
   test("Hoje: o número do /dashboard, a forma de pagamento da análise", () => {
-    const h = r("hoje", { ultimaHa: "há 12 minutos" });
+    const h = r("hoje");
     expect(h.meta).toBe("Hoje, 12 de janeiro");
     expect(h.valor).toBe(742.6);
-    expect(h.sub).toEqual(["6 vendas · a última há 12 minutos"]);
+    expect(h.sub).toEqual(["6 vendas"]);
     expect(h.apoios).toEqual([
       { rotulo: "Ticket médio", valor: 123.77, ajuda: "por venda" },
       { rotulo: "No Pix", valor: 419.9, ajuda: "3 vendas" },
@@ -104,7 +110,7 @@ describe("Resultado", () => {
     const s = r("semana");
     expect(s.barras.map((b) => b.rotulo)).toEqual(["ter", "qua", "qui", "sex", "sáb", "dom", "seg"]);
     expect(s.apoios.map((a) => a.rotulo)).toEqual(["Ticket médio", "Melhor dia"]);
-    expect(s.apoios[1]).toEqual({ rotulo: "Melhor dia", valor: 912, ajuda: "sábado" });
+    expect(s.apoios[1]).toEqual({ rotulo: "Melhor dia", valor: 912, ajuda: "sábado", ponto: true });
   });
   test("análise que não chegou é traço, não zero; consolidado diz quantas lojas", () => {
     expect(r("mes", { analise: undefined }).apoios[0].valor).toBeNull();
@@ -127,7 +133,7 @@ describe("Precisa de você", () => {
 
   test("conta atrasada abre aquela conta; várias abrem as atrasadas", () => {
     const uma = ver({ calendario: calendario({ atrasadas: { contas: [conta({})], parcelas: [], n_contas: 1, n_parcelas: 0, total: 300 } }) });
-    expect(uma).toEqual([{ chave: "atrasadas", cor: "vermelho", titulo: "1 conta atrasada", sub: "Malhas Sul, venceu em 08/01", valor: 300, rota: "/financeiro?tab=calendario&dia=2026-01-08&conta=c1" }]);
+    expect(uma).toEqual([{ chave: "atrasadas", tom: "ruim", icone: "alerta", titulo: "1 conta atrasada", sub: "Malhas Sul, venceu em 08/01", valor: 300, rota: "/financeiro?tab=calendario&dia=2026-01-08&conta=c1" }]);
     const duas = ver({ calendario: calendario({ atrasadas: { contas: [conta({}), conta({ id: "c2", description: "Internet", amount: 100 })], parcelas: [], n_contas: 2, n_parcelas: 0, total: 400 } }) });
     expect(duas[0]).toMatchObject({ titulo: "2 contas atrasadas", valor: 400, rota: "/financeiro?tab=calendario&ver=atrasadas" });
   });
@@ -188,17 +194,23 @@ describe("Precisa de você", () => {
 describe("vendas", () => {
   const venda = (over: any): VendaDoPainel => ({ id: "v1", created_at: "2026-01-12T14:32:00-03:00", total_amount: 156.8, type: "sale", status: "completed", payment_method: "pix", customer: null, ...over });
   test("a linha abre aquela venda", () => {
-    expect(linhaDeVenda(venda({}), HOJE, false)).toEqual({ id: "v1", hora: "14:32", quem: "Venda no balcão", meio: "Pix", valor: 156.8, rota: "/vendas?venda=v1", aria: "Abrir a venda das 14:32, Venda no balcão" });
+    expect(linhaDeVenda(venda({}), HOJE, false)).toEqual({ id: "v1", hora: "14:32", quem: "Venda no balcão", meio: "Pix", valor: 156.8, jeito: "paga", rota: "/vendas?venda=v1", aria: "Abrir a venda das 14:32, Venda no balcão" });
     expect(linhaDeVenda(venda({ customer: { name: "Marcela" }, type: "troca", net_amount: 0 }), HOJE, false)).toMatchObject({ quem: "Troca · Marcela", meio: "Sem diferença", valor: 0 });
     expect(linhaDeVenda(venda({ created_at: "2026-01-11T23:30:00-03:00" }), HOJE, false).hora).toBe("11/01");
   });
   test("em Todas as lojas leva a loja no endereço e no texto", () => {
     expect(linhaDeVenda(venda({ company_id: "B", company_name: "Loja Norte" }), HOJE, true)).toMatchObject({ meio: "Pix · Loja Norte", rota: "/vendas?venda=v1&loja=B" });
   });
-  test("a última de hoje ignora troca, cancelada e ontem", () => {
-    const l = [venda({ id: "t", type: "troca" }), venda({ id: "x", status: "cancelled" }), venda({ id: "ok", created_at: "2026-01-12T10:00:00-03:00" })];
-    expect(ultimaVendaDeHoje(l, HOJE)).toBe("2026-01-12T10:00:00-03:00");
-    expect(ultimaVendaDeHoje([venda({ created_at: "2026-01-11T10:00:00-03:00" })], HOJE)).toBeNull();
+  test("crediário diz que ainda vai entrar; troca é neutra", () => {
+    expect(linhaDeVenda(venda({ payment_method: "crediario" }), HOJE, false)).toMatchObject({ jeito: "prazo", meio: "Crediário · a receber" });
+    expect(linhaDeVenda(venda({ payment_method: "crediario", company_id: "B", company_name: "Loja Norte" }), HOJE, true).meio).toBe("Crediário · a receber · Loja Norte");
+    expect(linhaDeVenda(venda({ type: "troca", payment_method: "crediario" }), HOJE, false).jeito).toBe("troca");
+  });
+  test("venda nova é só a que entra por cima", () => {
+    expect(vendasQueChegaram(["a", "b"], ["n2", "n1", "a", "b"])).toEqual(["n2", "n1"]);
+    expect(vendasQueChegaram(["a", "b", "c"], ["a", "c", "antiga"])).toEqual([]);
+    expect(vendasQueChegaram([], ["a"])).toEqual([]);
+    expect(vendasQueChegaram(["a"], ["x", "y"])).toEqual(["x", "y"]);
   });
   test("barras por hora somam o mesmo que Vendas de hoje; lista cortada não vira gráfico", () => {
     const l = [venda({ created_at: "2026-01-12T09:10:00-03:00", total_amount: "100" }), venda({ created_at: "2026-01-12T11:00:00-03:00", total_amount: 50 }), venda({ type: "troca", created_at: "2026-01-12T10:00:00-03:00", total_amount: 999 })];
@@ -211,22 +223,16 @@ describe("vendas", () => {
 });
 
 describe("cabeçalho", () => {
-  const agora = new Date("2026-01-12T15:00:00-03:00").getTime();
   test("loja e dia", () => {
     expect(metaDoPainel({ loja: "Loja Aurora", consolidado: false, nLojas: 1, hoje: HOJE })).toBe("Loja Aurora · segunda, 12 de janeiro");
     expect(metaDoPainel({ loja: "", consolidado: true, nLojas: 2, hoje: HOJE })).toBe("2 lojas · segunda, 12 de janeiro");
   });
   test("a frase do dia", () => {
-    const base = { valor: "R$ 742,60", n: 6, agora, consolidado: false, nLojas: 1 };
-    expect(fraseDoDia({ ...base, ultimaEm: "2026-01-12T14:48:00-03:00" })).toBe("R$ 742,60 em 6 vendas hoje. A última saiu há 12 minutos.");
-    expect(fraseDoDia({ ...base, n: 1, ultimaEm: null })).toBe("R$ 742,60 em 1 venda hoje.");
+    const base = { valor: "R$ 742,60", n: 6, consolidado: false, nLojas: 1 };
+    expect(fraseDoDia(base)).toBe("R$ 742,60 em 6 vendas hoje.");
+    expect(fraseDoDia({ ...base, n: 1 })).toBe("R$ 742,60 em 1 venda hoje.");
     expect(fraseDoDia({ ...base, n: 0 })).toBe("Ainda sem vendas hoje.");
-    expect(fraseDoDia({ ...base, consolidado: true, nLojas: 2, ultimaEm: "2026-01-12T14:48:00-03:00" })).toBe("R$ 742,60 em 6 vendas hoje, somando as 2 lojas.");
-  });
-  test("há quanto tempo", () => {
-    expect(haQuanto("2026-01-12T14:59:30-03:00", agora)).toBe("agora mesmo");
-    expect(haQuanto("2026-01-12T14:00:00-03:00", agora)).toBe("há 1 hora");
-    expect(haQuanto("nada", agora)).toBeNull();
+    expect(fraseDoDia({ ...base, consolidado: true, nLojas: 2 })).toBe("R$ 742,60 em 6 vendas hoje, somando as 2 lojas.");
   });
   test("pílulas de loja: só com mais de uma", () => {
     const lojas = [{ id: "A", trade_name: "Loja Centro" }, { id: "B", trade_name: "Loja Norte", is_primary: true }];
@@ -267,5 +273,58 @@ describe("o resto", () => {
     expect(primeiraTelaLiberada(new Set(["estoque", "pdv"]))).toBe("/pdv");
     expect(primeiraTelaLiberada(new Set(["configuracoes"]))).toBe("/configuracoes");
     expect(primeiraTelaLiberada(new Set())).toBeNull();
+  });
+});
+
+describe("comparação com o período de antes", () => {
+  test("sobe, desce e empata; sem o número, sem selo", () => {
+    expect(comparar(118, 100)).toEqual({ tom: "bom", seta: "sobe", texto: "18%" });
+    expect(comparar(82, 100)).toEqual({ tom: "ruim", seta: "desce", texto: "18%" });
+    expect(comparar(100.2, 100)).toEqual({ tom: "neutro", seta: null, texto: "Igual" });
+    [[0, 100], [100, 0], [100, null], [100, undefined], [null, 100], [2000, 1]].forEach(([a, b]) => expect(comparar(a as any, b as any)).toBeNull());
+  });
+  test("contra quem, no gênero certo", () => {
+    expect(periodoDeAntes("hoje", "2026-01-13")).toBe("a terça passada");
+    expect(periodoDeAntes("hoje", "2026-01-10")).toBe("o sábado passado");
+    expect(periodoDeAntes("hoje", "2026-01-11")).toBe("o domingo passado");
+    expect(periodoDeAntes("mes", "2026-01-12")).toBe("dezembro até o dia 12");
+    // 31 de dezembro contra novembro (30 dias), 30 de março contra fevereiro: o mês todo.
+    expect(periodoDeAntes("mes", "2026-12-31")).toBe("novembro");
+    expect(periodoDeAntes("mes", "2026-03-30")).toBe("fevereiro");
+    const igual = comparar(1, 1)!; const sobe = comparar(2, 1)!;
+    expect(contraQuem(sobe, "a terça passada")).toBe("contra a terça passada");
+    expect(contraQuem(igual, "a terça passada")).toBe("à terça passada");
+    expect(contraQuem(igual, "o sábado passado")).toBe("ao sábado passado");
+    expect(contraQuem(igual, "os 7 dias antes")).toBe("aos 7 dias antes");
+    expect(contraQuem(igual, "dezembro até o dia 12")).toBe("a dezembro até o dia 12");
+  });
+});
+
+describe("cor do que pede atenção", () => {
+  const p = (tom: any, over: any = {}): any => ({ chave: "x", tom, icone: "alerta", titulo: "", sub: "", valor: null, rota: "", ...over });
+  test("o contador segue o mais grave", () => {
+    expect(tomMaisGrave([p("bom"), p("atenc"), p("ruim")])).toBe("ruim");
+    expect(tomMaisGrave([p("bom"), p("atenc")])).toBe("atenc");
+    expect(tomMaisGrave([p("acao"), p("bom")])).toBe("acao");
+  });
+  test("o atalho conta as parcelas de hoje, somando as lojas", () => {
+    expect(parcelasDeHoje([p("bom", { chave: "parcelas-A", n: 2 }), p("bom", { chave: "parcelas-B", n: 1 }), p("atenc", { chave: "hoje", n: 9 })])).toBe("3 vencem hoje");
+    expect(parcelasDeHoje([p("bom", { chave: "parcelas", n: 1 })])).toBe("1 vence hoje");
+    expect(parcelasDeHoje([p("atenc", { chave: "hoje" })])).toBeNull();
+    expect(parcelasDeHoje(null)).toBeNull();
+  });
+  test("a melhor barra é marcada, menos quando já é a de agora", () => {
+    const b = (valor: number, atual = false) => ({ rotulo: "", valor, atual });
+    expect(comMelhor([b(1), b(3), b(2, true)]).map((x) => !!x.melhor)).toEqual([false, true, false]);
+    expect(comMelhor([b(1), b(3, true)]).some((x) => x.melhor)).toBe(false);
+    expect(comMelhor([b(0), b(0, true)]).some((x) => x.melhor)).toBe(false);
+    expect(comMelhor([])).toEqual([]);
+  });
+  test("a contagem termina no valor certo e não passa dele", () => {
+    expect(passoDaContagem(0, 742.6, 1)).toBe(742.6);
+    expect(passoDaContagem(100, 200, 0)).toBe(100);
+    expect(passoDaContagem(0, -50, 0.5)).toBeGreaterThan(-50);
+    // Sempre centavos inteiros no meio do caminho.
+    expect(String(passoDaContagem(0, 742.6, 0.33))).toMatch(/^\d+(\.\d{1,2})?$/);
   });
 });

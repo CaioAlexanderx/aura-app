@@ -10,18 +10,22 @@ import type { CalendarioFinanceiro, ContaDoCalendario, ParcelaDoCalendario } fro
 import { contaPaga, ddmm, nomeDaConta, plural, reais, soma } from "@/components/calendario-financeiro/regras";
 import { diaSP } from "@/utils/planilhaDeVendas";
 import type { ListaDoRepor } from "@/services/reporApi";
+import type { NomeDoIcone } from "../tons";
 
 export const LINK_REPOR_ESTOQUE = "/estoque?repor=1";
 
-export type CorDaPendencia = "vermelho" | "ambar" | "verde" | "violeta";
 export type Pendencia = {
   chave: string;
-  cor: CorDaPendencia;
+  /** ruim: já passou do dia. atenc: é para hoje. bom: dinheiro para receber. acao: só falta um passo. */
+  tom: "ruim" | "atenc" | "bom" | "acao";
+  icone: NomeDoIcone;
   titulo: string;
   sub: string;
   /** Dinheiro da linha; null quando a linha não tem valor. */
   valor: number | null;
   rota: string;
+  /** Quantas são, para o selo do atalho. */
+  n?: number;
 };
 
 export type NotaSemNcm = { id: string; total_nfce?: number | string | null; created_at: string };
@@ -80,7 +84,7 @@ export function pendenciasDoDia(p: {
     for (const g of porLoja(cal.atrasadas.contas.filter(aPagar), p.consolidado)) {
       const uma = g.itens.length === 1;
       out.push({
-        chave: "atrasadas" + g.id, cor: "vermelho",
+        chave: "atrasadas" + g.id, tom: "ruim", icone: "alerta",
         titulo: plural(g.itens.length, "conta atrasada", "contas atrasadas"),
         sub: comLoja(uma ? nomeDaConta(g.itens[0]) + ", venceu em " + ddmm(g.itens[0].due_date) : juntarNomes(g.itens.map(nomeDaConta)), g.loja),
         valor: soma(g.itens.map((c) => c.amount)),
@@ -89,7 +93,7 @@ export function pendenciasDoDia(p: {
     }
     for (const g of porLoja(cal.contas.filter((c) => aPagar(c) && c.due_date === hoje), p.consolidado)) {
       out.push({
-        chave: "hoje" + g.id, cor: "ambar",
+        chave: "hoje" + g.id, tom: "atenc", icone: "prazo",
         titulo: plural(g.itens.length, "conta vence hoje", "contas vencem hoje"),
         sub: comLoja(juntarNomes(g.itens.map(nomeDaConta)), g.loja),
         valor: soma(g.itens.map((c) => c.amount)),
@@ -100,7 +104,7 @@ export function pendenciasDoDia(p: {
     const parcelas = (dia?.parcelas || []).filter((x: ParcelaDoCalendario) => x.situacao !== "paga" && x.restante > 0);
     for (const g of porLoja(parcelas, p.consolidado)) {
       out.push({
-        chave: "parcelas" + g.id, cor: "verde",
+        chave: "parcelas" + g.id, tom: "bom", icone: "entra", n: g.itens.length,
         titulo: plural(g.itens.length, "parcela do crediário vence hoje", "parcelas do crediário vencem hoje"),
         sub: comLoja(juntarNomes(g.itens.map((x) => x.customer_name)), g.loja),
         valor: soma(g.itens.map((x) => x.restante)),
@@ -117,7 +121,7 @@ export function pendenciasDoDia(p: {
     for (const g of porLoja(itens, p.consolidado)) {
       const n = p.consolidado ? g.itens.length : p.minimo.totais.a_pedir;
       out.push({
-        chave: "minimo" + g.id, cor: "ambar", titulo: plural(n, "item no mínimo", "itens no mínimo"),
+        chave: "minimo" + g.id, tom: "atenc", icone: "caixa", titulo: plural(n, "item no mínimo", "itens no mínimo"),
         // NOVO (fora do mockup): sem fornecedor ligado ainda não há pedido pronto.
         sub: comLoja(g.itens.some((i) => i.comFornecedor) ? "O pedido para o fornecedor está pronto" : "Falta dizer de quem você compra", g.loja),
         valor: null, rota: LINK_REPOR_ESTOQUE,
@@ -125,23 +129,35 @@ export function pendenciasDoDia(p: {
     }
   }
 
-  if (p.naoFecha) out.push({ chave: "nao-fecha", cor: "ambar", valor: null, ...p.naoFecha });
+  if (p.naoFecha) out.push({ chave: "nao-fecha", tom: "atenc", icone: "alerta", valor: null, ...p.naoFecha });
 
   const notas = p.notas || [];
   if (notas.length === 1) {
     const total = Number(notas[0].total_nfce) || 0;
     out.push({
-      chave: "ncm", cor: "violeta", titulo: "1 nota esperando o NCM",
+      chave: "ncm", tom: "acao", icone: "doc", titulo: "1 nota esperando o NCM",
       sub: "Venda " + quandoFoi(notas[0].created_at, hoje) + (total > 0 ? ", " + p.m(reais(total)) : ""),
       valor: null, rota: "/nfe?nota=" + encodeURIComponent(notas[0].id),
     });
   } else if (notas.length > 1) {
     const maisNova = notas.reduce((a, b) => (b.created_at > a.created_at ? b : a));
     out.push({
-      chave: "ncm", cor: "violeta", titulo: notas.length + " notas esperando o NCM",
+      chave: "ncm", tom: "acao", icone: "doc", titulo: notas.length + " notas esperando o NCM",
       sub: "A mais nova é " + quandoFoi(maisNova.created_at, hoje), // NOVO (fora do mockup)
       valor: null, rota: "/nfe?nota=" + encodeURIComponent(maisNova.id),
     });
   }
   return out;
+}
+
+/** A cor do contador: a do item mais grave. */
+export function tomMaisGrave(lista: Pendencia[]): Pendencia["tom"] {
+  if (!lista.length) return "bom";
+  return lista.some((p) => p.tom === "ruim") ? "ruim" : lista.some((p) => p.tom === "atenc") ? "atenc" : "acao";
+}
+
+/** "3 vencem hoje", no atalho "Receber parcela". null sem parcela para hoje. */
+export function parcelasDeHoje(lista: Pendencia[] | null): string | null {
+  const n = (lista || []).filter((p) => p.chave.startsWith("parcelas")).reduce((a, p) => a + (p.n || 0), 0);
+  return n > 0 ? plural(n, "vence hoje", "vencem hoje") : null;
 }

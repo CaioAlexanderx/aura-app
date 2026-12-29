@@ -11,7 +11,7 @@
 // ============================================================
 import { useState } from "react";
 import { View } from "react-native";
-import { WEB, animaRise } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { WEB } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { CartaoCalendarioPainel } from "@/components/calendario-financeiro/CartaoCalendarioPainel";
 import { ConsolidatedBreakdownCard } from "@/components/screens/dashboard/ConsolidatedBreakdownCard";
 import { formatTransactionDescription } from "@/components/screens/dashboard/types";
@@ -22,12 +22,16 @@ import { PrecisaDeVoce } from "./PrecisaDeVoce";
 import { QuemMaisVendeu } from "./QuemMaisVendeu";
 import { Resultado } from "./Resultado";
 import { UltimasVendas } from "./UltimasVendas";
-import { haQuanto } from "./regras/cabecalho";
 import type { Pendencia } from "./regras/precisaDeVoce";
 import { resultadoDoPeriodo, type NumerosDoPainel, type PeriodoDoPainel } from "./regras/resultado";
-import { barrasPorHora, linhaDeVenda, ultimaVendaDeHoje, type LinhaDeVenda, type VendaDoPainel } from "./regras/vendas";
+import { barrasPorHora, linhaDeVenda, type LinhaDeVenda, type VendaDoPainel } from "./regras/vendas";
 import { useAnalise, useVendasDoPainel } from "./useDadosDoPainel";
 import type { GraficoMei } from "@/utils/painelMei";
+import { TOM } from "./tons";
+
+// O "Resumo por empresa" também mora no Financeiro; aqui ele veste as cores do Painel.
+const CORES_POR_LOJA = { bom: TOM.bom.texto, ruim: TOM.ruim.texto };
+const SEM_DESFOQUE: any = WEB ? { backdropFilter: "none", WebkitBackdropFilter: "none" } : null;
 
 type Props = {
   d: NumerosDoPainel & { recentSales?: any[]; breakdown?: any[] | null; avgTicket?: number };
@@ -36,6 +40,8 @@ type Props = {
   visiveis: Set<string>;
   isDemo: boolean;
   consolidado: boolean;
+  /** A loja aberta, ou "all". */
+  escopo: string;
   nLojas: number;
   agora: Date;
   hoje: string;
@@ -57,6 +63,7 @@ function linhasDoResumo(recentes: any[] | undefined, consolidado: boolean): Linh
   return (recentes || []).map((s, i) => ({
     id: String(s.id || i), hora: s.time || "", quem: formatTransactionDescription(s),
     meio: consolidado && s.company_name ? s.company_name : "", valor: Number(s.amount) || 0, rota: null, aria: "",
+    jeito: s.type === "troca" ? "troca" : "paga",
   }));
 }
 
@@ -71,13 +78,14 @@ export function PainelVidro(p: Props) {
     periodo, d, hoje,
     analise: isDemo ? { summary: { total_sales: 0, total_revenue: 0, avg_ticket: d.avgTicket || 0 } } : analise.data,
     horas: deHoje.data ? barrasPorHora(deHoje.data.sales, deHoje.data.total, p.agora) : null,
-    ultimaHa: consolidado ? null : haQuanto(ultimaVendaDeHoje(p.vendas, hoje), p.agora.getTime()),
     temCrediario: visiveis.has("crediario"),
     lojas: consolidado ? p.nLojas : undefined,
   });
   if (p.semNumeros && periodo !== "semana") {
     r.valor = null;
     r.sub = [];
+    r.selo = null;
+    r.entrouSaiu = null;
     if (periodo === "hoje") r.apoios[0].valor = null;
   }
   if (isDemo) {
@@ -91,19 +99,19 @@ export function PainelVidro(p: Props) {
 
   return (
     <View style={{ gap: 16 }} testID="painel-corpo">
-      <View style={[lado, { alignItems: "stretch" }, animaRise(0.1)]}>
-        {p.pendencias ? <PrecisaDeVoce lista={p.pendencias} celular={celular} onAbrir={onAbrir} /> : null}
-        <Resultado r={r} periodo={periodo} celular={celular} onPeriodo={isDemo ? undefined : setPeriodo} onVer={veVendas ? onAbrir : undefined} />
+      <View style={[lado, { alignItems: "stretch" }]}>
+        {p.pendencias ? <PrecisaDeVoce lista={p.pendencias} celular={celular} entra={0.1} onAbrir={onAbrir} /> : null}
+        <Resultado r={r} escopo={p.escopo} entra={0.15} periodo={periodo} celular={celular} onPeriodo={isDemo ? undefined : setPeriodo} onVer={veVendas ? onAbrir : undefined} />
       </View>
       {p.mei ? <AnoDoMei mei={p.mei} onAbrir={p.onAbrirMei} celular={celular} /> : null}
-      {consolidado && d.breakdown && d.breakdown.length > 0 ? <View style={{ marginBottom: -24 }}><ConsolidatedBreakdownCard breakdown={d.breakdown} /></View> : null}
+      {consolidado && d.breakdown && d.breakdown.length > 0 ? <View style={{ marginBottom: -24 }}><ConsolidatedBreakdownCard cores={CORES_POR_LOJA} estilo={SEM_DESFOQUE} breakdown={d.breakdown} /></View> : null}
       {p.verCalendario ? <CartaoCalendarioPainel /> : null}
-      <View style={[lado, { alignItems: celular ? "stretch" : "flex-start" }, animaRise(0.2)]}>
-        <UltimasVendas linhas={linhas} celular={celular} onAbrir={onAbrir} onVerHoje={veVendas ? () => onAbrir("/vendas?periodo=hoje") : undefined} />
+      <View style={[lado, { alignItems: celular ? "stretch" : "flex-start" }]}>
+        <UltimasVendas linhas={linhas} escopo={p.escopo} entra={0.25} celular={celular} onAbrir={onAbrir} onVerHoje={veVendas ? () => onAbrir("/vendas?periodo=hoje") : undefined} />
         {isDemo ? null : (
           <View style={[{ gap: 16, minWidth: 0 }, celular ? null : { flexGrow: 1, flexShrink: 1, flexBasis: 300 }]} {...(WEB ? ({ dataSet: { painelLado: "1" } } as any) : null)}>
             <Aniversarios hoje={hoje} celular={celular} onAbrirNaLoja={p.onAbrirNaLoja} />
-            {consolidado ? null : <QuemMaisVendeu hoje={hoje} celular={celular} onVer={visiveis.has("vendas") ? () => onAbrir("/vendas?tab=ranking") : undefined} />}
+            {consolidado ? null : <QuemMaisVendeu hoje={hoje} celular={celular} entra={0.35} onVer={visiveis.has("vendas") ? () => onAbrir("/vendas?tab=ranking") : undefined} />}
           </View>
         )}
       </View>

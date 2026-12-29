@@ -206,7 +206,8 @@ export var companiesApi = {
   dre: function(companyId: string, params?: string) { return request<any>("/companies/" + companyId + "/dre" + (params ? "?" + params : "")); },
   checklist: function(companyId: string) { return request<any>("/companies/" + companyId + "/checklist"); },
   completeCheckpoint: function(companyId: string, checkpointId: string) { return request<any>("/companies/" + companyId + "/checklist/" + checkpointId + "/complete", { method: "POST" }); },
-  salesAnalytics: function(companyId: string, period?: string, groupBy?: string) { return request<any>("/companies/" + companyId + "/sales/analytics?period=" + (period || "month") + "&group_by=" + (groupBy || "day")); },
+  // `comparar`: junta `comparacao`, as vendas do período de antes até esta hora.
+  salesAnalytics: function(companyId: string, period?: string, groupBy?: string, comparar?: boolean) { return request<any>("/companies/" + companyId + "/sales/analytics?period=" + (period || "month") + "&group_by=" + (groupBy || "day") + (comparar ? "&comparar=1" : "")); },
   // 30/05/2026: aceita opts (limit/offset/abc) alem de period. Compat com
   // chamada antiga `productsRanking(cid, 'week')` mantida via overload.
   productsRanking: function(companyId: string, periodOrOpts?: string | ProductsRankingOpts) {

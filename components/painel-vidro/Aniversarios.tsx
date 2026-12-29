@@ -59,7 +59,7 @@ export function Aniversarios({ hoje, celular, onAbrirNaLoja }: {
   const resto = lista.length - visiveis.length;
 
   return (
-    <Cartao variante="dry" celular={celular} gap={8} rotulo="Aniversários da semana" testID="painel-aniversarios">
+    <Cartao variante="dry" celular={celular} entra={0.3} gap={8} rotulo="Aniversários da semana" testID="painel-aniversarios">
       <TituloDoCartao mb={0}>Aniversários da semana</TituloDoCartao>
       {visiveis.map((c) => {
         const { company_id: lojaId, company_name: loja } = c as ConsolidatedBirthdayCustomer;

@@ -1,35 +1,41 @@
 // "Precisa de você": as pendências do dia, cada uma abrindo o item dela.
 import { Text, View } from "react-native";
-import { Colors } from "@/constants/colors";
 import { C, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { reais } from "@/components/calendario-financeiro/regras";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
-import { Cartao, Linha, TituloDoCartao, numero } from "./pecas";
-import type { CorDaPendencia, Pendencia } from "./regras/precisaDeVoce";
+import { Ponto } from "./movimento";
+import { Cartao, IconeNoTom, Linha, Selo, TituloDoCartao, numero } from "./pecas";
+import { tomMaisGrave, type Pendencia } from "./regras/precisaDeVoce";
+import { ICONE, TOM } from "./tons";
 
-const COR: Record<CorDaPendencia, string> = { vermelho: Colors.red, ambar: Colors.amber, verde: Colors.green, violeta: Colors.violet };
-
-export function PrecisaDeVoce({ lista, celular, onAbrir }: { lista: Pendencia[]; celular: boolean; onAbrir: (rota: string) => void }) {
+export function PrecisaDeVoce({ lista, celular, entra, onAbrir }: { lista: Pendencia[]; celular: boolean; entra?: number; onAbrir: (rota: string) => void }) {
   const { m } = useValoresOcultos();
   return (
-    <Cartao variante="glass" celular={celular} rotulo="Precisa de você" testID="painel-precisa"
+    <Cartao variante="glass" celular={celular} entra={entra} rotulo="Precisa de você" testID="painel-precisa"
       style={celular ? null : { flexGrow: 1, flexShrink: 1, flexBasis: 380 }}>
       <TituloDoCartao mb={6} direita={lista.length ? (
-        <View style={{ minWidth: 28, height: 28, paddingHorizontal: 8, borderRadius: 14, backgroundColor: C.chip, alignItems: "center", justifyContent: "center" }}>
-          <Text style={tx(13, C.chipt, "700")}>{lista.length}</Text>
-        </View>
+        <Selo tom={tomMaisGrave(lista)} testID="precisa-quantas" style={{ minWidth: 28, minHeight: 28, borderRadius: 14, justifyContent: "center", alignSelf: "center" }}>{String(lista.length)}</Selo>
       ) : undefined}>Precisa de você</TituloDoCartao>
       {lista.map((p) => (
         <Linha key={p.chave} altura={60} onPress={() => onAbrir(p.rota)} testID={"precisa-" + p.chave}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, flexShrink: 0, backgroundColor: COR[p.cor] }} />
+          <View style={{ flexShrink: 0 }}>
+            <IconeNoTom d={ICONE[p.icone]} tom={p.tom} lado={36} raio={12} tam={17} />
+            {/* Só o que já passou do dia pulsa. */}
+            {p.tom === "ruim" ? <Ponto cor={TOM.ruim.cheio} tam={10} estilo={{ position: "absolute", top: -3, right: -3 }} /> : null}
+          </View>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text style={tx(14.5, C.ink, "700", { lineHeight: 19 })}>{p.titulo}</Text>
             {p.sub ? <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{p.sub}</Text> : null}
           </View>
-          {p.valor != null ? <Text style={[numero(14.5, 19), { flexShrink: 0 }]}>{m(reais(p.valor))}</Text> : null}
+          {p.valor != null ? <Text style={[numero(14.5, 19), { flexShrink: 0 }, p.tom === "ruim" || p.tom === "bom" ? { color: TOM[p.tom].texto } : null]}>{m(reais(p.valor))}</Text> : null}
         </Linha>
       ))}
-      {lista.length === 0 ? <Text style={tx(14, C.ink2, "400", { paddingVertical: 14 })}>Tudo em dia por aqui.</Text> : null}
+      {lista.length === 0 ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 }}>
+          <IconeNoTom d={ICONE.certo} tom="bom" lado={36} raio={12} tam={17} traco={2.4} />
+          <Text style={tx(14.5, C.ink, "700", { flex: 1, minWidth: 0 })}>Tudo em dia por aqui.</Text>
+        </View>
+      ) : null}
     </Cartao>
   );
 }

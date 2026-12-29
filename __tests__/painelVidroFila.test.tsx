@@ -74,17 +74,20 @@ test("um por vez, na ordem; Agora não passa ao próximo e fica lembrado", async
   mockPerfil.mockResolvedValue({ ...COMPLETO, phone: "" });
   let t = await montar();
   expect(qual(t)).toBe("email");
-  expect(texto(t)).toContain("mais 2 depois deste");
+  expect(texto(t)).toContain("1 de 3");
   await apertar(t, "aviso-agora-nao");
   expect(qual(t)).toBe("whatsapp");
   expect(texto(t)).toContain("AURA-K7MQ");
+  expect(texto(t)).toContain("2 de 3");
   await apertar(t, "aviso-agora-nao");
   expect(qual(t)).toBe("cadastro");
   expect(texto(t)).toContain("Telefone");
-  expect(porId(t, "aviso-mais")).toBeUndefined();
+  expect(texto(t)).toContain("3 de 3");
   act(() => t.unmount());
   t = await montar();
   expect(qual(t)).toBe("cadastro");
+  // Um só: sem contador.
+  expect(porId(t, "aviso-mais")).toBeUndefined();
 });
 
 test("completar o cadastro: só para quem abre as Configurações", async () => {

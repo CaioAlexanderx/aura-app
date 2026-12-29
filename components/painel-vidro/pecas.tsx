@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { Colors } from "@/constants/colors";
-import { C, WEB, superficie, tx, type Variante } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, WEB, animaRise, superficie, tx, type Variante } from "@/components/screens/configuracoes/casca/cfgVisual";
+import type { SeloDoPainel } from "./regras/comparacao";
+import { SETA_DESCE, SETA_SOBE, TOM, vidroDoPainel, type Tom } from "./tons";
 
 export const SETA = "M9 18l6-6-6-6";
 
@@ -21,14 +23,38 @@ export function numero(tamanho: number, altura: number): any {
   return tx(tamanho, C.ink, "800", { lineHeight: altura, letterSpacing: -tamanho * 0.03, ...(WEB ? { fontVariant: ["tabular-nums"], whiteSpace: "nowrap" } : {}) });
 }
 
-/** Cartão de vidro (28) ou seco (20), com o espaço de dentro de cada um. */
-export function Cartao({ variante, celular, rotulo, testID, gap = 2, style, children }: {
-  variante: Variante; celular: boolean; rotulo?: string; testID?: string; gap?: number; style?: any; children: ReactNode;
+/** O quadradinho do ícone, na cor do assunto. */
+export function IconeNoTom({ d, tom, lado, raio, tam, traco = 2, marca }: { d: string; tom: Tom; lado: number; raio: number; tam: number; traco?: number; marca?: any }) {
+  const c = TOM[tom];
+  return (
+    <View {...marca} style={{ width: lado, height: lado, borderRadius: raio, flexShrink: 0, alignItems: "center", justifyContent: "center", backgroundColor: c.fundo, borderWidth: 1, borderColor: c.linha }}>
+      <Traco d={d} tam={tam} cor={c.texto} traco={traco} />
+    </View>
+  );
+}
+
+/** Selo de cor: a palavra (e a seta) dizem o mesmo que a cor. */
+export function Selo({ tom, seta, children, peq, testID, style }: { tom: Tom; seta?: SeloDoPainel["seta"]; children: string; peq?: boolean; testID?: string; style?: any }) {
+  const c = TOM[tom];
+  return (
+    <View testID={testID} style={[{
+      flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 0, alignSelf: "flex-start", minHeight: peq ? 20 : 24,
+      paddingHorizontal: peq ? 7 : 9, borderRadius: 12, backgroundColor: c.fundo, borderWidth: 1, borderColor: c.linha,
+    }, style]}>
+      {seta ? <Traco d={seta === "sobe" ? SETA_SOBE : SETA_DESCE} tam={12} cor={c.texto} traco={2.8} /> : null}
+      <Text style={tx(peq ? 11.5 : 12, c.texto, "700", { lineHeight: 16, ...(WEB ? { fontVariant: ["tabular-nums"], whiteSpace: "nowrap" } : {}) })}>{children}</Text>
+    </View>
+  );
+}
+
+/** Cartão de vidro (28) ou seco (20), com o espaço de dentro de cada um. `entra`: a vez dele na cascata (s). */
+export function Cartao({ variante, celular, rotulo, testID, gap = 2, entra, style, children }: {
+  variante: Variante; celular: boolean; rotulo?: string; testID?: string; gap?: number; entra?: number; style?: any; children: ReactNode;
 }) {
   const vidro = variante === "glass";
   return (
     <View testID={testID} accessibilityLabel={rotulo} {...(rotulo && WEB ? ({ role: "region" } as any) : null)}
-      style={[superficie(variante, vidro ? 28 : 20), { padding: celular ? 16 : vidro ? 22 : 20, gap, minWidth: 0 }, style]}>
+      style={[vidro ? vidroDoPainel(28) : superficie(variante, 20), { padding: celular ? 16 : vidro ? 22 : 20, gap, minWidth: 0 }, entra == null ? null : animaRise(entra), style]}>
       {children}
     </View>
   );
@@ -53,13 +79,13 @@ export function LinkTexto({ children, onPress, celular, testID }: { children: st
 }
 
 /** Linha inteira clicável, com a seta. Sem `onPress`, é só leitura. */
-export function Linha({ onPress, altura, rotulo, testID, children }: {
-  onPress?: () => void; altura: number; rotulo?: string; testID?: string; children: ReactNode;
+export function Linha({ onPress, altura, rotulo, testID, marca, children }: {
+  onPress?: () => void; altura: number; rotulo?: string; testID?: string; marca?: any; children: ReactNode;
 }) {
   const base = { flexDirection: "row" as const, alignItems: "center" as const, gap: 12, minHeight: altura, paddingVertical: altura > 56 ? 8 : 6, paddingHorizontal: 10, marginHorizontal: -10, borderRadius: 14 };
-  if (!onPress) return <View testID={testID} style={base}>{children}</View>;
+  if (!onPress) return <View testID={testID} {...marca} style={base}>{children}</View>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={rotulo} testID={testID}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={rotulo} testID={testID} {...marca}
       style={({ hovered, pressed }: any) => [base, (hovered || pressed) && { backgroundColor: C.sel }]}>
       {children}
       <View style={{ flexShrink: 0 }}><Traco d={SETA} tam={16} cor={C.ink3} /></View>

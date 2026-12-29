@@ -53,8 +53,9 @@ import { PrecisaDeVoce } from "@/components/painel-vidro/PrecisaDeVoce";
 import { primeiraTelaLiberada } from "@/components/painel-vidro/portas";
 import { LINK_NOVA_VENDA, atalhosDoPainel } from "@/components/painel-vidro/regras/atalhos";
 import { fraseDoDia, metaDoPainel } from "@/components/painel-vidro/regras/cabecalho";
+import { comparar, contraQuem, periodoDeAntes } from "@/components/painel-vidro/regras/comparacao";
 import { lojasParaAbrir, modulosDeAlgumaLoja, pilulasDeLoja } from "@/components/painel-vidro/regras/lojas";
-import { ultimaVendaDeHoje } from "@/components/painel-vidro/regras/vendas";
+import { parcelasDeHoje } from "@/components/painel-vidro/regras/precisaDeVoce";
 import { AO_VIVO, CHAVE_DAS_VENDAS_DO_PAINEL, useAgora, useVendasDoPainel } from "@/components/painel-vidro/useDadosDoPainel";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 import { usePendencias } from "@/components/painel-vidro/usePendencias";
@@ -79,7 +80,7 @@ export default function DashboardScreen() {
   // Aviso das 150 notas do Essencial: o servidor decide quem vê.
   var avisoLimite = useAvisoDoLimiteNoPainel(!isDemo && !consolidatedView ? company?.id : null, painelMei.ehMei);
   var estoque = useEstoqueConsulta();
-  var { m } = useValoresOcultos();
+  var { m, ocultos } = useValoresOcultos();
   var agora = useAgora();
   var { abrir: abrirNaLoja, abrindo } = useAbrirNaLoja();
   var [redirecting, setRedirecting] = useState(false);
@@ -154,6 +155,8 @@ export default function DashboardScreen() {
   var semNumeros = !isDemo && !data;
   // Mês zerado: quem decide o texto (conta nova ou mês novo) é o DashboardEmptyState.
   var isEmpty = !isDemo && !isLoading && !semNumeros && d.revenue === 0 && d.expenses === 0 && d.salesToday === 0;
+  // Olho fechado: a comparação também conta o valor.
+  var seloDeHoje = isLoading || semNumeros || isDemo || ocultos ? null : comparar(d.salesToday, d.salesTodayPrev);
   var go = function(p: string) { router.push(p as any); };
   // Toque no gráfico do ano: Financeiro › Retirada. Sem o Financeiro, não abre.
   var rotaMei = rotaDoGraficoMei(visibleMods);
@@ -173,7 +176,7 @@ export default function DashboardScreen() {
 
   return (
     <View style={{ flex: 1, position: "relative" }} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
-      <FundoDoPainel />
+      <FundoDoPainel celular={celular} />
       <TrialBanner />
       {/* Mensalidade em aberto, antes da pausa das telas; no dia do vencimento, o lembrete. */}
       <AvisoDeAtrasoNoPainel />
@@ -191,9 +194,9 @@ export default function DashboardScreen() {
           meta={metaDoPainel({ loja: nomeDaLoja, consolidado: consolidado, nLojas: nLojas, hoje: hoje })}
           saudacao={greeting() + (firstName ? ", " + firstName : "")}
           frase={isLoading || semNumeros || isDemo ? null : fraseDoDia({
-            valor: m(reais(d.salesToday)), n: d.salesCountToday || 0, ultimaEm: ultimaVendaDeHoje(vendas, hoje),
-            agora: agora.getTime(), consolidado: consolidado, nLojas: nLojas,
+            valor: m(reais(d.salesToday)), n: d.salesCountToday || 0, consolidado: consolidado, nLojas: nLojas,
           })}
+          selo={seloDeHoje ? { ...seloDeHoje, texto: seloDeHoje.texto + " " + contraQuem(seloDeHoje, periodoDeAntes("hoje", hoje)) } : null}
           lojas={isDemo ? [] : pilulasDeLoja({ consolidado: consolidado, atual: company as any, nomeAtual: nomeDaLoja, lojas: lojas })}
           onLoja={function(id) { switchCompany(id as any).catch(function(e: any) { toast.error(e?.message || "Não foi possível trocar de loja"); }); }}
           onNovaVenda={visibleMods.has("pdv") ? function() { abrirAcao("Nova venda", LINK_NOVA_VENDA, "pdv"); } : undefined}
@@ -202,7 +205,7 @@ export default function DashboardScreen() {
         {!isDemo && !consolidatedView && <FilaDeAvisos celular={celular} />}
 
         <View style={{ gap: 12, marginBottom: celular ? 4 : 22 }}>
-          <Atalhos lista={atalhos} celular={celular} onAbrir={function(a) { abrirAcao(a.nome, a.link, a.mod); }} />
+          <Atalhos lista={atalhos} selos={{ receber: parcelasDeHoje(pendencias) }} celular={celular} onAbrir={function(a) { abrirAcao(a.nome, a.link, a.mod); }} />
           {consolidado && emQualLoja ? (
             <EscolherLoja acao={emQualLoja.nome} lojas={lojasParaAbrir(lojas, modsPorLoja, emQualLoja.mod)} abrindo={abrindo} celular={celular}
               onEscolher={function(id) { abrirNaLoja(id, emQualLoja!.link, id); }} onVoltar={function() { setEmQualLoja(null); }} />
@@ -238,6 +241,7 @@ export default function DashboardScreen() {
             visiveis={visibleMods}
             isDemo={!!isDemo}
             consolidado={consolidado}
+            escopo={consolidado ? "all" : company?.id || ""}
             nLojas={nLojas}
             agora={agora}
             hoje={hoje}

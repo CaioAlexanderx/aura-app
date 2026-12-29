@@ -33,8 +33,13 @@ function Avatar({ name }: { name: string }) {
 
 export function ConsolidatedBreakdownCard({
   breakdown,
+  cores,
+  estilo,
 }: {
   breakdown: DashboardBreakdown[];
+  /** Cores do resultado. Sem elas, as do Financeiro; o Painel no Vidro passa as dele. */
+  cores?: { bom: string; ruim: string };
+  estilo?: any;
 }) {
   const { switchCompany, switching } = useAuthStore();
   const { m } = useValoresOcultos();
@@ -50,7 +55,7 @@ export function ConsolidatedBreakdownCard({
   }
 
   return (
-    <View style={s.panel}>
+    <View style={[s.panel, estilo]}>
       <View style={s.head}>
         <View style={s.headLeft}>
           <View style={s.bar} />
@@ -68,9 +73,9 @@ export function ConsolidatedBreakdownCard({
             : 0;
         const netColor =
           b.net > 0
-            ? Colors.green
+            ? cores?.bom || Colors.green
             : b.net < 0
-            ? Colors.red
+            ? cores?.ruim || Colors.red
             : Colors.ink3;
 
         return (

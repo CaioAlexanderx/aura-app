@@ -16,13 +16,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { animaRise, superficie } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, animaRise } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { TOM, vidroDoPainel } from "@/components/painel-vidro/tons";
+import { Feixe, Ponto, estiloDaLuz, marca } from "@/components/painel-vidro/movimento";
+import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { toast } from "@/components/Toast";
 import { CHAVE_DO_CALENDARIO, useCalendarioFinanceiro } from "@/hooks/useCalendarioFinanceiro";
 import { JanelasDoCalendario, type JanelaDoCalendario } from "./JanelasDoCalendario";
 import { useDinheiro } from "./pecas";
 import { dataLonga, ddmm, diaDaSemana, DIAS_CURTOS, hojeEmSaoPaulo, totaisDoDia } from "./regras";
-import { ICONES, T, TONS } from "./tema";
+import { ICONES, T as TEMA, TONS as TONS_DO_TEMA } from "./tema";
 import {
   casaDoDia, diaInicial, diasDaSemana, linhasAtrasadas, linhasDoDia, rotaNoCalendario, rotuloDaCasa, textoDaFaixa, textoDaSemana,
   type CasaDoDia, type CorDaSituacao, type LinhaDoCartao, type LinhaDoDia,
@@ -33,7 +36,20 @@ const IS_WEB = Platform.OS === "web";
 const LARGURA_DO_CELULAR = 620;
 
 const CARTEIRA = "M21 12V7H5a2 2 0 010-4h14v4 M3 5v16h18v-8H3 M18 16h.01";
-const ALERTA_NO_CIRCULO = "M12 8v5 M12 17h.01 M12 22a10 10 0 100-20 10 10 0 000 20z";
+
+// Dentro do Painel, os tons da casa (menta, pêssego e framboesa). A aba
+// Calendário do Financeiro segue com os dela, em tema.ts.
+const T = {
+  ...TEMA, verde: TOM.bom.cheio, verdeT: TOM.bom.texto, verdeD: TOM.bom.fundo,
+  vermelho: TOM.ruim.cheio, vermelhoT: TOM.ruim.texto, vermelhoD: TOM.ruim.fundo, ambarT: TOM.atenc.texto, ambarD: TOM.atenc.fundo,
+};
+const TONS: typeof TONS_DO_TEMA = {
+  ...TONS_DO_TEMA,
+  pagar: { ...TONS_DO_TEMA.pagar, fundo: T.ambarD, cor: T.ambarT, ponto: TOM.atenc.cheio },
+  receber: { ...TONS_DO_TEMA.receber, fundo: T.verdeD, cor: T.verdeT, ponto: T.verde },
+  atraso: { ...TONS_DO_TEMA.atraso, fundo: T.vermelhoD, cor: T.vermelhoT, nome: T.vermelhoT, borda: T.vermelho, ponto: T.vermelho },
+};
+
 const LETRAS = ["D", "S", "T", "Q", "Q", "S", "S"];
 const COR_DA_LINHA: Record<LinhaDoDia["icone"], string> = { alerta: T.vermelhoT, sai: T.ambarT, entra: T.verdeT, ok: T.tinta3 };
 const COR_DA_SITUACAO: Record<CorDaSituacao, string> = { atraso: T.vermelhoT, breve: T.ambarT, neutro: T.tinta2, feito: T.verdeT };
@@ -128,7 +144,7 @@ function Cartao() {
 
   return (
     <View
-      style={[superficie("glass", 28), s.cartao, compacto && s.cartaoCompacto, animaRise(0.15)]}
+      style={[vidroDoPainel(28), s.cartao, compacto && s.cartaoCompacto, animaRise(0.2)]}
       onLayout={(e) => setLargura(e.nativeEvent.layout.width)}
       role="region" accessibilityLabel="Calendário de contas" testID="painel-calendario"
     >
@@ -166,21 +182,21 @@ function Cartao() {
       </View>
 
       {!!faixa && (compacto ? (
-        <Pressable onPress={alternar} accessibilityRole="button" aria-pressed={modoAtrasadas} testID="painel-calendario-atrasadas" style={s.faixaCompacta}>
-          <Traco d={ALERTA_NO_CIRCULO} tam={17} cor={T.vermelhoT} traco={2.4} />
+        <Pressable onPress={alternar} accessibilityRole="button" aria-pressed={modoAtrasadas} testID="painel-calendario-atrasadas" {...marca("luz-forte")} style={[estiloDaLuz, s.faixaCompacta]}>
+          <Feixe raio={16} />
+          <Ponto cor={C.acc2} />
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
             <Text style={[s.faixaTxt, { fontWeight: "700" }]}>{faixa}</Text>
             <Text style={{ fontSize: 12, color: T.tinta2 }}>{totalAtrasado}</Text>
           </View>
-          <Text style={{ fontSize: 12, fontWeight: "700", color: T.vermelhoT }}>{modoAtrasadas ? "Voltar" : "Ver"}</Text>
+          <Text style={{ fontSize: 12.5, fontWeight: "700", color: Colors.violet3 }}>{modoAtrasadas ? "Voltar" : "Ver"}</Text>
         </Pressable>
       ) : (
-        <View style={s.faixa}>
-          <Traco d={ALERTA_NO_CIRCULO} tam={16} cor={T.vermelhoT} traco={2.4} />
-          <Text style={[s.faixaTxt, { flexGrow: 1, flexShrink: 1, flexBasis: 220 }]}>{faixa + " · " + dinheiro.reais(dados.atrasadas.total)}</Text>
-          <Pressable onPress={alternar} accessibilityRole="button" aria-pressed={modoAtrasadas} testID="painel-calendario-atrasadas" style={s.faixaBotao}>
-            <Text style={{ fontSize: 12, fontWeight: "700", color: T.vermelhoT }}>{modoAtrasadas ? "Voltar para o dia" : "Ver atrasadas"}</Text>
-          </Pressable>
+        <View {...marca("luz-forte")} style={[estiloDaLuz, s.faixa]}>
+          <Feixe raio={16} />
+          <Ponto cor={C.acc2} />
+          <Text style={[s.faixaTxt, { fontSize: 13.5, fontWeight: "700", flexGrow: 1, flexShrink: 1, flexBasis: 220 }]}>{faixa + " · " + dinheiro.reais(dados.atrasadas.total)}</Text>
+          <Pilula peq onPress={alternar} testID="painel-calendario-atrasadas" extra={IS_WEB ? { "aria-pressed": modoAtrasadas } : undefined} estilo={{ minHeight: 32 }}>{modoAtrasadas ? "Voltar para o dia" : "Ver atrasadas"}</Pilula>
         </View>
       ))}
 
@@ -344,10 +360,9 @@ const s = StyleSheet.create({
   hojeTxt: { fontSize: 12, fontWeight: "600", color: T.tinta2 },
   nova: { flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 10, backgroundColor: Colors.violet },
   novaTxt: { fontSize: 12.5, fontWeight: "700", color: "#fff" },
-  faixa: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap", paddingVertical: 8, paddingRight: 8, paddingLeft: 14, borderRadius: 12, backgroundColor: T.vermelhoD, borderWidth: 1, borderColor: T.vermelho },
-  faixaTxt: { fontSize: 13, fontWeight: "600", color: T.vermelhoT },
-  faixaBotao: { height: 30, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: T.vermelho, backgroundColor: Colors.bg3, alignItems: "center", justifyContent: "center" },
-  faixaCompacta: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: T.vermelho, backgroundColor: T.vermelhoD },
+  faixa: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap", paddingVertical: 8, paddingRight: 8, paddingLeft: 16 },
+  faixaTxt: { fontSize: 13, fontWeight: "600", color: Colors.ink },
+  faixaCompacta: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, paddingVertical: 8, paddingHorizontal: 14 },
   casa: { flex: 1, minWidth: 0, height: 98, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1.5, borderColor: T.casa, alignItems: "flex-start", gap: 3, overflow: "hidden" },
   casaSemana: { fontSize: 10.5, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase", color: T.tinta3 },
   casaNumero: { fontSize: 20, lineHeight: 24, fontWeight: "700", color: Colors.ink },

@@ -9,7 +9,8 @@
 import { DIAS_CURTOS, DIAS_DA_SEMANA, NOMES_DOS_MESES, diaDaSemana, diaEMes, plural, reais, somarDias } from "@/components/calendario-financeiro/regras";
 import { daysInMonth } from "@/components/screens/dashboard/types";
 import { normalizarMetodo } from "@/components/screens/vendas/editarVendaUtils";
-import type { Barra } from "./vendas";
+import { comparar, contraQuem, periodoDeAntes, type SeloDoPainel } from "./comparacao";
+import { comMelhor, type Barra } from "./vendas";
 
 export type PeriodoDoPainel = "hoje" | "semana" | "mes";
 export const PERIODOS_DO_PAINEL: { chave: PeriodoDoPainel; nome: string }[] = [
@@ -23,22 +24,40 @@ export type AnaliseDeVendas = {
   summary?: { total_sales: number; total_revenue: number; avg_ticket: number } | null;
   series?: { period: string; total_sales: number; total_revenue: number }[] | null;
   by_payment?: { method: string | null; total_sales: number; total_revenue: number }[] | null;
+  /** As vendas do período de antes, até esta hora. Servidor antigo não manda. */
+  comparacao?: { total_revenue: number } | null;
 };
 
 /** Os números de /dashboard que o Resultado usa. */
 export type NumerosDoPainel = {
   net: number; revenue: number; expenses: number; projection?: number | null;
   salesToday: number; salesCountToday?: number;
+  /** Vendas do mesmo dia da semana passada, até esta hora. */
+  salesTodayPrev?: number | null;
 };
 
-export type Apoio = { rotulo: string; valor: number | null; ajuda: string };
+export type Apoio = {
+  rotulo: string; valor: number | null; ajuda: string;
+  selo?: SeloDoPainel | null;
+  /** Contra o que o selo compara; some junto com ele. */
+  contra?: string;
+  /** O ponto menta do melhor dia, igual ao da legenda. */
+  ponto?: boolean;
+};
 export type ResultadoDoPeriodo = {
   meta: string;
   rotulo: string;
   valor: number | null;
   /** Partes: número vira dinheiro na tela (e some com o olho fechado). */
   sub: (string | number)[];
+  /** O selo ao lado do número, e contra o que ele compara. */
+  selo: SeloDoPainel | null;
+  contra: string;
+  /** Mês: a barra do que entrou e do que saiu. */
+  entrouSaiu: { entrou: number; saiu: number } | null;
   barras: Barra[];
+  /** O que cada cor do gráfico quer dizer. `melhor` null quando não há barra em destaque. */
+  legenda: { atual: string; melhor: string | null };
   aria: string;
   apoios: Apoio[];
   link: string;
@@ -105,8 +124,6 @@ export function resultadoDoPeriodo(p: {
   /** "2026-01-12", em São Paulo. */
   hoje: string;
   horas?: { barras: Barra[]; pico: string | null } | null;
-  /** "há 12 minutos". */
-  ultimaHa?: string | null;
   temCrediario: boolean;
   lojas?: number;
 }): ResultadoDoPeriodo {
@@ -116,6 +133,8 @@ export function resultadoDoPeriodo(p: {
   const vendas = (n: number) => plural(n, "venda", "vendas");
   const ticket: Apoio = { rotulo: "Ticket médio", valor: resumo ? Number(resumo.avg_ticket) || 0 : null, ajuda: "por venda" };
   const mes = NOMES_DOS_MESES[Number(hoje.slice(5, 7)) - 1];
+  const antes = periodoDeAntes(p.periodo, hoje);
+  const legenda = (barras: Barra[], atual: string, melhor: string) => ({ atual, melhor: barras.some((b) => b.melhor) ? melhor : null });
   const rota = "/vendas?periodo=" + (p.periodo === "semana" ? "7dias" : p.periodo);
 
   if (p.periodo === "hoje") {
@@ -124,10 +143,12 @@ export function resultadoDoPeriodo(p: {
       const s = somaDaForma(analise, f);
       return { rotulo, valor: analise ? s.valor : null, ajuda: analise ? vendas(s.n) : "" };
     };
+    const selo = comparar(d.salesToday, d.salesTodayPrev);
+    const barras = comMelhor(p.horas?.barras || []);
     return {
       meta: "Hoje, " + diaEMes(hoje) + lojas, rotulo: "Vendas de hoje", valor: d.salesToday,
-      sub: [vendas(n) + (n > 0 && p.ultimaHa ? " · a última " + p.ultimaHa : "")],
-      barras: p.horas?.barras || [],
+      sub: [vendas(n)], selo, contra: selo ? contraQuem(selo, antes) : "", entrouSaiu: null,
+      barras, legenda: legenda(barras, "agora", "pico do dia"),
       aria: "Vendas de hoje por hora" + (p.horas?.pico ? ": o pico foi às " + p.horas.pico + "." : "."),
       apoios: [
         { ...ticket, valor: n > 0 ? Math.round((d.salesToday / n) * 100) / 100 : 0 },
@@ -139,27 +160,35 @@ export function resultadoDoPeriodo(p: {
   }
 
   if (p.periodo === "semana") {
-    const { barras, melhor } = barrasDaSemana(analise, hoje);
+    const { barras: semMarca, melhor } = barrasDaSemana(analise, hoje);
+    const barras = comMelhor(analise ? semMarca : []);
     const total = resumo ? Number(resumo.total_revenue) || 0 : null;
+    const selo = comparar(total, analise?.comparacao?.total_revenue);
     return {
       meta: "Últimos 7 dias" + lojas, rotulo: "Vendas", valor: total,
       sub: resumo ? [vendas(resumo.total_sales) + " · média de ", Math.round(((total || 0) / 7) * 100) / 100, " por dia"] : [],
-      barras: analise ? barras : [],
+      selo, contra: selo ? contraQuem(selo, antes) : "", entrouSaiu: null,
+      barras, legenda: legenda(barras, "hoje", "melhor dia"),
       aria: "Vendas dos últimos 7 dias" + (melhor ? ": o melhor dia foi " + melhor.dia + "." : "."),
-      apoios: melhor ? [ticket, { rotulo: "Melhor dia", valor: melhor.valor, ajuda: melhor.dia }] : [ticket],
+      apoios: melhor ? [ticket, { rotulo: "Melhor dia", valor: melhor.valor, ajuda: melhor.dia, ...(barras.some((b) => b.melhor) ? { ponto: true } : {}) }] : [ticket],
       link: "Ver as vendas dos 7 dias", rota,
     };
   }
 
   const projecao = projecaoDoMes(d, hoje);
   const dia = Number(hoje.slice(8, 10));
+  const mexeu = d.revenue !== 0 || d.expenses !== 0;
+  const barras = comMelhor(analise ? barrasDoMes(analise, hoje) : []);
+  const totalDoMes = resumo ? Number(resumo.total_revenue) || 0 : null;
+  const doMes = comparar(totalDoMes, analise?.comparacao?.total_revenue);
   return {
-    meta: "Resultado de " + mes + lojas, rotulo: "Entrou menos saiu", valor: d.net,
-    sub: [d.revenue, " entraram · ", d.expenses, " saíram"],
-    barras: analise ? barrasDoMes(analise, hoje) : [],
+    meta: "Resultado de " + mes + lojas, rotulo: "Saldo do mês", valor: d.net, sub: [],
+    selo: mexeu ? { tom: d.net < 0 ? "ruim" : "bom", seta: null, texto: d.net < 0 ? "No vermelho" : "No azul" } : null, contra: "",
+    entrouSaiu: mexeu ? { entrou: d.revenue, saiu: d.expenses } : null,
+    barras, legenda: legenda(barras, "hoje", "melhor dia"),
     aria: "Vendas de " + mes + " por dia, " + (dia > 1 ? "do dia 1 ao dia " + dia + "." : "no dia 1."),
     apoios: [
-      { rotulo: "Vendas no mês", valor: resumo ? Number(resumo.total_revenue) || 0 : null, ajuda: resumo ? vendas(resumo.total_sales) : "" },
+      { rotulo: "Vendas no mês", valor: totalDoMes, ajuda: resumo ? vendas(resumo.total_sales) : "", ...(doMes ? { selo: doMes, contra: contraQuem(doMes, antes) } : {}) },
       ticket,
       ...(projecao ? [{ rotulo: "Projeção do fim do mês", valor: projecao, ajuda: "no ritmo de hoje" }] : []),
     ],

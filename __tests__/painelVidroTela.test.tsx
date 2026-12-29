@@ -78,6 +78,14 @@ jest.mock("@/components/screens/dashboard/ConsolidatedBreakdownCard", () => ({ C
 jest.mock("@/components/calendario-financeiro/CartaoCalendarioPainel", () => ({ CartaoCalendarioPainel: "Calendario" }));
 jest.mock("@/components/onboarding/PrimeirosPassosCard", () => ({ PrimeirosPassosCard: "PrimeirosPassos" }));
 jest.mock("@/components/onboarding/ConfigurarJuntosCard", () => ({ ConfigurarJuntosCard: "ConfigurarJuntos" }));
+// A contagem dos números tem teste próprio (painelVidroMovimento); aqui eles já chegam no valor.
+jest.mock("@/components/painel-vidro/movimento", () => {
+  const { createElement } = jest.requireActual("react");
+  return {
+    ...jest.requireActual("@/components/painel-vidro/movimento"),
+    NumeroQueConta: ({ valor, formata, style, testID }: any) => createElement(jest.requireActual("react-native").Text, { style, testID }, formata(valor)),
+  };
+});
 jest.mock("@/components/painel-vidro/FilaDeAvisos", () => ({ FilaDeAvisos: "Fila" }));
 jest.mock("@/components/painel-vidro/Aniversarios", () => ({ Aniversarios: "Aniversarios" }));
 jest.mock("@/components/painel-vidro/QuemMaisVendeu", () => ({ QuemMaisVendeu: "Ranking" }));
@@ -88,7 +96,7 @@ import renderer, { act } from "react-test-renderer";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import DashboardScreen from "@/app/(tabs)/index";
 import { computeVisibleModules } from "@/hooks/useVisibleModules";
-import { C } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { TOM } from "@/components/painel-vidro/tons";
 import { hojeEmSaoPaulo } from "@/components/calendario-financeiro/regras";
 
 jest.setTimeout(60000);
@@ -264,9 +272,47 @@ describe("Todas as lojas", () => {
     consolidado();
     const { tree } = await montar();
     expect(temPeca(tree, "PorLoja")).toBe(true);
+    // As cores do Painel, não o verde e o vermelho de fábrica do Financeiro.
+    const { TOM } = require("@/components/painel-vidro/tons");
+    expect(tree.root.findAll((n: any) => n.type === "PorLoja")[0].props.cores).toEqual({ bom: TOM.bom.texto, ruim: TOM.ruim.texto });
     expect(textoDe(tree)).toContain("Loja Norte");
     ["Fila", "PrimeirosPassos", "ConfigurarJuntos", "Ranking", "DataDoComercio"].forEach((p) => expect(temPeca(tree, p)).toBe(false));
     expect(mockNotas).not.toHaveBeenCalled();
+  });
+});
+
+describe("cor e comparação", () => {
+  const ler = (t: any, id: string) => { const n = porId(t, id); if (!n) return null; const o: string[] = []; const anda = (x: any) => { if (typeof x === "string") o.push(x); else (x.children || []).forEach(anda); }; anda(n); return [...new Set(o)].join(" "); };
+  test("com o número de antes, o selo aparece no topo e em Hoje; em 7 dias e Mês ele pede a comparação", async () => {
+    mockDashboard.mockResolvedValue({ ...NUMEROS, salesTodayPrev: 629.4 });
+    mockAnalise.mockResolvedValue({ ...ANALISE, comparacao: { total_revenue: 5622 } });
+    const { tree } = await montar();
+    expect(ler(tree, "painel-selo")).toMatch(/^18% contra [ao] /);
+    expect(mockAnalise).toHaveBeenLastCalledWith("A", "month", "day", true);
+    expect(ler(tree, "resultado-selo")).toBe("No azul");
+    expect(ler(tree, "apoio-selo-Vendas no mês")).toBe("8%");
+    await apertar(tree, "resultado-hoje"); await flush();
+    expect(ler(tree, "resultado-selo")).toBe("18%");
+    expect(mockAnalise).toHaveBeenLastCalledWith("A", "today", "day", false);
+  });
+  test("servidor antigo, sem o número: nenhum selo de comparação", async () => {
+    const { tree } = await montar();
+    expect(tem(tree, "painel-selo")).toBe(false);
+    expect(tem(tree, "apoio-selo-Vendas no mês")).toBe(false);
+    expect(textoDe(tree)).not.toContain("contra ");
+  });
+  test("olho fechado: nem selo, nem a barra do que entrou e saiu", async () => {
+    mockOlhoFechado = true;
+    mockDashboard.mockResolvedValue({ ...NUMEROS, salesTodayPrev: 629.4 });
+    mockAnalise.mockResolvedValue({ ...ANALISE, comparacao: { total_revenue: 5622 } });
+    const { tree } = await montar();
+    ["painel-selo", "resultado-selo", "resultado-entrou-saiu", "apoio-selo-Vendas no mês"].forEach((id) => expect(tem(tree, id)).toBe(false));
+    expect(textoDe(tree)).not.toContain("contra ");
+  });
+  test("as muletas de texto saíram", async () => {
+    const { tree } = await montar();
+    ["Entrou menos saiu", "A última saiu", "a última há"].forEach((t) => expect(textoDe(tree)).not.toContain(t));
+    expect(textoDe(tree)).toContain("Saldo do mês");
   });
 });
 
@@ -372,9 +418,9 @@ describe("Todas as lojas: os atalhos seguem o plano de cada loja", () => {
 });
 
 describe("resultado negativo", () => {
-  test("sinal antes do R$, em vermelho; de olho fechado, nem o sinal nem a cor", async () => {
+  test("sinal antes do R$, em framboesa; de olho fechado, nem o sinal nem a cor", async () => {
     mockDashboard.mockResolvedValue({ ...NUMEROS, net: -2729.9 });
-    const cor = (t: any) => JSON.stringify(porId(t, "resultado-valor").props.style).includes(C.erro);
+    const cor = (t: any) => JSON.stringify(porId(t, "resultado-valor").props.style).includes(TOM.ruim.texto);
     let { tree } = await montar();
     expect(textoDe(tree)).toContain("− R$ 2.729,90");
     expect(cor(tree)).toBe(true);

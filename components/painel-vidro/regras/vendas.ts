@@ -5,7 +5,7 @@
 // sem troca, sem cancelada, pelo total. Lista cortada não vira gráfico.
 // ============================================================
 import { dataHoraSP, diaSP } from "@/utils/planilhaDeVendas";
-import { rotuloDaForma } from "@/components/screens/vendas/editarVendaUtils";
+import { normalizarMetodo, rotuloDaForma } from "@/components/screens/vendas/editarVendaUtils";
 
 /** O que o Painel lê de /sales e de /me/sales. */
 export type VendaDoPainel = {
@@ -30,17 +30,13 @@ export type LinhaDeVenda = {
   valor: number;
   rota: string | null;
   aria: string;
+  /** O jeito da venda: na hora, a prazo ou troca (cor e ícone). */
+  jeito: "paga" | "prazo" | "troca";
 };
 
 const num = (v: unknown): number => Number(v) || 0;
 export const horaSP = (iso: string): string => dataHoraSP(iso).slice(11, 16);
 const ehVenda = (v: VendaDoPainel): boolean => (v.type || "sale") === "sale" && v.status !== "cancelled";
-
-/** A venda mais nova de hoje, para "A última saiu há…". */
-export function ultimaVendaDeHoje(vendas: VendaDoPainel[], hoje: string): string | null {
-  const v = vendas.find((x) => ehVenda(x) && diaSP(x.created_at) === hoje);
-  return v ? v.created_at : null;
-}
 
 function valorDaVenda(v: VendaDoPainel): number {
   const trocou = v.type === "troca" || v.type === "devolucao";
@@ -58,16 +54,25 @@ export function linhaDeVenda(v: VendaDoPainel, hoje: string, consolidado: boolea
   const prefixo = v.type === "devolucao" ? "Devolução" : "Troca";
   const quem = troca ? prefixo + (nome ? " · " + nome : "") : nome || "Venda no balcão";
   let meio = troca && valor === 0 ? "Sem diferença" : v.payment_method === "misto" ? "Misto" : v.payment_method ? rotuloDaForma(v.payment_method) : "";
+  const jeito = troca ? "troca" as const : v.payment_method && normalizarMetodo(v.payment_method) === "crediario" ? "prazo" as const : "paga" as const;
+  if (jeito === "prazo") meio += " · a receber";
   if (consolidado && v.company_name) meio = meio ? meio + " · " + v.company_name : v.company_name;
   const loja = consolidado && v.company_id ? "&loja=" + encodeURIComponent(v.company_id) : "";
   return {
-    id: v.id, hora, quem, meio, valor,
+    id: v.id, hora, quem, meio, valor, jeito,
     rota: "/vendas?venda=" + encodeURIComponent(v.id) + loja,
     aria: "Abrir a venda " + (deHoje ? "das " : "de ") + hora + ", " + quem,
   };
 }
 
-export type Barra = { rotulo: string; valor: number; atual: boolean };
+export type Barra = { rotulo: string; valor: number; atual: boolean; melhor?: boolean };
+
+/** Marca a melhor barra. Quando a melhor é a de agora, ela já está em destaque. */
+export function comMelhor(barras: Barra[]): Barra[] {
+  const maior = Math.max(0, ...barras.map((b) => b.valor));
+  const i = barras.findIndex((b) => b.valor === maior);
+  return maior > 0 && !barras[i].atual ? barras.map((b, j) => (j === i ? { ...b, melhor: true } : b)) : barras;
+}
 
 /** Uma barra por hora, da primeira venda até agora. null com a lista cortada. */
 export function barrasPorHora(vendas: VendaDoPainel[], total: number, agora: Date): { barras: Barra[]; pico: string | null } | null {
@@ -90,3 +95,9 @@ export function barrasPorHora(vendas: VendaDoPainel[], total: number, agora: Dat
   return { barras, pico: pico + " horas" };
 }
 
+/** As vendas que apareceram no alto da lista desde a última leitura. Lista que estava vazia é abertura, não venda nova. */
+export function vendasQueChegaram(antes: string[], agora: string[]): string[] {
+  if (!antes.length) return [];
+  const conhecida = agora.findIndex((id) => antes.includes(id));
+  return conhecida < 0 ? agora : agora.slice(0, conhecida);
+}
