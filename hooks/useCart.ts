@@ -1205,6 +1205,11 @@ export function useCart(
   }
 
   function removeItem(productId: string) {
+    // A parte virou a comanda inteira: a linha voltaria na hora, sem explicação.
+    if (comanda && comanda.porLinha && comanda.porLinha.couvert && comanda.porLinha.couvert.key === productId) {
+      toast.warning("O couvert entra quando a comanda inteira é cobrada. Para mudar, use \"Ajustar\" na conta da mesa.");
+      return;
+    }
     setCart(function(prev) { return prev.filter(function(i) { return i.productId !== productId; }); });
     setLotAllocations(productId, []);
     if (couponApplied) setCouponApplied(null);

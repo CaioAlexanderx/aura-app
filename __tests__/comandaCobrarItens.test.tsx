@@ -316,6 +316,8 @@ describe("no Caixa: a venda leva só os itens marcados", () => {
     act(() => { cart.setQty("p1", 3); });
     expect(cart.cart.map((i) => [i.price, i.qty])).toEqual([[14, 3]]);
     act(() => { cart.setQty("p1", 4); });
+    act(() => { cart.removeItem(cart.cart[1].productId); });
+    expect(cart.cart).toHaveLength(2);
     act(() => { cart.finalizeSale(); });
     expect(mockBodies[0].items.map((i: any) => i.product_name_snapshot)).toEqual(["Heineken 600 ml", "Couvert artístico (2 × R$ 15,00)"]);
     expect(mockBodies[0].comanda_item_ids).toEqual(["i1"]);
