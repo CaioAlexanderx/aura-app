@@ -123,6 +123,10 @@ describe("lado a lado", () => {
     expect(de(par({ sem_venda: 2 }, { sem_venda: 3, unidade: "m²" }), "Saiu sem venda")!.melhor).toBeNull();
     expect(de(par({ sem_venda: 2 }, { sem_venda: 0, unidade: "m²" }), "Saiu sem venda")!.melhor).toBe("outro");
   });
+  test("preço na etiqueta: um só, ou a faixa das variações", () => {
+    const l = linhasDoPar(par({ preco: 89.9, preco_maior: 99.9 }, { preco: 149.9, preco_maior: 149.9 }), igual).find((x) => x.rotulo === "Preço na etiqueta")!;
+    expect([l.este, l.outro, l.melhor].map((x) => x && x.replace(/\u00a0/g, " "))).toEqual(["R$ 89,90 a R$ 99,90", "R$ 149,90", null]);
+  });
   test("ritmo", () => {
     expect([0, 0.23, 0.47, 0.93, 1, 2.3].map((porSemana) => ritmo({ porSemana, unidade: "un" }))).toEqual(["sem venda", "1 a cada 4 semanas", "1 a cada 2 semanas", "1 por semana", "1 por semana", "2,3 por semana"]);
   });
