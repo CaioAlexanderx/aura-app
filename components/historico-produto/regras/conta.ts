@@ -53,7 +53,11 @@ export function fraseSemMotivo(l: LinhaDoHistorico): string {
 export const fraseLimitada = (desde: string): string =>
   "A Aura guarda cada mudança do estoque desde " + diaCurto(desde) + ". A conta começa nesse dia.";
 export function fraseSemConta(motivo: string | null): string {
-  return motivo === "servico" ? "Serviço não tem estoque." : "Este kit é montado na hora da venda: quem tem estoque são as peças dele.";
+  if (motivo === "servico") return "Serviço não tem estoque.";
+  if (motivo === "antes_do_registro") return "Neste período a Aura ainda não guardava cada mudança do estoque, então não dá para fazer a conta.";
+  return "Este kit é montado na hora da venda: quem tem estoque são as peças dele.";
 }
+/** Produto dividido entre as lojas, visto de uma delas: a conta é de todas, o Resultado é só dela. */
+export const FRASE_COMPARTILHADO = "As suas lojas dividem o estoque deste produto. A conta soma todas; o resultado é só desta loja.";
 /** Quantas mudanças sem motivo cabem no cartão; o resto está na lista. */
 export const MAX_SEM_MOTIVO = 5;

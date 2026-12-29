@@ -4,7 +4,7 @@ import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { C, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { numero } from "@/components/painel-vidro/pecas";
 import type { HistoricoDoProduto } from "./tipos";
-import { MAX_SEM_MOTIVO, celulasDaConta, fraseDaConta, fraseLimitada, fraseSemConta, fraseSemMotivo, seloDaConta, type CelulaDaConta } from "./regras/conta";
+import { FRASE_COMPARTILHADO, MAX_SEM_MOTIVO, celulasDaConta, fraseDaConta, fraseLimitada, fraseSemConta, fraseSemMotivo, seloDaConta, type CelulaDaConta } from "./regras/conta";
 import { diaCurto, faixaCurta, num } from "./regras/textos";
 import { AVISO, CartaoHist, Titulo, TituloComPeriodo, VERDE, mini, sub } from "./pecas";
 
@@ -53,6 +53,7 @@ export function ContaDoEstoque({ dados, celular, onSemMotivo }: { dados: Histori
       {celular
         ? <View>{celulas.map((x) => <LinhaDaConta key={x.chave} c={x} />)}</View>
         : <View style={{ flexDirection: "row", flexWrap: "wrap", margin: -4 }}>{celulas.map((x) => <Casa key={x.chave} c={x} />)}</View>}
+      {dados.produto.compartilhado && !dados.todas && dados.lojas.length > 1 ? <Text testID="conta-compartilhada" style={mini()}>{FRASE_COMPARTILHADO}</Text> : null}
       {c.limitada ? <Text testID="conta-limitada" style={mini()}>{fraseLimitada(c.desde)}</Text> : null}
       <View testID="conta-selo" style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, paddingHorizontal: 16, borderRadius: celular ? 16 : 18, borderWidth: 1, borderColor: tom.borda, backgroundColor: tom.fundo }}>
         {celular ? (

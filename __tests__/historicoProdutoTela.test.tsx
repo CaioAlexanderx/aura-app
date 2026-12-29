@@ -179,6 +179,23 @@ describe("o que o servidor não manda, a tela não mostra", () => {
     expect(texto(id("historico-conta"))).toContain("montado na hora");
     expect(texto()).not.toMatch(/Faltam|Por cor e tamanho|no estoque\b(?! sem)/);
   });
+  test("período todo antes do registro: diz isso, e não que o produto é kit", async () => {
+    mockResponde = (url) => (url.includes("/linhas") ? PAGINA() : RESUMO({ conta: null, sem_conta: "antes_do_registro", sem_motivo: { total: 0, itens: [] } }));
+    await montar();
+    expect(texto(id("historico-conta"))).toContain("ainda não guardava cada mudança");
+    expect(texto(id("historico-conta"))).not.toContain("kit");
+    expect(texto()).toMatch(/peças? no estoque/);
+  });
+  test("estoque dividido entre as lojas: explica a conta de todas, e só vendo uma loja", async () => {
+    const r = RESUMO();
+    const lojas = [{ company_id: "L1", nome: "Centro", product_id: "P1", atual: true }, { company_id: "L2", nome: "Norte", product_id: "P1", atual: false }];
+    const com = (extra: any) => { mockResponde = (url) => (url.includes("/linhas") ? PAGINA() : RESUMO({ lojas, produto: { ...r.produto, compartilhado: true }, ...extra })); };
+    com({}); await montar();
+    expect(texto(id("conta-compartilhada"))).toContain("A conta soma todas; o resultado é só desta loja.");
+    await act(async () => { root.unmount(); }); host.remove();
+    com({ escopo: "todas" }); await montar();
+    expect(id("conta-compartilhada")).toBeNull();
+  });
   test("a conta fecha: sem linha âmbar mesmo com mudanças que se anulam", async () => {
     mockResponde = (url) => (url.includes("/linhas") ? PAGINA() : RESUMO({ conta: { ...RESUMO().conta, tem: 8, diferenca: 0 } }));
     await montar();

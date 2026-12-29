@@ -57,7 +57,7 @@ export function CabecalhoDoHistorico({ dados, periodo, celular, onPeriodo, onLoj
   const onde = !varias ? "" : dados.todas ? " · Todas as lojas" : dados.loja ? " · " + dados.loja.nome : "";
   const chips = [
     p.categoria, p.codigo ? "Cód. " + p.codigo : null, p.etiqueta ? m("Etiqueta " + etiqueta(p.etiqueta)) : null,
-    dados.conta ? pecas(p.estoque, p.unidade) + " no estoque" : null,
+    dados.conta || dados.semConta === "antes_do_registro" ? pecas(p.estoque, p.unidade) + " no estoque" : null,
   ].filter(Boolean) as string[];
   const aria = (on: boolean) => (WEB ? { "aria-pressed": on } : undefined);
   const periodos = (

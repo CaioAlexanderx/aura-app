@@ -88,7 +88,7 @@ export function lerResumo(r: any): HistoricoDoProduto {
     produto: {
       id: String(p.id || ""), nome: t(p.nome) || "Produto", categoria: t(p.categoria), codigo: t(p.codigo_barras) || t(p.sku), unidade: t(p.unidade),
       etiqueta: et && ouNull(et.menor) != null ? { menor: n(et.menor), maior: n(et.maior ?? et.menor) } : null,
-      estoque: n(p.estoque),
+      estoque: n(p.estoque), compartilhado: p.compartilhado === true,
     },
     todas: r.escopo === "todas",
     loja: r.loja && r.loja.company_id ? { id: String(r.loja.company_id), nome: t(r.loja.nome) || "Loja" } : null,

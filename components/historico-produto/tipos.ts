@@ -95,6 +95,8 @@ export type HistoricoDoProduto = {
     id: string; nome: string; categoria: string | null; codigo: string | null; unidade: string | null;
     etiqueta: { menor: number; maior: number } | null;
     estoque: number;
+    /** Um estoque só para as lojas do grupo. */
+    compartilhado: boolean;
   };
   /** Todas as lojas somadas. */
   todas: boolean;
