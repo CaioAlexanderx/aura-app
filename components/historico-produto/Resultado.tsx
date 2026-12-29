@@ -52,7 +52,7 @@ export function Resultado({ dados, celular, portas, onOutraLoja }: { dados: Hist
             {k.sub && k.chave === "ultima" && ultima && abreUltima ? (
               <>
               <LinkDoDestino destino={abreUltima} aria={eloDaVenda(ultima).aria} onOutraLoja={onOutraLoja} testID="resultado-abrir-ultima">
-                <Text style={mini(Colors.violet3, "600", SUBLINHADO)}>{eloDaVenda(ultima).texto + " · " + eloDaVenda(ultima).dia}</Text>
+                <Text style={mini(Colors.violet3, "600", SUBLINHADO)}>{eloDaVenda(ultima).texto + "\u00a0·\u00a0" + eloDaVenda(ultima).dia}</Text>
               </LinkDoDestino>
               {r.ultima?.vendedor ? <Text style={mini()}>{"vendeu " + r.ultima.vendedor}</Text> : null}
               </>
