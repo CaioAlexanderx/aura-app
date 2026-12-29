@@ -5,7 +5,7 @@ import { C, superficie, tx } from "@/components/screens/configuracoes/casca/cfgV
 import { numero } from "@/components/painel-vidro/pecas";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
 import type { HistoricoDoProduto } from "./tipos";
-import { TITULO_DAS_BARRAS, barrasProntas, fraseDoRitmo, numerosDoResultado } from "./regras/resultado";
+import { TITULO_DAS_BARRAS, barrasProntas, estoqueDoRitmo, fraseDoRitmo, numerosDoResultado } from "./regras/resultado";
 import { faixaCurta } from "./regras/textos";
 import { destinoDaVenda, eloDaVenda, type Destino, type Portas } from "./regras/linhas";
 import { CartaoHist, LinkDoDestino, SEM_QUEBRA, SUBLINHADO, TituloComPeriodo, mini, sub } from "./pecas";
@@ -58,7 +58,7 @@ export function Resultado({ dados, celular, portas, onOutraLoja }: { dados: Hist
       </View>
       <Barras dados={dados} celular={celular} />
       <Text testID="historico-ritmo" style={sub()}>
-        {fraseDoRitmo(r.ritmo, p.unidade)}
+        {fraseDoRitmo(r.ritmo, p.unidade, estoqueDoRitmo(dados))}
       </Text>
     </CartaoHist>
   );

@@ -80,7 +80,7 @@ export type ResultadoDoProduto = {
   custo: { total: number | null; medio: number | null; lucro: number | null; margem: number | null; tem: boolean } | null;
   barras: Array<{ de: string; ate: string; pecas: number }>;
   barrasPor: "semana" | "mes";
-  ritmo: { porSemana: number; duraDias: number | null } | null;
+  ritmo: { porSemana: number } | null;
 };
 
 export type CelulaDaGrade = { id: string; cor: string | null; corHex: string | null; tamanho: string | null; rotulo: string; vendidas: number; tem: number };

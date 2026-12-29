@@ -5,7 +5,7 @@ import { request } from "@/services/api";
 import { historicoProdutoApi, lerLinha, lerPagina, lerResumo } from "@/services/historicoProdutoApi";
 import { lerPedido, periodoDaVenda, rotaDoHistorico } from "@/components/historico-produto/links";
 import { celulasDaConta, fraseDaConta, fraseLimitada, fraseSemConta, fraseSemMotivo, seloDaConta } from "@/components/historico-produto/regras/conta";
-import { barrasProntas, fraseDoRitmo, numerosDoResultado } from "@/components/historico-produto/regras/resultado";
+import { barrasProntas, estoqueDoRitmo, fraseDoRitmo, numerosDoResultado } from "@/components/historico-produto/regras/resultado";
 import { eloDaVenda, filtrosComContagem, prepararLinha } from "@/components/historico-produto/regras/linhas";
 import { fraseSemCliente, gradePronta, larguraDaBarra } from "@/components/historico-produto/regras/pessoasEGrade";
 import { avisoDeCorte, colunasDaLista, montarLista, nomeDoArquivo } from "@/components/historico-produto/regras/planilha";
@@ -62,14 +62,27 @@ describe("o resultado", () => {
     expect(zero.find((x) => x.chave === "ultima")!.valor).toBe("nenhuma");
     const semCusto = numerosDoResultado(de({ tem_custo: false, custo: null, custo_medio: null, lucro: null, margem: null, voltou: 1 }), d.produto);
     expect(semCusto.find((x) => x.chave === "custo")).toMatchObject({ valor: "—", sub: "sem custo no cadastro" });
-    expect(semCusto.find((x) => x.chave === "vendeu")!.sub).toBe("1 voltou");
+    expect(semCusto.find((x) => x.chave === "vendeu")!.sub).toBe("1 peça voltou em troca ou devolução");
+    expect(numerosDoResultado(de({ voltou: 3 }), d.produto)[0].sub).toBe("3 peças voltaram em troca ou devolução");
+    expect(numerosDoResultado(de({ voltou: 0 }), d.produto)[0].sub).toBe("");
     expect(semCusto.some((x) => x.chave === "lucro")).toBe(false);
   });
   test("ritmo e quanto dura", () => {
-    expect(fraseDoRitmo(d.resultado.ritmo, "un")).toBe("Sai 1 peça a cada 2 semanas. Nesse ritmo, o que tem hoje dura umas 13 semanas.");
-    expect(fraseDoRitmo({ porSemana: 0.8, duraDias: 7 }, "un")).toBe("Sai 1 peça por semana. Nesse ritmo, o que tem hoje dura cerca de 1 semana.");
-    expect(fraseDoRitmo({ porSemana: 2.3, duraDias: 0 }, "un")).toBe("Sai 2,3 peças por semana.");
+    expect(fraseDoRitmo(d.resultado.ritmo, "un", 6)).toBe("Sai 1 peça a cada 2 semanas. Nesse ritmo, o que tem hoje dura umas 12 semanas.");
+    expect(fraseDoRitmo({ porSemana: 0.93 }, "un", 9)).toBe("Sai 1 peça por semana. Nesse ritmo, o que tem hoje dura umas 9 semanas.");
+    expect(fraseDoRitmo({ porSemana: 2.3 }, "un", 2)).toBe("Sai 2,3 peças por semana. Nesse ritmo, o que tem hoje dura cerca de 1 semana.");
+    expect(fraseDoRitmo({ porSemana: 2.3 }, "un", 23)).toBe("Sai 2,3 peças por semana. Nesse ritmo, o que tem hoje dura umas 10 semanas.");
+    expect(fraseDoRitmo({ porSemana: 2.3 }, "un", 0)).toBe("Sai 2,3 peças por semana.");
+    expect(fraseDoRitmo({ porSemana: 2.3 }, "un", null)).toBe("Sai 2,3 peças por semana.");
     expect(fraseDoRitmo(null)).toBe("Nenhuma venda neste período.");
+  });
+  test("quanto dura: nem kit, nem o estoque de todas no ritmo de uma loja só", () => {
+    expect(estoqueDoRitmo(d)).toBe(6);
+    expect(estoqueDoRitmo({ ...d, conta: null, semConta: "kit_na_hora" })).toBeNull();
+    expect(estoqueDoRitmo({ ...d, conta: null, semConta: "antes_do_registro" })).toBe(6);
+    const dividido = { ...d, produto: { ...d.produto, compartilhado: true } };
+    expect(estoqueDoRitmo({ ...dividido, todas: false })).toBeNull();
+    expect(estoqueDoRitmo({ ...dividido, todas: true })).toBe(6);
   });
   test("barras: 64 px na maior, nunca menos de 3; por mês, o nome do mês", () => {
     const b = barrasProntas(d.resultado.barras, "semana", "un");

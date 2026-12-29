@@ -179,7 +179,7 @@ export function Movimentos(p: Props) {
           <Pilula onPress={p.onTentar}>Tentar de novo</Pilula>
         </View>
       ) : null}
-      {!p.linhas.length && !p.carregando && !p.erro ? <Text testID="historico-vazio" style={sub()}>Nada desse tipo neste período.</Text> : null}
+      {!p.linhas.length && !p.carregando && !p.erro ? <Text testID="historico-vazio" style={sub()}>{p.filtro === "tudo" && !p.pessoa ? "Nada entrou nem saiu neste período." : "Nada desse tipo neste período."}</Text> : null}
       {p.carregando ? <ActivityIndicator color={C.acc} style={{ alignSelf: "flex-start" }} /> : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 18, rowGap: 8 }}>
         {p.verTudo != null && !p.carregando ? <Pilula onPress={p.onVerTudo} testID="historico-ver-tudo">{p.mais ? "Ver mais" : "Ver tudo (" + p.verTudo + ")"}</Pilula> : null}

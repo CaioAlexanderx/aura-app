@@ -58,6 +58,7 @@ export function fraseSemConta(motivo: string | null): string {
   return "Este kit é montado na hora da venda: quem tem estoque são as peças dele.";
 }
 /** Produto dividido entre as lojas, visto de uma delas: a conta é de todas, o Resultado é só dela. */
-export const FRASE_COMPARTILHADO = "As suas lojas dividem o estoque deste produto. A conta soma todas; o resultado é só desta loja.";
+export const fraseCompartilhado = (loja?: string | null): string =>
+  "As suas lojas dividem o estoque deste produto. Por isso a conta soma todas as lojas. O resultado, logo abaixo, é só " + (loja ? "da " + loja : "desta loja") + ".";
 /** Quantas mudanças sem motivo cabem no cartão; o resto está na lista. */
 export const MAX_SEM_MOTIVO = 5;

@@ -191,10 +191,17 @@ describe("o que o servidor não manda, a tela não mostra", () => {
     const lojas = [{ company_id: "L1", nome: "Centro", product_id: "P1", atual: true }, { company_id: "L2", nome: "Norte", product_id: "P1", atual: false }];
     const com = (extra: any) => { mockResponde = (url) => (url.includes("/linhas") ? PAGINA() : RESUMO({ lojas, produto: { ...r.produto, compartilhado: true }, ...extra })); };
     com({}); await montar();
-    expect(texto(id("conta-compartilhada"))).toContain("A conta soma todas; o resultado é só desta loja.");
+    expect(texto(id("conta-compartilhada"))).toContain("Por isso a conta soma todas as lojas. O resultado, logo abaixo, é só da Loja Centro.");
     await act(async () => { root.unmount(); }); host.remove();
     com({ escopo: "todas" }); await montar();
     expect(id("conta-compartilhada")).toBeNull();
+  });
+  test("nenhum movimento: a frase do Tudo é uma, a dos outros filtros é outra", async () => {
+    mockResponde = (url) => (url.includes("/linhas") ? PAGINA({ linhas: [], total: 0, contagem: { tudo: 0, vendas: 0, entradas: 0 } }) : RESUMO());
+    await montar();
+    expect(texto(id("historico-vazio"))).toBe("Nada entrou nem saiu neste período.");
+    await toca(id("filtro-vendas") || id("filtro-entradas"));
+    expect(texto(id("historico-vazio"))).toBe("Nada desse tipo neste período.");
   });
   test("a conta fecha: sem linha âmbar mesmo com mudanças que se anulam", async () => {
     mockResponde = (url) => (url.includes("/linhas") ? PAGINA() : RESUMO({ conta: { ...RESUMO().conta, tem: 8, diferenca: 0 } }));

@@ -112,7 +112,7 @@ export function lerResumo(r: any): HistoricoDoProduto {
         ? { tem: res.tem_custo === true, total: ouNull(res.custo), medio: ouNull(res.custo_medio), lucro: ouNull(res.lucro), margem: ouNull(res.margem) } : null,
       barras: lista(res.barras && res.barras.itens).map((b) => ({ de: String(b.de || ""), ate: String(b.ate || ""), pecas: n(b.pecas) })),
       barrasPor: res.barras && res.barras.por === "mes" ? "mes" : "semana",
-      ritmo: res.ritmo ? { porSemana: n(res.ritmo.pecas_por_semana), duraDias: ouNull(res.ritmo.dura_dias) } : null,
+      ritmo: res.ritmo ? { porSemana: n(res.ritmo.pecas_por_semana) } : null,
     },
     grade: pv ? lista(pv.itens).map((v, i) => ({
       id: t(v.variant_id) || "v" + i, cor: t(v.cor), corHex: t(v.cor_hex), tamanho: t(v.tamanho), rotulo: t(v.rotulo) || "", vendidas: n(v.vendeu), tem: n(v.tem),
