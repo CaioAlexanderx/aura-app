@@ -441,7 +441,7 @@ export function celula(linha: LinhaRelatorio, coluna: ColunaId, hoje: string): C
   var c = function(texto: string, tom?: Tom): Celula { return { texto: texto, tom: tom || "normal" }; };
   var semCusto = c("sem custo", "apagado");
   switch (coluna) {
-    case "codigo": return linha.sku || linha.codigo_barras ? c(String(linha.sku || linha.codigo_barras)) : c("—", "apagado");
+    case "codigo": { var cod = codigoDaLinha(linha); return cod ? c(cod) : c("—", "apagado"); }
     case "categoria": return linha.categoria ? c(linha.categoria) : c("—", "apagado");
     case "loja": return c(linha.compartilhado ? "Compartilhado" : (linha.loja && linha.loja.nome) || "—", linha.loja ? "normal" : "apagado");
     case "estoque": return c(qtd(linha.estoque), linha.estoque <= 0 ? "vermelho" : "normal");
@@ -730,6 +730,19 @@ export function ordensDoPainel(visiveis: ColunaId[]): { ordem: OrdemApi; rotulo:
 export function textoDasVariantes(linha: Pick<LinhaRelatorio, "variantes">, agrupar: Agrupar): string | null {
   var n = linha.variantes || 0;
   return agrupar === "produto" && n > 1 ? n + " tamanhos" : null;
+}
+
+/**
+ * O código que a linha mostra. Sem código próprio, o servidor manda o começo
+ * do nome da variação ("EAU DE PAR"), igual no 50 ml e no 100 ml: não é
+ * código, e aí vale o de barras (29/12/2026).
+ */
+export function codigoDaLinha(linha: Pick<LinhaRelatorio, "sku" | "codigo_barras" | "variante">): string | null {
+  var sku = String(linha.sku || "");
+  var limpo = function(t: string) { return t.toLocaleUpperCase("pt-BR").replace(/[^A-Z0-9À-Ú]/g, ""); };
+  var nome = limpo(linha.variante || "");
+  var ehPedacoDoNome = sku.length >= 10 && nome.length > limpo(sku).length && nome.indexOf(limpo(sku)) === 0;
+  return (ehPedacoDoNome ? "" : sku) || linha.codigo_barras || null;
 }
 
 // ── p-115b: o último modelo, por usuário e por empresa ─────────────────
