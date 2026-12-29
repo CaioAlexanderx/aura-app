@@ -12,7 +12,7 @@ import { CATALOGO_DE_ATALHOS, atalhosDoPainel } from "@/components/painel-vidro/
 import { fraseDoDia, haQuanto, metaDoPainel } from "@/components/painel-vidro/regras/cabecalho";
 import { comArtigo, proximaData, textoDaData, tituloDaData } from "@/components/painel-vidro/regras/dataDoComercio";
 import { pilulasDeLoja } from "@/components/painel-vidro/regras/lojas";
-import { PRODUTOS_NO_MINIMO_LIGADO, juntarNomes, pendenciasDoDia } from "@/components/painel-vidro/regras/precisaDeVoce";
+import { juntarNomes, pendenciasDoDia } from "@/components/painel-vidro/regras/precisaDeVoce";
 import { barrasDoMes, projecaoDoMes, resultadoDoPeriodo } from "@/components/painel-vidro/regras/resultado";
 import { barrasPorHora, linhaDeVenda, ultimaVendaDeHoje, type VendaDoPainel } from "@/components/painel-vidro/regras/vendas";
 import { mensagemDeParabens, quandoFazAniversario } from "@/components/painel-vidro/regras/aniversarios";
@@ -159,9 +159,26 @@ describe("Precisa de você", () => {
     expect(l.map((x) => x.sub)).toEqual(["Internet · Loja Centro", "Aluguel · Loja Norte"]);
     expect(new Set(l.map((x) => x.chave)).size).toBe(2);
   });
-  test("produtos no mínimo: pronto, desligado", () => {
-    expect(PRODUTOS_NO_MINIMO_LIGADO).toBe(false);
-    expect(ver({ produtosNoMinimo: 4 })).toEqual([]);
+  describe("itens no mínimo", () => {
+    const item = (loja: string) => ({ loja: { company_id: loja, nome: "Loja " + loja } });
+    const lista = (a_pedir: number, grupos: any[]): any => ({ totais: { a_pedir }, grupos });
+    const FORN = { id: "f1", nome: "Malharia" };
+    test("conta só o que falta pedir e abre o Repor estoque", () => {
+      const l = ver({ minimo: lista(4, [{ fornecedor: FORN, pedido: null, itens: [item("A"), item("A"), item("A"), item("A")] }, { fornecedor: FORN, pedido: { id: "p" }, itens: [item("A")] }]) });
+      expect(l).toHaveLength(1);
+      expect(l[0]).toMatchObject({ titulo: "4 itens no mínimo", sub: "O pedido para o fornecedor está pronto", valor: null, rota: "/estoque?repor=1" });
+    });
+    test("sem fornecedor ligado, não promete pedido pronto", () => {
+      expect(ver({ minimo: lista(1, [{ fornecedor: null, pedido: null, itens: [item("A")] }]) })[0]).toMatchObject({ titulo: "1 item no mínimo", sub: "Falta dizer de quem você compra" });
+    });
+    test("tudo já pedido, ou sem acesso: sem linha", () => {
+      expect(ver({ minimo: lista(0, [{ fornecedor: FORN, pedido: { id: "p" }, itens: [item("A")] }]) })).toEqual([]);
+      expect(ver({ minimo: null })).toEqual([]);
+    });
+    test("em Todas as lojas, uma linha por loja", () => {
+      const l = ver({ consolidado: true, minimo: lista(3, [{ fornecedor: FORN, pedido: null, itens: [item("A"), item("B"), item("B")] }]) });
+      expect(l.map((x) => [x.titulo, x.sub])).toEqual([["1 item no mínimo", "O pedido para o fornecedor está pronto · Loja A"], ["2 itens no mínimo", "O pedido para o fornecedor está pronto · Loja B"]]);
+    });
   });
   test("muitos nomes não viram uma lista sem fim", () => {
     expect(juntarNomes(["Ana", "Bia", "Ana", "Caio", "Duda", "Edu"])).toBe("Ana, Bia e mais 3");

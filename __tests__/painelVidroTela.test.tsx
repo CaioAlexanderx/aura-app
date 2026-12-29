@@ -45,6 +45,8 @@ jest.mock("@/services/nfceApi", () => ({ nfceApi: { list: (...a: any[]) => mockN
 let mockCal: any = {};
 const mockUsarCal = jest.fn();
 jest.mock("@/hooks/useCalendarioFinanceiro", () => ({ useCalendarioFinanceiro: (p: any) => { mockUsarCal(p); return p.enabled ? mockCal : {}; } }));
+const mockRepor = jest.fn();
+jest.mock("@/services/reporApi", () => ({ reporApi: { lista: (...a: any[]) => mockRepor(...a) } }));
 let mockEstoque = { consulta: false, carregando: false };
 jest.mock("@/hooks/useEstoqueConsulta", () => ({ useEstoqueConsulta: () => mockEstoque }));
 let mockOlhoFechado = false;
@@ -120,6 +122,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAuth = { user: { name: "Marina Teste" }, company: { id: "A", trade_name: "Loja Centro", plan: "negocio" }, token: "t", isDemo: false, consolidatedView: false, companyCount: 1, availableCompanies: [LOJAS[0]], loadCompanies: jest.fn(), switchCompany: jest.fn(() => Promise.resolve()) };
   mockModulos = computeVisibleModules("negocio", null, null);
+  mockRepor.mockResolvedValue({ totais: { a_pedir: 0 }, grupos: [] });
   mockProntos = true; mockLargura = 1400; mockOlhoFechado = false;
   mockEstoque = { consulta: false, carregando: false };
   mockMei = { ehMei: false, companyId: null, grafico: null };
@@ -310,5 +313,28 @@ describe("outros momentos", () => {
     const { tree } = await montar();
     expect(tem(tree, "painel-corpo")).toBe(true);
     expect(atalhos(tree).length).toBe(8);
+  });
+});
+
+describe("itens no mínimo", () => {
+  const LISTA = { totais: { a_pedir: 2 }, grupos: [{ id: "g", fornecedor: { id: "f" }, pedido: null, itens: [{ loja: { company_id: "A", nome: "Loja Centro" } }, { loja: { company_id: "A", nome: "Loja Centro" } }] }] };
+  test("quem vê o Estoque vê a linha", async () => {
+    mockRepor.mockResolvedValue(LISTA);
+    const { tree } = await montar();
+    expect(textoDe(tree)).toContain("2 itens no mínimo");
+    expect(mockRepor).toHaveBeenCalledWith("A", expect.objectContaining({ grupo: false }));
+  });
+  test("sem Estoque, o pedido nem é feito", async () => {
+    mockRepor.mockResolvedValue(LISTA);
+    mockModulos = membro({ painel: true, vendas: true });
+    const { tree } = await montar();
+    expect(textoDe(tree)).not.toContain("no mínimo");
+    expect(mockRepor).not.toHaveBeenCalled();
+  });
+  test("o servidor nega ou falha: sem linha e sem aviso de erro", async () => {
+    mockRepor.mockRejectedValue(Object.assign(new Error("x"), { status: 403 }));
+    const { tree } = await montar();
+    expect(textoDe(tree)).not.toContain("no mínimo");
+    expect(mockErro).not.toHaveBeenCalled();
   });
 });

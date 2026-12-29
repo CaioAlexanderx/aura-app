@@ -9,12 +9,8 @@
 import type { CalendarioFinanceiro, ContaDoCalendario, ParcelaDoCalendario } from "@/services/calendarioFinanceiroApi";
 import { contaPaga, ddmm, nomeDaConta, plural, reais, soma } from "@/components/calendario-financeiro/regras";
 import { diaSP } from "@/utils/planilhaDeVendas";
+import type { ListaDoRepor } from "@/services/reporApi";
 
-/**
- * "Produtos no mínimo" espera o servidor do estoque mínimo (em publicação).
- * Ligar: trocar para true e passar `produtosNoMinimo` em PrecisaDeVoce.tsx.
- */
-export const PRODUTOS_NO_MINIMO_LIGADO = false;
 export const LINK_REPOR_ESTOQUE = "/estoque?repor=1";
 
 export type CorDaPendencia = "vermelho" | "ambar" | "verde" | "violeta";
@@ -64,7 +60,8 @@ function quandoFoi(iso: string, hoje: string): string {
 export function pendenciasDoDia(p: {
   calendario?: CalendarioFinanceiro | null;
   notas?: NotaSemNcm[] | null;
-  produtosNoMinimo?: number | null;
+  /** A lista do Repor estoque; null = sem acesso ou sem resposta. */
+  minimo?: Pick<ListaDoRepor, "totais" | "grupos"> | null;
   consolidado: boolean;
   /** Vê o Crediário: sem isso, a linha das parcelas não existe. */
   podeCrediario: boolean;
@@ -110,11 +107,20 @@ export function pendenciasDoDia(p: {
     }
   }
 
-  if (PRODUTOS_NO_MINIMO_LIGADO && p.produtosNoMinimo) {
-    out.push({
-      chave: "minimo", cor: "ambar", titulo: plural(p.produtosNoMinimo, "produto no mínimo", "produtos no mínimo"),
-      sub: "O pedido para o fornecedor está pronto", valor: null, rota: LINK_REPOR_ESTOQUE,
-    });
+  // Só o que ainda falta pedir: "Já pedido" não pede nada de ninguém. "Itens",
+  // como no Repor estoque (cada cor e tamanho conta um).
+  if (p.minimo && p.minimo.totais.a_pedir > 0) {
+    const faltam = p.minimo.grupos.filter((g) => !g.pedido);
+    const itens = faltam.flatMap((g) => g.itens.map((i) => ({ company_id: i.loja.company_id, company_name: i.loja.nome, comFornecedor: !!g.fornecedor })));
+    for (const g of porLoja(itens, p.consolidado)) {
+      const n = p.consolidado ? g.itens.length : p.minimo.totais.a_pedir;
+      out.push({
+        chave: "minimo" + g.id, cor: "ambar", titulo: plural(n, "item no mínimo", "itens no mínimo"),
+        // NOVO (fora do mockup): sem fornecedor ligado ainda não há pedido pronto.
+        sub: comLoja(g.itens.some((i) => i.comFornecedor) ? "O pedido para o fornecedor está pronto" : "Falta dizer de quem você compra", g.loja),
+        valor: null, rota: LINK_REPOR_ESTOQUE,
+      });
+    }
   }
 
   const notas = p.notas || [];
