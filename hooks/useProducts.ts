@@ -213,6 +213,9 @@ export function useProducts() {
       card_price: product.cardPrice === undefined ? undefined : product.cardPrice,
       cost_price: product.cost,
       stock_qty: product.stock,
+      // 28/12/2026 (histórico do produto): por que o estoque mudou à mão. Só o
+      // cadastro preenche, e só quando a pessoa escolheu; senão some do JSON.
+      motivo_estoque: (product as any).motivoEstoque || undefined,
       min_stock: product.minStock,
       unit: product.unit,
       description: product.notes || undefined,

@@ -1,7 +1,7 @@
 // "Tudo o que entrou e saiu": filtros com contagem e a lista. No computador,
 // tabela; em tela estreita, cartões. Toda venda abre aquela venda.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { Colors } from "@/constants/colors";
 import { C, MONO, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { numero } from "@/components/painel-vidro/pecas";
@@ -32,10 +32,11 @@ type Props = {
   /** Palpite pela janela, até a lista medir o próprio espaço. */
   tabela: boolean;
   onOutraLoja: (d: Destino) => void;
+  onDizer: (l: LinhaPronta, botao: string) => void;
   rodape?: ReactNode;
 };
 
-const COL = { quando: 100, pecas: 60, ficou: 92, quem: 104, valor: 112, acao: 124 };
+const COL = { quando: 100, pecas: 60, ficou: 92, quem: 104, valor: 112, acao: 132 };
 /** Menos que isso, a descrição e o cliente ficam espremidos: viram cartões. */
 const LARGURA_DA_TABELA = 920;
 const DIREITA = { textAlign: "right" as const };
@@ -50,11 +51,22 @@ function Nome({ l, onOutraLoja, altura }: { l: LinhaPronta; onOutraLoja: (d: Des
   );
 }
 
+/** "Dizer o que houve", na coluna da ação. O painel abre no cartão da conta. */
+function Dizer({ l, onDizer }: { l: LinhaPronta; onDizer: Props["onDizer"] }) {
+  if (!l.dizer) return null;
+  return (
+    <Pressable onPress={() => onDizer(l, "linha-dizer-" + l.id)} testID={"linha-dizer-" + l.id} accessibilityRole="button" accessibilityLabel={l.dizer.aria} style={{ minHeight: 44, justifyContent: "center" }}>
+      <Text style={tx(13.5, Colors.violet3, "600")}>{l.dizer.texto}</Text>
+    </Pressable>
+  );
+}
+
 function fundoDa(l: LinhaPronta, destaque: boolean): string {
   return destaque ? C.sel : l.aviso ? AVISO.fundo : "transparent";
 }
 
-function LinhaDaTabela({ l, destaque, onOutraLoja }: { l: LinhaPronta; destaque: boolean; onOutraLoja: (d: Destino) => void }) {
+type UmaLinha = { l: LinhaPronta; destaque: boolean; onOutraLoja: (d: Destino) => void; onDizer: Props["onDizer"] };
+function LinhaDaTabela({ l, destaque, onOutraLoja, onDizer }: UmaLinha) {
   const { m } = useValoresOcultos();
   return (
     <View testID={"linha-" + l.id} {...(WEB ? ({ role: "row" } as any) : null)}
@@ -77,15 +89,15 @@ function LinhaDaTabela({ l, destaque, onOutraLoja }: { l: LinhaPronta; destaque:
         {l.extra ? <Text style={mini(C.ink3, "400", DIREITA)}>{m(l.extra)}</Text> : null}
       </View>
       <View style={{ width: COL.acao, alignItems: "flex-end" }}>
-        {l.destino ? <LinkDoDestino destino={l.destino} onOutraLoja={onOutraLoja} testID={"linha-abrir-" + l.id}><Text style={tx(13.5, Colors.violet3, "600")}>{l.destino.texto}</Text></LinkDoDestino> : null}
+        {l.destino ? <LinkDoDestino destino={l.destino} onOutraLoja={onOutraLoja} testID={"linha-abrir-" + l.id}><Text style={tx(13.5, Colors.violet3, "600")}>{l.destino.texto}</Text></LinkDoDestino> : <Dizer l={l} onDizer={onDizer} />}
       </View>
     </View>
   );
 }
 
-function CartaoDaLinha({ l, destaque, onOutraLoja }: { l: LinhaPronta; destaque: boolean; onOutraLoja: (d: Destino) => void }) {
+function CartaoDaLinha({ l, destaque, onOutraLoja, onDizer }: UmaLinha) {
   const { m } = useValoresOcultos();
-  const temLinks = !!l.destino || !!l.cliente;
+  const temLinks = !!l.destino || !!l.cliente || !!l.dizer;
   return (
     <View testID={"linha-" + l.id} style={{ gap: 4, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: destaque ? C.selb : C.line2, backgroundColor: fundoDa(l, destaque) }}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
@@ -109,7 +121,7 @@ function CartaoDaLinha({ l, destaque, onOutraLoja }: { l: LinhaPronta; destaque:
           {l.cliente ? (l.cliente.destino
             ? <LinkDoDestino destino={l.cliente.destino} onOutraLoja={onOutraLoja} aria={"Abrir o cadastro de " + l.cliente.nome}><Text style={tx(13.5, Colors.violet3, "600")}>{l.cliente.nome}</Text></LinkDoDestino>
             : <Text style={mini(C.ink, "600")}>{l.cliente.nome}</Text>) : null}
-          {l.destino ? <LinkDoDestino destino={l.destino} onOutraLoja={onOutraLoja} testID={"linha-abrir-" + l.id}><Text style={tx(13.5, Colors.violet3, "600")}>{l.destino.texto}</Text></LinkDoDestino> : null}
+          {l.destino ? <LinkDoDestino destino={l.destino} onOutraLoja={onOutraLoja} testID={"linha-abrir-" + l.id}><Text style={tx(13.5, Colors.violet3, "600")}>{l.destino.texto}</Text></LinkDoDestino> : <Dizer l={l} onDizer={onDizer} />}
         </View>
       ) : null}
     </View>
@@ -170,7 +182,7 @@ export function Movimentos(p: Props) {
         {tabela && p.linhas.length ? <Cabecalho /> : null}
         {p.linhas.map((l) => {
           const destaque = l.id === p.destaque;
-          return <View key={l.id} ref={destaque ? alvo : undefined}><Um l={l} destaque={destaque} onOutraLoja={p.onOutraLoja} /></View>;
+          return <View key={l.id} ref={destaque ? alvo : undefined}><Um l={l} destaque={destaque} onOutraLoja={p.onOutraLoja} onDizer={p.onDizer} /></View>;
         })}
       </View>
       {p.erro ? (

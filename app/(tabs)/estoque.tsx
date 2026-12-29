@@ -62,7 +62,9 @@ import { depoisVaiAoCaixa, querNovoProduto, ROTA_CAIXA } from "@/utils/checkinDe
 import { ConvitePlanilha } from "@/components/screens/estoque/ConvitePlanilha";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
 import { LinkDoHistorico } from "@/components/historico-produto/Encaixes";
-import { useHistoricoDaLista, useLinkDoHistorico } from "@/components/historico-produto/useHistoricoDoProduto";
+import { useHistoricoDaLista, useLinkDoHistorico, useNaoFecham } from "@/components/historico-produto/useHistoricoDoProduto";
+import { EstoqueQueNaoFecha } from "@/components/historico-produto/NaoFecham";
+import { QUANTOS_NOS_ALERTAS } from "@/components/historico-produto/regras/naoFecham";
 import { useLimparEndereco, valorDoLink } from "@/hooks/useLimparEndereco";
 import { temProdutoQueryKey } from "@/hooks/useTemProduto";
 import { Icon } from "@/components/Icon";
@@ -602,7 +604,7 @@ export default function EstoqueScreen() {
     qc.invalidateQueries({ queryKey: ["categories", company?.id] });
     qc.invalidateQueries({ queryKey: ["products", company?.id] });
   }
-  const [visaoConsolidado, setVisaoConsolidado] = useState<"somado" | "por_loja">("somado");
+  const [visaoConsolidado, setVisaoConsolidado] = useState<"somado" | "por_loja" | "alertas">("somado");
 
   const { data: dupGroupsData, refetch: refetchDupGroups } = useQuery({
     queryKey: ["duplicateGroups", company?.id],
@@ -762,6 +764,8 @@ export default function EstoqueScreen() {
   // Só abre a aba (nada mais muda); no Estoque só consulta a aba não existe.
   useEffect(() => {
     const pedida = Array.isArray(params.aba) ? params.aba[0] : params.aba;
+    // 28/12/2026: ?aba=alertas é o "estoque que não fecha" do Painel.
+    if (pedida === "alertas") { setActiveTab(TABS.indexOf("Alertas")); setVisaoConsolidado("alertas"); return; }
     if (pedida !== "etiquetas" || consulta || consultaCarregando) return;
     setActiveTab(TABS.indexOf("Etiquetas"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -879,8 +883,17 @@ export default function EstoqueScreen() {
   const podeHistorico = !isDemo && !consolidatedView && !consulta && !consultaCarregando && !listaDoPc;
   const historico = useHistoricoDaLista(company?.id, paginated.filter((p) => p.unit !== "srv").map((p) => String(p.id)), podeHistorico);
 
+  // Alertas › "Estoque que não fecha". Numa loja, só busca com a aba aberta; em
+  // "Todas as lojas", a aba Alertas só existe quando há algum (ou pelo link).
+  const { dados: naoFecham, carregando: olhandoAlertas } = useNaoFecham({
+    limite: QUANTOS_NOS_ALERTAS,
+    ligado: !isDemo && !consulta && !consultaCarregando && !listaDoPc && (!!consolidatedView || activeTab === 1),
+  });
+  const temAlertas = !!naoFecham && naoFecham.itens.length > 0;
+
   function aposSalvarItem() {
     salvouRef.current = true;
+    qc.invalidateQueries({ queryKey: ["historico-produto"] }); // "Faltam N": o cadastro muda o estoque
     qc.invalidateQueries({ queryKey: ["products", company?.id] });
     qc.invalidateQueries({ queryKey: temProdutoQueryKey(company?.id) });
     setTimeout(() => refetchDupGroups(), 500);
@@ -983,11 +996,16 @@ export default function EstoqueScreen() {
           tabs={[
             { key: "somado", label: "Somado", testID: "estoque-consolidado-somado" },
             { key: "por_loja", label: "Por loja", testID: "estoque-consolidado-por-loja" },
+            ...(temAlertas || visaoConsolidado === "alertas" ? [{ key: "alertas", label: "Alertas", testID: "estoque-consolidado-alertas" }] : []),
           ]}
           active={visaoConsolidado}
-          onSelect={(k: string) => setVisaoConsolidado(k === "por_loja" ? "por_loja" : "somado")}
+          onSelect={(k: string) => setVisaoConsolidado(k === "por_loja" || k === "alertas" ? k : "somado")}
         />
-        {visaoConsolidado === "por_loja" ? <EstoquePorLoja semPreco={consulta} mascarar={m} /> : <AggregatedView />}
+        {visaoConsolidado === "por_loja" ? <EstoquePorLoja semPreco={consulta} mascarar={m} />
+          : visaoConsolidado === "somado" ? <AggregatedView />
+            : temAlertas ? <EstoqueQueNaoFecha dados={naoFecham} lojaAberta={null} />
+              : olhandoAlertas ? <ListSkeleton rows={3} />
+                : <Text style={s.semAlertas} testID="estoque-consolidado-sem-alertas">{naoFecham ? "Nenhum produto com estoque que não fecha." : "A lista não abriu agora."}</Text>}
       </ScrollView>
       {repor.painel}
       </>
@@ -1611,6 +1629,7 @@ export default function EstoqueScreen() {
               custo: consulta || semCusto ? 0 : custoDeRepor(repor.lista, Object.fromEntries(products.map((p) => [p.id, p.cost || 0]))),
               abrir: repor.abrir,
             } : null}
+            naoFecham={temAlertas ? <EstoqueQueNaoFecha dados={naoFecham} lojaAberta={company?.id || null} /> : null}
           />
         )}
         {/* Aba 2: Etiquetas (era 3 antes da Curva ABC migrar) */}
@@ -1787,6 +1806,7 @@ const s = StyleSheet.create({
   headerActions: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   // Link de texto (ação secundária): sem cara de botão, alvo de 44 px.
   linksTopo: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 14 },
+  semAlertas: { fontSize: 13.5, color: Colors.ink3, textAlign: "center", paddingVertical: 48 },
   ultimosLink: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 44, paddingHorizontal: 4, marginTop: -8, marginBottom: 4 },
   offlineFaixa: { marginBottom: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: Colors.amberD, borderWidth: 1, borderColor: Colors.border },
   offlineFaixaTxt: { fontSize: 12.5, color: Colors.ink2 },

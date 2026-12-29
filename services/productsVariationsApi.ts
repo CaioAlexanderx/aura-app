@@ -100,6 +100,9 @@ export type SaveVariationsBody = {
   // 10/11/2026: sem isto, tirar da grade cor/tamanho com estoque responde
   // 409 GRADE_REMOCAO_COM_ESTOQUE.
   confirmar_remocao_com_estoque?: boolean;
+  // 28/12/2026 (histórico do produto): por que o estoque mudou à mão, uma
+  // chave ou uma por combinação (as do matrix). Ausente = "sem motivo".
+  motivo_estoque?: string | Record<string, string>;
   // images NAO entra no PUT — sao gerenciadas via POST/DELETE /variant-image
   // separado e preservadas server-side no rewrite via lookup por (color, size).
 };

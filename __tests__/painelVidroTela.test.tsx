@@ -51,6 +51,8 @@ jest.mock("@/hooks/useCalendarioFinanceiro", () => ({ useCalendarioFinanceiro: (
 const mockRepor = jest.fn();
 jest.mock("@/services/reporApi", () => ({ reporApi: { lista: (...a: any[]) => mockRepor(...a) } }));
 let mockEstoque = { consulta: false, carregando: false };
+const mockNaoFecham = jest.fn();
+jest.mock("@/services/historicoProdutoApi", () => ({ historicoProdutoApi: { naoFecham: (...a: any[]) => mockNaoFecham(...a) } }));
 jest.mock("@/hooks/useEstoqueConsulta", () => ({ useEstoqueConsulta: () => mockEstoque }));
 let mockOlhoFechado = false;
 jest.mock("@/stores/valoresOcultos", () => ({
@@ -127,6 +129,7 @@ beforeEach(() => {
   mockAuth = { user: { name: "Marina Teste" }, company: { id: "A", trade_name: "Loja Centro", plan: "negocio" }, token: "t", isDemo: false, consolidatedView: false, companyCount: 1, availableCompanies: [LOJAS[0]], loadCompanies: jest.fn(), switchCompany: jest.fn(() => Promise.resolve()) };
   mockModulos = computeVisibleModules("negocio", null, null);
   mockRepor.mockResolvedValue({ totais: { a_pedir: 0 }, grupos: [] });
+  mockNaoFecham.mockResolvedValue({ total: 0, itens: [] });
   mockProntos = true; mockLargura = 1400; mockOlhoFechado = false;
   mockEstoque = { consulta: false, carregando: false };
   mockMei = { ehMei: false, companyId: null, grafico: null };
@@ -379,5 +382,41 @@ describe("resultado negativo", () => {
     ({ tree } = await montar());
     expect(textoDe(tree)).not.toContain("−");
     expect(cor(tree)).toBe(false);
+  });
+});
+
+describe("estoque que não fecha", () => {
+  const ITEM = { produto: "P1", loja: "A", nomeDaLoja: "Loja Centro", nome: "Vestido midi floral", diferenca: -2, ultima: null };
+  test("um só abre o histórico dele; vários, os Alertas; só pede o total", async () => {
+    mockNaoFecham.mockResolvedValue({ total: 1, itens: [ITEM] });
+    const { tree } = await montar();
+    expect(mockNaoFecham).toHaveBeenCalledWith("A", { todas: false, limite: 1 });
+    expect(textoDe(tree)).toContain("1 produto com estoque que não fecha");
+    await apertar(tree, "precisa-nao-fecha");
+    expect(mockPush).toHaveBeenCalledWith("/estoque/historico?produto=P1");
+    mockNaoFecham.mockResolvedValue({ total: 3, itens: [ITEM] });
+    const outra = await montar();
+    expect(textoDe(outra.tree)).toContain("3 produtos com estoque que não fecha");
+    await apertar(outra.tree, "precisa-nao-fecha");
+    expect(mockPush).toHaveBeenLastCalledWith("/estoque?aba=alertas");
+  });
+  test("Todas as lojas: uma linha com o total do grupo", async () => {
+    consolidado(); mockNaoFecham.mockResolvedValue({ total: 2, itens: [ITEM] });
+    const { tree } = await montar();
+    expect(mockNaoFecham).toHaveBeenCalledWith("A", { todas: true, limite: 1 });
+    expect(tem(tree, "precisa-nao-fecha")).toBe(true);
+  });
+  test("falhou ou não respondeu: o Painel fica igual, sem esperar e sem aviso", async () => {
+    mockNaoFecham.mockRejectedValue(new Error("fora do ar"));
+    const { tree } = await montar();
+    expect(textoDe(tree)).toContain("Tudo em dia por aqui."); expect(mockErro).not.toHaveBeenCalled();
+    mockNaoFecham.mockReturnValue(new Promise(() => {}));
+    const outra = await montar();
+    expect(textoDe(outra.tree)).toContain("Tudo em dia por aqui.");
+  });
+  test("estoque só consulta: nem pergunta", async () => {
+    mockEstoque = { consulta: true, carregando: false };
+    await montar();
+    expect(mockNaoFecham).not.toHaveBeenCalled();
   });
 });

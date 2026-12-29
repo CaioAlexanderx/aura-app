@@ -121,7 +121,11 @@ export type SaleDetails = {
 export type RemoveSaleItemResult = {
   ok: boolean;
   mode?: "credit_refund";
-  removed_item: { id: string; name: string; quantity: number; refund_amount: number };
+  removed_item: {
+    id: string; name: string; quantity: number; refund_amount: number;
+    /** 28/12/2026: peças que já estavam fora do estoque (venda lançada no lugar de uma mudança à mão) e por isso não voltaram. */
+    nao_voltou?: number;
+  };
   new_sale_total: number;
   new_tx_amount: number;
   // true quando o lancamento sumiu (ultimo item removido / recebivel zerado).

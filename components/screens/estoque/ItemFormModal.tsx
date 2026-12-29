@@ -73,6 +73,9 @@ import { contaDaCompra, mesmaUnidade } from "./conversao/conversao";
 import { TC } from "./conversao/textosConversao";
 import { SecaoEstoque } from "./item-form/SecaoEstoque";
 import { LinkDoHistorico } from "@/components/historico-produto/Encaixes";
+import { MotivoNoCadastro } from "@/components/historico-produto/MotivoNoCadastro";
+import { motivoParaGravar, mudouNaGrade, perguntasDoEstoque, type Escolhas, type Pergunta } from "@/components/historico-produto/regras/motivoNoCadastro";
+import type { SentidoDaMudanca } from "@/components/historico-produto/tipos";
 import { ConviteDoMinimo } from "./repor/ConviteDoMinimo";
 import { TR } from "./repor/textosRepor";
 import { SecaoDescricao } from "./item-form/SecaoDescricao";
@@ -288,6 +291,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // na mesma unidade que vende (comportamento de hoje pra quem não mexe).
   const [purchaseUnit, setPurchaseUnit] = useState<string | null>(null);
   const [purchaseFactorTxt, setPurchaseFactorTxt] = useState("");
+  // Por que o estoque mudou à mão (histórico do produto). Nunca segura o Salvar.
+  const [motivos, setMotivos] = useState<Escolhas>({});
+  const [motivosPulados, setMotivosPulados] = useState<SentidoDaMudanca[]>([]);
   // 28/12/2026 (Matcon, produto novo): "chegaram 2 · R$ 189,00 cada". Enche o
   // estoque e o custo na medida de venda; mexer neles à mão desliga a conta.
   const [chegaram, setChegaram] = useState<{ quantidade: number | null; valor: number | null }>(NADA_CHEGOU);
@@ -834,6 +840,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     setEstoqueTxt(prod ? (decimalNaSemente ? qtdParaCampo(prod.stock) : String(prod.stock)) : "");
     setMinimoTxt(prod ? (decimalNaSemente ? qtdParaCampo(prod.minStock) : String(prod.minStock)) : "");
     setChegaram(NADA_CHEGOU);
+    setMotivos({}); setMotivosPulados([]);
     setCustoExato(null);
     setPurchaseUnit(manter ? manter.purchaseUnit : ((prod as any)?.purchaseUnit ?? null));
     setPurchaseFactorTxt(manter ? manter.purchaseFactorTxt : ((prod as any)?.purchaseFactor != null ? qtdParaCampo((prod as any).purchaseFactor) : ""));
@@ -1132,6 +1139,24 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     }
   }
 
+  // O que mudou de número à mão no produto que já existia, e a pergunta disso.
+  function perguntasDoMotivo(): Pergunta[] {
+    if (!modoEdicao || !alvo || !historicoDe || !isProduto || ehKit) return [];
+    if (stockMode === "single") {
+      if (servidorTemVariacoes || !estoqueTxt.trim()) return [];
+      const de = Number(alvo.stock) || 0;
+      const para = Number(montarProduto(alvo.id).stock) || 0;
+      return de === para ? [] : perguntasDoEstoque([{ chave: "", rotulo: "", de, para }]);
+    }
+    const lida = gradeLidaRef.current && gradeLidaRef.current.pid === String(alvo.id) ? gradeLidaRef.current.matriz : null;
+    if (stockMode !== "variants" || !gradeSuja || !lida) return [];
+    return perguntasDoEstoque(mudouNaGrade(comOsNomesDeAgora<number>(lida, mudancasDeNome), matrizQueVaiNoPut(), (k) => {
+      const [hex, tamanho] = k.split("|");
+      const cor = hex ? (cores.find((c) => c.hex.toUpperCase() === hex.toUpperCase())?.name || nomeDaCorDoServidor(hex)) : "";
+      return [cor, tamanho].filter(Boolean).join(" · ");
+    }));
+  }
+
   async function salvarVariacoes(id: string, confirmouRemocao = false): Promise<boolean> {
     if (!company?.id) return false;
     try {
@@ -1147,6 +1172,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       const doForm: Record<string, string> = {};
       chaves.forEach((k) => { if ((barras[k] || "").trim()) doForm[k] = barras[k].trim(); });
       const lida = gradeLidaRef.current && gradeLidaRef.current.pid === String(id) ? gradeLidaRef.current.matriz : null;
+      const motivo = motivoParaGravar(perguntasDoMotivo(), motivos);
       await productsVariationsApi.save(company.id, id, {
         // 14/11/2026: só o nome gravado ou escolhido; o que a tela só mostrava vai null.
         // 14/11/2026 (CP4a): nome que ela escreveu ou trocou vai confirmado.
@@ -1168,6 +1194,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         ...(comQuadro && GRAVA_MINIMO_POR_TAMANHO && mapasSujos.minimos ? { stock_min: minimosParaGravar(chaves, minimosDoQuadro) } : {}),
         ...(lida ? { matrix_lida: comOsNomesDeAgora<number>(lida, mudancasDeNome) } : {}),
         ...(confirmouRemocao ? { confirmar_remocao_com_estoque: true } : {}),
+        ...(motivo ? { motivo_estoque: motivo } : {}),
       });
       qc.invalidateQueries({ queryKey: ["productVariations", company.id, id] });
       qc.invalidateQueries({ queryKey: ["products", company.id] });
@@ -1360,7 +1387,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
             return;
           }
         }
-        const ok = await updateProduct(montarProduto(alvo!.id));
+        const motivo = gravarGrade ? undefined : motivoParaGravar(perguntasDoMotivo(), motivos);
+        const ok = await updateProduct({ ...montarProduto(alvo!.id), ...(motivo ? { motivoEstoque: motivo } : {}) } as Product);
         if (!ok) return;
         if (gravarGrade) {
           const okVar = await salvarVariacoes(alvo!.id, confirmouRemocao);
@@ -2088,6 +2116,11 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       } : null}
       testers={testersLidos.length > 0 ? { marcadas: testersLidos, naoVende: naoVendeApr, onNaoVende: mudarNaoVende } : null}
     />
+    {modoEdicao && historicoDe ? (
+      <MotivoNoCadastro perguntas={perguntasDoMotivo()} escolhas={motivos} puladas={motivosPulados}
+        onEscolher={(sentido, m) => setMotivos((e) => ({ ...e, [sentido]: m || undefined }))}
+        onPular={(sentido) => { setMotivos((e) => ({ ...e, [sentido]: undefined })); setMotivosPulados((l) => [...l, sentido]); }} />
+    ) : null}
     <ConviteDoMinimo companyId={company?.id} visivel={definiuMinimo} texto={comQuadro && tamanhos.length > 0 ? TR.primeiroTexto : TR.primeiroTextoProduto} estilo={{ marginBottom: 14 }} />
     </>
   ) : null;

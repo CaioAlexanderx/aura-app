@@ -185,6 +185,8 @@ export function ProductRow({
             </View>
           )}
           {!consulta && <Text style={s.price}>{m(fmt(product.price))}</Text>}
+          {/* 28/12/2026: a seta diz que a linha abre (Editar, Histórico, Excluir). */}
+          {historico && !isService && !onSelect ? <Text style={s.seta} aria-hidden testID={"estoque-abrir-linha-" + product.id}>{expanded ? "▴" : "▾"}</Text> : null}
         </View>
         {onEntrada && !isService && !onSelect ? (
           <Pressable onPress={() => onEntrada(product)} style={s.entradaBtn} hitSlop={6}
@@ -319,6 +321,7 @@ const s = StyleSheet.create({
   stock: { fontSize: 13, color: Colors.ink, fontWeight: "600" },
   alertDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.red },
   price: { fontSize: 11, color: Colors.ink3 },
+  seta: { fontSize: 12, lineHeight: 12, color: Colors.ink3 },
   entradaBtn: { width: 32, height: 32, borderRadius: 9, borderWidth: 1, borderColor: Colors.border2, alignItems: "center", justifyContent: "center", marginLeft: 8, alignSelf: "center" },
   entradaTxt: { color: Colors.violet3, fontSize: 15, fontWeight: "800" },
   // Matcon M4 — chip "em 2 lotes" e a pilha que ele abre.

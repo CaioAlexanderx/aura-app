@@ -80,6 +80,8 @@ function toHex(val: string): string | null {
   return nameToHex(val);
 }
 
+/** "Azul · M", como o seletor mostra (o Caixa usa o mesmo nome ao lançar a venda pelo histórico). */
+export function rotuloDaVarianteDoSeletor(v: any, parentColor?: string, parentSize?: string): string { return getLabel(v, parentColor, parentSize); }
 function getLabel(v: any, parentColor?: string, parentSize?: string): string {
   var attrs = v.attributes || [];
   var parts: string[] = [];

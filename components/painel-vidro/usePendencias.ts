@@ -5,6 +5,9 @@
 import { useCalendarioFinanceiro } from "@/hooks/useCalendarioFinanceiro";
 import { MOD_CALENDARIO } from "@/components/calendario-financeiro/regras";
 import { diasDaSemana } from "@/components/calendario-financeiro/semanaDoPainel";
+import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
+import { useNaoFecham } from "@/components/historico-produto/useHistoricoDoProduto";
+import { pendenciaDeQuemNaoFecha } from "@/components/historico-produto/regras/naoFecham";
 import { useRepor } from "@/hooks/useRepor";
 import { useAuthStore } from "@/stores/auth";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
@@ -24,11 +27,16 @@ export function usePendencias({ visiveis, isDemo, consolidado, hoje }: {
   const { company, availableCompanies } = useAuthStore();
   const veMinimo = !isDemo && visiveis.has("estoque");
   const minimo = useRepor(consolidado ? (availableCompanies || [])[0]?.id : company?.id, { grupo: consolidado, ligado: veMinimo });
+  // Estoque que não fecha: a mesma permissão da lista do Estoque. Corre à parte. Demorou ou falhou, o cartão não espera
+  // por ele (não entra em olhouTudo) e a linha simplesmente não aparece.
+  const { consulta, carregando } = useEstoqueConsulta();
+  const { dados: naoFecham } = useNaoFecham({ limite: 1, ligado: veMinimo && !consulta && !carregando });
 
   const lista = pendenciasDoDia({
     calendario: veCalendario ? cal.data : null,
     notas: veNotas ? notas.data : null,
     minimo: veMinimo ? minimo.lista : null,
+    naoFecha: pendenciaDeQuemNaoFecha(naoFecham, consolidado ? null : company?.id || null),
     consolidado, hoje, m,
     // Em "Todas as lojas" não há plano de uma loja para olhar: vale a permissão de Vendas.
     podeCrediario: visiveis.has("crediario") || (consolidado && visiveis.has("vendas")),

@@ -1,8 +1,9 @@
 // "Tudo o que entrou e saiu": o texto de cada linha e os filtros.
 // Só vira link o que abre aquele acontecimento; o resto é texto.
-import type { FiltroDasLinhas, LinhaDoHistorico, VendaCurta } from "../tipos";
+import type { AcoesDoHistorico, FiltroDasLinhas, LinhaDoHistorico, VendaCurta } from "../tipos";
 import { rotaDaVenda, rotaDoCliente } from "../links";
-import { brl, comSinal, diaCurto, horaCurta, num } from "./textos";
+import { botaoDoMotivo, podeDizerMotivo } from "./acoes";
+import { brl, comSinal, contaPorPeca, diaCurto, diaSP, horaCurta, num, pecas as textoDasPecas } from "./textos";
 
 export const FILTROS: Array<[FiltroDasLinhas, string]> = [
   ["tudo", "Tudo"], ["vendas", "Vendas"], ["entradas", "Entradas"], ["devolucoes", "Devoluções"],
@@ -42,6 +43,8 @@ export type LinhaPronta = {
   cliente: { nome: string; destino: Destino | null } | null;
   destino: Destino | null;
   aviso: boolean;
+  /** "Dizer o que houve" / "Dizer de onde veio"; null = esta linha não aceita, ou o servidor ainda não faz. */
+  dizer: { texto: string; aria: string; linha: LinhaDoHistorico } | null;
 };
 
 const JUNTAS = "várias cores e tamanhos";
@@ -72,6 +75,7 @@ export function nomeDaLinha(l: LinhaDoHistorico): Texto {
     case "troca_entrada": return { titulo: "Voltou na troca" + (daVenda || nd), verbo: "recebeu" };
     case "troca_saida": return { titulo: "Saiu na troca" + nd, verbo: "trocou" };
     case "devolucao_desfeita": return { titulo: "Devolução" + nd + " desfeita", verbo: "desfez" };
+    case "saida_registrada": return { titulo: l.desfeita ? "Saída desfeita" : "Saída registrada", verbo: "registrou" };
     case "lote_baixado": case "saida": return { titulo: "Saída registrada", verbo: "registrou" };
     case "condicional_baixada": return { titulo: "Saiu em condicional", verbo: "registrou" };
     case "usado_no_servico": return { titulo: "Usado em serviço", verbo: "registrou" };
@@ -99,7 +103,7 @@ function destinoDaLinha(l: LinhaDoHistorico): Destino | null {
   return l.venda ? destinoDaVenda(l.venda.id, l.loja) : null;
 }
 
-export function prepararLinha(l: LinhaDoHistorico, p: { portas: Portas; lojaDe: (id: string | null) => string | null }): LinhaPronta {
+export function prepararLinha(l: LinhaDoHistorico, p: { portas: Portas; lojaDe: (id: string | null) => string | null; acoes?: AcoesDoHistorico | null; unidade?: string | null }): LinhaPronta {
   const { titulo, verbo } = nomeDaLinha(l);
   const variacao = variacaoDaLinha(l);
   const partes: string[] = [];
@@ -115,9 +119,10 @@ export function prepararLinha(l: LinhaDoHistorico, p: { portas: Portas; lojaDe: 
   } else if (l.grupo === "mao") {
     const mudou = l.de != null && l.para != null && l.de !== l.para ? "de " + num(l.de) + " para " + num(l.para) : "";
     if (l.pecas === 0 && l.tipo === "contagem" && !l.desfeita) partes.push(variacao, "Bateu com a Aura");
-    else partes.push(variacao, mudou, l.semMotivo ? "sem motivo" : l.motivo || "");
+    else partes.push(variacao, mudou, l.semMotivo ? "sem motivo" : l.motivo || "", l.recado || "");
   } else {
-    partes.push(variacao, l.kit ? "kit " + l.kit : "", l.motivo || l.observacao || "");
+    partes.push(variacao, l.kit ? "kit " + l.kit : "", l.semMotivo ? "sem motivo" : l.motivo || l.observacao || "", l.recado || "");
+    if (l.noLugar) partes.push(textoNoLugar(l, p.unidade));
     if (l.cancelada) partes.push("venda cancelada depois");
     if (l.grupo === "vendas" && l.cliente === null && !l.restrita) partes.push("sem cliente identificado");
     if (l.semEstoque) partes.push("não mexeu no estoque");
@@ -142,7 +147,20 @@ export function prepararLinha(l: LinhaDoHistorico, p: { portas: Portas; lojaDe: 
     cliente: l.cliente ? { nome: l.cliente.nome, destino: l.cliente.id && p.portas.clientes ? destinoDoCliente(l.cliente.id, l.loja, l.cliente.nome) : null } : null,
     destino: p.portas.vendas ? destinoDaLinha(l) : null,
     aviso: l.semMotivo,
+    dizer: podeDizerMotivo(l, { acoes: p.acoes || null })
+      ? { texto: botaoDoMotivo(l.pecas), aria: botaoDoMotivo(l.pecas) + ": " + [titulo, variacao, diaCurto(l.quando)].filter(Boolean).join(", "), linha: l } : null,
   };
+}
+
+/** A venda lançada depois: "lançada hoje, no lugar de uma mudança à mão". */
+export function textoNoLugar(l: LinhaDoHistorico, unidade?: string | null): string {
+  if (!l.noLugar) return "";
+  const { lancadaEm, pecas } = l.noLugar;
+  const total = Math.abs(l.pecas);
+  // Na data da própria venda (a mudança é de antes do período), o dia não se repete.
+  const lancada = lancadaEm && diaSP(lancadaEm) !== diaSP(l.quando) ? "lançada " + (diaSP(lancadaEm) === diaSP(new Date().toISOString()) ? "hoje" : "em " + diaCurto(lancadaEm)) + ", " : "";
+  const quantas = pecas != null && total > 1 && pecas < total ? num(pecas) + (contaPorPeca(unidade) ? " das " : " de ") + textoDasPecas(total, unidade) + " " : "";
+  return lancada + quantas + "no lugar de uma mudança à mão";
 }
 
 /** "Venda nº 1290 · 06/12" */

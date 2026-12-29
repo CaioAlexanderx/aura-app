@@ -89,8 +89,18 @@ export function Pilula({ children, onPress, peq, on, disabled, testID, label, ro
 }
 
 // ── .btn1: o único botão sólido ─────────────────────────────────────
-export function BotaoSolido({ children, onPress, disabled, testID, compacto, label }: {
+export function IconeSeta({ size = 16, cor = "#fff" }: { size?: number; cor?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={cor} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M5 12h14M13 6l6 6-6 6" />
+    </Svg>
+  );
+}
+
+export function BotaoSolido({ children, onPress, disabled, testID, compacto, label, seta }: {
   children: string; onPress?: () => void; disabled?: boolean; testID?: string; compacto?: boolean; label?: string;
+  /** Seta no lugar da de baixar. */
+  seta?: boolean;
 }) {
   const bola = compacto ? 32 : 34;
   return (
@@ -112,7 +122,7 @@ export function BotaoSolido({ children, onPress, disabled, testID, compacto, lab
     >
       <Text style={tx(compacto ? 14 : 15, "#fff", "700", WEB ? { whiteSpace: "nowrap" } : undefined)}>{children}</Text>
       <View style={{ width: bola, height: bola, borderRadius: bola / 2, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(9,9,11,.28)" }}>
-        <IconeDownload size={compacto ? 14 : 16} />
+        {seta ? <IconeSeta size={16} /> : <IconeDownload size={compacto ? 14 : 16} />}
       </View>
     </Pressable>
   );

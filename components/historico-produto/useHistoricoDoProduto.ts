@@ -9,7 +9,7 @@ import { useMemo } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/auth";
 import { useVisibleModules, useVisibleModulesProntos } from "@/hooks/useVisibleModules";
-import { historicoProdutoApi, type AlvoDoHistorico, type FiltroDaLista } from "@/services/historicoProdutoApi";
+import { historicoProdutoApi, type AlvoDoHistorico, type FiltroDaLista, type NaoFecham } from "@/services/historicoProdutoApi";
 import type { FiltroDasLinhas } from "./tipos";
 import { MOD_HISTORICO, rotaDoHistorico, type PedidoDoHistorico } from "./links";
 import type { HistoricoDaLista } from "./Encaixes";
@@ -70,6 +70,26 @@ export function useHistoricoDaLista(companyId: string | null | undefined, ids: s
     () => (pode && ligado && data ? { rota: (produto: string) => rotaDoHistorico({ produto }), diferencas: data } : undefined),
     [pode, ligado, data],
   );
+}
+
+/**
+ * Quem não fecha, com nome e total, para os Alertas e o Painel. À parte de tudo:
+ * servidor antigo, sem permissão ou sem resposta devolve null, sem aviso, e
+ * ninguém espera por ela.
+ */
+export function useNaoFecham({ limite, ligado }: { limite: number; ligado: boolean }): { dados: NaoFecham | null; carregando: boolean } {
+  const { company, consolidatedView, availableCompanies } = useAuthStore();
+  const pode = usePodeVerHistorico();
+  const todas = !!consolidatedView;
+  const loja = todas ? (availableCompanies || [])[0]?.id || company?.id : company?.id;
+  const q = useQuery({
+    queryKey: [CHAVE, "nao-fecham", todas ? "todas" : loja, limite],
+    queryFn: () => historicoProdutoApi.naoFecham(loja as string, { todas, limite }),
+    enabled: pode && ligado && !!loja,
+    staleTime: 60_000,
+    retry: 0,
+  });
+  return { dados: pode && ligado && !q.isError ? q.data || null : null, carregando: q.isLoading };
 }
 
 const dono = (a: AlvoDoHistorico | null): string => (a ? [a.companyId, a.produto, a.todas ? "todas" : "loja"].join("|") : "");

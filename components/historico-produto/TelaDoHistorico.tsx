@@ -1,10 +1,10 @@
 // ============================================================
-// AURA. — Histórico do produto (entrega 2, mockup da Nina aprovado, 28/12/2026)
+// AURA. — Histórico do produto (mockup da Nina aprovado, 28/12/2026)
 //
-// Só leitura. Tudo o que a tela mostra vem do endereço (produto, loja, período,
-// venda destacada), para o link, o voltar e a outra aba darem na mesma tela.
-// Os lugares da entrega 3 ("Dizer o que houve", "Registrar saída", "Contar
-// agora") ficam no cartão da conta e no cabeçalho; hoje nada deles aparece.
+// Tudo o que a tela mostra vem do endereço (produto, loja, período, venda
+// destacada), para o link, o voltar e a outra aba darem na mesma tela.
+// Dizer o que houve, registrar saída, contar e lançar a venda (acoes/) só
+// existem quando o servidor manda `acoes`; sem isso a tela é só de leitura.
 // ============================================================
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, View, useWindowDimensions } from "react-native";
@@ -18,7 +18,16 @@ import { FundoDoPainel } from "@/components/painel-vidro/FundoDoPainel";
 import { Skeleton, SkeletonStyle } from "@/components/Skeleton";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 import type { AlvoDoHistorico } from "@/services/historicoProdutoApi";
-import type { FiltroDasLinhas } from "./tipos";
+import type { FiltroDasLinhas, LinhaDoHistorico } from "./tipos";
+import { estoqueDaLoja, lojaDaLinha } from "./regras/acoes";
+import { AvisoComDesfazer } from "./acoes/AvisoComDesfazer";
+import { EscolherLoja } from "./acoes/EscolherLoja";
+import { PainelContagem } from "./acoes/PainelContagem";
+import { PainelMotivo } from "./acoes/PainelMotivo";
+import { PainelSaida } from "./acoes/PainelSaida";
+import { useAcoesDoHistorico } from "./acoes/useAcoesDoHistorico";
+import { TEXTOS_DA_MUDANCA, rotaDaVendaNoLugar } from "@/utils/vendaNoLugar";
+import { semInternet } from "@/utils/semInternet";
 import { rotaDeEditar, type PedidoDoHistorico } from "./links";
 import { prepararLinha, type Destino, type Portas } from "./regras/linhas";
 import { filtroDaLista, useLinhasDoHistorico, useResumoDoHistorico, type PessoaDaLista } from "./useHistoricoDoProduto";
@@ -60,6 +69,8 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
   const chave = [companyId, pedido.produto, pedido.todas, JSON.stringify(periodo)].join("|");
   useEffect(() => { setFiltro("tudo"); setPessoa(null); setInteira(false); }, [chave]);
 
+  const acoes = useAcoesDoHistorico([companyId, pedido.produto, pedido.todas].join("|"));
+
   const portas: Portas = {
     vendas: !!dados?.permissoes.vendas && visiveis.has("vendas"),
     clientes: !!dados?.permissoes.clientes && visiveis.has("clientes"),
@@ -70,7 +81,7 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
   };
   const paginas = linhas.data?.pages || [];
   const prontas = useMemo(
-    () => paginas.flatMap((p) => p.linhas).map((l) => prepararLinha(l, { portas, lojaDe })),
+    () => paginas.flatMap((p) => p.linhas).map((l) => prepararLinha(l, { portas, lojaDe, acoes: dados?.acoes, unidade: dados?.produto.unidade })),
     [linhas.data, dados, portas.vendas, portas.clientes],
   );
   const total = paginas[0]?.total || 0;
@@ -109,6 +120,41 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
     else abrirNaLoja(lojaDoProduto as string, rota, rota);
   }
 
+  function onDizer(linha: LinhaDoHistorico, botao: string) { acoes.abrir({ tipo: "motivo", linha }, botao); }
+  /** Abre o Caixa na loja da linha, com a peça já posta. Devolve por que não abriu. */
+  function lancarVenda(linha: LinhaDoHistorico): string | null {
+    const alvoDaLinha = lojaDaLinha(linha, dados!);
+    if (!alvoDaLinha || !linha.historicoId) return null;
+    if (semInternet()) return TEXTOS_DA_MUDANCA.semInternet;
+    const rota = rotaDaVendaNoLugar({
+      mudanca: linha.historicoId, produto: alvoDaLinha.produto, variacao: linha.variacoes[0]?.id || null, pecas: Math.abs(linha.pecas), loja: alvoDaLinha.companyId,
+    });
+    if (!consolidatedView && alvoDaLinha.companyId === company?.id) router.push(rota as any);
+    else abrirNaLoja(alvoDaLinha.companyId, rota, rota);
+    return null;
+  }
+  const pode = dados?.acoes || null;
+  function oPainel() {
+    const p = acoes.painel;
+    if (!dados || !p) return null;
+    if (p.tipo === "motivo") {
+      const l = p.linha;
+      const loja = lojaDaLinha(l, dados);
+      const vende = !!dados.acoes?.lancarVenda && l.podeLancarVenda && visiveis.has("pdv");
+      return loja ? <PainelMotivo key={l.id} linha={l} loja={loja} tem={estoqueDaLoja(loja.companyId, dados)} unidade={dados.produto.unidade} acoes={acoes} onLancarVenda={vende ? () => lancarVenda(l) : undefined} /> : null;
+    }
+    const painelDe = (d: typeof dados) => {
+      const loja = { companyId: d.loja?.id || (companyId as string), produto: d.produto.id };
+      return p.tipo === "saida" ? <PainelSaida dados={d} loja={loja} acoes={acoes} /> : <PainelContagem dados={d} loja={loja} acoes={acoes} celular={celular} />;
+    };
+    if (!dados.todas) return painelDe(dados);
+    return (
+      <EscolherLoja key={p.tipo} titulo={p.tipo === "saida" ? "Registrar saída" : "Contar agora"} lojas={dados.lojas} periodo={periodo} acoes={acoes}
+        pode={(a) => (p.tipo === "saida" ? a.registrarSaida : a.contar)}>{painelDe}</EscolherLoja>
+    );
+  }
+  const painel = oPainel();
+
   const semProduto = (resumo.error as any)?.data?.code === "PRODUTO_NAO_ENCONTRADO";
   const corpo = !dados ? (
     <>
@@ -130,10 +176,12 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
   ) : (
     <>
       <VoltarAoEstoque celular={celular} categoria={dados.produto.categoria} nome={dados.produto.nome} />
-      <CabecalhoDoHistorico dados={dados} periodo={periodo} celular={celular} onPeriodo={onPeriodo} onLoja={onLoja} onEditar={podeEditar ? onEditar : undefined} />
+      <CabecalhoDoHistorico dados={dados} periodo={periodo} celular={celular} onPeriodo={onPeriodo} onLoja={onLoja} onEditar={podeEditar && !painel ? onEditar : undefined}
+        onSaida={pode?.registrarSaida && !painel ? (b) => acoes.abrir({ tipo: "saida" }, b) : undefined} />
       <View style={{ gap: celular ? 12 : 20, opacity: resumo.isPlaceholderData ? 0.55 : 1 }}>
         <View style={celular ? { gap: 12 } : { flexDirection: "row", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
-          <ContaDoEstoque dados={dados} celular={celular} onSemMotivo={() => { setPessoa(null); setFiltro("mao"); setInteira(true); }} />
+          <ContaDoEstoque dados={dados} celular={celular} onSemMotivo={() => { setPessoa(null); setFiltro("mao"); setInteira(true); }}
+            onDizer={onDizer} onContar={pode?.contar ? (b) => acoes.abrir({ tipo: "contar" }, b) : undefined} painel={painel} />
           <Resultado dados={dados} celular={celular} portas={portas} onOutraLoja={onOutraLoja} />
         </View>
         <Movimentos
@@ -146,6 +194,7 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
           erro={linhas.isError && !prontas.length} onTentar={() => linhas.refetch()}
           pessoa={pessoa ? pessoa.texto : null} onTirarPessoa={() => { setPessoa(null); setInteira(false); }}
           destaque={destaque} celular={celular} tabela={width >= LARGURA_DA_TABELA} onOutraLoja={onOutraLoja}
+          onDizer={(l, b) => { if (l.dizer) onDizer(l.dizer.linha, b); }}
           rodape={total > 0 && alvo ? <BaixarLista alvo={alvo} filtro={filtros} dados={dados} lojaDe={(id) => dados.lojas.find((l) => l.id === id)?.nome || null} /> : null}
         />
         <View style={celular ? { gap: 12 } : { flexDirection: "row", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
@@ -167,6 +216,7 @@ export function TelaDoHistorico({ pedido }: { pedido: PedidoDoHistorico }) {
           : { paddingTop: 10, paddingHorizontal: 32, paddingBottom: 48, gap: 20, maxWidth: 1280, alignSelf: "center", width: "100%" }}>
         {corpo}
       </ScrollView>
+      <AvisoComDesfazer aviso={acoes.aviso} celular={celular} onFechar={acoes.fecharAviso} onFalhou={acoes.avisoFalhou} />
     </View>
   );
 }

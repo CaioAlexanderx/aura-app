@@ -60,6 +60,8 @@ function quandoFoi(iso: string, hoje: string): string {
 export function pendenciasDoDia(p: {
   calendario?: CalendarioFinanceiro | null;
   notas?: NotaSemNcm[] | null;
+  /** Estoque que não fecha, já com título e destino; null = nenhum, sem acesso ou sem resposta. */
+  naoFecha?: { titulo: string; sub: string; rota: string } | null;
   /** A lista do Repor estoque; null = sem acesso ou sem resposta. */
   minimo?: Pick<ListaDoRepor, "totais" | "grupos"> | null;
   consolidado: boolean;
@@ -122,6 +124,8 @@ export function pendenciasDoDia(p: {
       });
     }
   }
+
+  if (p.naoFecha) out.push({ chave: "nao-fecha", cor: "ambar", valor: null, ...p.naoFecha });
 
   const notas = p.notas || [];
   if (notas.length === 1) {

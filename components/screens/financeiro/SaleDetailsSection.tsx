@@ -9,6 +9,7 @@ import { AddItemPicker } from "./AddItemPicker";
 import type { SaleDetailsItem } from "@/services/api";
 import { router } from "expo-router";
 import { ROTA_TROCA_PDV } from "@/utils/devolucaoOuTroca";
+import { fmtQty } from "@/utils/matconUnits";
 import { METODO_VALE } from "@/utils/valePresente";
 import { TEXTOS_DO_VALE_DEPOIS, valeJaUsado } from "@/utils/valePresentePapel";
 
@@ -132,7 +133,11 @@ export function SaleDetailsSection({ txId, onClose, onTxAmountChange, onTemVale,
           (credito > 0 ? " · " + fmt(credito) + " viraram crédito a favor do cliente." : ".")
         );
       } else {
-        toast.success("Devolução feita: " + nome + ". " + valor + " devolvido.");
+        // 28/12/2026: a venda foi lançada no lugar de uma mudança à mão, então
+        // estas peças já estavam fora do estoque e continuam fora.
+        const fora = Number(result.removed_item?.nao_voltou) || 0;
+        toast.success("Devolução feita: " + nome + ". " + valor + " devolvido." + (fora > 0
+          ? " " + (fora === 1 ? "1 peça já estava fora do estoque e não voltou para ele." : fmtQty(fora) + " peças já estavam fora do estoque e não voltaram para ele.") : ""));
       }
       if (result.sale_cancelled && onClose) {
         // Venda inteira cancelada: fecha modal pra evitar estado inconsistente

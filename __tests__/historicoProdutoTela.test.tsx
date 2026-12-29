@@ -98,6 +98,8 @@ describe("a tela", () => {
     expect(v.length).toBeGreaterThanOrEqual(6);
     expect(v.every((h) => /^\/vendas\?venda=S1[34]$/.test(h!))).toBe(true);
     expect(hrefs()).toContain("/clientes?cliente=C1");
+    expect(texto(id("resultado-abrir-ultima"))).toBe("Venda nº 1322 · 13/12");
+    expect(texto(id("resultado-ultima"))).toMatch(/13\/12\s*vendeu Rafa$/);
     await toca(id("resultado-abrir-ultima"));
     expect(mockPush).toHaveBeenCalledWith("/vendas?venda=S14");
   });

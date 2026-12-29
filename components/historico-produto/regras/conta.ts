@@ -44,6 +44,9 @@ export function fraseSemMotivo(l: LinhaDoHistorico): string {
   if (l.tipo === "contagem" && temSaldo) {
     return "Em " + diaCurto(l.quando) + (l.quem ? ", " + l.quem + " contou " : ", a contagem deu ") + num(l.para as number) + (v ? " no " + v : "") + " e a Aura tinha " + num(l.de as number) + ".";
   }
+  if (l.tipo === "saida_registrada") {
+    return "Em " + diaCurto(l.quando) + (l.quem ? ", " + l.quem + " registrou" : ", foi registrada") + " a saída de " + pecas(Math.abs(l.pecas)) + (v ? " do " + v : "") + ", sem dizer o motivo.";
+  }
   const quando = "Em " + diaCurto(l.quando) + ", às " + horaCurta(l.quando) + ", o estoque" + (v ? " do " + v : "");
   const mudou = temSaldo ? " foi mudado à mão de " + num(l.de as number) + " para " + num(l.para as number) : " foi mudado à mão";
   return quando + mudou + (l.quem ? " por " + l.quem : "") + ", sem dizer o motivo.";

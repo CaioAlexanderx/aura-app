@@ -97,6 +97,8 @@ import { EntregaModal } from "@/components/screens/pdv/EntregaModal";
 import { AvisoVendaRecuperada } from "@/components/screens/pdv/AvisoVendaRecuperada";
 // C12: faixa "Cobrando a condicional" (só com a trava e ?condicional= na URL).
 import { FaixaDaCondicional } from "@/components/screens/pdv/FaixaDaCondicional";
+import { FaixaDaVendaNoLugar, PerguntaDaVendaComecada, VendaLancadaNoLugar } from "@/components/screens/pdv/FaixaDaVendaNoLugar";
+import { rotaDoHistorico } from "@/components/historico-produto/links";
 // 04/11/2026: convite para ligar os avisos no celular (uma vez por aparelho).
 import { ConviteDeAvisos } from "@/components/ConviteDeAvisos";
 // 17/11/2026 (p-155): botão "Atalhos", dica da busca e a legenda.
@@ -203,7 +205,7 @@ function CaixaScreenInner() {
   const precisaVendedora = st.requiredHints.some(h => h.label === "Vendedora obrigatória");
   // Garantia de produto: caixa acima das modalidades, só com a OS ligada.
   const { settings: pdvSettingsGarantia } = usePdvSettings();
-  const warrantySlot = pdvSettingsGarantia.os_enabled === true && company?.id && cartProps.items.length > 0 && !(st.condicional && st.condicional.ativa) ? (
+  const warrantySlot = pdvSettingsGarantia.os_enabled === true && company?.id && cartProps.items.length > 0 && !(st.condicional && st.condicional.ativa) && !(st.mudanca && st.mudanca.ativa) ? (
     <WarrantyBox
       companyId={company.id}
       items={cartProps.items.map((i: any) => ({ key: i.productId, name: i.name, qty: i.qty }))}
@@ -218,7 +220,7 @@ function CaixaScreenInner() {
   // p-208 (23/11/2026): a OS de ótica no Caixa — faixa "Óculos deste
   // cliente". Só com o módulo Ótica ligado e cliente na venda; fora disso a
   // tela fica como sempre. Mora no mesmo lugar do crédito da cliente.
-  const oticaNoCaixa = pdvSettingsGarantia.otica_enabled === true && !!company?.id && !!st.selectedCustomerId && !st.isDemo && !(st.condicional && st.condicional.ativa) ? (
+  const oticaNoCaixa = pdvSettingsGarantia.otica_enabled === true && !!company?.id && !!st.selectedCustomerId && !st.isDemo && !(st.condicional && st.condicional.ativa) && !(st.mudanca && st.mudanca.ativa) ? (
     <OculosDoClienteBox
       key={st.selectedCustomerId}
       companyId={company.id}
@@ -230,7 +232,7 @@ function CaixaScreenInner() {
   // 19/12/2026 (Mecânica, fase 1): o carro pronto no Caixa, "Carros deste
   // cliente". Só na frente mecanica com a Ordem de Serviço ligada e cliente
   // na venda; outras frentes não fazem consulta nenhuma.
-  const carrosNoCaixa = osDeVeiculoLigada((company as any)?.segment ?? null, pdvSettingsGarantia.os_enabled) && !!company?.id && !!st.selectedCustomerId && !st.isDemo && !(st.condicional && st.condicional.ativa) ? (
+  const carrosNoCaixa = osDeVeiculoLigada((company as any)?.segment ?? null, pdvSettingsGarantia.os_enabled) && !!company?.id && !!st.selectedCustomerId && !st.isDemo && !(st.condicional && st.condicional.ativa) && !(st.mudanca && st.mudanca.ativa) ? (
     <CarrosDoClienteBox
       key={"carros-" + st.selectedCustomerId}
       companyId={company.id}
@@ -367,6 +369,16 @@ function CaixaScreenInner() {
       onTentarDeNovo={cd.tentarDeNovo}
       compact={!wide}
     />
+  ) : null;
+  // "Lançar a venda" do histórico do produto (sem ?mudanca= na URL: nada).
+  const mu = st.mudanca;
+  const faixaDaMudanca = mu && mu.ativa ? (
+    <FaixaDaVendaNoLugar estado={mu.estado} nome={mu.nome} noCarrinho={mu.noCarrinho} aviso={mu.aviso} ocupado={st.isProcessing}
+      onDesistir={mu.desistir} onTrocarDeLoja={mu.trocarDeLoja} onTentarDeNovo={mu.tentarDeNovo} />
+  ) : null;
+  const vendaNoLugar = st.lastSale && st.lastSale.noLugar ? st.lastSale.noLugar : null;
+  const avisoNoLugar = vendaNoLugar ? (
+    <VendaLancadaNoLugar texto={vendaNoLugar.texto} onVoltar={() => { st.newSale(); router.push(rotaDoHistorico({ produto: vendaNoLugar.produto }) as any); }} />
   ) : null;
   const blocoDasFaixas = faixas.length > 0 ? (
     <View testID="faixas-venda-anterior">
@@ -569,6 +581,7 @@ function CaixaScreenInner() {
       onNaoVenderVencido={st.naoVenderVencido}
       onVenderVencido={st.venderVencido}
     />
+    {mu && mu.ativa ? <PerguntaDaVendaComecada visivel={mu.estado === "perguntando"} aviso={mu.aviso} onLancar={mu.lancarEsta} onContinuar={mu.continuarAOutra} /> : null}
     {/* 29/11/2026 — Opções › Condicional: a "Nova condicional" com a cliente e as peças do carrinho. */}
     {!!st.condicionalDoCaixa?.ativo && st.condicionalDoCaixa.visible && (
       <NovaCondicionalModal
@@ -590,11 +603,13 @@ function CaixaScreenInner() {
         <View style={s.root}>
           <CaixaDesignStyle />
           <CaixaBackdrop />
+          {avisoNoLugar}
           <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} />
         </View>
       );
     }
-    return <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} />;
+    const telaFinal = <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} />;
+    return avisoNoLugar ? <View style={{ flex: 1 }}>{avisoNoLugar}{telaFinal}</View> : telaFinal;
   }
 
   // 17/11/2026 (p-148): a grade e o "Mostrar zerados" são componentes de
@@ -645,6 +660,7 @@ function CaixaScreenInner() {
               )}
               {!auth.isDemo && <ConviteDeAvisos />}
               {faixaDaCondicional}
+              {faixaDaMudanca}
               {blocoDasFaixas}
               <FaixaDeConexao />
               {operadorDoCaixa}
@@ -803,6 +819,7 @@ function CaixaScreenInner() {
           />
         )}
         {faixaDaCondicional}
+        {faixaDaMudanca}
         {blocoDasFaixas}
         <FaixaDeConexao />
         {operadorDoCaixa}

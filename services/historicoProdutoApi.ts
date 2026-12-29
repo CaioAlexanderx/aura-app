@@ -5,13 +5,14 @@
 //   GET /companies/:id/products/:pid/historico/linhas   o que entrou e saiu, em páginas
 //   GET /companies/:id/products/:pid/historico/lista    a lista inteira, para a planilha
 //   GET /companies/:id/products/historico/diferencas    "Faltam N" de vários produtos
+//   GET /companies/:id/products/historico/nao-fecham    os produtos que não fecham (Alertas e Painel)
 //
-// Só leitura. Custo, lucro e margem só existem na resposta para quem pode ver;
+// Só leitura; o que grava está em historicoProdutoAcoesApi.ts. Custo, lucro e margem só existem na resposta para quem pode ver;
 // aqui eles viram null, nunca zero.
 // ============================================================
 import { request } from "@/services/api";
 import type {
-  FiltroDasLinhas, HistoricoDoProduto, LinhaDoHistorico, PaginaDeLinhas, Pessoa, VendaCurta,
+  AcoesDoHistorico, FiltroDasLinhas, HistoricoDoProduto, LinhaDoHistorico, PaginaDeLinhas, Pessoa, VendaCurta,
 } from "@/components/historico-produto/tipos";
 import type { PeriodoDoHistorico } from "@/components/historico-produto/links";
 
@@ -60,6 +61,11 @@ export function lerLinha(l: any): LinhaDoHistorico {
     kit: t(l.kit && l.kit.nome),
     observacao: t(l.nota_do_movimento),
     motivo: t(l.motivo && l.motivo.texto),
+    motivoChave: t(l.motivo && l.motivo.chave),
+    recado: t(l.observacao),
+    historicoId: t(l.historico_id),
+    podeLancarVenda: l.pode_lancar_venda === true,
+    noLugar: l.no_lugar && l.no_lugar.historico_id ? { historicoId: String(l.no_lugar.historico_id), lancadaEm: String(l.no_lugar.lancada_em || l.quando || ""), pecas: ouNull(l.no_lugar.pecas) } : null,
     semMotivo: l.sem_motivo === true,
     cancelada: l.cancelada === true,
     desfeita: l.desfeita === true,
@@ -70,6 +76,19 @@ export function lerLinha(l: any): LinhaDoHistorico {
     lucro: ouNull(l.lucro),
     custoUnitario: ouNull(l.custo_unitario),
   };
+}
+
+function lerAcoes(a: any): AcoesDoHistorico | null {
+  if (!a || typeof a !== "object") return null;
+  const comClientes: Record<string, number> = {};
+  lista(a.com_clientes).forEach((x) => { if (x && n(x.pecas)) comClientes[t(x.variant_id) || ""] = n(x.pecas); });
+  return { dizerMotivo: a.dizer_motivo === true, registrarSaida: a.registrar_saida === true, contar: a.contar === true, lancarVenda: a.lancar_venda === true, comClientes };
+}
+
+/** A lista de ids da variação (contrato 2) ou o id sozinho. */
+function idsDaVariacao(v: any): string[] {
+  const ids = lista(v.variant_ids).map(t).filter(Boolean) as string[];
+  return ids.length ? ids : t(v.variant_id) ? [t(v.variant_id) as string] : [];
 }
 
 export function lerResumo(r: any): HistoricoDoProduto {
@@ -93,8 +112,9 @@ export function lerResumo(r: any): HistoricoDoProduto {
     todas: r.escopo === "todas",
     loja: r.loja && r.loja.company_id ? { id: String(r.loja.company_id), nome: t(r.loja.nome) || "Loja" } : null,
     lojas: lista(r.lojas).filter((l) => l && l.company_id && l.product_id)
-      .map((l) => ({ id: String(l.company_id), nome: t(l.nome) || "Loja", produto: String(l.product_id), atual: l.atual === true })),
+      .map((l) => ({ id: String(l.company_id), nome: t(l.nome) || "Loja", produto: String(l.product_id), atual: l.atual === true, estoque: ouNull(l.estoque) })),
     permissoes: { custo: perm.custo === true, clientes: perm.clientes === true, vendas: perm.vendas === true },
+    acoes: lerAcoes(r && r.acoes),
     periodo: { de: String(per.de || ""), ate: String(per.ate || ""), hoje: String(per.hoje || per.ate || "") },
     conta: c ? {
       desde: String(c.desde || per.de || ""), limitada: c.limitada === true,
@@ -115,7 +135,7 @@ export function lerResumo(r: any): HistoricoDoProduto {
       ritmo: res.ritmo ? { porSemana: n(res.ritmo.pecas_por_semana) } : null,
     },
     grade: pv ? lista(pv.itens).map((v, i) => ({
-      id: t(v.variant_id) || "v" + i, cor: t(v.cor), corHex: t(v.cor_hex), tamanho: t(v.tamanho), rotulo: t(v.rotulo) || "", vendidas: n(v.vendeu), tem: n(v.tem),
+      id: idsDaVariacao(v)[0] || "v" + i, variantes: idsDaVariacao(v), ativa: v.ativa !== false, cor: t(v.cor), corHex: t(v.cor_hex), tamanho: t(v.tamanho), rotulo: t(v.rotulo) || "", vendidas: n(v.vendeu), tem: n(v.tem),
     })) : null,
     semVariacao: n(pv && pv.sem_variacao),
     compraram: qc ? {
@@ -153,6 +173,21 @@ const base = (a: AlvoDoHistorico) => "/companies/" + a.companyId + "/products/" 
 const filtro = (f: FiltroDaLista): Array<[string, string | null | undefined]> =>
   [["tipo", f.tipo === "tudo" ? null : f.tipo], ["cliente", f.cliente], ["vendedor", f.vendedor]];
 
+export type ProdutoQueNaoFecha = {
+  produto: string; loja: string; nomeDaLoja: string | null; nome: string; diferenca: number;
+  ultima: { tipo: string; quando: string } | null;
+};
+export type NaoFecham = { total: number; itens: ProdutoQueNaoFecha[] };
+
+function lerNaoFecham(r: any): NaoFecham {
+  if (!r || !Array.isArray(r.itens)) throw new Error("resposta sem itens");
+  const itens = lista(r.itens).filter((i) => i && i.product_id && i.company_id && n(i.diferenca)).map((i): ProdutoQueNaoFecha => ({
+    produto: String(i.product_id), loja: String(i.company_id), nomeDaLoja: t(i.loja), nome: t(i.nome) || "Produto", diferenca: n(i.diferenca),
+    ultima: i.ultima && i.ultima.quando ? { tipo: String(i.ultima.tipo || ""), quando: String(i.ultima.quando) } : null,
+  }));
+  return { itens, total: Math.max(n(r.total), itens.length) };
+}
+
 export const historicoProdutoApi = {
   resumo: (a: AlvoDoHistorico): Promise<HistoricoDoProduto> =>
     request<any>(base(a) + query(comuns(a)), { retry: 1, timeout: 20000 }).then(lerResumo),
@@ -169,4 +204,7 @@ export const historicoProdutoApi = {
         r.itens.forEach((i: any) => { if (i && i.product_id && n(i.diferenca)) mapa[String(i.product_id)] = n(i.diferenca); });
         return mapa;
       }),
+  /** Servidor antigo responde 404: quem chama trata como "nada a mostrar". */
+  naoFecham: (companyId: string, p: { todas: boolean; limite: number }): Promise<NaoFecham> =>
+    request<any>("/companies/" + companyId + "/products/historico/nao-fecham" + query([["escopo", p.todas ? "todas" : "loja"], ["periodo", "30"], ["limite", p.limite]]), { retry: 0, timeout: 20000 }).then(lerNaoFecham),
 };

@@ -120,8 +120,11 @@ describe("Estoque", () => {
     await toca(id("estoque-nao-fecha-P1"));
     expect(mockPush).toHaveBeenCalledWith("/estoque/historico?produto=P1");
     expect(id("estoque-historico-P1")).toBeNull();
+    // A seta avisa que a linha abre; sem o histórico no servidor, a linha é a de sempre.
+    expect(id("estoque-abrir-linha-P1")!.textContent).toBe("▾");
     const linha = Array.from(document.querySelectorAll("div")).find((d) => d.tabIndex === 0)!;
     await toca(linha as any);
+    expect(id("estoque-abrir-linha-P1")!.textContent).toBe("▴");
     expect(href("estoque-historico-P1")).toBe("/estoque/historico?produto=P1");
     expect((id("estoque-historico-P1")!.firstChild as HTMLElement).style.minHeight || getComputedStyle(id("estoque-historico-P1")!.firstChild as any).minHeight).toBe("44px");
   });

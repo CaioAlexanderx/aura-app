@@ -50,7 +50,7 @@ describe("o resultado", () => {
     expect(n.faturou.replace(/\s/g, " ")).toBe("R$ 379,80 | 2 vendas");
     expect(n.lucro.replace(/\s/g, " ")).toBe("R$ 218,20 | margem de 57,5%");
     expect(n.preco.replace(/\s/g, " ")).toBe("R$ 189,90 | na etiqueta, R$ 189,90");
-    expect(n.ultima).toBe("há 15 dias | 13/12 · Rafa");
+    expect(n.ultima).toBe("há 15 dias | 13/12 · vendeu Rafa");
     const { custo, custo_medio, lucro, margem, tem_custo, ...sem } = RESUMO().resultado;
     const r = lerResumo(RESUMO({ permissoes: { custo: false, clientes: true, vendas: true }, resultado: sem }));
     expect(r.resultado.custo).toBeNull();

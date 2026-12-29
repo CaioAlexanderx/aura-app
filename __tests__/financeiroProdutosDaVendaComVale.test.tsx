@@ -6,7 +6,8 @@ import { TextInput } from "react-native";
 
 jest.mock("@/components/Icon", () => ({ Icon: () => null }));
 const mockErro = jest.fn();
-jest.mock("@/components/Toast", () => ({ toast: { success: jest.fn(), info: jest.fn(), error: (...a: any[]) => mockErro(...a) } }));
+const mockCerto = jest.fn();
+jest.mock("@/components/Toast", () => ({ toast: { success: (...a: any[]) => mockCerto(...a), info: jest.fn(), error: (...a: any[]) => mockErro(...a) } }));
 jest.mock("@/components/ConfirmDialog", () => {
   const R = require("react");
   return { ConfirmDialog: (p: any) => (p.visible ? R.createElement("Confirma", p) : null) };
@@ -102,4 +103,16 @@ test("409 ao adicionar: a frase do servidor, e a busca e a quantidade ficam", as
   expect(mockErro).toHaveBeenCalledWith("Frase do servidor.");
   expect(campos().map((c) => c.props.value)).toEqual(["Camisa", "2"]);
   expect(onClose).not.toHaveBeenCalled();
+});
+
+test.each([
+  [undefined, "Devolução feita: Blusa. R$ 80,00 devolvido."],
+  [1, "Devolução feita: Blusa. R$ 80,00 devolvido. 1 peça já estava fora do estoque e não voltou para ele."],
+  [2, "Devolução feita: Blusa. R$ 80,00 devolvido. 2 peças já estavam fora do estoque e não voltaram para ele."],
+])("remover o produto da venda lançada no lugar de uma mudança à mão (nao_voltou %s)", async (nao_voltou, frase) => {
+  mockRemover.mockResolvedValue({ ok: true, removed_item: { id: "i1", name: "Blusa", quantity: 2, refund_amount: 80, nao_voltou }, new_sale_total: 0, new_tx_amount: 0, sale_cancelled: false });
+  montar(venda());
+  act(() => { porId("remover-item-i1")[0].props.onPress(); });
+  await act(async () => { await tree.root.findByType("Confirma" as any).props.onConfirm(); });
+  expect(String(mockCerto.mock.calls[0][0]).replace(/\u00a0/g, " ")).toBe(frase);
 });

@@ -1,9 +1,11 @@
 // "A conta do estoque": o que tinha, o que entrou e saiu, e o que falta.
+import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { C, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { numero } from "@/components/painel-vidro/pecas";
-import type { HistoricoDoProduto } from "./tipos";
+import type { HistoricoDoProduto, LinhaDoHistorico } from "./tipos";
+import { botaoDoMotivo, podeDizerMotivo } from "./regras/acoes";
 import { MAX_SEM_MOTIVO, celulasDaConta, fraseCompartilhado, fraseDaConta, fraseLimitada, fraseSemConta, fraseSemMotivo, seloDaConta, type CelulaDaConta } from "./regras/conta";
 import { diaCurto, faixaCurta, num } from "./regras/textos";
 import { AVISO, CartaoHist, Titulo, TituloComPeriodo, VERDE, mini, sub } from "./pecas";
@@ -29,13 +31,21 @@ function LinhaDaConta({ c }: { c: CelulaDaConta }) {
   );
 }
 
-export function ContaDoEstoque({ dados, celular, onSemMotivo }: { dados: HistoricoDoProduto; celular: boolean; onSemMotivo: () => void }) {
+export function ContaDoEstoque({ dados, celular, onSemMotivo, onDizer, onContar, painel }: {
+  dados: HistoricoDoProduto; celular: boolean; onSemMotivo: () => void;
+  onDizer: (l: LinhaDoHistorico, botao: string) => void;
+  /** Sem ele, "Contar agora" não existe. */
+  onContar?: (botao: string) => void;
+  /** O painel aberto: fica dentro do cartão, embaixo da conta. */
+  painel?: ReactNode;
+}) {
   const c = dados.conta;
   if (!c) {
     return (
       <CartaoHist rotulo="A conta do estoque" celular={celular} atraso={0.05} base={620} cresce={1.5} gap={16} testID="historico-conta">
         <Titulo>A conta do estoque</Titulo>
         <Text style={sub()}>{fraseSemConta(dados.semConta)}</Text>
+        {painel}
       </CartaoHist>
     );
   }
@@ -46,6 +56,7 @@ export function ContaDoEstoque({ dados, celular, onSemMotivo }: { dados: Histori
   const tom = selo.fecha ? VERDE : AVISO;
   const frase = fraseDaConta(c.diferenca, dados.produto.unidade);
   const celulas = celulasDaConta(c);
+  const contar = onContar && !painel ? <Pilula onPress={() => onContar("conta-contar")} testID="conta-contar" estilo={celular ? { alignSelf: "flex-start" } : undefined}>Contar agora</Pilula> : null;
   const aoVivo = { accessibilityLiveRegion: "polite" as const };
   return (
     <CartaoHist rotulo="A conta do estoque" celular={celular} atraso={0.05} base={620} cresce={1.5} gap={16} testID="historico-conta">
@@ -69,6 +80,7 @@ export function ContaDoEstoque({ dados, celular, onSemMotivo }: { dados: Histori
             <Text style={mini(tom.cor, "700")}>{temHoje}</Text>
             <Text style={[numero(34, 34), { color: tom.cor }]}>{num(c.tem)}</Text>
             <Text {...aoVivo} style={tx(20, tom.cor, "800", { flex: 1, minWidth: 0, letterSpacing: -0.4 })}>{selo.texto}</Text>
+            {contar}
           </>
         )}
       </View>
@@ -76,8 +88,11 @@ export function ContaDoEstoque({ dados, celular, onSemMotivo }: { dados: Histori
       {mostra.length ? (
         <View style={{ gap: 8 }}>
           {mostra.map((l) => (
-            <View key={l.id} testID={"sem-motivo-" + l.id} style={{ paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: AVISO.borda, backgroundColor: AVISO.fundo }}>
-              <Text style={tx(14, AVISO.cor, "600", { lineHeight: 20 })}>{fraseSemMotivo(l)}</Text>
+            <View key={l.id} testID={"sem-motivo-" + l.id} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, paddingVertical: 12, paddingLeft: 16, paddingRight: 12, borderRadius: 16, borderWidth: 1, borderColor: AVISO.borda, backgroundColor: AVISO.fundo }}>
+              <Text style={tx(14, AVISO.cor, "600", { lineHeight: 20, flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0 })}>{fraseSemMotivo(l)}</Text>
+              {podeDizerMotivo(l, dados) ? (
+                <Pilula onPress={() => onDizer(l, "dizer-" + l.id)} testID={"dizer-" + l.id} label={botaoDoMotivo(l.pecas) + ": " + fraseSemMotivo(l)}>{botaoDoMotivo(l.pecas)}</Pilula>
+              ) : null}
             </View>
           ))}
           {dados.semMotivo.total > mostra.length ? (
@@ -85,6 +100,8 @@ export function ContaDoEstoque({ dados, celular, onSemMotivo }: { dados: Histori
           ) : null}
         </View>
       ) : null}
+      {celular ? contar : null}
+      {painel}
     </CartaoHist>
   );
 }

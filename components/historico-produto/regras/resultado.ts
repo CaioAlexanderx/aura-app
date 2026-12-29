@@ -19,7 +19,7 @@ export function numerosDoResultado(r: ResultadoDoProduto, p: Pick<HistoricoDoPro
   out.push({
     chave: "ultima", rotulo: "Última venda",
     valor: !u ? "nenhuma" : dias <= 0 ? "hoje" : "há " + dias + (dias === 1 ? " dia" : " dias"),
-    sub: u ? diaCurto(u.dia) + (u.vendedor ? " · " + u.vendedor : "") : "",
+    sub: u ? diaCurto(u.dia) + (u.vendedor ? " · vendeu " + u.vendedor : "") : "",
   });
   return out;
 }
