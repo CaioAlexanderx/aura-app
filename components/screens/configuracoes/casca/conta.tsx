@@ -16,9 +16,13 @@ import { ReferralCard } from "@/components/ReferralCard";
 import { AtalhoAssento } from "@/components/screens/blackfriday/AtalhoAssento";
 import { AuraNoCelularCard } from "@/components/screens/configuracoes/AuraNoCelularCard";
 import { AURA_WHATSAPP, PLANS, fmtCNPJ } from "@/components/screens/configuracoes/shared";
+import { useIndicacao } from "@/hooks/useIndicacao";
+import { ALVO_INDICACAO } from "@/utils/focoIndicacao";
+import { ROTA_INDICACAO, TEXTOS_INDICACAO, diaPorExtenso, temOQueMostrar } from "@/utils/indicacao";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
+import { tourTarget } from "@/utils/tourTarget";
 import { C, WEB, tx } from "./cfgVisual";
-import { BlocoSolido, CampoSoLeitura, LinhaAjuste, LinhaLivre, LinkSimples, Marcado, PilulaEscolha, PilulaLink } from "./pecas";
+import { BlocoSolido, CampoSoLeitura, LinhaAjuste, LinhaLivre, LinkSimples, Marcado, PilulaEscolha, PilulaLink, useCelular } from "./pecas";
 import { EtiquetaDeAlcance, Etiqueta } from "./cfgUi";
 import { LogoCfg } from "./LogoCfg";
 import { useCasca, useCascaSeHouver } from "./cascaContext";
@@ -68,8 +72,35 @@ export function BlocoPlano() {
 }
 
 // ── Indique e ganhe ──────────────────────────────────────────────────
+// 30/12/2026 (6.2): com a tela de Indicação ligada, o bloco vira a porta dela e
+// o texto é o de lá, para as duas não prometerem coisas diferentes. Desligada,
+// com servidor antigo ou enquanto carrega, o cartão de sempre.
 export function BlocoIndique() {
-  return <ReferralCard novo />;
+  const { data } = useIndicacao();
+  const cel = useCelular();
+  if (!data || !temOQueMostrar(data)) return <ReferralCard novo />;
+  if (!data.promocao.ativa) {
+    return (
+      <View style={{ gap: 4 }}>
+        <ReferralCard novo />
+        <View style={{ paddingHorizontal: cel ? 16 : 24, alignItems: "flex-start" }}>
+          <LinkSimples onPress={() => router.push(ROTA_INDICACAO as any)} testID="conta-ver-indicacoes">{TEXTOS_INDICACAO.ver}</LinkSimples>
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View {...tourTarget(ALVO_INDICACAO)} style={{ minWidth: 0 }}>
+      <BlocoSolido id="indique" titulo="Indique e ganhe">
+        <View testID="conta-indicacao" style={{ gap: 14, paddingHorizontal: cel ? 16 : 24, paddingTop: 16, paddingBottom: 22, borderTopWidth: 1, borderTopColor: C.line }}>
+          <Text style={tx(13.5, C.ink2, "400", { lineHeight: 19 })}>{TEXTOS_INDICACAO.oferta + " A promoção vai até " + diaPorExtenso(data.promocao.ate) + "."}</Text>
+          <View style={{ alignItems: "flex-start" }}>
+            <PilulaLink onPress={() => router.push(ROTA_INDICACAO as any)} testID="conta-abrir-indicacao">{TEXTOS_INDICACAO.abrirTela}</PilulaLink>
+          </View>
+        </View>
+      </BlocoSolido>
+    </View>
+  );
 }
 
 // ── Minhas lojas ─────────────────────────────────────────────────────
