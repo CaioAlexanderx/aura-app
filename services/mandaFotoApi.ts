@@ -29,8 +29,14 @@ export type LoteMandaFoto = {
   miniaturas: string[];
   /** Quando fica pronto (ISO). null = o prazo está escondido (MANDA_FOTO_PRAZO). */
   prazo: string | null;
+  /** Peças esperando a loja conferir (com ou sem preço). */
   pecas_prontas: number;
+  /** Das prontas, as que estão sem preço. */
   faltam_preco: number;
+  /** Peças deste lote que já viraram produto. */
+  guardadas?: number;
+  criado_em?: string | null;
+  pronto_em?: string | null;
 };
 
 export type SituacaoMandaFoto = {
@@ -38,6 +44,11 @@ export type SituacaoMandaFoto = {
   ligado: boolean;
   /** O lote aberto mais recente. */
   lote: LoteMandaFoto | null;
+  /**
+   * Todos os abertos, do mais novo para o mais antigo: com peças esperando o
+   * preço num lote, foto nova abre outro.
+   */
+  lotes?: LoteMandaFoto[];
   /**
    * O prazo que uma foto mandada agora teria (ISO). null ou ausente =
    * escondido ou servidor sem o campo: a etiqueta "pronto até" não aparece.
@@ -62,19 +73,17 @@ export type PecaMandaFoto = {
   preco: number | null;
   /** A equipe pede para olhar com calma. */
   confira: boolean;
-  /** URL assinada, ou null. */
-  miniatura: string | null;
+  /** URL assinada da foto, ou null. */
+  foto_url: string | null;
   descartada: boolean;
-  /** Já guardada: não se edita mais aqui. */
-  product_id: string | null;
 };
 
 export type PecasDoLote = {
   lote: LoteMandaFoto;
   pecas: PecaMandaFoto[];
-  /** Peças deste lote que já viraram produto. */
+  /** Só vêm as que faltam guardar; as guardadas entram nesta conta. */
   guardadas?: number;
-  /** Das guardadas, quantas ficaram sem quantidade. */
+  /** Das guardadas, quantas ficaram com alguma quantidade em branco. */
   guardadas_sem_quantidade?: number;
   /** A opção "vender sem estoque" como a loja gravou; null = nunca gravou. */
   vender_sem_estoque?: boolean | null;
@@ -84,12 +93,19 @@ export type MudancaNaPeca = Partial<
   Pick<PecaMandaFoto, "nome" | "tamanhos" | "cor" | "quantidade" | "preco" | "descartada">
 >;
 
-export type RespostaDeGuardar = { guardadas: number; faltam_preco: number };
+export type RespostaDeGuardar = {
+  /** Quantas viraram produto nesta chamada (0 no segundo toque). */
+  guardadas: number;
+  faltam_preco: number;
+  total_guardadas?: number;
+  guardadas_sem_quantidade?: number;
+  vender_sem_estoque?: boolean | null;
+  status?: StatusDoLote;
+};
 
 export type LinkDoCelular = {
   token: string;
-  /** Endereço pronto; ausente = o app monta com o token (enderecoDoCelular). */
-  url?: string | null;
+  url: string;
   vence_em: string;
 };
 
@@ -97,36 +113,36 @@ export type FotoParaEnviar = {
   /** base64 sem o prefixo data:. */
   image_base64: string;
   mime: string;
-  /**
-   * Marca da foto, criada no aparelho. Repetir o envio com a mesma marca não
-   * pode criar a foto de novo (o servidor pode ignorar o campo).
-   */
-  ref?: string;
 };
 
-export type LojaDoLink = { loja: string; fotos?: number; vence_em?: string | null };
+export type LojaDoLink = { ligado: boolean; loja: string; vence_em?: string | null };
 
 // ─── Equipe ───────────────────────────────────────────────
 
 export type LoteNaFila = {
   id: string;
-  company_id: string;
-  loja: string;
+  loja: { id: string; nome: string };
   origem: OrigemDoLote;
   status: StatusDoLote;
   fotos: number;
   pecas: number;
   prazo: string | null;
   criado_em: string;
+  /** null = sem prazo. Negativo = passou da hora. */
+  minutos_para_o_prazo: number | null;
+  atrasado: boolean;
+  pronto_em?: string | null;
 };
 
-export type FotoDoLote = { id: string; ordem: number; url: string | null; apagada_em?: string | null };
+export type FotoDoLote = { id: string; ordem: number; url: string | null; tipo?: string };
 
 export type PecaDoRascunho = {
   id?: string;
   nome: string;
   tamanhos: TamanhoDaPeca[];
   cor: string | null;
+  /** false = a cor não está na paleta: a peça é guardada com o nome escrito. */
+  cor_reconhecida?: boolean;
   quantidade: number | null;
   quantidade_na_lista: number | null;
   preco: number | null;
@@ -137,7 +153,9 @@ export type PecaDoRascunho = {
 };
 
 export type LoteDaEquipe = {
-  lote: LoteNaFila & { texto?: string | null };
+  lote: LoteNaFila;
+  /** A lista colada, quando a loja mandou uma. */
+  texto: string | null;
   fotos: FotoDoLote[];
   pecas: PecaDoRascunho[];
 };
@@ -149,9 +167,12 @@ const daLoja = (companyId: string) => "/companies/" + companyId + "/manda-foto";
 const publica = (token: string) => "/public/manda-foto/" + encodeURIComponent(token);
 
 export const mandaFotoApi = {
-  situacao: (companyId: string) => request<SituacaoMandaFoto>(daLoja(companyId), { retry: 1 }),
+  situacao: (companyId: string) => request<SituacaoMandaFoto>(daLoja(companyId), { retry: 0, timeout: 8000 }),
 
-  /** Uma foto por chamada. Sem lote aberto, o servidor cria. */
+  /**
+   * Uma foto por chamada. Sem lote aberto, o servidor cria. Repetir a mesma
+   * foto não duplica: pode tentar de novo.
+   */
   enviarFoto: (companyId: string, foto: FotoParaEnviar, loteId?: string | null) =>
     request<unknown>(daLoja(companyId) + "/fotos", {
       method: "POST",
@@ -192,21 +213,22 @@ export const mandaFotoApi = {
   // Sem login: `token: null` tira o cabeçalho de quem por acaso está logado.
   publicaAbrir: (token: string) => request<LojaDoLink>(publica(token), { token: null, retry: 1 }),
   publicaEnviarFoto: (token: string, foto: FotoParaEnviar) =>
-    request<unknown>(publica(token), { method: "POST", body: foto, token: null, retry: 0, timeout: PRAZO_DA_FOTO_MS }),
+    request<{ recebida: boolean }>(publica(token), { method: "POST", body: foto, token: null, retry: 0, timeout: PRAZO_DA_FOTO_MS }),
 };
 
 export const mandaFotoEquipeApi = {
   fila: () => request<{ lotes: LoteNaFila[] }>("/admin/manda-foto", { retry: 1 }),
   lote: (loteId: string) => request<LoteDaEquipe>("/admin/manda-foto/" + loteId, { retry: 1 }),
   gravarPecas: (loteId: string, pecas: PecaDoRascunho[]) =>
-    request<{ pecas?: PecaDoRascunho[] }>("/admin/manda-foto/" + loteId + "/pecas", {
+    request<{ lote: LoteNaFila; pecas: PecaDoRascunho[] }>("/admin/manda-foto/" + loteId + "/pecas", {
       method: "PUT",
       body: { pecas },
       retry: 0,
       timeout: 30000,
     }),
-  liberar: (loteId: string) =>
-    request<unknown>("/admin/manda-foto/" + loteId + "/pronto", { method: "POST", body: {}, retry: 0, timeout: 20000 }),
+  /** `fotos`: quantas a tela mostrou. Se chegou outra, volta CHEGOU_FOTO_NOVA e nada é liberado. */
+  liberar: (loteId: string, fotos: number) =>
+    request<{ lote: LoteNaFila }>("/admin/manda-foto/" + loteId + "/pronto", { method: "POST", body: { fotos }, retry: 0, timeout: 20000 }),
 };
 
 /** O servidor devolve o lote solto ou dentro de { lote }. */

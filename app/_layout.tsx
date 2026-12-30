@@ -246,7 +246,10 @@ function AuthGuard() {
     // backend no pedido. Nada de redirect daqui (nem verificação de e-mail
     // nem checkout): o pedido vence em 10 minutos.
     const onConectar = segments[0] === "conectar";
-    if (onInvite || onPublicDental || onPublicReport || onPublicQrTable || onPublicCardapio || onVitrinePublica || onPublicApproval || onPublicOrcamento || onPublicTrack || onPublicMesa || onKaratePublic || onConectar) return;
+    // 30/12/2026: /manda-foto/<token>, a página que o código do computador abre
+    // no celular para mandar as fotos. Sem login: o token vale 24 horas.
+    const onMandaFoto = segments[0] === "manda-foto";
+    if (onInvite || onPublicDental || onPublicReport || onPublicQrTable || onPublicCardapio || onVitrinePublica || onPublicApproval || onPublicOrcamento || onPublicTrack || onPublicMesa || onKaratePublic || onConectar || onMandaFoto) return;
 
     const onDentalClinic = segments[0] === "dental";
     const onFoodSalao    = segments[0] === "food";
