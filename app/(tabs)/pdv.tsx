@@ -441,19 +441,22 @@ function CaixaScreenInner() {
       if (passo < 0 && !ehTaxaOuCouvert(it.productId)) toast.info("Para tirar o item, aperte F8 duas vezes.");
       return;
     }
-    if (mudanca === "digitar") {
-      // Metro, m², kg, milheiro: o número se digita. Abre o campo dele.
-      const el: any = typeof document !== "undefined"
-        ? Array.from(document.querySelectorAll('[data-testid^="carrinho-qty-"]')).find((n: any) => n.getAttribute("data-testid") === "carrinho-qty-" + it.productId)
-        : null;
-      if (el && typeof el.focus === "function") {
-        el.focus();
-        if (typeof el.select === "function") el.select();
-        return;
-      }
-    }
+    // Metro, m², kg, milheiro: o número se digita. Abre o campo dele.
+    if (mudanca === "digitar" && abrirCampoDaQuantidade(it.productId)) return;
     if (passo > 0) cartProps.onInc(it.productId);
     else cartProps.onDec(it.productId);
+  }
+  /** O campo da quantidade da linha, com o número selecionado. false: a
+   *  linha não tem campo (taxa, couvert, peça travada da condicional). */
+  function abrirCampoDaQuantidade(id: string): boolean {
+    const el: any = typeof document !== "undefined"
+      ? Array.from(document.querySelectorAll('[data-testid^="carrinho-qty-"]')).find((n: any) => n.getAttribute("data-testid") === "carrinho-qty-" + id)
+      : null;
+    if (!el || typeof el.focus !== "function" || String(el.tagName || "").toLowerCase() !== "input") return false;
+    el.focus();
+    if (typeof el.select === "function") el.select();
+    if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+    return true;
   }
 
   // F9 com o cursor na quantidade ou no preço: o campo grava no blur. Sai do
@@ -565,6 +568,11 @@ function CaixaScreenInner() {
           return true;
         case "maisUm": mudarQuantidadePeloTeclado(1); return true;
         case "menosUm": mudarQuantidadePeloTeclado(-1); return true;
+        case "digitarQuantidade": {
+          const id = escolhaValida(cartProps.items.map(i => i.productId), escolhido);
+          if (id && !cartProps.isProcessing && !abrirCampoDaQuantidade(id) && st.condicional && st.condicional.ativa) cartProps.onInc(id); // avisa da peça travada
+          return true;
+        }
         case "novaVenda": st.newSale(); return true;
         case "imprimir": telaFinalRef.current?.imprimir(); return true;
         // p-147: Ctrl/⌘+P com a faixa na tela (CTRL_P_IMPRIME_VENDA_ANTERIOR).

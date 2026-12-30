@@ -11,6 +11,7 @@
 //   4. a escolha: o último que entrou vem escolhido; ↑ ↓ não dão a volta;
 //      o − para no 1; metro, m² e milheiro abrem o campo para digitar
 //   5. a legenda mostra as teclas novas
+//   7. * do numérico (ou Alt+Q) abre o campo para digitar a quantidade
 //   6. a linha escolhida aparece destacada no carrinho
 // ============================================================
 jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
@@ -62,6 +63,17 @@ describe("as teclas da quantidade", () => {
     expect(resolverAtalho(tecla({ key: "ArrowDown", code: "ArrowDown", altKey: true }), LIVRE)).toEqual({ acao: "menosUm", segurar: true });
     // AltGr (Ctrl+Alt) nunca é atalho
     expect(atalhoDaTecla(tecla({ key: "ArrowUp", code: "ArrowUp", altKey: true, ctrlKey: true }))).toBeNull();
+  });
+
+  test("* do numérico ou Alt+Q: digitar a quantidade (o * espera o leitor)", () => {
+    expect(resolverAtalho(tecla({ key: "*", code: "NumpadMultiply" }), LIVRE)).toEqual({ acao: "digitarQuantidade", segurar: true, esperarOLeitor: true });
+    expect(resolverAtalho(tecla({ key: "q", code: "KeyQ", altKey: true }), LIVRE)).toEqual({ acao: "digitarQuantidade", segurar: true });
+    // o * da fileira de cima (Shift+8) não; AltGr+Q (a barra no ABNT2) não
+    expect(resolverAtalho(tecla({ key: "*", code: "Digit8", shiftKey: true }), LIVRE)).toEqual({ acao: null, segurar: false });
+    expect(atalhoDaTecla(tecla({ key: "/", code: "KeyQ", altKey: true, ctrlKey: true }))).toBeNull();
+    // com o cursor já num campo (digitando a quantidade), o * é do campo
+    expect(resolverAtalho(tecla({ key: "*", code: "NumpadMultiply", emCampo: true }), LIVRE)).toEqual({ acao: null, segurar: false });
+    expect(resolverAtalho(tecla({ key: "q", code: "KeyQ", altKey: true, emCampo: true }), LIVRE)).toEqual({ acao: null, segurar: false });
   });
 
   test("o + e o − da fileira de cima (os do leitor) não fazem nada", () => {
@@ -265,6 +277,26 @@ describe("useAtalhosDoCaixa com o leitor", () => {
     expect(executar).not.toHaveBeenCalled();
   });
 
+  test("bipe com * do numérico no meio: o código chega inteiro e nenhum campo abre", () => {
+    const { executar, onScan } = montar();
+    for (const ch of "789*1234") {
+      disparar(ch === "*" ? { key: "*", code: "NumpadMultiply" } : { key: ch });
+      agora += 8;
+      act(() => { jest.advanceTimersByTime(8); });
+    }
+    disparar({ key: "Enter", code: "Enter" });
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(onScan).toHaveBeenCalledWith("789*1234");
+    expect(executar).not.toHaveBeenCalled();
+  });
+
+  test("* apertado por gente: abre o campo depois da espera", () => {
+    const { executar } = montar();
+    disparar({ key: "*", code: "NumpadMultiply" });
+    act(() => { jest.advanceTimersByTime(OCIOSO_MS); });
+    expect(executar.mock.calls.map((c: any[]) => c[0])).toEqual(["digitarQuantidade"]);
+  });
+
   test("bipe que começa com +: a rajada atrás cancela o + e o código chega inteiro", () => {
     const { executar, onScan } = montar();
     bipar("+7891234", { comMaisDoNumerico: true });
@@ -298,12 +330,13 @@ describe("a legenda", () => {
   const linha = (txt: string) => LEGENDA_DOS_ATALHOS.flatMap(g => g.linhas).find(l => l.texto.startsWith(txt))!;
   const teclas = (txt: string, so: "windows" | "mac") => pedacosDaLinha(linha(txt), so).filter(p => p.tecla).map(p => p.tecla);
 
-  test("as três linhas novas, em Ajustar a venda", () => {
+  test("as quatro linhas novas, em Ajustar a venda", () => {
     const ajustar = LEGENDA_DOS_ATALHOS.find(g => g.titulo === "Ajustar a venda")!;
-    expect(ajustar.linhas.slice(0, 3).map(l => l.texto)).toEqual([
+    expect(ajustar.linhas.slice(0, 4).map(l => l.texto)).toEqual([
       "Escolher o item no carrinho",
       "Mais um do item escolhido (+ do numérico)",
       "Menos um do item escolhido (− do numérico)",
+      "Digitar a quantidade do item escolhido (* do numérico)",
     ]);
   });
 
@@ -312,6 +345,8 @@ describe("a legenda", () => {
     expect(teclas("Mais um", "windows")).toEqual(["+", "Alt+↑"]);
     expect(teclas("Menos um", "windows")).toEqual(["−", "Alt+↓"]);
     expect(teclas("Mais um", "mac")).toEqual(["+", "⌥↑"]);
+    expect(teclas("Digitar a quantidade", "windows")).toEqual(["*", "Alt+Q"]);
+    expect(teclas("Digitar a quantidade", "mac")).toEqual(["*", "⌥Q"]);
     expect(teclasDaLegenda("maisUm", "windows")).toEqual(["+", "Alt+↑"]);
   });
 });

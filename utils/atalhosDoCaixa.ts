@@ -46,6 +46,10 @@
 //     outra tecla rápida atrás dele (criarEsperaDoLeitor). O leitor recebe a
 //     tecla do mesmo jeito; o código chega inteiro.
 //   - O − para no 1: tirar o item continua sendo F8 duas vezes (ou a lixeira).
+//   - * do numérico (ou Alt+Q) abre o campo da quantidade do item escolhido,
+//     com o número selecionado: digita-se "50" e Enter (50 pregos sem 49
+//     toques no +). Com o cursor no campo, um bipe continua indo para o
+//     carrinho (useLeitorNoCampo no CartPanel), nunca vira quantidade.
 // ============================================================
 import { criarDetector, LIMITE_ENTRE_TECLAS_MS, OCIOSO_MS } from "@/utils/leituraRapida";
 
@@ -69,7 +73,8 @@ export type AcaoDoCaixa =
   | "itemAcima"
   | "itemAbaixo"
   | "maisUm"
-  | "menosUm";
+  | "menosUm"
+  | "digitarQuantidade";
 
 /** Uma combinação de teclas. `code` é o KeyboardEvent.code. */
 export type Combinacao =
@@ -149,6 +154,7 @@ export const ATALHOS_DO_CAIXA: AtalhoDoCaixa[] = [
   { acao: "itemAbaixo", onde: "caixa", foraDeCampo: true, repete: true, teclas: [SOLTA("ArrowDown")], texto: "Escolher o item de baixo no carrinho" },
   { acao: "maisUm",     onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadAdd"), ALT("ArrowUp")],        texto: "Mais um do item escolhido" },
   { acao: "menosUm",    onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadSubtract"), ALT("ArrowDown")], texto: "Menos um do item escolhido" },
+  { acao: "digitarQuantidade", onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadMultiply"), ALT("KeyQ")], texto: "Digitar a quantidade do item escolhido" },
 ];
 
 /** A ordem das formas de pagamento no Alt+1…5. */
@@ -418,6 +424,7 @@ function nomeDaTecla(code: string, so: SistemaDoTeclado, comModificador: boolean
   if (code === "ArrowDown") return "↓";
   if (code === "NumpadAdd") return "+";
   if (code === "NumpadSubtract") return "−";
+  if (code === "NumpadMultiply") return "*";
   return code;
 }
 
@@ -460,8 +467,8 @@ export function teclasDaLegenda(
   if (!a) return [];
   const out: string[] = [];
   for (const c of a.teclas) {
-    // O 1 e o Enter do numérico repetem os da fileira de cima; o + e o − do
-    // numérico (30/12) são os únicos e ficam.
+    // O 1 e o Enter do numérico repetem os da fileira de cima; o +, o − e o
+    // * do numérico (30/12) são os únicos e ficam.
     if (/^Numpad([0-9]|Enter)$/.test(c.code)) continue;
     const t = textoDaCombinacao(c, so);
     if (!out.includes(t)) out.push(t);

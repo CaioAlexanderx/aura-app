@@ -8,7 +8,8 @@
 // mockup, mas a tecla ainda não existe no Caixa. Entra aqui quando entrar em
 // ATALHOS_DO_CAIXA.
 // 30/12/2026: a quantidade pelo teclado entrou (↑ ↓ escolhem o item; + e −
-// do numérico, ou Alt+↑ ↓, mudam a quantidade dele).
+// do numérico, ou Alt+↑ ↓, mudam a quantidade dele; * do numérico, ou
+// Alt+Q, abre o campo para digitar a quantidade).
 // ============================================================
 import type { AcaoDoCaixa, TeclaDeCampo } from "@/utils/atalhosDoCaixa";
 import { CTRL_P_IMPRIME_VENDA_ANTERIOR } from "@/utils/atalhosDoCaixa";
@@ -61,6 +62,7 @@ export const LEGENDA_DOS_ATALHOS: GrupoDaLegenda[] = [
       { texto: "Escolher o item no carrinho", acoes: ["itemAcima", "itemAbaixo"] },
       { texto: "Mais um do item escolhido (+ do numérico)", acoes: ["maisUm"] },
       { texto: "Menos um do item escolhido (− do numérico)", acoes: ["menosUm"] },
+      { texto: "Digitar a quantidade do item escolhido (* do numérico)", acoes: ["digitarQuantidade"] },
       { texto: "Tirar o último item (duas vezes)", acoes: ["removerUltimo"] },
       { texto: "Desconto", acoes: ["desconto"] },
       { texto: "Cliente", acoes: ["cliente"] },
