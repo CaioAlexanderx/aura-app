@@ -9,7 +9,7 @@
 // sabe, nem um nem outro: uma espera neutra, para um não piscar antes do outro.
 // Tudo aqui é por loja: em Todas as lojas a estreia não existe.
 // ============================================================
-import { DIAS_DA_SEMANA, NOMES_DOS_MESES, diaDaSemana, hojeEmSaoPaulo } from "@/components/calendario-financeiro/regras";
+import { DIAS_DA_SEMANA, NOMES_DOS_MESES, diaDaSemana } from "@/components/calendario-financeiro/regras";
 import { DIAS_URGENTE, TEXTOS_TRIAL, lerTrial } from "@/utils/trialAviso";
 import { estadoDaLoja, semAssinatura, temCaixaVivo } from "@/utils/muroDeAssinatura";
 
@@ -99,22 +99,6 @@ export function faixaDaEstreia(p: { company: any; trialActive: boolean; isStaff:
 }
 const textoDoResto = (dias: number | null) =>
   dias === null ? "" : "O restante da Aura você testa grátis por " + (dias === 1 ? "1 dia." : dias + " dias.");
-
-// ── O prazo das fotos ───────────────────────────────────────
-/** "amanhã, 10h", no horário de Brasília. Sem prazo, ou já passou: null. */
-export function prazoDasFotos(prazo: string | null | undefined, agora: Date): string | null {
-  const quando = prazo ? new Date(prazo) : null;
-  if (!quando || isNaN(quando.getTime()) || quando.getTime() <= agora.getTime()) return null;
-  const dia = hojeEmSaoPaulo(quando);
-  // O Brasil não tem horário de verão: São Paulo está sempre três horas atrás.
-  const relogio = new Date(quando.getTime() - 3 * 3600_000);
-  const minutos = relogio.getUTCMinutes();
-  const hora = relogio.getUTCHours() + "h" + (minutos ? String(minutos).padStart(2, "0") : "");
-  const nome = dia === hojeEmSaoPaulo(agora) ? "hoje"
-    : dia === hojeEmSaoPaulo(new Date(agora.getTime() + 24 * 3600_000)) ? "amanhã"
-    : dia.slice(8, 10) + "/" + dia.slice(5, 7);
-  return nome + ", " + hora;
-}
 
 // ── Textos ──────────────────────────────────────────────────
 export const TEXTOS_ESTREIA = {

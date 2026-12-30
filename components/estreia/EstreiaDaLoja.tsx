@@ -1,8 +1,8 @@
 // ============================================================
 // AURA. — Painel de estreia: os dados e os caminhos da tela (30/12/2026)
 // ============================================================
-import type { ReactNode } from "react";
 import { useRouter } from "expo-router";
+import { CodigoDoCelular } from "@/components/manda-foto/CodigoDoCelular";
 import { escolherFoto } from "@/components/screens/estoque/item-form/GaleriaDeFotos";
 import { greeting } from "@/components/screens/dashboard/types";
 import { toast } from "@/components/Toast";
@@ -11,11 +11,12 @@ import { useAuthStore } from "@/stores/auth";
 import { useFotoDaPrimeiraPeca } from "@/stores/fotoDaPrimeiraPeca";
 import { abrirMandaFoto } from "@/utils/abrirMandaFoto";
 import { ROTA_CAIXA, ROTA_NOVO_PRODUTO_E_CAIXA } from "@/utils/checkinDestino";
+import { prazoEmPalavras } from "@/utils/mandaFoto";
 import { FALHA_AO_REENVIAR, reenviarConfirmacao } from "@/utils/reenviarConfirmacao";
 import { PainelDeEstreia } from "./PainelDeEstreia";
-import { faixaDaEstreia, metaDaEstreia, prazoDasFotos } from "./regras";
+import { faixaDaEstreia, metaDaEstreia } from "./regras";
 
-export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto, codigo, onVerCompleto }: {
+export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto, onVerCompleto }: {
   celular: boolean;
   loja: string;
   nome: string;
@@ -24,8 +25,6 @@ export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto
   visiveis: Set<string>;
   /** null = o envio de fotos está desligado, ou o servidor não respondeu. */
   foto: SituacaoMandaFoto | null;
-  /** O código que abre o envio no celular (só aparece no computador). */
-  codigo?: ReactNode;
   onVerCompleto: () => void;
 }) {
   const router = useRouter();
@@ -47,8 +46,8 @@ export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto
       meta={metaDaEstreia({ loja, hoje, celular })}
       saudacao={greeting() + (nome ? ", " + nome : "") + "."}
       faixa={faixaDaEstreia({ company, trialActive: !!trialActive, isStaff: !!isStaff, temCaixa: visiveis.has("pdv") })}
-      prazo={prazoDasFotos(foto?.prazo_se_mandar_agora ?? foto?.lote?.prazo, agora)}
-      codigo={celular ? null : codigo}
+      prazo={prazoEmPalavras(foto?.prazo_se_mandar_agora ?? foto?.lote?.prazo, agora)}
+      codigo={foto && !celular ? <CodigoDoCelular companyId={company?.id} /> : null}
       acoes={{
         mandarFoto: foto ? () => abrirMandaFoto(router, { origem: "painel" }) : undefined,
         fotografarPeca,

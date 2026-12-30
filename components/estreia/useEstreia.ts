@@ -6,10 +6,11 @@
 // produto (a mesma do Painel de conta nova) e se o envio de fotos está ligado.
 // ============================================================
 import { useEffect, useRef, useState } from "react";
-import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { useMandaFoto } from "@/components/manda-foto/useMandaFoto";
 import { useTemProduto } from "@/hooks/useTemProduto";
 import { checkinQueryKey } from "@/services/checkinApi";
-import { mandaFotoApi, type SituacaoMandaFoto } from "@/services/mandaFotoApi";
+import type { SituacaoMandaFoto } from "@/services/mandaFotoApi";
 import { useAuthStore } from "@/stores/auth";
 import {
   decidirFase, escolheuCompleto, jaVendeu, lembrarCompleto, lembrarQuePassou, lojaJaPassou, podeEstrear, type FaseDaEstreia,
@@ -17,8 +18,6 @@ import {
 
 /** Passou disto sem resposta: o Painel de sempre. */
 export const TETO_DA_ESPERA_MS = 6_000;
-/** A mesma chave das telas do Manda foto: uma resposta serve às duas. */
-export const chaveMandaFoto = (companyId: string | null | undefined) => ["manda-foto", companyId];
 
 type Consulta = { data?: any; isError: boolean; isFetching: boolean };
 
@@ -70,14 +69,7 @@ export function useEstreia(p: {
     : produto.data;
 
   // Servidor sem a rota, sem permissão ou desligado: segue sem o envio de fotos.
-  const foto = useQuery<SituacaoMandaFoto>({
-    queryKey: chaveMandaFoto(cid),
-    queryFn: () => mandaFotoApi.situacao(cid as string),
-    enabled: perguntar && !!cid && temProduto !== true,
-    retry: false,
-    staleTime: 15_000,
-    refetchOnWindowFocus: true,
-  });
+  const foto = useMandaFoto(cid, perguntar && temProduto !== true);
 
   const fase = decidirFase({
     pode, viuCompleto, passou, desistiu, falhou, vendeu, temProduto,
