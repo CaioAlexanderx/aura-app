@@ -83,7 +83,7 @@ export type PecasDoLote = {
   pecas: PecaMandaFoto[];
   /** Só vêm as que faltam guardar; as guardadas entram nesta conta. */
   guardadas?: number;
-  /** Das guardadas, quantas ficaram com alguma quantidade em branco. */
+  /** Das guardadas, quantas têm alguma quantidade em branco ou zero (não vendem no Caixa com a chave desligada). */
   guardadas_sem_quantidade?: number;
   /** A opção "vender sem estoque" como a loja gravou; null = nunca gravou. */
   vender_sem_estoque?: boolean | null;
@@ -113,6 +113,8 @@ export type FotoParaEnviar = {
   /** base64 sem o prefixo data:. */
   image_base64: string;
   mime: string;
+  /** Marca criada no aparelho: a mesma marca não vira outra foto no "Tentar de novo". */
+  ref?: string;
 };
 
 export type LojaDoLink = { ligado: boolean; loja: string; vence_em?: string | null };
@@ -226,6 +228,9 @@ export const mandaFotoEquipeApi = {
       retry: 0,
       timeout: 30000,
     }),
+  /** Envio por engano. Não avisa a loja. */
+  cancelar: (loteId: string) =>
+    request<{ lote: LoteNaFila }>("/admin/manda-foto/" + loteId + "/cancelar", { method: "POST", body: {}, retry: 0 }),
   /** `fotos`: quantas a tela mostrou. Se chegou outra, volta CHEGOU_FOTO_NOVA e nada é liberado. */
   liberar: (loteId: string, fotos: number) =>
     request<{ lote: LoteNaFila }>("/admin/manda-foto/" + loteId + "/pronto", { method: "POST", body: { fotos }, retry: 0, timeout: 20000 }),
