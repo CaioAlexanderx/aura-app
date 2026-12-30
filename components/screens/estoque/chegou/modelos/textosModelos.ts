@@ -42,11 +42,30 @@ export const TM = {
   mostrar: "Mostrar",
   filtros: { tudo: "Tudo", falta: "Falta decidir", prontos: "Prontos" },
   margemTitulo: "Preço dos produtos novos",
-  margemApoio: "Margem sobre o custo",
-  margemCampo: "Margem sobre o custo, em por cento",
+  // 30/12/2026: "Markup" (era "Margem"): a conta é sobre o custo, e margem é sobre a venda.
+  margemApoio: "Markup sobre o custo",
+  margemCampo: "Markup sobre o custo, em por cento",
   aplicar: "Aplicar",
-  margemAplicada: (n: number, pct: string) =>
-    n ? "Preço calculado em " + produtos(n) + ", com a sua margem de " + pct + "%. Você pode mudar cada um." : "Todos os produtos novos já têm preço.",
+  /**
+   * O aviso depois de "Aplicar": quantos preços mudaram, quantos já estavam
+   * nesse markup, quantos digitados ficaram e quantos sem custo seguem sem preço.
+   */
+  margemAplicada: (o: { calculados: number; jaEstavam: number; digitados: number; semCusto: number; pct: string }) => {
+    const ps: string[] = [];
+    if (o.calculados) ps.push("Preço calculado em " + produtos(o.calculados) + ", com markup de " + o.pct + "%.");
+    else if (o.jaEstavam) ps.push("Os preços já estavam com markup de " + o.pct + "%.");
+    if (o.digitados) {
+      ps.push(o.calculados || o.jaEstavam
+        ? (o.digitados === 1 ? "O preço que você digitou em 1 produto ficou como estava." : "Os preços que você digitou em " + o.digitados + " produtos ficaram como estavam.")
+        : (o.digitados === 1 ? "O produto novo tem preço digitado por você, e ele ficou como estava." : "Os " + o.digitados + " produtos novos têm preço digitado por você, e eles ficaram como estavam."));
+    }
+    if (o.semCusto) ps.push(o.semCusto === 1 ? "1 produto está sem custo na nota e continua sem preço." : o.semCusto + " produtos estão sem custo na nota e continuam sem preço.");
+    if (o.calculados) ps.push("Você pode mudar cada um.");
+    return ps.join(" ") || "Nenhum produto novo para calcular o preço.";
+  },
+  // A entrada de material de construção só preenche os que estão sem preço.
+  markupNosSemPreco: (n: number, pct: string) =>
+    n ? "Preço calculado em " + produtos(n) + ", com markup de " + pct + "%. Você pode mudar cada um." : "Todos os produtos novos já têm preço.",
   minimoTitulo: "Estoque mínimo",
   minimoApoio: "De cada cor e tamanho",
   minimoCampo: "Estoque mínimo de cada cor e tamanho",
@@ -181,8 +200,8 @@ export const TM = {
   categoria: "Categoria",
   categoriaExemplo: "Opcional",
 
-  margemUma: (pct: number) => "Margem de " + pct + "% sobre o custo da nota",
-  margemFaixa: (de: number, a: number) => "Margem de " + de + "% a " + a + "%, conforme o tamanho",
+  margemUma: (pct: number) => "Markup de " + pct + "% sobre o custo da nota",
+  margemFaixa: (de: number, a: number) => "Markup de " + de + "% a " + a + "%, conforme o tamanho",
   outroPreco: "Outro preço para alguns tamanhos",
   umPreco: "Usar um preço só",
   quaisPreco: "Quais tamanhos têm outro preço?",

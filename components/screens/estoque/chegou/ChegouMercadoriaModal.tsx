@@ -101,7 +101,7 @@ import { escolherArquivo, lerTextoDoArquivo, ACEITA_NOTA } from "./escolherArqui
 import {
   novaChaveDaEntrada, conferirEmitente, nomeDaEscolha, consultaDaNota, entradaAnteriorDaNota,
   indexarProdutos, conferirLinha, resumirConferencia, motivoDoRodape, decisaoDeNovo, diaMes, algumLoteComErro,
-  aplicarMargemAosNovos, MARGEM_PADRAO_DOS_NOVOS, marcarRepetidasDaLista, itensParaLigar,
+  aplicarMargemAosNovos, seguirOCusto, MARGEM_PADRAO_DOS_NOVOS, marcarRepetidasDaLista, itensParaLigar,
   type EscolhaDoFornecedor, type FornecedorDaLista, type DecisaoDaLinha, type AjusteDaLinha, type ItemParaConferir,
 } from "./chegouRegras";
 
@@ -458,6 +458,14 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   }
   function ajustar(n: number, a: Partial<AjusteDaLinha>) {
     setAjustes((atual) => ({ ...atual, [n]: { ...(atual[n] || {}), ...a } }));
+    // 30/12/2026: custo corrigido, o preço que veio do markup acompanha.
+    if (typeof a.custo === "number") {
+      const custo = a.custo;
+      setDecisoes((atual) => {
+        const d = seguirOCusto(atual[n], custo);
+        return d === atual[n] ? atual : { ...atual, [n]: d! };
+      });
+    }
     setErrosDasLinhas((atual) => {
       if (!atual[n]) return atual;
       const b = { ...atual };

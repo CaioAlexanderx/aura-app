@@ -644,6 +644,21 @@ describe("A4b · painéis da linha", () => {
     expect(campo(tree, "chegou-linha-4-novo-preco").props.value).toBe("11,10");
   });
 
+  test("markup do lote: o preço digitado fica, o que veio do markup é refeito (30/12/2026)", async () => {
+    const { tree } = await irAoPasso3();
+    await tocar(tree, "chegou-linha-4-novo");
+    await digitar(tree, "chegou-margem-campo", "50");
+    await tocar(tree, "chegou-margem-aplicar");
+    await digitar(tree, "chegou-margem-campo", "100");
+    await tocar(tree, "chegou-margem-aplicar");
+    expect(campo(tree, "chegou-linha-4-novo-preco").props.value).toBe("14,80");
+    await digitar(tree, "chegou-linha-4-novo-preco", "1990");
+    await digitar(tree, "chegou-margem-campo", "120");
+    await tocar(tree, "chegou-margem-aplicar");
+    expect(campo(tree, "chegou-linha-4-novo-preco").props.value).toBe("19,90");
+    expect(texto(tree)).toContain(T.margemRotulo);
+  });
+
   test("ligar: busca, escolhe e a linha fica pronta; avisa que guarda o código", async () => {
     const { tree } = await irAoPasso3();
     await tocar(tree, "chegou-linha-4-ligar");

@@ -8,7 +8,7 @@
 // ============================================================
 import {
   indexarProdutos, acharProduto, conferirLinha, resumirConferencia, linhasVisiveis, motivoDoRodape,
-  precoSugerido, decisaoDeNovo, normalizarBarras, normalizarNome, aplicarMargemAosNovos, margemSobreCusto, somaDaGrade,
+  precoSugerido, decisaoDeNovo, normalizarBarras, normalizarNome, aplicarMargemAosNovos, seguirOCusto, margemSobreCusto, somaDaGrade,
   type ItemParaConferir, type ProdutoDaLoja, type LinhaConferida,
 } from "@/components/screens/estoque/chegou/chegouRegras";
 import { lerNota } from "@/components/screens/estoque/chegou/lerNota";
@@ -105,12 +105,12 @@ describe("estados da linha", () => {
   test("produto novo: entra só com nome e preço (pendência 6)", () => {
     const it = item(2, { descricao: "BASE 10ML", custoUnitario: 7.4 });
     const novo = decisaoDeNovo(it, false);
-    expect(novo).toEqual({ tipo: "novo", nome: "BASE 10ML", preco: 14.8, categoria: null });
+    expect(novo).toEqual({ tipo: "novo", nome: "BASE 10ML", preco: 14.8, categoria: null, markup: 100 });
     expect(conferirLinha(it, { ...ctx, decisao: novo })).toMatchObject({ estado: "novo", falta: false, entra: true });
     expect(conferirLinha(it, { ...ctx, decisao: { tipo: "novo", nome: "BASE", preco: null } })).toMatchObject({ estado: "novo", falta: true });
     expect(conferirLinha(it, { ...ctx, decisao: { tipo: "novo", nome: "  ", preco: 10 } })).toMatchObject({ estado: "novo", falta: true });
     // Quem não vê custo não recebe preço sugerido (entregaria o custo).
-    expect(decisaoDeNovo(it, true)).toEqual({ tipo: "novo", nome: "BASE 10ML", preco: null, categoria: null });
+    expect(decisaoDeNovo(it, true)).toEqual({ tipo: "novo", nome: "BASE 10ML", preco: null, categoria: null, markup: null });
   });
 
   test("ligar: trava até dizer a qual produto; ligado vira pronta", () => {
@@ -199,16 +199,31 @@ test("preço sugerido pela margem", () => {
 });
 
 describe("A4b · margem dos novos e grade", () => {
-  test("aplicar a margem refaz o preço só dos novos", () => {
+  test("aplicar o markup refaz o que veio do markup e preenche o vazio; o digitado fica", () => {
     const d = aplicarMargemAosNovos(
-      { 1: { tipo: "novo", nome: "A", preco: 3.9 }, 2: { tipo: "fora" }, 3: { tipo: "novo", nome: "B", preco: null } },
-      { 1: 1.95, 2: 5, 3: 10 },
+      {
+        1: { tipo: "novo", nome: "A", preco: 3.9, markup: 100 }, 2: { tipo: "fora" }, 3: { tipo: "novo", nome: "B", preco: null },
+        4: { tipo: "novo", nome: "C", preco: 25, markup: null }, 5: { tipo: "novo", nome: "D", preco: null, markup: null },
+      },
+      { 1: 1.95, 2: 5, 3: 10, 4: 10, 5: 0 },
       50,
     );
-    expect(d[1]).toEqual({ tipo: "novo", nome: "A", preco: 2.93 });
+    expect(d[1]).toEqual({ tipo: "novo", nome: "A", preco: 2.93, markup: 50 });
     expect(d[2]).toEqual({ tipo: "fora" });
-    expect(d[3]).toEqual({ tipo: "novo", nome: "B", preco: 15 });
-    expect(decisaoDeNovo({ descricao: "X", custoUnitario: 10 }, false, 50)).toMatchObject({ preco: 15 });
+    expect(d[3]).toEqual({ tipo: "novo", nome: "B", preco: 15, markup: 50 });
+    expect(d[4]).toEqual({ tipo: "novo", nome: "C", preco: 25, markup: null }); // digitado
+    expect(d[5]).toEqual({ tipo: "novo", nome: "D", preco: null, markup: null }); // sem custo
+    expect(decisaoDeNovo({ descricao: "X", custoUnitario: 10 }, false, 50)).toMatchObject({ preco: 15, markup: 50 });
+    expect(decisaoDeNovo({ descricao: "X", custoUnitario: 10 }, true, 50)).toMatchObject({ preco: null, markup: null });
+  });
+
+  test("custo corrigido: o preço do markup acompanha, o digitado não", () => {
+    expect(seguirOCusto({ tipo: "novo", nome: "A", preco: 20, markup: 100 }, 12)).toEqual({ tipo: "novo", nome: "A", preco: 24, markup: 100 });
+    const digitado = { tipo: "novo" as const, nome: "B", preco: 20, markup: null };
+    expect(seguirOCusto(digitado, 12)).toBe(digitado);
+    const fora = { tipo: "fora" as const };
+    expect(seguirOCusto(fora, 12)).toBe(fora);
+    expect(seguirOCusto(undefined, 12)).toBeUndefined();
   });
 
   test("margem sobre o custo", () => {

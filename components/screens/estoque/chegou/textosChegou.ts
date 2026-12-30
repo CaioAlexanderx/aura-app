@@ -167,7 +167,8 @@ export const TEXTOS_CHEGOU = {
   novoCategoria: "Categoria",
   // NOVO (fora do mockup): exemplo dentro do campo de categoria.
   novoCategoriaExemplo: "Ex.: Esmaltes",
-  novoMargem: (pct: number) => "Margem de " + pct + "% sobre o custo da nota",
+  // 30/12/2026: "Markup" (era "Margem"): é sobre o custo. A prévia acima ("Margem 84% → 83%") é sobre a venda e segue margem.
+  novoMargem: (pct: number) => "Markup de " + pct + "% sobre o custo da nota",
   novoNcm: (ncm: string) => "NCM da nota: " + ncm,
   novoCelularApoio: "Fotos, cor e o resto você completa no produto depois.",
   // NOVO (fora do mockup): preço vazio de quem não vê custo.
@@ -181,7 +182,7 @@ export const TEXTOS_CHEGOU = {
   ligarCodigo: (cod: string) => "Ligando, a Aura guarda o código " + cod + " deste fornecedor e acha sozinha na próxima nota.",
   trocarProduto: "Trocar produto",
   margemTitulo: "Preço dos produtos novos",
-  margemRotulo: "Margem sobre o custo",
+  margemRotulo: "Markup sobre o custo",
   margemAplicar: "Aplicar",
 
   mostrarOutros: (n: number) => "Mostrar os outros " + n + " " + plural(n, "item", "itens") + ", já " + plural(n, "pronto", "prontos"),
