@@ -46,6 +46,7 @@ import { useLinkDoHistorico } from "@/components/historico-produto/useHistoricoD
 import { periodoDaVenda } from "@/components/historico-produto/links";
 import { hojeEmSaoPaulo } from "@/components/calendario-financeiro/regras";
 import { NotaPendente, type PreenchidoAgora } from "@/components/nfe55/NotaPendente";
+import { semCadastroNaNota } from "@/utils/linhaAvulsaNaNota";
 import { esperaNcm, semNcmDoErro, TEXTOS_NOTA_PENDENTE, type NcmAvulso } from "@/utils/notaSemNcm";
 import { COR_CANC, COR_TROCA, FUNDO_AVISO, FUNDO_CANC, FUNDO_TROCA, Pilula } from "./vendasVidro";
 
@@ -259,6 +260,7 @@ export function SaleDetailModal({
               quantity: it.quantity,
               unit_price: it.unit_price,
               discount: it.discount,
+              ...semCadastroNaNota({ sem_cadastro: it.sem_cadastro, item_id: it.id, product_name: it.product_name }),
             };
           }),
           // 13/11/2026: o desconto da venda (cupom + manual). O backend lê a

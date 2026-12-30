@@ -35,7 +35,7 @@
 // "Emitir NFC-e" que falhava ao tocar; a automática não dispara.
 // ============================================================
 import { useEffect, useRef } from "react";
-import { camposFiscaisDaLinhaAvulsa } from "@/utils/linhaAvulsaNaNota";
+import { camposFiscaisDaLinhaAvulsa, semCadastroNaNota } from "@/utils/linhaAvulsaNaNota";
 import { View, Text, StyleSheet, Pressable, Platform, ActivityIndicator } from "react-native";
 import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
@@ -54,8 +54,8 @@ import { NotaPendente, type PreenchidoAgora } from "@/components/nfe55/NotaPende
 import { TEXTOS_NOTA_PENDENTE } from "@/utils/notaSemNcm";
 
 export type NfceActionsItem = {
-  product_id: string;
-  product_name: string;
+  product_id: string | null;
+  product_name: string | null;
   quantity: number;
   unit_price: number;
   /** 29/10/2026 (tq-39): desconto do item no total da linha (vDesc). */
@@ -64,6 +64,9 @@ export type NfceActionsItem = {
    *  o servidor tira da NFC-e (nfceSemServico.js); o resto segue o cadastro. */
   unit?: string;
   nota_fiscal?: "nfce" | "nfse" | null;
+  /** 30/12/2026: vendido sem cadastro. A nota pede o nome e o NCM (NotaPendente). */
+  sem_cadastro?: boolean;
+  item_id?: string | null;
 };
 
 export type NfceActionsProps = {
@@ -196,6 +199,7 @@ export function NfceActions({
         // Só a linha avulsa (mão de obra da OS) leva unit/nota_fiscal;
         // produto do catálogo vai pelo cadastro (uCom/uTrib da nota real).
         ...camposFiscaisDaLinhaAvulsa(i.product_id, i.unit, i.nota_fiscal),
+        ...semCadastroNaNota(i),
       })),
       sale_id: saleId,
       customer_cpf: customerCpf || undefined,

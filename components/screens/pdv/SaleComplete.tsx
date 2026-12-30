@@ -284,6 +284,8 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
     // 19/12/2026 (Mecânica): mão de obra da OS (item avulso) sai da NFC-e.
     // Produto do catálogo nunca leva unit/nota_fiscal no corpo.
     ...camposFiscaisDaLinhaAvulsa(i.productId, i.unit, i.notaFiscal),
+    // 30/12/2026: vendido sem cadastro vai com o que foi digitado, nunca "sem descrição".
+    ...(i.semCadastro ? { sem_cadastro: true, item_id: i.itemId, product_id: null, product_name: i.semCadastro.nome } : {}),
   }));
   // O frete foi uma linha da venda: vai na nota também, senão a soma dos
   // pagamentos não fecha com os itens.
