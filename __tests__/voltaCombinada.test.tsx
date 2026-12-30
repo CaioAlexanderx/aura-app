@@ -101,7 +101,7 @@ function DepoisDasFotos() {
 describe("textos", () => {
   test("a prévia e a pergunta são as aprovadas, e só dizem a hora que o servidor confirmou", () => {
     expect(previaDaMensagem(OFERTA, "fotos")).toBe("Bom dia, Helena! Suas peças já estão no Caixa, prontas para vender.");
-    expect(previaDaMensagem({ ...OFERTA, nome: null }, "venda")).toBe("Bom dia! Ontem a loja vendeu R$ 129,00 em 1 venda.");
+    expect(previaDaMensagem({ ...OFERTA, nome: null }, "venda")).toBe("Bom dia! Ontem a loja vendeu R$\u00a0129,00 em 1 venda.");
     expect(previaDaMensagem({ ...OFERTA, previas: { fotos: null, venda: null } }, "venda")).toBeNull();
     expect(textoDaPergunta(OFERTA, "fotos")).toBe("Suas peças ficam prontas até as 10h. A que horas a loja abre?");
     expect(textoDaPergunta({ ...OFERTA, previas: { fotos: { pronta_as: null, frase: "x" }, venda: null } }, "fotos")).toBe("A que horas a loja abre?");
@@ -216,7 +216,7 @@ describe("depois da primeira venda", () => {
     expect(texto(t)).toContain(T.convite);
     expect(porId(t, "volta-combinada")).toBeUndefined();
     await tocar(t, "convite-da-volta-abrir");
-    expect(texto(t)).toContain("Bom dia, Helena! Ontem a loja vendeu R$ 129,00 em 1 venda.");
+    expect(texto(t)).toContain("Bom dia, Helena! Ontem a loja vendeu R$\u00a0129,00 em 1 venda.");
     await tocar(t, "volta-avisar");
     expect(texto(t)).toContain("Combinado.");
     await tocar(t, "volta-pronto");

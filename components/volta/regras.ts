@@ -47,7 +47,7 @@ const oi = (nome?: string | null) => (nome ? "Bom dia, " + nome : "Bom dia");
 /** O começo da mensagem de amanhã. null: não há o que mostrar sem inventar. */
 export function previaDaMensagem(v: Volta, momento: Momento): string | null {
   const frase = momento === "fotos" ? v.previas?.fotos?.frase : v.previas?.venda?.frase;
-  return frase ? oi(v.nome) + "! " + frase : null;
+  return frase ? oi(v.nome) + "! " + frase.replace(/R\$ /g, "R$\u00a0") : null;
 }
 
 export function textoDaPergunta(v: Volta, momento: Momento): string {
