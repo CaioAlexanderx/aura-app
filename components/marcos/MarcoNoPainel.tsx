@@ -4,12 +4,13 @@ import { View } from "react-native";
 import { TEXTOS_MARCOS as T, convidaParaLoja, fraseDosDezProdutos, frasePrimeiraVenda, fraseTerceiroDia } from "./regras";
 import { reais } from "@/components/calendario-financeiro/regras";
 import { CartaoDoMarco, ICONES_DO_MARCO, PilulaDoMarco } from "./CartaoDoMarco";
+import { FolhaDoMarco } from "./FolhaDoMarco";
 import { BotoesDosDezProdutos } from "./MarcoNoEstoque";
 import { useMarcos } from "./useMarcos";
 
 const TODOS = ["primeira_venda", "terceiro_dia", "dez_produtos"] as const;
 
-export function MarcoNoPainel({ ligado, celular, loja, hoje, vendeuHoje, agora, escreveValor, visiveis, semMexerNoEstoque, onAbrir }: {
+type Props = {
   ligado: boolean;
   celular: boolean;
   loja: string;
@@ -21,7 +22,14 @@ export function MarcoNoPainel({ ligado, celular, loja, hoje, vendeuHoje, agora, 
   visiveis: Set<string>;
   semMexerNoEstoque: boolean;
   onAbrir: (rota: string) => void;
-}) {
+};
+
+/** A folha da arte fica fora do cartão: ele pode sair da tela com ela aberta. */
+export function MarcoNoPainel(p: Props) {
+  return <><Cartao {...p} /><FolhaDoMarco /></>;
+}
+
+function Cartao({ ligado, celular, loja, hoje, vendeuHoje, agora, escreveValor, visiveis, semMexerNoEstoque, onAbrir }: Props) {
   const marco = useMarcos({ ligado, quais: TODOS, muda: hoje + (vendeuHoje ? "|vendeu" : "") });
   if (!marco) return null;
   const { m, guardar } = marco;
