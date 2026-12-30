@@ -38,7 +38,8 @@ jest.mock("@/hooks/useGlobalBarcodeScanner", () => ({ useGlobalBarcodeScanner: (
 jest.mock("@/hooks/useCompanyProfile", () => ({ useCompanyProfile: () => null }));
 jest.mock("@/hooks/useMatconQuote", () => ({ useMatconQuote: () => ({}) }));
 jest.mock("@/hooks/useMatconReferral", () => ({ useMatconReferral: () => ({}) }));
-jest.mock("@/hooks/useOrcamentoNoCaixa", () => ({ useOrcamentoNoCaixa: () => {}, chaveDoOrcamento: () => null }));
+let mockAplicar: any;
+jest.mock("@/hooks/useOrcamentoNoCaixa", () => ({ useOrcamentoNoCaixa: (p: any) => { mockAplicar = p.aplicar; }, chaveDoOrcamento: () => null }));
 jest.mock("@/hooks/useComandaNoCaixa", () => ({ useComandaNoCaixa: () => ({}) }));
 jest.mock("@/components/screens/pdv/ComandasAbertasPanel", () => ({ useComandasAbertas: () => ({ comandas: [] }) }));
 jest.mock("@/components/screens/pdv/flyToCart", () => ({ flyToCart: jest.fn() }));
@@ -96,6 +97,17 @@ test("cobrar: um toque grava a venda, com a linha sem produto", async () => {
   await espera();
   expect(mockVendas).toHaveLength(1);
   expect(mockVendas[0].items).toEqual([{ sem_cadastro: true, name: "vestido", quantity: 1, unit_price: 129 }]);
+});
+
+test("orçamento com a linha sem nome: volta como venda sem cadastro; item digitado segue como sempre", async () => {
+  await abrir(LIGADA, false);
+  const quote = { id: "q-1", number: 7, discount: 0, items: [{ product_id: null, name: "sem descrição", unit_price: 45, quantity: 2 }, { product_id: null, name: "Frete", unit_price: 20, quantity: 1 }] };
+  await act(async () => { mockAplicar(quote, { editando: false }); });
+  await act(async () => { st.handleFinalize(); });
+  await espera();
+  expect(mockVendas[0].items[0]).toEqual({ sem_cadastro: true, name: null, quantity: 2, unit_price: 45 });
+  expect(mockVendas[0].items[1]).toMatchObject({ quantity: 1, unit_price: 20 });
+  expect(mockVendas[0].items[1].sem_cadastro).toBeUndefined();
 });
 
 test("caixa fechado: avisa, não grava e a linha fica na venda", async () => {

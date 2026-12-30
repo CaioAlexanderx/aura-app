@@ -1124,10 +1124,10 @@ export function useCart(
 
   // ── Vender sem cadastrar (30/12/2026) ────────────────────────
   /** Uma linha só com o valor. O mesmo preço no dinheiro e no cartão: é o que a pessoa digitou. */
-  function adicionarSemCadastro(venda: { nome: string | null; valor: number }) {
+  function adicionarSemCadastro(venda: { nome: string | null; valor: number; quantidade?: number }) {
     var linha: CartItem = {
       productId: chaveSemCadastro(), name: venda.nome || SEM_DESCRICAO, semCadastro: { nome: venda.nome },
-      price: venda.valor, listPrice: venda.valor, qty: 1,
+      price: venda.valor, listPrice: venda.valor, qty: venda.quantidade || 1,
       ...(cartaoOn ? { cardPrice: venda.valor, cardListPrice: venda.valor } : {}),
     };
     if (finalizandoRef.current) {

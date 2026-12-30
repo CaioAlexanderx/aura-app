@@ -58,7 +58,7 @@ import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { decisaoDoEnter, indiceDoDestaque, moverDestaque } from "@/utils/destaqueDaBusca";
 import { marcarEntrada } from "@/services/temposDaVenda";
 import { useOrdemNoCaixa } from "@/hooks/useOrdemNoCaixa";
-import { vendaSemCadastroLigada } from "@/utils/vendaSemCadastro";
+import { SEM_DESCRICAO, vendaSemCadastroLigada } from "@/utils/vendaSemCadastro";
 import { osDeVeiculoLigada } from "@/utils/frenteMecanica";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -856,6 +856,12 @@ export function usePdvState() {
       // parar dentro dele ao salvar.
       if (editando) rawNewSale();
       quote.items.forEach((it, idx) => {
+        // 30/12/2026: a linha só com o valor, guardada num orçamento, volta como
+        // venda sem cadastro: "sem descrição" nunca vira o nome dela na nota.
+        if (!it.product_id && it.name === SEM_DESCRICAO && Number(it.unit_price) > 0 && vendaSemCadastroLigada(pdvSettings)) {
+          adicionarSemCadastro({ nome: null, valor: Number(it.unit_price), quantidade: Number(it.quantity) || 1 });
+          return;
+        }
         // Item sem product_id (avulso, digitado no orçamento) ganha uma
         // chave sintética só pra existir no carrinho — não bate com
         // nenhum produto do catálogo, então não soma quantidade com
