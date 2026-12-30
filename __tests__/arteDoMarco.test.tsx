@@ -112,3 +112,50 @@ test("dez produtos não tem arte", async () => {
   await expect(arteDoMarco!({ mostrar: "dez_produtos", dados: { loja_online: "nenhuma" }, ligados: true }, { id: "L1", nome: "Loja Um" })).resolves.toBe(false);
   expect(useArteDoMarco.getState().pedido).toBeNull();
 });
+
+// ── 30/12/2026: cartão do marco (6.3) ────────────────────────
+describe("um ano de loja, cem vendas e as outras artes", () => {
+  const ANO = { mostrar: "um_ano_de_loja", dados: {}, ligados: true, pode_mudar: true, outras: ["centesima_venda", "loja_online"] };
+  const frases = () => mockDesenhar.mock.calls.map((c) => c[0].frase);
+
+  test("um ano: a arte com o apoio, as outras em miniatura e a frase do mockup", async () => {
+    await abrirArte(ANO);
+    expect(id("painel-marco")!.textContent).toContain("Um ano de loja");
+    const folha = id("folha-da-arte")!.textContent;
+    for (const x of ["Marco da loja", "Um ano de loja.", "Outras artes de marco", "A arte nunca mostra valores em reais.", "Postar", "Baixar a imagem"]) expect(folha).toContain(x);
+    expect(mockDesenhar.mock.calls.some((c) => c[0].frase === "Um ano de loja." && c[0].apoio === "A gente agradece cada visita." && c[0].letra === 54)).toBe(true);
+    expect(frases()).toEqual(expect.arrayContaining(["Cem vendas. A gente agradece.", "Agora também pelo site."]));
+  });
+
+  test("escolher outra troca a arte que vai ser postada, e a primeira volta para a fileira", async () => {
+    await abrirArte(ANO);
+    mockDesenhar.mockClear();
+    await tocar("arte-outra-2");
+    expect(mockDesenhar.mock.calls.some((c) => c[0].frase === "Agora também pelo site." && c[1] === "stories")).toBe(true);
+    expect(id("arte-outra-2")).toBeNull();
+    expect(id("arte-outra-0")).toBeTruthy();
+    await tocar("arte-postar");
+    await tocar("arte-fechar");
+    expect(guardou()).toEqual([["POST", "/companies/L1/marcos/um_ano_de_loja/visto", { guardar: true }]]);
+  });
+
+  test("cem vendas, sem outras artes: sem a fileira", async () => {
+    await abrirArte({ mostrar: "centesima_venda", dados: {}, ligados: true, pode_mudar: true });
+    expect(id("painel-marco")!.textContent).toContain("Cem vendas na Aura");
+    expect(id("folha-da-arte")!.textContent).not.toContain("Outras artes de marco");
+  });
+
+  test("os três passaram: segue perguntando enquanto pode vir mais; servidor antigo cala só por hoje", async () => {
+    const vazio = { mostrar: null, dados: null, ligados: true, pode_mudar: true, completo: true };
+    const guardado = () => localStorage.getItem("aura_marcos_todos_L1");
+    const abrir = async (m: any) => { mockMarco = m; cache = qc(); host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host); await pintar(); await espera(); await act(async () => { root.unmount(); }); host.remove(); };
+    await abrir({ ...vazio, tem_mais: true });
+    expect(guardado()).toBeNull();
+    await abrir(vazio);
+    expect(guardado()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    localStorage.clear();
+    await abrir({ ...vazio, tem_mais: false });
+    expect(guardado()).toBe("1");
+    root = createRoot(document.createElement("div"));
+  });
+});

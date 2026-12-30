@@ -159,7 +159,8 @@ describe("quem vê", () => {
 
   test("módulo próprio no Negócio, junto da permissão Painel; some sem o Painel", () => {
     expect(MODULE_PLAN_MAP.painel_perfumaria).toBe("negocio");
-    expect(PERM_TO_MODULES.painel).toEqual(["painel", "painel_perfumaria"]);
+    // 30/12/2026: e o mês da loja (/mes-da-loja, sem item no menu).
+    expect(PERM_TO_MODULES.painel).toEqual(["painel", "painel_perfumaria", "painel.mes_da_loja"]);
     expect(computeVisibleModules("essencial", {}, null).has("painel_perfumaria")).toBe(false);
     expect(computeVisibleModules("negocio", {}, null).has("painel_perfumaria")).toBe(true);
     expect(computeVisibleModules("essencial", { painel_perfumaria: true }, null).has("painel_perfumaria")).toBe(true);
