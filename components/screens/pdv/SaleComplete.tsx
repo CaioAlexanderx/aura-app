@@ -64,6 +64,7 @@
 // automática o papel do vale sai junto. Venda sem vale: tela e cupom iguais.
 // ============================================================
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
+import { GuardarDepoisDaVenda } from "@/components/vendidos/ConviteDeGuardar";
 import { camposFiscaisDaLinhaAvulsa } from "@/utils/linhaAvulsaNaNota";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, Platform } from "react-native";
@@ -674,6 +675,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
             <EtiquetaDeTecla acao="novaVenda" inv />
           </Pressable>
         </View>
+        {!offline && <GuardarDepoisDaVenda companyId={company?.id} saleId={sale.id} itens={sale.items} />}
         {/* ap-24 (12/12/2026): só no app para PC, sem impressora de cupom escolhida neste computador. */}
         <AvisoDaImpressoraDoCupom imprimeSozinho={Platform.OS === "web" && imprimeNesteAparelho(pdvSettings as any, company?.id)} />
         {/* 17/11/2026 (p-147): bipar aqui começa a venda nova com o item. */}

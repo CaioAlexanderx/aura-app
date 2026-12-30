@@ -46,7 +46,10 @@ import { useLinkDoHistorico } from "@/components/historico-produto/useHistoricoD
 import { periodoDaVenda } from "@/components/historico-produto/links";
 import { hojeEmSaoPaulo } from "@/components/calendario-financeiro/regras";
 import { NotaPendente, type PreenchidoAgora } from "@/components/nfe55/NotaPendente";
+import type { SaleDetailsItem } from "@/services/salesApi";
 import { semCadastroNaNota } from "@/utils/linhaAvulsaNaNota";
+import { GuardarDoDetalhe } from "@/components/vendidos/ConviteDeGuardar";
+import { SEM_DESCRICAO } from "@/utils/vendaSemCadastro";
 import { esperaNcm, semNcmDoErro, TEXTOS_NOTA_PENDENTE, type NcmAvulso } from "@/utils/notaSemNcm";
 import { COR_CANC, COR_TROCA, FUNDO_AVISO, FUNDO_CANC, FUNDO_TROCA, Pilula } from "./vendasVidro";
 
@@ -364,6 +367,13 @@ export function SaleDetailModal({
     }
   }
   const items = detail?.items || [];
+  // 30/12/2026: o vendido sem cadastro vira produto daqui mesmo, na loja da venda.
+  const guardarDe = (it: SaleDetailsItem) => (it.sem_cadastro && sale && !isCancelled ? (
+    <GuardarDoDetalhe companyId={effectiveCompanyId} saleId={sale.id} item={{
+      id: it.id, product_id: it.product_id, sem_cadastro: true, nome: it.product_name === SEM_DESCRICAO ? null : it.product_name,
+      preco: Number(it.unit_price) || 0, em: String((sale as any).created_at || ""),
+    }} />
+  ) : null);
   const customer = detail?.customer;
   const seller = detail?.seller;
 
@@ -658,7 +668,7 @@ export function SaleDetailModal({
               {textoDesconto ? <Text testID="venda-desconto-dividido" style={tx(13.5, C.ink3, "400", { lineHeight: 19 })}>{textoDesconto}</Text> : null}
             </View>
             {lucroDaVenda ? (
-              <ProdutosComLucro itens={items} lucro={lucroDaVenda} estreito={estreito} aoSair={onClose} historicoDe={historicoDe} />
+              <ProdutosComLucro itens={items} lucro={lucroDaVenda} estreito={estreito} aoSair={onClose} historicoDe={historicoDe} guardarDe={guardarDe} />
             ) : (
             <View style={s.itemsBox}>
               {items.length === 0 && <Text style={s.noItems}>Esta venda não tem produtos.</Text>}
@@ -676,6 +686,7 @@ export function SaleDetailModal({
                         {item.discount > 0 ? "  - " + brl(item.discount) : ""}
                       </Text>
                       {devolvido && <Text style={s.itemReturned}>{devolvido}</Text>}
+                      {guardarDe(item)}
                     </View>
                     <Text style={s.itemTotal}>{brl(item.total_price)}</Text>
                   </View>

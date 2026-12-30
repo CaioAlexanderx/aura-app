@@ -78,6 +78,16 @@ export function comIdDaVenda<T extends LinhaDaTela>(itens: T[], gravadas: LinhaD
   });
 }
 
+/** O que os relatórios de produtos trazem à parte (só quando há alguma). */
+export type VendasSemCadastro = {
+  nome?: string; vendas: number; valor: number;
+  itens?: { nome: string | null; preco: number; vendas: number; valor: number }[];
+};
+
+export function nVendas(n: number): string {
+  return n === 1 ? "1 venda" : n.toLocaleString("pt-BR") + " vendas";
+}
+
 export const TEXTOS_SEM_CADASTRO = {
   meta: "Nenhum produto ainda",
   titulo: "Caixa",

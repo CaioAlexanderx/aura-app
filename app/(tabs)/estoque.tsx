@@ -143,6 +143,7 @@ import { useFiltroDeLoja } from "@/hooks/useFiltroDeLoja";
 import { FiltroDeLoja, SeloDaLoja } from "@/components/screens/estoque/FiltroDeLoja";
 // 28/12/2026: "Repor estoque" (o que chegou ao mínimo, um pedido por
 // fornecedor). Painel dentro do Estoque, sem rota nem módulo próprio.
+import { LinkDosVendidos } from "@/components/vendidos/LinkDosVendidos";
 import { useReporNoEstoque } from "@/components/screens/estoque/repor/useReporNoEstoque";
 import { custoDeRepor, estaNoMinimo } from "@/components/screens/estoque/repor/reporRegras";
 import { TR as TEXTOS_REPOR } from "@/components/screens/estoque/repor/textosRepor";
@@ -1196,6 +1197,9 @@ export default function EstoqueScreen() {
             )}
           </View>
         )}
+
+        {/* 30/12/2026: o que saiu só pelo valor e ainda não é produto. */}
+        <LinkDosVendidos />
 
         {(temUltimosReajustes || podeTransferir || !!repor.lista) && (
           <View style={s.linksTopo}>

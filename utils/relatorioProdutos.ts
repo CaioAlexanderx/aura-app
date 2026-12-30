@@ -23,6 +23,8 @@
 // Chave de módulo PRÓPRIA da aba (regra 3 do CLAUDE.md): MODULE_PLAN_MAP e
 // PERM_TO_MODULES em hooks/useVisibleModules.ts. Aba, não item de menu: não
 // entra no NAV (como 'crediario.config').
+import type { VendasSemCadastro } from "@/utils/vendaSemCadastro";
+
 export var MOD_RELATORIOS = "financeiro.relatorios";
 
 // ── tipos da resposta ──────────────────────────────────────────────────
@@ -96,6 +98,8 @@ export type RespostaRelatorio = {
   pode_ver_custo: boolean;
   /** 14/11/2026: categorias que só existem como texto no produto (backend novo). */
   categorias_texto?: string[];
+  /** 30/12/2026: fora de `linhas` e dos totais de peças. Ausente = nenhuma. */
+  vendas_sem_cadastro?: VendasSemCadastro;
 };
 
 // ── modelos, colunas e ordens ──────────────────────────────────────────

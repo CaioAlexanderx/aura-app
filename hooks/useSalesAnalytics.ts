@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { companiesApi } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
+import type { VendasSemCadastro } from "@/utils/vendaSemCadastro";
 
 // 28/12/2026: a analise de vendas do Painel mudou para
 // components/painel-vidro/useDadosDoPainel.ts; aqui ficou a de produtos.
@@ -44,6 +45,8 @@ export type ProductRanking = {
   period: ProductRankingPeriod;
   products: ProductRankingItem[];
   summary: { total_products: number; total_sold: number; total_revenue: number };
+  // 30/12/2026: fora de `products` e dos totais. Ausente = nenhuma.
+  vendas_sem_cadastro?: VendasSemCadastro;
   total_revenue?: number;
   total_products?: number;
   curve_summary?: { A: number; B: number; C: number };
