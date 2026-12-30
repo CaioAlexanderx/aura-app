@@ -161,7 +161,7 @@ import type { TextInput } from "react-native";
 import { marcarOcupado } from "@/lib/atualizacaoDesktop";
 import { validadesApi } from "@/services/validadesApi";
 import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
-import { chaveDaLinha, chaveDoVencido, kitsComVencido, limparConferidos, mapaDoVencido, primeiroVencidoSemConferir, vencidoAoLancar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
+import { chaveDaLinha, chaveDoVencido, kitZeradoPorVencido, kitsComVencido, limparConferidos, mapaDoVencido, primeiroVencidoSemConferir, vencidoAoLancar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
 import { lerItensDosKits } from "@/services/kitsApi";
 import { KIT_QUERY_KEY } from "@/hooks/useKits";
 
@@ -1012,8 +1012,8 @@ export function usePdvState() {
   // que decide se o botão "Mostrar zerados" aparece (app/(tabs)/pdv.tsx), e
   // nessa loja não há o que esconder.
   const outOfStockCount = useMemo(
-    () => (vendeSemEstoque ? 0 : products.reduce((acc, p) => acc + (produtoTemEstoque(p) ? 0 : 1), 0)),
-    [products, vendeSemEstoque],
+    () => (vendeSemEstoque ? 0 : products.reduce((acc, p) => acc + (kitZeradoPorVencido(p, mapaVencidos) || produtoTemEstoque(p) ? 0 : 1), 0)),
+    [products, vendeSemEstoque, mapaVencidos],
   );
 
   // ── Mapa olfativo (Perfumaria, fase 4) ──────────────────────────────────────
@@ -1083,10 +1083,10 @@ export function usePdvState() {
         casaBusca &&
         (catsAceitas.length === 0 || catsAceitas.includes(p.category)) &&
         (familia === "all" || fichasOlfativas[(p as any).id]?.familia === familia) &&
-        apareceParaVender(p, { mostrarZerados: showOutOfStock, vendeSemEstoque })
+        (apareceParaVender(p, { mostrarZerados: showOutOfStock, vendeSemEstoque }) || kitZeradoPorVencido(p, mapaVencidos))
       );
     });
-  }, [products, productIndex, query, catsAceitas, familia, fichasOlfativas, showOutOfStock, vendeSemEstoque, indiceDePecas]);
+  }, [products, productIndex, query, catsAceitas, familia, fichasOlfativas, showOutOfStock, vendeSemEstoque, indiceDePecas, mapaVencidos]);
 
   const { paginated, page, totalPages, total: filteredTotal, goTo } =
     usePagination(filtered, PAGE_SIZE, query + cat + (showOutOfStock ? "1" : "0") + (familia === "all" ? "" : "|" + familia));
