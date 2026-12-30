@@ -26,7 +26,7 @@ jest.mock("@/components/crediario/DevolucaoModal", () => ({ DevolucaoModal: () =
 jest.mock("@/components/nfse/NfseDaOrigem", () => ({ NfseDaOrigem: () => null }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: undefined, isLoading: false }) }));
 jest.mock("@/stores/auth", () => {
-  const useAuthStore: any = () => ({ company: { id: "empresa-1", name: "Loja" } });
+  const useAuthStore: any = () => ({ company: { id: "empresa-1", name: "Loja" }, consolidatedView: mockTodasAsLojas });
   useAuthStore.getState = () => ({ token: "tk" });
   return { useAuthStore };
 });
@@ -35,6 +35,7 @@ jest.mock("@/hooks/usePdvSettings", () => ({
 }));
 
 let mockDetail: any = null;
+let mockTodasAsLojas = false;
 const mockCancelSale = jest.fn();
 jest.mock("@/hooks/useSales", () => ({
   useSaleDetail: () => ({ detail: mockDetail, isLoading: false, error: null }),
@@ -173,4 +174,46 @@ test("venda sem nota: confirmação como antes", async () => {
   await confirmar(tree);
   expect(mockCancelSale).toHaveBeenCalledWith({ saleId: "venda-1", reason: "", cancelarNota: false });
   tree.unmount();
+});
+
+// ── A ordem desta troca ou devolução já foi cobrada em outra venda (30/12/2026) ──
+describe("ordem cobrada de novo", () => {
+  const TEXTO = "A ordem 12 já foi cobrada de novo, em outra venda. Para desfazer esta troca ou devolução, cancele antes essa outra venda.";
+  const recusa = (extra: any = {}) => ({ data: { code: "OS_COBRADA_DE_NOVO", error: TEXTO, sale_id: "venda-9", company_id: "empresa-1", ...extra } });
+  afterEach(() => { mockTodasAsLojas = false; });
+
+  async function tentar(erro: any, onClose = jest.fn()) {
+    mockDetail = detalhe(null);
+    mockCancelSale.mockRejectedValueOnce(erro);
+    const tree = montar(onClose);
+    abrirConfirmacao(tree);
+    await confirmar(tree);
+    return tree;
+  }
+
+  test("o aviso fica na janela e o botão abre aquela venda", async () => {
+    const onClose = jest.fn();
+    const tree = await tentar(recusa(), onClose);
+    expect(flatten(tree.toJSON())).toContain(TEXTO);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => { porId(tree, "venda-abrir-outra")[0].props.onPress(); });
+    expect(onClose).toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledWith("/vendas?venda=venda-9&loja=empresa-1");
+  });
+
+  test("venda de outra loja: abre em Todas as lojas; com uma loja só, fica o texto", async () => {
+    const so = await tentar(recusa({ company_id: "empresa-2" }));
+    expect(porId(so, "venda-abrir-outra")).toHaveLength(0);
+    expect(toast.error).toHaveBeenCalledWith(TEXTO);
+    mockTodasAsLojas = true;
+    const todas = await tentar(recusa({ company_id: "empresa-2" }));
+    expect(porId(todas, "venda-abrir-outra")).toHaveLength(1);
+  });
+
+  test("servidor sem o id da venda: só o texto", async () => {
+    const tree = await tentar(recusa({ sale_id: undefined, company_id: undefined }));
+    expect(porId(tree, "venda-abrir-outra")).toHaveLength(0);
+    expect(toast.error).toHaveBeenCalledWith(TEXTO);
+  });
 });
