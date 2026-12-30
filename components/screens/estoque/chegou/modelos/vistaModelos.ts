@@ -10,7 +10,7 @@ import { custoMuitoAcima } from "@/utils/entradaDeMercadoria";
 import type { ProdutoDaLoja } from "../chegouRegras";
 import { TM, lista } from "./textosModelos";
 import { esperaResposta } from "./resumir";
-import { OPCAO_NOVA, OPCAO_VARIOS, perguntaAberta, type AcaoDoModelo, type Celula, type ConferenciaPorModelo, type ErroNoModelo, type Modelo, type Pergunta } from "./tipos";
+import { OPCAO_NOVA, OPCAO_VARIOS, perguntaAberta, precoDigitado, recebeMarkup, type AcaoDoModelo, type Celula, type ConferenciaPorModelo, type ErroNoModelo, type Modelo, type Pergunta } from "./tipos";
 
 export const brl = (n: number | null | undefined) =>
   Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -290,8 +290,15 @@ export function textoDaAcao(acao: AcaoDoModelo, antes: ConferenciaPorModelo, dep
     case "mudarMinimo":
     case "mudarMinimoDosTamanhos": return D.minimo;
     case "aplicarMargem": {
-      const n = depois.modelos.filter((x) => { const a = antes.modelos.find((y) => y.id === x.id); return !!a && a.preco !== x.preco; }).length;
-      return TM.margemAplicada(n, fmtQty(acao.margem));
+      const novos = depois.modelos.filter(recebeMarkup);
+      const mudou = (x: Modelo) => { const a = antes.modelos.find((y) => y.id === x.id); return !!a && a.preco !== x.preco; };
+      return TM.margemAplicada({
+        calculados: novos.filter(mudou).length,
+        jaEstavam: novos.filter((x) => !mudou(x) && !!x.preco && x.markup === Number(acao.margem)).length,
+        digitados: novos.filter(precoDigitado).length,
+        semCusto: novos.filter((x) => !x.preco).length,
+        pct: fmtQty(acao.margem),
+      });
     }
     case "minimoParaTodos": {
       const entram = depois.modelos.filter((x) => !x.foraDaEntrada);

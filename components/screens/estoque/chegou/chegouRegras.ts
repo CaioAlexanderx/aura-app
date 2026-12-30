@@ -307,7 +307,11 @@ export function acharProduto(
 
 /** Decisão da pessoa numa linha. Sem decisão = o que a Aura achou. */
 export type DecisaoDaLinha =
-  | { tipo: "novo"; nome: string; preco: number | null; categoria?: string | null; /** 30/12/2026: código interno da loja (SKU). */ codigoInterno?: string | null }
+  | {
+      tipo: "novo"; nome: string; preco: number | null; categoria?: string | null; /** 30/12/2026: código interno da loja (SKU). */ codigoInterno?: string | null;
+      /** 30/12/2026: o markup (%) que deu o preço; null ou ausente = digitado pela lojista, ou sem preço. */
+      markup?: number | null;
+    }
   | { tipo: "ligar"; produtoId: string | null }
   | { tipo: "fora" };
 
@@ -393,12 +397,19 @@ export function decisaoDeNovo(
   semCusto: boolean,
   margemPct: number = MARGEM_PADRAO_DOS_NOVOS,
 ): DecisaoDaLinha {
-  return { tipo: "novo", nome: item.descricao.trim(), preco: semCusto ? null : precoSugerido(item.custoUnitario, margemPct), categoria: null };
+  const preco = semCusto ? null : precoSugerido(item.custoUnitario, margemPct);
+  return { tipo: "novo", nome: item.descricao.trim(), preco, categoria: null, markup: preco ? margemPct : null };
+}
+
+/** O preço deste produto novo foi digitado pela lojista (não veio do markup)? */
+export function precoDigitadoNaLinha(d: DecisaoDaLinha): boolean {
+  return d.tipo === "novo" && !!d.preco && (d.markup ?? null) === null;
 }
 
 /**
- * "Preço dos produtos novos · Margem sobre o custo · Aplicar" (A4b): refaz o
- * preço de todos os novos pela margem, sobre o custo de cada linha.
+ * "Preço dos produtos novos · Markup sobre o custo · Aplicar" (A4b): refaz o
+ * preço dos novos pelo markup, sobre o custo de cada linha. 30/12/2026: o
+ * preço que a lojista digitou fica; o que veio de um markup é refeito.
  */
 export function aplicarMargemAosNovos(
   decisoes: Record<number, DecisaoDaLinha>,
@@ -409,14 +420,21 @@ export function aplicarMargemAosNovos(
   for (const k of Object.keys(decisoes)) {
     const n = Number(k);
     const d = decisoes[n];
-    if (d.tipo !== "novo") { novo[n] = d; continue; }
+    if (d.tipo !== "novo" || precoDigitadoNaLinha(d)) { novo[n] = d; continue; }
     const p = precoSugerido(custoPorLinha[n], margemPct);
-    novo[n] = p ? { ...d, preco: p } : d;
+    novo[n] = p ? { ...d, preco: p, markup: margemPct } : d;
   }
   return novo;
 }
 
-/** Margem de um preço sobre o custo (100 = o dobro do custo). null sem custo. */
+/** O custo da linha mudou: o preço que veio do markup acompanha. O digitado fica. */
+export function seguirOCusto(d: DecisaoDaLinha | undefined, custo: number): DecisaoDaLinha | undefined {
+  if (!d || d.tipo !== "novo" || (d.markup ?? null) === null || !d.preco) return d;
+  const p = precoSugerido(custo, d.markup!);
+  return p && p !== d.preco ? { ...d, preco: p } : d;
+}
+
+/** Markup: quanto o preço está acima do custo (100 = o dobro do custo). null sem custo. */
 export function margemSobreCusto(preco: number | null | undefined, custo: number | null | undefined): number | null {
   const p = Number(preco), c = Number(custo);
   if (!(p > 0) || !(c > 0)) return null;
