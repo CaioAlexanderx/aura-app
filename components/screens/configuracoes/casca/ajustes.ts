@@ -75,6 +75,7 @@ export const AJUSTES: AjusteDef[] = [
   { id: "telefone-da-loja", nome: "Telefone da loja", grupo: "loja", secao: "contato", palavras: "contato whatsapp vitrine", dica: "Aparece na vitrine e no canal digital.", quando: daLoja },
   { id: "cnpj-e-regime", nome: "CNPJ e regime", grupo: "loja", secao: "documento", palavras: "documento cpf receita", dica: "O CNPJ vem da Receita Federal e define o regime da loja.", quando: daLoja },
   { id: "frente-da-loja", nome: "Frente da loja", grupo: "loja", secao: "frente", palavras: "segmento ramo", dica: "Escolha a frente que a loja usa. Muda o que a Aura mostra.", quando: daLoja },
+  { id: "marcos-da-loja", nome: "Marcos da loja", grupo: "loja", secao: "marcos", palavras: "primeira venda conquista cartao comemorar", dica: "Escolha se a Aura mostra os marcos da loja.", quando: (c) => !c.consolidado && c.podeTrocarFrente },
 
   // ── Caixa e vendas ──
   {
@@ -258,6 +259,11 @@ export const AJUSTES: AjusteDef[] = [
       const dia = c.relatorio.dia != null ? DIAS[c.relatorio.dia] : null;
       return { texto: dia && c.relatorio.hora != null ? dia + ", " + c.relatorio.hora + "h" : "Ligado" };
     },
+  },
+  {
+    id: "aviso-da-manha", nome: "Aviso da manhã", grupo: "avisos", secao: "manha", palavras: "bom dia hora loja abre notificacao email parar",
+    dica: "Mude a hora ou pare de receber o aviso da manhã.",
+    quando: (c) => !c.consolidado && !!c.avisoDaManha,
   },
   {
     id: "avisos-no-celular", nome: "Avisos no celular", grupo: "avisos", secao: "celular", palavras: "notificacao push pedido",

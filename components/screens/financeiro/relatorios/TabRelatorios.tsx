@@ -31,6 +31,7 @@ import { AjustarRelatorio, type CategoriaDoPainel } from "./AjustarRelatorio";
 import { useCategories } from "@/hooks/useCategories";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { BaixarRelatorio } from "./BaixarRelatorio";
+import { LinhaVendasSemCadastro } from "@/components/vendidos/LinhaVendasSemCadastro";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
 import { PARAMS_DO_RELATORIO, type PedidoDoRelatorio } from "@/utils/relatorioPeloLink";
 import { formatarCnpj, TETO_DO_ARQUIVO, type Empresa } from "@/utils/relatorioArquivo";
@@ -347,6 +348,8 @@ export function TabRelatorios({ hrefCustos, link }: Props) {
               historicoDe={historicoDe}
             />
           )}
+
+          <LinhaVendasSemCadastro dados={r.resposta.vendas_sem_cadastro} />
 
           {r.resposta.total_linhas > 0 && (
             <>

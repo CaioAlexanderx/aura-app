@@ -4,8 +4,11 @@
 // ============================================================
 import { request } from "./api";
 
-export type ProdutoQueFalta = { product_id: string | null; nome: string; categoria?: string | null; material?: string | null };
-export type NcmParaSalvar = { product_id: string; ncm: string; origem: "sugestao" | "digitado" };
+import type { ProdutoSemNcm } from "@/utils/notaSemNcm";
+
+export type ProdutoQueFalta = ProdutoSemNcm & { categoria?: string | null; material?: string | null };
+/** Produto do cadastro, ou (30/12/2026) a linha vendida sem cadastro, que vai com o nome e vira produto. */
+export type NcmParaSalvar = { ncm: string; origem: "sugestao" | "digitado" } & ({ product_id: string } | { item_id: string; nome: string });
 
 export const ncmApi = {
   oQueFalta: (companyId: string, nfceId: string) =>

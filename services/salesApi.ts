@@ -22,6 +22,9 @@ export type SaleDetailsItem = {
   // 09/12/2026 (lucro por venda): só com ?lucro=1 e quem vê custo. null em
   // troca, cancelada e devolução. Ausente em backend antigo.
   lucro?: LucroDoItemDoDetalhe | null;
+  // 30/12/2026: vendido sem cadastro (só nele). Sem nome digitado, product_name
+  // já vem "sem descrição".
+  sem_cadastro?: boolean;
 };
 
 // ── Lucro por venda (contrato de 09/12/2026, opt-in por ?lucro=1) ─────
@@ -332,7 +335,9 @@ export type CancelSaleResult = {
 // 02/06/2026 (b): emitir NFC-e/NF-e por venda (POST /nfce/emit).
 export type EmitNfceItem = {
   product_id?: string | null;
-  product_name: string;
+  product_name: string | null;
+  sem_cadastro?: boolean;
+  item_id?: string | null;
   quantity: number;
   unit_price: number;
   discount?: number;

@@ -37,6 +37,7 @@ import {
   View, Text, TextInput, Pressable, StyleSheet,
   ActivityIndicator,
 } from "react-native";
+import { SEM_DESCRICAO } from "@/utils/vendaSemCadastro";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { trocaApi, type SaleForTroca, type SearchForTrocaParams } from "@/services/trocaApi";
@@ -366,7 +367,7 @@ export function Step1Search({ companyId, selectedSales, onChangeSelected, onVale
                   {(row.items || []).slice(0, 3).map((it, idx) => (
                     <View key={idx} style={s.itemChip}>
                       <Text style={s.itemTxt} numberOfLines={1}>
-                        {it.quantity}× {it.product_name_snapshot}
+                        {it.quantity}× {it.product_name_snapshot || SEM_DESCRICAO}
                       </Text>
                     </View>
                   ))}

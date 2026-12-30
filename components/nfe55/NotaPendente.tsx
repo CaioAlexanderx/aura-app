@@ -7,7 +7,9 @@
 //   - um campo por produto; "Gerar" quando o nome é reconhecido, com no máximo
 //     uma pergunta (o material). Nada vem preenchido nem escolhido;
 //   - só passa código da tabela oficial, com a descrição à vista;
-//   - um toque salva no produto e emite. O item digitado vale só para a nota.
+//   - um toque salva no produto e emite. O item digitado vale só para a nota;
+//   - o vendido sem cadastro (30/12/2026) pede antes "O que foi vendido"; com o
+//     nome, o NCM segue igual e a linha vira produto. A Aura não inventa nome.
 // ============================================================
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View, Text, TextInput, Pressable, StyleSheet } from "react-native";
@@ -19,6 +21,7 @@ import { useLeitorNoCampo } from "@/hooks/useLeitorNoCampo";
 import { encaminharLeitura } from "@/hooks/useGlobalBarcodeScanner";
 import { ncmApi, type ProdutoQueFalta } from "@/services/ncmApi";
 import { gerarNcm, type NcmGerado } from "@/utils/ncm";
+import { NOME_MAX, nomeDigitado, reais } from "@/utils/vendaSemCadastro";
 import {
   TEXTOS_NOTA_PENDENTE as T, avisoDoNcm, descricaoOficial, idDoCadastro, rotuloDoMaterial,
   type NcmAvulso, type ProdutoSemNcm,
@@ -39,20 +42,25 @@ type Props = {
   emitindo?: boolean;
   /** Dentro de outro bloco (faixa, linha da lista): sem o título e a moldura. */
   semMoldura?: boolean;
+  /** Na NF-e a emissão é no fim do assistente: aqui só salva e segue. */
+  soSalvar?: boolean;
 };
 
 type Oficial = { existe: boolean | null; descricao: string | null };
-type Linha = { v: string; aviso: string; origem: "sugestao" | "digitado"; aberto: boolean };
+/** `nome` só existe depois que alguém mexe nele; antes vale o que veio da venda. */
+type Linha = { v: string; aviso: string; origem: "sugestao" | "digitado"; aberto: boolean; nome?: string };
 const VAZIA: Linha = { v: "", aviso: "", origem: "digitado", aberto: false };
 
 /** A tabela oficial não muda no meio do dia: código que existe não se pergunta de novo. */
 const jaVistos = new Map<string, Oficial>();
 export function __esquecerTabela() { jaVistos.clear(); }
 
-const chaveDe = (p: ProdutoQueFalta) => p.product_id || "nome:" + p.nome;
+const semCadastro = (p: ProdutoQueFalta) => p.sem_cadastro === true;
+const chaveDe = (p: ProdutoQueFalta) => (semCadastro(p) && p.item_id ? "item:" + p.item_id : p.product_id || "nome:" + p.nome);
+const nomeDe = (p: ProdutoQueFalta, l: Linha) => (semCadastro(p) && l.nome !== undefined ? l.nome : p.nome || "");
 
 export function NotaPendente(props: Props) {
-  const { companyId, nfceId, saleId, produtos: iniciais, onEmitir, emitindo, semMoldura } = props;
+  const { companyId, nfceId, saleId, produtos: iniciais, onEmitir, emitindo, semMoldura, soSalvar } = props;
   const { consulta, carregando } = useEstoqueConsulta();
   const modulos = useVisibleModules();
   const semEstoque = !carregando && (consulta || !modulos.has("estoque"));
@@ -110,29 +118,38 @@ export function NotaPendente(props: Props) {
   const linhaDe = (p: ProdutoQueFalta) => linhas[chaveDe(p)] || VAZIA;
   const pronto = (p: ProdutoQueFalta) => {
     const v = linhaDe(p).v;
-    return v.length === 8 && oficiais[v]?.existe === true;
+    return v.length === 8 && oficiais[v]?.existe === true && (!semCadastro(p) || !!nomeDigitado(nomeDe(p, linhaDe(p))));
   };
   const faltam = produtos.filter((p) => !pronto(p)).length;
-  const doCadastro = produtos.filter((p) => idDoCadastro(p.product_id));
+  const vendidos = produtos.filter(semCadastro);
+  /** Vendido só pelo valor: como veio da venda, para a frase não mudar a cada letra. */
+  const semNome = vendidos.some((p) => !nomeDigitado(p.nome));
+  /** O que esta gravação deixa no Estoque: o produto de sempre e o vendido sem cadastro. */
+  const paraSalvar = produtos.filter((p) => semCadastro(p) || idDoCadastro(p.product_id));
   const ocupado = enviando || !!emitindo;
 
   async function emitir() {
     if (ocupado || faltam || carga !== "pronta") return;
     setEnviando(true); setErro(null);
     try {
-      if (doCadastro.length) {
+      if (paraSalvar.length) {
         await ncmApi.salvar(companyId, {
           sale_id: saleId || null, nfce_id: nfceId || null,
-          itens: doCadastro.map((p) => ({ product_id: idDoCadastro(p.product_id)!, ncm: linhaDe(p).v, origem: linhaDe(p).origem })),
+          itens: paraSalvar.map((p) => {
+            const l = linhaDe(p);
+            return semCadastro(p)
+              ? { item_id: String(p.item_id || ""), nome: nomeDigitado(nomeDe(p, l)) || "", ncm: l.v, origem: l.origem }
+              : { product_id: idDoCadastro(p.product_id)!, ncm: l.v, origem: l.origem };
+          }),
         });
-        salvosAteAqui.current += doCadastro.length;
+        salvosAteAqui.current += paraSalvar.length;
       }
     } catch (e: any) {
       // Nada foi gravado: o que a pessoa preencheu continua na tela.
       if (vivo.current) { setErro(e?.data?.code ? e.data.error : T.semTabela); setEnviando(false); }
       return;
     }
-    const avulsos = produtos.filter((p) => !idDoCadastro(p.product_id)).map((p) => ({ nome: p.nome, ncm: linhaDe(p).v }));
+    const avulsos = produtos.filter((p) => !semCadastro(p) && !idDoCadastro(p.product_id)).map((p) => ({ nome: p.nome || "", ncm: linhaDe(p).v }));
     let numero: string | number | null | void = null;
     try { numero = await onEmitir({ avulsos, salvos: salvosAteAqui.current }); } catch {}
     if (!vivo.current) return;
@@ -140,6 +157,12 @@ export function NotaPendente(props: Props) {
     if (numero) setSaiu({ numero, salvos: salvosAteAqui.current });
     // Recusada por outro motivo: o NCM já está no produto e sai da lista.
     else if (nfceId) void buscar();
+  }
+
+  /** Com nome: o que vai ficar no Estoque. */
+  function guardadoComo(p: ProdutoQueFalta): string | null {
+    const preco = Number(p.preco) || 0;
+    return semCadastro(p) && preco > 0 && nomeDigitado(nomeDe(p, linhaDe(p))) ? T.ficaGuardado(reais(preco)) : null;
   }
 
   if (saiu) {
@@ -158,7 +181,7 @@ export function NotaPendente(props: Props) {
 
   const conteudo = (
     <>
-      {produtos.length ? <Text style={c.s}>{produtos.length > 1 ? T.faltaDestes : T.faltaUm}</Text> : null}
+      {produtos.length ? <Text style={c.s}>{semNome ? (produtos.length > 1 ? T.faltaNomeDestes : T.faltaNomeUm) : produtos.length > 1 ? T.faltaDestes : T.faltaUm}</Text> : null}
       {carga === "falhou" ? (
         <View style={c.acoes}>
           <Text style={[c.erro, c.cresce]}>{T.semTabela}</Text>
@@ -174,13 +197,16 @@ export function NotaPendente(props: Props) {
           produto={p}
           linha={linhaDe(p)}
           oficiais={oficiais}
-          gerado={carga === "pronta" ? gerarNcm(p.nome, { category: p.categoria, material: p.material }) : null}
+          gerado={carga === "pronta" ? gerarNcm(nomeDe(p, linhaDe(p)), { category: p.categoria, material: p.material }) : null}
           travado={ocupado}
+          guardado={vendidos.length > 1 ? guardadoComo(p) : null}
           mudar={(parte) => mudar(chaveDe(p), parte)}
           conferir={conferir}
         />
       ))}
       {erro ? <Text style={c.erro} testID="ncm-erro">{erro}</Text> : null}
+      {carga !== "falhou" && vendidos.length === 1 && guardadoComo(vendidos[0])
+        ? <Text style={[c.s, c.fraco]} testID="nota-fica-guardado">{guardadoComo(vendidos[0])}</Text> : null}
       {carga === "falhou" ? null : (
         <Pressable
           style={[c.btn, c.btnPri, (ocupado || faltam > 0 || carga !== "pronta") && c.apagado]}
@@ -190,11 +216,11 @@ export function NotaPendente(props: Props) {
           accessibilityState={{ disabled: ocupado || faltam > 0, busy: ocupado }}
           testID="nota-pendente-emitir"
         >
-          <Text style={c.btnPriT}>{ocupado ? T.emitindo : doCadastro.length ? T.salvarEEmitir : T.emitir}</Text>
+          <Text style={c.btnPriT}>{soSalvar ? T.salvarEContinuar : ocupado ? T.emitindo : paraSalvar.length ? T.salvarEEmitir : T.emitir}</Text>
         </Pressable>
       )}
       {carga === "pronta" && produtos.length > 1 && faltam ? <Text style={[c.s, c.fraco]}>{T.faltamProdutos(faltam)}</Text> : null}
-      {!faltam && semEstoque && doCadastro.length ? <Text style={[c.s, c.fraco]} testID="ncm-fica-registrado">{T.ficaRegistrado}</Text> : null}
+      {!faltam && semEstoque && paraSalvar.length ? <Text style={[c.s, c.fraco]} testID="ncm-fica-registrado">{T.ficaRegistrado}</Text> : null}
     </>
   );
 
@@ -220,16 +246,47 @@ function Descricao({ d }: { d: { posicao: string; folha: string } }) {
   );
 }
 
-function LinhaDoProduto({ produto, linha, oficiais, gerado, travado, mudar, conferir }: {
+function CampoDoNome({ nome, travado, mudar }: { nome: string; travado: boolean; mudar: (nome: string) => void }) {
+  const ligarLeitor = useLeitorNoCampo({ escrever: mudar, onLeitura: encaminharLeitura });
+  return (
+    <View style={c.info}>
+      <Text style={[c.s, c.forte]}>{T.oQueFoiVendido}</Text>
+      <TextInput
+        ref={ligarLeitor}
+        style={[c.input, c.inputNome, !nome && c.inputVazio]}
+        value={nome}
+        onChangeText={mudar}
+        editable={!travado}
+        maxLength={NOME_MAX}
+        placeholder={T.exemploDoNome}
+        placeholderTextColor={Colors.ink3}
+        accessibilityLabel={T.oQueFoiVendido}
+        testID="nota-o-que-foi-vendido"
+      />
+      {nomeDigitado(nome) ? null : <Text style={[c.s, c.fraco]} testID="nota-precisa-do-nome">{T.precisaDoNome}</Text>}
+    </View>
+  );
+}
+
+function LinhaDoProduto({ produto, linha, oficiais, gerado, travado, guardado, mudar, conferir }: {
   produto: ProdutoQueFalta;
   linha: Linha;
   oficiais: Record<string, Oficial | undefined>;
   gerado: NcmGerado | null;
   travado: boolean;
+  /** Vários vendidos sem cadastro: cada um diz com que preço fica no Estoque. */
+  guardado: string | null;
   mudar: (parte: Partial<Linha>) => void;
   conferir: (ncm: string) => Promise<void>;
 }) {
   const { v, aviso, aberto } = linha;
+  const vendido = semCadastro(produto);
+  const nome = nomeDe(produto, linha);
+  // Mudou o nome: a sugestão era do nome de antes e sai. O NCM digitado fica.
+  const mudarNome = (novo: string) => {
+    if (novo === nome) return;
+    mudar({ nome: novo, aberto: false, ...(linha.origem === "sugestao" ? { v: "", aviso: "", origem: "digitado" as const } : {}) });
+  };
   const digitar = (txt: string) => {
     const novo = txt.replace(/\D/g, "").slice(0, 8);
     // Nada mudou (bipe num campo cheio, por exemplo): a sugestão e o aviso ficam.
@@ -253,10 +310,12 @@ function LinhaDoProduto({ produto, linha, oficiais, gerado, travado, mudar, conf
   return (
     <View style={c.produto} testID="nota-pendente-produto">
       <View style={c.nome}>
-        <Text style={[c.s, c.forte]}>{produto.nome}</Text>
-        {idDoCadastro(produto.product_id) ? null : <Text style={[c.s, c.fraco]}>{T.soNestaNota}</Text>}
+        {vendido ? <CampoDoNome nome={nome} travado={travado} mudar={mudarNome} /> : <Text style={[c.s, c.forte]}>{produto.nome}</Text>}
+        {vendido || idDoCadastro(produto.product_id) ? null : <Text style={[c.s, c.fraco]}>{T.soNestaNota}</Text>}
       </View>
+      {vendido && !nomeDigitado(nome) ? null : (
       <View style={c.campo}>
+        {vendido ? <Text style={[c.s, c.forte]}>NCM</Text> : null}
         <View style={c.linha}>
           <TextInput
             ref={ligarLeitor}
@@ -268,12 +327,12 @@ function LinhaDoProduto({ produto, linha, oficiais, gerado, travado, mudar, conf
             placeholderTextColor={Colors.ink3}
             keyboardType="number-pad"
             inputMode="numeric"
-            accessibilityLabel={`NCM de ${produto.nome}`}
+            accessibilityLabel={`NCM de ${nome}`}
             aria-invalid={invalido}
             testID="ncm-campo"
           />
           {gerado ? (
-            <Pressable style={c.btn} onPress={gerar} disabled={travado} accessibilityRole="button" accessibilityLabel={`${T.gerar} o NCM de ${produto.nome}`} testID="ncm-gerar">
+            <Pressable style={c.btn} onPress={gerar} disabled={travado} accessibilityRole="button" accessibilityLabel={`${T.gerar} o NCM de ${nome}`} testID="ncm-gerar">
               <Text style={c.btnT}>{T.gerar}</Text>
             </Pressable>
           ) : null}
@@ -324,7 +383,9 @@ function LinhaDoProduto({ produto, linha, oficiais, gerado, travado, mudar, conf
           ) : v ? <Text style={c.erro}>{T.faltamNumeros(8 - v.length)}</Text>
           : !gerado ? <Text style={[c.s, c.fraco]}>{T.ondeAchar}</Text> : null}
         </View>
+        {guardado ? <Text style={[c.s, c.fraco]} testID="nota-fica-guardado">{guardado}</Text> : null}
       </View>
+      )}
     </View>
   );
 }
@@ -347,6 +408,7 @@ const c = StyleSheet.create({
   input: { flex: 1, minWidth: 0, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg3, color: Colors.ink, fontSize: 16, fontWeight: "700", letterSpacing: 1, paddingHorizontal: 12 },
   // 16 px também vazio: abaixo disso o iPhone dá zoom ao tocar.
   inputVazio: { fontWeight: "500", letterSpacing: 0 },
+  inputNome: { flex: undefined, width: "100%", fontWeight: "600", letterSpacing: 0 },
   inputRuim: { borderColor: Colors.red },
   opcoes: { gap: 6 },
   opcao: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg3, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center" },
