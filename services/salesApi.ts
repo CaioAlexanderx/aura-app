@@ -55,6 +55,8 @@ export type LucroDoPeriodo = {
   receita_com_custo: number;
   receita_sem_custo: number;
   itens_sem_custo: number;
+  /** Dos sem custo, os vendidos sem cadastro e ainda não guardados. Só vem quando há algum. */
+  itens_sem_cadastro?: number;
 };
 
 /** Item da lista com ?itens=1 (planilha). Troca e cancelada vêm com itens: []. */
