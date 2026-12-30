@@ -94,6 +94,19 @@ export function kitsComVencido(mapa: Map<string, ItemVencidoNoCaixa>): string[] 
 }
 
 /**
+ * O kit montado na hora está zerado, mas tem item com lote vencido? Desde
+ * 29/12/2026 o "Dá para montar" que vem como estoque do kit não conta a
+ * unidade vencida. No Caixa o vencido avisa e a pessoa decide: o kit continua
+ * na lista, como o produto vencido, em vez de ir para o "Mostrar zerados".
+ */
+export function kitZeradoPorVencido(
+  p: { id?: unknown; kitModo?: string | null; stock?: number | null }, mapa: Map<string, ItemVencidoNoCaixa>,
+): boolean {
+  if (!p || p.kitModo !== "na_hora" || (Number(p.stock) || 0) > 0) return false;
+  return mapa.get(chaveDoVencido(String(p.id)))?.kit === true;
+}
+
+/**
  * Quanto do item sai do estoque por este carrinho: as linhas dele (as `~cN`
  * contam) e, desde 29/12/2026, o que os kits montados na hora levam dele.
  */

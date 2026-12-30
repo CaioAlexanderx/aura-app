@@ -57,6 +57,12 @@ export type FormDoMeuSite = {
   parcelas: number | null;
   politica: string;
   pixPct: string;
+  /** "Pedir confirmação de 18 anos". Sem valor: o servidor não oferece a chave a esta loja. */
+  pedir18?: boolean;
+  /** Foi a lojista quem escolheu (e não a frente da loja). */
+  pedir18Escolhida?: boolean;
+  /** A frente da loja já pede sozinha (Adega e bar). */
+  pedir18DaFrente?: boolean;
 };
 
 /**
@@ -116,7 +122,20 @@ export function formDoMeuSite(config: any, nomeDaEmpresa?: string | null): FormD
     parcelas: c.card_max_installments ?? null,
     politica: c.politica_troca || "",
     pixPct: formatarPct(c.pix_discount_pct ?? 0),
+    pedir18: typeof c.require_age_confirmation === "boolean" ? c.require_age_confirmation : undefined,
+    pedir18Escolhida: c.require_age_confirmation_chosen === true,
+    pedir18DaFrente: c.require_age_confirmation_from_segment === true,
   };
+}
+
+const MARCA_18 = 'O cliente marca "Tenho 18 anos ou mais." antes de fazer o pedido.';
+
+/** A linha de apoio de "Pedir confirmação de 18 anos". */
+export function ajudaDos18(ligada: boolean, escolhida: boolean, daFrente: boolean): string {
+  if (ligada) return daFrente && !escolhida ? `Já vem ligada porque a sua loja é Adega e bar. ${MARCA_18}` : MARCA_18;
+  return daFrente
+    ? "Desligada. Vender bebida alcoólica para menores de 18 anos é proibido, e a conferência fica com a loja."
+    : `Para loja que vende bebida alcoólica ou tabaco. ${MARCA_18}`;
 }
 
 /**
@@ -157,9 +176,18 @@ export function corpoDoMeuSite(f: FormDoMeuSite, politicaPadrao = "") {
   };
 }
 
+/**
+ * A chave dos 18 anos só vai no corpo quando a lojista mexeu nela: mandar
+ * sempre transformaria a regra da frente em escolha dela.
+ */
+export function escolhaDos18(atual: FormDoMeuSite, salvo: FormDoMeuSite): { require_age_confirmation?: boolean } {
+  return atual.pedir18 === salvo.pedir18 ? {} : { require_age_confirmation: atual.pedir18 };
+}
+
 /** A tela tem alteração que ainda não foi para o servidor? */
 export function meuSiteAlterado(atual: FormDoMeuSite, salvo: FormDoMeuSite, politicaPadrao = ""): boolean {
-  return JSON.stringify(corpoDoMeuSite(atual, politicaPadrao)) !== JSON.stringify(corpoDoMeuSite(salvo, politicaPadrao));
+  return atual.pedir18 !== salvo.pedir18
+    || JSON.stringify(corpoDoMeuSite(atual, politicaPadrao)) !== JSON.stringify(corpoDoMeuSite(salvo, politicaPadrao));
 }
 
 /**

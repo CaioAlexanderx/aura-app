@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Icon } from "@/components/Icon";
 import { useAccent, varejoAccent, AccentTokens } from "@/contexts/AccentTheme";
 import { TIPOGRAFIAS } from "@/constants/fonts";
+import { CampoComFoco } from "./focoDoCampo";
 import { usePaletaDoCanal, PALETA_DO_NEGOCIO, type PaletaDoCanalTokens } from "./paletaDoCanal";
 
 export const IS_WIDE = (typeof window !== "undefined" ? window.innerWidth : Dimensions.get("window").width) > 768;
@@ -138,7 +139,7 @@ export function ServiceIconPreview({ icon, size = 18, color }: { icon: string; s
   }
 }
 
-export function Field({ label, value, onChange, placeholder, multiline, onBlur, testID, inputMode, keyboardType, autoCapitalize, maxLength }: {
+export function Field({ label, value, onChange, placeholder, multiline, onBlur, testID, inputMode, keyboardType, autoCapitalize, maxLength, comFoco }: {
   label: string; value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean;
   // onBlur: pra normalizar o que a pessoa colou SEM corrigir a cada tecla
   // (completar "loja.com" pra "https://loja.com" no meio da digitacao
@@ -150,13 +151,16 @@ export function Field({ label, value, onChange, placeholder, multiline, onBlur, 
   autoCapitalize?: "none" | "sentences" | "words" | "characters";
   /** Limite do campo (ex.: os LIMITES do banner de personalizados). */
   maxLength?: number;
+  /** Borda e halo na cor da loja quando o campo recebe o foco (aba Entrega). */
+  comFoco?: boolean;
 }) {
+  const Campo = comFoco ? CampoComFoco : TextInput;
   const cs = useChannelStyles();
   const p = usePaletaDoCanal();
   return (
     <View style={cs.field}>
       <Text style={cs.fieldLabel}>{label}</Text>
-      <TextInput style={[cs.input, multiline && cs.textarea]} value={value} onChangeText={onChange}
+      <Campo style={[cs.input, multiline && cs.textarea]} value={value} onChangeText={onChange}
         onBlur={onBlur} testID={testID}
         inputMode={inputMode} keyboardType={keyboardType} autoCapitalize={autoCapitalize} maxLength={maxLength}
         placeholder={placeholder} placeholderTextColor={p.ink3} multiline={multiline} numberOfLines={multiline ? 3 : 1} />

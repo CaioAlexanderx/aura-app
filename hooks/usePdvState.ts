@@ -145,6 +145,7 @@ import type { CartDisplayItem, PayChip, RequiredHint } from "@/components/screen
 import type { PersonPickerHandle } from "@/components/screens/pdv/ActionToolbar";
 import type { Product } from "@/components/screens/estoque/types";
 import type { CrediarioConfirmPayload } from "@/components/screens/pdv/PdvModals";
+import { lerOrdensDeNovo } from "@/utils/lerOrdensDeNovo";
 
 import { openQuotePdf, type QuoteItem } from "@/utils/quotePdf";
 import { descontoDoCupom, lerConfigDoCartao, precoNoCartaoNaGrade, type RefDoProdutoNaGrade } from "@/utils/precoNoCartao";
@@ -161,7 +162,7 @@ import type { TextInput } from "react-native";
 import { marcarOcupado } from "@/lib/atualizacaoDesktop";
 import { validadesApi } from "@/services/validadesApi";
 import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
-import { chaveDaLinha, chaveDoVencido, kitsComVencido, limparConferidos, mapaDoVencido, primeiroVencidoSemConferir, vencidoAoLancar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
+import { chaveDaLinha, chaveDoVencido, kitZeradoPorVencido, kitsComVencido, limparConferidos, mapaDoVencido, primeiroVencidoSemConferir, vencidoAoLancar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
 import { lerItensDosKits } from "@/services/kitsApi";
 import { KIT_QUERY_KEY } from "@/hooks/useKits";
 
@@ -370,7 +371,7 @@ export function usePdvState() {
   const {
     cart, payment, setPayment, lastSale, total: totalRaw, totalAfterCoupon,
     itemCount, isProcessing,
-    addToCart, setQty, updateQty, setUnitPrice, removeItem, finalizeSale, newSale: rawNewSale,
+    addToCart, setQty, updateQty, setUnitPrice, removeItem, tirarDoCarrinho, linhaSaindo, finalizeSale, newSale: rawNewSale,
     setQuoteId, retomarGuardada, guardarVendaDaTela,
     comanda: comandaNoCarrinho, setComanda,
     registrarOrdemNoCarrinho, ordensNaVenda,
@@ -941,7 +942,7 @@ export function usePdvState() {
   // A venda mudou a ordem (cobrada): a ficha e a caixa do cliente leem de novo.
   useEffect(() => {
     if (!lastSale || !osDeCarro) return;
-    for (const chave of ["service-order", "service-orders", "carros-no-caixa"]) qc.invalidateQueries({ queryKey: [chave] });
+    lerOrdensDeNovo(qc);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastSale]);
 
@@ -1012,8 +1013,8 @@ export function usePdvState() {
   // que decide se o botão "Mostrar zerados" aparece (app/(tabs)/pdv.tsx), e
   // nessa loja não há o que esconder.
   const outOfStockCount = useMemo(
-    () => (vendeSemEstoque ? 0 : products.reduce((acc, p) => acc + (produtoTemEstoque(p) ? 0 : 1), 0)),
-    [products, vendeSemEstoque],
+    () => (vendeSemEstoque ? 0 : products.reduce((acc, p) => acc + (kitZeradoPorVencido(p, mapaVencidos) || produtoTemEstoque(p) ? 0 : 1), 0)),
+    [products, vendeSemEstoque, mapaVencidos],
   );
 
   // ── Mapa olfativo (Perfumaria, fase 4) ──────────────────────────────────────
@@ -1083,10 +1084,10 @@ export function usePdvState() {
         casaBusca &&
         (catsAceitas.length === 0 || catsAceitas.includes(p.category)) &&
         (familia === "all" || fichasOlfativas[(p as any).id]?.familia === familia) &&
-        apareceParaVender(p, { mostrarZerados: showOutOfStock, vendeSemEstoque })
+        (apareceParaVender(p, { mostrarZerados: showOutOfStock, vendeSemEstoque }) || kitZeradoPorVencido(p, mapaVencidos))
       );
     });
-  }, [products, productIndex, query, catsAceitas, familia, fichasOlfativas, showOutOfStock, vendeSemEstoque, indiceDePecas]);
+  }, [products, productIndex, query, catsAceitas, familia, fichasOlfativas, showOutOfStock, vendeSemEstoque, indiceDePecas, mapaVencidos]);
 
   const { paginated, page, totalPages, total: filteredTotal, goTo } =
     usePagination(filtered, PAGE_SIZE, query + cat + (showOutOfStock ? "1" : "0") + (familia === "all" ? "" : "|" + familia));
@@ -1921,7 +1922,8 @@ export function usePdvState() {
     onLotAllocations:  setLotAllocations,
     onPriceChange:     setUnitPrice,
     onRemove:          (id: string) => { if (condTravada) { avisarTravada(TCOND.travadoPeca); return; } removeItem(id); },
-    onClear:           () => { if (condTravada) { cond.sair(); return; } if (mudanca.ativa) { mudanca.encerrar(); return; } cart.forEach(i => removeItem(i.productId)); vales.forEach(v => removerVale(v.id)); setValesLidos(() => []); valeNoCaixa.reiniciar(); clearCoupon(); },
+    onClear:           () => { if (condTravada) { cond.sair(); return; } if (mudanca.ativa) { mudanca.encerrar(); return; } cart.forEach(i => tirarDoCarrinho(i.productId)); vales.forEach(v => removerVale(v.id)); setValesLidos(() => []); valeNoCaixa.reiniciar(); clearCoupon(); },
+    linhaSaindo,
     onFinalize:        handleFinalize,
     // 17/11/2026 (p-157): bipe com o cursor num campo do carrinho.
     onScan:            (code: string) => { handleScan(code); },
@@ -2127,7 +2129,8 @@ export function usePdvState() {
     showTroca,
     valeTroca,
     openTroca:  () => { setValeTroca(null); setShowTroca(true); },
-    closeTroca: () => { setShowTroca(false); setValeTroca(null); },
+    // A troca pode ter soltado a ordem de serviço da venda original.
+    closeTroca: () => { setShowTroca(false); setValeTroca(null); lerOrdensDeNovo(qc); },
     // C12: a faixa "Cobrando a condicional" (ativa=false: nada na tela).
     condicional: {
       ativa: cond.ativa, travada: condTravada, naVenda: cond.naVenda, estado: cond.estado, numero: cond.numero, cliente: cond.cliente, aviso: cond.aviso,

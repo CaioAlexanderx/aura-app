@@ -23,7 +23,7 @@ import {
   acaoDoLote, cartoesDoResumo, conferirBaixa, mostraNotaDeBaixa, nomeDoLote, ordenarLotes, textoDaColunaValidade, textoDeUnidades, MOTIVOS_DA_BAIXA,
 } from "@/utils/validades";
 import {
-  chaveDoVencido, entraVencido, mapaDoVencido, mensagemDoVencido, noCarrinhoDe, TEXTOS_DO_VENCIDO, comPrefixoDoLote,
+  chaveDoVencido, entraVencido, kitZeradoPorVencido, mapaDoVencido, mensagemDoVencido, noCarrinhoDe, TEXTOS_DO_VENCIDO, comPrefixoDoLote,
   precisaPerguntar, limparConferidos,
 } from "@/utils/vencidoNoCaixa";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
@@ -176,6 +176,25 @@ describe("tela Validades: regras", () => {
     expect(mostraNotaDeBaixa("lucro_presumido")).toBe(true);
     expect(mostraNotaDeBaixa("mei")).toBe(false);
     expect(mostraNotaDeBaixa(undefined)).toBe(false);
+  });
+});
+
+describe("Caixa: kit zerado porque o que resta venceu", () => {
+  const mapa = mapaDoVencido({ controle: true, vencido_no_caixa: "avisa", itens: [
+    { product_id: "k1", variant_id: null, antes_do_vencido: 0, lote: "L", validade: "2026-12-01", vencidas: 1, kit: true },
+    { product_id: "p1", variant_id: null, antes_do_vencido: 0, lote: "L", validade: "2026-12-01", vencidas: 3 },
+  ] } as any);
+  test("continua na lista do Caixa; os outros zerados seguem a regra de sempre", () => {
+    expect(kitZeradoPorVencido({ id: "k1", kitModo: "na_hora", stock: 0 }, mapa)).toBe(true);
+    expect(kitZeradoPorVencido({ id: "k1", kitModo: "na_hora", stock: 2 }, mapa)).toBe(false);
+    expect(kitZeradoPorVencido({ id: "k2", kitModo: "na_hora", stock: 0 }, mapa)).toBe(false);
+    expect(kitZeradoPorVencido({ id: "p1", stock: 0 }, mapa)).toBe(false);
+    // Controle desligado (ou servidor sem a resposta): nada muda.
+    expect(kitZeradoPorVencido({ id: "k1", kitModo: "na_hora", stock: 0 }, mapaDoVencido(null))).toBe(false);
+  });
+  test("a grade e o contador de zerados do Caixa usam a regra", () => {
+    const src = require("fs").readFileSync(require("path").join(process.cwd(), "hooks/usePdvState.ts"), "utf8");
+    expect((src.match(/kitZeradoPorVencido\(p, mapaVencidos\)/g) || []).length).toBe(2);
   });
 });
 

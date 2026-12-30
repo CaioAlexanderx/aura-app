@@ -115,6 +115,13 @@ describe("comMarca (otimista)", () => {
     expect(d.cartoes[0].itens[0].pronto).toBe(false);
     expect(comMarca(undefined, "a", "pronto")).toBeUndefined();
   });
+  it("desfazer o cartão não apaga a entrega do item que já tinha ido sozinho", () => {
+    const ido = cartao({ chave: "a" });
+    ido.itens = [{ ...ido.itens[0], item_id: "x", pronto: true, entregue: true }, { ...ido.itens[0], item_id: "y", pronto: true }];
+    const d = comMarca({ cartoes: [ido], agora: null }, "a", "desfazer")!.cartoes[0];
+    expect(d.status).toBe("novo");
+    expect(d.itens.map((i) => [i.pronto, !!i.entregue])).toEqual([[true, true], [false, false]]);
+  });
 });
 
 describe("o Salão", () => {

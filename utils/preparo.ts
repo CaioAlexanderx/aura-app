@@ -204,14 +204,16 @@ export function quadroDoPreparo(
 export type MarcaDoPreparo = "pronto" | "entregue" | "desfazer";
 
 /** A resposta com a marca aplicada em um cartão (atualização otimista):
- *  pronto → todos os itens prontos; entregue; desfazer → volta para novo. */
+ *  pronto → todos os itens prontos; entregue; desfazer → volta para novo. O
+ *  item que já tinha ido sozinho para a mesa (pela conta) continua entregue:
+ *  o cartão só desfaz o que ele marcou (29/12/2026, igual ao servidor). */
 export function comMarca(r: RespostaDoPreparo | null | undefined, chave: string, marca: MarcaDoPreparo): RespostaDoPreparo | null | undefined {
   if (!r || !Array.isArray(r.cartoes)) return r;
   return {
     ...r,
     cartoes: r.cartoes.map(function (c) {
       if (c.chave !== chave) return c;
-      if (marca === "desfazer") return { ...c, status: "novo" as StatusDoCartao, itens: c.itens.map(function (it) { return { ...it, pronto: false, ...(it.entregue ? { entregue: false } : {}) }; }) };
+      if (marca === "desfazer") return { ...c, status: "novo" as StatusDoCartao, itens: c.itens.map(function (it) { return it.entregue ? it : { ...it, pronto: false }; }) };
       if (marca === "pronto") return { ...c, status: "pronto" as StatusDoCartao, atrasado: false, itens: c.itens.map(function (it) { return { ...it, pronto: true }; }) };
       return { ...c, status: "entregue" as StatusDoCartao, atrasado: false };
     }),

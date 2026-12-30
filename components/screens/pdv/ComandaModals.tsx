@@ -47,7 +47,7 @@ import {
   nomeDaComanda, rotuloDaComanda, MAX_NOME_DA_COMANDA, mesaENome, servicoVemMarcado, totalACobrar,
   minutosAberta, tempoDaComanda,
   PESSOAS_NA_DIVISAO, FORMAS_NA_DIVISAO, partesIguais, somaDasPartes, diferencaDaDivisao, divisaoConfere,
-  valorDigitado, valorNoCampo, type OpcoesDaCobranca,
+  valorDigitado, valorNoCampo, chaveDasComandas, type OpcoesDaCobranca,
   cobraEmPartes, temPasso, totalDaSelecao, type SelecaoDeItens, type ItemDaComanda,
   motivoDoCancelamento, textoDoCancelado, MAX_MOTIVO_DO_CANCELAMENTO,
 } from "@/utils/comanda";
@@ -60,10 +60,7 @@ function fmtQtd(n: number): string {
   return String(Math.round((Number(n) || 0) * 1000) / 1000).replace(".", ",");
 }
 
-/** Chave do react-query das comandas abertas. */
-export function chaveDasComandas(companyId: string) {
-  return ["comandas-abertas", companyId] as const;
-}
+export { chaveDasComandas };
 
 function useAbertas(companyId: string, visible: boolean) {
   return useQuery({
