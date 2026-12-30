@@ -18,7 +18,7 @@ import { BotaoCheio, CartaoLuz, D, Fundo, IconeQuadrado, LinhaCaminho, Marca, Pi
 const texto15 = tx(15, C.ink, "400", { lineHeight: 22 });
 const h2 = tx(18, C.ink, "800", { lineHeight: 23 });
 
-export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto, onConferir, onNota, onPlanilha, planilhaOcupada, onLista, onMao, onCaixa, alvoDaMao }: {
+export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto, onConferir, onNota, onPlanilha, planilhaOcupada, onLista, onMao, onCaixa, vendidos, alvoDaMao }: {
   companyId: string;
   situacao: SituacaoMandaFoto;
   /** O convite da planilha de quem veio do check-in, se houver. */
@@ -33,6 +33,8 @@ export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto,
   onMao: () => void;
   /** Sem o Caixa, ou com a venda sem cadastro desligada no servidor, o cartão "Com cliente no balcão" não existe. */
   onCaixa?: () => void;
+  /** "6 vendas sem cadastro · Guardar no estoque", entre a foto e "Ou do seu jeito". */
+  vendidos?: ReactNode;
   alvoDaMao?: any;
 }) {
   const { celular, largura } = useTela();
@@ -97,9 +99,9 @@ export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto,
         {comCodigo ? (
           <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
             {chamada}
-            <View style={{ flexGrow: 2, flexBasis: 0, minWidth: 0, gap: 16 }}>{caixa}{doSeuJeito}</View>
+            <View style={{ flexGrow: 2, flexBasis: 0, minWidth: 0, gap: 16 }}>{caixa}{vendidos}{doSeuJeito}</View>
           </View>
-        ) : <View style={{ gap: 16 }}>{chamada}{caixa}{doSeuJeito}</View>}
+        ) : <View style={{ gap: 16 }}>{chamada}{caixa}{vendidos}{doSeuJeito}</View>}
         {!montando && prontos.length ? <PilulaComIcone d={D.camera} onPress={onMandarFoto} testID="estoque-mandar-mais">Mandar mais fotos</PilulaComIcone> : null}
       </ScrollView>
     </Fundo>

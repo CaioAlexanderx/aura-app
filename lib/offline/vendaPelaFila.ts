@@ -46,6 +46,9 @@ const CAMPOS_DA_VENDA = new Set([
 /** Campos de cada item que a venda pela fila sabe levar. */
 const CAMPOS_DO_ITEM = new Set(['product_id', 'variant_id', 'quantity', 'unit_price', 'item_discount', 'product_name_snapshot']);
 
+/** 548: o que a linha da venda sem cadastro leva (nada de produto). */
+const CAMPOS_DO_SEM_CADASTRO = new Set(['sem_cadastro', 'name', 'quantity', 'unit_price', 'item_discount']);
+
 const temValor = (v: unknown) => v !== undefined && v !== null && !(Array.isArray(v) && v.length === 0);
 const centavos = (n: number) => Math.round(n * 100);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -70,9 +73,11 @@ export function motivoParaNaoIrPelaFila(body: any): string | null {
   if (!Array.isArray(itens) || itens.length === 0) return 'SEM_ITENS';
   for (const it of itens) {
     if (!it || typeof it !== 'object') return 'ITEM';
+    const semCadastro = it.sem_cadastro === true;
     for (const [k, v] of Object.entries(it)) {
-      if (!CAMPOS_DO_ITEM.has(k) && temValor(v)) return 'ITEM:' + k;
+      if (!(semCadastro ? CAMPOS_DO_SEM_CADASTRO : CAMPOS_DO_ITEM).has(k) && temValor(v)) return 'ITEM:' + k;
     }
+    if (semCadastro) continue;
     // Linha sem produto do cadastro (frete, avulso): não existe offline.
     if (!it.product_id || !UUID.test(String(it.product_id))) return 'ITEM_SEM_PRODUTO';
     if (it.variant_id != null && !UUID.test(String(it.variant_id))) return 'ITEM_VARIANTE';
@@ -144,6 +149,12 @@ export async function vendaDoCaixaPelaFila(
   const itens: ItemDaVenda[] = [];
   const cacheDeVariantes = new Map<string, VarianteLocal[]>();
   for (const it of body.items) {
+    if (it.sem_cadastro === true) {
+      const valor = precoDaLinha(it);
+      if (valor === null) throw new ForaDaFila('PRECO_DA_LINHA', 'Desconto do item que não fecha no centavo.');
+      itens.push({ produto: null, semCadastro: true, quantidade: Number(it.quantity), precoUnit: valor, nome: it.name || null });
+      continue;
+    }
     const produto = await produtoPorId(db, String(it.product_id));
     if (!produto) throw new ForaDaFila('PRODUTO_FORA_DA_COPIA', 'Produto que não está no computador.');
     let variante: VarianteLocal | null = null;

@@ -48,6 +48,7 @@ import {
   type PeriodKey, type Grade, type ClassFilter,
 } from "./abcShared";
 import { type AbcViewMode, getInitialViewMode, persistViewMode } from "./abcCategoryUtils";
+import { LinhaVendasSemCadastro } from "@/components/vendidos/LinhaVendasSemCadastro";
 import { AbcPorCategoria } from "./AbcPorCategoria";
 
 const PAGE_SIZE = 25;
@@ -504,6 +505,7 @@ function AbcCurveCardInner(props: InnerProps) {
               </View>
             </>
           )}
+          {!isLoading && !isError ? <LinhaVendasSemCadastro dados={data?.vendas_sem_cadastro} /> : null}
         </>
       )}
     </View>

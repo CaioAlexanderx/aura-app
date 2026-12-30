@@ -73,6 +73,7 @@ type Props = {
   resultado?: ResultadoDoPeriodo | null;
   onVerCompras?: () => void;
   onCadastrarCustos?: () => void;
+  onGuardarVendidos?: () => void;
 };
 
 // 24/08/2026: o backend grava o crediario em categorias proprias, com nome de
@@ -124,7 +125,7 @@ function dailyIncomeSeries(txs: Transaction[]): { day: number; value: number }[]
   });
 }
 
-export function TabReceitas({ transactions, summary, previousSummary, period, consolidated, onSeeItems, onVerAtrasados, onVerCrediarioAtrasado, abcHref, resultado, onVerCompras, onCadastrarCustos }: Props) {
+export function TabReceitas({ transactions, summary, previousSummary, period, consolidated, onSeeItems, onVerAtrasados, onVerCrediarioAtrasado, abcHref, resultado, onVerCompras, onCadastrarCustos, onGuardarVendidos }: Props) {
   var { width: vw } = useWindowDimensions();
   var NARROW = vw < 480;
   var IS_WIDE = vw > 768;
@@ -183,7 +184,7 @@ export function TabReceitas({ transactions, summary, previousSummary, period, co
     <View>
       {/* === PRIMEIRA DOBRA === */}
       {resultado ? (
-        <ResultadoCards resultado={resultado} period={period} onVerCompras={onVerCompras} onCadastrarCustos={onCadastrarCustos} />
+        <ResultadoCards resultado={resultado} period={period} onVerCompras={onVerCompras} onCadastrarCustos={onCadastrarCustos} onGuardarVendidos={onGuardarVendidos} />
       ) : null}
       <View style={[s.kpiStrip, NARROW ? s.kpiStripNarrow : null]}>
         <KpiCard narrow={NARROW} label="Recebido no período" value={fmtK(collected)} delta={incomeDelta} color={Colors.green} />

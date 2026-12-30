@@ -27,6 +27,8 @@ export type ContextoDeAcesso = {
   condicional: boolean;
   /** "Avisos no celular": app instalado e navegador com suporte (regra de hoje). */
   avisoNoCelular: boolean;
+  /** "Aviso da manhã" (volta combinada): a pessoa combinou e ainda há manhã por vir. */
+  avisoDaManha?: boolean;
   /** O atalho "QR no cupom e no carnê": o WhatsApp aparece para a loja e os papéis existem (PR B). */
   qrNoCupom: boolean;
   /** Pode trocar a frente da loja (dono, admin ou equipe Aura): é por ela que a OS liga. */
