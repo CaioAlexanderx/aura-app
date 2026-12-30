@@ -7,6 +7,8 @@
 //   2. permissão ainda carregando: tela vazia, nenhum número pisca;
 //   3. o servidor nega (SEM_ACESSO_AO_PAINEL): a tela se fecha na hora e relê as
 //      permissões, sem aviso.
+// Loja sem nenhum produto e sem nenhuma venda vê o Painel de estreia no lugar
+// (30/12/2026, components/estreia).
 // ============================================================
 import { useEffect, useState } from "react";
 import { RefreshControl, ScrollView, Text, View, useWindowDimensions } from "react-native";
@@ -58,6 +60,9 @@ import { lojasParaAbrir, modulosDeAlgumaLoja, pilulasDeLoja } from "@/components
 import { parcelasDeHoje } from "@/components/painel-vidro/regras/precisaDeVoce";
 import { AO_VIVO, CHAVE_DAS_VENDAS_DO_PAINEL, useAgora, useVendasDoPainel } from "@/components/painel-vidro/useDadosDoPainel";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
+import { EstreiaDaLoja } from "@/components/estreia/EstreiaDaLoja";
+import { EsperaDoPainel } from "@/components/estreia/PainelDeEstreia";
+import { useEstreia } from "@/components/estreia/useEstreia";
 import { usePendencias } from "@/components/painel-vidro/usePendencias";
 
 export default function DashboardScreen() {
@@ -88,7 +93,7 @@ export default function DashboardScreen() {
   var [emQualLoja, setEmQualLoja] = useState<{ nome: string; link: string; mod: string } | null>(null);
 
   // Os números se atualizam sozinhos (AO_VIVO), menos com a aba escondida.
-  var { data, isLoading, isError, error: erroDoPainel } = useQuery({
+  var { data, isLoading, isError, isFetching, error: erroDoPainel } = useQuery({
     queryKey: consolidatedView ? ["dashboard", "me"] : ["dashboard", company?.id],
     queryFn: function (): Promise<any> {
       return consolidatedView
@@ -134,7 +139,13 @@ export default function DashboardScreen() {
   var hoje = hojeEmSaoPaulo(agora);
   var podeVer = !negado && painelPodeAparecer({ isDemo: !!isDemo, prontos: modulosProntos, online: isOnline, redirecionando: redirecting, visiveis: visibleMods });
   var verVendas = podeVer && !isDemo && visibleMods.has("vendas");
-  var vendas = useVendasDoPainel(verVendas).data?.sales || [];
+  var consultaDeVendas = useVendasDoPainel(verVendas);
+  var vendas = consultaDeVendas.data?.sales || [];
+  // Loja sem produto e sem venda: o Painel de estreia (components/estreia).
+  var estreia = useEstreia({
+    podeVer: podeVer, online: isOnline, visiveis: visibleMods, estoque: estoque,
+    painel: { data: data, isError: isError, isFetching: isFetching }, vendas: verVendas ? consultaDeVendas : null,
+  });
   var pendencias = usePendencias({ visiveis: podeVer ? visibleMods : new Set<string>(), isDemo: !!isDemo, consolidado: consolidado, hoje: hoje });
 
   function onRefresh() {
@@ -177,10 +188,16 @@ export default function DashboardScreen() {
   return (
     <View style={{ flex: 1, position: "relative" }} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
       <FundoDoPainel celular={celular} />
-      <TrialBanner celular={celular} />
+      {/* Na estreia a faixa do teste já faz parte da tela. */}
+      {estreia.fase === "painel" ? <TrialBanner celular={celular} /> : null}
       {/* Mensalidade em aberto, antes da pausa das telas; no dia do vencimento, o lembrete. */}
       <AvisoDeAtrasoNoPainel />
       <AvisoVenceHojeNoPainel />
+      {estreia.fase === "espera" ? <EsperaDoPainel celular={celular} /> : null}
+      {estreia.fase === "estreia" ? (
+        <EstreiaDaLoja celular={celular} loja={nomeDaLoja} nome={firstName} hoje={hoje} agora={agora} visiveis={visibleMods} foto={estreia.foto} onVerCompleto={estreia.verCompleto} />
+      ) : null}
+      {estreia.fase !== "painel" ? null : <>
       <SkeletonStyle />
       <ScrollView
         style={{ flex: 1, position: "relative", zIndex: 1 }}
@@ -261,6 +278,7 @@ export default function DashboardScreen() {
           <Text style={tx(12.5, C.ink3, "600", { textAlign: "center", marginTop: 16 })}>Modo demonstrativo · dados ilustrativos</Text>
         )}
       </ScrollView>
+      </>}
     </View>
   );
 }

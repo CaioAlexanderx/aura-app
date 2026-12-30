@@ -52,6 +52,7 @@ import { Colors, IS_DARK_MODE } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
+import { useFotoDaPrimeiraPeca } from "@/stores/fotoDaPrimeiraPeca";
 import { useProducts } from "@/hooks/useProducts";
 import { useCategories } from "@/hooks/useCategories";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
@@ -939,6 +940,16 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     // editProduct chegaria de volta sobrescrevendo o que está na tela).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
+
+  // Painel de estreia (30/12/2026): a foto da primeira peça, tirada no próprio
+  // toque do botão, entra na fila como se fosse escolhida aqui. Depois do
+  // semear, que limpa a fila.
+  const chegouFoto = useFotoDaPrimeiraPeca((s) => !!s.foto);
+  useEffect(() => {
+    if (!visible || !chegouFoto || editProduct || initialType !== "product") return;
+    const foto = useFotoDaPrimeiraPeca.getState().pegar();
+    if (foto) setPendentes((f) => [...f, { id: "primeira-" + foto.em, corHex: null, base64: foto.base64, contentType: foto.contentType }]);
+  }, [visible, chegouFoto, editProduct, initialType]);
 
   // ── categoria ────────────────────────────────────────────
   const noEscolhido = selecao.primaryCategoryId ? categoriaPorId[selecao.primaryCategoryId] : null;
