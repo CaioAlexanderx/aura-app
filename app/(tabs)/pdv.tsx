@@ -880,10 +880,11 @@ function CaixaScreenInner() {
   // Em mobile usa grid auto-fit também (2 colunas em <360px, 3 em >360px).
   // Loja sem produto nenhum, vendendo sem cadastro: a tela é a do valor, e o
   // resto (cliente, vendedora, carrinho) entra quando há uma venda ou o que pedir.
+  // A tela é curta: a altura mínima (menos as barras de cima e de baixo) leva o fundo até o fim.
   const soOValor = !!semProdutos && st.nadaNaVenda && st.requiredHints.length === 0 && !cartProps.comanda && !creditoSlot
     && !st.selectedCustomerId && !activeSellerValue && !st.isProcessing;
   return (
-    <View style={{ flex: 1 }}>
+    <View style={soOValor && IS_WEB ? ({ flex: 1, minHeight: "calc(100dvh - 112px)" } as any) : { flex: 1 }}>
       <CaixaDesignStyle />
       <CaixaBackdrop />
       <ScrollView
