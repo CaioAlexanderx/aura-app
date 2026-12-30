@@ -50,6 +50,9 @@
 //     com o número selecionado: digita-se "50" e Enter (50 pregos sem 49
 //     toques no +). Com o cursor no campo, um bipe continua indo para o
 //     carrinho (useLeitorNoCampo no CartPanel), nunca vira quantidade.
+//   - 30/12/2026 (tarde): o * da fileira de cima (Shift+8) também, porque
+//     muito notebook só tem esse. Passa pela mesma guarda do leitor do + / −:
+//     colado num bipe, é caractere do código.
 // ============================================================
 import { criarDetector, LIMITE_ENTRE_TECLAS_MS, OCIOSO_MS } from "@/utils/leituraRapida";
 
@@ -85,7 +88,11 @@ export type Combinacao =
   /** Ctrl (Windows) ou ⌘ (Mac) + tecla, sem Alt. */
   | { tipo: "ctrlOuCmd"; code: string }
   /** Enter ou Esc sem modificador. Só onde o leitor não lê (ver regras). */
-  | { tipo: "solta"; code: string };
+  | { tipo: "solta"; code: string }
+  /** 30/12/2026: o caractere que saiu (e.key), de qualquer tecla, com ou sem
+   *  Shift, sem Ctrl/Alt/⌘. Aqui `code` guarda o caractere ("*"). Só para
+   *  teclas `foraDeCampo`, que passam pela guarda do leitor. */
+  | { tipo: "caractere"; code: string };
 
 /** Onde o atalho vale: no Caixa (carrinho e grade) ou na venda concluída. */
 export type OndeVale = "caixa" | "telaFinal";
@@ -116,6 +123,7 @@ const F = (code: string): Combinacao => ({ tipo: "funcao", code });
 const ALT = (code: string): Combinacao => ({ tipo: "alt", code });
 const CMD = (code: string): Combinacao => ({ tipo: "ctrlOuCmd", code });
 const SOLTA = (code: string): Combinacao => ({ tipo: "solta", code });
+const CARACTERE = (ch: string): Combinacao => ({ tipo: "caractere", code: ch });
 
 /**
  * 17/11/2026 (p-147): Ctrl/⌘+P com a faixa da venda anterior na tela imprime
@@ -154,7 +162,7 @@ export const ATALHOS_DO_CAIXA: AtalhoDoCaixa[] = [
   { acao: "itemAbaixo", onde: "caixa", foraDeCampo: true, repete: true, teclas: [SOLTA("ArrowDown")], texto: "Escolher o item de baixo no carrinho" },
   { acao: "maisUm",     onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadAdd"), ALT("ArrowUp")],        texto: "Mais um do item escolhido" },
   { acao: "menosUm",    onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadSubtract"), ALT("ArrowDown")], texto: "Menos um do item escolhido" },
-  { acao: "digitarQuantidade", onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadMultiply"), ALT("KeyQ")], texto: "Digitar a quantidade do item escolhido" },
+  { acao: "digitarQuantidade", onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadMultiply"), CARACTERE("*"), ALT("KeyQ")], texto: "Digitar a quantidade do item escolhido" },
 ];
 
 /** A ordem das formas de pagamento no Alt+1…5. */
@@ -243,6 +251,9 @@ function casa(c: Combinacao, t: TeclaDoCaixa): boolean {
   if (c.tipo === "solta") {
     return !ctrl && !alt && !meta && !t.shiftKey && code === c.code;
   }
+  if (c.tipo === "caractere") {
+    return !ctrl && !alt && !meta && t.key === c.code;
+  }
   if (c.tipo === "alt") {
     // AltGr = Ctrl+Alt no Windows: nunca é atalho.
     if (!alt || ctrl || meta || code !== c.code) return false;
@@ -310,8 +321,8 @@ export function resolverAtalho(
     if (estado.janelaAberta || estado.dialogoNaTela) return NADA;
     if (estado.temItens === false) return NADA;
     if (t.repeat && !atalho.repete) return { acao: null, segurar: true };
-    // + e − do numérico escrevem um caractere: o leitor pode estar por trás.
-    const escreve = solta && (t.key || "").length === 1;
+    // + e − do numérico (e o *) escrevem um caractere: o leitor pode estar por trás.
+    const escreve = (solta || combinacao.tipo === "caractere") && (t.key || "").length === 1;
     return escreve ? { acao: atalho.acao, segurar: true, esperarOLeitor: true } : { acao: atalho.acao, segurar: true };
   }
 
@@ -430,6 +441,7 @@ function nomeDaTecla(code: string, so: SistemaDoTeclado, comModificador: boolean
 
 /** O texto de uma combinação: "F3", "Alt+C" / "⌥C", "Ctrl+K" / "⌘K", "Enter". */
 export function textoDaCombinacao(c: Combinacao, so: SistemaDoTeclado): string {
+  if (c.tipo === "caractere") return c.code;
   if (c.tipo === "funcao" || c.tipo === "solta") return nomeDaTecla(c.code, so, false);
   const tecla = nomeDaTecla(c.code, so, true);
   if (c.tipo === "alt") return so === "mac" ? "⌥" + tecla : "Alt+" + tecla;
