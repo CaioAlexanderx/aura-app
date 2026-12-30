@@ -155,6 +155,17 @@ describe("loja sem nenhum produto", () => {
     expect(um("pdv-vender-sem-cadastro")).toBeNull();
   });
 
+  test("computador: sem o filtro e sem \"Digitar código\", que não servem sem produto", async () => {
+    await tela(vazio);
+    const vazia = host.textContent || "";
+    await tela({ ...vazio, semCadastro: null });
+    const deSempre = host.textContent || "";
+    for (const t of ["Digitar código", "Todos"]) {
+      expect(deSempre).toContain(t);
+      expect(vazia).not.toContain(t);
+    }
+  });
+
   test("cobra com o valor e o nome; sem nome vai null", async () => {
     await tela({ ...vazio, wide: false });
     await escrever("sem-cadastro-valor", "129");

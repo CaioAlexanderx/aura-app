@@ -95,7 +95,7 @@ describe("a lista", () => {
     expect(mockGuardar).toHaveBeenCalledWith("loja-a", { item_ids: ["item-1", "item-2", "item-3"], nome: "vestido" });
     expect(mockAtualizar).not.toHaveBeenCalled();
     expect(um("vendidos-titulo").textContent).toBe("2 vendas sem cadastro.");
-    expect(toast.success).toHaveBeenCalledWith('"vestido" guardado no Estoque.');
+    expect(toast.success).toHaveBeenCalledWith('“vestido” guardado no Estoque.');
   });
 
   test("tirar uma das vendas, mudar nome e preço, pôr a quantidade", async () => {
@@ -145,7 +145,7 @@ describe("a lista", () => {
     await clicar(todos("vendido-abrir")[2]);
     await escrever("guardar-quantidade", "2");
     await clicar(um("guardar-confirmar"));
-    expect(toast.info).toHaveBeenCalledWith('"cinto" foi guardado, mas a quantidade não. Acerte no Estoque.');
+    expect(toast.info).toHaveBeenCalledWith('“cinto” foi guardado, mas a quantidade não. Acerte no Estoque.');
   });
 
   test("vazia e sem internet", async () => {
@@ -166,7 +166,7 @@ describe("a partir da venda", () => {
   test("depois da venda: guarda num toque e o convite some", async () => {
     await montar(convite([item("vestido", "item-1"), { price: 10 }]));
     expect(todos("guardar-da-venda")).toHaveLength(1);
-    expect(um("guardar-da-venda").textContent).toContain('Guardar "vestido, R$ 129,00" como produto');
+    expect(um("guardar-da-venda").textContent).toContain('Guardar “vestido, R$ 129,00” como produto');
     await clicar(um("guardar-da-venda"));
     expect(mockGuardar).toHaveBeenCalledWith("loja-a", { item_ids: ["item-1"], nome: "vestido" });
     expect(um("guardar-da-venda")).toBeNull();

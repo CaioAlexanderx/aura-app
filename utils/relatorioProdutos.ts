@@ -546,7 +546,7 @@ export function fraseResposta(ctx: ContextoDaResposta): Frase {
       var t = ctx.totais;
       return {
         partes: [{ t: (um ? "O que mais saiu " : "Os que mais saíram ") + p + ": " }].concat(nomes(ctx.linhas)).concat([{ t: "." }]),
-        sub: "Ao todo, " + qtd(t ? t.vendidos : 0) + " unidades de " + qtdProdutos + ".",
+        sub: "Ao todo, " + qtd(t ? t.vendidos : 0) + (t && t.vendidos === 1 ? " unidade de " : " unidades de ") + qtdProdutos + ".",
       };
     }
     case "parados_30": {

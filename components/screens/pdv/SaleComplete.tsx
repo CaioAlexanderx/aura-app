@@ -309,6 +309,8 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
   // unidades (10 m² + 500 tijolos = "510 produtos").
   // A taxa de serviço e o couvert da comanda não são produto.
   const totalProdutos = sale.items.filter((i) => !ehTaxaOuCouvert(i.productId)).length;
+  // 30/12/2026: o que foi vendido sem cadastro ainda não é produto.
+  const temSemCadastro = sale.items.some((i) => i.semCadastro);
 
   // 01/09/2026 — número de venda de verdade. Vem sequencial POR EMPRESA, então
   // é o que o lojista dita no balcão. Quando vier null (venda de ambiente não
@@ -463,7 +465,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
         {!soDeVale && (
         <View style={s.row}>
           <Text style={s.label}>Itens</Text>
-          <Text testID="venda-produtos" style={s.meta}>{pluralize(totalProdutos, "produto")}</Text>
+          <Text testID="venda-produtos" style={s.meta}>{temSemCadastro ? pluralize(totalProdutos, "item", "itens") : pluralize(totalProdutos, "produto")}</Text>
         </View>
         )}
         {sale.customerName && (

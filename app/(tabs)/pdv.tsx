@@ -734,7 +734,8 @@ function CaixaScreenInner() {
                   onDispensar={st.dispensarVendaRecuperada}
                 />
               )}
-              {!auth.isDemo && <ConviteDeAvisos />}
+              {/* Sem produto nenhum, o valor da venda é a tela: o convite espera. */}
+              {!auth.isDemo && !semProdutos && <ConviteDeAvisos />}
               <FaixaDaManha />
               {faixaDaCondicional}
               {faixaDaMudanca}
@@ -834,18 +835,20 @@ function CaixaScreenInner() {
                 <ActTroca onOpen={abrirTroca} semInternet={semInternet} />
                 {st.vale && <ActVale ref={valeRef} vale={st.vale} onScan={handleScan} semInternet={semInternet} />}
                 <View style={{ flex: 1, minWidth: 8 }} />
-                <ActBarcode ref={codigoManualRef} onScan={handleScan} listening={scannerListening} lastCode={lastScannedCode} />
+                {semProdutos ? null : <ActBarcode ref={codigoManualRef} onScan={handleScan} listening={scannerListening} lastCode={lastScannedCode} />}
               </View>
               {/* A frase dos pontos da indicação mora abaixo da barra, numa
                   linha própria — dentro dela desalinhava os chips (QA 23/09). */}
               <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
 
+              {semProdutos ? null : (
               <View style={s.catRow}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <CategoryChips items={categories} active={cat} onSelect={setCat} />
                 </View>
                 <StockToggle count={outOfStockCount} mostrando={showOutOfStock} onAlternar={alternarZerados} />
               </View>
+              )}
               {/* Perfumaria, fase 4: uma linha de família (só as que têm produto). */}
               {st.familiasDoCaixa ? (
                 <View testID="caixa-familias">

@@ -50,6 +50,7 @@ beforeEach(() => {
 
 test("sem nome: pede o que foi vendido, sem inventar nada, e só depois o NCM", async () => {
   const { t, onEmitir } = await bloco({}, SEM_NOME);
+  expect(texto(t.toJSON())).toContain("Faltam o nome e o NCM. Preencha aqui mesmo.");
   expect(texto(t.toJSON())).toContain("O que foi vendido");
   expect(porId(t, "nota-o-que-foi-vendido")[0].props.value).toBe("");
   expect(porId(t, "nota-o-que-foi-vendido")[0].props.placeholder).toContain("vestido azul");
@@ -70,6 +71,7 @@ test("sem nome: pede o que foi vendido, sem inventar nada, e só depois o NCM", 
 test("com nome: já vem escrito e dá para corrigir; NCM digitado à mão", async () => {
   const { t } = await bloco({}, { ...SEM_NOME, nome: "vestido" });
   expect(porId(t, "nota-o-que-foi-vendido")[0].props.value).toBe("vestido");
+  expect(texto(t.toJSON())).toContain("Falta o NCM. Preencha aqui mesmo.");
   await escrever(t, "nota-o-que-foi-vendido", "vestido azul");
   await escrever(t, "ncm-campo", "61044300");
   await tocar(t, "nota-pendente-emitir");

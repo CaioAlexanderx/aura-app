@@ -1183,6 +1183,7 @@ export default function EstoqueScreen() {
           onLista={modulosVisiveis.has(MOD_COLAR_LISTA) ? () => router.push(ROTA_LISTA_DIGITADA as any) : undefined}
           onMao={() => abrirCadastro("product")}
           alvoDaMao={tourTarget("estoque.novo_produto")}
+          vendidos={<LinkDosVendidos solto />}
           onCaixa={modulosVisiveis.has("pdv") && (pdvSettings as any)?.venda_sem_cadastro === true ? () => router.push("/pdv" as any) : undefined}
         />
       ) : (

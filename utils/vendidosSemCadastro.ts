@@ -15,9 +15,9 @@ export const TEXTOS_VENDIDOS = {
   guardarNoEstoque: "Guardar no estoque",
   agoraNao: "Agora não",
   // Fora do mockup.
-  comoProduto: (nome: string | null, preco: number) => (nome ? 'Guardar "' + nomeEPreco(nome, preco) + '" como produto' : "Guardar " + nomeEPreco(null, preco) + " como produto"),
-  guardado: (nome: string) => '"' + nome + '" guardado no Estoque.',
-  semQuantidade: (nome: string) => '"' + nome + '" foi guardado, mas a quantidade não. Acerte no Estoque.',
+  comoProduto: (nome: string | null, preco: number) => (nome ? "Guardar “" + nomeEPreco(nome, preco) + "” como produto" : "Guardar " + nomeEPreco(null, preco) + " como produto"),
+  guardado: (nome: string) => "“" + nome + "” guardado no Estoque.",
+  semQuantidade: (nome: string) => "“" + nome + "” foi guardado, mas a quantidade não. Acerte no Estoque.",
   naoDeu: "Não deu para guardar agora. Tente de novo.",
   vazioTitulo: "Nenhuma venda sem cadastro",
   vazio: "Quando vender só com o valor, a venda aparece aqui.",
@@ -29,7 +29,7 @@ export const TEXTOS_VENDIDOS = {
   faltaNome: "Dê um nome ao produto.",
   campoPreco: "Preço",
   faltaPreco: "Confira o preço.",
-  campoQuantidade: "Quantas tem hoje (se quiser)",
+  campoQuantidade: "Quantidade hoje (se quiser)",
   quais: "Quais vendas são deste produto",
   escolhaUma: "Escolha ao menos uma venda.",
 } as const;

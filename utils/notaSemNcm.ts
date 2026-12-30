@@ -22,6 +22,8 @@ export const TEXTOS_NOTA_PENDENTE = {
   titulo: "Nota fiscal pendente",
   faltaUm: "Falta o NCM. Preencha aqui mesmo.",
   faltaDestes: "Falta o NCM destes produtos. Preencha aqui mesmo.",
+  faltaNomeUm: "Faltam o nome e o NCM. Preencha aqui mesmo.",
+  faltaNomeDestes: "Faltam nome e NCM destes produtos. Preencha aqui mesmo.",
   placeholder: "NCM (8 números)",
   gerar: "Gerar",
   naTabela: "Na tabela oficial:",

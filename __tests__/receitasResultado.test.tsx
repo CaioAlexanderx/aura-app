@@ -164,20 +164,20 @@ describe("ResultadoCards", () => {
 describe("vendas sem cadastro (30/12/2026)", () => {
   const SEM_CUSTO = (n: number, pct = 70) => ({ pct, receita_sem_custo: 387, itens: 10, itens_com_custo: 7, produtos_sem_custo: n });
 
-  it("linha própria, com quantas e quanto, e o caminho para guardar", async () => {
+  it("um bloco só, com quantas, quanto e o caminho para guardar", async () => {
     const onGuardarVendidos = jest.fn();
-    const t = await montar(<ResultadoCards resultado={base({ sem_cadastro: { vendas: 3, valor: 387 } })} period="month" onGuardarVendidos={onGuardarVendidos} />);
+    const t = await montar(<ResultadoCards resultado={base({ sem_cadastro: { vendas: 3, valor: 387 }, cobertura: SEM_CUSTO(0) })} period="month" onGuardarVendidos={onGuardarVendidos} />);
     const tudo = flattenText(t.toJSON());
-    expect(tudo).toContain("Vendas sem cadastro: 3");
-    expect(tudo).toContain("Já estão no faturamento. Sem o custo, ficam fora do lucro bruto.");
-    expect(tudo).toContain("387");
+    expect(tudo).toContain("porque 3 vendas foram sem cadastro.");
+    expect(tudo).not.toContain("Vendas sem cadastro: 3");
+    expect(flattenText(porId(t, "receitas-sem-cadastro-valor")[0])).toContain("387");
     await act(async () => { porId(t, "receitas-guardar-vendidos")[0].props.onPress(); });
     expect(onGuardarVendidos).toHaveBeenCalled();
   });
 
   it("sem o campo (nenhuma, ou servidor antigo): nada muda", async () => {
     const t = await montar(<ResultadoCards resultado={base()} period="month" onGuardarVendidos={jest.fn()} />);
-    expect(porId(t, "receitas-sem-cadastro")).toHaveLength(0);
+    expect(porId(t, "receitas-guardar-vendidos")).toHaveLength(0);
     expect(textoDaCobertura(base(), "month")!.detalhe).not.toContain("sem cadastro");
   });
 

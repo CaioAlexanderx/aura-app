@@ -122,6 +122,8 @@ export function NotaPendente(props: Props) {
   };
   const faltam = produtos.filter((p) => !pronto(p)).length;
   const vendidos = produtos.filter(semCadastro);
+  /** Vendido só pelo valor: como veio da venda, para a frase não mudar a cada letra. */
+  const semNome = vendidos.some((p) => !nomeDigitado(p.nome));
   /** O que esta gravação deixa no Estoque: o produto de sempre e o vendido sem cadastro. */
   const paraSalvar = produtos.filter((p) => semCadastro(p) || idDoCadastro(p.product_id));
   const ocupado = enviando || !!emitindo;
@@ -179,7 +181,7 @@ export function NotaPendente(props: Props) {
 
   const conteudo = (
     <>
-      {produtos.length ? <Text style={c.s}>{produtos.length > 1 ? T.faltaDestes : T.faltaUm}</Text> : null}
+      {produtos.length ? <Text style={c.s}>{semNome ? (produtos.length > 1 ? T.faltaNomeDestes : T.faltaNomeUm) : produtos.length > 1 ? T.faltaDestes : T.faltaUm}</Text> : null}
       {carga === "falhou" ? (
         <View style={c.acoes}>
           <Text style={[c.erro, c.cresce]}>{T.semTabela}</Text>
