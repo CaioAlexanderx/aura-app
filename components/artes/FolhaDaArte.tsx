@@ -10,12 +10,11 @@
 // ============================================================
 import { useEffect, useMemo, useState } from "react";
 import { Image, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
-import { ResponsiveSheet } from "@/components/ResponsiveSheet";
+import { ResponsiveSheet, SHEET_NARROW_BP } from "@/components/ResponsiveSheet";
 import { toast } from "@/components/Toast";
 import { C, ESCURO, WEB, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { IconeNoTom } from "@/components/painel-vidro/pecas";
-import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 import { useLojaDaArte } from "@/hooks/useArtes";
 import { useAuthStore } from "@/stores/auth";
 import { copyText } from "@/utils/clipboard";
@@ -56,7 +55,7 @@ export function FolhaDaArte(p: Props) {
 
 function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, aoPostar }: Props) {
   useCfgBase();
-  const celular = useWindowDimensions().width <= LARGURA_CELULAR;
+  const celular = useWindowDimensions().width < SHEET_NARROW_BP;
   const { availableCompanies } = useAuthStore();
   const [lojaId, setLojaId] = useState(lojaDoProduto);
   const { loja, pronta: lojaPronta } = useLojaDaArte(lojaId);
