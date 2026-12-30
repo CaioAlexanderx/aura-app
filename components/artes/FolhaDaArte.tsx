@@ -9,12 +9,13 @@
 // Quem posta é a pessoa: a Aura nunca publica sozinha.
 // ============================================================
 import { useEffect, useMemo, useState } from "react";
-import { Image, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { ResponsiveSheet } from "@/components/ResponsiveSheet";
 import { toast } from "@/components/Toast";
 import { C, ESCURO, WEB, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { IconeNoTom } from "@/components/painel-vidro/pecas";
+import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 import { useLojaDaArte } from "@/hooks/useArtes";
 import { useAuthStore } from "@/stores/auth";
 import { copyText } from "@/utils/clipboard";
@@ -55,6 +56,7 @@ export function FolhaDaArte(p: Props) {
 
 function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, aoPostar }: Props) {
   useCfgBase();
+  const celular = useWindowDimensions().width <= LARGURA_CELULAR;
   const { availableCompanies } = useAuthStore();
   const [lojaId, setLojaId] = useState(lojaDoProduto);
   const { loja, pronta: lojaPronta } = useLojaDaArte(lojaId);
@@ -99,7 +101,7 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, ao
 
   const stories = prefs.formato === "stories";
   return (
-    <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 10, paddingHorizontal: 18, paddingBottom: 18, gap: 10 }}
+    <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: celular ? 10 : 18, paddingHorizontal: 18, paddingBottom: 18, gap: 10 }}
       testID="folha-da-arte" {...(WEB ? ({ role: "dialog", "aria-label": "A arte está pronta" } as any) : null)}>
       <Fileira>
         <IconeNoTom d={D.certo} tom="bom" lado={40} raio={14} tam={18} traco={2.6} />
