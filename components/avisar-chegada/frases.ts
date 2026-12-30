@@ -121,8 +121,9 @@ const MAX_TAMANHOS = 8;
 export function entraram(e: { pecas: number; tamanhos: Array<{ nome: string; qtd: number }> } | null): string | null {
   if (!e || !(e.pecas > 0)) return null;
   const um = e.pecas === 1 ? "entrou 1" : "entraram " + NUMERO(e.pecas);
-  const soltos = e.tamanhos.flatMap((t) => Array.from({ length: Number.isInteger(t.qtd) ? Math.min(t.qtd, MAX_TAMANHOS + 1) : 1 }, () => t.nome));
-  const lista = soltos.length <= MAX_TAMANHOS ? soltos : e.tamanhos.map((t) => (t.qtd === 1 ? t.nome : t.nome + " (" + NUMERO(t.qtd) + ")"));
+  // Poucas peças inteiras: uma a uma, como na arara. Senão, a conta de cada tamanho.
+  const soltos = e.tamanhos.flatMap((t) => Array.from({ length: Math.min(Math.ceil(t.qtd), MAX_TAMANHOS + 1) }, () => t.nome));
+  const lista = soltos.length <= MAX_TAMANHOS && e.tamanhos.every((t) => Number.isInteger(t.qtd)) ? soltos : e.tamanhos.map((t) => (t.qtd === 1 ? t.nome : t.nome + " (" + NUMERO(t.qtd) + ")"));
   return lista.length ? um + " · " + lista.join(", ") : um;
 }
 

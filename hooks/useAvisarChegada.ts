@@ -28,6 +28,8 @@ export function useQuemEsperava(companyId: string | null, o: { aviso: string | n
   return useQuery({
     queryKey: [AVISAR_CHEGADA_KEY, "lista", companyId, o.aviso, o.grupo],
     queryFn: () => avisarChegadaApi.lista(companyId as string, o),
-    enabled: !!companyId, staleTime: 15000, retry: 1,
+    enabled: !!companyId, staleTime: 15000,
+    // Sem acesso ou aviso que não existe: a resposta é a mesma, não insiste.
+    retry: (n, e: any) => n < 1 && !(e?.status >= 400 && e.status < 500),
   });
 }
