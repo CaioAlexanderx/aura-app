@@ -92,6 +92,13 @@ describe("a foto entra no cadastro da primeira peça", () => {
     expect([...fotos(t)]).toEqual(["data:image/jpeg;base64,AAA"]);
     expect(useFotoDaPrimeiraPeca.getState().foto).toBeNull();
   });
+  it("a quantidade começa em 1, para a peça aparecer no Caixa; sem foto, segue vazia", async () => {
+    const quantidades = (t: any) => t.root.findAll((n: any) => typeof n.props?.onEstoque === "function").map((n: any) => n.props.estoque);
+    const t = await montar();
+    expect(quantidades(t)[0]).toBe("");
+    await guardar("AAA");
+    expect(quantidades(t)[0]).toBe("1");
+  });
   it("tirada antes de o cadastro abrir", async () => {
     await guardar("BBB");
     expect([...fotos(await montar())]).toEqual(["data:image/jpeg;base64,BBB"]);

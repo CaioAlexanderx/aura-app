@@ -948,7 +948,11 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   useEffect(() => {
     if (!visible || !chegouFoto || editProduct || initialType !== "product") return;
     const foto = useFotoDaPrimeiraPeca.getState().pegar();
-    if (foto) setPendentes((f) => [...f, { id: "primeira-" + foto.em, corHex: null, base64: foto.base64, contentType: foto.contentType }]);
+    if (!foto) return;
+    setPendentes((f) => [...f, { id: "primeira-" + foto.em, corHex: null, base64: foto.base64, contentType: foto.contentType }]);
+    // Quem fotografou tem a peça na mão: a quantidade começa em 1, à vista e
+    // editável. Com zero ela não apareceria no Caixa.
+    setEstoqueTxt((q) => q || "1");
   }, [visible, chegouFoto, editProduct, initialType]);
 
   // ── categoria ────────────────────────────────────────────

@@ -23,12 +23,14 @@ jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
   return { ...RN, useWindowDimensions: () => ({ width: mockLargura, height: 900, scale: 1, fontScale: 1 }) };
 });
+let mockCaixa: () => Promise<any> = () => Promise.resolve({ settings: { venda_sem_cadastro: true } });
 const mockDashboard = jest.fn(); const mockVendas = jest.fn(); const mockRequest = jest.fn(); const mockEmail = jest.fn();
 jest.mock("@/services/api", () => ({
   dashboardApi: { aggregate: (...a: any[]) => mockDashboard(...a) },
   companiesApi: { salesAnalytics: () => Promise.resolve({ summary: {}, series: [], by_payment: [] }) },
   authApi: { sendEmailVerification: () => mockEmail() },
   request: (...a: any[]) => mockRequest(...a),
+  pdvSettingsApi: { get: () => mockCaixa() },
 }));
 jest.mock("@/services/meAggregates", () => ({ meAggregatesApi: { dashboard: () => Promise.resolve({}), salesAnalytics: () => Promise.resolve({}), sales: () => Promise.resolve({ sales: [], total: 0 }) } }));
 jest.mock("@/services/salesApi", () => ({ salesApi: { list: (...a: any[]) => mockVendas(...a) } }));
@@ -103,6 +105,7 @@ const painelDeSempre = (t: any) => !tem(t, "painel-de-estreia") && !tem(t, "pain
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
+  mockCaixa = () => Promise.resolve({ settings: { venda_sem_cadastro: true } });
   mockAuth = {
     user: { id: "u1", name: "Marina Teste", email_verified: true }, company: LOJA, token: "t", isDemo: false, isStaff: false, trialActive: true,
     consolidatedView: false, companyCount: 1, availableCompanies: [LOJA], loadCompanies: jest.fn(), switchCompany: jest.fn(),
@@ -276,6 +279,17 @@ describe("sai da estreia", () => {
 });
 
 describe("botões", () => {
+  it.each([
+    ["desligada", () => Promise.resolve({ settings: { venda_sem_cadastro: false } })],
+    ["de servidor antigo", () => Promise.resolve({ settings: {} })],
+    ["sem resposta", () => Promise.reject(new Error("fora"))],
+  ])("venda sem cadastro %s: não promete o que o Caixa não faz", async (_n, resposta: any) => {
+    mockCaixa = resposta;
+    const { tree } = await montar();
+    expect(estreou(tree)).toBe(true);
+    expect(tem(tree, "estreia-caixa")).toBe(false);
+    expect(texto(tree)).not.toContain("venda sem cadastrar");
+  });
   it("Mandar foto e Abrir o Caixa", async () => {
     const { tree } = await montar();
     await apertar(tree, "estreia-mandar-foto");
