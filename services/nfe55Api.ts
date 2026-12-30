@@ -15,6 +15,11 @@ export type Faltante = {
   mensagem: string;
   tipo: "faltando" | "invalido";
   product_id?: string | null;
+  /** 30/12/2026: vendido sem cadastro. Falta o nome (null) e o NCM; resolve na própria tela. */
+  sem_cadastro?: boolean;
+  item_id?: string | null;
+  nome?: string | null;
+  preco?: number | string | null;
 };
 
 export type EnderecoNfe = {

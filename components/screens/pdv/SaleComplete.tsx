@@ -64,6 +64,7 @@
 // automática o papel do vale sai junto. Venda sem vale: tela e cupom iguais.
 // ============================================================
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
+import { GuardarDepoisDaVenda } from "@/components/vendidos/ConviteDeGuardar";
 import { camposFiscaisDaLinhaAvulsa } from "@/utils/linhaAvulsaNaNota";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, Platform } from "react-native";
@@ -286,6 +287,8 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
     // 19/12/2026 (Mecânica): mão de obra da OS (item avulso) sai da NFC-e.
     // Produto do catálogo nunca leva unit/nota_fiscal no corpo.
     ...camposFiscaisDaLinhaAvulsa(i.productId, i.unit, i.notaFiscal),
+    // 30/12/2026: vendido sem cadastro vai com o que foi digitado, nunca "sem descrição".
+    ...(i.semCadastro ? { sem_cadastro: true, item_id: i.itemId, product_id: null, product_name: i.semCadastro.nome } : {}),
   }));
   // O frete foi uma linha da venda: vai na nota também, senão a soma dos
   // pagamentos não fecha com os itens.
@@ -306,6 +309,8 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
   // unidades (10 m² + 500 tijolos = "510 produtos").
   // A taxa de serviço e o couvert da comanda não são produto.
   const totalProdutos = sale.items.filter((i) => !ehTaxaOuCouvert(i.productId)).length;
+  // 30/12/2026: o que foi vendido sem cadastro ainda não é produto.
+  const temSemCadastro = sale.items.some((i) => i.semCadastro);
 
   // 01/09/2026 — número de venda de verdade. Vem sequencial POR EMPRESA, então
   // é o que o lojista dita no balcão. Quando vier null (venda de ambiente não
@@ -460,7 +465,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
         {!soDeVale && (
         <View style={s.row}>
           <Text style={s.label}>Itens</Text>
-          <Text testID="venda-produtos" style={s.meta}>{pluralize(totalProdutos, "produto")}</Text>
+          <Text testID="venda-produtos" style={s.meta}>{temSemCadastro ? pluralize(totalProdutos, "item", "itens") : pluralize(totalProdutos, "produto")}</Text>
         </View>
         )}
         {sale.customerName && (
@@ -676,6 +681,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
             <EtiquetaDeTecla acao="novaVenda" inv />
           </Pressable>
         </View>
+        {!offline && <GuardarDepoisDaVenda companyId={company?.id} saleId={sale.id} itens={sale.items} />}
         {/* ap-24 (12/12/2026): só no app para PC, sem impressora de cupom escolhida neste computador. */}
         <AvisoDaImpressoraDoCupom imprimeSozinho={Platform.OS === "web" && imprimeNesteAparelho(pdvSettings as any, company?.id)} />
         <ConviteDaVolta venda={{ saleNumber: sale.saleNumber, offline }} />

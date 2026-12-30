@@ -172,6 +172,24 @@ describe('motor', () => {
   });
 });
 
+test('sem relógio de teste, a próxima rodada é marcada como o navegador exige (setTimeout solto)', async () => {
+  const db = await banco();
+  const real = global.setTimeout;
+  const marcados: any[] = [];
+  // O navegador lança "Illegal invocation" quando `this` é um objeto qualquer.
+  (global as any).setTimeout = function (this: any, f: any, ms: number) {
+    if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+    if (ms === INTERVALO_MS) { marcados.push(ms); return real(() => undefined, 0); }
+    return real(f, ms);
+  };
+  try {
+    const motor = iniciarMotor(db, servidorFalso(), EMP, INFO, { janela: null });
+    await expect(motor.agora()).resolves.toMatchObject({ estado: 'pronto' });
+    expect(marcados).toEqual([INTERVALO_MS]);
+    motor.parar();
+  } finally { global.setTimeout = real; }
+});
+
 test('servidor de verdade: cadastro em POST /sync/devices sem repetição', async () => {
   const pedidos: any[] = [];
   const pedir: any = async (path: string, opts: any) => { pedidos.push([path, opts.method, opts.retry]); return { device_id: DEV }; };

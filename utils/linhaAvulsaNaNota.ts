@@ -9,8 +9,13 @@
 // Produto do catálogo NUNCA leva estes campos: o servidor lê a unidade e a
 // nota do cadastro, e um unit vindo do corpo iria para uCom/uTrib de uma
 // nota real. A regra fica num lugar só (NfceActions e SaleComplete).
+//
+// 30/12/2026: o vendido sem cadastro também não tem produto, mas a nota espera
+// o nome e o NCM dele. Vai com a marca, a linha da venda e o que foi digitado
+// (vazio = null, nunca "sem descrição").
 // ============================================================
 import type { NotaFiscal } from "@/utils/notaDoItem";
+import { SEM_DESCRICAO } from "@/utils/vendaSemCadastro";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -18,6 +23,17 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function ehProdutoDoCatalogo(productId: string | null | undefined): boolean {
   if (!productId) return false;
   return UUID_RE.test(String(productId).split("__")[0]);
+}
+
+/** O item da nota de uma linha vendida sem cadastro; `null` em qualquer outra linha. */
+export function semCadastroNaNota(i: { sem_cadastro?: boolean; item_id?: string | null; product_name?: string | null }) {
+  if (i.sem_cadastro !== true) return null;
+  return {
+    sem_cadastro: true as const,
+    ...(i.item_id ? { item_id: i.item_id } : {}),
+    product_id: null,
+    product_name: i.product_name === SEM_DESCRICAO ? null : i.product_name || null,
+  };
 }
 
 export function camposFiscaisDaLinhaAvulsa(

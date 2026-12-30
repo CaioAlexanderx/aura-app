@@ -6,7 +6,9 @@ import React from "react";
 import { View, Text } from "react-native";
 import { Colors } from "@/constants/colors";
 import type { Faltante, Previa } from "@/services/nfe55Api";
+import { SEM_DESCRICAO } from "@/utils/vendaSemCadastro";
 import { NATUREZAS, OPCOES_FRETE, brl, faltantesDosItens, type CampoForm, type FormNfe55 } from "@/utils/nfe55";
+import { NotaPendente } from "./NotaPendente";
 import { Campo, Cartao, Faixa, Opcao, p } from "./partes";
 
 type Props = {
@@ -16,11 +18,17 @@ type Props = {
   faltantes: Faltante[];
   previa: Previa | null;
   estreito: boolean;
+  /** 30/12/2026: o vendido sem cadastro ganha nome e NCM aqui mesmo. */
+  companyId?: string;
+  saleId?: string;
+  onSalvos?: () => Promise<unknown>;
 };
 
-export function PassoItens({ form, set, falta, faltantes, previa, estreito }: Props) {
+export function PassoItens({ form, set, falta, faltantes, previa, estreito, companyId, saleId, onSalvos }: Props) {
   const itens = previa?.itens || [];
   const semNcm = faltantesDosItens(faltantes);
+  const vendidos = companyId && saleId && onSalvos ? semNcm.filter((f) => f.sem_cadastro && f.item_id) : [];
+  const doCadastro = semNcm.filter((f) => !vendidos.includes(f));
   const cfops = [...new Set(itens.map((i) => i.cfop))];
   const interestadual = previa?.operacao?.id_dest === 2;
   // 17/11/2026: cliente de outro estado que não é contribuinte do ICMS (sem
@@ -28,10 +36,20 @@ export function PassoItens({ form, set, falta, faltantes, previa, estreito }: Pr
   const naoContribuinte = interestadual && Number(previa?.operacao?.ind_ie_dest) !== 1;
   return (
     <View testID="nfe55-passo-itens">
-      {semNcm.length ? (
-        <Faixa tom="ambar" titulo={semNcm.length === 1 ? "1 produto sem NCM no cadastro" : `${semNcm.length} produtos sem NCM no cadastro`}
+      {vendidos.length ? (
+        <View style={{ marginBottom: 14 }}>
+          <NotaPendente
+            key={vendidos.map((f) => f.item_id).join()}
+            companyId={companyId!} saleId={saleId} soSalvar
+            produtos={vendidos.map((f) => ({ product_id: null, nome: f.nome || null, sem_cadastro: true, item_id: f.item_id, preco: f.preco }))}
+            onEmitir={async () => { await onSalvos!(); }}
+          />
+        </View>
+      ) : null}
+      {doCadastro.length ? (
+        <Faixa tom="ambar" titulo={doCadastro.length === 1 ? "1 produto sem NCM no cadastro" : `${doCadastro.length} produtos sem NCM no cadastro`}
           texto="A NF-e não sai sem o NCM (8 números). Corrija no cadastro do produto e volte aqui." testID="nfe55-faixa-ncm">
-          {semNcm.map((f) => <Text key={f.campo} style={[p.bannerS, { marginTop: 4 }]}>• {f.mensagem}</Text>)}
+          {doCadastro.map((f) => <Text key={f.campo} style={[p.bannerS, { marginTop: 4 }]}>• {f.mensagem}</Text>)}
         </Faixa>
       ) : null}
       <Cartao titulo="Itens da venda" sub="Os itens, as quantidades e os preços são os da venda. Para mudar um item, mude a venda.">
@@ -40,7 +58,7 @@ export function PassoItens({ form, set, falta, faltantes, previa, estreito }: Pr
           return (
             <View key={i} style={{ flexDirection: estreito ? "column" : "row", gap: estreito ? 2 : 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.border }} testID={"nfe55-item-" + i}>
               <View style={{ flex: 3, minWidth: 0 }}>
-                <Text style={{ fontSize: 13.5, fontWeight: "700", color: Colors.ink }}>{it.nome}</Text>
+                <Text style={{ fontSize: 13.5, fontWeight: "700", color: Colors.ink }}>{it.nome || SEM_DESCRICAO}</Text>
                 <Text style={[p.muted, sem && { color: Colors.amber, fontWeight: "600" }]}>
                   {it.quantidade} {it.unidade} · NCM {it.ncm || "não informado"}{it.csosn === "500" ? " · imposto já pago antes (ST)" : ""}
                 </Text>

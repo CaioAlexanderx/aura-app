@@ -58,6 +58,7 @@ import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { decisaoDoEnter, indiceDoDestaque, moverDestaque } from "@/utils/destaqueDaBusca";
 import { marcarEntrada } from "@/services/temposDaVenda";
 import { useOrdemNoCaixa } from "@/hooks/useOrdemNoCaixa";
+import { SEM_DESCRICAO, vendaSemCadastroLigada } from "@/utils/vendaSemCadastro";
 import { osDeVeiculoLigada } from "@/utils/frenteMecanica";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -207,7 +208,7 @@ export function usePdvState() {
   const qc = useQueryClient();
   const companyLogo = useAuthStore(s => s.companyLogo);
   const perfilDaEmpresa = useCompanyProfile();
-  const { products, isLoading: carregandoProdutos } = useProducts();
+  const { products, isLoading: carregandoProdutos, semNenhum: semNenhumProduto } = useProducts();
   // D2 (F0): arvore para expandir o filtro de categoria na subarvore.
   const { flattened: categoriasFlat } = useCategories();
   // ?sort=recent: o seletor de cliente do balcão abre pelo último atendido.
@@ -371,7 +372,7 @@ export function usePdvState() {
   const {
     cart, payment, setPayment, lastSale, total: totalRaw, totalAfterCoupon,
     itemCount, isProcessing,
-    addToCart, setQty, updateQty, setUnitPrice, removeItem, tirarDoCarrinho, linhaSaindo, finalizeSale, newSale: rawNewSale,
+    addToCart, adicionarSemCadastro, setQty, updateQty, setUnitPrice, removeItem, tirarDoCarrinho, linhaSaindo, finalizeSale, newSale: rawNewSale,
     setQuoteId, retomarGuardada, guardarVendaDaTela,
     comanda: comandaNoCarrinho, setComanda,
     registrarOrdemNoCarrinho, ordensNaVenda,
@@ -856,6 +857,12 @@ export function usePdvState() {
       // parar dentro dele ao salvar.
       if (editando) rawNewSale();
       quote.items.forEach((it, idx) => {
+        // 30/12/2026: a linha só com o valor, guardada num orçamento, volta como
+        // venda sem cadastro: "sem descrição" nunca vira o nome dela na nota.
+        if (!it.product_id && it.name === SEM_DESCRICAO && Number(it.unit_price) > 0 && vendaSemCadastroLigada(pdvSettings)) {
+          adicionarSemCadastro({ nome: null, valor: Number(it.unit_price), quantidade: Number(it.quantity) || 1 });
+          return;
+        }
         // Item sem product_id (avulso, digitado no orçamento) ganha uma
         // chave sintética só pra existir no carrinho — não bate com
         // nenhum produto do catálogo, então não soma quantidade com
@@ -1391,6 +1398,18 @@ export function usePdvState() {
       }
     }
   }
+
+  // 30/12/2026 (vender sem cadastrar): a linha só com o valor. Nunca na condicional
+  // nem na venda lançada no lugar de uma mudança: as duas são de peças certas.
+  const semCadastro = vendaSemCadastroLigada(pdvSettings) && !isDemo && !vendaPresa
+    ? {
+        // A lista chegou vazia: a tela é a do valor. Carregando ou com erro, a de sempre.
+        vazio: semNenhumProduto === true,
+        adicionar: (v: { nome: string | null; valor: number }) => adicionarSemCadastro(v),
+        /** Põe a linha e segue o Finalizar de sempre (caixa fechado, cliente obrigatório, troco), já com ela. */
+        cobrar: (v: { nome: string | null; valor: number }) => { adicionarSemCadastro(v); setRetomarFinalizar(n => n + 1); },
+      }
+    : null;
 
   function handleVariantSelected(variant: { id: string; label: string; price: number; stock: number }) {
     if (!pendingProduct) return;
@@ -2219,6 +2238,7 @@ export function usePdvState() {
         }
       : null,
     // Handlers
+    semCadastro,
     handleScan, handleSearchSubmit, handleAddProduct, handleVariantSelected, handleFinalize,
     handleValidateCoupon, handleGenerateQuote,
     pickCustomerWithPhone,

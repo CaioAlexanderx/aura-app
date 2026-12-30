@@ -87,6 +87,9 @@ import { NovaCondicionalModal } from "@/components/screens/vendas/condicionais/n
 import { CondicionalGuardadaAviso } from "@/components/screens/pdv/CondicionalGuardadaAviso";
 import { IndicadoPorChip, IndicadoPorPontos } from "@/components/matcon/IndicadoPorChip";
 
+import { FaixaDaManha } from "@/components/volta/FaixaDaManha";
+// 30/12/2026: vender só com o valor (settings.venda_sem_cadastro; desligada, nada muda aqui).
+import { BotaoVenderSemCadastro, CaixaSemProdutos, LinhaSemCadastro } from "@/components/screens/pdv/VenderSemCadastro";
 import { usePdvState } from "@/hooks/usePdvState";
 import { useAtalhosDoCaixa, dialogoAbertoNaTela } from "@/hooks/useAtalhosDoCaixa";
 import { criarDoisToques, focoEmCampo, PAGAMENTO_DO_ATALHO } from "@/utils/atalhosDoCaixa";
@@ -310,6 +313,7 @@ function CaixaScreenInner() {
   const codigoManualRef = useRef<AlternarHandle | null>(null);
   const cupomRef = useRef<AlternarHandle | null>(null);
   const maisRef = useRef<MaisHandle | null>(null);
+  const [semCadastroAberto, setSemCadastroAberto] = useState(false);
   const valeRef = useRef<AlternarHandle | null>(null);
   const telaFinalRef = useRef<SaleCompleteHandle | null>(null);
   // Quando a tela final apareceu: Enter/Esc/F9 só começam a próxima venda
@@ -674,6 +678,38 @@ function CaixaScreenInner() {
   };
   const alternarZerados = () => setShowOutOfStock(v => !v);
 
+  // 30/12/2026: vender sem cadastrar (null = Caixa de sempre).
+  const sc = st.semCadastro;
+  const semProdutos = sc && sc.vazio ? sc : null;
+  const cartaoSemProdutos = semProdutos ? (
+    <CaixaSemProdutos
+      celular={!wide}
+      companyId={company?.id}
+      forma={st.payment}
+      onForma={cartProps.onPay}
+      comItens={!st.nadaNaVenda}
+      ocupado={!!st.isProcessing}
+      onCobrar={semProdutos.cobrar}
+      onAdicionar={semProdutos.adicionar}
+      onScan={cartProps.onScan}
+      antes={!wide && caixaEnabled ? (
+        <CaixaButton isAberto={isAberto} isLoading={caixaLoading} openedByName={sessaoAtiva?.opened_by?.name || null} openedAtIso={sessaoAtiva?.opened_at || null} onClick={st.openCaixaModal} />
+      ) : null}
+    />
+  ) : null;
+  const botaoSemCadastro = sc && !semProdutos
+    ? <BotaoVenderSemCadastro aberta={semCadastroAberto} onPress={() => setSemCadastroAberto(v => !v)} />
+    : null;
+  const linhaSemCadastro = sc && !semProdutos && semCadastroAberto ? (
+    <LinhaSemCadastro
+      celular={!wide}
+      nomeInicial={filteredTotal === 0 && /[a-zà-ú]{2}/i.test(query) ? query.trim() : ""}
+      onAdicionar={(v) => { sc.adicionar(v); setSemCadastroAberto(false); }}
+      onFechar={() => setSemCadastroAberto(false)}
+      onScan={cartProps.onScan}
+    />
+  ) : null;
+
   // ── Layout wide (desktop) ─────────────────────────────────────
   if (wide) {
     return (
@@ -698,7 +734,9 @@ function CaixaScreenInner() {
                   onDispensar={st.dispensarVendaRecuperada}
                 />
               )}
-              {!auth.isDemo && <ConviteDeAvisos />}
+              {/* Sem produto nenhum, o valor da venda é a tela: o convite espera. */}
+              {!auth.isDemo && !semProdutos && <ConviteDeAvisos />}
+              <FaixaDaManha />
               {faixaDaCondicional}
               {faixaDaMudanca}
               {blocoDasFaixas}
@@ -747,10 +785,12 @@ function CaixaScreenInner() {
                   quando vai bipar, então o status mora aqui. */}
               <View style={s.searchRow} ref={linhaDaBuscaRef}>
                 <SearchBox ref={buscaRef} value={query} onChange={setQuery} onSubmit={handleSearchSubmit} onScan={handleScan} onMoverDestaque={st.moverDestaqueDaBusca} maxWidth={560} />
+                {botaoSemCadastro}
                 <BotaoDosAtalhos aberta={legendaAberta} onPress={() => setLegendaAberta(v => !v)} />
                 <ScannerStatusChip listening={scannerListening} lastCode={lastScannedCode} />
               </View>
               <DicaDaBusca visivel={!!query.trim() && paginated.length > 0} />
+              {linhaSemCadastro}
 
               {/* Barra de ações — botões de TEXTO com largura natural. Nada de
                   grid de colunas iguais (era o que truncava os rótulos). */}
@@ -795,18 +835,20 @@ function CaixaScreenInner() {
                 <ActTroca onOpen={abrirTroca} semInternet={semInternet} />
                 {st.vale && <ActVale ref={valeRef} vale={st.vale} onScan={handleScan} semInternet={semInternet} />}
                 <View style={{ flex: 1, minWidth: 8 }} />
-                <ActBarcode ref={codigoManualRef} onScan={handleScan} listening={scannerListening} lastCode={lastScannedCode} />
+                {semProdutos ? null : <ActBarcode ref={codigoManualRef} onScan={handleScan} listening={scannerListening} lastCode={lastScannedCode} />}
               </View>
               {/* A frase dos pontos da indicação mora abaixo da barra, numa
                   linha própria — dentro dela desalinhava os chips (QA 23/09). */}
               <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
 
+              {semProdutos ? null : (
               <View style={s.catRow}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <CategoryChips items={categories} active={cat} onSelect={setCat} />
                 </View>
                 <StockToggle count={outOfStockCount} mostrando={showOutOfStock} onAlternar={alternarZerados} />
               </View>
+              )}
               {/* Perfumaria, fase 4: uma linha de família (só as que têm produto). */}
               {st.familiasDoCaixa ? (
                 <View testID="caixa-familias">
@@ -814,7 +856,7 @@ function CaixaScreenInner() {
                 </View>
               ) : null}
 
-              <ProductSection {...gradeProps} columns={st.productCols} minCard={productMinCard} />
+              {cartaoSemProdutos || <ProductSection {...gradeProps} columns={st.productCols} minCard={productMinCard} />}
 
               {isDemo && (
                 <View style={s.demoBanner}>
@@ -841,8 +883,13 @@ function CaixaScreenInner() {
 
   // ── Layout mobile ──────────────────────────────────────────
   // Em mobile usa grid auto-fit também (2 colunas em <360px, 3 em >360px).
+  // Loja sem produto nenhum, vendendo sem cadastro: a tela é a do valor, e o
+  // resto (cliente, vendedora, carrinho) entra quando há uma venda ou o que pedir.
+  // A tela é curta: a altura mínima (menos as barras de cima e de baixo) leva o fundo até o fim.
+  const soOValor = !!semProdutos && st.nadaNaVenda && st.requiredHints.length === 0 && !cartProps.comanda && !creditoSlot
+    && !st.selectedCustomerId && !activeSellerValue && !st.isProcessing;
   return (
-    <View style={{ flex: 1 }}>
+    <View style={soOValor && IS_WEB ? ({ flex: 1, minHeight: "calc(100dvh - 112px)" } as any) : { flex: 1 }}>
       <CaixaDesignStyle />
       <CaixaBackdrop />
       <ScrollView
@@ -858,11 +905,14 @@ function CaixaScreenInner() {
             onDispensar={st.dispensarVendaRecuperada}
           />
         )}
+        <FaixaDaManha />
         {faixaDaCondicional}
         {faixaDaMudanca}
         {blocoDasFaixas}
         <FaixaDeConexao />
         {operadorDoCaixa}
+        {cartaoSemProdutos ? <View style={{ marginBottom: soOValor ? 0 : 14 }}>{cartaoSemProdutos}</View> : (
+        <>
         <View style={s.topRowMobile}>
           <MerchantLogo size={44} />
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -891,7 +941,13 @@ function CaixaScreenInner() {
           <ScannerStatusChip listening={scannerListening} lastCode={lastScannedCode} compact />
         </View>
         <DicaDaBusca visivel={!!query.trim() && paginated.length > 0} />
+        {botaoSemCadastro ? <View style={{ flexDirection: "row", marginBottom: 12 }}>{botaoSemCadastro}</View> : null}
+        {linhaSemCadastro}
+        </>
+        )}
 
+        {soOValor ? null : (
+        <>
         {/* Mobile: Cliente, Vendedora e "Mais…". Cupom, troca e digitação
             manual do código moram dentro do Mais — escritos, não em ícones. */}
         <View style={[s.actBar, IS_WEB && ({ position: "relative", zIndex: 50 } as any)]}>
@@ -941,6 +997,8 @@ function CaixaScreenInner() {
         </View>
         <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
 
+        {cartaoSemProdutos ? null : (
+        <>
         <View style={[s.catRow, { marginBottom: 8 }]}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <CategoryChips items={categories} active={cat} onSelect={setCat} />
@@ -954,10 +1012,14 @@ function CaixaScreenInner() {
         ) : null}
 
         <ProductSection {...gradeProps} columns={2} dense />
+        </>
+        )}
 
-        <View style={{ marginTop: 20 }}>
+        <View style={{ marginTop: cartaoSemProdutos ? 8 : 20 }}>
           <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} />
         </View>
+        </>
+        )}
       </ScrollView>
 
       {modals}

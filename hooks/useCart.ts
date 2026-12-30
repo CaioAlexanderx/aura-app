@@ -29,6 +29,7 @@ import { enderecoDoCliente, type Endereco } from "@/components/endereco/endereco
 import { mensagemErroCarneDaVenda } from "@/utils/crediarioCarne";
 import { novaChaveDaVenda } from "@/utils/chaveDaVenda";
 import { falhaDeConexao } from "@/utils/leituraRapida";
+import { chaveSemCadastro, comIdDaVenda, SEM_DESCRICAO, type SemCadastro } from "@/utils/vendaSemCadastro";
 import { finalizarPelaFila } from "@/lib/offline/caixaPelaFila";
 import { enviarVendaOnline } from "@/lib/offline/clienteNaVendaOnline";
 import { mensagemDaVendaSemConexao, mensagemDaFilaRecusada } from "@/components/screens/pdv/vendaSemInternet";
@@ -87,6 +88,10 @@ export type CartItem = {
   // 10/11/2026 (migration 442): "Sai em" do cadastro — decide se o item conta
   // como da NFS-e no carrinho (utils/notaDoItem.vaiNaNfse). Só viaja.
   notaFiscal?: NotaFiscal | null;
+  // 30/12/2026 (vender sem cadastrar): só o valor e o que a pessoa digitou.
+  // `name` é o que a tela mostra; `itemId`, a linha gravada na venda.
+  semCadastro?: SemCadastro;
+  itemId?: string;
 };
 
 // Multi-pagamento: cada entrada vira uma `detPag` no SEFAZ NFC-e (tPag = method, vPag = value).
@@ -271,6 +276,13 @@ export const PAYMENTS = [
 // uuid"); sem product_id o item entra só com o nome e não mexe em estoque.
 function idDoCadastro(pid: string): string | undefined {
   return ehIdDeCatalogo(pid) ? pid : undefined;
+}
+
+/** O lápis. Sem cadastro não há preço de tabela: mudar o valor é corrigir, não é desconto. */
+function comPrecoNovo(i: CartItem, cash: number, card: number): CartItem {
+  return i.semCadastro
+    ? { ...i, price: cash, listPrice: cash, cardPrice: card, cardListPrice: card }
+    : { ...i, price: cash, cardPrice: card };
 }
 
 function decomposeCartKey(cartKey: string): { pid: string; vid: string | null } {
@@ -1120,6 +1132,24 @@ export function useCart(
     if (couponRef.current) { couponRef.current = null; setCouponApplied(null); }
   }
 
+  // ── Vender sem cadastrar (30/12/2026) ────────────────────────
+  /** Uma linha só com o valor. O mesmo preço no dinheiro e no cartão: é o que a pessoa digitou. */
+  function adicionarSemCadastro(venda: { nome: string | null; valor: number; quantidade?: number }) {
+    var linha: CartItem = {
+      productId: chaveSemCadastro(), name: venda.nome || SEM_DESCRICAO, semCadastro: { nome: venda.nome },
+      price: venda.valor, listPrice: venda.valor, qty: venda.quantidade || 1,
+      ...(cartaoOn ? { cardPrice: venda.valor, cardListPrice: venda.valor } : {}),
+    };
+    if (finalizandoRef.current) {
+      guardarParaAProximaVenda([...proximaVendaRef.current, linha]);
+      return;
+    }
+    setLastSale(null);
+    setCart(function(prev) { return [...prev, linha]; });
+    tempos.aoAdicionarItem();
+    if (couponRef.current) { couponRef.current = null; setCouponApplied(null); }
+  }
+
   // ── Vale-presente (22/12/2026) ───────────────────────────────
   /** Põe um vale à venda no carrinho. false = venda em voo ou lista cheia. */
   function adicionarVale(vale: { valor: number; paraQuem: string | null }): boolean {
@@ -1195,7 +1225,7 @@ export function useCart(
         return prev.map(function(i) {
           if (i.productId !== productId) return i;
           const novo = editarPrecoNoDividido({ cash: i.price, card: i.cardPrice ?? i.price }, mostrado.price, rounded);
-          return { ...i, price: novo.cash, cardPrice: novo.card };
+          return comPrecoNovo(i, novo.cash, novo.card);
         });
       });
       if (couponApplied) setCouponApplied(null);
@@ -1204,11 +1234,11 @@ export function useCart(
     setCart(function(prev) {
       return prev.map(function(i) {
         if (i.productId !== productId) return i;
-        if (!cartaoOn) return { ...i, price: rounded };
+        if (!cartaoOn) return i.semCadastro ? { ...i, price: rounded, listPrice: rounded } : { ...i, price: rounded };
         // Preço no cartão (decisão 5 do Caio): o lápis mexe no preço do
         // método escolhido e o outro vai junto, na mesma proporção.
         const novo = editarPrecoProporcional({ cash: i.price, card: i.cardPrice ?? i.price }, rounded, noCartao);
-        return { ...i, price: novo.cash, cardPrice: novo.card };
+        return comPrecoNovo(i, novo.cash, novo.card);
       });
     });
     if (couponApplied) setCouponApplied(null);
@@ -1477,6 +1507,18 @@ export function useCart(
         // feito em cima da quantidade atual). Sem alocação o campo nem vai
         // no JSON, e o backend baixa FIFO.
         var allocs = lotAllocations[i.productId] || [];
+        // 30/12/2026: sem cadastro vai com a marca e o que foi digitado (ou null), nunca "sem descrição".
+        if (i.semCadastro) {
+          var lpSem = linhasDoPayload && linhasDoPayload[idx];
+          var descontoSem = lpSem ? lpSem.item_discount : itemDiscount;
+          return {
+            sem_cadastro: true,
+            name: i.semCadastro.nome,
+            quantity: i.qty,
+            unit_price: lpSem ? lpSem.unit_price : unitOriginal,
+            item_discount: descontoSem && descontoSem > 0 ? descontoSem : undefined,
+          };
+        }
         if (linhasDoPayload && linhasDoPayload[idx]) {
           var lp = linhasDoPayload[idx];
           return {
@@ -1663,7 +1705,7 @@ export function useCart(
         total: conta.total,
         payment: primaryPayment,
         payments: paymentsSnapshot,
-        items: semSufixoDaCondicional(cartSnapshot),
+        items: comIdDaVenda(semSufixoDaCondicional(cartSnapshot), venda && venda.items),
         date: new Date().toLocaleString("pt-BR"),
         // Cliente cadastrado na própria venda (frete sem cliente): o id vem
         // do servidor e o nome é o de quem recebe.
@@ -1972,7 +2014,7 @@ export function useCart(
     // Preço no cartão: os dois totais (null com a opção desligada), o
     // desconto efetivo do cupom no método e a regra do cupom.
     precoNoCartao, couponDiscount, setCouponRule,
-    addToCart, setQty, updateQty, setUnitPrice, removeItem, tirarDoCarrinho, finalizeSale, newSale,
+    addToCart, adicionarSemCadastro, setQty, updateQty, setUnitPrice, removeItem, tirarDoCarrinho, finalizeSale, newSale,
     // 29/12/2026: a linha do couvert que está saindo da comanda (null = nenhuma).
     linhaSaindo: tirandoCouvert ? chaveDoCouvert(tirandoCouvert) : null,
     // 17/11/2026 (p-146): itens lançados durante a espera da venda, que abrem
