@@ -7,6 +7,7 @@
 // guardar 60 deles não pesa.
 // ============================================================
 import { chaveDoNome } from "@/utils/paletaDeCores";
+import { limparCodigoInterno } from "@/utils/codigoInterno";
 import type {
   AcaoDoModelo, Celula, ConferenciaPorModelo, FonteDaConferencia, Modelo, Papel, Pergunta, ProdutoComGrade, VarianteDaLoja,
 } from "./tipos";
@@ -49,6 +50,8 @@ function chaveDoCampo(a: AcaoDoModelo): string | null {
   switch (a.tipo) {
     case "mudarNome": case "mudarCategoria": case "mudarPreco": case "mudarMinimo":
       return a.tipo + "|" + a.modeloId;
+    case "mudarCodigoInterno":
+      return [a.tipo, a.modeloId, String(a.corId), String(a.tamanho)].join("|");
     case "mudarQuantidade": case "mudarBarras": case "mudarLote": case "mudarCusto":
       return [a.tipo, a.modeloId, String(a.corId), String(a.tamanho)].join("|");
     case "mudarNcm": case "mudarPrecoDosTamanhos": case "mudarMinimoDosTamanhos":
@@ -117,6 +120,15 @@ function aplicar(e: Estado, a: AcaoDoModelo): Estado {
       const ncm = ncmValido(a.ncm);
       if (a.ncm && !ncm) return e; // incompleto: a tela segura o texto até ter 8 números
       return nasCelulas(a.modeloId, naLista(a.tamanhos), (c) => ({ ...c, ncm, cest: a.cest === undefined ? (ncm === c.ncm ? c.cest : null) : a.cest || null, ncmOrigem: "manual" }), true);
+    }
+    case "mudarCodigoInterno": {
+      // 30/12/2026: sem corId e tamanho é o do produto novo; com eles, o da
+      // célula que vira produto sozinha ("Não agrupar").
+      const codigo = limparCodigoInterno(a.codigo);
+      if (a.corId === undefined && a.tamanho === undefined) {
+        return no(a.modeloId, (m) => ((m.codigoInterno ?? null) === codigo ? m : { ...m, codigoInterno: codigo }));
+      }
+      return nasCelulas(a.modeloId, (c) => c.corId === (a.corId ?? null) && c.tamanho === (a.tamanho ?? null), (c) => ((c.codigoInterno ?? null) === codigo ? c : { ...c, codigoInterno: codigo }));
     }
     case "mudarBarras":
       return nasCelulas(a.modeloId, (c) => c.corId === a.corId && c.tamanho === a.tamanho, (c) => ({ ...c, barras: String(a.barras || "").trim() || null }));

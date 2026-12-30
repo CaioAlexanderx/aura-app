@@ -16,7 +16,7 @@ import { TEXTOS_CHEGOU as T } from "../textosChegou";
 import { TM } from "./textosModelos";
 import { C, MONO, PINTA_SO_NA_TELA, t } from "./visualModelos";
 import { Botao, Campo, CampoDinheiro, CampoQuantidade, Elo, Moldura, Selo, SoLeitura, Traco } from "./pecas";
-import { CampoDeMinimo, CampoDePreco, CamposDeNcm, CorpoDoModelo, type PropsDoCorpo } from "./CorpoDoModelo";
+import { CampoDeMinimo, CampoDePreco, CampoDoCodigoInterno, CamposDeNcm, CorpoDoModelo, type PropsDoCorpo } from "./CorpoDoModelo";
 import { PerguntaQual } from "./PerguntaQual";
 import { PainelDeLigar, type TipoDePainel } from "./PaineisDoModelo";
 import {
@@ -285,6 +285,7 @@ export const LinhaUnica = memo(function LinhaUnica(p: PropsDoUnico) {
             {jaTem ? <CampoDePreco m={m} aoMudar={aoMudar} jeito="cartao" estilo={{ alignSelf: "auto", height: h }} /> : null}
             {caixa(TM.modoBarras, jaTem ? <SoLeitura texto={c.barras || TM.semCodigo} estilo={[MONO, { fontSize: 12.5 }]} testID={"modelo-" + m.id + "-barras"} /> : <Campo valor={c.barras || ""} placeholder={TM.semCodigo} rotulo={TM.barrasDe(m.nome)} numerico estilo={[MONO, { width: 120, fontSize: 12.5 }]} testID={"modelo-" + m.id + "-barras"} ao={(v) => aoMudar({ tipo: "mudarBarras", modeloId: m.id, corId: c.corId, tamanho: c.tamanho, barras: v || null })} />)}
             <CamposDeNcm m={m} altura={h} aoMudar={aoMudar} />
+            {!jaTem ? <CampoDoCodigoInterno m={m} altura={h} comErro={erros.some((e) => e.codigoInterno)} aoMudar={aoMudar} /> : null}
             {!jaTem ? caixa(TM.categoria, <Campo valor={m.categoria || ""} placeholder={TM.categoriaExemplo} rotulo={TM.categoria} estilo={{ width: 120, fontSize: 12.5 }} testID={"modelo-" + m.id + "-categoria"} ao={(v) => aoMudar({ tipo: "mudarCategoria", modeloId: m.id, categoria: v || null })} />) : null}
             <CampoDeMinimo m={m} estreito={estreito} aoMudar={aoMudar} />
           </View>
