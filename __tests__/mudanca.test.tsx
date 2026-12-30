@@ -140,7 +140,8 @@ let host: HTMLDivElement; let root: any; let qc: QueryClient;
 const um = (id: string) => host.querySelector(`[data-testid="${id}"]`) as any;
 const tem = (id: string) => !!um(id);
 const texto = (id?: string) => ((id ? um(id) : host)?.textContent || "") as string;
-const espera = (ms = 0) => act(async () => { for (let i = 0; i < 25; i++) await new Promise((r) => setTimeout(r, 1)); if (ms) await new Promise((r) => setTimeout(r, ms)); });
+// Um act por vez: a tela só redesenha quando ele fecha, e cada resposta abre a pergunta seguinte.
+const espera = async (ms = 0) => { for (let i = 0; i < 10; i++) await act(async () => { await new Promise((r) => setTimeout(r, i ? 0 : ms)); }); };
 const pausa = () => espera(PAUSA_ENTRE_CARNES_MS + 30);
 const clicar = async (id: string) => { await act(async () => { um(id).click(); }); await espera(); };
 const parada = (id: string) => um(id)?.getAttribute("aria-disabled") === "true" || !!um(id)?.disabled;

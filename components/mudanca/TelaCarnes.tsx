@@ -199,7 +199,7 @@ export function TelaCarnes({ companyId, mudanca, crediario, pulados }: {
       </View>
       <Text accessibilityRole="header" {...({ "aria-level": 1 } as any)} style={estiloTitulo(28)}>{T.confereTitulo}</Text>
       {problemas.length ? <Aviso testID="carnes-problemas" titulo={T.naoFecha} lista={problemas} /> : null}
-      <View key={item.id} style={[{ gap: 12 }, aoLado && { flexDirection: "row", alignItems: "stretch" }, animaRise(0)]}>
+      <View key={"quadros-" + item.id} style={[{ gap: 12 }, aoLado && { flexDirection: "row", alignItems: "stretch" }, animaRise(0)]}>
         <Quadro testID="carne-no-arquivo" tom="neutro" etiqueta={T.noArquivo} nome={arquivo.nome} linhas={arquivo.linhas} estica={aoLado} />
         <Quadro testID="carne-na-aura" tom="acao" etiqueta={T.naAura} nome={item.na_aura.cliente.nome || ""} linhas={linhasNaAura(item)} estica={aoLado}>
           {na && !escolhendo ? <Text testID="carne-cliente-na-loja" style={tx(13, C.ink3, "400", { lineHeight: 18 })}>{na.situacao === "novo" ? "Cliente novo na loja" : "Já é cliente da loja" + (jaE ? ": " + jaE : "")}</Text> : null}
@@ -216,7 +216,7 @@ export function TelaCarnes({ companyId, mudanca, crediario, pulados }: {
           {[...(item.situacao === "erro" && item.motivo && !erro ? [item.motivo] : []), ...item.avisos].map((a, i) => <Text key={i} style={tx(13, C.ink2, "400", { lineHeight: 19 })}>{a}</Text>)}
         </View>
       ) : null}
-      {corrigindo ? <FolhaCarne key={item.id} item={item} onSalvar={corrigir} onFechar={() => setCorrigindo(false)} /> : null}
+      {corrigindo ? <FolhaCarne key={"folha-" + item.id} item={item} onSalvar={corrigir} onFechar={() => setCorrigindo(false)} /> : null}
       {celular ? null : <View style={{ flex: 1 }} />}
     </TelaComVolta>
   );
