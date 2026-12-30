@@ -5,7 +5,7 @@
 // A lista é a sugestão do dia, montada no servidor (só peça que se vende). A
 // arte sai com a loja do produto. Quem posta é a pessoa.
 // ============================================================
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Image, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,6 +23,27 @@ import { tituloDasSugestoes } from "@/utils/arte/sugestoes";
 import { FolhaDaArte } from "./FolhaDaArte";
 import { MiniArte } from "./MiniArte";
 import { BotaoRedondo, Chave, D, Fileira, Link } from "./pecas";
+
+/**
+ * O AppShell põe a tela dentro de uma área que rola e cresce com o conteúdo:
+ * sem uma altura, o fundo pararia onde o texto acaba. Aqui a tela mede a área.
+ */
+function useAlturaDaArea() {
+  const raiz = useRef<any>(null);
+  const [altura, setAltura] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!WEB || typeof ResizeObserver === "undefined") return undefined;
+    let area: HTMLElement | null = raiz.current?.parentElement || null;
+    while (area && !/auto|scroll/.test(getComputedStyle(area).overflowY)) area = area.parentElement;
+    if (!area || area === document.body) return undefined;
+    const medir = () => setAltura(area!.clientHeight || undefined);
+    medir();
+    const olho = new ResizeObserver(medir);
+    olho.observe(area);
+    return () => olho.disconnect();
+  }, []);
+  return { raiz, altura };
+}
 
 export function TelaAvisarClientes() {
   useCfgBase();
@@ -53,13 +74,15 @@ export function TelaAvisarClientes() {
   }
   const voltar = () => (router.canGoBack() ? router.back() : router.replace("/" as any));
 
-  const titulo = isLoading ? "" : isError ? "Não deu para abrir as sugestões agora"
-    : data && !data.ativo ? "As sugestões estão desligadas"
+  const { raiz, altura } = useAlturaDaArea();
+  const falhou = !data && (isError || !isLoading);
+  const titulo = falhou ? "Não deu para abrir as sugestões agora" : !data ? ""
+    : !data.ativo ? "As sugestões estão desligadas"
       : itens.length ? tituloDasSugestoes(itens) : "Nenhuma peça para avisar hoje";
   const linha = (i: SugestaoDeArte) => <LinhaDaPeca key={i.chave} item={i} comLoja={todas} onAbrir={() => setAberta(i)} />;
 
   return (
-    <View style={{ flex: 1, position: "relative" }} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
+    <View ref={raiz} style={[{ flex: 1, position: "relative", minHeight: 0 }, altura ? { flexGrow: 0, flexShrink: 0, flexBasis: altura, height: altura } : null]} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
       <FundoDoPainel celular={celular} />
       <ScrollView testID="avisar-clientes" style={{ flex: 1, position: "relative", zIndex: 1 }}
         contentContainerStyle={{ width: "100%", maxWidth: 640, alignSelf: "center", paddingTop: 8, paddingHorizontal: 16, paddingBottom: 32, gap: 14 }}>
@@ -72,7 +95,7 @@ export function TelaAvisarClientes() {
             {titulo}<Text style={ESTILO_PONTO}>.</Text>
           </Text>
         ) : null}
-        {isError ? <Link onPress={() => { void refetch(); }} testID="avisar-de-novo">Tentar de novo</Link> : null}
+        {falhou ? <Link onPress={() => { void refetch(); }} testID="avisar-de-novo">Tentar de novo</Link> : null}
         {data?.ativo && !itens.length ? (
           <Text style={tx(14.5, C.ink2, "400", { lineHeight: 21 })}>Quando um tamanho acabar ou voltar, a peça aparece aqui no dia seguinte.</Text>
         ) : null}
