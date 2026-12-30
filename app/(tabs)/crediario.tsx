@@ -40,6 +40,8 @@ import {
 import { ParcelasDeHoje } from "@/components/crediario/ParcelasDeHoje";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
 import { TelaDeUmaLoja } from "@/components/TelaDeUmaLoja";
+import { MOD_ANOTAR, ROTA_ANOTAR } from "@/components/screens/crediario/links";
+import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { valorDoLink } from "@/hooks/useLimparEndereco";
 import { CreditoLivreTab } from "@/components/crediario/CreditoLivreTab";
 import { GlassCard } from "@/components/GlassCard";
@@ -844,6 +846,9 @@ function Crediario() {
         actions={
           <>
             <OlhoValores variant="botao" />
+            {modulos.has(MOD_ANOTAR) && (
+              <Button title="Anotar fiado" icon="edit" variant="secondary" onPress={() => router.push(ROTA_ANOTAR as any)} testID="crediario-anotar-fiado" />
+            )}
             <Button
               title="Novo lançamento"
               icon="plus"

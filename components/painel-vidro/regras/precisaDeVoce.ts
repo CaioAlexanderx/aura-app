@@ -9,6 +9,8 @@
 import type { CalendarioFinanceiro, ContaDoCalendario, ParcelaDoCalendario } from "@/services/calendarioFinanceiroApi";
 import { contaPaga, ddmm, nomeDaConta, plural, reais, soma } from "@/components/calendario-financeiro/regras";
 import { diaSP } from "@/utils/planilhaDeVendas";
+import { rotaDosQueVencem } from "@/components/screens/crediario/links";
+import type { FiadosDoDia } from "@/services/creditApi";
 import type { ListaDoRepor } from "@/services/reporApi";
 import type { NomeDoIcone } from "../tons";
 
@@ -64,6 +66,8 @@ function quandoFoi(iso: string, hoje: string): string {
 export function pendenciasDoDia(p: {
   calendario?: CalendarioFinanceiro | null;
   notas?: NotaSemNcm[] | null;
+  /** Fiado que vence amanhã; null = sem o Crediário ou sem resposta. */
+  amanha?: FiadosDoDia | null;
   /** Estoque que não fecha, já com título e destino; null = nenhum, sem acesso ou sem resposta. */
   naoFecha?: { titulo: string; sub: string; rota: string } | null;
   /** A lista do Repor estoque; null = sem acesso ou sem resposta. */
@@ -111,6 +115,17 @@ export function pendenciasDoDia(p: {
         rota: "/crediario?parcelas=hoje",
       });
     }
+  }
+
+  const fiados = (p.amanha?.clientes || []).map((f) => ({ ...f, company_name: f.loja }));
+  for (const g of porLoja(fiados, p.consolidado)) {
+    out.push({
+      chave: "amanha" + g.id, tom: "atenc", icone: "prazo",
+      titulo: "Amanhã " + (g.itens.length === 1 ? "vence" : "vencem") + " " + g.itens.length,
+      sub: comLoja("Fiado de " + juntarNomes(g.itens.map((f) => f.nome)), g.loja),
+      valor: soma(g.itens.map((f) => f.valor)),
+      rota: rotaDosQueVencem(p.amanha!.dia, g.id),
+    });
   }
 
   // Só o que ainda falta pedir: "Já pedido" não pede nada de ninguém. "Itens",
