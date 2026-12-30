@@ -60,7 +60,7 @@ export function TelaMandarFoto({ companyId, origem }: { companyId: string; orige
     <Recado titulo="Não deu para abrir agora." apoio="Confira a internet e tente de novo."><PilulaComIcone d={D.denovo} onPress={() => { refetch(); }} testID="manda-foto-recarregar">Tentar de novo</PilulaComIcone></Recado>
   ) : null;
   else if (!data.ligado && !retrato.fotos.length) corpo = (
-    <Recado titulo="Não dá para mandar fotos agora." apoio="Tente daqui a pouco, ou cadastre pela nota, pela planilha ou à mão."><PilulaComIcone onPress={() => router.replace("/estoque" as any)} testID="manda-foto-ir-estoque">Ir para o Estoque</PilulaComIcone></Recado>
+    <Recado titulo="Não dá para mandar fotos agora." apoio="Tente daqui a pouco, ou cadastre pela nota, pela planilha, pela lista ou à mão."><PilulaComIcone onPress={() => router.replace("/estoque" as any)} testID="manda-foto-ir-estoque">Ir para o Estoque</PilulaComIcone></Recado>
   );
   else corpo = (
     <>
@@ -85,7 +85,7 @@ export function TelaMandarFoto({ companyId, origem }: { companyId: string; orige
       {comCodigo ? (
         <View style={[cartaoDeVidro, { padding: 28, flexDirection: "row", alignItems: "center", gap: 32 }]}>
           <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, gap: 14 }}>
-            <Text style={tx(15, C.ink2, "400", { lineHeight: 22 })}>As fotos estão neste computador? Escolha quantas quiser de uma vez.</Text>
+            <Text style={tx(15, C.ink2, "400", { lineHeight: 22 })}>Se as fotos estão neste computador, escolha quantas quiser de uma vez.</Text>
             <EscolherFotos fila={fila} camera={false} mais={recebemos} />
           </View>
           <CodigoDoCelular companyId={companyId} />

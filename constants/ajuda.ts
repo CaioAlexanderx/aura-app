@@ -44,5 +44,3 @@ export const ESTADO_DA_CONVERSA: Record<string, string> = {
   aberto: "Aberta", em_andamento: "Em andamento", respondido: "Respondida", fechado: "Encerrada",
 };
 
-/** O primeiro nome de quem está na conta; sem nome, só o "Oi". */
-export const primeiroNome = (nome: string | null | undefined): string => String(nome || "").trim().split(/\s+/)[0] || "";

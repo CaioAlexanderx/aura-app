@@ -23,6 +23,8 @@ export function CartaoDaPeca({ peca, indice, origem, celular, erroNoNome, refDoP
   onMudar: (m: MudancaNaPeca) => void;
 }) {
   const [preco, setPreco] = useState(() => precoParaTexto(peca.preco));
+  // Só quando a equipe preencheu. Apagar não faz o campo sumir debaixo do dedo.
+  const [temCor] = useState(() => !!peca.cor);
   const falta = semPreco(peca);
   const nome = peca.nome.trim() || "Peça " + (indice + 1);
 
@@ -47,6 +49,13 @@ export function CartaoDaPeca({ peca, indice, origem, celular, erroNoNome, refDoP
           <TextInput ref={refDoNome} value={peca.nome} onChangeText={(t) => onMudar({ nome: t })} maxLength={200} accessibilityLabel={"Nome da peça " + (indice + 1)} testID={"peca-nome-" + peca.id}
             style={[estiloDoCampo, { width: "100%", fontSize: letraDoCampo(celular, 14.5) }, erroNoNome && !peca.nome.trim() ? { borderColor: TOM.ruim.linha } : null]} />
           {erroNoNome && !peca.nome.trim() ? <Text accessibilityLiveRegion="polite" style={tx(12.5, TOM.ruim.texto, "600")}>Escreva o nome da peça.</Text> : null}
+          {temCor ? (
+            <>
+              <Text style={tx(12, C.ink2, "700")}>Cor</Text>
+              <TextInput value={peca.cor || ""} onChangeText={(t) => onMudar({ cor: t || null })} maxLength={60} accessibilityLabel={"Cor de " + nome} testID={"peca-cor-" + peca.id}
+                style={[estiloDoCampo, { width: "100%", fontSize: letraDoCampo(celular, 14.5) }]} />
+            </>
+          ) : null}
         </View>
       </View>
       <View style={{ gap: 8 }}>
