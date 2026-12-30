@@ -39,8 +39,9 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
   useLocalSearchParams: () => mockParams,
 }));
+let mockModulos = ["canal", "estoque.artes"];
 jest.mock("@/hooks/useVisibleModules", () => ({
-  useVisibleModules: () => new Set(["canal"]), useVisibleModulesProntos: () => true, useModulosPorLoja: () => [],
+  useVisibleModules: () => new Set(mockModulos), useVisibleModulesProntos: () => true, useModulosPorLoja: () => [],
 }));
 jest.mock("@/hooks/useDigitalChannel", () => ({
   useDigitalChannel: () => ({
@@ -84,6 +85,7 @@ beforeEach(() => {
   mockParams = {};
   mockPublicada = false;
   mockPush.mockReset();
+  mockModulos = ["canal", "estoque.artes"];
   mockSalvar.mockReset();
   mockSessao = { company: { id: "c1", name: "Sheid", plan: "negocio" }, consolidatedView: false };
 });
@@ -159,6 +161,29 @@ describe("Canal Digital: troca de aba com Meu Site editado", () => {
     fireEvent.press(screen.getByText("Pedidos"));
     expect(naTela(PERGUNTA)).toBe(false);
     expect(naTela("conteudo pedidos")).toBe(true);
+  });
+});
+
+describe("Canal Digital: a linha Avisar clientes", () => {
+  test("abre a tela, com o apoio Artes para postar", () => {
+    render(<Canal />);
+    expect(naTela("Artes para postar")).toBe(true);
+    fireEvent.press(screen.getByText("Avisar clientes"));
+    expect(mockPush).toHaveBeenCalledWith("/estoque/avisar-clientes");
+  });
+  test("com Meu Site editado, pergunta antes de sair", () => {
+    render(<Canal />);
+    fireEvent.press(screen.getByText("editar meu site"));
+    fireEvent.press(screen.getByText("Avisar clientes"));
+    expect(naTela(PERGUNTA)).toBe(true);
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText("Descartar"));
+    expect(mockPush).toHaveBeenCalledWith("/estoque/avisar-clientes");
+  });
+  test("quem não vê o Estoque não vê a linha", () => {
+    mockModulos = ["canal"];
+    render(<Canal />);
+    expect(naTela("Avisar clientes")).toBe(false);
   });
 });
 

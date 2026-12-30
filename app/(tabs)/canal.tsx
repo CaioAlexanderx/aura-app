@@ -13,6 +13,8 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
 import { WebPortal } from "@/components/WebPortal";
 import { IS_WIDE, TABS } from "@/components/screens/canal/shared";
+import { LINHA_AVISAR, LinhaAvisarClientes } from "@/components/screens/canal/LinhaAvisarClientes";
+import { ROTA_AVISAR } from "@/utils/arte/sugestoes";
 import { TabMeuSite } from "@/components/screens/canal/TabMeuSite";
 import { TabDesign } from "@/components/screens/canal/TabDesign";
 import { TabVitrine } from "@/components/screens/canal/TabVitrine";
@@ -73,6 +75,8 @@ function CanalDigital() {
 
   const irParaAba = useCallback((next: number) => {
     setAbaPendente(null);
+    // Avisar clientes é outra tela, mas sai de Meu Site com a mesma pergunta.
+    if (next === LINHA_AVISAR) { router.push(ROTA_AVISAR as any); return; }
     setAlteracaoNoSite(false);
     if (next === LINK_DA_BIO) router.push(ROTA_LINK_DA_BIO as any);
     else setTab(next);
@@ -180,6 +184,7 @@ function CanalDigital() {
         ) : undefined}
       />
       <AbrePeloLink pedido={pedidoDoEndereco} limpar={["order_id"]} mod="canal" abrir={() => setPedidoPedido(pedidoDoEndereco)} />
+      <LinhaAvisarClientes onAbrir={() => trocarDeAba(LINHA_AVISAR)} />
       <ScreenTabs
         tabs={TABS.map((t) => ({ key: t, label: t }))}
         active={TABS[tab]}

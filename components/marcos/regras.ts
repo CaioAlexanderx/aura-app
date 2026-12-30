@@ -11,6 +11,7 @@ import type { DadosDaPrimeiraVenda, DadosDoTerceiroDia, DadosDosDezProdutos } fr
 
 export const TEXTOS_MARCOS = {
   meta: "Marco da loja",
+  primeiraVenda: "Primeira venda na Aura",
   terceiroDia: "Terceiro dia de vendas na Aura",
   resumo: "A partir de hoje, o resumo da loja chega uma vez por semana.",
   dezProdutos: "Dez produtos no estoque",
