@@ -94,11 +94,13 @@ function CampoDoValor({ d, grande, foco, onEnter }: { d: ReturnType<typeof useDi
 
 function CampoDoNome({ d, campoRef, onEnter }: { d: ReturnType<typeof useDigitacao>; campoRef?: any; onEnter: () => void }) {
   const [comFoco, setComFoco] = useState(false);
+  // Um ref só do começo ao fim: um novo a cada letra religaria o leitor.
+  const ligar = useRef((n: any) => { if (campoRef) campoRef.current = n; d.ligarNoNome(n); }).current;
   return (
     <View style={{ gap: 6 }}>
       <Text style={tx(13, C.ink2, "700", { lineHeight: 18 })}>{T.nome}</Text>
       <TextInput
-        ref={(n: any) => { if (campoRef) campoRef.current = n; d.ligarNoNome(n); }}
+        ref={ligar}
         testID="sem-cadastro-nome"
         style={[CAMPO, tx(16, C.ink, "600", { lineHeight: undefined }), { minHeight: 52 }, comFoco && { borderColor: C.ring }]}
         value={d.nome}

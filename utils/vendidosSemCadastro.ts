@@ -32,7 +32,6 @@ export const TEXTOS_VENDIDOS = {
   campoQuantidade: "Quantas tem hoje (se quiser)",
   quais: "Quais vendas são deste produto",
   escolhaUma: "Escolha ao menos uma venda.",
-  verLista: "Ver todas as vendas sem cadastro",
 } as const;
 
 const TZ = "America/Sao_Paulo";
