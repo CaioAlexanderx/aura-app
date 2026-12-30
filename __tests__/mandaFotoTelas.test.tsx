@@ -139,6 +139,17 @@ describe("Conferir peças (1.4)", () => {
     t = renderer.create(<></>);
   });
 
+  test("a cor que a equipe preencheu aparece e a loja pode mudar; sem cor, não há campo", async () => {
+    await abre({ pecas: [P({ id: "a", nome: "Vestido", cor: "azul" }), P({ id: "b", nome: "Bolsa", ordem: 2 })] });
+    expect(com("peca-cor-a", "onChangeText")).toBeTruthy();
+    expect(id("peca-cor-b")).toHaveLength(0);
+    digita("peca-cor-a", "");
+    expect(id("peca-cor-a").length).toBeGreaterThan(0);
+    digita("peca-cor-a", "azul marinho");
+    await toca("conferir-guardar");
+    expect(idas("PATCH", "/pecas/a")[0][1].body).toEqual({ cor: "azul marinho" });
+  });
+
   test("nome em branco não deixa guardar; tirar da lista e desfazer", async () => {
     await abre();
     digita("peca-nome-a", " ");

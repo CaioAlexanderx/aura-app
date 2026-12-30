@@ -313,6 +313,26 @@ describe("botões", () => {
     expect(useFotoDaPrimeiraPeca.getState().pegar()).toMatchObject({ base64: "abc", contentType: "image/jpeg" });
     expect(useFotoDaPrimeiraPeca.getState().pegar()).toBeNull();
   });
+  it("depois do envio, o que chegou entra no lugar da chamada", async () => {
+    const lote = { id: "l1", status: "recebido", origem: "foto", fotos: 13, miniaturas: [], pecas_prontas: 0, faltam_preco: 0, prazo: new Date(Date.now() + 24 * 3600_000).toISOString() };
+    foto = () => Promise.resolve({ ligado: true, lote });
+    const { tree } = await montar();
+    expect(estreou(tree)).toBe(true);
+    expect(tem(tree, "estreia-principal")).toBe(false);
+    for (const frase of ["Recebemos 13 fotos", "Seus produtos ficam prontos até amanhã, ", "Mandar mais fotos"]) expect(texto(tree)).toContain(frase);
+    await apertar(tree, "estoque-mandar-mais");
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/estoque/mandar-foto", params: { origem: "painel" } });
+  });
+  it("peças prontas: leva a conferir", async () => {
+    const lote = { id: "l1", status: "pronto", origem: "foto", fotos: 1, miniaturas: [], pecas_prontas: 1, faltam_preco: 0, prazo: null };
+    foto = () => Promise.resolve({ ligado: true, lote });
+    mockLargura = 390;
+    const { tree } = await montar();
+    expect(tem(tree, "estreia-principal")).toBe(false);
+    expect(texto(tree)).toContain("1 peça pronta para conferir|Conferir a peça");
+    await apertar(tree, "estoque-conferir");
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/estoque/conferir-pecas", params: { lote: "l1" } });
+  });
   it("sem prazo do servidor, sem etiqueta", async () => {
     foto = () => Promise.resolve({ ligado: true, lote: null });
     const { tree } = await montar();

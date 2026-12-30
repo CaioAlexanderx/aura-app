@@ -154,13 +154,13 @@ export const TEXTOS_ENVIO = {
   enviando: (feitas: number, total: number) => (total === 1 ? "Enviando a foto" : "Enviando " + Math.min(feitas + 1, total) + " de " + total),
   falharam: (qtd: number) => (qtd === 1 ? "1 foto não foi." : qtd + " fotos não foram."),
   foram: (qtd: number) => (qtd === 1 ? "1 foto enviada" : qtd + " fotos enviadas"),
+  foramDe: (qtd: number, total: number) => qtd + " de " + total + (total === 1 ? " foto enviada" : " fotos enviadas"),
   semConexao: "A internet caiu no meio do envio. As que já foram estão com a gente.",
   naoAbre: "Este aparelho não abre esse tipo de foto. Faça um print da foto e mande o print, ou mande pelo celular em que ela foi tirada.",
   naoEFoto: "Este arquivo não é uma foto.",
   cheio: "Cabem " + FOTOS_POR_VEZ + " fotos de cada vez. As que já foram estão com a gente.",
   desligado: "Não dá para mandar fotos agora. Tente daqui a pouco.",
   vencido: "Este código venceu. Abra a tela de novo no computador e aponte a câmera outra vez.",
-  naoDeu: "Toque em Tentar de novo.",
 } as const;
 
 /** O que dizer quando uma foto não vai, e se adianta tentar de novo. */
@@ -172,6 +172,7 @@ export function falhaDoEnvio(e: any): { texto: string; repete: boolean; paraTudo
   if (e?.status === 410 || codigo === "LINK_VENCIDO" || codigo === "LINK_NAO_ENCONTRADO") return { texto: TEXTOS_ENVIO.vencido, repete: false, paraTudo: true };
   if (codigo === "FOTO_FORMATO" || codigo === "FOTO_GRANDE" || codigo === "NAO_ABRE") return { texto: TEXTOS_ENVIO.naoAbre, repete: false, paraTudo: false };
   if (codigo === "NAO_E_FOTO") return { texto: TEXTOS_ENVIO.naoEFoto, repete: false, paraTudo: false };
-  if (e?.status === 401 || e?.status === 403) return { texto: e?.message || TEXTOS_ENVIO.naoDeu, repete: false, paraTudo: true };
-  return { texto: TEXTOS_ENVIO.naoDeu, repete: true, paraTudo: false };
+  if (e?.status === 401 || e?.status === 403) return { texto: e?.message || "", repete: false, paraTudo: true };
+  // Sem causa conhecida, só o botão.
+  return { texto: "", repete: true, paraTudo: false };
 }

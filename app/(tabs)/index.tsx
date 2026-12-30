@@ -61,6 +61,7 @@ import { parcelasDeHoje } from "@/components/painel-vidro/regras/precisaDeVoce";
 import { AO_VIVO, CHAVE_DAS_VENDAS_DO_PAINEL, useAgora, useVendasDoPainel } from "@/components/painel-vidro/useDadosDoPainel";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 import { EstreiaDaLoja } from "@/components/estreia/EstreiaDaLoja";
+import { nomeDoCumprimento } from "@/utils/nomeDoCumprimento";
 import { EsperaDoPainel } from "@/components/estreia/PainelDeEstreia";
 import { useEstreia } from "@/components/estreia/useEstreia";
 import { MarcoNoPainel } from "@/components/marcos/MarcoNoPainel";
@@ -148,7 +149,7 @@ export default function DashboardScreen() {
   var vendas = consultaDeVendas.data?.sales || [];
   // Loja sem produto e sem venda: o Painel de estreia (components/estreia).
   var estreia = useEstreia({
-    podeVer: podeVer, online: isOnline, visiveis: visibleMods, estoque: estoque,
+    podeVer: podeVer, online: isOnline, visiveis: visibleMods, estoque: estoque, comCodigo: width > LARGURA_CELULAR,
     painel: { data: data, isError: isError, isFetching: isFetching }, vendas: verVendas ? consultaDeVendas : null,
   });
   var pendencias = usePendencias({ visiveis: podeVer ? visibleMods : new Set<string>(), isDemo: !!isDemo, consolidado: consolidado, hoje: hoje });
@@ -182,7 +183,7 @@ export default function DashboardScreen() {
   var lojas: any[] = availableCompanies || [];
   var nLojas = lojas.length || companyCount || 1;
   var nomeDaLoja = tradeName || nomeDaLojaDe(company);
-  var firstName = user?.name?.split(" ")[0] || "";
+  var firstName = nomeDoCumprimento(user?.name);
   // Em "Todas as lojas", o que cria alguma coisa pergunta a loja antes.
   var abrirAcao = function(nome: string, link: string, mod: string) {
     if (consolidado) setEmQualLoja({ nome: nome, link: link, mod: mod });
