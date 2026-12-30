@@ -95,7 +95,7 @@ export function BlocoDaPeca({ g, comFoto, mostrarLoja, atraso, acoes }: { g: Pec
           <TextInput multiline value={comNome(modelo, daVez.nome)} onChangeText={(t) => setModelo(semNome(t, daVez.nome))} testID={"mensagem-" + g.chave}
             accessibilityLabel={TELA.mensagem + ": " + g.produto.nome + (variacao ? " " + variacao : "")} maxLength={600}
             style={[tx(16, C.ink, "400", { lineHeight: 22 }), {
-              paddingVertical: 12, paddingHorizontal: 14, minHeight: 92, borderWidth: 1, borderColor: C.line2, backgroundColor: C.fld,
+              paddingVertical: 12, paddingHorizontal: 14, minHeight: 70, borderWidth: 1, borderColor: C.line2, backgroundColor: C.fld,
               borderTopLeftRadius: 6, borderTopRightRadius: 18, borderBottomRightRadius: 18, borderBottomLeftRadius: 18, textAlignVertical: "top",
             }, WEB ? ({ fieldSizing: "content", resize: "none" } as any) : null]} />
         </View>
