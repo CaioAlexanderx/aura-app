@@ -2,8 +2,11 @@
 // AURA. — Nota com cores e tamanhos: juntar as linhas em modelos (28/12/2026)
 //
 // Regras:
-//   - na dúvida, não junta: linha sem par, ou a mesma cor e tamanho com dois
-//     códigos de barras diferentes, segue como produto único, igual a hoje;
+//   - na dúvida, não junta: a mesma cor e tamanho com dois códigos de barras
+//     diferentes segue como produto único, igual a hoje;
+//   - linha sem par, com cor e tamanho lidos, numa nota que tem grade: entra
+//     como produto com uma cor e um tamanho (30/12/2026), para a próxima nota
+//     juntar a ela; sem cor ou sem tamanho, ou em nota sem grade, segue única;
 //   - nenhuma linha se perde: a soma das células é a da nota;
 //   - produto que a loja já tem com cores e tamanhos recebe a entrada na grade;
 //     produtos soltos (um por tamanho) continuam soltos e recebem cada um o seu;
@@ -348,6 +351,8 @@ type Contexto = {
   barras: Array<string | null>;
   ids: Set<string>;
   saida: Array<{ n: number; m: Modelo }>;
+  /** Peça de uma cor e um tamanho, esperando para saber se a nota é de grade. */
+  umaPeca: number[][];
 };
 
 function idNovo(ctx: Contexto, base: string): string {
@@ -433,7 +438,7 @@ export function montarModelos(fonte: FonteDaConferencia): Modelo[] {
     return par;
   });
 
-  const ctx: Contexto = { fonte, linhas, pares, barras, ids: new Set(), saida: [] };
+  const ctx: Contexto = { fonte, linhas, pares, barras, ids: new Set(), saida: [], umaPeca: [] };
 
   // Linha que ficou sem tamanho e sem par: tenta achar o modelo na loja.
   linhas.forEach((l, i) => {
@@ -472,6 +477,11 @@ export function montarModelos(fonte: FonteDaConferencia): Modelo[] {
     if (livres.length) modeloNovo(ctx, livres);
   }
   for (const [pid, idx] of daGrade) modeloDaLoja(ctx, pid, idx);
+  // Nota de grade (algum modelo com cores e tamanhos): a peça que veio numa cor
+  // e num tamanho só já entra com os dois, para a próxima nota juntar a ela.
+  // Nota sem grade nenhuma (cosmético, alimento): a linha segue como hoje.
+  const deGrade = ctx.saida.some((x) => x.m.tipo !== "unico");
+  for (const idx of ctx.umaPeca) if (deGrade) modeloNovo(ctx, idx, true); else for (const i of idx) unico(ctx, i);
 
   return ctx.saida.sort((a, b) => a.n - b.n).map((x) => x.m);
 }
@@ -588,7 +598,7 @@ function comRespostaGuardada(m: Modelo, regras: RegrasDoFornecedor): Modelo {
   return out;
 }
 
-function modeloNovo(ctx: Contexto, idx: number[]) {
+function modeloNovo(ctx: Contexto, idx: number[], umaPecaVale = false) {
   const { corDe, cores, numeros } = coresDasLinhas(ctx, idx);
   const { celulas, soltas } = juntarCelulas(idx.map((i) => ({ i, c: celulaDaLinha(ctx, i, corDe.get(i) || null, ctx.linhas[i].tamanho) })));
   for (const i of soltas) unico(ctx, i);
@@ -597,15 +607,20 @@ function modeloNovo(ctx: Contexto, idx: number[]) {
   // Uma grade não mistura linha com cor e linha sem cor (nem com e sem tamanho).
   const jeitos = new Map<string, number[]>();
   for (const i of dentro) empurrar(jeitos, (corDe.get(i) ? "c" : "") + (ctx.linhas[i].tamanho ? "t" : ""), i);
-  if (jeitos.size > 1) { for (const j of jeitos.values()) modeloNovo(ctx, j); return; }
-  // Uma cor e um tamanho só não é grade: a linha segue como hoje.
-  if (celulas.length < 2) { for (const i of dentro) unico(ctx, i); return; }
+  if (jeitos.size > 1) { for (const j of jeitos.values()) modeloNovo(ctx, j, umaPecaVale); return; }
+  // Uma cor e um tamanho só: com os dois lidos, decide no fim (a nota é de grade?);
+  // com um só deles, a linha segue como hoje.
+  if (celulas.length < 2 && !umaPecaVale) {
+    if (celulas[0] && celulas[0].corId && celulas[0].tamanho) ctx.umaPeca.push(dentro);
+    else for (const i of dentro) unico(ctx, i);
+    return;
+  }
   const usadas = cores.filter((c) => celulas.some((x) => x.corId === c.id));
   if (usadas.length > MAX_CORES) {
     // O servidor aceita 30 cores por produto: o resto vira outro modelo.
     const primeiras = new Set(usadas.slice(0, MAX_CORES).map((c) => c.id));
-    modeloNovo(ctx, dentro.filter((i) => primeiras.has(corDe.get(i) || "")));
-    modeloNovo(ctx, dentro.filter((i) => !primeiras.has(corDe.get(i) || "")));
+    modeloNovo(ctx, dentro.filter((i) => primeiras.has(corDe.get(i) || "")), true);
+    modeloNovo(ctx, dentro.filter((i) => !primeiras.has(corDe.get(i) || "")), true);
     return;
   }
   const l = ctx.linhas[dentro[0]];

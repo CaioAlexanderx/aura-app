@@ -17,6 +17,7 @@ import { toast } from "@/components/Toast";
 import { C, WEB, superficie, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { IconeNoTom } from "@/components/painel-vidro/pecas";
+import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
 import { AVISAR_CHEGADA_KEY, useFolhaDoProduto } from "@/hooks/useAvisarChegada";
 import { useCustomers } from "@/hooks/useCustomers";
 import { avisarChegadaApi } from "@/services/avisarChegadaApi";
@@ -44,6 +45,7 @@ export function FolhaAvisarChegada({ companyId, produtoId, variacaoId, pessoa: d
   const { width } = useWindowDimensions();
   const estreita = width < SHEET_NARROW_BP;
   const folha = useFolhaDoProduto(companyId, produtoId);
+  const moda = useFrenteDeModa();
   const { customers } = useCustomers({ sort: "recent" });
   const dados = folha.data;
 
@@ -79,7 +81,7 @@ export function FolhaAvisarChegada({ companyId, produtoId, variacaoId, pessoa: d
   const rotuloDoGrupo = !dados ? "" : dados.tamanhos.every((t) => t.cor && !t.tamanho) ? FOLHA.cor : dados.tamanhos.some((t) => t.cor) ? FOLHA.corETamanho : FOLHA.tamanho;
 
   const frase = !dados ? "" : !tamanho ? FOLHA.escolha[rotuloDoGrupo]
-    : tamanho.tem_peca ? FOLHA.temPeca
+    : tamanho.tem_peca ? FOLHA.temPeca(moda)
       : !pessoa ? FOLHA.escolhaPessoa
         : jaEsta ? FOLHA.jaEsta(nome)
           : fraseDeAnotar({ nome: dados.produto.nome, tamanho: tamanho.tamanho, cor: tamanho.cor, rotulo: tamanho.rotulo }, nome);

@@ -23,6 +23,7 @@ import { Traco } from "@/components/painel-vidro/pecas";
 import { SECAO } from "@/components/painel-vidro/tons";
 import { useAbrirNaLoja } from "@/hooks/useAbrirNaLoja";
 import { AVISAR_CHEGADA_KEY, useQuemEsperava } from "@/hooks/useAvisarChegada";
+import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { avisarChegadaApi, type PecaEsperada, type QuemPediu } from "@/services/avisarChegadaApi";
 import { openWhatsApp } from "@/utils/whatsapp";
@@ -37,6 +38,7 @@ export function TelaQuemEsperava({ pedido }: { pedido: { aviso: string | null; l
   const qc = useQueryClient();
   const { company, consolidatedView } = useAuthStore();
   const visiveis = useVisibleModules();
+  const moda = useFrenteDeModa();
   const { abrir: abrirNaLoja } = useAbrirNaLoja();
   const grupo = !!consolidatedView && !pedido.loja;
   const lista = useQuemEsperava(pedido.loja || company?.id || null, { aviso: pedido.aviso, grupo });
@@ -110,7 +112,7 @@ export function TelaQuemEsperava({ pedido }: { pedido: { aviso: string | null; l
         {vazio ? (
           <View testID="quem-esperava-vazio" style={{ gap: 6, paddingVertical: 24 }}>
             <Text style={tx(20, C.ink, "800", { lineHeight: 26, letterSpacing: -0.4 })}>{TELA.vazio}</Text>
-            <Text style={tx(14, C.ink2, "400", { lineHeight: 21 })}>{TELA.vazioFrase}</Text>
+            <Text style={tx(14, C.ink2, "400", { lineHeight: 21 })}>{TELA.vazioFrase(moda)}</Text>
           </View>
         ) : falhou ? (
           <View testID="quem-esperava-erro" style={{ gap: 12, paddingVertical: 24, alignItems: "flex-start" }}>
@@ -121,11 +123,11 @@ export function TelaQuemEsperava({ pedido }: { pedido: { aviso: string | null; l
           <View testID="quem-esperava-carregando" style={{ gap: 14 }}><Skeleton width="100%" height={76} /><Skeleton width="100%" height={260} /></View>
         ) : (
           <>
-            {dados.aviso ? <Text style={estiloMeta(11)}>{entradaDe(dados.aviso.entrada_em, dados.aviso.pecas)}</Text> : null}
+            {dados.aviso ? <Text style={estiloMeta(11)}>{entradaDe(dados.aviso.entrada_em, dados.aviso.pecas, moda)}</Text> : null}
             {grupos.map((g, i) => {
               const antes = grupos[i - 1];
               const mesmo = !!antes && antes.loja.id === g.loja.id && antes.produto.nome === g.produto.nome && antes.produto.id === g.produto.id;
-              return <BlocoDaPeca key={g.chave} g={g} comFoto={!mesmo} mostrarLoja={grupo} atraso={Math.min(i, 4) * 0.06} acoes={acoes} />;
+              return <BlocoDaPeca key={g.chave} g={g} comFoto={!mesmo} mostrarLoja={grupo} moda={moda} atraso={Math.min(i, 4) * 0.06} acoes={acoes} />;
             })}
             <Text style={tx(13, C.ink3, "400", { lineHeight: 19, textAlign: "center" })}>{TELA.rodape}</Text>
           </>

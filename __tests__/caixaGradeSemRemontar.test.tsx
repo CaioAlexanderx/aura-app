@@ -83,6 +83,7 @@ jest.mock("@/components/screens/pdv/PdvModals", () => ({ PdvModals: () => null }
 jest.mock("@/components/screens/pdv/EntregaModal", () => ({ EntregaModal: () => null }));
 jest.mock("@/components/screens/pdv/NovaVendedoraModal", () => ({ NovaVendedoraModal: () => null }));
 jest.mock("@/components/ConviteDeAvisos", () => ({ ConviteDeAvisos: () => null }));
+jest.mock("@/components/volta/FaixaDaManha", () => ({ FaixaDaManha: () => null }));
 jest.mock("@/components/screens/pdv/AvisoAssine", () => ({ AvisoAssine: () => null }));
 jest.mock("@/components/screens/pdv/CaixaBackdrop", () => ({ CaixaBackdrop: () => null }));
 jest.mock("@/components/screens/pdv/MerchantLogo", () => ({ MerchantLogo: () => null, useMerchantBrand: () => ({}) }));

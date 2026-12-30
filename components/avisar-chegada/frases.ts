@@ -67,7 +67,7 @@ export const FOLHA = {
   ninguem: "Nenhum cliente com esse nome.",
   escolhaPessoa: "Escolha quem pediu.",
   escolha: { Tamanho: "Escolha o tamanho.", Cor: "Escolha a cor.", "Cor e tamanho": "Escolha a cor e o tamanho." } as Record<string, string>,
-  temPeca: "Tem peça no estoque.",
+  temPeca: (moda: boolean) => "Tem " + (moda ? "peça" : "produto") + " no estoque.",
   tirar: "Tirar da lista",
   naoAbriu: "Não deu para abrir agora. Tente de novo.",
   tentar: "Tentar de novo",
@@ -103,18 +103,19 @@ export function semNome(texto: string, nome: string | null): string {
 }
 
 const NUMERO = (n: number) => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
-const pecas = (n: number) => NUMERO(n) + (n === 1 ? " peça" : " peças");
+// "Peça" é palavra de moda; nas outras frentes, "produto" (Nina, 30/12/2026).
+const pecas = (n: number, moda: boolean) => NUMERO(n) + (moda ? " peça" : " produto") + (n === 1 ? "" : "s");
 const dia = (iso: string, tz = "America/Sao_Paulo") => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(iso));
 export function diaCurto(iso: string): string {
   const [, m, d] = dia(iso).split("-");
   return d + "/" + m;
 }
 /** "Entrada de hoje · 8 peças". */
-export function entradaDe(iso: string, n: number, agora = new Date()): string {
+export function entradaDe(iso: string, n: number, moda: boolean, agora = new Date()): string {
   const quando = dia(iso);
   const hoje = dia(agora.toISOString());
   const ontem = dia(new Date(agora.getTime() - 86400000).toISOString());
-  return "Entrada de " + (quando === hoje ? "hoje" : quando === ontem ? "ontem" : diaCurto(iso)) + (n > 0 ? " · " + pecas(n) : "");
+  return "Entrada de " + (quando === hoje ? "hoje" : quando === ontem ? "ontem" : diaCurto(iso)) + (n > 0 ? " · " + pecas(n, moda) : "");
 }
 const MAX_TAMANHOS = 8;
 /** "entraram 4 · 40, 42, 42, 44". */
@@ -138,7 +139,7 @@ export const TELA = {
   semAviso: "Quem esperava",
   acabou: "acabou",
   avisado: "Avisei",
-  estaEm: (loja: string) => "A peça está no estoque de " + loja + ".",
+  estaEm: (loja: string, moda: boolean) => (moda ? "A peça" : "O produto") + " está no estoque de " + loja + ".",
   daLoja: (loja: string) => "Pedido da loja " + loja,
   excluido: "Cadastro excluído",
   semTelefone: "Sem telefone no cadastro",
@@ -146,10 +147,10 @@ export const TELA = {
   telefoneIncompleto: "Telefone incompleto",
   verCadastro: "Ver cadastro",
   tirar: "Tirar da lista",
-  naoMarcou: "O WhatsApp abriu, mas não deu para marcar aqui. Toque em Avisar de novo.",
+  naoMarcou: "O WhatsApp abriu, mas não deu para marcar aqui. O nome continua na lista.",
   naoTirou: "Não deu para tirar agora. Tente de novo.",
   vazio: "Ninguém esperando agora.",
-  vazioFrase: "Quando chegar uma peça que alguém pediu, o nome aparece aqui.",
+  vazioFrase: (moda: boolean) => "Quando chegar " + (moda ? "uma peça" : "um produto") + " que alguém pediu, o nome aparece aqui.",
   semAcesso: "Seu acesso não inclui os pedidos de clientes desta loja.",
   naoAbriu: "A lista não abriu agora.",
   tentar: "Tentar de novo",

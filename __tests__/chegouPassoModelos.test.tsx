@@ -535,3 +535,26 @@ describe("cartões e painéis (exemplo)", () => {
     expect(tem(tree, "modelo-conjunto")).toBe(true);
   });
 });
+
+describe("item solto: dar cor e tamanho (30/12/2026)", () => {
+  test("a lojista diz a cor e o tamanho, o item vira modelo e entra com a grade", async () => {
+    const { tree } = await abrir([...BLUSA.slice(0, 3), ["JAQUETA SARJA ESTONADA", 1, 50]]);
+    const solto = idDo(tree, "JAQUETA SARJA ESTONADA");
+    await tocar(tree, "modelo-" + solto + "-dar-cor");
+    expect(tem(tree, "modelo-" + solto + "-cor-e-tamanho")).toBe(true);
+    await escrever(tree, "modelo-" + solto + "-cor-e-tamanho-cor", "cinza");
+    await escrever(tree, "modelo-" + solto + "-cor-e-tamanho-tamanho", "42");
+    await tocar(tree, "modelo-" + solto + "-cor-e-tamanho-ok");
+    expect(texto(tree)).toContain("agora tem cor e tamanho");
+    expect(tem(tree, "modelo-" + solto + "-dar-cor")).toBe(false);
+
+    const blusa = idDo(tree, "Blusa canelada"), jaqueta = idDo(tree, "Jaqueta sarja estonada");
+    expect(jaqueta).toBe(solto);
+    await escrever(tree, "modelo-" + blusa + "-preco", "2990");
+    await escrever(tree, "modelo-" + jaqueta + "-preco", "9990");
+    await tocar(tree, "chegou-dar-entrada");
+    const [, corpo] = mockDarEntrada.mock.calls[0];
+    const item = corpo.items.find((i: any) => i.new_product && i.new_product.name === "Jaqueta sarja estonada");
+    expect(item.new_variants.map((v: any) => [v.color_name, v.size, v.quantity])).toEqual([["Cinza", "42", 1]]);
+  });
+});

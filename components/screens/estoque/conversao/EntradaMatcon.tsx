@@ -5,6 +5,7 @@
 // (Conferir) e passo 4 (Pronto) do mockup aprovado: Matcon e Celular-Matcon.
 // Multi-CNPJ: tudo aqui é da loja recebida em `companyId`.
 // ============================================================
+import { conflitosDeCodigo, TEXTOS_CODIGO } from "@/utils/codigoInterno";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Platform } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -113,6 +114,12 @@ export function EntradaMatcon({ companyId, lojaNome, nota, matcon, categorias, o
   }, []);
 
   const r = resumirNota(linhas);
+  // 30/12/2026: código interno do produto novo repetido (na nota ou na loja).
+  const daLoja = useMemo(() => lista(catalogo.data).map((p: any) => ({ name: String(p.name || ""), code: p.sku || null })), [catalogo.data]);
+  const codigosRepetidos = useMemo(() => conflitosDeCodigo(
+    linhas.filter((l) => l.situacao !== "fora" && !l.produto).map((l) => ({ id: String(l.n), codigo: l.codigo, nome: l.nome.trim() || l.item.descricao })),
+    daLoja,
+  ), [linhas, daLoja]);
   const falta = r.respostas + r.precos;
   const novos = linhas.filter((l) => l.situacao !== "fora" && !l.produto);
   const convertidas = linhas.filter((l) => l.situacao !== "fora" && l.conv.modo === "convertida" && l.conv.fator);
@@ -121,7 +128,7 @@ export function EntradaMatcon({ companyId, lojaNome, nota, matcon, categorias, o
   const totalMudou = linhas.some((l) => l.situacao !== "fora" && l.totalDaNota === null && l.item.total > 0) && r.entram === r.itens && Math.abs(r.total - r.totalDaNota) >= 0.01;
   // Com os códigos do fornecedor ainda chegando, um produto da loja parece novo.
   const procurando = !temCatalogo || fornecedores.isLoading === true || codigosLidos.isLoading === true;
-  const pode = !procurando && gravando === null && !falta && r.entram > 0;
+  const pode = !procurando && gravando === null && !falta && r.entram > 0 && codigosRepetidos.size === 0;
 
   function aplicarMargem() {
     if (!(margem > 0)) return;
@@ -266,7 +273,7 @@ export function EntradaMatcon({ companyId, lojaNome, nota, matcon, categorias, o
                 </View>
               ) : null}
 
-              {linhas.map((l) => <CartaoDaNota key={l.n} l={l} mudar={mudar} categorias={categorias} comLote={usaLote(matcon, l.unidade)} />)}
+              {linhas.map((l) => <CartaoDaNota key={l.n} l={l} mudar={mudar} categorias={categorias} comLote={usaLote(matcon, l.unidade)} codigoRepetido={codigosRepetidos.get(String(l.n)) || null} />)}
             </>
           )}
         </ScrollView>
@@ -279,10 +286,10 @@ export function EntradaMatcon({ companyId, lojaNome, nota, matcon, categorias, o
           </View>
         ) : (
           <View style={{ flexDirection: "row", alignItems: "center", flexWrap: estreito ? "nowrap" : "wrap", gap: estreito ? 10 : 12, paddingTop: estreito ? 10 : 12, paddingBottom: estreito ? 14 : 12, paddingHorizontal: lado, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.pe }}>
-            <Text {...({ role: "status" } as any)} testID="matcon-falta" style={t(13, falta ? C.amberT : C.ink2, "700", { flexGrow: 1, flexShrink: 1, flexBasis: estreito ? 0 : 200, minWidth: 0, lineHeight: 17 })}>
+            <Text {...({ role: "status" } as any)} testID="matcon-falta" style={t(13, falta || codigosRepetidos.size ? C.amberT : C.ink2, "700", { flexGrow: 1, flexShrink: 1, flexBasis: estreito ? 0 : 200, minWidth: 0, lineHeight: 17 })}>
               {gravando !== null ? TC.gravando(gravando, r.entram)
                 : procurando ? (catalogo.isError ? "" : TC.carregando)
-                  : !r.entram ? TC.nadaEntra : falta ? TC.falta(r.respostas, r.precos) : TC.conferido}
+                  : !r.entram ? TC.nadaEntra : falta ? TC.falta(r.respostas, r.precos) : codigosRepetidos.size ? TEXTOS_CODIGO.trava(codigosRepetidos.size) : TC.conferido}
             </Text>
             <Pressable
               onPress={darEntrada} accessibilityRole="button" accessibilityState={pode ? undefined : { disabled: true }} testID="danfe-importar"

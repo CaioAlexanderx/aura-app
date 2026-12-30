@@ -42,7 +42,7 @@ function Pessoa({ g, p, texto, primeira, acoes }: { g: PecaEsperada; p: QuemPedi
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={tx(14.5, C.ink, "700", { lineHeight: 20 })}>{nome}</Text>
         <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{TELA.pediuEm(p.pediu_em)}</Text>
-        {falta ? <Text style={tx(12.5, C.warn, "700", { lineHeight: 17 })}>{falta}</Text> : null}
+        {falta ? <Text style={tx(12.5, C.ink2, "400", { lineHeight: 17 })}>{falta}</Text> : null}
       </View>
       {p.contato === "excluido" ? (
         <Pilula onPress={() => acoes.onTirar(g, p)} disabled={acoes.ocupado === p.id} testID={"quem-esperava-tirar-" + p.id}>{TELA.tirar}</Pilula>
@@ -58,7 +58,7 @@ function Pessoa({ g, p, texto, primeira, acoes }: { g: PecaEsperada; p: QuemPedi
   );
 }
 
-export function BlocoDaPeca({ g, comFoto, mostrarLoja, atraso, acoes }: { g: PecaEsperada; comFoto: boolean; mostrarLoja: boolean; atraso: number; acoes: AcoesDoBloco }) {
+export function BlocoDaPeca({ g, comFoto, mostrarLoja, moda, atraso, acoes }: { g: PecaEsperada; comFoto: boolean; mostrarLoja: boolean; moda: boolean; atraso: number; acoes: AcoesDoBloco }) {
   const peca = { nome: g.produto.nome, tamanho: g.tamanho, cor: g.cor, rotulo: g.rotulo };
   const [modelo, setModelo] = useState(() => mensagemPronta(peca));
   const quantos = entraram(g.entraram);
@@ -75,7 +75,7 @@ export function BlocoDaPeca({ g, comFoto, mostrarLoja, atraso, acoes }: { g: Pec
             <Text style={tx(14.5, C.ink, "700", { lineHeight: 20 })}>{g.produto.nome}</Text>
             {quantos ? <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>{quantos}</Text> : null}
             {mostrarLoja ? <Text style={tx(12.5, C.ink2, "600", { lineHeight: 17 })}>{TELA.daLoja(g.loja.nome)}</Text> : null}
-            {g.peca_em ? <Text style={tx(12.5, C.ink2, "600", { lineHeight: 17 })}>{TELA.estaEm(g.peca_em)}</Text> : null}
+            {g.peca_em ? <Text style={tx(12.5, C.ink2, "600", { lineHeight: 17 })}>{TELA.estaEm(g.peca_em, moda)}</Text> : null}
           </View>
           <Selinho bom={g.tem_peca}>{g.tem_peca ? TELA.noEstoque : TELA.acabou}</Selinho>
         </View>

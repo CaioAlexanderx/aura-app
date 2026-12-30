@@ -10,6 +10,7 @@
 // divide, e cada parte tem a sua chave de repetição (como em gravarEntrada).
 // ============================================================
 import { camposDoLote, type LoteDigitado } from "@/utils/loteValidade";
+import { limparCodigoInterno } from "@/utils/codigoInterno";
 import { MAX_LINHAS_POR_PARTE, chaveDaParte, montarCorpos, type CabecalhoDaEntrada, type CamposDoLoteNoCorpo } from "../gravarEntrada";
 import type { Celula, ConferenciaPorModelo, ErroNoModelo, ItemDosModelos, Modelo, ParteDosModelos, RefDaCelula, VarianteDaLoja } from "./tipos";
 import { esperaResposta, r2, r3 } from "./resumir";
@@ -86,6 +87,9 @@ function itemSimples(m: Modelo, c: Celula, o: Opcoes): ItemDosModelos {
     if (m.categoria && m.categoria.trim()) novo.category = m.categoria.trim();
     if (c.ncm) novo.ncm = c.ncm;
     if (c.barras) novo.barcode = c.barras;
+    // Código interno da loja: o da linha única, ou o da peça que entra sozinha.
+    const sku = limparCodigoInterno(m.tipo === "unico" ? m.codigoInterno : c.codigoInterno);
+    if (sku) novo.sku = sku;
     corpo.new_product = { ...novo, ...(c.cest ? { cest: c.cest } : {}), ...(minimo ? { stock_min: minimo } : {}) };
   }
   corpo.quantity = r3(c.quantidade);
@@ -152,6 +156,8 @@ function itemComGrade(m: Modelo, o: Opcoes): ItemDosModelos {
   } else {
     novo = { name: nomeDe(m), price: Number(m.preco) || 0 };
     if (m.categoria && m.categoria.trim()) novo.category = m.categoria.trim();
+    const sku = limparCodigoInterno(m.codigoInterno);
+    if (sku) novo.sku = sku;
     // O NCM do produto vale para o tamanho que não tem o seu. Com tamanho
     // pendente, o produto vai sem: senão o pendente usaria o NCM do outro lado.
     const pendente = m.celulas.some((c) => !c.ncm);

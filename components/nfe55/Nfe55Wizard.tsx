@@ -257,7 +257,7 @@ export function Nfe55Wizard({ visible, companyId, saleId, saleNumber, onClose, o
               ) : null}
               {bloqueio && passo !== 4 ? <Faixa tom="vermelho" titulo={tituloDoBloqueio(bloqueio.code)} texto={bloqueio.error} testID="nfe55-bloqueio-previa" /> : null}
               {passo === 1 && <PassoCliente form={form} set={set} falta={falta} faltantes={faltantes} previa={previa} estreito={estreito} />}
-              {passo === 2 && <PassoItens form={form} set={set} falta={falta} faltantes={faltantes} previa={previa} estreito={estreito} />}
+              {passo === 2 && <PassoItens form={form} set={set} falta={falta} faltantes={faltantes} previa={previa} estreito={estreito} companyId={companyId || undefined} saleId={saleId || undefined} onSalvos={revalidar} />}
               {passo === 3 && <PassoRevisar form={form} previa={previa} estreito={estreito} resultado={resultado} onMudarCliente={() => setPasso(1)} />}
               {passo === 4 && resposta && companyId && (
                 <PassoPronto companyId={companyId} resposta={resposta} emailInicial={form.email} total={previa?.totais?.nota} />

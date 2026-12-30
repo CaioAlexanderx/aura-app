@@ -21,7 +21,7 @@ import { AvisoAmbar, LinkAmbar, NUM, SeloSemCusto, TH, corDoLucro } from "./vend
 // Custo com folga para o selo "sem custo" numa linha só (bancada, 09/12).
 const W = { receita: 110, custo: 120, lucro: 150 };
 
-export function ProdutosComLucro({ itens, lucro, estreito, aoSair, historicoDe }: {
+export function ProdutosComLucro({ itens, lucro, estreito, aoSair, historicoDe, guardarDe }: {
   itens: SaleDetailsItem[];
   lucro: LucroDaVenda;
   estreito?: boolean;
@@ -29,6 +29,8 @@ export function ProdutosComLucro({ itens, lucro, estreito, aoSair, historicoDe }
   aoSair?: () => void;
   /** 28/12/2026: o endereço do histórico do produto; null = só o nome. */
   historicoDe?: (produtoId: string | null) => string | null;
+  /** 30/12/2026: "Guardar no estoque" do item vendido sem cadastro. */
+  guardarDe?: (item: SaleDetailsItem) => React.ReactNode;
 }) {
   const visiveis = useVisibleModules();
   const hrefCustos = destinoDosCustos(visiveis);
@@ -65,13 +67,14 @@ export function ProdutosComLucro({ itens, lucro, estreito, aoSair, historicoDe }
                 <NomeDoProduto href={historicoDe ? historicoDe(it.product_id) : null} nome={it.product_name} estilo={tx(14.5, C.ink, "700")} aoAbrir={aoSair} testID={"venda-historico-" + (it.id || i)} />
                 <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", marginTop: 3 }}>
                   <Text style={tx(12.5, C.ink3)}>{linhaDoItem(it.quantity, it.unit_price, total, l ? l.receita : null)}</Text>
-                  {semCusto && hrefCustos ? (
+                  {semCusto && hrefCustos && !(it.sem_cadastro && !it.product_id) ? (
                     <>
                       <Text style={tx(12.5, C.ink3)}>{" · "}</Text>
                       <LinkAmbar peq testID={"venda-cadastrar-custo-" + (it.id || i)} onPress={irParaCustos}>Cadastrar custo</LinkAmbar>
                     </>
                   ) : null}
                 </View>
+                {guardarDe ? guardarDe(it) : null}
                 {estreito && l && !semCusto && l.custo != null ? <Text style={tx(12.5, C.ink2, "400", { marginTop: 2 })}>{"custo " + brl(l.custo)}</Text> : null}
               </View>
               <View style={[td, { width: w.receita, alignItems: "flex-end" }]}><Text style={[tx(14.5, C.ink), NUM]}>{brl(l ? l.receita : total)}</Text></View>

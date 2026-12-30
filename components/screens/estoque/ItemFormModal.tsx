@@ -44,7 +44,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router } from "expo-router";
 import {
-  View, Text, Pressable, ScrollView, StyleSheet,
+  View, Text, Image, Pressable, ScrollView, StyleSheet,
   ActivityIndicator, Platform, Dimensions,
 } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,6 +52,7 @@ import { Colors, IS_DARK_MODE } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { useAuthStore } from "@/stores/auth";
+import { useFotoDaPrimeiraPeca } from "@/stores/fotoDaPrimeiraPeca";
 import { useProducts } from "@/hooks/useProducts";
 import { useCategories } from "@/hooks/useCategories";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
@@ -167,6 +168,7 @@ import {
   coresDoServidor, nomeDaCorParaGravar,
   type CorDoItem, type FotoPendente, type ItemType, type LinhaDeLote, type StockMode,
 } from "./item-form/types";
+import { avisarPecaNova, pecaParaArte } from "@/components/artes/avisarPecaNova";
 
 // "Salvar e cadastrar outro" no perfil Matcon: o que passa para o próximo
 // produto (decisão do Caio, 22/09/2026). O resto — nome, preço, custo,
@@ -940,6 +942,20 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
+  // Painel de estreia (30/12/2026): a foto da primeira peça, tirada no próprio
+  // toque do botão, entra na fila como se fosse escolhida aqui. Depois do
+  // semear, que limpa a fila.
+  const chegouFoto = useFotoDaPrimeiraPeca((s) => !!s.foto);
+  useEffect(() => {
+    if (!visible || !chegouFoto || editProduct || initialType !== "product") return;
+    const foto = useFotoDaPrimeiraPeca.getState().pegar();
+    if (!foto) return;
+    setPendentes((f) => [...f, { id: "primeira-" + foto.em, corHex: null, base64: foto.base64, contentType: foto.contentType }]);
+    // Quem fotografou tem a peça na mão: a quantidade começa em 1, à vista e
+    // editável. Com zero ela não apareceria no Caixa.
+    setEstoqueTxt((q) => q || "1");
+  }, [visible, chegouFoto, editProduct, initialType]);
+
   // ── categoria ────────────────────────────────────────────
   const noEscolhido = selecao.primaryCategoryId ? categoriaPorId[selecao.primaryCategoryId] : null;
   const categoriaRotulo = selecao.primaryCategoryId
@@ -1449,7 +1465,10 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         ...base,
         code: isProduto ? base.code : (sku.trim() || gerarCodigoServico()),
       };
-      const criado: any = await addProduct(corpo);
+      // 30/12/2026: a arte da peça nova. Com a folha "Peça guardada", o aviso
+      // "Produto cadastrado!" não aparece: a folha já diz.
+      const arte = cadastrarOutro ? null : pecaParaArte({ produto: corpo, loja: ativaId, tamanhos, grade: stockMode === "variants" ? matrizQueVaiNoPut() : null, chave: matrixKey, cores, fotos: pendentes });
+      const criado: any = await addProduct(corpo, { silent: !!arte });
       if (!criado?.id) return;
       // A1: com 2 ou mais lojas, o que vai para as outras, lido agora (o
       // corpo acima é o de sempre; a cópia é uma chamada à parte).
@@ -1480,6 +1499,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       if (isProduto && stockMode === "variants" && (cores.length > 0 || tamanhos.length > 0)) {
         const okVar = await salvarVariacoes(criado.id);
         if (!okVar) {
+          if (arte) toast.success("Produto cadastrado!"); // sem a folha, o aviso de sempre
           // O produto existe; a grade não. O modal fica aberto, já como
           // edição desse produto e com a grade na tela, para tentar de novo.
           gradeTocadaRef.current = true;
@@ -1501,6 +1521,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       }
 
       onSaved?.();
+      // Só avisa; quem oferece a arte é o Estoque, com o cadastro fechado.
+      if (arte) avisarPecaNova(arte);
       // O Salvar termina aqui. As fotos sobem soltas a partir do ref: fechar
       // ou começar o próximo item não espera o upload nem é atropelado por
       // ele — o fim só avisa por toast (auditoria 10/09).
@@ -1615,7 +1637,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // ── E2: "Cadastrar vários" ───────────────────────────────
   // Só no cadastro novo de produto, fora do demo e do consolidado (onde o
   // Estoque nem tem barra), e só quando o pai entrega as ações.
-  const mostraFaixaVarios = !!cadastrarVarios && !modoEdicao && type === "product" && !isDemo && !consolidatedView;
+  // Quem fotografou a primeira peça vê a foto no alto, e só o que falta nela.
+  const primeiraFoto = pendentes.find((f) => String(f.id).startsWith("primeira-"));
+  const mostraFaixaVarios = !primeiraFoto && !!cadastrarVarios && !modoEdicao && type === "product" && !isDemo && !consolidatedView;
   function irParaVarios() {
     // O que já foi digitado se perde na troca: pergunta antes, com o mesmo
     // aviso do fechar.
@@ -2322,9 +2346,14 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         {/* cabeçalho — escondido (não desmontado) na escolha "Cadastrar vários" */}
         <View style={[s.header, narrow && { flexWrap: "wrap" }, varios && s.oculto]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
-            <View style={s.headerIco}>
-              <Icon name={isProduto ? "package" : "star"} size={16} color={Colors.violet3} />
-            </View>
+            {primeiraFoto ? (
+              <Image testID="item-form-primeira-foto" accessibilityLabel="Foto da peça" source={{ uri: "data:" + primeiraFoto.contentType + ";base64," + primeiraFoto.base64 }}
+                style={{ width: 52, height: 52, borderRadius: 14, borderWidth: 1, borderColor: Colors.border }} />
+            ) : (
+              <View style={s.headerIco}>
+                <Icon name={isProduto ? "package" : "star"} size={16} color={Colors.violet3} />
+              </View>
+            )}
             <View style={{ flex: 1, minWidth: 0 }}>
               {perfil.etiqueta ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

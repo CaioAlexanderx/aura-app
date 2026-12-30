@@ -197,7 +197,7 @@ describe("5.7 quem esperava", () => {
     await montar(<Rota />);
     await toca("quem-esperava-avisar-a");
     expect(texto(id("quem-esperava-avisar-a"))).toBe("Avisar");
-    expect(mockToast.error).toHaveBeenCalledWith("O WhatsApp abriu, mas não deu para marcar aqui. Toque em Avisar de novo.");
+    expect(mockToast.error).toHaveBeenCalledWith("O WhatsApp abriu, mas não deu para marcar aqui. O nome continua na lista.");
   });
 
   test("sem telefone, sem DDD e cadastro excluído têm resposta clara", async () => {

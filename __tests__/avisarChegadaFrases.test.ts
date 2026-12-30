@@ -14,7 +14,8 @@ describe("as frases do mockup", () => {
     expect(comNome(mensagemPronta(CALCA), "Ana Exemplo")).toBe("Oi, Ana! A calça pantalona no 42 chegou. Separo uma para você?");
     expect(entraram({ pecas: 4, tamanhos: [{ nome: "40", qtd: 1 }, { nome: "42", qtd: 2 }, { nome: "44", qtd: 1 }] })).toBe("entraram 4 · 40, 42, 42, 44");
     const agora = new Date("2027-01-14T15:00:00Z");
-    expect(entradaDe("2027-01-14T13:00:00Z", 8, agora)).toBe("Entrada de hoje · 8 peças");
+    expect(entradaDe("2027-01-14T13:00:00Z", 8, true, agora)).toBe("Entrada de hoje · 8 peças");
+    expect(entradaDe("2027-01-14T13:00:00Z", 8, false, agora)).toBe("Entrada de hoje · 8 produtos");
     expect(diaCurto("2027-01-12T15:00:00Z")).toBe("12/01");
   });
 
@@ -45,8 +46,9 @@ describe("as frases do mockup", () => {
 
   test("entrada de ontem, de outro dia (fuso de Brasília) e muitos tamanhos", () => {
     const agora = new Date("2027-01-14T15:00:00Z");
-    expect(entradaDe("2027-01-14T01:00:00Z", 1, agora)).toBe("Entrada de ontem · 1 peça");
-    expect(entradaDe("2027-01-02T15:00:00Z", 0, agora)).toBe("Entrada de 02/01");
+    expect(entradaDe("2027-01-14T01:00:00Z", 1, true, agora)).toBe("Entrada de ontem · 1 peça");
+    expect(entradaDe("2027-01-14T01:00:00Z", 1, false, agora)).toBe("Entrada de ontem · 1 produto");
+    expect(entradaDe("2027-01-02T15:00:00Z", 0, true, agora)).toBe("Entrada de 02/01");
     expect(entraram({ pecas: 30, tamanhos: [{ nome: "40", qtd: 12 }, { nome: "42", qtd: 17 }, { nome: "44", qtd: 1 }] })).toBe("entraram 30 · 40 (12), 42 (17), 44");
     expect(entraram({ pecas: 2.5, tamanhos: [{ nome: "Linho", qtd: 2.5 }] })).toBe("entraram 2,5 · Linho (2,5)");
   });

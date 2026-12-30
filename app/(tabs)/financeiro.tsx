@@ -43,6 +43,8 @@ import { AbaCalendario, BotaoNovaConta, LARGURA_DO_CELULAR } from "@/components/
 import { MOD_CALENDARIO } from "@/components/calendario-financeiro/regras";
 import { useVisibleModules, useVisibleModulesProntos } from "@/hooks/useVisibleModules";
 import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
+import { usePodeGuardar } from "@/components/vendidos/useGuardarVendido";
+import { ROTA_VENDIDOS } from "@/utils/vendidosSemCadastro";
 import { destinoDosCustos } from "@/utils/lucroDaVenda";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
 import { useLimparEndereco, valorDoLink } from "@/hooks/useLimparEndereco";
@@ -296,6 +298,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
   var visiveis = useVisibleModules();
   var modulosProntos = useVisibleModulesProntos();
   var { consulta: soConsulta } = useEstoqueConsulta();
+  var podeGuardarVendidos = usePodeGuardar();
   var abaRelatorios = !isDemo && !soConsulta && visiveis.has(MOD_RELATORIOS);
   var naAbaRelatorios = activeTab === TAB_INDEX.relatorios;
   var temLinkDoRelatorio = !!linkDoRelatorio;
@@ -767,6 +770,7 @@ export default function FinanceiroScreen({ embedded }: { embedded?: boolean } = 
               handleTabSelect(TAB_INDEX.lancamentos);
             }}
             onCadastrarCustos={embedded ? undefined : function() { router.push("/(tabs)/estoque" as any); }}
+            onGuardarVendidos={embedded || !podeGuardarVendidos || consolidatedView ? undefined : function() { router.push(ROTA_VENDIDOS as any); }}
           />
         )}
         {activeTab === TAB_INDEX.despesas && !isLoading && !isError && (

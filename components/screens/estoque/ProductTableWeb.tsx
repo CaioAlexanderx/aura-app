@@ -35,7 +35,7 @@ import { SeloDaLoja } from "./FiltroDeLoja";
 import { estaNoMinimo } from "./repor/reporRegras";
 import { LinkDoHistorico, SeloQueNaoFecha, type HistoricoDaLista } from "@/components/historico-produto/Encaixes";
 import { podeAvisarChegada } from "@/components/avisar-chegada/podeAvisar";
-import { FOLHA } from "@/components/avisar-chegada/frases";
+import { FOLHA, TELA } from "@/components/avisar-chegada/frases";
 import { SINO } from "@/components/avisar-chegada/pecas";
 
 const fmtBRL = (n: number) =>
@@ -311,10 +311,12 @@ export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bul
                     <button onClick={(e: any) => { e.stopPropagation(); onAvisarChegada(p); }} className="aura-est-pressable"
                       data-testid={"estoque-avisar-chegada-" + p.id} title={FOLHA.titulo} aria-label={FOLHA.titulo + ": " + p.name}
                       style={{
-                        width: 30, height: 30, padding: 0, borderRadius: 8, border: "1px solid " + border, marginRight: 4,
-                        background: surfaceSolid, color: C.ink2, cursor: "pointer", display: "inline-grid", placeItems: "center", verticalAlign: "middle",
+                        height: 30, padding: "0 10px", borderRadius: 8, border: "1px solid " + border, marginRight: 4,
+                        background: surfaceSolid, color: C.ink2, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 5, verticalAlign: "middle",
+                        fontFamily: "inherit", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap",
                       } as any}>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SINO} /></svg>
+                      {TELA.avisar}
                     </button>
                   )}
                   <div className="aura-est-row-actions" style={{

@@ -13,9 +13,11 @@ import { produtosSemGradeLida } from "./agrupar";
 import { esperaResposta } from "./resumir";
 import type { AvisoDaMudanca } from "./useConferenciaPorModelo";
 import { ultimoPasso, type AcaoDoModelo, type ConferenciaPorModelo } from "./tipos";
+import { errosDeCodigoInterno } from "./codigosInternos";
+import { TEXTOS_CODIGO, type ProdutoComCodigo } from "@/utils/codigoInterno";
 
 /** O que trava o "Dar entrada" (null = nada). */
-export function travaDosModelos(conf: ConferenciaPorModelo | null, comLote: boolean): string | null {
+export function travaDosModelos(conf: ConferenciaPorModelo | null, comLote: boolean, daLoja: ProdutoComCodigo[] = []): string | null {
   if (!conf) return null;
   const r = conf.resumo;
   // Sem a grade da loja, um tamanho que já existe entraria como novo.
@@ -24,11 +26,16 @@ export function travaDosModelos(conf: ConferenciaPorModelo | null, comLote: bool
   const respostas = r.faltamRespostas - conf.modelos.filter((x) => !x.foraDaEntrada && esperaResposta(x)).length;
   if (respostas > 0 || r.faltamPrecos > 0) return TM.faltam(respostas, r.faltamPrecos);
   const m = comLote ? conf.modelos.find(temLoteComErro) : null;
-  return m ? TM.loteErrado(m.nome) : null;
+  if (m) return TM.loteErrado(m.nome);
+  // 30/12/2026: código interno repetido na nota ou já usado na loja.
+  const repetidos = errosDeCodigoInterno(conf, daLoja).length;
+  return repetidos ? TEXTOS_CODIGO.trava(repetidos) : null;
 }
 
-export function RodapeDosModelos({ conf, estreito, comLote, aviso, gravando, aoMudar, aoDarEntrada, aoVoltar }: {
+export function RodapeDosModelos({ conf, estreito, comLote, daLoja, aviso, gravando, aoMudar, aoDarEntrada, aoVoltar }: {
   conf: ConferenciaPorModelo | null;
+  /** Os produtos da loja, para o código interno repetido. */
+  daLoja?: ProdutoComCodigo[];
   estreito: boolean;
   comLote: boolean;
   aviso: AvisoDaMudanca;
@@ -37,7 +44,7 @@ export function RodapeDosModelos({ conf, estreito, comLote, aviso, gravando, aoM
   aoDarEntrada: () => void;
   aoVoltar: () => void;
 }) {
-  const trava = travaDosModelos(conf, comLote);
+  const trava = travaDosModelos(conf, comLote, daLoja);
   const entram = conf ? conf.resumo.itensQueEntram : 0;
   const pode = !!conf && conf.resumo.podeDarEntrada && !trava && !gravando;
   const desfaz = !!conf && !!ultimoPasso(conf);

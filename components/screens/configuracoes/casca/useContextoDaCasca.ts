@@ -4,7 +4,8 @@
 // Roda UMA vez, na casca (app/(tabs)/configuracoes/_layout.tsx). Junta o que
 // o app já sabe: store, módulos visíveis, capacidade de equipe, pdv-settings
 // e e-mails que JÁ estão no cache. Não faz ida nova ao backend além das duas
-// que a tela de hoje já fazia (/auth/me e members/billing).
+// que a tela de hoje já fazia (/auth/me e members/billing) e da volta combinada
+// (o aviso da manhã só aparece para quem combinou).
 //
 // 12/05, 13/05 e 15/06/2026 (a regra de equipe, intacta): o gate é CAPACIDADE
 // de equipe, não plano hardcoded. seats_included > 1, ou plano acima do
@@ -29,6 +30,7 @@ import { empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOfi
 import { qrNosPapeisDisponivel, secaoDosPapeisAparece, useWaPapeis } from "@/stores/waPapeis";
 import type { ContextoDeAcesso, RelatorioLido } from "./contexto";
 import { ehDesktop } from "@/lib/desktop";
+import { useVolta } from "@/components/volta/useVolta";
 
 /** "Avisos no celular" existe: app instalado e navegador com suporte (a regra de hoje). */
 function useAvisoNoCelularDisponivel(): boolean {
@@ -103,6 +105,7 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
   const papeis = useWaPapeis(company?.id, papeisLigados);
   const qrNoCupom = papeisLigados && papeis.estado === "ok" && qrNosPapeisDisponivel(papeis.dados) && secaoDosPapeisAparece(papeis.estado, papeis.erro);
   const aviso = useAvisoNoCelularDisponivel();
+  const avisoDaManha = !!useVolta().volta?.combinado;
 
   const plano: string = company?.plan || "essencial";
   const seatsIncluded: number | null = billingData?.seats_included ?? null;
@@ -138,6 +141,7 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
     equipe,
     condicional,
     avisoNoCelular: aviso,
+    avisoDaManha,
     qrNoCupom,
     podeTrocarFrente,
     empresasDoDono: empresasDoDono.length,
@@ -153,7 +157,7 @@ export function useContextoDaCasca(): { ctx: ContextoDeAcesso; empresasDoDono: a
     // No consolidado não há loja atual: sem dado de plano, sem etiqueta (o valor padrão diria "Essencial").
     plano: consolidatedView ? "" : plano,
     desktop: ehDesktop(),
-  }), [consolidatedView, company?.member_role, isStaff, equipe, condicional, aviso, qrNoCupom, podeTrocarFrente, empresasDoDono, availableCompanies, company, modulos, pdv, relatorio?.ligado, relatorio?.dia, relatorio?.hora, usados, ativas, pendentes, frente, regime, plano]);
+  }), [consolidatedView, company?.member_role, isStaff, equipe, condicional, aviso, avisoDaManha, qrNoCupom, podeTrocarFrente, empresasDoDono, availableCompanies, company, modulos, pdv, relatorio?.ligado, relatorio?.dia, relatorio?.hora, usados, ativas, pendentes, frente, regime, plano]);
 
   return { ctx, empresasDoDono };
 }

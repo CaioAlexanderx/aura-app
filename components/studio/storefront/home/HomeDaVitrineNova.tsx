@@ -29,6 +29,7 @@ import { precoMinimo } from "../categoryGrouping";
 import { seloDoProduto, chipsDoProduto, linhaDeEscada, pecaMaisPedida } from "../selosDoProduto";
 import { maisPedidos, passosDaLoja } from "../blocosDaHome";
 import { AncoraWhatsApp } from "../AncoraWhatsApp";
+import { WhatsAppDaBio } from "../WhatsAppDaBio";
 import { BarraDeCookies } from "../ConsentimentoDaVitrine";
 import { RodapeDaVitrine } from "../RodapeDaVitrine";
 import { FaixaDaTemporada } from "../FaixaDaTemporada";
@@ -636,6 +637,7 @@ export function HomeDaVitrineNova({ sf, slug }: { sf: StorefrontState; slug: str
           <View ref={(no) => { nos.current.cabecalho = no; }} onLayout={(e) => { posicoes.current.cabecalho = e.nativeEvent.layout.height; }} style={{ zIndex: 20 }}>
             <CabecalhoDaVitrine sf={sf} desktop={desktop} camadas={camadas} rolou={y > 4} onVerLoja={verLoja} />
           </View>
+          <WhatsAppDaBio numero={store?.site?.whatsapp} nomeDaLoja={store?.site?.name} larguraMax={LARGURA_MAX} respiro={16} />
           {recado ? <RecadoDaHome texto={recado} desktop={desktop} onFechar={() => v?.deixarRecadoNaHome?.(null)} /> : null}
           <View onLayout={(e) => setFimDoTopo(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
             {banners.length ? (
