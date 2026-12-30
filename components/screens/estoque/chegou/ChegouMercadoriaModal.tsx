@@ -95,6 +95,8 @@ import {
   resumoDoPronto, csvDosQueFaltam, type RespostaDaEntrada, type ItemDaEntrada, type ParteDaEntrada, type CabecalhoDaEntrada,
 } from "./gravarEntrada";
 import { lerNota, type NotaLida } from "./lerNota";
+import { conflitosDeCodigo, TEXTOS_CODIGO } from "@/utils/codigoInterno";
+import { errosDeCodigoInterno } from "./modelos/codigosInternos";
 import { escolherArquivo, lerTextoDoArquivo, ACEITA_NOTA } from "./escolherArquivo";
 import {
   novaChaveDaEntrada, conferirEmitente, nomeDaEscolha, consultaDaNota, entradaAnteriorDaNota,
@@ -422,7 +424,17 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   // A5: a lista digitada.
   const ehDigitar = origem === "digitar";
   const digitada = useMemo(() => conferirDigitadas(digitadas, indice.porId, semCusto, comLote), [digitadas, indice, semCusto, comLote]);
-  const podeDarEntrada = ehDigitar ? digitada.podeDarEntrada : resumo.podeDarEntrada && !(comLote && algumLoteComErro(linhas));
+  // 30/12/2026: código interno do produto novo repetido (na nota ou na loja) trava a entrada.
+  const codigosRepetidos = useMemo(() => conflitosDeCodigo(
+    linhas.filter((l) => l.entra && l.decisao && l.decisao.tipo === "novo").map((l) => {
+      const d = l.decisao as Extract<DecisaoDaLinha, { tipo: "novo" }>;
+      return { id: String(l.item.n), codigo: d.codigoInterno, nome: d.nome.trim() || l.item.descricao };
+    }),
+    products,
+  ), [linhas, products]);
+  const errosDeCodigo = useMemo(() => (porModelos ? errosDeCodigoInterno(modelos.conf, products) : []), [porModelos, modelos.conf, products]);
+  const errosDosModelosNaTela = useMemo(() => (errosDeCodigo.length ? modelos.erros.concat(errosDeCodigo) : modelos.erros), [modelos.erros, errosDeCodigo]);
+  const podeDarEntrada = ehDigitar ? digitada.podeDarEntrada : resumo.podeDarEntrada && !(comLote && algumLoteComErro(linhas)) && codigosRepetidos.size === 0;
   // A2: a entrada é sempre na loja ativa; os produtos novos podem nascer
   // também nas outras lojas do grupo, sem estoque.
   const lojasDoLote = useLojasDoLote(companyId, visible);
@@ -503,7 +515,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
   // ── Nota por modelo ──
   async function darEntradaPorModelo() {
     const conf = modelos.conf;
-    if (!conf || gravando || !conf.resumo.podeDarEntrada || travaDosModelos(conf, comLote)) return;
+    if (!conf || gravando || !conf.resumo.podeDarEntrada || travaDosModelos(conf, comLote, products)) return;
     setRecado(null);
     modelos.setErros([]);
     const itens = itensDosModelos(conf, semCusto, comLote);
@@ -583,7 +595,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
 
   // ── F2 · ligar a lista ao fornecedor (só ligar, sem estoque) ──
   async function ligarLista() {
-    if (!soLigar || !fornecedorId || !resumo.podeDarEntrada || ligando !== null) return;
+    if (!soLigar || !fornecedorId || !resumo.podeDarEntrada || codigosRepetidos.size > 0 || ligando !== null) return;
     const { existentes, novos } = itensParaLigar(linhas, semCusto);
     const total = existentes.length + novos.length;
     if (!total) return;
@@ -728,10 +740,11 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
         : motivo.tipo === "falta_ligar" ? (estreito ? T.rodapeFaltaCelular(1) : T.rodapeFaltaLigar(motivo.nome))
           : motivo.tipo === "falta_grade" ? (estreito ? T.rodapeFaltaCelular(1) : T.rodapeFaltaGrade(motivo.nome))
             : motivo.tipo === "nada" ? T.rodapeNada
+              : codigosRepetidos.size > 0 ? TEXTOS_CODIGO.trava(codigosRepetidos.size)
               : ehPlanilha ? T.planilhaLida(planilha!.nome, planilha!.itens.length)
                 : nota ? T.resumoNota(nota.numero || "—", diaMes(nota.emitidaEm)) : "";
   }
-  const rodapeTravado = passo === 3 && (ehDigitar ? digitada.faltam > 0 : resumo.falta > 0);
+  const rodapeTravado = passo === 3 && (ehDigitar ? digitada.faltam > 0 : resumo.falta > 0 || (motivo.tipo === "pronto" && codigosRepetidos.size > 0));
   const pronto = respostas ? resumoDoPronto(respostas) : null;
   if (passo === 4) rodapeInfo = prontoDaLista ? T.ligadosRodape : falha ? "" : T.prontoSemDobro;
   if (gravando) rodapeInfo = T.gravandoTitulo;
@@ -934,6 +947,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
                 novoPara={(l) => decisaoDeNovo({ ...l.item, custoUnitario: l.custo }, semCusto, margemDosNovos)}
                 soLigar={soLigar ? { fornecedor: nomeFornecedor || "" } : null}
                 comLote={comLote}
+                codigosRepetidos={codigosRepetidos}
               />
             )}
             {passo === 2 && (
@@ -966,7 +980,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
               conf={modelos.conf} falhou={modelos.falhou} aoTentar={modelos.tentar}
               estreito={estreito} semCusto={semCusto} comLote={comLote} nota={nota}
               fornecedor={nomeDoFornecedor} guardaOJeito={guardaOJeito}
-              produtos={produtosSemKit} erros={modelos.erros} aoMudar={mudarModelo} oculto={!!gravando}
+              produtos={produtosSemKit} erros={errosDosModelosNaTela} aoMudar={mudarModelo} oculto={!!gravando}
               topo={recado && (recado.antigo || modelos.erros.length > 0) ? <Recado texto={recado.texto} testID="modelos-recado" /> : null}
               fim={(
                 <>
@@ -980,7 +994,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
           ) : null}
           {conferindoModelos ? (
             <RodapeDosModelos
-              conf={modelos.conf} estreito={estreito} comLote={comLote} aviso={modelos.aviso} gravando={!!gravando}
+              conf={modelos.conf} estreito={estreito} comLote={comLote} daLoja={products} aviso={modelos.aviso} gravando={!!gravando}
               aoMudar={mudarModelo} aoDarEntrada={darEntradaPorModelo} aoVoltar={voltar}
             />
           ) : null}

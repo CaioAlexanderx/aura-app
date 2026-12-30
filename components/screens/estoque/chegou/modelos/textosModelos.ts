@@ -120,6 +120,7 @@ export const TM = {
   modoQuantidade: "Quantidade",
   modoQuantidadeLoja: "Quantidade que chegou",
   modoBarras: "Código de barras",
+  modoCodigo: "Código interno",
   // NOVO (fora do mockup): só com o controle de lote e validade ligado.
   modoLote: "Lote e validade",
   tudoMuda: "Tudo pode ser mudado: nome, cor, tamanho, quantidade, custo e código.",
@@ -272,6 +273,7 @@ export const TM = {
     custo: "Custo mudado.",
     ncm: "NCM mudado.",
     barras: "Código de barras mudado.",
+    codigoInterno: "Código interno mudado.",
     lote: "Lote e validade mudados.",
     preco: "Preço mudado.",
     minimo: "Estoque mínimo mudado.",
