@@ -303,9 +303,11 @@ describe("carnês, um por vez", () => {
   it("toque duplo confere um só, e não acerta o carnê seguinte", async () => {
     srv.itens = [carne(1), carne(2), carne(3)];
     await abrir(CarnesScreen);
-    await act(async () => { um("carnes-confere").click(); um("carnes-confere").click(); }); await espera();
-    expect(texto("carnes-posicao")).toBe("Carnê 2 de 3");
-    await clicar("carnes-confere"); // dentro da pausa: o segundo toque do mesmo dedo
+    await act(async () => { um("carnes-confere").click(); um("carnes-confere").click(); });
+    while (!texto("carnes-posicao").includes("2 de 3")) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    // Assim que o seguinte aparece, dentro da pausa: o segundo toque do mesmo dedo.
+    expect(parada("carnes-confere")).toBe(true);
+    await clicar("carnes-confere");
     expect(srv.criou).toEqual(["c1"]);
     await pausa();
     await clicar("carnes-confere");
