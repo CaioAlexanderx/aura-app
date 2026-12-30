@@ -30,9 +30,13 @@ jest.mock("@/utils/clipboard", () => ({ copyToClipboard: (t: string) => mockCopi
 let mockCanal: any; const mockUrls: string[] = [];
 jest.mock("@/services/api", () => ({ request: jest.fn(async (url: string) => { mockUrls.push(url); if (mockCanal instanceof Error) throw mockCanal; return mockCanal; }) }));
 
+let mockPdv: any; let mockModa: boolean;
+jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: mockPdv }) }));
+jest.mock("@/hooks/useFrenteDeModa", () => ({ useFrenteDeModa: () => mockModa }));
+
 import { Linking } from "react-native";
 import Rota from "@/app/(tabs)/canal/link-da-bio";
-import { enderecoDaBio, situacaoDaBio } from "@/utils/linkDaBio";
+import { enderecoDaBio, fraseDaOrdem, situacaoDaBio } from "@/utils/linkDaBio";
 import { vemDaBio } from "@/components/studio/storefront/linkDaBio";
 
 const act = (React as any).act || require("react-dom/test-utils").act;
@@ -50,11 +54,11 @@ const texto = (e: Element | null = document.body) => e?.textContent || "";
 const toca = async (t: string) => { const e = id(t); if (!e) throw new Error("ausente " + t); await act(async () => { e.click(); }); await espera(3); };
 
 const LOJA = { exists: true, slug: "loja-teste", is_published: true, whatsapp: "(12) 90000-0000", acesso_pausado: null };
-const ENDERECO = "https://loja.getaura.com.br/loja-teste?de=bio";
+const ENDERECO = "https://loja.getaura.com.br/loja-teste/bio";
 
 beforeEach(() => {
   mockUrls.length = 0; mockPush.mockClear(); mockCopiar.mockReset().mockResolvedValue(true);
-  mockCanal = { ...LOJA };
+  mockCanal = { ...LOJA }; mockPdv = {}; mockModa = true;
   mockVisiveis = new Set(["canal", "canal.link_da_bio"]);
   mockAuth = { company: { id: "L1" }, token: "t", consolidatedView: false, availableCompanies: [{ id: "L1" }], refreshMe: jest.fn(async () => {}) };
   jest.spyOn(Linking, "openURL").mockImplementation(() => Promise.resolve(true));
@@ -64,7 +68,7 @@ afterEach(async () => { await act(async () => { root?.unmount(); }); root = null
 describe("o endereço", () => {
   test("a página da loja, com a marca", () => expect(enderecoDaBio(LOJA)).toBe(ENDERECO));
   test("domínio próprio só quando já responde pela loja", () => {
-    expect(enderecoDaBio({ ...LOJA, custom_domain: "minhaloja.com.br", custom_domain_status: "active" })).toBe("https://minhaloja.com.br/?de=bio");
+    expect(enderecoDaBio({ ...LOJA, custom_domain: "minhaloja.com.br", custom_domain_status: "active" })).toBe("https://minhaloja.com.br/bio");
     for (const custom_domain_status of ["pending", "requested", null, undefined]) {
       expect(enderecoDaBio({ ...LOJA, custom_domain: "minhaloja.com.br", custom_domain_status })).toBe(ENDERECO);
     }
@@ -102,7 +106,7 @@ describe("quem vê", () => {
 describe("a tela", () => {
   test("mostra o endereço, copia com confirmação e abre a loja", async () => {
     await montar();
-    expect(texto(id("bio-endereco"))).toBe("loja.getaura.com.br/loja-teste?de=bio");
+    expect(texto(id("bio-endereco"))).toBe("loja.getaura.com.br/loja-teste/bio");
     await toca("bio-copiar");
     expect(mockCopiar).toHaveBeenCalledWith(ENDERECO);
     expect(texto(id("bio-copiar"))).toBe("Copiado");
@@ -118,7 +122,7 @@ describe("a tela", () => {
     await toca("bio-copiar");
     expect(texto(id("bio-copiar"))).toBe("Copiar");
     expect(id("bio-nao-copiou")).not.toBeNull();
-    expect(String(window.getSelection())).toBe("loja.getaura.com.br/loja-teste?de=bio");
+    expect(String(window.getSelection())).toBe("loja.getaura.com.br/loja-teste/bio");
   });
   test("sem publicar: nada para copiar e o caminho é Meu Site", async () => {
     mockCanal = { ...LOJA, is_published: false };
@@ -154,6 +158,28 @@ describe("a tela", () => {
     mockCanal = { ...LOJA };
     await toca("bio-erro-botao");
     expect(id("bio-copiar")).not.toBeNull();
+  });
+});
+
+describe("a frase da amostra", () => {
+  test("moda, fora da moda e personalizados", () => {
+    expect(fraseDaOrdem({}, true)).toBe("As peças mais novas aparecem primeiro.");
+    expect(fraseDaOrdem(null, false)).toBe("Os produtos mais novos aparecem primeiro.");
+    expect(fraseDaOrdem({ studio_enabled: true }, true)).toBeNull();
+    // Personalizados que já está na loja comum: a ordem muda, a frase volta.
+    expect(fraseDaOrdem({ studio_enabled: true, loja_unica: true }, false)).toBe("Os produtos mais novos aparecem primeiro.");
+  });
+  test("na tela", async () => {
+    mockPdv = { studio_enabled: true };
+    await montar();
+    expect(id("bio-copiar")).not.toBeNull();
+    expect(id("bio-ordem")).toBeNull();
+  });
+  test("o aviso do WhatsApp chama pela luz, com o nome do botão entre aspas", async () => {
+    mockCanal = { ...LOJA, whatsapp: null };
+    await montar();
+    expect(id("bio-sem-whatsapp")!.getAttribute("data-pv")).toBe("luz");
+    expect(texto(id("bio-sem-whatsapp"))).toContain("Com ele, quem abre vê o botão “Chamar no WhatsApp” no topo.");
   });
 });
 

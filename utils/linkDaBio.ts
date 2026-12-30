@@ -5,8 +5,9 @@
 // As regras da tela, sem tela: o endereço de verdade da loja e o que falta
 // para ele servir. Tudo vem do GET /digital-channel, que o Canal Digital já lê.
 //
-// `?de=bio` é o que a loja online reconhece para mostrar "Chamar no WhatsApp"
-// no topo (Aura-backend, templates/storefront/parts/link_da_bio.js).
+// `/bio` abre a loja com "Chamar no WhatsApp" no topo (Aura-backend,
+// routes/storefront.js e templates/storefront/parts/link_da_bio.js). A pessoa
+// cola este endereço no Instagram e ele fica lá: não mudar o formato.
 // ============================================================
 
 /** Módulo próprio da tela (hooks/useVisibleModules.ts); plano do Canal Digital. */
@@ -15,7 +16,7 @@ export const ROTA_LINK_DA_BIO = "/canal/link-da-bio";
 export const ROTA_MEU_SITE = "/canal?tab=site";
 
 const BASE_DA_LOJA = "https://loja.getaura.com.br";
-const MARCA = "?de=bio";
+const FIM = "/bio";
 
 const texto = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
@@ -25,13 +26,20 @@ const texto = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
  */
 export function enderecoDaBio(canal: any): string | null {
   const dominio = texto(canal?.custom_domain).replace(/^https?:\/\//i, "").replace(/\/+$/, "");
-  if (dominio && canal?.custom_domain_status === "active") return `https://${dominio}/${MARCA}`;
+  if (dominio && canal?.custom_domain_status === "active") return `https://${dominio}${FIM}`;
   const slug = texto(canal?.slug);
-  return slug ? `${BASE_DA_LOJA}/${encodeURIComponent(slug)}${MARCA}` : null;
+  return slug ? `${BASE_DA_LOJA}/${encodeURIComponent(slug)}${FIM}` : null;
 }
 
 /** Como o endereço aparece na tela: sem o https. */
 export const enderecoCurto = (endereco: string): string => endereco.replace(/^https?:\/\//, "");
+
+/** A frase da amostra. A loja de personalizados não muda de ordem: sem frase. */
+export function fraseDaOrdem(pdvSettings: any, moda: boolean): string | null {
+  const sim = (v: unknown) => v === true || v === "true";
+  if (sim(pdvSettings?.studio_enabled) && !sim(pdvSettings?.loja_unica)) return null;
+  return moda ? "As peças mais novas aparecem primeiro." : "Os produtos mais novos aparecem primeiro.";
+}
 
 export type SituacaoDaBio = {
   /** null: a loja não está publicada; não há endereço para divulgar. */

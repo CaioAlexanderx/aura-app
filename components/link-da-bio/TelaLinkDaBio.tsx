@@ -5,23 +5,26 @@
 // O endereço só aparece com a loja publicada. O que falta (WhatsApp, a loja
 // sem receber pedidos) é dito aqui, com o caminho para resolver.
 // ============================================================
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Clipboard, Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { request } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
+import { usePdvSettings } from "@/hooks/usePdvSettings";
+import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { linhaDaLojaOnline } from "@/components/billing/LinhaDaLojaOnline";
 import { C, ESTILO_PONTO, MONO, WEB, animaRise, estiloMeta, estiloTitulo, superficie, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { FundoDoPainel } from "@/components/painel-vidro/FundoDoPainel";
 import { Cartao, Traco } from "@/components/painel-vidro/pecas";
+import { Feixe, estiloDaLuz, marca } from "@/components/painel-vidro/movimento";
 import { TOM } from "@/components/painel-vidro/tons";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
-import { AvisoAmbar, Pilula } from "@/components/screens/vendas/vendasVidro";
+import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { GRAD_BTN } from "@/components/whatsapp/waVisual";
 import { copyToClipboard } from "@/utils/clipboard";
-import { ROTA_MEU_SITE, enderecoCurto, situacaoDaBio } from "@/utils/linkDaBio";
+import { ROTA_MEU_SITE, enderecoCurto, fraseDaOrdem, situacaoDaBio } from "@/utils/linkDaBio";
 
 const D = {
   volta: "M19 12H5 M11 18l-6-6 6-6",
@@ -60,6 +63,8 @@ export function TelaLinkDaBio() {
   const celular = width <= LARGURA_CELULAR;
   const cid = useAuthStore((s) => s.company?.id);
   const { raiz, altura } = useAlturaDaArea();
+  const { settings } = usePdvSettings();
+  const moda = useFrenteDeModa();
   // Mesma queryKey do useDigitalChannel: divide o cache com o Canal Digital.
   const q = useQuery<any>({
     queryKey: ["digitalChannel", cid],
@@ -98,14 +103,14 @@ export function TelaLinkDaBio() {
           <>
             <Text style={tx(14.5, C.ink2, "400", { lineHeight: 21 })}>Coloque o endereço da sua loja online na bio do Instagram.</Text>
             {pausa ? (
-              <AvisoAmbar testID="bio-pausada" direita={<LinkDoAviso onPress={() => ir("/checkout")} testID="bio-pausada-abrir">{pausa === "atraso" ? "Pagar a mensalidade" : "Assinar agora"}</LinkDoAviso>}>
+              <AvisoLuz testID="bio-pausada" direita={<LinkDoAviso onPress={() => ir("/checkout")} testID="bio-pausada-abrir">{pausa === "atraso" ? "Pagar a mensalidade" : "Assinar agora"}</LinkDoAviso>}>
                 {linhaDaLojaOnline(q.data) || ""}
-              </AvisoAmbar>
+              </AvisoLuz>
             ) : null}
             {comWhatsapp ? null : (
-              <AvisoAmbar testID="bio-sem-whatsapp" direita={<LinkDoAviso onPress={() => ir(ROTA_MEU_SITE)} testID="bio-por-whatsapp">Preencher o WhatsApp</LinkDoAviso>}>
-                Falta o WhatsApp da loja. Com ele, quem abre vê o botão Chamar no WhatsApp no topo.
-              </AvisoAmbar>
+              <AvisoLuz testID="bio-sem-whatsapp" direita={<LinkDoAviso onPress={() => ir(ROTA_MEU_SITE)} testID="bio-por-whatsapp">Preencher o WhatsApp</LinkDoAviso>}>
+                Falta o WhatsApp da loja. Com ele, quem abre vê o botão “Chamar no WhatsApp” no topo.
+              </AvisoLuz>
             )}
             <Endereco celular={celular} endereco={endereco} />
             <Cartao nivel="principal" celular={celular} gap={4} entra={0.06}>
@@ -119,7 +124,7 @@ export function TelaLinkDaBio() {
                 </View>
               ))}
             </Cartao>
-            <ComoAparece comWhatsapp={comWhatsapp} />
+            <ComoAparece comWhatsapp={comWhatsapp} frase={fraseDaOrdem(settings, moda)} />
           </>
         )}
       </ScrollView>
@@ -185,17 +190,28 @@ function BotaoCheio({ children, d, onPress, testID }: { children: string; d: str
   );
 }
 
+/** O aviso do Vidro: a luz violeta do contorno chama, sem cor de alerta. */
+function AvisoLuz({ children, direita, testID }: { children: string; direita: ReactNode; testID: string }) {
+  return (
+    <View testID={testID} {...marca("luz")} style={[estiloDaLuz, { position: "relative", flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14, rowGap: 2, paddingHorizontal: 16, paddingVertical: 10 }]}>
+      <Feixe raio={16} />
+      <Text style={tx(14, C.ink, "400", { lineHeight: 20, flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0, paddingVertical: 4 })}>{children}</Text>
+      {direita}
+    </View>
+  );
+}
+
 /** O link do aviso, com 44 de alvo. */
 function LinkDoAviso({ children, onPress, testID }: { children: string; onPress: () => void; testID: string }) {
   return (
     <Pressable onPress={onPress} testID={testID} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
-      <Text style={tx(14, C.warn, "700", { lineHeight: 18, textDecorationLine: "underline" })}>{children}</Text>
+      <Text style={tx(14, C.acc, "700", { lineHeight: 18, textDecorationLine: "underline" })}>{children}</Text>
     </Pressable>
   );
 }
 
 /** A amostra do topo da loja. É desenho: nada aqui se toca. */
-function ComoAparece({ comWhatsapp }: { comWhatsapp: boolean }) {
+function ComoAparece({ comWhatsapp, frase }: { comWhatsapp: boolean; frase: string | null }) {
   return (
     <View style={[superficie("dry", 20), { padding: 14, gap: 10 }, animaRise(0.12)]}>
       <Text style={estiloMeta(11)}>Como aparece para quem abre</Text>
@@ -212,7 +228,7 @@ function ComoAparece({ comWhatsapp }: { comWhatsapp: boolean }) {
           </View>
         ))}
       </View>
-      <Text style={tx(12.5, C.ink3, "400", { lineHeight: 18 })}>As peças mais novas aparecem primeiro.</Text>
+      {frase ? <Text testID="bio-ordem" style={tx(12.5, C.ink3, "400", { lineHeight: 18 })}>{frase}</Text> : null}
     </View>
   );
 }
