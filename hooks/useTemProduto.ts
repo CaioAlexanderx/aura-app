@@ -29,12 +29,20 @@ async function buscar(companyId: string): Promise<boolean | null> {
 
 const OPCOES = { retry: false as const, staleTime: 30_000, gcTime: 10 * 60_000 };
 
-export function useTemProduto(companyId: string | null | undefined, enabled: boolean) {
+/**
+ * `aoVivo` (Painel de estreia, 30/12/2026): enquanto a loja não tem produto,
+ * pergunta de novo ao abrir a tela, ao voltar para a aba e a cada minuto: o
+ * primeiro pode chegar pela planilha, pelo celular ou por outra pessoa.
+ */
+export function useTemProduto(companyId: string | null | undefined, enabled: boolean, aoVivo = false) {
   return useQuery<boolean | null>({
     queryKey: temProdutoQueryKey(companyId),
     enabled: enabled && !!companyId,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: aoVivo,
+    refetchInterval: aoVivo ? (q) => (q.state.data === false ? 60_000 : false) : false,
+    refetchIntervalInBackground: false,
     ...OPCOES,
+    ...(aoVivo ? { staleTime: 0 } : null),
     queryFn: () => buscar(companyId as string),
   });
 }
