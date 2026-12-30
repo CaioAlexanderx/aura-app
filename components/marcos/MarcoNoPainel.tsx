@@ -1,4 +1,6 @@
 // O marco da loja no Painel, logo abaixo do cabeçalho (30/12/2026).
+import type { ReactElement } from "react";
+import { View } from "react-native";
 import { TEXTOS_MARCOS as T, convidaParaLoja, frasePrimeiraVenda, fraseTerceiroDia } from "./regras";
 import { reais } from "@/components/calendario-financeiro/regras";
 import { CartaoDoMarco, ICONES_DO_MARCO, PilulaDoMarco } from "./CartaoDoMarco";
@@ -25,17 +27,18 @@ export function MarcoNoPainel({ ligado, celular, loja, hoje, vendeuHoje, agora, 
   const { m, guardar } = marco;
   const botaoGuardar = guardar ? <PilulaDoMarco d={ICONES_DO_MARCO.guardar} onPress={() => { void guardar(loja); }} testID="marco-guardar">{T.guardar}</PilulaDoMarco> : null;
   const comum = { celular, testID: "painel-marco" };
+  const comEspaco = (cartao: ReactElement) => <View style={{ marginBottom: celular ? 4 : 20 }}>{cartao}</View>;
   if (m.mostrar === "primeira_venda") {
-    return <CartaoDoMarco {...comum} texto={frasePrimeiraVenda(m.dados, loja, agora, escreveValor(reais(m.dados.valor)))}>{botaoGuardar}</CartaoDoMarco>;
+    return comEspaco(<CartaoDoMarco {...comum} texto={frasePrimeiraVenda(m.dados, loja, agora, escreveValor(reais(m.dados.valor)))}>{botaoGuardar}</CartaoDoMarco>);
   }
   if (m.mostrar === "terceiro_dia") {
-    return <CartaoDoMarco {...comum} titulo={T.terceiroDia} texto={fraseTerceiroDia(m.dados)} rodape={m.dados.resumo_semanal ? T.resumo : null}>{botaoGuardar}</CartaoDoMarco>;
+    return comEspaco(<CartaoDoMarco {...comum} titulo={T.terceiroDia} texto={fraseTerceiroDia(m.dados)} rodape={m.dados.resumo_semanal ? T.resumo : null}>{botaoGuardar}</CartaoDoMarco>);
   }
   if (m.mostrar !== "dez_produtos") return null;
   const convida = convidaParaLoja(m.dados, visiveis.has("canal"));
-  return (
+  return comEspaco(
     <CartaoDoMarco {...comum} titulo={T.dezProdutos} texto={convida ? T.montarLoja : null}>
       {BotoesDosDezProdutos({ loja: convida, etiquetas: visiveis.has("estoque") && !semMexerNoEstoque, onAbrir })}
-    </CartaoDoMarco>
+    </CartaoDoMarco>,
   );
 }
