@@ -19,6 +19,8 @@ import { AndamentoDoEnvio, EscolherFotos } from "./Envio";
 import { useFilaDeFotos } from "./filaDeFotos";
 import { CartaoLuz, D, IconeQuadrado, Marca, PilulaComIcone, TelaComVolta, cartaoDeVidro, ehToque, useTela } from "./pecas";
 import { OLHA_O_CELULAR_MS, OLHA_O_LOTE_MS, chaveMandaFoto, useMandaFoto } from "./useMandaFoto";
+import { VoltaCombinada } from "@/components/volta/VoltaCombinada";
+import { useOfertaDaVolta } from "@/components/volta/useVolta";
 
 const VOLTA: Record<OrigemMandaFoto, string> = { painel: "/", estoque: "/estoque", ajuda: "/suporte", chatgpt: "/" };
 
@@ -53,6 +55,9 @@ export function TelaMandarFoto({ companyId, origem }: { companyId: string; orige
 
   const voltar = () => { if (router.canGoBack?.()) router.back(); else router.replace((VOLTA[origem || "estoque"] || "/estoque") as any); };
   const sair = () => router.replace((origem === "painel" ? "/" : "/estoque") as any);
+  // Volta combinada: a pergunta vem na saída, uma vez por pessoa.
+  const ofereceVolta = useOfertaDaVolta(recebemos && !retrato.enviando);
+  const [volta, setVolta] = useState(false);
 
   let corpo;
   if (isLoading) corpo = <ListSkeleton rows={3} />;
@@ -78,7 +83,7 @@ export function TelaMandarFoto({ companyId, origem }: { companyId: string; orige
               <Text style={tx(14, C.ink2, "400", { lineHeight: 20 })}>{textoFicamProntos(lote!)}</Text>
             </View>
           </View>
-          {!retrato.enviando ? <PilulaComIcone onPress={sair} testID="manda-foto-pronto">{origem === "painel" ? "Voltar ao Painel" : "Voltar ao Estoque"}</PilulaComIcone> : null}
+          {!retrato.enviando ? <PilulaComIcone onPress={() => { if (ofereceVolta) setVolta(true); else sair(); }} testID="manda-foto-pronto">{origem === "painel" ? "Voltar ao Painel" : "Voltar ao Estoque"}</PilulaComIcone> : null}
         </CartaoLuz>
       ) : null}
       <AndamentoDoEnvio fila={fila} retrato={retrato} />
@@ -95,7 +100,7 @@ export function TelaMandarFoto({ companyId, origem }: { companyId: string; orige
       <Text accessibilityLiveRegion="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0 }}>{chegaram}</Text>
     </>
   );
-  return <TelaComVolta titulo="Estoque" onVoltar={voltar} largura={comCodigo ? 860 : 640} testID="tela-mandar-foto">{corpo}</TelaComVolta>;
+  return <TelaComVolta titulo="Estoque" onVoltar={voltar} largura={comCodigo ? 860 : 640} testID="tela-mandar-foto">{corpo}{volta ? <VoltaCombinada momento="fotos" onFechar={sair} /> : null}</TelaComVolta>;
 }
 
 export function Recado({ titulo, apoio, children }: { titulo: string; apoio?: string; children?: ReactNode }) {

@@ -49,6 +49,8 @@ const mockListarConexoes = jest.fn(() => Promise.resolve([]));
 jest.mock("@/services/conexoesIaApi", () => ({ conexoesIaApi: { listar: () => mockListarConexoes(), desconectar: jest.fn() } }));
 // 08/12/2026: a mensalidade em aberto lê o backend (tem teste próprio); aqui só onde monta.
 jest.mock("@/components/screens/configuracoes/casca/mensalidade", () => ({ BlocoMensalidadeEmAberto: marca("mensalidade") }));
+// 30/12/2026: os marcos da loja leem o backend (marcosDaLoja.test.tsx); aqui só onde montam.
+jest.mock("@/components/marcos/ChaveDosMarcos", () => ({ BlocoMarcos: marca("marcos") }));
 
 let mockProfile: any;
 jest.mock("@/components/screens/configuracoes/useConfigProfile", () => ({ useConfigProfile: () => mockProfile }));

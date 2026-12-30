@@ -64,6 +64,7 @@ import { EstreiaDaLoja } from "@/components/estreia/EstreiaDaLoja";
 import { nomeDoCumprimento } from "@/utils/nomeDoCumprimento";
 import { EsperaDoPainel } from "@/components/estreia/PainelDeEstreia";
 import { useEstreia } from "@/components/estreia/useEstreia";
+import { MarcoNoPainel } from "@/components/marcos/MarcoNoPainel";
 import { usePendencias } from "@/components/painel-vidro/usePendencias";
 
 // No celular a página só tem a altura do que está nela, e a estreia é curta:
@@ -224,6 +225,8 @@ export default function DashboardScreen() {
           onNovaVenda={visibleMods.has("pdv") ? function() { abrirAcao("Nova venda", LINK_NOVA_VENDA, "pdv"); } : undefined}
         />
 
+        <MarcoNoPainel ligado={isOnline && !semNumeros} celular={celular} loja={nomeDaLoja} hoje={hoje} vendeuHoje={(d.salesCountToday || 0) > 0} agora={agora} escreveValor={m}
+          visiveis={visibleMods} semMexerNoEstoque={estoque.consulta || estoque.carregando} onAbrir={go} />
         {!isDemo && !consolidatedView && <FilaDeAvisos celular={celular} />}
 
         <View style={{ gap: 12, marginBottom: celular ? 4 : 22 }}>
