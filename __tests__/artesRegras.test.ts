@@ -60,7 +60,7 @@ describe("a peça na imagem", () => {
     ["loja de nome comprido", { loja: { ...loja, nome: "Comércio de Roupas e Acessórios da Família Exemplo", contato: "loja.getaura.com.br/comercio-de-roupas-e-acessorios-da-familia" } }],
     ["selo comprido", { selo: "Só PP, P, M, G, GG e XG até acabar o estoque" }],
   ];
-  test.each(casos)("%s: nada cortado nem sobreposto, nos dois formatos", (_, m, tem) => {
+  test.each(casos)("%s: nada cortado nem sobreposto, nos dois formatos", (_, m, tem = TUDO) => {
     conferir(peca(m), "stories", tem);
     conferir(peca(m), "quadrada", tem);
   });

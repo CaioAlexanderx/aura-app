@@ -28,7 +28,8 @@ import { MODULE_PLAN_MAP, computeVisibleModules } from "@/hooks/useVisibleModule
 const act = (React as any).act || require("react-dom/test-utils").act;
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let root: any, host: HTMLElement;
-const espera = async (ms = 180) => { for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, i === 1 ? ms : 5)); }); };
+// A loja carrega, a arte respira 120 ms e só então desenha.
+const espera = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise((r) => setTimeout(r, 50)); }); };
 async function montar(el: any) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
