@@ -13,6 +13,7 @@ import { useQueries } from "@tanstack/react-query";
 import { toast } from "@/components/Toast";
 import { request } from "@/services/api";
 import { creditApi, type FiadoDoDia } from "@/services/creditApi";
+import { useAbrirNaLoja } from "@/hooks/useAbrirNaLoja";
 import { chaveDosModelos } from "@/hooks/useModelosDeMensagem";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
 import { useAuthStore } from "@/stores/auth";
@@ -61,6 +62,7 @@ function useMensagens(lojas: string[], q: ReturnType<typeof quando> | null) {
 export function VencemNoDia({ dia, loja }: { dia: string; loja: string | null }) {
   const router = useRouter();
   const { m } = useValoresOcultos();
+  const { abrir: abrirNaLoja } = useAbrirNaLoja();
   const empresa = useAuthStore((s) => s.company);
   const { data, isError, refetch, todas } = useVencem({ dia, ligado: true });
   const [escolha, setEscolha] = useState<string | null>(null);
@@ -85,6 +87,12 @@ export function VencemNoDia({ dia, loja }: { dia: string; loja: string | null })
     const url = "https://wa.me/?text=" + encodeURIComponent(msg);
     if (WEB) window.open(url, "_blank", "noopener"); else Linking.openURL(url).catch(() => {});
     toast.info("Sem telefone no cadastro. Escolha a conversa no WhatsApp.");
+  }
+
+  function conferir(f: FiadoDoDia) {
+    const rota = "/crediario?cliente=" + encodeURIComponent(f.customer_id);
+    if (todas || f.company_id !== empresa?.id) void abrirNaLoja(f.company_id, rota, rota);
+    else router.push(rota as any);
   }
 
   const nomeDaLoja = todas ? (loja && lista[0]?.loja) || (lojas.length === 1 ? lista[0]?.loja : plural(lojas.length, "loja", "lojas")) : nomeDaLojaDe(empresa);
@@ -116,19 +124,26 @@ export function VencemNoDia({ dia, loja }: { dia: string; loja: string | null })
             {lista.map((f, i) => (
               <View key={chaveDe(f)} testID={"vencem-" + f.customer_id}
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 6, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
-                <Pressable onPress={() => setEscolha(chaveDe(f))} accessibilityRole="button" accessibilityLabel={"Ver a mensagem de " + f.nome} testID={"vencem-ver-" + f.customer_id}
-                  style={{ flex: 1, minWidth: 0, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12 }}>
-                  <View style={[{ width: 40, height: 40, borderRadius: 20, flexShrink: 0, alignItems: "center", justifyContent: "center", backgroundColor: TOM.acao.fundo, borderWidth: 1, borderColor: atual === f && lista.length > 1 ? C.selb : "transparent" }]}>
-                    <Text style={tx(15, TOM.acao.texto, "800")}>{(Array.from(f.nome.trim())[0] || "?").toUpperCase()}</Text>
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-                    <Text style={tx(14.5, C.ink, "700", { lineHeight: 19 })} numberOfLines={2}>{f.nome}</Text>
-                    <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>
-                      {m(reais(f.valor)) + " · dia " + Number(f.vencimento.slice(8, 10)) + (f.parcelas > 1 ? " · " + f.parcelas + "\u00a0parcelas" : "") + (todas && !loja && f.loja ? " · " + f.loja : "")}
-                    </Text>
-                    {f.confira ? <Selo tom="atenc" peq testID={"vencem-confira-" + f.customer_id} style={{ marginTop: 3 }}>confira no Crediário</Selo> : null}
-                  </View>
-                </Pressable>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Pressable onPress={() => setEscolha(chaveDe(f))} accessibilityRole="button" accessibilityLabel={"Ver a mensagem de " + f.nome} testID={"vencem-ver-" + f.customer_id}
+                    style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12 }}>
+                    <View style={[{ width: 40, height: 40, borderRadius: 20, flexShrink: 0, alignItems: "center", justifyContent: "center", backgroundColor: TOM.acao.fundo, borderWidth: 1, borderColor: atual === f && lista.length > 1 ? C.selb : "transparent" }]}>
+                      <Text style={tx(15, TOM.acao.texto, "800")}>{(Array.from(f.nome.trim())[0] || "?").toUpperCase()}</Text>
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                      <Text style={tx(14.5, C.ink, "700", { lineHeight: 19 })} numberOfLines={2}>{f.nome}</Text>
+                      <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>
+                        {m(reais(f.valor)) + " · dia " + Number(f.vencimento.slice(8, 10)) + (f.parcelas > 1 ? " · " + f.parcelas + "\u00a0parcelas" : "") + (todas && !loja && f.loja ? " · " + f.loja : "")}
+                      </Text>
+                    </View>
+                  </Pressable>
+                  {f.confira ? (
+                    <Pressable onPress={() => conferir(f)} accessibilityRole="button" accessibilityLabel={"Conferir " + f.nome + " no Crediário"} testID={"vencem-confira-" + f.customer_id}
+                      style={{ marginLeft: 52, minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+                      <Selo tom="atenc" peq>confira no Crediário</Selo>
+                    </Pressable>
+                  ) : null}
+                </View>
                 <Pilula onPress={() => lembrar(f)} disabled={!daLoja(f.company_id).pronta} label={"Lembrar " + f.nome} testID={"vencem-lembrar-" + f.customer_id}>
                   <Traco d={D.conversa} tam={16} cor={C.ink} />
                   <Text style={tx(13.5, C.ink, "600")}>Lembrar</Text>

@@ -103,6 +103,27 @@ describe("Anotar um fiado", () => {
     await tocar("fiado-anotar");
     expect(mockAnotar.mock.calls[1][2]).not.toBe(mockAnotar.mock.calls[0][2]);
   });
+
+  test("botão É a mesma pessoa vale como tocar na linha; saldo que não bate leva ao cliente", async () => {
+    mockBuscar.mockResolvedValue({ customers: [{ id: "c9", name: "Joana Exemplo", phone: "11900001234" }] });
+    mockAnotar.mockRejectedValueOnce(Object.assign(new Error("x"), { data: { code: "FIADO_NAO_BATE" } }));
+    await montar(<AnotarFiado />); await preencher(); await tocar("fiado-anotar"); await tocar("fiado-mesma-pessoa-c9");
+    expect(mockAnotar.mock.calls[0][1].customer_id).toBe("c9");
+    expect(texto("fiado-aviso")).toBe("Nada foi anotado. Confira o saldo de Joana Exemplo no Crediário.");
+    await tocar("fiado-conferir"); expect(mockPush).toHaveBeenCalledWith("/crediario?cliente=c9");
+  });
+
+  test("crédito que a pessoa já tinha, em parte e no todo; e o limite do plano", async () => {
+    mockAnotar.mockResolvedValueOnce(ok("Joana Exemplo", { covered_amount: 20 })).mockResolvedValueOnce(ok("Joana Exemplo", { covered_amount: 60 }))
+      .mockRejectedValueOnce(Object.assign(new Error("x"), { data: { code: "LIMITE_DE_CLIENTES", limit: 1000 } }));
+    await montar(<AnotarFiado />); await preencher(); await tocar("fiado-anotar");
+    expect(texto("fiado-feito")).toContain("Joana Exemplo tinha crédito na loja: falta pagar R$ 40,00.");
+    await preencher(); await tocar("fiado-anotar");
+    expect(texto("fiado-feito")).toContain("O crédito que Joana Exemplo tinha na loja pagou tudo.");
+    await preencher(); await tocar("fiado-anotar");
+    expect(texto("fiado-aviso")).toBe("Seu plano vai até 1.000 clientes cadastrados.");
+    expect(tem("fiado-conferir")).toBe(false);
+  });
 });
 
 describe("Amanhã vencem", () => {
@@ -115,6 +136,7 @@ describe("Amanhã vencem", () => {
     expect(mockVencem).toHaveBeenCalledWith("l1", "2027-02-10");
     expect(texto("vencem-titulo")).toBe("Amanhã vencem 2");
     expect(tem("vencem-confira-c1")).toBe(false); expect(tem("vencem-confira-c2")).toBe(true);
+    await tocar("vencem-confira-c2"); expect(mockPush).toHaveBeenCalledWith("/crediario?cliente=c2");
     await escrever("vencem-mensagem", "Oi, Joana, tudo bem?");
     await tocar("vencem-lembrar-c2");
     expect(mockWhats.mock.calls[0][1].replace(/\u00a0/g, " ")).toBe("Oi, Dona Cida! Passando para lembrar do fiado de R$ 45,00, que vence amanhã. Qualquer coisa, me chama.");

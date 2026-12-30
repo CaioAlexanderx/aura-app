@@ -37,7 +37,7 @@ export function AnotarFiado() {
   const [valor, setValor] = useState("");
   const [vence, setVence] = useState("");
   const [salvando, setSalvando] = useState(false);
-  const [falta, setFalta] = useState<{ campo?: "quem" | "quanto" | "vence"; texto: string } | null>(null);
+  const [falta, setFalta] = useState<{ campo?: "quem" | "quanto" | "vence"; texto: string; cliente?: string } | null>(null);
   const [iguais, setIguais] = useState<ClienteDaBusca[]>([]);
   const [feito, setFeito] = useState<{ id: string; texto: string } | null>(null);
   const chave = useRef(novaChave());
@@ -92,7 +92,7 @@ export function AnotarFiado() {
       setFeito({
         id: r.customer.id,
         texto: "Anotado: " + r.customer.name + ", " + reais(centavos(valor) / 100) + ", vence em " + ddmm(dia) + "."
-          + (jaTinha > 0 ? (resta > 0 ? " Já havia crédito na loja: falta pagar " + reais(resta) + "." : " O crédito que já havia na loja pagou tudo.") : ""),
+          + (jaTinha > 0 ? (resta > 0 ? " " + r.customer.name + " tinha crédito na loja: falta pagar " + reais(resta) + "." : " O crédito que " + r.customer.name + " tinha na loja pagou tudo.") : ""),
       });
       setQuem(""); setEscolhido(null); setValor(""); setVence(""); setIguais([]);
       for (const k of ["credit-balances", "credit-dashboard", "credit-aging", "credit-customer", "calendario-financeiro", "fiado-quem"]) qc.invalidateQueries({ queryKey: [k] });
@@ -100,8 +100,12 @@ export function AnotarFiado() {
     } catch (e: any) {
       const anotado = e?.data?.code === "FIADO_JA_ANOTADO" ? e.data.anotado : null;
       if (anotado) chave.current = novaChave();
+      const naoBate = e?.data?.code === "FIADO_NAO_BATE";
       setFalta({
-        texto: anotado ? "O fiado anterior já tinha sido anotado: " + (anotado.nome || "cliente") + ", " + reais(anotado.valor) + ". Toque em Anotar de novo só se este é outro."
+        ...(naoBate && cliente ? { cliente: cliente.id } : {}),
+        texto: naoBate ? "Nada foi anotado. Confira o saldo de " + (cliente?.name || nome) + " no Crediário."
+          : e?.data?.code === "LIMITE_DE_CLIENTES" && e.data.limit ? "Seu plano vai até " + Number(e.data.limit).toLocaleString("pt-BR") + " clientes cadastrados."
+          : anotado ? "O fiado anterior já tinha sido anotado: " + (anotado.nome || "cliente") + ", " + reais(anotado.valor) + ". Toque em Anotar de novo só se este for outro."
           : e?.isNetworkError ? "Sem resposta agora. Pode tocar em Anotar de novo: não sai repetido." : e?.message || "Não deu para anotar agora. Tente de novo.",
       });
     } finally {
@@ -109,6 +113,9 @@ export function AnotarFiado() {
       setSalvando(false);
     }
   }
+
+  const eEsta = (c: ClienteDaBusca) => { escolher(c); void anotar({ cliente: c }); };
+  const verNoCrediario = (id: string) => router.push(("/crediario?cliente=" + encodeURIComponent(id)) as any);
 
   return (
     <TelaDeFiado testID="anotar-fiado" gap={16} topo={<Text style={tx(16, C.ink, "700")}>Fiado</Text>}>
@@ -136,8 +143,16 @@ export function AnotarFiado() {
           {iguais.length ? (
             <Cartao nivel="principal" celular={celular} gap={8} testID="fiado-mesmo-nome" style={{ padding: 16 }}>
               <Text style={tx(15, C.ink, "700", { lineHeight: 20 })}>{"Já existe " + iguais[0].name + " no cadastro. É a mesma pessoa?"}</Text>
-              {iguais.map((c) => <LinhaDeQuem key={c.id} c={c} onPress={() => { escolher(c); void anotar({ cliente: c }); }} />)}
-              <Pilula onPress={() => { setIguais([]); void anotar({ cliente: null }); }} testID="fiado-outra-pessoa">É outra pessoa</Pilula>
+              {iguais.map((c) => (
+                <View key={c.id} style={{ gap: 8 }}>
+                  <LinhaDeQuem c={c} onPress={() => eEsta(c)} />
+                  {iguais.length > 1 ? <MesmaPessoa c={c} onPress={() => eEsta(c)} /> : null}
+                </View>
+              ))}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {iguais.length === 1 ? <MesmaPessoa c={iguais[0]} onPress={() => eEsta(iguais[0])} /> : null}
+                <Pilula onPress={() => { setIguais([]); void anotar({ cliente: null }); }} testID="fiado-outra-pessoa">É outra pessoa</Pilula>
+              </View>
             </Cartao>
           ) : (
             <BotaoCheio d={D.certo} desligado={salvando} onPress={() => { void anotar(); }} testID="fiado-anotar">{salvando ? "Anotando" : "Anotar"}</BotaoCheio>
@@ -145,13 +160,14 @@ export function AnotarFiado() {
 
           <View accessibilityLiveRegion="polite" style={{ gap: 2 }}>
             {falta ? <Text accessibilityRole="alert" testID="fiado-aviso" style={tx(14, C.erro, "600", { lineHeight: 20 })}>{falta.texto}</Text> : null}
+            {falta?.cliente ? <LinkDeFiado testID="fiado-conferir" onPress={() => verNoCrediario(falta.cliente!)}>Ver no Crediário</LinkDeFiado> : null}
             {feito ? (
               <>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <IconeNoTom d={D.certo} tom="bom" lado={32} raio={11} tam={16} traco={2.4} />
                   <Text testID="fiado-feito" style={tx(14.5, C.ink, "600", { flex: 1, minWidth: 0, lineHeight: 20 })}>{feito.texto}</Text>
                 </View>
-                <LinkDeFiado testID="fiado-ver" onPress={() => router.push(("/crediario?cliente=" + encodeURIComponent(feito.id)) as any)}>Ver no Crediário</LinkDeFiado>
+                <LinkDeFiado testID="fiado-ver" onPress={() => verNoCrediario(feito.id)}>Ver no Crediário</LinkDeFiado>
               </>
             ) : null}
           </View>
@@ -162,6 +178,10 @@ export function AnotarFiado() {
       )}
     </TelaDeFiado>
   );
+}
+
+function MesmaPessoa({ c, onPress }: { c: ClienteDaBusca; onPress: () => void }) {
+  return <Pilula onPress={onPress} label={"É a mesma pessoa: " + c.name + ", " + fimDoTelefone(c.phone)} testID={"fiado-mesma-pessoa-" + c.id}>É a mesma pessoa</Pilula>;
 }
 
 function LinhaDeQuem({ c, onPress }: { c: ClienteDaBusca; onPress: () => void }) {
