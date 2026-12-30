@@ -87,6 +87,7 @@ jest.mock("@/components/screens/estoque/chegou/chegouRegras", () => {
 import { ChegouMercadoriaModal } from "@/components/screens/estoque/chegou/ChegouMercadoriaModal";
 import { TEXTOS_CHEGOU as T } from "@/components/screens/estoque/chegou/textosChegou";
 import { XML_ALFA, XML_CONFERENCIA, PRODUTOS_CONFERENCIA } from "./fixtures/chegouNotas";
+import { TEXTOS_CODIGO } from "@/utils/codigoInterno";
 
 const ALFA = {
   id: "f-alfa", company_id: "c1", name: "Distribuidora Alfa", cnpj: "11222333000181", contact_name: "Marcos",
@@ -607,6 +608,22 @@ describe("A4b · painéis da linha", () => {
     await digitar(tree, "chegou-linha-4-novo-preco", "1590");
     expect(campo(tree, "chegou-linha-4-novo-preco").props.value).toBe("15,90");
     expect(travado(tree)).toBe(false);
+  });
+
+  test("produto novo: código interno opcional; repetido na loja trava até trocar", async () => {
+    mockDarEntrada.mockResolvedValue({ receipt: { id: "r-1" }, supplier: { id: "f-alfa", name: "Distribuidora Alfa", created: false }, lines: [], totals: { lines: 4, products: 4, created_products: 1, quantity: 64, total_cost: 795.6 } });
+    const { tree } = await irAoPasso3();
+    await tocar(tree, "chegou-linha-4-novo");
+    expect(campo(tree, "chegou-linha-4-novo-codigo-interno").props.value).toBe("");
+    await digitar(tree, "chegou-linha-4-novo-codigo-interno", "esm-1");
+    expect(texto(tree)).toContain(JSON.stringify(TEXTOS_CODIGO.jaNaLoja("esm-1", "Esmalte Cremoso Vermelho 8 ml")).slice(1, -1));
+    expect(texto(tree)).toContain(TEXTOS_CODIGO.trava(1));
+    expect(travado(tree)).toBe(true);
+    await digitar(tree, "chegou-linha-4-novo-codigo-interno", "BAS-10");
+    expect(travado(tree)).toBe(false);
+    await tocar(tree, "chegou-dar-entrada");
+    const [, corpo] = mockDarEntrada.mock.calls[0];
+    expect(corpo.items[3]).toMatchObject({ new_product: { name: "BASE FORTALECEDORA 10ML", sku: "BAS-10" }, supplier_code: "AL-1120" });
   });
 
   test("quem não vê custo digita o preço, sem sugestão", async () => {

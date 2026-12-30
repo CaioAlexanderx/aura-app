@@ -4,6 +4,7 @@
 // Nome no lugar, situação, a frase da compra (CompraEVenda), preço de venda e
 // estoque mínimo na medida de venda. Mockup: Matcon e Celular-Matcon.
 // ============================================================
+import { MAX_CODIGO_INTERNO, TEXTOS_CODIGO } from "@/utils/codigoInterno";
 import { memo, useState, type ReactNode } from "react";
 import { View, Text } from "react-native";
 import { Campo, Elo, Moldura, Selo } from "../chegou/modelos/pecas";
@@ -17,9 +18,9 @@ import type { EdicaoDaLinha, LinhaMatcon } from "./notaMatcon";
 const PINTA_SO_NA_TELA: any = WEB ? { contentVisibility: "auto", containIntrinsicSize: "auto 270px" } : null;
 const NU = { flex: undefined, height: 44, borderWidth: 0, backgroundColor: "transparent", fontSize: 16, textAlign: "right", paddingHorizontal: 0 };
 
-function Caixa({ rotulo, falta, children }: { rotulo: string; falta?: boolean; children: ReactNode }) {
+function Caixa({ rotulo, falta, erro, children }: { rotulo: string; falta?: boolean; erro?: boolean; children: ReactNode }) {
   return (
-    <Moldura estilo={{ flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0, height: 46, gap: 8, paddingHorizontal: 12, borderRadius: 11, borderWidth: falta ? 1.5 : 1, borderColor: falta ? C.amber : C.line2 }}>
+    <Moldura estilo={{ flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0, height: 46, gap: 8, paddingHorizontal: 12, borderRadius: 11, borderWidth: falta || erro ? 1.5 : 1, borderColor: erro ? C.red : falta ? C.amber : C.line2 }}>
       <Text style={t(12.5, C.ink3, "600", { flex: 1, minWidth: 0 })}>{rotulo}</Text>
       {children}
     </Moldura>
@@ -48,9 +49,11 @@ type Props = {
   mudar: (n: number, e: EdicaoDaLinha) => void;
   categorias: string[];
   comLote: boolean;
+  /** 30/12/2026: o código interno já está em outro produto (null = tudo certo). */
+  codigoRepetido?: string | null;
 };
 
-function CartaoDaNotaBase({ l, mudar, categorias, comLote }: Props) {
+function CartaoDaNotaBase({ l, mudar, categorias, comLote, codigoRepetido }: Props) {
   const [detalhes, setDetalhes] = useState(false);
   const muda = (e: EdicaoDaLinha) => mudar(l.n, e);
   const id = "matcon-" + l.n;
@@ -108,6 +111,14 @@ function CartaoDaNotaBase({ l, mudar, categorias, comLote }: Props) {
                 />
               </Caixa>
             )}
+            {l.produto ? null : (
+              <Caixa rotulo={TEXTOS_CODIGO.rotulo} erro={!!codigoRepetido}>
+                <CampoVivo
+                  valor={l.codigo} ao={(codigo) => muda({ codigo })} limpar={(x) => x.slice(0, MAX_CODIGO_INTERNO)} placeholder={TEXTOS_CODIGO.vazio}
+                  rotulo={TEXTOS_CODIGO.rotuloDe(l.nome || l.item.descricao)} estilo={[MONO, NU, { width: 120, fontSize: 14 }]} testID={id + "-codigo-interno"}
+                />
+              </Caixa>
+            )}
             <Caixa rotulo={TC.minimo}>
               <CampoVivo
                 valor={quantidadeNoCampo(l.minimo)} ao={(x) => muda({ minimo: x.trim() ? quantidadeDoTexto(x) : 0 })} limpar={limparQuantidade} numerico placeholder="0"
@@ -116,6 +127,10 @@ function CartaoDaNotaBase({ l, mudar, categorias, comLote }: Props) {
               <Text style={t(12.5, C.ink3)}>{l.produto ? unidadeDoCampo(l.unidade) : unidadeDoMinimo(l.compra, l.conv.medida, convertida)}</Text>
             </Caixa>
           </View>
+
+          {codigoRepetido && !l.produto ? (
+            <Text accessibilityRole="alert" style={t(12.5, C.redT, "600", { lineHeight: 18 })} testID={id + "-codigo-repetido"}>{codigoRepetido}</Text>
+          ) : null}
 
           {comLote ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
