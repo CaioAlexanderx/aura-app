@@ -12,6 +12,7 @@
 // ============================================================
 import React from "react";
 import renderer from "react-test-renderer";
+import { Text } from "react-native";
 import { lerNota } from "@/components/screens/estoque/chegou/lerNota";
 import {
   acrescimosDaNota, detalheDasLinhas, oQueSomouAoCusto, textoDoDetalhe,
@@ -165,7 +166,7 @@ describe("conferência e corpo da entrada", () => {
 });
 
 describe("aviso do custo real", () => {
-  const texto = (el: renderer.ReactTestRenderer) => el.root.findAllByType("Text" as any).map((t) => [].concat(t.props.children).join("")).join(" | ");
+  const texto = (el: renderer.ReactTestRenderer) => el.root.findAllByType(Text).map((t) => [].concat(t.props.children).join("")).join(" | ");
 
   test("diz quanto e o quê; some sem acréscimo e para quem não vê custo", () => {
     const n = nota();
