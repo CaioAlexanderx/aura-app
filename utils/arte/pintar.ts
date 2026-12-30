@@ -51,17 +51,35 @@ function miniatura(img: ImagemAberta, fundo?: string): Ctx | null {
   return x;
 }
 
-/** O que sobra da moldura continua as beiradas da foto: a parede e o chão seguem para os lados. */
+/**
+ * O que sobra da moldura continua as beiradas da foto. Para os lados, de cima a
+ * baixo (parede e chão seguem); em cima e embaixo, só quatro cores: detalhe
+ * viraria risco.
+ */
 function continuarBeiradas(ctx: Ctx, img: ImagemAberta, m: Caixa, e: Caixa) {
   const mini = miniatura(img, "#ffffff");
   if (!mini) return;
-  const c = mini.canvas;
+  const faixa = (deitada: boolean, borda: number, area: Caixa) => {
+    const d = (deitada ? mini.getImageData(0, borda, 16, 1) : mini.getImageData(borda, 0, 1, 16)).data;
+    const g = deitada ? ctx.createLinearGradient(m.x, 0, m.x + m.w, 0) : ctx.createLinearGradient(0, m.y, 0, m.y + m.h);
+    const junta = deitada ? 4 : 1;
+    for (let c = 0; c < 16; c += junta) {
+      const cor = [0, 1, 2].map((k) => {
+        let soma = 0;
+        for (let n = 0; n < junta; n += 1) soma += d[(c + n) * 4 + k];
+        return Math.round(soma / junta);
+      });
+      g.addColorStop((c + junta / 2) / 16, `rgb(${cor.join(",")})`);
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(area.x, area.y, area.w, area.h);
+  };
   if (e.w < m.w) {
-    ctx.drawImage(c, 0, 0, 1, 16, m.x, m.y, e.x - m.x + 2, m.h);
-    ctx.drawImage(c, 15, 0, 1, 16, e.x + e.w - 2, m.y, m.x + m.w - e.x - e.w + 2, m.h);
+    faixa(false, 0, { x: m.x, y: m.y, w: e.x - m.x + 2, h: m.h });
+    faixa(false, 15, { x: e.x + e.w - 2, y: m.y, w: m.x + m.w - e.x - e.w + 2, h: m.h });
   } else {
-    ctx.drawImage(c, 0, 0, 16, 1, m.x, m.y, m.w, e.y - m.y + 2);
-    ctx.drawImage(c, 0, 15, 16, 1, m.x, e.y + e.h - 2, m.w, m.y + m.h - e.y - e.h + 2);
+    faixa(true, 0, { x: m.x, y: m.y, w: m.w, h: e.y - m.y + 2 });
+    faixa(true, 15, { x: m.x, y: e.y + e.h - 2, w: m.w, h: m.y + m.h - e.y - e.h + 2 });
   }
 }
 

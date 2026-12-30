@@ -16,7 +16,7 @@ export function MiniArte({ item, onPress }: { item: SugestaoDeArte; onPress: () 
   if (falhou) return null;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Abrir a arte: ${item.nome}, ${item.selo}`} testID={`mini-arte-${item.chave}`}
-      style={[{ flexGrow: 1, flexShrink: 1, flexBasis: 150, maxWidth: 280, aspectRatio: 1, borderRadius: 14, overflow: "hidden", backgroundColor: C.line }, WEB ? ({ cursor: "pointer" } as any) : null]}>
+      style={[{ flexGrow: 1, flexShrink: 1, flexBasis: 150, maxWidth: 298, aspectRatio: 1, borderRadius: 14, overflow: "hidden", backgroundColor: C.line }, WEB ? ({ cursor: "pointer" } as any) : null]}>
       {url ? <Image source={{ uri: url }} accessibilityIgnoresInvertColors resizeMode="cover" style={{ width: "100%", height: "100%" }} /> : <View />}
     </Pressable>
   );
