@@ -19,7 +19,7 @@ import { usePecaNova } from "@/stores/pecaNova";
 const medir: Medir = (txt, f, esp = 0) => [...txt].length * (f.px * (f.familia === "serif" ? 0.46 : 0.58) + esp);
 const loja: LojaDaArte = { id: "L1", nome: "Loja Exemplo", contato: "loja.getaura.com.br/loja-exemplo", link: "https://loja.getaura.com.br/loja-exemplo" };
 const peca = (m: Partial<ArteDeProduto> = {}): ArteDeProduto => ({ tipo: "produto", loja, nome: "Vestido midi linho", foto: "x", tamanhos: ["P", "M", "G"], preco: 189.9, selo: "Chegou novidade", ...m });
-const TUDO: Disponivel = { foto: true, logo: true };
+const TUDO: Disponivel = { foto: true, logo: 1 };
 const textos = (ps: Peca[]) => ps.filter((p): p is Extract<Peca, { t: "texto" }> => p.t === "texto");
 const comporta = (a: Arte, f: FormatoDaArte, tem = TUDO) => comporArte(a, f, coresDaArte(a.loja.cor), tem, medir);
 
@@ -53,9 +53,10 @@ describe("a peça na imagem", () => {
     ["grade grande com De/Por", { tamanhos: GRADE_GRANDE, preco: 1149.9, precoDe: 1489.9 }],
     ["sem preço", { preco: null }],
     ["sem tamanho nem preço", { tamanhos: [], preco: null }],
-    ["sem foto", {}, { foto: false, logo: true }],
-    ["sem foto, nome comprido e De/Por", { nome: NOME_COMPRIDO, tamanhos: GRADE_GRANDE, preco: 1149.9, precoDe: 1489.9 }, { foto: false, logo: false }],
-    ["sem logotipo", {}, { foto: true, logo: false }],
+    ["sem foto", {}, { foto: false, logo: 1 }],
+    ["sem foto, nome comprido e De/Por", { nome: NOME_COMPRIDO, tamanhos: GRADE_GRANDE, preco: 1149.9, precoDe: 1489.9 }, { foto: false, logo: 0 }],
+    ["sem logotipo", {}, { foto: true, logo: 0 }],
+    ["logotipo comprido", {}, { foto: true, logo: 3.4 }],
     ["loja de nome comprido", { loja: { ...loja, nome: "Comércio de Roupas e Acessórios da Família Exemplo", contato: "loja.getaura.com.br/comercio-de-roupas-e-acessorios-da-familia" } }],
     ["selo comprido", { selo: "Só PP, P, M, G, GG e XG até acabar o estoque" }],
   ];
@@ -80,6 +81,14 @@ describe("a peça na imagem", () => {
     expect(conferir(peca({ preco: 100, precoDe: 100 }), "stories").ts.filter((t) => t.txt.includes("R$"))).toHaveLength(1);
   });
 
+  test("nome de 90 letras sai inteiro nos dois formatos", () => {
+    for (const f of ["stories", "quadrada"] as const) {
+      const letras: Medir = (txt, x, esp = 0) => [...txt].length * (x.px * (x.familia === "serif" ? 0.38 : 0.52) + esp);
+      const r = comporArte(peca({ nome: NOME_COMPRIDO }), f, NEUTRAS, TUDO, letras);
+      expect(textos(r.pecas).map((t) => t.txt).join(" ")).toContain(NOME_COMPRIDO);
+    }
+  });
+
   test("o endereço da loja nunca é cortado", () => {
     const contato = "loja.getaura.com.br/comercio-de-roupas-e-acessorios-da-familia";
     const { ts } = conferir(peca({ loja: { ...loja, contato } }), "quadrada");
@@ -88,13 +97,13 @@ describe("a peça na imagem", () => {
 
   test("sem foto: nome em letra maior, sem espaço vazio de foto", () => {
     const com = conferir(peca(), "stories").ts.find((t) => t.txt.startsWith("Vestido"))!;
-    const { r, ts } = conferir(peca(), "stories", { foto: false, logo: true });
+    const { r, ts } = conferir(peca(), "stories", { foto: false, logo: 1 });
     expect(r.pecas.some((p) => p.t === "foto")).toBe(false);
     expect(ts.find((t) => t.txt.startsWith("Vestido"))!.fonte.px).toBeGreaterThan(com.fonte.px * 1.4);
   });
 
   test("sem contato, o pé fica só com o nome; sem logotipo, nada no lugar", () => {
-    const { r, ts } = conferir(peca({ loja: { id: "x", nome: "Loja Exemplo" } }), "stories", { foto: true, logo: false });
+    const { r, ts } = conferir(peca({ loja: { id: "x", nome: "Loja Exemplo" } }), "stories", { foto: true, logo: 0 });
     expect(ts.map((t) => t.txt)).not.toContain("");
     expect(r.pecas.some((p) => p.t === "logo")).toBe(false);
   });
@@ -119,6 +128,7 @@ test("quebrar e cortar texto", () => {
   const f = { familia: "sans", peso: 400, px: 10 } as const;
   expect(quebrar("um dois três", f, 50, medir)).toEqual(["um dois", "três"]);
   expect(quebrar("abcdefghij", f, 30, medir).join("")).toBe("abcdefghij");
+  expect(quebrar("vendas. A gente", f, 55, medir)).toEqual(["vendas.", "A gente"]);
   expect(caber("abcdefghij", f, 30, medir)).toBe("abcd…");
 });
 

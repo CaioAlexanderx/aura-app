@@ -35,7 +35,7 @@ export async function desenharArte(arte: Arte, formato: FormatoDaArte): Promise<
   canvas.height = altura;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("sem canvas");
-  pintar(ctx, comporArte(arte, formato, coresDaArte(arte.loja.cor), { foto: !!foto, logo: !!logo }, medidor(ctx)), { foto, logo });
+  pintar(ctx, comporArte(arte, formato, coresDaArte(arte.loja.cor), { foto: !!foto, logo: logo ? logo.w / logo.h : 0 }, medidor(ctx)), { foto, logo });
   // Foto pesa menos em JPEG; só de letra, o PNG sai mais nítido e pequeno.
   const tipo = foto ? "image/jpeg" : "image/png";
   const arquivo = await new Promise<Blob | null>((r) => canvas.toBlob(r, tipo, 0.92));

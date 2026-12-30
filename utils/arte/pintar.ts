@@ -25,6 +25,8 @@ function arredondado(ctx: Ctx, { x, y, w, h }: Caixa, raio: number) {
   ctx.closePath();
 }
 
+const ESCURO = "#1c1917";
+
 /** Quanto da foto pode sair no corte. Acima disso, a foto entra inteira. */
 export const CORTE_MAXIMO = 0.36;
 
@@ -38,27 +40,46 @@ export function encaixe(img: { w: number; h: number }, m: Caixa): Caixa & { inte
   return { x: m.x + (m.w - w) / 2, y: m.y + (m.h - h) / 2, w, h, inteira };
 }
 
-/** A cor da beirada da foto, para a moldura continuar a parede atrás da peça. */
-function corDaBeirada(img: ImagemAberta, deitada: boolean): string {
+/** A imagem reduzida a 16 × 16, para ler as beiradas e a claridade. */
+function miniatura(img: ImagemAberta, fundo?: string): Ctx | null {
+  const c = document.createElement("canvas");
+  c.width = c.height = 16;
+  const x = c.getContext("2d", { willReadFrequently: true } as any) as Ctx | null;
+  if (!x) return null;
+  if (fundo) { x.fillStyle = fundo; x.fillRect(0, 0, 16, 16); }
+  x.drawImage(img.fonte, 0, 0, 16, 16);
+  return x;
+}
+
+/** O que sobra da moldura continua as beiradas da foto: a parede e o chão seguem para os lados. */
+function continuarBeiradas(ctx: Ctx, img: ImagemAberta, m: Caixa, e: Caixa) {
+  const mini = miniatura(img, "#ffffff");
+  if (!mini) return;
+  const c = mini.canvas;
+  if (e.w < m.w) {
+    ctx.drawImage(c, 0, 0, 1, 16, m.x, m.y, e.x - m.x + 2, m.h);
+    ctx.drawImage(c, 15, 0, 1, 16, e.x + e.w - 2, m.y, m.x + m.w - e.x - e.w + 2, m.h);
+  } else {
+    ctx.drawImage(c, 0, 0, 16, 1, m.x, m.y, m.w, e.y - m.y + 2);
+    ctx.drawImage(c, 0, 15, 16, 1, m.x, e.y + e.h - 2, m.w, m.y + m.h - e.y - e.h + 2);
+  }
+}
+
+/** Logotipo claro, de fundo transparente, some no branco: esse vai sobre escuro. */
+function logoClaro(img: ImagemAberta): boolean {
   try {
-    const c = document.createElement("canvas");
-    c.width = c.height = 16;
-    const x = c.getContext("2d", { willReadFrequently: true } as any) as Ctx;
-    x.fillStyle = "#fff";
-    x.fillRect(0, 0, 16, 16);
-    x.drawImage(img.fonte, 0, 0, 16, 16);
-    const d = x.getImageData(0, 0, 16, 16).data;
-    const soma = [0, 0, 0];
-    let n = 0;
-    for (let i = 0; i < 256; i += 1) {
-      const l = Math.floor(i / 16), col = i % 16;
-      if (deitada ? l > 0 && l < 15 : col > 0 && col < 15) continue;
-      for (let j = 0; j < 3; j += 1) soma[j] += d[i * 4 + j];
-      n += 1;
+    const d = miniatura(img)?.getImageData(0, 0, 16, 16).data;
+    if (!d) return false;
+    let peso = 0, luz = 0, vazios = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3] / 255;
+      if (a < 0.1) vazios += 1;
+      peso += a;
+      luz += a * (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]);
     }
-    return `rgb(${soma.map((s) => Math.round(s / n)).join(",")})`;
+    return vazios > 12 && peso > 0 && luz / peso > 215;
   } catch {
-    return "#ffffff";
+    return false;
   }
 }
 
@@ -76,21 +97,21 @@ export function pintar(ctx: Ctx, arte: { largura: number; altura: number; fundo:
       ctx.save();
       arredondado(ctx, p, p.raio);
       ctx.clip();
-      ctx.fillStyle = e.inteira ? corDaBeirada(imagens.foto, imagens.foto.w > imagens.foto.h) : "#ffffff";
+      ctx.fillStyle = "#ffffff";
       ctx.fillRect(p.x, p.y, p.w, p.h);
+      if (e.inteira) continuarBeiradas(ctx, imagens.foto, p, e);
       ctx.drawImage(imagens.foto.fonte, e.x, e.y, e.w, e.h);
       ctx.restore();
     } else if (p.t === "logo" && imagens.logo) {
-      // Quadrado enche o círculo; comprido entra inteiro, em fundo branco.
+      // Quadrado enche o círculo; os outros entram inteiros. Moldura comprida: logotipo comprido.
       const { w, h } = imagens.logo;
-      const proporcao = Math.max(w, h) / Math.min(w, h);
-      const s = proporcao < 1.15 ? p.w / Math.min(w, h) : (p.w * 0.94) / Math.hypot(w, h);
+      const comprida = p.w > p.h * 1.05;
+      const quadrado = Math.max(w, h) / Math.min(w, h) < 1.15;
+      const s = comprida ? Math.min((p.w - p.h * 0.5) / w, (p.h * 0.72) / h) : quadrado ? p.w / Math.min(w, h) : (p.w * 0.94) / Math.hypot(w, h);
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(p.x + p.w / 2, p.y + p.h / 2, p.w / 2, 0, Math.PI * 2);
-      ctx.closePath();
+      arredondado(ctx, p, p.h / 2);
       ctx.clip();
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = logoClaro(imagens.logo) ? ESCURO : "#ffffff";
       ctx.fillRect(p.x, p.y, p.w, p.h);
       ctx.drawImage(imagens.logo.fonte, p.x + (p.w - w * s) / 2, p.y + (p.h - h * s) / 2, w * s, h * s);
       ctx.restore();
