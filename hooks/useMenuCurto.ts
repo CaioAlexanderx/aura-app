@@ -8,7 +8,8 @@
 //
 // Em "Todas as lojas" e na demonstração não existe: o limite é por CNPJ.
 // ============================================================
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import { sidebarLayoutApi } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
 
@@ -27,22 +28,13 @@ export type MenuCurto = {
 };
 
 export function useMenuCurto(): MenuCurto {
-  const { token, company, consolidatedView, isDemo } = useAuthStore() as any;
+  const { company, consolidatedView, isDemo } = useAuthStore() as any;
   const qc = useQueryClient();
-  // A mesma busca de useSidebarLayout: uma ida só ao servidor.
-  const { data, isLoading } = useQuery<any>({
-    queryKey: CHAVE,
-    queryFn: () => sidebarLayoutApi.get(),
-    enabled: !!token,
-    staleTime: Infinity,
-    retry: 1,
-  });
-
-  const gravado = data?.menu_curto;
-  const lojasMei: string[] | null = Array.isArray(gravado?.lojas_mei) ? gravado.lojas_mei : null;
+  const { menuCurto: gravado, isLoading } = useSidebarLayout();
+  const lojasMei: string[] | null = gravado && Array.isArray(gravado.lojas_mei) ? gravado.lojas_mei : null;
   const loja: string | null = company?.id ? String(company.id) : null;
   const lojaMei = !!lojasMei && !!loja && !consolidatedView && !isDemo && lojasMei.includes(loja);
-  const ligado = lojaMei && Array.isArray(gravado.ligado) && gravado.ligado.includes(loja);
+  const ligado = lojaMei && (gravado?.ligado || []).includes(loja as string);
 
   async function mudar(ligar: boolean): Promise<boolean> {
     if (!loja || !lojaMei) return false;
