@@ -18,6 +18,7 @@ import { TabDesign } from "@/components/screens/canal/TabDesign";
 import { TabVitrine } from "@/components/screens/canal/TabVitrine";
 import { TabEntrega } from "@/components/screens/canal/TabEntrega";
 import { TabPedidos } from "@/components/screens/canal/TabPedidos";
+import { ROTA_LINK_DA_BIO } from "@/utils/linkDaBio";
 
 const STOREFRONT_BASE = 'https://loja.getaura.com.br';
 
@@ -39,6 +40,9 @@ function abaDoEndereco(valor: unknown): number | null {
 // O que NÃO foi tocado: o preview da loja dentro das abas — é o melhor
 // elemento da tela.
 
+/** Fora das abas: a tela do link da bio, com a mesma pergunta das alterações não salvas. */
+const LINK_DA_BIO = -1;
+
 /** Em "Todas as lojas" pede a loja antes (pv-01); numa loja, abre direto. */
 export default function CanalDigitalScreen() {
   return (
@@ -49,6 +53,7 @@ export default function CanalDigitalScreen() {
 }
 
 function CanalDigital() {
+  const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string; order_id?: string }>();
   const [tab, setTab] = useState(() => abaDoEndereco(params.tab) ?? 0);
   const pedidoDoEndereco = valorDoLink(params.order_id);
@@ -69,8 +74,9 @@ function CanalDigital() {
   const irParaAba = useCallback((next: number) => {
     setAbaPendente(null);
     setAlteracaoNoSite(false);
-    setTab(next);
-  }, []);
+    if (next === LINK_DA_BIO) router.push(ROTA_LINK_DA_BIO as any);
+    else setTab(next);
+  }, [router]);
   // Clique numa aba (ou no aviso/link com a tela já aberta): com Meu Site
   // sujo, pergunta; sem alteração, troca direto.
   const trocarDeAba = useCallback((next: number) => {
@@ -106,7 +112,6 @@ function CanalDigital() {
     else setAbaPendente(null);
   }
   const { company } = useAuthStore();
-  const router = useRouter();
   const {
     config, isLoading,
     saveConfig, isSaving,
@@ -162,10 +167,16 @@ function CanalDigital() {
             : "Ainda não publicada. Configure, personalize e publique — o link fica pronto para compartilhar."
         }
         actions={config.is_published && storefrontUrl ? (
-          <Pressable onPress={() => Linking.openURL(storefrontUrl)} style={s.viewSiteBtn}>
-            <Icon name="globe" size={13} color={Colors.violet3} />
-            <Text style={s.viewSiteBtnText}>Ver site</Text>
-          </Pressable>
+          <>
+            <Pressable onPress={() => trocarDeAba(LINK_DA_BIO)} style={s.viewSiteBtn} accessibilityRole="button" testID="canal-link-da-bio">
+              <Icon name="link" size={13} color={Colors.violet3} />
+              <Text style={s.viewSiteBtnText}>Link da bio</Text>
+            </Pressable>
+            <Pressable onPress={() => Linking.openURL(storefrontUrl)} style={s.viewSiteBtn}>
+              <Icon name="globe" size={13} color={Colors.violet3} />
+              <Text style={s.viewSiteBtnText}>Ver site</Text>
+            </Pressable>
+          </>
         ) : undefined}
       />
       <AbrePeloLink pedido={pedidoDoEndereco} limpar={["order_id"]} mod="canal" abrir={() => setPedidoPedido(pedidoDoEndereco)} />

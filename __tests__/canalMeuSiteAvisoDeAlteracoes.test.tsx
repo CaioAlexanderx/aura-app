@@ -32,9 +32,11 @@ jest.mock("@/stores/auth", () => ({
 }));
 
 let mockParams: any = {};
+const mockPush = jest.fn();
+let mockPublicada = false;
 jest.mock("expo-router", () => ({
   router: { setParams: jest.fn() },
-  useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }),
+  useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("@/hooks/useVisibleModules", () => ({
@@ -42,7 +44,7 @@ jest.mock("@/hooks/useVisibleModules", () => ({
 }));
 jest.mock("@/hooks/useDigitalChannel", () => ({
   useDigitalChannel: () => ({
-    config: { exists: true, is_published: false, slug: "sheid" }, isLoading: false,
+    config: { exists: true, is_published: mockPublicada, slug: "sheid" }, isLoading: false,
     saveConfig: jest.fn(), isSaving: false, requestDomain: jest.fn(), isRequestingDomain: false,
     uploadImage: jest.fn(), isUploadingImage: false, deleteImage: jest.fn(), setupPix: jest.fn(), isSettingUpPix: false,
   }),
@@ -80,6 +82,8 @@ const PERGUNTA = "Você tem alterações não salvas em Meu Site. Salvar antes d
 
 beforeEach(() => {
   mockParams = {};
+  mockPublicada = false;
+  mockPush.mockReset();
   mockSalvar.mockReset();
   mockSessao = { company: { id: "c1", name: "Sheid", plan: "negocio" }, consolidatedView: false };
 });
@@ -183,5 +187,27 @@ describe("Canal Digital: links diretos (?tab=&order_id=)", () => {
     expect(naTela("conteudo pedidos")).toBe(false);
     fireEvent.press(screen.getByText("Descartar"));
     expect(naTela("conteudo pedidos o-7")).toBe(true);
+  });
+});
+
+describe("Canal Digital: Link da bio (30/12/2026)", () => {
+  test("só com a loja publicada; sem alteração, abre direto", () => {
+    render(<Canal />);
+    expect(naTela("Link da bio")).toBe(false);
+    screen.unmount();
+    mockPublicada = true;
+    render(<Canal />);
+    fireEvent.press(screen.getByText("Link da bio"));
+    expect(mockPush).toHaveBeenCalledWith("/canal/link-da-bio");
+  });
+  test("com alteração não salva, pergunta antes de sair", () => {
+    mockPublicada = true;
+    render(<Canal />);
+    fireEvent.press(screen.getByText("editar meu site"));
+    fireEvent.press(screen.getByText("Link da bio"));
+    expect(naTela(PERGUNTA)).toBe(true);
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText("Descartar"));
+    expect(mockPush).toHaveBeenCalledWith("/canal/link-da-bio");
   });
 });

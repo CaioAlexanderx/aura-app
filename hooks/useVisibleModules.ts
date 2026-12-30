@@ -103,6 +103,9 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   'crediario.config': 'negocio',
   agendamento: 'negocio',
   canal: 'negocio', whatsapp: 'negocio',
+  // 30/12/2026 -- a loja online como link da bio: subtela do Canal Digital, sem
+  // item de menu; chave PROPRIA (regra 3), mesmo plano do canal.
+  'canal.link_da_bio': 'negocio',
   // 16/09/2026 -- Reativacao por WhatsApp (app/clientes/reativacao.tsx) ganha
   // chave PROPRIA (regra 3). A tela existia desde a Fase 7 mas era orfa: nao
   // havia item de menu nenhum apontando pra ela, e o unico jeito de chegar era
@@ -377,7 +380,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // segue mandando (MODULE_PLAN_MAP.hub_social + overrides) -- sem hub_social
   // na empresa, a permissao sozinha nao mostra as Conversas.
   // 19/12/2026 -- "veiculos" (Mecanica, fase 1): a garagem e do cliente.
-  clientes:      ['clientes', 'whatsapp', 'clientes.reativacao', 'canal', 'black_friday.loja_online', 'hub_social', 'veiculos'],
+  clientes:      ['clientes', 'whatsapp', 'clientes.reativacao', 'canal', 'canal.link_da_bio', 'black_friday.loja_online', 'hub_social', 'veiculos'],
   // 13/11/2026 -- a aba Relatorios do Financeiro (p-115a) acompanha quem ve
   // o Financeiro. Quem nao ve custo continua vendo a aba, sem as colunas e
   // os modelos de custo (a tela e o backend cortam).
@@ -442,6 +445,8 @@ var PERM_TO_MODULES: Record<string, string[]> = {
 // 14/09/2026 -- "cupons" segue o mesmo caminho: tambem saiu de dentro do pdv
 // e some junto com o Caixa ate ter override proprio gravado no backend.
 var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
+  // 30/12/2026 -- link da bio: a tela e do Canal Digital.
+  'canal.link_da_bio': 'canal',
   os: 'pdv',
   cupons: 'pdv',
   // 30/10/2026 -- mesmo racional: /fornecedores saiu de dentro do estoque.
