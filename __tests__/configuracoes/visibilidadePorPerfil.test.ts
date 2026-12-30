@@ -74,6 +74,9 @@ describe("funcionário (não dono)", () => {
     const comApp = { ...c, avisoNoCelular: true };
     expect(grupoVisivel("avisos", comApp)).toBe(true);
     expect(secoesVisiveis("avisos", comApp).map((s) => s.id)).toEqual(["celular"]);
+    // 30/12/2026: quem combinou o aviso da manhã acha onde desligar, mesmo sem ser dono.
+    expect(secoesVisiveis("avisos", { ...c, avisoDaManha: true }).map((s) => s.id)).toEqual(["manha"]);
+    expect(ids({ ...c, avisoDaManha: true, consolidado: true })).not.toContain("aviso-da-manha");
   });
 });
 
