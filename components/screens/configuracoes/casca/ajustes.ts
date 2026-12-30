@@ -75,7 +75,7 @@ export const AJUSTES: AjusteDef[] = [
   { id: "telefone-da-loja", nome: "Telefone da loja", grupo: "loja", secao: "contato", palavras: "contato whatsapp vitrine", dica: "Aparece na vitrine e no canal digital.", quando: daLoja },
   { id: "cnpj-e-regime", nome: "CNPJ e regime", grupo: "loja", secao: "documento", palavras: "documento cpf receita", dica: "O CNPJ vem da Receita Federal e define o regime da loja.", quando: daLoja },
   { id: "frente-da-loja", nome: "Frente da loja", grupo: "loja", secao: "frente", palavras: "segmento ramo", dica: "Escolha a frente que a loja usa. Muda o que a Aura mostra.", quando: daLoja },
-  { id: "marcos-da-loja", nome: "Marcos da loja no Painel", grupo: "loja", secao: "marcos", palavras: "primeira venda conquista cartao comemorar", dica: "Escolha se o Painel mostra os marcos da loja.", quando: (c) => !c.consolidado && c.podeTrocarFrente },
+  { id: "marcos-da-loja", nome: "Marcos da loja", grupo: "loja", secao: "marcos", palavras: "primeira venda conquista cartao comemorar", dica: "Escolha se a Aura mostra os marcos da loja.", quando: (c) => !c.consolidado && c.podeTrocarFrente },
 
   // ── Caixa e vendas ──
   {

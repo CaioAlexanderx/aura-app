@@ -71,14 +71,14 @@ const gravadas = () => mockRequest.mock.calls.filter((c) => c[1]?.method).map((c
 describe("textos", () => {
   test("primeira venda: valor, forma, hora e dia de Brasília", () => {
     const f = (d: any, loja = "Ateliê Marê", agora = hojeAs10h43) => frasePrimeiraVenda({ ...VENDA, ...d }, loja, agora);
-    expect(f({})).toBe("Primeira venda de Ateliê Marê na Aura: R$ 129,00 no Pix, às 10h42.");
-    expect(f({ forma: "dinheiro", valor: 1234.5 })).toBe("Primeira venda de Ateliê Marê na Aura: R$ 1.234,50 em dinheiro, às 10h42.");
-    expect(f({ forma: "cartao", em: "2027-01-04T04:05:00Z" })).toBe("Primeira venda de Ateliê Marê na Aura: R$ 129,00 no crédito, à 1h05.");
+    expect(f({})).toBe("Ateliê Marê fez a primeira venda na Aura: R$ 129,00 no Pix, às 10h42.");
+    expect(f({ forma: "dinheiro", valor: 1234.5 })).toBe("Ateliê Marê fez a primeira venda na Aura: R$ 1.234,50 em dinheiro, às 10h42.");
+    expect(f({ forma: "cartao", em: "2027-01-04T04:05:00Z" })).toBe("Ateliê Marê fez a primeira venda na Aura: R$ 129,00 no crédito, à 1h05.");
     expect(f({ forma: null, em: "2027-01-04T13:00:00Z" }, "")).toBe("Primeira venda na Aura: R$ 129,00, às 10h.");
     expect(f({ origem: "online", forma: null })).toContain("R$ 129,00 na loja online, às 10h42.");
     expect(f({}, "Ateliê Marê", new Date("2027-01-05T03:10:00Z"))).toContain("no Pix, ontem, às 10h42.");
     expect(f({}, "Ateliê Marê", new Date("2027-01-07T15:00:00Z"))).toContain("no Pix, em 4 de janeiro, às 10h42.");
-    expect(f({ sem_hora: true })).toBe("Primeira venda de Ateliê Marê na Aura: R$ 129,00 no Pix.");
+    expect(f({ sem_hora: true })).toBe("Ateliê Marê fez a primeira venda na Aura: R$ 129,00 no Pix.");
   });
   test("terceiro dia: cada frase só com o dado dela", () => {
     const d = TERCEIRO.dados;
@@ -94,7 +94,7 @@ describe("Caixa, depois da venda", () => {
   test("na venda 1 aparece, sem nada que receba toque ou foco, e fica visto", async () => {
     resposta = PRIMEIRA;
     const t = await montar(venda());
-    expect(texto(t)).toContain("Primeira venda de Loja Centro na Aura: R$ 129,00 no Pix, ");
+    expect(texto(t)).toContain("Loja Centro fez a primeira venda na Aura: R$ 129,00 no Pix, ");
     expect(porId(t, "venda-marco").props.pointerEvents).toBe("none");
     expect(t.root.findAll((x: any) => x.props?.onPress || x.props?.accessibilityRole === "button")).toHaveLength(0);
     expect(gravadas()).toEqual([["POST", "/companies/A/marcos/primeira_venda/visto", {}]]);
@@ -112,7 +112,7 @@ describe("Caixa, depois da venda", () => {
     resposta = new Error("404");
     const t = await montar(venda());
     expect(porId(t, "venda-marco-lugar").props).toMatchObject({ style: { opacity: 0 }, "aria-hidden": true });
-    expect(texto(t)).toContain("Primeira venda de Loja Centro na Aura: R$ 129,00 no Pix, às ");
+    expect(texto(t)).toContain("Loja Centro fez a primeira venda na Aura: R$ 129,00 no Pix, às ");
     expect(porId(t, "venda-marco-cartao")).toBeUndefined();
     expect(gravadas()).toEqual([]);
   });
@@ -156,7 +156,7 @@ describe("Painel", () => {
     for (const [estado, visiveis] of [["publicada", ["estoque", "canal"]], ["nenhuma", ["estoque"]]] as const) {
       resposta = DEZ(estado);
       t = await montar(painel({ visiveis: new Set(visiveis) }));
-      expect(texto(t)).toBe("Marco da loja|Dez produtos no estoque|Folha de etiquetas");
+      expect(texto(t)).toBe("Marco da loja|Dez produtos no estoque|Dá para imprimir as etiquetas de todos numa folha.|Folha de etiquetas");
     }
   });
   test("com a imagem pronta, Guardar aparece; guardou, o cartão sai", async () => {
@@ -208,7 +208,7 @@ describe("Estoque", () => {
     resposta = DEZ("nenhuma");
     const t = await montar(<Tela />);
     expect(texto(t)).toContain("Dez produtos no estoque|Já dá para montar a sua loja online com eles.|Ver o rascunho da loja|Folha de etiquetas");
-    expect(texto(t)).toContain("Mostrar os marcos da loja no Painel|Fica em Configurações");
+    expect(texto(t)).toContain("Mostrar os marcos da loja|Fica em Configurações");
     const chave = () => t.root.findAll((x: any) => x.props?.testID === "estoque-marco-interruptor" && x.props.onValueChange)[0].props;
     expect(chave().value).toBe(true);
     await act(async () => { chave().onValueChange(false); });

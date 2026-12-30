@@ -1,7 +1,7 @@
-// O marco da loja no Painel, logo abaixo do cabeçalho (30/12/2026).
+// O marco da loja no Painel, logo abaixo do cabeçalho e antes dos avisos da conta (30/12/2026).
 import type { ReactElement } from "react";
 import { View } from "react-native";
-import { TEXTOS_MARCOS as T, convidaParaLoja, frasePrimeiraVenda, fraseTerceiroDia } from "./regras";
+import { TEXTOS_MARCOS as T, convidaParaLoja, fraseDosDezProdutos, frasePrimeiraVenda, fraseTerceiroDia } from "./regras";
 import { reais } from "@/components/calendario-financeiro/regras";
 import { CartaoDoMarco, ICONES_DO_MARCO, PilulaDoMarco } from "./CartaoDoMarco";
 import { BotoesDosDezProdutos } from "./MarcoNoEstoque";
@@ -36,9 +36,10 @@ export function MarcoNoPainel({ ligado, celular, loja, hoje, vendeuHoje, agora, 
   }
   if (m.mostrar !== "dez_produtos") return null;
   const convida = convidaParaLoja(m.dados, visiveis.has("canal"));
+  const etiquetas = visiveis.has("estoque") && !semMexerNoEstoque;
   return comEspaco(
-    <CartaoDoMarco {...comum} titulo={T.dezProdutos} texto={convida ? T.montarLoja : null}>
-      {BotoesDosDezProdutos({ loja: convida, etiquetas: visiveis.has("estoque") && !semMexerNoEstoque, onAbrir })}
+    <CartaoDoMarco {...comum} titulo={T.dezProdutos} texto={fraseDosDezProdutos(convida, etiquetas)}>
+      {BotoesDosDezProdutos({ loja: convida, etiquetas, onAbrir })}
     </CartaoDoMarco>,
   );
 }

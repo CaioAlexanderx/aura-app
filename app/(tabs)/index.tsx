@@ -224,9 +224,9 @@ export default function DashboardScreen() {
           onNovaVenda={visibleMods.has("pdv") ? function() { abrirAcao("Nova venda", LINK_NOVA_VENDA, "pdv"); } : undefined}
         />
 
-        {!isDemo && !consolidatedView && <FilaDeAvisos celular={celular} />}
         <MarcoNoPainel ligado={isOnline && !semNumeros} celular={celular} loja={nomeDaLoja} hoje={hoje} vendeuHoje={(d.salesCountToday || 0) > 0} agora={agora} escreveValor={m}
           visiveis={visibleMods} semMexerNoEstoque={estoque.consulta || estoque.carregando} onAbrir={go} />
+        {!isDemo && !consolidatedView && <FilaDeAvisos celular={celular} />}
 
         <View style={{ gap: 12, marginBottom: celular ? 4 : 22 }}>
           <Atalhos lista={atalhos} selos={{ receber: parcelasDeHoje(pendencias) }} celular={celular} onAbrir={function(a) { abrirAcao(a.nome, a.link, a.mod); }} />

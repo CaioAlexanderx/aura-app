@@ -18,7 +18,8 @@ export const TEXTOS_MARCOS = {
   guardar: "Guardar",
   verRascunho: "Ver o rascunho da loja",
   etiquetas: "Folha de etiquetas",
-  chave: "Mostrar os marcos da loja no Painel",
+  imprimirEtiquetas: "Dá para imprimir as etiquetas de todos numa folha.",
+  chave: "Mostrar os marcos da loja",
   ondeFica: "Fica em Configurações",
 } as const;
 
@@ -41,7 +42,7 @@ function diaDaVenda(em: Date, agora: Date): string {
 }
 
 /**
- * "Primeira venda de Ateliê Marê na Aura: R$ 129,00 no Pix, às 10h42."
+ * "Ateliê Marê fez a primeira venda na Aura: R$ 129,00 no Pix, às 10h42."
  * `valor` já vem escrito: no Painel o olho fechado o esconde.
  */
 export function frasePrimeiraVenda(d: DadosDaPrimeiraVenda, loja: string, agora: Date, valor = reais(d.valor)): string {
@@ -49,7 +50,7 @@ export function frasePrimeiraVenda(d: DadosDaPrimeiraVenda, loja: string, agora:
   const [h, min] = em.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).split(":").map(Number);
   const quando = [diaDaVenda(em, agora), d.sem_hora ? "" : as(h % 24, min)].filter(Boolean).join(", ");
   const como = d.origem === "online" ? " na loja online" : FORMAS[d.forma || ""] || "";
-  return "Primeira venda" + (loja ? " de " + loja : "") + " na Aura: " + valor + como + (quando ? ", " + quando : "") + ".";
+  return (loja ? loja + " fez a primeira venda" : "Primeira venda") + " na Aura: " + valor + como + (quando ? ", " + quando : "") + ".";
 }
 
 /** "Mais vendida até aqui: rasteirinha caramelo, 4 pares. Hora mais cheia: das 10h às 11h." */
@@ -66,6 +67,10 @@ export function fraseTerceiroDia(d: DadosDoTerceiroDia): string | null {
   }
   return frases.length ? frases.join(" ") : null;
 }
+
+/** O que dá para fazer com os dez produtos, de acordo com os botões do cartão. */
+export const fraseDosDezProdutos = (loja: boolean, etiquetas: boolean): string | null =>
+  loja ? TEXTOS_MARCOS.montarLoja : etiquetas ? TEXTOS_MARCOS.imprimirEtiquetas : null;
 
 /** A loja online entra só para quem a tem no plano e ainda não a publicou. */
 export const convidaParaLoja = (d: DadosDosDezProdutos, temCanal: boolean): boolean => temCanal && d.loja_online !== "publicada";

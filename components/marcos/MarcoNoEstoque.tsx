@@ -12,7 +12,7 @@ import { marcosApi } from "@/services/marcosApi";
 import { C, superficie, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Interruptor } from "@/components/screens/configuracoes/casca/pecas";
 import { toast } from "@/components/Toast";
-import { TEXTOS_MARCOS as T, convidaParaLoja } from "./regras";
+import { TEXTOS_MARCOS as T, convidaParaLoja, fraseDosDezProdutos } from "./regras";
 import { CartaoDoMarco, ICONES_DO_MARCO, PilulaDoMarco } from "./CartaoDoMarco";
 import { CHAVE_DOS_MARCOS } from "./ChaveDosMarcos";
 import { useMarcos } from "./useMarcos";
@@ -48,7 +48,7 @@ export function useMarcoNoEstoque({ ligado, temDez, celular, temCanal }: { ligad
   return {
     cartao: (
       <View style={{ marginBottom: 16 }}>
-        <CartaoDoMarco celular={celular} testID="estoque-marco" titulo={T.dezProdutos} texto={convida ? T.montarLoja : null}>
+        <CartaoDoMarco celular={celular} testID="estoque-marco" titulo={T.dezProdutos} texto={fraseDosDezProdutos(convida, true)}>
           {BotoesDosDezProdutos({ loja: convida, etiquetas: true, onAbrir: (rota) => router.push(rota as any) })}
         </CartaoDoMarco>
       </View>

@@ -1,4 +1,4 @@
-// "Mostrar os marcos da loja no Painel", em Configurações › Sua loja
+// "Mostrar os marcos da loja", em Configurações › Sua loja
 // (30/12/2026). Uma chave por loja. Servidor antigo: o bloco não aparece.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { marcosApi, type MarcosDaLoja } from "@/services/marcosApi";
