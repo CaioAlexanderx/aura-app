@@ -20,6 +20,7 @@ import {
 } from "./vistaModelos";
 import { GradeDeEscolha, OutraCorOuTamanho, PILULAS_A_VISTA, lugarDaEscolha } from "./PerguntaQual";
 import type { AcaoDoModelo, ErroNoModelo, Modelo } from "./tipos";
+import { MAX_CODIGO_INTERNO, TEXTOS_CODIGO } from "@/utils/codigoInterno";
 
 export type PropsDoCorpo = {
   m: Modelo;
@@ -123,6 +124,7 @@ export function CorpoDoModelo(p: PropsDoCorpo) {
               />
             </Moldura>
           ) : null}
+          {!jaTem && !solto ? <CampoDoCodigoInterno m={m} altura={alturaDaLinha} comErro={p.erros.some((e) => e.codigoInterno && e.corId === undefined)} aoMudar={aoMudar} /> : null}
         </View>
       </View>
 
@@ -149,6 +151,21 @@ export function CorpoDoModelo(p: PropsDoCorpo) {
       {painelDe("juntar")}
       {painelDe("ligar")}
     </>
+  );
+}
+
+// ── Código interno (30/12/2026) ──────────────────────────────
+/** O código interno da loja para o produto novo. Opcional; não é o código do fornecedor. */
+export function CampoDoCodigoInterno({ m, altura, comErro, aoMudar }: { m: Modelo; altura: number; comErro: boolean; aoMudar: (a: AcaoDoModelo) => void }) {
+  return (
+    <Moldura estilo={{ height: altura, borderRadius: 9, borderColor: comErro ? C.red : C.line }}>
+      <Text style={t(11.5, comErro ? C.redT : C.ink3, "600")}>{TEXTOS_CODIGO.rotulo}</Text>
+      <Campo
+        valor={m.codigoInterno || ""} rotulo={TEXTOS_CODIGO.rotuloDe(m.nome)} placeholder={TEXTOS_CODIGO.vazio} comErro={comErro}
+        limpar={(x) => x.slice(0, MAX_CODIGO_INTERNO)} estilo={[MONO, { width: 120, fontSize: 12.5 }]} testID={"modelo-" + m.id + "-codigo-interno"}
+        ao={(v) => aoMudar({ tipo: "mudarCodigoInterno", modeloId: m.id, codigo: v || null })}
+      />
+    </Moldura>
   );
 }
 

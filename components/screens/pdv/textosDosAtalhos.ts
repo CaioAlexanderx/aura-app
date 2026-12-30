@@ -4,9 +4,13 @@
 // proposta do Caio (mockup "Caixa e Troca", seção 2, tabela "Caixa
 // (Parte 1)"). As TECLAS não moram aqui: vêm de utils/atalhosDoCaixa.
 //
-// Fora da legenda, de propósito: "Quantidade do último item" (Alt+↑ ↓) e
-// "Dividir o pagamento" (Alt+P) estão no mockup, mas essas teclas ainda não
-// existem no Caixa. Entram aqui quando entrarem em ATALHOS_DO_CAIXA.
+// Fora da legenda, de propósito: "Dividir o pagamento" (Alt+P) está no
+// mockup, mas a tecla ainda não existe no Caixa. Entra aqui quando entrar em
+// ATALHOS_DO_CAIXA.
+// 30/12/2026: a quantidade pelo teclado entrou (↑ ↓ escolhem o item; + e −
+// do numérico, ou Alt+↑ ↓, mudam a quantidade dele; * do numérico, ou
+// Alt+Q, abre o campo para digitar a quantidade). À tarde o * da fileira de
+// cima também: a linha não diz mais "do numérico".
 // ============================================================
 import type { AcaoDoCaixa, TeclaDeCampo } from "@/utils/atalhosDoCaixa";
 import { CTRL_P_IMPRIME_VENDA_ANTERIOR } from "@/utils/atalhosDoCaixa";
@@ -56,6 +60,10 @@ export const LEGENDA_DOS_ATALHOS: GrupoDaLegenda[] = [
   },
   {
     numero: "2", titulo: "Ajustar a venda", linhas: [
+      { texto: "Escolher o item no carrinho", acoes: ["itemAcima", "itemAbaixo"] },
+      { texto: "Mais um do item escolhido (+ do numérico)", acoes: ["maisUm"] },
+      { texto: "Menos um do item escolhido (− do numérico)", acoes: ["menosUm"] },
+      { texto: "Digitar a quantidade do item escolhido", acoes: ["digitarQuantidade"] },
       { texto: "Tirar o último item (duas vezes)", acoes: ["removerUltimo"] },
       { texto: "Desconto", acoes: ["desconto"] },
       { texto: "Cliente", acoes: ["cliente"] },

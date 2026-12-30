@@ -5,6 +5,7 @@
 // __tests__/chegouRegras.test.ts. As telas (ChegouMercadoriaModal e os
 // passos) só leem o que estas funções devolvem.
 // ============================================================
+import { limparCodigoInterno } from "@/utils/codigoInterno";
 import type { Supplier } from "@/services/suppliersApi";
 import type { Product } from "@/components/screens/estoque/types";
 import { previaDaEntrada, custoMuitoAcima, type PreviaDaEntrada } from "@/utils/entradaDeMercadoria";
@@ -306,7 +307,7 @@ export function acharProduto(
 
 /** Decisão da pessoa numa linha. Sem decisão = o que a Aura achou. */
 export type DecisaoDaLinha =
-  | { tipo: "novo"; nome: string; preco: number | null; categoria?: string | null }
+  | { tipo: "novo"; nome: string; preco: number | null; categoria?: string | null; /** 30/12/2026: código interno da loja (SKU). */ codigoInterno?: string | null }
   | { tipo: "ligar"; produtoId: string | null }
   | { tipo: "fora" };
 
@@ -590,7 +591,7 @@ export function marcarRepetidasDaLista(linhas: LinhaConferida[]): LinhaConferida
 export type ItemParaLigar = { n: number; product_id: string; cost?: number; supplier_code?: string };
 /** Um produto novo: cadastra (estoque 0) e liga. */
 export type NovoParaLigar = {
-  n: number; name: string; price: number; cost_price?: number; category?: string; barcode?: string; supplier_code?: string;
+  n: number; name: string; price: number; cost_price?: number; category?: string; barcode?: string; sku?: string; supplier_code?: string;
 };
 
 /** As linhas que entram, separadas em "já existe" e "cadastrar". Quem não vê custo não manda custo. */
@@ -606,6 +607,8 @@ export function itensParaLigar(linhas: LinhaConferida[], semCusto: boolean): { e
       if (custo !== undefined) novo.cost_price = custo;
       if (l.decisao.categoria && l.decisao.categoria.trim()) novo.category = l.decisao.categoria.trim();
       if (l.item.codigoBarras) novo.barcode = l.item.codigoBarras;
+      const sku = limparCodigoInterno(l.decisao.codigoInterno);
+      if (sku) novo.sku = sku;
       if (codigo) novo.supplier_code = codigo;
       novos.push(novo);
       continue;

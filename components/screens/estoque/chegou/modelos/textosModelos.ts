@@ -120,6 +120,7 @@ export const TM = {
   modoQuantidade: "Quantidade",
   modoQuantidadeLoja: "Quantidade que chegou",
   modoBarras: "Código de barras",
+  modoCodigo: "Código interno",
   // NOVO (fora do mockup): só com o controle de lote e validade ligado.
   modoLote: "Lote e validade",
   tudoMuda: "Tudo pode ser mudado: nome, cor, tamanho, quantidade, custo e código.",
@@ -237,6 +238,16 @@ export const TM = {
   // ── Sem cores e tamanhos ───────────────────────────────────
   unicosTitulo: "Sem cores e tamanhos",
   unicosApoio: "Estes itens entram como produto único, como hoje.",
+  // NOVO (30/12/2026): item solto que a Aura não leu.
+  darCorETamanho: "Dar cor e tamanho",
+  corETamanhoTitulo: "Qual cor e tamanho é este item?",
+  corETamanhoApoio: "Vira um modelo com esta cor e este tamanho. Depois dá para juntar a outro modelo da nota, e a próxima nota com outro tamanho entra no mesmo produto.",
+  corRotulo: "Cor",
+  tamanhoRotulo: "Tamanho",
+  corExemplo: "Ex.: Cinza",
+  tamanhoExemplo: "Ex.: 42",
+  usarCorETamanho: "Usar",
+  deuCorETamanho: (nome: string) => nome + " agora tem cor e tamanho. Para somar a outro modelo, use Juntar com outro modelo.",
   custoCada: "custo de cada R$",
   // NOVO (fora do mockup): o resto que se edita num item único.
   maisCampos: "Mudar outros dados",
@@ -272,6 +283,7 @@ export const TM = {
     custo: "Custo mudado.",
     ncm: "NCM mudado.",
     barras: "Código de barras mudado.",
+    codigoInterno: "Código interno mudado.",
     lote: "Lote e validade mudados.",
     preco: "Preço mudado.",
     minimo: "Estoque mínimo mudado.",
