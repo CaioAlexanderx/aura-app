@@ -260,6 +260,11 @@ export const AJUSTES: AjusteDef[] = [
     },
   },
   {
+    id: "aviso-da-manha", nome: "Aviso da manhã", grupo: "avisos", secao: "manha", palavras: "bom dia hora loja abre notificacao email parar",
+    dica: "Mude a hora ou pare de receber o aviso da manhã.",
+    quando: (c) => !c.consolidado && !!c.avisoDaManha,
+  },
+  {
     id: "avisos-no-celular", nome: "Avisos no celular", grupo: "avisos", secao: "celular", palavras: "notificacao push pedido",
     dica: "Liga as notificações de venda, crediário e pedido neste aparelho.",
     quando: (c) => c.avisoNoCelular,

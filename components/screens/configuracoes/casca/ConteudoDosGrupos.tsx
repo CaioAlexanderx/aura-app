@@ -8,7 +8,7 @@
 //   aparelhos Computadores com o app para PC (aparelhos.tsx, ap-35; no consolidado, uma seção por loja)
 //             e PIN do Caixa (pinDoCaixa.tsx, ap-33; só no app para PC)
 //   equipe    MembersSection (a regra de capacidade é calculada na casca)
-//   avisos    E-mails (Para onde vão, Relatório, Outros) e Avisos no celular
+//   avisos    E-mails (Para onde vão, Relatório, Outros), Aviso da manhã (components/volta) e Avisos no celular
 //   conta     Mensalidade em aberto (mensalidade.tsx, só quando há), Plano, Indique e ganhe, Minhas lojas, Conexões com IA (conexoesIa.tsx), Seu acesso e Este aparelho (conta.tsx)
 //
 // Tudo salva sozinho: interruptor na hora, texto e número ao sair do campo
@@ -41,6 +41,7 @@ import { EscolhaDaLoja } from "./EscolhaDaLoja";
 import { BlocoSolido, PeSalvaSozinho } from "./pecas";
 import { EtiquetaDeAlcance } from "./cfgUi";
 import { useCasca } from "./cascaContext";
+import { BlocoDaVolta } from "@/components/volta/BlocoDaVolta";
 import { rotaDoGrupo, type ChaveGrupo } from "./grupos";
 import { mostraEscolhaDaLoja } from "./contexto";
 
@@ -130,6 +131,7 @@ function ConteudoAvisos() {
           <EscolhaDaLoja destino={rotaDeConfiguracoesNaSecao("emails")} lojas={empresasDoDono} />
         </View>
       ) : null}
+      {!ctx.consolidado && ctx.avisoDaManha ? <BlocoDaVolta /> : null}
       {ctx.avisoNoCelular ? <BlocoAvisosNoCelular /> : null}
     </>
   );
