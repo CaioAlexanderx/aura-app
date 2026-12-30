@@ -58,7 +58,8 @@ const flat = (n: any): string => n == null || n === false ? "" : typeof n === "s
 const por = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n) => !!n.props && n.props.testID === id, { deep: false })[0];
 const passo = async () => { await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); }); };
 const toca = (t: renderer.ReactTestRenderer, id: string) => act(() => { por(t, id).props.onPress(); });
-const escreve = (t: renderer.ReactTestRenderer, id: string, v: string) => act(() => { por(t, id).props.onChangeText(v); });
+const campo = (t: renderer.ReactTestRenderer, id: string) => t.root.findAll((n) => !!n.props && n.props.testID === id && typeof n.props.onChangeText === "function")[0];
+const escreve = (t: renderer.ReactTestRenderer, id: string, v: string) => act(() => { campo(t, id).props.onChangeText(v); });
 const textos = (t: renderer.ReactTestRenderer) => flat(t.toJSON());
 async function montar(sale: SaleResult, extra: any = {}) {
   let t!: renderer.ReactTestRenderer;
@@ -179,7 +180,7 @@ describe("mandar", () => {
     const t = await montar(venda(), { pdvSettings: LIGADA });
     toca(t, "venda-mandar-comprovante"); await passo();
     escreve(t, "comprovante-nome", "Lívia");
-    for (const k of "11900000000") escreve(t, "comprovante-whatsapp", por(t, "comprovante-whatsapp").props.value + k);
+    for (const k of "11900000000") escreve(t, "comprovante-whatsapp", campo(t, "comprovante-whatsapp").props.value + k);
     toca(t, "comprovante-mandar"); await passo();
     expect(pedidos()[1][1].body.whatsapp).toBe("(11) 90000-0000");
     t.unmount();
@@ -188,8 +189,8 @@ describe("mandar", () => {
   test("a venda já tem cliente: vem preenchida, nada é salvo por cima", async () => {
     const t = await montar(venda({ customerId: "c1", customerName: "Rita Teste", customerPhone: "11900000000" }), { pdvSettings: LIGADA });
     toca(t, "venda-mandar-comprovante"); await passo();
-    expect(por(t, "comprovante-nome").props.value).toBe("Rita");
-    expect(por(t, "comprovante-whatsapp").props.value).toBe("(11) 90000-0000");
+    expect(campo(t, "comprovante-nome").props.value).toBe("Rita");
+    expect(campo(t, "comprovante-whatsapp").props.value).toBe("(11) 90000-0000");
     expect(por(t, "comprovante-fica")).toBeUndefined();
     toca(t, "comprovante-mandar"); await passo();
     expect(pedidos()).toHaveLength(1);

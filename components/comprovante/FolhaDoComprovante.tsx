@@ -31,7 +31,7 @@ const CAMPO: any = {
 
 function Campo({ rotulo, valor, escrever, erro, testID, ...resto }: { rotulo: string; valor: string; escrever: (v: string) => void; erro?: string | null; testID: string } & Record<string, any>) {
   const [foco, setFoco] = useState(false);
-  // Um bipe com o cursor aqui começa a próxima venda, não vira texto no campo.
+  // Um bipe com o cursor aqui não vira texto no campo (com a folha aberta, o Caixa não começa outra venda).
   const ligar = useLeitorNoCampo({ escrever, onLeitura: encaminharLeitura });
   return (
     <View style={{ gap: 6 }}>
