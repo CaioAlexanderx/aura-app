@@ -32,6 +32,8 @@ type Props = {
   onVerCompras?: () => void;
   // Leva para o Estoque, onde o custo é cadastrado. Ausente no Studio.
   onCadastrarCustos?: () => void;
+  // 30/12/2026: leva para guardar os vendidos. Ausente em Todas as lojas e sem Estoque.
+  onGuardarVendidos?: () => void;
 };
 
 function corDoTom(v: Variacao): string {
@@ -39,7 +41,7 @@ function corDoTom(v: Variacao): string {
   return v.tom === "bom" ? Colors.green : v.tom === "ruim" ? Colors.red : Colors.ink3;
 }
 
-export function ResultadoCards({ resultado: r, period, onVerCompras, onCadastrarCustos }: Props) {
+export function ResultadoCards({ resultado: r, period, onVerCompras, onCadastrarCustos, onGuardarVendidos }: Props) {
   var { width: vw } = useWindowDimensions();
   var quatroColunas = vw > 700;
   var [verProdutos, setVerProdutos] = useState(false);
@@ -107,7 +109,7 @@ export function ResultadoCards({ resultado: r, period, onVerCompras, onCadastrar
               onPress={function() { setVerProdutos(!verProdutos); }}
             />
           ) : null}
-          {cob.tipo === "nenhum" && onCadastrarCustos ? (
+          {cob.tipo === "nenhum" && onCadastrarCustos && !(r.sem_cadastro && nSem === 0) ? (
             <Link testID="receitas-cadastrar-custos" texto="Cadastrar custos" onPress={onCadastrarCustos} />
           ) : null}
         </View>
@@ -138,6 +140,19 @@ export function ResultadoCards({ resultado: r, period, onVerCompras, onCadastrar
         Faturamento − Custos = <Text style={{ color: Colors.ink, fontWeight: "700" }}>Lucro bruto</Text>
         {"  ·  "}Despesas são as saídas da loja e ficam à parte
       </Text>
+
+      {r.sem_cadastro && r.sem_cadastro.vendas > 0 ? (
+        <View testID="receitas-sem-cadastro" style={[s.compras, { backgroundColor: Colors.bg3, borderColor: Colors.border2 }]}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[s.comprasTitulo, { color: Colors.ink2 }]}>{"Vendas sem cadastro: " + r.sem_cadastro.vendas}</Text>
+            <Text style={[s.comprasSub, { color: Colors.ink3 }]}>Já estão no faturamento. Sem o custo, ficam fora do lucro bruto.</Text>
+            {onGuardarVendidos ? (
+              <Link testID="receitas-guardar-vendidos" texto="Guardar no estoque" onPress={onGuardarVendidos} />
+            ) : null}
+          </View>
+          <Text style={[s.comprasValor, { color: Colors.ink }]}>{valor(r.sem_cadastro.valor)}</Text>
+        </View>
+      ) : null}
 
       {r.compras_pagas.total > 0 ? (
         <View testID="receitas-compras" style={[s.compras, { backgroundColor: Colors.bg3, borderColor: Colors.border2 }]}>

@@ -235,7 +235,12 @@ export function iniciarMotor(
   info: { nome: string; plataforma: string; appVersion: string | null },
   opts: { aoRodar?: (r: ResultadoDaRodada) => void; janela?: any; relogio?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } } & OuvintesDaRodada = {},
 ): Motor {
-  const rel = opts.relogio ?? { setTimeout, clearTimeout };
+  // Chamados soltos: o navegador recusa `rel.setTimeout(...)` com o original
+  // guardado num objeto ("Illegal invocation"), e a nova tentativa nunca era marcada.
+  const rel = opts.relogio ?? {
+    setTimeout: ((f: () => void, ms: number) => setTimeout(f, ms)) as typeof setTimeout,
+    clearTimeout: ((t: any) => clearTimeout(t)) as typeof clearTimeout,
+  };
   let parado = false;
   let timer: any = null;
   let falhas = 0;

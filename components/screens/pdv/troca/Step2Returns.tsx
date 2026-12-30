@@ -35,6 +35,7 @@
 // ============================================================
 import { useState, useMemo } from "react";
 import { View, Text, Pressable, StyleSheet, TextInput } from "react-native";
+import { SEM_DESCRICAO } from "@/utils/vendaSemCadastro";
 import { Colors, Glass, IS_DARK_MODE } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
@@ -160,7 +161,7 @@ export function Step2Returns({
         id: resolveItemId(sale, item, idx),
         product_id: item.product_id,
         variant_id: (item as any).variant_id,
-        product_name: item.product_name_snapshot,
+        product_name: item.product_name_snapshot || SEM_DESCRICAO,
         product_name_snapshot: item.product_name_snapshot,
         quantity: item.quantity,
         unit_price: item.unit_price,
@@ -207,7 +208,7 @@ export function Step2Returns({
             id: resolveItemId(sale, item, idx),
             product_id: item.product_id,
             variant_id: (item as any).variant_id,
-            product_name: item.product_name_snapshot,
+            product_name: item.product_name_snapshot || SEM_DESCRICAO,
             product_name_snapshot: item.product_name_snapshot,
             quantity: item.quantity,
             unit_price: item.unit_price,
@@ -367,7 +368,7 @@ export function Step2Returns({
                           <View style={s.itemRow}>
                             <View style={{ flex: 1, minWidth: 0 }}>
                               <Text style={s.itemName} numberOfLines={1}>
-                                {item.product_name_snapshot}
+                                {item.product_name_snapshot || SEM_DESCRICAO}
                               </Text>
                               <View style={s.itemMetaRow}>
                                 <Text style={s.itemMeta}>

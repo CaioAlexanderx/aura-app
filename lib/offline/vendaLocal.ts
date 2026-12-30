@@ -29,6 +29,8 @@
 //     Desce com `kit_componentes`; o "dá para montar" sai dos saldos dos
 //     componentes (com a fila) e a venda na fila baixa os componentes, nunca
 //     o kit. O kit pronto é produto comum.
+//   - Venda sem cadastro (548): só o valor e o nome digitado, se houver. Não
+//     tem produto nem saldo; o servidor aceita com a chave ligada ou não.
 // ============================================================
 
 import type { AdaptadorDoBanco } from './adaptador';
@@ -255,13 +257,16 @@ export interface CondicaoDoCrediario {
 }
 
 export interface ItemDaVenda {
-  produto: ProdutoLocal;
+  /** null só na venda sem cadastro. */
+  produto: ProdutoLocal | null;
   variante?: VarianteLocal | null;
   quantidade: number;
   /** Preço que o Caixa decidiu (lápis, preço no cartão). Sem ele: o preço de agora. */
   precoUnit?: number | null;
   /** Nome como a tela mostrou (vai no item, para o caso de o produto sumir no servidor). */
   nome?: string | null;
+  /** 548: vendido só pelo valor. `nome` é o que foi digitado (vazio = null) e `precoUnit` é obrigatório. */
+  semCadastro?: boolean;
 }
 
 export interface PagamentoDaVenda {
@@ -291,13 +296,14 @@ export interface VendaDoCaixa {
 }
 
 export interface LinhaCalculada {
-  product_id: string;
+  product_id: string | null;
+  sem_cadastro?: true;
   variant_id: string | null;
   quantidade: number;
   preco_unit: number;
   preco_lista: number | null;
   promocao: { id: null; valida_ate: string | null } | null;
-  nome: string;
+  nome: string | null;
   total: number;
   sem_estoque: boolean;
   /** Kit montado na hora: o que sai de cada componente por kit (só o aparelho usa). */
@@ -323,9 +329,9 @@ export class VendaInvalida extends Error {
 
 const ao2 = (n: number) => paraCentavos(n) / 100;
 
-function nomeDoItem(it: ItemDaVenda): string {
+function nomeDoItem(it: ItemDaVenda, produto: ProdutoLocal): string {
   if (it.nome) return String(it.nome).slice(0, 200);
-  const base = String((it.produto.dados && it.produto.dados.name) || 'Produto');
+  const base = String((produto.dados && produto.dados.name) || 'Produto');
   if (!it.variante) return base;
   const v = it.variante.dados || {};
   const rotulo = [v.color_name, v.sku_suffix].filter(Boolean).join(' ');
@@ -339,8 +345,18 @@ export function calcularVenda(venda: VendaDoCaixa, agora: Date): ContaDaVenda {
   const linhas: LinhaCalculada[] = venda.itens.map((it) => {
     const q = Number(it.quantidade);
     if (!Number.isFinite(q) || q <= 0) throw new VendaInvalida('QUANTIDADE', 'Quantidade deve ser maior que zero.');
-    const preco = precoDoItem(it.produto, it.variante, agora);
-    const kit = componentesDoKitNaHora(it.produto.dados);
+    const { produto } = it;
+    if (it.semCadastro) {
+      const valor = ao2(Number(it.precoUnit));
+      if (!Number.isFinite(valor) || valor <= 0) throw new VendaInvalida('PRECO', 'Preço inválido.');
+      return {
+        product_id: null, sem_cadastro: true, variant_id: null, quantidade: q, preco_unit: valor, preco_lista: null, promocao: null,
+        nome: it.nome || null, total: parseFloat((q * valor).toFixed(2)), sem_estoque: true,
+      };
+    }
+    if (!produto) throw new VendaInvalida('ID_INVALIDO', 'Id de produto, cliente ou vendedor inválido.');
+    const preco = precoDoItem(produto, it.variante, agora);
+    const kit = componentesDoKitNaHora(produto.dados);
     const unit = it.precoUnit != null ? Number(it.precoUnit) : preco.preco_efetivo;
     if (!Number.isFinite(unit) || unit < 0) throw new VendaInvalida('PRECO', 'Preço inválido.');
     const precoUnit = ao2(unit);
@@ -349,16 +365,16 @@ export function calcularVenda(venda: VendaDoCaixa, agora: Date): ContaDaVenda {
     // O servidor só aceita a validade em ISO com fuso.
     const fim = naPromo ? instante(preco.promo_ends_at) : null;
     return {
-      product_id: it.produto.id,
+      product_id: produto.id,
       variant_id: it.variante ? it.variante.id : null,
       quantidade: q,
       preco_unit: precoUnit,
       preco_lista: naPromo ? preco.preco_normal : null,
       promocao: naPromo ? { id: null, valida_ate: fim ? fim.toISOString() : null } : null,
-      nome: nomeDoItem(it),
+      nome: nomeDoItem(it, produto),
       // handleSale: parseFloat((qty * unitPrice).toFixed(2)).
       total: parseFloat((q * precoUnit).toFixed(2)),
-      sem_estoque: ehServico(it.produto.dados && it.produto.dados.unit),
+      sem_estoque: ehServico(produto.dados && produto.dados.unit),
       ...(kit && !it.variante ? { kit_componentes: kit } : {}),
     };
   });
@@ -388,7 +404,9 @@ export function calcularVenda(venda: VendaDoCaixa, agora: Date): ContaDaVenda {
 export function payloadDaVenda(venda: VendaDoCaixa, conta: ContaDaVenda, saleId: string): Record<string, unknown> {
   return {
     sale_id: saleId,
-    itens: conta.linhas.map((l) => ({
+    itens: conta.linhas.map((l) => (l.sem_cadastro ? {
+      sem_cadastro: true, nome: l.nome, quantidade: l.quantidade, preco_unit: l.preco_unit,
+    } : {
       product_id: l.product_id,
       variant_id: l.variant_id,
       quantidade: l.quantidade,

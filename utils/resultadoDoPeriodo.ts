@@ -2,6 +2,8 @@
 // Contrato da rota em Aura-backend src/routes/resultadoDoPeriodo.js (p-81).
 // Regras de texto e de cor puras aqui, para o teste não carregar a store.
 
+import { nVendas } from "@/utils/vendaSemCadastro";
+
 export type ResultadoNumeros = {
   faturamento: number;
   custos: number;
@@ -10,6 +12,8 @@ export type ResultadoNumeros = {
   receita_com_custo: number;
   despesas: number;
   compras_pagas: { total: number; lancamentos: number };
+  /** 30/12/2026: já está no faturamento; sem custo, fica fora do lucro bruto. Ausente = nenhuma. */
+  sem_cadastro?: { vendas: number; valor: number };
 };
 
 export type ProdutoSemCusto = { product_id: string | null; nome: string; receita: number; quantidade: number };
@@ -83,6 +87,15 @@ export function textoDaCobertura(r: ResultadoDoPeriodo, period: string): Cobertu
   if (c.pct == null || r.vendas <= 0) {
     return { tipo: "sem_venda", titulo: "Ainda não há venda " + quando + ".", detalhe: "Quando vender, o lucro bruto aparece aqui." };
   }
+  // 30/12/2026: a venda sem cadastro não tem custo e não é um "produto sem custo".
+  var sc = r.sem_cadastro && r.sem_cadastro.vendas > 0 ? r.sem_cadastro : null;
+  if (sc && c.produtos_sem_custo === 0 && (r.lucro_bruto == null || c.pct === 0)) {
+    return {
+      tipo: "nenhum",
+      titulo: "O que você vendeu " + quando + " foi sem cadastro.",
+      detalhe: "Guarde no Estoque como produto, com o custo, e o lucro bruto aparece sozinho.",
+    };
+  }
   if (r.lucro_bruto == null || c.pct === 0) {
     return {
       tipo: "nenhum",
@@ -90,7 +103,7 @@ export function textoDaCobertura(r: ResultadoDoPeriodo, period: string): Cobertu
       detalhe: "Com o custo, o lucro bruto e a margem aparecem sozinhos.",
     };
   }
-  if (c.pct >= 100 || c.produtos_sem_custo === 0) {
+  if (c.pct >= 100 || (c.produtos_sem_custo === 0 && !sc)) {
     return { tipo: "completo", titulo: "Todas as vendas " + quando + " têm custo cadastrado.", detalhe: "O lucro bruto está completo." };
   }
   var fora = 100 - c.pct;
@@ -102,6 +115,6 @@ export function textoDaCobertura(r: ResultadoDoPeriodo, period: string): Cobertu
   return {
     tipo: "parcial",
     titulo: fora + "% do faturamento ficou fora do lucro bruto",
-    detalhe: "porque " + produtos + "." + lojas,
+    detalhe: "porque " + (c.produtos_sem_custo > 0 ? [produtos] : []).concat(sc ? [nVendas(sc.vendas) + (sc.vendas === 1 ? " foi" : " foram") + " sem cadastro"] : []).join(" e ") + "." + lojas,
   };
 }

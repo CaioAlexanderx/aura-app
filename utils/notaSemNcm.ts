@@ -10,7 +10,11 @@ import type { NcmGerado, NcmMaterial } from "@/utils/ncm";
 
 export const CODIGO_SEM_NCM = "NFCE_PRODUTO_SEM_NCM";
 
-export type ProdutoSemNcm = { product_id: string | null; nome: string };
+/** `sem_cadastro`: vendido só pelo valor (30/12/2026). A nota pede também o nome, e ele vira produto. */
+export type ProdutoSemNcm = {
+  product_id: string | null; nome: string | null;
+  sem_cadastro?: boolean; item_id?: string | null; preco?: number | string | null;
+};
 /** NCM do item digitado: vale só para a nota que vai sair. */
 export type NcmAvulso = { nome: string; ncm: string };
 
@@ -32,6 +36,7 @@ export const TEXTOS_NOTA_PENDENTE = {
   naoSei: "Não sei",
   salvarEEmitir: "Salvar e emitir a nota",
   emitir: "Emitir a nota",
+  salvarEContinuar: "Salvar e continuar",
   emitindo: "Emitindo…",
   faltamProdutos: (n: number) => (n === 1 ? "Falta 1 produto." : `Faltam ${n} produtos.`),
   ficaRegistrado: "Fica registrado que foi você que preencheu.",
@@ -40,6 +45,11 @@ export const TEXTOS_NOTA_PENDENTE = {
     ? "NCM salvo nos produtos. Vale para as próximas vendas."
     : "NCM salvo no produto. Vale para as próximas vendas."),
   verOQueFalta: "Ver o que falta",
+  // Venda sem cadastro (textos da Nina, 30/12/2026).
+  oQueFoiVendido: "O que foi vendido",
+  exemploDoNome: "vestido azul",
+  precisaDoNome: "A nota precisa do nome do que foi vendido.",
+  ficaGuardado: (preco: string) => `Fica guardado no Estoque como produto, com este nome e ${preco}.`,
 } as const;
 
 /** O erro do /emit é falta de NCM? Devolve os produtos (pode ser lista vazia); senão, null. */
@@ -53,7 +63,7 @@ type NotaComMotivo = { status?: string | null; error_message?: string | null } |
 
 /** A nota gravada espera o NCM? (A pendente da troca pode ter outro motivo.) */
 export function esperaNcm(nota: NotaComMotivo): boolean {
-  return !!nota && nota.status === "pendente" && /falta o NCM|está sem NCM/i.test(nota.error_message || "");
+  return !!nota && nota.status === "pendente" && /falta o (nome e o )?NCM|está sem NCM/i.test(nota.error_message || "");
 }
 
 /** Embaixo de "Nota fiscal pendente", a frase começa direto pelo que falta. */
@@ -65,6 +75,7 @@ export function motivoDaPendente(mensagem: string | null | undefined): string {
 export function soOQueFalta(mensagem: string | null | undefined): string {
   return motivoDaPendente(mensagem)
     .replace(/ Preencha no cadastro (do produto|de cada produto) e emita a nota\.$/, "")
+    .replace(/ Preencha e emita a nota\.$/, "")
     .replace(/ (Cadastre no Estoque com o NCM, troque|"[^"]*" foi digitado na venda, sem cadastro: cadastre no Estoque com o NCM, troque) o item na venda e emita a nota\.$/, "");
 }
 

@@ -52,6 +52,17 @@ function resposta(over: Partial<RespostaRelatorio> = {}): RespostaRelatorio {
 var EMPRESA: Empresa = { razaoSocial: "Loja Exemplo Ltda", cnpj: "00.000.000/0001-00", loja: "Loja Exemplo", logoUrl: null };
 var AGORA = Date.UTC(2026, 10, 13, 17, 32); // 14:32 em São Paulo
 
+describe("vendas sem cadastro no arquivo (30/12/2026)", () => {
+  const montarCom = (over: any) => montarDadosDoArquivo({ estado: estadoDoModelo("parados_30"), resposta: resposta(over), podeVerCusto: true, consolidado: false, empresa: EMPRESA, emitidoPor: "Ana", agora: AGORA });
+  it("o arquivo diz quanto ficou fora da tabela; a tabela e o total não mudam", () => {
+    const sem = montarCom({});
+    const com = montarCom({ vendas_sem_cadastro: { nome: "Vendas sem cadastro", vendas: 5, valor: 1492, itens: [] } });
+    expect(com.filtros).toEqual([...sem.filtros, "Fora da tabela: vendas sem cadastro, 5 vendas, R$ 1.492,00"]);
+    expect(com.linhas).toEqual(sem.linhas);
+    expect(com.total).toEqual(sem.total);
+  });
+});
+
 describe("linhas e colunas do arquivo", () => {
   it("Produto primeiro, depois as colunas da tela, na ordem da resposta", () => {
     var est = estadoDoModelo("mais_lucrativos");
