@@ -6,6 +6,7 @@ import { EstoqueSemProdutos } from "@/components/manda-foto/EstoqueSemProdutos";
 import { LinhaDaEspera } from "@/components/manda-foto/LinhaDaEspera";
 import { abrirConferirPecas, abrirMandaFoto } from "@/utils/abrirMandaFoto";
 import { lotesAbertos } from "@/utils/mandaFoto";
+import { MOD_COLAR_LISTA, ROTA_LISTA_DIGITADA } from "@/constants/entradaChatgpt";
 import { useRouter } from "expo-router";
 import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, Platform, Dimensions } from "react-native";
 import { Colors, useColors, useThemeStore } from "@/constants/colors";
@@ -1174,6 +1175,7 @@ export default function EstoqueScreen() {
           onNota={podeChegou ? abrirChegou : undefined}
           onPlanilha={importPlanilha.escolherArquivo}
           planilhaOcupada={importPlanilha.ocupado}
+          onLista={modulosVisiveis.has(MOD_COLAR_LISTA) ? () => router.push(ROTA_LISTA_DIGITADA as any) : undefined}
           onMao={() => abrirCadastro("product")}
           alvoDaMao={tourTarget("estoque.novo_produto")}
           onCaixa={modulosVisiveis.has("pdv") ? () => router.push("/pdv" as any) : undefined}

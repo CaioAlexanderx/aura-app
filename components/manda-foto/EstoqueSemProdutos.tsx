@@ -44,7 +44,7 @@ function FotosRecebidas({ lote, onMandarMais }: { lote: LoteMandaFoto; onMandarM
   );
 }
 
-export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto, onConferir, onNota, onPlanilha, planilhaOcupada, onMao, onCaixa, alvoDaMao }: {
+export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto, onConferir, onNota, onPlanilha, planilhaOcupada, onLista, onMao, onCaixa, alvoDaMao }: {
   companyId: string;
   situacao: SituacaoMandaFoto;
   /** O convite da planilha de quem veio do check-in, se houver. */
@@ -54,6 +54,8 @@ export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto,
   onNota?: () => void;
   onPlanilha: () => void;
   planilhaOcupada?: boolean;
+  /** A lista escrita no celular ou no computador, colada como texto (1.6b). */
+  onLista?: () => void;
   onMao: () => void;
   /** Sem o Caixa, o cartão "Com cliente no balcão" não existe. */
   onCaixa?: () => void;
@@ -97,6 +99,7 @@ export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto,
       <Meta tamanho={11} style={{ marginBottom: 4 }}>Ou do seu jeito</Meta>
       {onNota ? <><LinhaCaminho d={D.nota} onPress={onNota} testID="estoque-vazio-chegou">Tenho a nota do fornecedor</LinhaCaminho><Risco /></> : null}
       <LinhaCaminho d={D.planilha} onPress={onPlanilha} desligado={planilhaOcupada} testID="estoque-vazio-planilha">Tenho uma planilha</LinhaCaminho>
+      {onLista ? <><Risco /><LinhaCaminho d={D.lista} onPress={onLista} testID="estoque-vazio-lista">Tenho uma lista digitada</LinhaCaminho></> : null}
       <Risco />
       <LinhaCaminho d={D.lapis} onPress={onMao} testID="estoque-vazio-produto" alvo={alvoDaMao}>Vou cadastrar à mão</LinhaCaminho>
     </View>

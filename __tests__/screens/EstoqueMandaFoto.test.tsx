@@ -100,7 +100,7 @@ jest.mock("@/hooks/useBannerDeCategoria", () => ({
 jest.mock("@/hooks/useProductCategories", () => ({ useProductCategories: () => ({ categoryNames: ["Calçados"], categories: [], refetch: jest.fn() }) }));
 jest.mock("@/hooks/useEstoqueConsulta", () => ({ useEstoqueConsulta: () => ({ consulta: mockEstado.consulta, carregando: false, semCusto: false }) }));
 jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: {} }) }));
-let mockModulos = ["estoque", "configuracoes", "pdv"];
+let mockModulos = ["estoque", "configuracoes", "pdv", "estoque.colar_lista"];
 jest.mock("@/hooks/useVisibleModules", () => {
   const actual = jest.requireActual("@/hooks/useVisibleModules");
   return { ...actual, useVisibleModules: () => new Set(mockModulos), useVisibleModulesProntos: () => true };
@@ -188,20 +188,22 @@ beforeEach(() => {
   mockSituacao.mockReset().mockResolvedValue(com());
   mockLink.mockReset().mockResolvedValue({ token: "t", url: "https://app.getaura.com.br/manda-foto/t", vence_em: "" });
   Object.assign(mockEstado, { semProdutos: true, demo: false, consulta: false, offline: false });
-  mockModulos = ["estoque", "configuracoes", "pdv"];
+  mockModulos = ["estoque", "configuracoes", "pdv", "estoque.colar_lista"];
 });
 afterEach(() => { act(() => { r && r.unmount(); }); r = null; });
 
-test("1.2: chama para mandar foto, e os outros três caminhos abrem o que já existia", async () => {
+test("1.2: chama para mandar foto, e os outros quatro caminhos abrem o que já existia", async () => {
   mockSituacao.mockResolvedValue({ ...com(), prazo_se_mandar_agora: daquiA(20) });
   await montar();
   expect(porId(r, "estoque-vazio")).toHaveLength(0);
   const t = tela(r);
-  for (const frase of ["Nenhum produto ainda", "Das peças ou do seu caderno. A gente cadastra os produtos e você confere.", "Ou do seu jeito", "Tenho a nota do fornecedor", "Tenho uma planilha", "Vou cadastrar à mão", "pronto até "]) expect(t).toContain(frase);
+  for (const frase of ["Nenhum produto ainda", "Das peças ou do seu caderno. A gente cadastra os produtos e você confere.", "Ou do seu jeito", "Tenho a nota do fornecedor", "Tenho uma planilha", "Tenho uma lista digitada", "Vou cadastrar à mão", "pronto até "]) expect(t).toContain(frase);
   toca("estoque-abrir-mandar-foto");
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/estoque/mandar-foto", params: { origem: "estoque" } });
   toca("estoque-vazio-planilha");
   expect(mockEscolherArquivo).toHaveBeenCalled();
+  toca("estoque-vazio-lista");
+  expect(mockPush).toHaveBeenCalledWith("/chatgpt/lista?origem=estoque");
   toca("estoque-vazio-chegou");
   expect(porId(r, "stub-chegou")).toHaveLength(1);
   toca("estoque-vazio-produto");
