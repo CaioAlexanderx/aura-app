@@ -18,7 +18,9 @@ import { toast } from "@/components/Toast";
 import { avisoDeEstoque } from "@/utils/salao";
 import { textoDoErro } from "@/components/screens/pdv/erroNoCaixa";
 import { aoRecarregar, apagarVendaGuardada, guardarVenda, recuperarVenda } from "@/utils/vendaGuardada";
-import { chaveDaTaxa, cobradoNoCarrinho, ehIdDeCatalogo, taxaDeServico, type ItensPorLinha } from "@/utils/comanda";
+import { chaveDaTaxa, chaveDasComandas, chaveDoCouvert, cobradoNoCarrinho, ehIdDeCatalogo, linhaDoCouvert, taxaDeServico, type Comanda, type ItensPorLinha } from "@/utils/comanda";
+import { chaveDaComandaNoSalao, chaveDoSalao, salaoApi } from "@/services/salaoApi";
+import { comandaApi } from "@/services/comandaApi";
 import { camposDaCondicionalNaVenda, ehErroDaCondicional } from "@/utils/condicionalNoCaixa";
 import { TEXTOS_DA_MUDANCA, avisoDaVendaNoLugar, camposDaMudancaNaVenda, ehRecusaDaMudanca, ehVendaNoLugar, itensQueBaixam, lerNoLugar, levouDoProduto, type ControleDaMudanca } from "@/utils/vendaNoLugar";
 import { linhaDoFrete, valorDoFrete } from "@/utils/frete";
@@ -333,6 +335,13 @@ export function useCart(
   // e também quando o operador esvazia o carrinho na mão (efeito abaixo):
   // carrinho vazio não está cobrando comanda nenhuma.
   var [comanda, setComanda] = useState<ComandaNoCarrinho | null>(null);
+  // 29/12/2026: a comanda DESTE desenho da tela, para a resposta do couvert.
+  const comandaRef = useRef<ComandaNoCarrinho | null>(null);
+  comandaRef.current = comanda;
+  // A comanda cujo couvert está sendo tirado no servidor (a ref segura o toque
+  // duplo; o estado esmaece a linha).
+  const tirandoCouvertRef = useRef<string | null>(null);
+  const [tirandoCouvert, setTirandoCouvert] = useState<string | null>(null);
 
   // 21/12/2026 (qa-me-01, utils/ordensNoCarrinho): ordens de serviço postas
   // no carrinho (carro pronto, óculos sem sinal). Vão como service_order_ids
@@ -665,6 +674,7 @@ export function useCart(
     setSplitPayments(Array.isArray(v.splitPayments) ? v.splitPayments : []);
     setQuoteId(v.quoteId ?? null);
     setComanda(v.comanda && v.comanda.id ? v.comanda : null);
+    if (v.comanda && v.comanda.id) conferirCouvert(v.comanda);
     setOrdens(ordensValidas(v.ordens));
     setLotAllocationsMap(v.lotAllocations && typeof v.lotAllocations === "object" ? v.lotAllocations : {});
     setFreteValor(typeof v.frete === "string" ? v.frete : "");
@@ -1204,15 +1214,113 @@ export function useCart(
     if (couponApplied) setCouponApplied(null);
   }
 
-  function removeItem(productId: string) {
-    // A parte virou a comanda inteira: a linha voltaria na hora, sem explicação.
-    if (comanda && comanda.porLinha && comanda.porLinha.couvert && comanda.porLinha.couvert.key === productId) {
-      toast.warning("O couvert entra quando a comanda inteira é cobrada. Para tirar ou mudar, use \"Ajustar\" na conta da mesa.");
+  // 29/12/2026: a lixeira na linha do couvert faz o mesmo que zerar no
+  // "Ajustar" da conta da mesa. Só no carrinho não adiantava: na parte que virou
+  // a comanda inteira a linha voltava, e na comanda inteira o servidor recusava
+  // a venda. A linha só sai com a resposta; o servidor diz quem pode.
+  function tirarCouvert() {
+    if (!comanda || isProcessing || tirandoCouvertRef.current) return;
+    const alvo = comanda;
+    if (isDemo || !companyId) {
+      semCouvertNoCarrinho(alvo.id);
+      toast.success("Couvert tirado desta comanda.");
       return;
     }
+    const empresa = companyId;
+    const atualizar = function(nova?: Comanda) {
+      if (nova) qc.setQueryData(chaveDaComandaNoSalao(empresa, alvo.number), { comanda: nova });
+      else qc.invalidateQueries({ queryKey: chaveDaComandaNoSalao(empresa, alvo.number) });
+      qc.invalidateQueries({ queryKey: chaveDoSalao(empresa) });
+      qc.invalidateQueries({ queryKey: chaveDasComandas(empresa) });
+    };
+    const falhou = function(err: any) {
+      const code = err?.data?.code;
+      // Pago em outra venda: não se cobra de novo, a linha sai.
+      if (code === "COUVERT_JA_COBRADO") semCouvertNoCarrinho(alvo.id);
+      if (err?.isNetworkError && err?.code !== "timeout") {
+        toast.warning("O couvert entra quando a comanda inteira é cobrada. Para tirar ou mudar, use \"Ajustar\" na conta da mesa.");
+        return;
+      }
+      atualizar();
+      toast.error(code === "COMANDA_NOT_FOUND"
+        ? "Não há comanda " + alvo.number + " aberta."
+        : textoDoErro(err, "Não deu para tirar o couvert. Tente de novo."));
+    };
+    let pedido: Promise<{ comanda: Comanda }>;
+    try {
+      pedido = salaoApi.couvert(empresa, alvo.number, { unit: 0, motivo: "Tirado no Caixa", comanda_id: alvo.id });
+    } catch (err) { falhou(err); return; }
+    tirandoCouvertRef.current = alvo.id;
+    setTirandoCouvert(alvo.id);
+    pedido
+      .then(function(r) {
+        semCouvertNoCarrinho(alvo.id);
+        atualizar(r?.comanda);
+        toast.success("Couvert tirado desta comanda.");
+      }, falhou)
+      .finally(function() { tirandoCouvertRef.current = null; setTirandoCouvert(null); });
+  }
+
+  /** Tira a linha do couvert DESTA comanda e não deixa ela voltar quando a
+   *  parte vira a comanda inteira. Outra comanda no carrinho: não mexe. */
+  function semCouvertNoCarrinho(comandaId: string) {
+    if (comandaRef.current?.id !== comandaId) return;
+    porCouvertNaComanda(comandaId, null);
+    tirarDoCarrinho(chaveDoCouvert(comandaId));
+  }
+  function porCouvertNaComanda(comandaId: string, linha: ItensPorLinha["couvert"] | null) {
+    setComanda(function(prev) {
+      if (!prev || prev.id !== comandaId || !prev.porLinha) return prev;
+      const { couvert: _antes, ...por } = prev.porLinha;
+      return { ...prev, porLinha: linha ? { ...por, couvert: linha } : por };
+    });
+  }
+
+  /** A venda voltou (página recarregada, outra tela): o couvert pode ter sido
+   *  tirado, ajustado ou pago nesse meio tempo. Vale o do servidor. */
+  function conferirCouvert(guardada: ComandaNoCarrinho) {
+    if (!companyId || isDemo) return;
+    const chave = chaveDoCouvert(guardada.id);
+    let pedido: Promise<{ comanda: Comanda }>;
+    try { pedido = comandaApi.get(companyId, guardada.number); } catch { return; }
+    pedido.then(function(r) {
+      const atual = comandaRef.current;
+      if (!r?.comanda || r.comanda.id !== guardada.id || atual?.id !== guardada.id || finalizandoRef.current) return;
+      const linha = linhaDoCouvert(r.comanda);
+      if (linha === undefined) return;
+      const noCarrinho = vendaRef.current?.cart.find(function(i) { return i.productId === chave; });
+      porCouvertNaComanda(guardada.id, linha);
+      if (!linha) { if (noCarrinho) tirarDoCarrinho(chave); return; }
+      if (!noCarrinho) {
+        // Parte da comanda: quem põe a linha é o efeito acima, se couber.
+        if (!atual.parcial) addToCart({ id: linha.key, name: linha.name, price: linha.price });
+        return;
+      }
+      if (noCarrinho.name === linha.name) return;
+      setCart(function(prev) {
+        return prev.map(function(i) {
+          if (i.productId !== chave) return i;
+          const noCartaoNovo = i.cardPrice != null ? precoNoCartaoDoItem(linha.price, null, cardCfg) : null;
+          return {
+            ...i, name: linha.name, price: linha.price, listPrice: linha.price,
+            ...(noCartaoNovo != null ? { cardPrice: noCartaoNovo, cardListPrice: noCartaoNovo } : {}),
+          };
+        });
+      });
+    }).catch(function() { /* sem resposta: o servidor confere na venda */ });
+  }
+
+  function removeItem(productId: string) {
+    if (comanda && chaveDoCouvert(comanda.id) === productId) { tirarCouvert(); return; }
+    tirarDoCarrinho(productId);
+  }
+
+  /** Só do carrinho (a comanda não muda): é o que "Limpar" usa. */
+  function tirarDoCarrinho(productId: string) {
     setCart(function(prev) { return prev.filter(function(i) { return i.productId !== productId; }); });
     setLotAllocations(productId, []);
-    if (couponApplied) setCouponApplied(null);
+    // Pela ref: a resposta do couvert chega depois do desenho que a pediu.
+    if (couponRef.current) { couponRef.current = null; setCouponApplied(null); }
   }
 
   function selectCustomer(id: string | null, name: string | null, phone?: string | null) {
@@ -1275,6 +1383,11 @@ export function useCart(
     crediario?: { installments: number; first_due_date: string; credit_account_id?: string },
   ) {
     if (nadaNaVenda || isProcessing) return;
+    // O couvert está saindo da comanda: a venda cobraria o que já não existe.
+    if (comanda && tirandoCouvertRef.current === comanda.id) {
+      toast.info("O couvert está sendo tirado. Espere um instante e finalize de novo.");
+      return;
+    }
     // 12/11/2026: desconto acima de 50% sem confirmação não vai para a venda.
     if (!pedirConfirmacaoDoDesconto(function() { finalizeSale(saleDate, crediario); })) return;
     // Bloqueio só quando split está ativo e não fecha
@@ -1761,6 +1874,10 @@ export function useCart(
         // Salão (16/12/2026): o couvert desta comanda já saiu numa venda
         // anterior. Vale a frase do servidor; a venda não sai.
         toast.error(String(err?.data?.error || "").trim() || "O couvert desta comanda já foi cobrado. Abra a comanda de novo para conferir.");
+      } else if (errCode === "COUVERT_TIRADO" && comanda) {
+        // 29/12/2026: outra pessoa tirou o couvert com a linha ainda aqui.
+        semCouvertNoCarrinho(comanda.id);
+        toast.error("O couvert foi tirado desta comanda. Confira o total e finalize de novo.");
       } else if (errCode === "LICENCA_VENCIDA") {
         // ap-33: sem internet e a licença offline deste computador venceu (7 dias).
         toast.error("Sem internet, e o modo sem internet deste computador venceu. Conecte o computador para vender: com internet o Caixa funciona normal.");
@@ -1855,7 +1972,9 @@ export function useCart(
     // Preço no cartão: os dois totais (null com a opção desligada), o
     // desconto efetivo do cupom no método e a regra do cupom.
     precoNoCartao, couponDiscount, setCouponRule,
-    addToCart, setQty, updateQty, setUnitPrice, removeItem, finalizeSale, newSale,
+    addToCart, setQty, updateQty, setUnitPrice, removeItem, tirarDoCarrinho, finalizeSale, newSale,
+    // 29/12/2026: a linha do couvert que está saindo da comanda (null = nenhuma).
+    linhaSaindo: tirandoCouvert ? chaveDoCouvert(tirandoCouvert) : null,
     // 17/11/2026 (p-146): itens lançados durante a espera da venda, que abrem
     // a próxima (newSale). A tela ainda não mostra; o aviso vem em outro card.
     itensDaProximaVenda,

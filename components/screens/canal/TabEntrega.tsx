@@ -37,6 +37,7 @@ import {
   bairrosParaSalvar, escreverValor, lerValor, linhasDosBairros, type LinhaDeBairro,
 } from "./entrega";
 import { BairrosDaEntrega } from "./BairrosDaEntrega";
+import { CampoComFoco, MolduraDoCampo, SEM_CONTORNO } from "./focoDoCampo";
 
 // Narrow mode: phones estreitas (<480px) precisam stack do mode-grid
 const NARROW = Dimensions.get("window").width < 480;
@@ -565,6 +566,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
           {pickupEnabled ? (
             <View style={{ marginTop: 6 }}>
               <Field
+                comFoco
                 label="Endereço de retirada"
                 value={pickupAddress}
                 onChange={handlePickupAddress}
@@ -578,6 +580,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
               <View style={s.sectionSep} />
 
               <Field
+                comFoco
                 label="Tempo para ficar pronto"
                 value={pickupEtaText}
                 onChange={handlePickupEta}
@@ -677,19 +680,19 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                 <>
                   <View style={s.sectionSep} />
                   <Text style={cs.fieldLabel}>Taxa de entrega</Text>
-                  <View style={s.inlineInput}>
+                  <MolduraDoCampo style={s.inlineInput}>
                     <View style={s.inlinePrefixWrap}>
                       <Text style={s.inlinePrefix}>R$</Text>
                     </View>
                     <TextInput
-                      style={s.inlineField}
+                      style={[s.inlineField, SEM_CONTORNO]}
                       value={deliveryFeeText}
                       onChangeText={handleDeliveryFee}
                       placeholder="0,00"
                       placeholderTextColor={p.ink3}
                       keyboardType="decimal-pad"
                     />
-                  </View>
+                  </MolduraDoCampo>
                   <Text style={s.helper}>
                     Mesmo valor para qualquer endereço dentro da área que você atende.
                   </Text>
@@ -701,9 +704,9 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                 <>
                   <View style={s.sectionSep} />
                   <Text style={cs.fieldLabel}>CEP de origem</Text>
-                  <View style={[s.inlineInput, { maxWidth: 200 }]}>
+                  <MolduraDoCampo style={[s.inlineInput, { maxWidth: 200 }]}>
                     <TextInput
-                      style={[s.inlineField, { paddingLeft: 4 }]}
+                      style={[s.inlineField, { paddingLeft: 4 }, SEM_CONTORNO]}
                       value={originZipMasked}
                       onChangeText={handleOriginZip}
                       placeholder="00000-000"
@@ -711,7 +714,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                       keyboardType="numeric"
                       maxLength={9}
                     />
-                  </View>
+                  </MolduraDoCampo>
                   <Text style={s.helper}>
                     A distância é calculada em km entre esse CEP e o CEP do cliente.
                   </Text>
@@ -756,9 +759,9 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                     <>
                       {tiers.map((t, idx) => (
                         <View key={idx} style={s.tierRow}>
-                          <View style={s.tierField}>
+                          <MolduraDoCampo style={s.tierField}>
                             <CampoDeNumero
-                              style={s.tierInput}
+                              style={[s.tierInput, SEM_CONTORNO]}
                               valor={t.max_km}
                               escrever={escreverKm}
                               aoMudar={(n) => updateTier(idx, { max_km: n })}
@@ -768,13 +771,13 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                               keyboardType="decimal-pad"
                             />
                             <Text style={s.tierUnit}>km</Text>
-                          </View>
-                          <View style={s.tierField}>
+                          </MolduraDoCampo>
+                          <MolduraDoCampo style={s.tierField}>
                             <View style={s.inlinePrefixWrapSm}>
                               <Text style={s.tierPrefix}>R$</Text>
                             </View>
                             <CampoDeNumero
-                              style={s.tierInput}
+                              style={[s.tierInput, SEM_CONTORNO]}
                               valor={t.fee}
                               escrever={escreverValor}
                               aoMudar={(n) => updateTier(idx, { fee: n })}
@@ -783,7 +786,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                               placeholderTextColor={p.ink3}
                               keyboardType="decimal-pad"
                             />
-                          </View>
+                          </MolduraDoCampo>
                           <Pressable
                             onPress={() => removeTier(idx)}
                             style={s.tierRemove}
@@ -819,19 +822,19 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                   <Icon name="tag" size={16} color={accent.primaryStrong} />
                   <Text style={s.freteBlockTitle}>Frete grátis acima de</Text>
                 </View>
-                <View style={s.inlineInput}>
+                <MolduraDoCampo style={s.inlineInput}>
                   <View style={s.inlinePrefixWrap}>
                     <Text style={s.inlinePrefix}>R$</Text>
                   </View>
                   <TextInput
-                    style={s.inlineField}
+                    style={[s.inlineField, SEM_CONTORNO]}
                     value={freeAboveText}
                     onChangeText={handleFreeAbove}
                     placeholder="0,00"
                     placeholderTextColor={p.ink3}
                     keyboardType="decimal-pad"
                   />
-                </View>
+                </MolduraDoCampo>
                 <Text style={s.helper}>
                   Opcional. Cliente que comprar acima desse valor não paga frete.
                 </Text>
@@ -841,12 +844,12 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                 <>
                   <View style={s.sectionSep} />
                   <Text style={cs.fieldLabel}>Pedido mínimo</Text>
-                  <View style={s.inlineInput}>
+                  <MolduraDoCampo style={s.inlineInput}>
                     <View style={s.inlinePrefixWrap}>
                       <Text style={s.inlinePrefix}>R$</Text>
                     </View>
                     <TextInput
-                      style={s.inlineField}
+                      style={[s.inlineField, SEM_CONTORNO]}
                       value={minimoText}
                       onChangeText={handleMinimo}
                       placeholder="0,00"
@@ -854,7 +857,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                       accessibilityLabel="Pedido mínimo"
                       keyboardType="decimal-pad"
                     />
-                  </View>
+                  </MolduraDoCampo>
                   <Text style={s.helper}>
                     Opcional. Conta o valor dos produtos, sem a taxa. Vale para entrega, não para retirada.
                   </Text>
@@ -865,6 +868,7 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
 
               {/* --- ETA --- */}
               <Field
+                comFoco
                 label="Tempo estimado de entrega"
                 value={deliveryEtaText}
                 onChange={handleDeliveryEta}
@@ -928,11 +932,9 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                 <Text style={s.hourLabel}>{label}</Text>
                 <View style={s.hourFieldGroup}>
                   <Text style={s.hourSmall}>Abre</Text>
-                  <TextInput
-                    style={[
-                      s.hourInput,
-                      ((day.open && !isValidTime(day.open)) || erroNoDia) && s.hourInputError,
-                    ]}
+                  <CampoComFoco
+                    style={s.hourInput}
+                    erro={((day.open && !isValidTime(day.open)) || erroNoDia) && s.hourInputError}
                     value={day.open}
                     onChangeText={(v) => updateHourDay(key, { open: maskTime(v) })}
                     placeholder="—"
@@ -943,11 +945,9 @@ export function TabEntrega({ config, saveConfig, isSaving, vitrine = "comum", on
                 </View>
                 <View style={s.hourFieldGroup}>
                   <Text style={s.hourSmall}>Fecha</Text>
-                  <TextInput
-                    style={[
-                      s.hourInput,
-                      ((day.close && !isValidTime(day.close)) || erroNoDia) && s.hourInputError,
-                    ]}
+                  <CampoComFoco
+                    style={s.hourInput}
+                    erro={((day.close && !isValidTime(day.close)) || erroNoDia) && s.hourInputError}
                     value={day.close}
                     onChangeText={(v) => updateHourDay(key, { close: maskTime(v) })}
                     placeholder="—"

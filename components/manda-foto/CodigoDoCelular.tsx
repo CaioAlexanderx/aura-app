@@ -16,7 +16,7 @@ export function CodigoDoCelular({ companyId }: { companyId: string | null | unde
   const { data } = useLinkDoCelular(companyId, true);
   if (!data?.url) return null;
   return (
-    <View testID="manda-foto-codigo" style={{ alignItems: "center", gap: 14, flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 }}>
+    <View testID="manda-foto-codigo" style={{ alignItems: "center", gap: 14, flexGrow: 0, flexShrink: 0, flexBasis: 232 }}>
       <View accessibilityLabel="Código para abrir no celular" style={{ position: "relative", padding: 14, borderRadius: 4, backgroundColor: "#fff" }}>
         <Canto em="a" />
         <Canto em="b" />

@@ -207,6 +207,12 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // backend (services/modules.js) ainda NAO conhece a chave (mesmo caso de
   // 'onboarding.checkin').
   'onboarding.trazer_produtos': 'essencial',
+  // 30/12/2026 -- Entrada do ChatGPT (constants/entradaChatgpt.ts): "Sua conta
+  // esta pronta" e "Cole a lista aqui", telas cheias sem item de menu, cada
+  // uma com chave PROPRIA (regra 3). Essencial. O backend (services/modules.js)
+  // ainda NAO conhece as chaves (mesmo caso de 'onboarding.checkin').
+  'onboarding.entrada_chatgpt': 'essencial',
+  'estoque.colar_lista': 'essencial',
   // 12/11/2026 -- Recebe na Aura, situacao da subconta (RA-06,
   // app/(tabs)/recebe/status.tsx). Tela sem item de menu, chave PROPRIA
   // (regra 3). O plano NAO libera nada: a tela so abre com a flag
@@ -344,7 +350,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // kits. Estoque so consulta nao entra: a tela mostra custo e margem.
   // 28/12/2026 -- Historico do produto: tambem com o Estoque. Estoque so
   // consulta nao entra: a tela mostra precos, faturamento e clientes.
-  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits', 'estoque.historico_produto'],
+  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits', 'estoque.historico_produto', 'onboarding.entrada_chatgpt', 'estoque.colar_lista'],
   // 30/10/2026 -- Estoque so consulta: mesma tela, mesmo modulo, sem mod novo
   // porque e variacao da tela (utils/estoqueConsulta.ts). So o modulo estoque:
   // Black Friday e Fornecedores mostram valores e nao entram.
@@ -442,6 +448,9 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   kits: 'estoque',
   // 28/12/2026 -- historico do produto: a tela e do Estoque.
   'estoque.historico_produto': 'estoque',
+  // 30/12/2026 -- entrada do ChatGPT: a lista vira produto no Estoque.
+  'onboarding.entrada_chatgpt': 'estoque',
+  'estoque.colar_lista': 'estoque',
   // 18/12/2026 -- painel_perfumaria (fase 6): sem o Painel, some junto.
   painel_perfumaria: 'painel',
   // 18/12/2026 -- recomendador_perfumaria (fase 5): mora no Caixa; sem Caixa, some junto.

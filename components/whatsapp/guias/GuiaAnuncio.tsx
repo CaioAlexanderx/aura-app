@@ -15,6 +15,7 @@ import { findTourTarget } from "@/components/onboarding/SpotlightTour";
 import { useAuthStore } from "@/stores/auth";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { usePendingTour, normalizarPath } from "@/stores/pendingTour";
+import { usePainelDeEstreia } from "@/stores/painelDeEstreia";
 import { useWaGuias } from "@/stores/waGuias";
 import type { Vistos } from "@/utils/waGuiasVistos";
 import { empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
@@ -44,19 +45,27 @@ export function seloNovoWhatsapp(_company?: unknown, _vistos?: Vistos): boolean 
 
 export function GuiaAnuncio() {
   const pathname = usePathname();
-  const { user, company, isDemo, consolidatedView } = useAuthStore();
+  const { user, company, isDemo, consolidatedView, trialActive } = useAuthStore();
   const modulos = useVisibleModules();
   const pendente = usePendingTour((s) => s.pending);
   const carregar = useWaGuias((s) => s.carregar);
   const vistos = useWaGuias((s) => s.vistos);
   const marcar = useWaGuias((s) => s.marcar);
   const userId = (user as any)?.id as string | undefined;
+  // Loja sem produto e sem venda: a novidade espera o Painel de sempre (30/12/2026).
+  const estreando = usePainelDeEstreia((s) => s.naTela);
 
   useEffect(() => { carregar(userId); }, [carregar, userId]);
 
   const chave = "anuncio" as const;
   const noPainel = normalizarPath(pathname) === "/";
-  const elegivel = WEB && noPainel && !!userId && !!chave && !pendente
+  // O WhatsApp chegou em 28/11 e o teste dura 15 dias: quem está no teste criou
+  // a conta depois, e para essa pessoa não é novidade. Conta como visto.
+  const contaNova = trialActive === true;
+  useEffect(() => {
+    if (contaNova && userId && noPainel && !vistos[chave]) marcar(chave);
+  }, [contaNova, userId, noPainel, vistos, marcar, chave]);
+  const elegivel = WEB && !contaNova && noPainel && !!userId && !!chave && !pendente && !estreando
     && podeVerAnuncio({ user, company, consolidado: consolidatedView === true, demo: isDemo === true, modulos, jaVisto: !!vistos[chave] });
 
   const [visivel, setVisivel] = useState(false);

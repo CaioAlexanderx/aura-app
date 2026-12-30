@@ -23,12 +23,14 @@ jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
   return { ...RN, useWindowDimensions: () => ({ width: mockLargura, height: 900, scale: 1, fontScale: 1 }) };
 });
+let mockCaixa: () => Promise<any> = () => Promise.resolve({ settings: { venda_sem_cadastro: true } });
 const mockDashboard = jest.fn(); const mockVendas = jest.fn(); const mockRequest = jest.fn(); const mockEmail = jest.fn();
 jest.mock("@/services/api", () => ({
   dashboardApi: { aggregate: (...a: any[]) => mockDashboard(...a) },
   companiesApi: { salesAnalytics: () => Promise.resolve({ summary: {}, series: [], by_payment: [] }) },
   authApi: { sendEmailVerification: () => mockEmail() },
   request: (...a: any[]) => mockRequest(...a),
+  pdvSettingsApi: { get: () => mockCaixa() },
 }));
 jest.mock("@/services/meAggregates", () => ({ meAggregatesApi: { dashboard: () => Promise.resolve({}), salesAnalytics: () => Promise.resolve({}), sales: () => Promise.resolve({ sales: [], total: 0 }) } }));
 jest.mock("@/services/salesApi", () => ({ salesApi: { list: (...a: any[]) => mockVendas(...a) } }));
@@ -65,11 +67,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import DashboardScreen from "@/app/(tabs)/index";
 import { TETO_DA_ESPERA_MS } from "@/components/estreia/useEstreia";
 import { useFotoDaPrimeiraPeca } from "@/stores/fotoDaPrimeiraPeca";
+import { usePainelDeEstreia } from "@/stores/painelDeEstreia";
 
 jest.setTimeout(60000);
 
 const ZERO = { net: 0, revenue: 0, expenses: 0, salesToday: 0, salesCountToday: 0, salesCountMonth: 0, recentSales: [] };
-const LOJA = { id: "A", trade_name: "Loja Centro", plan: "essencial", billing_status: "trial", trial: { mode: "fixo", dias_restantes: 15, started_by_sale_at: null } };
+const LOJA = { id: "A", trade_name: "Loja Centro", plan: "essencial", billing_status: "trial", trial: { mode: "fixo", dias_restantes: 15, ends_at: "2050-01-14T15:00:00Z", started_by_sale_at: null } };
 let produtos: () => Promise<any>;
 let foto: () => Promise<any>;
 const NUNCA = () => new Promise<any>(() => {});
@@ -102,6 +105,7 @@ const painelDeSempre = (t: any) => !tem(t, "painel-de-estreia") && !tem(t, "pain
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
+  mockCaixa = () => Promise.resolve({ settings: { venda_sem_cadastro: true } });
   mockAuth = {
     user: { id: "u1", name: "Marina Teste", email_verified: true }, company: LOJA, token: "t", isDemo: false, isStaff: false, trialActive: true,
     consolidatedView: false, companyCount: 1, availableCompanies: [LOJA], loadCompanies: jest.fn(), switchCompany: jest.fn(),
@@ -123,11 +127,13 @@ describe("aparece", () => {
     const { tree } = await montar();
     expect(estreou(tree)).toBe(true);
     for (const outro of ["TrialBanner", "Fila", "AvisoDoLimite", "PrimeirosPassos", "ConfigurarJuntos"]) expect(peca(tree, outro)).toBe(false);
+    // A novidade do WhatsApp também espera (GuiaAnuncio lê daqui).
+    expect(usePainelDeEstreia.getState().naTela).toBe(true);
     // Mensalidade continua avisando.
     expect(peca(tree, "AvisoDeAtraso")).toBe(true);
     const t = texto(tree);
     for (const frase of [
-      "O Caixa é seu, sem prazo.", "O restante da Aura você testa grátis por 15 dias.", ", Marina.", "Sua loja ainda não tem produtos.", "Comece por aqui",
+      "O Caixa é seu, sem prazo.", "O restante da Aura você testa grátis até 14 de janeiro.", ", Marina|.", "Sua loja ainda não tem produtos.", "Comece por aqui",
       "Mande foto das peças ou do seu caderno. A gente cadastra os produtos e você confere.", "pronto até amanhã, ", "Mandar foto",
       "Com cliente no balcão, venda sem cadastrar.", "Abrir o Caixa", "Ver o Painel completo",
     ]) expect(t).toContain(frase);
@@ -229,6 +235,7 @@ describe("sai da estreia", () => {
     const { tree } = await montar();
     await apertar(tree, "estreia-completo");
     expect(painelDeSempre(tree)).toBe(true);
+    expect(usePainelDeEstreia.getState().naTela).toBe(false);
     expect(painelDeSempre((await montar()).tree)).toBe(true);
     mockAuth = { ...mockAuth, user: { ...mockAuth.user, id: "u2" } };
     expect(estreou((await montar()).tree)).toBe(true);
@@ -272,6 +279,17 @@ describe("sai da estreia", () => {
 });
 
 describe("botões", () => {
+  it.each([
+    ["desligada", () => Promise.resolve({ settings: { venda_sem_cadastro: false } })],
+    ["de servidor antigo", () => Promise.resolve({ settings: {} })],
+    ["sem resposta", () => Promise.reject(new Error("fora"))],
+  ])("venda sem cadastro %s: não promete o que o Caixa não faz", async (_n, resposta: any) => {
+    mockCaixa = resposta;
+    const { tree } = await montar();
+    expect(estreou(tree)).toBe(true);
+    expect(tem(tree, "estreia-caixa")).toBe(false);
+    expect(texto(tree)).not.toContain("venda sem cadastrar");
+  });
   it("Mandar foto e Abrir o Caixa", async () => {
     const { tree } = await montar();
     await apertar(tree, "estreia-mandar-foto");
@@ -320,12 +338,11 @@ describe("botões", () => {
     await apertar(tree, "estreia-reenviar"); await flush(2);
     expect(mockErro).toHaveBeenLastCalledWith("Erro ao enviar código");
   });
-  it("celular: Ajuda abre o suporte, sem o código nem a segunda frase da faixa", async () => {
+  it("celular: sem o código, a segunda frase da faixa nem outra Ajuda além da do topo", async () => {
     mockLargura = 390;
     const { tree } = await montar();
     expect(texto(tree)).not.toContain("O restante da Aura");
     expect(peca(tree, "Codigo")).toBe(false);
-    await apertar(tree, "estreia-ajuda");
-    expect(mockPush).toHaveBeenLastCalledWith("/suporte");
+    expect(tem(tree, "estreia-ajuda")).toBe(false);
   });
 });

@@ -259,6 +259,11 @@ export function couvertPago(cv: CouvertDaComanda | null | undefined): boolean {
   return !!cv && cv.pago === true;
 }
 
+/** Chave do react-query das comandas abertas. */
+export function chaveDasComandas(companyId: string) {
+  return ["comandas-abertas", companyId] as const;
+}
+
 /** A linha do couvert no carrinho e no cupom: "Couvert artístico (4 × R$ 15,00)". */
 export function nomeDaLinhaDoCouvert(cv: CouvertDaComanda): string {
   return "Couvert artístico (" + (Number(cv.pessoas) || 0) + " × " + brl(Number(cv.unit) || 0) + ")";
@@ -571,6 +576,16 @@ export function cobradoNoCarrinho(
     }
   }
   return { ids: ids, qtd: qtd, sobra: sobra };
+}
+
+/** A linha do couvert que a comanda ainda tem por cobrar, pelo servidor.
+ *  null = sem couvert, tirado ou já pago; undefined = servidor antigo, que não
+ *  fala de couvert (aí o carrinho fica como está). */
+export function linhaDoCouvert(c: Comanda): { key: string; name: string; price: number } | null | undefined {
+  if (c.couvert === undefined) return undefined;
+  const valor = valorDoCouvert(c.couvert);
+  if (!(valor > 0) || !c.couvert) return null;
+  return { key: chaveDoCouvert(c.id), name: nomeDaLinhaDoCouvert(c.couvert), price: valor };
 }
 
 /** A seleção cobre a comanda inteira (todos os itens, cada um na quantidade

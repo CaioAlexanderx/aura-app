@@ -67,8 +67,10 @@ export const salaoApi = {
   juntar: function (companyId: string, origem: number, destino: number) {
     return request<{ comanda: Comanda }>(base(companyId) + "/comandas/" + origem + "/juntar", { method: "POST", body: { destino: destino }, retry: 0 });
   },
-  /** Couvert da comanda. `unit` 0 tira. Mudar um que já existia exige motivo. */
-  couvert: function (companyId: string, number: number, dados: { unit: number; pessoas: number; motivo?: string }) {
+  /** Couvert da comanda. `unit` 0 tira. Mudar um que já existia exige motivo.
+   *  `comanda_id` (29/12/2026): a comanda que o Caixa cobra; se o número já for
+   *  de outra, o servidor recusa. O servidor antigo ignora. */
+  couvert: function (companyId: string, number: number, dados: { unit: number; pessoas?: number; motivo?: string; comanda_id?: string }) {
     return request<{ comanda: Comanda }>(base(companyId) + "/comandas/" + number + "/couvert", { method: "PUT", body: dados, retry: 0 });
   },
 };

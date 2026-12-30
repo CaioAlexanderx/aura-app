@@ -43,7 +43,7 @@ import { dataHoraSP } from "@/utils/planilhaDeVendas";
 import { ProdutosComLucro } from "./ProdutosComLucro";
 import { NomeDoProduto } from "@/components/historico-produto/Encaixes";
 import { useLinkDoHistorico } from "@/components/historico-produto/useHistoricoDoProduto";
-import { periodoDaVenda } from "@/components/historico-produto/links";
+import { periodoDaVenda, rotaDaVenda } from "@/components/historico-produto/links";
 import { hojeEmSaoPaulo } from "@/components/calendario-financeiro/regras";
 import { NotaPendente, type PreenchidoAgora } from "@/components/nfe55/NotaPendente";
 import { esperaNcm, semNcmDoErro, TEXTOS_NOTA_PENDENTE, type NcmAvulso } from "@/utils/notaSemNcm";
@@ -154,7 +154,7 @@ export function SaleDetailModal({
   const { emitNfce, isEmitting } = useEmitNfce(companyId);
   const { reemitTrocaFiscal, isReemitting } = useReemitTrocaFiscal(companyId);
   const avulsosRef = useRef<{ saleId: string; lista: NcmAvulso[] } | null>(null);
-  const { company } = useAuthStore();
+  const { company, consolidatedView } = useAuthStore();
   const effectiveCompanyId = companyId || company?.id;
   // 28/12/2026: o nome do produto abre o histórico dele, com esta venda destacada.
   const linkHistorico = useLinkDoHistorico(effectiveCompanyId, visible ? (detail?.items || []).find((i) => i.product_id)?.product_id : null);
@@ -171,6 +171,8 @@ export function SaleDetailModal({
 
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  // 30/12/2026: a ordem desta troca ou devolução já foi cobrada em outra venda.
+  const [outraVenda, setOutraVenda] = useState<{ de: string; texto: string; rota: string } | null>(null);
   // 17/11/2026: "Cancelar a nota junto" (só aparece dentro do prazo).
   const [cancelarNotaJunto, setCancelarNotaJunto] = useState(true);
   const [editando, setEditando] = useState(false);
@@ -219,7 +221,14 @@ export function SaleDetailModal({
       setCancelReason("");
       onClose();
     } catch (err: any) {
-      toast.error(err?.data?.error || err?.message || "Erro ao cancelar venda");
+      const d = err?.data;
+      // Só há o que abrir quando a venda é de uma loja que esta tela alcança.
+      const alcanca = d?.company_id && (d.company_id === company?.id || consolidatedView);
+      if (d?.code === "OS_COBRADA_DE_NOVO" && d.sale_id && alcanca) {
+        setOutraVenda({ de: saleId, texto: d.error, rota: rotaDaVenda(d.sale_id, d.company_id) });
+        return;
+      }
+      toast.error(d?.error || err?.message || "Erro ao cancelar venda");
     }
   }
 
@@ -878,6 +887,14 @@ export function SaleDetailModal({
                 onPress={function() { setConfirmCancel(false); onClose(); router.push(ROTA_TROCA_PDV as any); }} />
             </View>
           )}
+          {outraVenda && outraVenda.de === saleId && (
+            <View style={[s.notaBox, s.notaBoxAmber]} testID="venda-cancelar-outra-venda" accessibilityRole="alert">
+              <Text style={s.notaText}>{outraVenda.texto}</Text>
+              <Button testID="venda-abrir-outra" title="Abrir a venda" size="sm" variant="secondary"
+                style={{ alignSelf: "flex-start", marginTop: 8 }}
+                onPress={function() { setOutraVenda(null); setConfirmCancel(false); setCancelReason(""); onClose(); router.push(outraVenda.rota as any); }} />
+            </View>
+          )}
           <Text style={s.confirmFieldLabel}>Motivo (opcional)</Text>
           <TextInput
             style={s.confirmInput}
@@ -889,7 +906,7 @@ export function SaleDetailModal({
             maxLength={200}
           />
           <View style={s.confirmActions}>
-            <Button title="Voltar" variant="ghost" full disabled={isCancelling} onPress={function() { setConfirmCancel(false); setCancelReason(""); }} />
+            <Button title="Voltar" variant="ghost" full disabled={isCancelling} onPress={function() { setOutraVenda(null); setConfirmCancel(false); setCancelReason(""); }} />
             <Button testID="venda-cancelar-confirmar" title={isTroca ? "Sim, cancelar troca" : isDevolucao ? "Sim, desfazer"
               : prazoDaNotaDaVenda ? (prazoDaNotaDaVenda.dentro && cancelarNotaJunto ? TEXTOS_PRAZO_NFCE.botaoCancelarVendaENota : TEXTOS_PRAZO_NFCE.botaoCancelarSoVenda)
               : "Sim, cancelar venda"} variant="danger" full loading={isCancelling} onPress={handleConfirmCancel} />

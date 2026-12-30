@@ -12,6 +12,7 @@ import { useTemProduto } from "@/hooks/useTemProduto";
 import { checkinQueryKey } from "@/services/checkinApi";
 import type { SituacaoMandaFoto } from "@/services/mandaFotoApi";
 import { useAuthStore } from "@/stores/auth";
+import { usePainelDeEstreia } from "@/stores/painelDeEstreia";
 import {
   decidirFase, escolheuCompleto, jaVendeu, lembrarCompleto, lembrarQuePassou, lojaJaPassou, podeEstrear, type FaseDaEstreia,
 } from "./regras";
@@ -81,6 +82,12 @@ export function useEstreia(p: {
   useEffect(() => {
     if (pode && cid && (vendeu === true || temProduto === true)) lembrarQuePassou(cid);
   }, [pode, cid, vendeu, temProduto]);
+
+  const naTela = fase !== "painel";
+  useEffect(() => {
+    usePainelDeEstreia.setState({ naTela });
+    return () => usePainelDeEstreia.setState({ naTela: false });
+  }, [naTela]);
 
   // Sem resposta, fica no Painel de sempre até a pessoa abrir a tela de novo.
   const semResposta = fase === "painel" && pode && !viuCompleto && !passou && vendeu !== true && temProduto !== true;
