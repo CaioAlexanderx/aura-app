@@ -109,6 +109,13 @@ export function handshakeDoMe(resposta: unknown): HandshakeDoMe | null {
   return { codigo: codigoDoCadastro(resposta), estado: h.estado };
 }
 
+/** O número que a pessoa deu no cadastro (só vem para quem é dono), ou null. */
+export function numeroDoMe(resposta: unknown): string | null {
+  const h = resposta && typeof resposta === "object" ? (resposta as any).whatsapp_handshake : null;
+  const d = h && typeof h === "object" ? String(h.whatsapp || "").replace(/\D/g, "") : "";
+  return d.length >= 10 ? d : null;
+}
+
 export const TEXTOS_ZAP_NO_PAINEL = {
   titulo: "Seu WhatsApp ainda não foi confirmado",
   sub: (codigo: string | null) => (codigo

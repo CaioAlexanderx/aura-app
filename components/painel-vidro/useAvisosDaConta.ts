@@ -21,6 +21,7 @@ import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { toast } from "@/components/Toast";
 import { TEXTO_DO_CONVITE, conviteDispensado, dispensarConvite, podeVerConvite } from "@/utils/avisosNoCelular";
 import { permissionsQueryKey } from "@/utils/permissionsQueryKey";
+import { FALHA_AO_REENVIAR, reenviarConfirmacao } from "@/utils/reenviarConfirmacao";
 import { TEXTOS_ZAP_NO_PAINEL, handshakeDoMe, linkDoHandshake, type HandshakeDoMe } from "@/utils/whatsappDoCadastro";
 import { adiar, foiAdiado } from "./regras/lembranca";
 import { faltaNoCadastro, textoDoCadastro } from "./regras/cadastro";
@@ -101,13 +102,7 @@ export function useAvisosDaConta(): { fila: AvisoDaConta[]; guiaDoIphone: boolea
 
   if (!user.email_verified) fila.push({
     chave: "email", texto: "Confirme seu e-mail para não perder o acesso à conta.", botao: "Confirmar e-mail",
-    agir: () => fazer("email", async () => {
-      const r = await authApi.sendEmailVerification();
-      if (r.already_verified) {
-        useAuthStore.setState({ user: { ...user, email_verified: true } });
-        toast.success("E-mail já verificado!");
-      } else toast.success("Código enviado! Verifique seu e-mail.");
-    }, "Erro ao enviar código"),
+    agir: () => fazer("email", reenviarConfirmacao, FALHA_AO_REENVIAR),
     agoraNao: () => calar("email"),
   });
 

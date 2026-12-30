@@ -80,6 +80,14 @@ var SECTIONS: Section[] = [
     color: "#0ea5e9",
   },
   {
+    key: "fotos",
+    icon: "image",
+    title: "Fotos das lojas",
+    description: "Fotos e listas que as lojas mandaram: montar as peças e liberar para a loja conferir.",
+    route: "/gestao-aura-fotos",
+    color: "#a855f7",
+  },
+  {
     key: "painel",
     icon: "dashboard",
     title: "Painel",

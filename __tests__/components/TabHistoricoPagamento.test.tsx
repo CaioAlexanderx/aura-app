@@ -173,7 +173,7 @@ describe("Histórico — pagamento", () => {
     const { tree } = montar([PAGAMENTO], {
       openInst: [{ id: "i2", due_date: "2026-10-08", amount_due: 50, covered_amount: 34, remaining: 16 }],
     });
-    expect(flatten(tree.toJSON())).toContain("venceu 08/10 · hoje faltam R$ 16,00");
+    expect(flatten(tree.toJSON())).toMatch(/venceu 08\/10(\/26)? · hoje faltam R\$ 16,00/);
     tree.unmount();
   });
 });

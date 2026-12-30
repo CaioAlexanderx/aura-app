@@ -35,6 +35,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
+import { MAX_BYTES_FOTO, prepararFoto } from "@/components/screens/hub/midiaWeb";
 import { useAuthStore } from "@/stores/auth";
 import { productImagesApi, type ProductImage } from "@/services/productImagesApi";
 import {
@@ -171,19 +172,25 @@ export function escolherFoto(aoEscolher: (base64: string, contentType: string) =
     const file = input.files?.[0];
     if (input.parentNode) input.parentNode.removeChild(input);
     if (!file) return;
-    if (file.size > MAX_MB * 1024 * 1024) {
-      toast.error("Imagem deve ter no máximo " + MAX_MB + "MB");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result || "");
-      const base64 = dataUrl.split(",")[1];
-      if (!base64) { toast.error("Não consegui ler o arquivo"); return; }
-      aoEscolher(base64, file.type || "image/jpeg");
+    const comoVeio = () => {
+      if (file.size > MAX_MB * 1024 * 1024) {
+        toast.error("Imagem deve ter no máximo " + MAX_MB + "MB");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        const base64 = dataUrl.split(",")[1];
+        if (!base64) { toast.error("Não consegui ler o arquivo"); return; }
+        aoEscolher(base64, file.type || "image/jpeg");
+      };
+      reader.onerror = () => toast.error("Não consegui ler o arquivo");
+      reader.readAsDataURL(file);
     };
-    reader.onerror = () => toast.error("Não consegui ler o arquivo");
-    reader.readAsDataURL(file);
+    if (file.size <= MAX_BYTES_FOTO) { comoVeio(); return; }
+    // 30/12/2026: a foto de celular passa disto com facilidade, e o servidor
+    // recusa corpo acima de 5 MB (uns 3,7 MB de arquivo). Reduz antes de mandar.
+    prepararFoto(file).then((foto) => aoEscolher(foto.base64, foto.mime), comoVeio);
   };
   input.click();
 }
