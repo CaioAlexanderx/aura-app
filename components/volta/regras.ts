@@ -38,7 +38,7 @@ export const TEXTOS_VOLTA = {
   ajuste: "Aviso da manhã",
   ajusteTitulo: "Avisar por três manhãs",
   ajusteApoio: (restam: number) =>
-    (restam === 1 ? "Falta uma manhã." : "Faltam " + (restam === 2 ? "duas" : "três") + " manhãs.") + " Chega no celular ou, sem ele, no seu e-mail.",
+    (restam === 1 ? "Falta uma manhã." : "Faltam " + (restam === 2 ? "duas" : "três") + " manhãs.") + " Chega como notificação ou, sem ela, no seu e-mail.",
   ajusteHora: "A que horas a loja abre",
 } as const;
 

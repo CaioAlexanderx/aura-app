@@ -250,7 +250,7 @@ describe("Configurações", () => {
   test("desliga, muda a hora e some para quem não combinou", async () => {
     resposta = COMBINADA({ restam: 2 });
     const t = await montar(<BlocoDaVolta />);
-    expect(texto(t)).toContain("Faltam duas manhãs. Chega no celular ou, sem ele, no seu e-mail.");
+    expect(texto(t)).toContain("Faltam duas manhãs. Chega como notificação ou, sem ela, no seu e-mail.");
     await tocar(t, "volta-hora-8");
     await act(async () => { porId(t, "toggle-aviso-da-manha").props.onValueChange(false); });
     await espera();
