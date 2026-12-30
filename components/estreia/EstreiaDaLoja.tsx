@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { View } from "react-native";
 import { CartaoProntas, CartaoRecebemos } from "@/components/manda-foto/CartoesDoEnvio";
 import { CodigoDoCelular } from "@/components/manda-foto/CodigoDoCelular";
+import { CartaoDaMudanca } from "@/components/mudanca/CartaoDaMudanca";
 import { escolherFoto } from "@/components/screens/estoque/item-form/GaleriaDeFotos";
 import { greeting } from "@/components/screens/dashboard/types";
 import { toast } from "@/components/Toast";
@@ -20,7 +21,7 @@ import { FALHA_AO_REENVIAR, reenviarConfirmacao } from "@/utils/reenviarConfirma
 import { PainelDeEstreia } from "./PainelDeEstreia";
 import { faixaDaEstreia, metaDaEstreia } from "./regras";
 
-export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto, onVerCompleto }: {
+export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto, mudanca, onVerCompleto }: {
   celular: boolean;
   loja: string;
   nome: string;
@@ -29,6 +30,8 @@ export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto
   visiveis: Set<string>;
   /** null = o envio de fotos está desligado, ou o servidor não respondeu. */
   foto: SituacaoMandaFoto | null;
+  /** O que veio do outro sistema e espera a loja conferir. */
+  mudanca?: string | null;
   onVerCompleto: () => void;
 }) {
   const router = useRouter();
@@ -60,8 +63,9 @@ export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto
   const lotes = lotesAbertos(foto);
   const montando = lotes.find(emMontagem);
   const prontos = lotes.filter(esperaALoja);
-  const envio = montando || prontos.length ? (
+  const envio = mudanca || montando || prontos.length ? (
     <View testID="estreia-envio" style={{ gap: 14 }}>
+      {mudanca ? <CartaoDaMudanca texto={mudanca} estica={celular} /> : null}
       {prontos.map((l) => <CartaoProntas key={l.id} lote={l} estica={celular} onConferir={(id) => abrirConferirPecas(router, id)} />)}
       {montando ? <CartaoRecebemos lote={montando} codigo={codigo} onMandarMais={mandarFoto} /> : null}
     </View>

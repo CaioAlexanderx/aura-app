@@ -8,11 +8,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { OLHA_O_CELULAR_MS, OLHA_O_LOTE_MS, useMandaFoto } from "@/components/manda-foto/useMandaFoto";
+import { useMudanca } from "@/components/mudanca/useMudanca";
 import { useTemProduto } from "@/hooks/useTemProduto";
 import { checkinQueryKey } from "@/services/checkinApi";
 import type { SituacaoMandaFoto } from "@/services/mandaFotoApi";
 import { useAuthStore } from "@/stores/auth";
 import { usePainelDeEstreia } from "@/stores/painelDeEstreia";
+import { MOD_MUDANCA, textoDoAviso } from "@/utils/mudanca";
 import {
   decidirFase, escolheuCompleto, jaVendeu, lembrarCompleto, lembrarQuePassou, lojaJaPassou, podeEstrear, type FaseDaEstreia,
 } from "./regras";
@@ -33,7 +35,7 @@ export function useEstreia(p: {
   painel: Consulta;
   /** As últimas vendas; null = a pessoa não vê Vendas. */
   vendas: Consulta | null;
-}): { fase: FaseDaEstreia; foto: SituacaoMandaFoto | null; verCompleto: () => void } {
+}): { fase: FaseDaEstreia; foto: SituacaoMandaFoto | null; /** A importação pronta para conferir, em uma frase. */ mudanca: string | null; verCompleto: () => void } {
   const { user, company, isDemo, isStaff, trialActive, consolidatedView } = useAuthStore() as any;
   const qc = useQueryClient();
   const cid: string | null = company?.id || null;
@@ -73,11 +75,14 @@ export function useEstreia(p: {
 
   // Servidor sem a rota, sem permissão ou desligado: segue sem o envio de fotos.
   const foto = useMandaFoto(cid, perguntar && temProduto !== true, p.comCodigo ? OLHA_O_CELULAR_MS : OLHA_O_LOTE_MS);
+  // O que veio do outro sistema: também se sabe antes de mostrar, para um chamado não virar outro.
+  const verMudanca = perguntar && temProduto !== true && p.visiveis.has(MOD_MUDANCA);
+  const mudanca = useMudanca(cid, verMudanca);
 
   const fase = decidirFase({
     pode, viuCompleto, passou, desistiu, falhou, vendeu, temProduto,
     online: p.online,
-    fotoSabida: foto.isSuccess || foto.isError,
+    fotoSabida: (foto.isSuccess || foto.isError) && (!verMudanca || mudanca.isSuccess || mudanca.isError),
     entradaCarregando: useIsFetching({ queryKey: checkinQueryKey(cid) }) > 0 || p.estoque.carregando,
   });
 
@@ -103,6 +108,7 @@ export function useEstreia(p: {
   return {
     fase,
     foto: foto.data?.ligado ? foto.data : null,
+    mudanca: mudanca.data?.ligada ? textoDoAviso(mudanca.data.mudanca, mudanca.data.crediario) : null,
     verCompleto: () => { if (cid) { lembrarCompleto(uid, cid); setViuAgora(uid + "." + cid); } },
   };
 }

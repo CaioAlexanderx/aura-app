@@ -44,7 +44,7 @@ const COMPLETO = { trade_name: "Loja", legal_name: "Loja", cnpj: "x", cpf: "x", 
 async function flush(n = 6) { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); }
 const porId = (t: any, id: string) => t.root.findAll((n: any) => n.props && n.props.testID === id)[0];
 const texto = (t: any) => JSON.stringify(t.toJSON() || "");
-const qual = (t: any) => ["email", "whatsapp", "instalar", "avisos", "cadastro"].find((c) => porId(t, "aviso-" + c)) || null;
+const qual = (t: any) => ["mudanca", "email", "whatsapp", "instalar", "avisos", "cadastro"].find((c) => porId(t, "aviso-" + c)) || null;
 const apertar = async (t: any, id: string) => { await act(async () => { porId(t, id).props.onPress(); }); await flush(3); };
 async function montar() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -169,4 +169,45 @@ test("loja nova: cada botão só para quem tem a tela", () => {
   expect(texto(t)).not.toContain("Lançar receita");
   act(() => { t = renderer.create(<EmptyDashboard name="Ana" onPress={jest.fn()} />); });
   expect(texto(t)).toContain("Cadastrar produto");
+});
+
+// ── A importação do outro sistema (3.1, 30/12/2026) ─────────
+const contagem = (faltam: number) => ({ total: faltam, faltam, pulados: 0, incompletos: 0, com_erro: 0, trazidos: 0, ja_existiam: 0 });
+const PRONTA = {
+  ligada: true, crediario: null,
+  mudanca: { id: "lote-1", origem: null, situacao: "pronta", criado_em: "2026-12-29T12:00:00Z", pronta_em: null, concluida_em: null, produtos: contagem(412), clientes: null, carnes: null },
+};
+const pedidosDaMudanca = () => mockPerms.mock.calls.filter((c) => String(c[0]).includes("/mudanca")).length;
+const comMudanca = (r: any) => mockPerms.mockImplementation((rota: string) => (String(rota).includes("/mudanca") ? (r instanceof Error ? Promise.reject(r) : Promise.resolve(r)) : Promise.resolve({ is_owner: true })));
+
+test("mudança pronta: vem primeiro na fila, leva à tela, e Agora não vale um dia só", async () => {
+  mockModulos = new Set(["painel", "configuracoes", "mudanca"]);
+  mockAuth.user.email_verified = false;
+  comMudanca(PRONTA);
+  const t = await montar();
+  expect(qual(t)).toBe("mudanca");
+  expect(texto(t)).toContain("Importação pronta. Confira 412 produtos.");
+  await apertar(t, "aviso-agir");
+  expect(mockPush).toHaveBeenCalledWith("/mudanca");
+  await apertar(t, "aviso-agora-nao");
+  expect(qual(t)).toBe("email");
+  expect(foiAdiado("mudanca.lote-1", Date.now() + 20 * 3600_000, 1)).toBe(true);
+  expect(foiAdiado("mudanca.lote-1", Date.now() + 25 * 3600_000, 1)).toBe(false);
+});
+
+test("sem mudança aberta, concluída, chave desligada ou servidor antigo: nada aparece, com uma pergunta só", async () => {
+  mockModulos = new Set(["painel", "configuracoes", "mudanca"]);
+  for (const r of [{ ligada: true, mudanca: null }, { ...PRONTA, mudanca: { ...PRONTA.mudanca, situacao: "concluida", produtos: contagem(0) } }, { ligada: false, mudanca: null }, Object.assign(new Error("404"), { status: 404 })]) {
+    mockPerms.mockClear(); comMudanca(r);
+    expect(qual(await montar())).toBeNull();
+    expect(pedidosDaMudanca()).toBe(1);
+  }
+});
+
+test("quem não cuida de estoque, clientes nem vendas não pergunta; Todas as lojas também não", async () => {
+  comMudanca(PRONTA);
+  expect(qual(await montar())).toBeNull();
+  mockModulos = new Set(["painel", "mudanca"]); mockAuth.consolidatedView = true;
+  expect(qual(await montar())).toBeNull();
+  expect(pedidosDaMudanca()).toBe(0);
 });

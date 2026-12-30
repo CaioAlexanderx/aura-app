@@ -18,15 +18,17 @@ import { ativarAviso, estadoDoAviso, type EstadoDoAviso } from "@/services/webPu
 import { useAuthStore } from "@/stores/auth";
 import { useInstalarApp } from "@/hooks/useInstalarApp";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
+import { useMudanca } from "@/components/mudanca/useMudanca";
 import { toast } from "@/components/Toast";
 import { TEXTO_DO_CONVITE, conviteDispensado, dispensarConvite, podeVerConvite } from "@/utils/avisosNoCelular";
+import { MOD_MUDANCA, ROTA_MUDANCA, textoDoAviso } from "@/utils/mudanca";
 import { permissionsQueryKey } from "@/utils/permissionsQueryKey";
 import { FALHA_AO_REENVIAR, reenviarConfirmacao } from "@/utils/reenviarConfirmacao";
 import { TEXTOS_ZAP_NO_PAINEL, handshakeDoMe, linkDoHandshake, type HandshakeDoMe } from "@/utils/whatsappDoCadastro";
 import { adiar, foiAdiado } from "./regras/lembranca";
 import { faltaNoCadastro, textoDoCadastro } from "./regras/cadastro";
 
-export type ChaveDeAviso = "email" | "whatsapp" | "instalar" | "avisos" | "cadastro";
+export type ChaveDeAviso = "mudanca" | "email" | "whatsapp" | "instalar" | "avisos" | "cadastro";
 export type AvisoDaConta = {
   chave: ChaveDeAviso;
   texto: string;
@@ -51,10 +53,14 @@ export function useAvisosDaConta(): { fila: AvisoDaConta[]; guiaDoIphone: boolea
   const [guiaDoIphone, setGuia] = useState(false);
   const instalar = useInstalarApp();
   // Completar o cadastro é nas Configurações: sem acesso a elas, sem aviso.
-  const podeCadastro = useVisibleModules().has("configuracoes");
+  const visiveis = useVisibleModules();
+  const podeCadastro = visiveis.has("configuracoes");
+  // 30/12/2026: o que veio do outro sistema e espera a loja conferir.
+  const mudanca = useMudanca(cid, ligado && visiveis.has(MOD_MUDANCA)).data;
 
-  const idDaLembranca = (c: ChaveDeAviso) => c + "." + (c === "email" ? user?.id : cid);
-  const calado = (c: ChaveDeAviso) => adiados.includes(idDaLembranca(c)) || foiAdiado(idDaLembranca(c));
+  const idDaLembranca = (c: ChaveDeAviso) => c + "." + (c === "email" ? user?.id : c === "mudanca" ? mudanca?.mudanca?.id : cid);
+  // A mudança não tem outra porta: "Agora não" vale até o dia seguinte.
+  const calado = (c: ChaveDeAviso) => adiados.includes(idDaLembranca(c)) || foiAdiado(idDaLembranca(c), Date.now(), c === "mudanca" ? 1 : undefined);
   const calar = (c: ChaveDeAviso, lembrar = true) => {
     if (lembrar) adiar(idDaLembranca(c));
     setAdiados((l) => [...l, idDaLembranca(c)]);
@@ -99,6 +105,13 @@ export function useAvisosDaConta(): { fila: AvisoDaConta[]; guiaDoIphone: boolea
 
   // ── a fila ────────────────────────────────────────────────
   const fila: AvisoDaConta[] = [];
+
+  const daMudanca = mudanca?.ligada ? textoDoAviso(mudanca.mudanca, mudanca.crediario) : null;
+  if (daMudanca) fila.push({
+    chave: "mudanca", texto: daMudanca, botao: "Conferir",
+    agir: () => router.push(ROTA_MUDANCA as any),
+    agoraNao: () => calar("mudanca"),
+  });
 
   if (!user.email_verified) fila.push({
     chave: "email", texto: "Confirme seu e-mail para não perder o acesso à conta.", botao: "Confirmar e-mail",

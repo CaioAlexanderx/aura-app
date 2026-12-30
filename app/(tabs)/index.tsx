@@ -201,7 +201,7 @@ export default function DashboardScreen() {
       <AvisoVenceHojeNoPainel />
       {estreia.fase === "espera" ? <EsperaDoPainel celular={celular} /> : null}
       {estreia.fase === "estreia" ? (
-        <EstreiaDaLoja celular={celular} loja={nomeDaLoja} nome={firstName} hoje={hoje} agora={agora} visiveis={visibleMods} foto={estreia.foto} onVerCompleto={estreia.verCompleto} />
+        <EstreiaDaLoja celular={celular} loja={nomeDaLoja} nome={firstName} hoje={hoje} agora={agora} visiveis={visibleMods} foto={estreia.foto} mudanca={estreia.mudanca} onVerCompleto={estreia.verCompleto} />
       ) : null}
       {estreia.fase !== "painel" ? null : <>
       <SkeletonStyle />

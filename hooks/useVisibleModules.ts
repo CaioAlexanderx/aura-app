@@ -42,6 +42,15 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // saiu so pelo valor vira produto. Chave PROPRIA (regra 3), mesmo plano do
   // Estoque, sem item no menu.
   'estoque.vendidos_sem_cadastro': 'essencial',
+  // 30/12/2026 -- Mudanca (utils/mudanca.ts): o que veio do outro sistema,
+  // pronto para a loja conferir. Tres telas sem item no menu (/mudanca,
+  // /mudanca/carnes, /mudanca/cadastros), cada uma com chave PROPRIA (regra 3);
+  // abrem pelo aviso do Painel. Essencial: sem o Crediario no plano, a tela dos
+  // carnes diz isso. O backend (services/modules.js) ainda NAO conhece as
+  // chaves (mesmo caso de 'onboarding.checkin').
+  mudanca: 'essencial',
+  'mudanca.carnes': 'essencial',
+  'mudanca.cadastros': 'essencial',
   // 13/10/2026 -- pagina "Black Friday" (/black-friday): funcoes da temporada
   // de fim de ano reunidas (o que vai faltar, assento de temporada, vale-troca
   // no cupom). Chave PROPRIA (regra 3), mesmo plano do Estoque
@@ -335,7 +344,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
   // 25/11/2026 -- a aba Condicionais (vendas.condicionais) tambem.
-  vendas:        ['vendas', 'crediario', 'crediario.config', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir'],
+  vendas:        ['vendas', 'crediario', 'crediario.config', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir', 'mudanca', 'mudanca.carnes'],
   // 13/10/2026 -- a pagina Black Friday acompanha quem decide a compra
   // (estoque) e quem monta a loja (configuracoes: assento e vale-troca).
   // Nao existe permissao propria no backend; cada secao da pagina checa o
@@ -354,7 +363,9 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // kits. Estoque so consulta nao entra: a tela mostra custo e margem.
   // 28/12/2026 -- Historico do produto: tambem com o Estoque. Estoque so
   // consulta nao entra: a tela mostra precos, faturamento e clientes.
-  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits', 'estoque.historico_produto', 'onboarding.entrada_chatgpt', 'estoque.colar_lista', 'estoque.vendidos_sem_cadastro'],
+  // 30/12/2026 -- Mudanca: cada parte com a permissao que ja tem no servidor:
+  // produto = estoque, cliente = clientes, carne = vendas (como o crediario).
+  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits', 'estoque.historico_produto', 'onboarding.entrada_chatgpt', 'estoque.colar_lista', 'estoque.vendidos_sem_cadastro', 'mudanca', 'mudanca.cadastros'],
   // 30/10/2026 -- Estoque so consulta: mesma tela, mesmo modulo, sem mod novo
   // porque e variacao da tela (utils/estoqueConsulta.ts). So o modulo estoque:
   // Black Friday e Fornecedores mostram valores e nao entram.
@@ -377,7 +388,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // segue mandando (MODULE_PLAN_MAP.hub_social + overrides) -- sem hub_social
   // na empresa, a permissao sozinha nao mostra as Conversas.
   // 19/12/2026 -- "veiculos" (Mecanica, fase 1): a garagem e do cliente.
-  clientes:      ['clientes', 'whatsapp', 'clientes.reativacao', 'canal', 'black_friday.loja_online', 'hub_social', 'veiculos'],
+  clientes:      ['clientes', 'whatsapp', 'clientes.reativacao', 'canal', 'black_friday.loja_online', 'hub_social', 'veiculos', 'mudanca', 'mudanca.cadastros'],
   // 13/11/2026 -- a aba Relatorios do Financeiro (p-115a) acompanha quem ve
   // o Financeiro. Quem nao ve custo continua vendo a aba, sem as colunas e
   // os modelos de custo (a tela e o backend cortam).

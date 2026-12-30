@@ -591,6 +591,7 @@ describe("Estoque", () => {
     // 28/12/2026: e o Histórico do produto (/estoque/historico, sem item no menu).
     // 30/12/2026: e Guardar os vendidos (/estoque/vendidos-sem-cadastro, sem item no menu).
     // 30/12/2026: e a entrada do ChatGPT (/chatgpt e /chatgpt/lista, sem item no menu).
-    expect(PERM_TO_MODULES["estoque"]).toEqual(["estoque", BLACK_FRIDAY_MOD, "fornecedores", "conferencia_estoque", "para_conferir", "validades", "kits", "estoque.historico_produto", "onboarding.entrada_chatgpt", "estoque.colar_lista", "estoque.vendidos_sem_cadastro"]);
+    // 30/12/2026: e a mudança (/mudanca e /mudanca/cadastros, sem item no menu).
+    expect(PERM_TO_MODULES["estoque"]).toEqual(["estoque", BLACK_FRIDAY_MOD, "fornecedores", "conferencia_estoque", "para_conferir", "validades", "kits", "estoque.historico_produto", "onboarding.entrada_chatgpt", "estoque.colar_lista", "estoque.vendidos_sem_cadastro", "mudanca", "mudanca.cadastros"]);
   });
 });

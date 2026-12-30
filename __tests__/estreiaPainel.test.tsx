@@ -366,3 +366,44 @@ describe("botões", () => {
     expect(tem(tree, "estreia-ajuda")).toBe(false);
   });
 });
+
+describe("a importação do outro sistema (3.1, 30/12/2026)", () => {
+  const conta = { total: 412, faltam: 412, pulados: 0, incompletos: 0, com_erro: 0, trazidos: 0, ja_existiam: 0 };
+  const PRONTA = { ligada: true, crediario: null, mudanca: { id: "m1", situacao: "pronta", criado_em: "2026-12-29T12:00:00Z", produtos: conta, clientes: null, carnes: null } };
+  let mudanca: () => Promise<any>;
+  beforeEach(() => {
+    mockModulos.add("mudanca");
+    const antes = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((rota: string) => (rota.includes("/mudanca") ? mudanca() : antes(rota)));
+  });
+  it("é o chamado da tela, e o envio de foto continua sem ser o principal", async () => {
+    mudanca = () => Promise.resolve(PRONTA);
+    const { tree } = await montar();
+    expect(estreou(tree)).toBe(true);
+    expect(texto(tree)).toContain("Importação pronta");
+    expect(texto(tree)).toContain("Confira 412 produtos.");
+    await apertar(tree, "estreia-ver-mudanca");
+    expect(mockPush).toHaveBeenCalledWith("/mudanca");
+  });
+  it("espera a resposta em vez de trocar o chamado na frente da pessoa", async () => {
+    let responde: any; mudanca = () => new Promise((r) => { responde = r; });
+    const { tree } = await montar();
+    expect(tem(tree, "painel-espera")).toBe(true);
+    await act(async () => { responde(PRONTA); }); await flush();
+    expect(tem(tree, "estreia-mudanca")).toBe(true);
+  });
+  it("sem mudança, desligada ou servidor antigo: a estreia de sempre", async () => {
+    for (const r of [() => Promise.resolve({ ligada: true, mudanca: null }), () => Promise.resolve({ ligada: false, mudanca: null }), () => Promise.reject(new Error("404"))]) {
+      mudanca = r;
+      const { tree } = await montar();
+      expect(estreou(tree)).toBe(true);
+      expect(tem(tree, "estreia-mudanca")).toBe(false);
+    }
+  });
+  it("loja que já vendeu não ganha a chamada da estreia", async () => {
+    mudanca = () => Promise.resolve(PRONTA);
+    mockAuth.company = { ...LOJA, trial: { ...LOJA.trial, started_by_sale_at: "2026-12-01T00:00:00Z" } };
+    await montar();
+    expect(chamadas("/mudanca")).toBe(0);
+  });
+});
