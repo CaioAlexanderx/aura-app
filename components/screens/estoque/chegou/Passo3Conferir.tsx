@@ -526,7 +526,8 @@ function PainelNovo({ l, decisao, semCusto, estreito, onDecidir, codigoRepetido 
               setPrecoTxt(m);
               const v = numeroPositivo(m);
               setUltimoPreco(v);
-              mudar({ preco: v });
+              // Digitado (ou apagado) deixa de seguir o markup.
+              mudar({ preco: v, markup: null });
             }}
             placeholder="0,00"
             placeholderTextColor={Colors.ink3}

@@ -87,6 +87,13 @@ const CATALOG: Record<string, CatalogEntry> = {
     accent: 'amber', icon: 'caixa', glyph: '📦',
     ctaLabel: 'Ver pedido', fallbackRoute: '/estoque?repor=1',
   },
+  // 30/12/2026: entrou no estoque uma peça que alguém pediu para avisar. O
+  // servidor manda o link daquele aviso; a queda abre todos por chamar.
+  loja_chegou_o_que_esperavam: {
+    label: 'Chegou o que clientes esperavam', severity: 'atencao', requiresAction: true,
+    accent: 'amber', icon: 'caixa', glyph: '📦',
+    ctaLabel: 'Ver quem esperava', fallbackRoute: '/estoque/quem-esperava',
+  },
   // 25/09/2026: lembretes do Financeiro (backend jobs/expenseDueReminderJob).
   // Somem depois de vistos — ver SOME_AO_VER.
   // 28/12/2026 (Calendário do Financeiro): mais três tipos, e o link passa a
@@ -471,6 +478,8 @@ export interface PrefRow {
   padrao:   boolean;
   /** Só existe para a loja que tem o crediário; sem ele a linha some. */
   soComCrediario?: boolean;
+  /** Só existe com "Avisar quando chegar" no ar nesta loja (o servidor responde). */
+  soComAvisarChegada?: boolean;
 }
 export interface PrefSection { titulo: string; nota?: string; linhas: PrefRow[] }
 
@@ -537,6 +546,7 @@ export const PREF_SECTIONS: PrefSection[] = [
     linhas: [
       { type: 'loja_estoque_baixo',  nome: 'Produto chegou ao mínimo', desc: 'Na hora em que chega ao mínimo. Mais um aviso às 8h do dia seguinte, se ainda estiver no mínimo e sem pedido enviado.', padrao: true },
       { type: 'loja_estoque_zerado', nome: 'Produto acabou',           desc: 'Na hora em que zera um produto que tem mínimo.', padrao: true },
+      { type: 'loja_chegou_o_que_esperavam', nome: 'Chegou o que clientes esperavam', desc: 'Quando entra no estoque uma peça que alguém pediu para avisar.', padrao: true, soComAvisarChegada: true },
       { type: 'app_banner',         nome: 'Novidades da Aura',        desc: 'Recursos novos e avisos do time.', padrao: true },
     ],
   },
@@ -590,6 +600,6 @@ export function mergePrefs(remote?: Record<string, boolean> | null): Record<stri
  *  Sem crediário, a linha das parcelas não conta: a loja não a vê e não teria
  *  como desligar. */
 export function allMuted(prefs: Record<string, boolean>, temCrediario = true): boolean {
-  const opcionais = PREF_ROWS.filter(r => !r.fixo && (temCrediario || !r.soComCrediario));
+  const opcionais = PREF_ROWS.filter(r => !r.fixo && !r.soComAvisarChegada && (temCrediario || !r.soComCrediario));
   return opcionais.length > 0 && opcionais.every(r => !prefs[r.type]);
 }

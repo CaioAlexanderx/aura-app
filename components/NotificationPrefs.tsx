@@ -20,6 +20,7 @@ import {
   EstadoDoAviso, estadoDoAviso, ativarAviso, desativarAviso, enviarAvisoDeTeste,
 } from '@/services/webPush';
 import { secoesDePreferencia, PrefRow } from '@/components/notificationEventModel';
+import { avisarChegadaApi } from '@/services/avisarChegadaApi';
 
 interface Props {
   companyId?: string;
@@ -220,7 +221,15 @@ function AvisosDoNavegadorWeb({ C, companyId }: { C: any; companyId?: string }) 
 export function NotificationPrefs({ prefs, onChange, companyId, colors, temCrediario = true }: Props) {
   const CGlobal = useColors();
   const C = colors ?? CGlobal;
-  const secoes = secoesDePreferencia(temCrediario);
+  // "Avisar quando chegar": a linha só existe para quem recebe esse aviso.
+  const [avisaChegada, setAvisaChegada] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    setAvisaChegada(false);
+    if (companyId) avisarChegadaApi.situacao(companyId).then((r) => { if (vivo) setAvisaChegada(!!r?.ligado && !!r.ver); }, () => {});
+    return () => { vivo = false; };
+  }, [companyId]);
+  const secoes = secoesDePreferencia(temCrediario).map(s => ({ ...s, linhas: s.linhas.filter(r => avisaChegada || !r.soComAvisarChegada) }));
 
   const toggle = (type: string) => {
     onChange({ ...prefs, [type]: !prefs[type] });
