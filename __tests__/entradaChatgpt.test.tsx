@@ -9,9 +9,11 @@ const mockReplace = jest.fn();
 const mockPush = jest.fn();
 const mockRouter = { replace: mockReplace, push: mockPush, canGoBack: () => false, back: jest.fn() };
 let mockNavState: any = { key: "raiz" };
+let mockParams: any = {};
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
   useRootNavigationState: () => mockNavState,
+  useLocalSearchParams: () => mockParams,
   Redirect: () => null,
 }));
 let mockAuth: any;
@@ -53,6 +55,7 @@ const LISTA = "Vestido midi linho, P M G, 6 un., R$ 189,90\nBlusa canelada azul,
 const espera = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 
 beforeEach(() => {
+  mockParams = {};
   [mockReplace, mockPush, mockSituacao, mockEnviarLista, mockMe, mockCopiar].forEach((m) => m.mockReset());
   mockNavState = { key: "raiz" };
   mockConsulta = false;
@@ -216,6 +219,16 @@ describe("Cole a lista aqui", () => {
     const t = await montar(ColarListaScreen);
     expect(achar(t, "lista-prazo")).toBeUndefined();
   });
+  test("quem vem do Estoque vê a lista de produtos, sem o ChatGPT; o resto é igual", async () => {
+    mockParams = { origem: "estoque" };
+    const t = await montar(ColarListaScreen);
+    for (const x of ["Lista de produtos", "Cole a lista aqui", "Uma peça por linha, com o que você tiver: nome, tamanho, cor, quantidade e preço."]) expect(tela(t)).toContain(x);
+    await escreve(t, "lista-texto", "???");
+    await tocar(t, "lista-enviar");
+    expect(tela(t)).toContain("Não encontramos nenhuma peça nesse texto. Escreva uma peça por linha.");
+    expect(tela(t)).not.toContain("ChatGPT");
+    expect(mockEnviarLista).not.toHaveBeenCalled();
+  });
   test("vazia, grande demais ou sem peça: explica e não envia", async () => {
     const t = await montar(ColarListaScreen);
     for (const [v, aviso] of [["  \n", TEXTOS_LISTA.vazia], ["Blusa, R$ 10,00\n".repeat(1500), TEXTOS_LISTA.grande], ["Claro! Me mande as fotos do caderno.", TEXTOS_LISTA.semPeca]]) {
@@ -243,6 +256,7 @@ describe("Cole a lista aqui", () => {
     const t = await montar(ColarListaScreen);
     await escreve(t, "lista-texto", LISTA + "\nSaia midi - P M - 119");
     expect(tela(t)).toContain("1 linha para corrigir");
+    expect(tela(t)).toContain("a gente confere essa linha.");
     expect(tela(t)).toContain("119 é o preço ou a quantidade?");
     expect(tela(t).indexOf("previa-duvida")).toBeLessThan(tela(t).indexOf("previa-peca"));
     await tocar(t, "lista-enviar");
@@ -252,6 +266,8 @@ describe("Cole a lista aqui", () => {
     const t = await montar(ColarListaScreen);
     await escreve(t, "lista-texto", LISTA + "\nSaia midi - P M - 119");
     await tocar(t, "previa-corrigir");
+    // A pergunta continua à vista enquanto a pessoa responde (Nina, 30/12/2026).
+    expect(achar(t, "previa-motivo").props.children).toBe("119 é o preço ou a quantidade?");
     expect(achar(t, "previa-campo-Preço").props.value).toBe("");
     await escreve(t, "previa-campo-Preço", "a combinar");
     await tocar(t, "previa-pronto");

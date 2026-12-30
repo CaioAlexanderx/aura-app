@@ -26,7 +26,7 @@ export const TEXTOS_AJUDA = {
   naoAbriu: "Não deu para abrir agora.",
   confira: "Confira a internet e tente de novo.",
   denovo: "Tentar de novo",
-  escolhaALoja: "A conversa fica guardada numa loja de cada vez.",
+  escolhaALoja: "Cada conversa fica guardada na loja em que foi aberta.",
 } as const;
 
 /** As chaves são as que a equipe já recebe; mudam só os nomes na tela. */
@@ -34,7 +34,7 @@ export const ASSUNTOS_DA_AJUDA = [
   { key: "suporte", label: "Dúvida ou ajuda" },
   { key: "bug", label: "Algo não funcionou" },
   { key: "dominio", label: "Endereço próprio na internet" },
-  { key: "consultoria", label: "Marcar uma conversa" },
+  { key: "consultoria", label: "Marcar um horário" },
 ] as const;
 export type AssuntoDaAjuda = (typeof ASSUNTOS_DA_AJUDA)[number]["key"];
 

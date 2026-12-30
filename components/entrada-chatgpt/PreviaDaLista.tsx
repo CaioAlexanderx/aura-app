@@ -9,8 +9,8 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { C, SANS, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Traco } from "@/components/painel-vidro/pecas";
-import { TOM } from "@/components/painel-vidro/tons";
-import { LinkVioleta, Marca, PilulaComIcone, Risco, TextInput, cartaoDeVidro, estiloDoCampo, letraDoCampo, useTela } from "@/components/manda-foto/pecas";
+import { Ponto } from "@/components/painel-vidro/movimento";
+import { LinkVioleta, PilulaComIcone, Risco, TextInput, cartaoDeVidro, estiloDoCampo, letraDoCampo, useTela } from "@/components/manda-foto/pecas";
 import { TEXTOS_PREVIA as T } from "@/constants/entradaChatgpt";
 import { motivoEmPalavras } from "@/utils/entradaChatgpt";
 import { escreverPeca, lerPrecoDoCampo, lerTamanhosDoCampo, precoEmTexto, tamanhosEmTexto, trocarItem, type ItemDaLista, type ListaLida, type PecaLida } from "@/utils/lerLista";
@@ -43,7 +43,12 @@ export function PreviaDaLista({ texto, lida, onMudar, travada }: Props) {
         style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 }}>
         <View style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 6, paddingVertical: 8 }}>
           <Text accessibilityLiveRegion="polite" style={tx(15, C.ink, "700", { lineHeight: 20 })}>{T.lidas(lida.pecas)}</Text>
-          {lida.duvidas ? <View><Marca tom="atenc" testID="previa-duvidas">{T.corrigir(lida.duvidas)}</Marca></View> : null}
+          {lida.duvidas ? (
+            <View testID="previa-duvidas" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Ponto cor={C.acc} tam={8} />
+              <Text style={tx(13.5, C.ink, "600", { lineHeight: 19 })}>{T.corrigir(lida.duvidas)}</Text>
+            </View>
+          ) : null}
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
           <Text style={tx(13.5, C.acc, "600")}>{aberta ? T.fechar : T.abrir}</Text>
@@ -58,7 +63,7 @@ export function PreviaDaLista({ texto, lida, onMudar, travada }: Props) {
       ) : null}
       {aberta ? (
         <View style={{ paddingBottom: 6 }}>
-          {lida.duvidas ? <Text style={tx(13.5, C.ink2, "400", { lineHeight: 19, paddingBottom: 8 })}>{T.assimMesmo}</Text> : null}
+          {lida.duvidas ? <Text style={tx(13.5, C.ink2, "400", { lineHeight: 19, paddingBottom: 8 })}>{T.assimMesmo(lida.duvidas)}</Text> : null}
           {emOrdem.map((item) => (
             <View key={item.de}>
               <Risco />
@@ -82,7 +87,7 @@ function Linha({ item, travada, onEditar, onTirar }: { item: ItemComPeca; travad
     return (
       <View testID="previa-duvida" style={{ paddingTop: 10, paddingBottom: 2, gap: 2 }}>
         <Text style={tx(14, C.ink, "600", { lineHeight: 20 })}>{item.texto}</Text>
-        <Text style={tx(13, TOM.atenc.texto, "600", { lineHeight: 18 })}>{motivoEmPalavras(item.motivo, item.trecho)}</Text>
+        <Text style={tx(13, C.ink2, "400", { lineHeight: 18 })}>{motivoEmPalavras(item.motivo, item.trecho)}</Text>
         <View style={{ flexDirection: "row", gap: 20 }}>
           {travada ? null : <LinkVioleta tamanho={13.5} onPress={onEditar} testID="previa-corrigir">{T.corrigirLinha}</LinkVioleta>}
           {travada ? null : <LinkVioleta tamanho={13.5} onPress={onTirar} testID="previa-tirar">{T.tirar}</LinkVioleta>}
@@ -122,7 +127,12 @@ function Editor({ item, onPronto, onTirar, onCancelar }: { item: ItemComPeca; on
   }
   return (
     <View testID="previa-editor" style={{ paddingVertical: 12, gap: 10 }}>
-      {item.tipo === "duvida" ? <Text style={tx(13, C.ink2, "400", { lineHeight: 19 })}>{item.texto}</Text> : null}
+      {item.tipo === "duvida" ? (
+        <View style={{ gap: 2 }}>
+          <Text style={tx(14, C.ink, "600", { lineHeight: 20 })}>{item.texto}</Text>
+          <Text testID="previa-motivo" style={tx(13, C.ink2, "400", { lineHeight: 18 })}>{motivoEmPalavras(item.motivo, item.trecho)}</Text>
+        </View>
+      ) : null}
       <Campo rotulo={T.nome} valor={nome} onMudar={setNome} foco inteiro erro={erro?.campo === "nome" ? erro.texto : null} />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
         <Campo rotulo={T.tamanhos} valor={tamanhos} onMudar={setTamanhos} />
@@ -147,8 +157,8 @@ function Campo({ rotulo, valor, onMudar, teclado, foco, inteiro, erro }: { rotul
     <View style={[{ minWidth: 0, gap: 4 }, inteiro ? null : { flexGrow: 1, flexShrink: 1, flexBasis: 130 }]}>
       <Text style={tx(13, C.ink2, "700", { lineHeight: 18 })}>{rotulo}</Text>
       <TextInput value={valor} onChangeText={onMudar} accessibilityLabel={rotulo} autoFocus={foco} inputMode={teclado || "text"} testID={"previa-campo-" + rotulo}
-        style={[estiloDoCampo, { fontFamily: SANS, fontSize: letraDoCampo(celular, 14.5) }, erro ? { borderColor: TOM.atenc.linha } : null]} />
-      {erro ? <Text accessibilityRole="alert" style={tx(13, TOM.atenc.texto, "600", { lineHeight: 18 })}>{erro}</Text> : null}
+        style={[estiloDoCampo, { fontFamily: SANS, fontSize: letraDoCampo(celular, 14.5) }, erro ? { borderColor: C.acc } : null]} />
+      {erro ? <Text accessibilityRole="alert" style={tx(13, C.ink, "600", { lineHeight: 18 })}>{erro}</Text> : null}
     </View>
   );
 }

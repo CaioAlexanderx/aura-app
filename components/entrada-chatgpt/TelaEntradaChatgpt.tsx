@@ -71,9 +71,11 @@ export function TelaEntradaChatgpt() {
           </View>
         </View>
 
-        <LinkParaFora d={DESENHO.conversa} href={linkParaOMeuWhatsapp(numero)} testID="entrada-whatsapp">{T.whatsapp}</LinkParaFora>
-        <View style={{ marginTop: celular ? "auto" : 0, gap: 2 }}>
+        <View style={{ gap: 2 }}>
+          <LinkParaFora d={DESENHO.conversa} href={linkParaOMeuWhatsapp(numero)} testID="entrada-whatsapp">{T.whatsapp}</LinkParaFora>
           <Text style={tx(13, C.ink3, "400", { lineHeight: 19 })}>{T.rodape}</Text>
+        </View>
+        <View style={{ marginTop: celular ? "auto" : 0 }}>
           <LinkVioleta onPress={() => router.replace("/(tabs)" as any)} testID="entrada-painel">{T.painel}</LinkVioleta>
         </View>
       </ScrollView>

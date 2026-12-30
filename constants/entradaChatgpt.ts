@@ -14,6 +14,8 @@ export const MOD_ENTRADA_CHATGPT = "onboarding.entrada_chatgpt";
 export const MOD_COLAR_LISTA = "estoque.colar_lista";
 export const ROTA_ENTRADA_CHATGPT = "/chatgpt";
 export const ROTA_COLAR_LISTA = "/chatgpt/lista";
+/** A mesma tela para quem vem do Estoque, com a lista digitada por conta própria. */
+export const ROTA_LISTA_DIGITADA = ROTA_COLAR_LISTA + "?origem=estoque";
 
 export const CHATGPT_URL = "https://chatgpt.com/";
 export const APP_URL = "https://app.getaura.com.br";
@@ -47,7 +49,7 @@ export const TEXTOS_PEDIDO = {
   copiado: "Pedido copiado",
   naoCopiou: "Copie o pedido",
   apoio: "Cole no ChatGPT e mande as fotos do caderno. Depois, copie a lista que ele devolver e cole aqui na Aura.",
-  apoioNaoCopiou: (toque: boolean) => "Este aparelho não deixou copiar sozinho. " + (toque ? "Segure o texto abaixo e copie." : "O texto abaixo já está selecionado: é só copiar.") + " No ChatGPT, cole e mande as fotos do caderno.",
+  apoioNaoCopiou: (toque: boolean) => "Este aparelho não copiou sozinho. " + (toque ? "Segure o texto abaixo e copie. Cole" : "O texto abaixo já está selecionado: copie, cole") + " no ChatGPT e mande as fotos do caderno. Depois, copie a lista que ele devolver e cole aqui na Aura.",
   rotulo: "O pedido",
   abrir: "Abrir o ChatGPT",
   agoraNao: "Agora não",
@@ -59,13 +61,13 @@ export const TEXTOS_LISTA = {
   apoio: "É a lista que o ChatGPT devolveu depois das fotos do caderno.",
   campo: "Lista",
   colar: "Colar",
-  coleNoCampo: "Toque no campo e cole.",
+  coleNoCampo: "Cole a lista no campo.",
   promessa: "A gente cadastra os produtos e você confere.",
   prazo: (p: string) => "pronto até " + p,
   enviar: "Enviar a lista",
   vazia: "Cole a lista antes de enviar.",
   grande: "A lista está muito grande. Mande em duas partes.",
-  semPeca: "Não achei nenhuma peça nesse texto. Cole a lista que o ChatGPT devolveu.",
+  semPeca: "Não encontramos nenhuma peça nesse texto. Cole a lista que o ChatGPT devolveu.",
   semConexao: "A lista não foi. Confira a internet e tente de novo.",
   naoFoi: "A lista não foi. Tente de novo.",
   irEstoque: "Ir para o Estoque",
@@ -74,12 +76,20 @@ export const TEXTOS_LISTA = {
   denovo: "Tentar de novo",
 } as const;
 
+/** O que muda na tela para quem vem do Estoque (Nina, 30/12/2026). */
+export const TEXTOS_LISTA_DIGITADA = {
+  ...TEXTOS_LISTA,
+  barra: "Lista de produtos",
+  apoio: "Uma peça por linha, com o que você tiver: nome, tamanho, cor, quantidade e preço.",
+  semPeca: "Não encontramos nenhuma peça nesse texto. Escreva uma peça por linha.",
+} as const;
+
 export const TEXTOS_PREVIA = {
   lidas: (q: number) => n(q, "peça lida", "peças lidas"),
   corrigir: (q: number) => n(q, "linha para corrigir", "linhas para corrigir"),
   abrir: "Ver as peças",
   fechar: "Esconder",
-  assimMesmo: "Pode enviar assim mesmo: a lista vai inteira e a gente confere essas linhas.",
+  assimMesmo: (q: number) => "Pode enviar assim mesmo: a lista vai inteira e a gente confere " + (q === 1 ? "essa linha." : "essas linhas."),
   corrigirLinha: "Corrigir",
   mudar: "Mudar",
   tirar: "Tirar da lista",

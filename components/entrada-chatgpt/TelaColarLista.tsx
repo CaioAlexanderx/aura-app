@@ -11,11 +11,10 @@ import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { TituloCfg } from "@/components/screens/configuracoes/casca/cfgUi";
 import { C, SANS, WEB, animaRise, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
-import { TOM } from "@/components/painel-vidro/tons";
 import { BotaoCheio, CartaoLuz, D, IconeQuadrado, Marca, PilulaComIcone, TelaComVolta, TextInput, cartaoDeVidro, estiloDoCampo, letraDoCampo, useTela } from "@/components/manda-foto/pecas";
 import { comLote } from "@/components/manda-foto/TelaMandarFoto";
 import { chaveMandaFoto } from "@/components/manda-foto/useMandaFoto";
-import { LISTA_MAX, ROTA_ENTRADA_CHATGPT, TEXTOS_LISTA as T } from "@/constants/entradaChatgpt";
+import { LISTA_MAX, ROTA_ENTRADA_CHATGPT, TEXTOS_LISTA, TEXTOS_LISTA_DIGITADA } from "@/constants/entradaChatgpt";
 import { mandaFotoApi, type LoteMandaFoto, type SituacaoMandaFoto } from "@/services/mandaFotoApi";
 import { falhaDaLista, juntarColado, temPeca } from "@/utils/entradaChatgpt";
 import { lerLista } from "@/utils/lerLista";
@@ -23,7 +22,10 @@ import { prazoEmPalavras, textoFicamProntos, textoRecebemos } from "@/utils/mand
 import { DESENHO } from "./pecas";
 import { PreviaDaLista } from "./PreviaDaLista";
 
-export function TelaColarLista({ companyId, situacao }: { companyId: string; situacao: SituacaoMandaFoto }) {
+type Textos = typeof TEXTOS_LISTA | typeof TEXTOS_LISTA_DIGITADA;
+
+export function TelaColarLista({ companyId, situacao, doEstoque }: { companyId: string; situacao: SituacaoMandaFoto; doEstoque?: boolean }) {
+  const T: Textos = doEstoque ? TEXTOS_LISTA_DIGITADA : TEXTOS_LISTA;
   const router = useRouter();
   const qc = useQueryClient();
   const { celular } = useTela();
@@ -36,7 +38,7 @@ export function TelaColarLista({ companyId, situacao }: { companyId: string; sit
   const prazo = prazoEmPalavras(situacao.prazo_se_mandar_agora);
 
   const mudar = (t: string) => { setTexto(t); setAviso(null); };
-  const voltar = () => { if (router.canGoBack?.()) router.back(); else router.replace(ROTA_ENTRADA_CHATGPT as any); };
+  const voltar = () => { if (router.canGoBack?.()) router.back(); else router.replace((doEstoque ? "/estoque" : ROTA_ENTRADA_CHATGPT) as any); };
   const parar = (recado: string) => { setAviso(recado); campo.current?.focus?.(); };
 
   async function colar() {
@@ -61,7 +63,7 @@ export function TelaColarLista({ companyId, situacao }: { companyId: string; sit
     } catch (e) { setAviso(falhaDaLista(e)); } finally { setEnviando(false); }
   }
 
-  if (recebida) return <Recebida lote={recebida} onEstoque={() => router.replace("/estoque" as any)} />;
+  if (recebida) return <Recebida T={T} lote={recebida} onEstoque={() => router.replace("/estoque" as any)} />;
 
   const botao = <BotaoCheio d={D.certo} estica onPress={enviar} ocupado={enviando} testID="lista-enviar">{T.enviar}</BotaoCheio>;
   return (
@@ -78,8 +80,8 @@ export function TelaColarLista({ companyId, situacao }: { companyId: string; sit
         <TextInput ref={campo} value={texto} onChangeText={mudar} multiline editable={!enviando} testID="lista-texto" accessibilityLabel={T.campo}
           {...(WEB ? ({ "aria-invalid": !!aviso, "aria-describedby": aviso ? "lista-aviso" : undefined, spellCheck: false } as any) : null)}
           style={[estiloDoCampo, { fontFamily: SANS, minHeight: 230, height: celular ? 230 : 280, paddingVertical: 12, fontSize: letraDoCampo(celular, 14), lineHeight: letraDoCampo(celular, 14) === 16 ? 23 : 21, fontWeight: "500", textAlignVertical: "top" },
-            aviso ? { borderColor: TOM.atenc.linha } : null]} />
-        <Text nativeID="lista-aviso" accessibilityRole="alert" testID="lista-aviso" style={aviso ? tx(13.5, TOM.atenc.texto, "600", { lineHeight: 19 }) : { height: 0 }}>{aviso || ""}</Text>
+            aviso ? { borderColor: C.acc } : null]} />
+        <Text nativeID="lista-aviso" accessibilityRole="alert" testID="lista-aviso" style={aviso ? tx(13.5, C.ink, "600", { lineHeight: 19 }) : { height: 0 }}>{aviso || ""}</Text>
       </View>
       <PreviaDaLista texto={texto} lida={lida} onMudar={mudar} travada={enviando} />
       <Text style={tx(14.5, C.ink, "400", { lineHeight: 21 })}>{T.promessa}</Text>
@@ -89,7 +91,7 @@ export function TelaColarLista({ companyId, situacao }: { companyId: string; sit
   );
 }
 
-function Recebida({ lote, onEstoque }: { lote: LoteMandaFoto; onEstoque: () => void }) {
+function Recebida({ T, lote, onEstoque }: { T: Textos; lote: LoteMandaFoto; onEstoque: () => void }) {
   const titulo = useRef<any>(null);
   useEffect(() => { titulo.current?.focus?.(); }, []);
   return (
