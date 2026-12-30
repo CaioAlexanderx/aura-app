@@ -13,6 +13,7 @@ import { TelaDosVendidos } from "@/components/vendidos/TelaDosVendidos";
 import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
 import { useVisibleModules, useVisibleModulesProntos } from "@/hooks/useVisibleModules";
 import { useAuthStore } from "@/stores/auth";
+import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { MOD_VENDIDOS } from "@/utils/vendidosSemCadastro";
 
 export default function VendidosSemCadastroScreen() {
@@ -27,7 +28,7 @@ export default function VendidosSemCadastroScreen() {
   if (consulta || isDemo) return <Redirect href={"/estoque" as any} />;
   return (
     <RequireCompanyScope context="vendidos_sem_cadastro" actionLabel="guardar o que foi vendido">
-      {company?.id ? <TelaDosVendidos companyId={company.id} loja={company.name || ""} item={typeof item === "string" ? item : null} /> : null}
+      {company?.id ? <TelaDosVendidos companyId={company.id} loja={nomeDaLojaDe(company) || ""} item={typeof item === "string" ? item : null} /> : null}
     </RequireCompanyScope>
   );
 }
