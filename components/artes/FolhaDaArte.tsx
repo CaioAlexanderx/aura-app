@@ -17,7 +17,7 @@ import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { IconeNoTom } from "@/components/painel-vidro/pecas";
 import { useLojaDaArte } from "@/hooks/useArtes";
 import { useAuthStore } from "@/stores/auth";
-import { copyText } from "@/utils/clipboard";
+import { copyText, copyToClipboard } from "@/utils/clipboard";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { legendaDaPeca } from "@/utils/arte/legenda";
 import { baixarArte, postarArte } from "@/utils/arte/postar";
@@ -83,6 +83,9 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, ao
   async function postar() {
     if (!pronta || postando) return;
     setPostando(true);
+    // Primeiro a cópia, ainda dentro do toque: depois que o compartilhar abre, o
+    // aparelho recusa. Recusou, segue calado: "Copiar a legenda" continua ali.
+    if (textoDaLegenda) copyToClipboard(textoDaLegenda).then((ok) => { if (ok) toast.success("Legenda copiada"); }, () => {});
     try {
       const r = await postarArte(pronta);
       if (r === "baixou") toast.success("Imagem baixada");
@@ -135,7 +138,7 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, ao
       {falhou || pronta?.fotoFalhou ? (
         <Fileira style={{ justifyContent: "space-between", flexWrap: "wrap", columnGap: 12, rowGap: 0 }}>
           <Text testID="arte-aviso" accessibilityLiveRegion="polite" style={tx(13.5, C.ink2, "400", { lineHeight: 19, flexShrink: 1 })}>
-            {falhou ? "Não deu para montar a arte agora." : "A foto não abriu. A arte saiu só com o texto."}
+            {falhou ? "Não deu para montar a arte. Tente de novo." : "A foto não abriu. A arte saiu só com o texto."}
           </Text>
           <Link peq onPress={denovo} testID="arte-de-novo">Tentar de novo</Link>
         </Fileira>
@@ -163,7 +166,7 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, ao
               </View>
             ) : null}
             <Campo rotulo="Nome na arte" valor={prefs.assina} vazio={loja?.nome || ""} onMudar={(v) => mudar({ assina: v })} testID="arte-assina" />
-            <Campo rotulo="Endereço ou WhatsApp" valor={prefs.contato ?? loja?.contato ?? ""} vazio="Se ficar vazio, não aparece" onMudar={(v) => mudar({ contato: v })} testID="arte-contato" />
+            <Campo rotulo="Endereço ou WhatsApp" valor={prefs.contato ?? loja?.contato ?? ""} vazio="Se ficar vazio, não aparece na arte." onMudar={(v) => mudar({ contato: v })} testID="arte-contato" />
           </View>
         ) : null}
       </View>

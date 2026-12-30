@@ -5,7 +5,7 @@
 // A lista é a sugestão do dia, montada no servidor (só peça que se vende). A
 // arte sai com a loja do produto. Quem posta é a pessoa.
 // ============================================================
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Image, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,8 @@ import { FundoDoPainel } from "@/components/painel-vidro/FundoDoPainel";
 import { Cartao, Selo, Traco } from "@/components/painel-vidro/pecas";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
+import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
+import { useAuthStore } from "@/stores/auth";
 import { CHAVE_DAS_SUGESTOES, useSugestoesDeArte } from "@/hooks/useArtes";
 import { artesApi, type SugestaoDeArte } from "@/services/artesApi";
 import { enderecoDaFoto } from "@/utils/arte/imagens";
@@ -54,7 +56,12 @@ export function TelaAvisarClientes() {
   const { data, isLoading, isError, refetch, loja, todas } = useSugestoesDeArte();
   const [aberta, setAberta] = useState<SugestaoDeArte | null>(null);
   const [mudando, setMudando] = useState(false);
-  const [aoGuardar, setAoGuardar] = useState(() => lerPreferencias(loja).aoGuardar);
+  const { availableCompanies } = useAuthStore();
+  // Em "Todas as lojas" as chaves valem para todas: ligada se alguma estiver.
+  const lojas = todas ? (availableCompanies || []).map((l) => String(l.id)) : [loja];
+  const [, reler] = useState(0);
+  const aoGuardar = lojas.some((l) => lerPreferencias(l).aoGuardar);
+  const oferecer = useFrenteDeModa() ? "Oferecer a arte depois de guardar uma peça" : "Oferecer a arte depois de guardar um produto";
 
   const itens = data?.itens || [];
   const grade = itens.filter((i) => i.motivo === "grade");
@@ -62,6 +69,7 @@ export function TelaAvisarClientes() {
   const minis = [grade[0], voltou[0], ...grade.slice(1), ...voltou.slice(1)].filter(Boolean).slice(0, 2);
 
   async function querer(ativo: boolean) {
+    if (mudando) return;
     setMudando(true);
     try {
       await artesApi.querSugestoes(loja, ativo, todas);
@@ -76,7 +84,7 @@ export function TelaAvisarClientes() {
 
   const { raiz, altura } = useAlturaDaArea();
   const falhou = !data && (isError || !isLoading);
-  const titulo = falhou ? "Não deu para abrir as sugestões agora" : !data ? ""
+  const titulo = falhou ? "Não deu para abrir as sugestões. Tente de novo" : !data ? ""
     : !data.ativo ? "As sugestões estão desligadas"
       : itens.length ? tituloDasSugestoes(itens) : "Nenhuma peça para avisar hoje";
   const linha = (i: SugestaoDeArte) => <LinhaDaPeca key={i.chave} item={i} comLoja={todas} onAbrir={() => setAberta(i)} />;
@@ -116,16 +124,13 @@ export function TelaAvisarClientes() {
         {data ? (
           <View style={{ marginTop: 4 }}>
             {itens.length ? <Text style={tx(13, C.ink3, "400", { lineHeight: 19 })}>No máximo uma sugestão por dia. Quem posta é você.</Text> : null}
-            {!todas ? (
-              <Fileira style={{ minHeight: 48, justifyContent: "space-between" }}>
-                <Text style={tx(14, C.ink2, "400", { flex: 1, minWidth: 0, lineHeight: 19 })}>Oferecer a arte depois de guardar uma peça</Text>
-                <Chave ligada={aoGuardar} rotulo="Oferecer a arte depois de guardar uma peça" testID="avisar-ao-guardar"
-                  onMudar={(v) => { guardarPreferencias(loja, { aoGuardar: v }); setAoGuardar(v); }} />
-              </Fileira>
-            ) : null}
-            {data.pode_mudar ? (
-              <Link peq desligado={mudando} onPress={() => { void querer(!data.ativo); }} testID="avisar-ligar">{data.ativo ? "Não quero sugestões" : "Voltar a receber"}</Link>
-            ) : null}
+            <LinhaDaChave texto={oferecer}>
+              <Chave ligada={aoGuardar} rotulo={oferecer} testID="avisar-ao-guardar"
+                onMudar={(v) => { lojas.forEach((l) => guardarPreferencias(l, { aoGuardar: v })); reler((n) => n + 1); }} />
+            </LinhaDaChave>
+            <LinhaDaChave texto={SUGERIR} risco>
+              <Chave ligada={data.ativo} rotulo={SUGERIR} desligada={mudando || !data.pode_mudar} testID="avisar-ligar" onMudar={(v) => { void querer(v); }} />
+            </LinhaDaChave>
           </View>
         ) : null}
       </ScrollView>
@@ -134,6 +139,17 @@ export function TelaAvisarClientes() {
           arte={{ tipo: "produto", nome: aberta.nome, foto: aberta.imagem, tamanhos: aberta.tamanhos, preco: aberta.preco, precoDe: aberta.preco_de, selo: aberta.selo }} />
       ) : null}
     </View>
+  );
+}
+
+const SUGERIR = "Sugerir peças nos últimos tamanhos ou que voltaram";
+
+function LinhaDaChave({ texto, risco, children }: { texto: string; risco?: boolean; children: ReactNode }) {
+  return (
+    <Fileira style={{ minHeight: 52, justifyContent: "space-between", borderTopWidth: risco ? 1 : 0, borderTopColor: C.line }}>
+      <Text style={tx(14, C.ink2, "400", { flex: 1, minWidth: 0, lineHeight: 19 })}>{texto}</Text>
+      {children}
+    </Fileira>
   );
 }
 

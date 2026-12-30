@@ -168,7 +168,7 @@ import {
   coresDoServidor, nomeDaCorParaGravar,
   type CorDoItem, type FotoPendente, type ItemType, type LinhaDeLote, type StockMode,
 } from "./item-form/types";
-import { avisarPecaNova } from "@/components/artes/avisarPecaNova";
+import { avisarPecaNova, pecaParaArte } from "@/components/artes/avisarPecaNova";
 
 // "Salvar e cadastrar outro" no perfil Matcon: o que passa para o próximo
 // produto (decisão do Caio, 22/09/2026). O resto — nome, preço, custo,
@@ -1465,7 +1465,10 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         ...base,
         code: isProduto ? base.code : (sku.trim() || gerarCodigoServico()),
       };
-      const criado: any = await addProduct(corpo);
+      // 30/12/2026: a arte da peça nova. Com a folha "Peça guardada", o aviso
+      // "Produto cadastrado!" não aparece: a folha já diz.
+      const arte = cadastrarOutro ? null : pecaParaArte({ produto: corpo, loja: ativaId, tamanhos, grade: stockMode === "variants" ? matrizQueVaiNoPut() : null, chave: matrixKey, cores, fotos: pendentes });
+      const criado: any = await addProduct(corpo, { silent: !!arte });
       if (!criado?.id) return;
       // A1: com 2 ou mais lojas, o que vai para as outras, lido agora (o
       // corpo acima é o de sempre; a cópia é uma chamada à parte).
@@ -1496,6 +1499,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       if (isProduto && stockMode === "variants" && (cores.length > 0 || tamanhos.length > 0)) {
         const okVar = await salvarVariacoes(criado.id);
         if (!okVar) {
+          if (arte) toast.success("Produto cadastrado!"); // sem a folha, o aviso de sempre
           // O produto existe; a grade não. O modal fica aberto, já como
           // edição desse produto e com a grade na tela, para tentar de novo.
           gradeTocadaRef.current = true;
@@ -1517,8 +1521,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       }
 
       onSaved?.();
-      // 30/12/2026: a arte da peça nova. Só avisa; quem oferece é o Estoque, com o cadastro fechado.
-      if (!cadastrarOutro) avisarPecaNova({ produto: corpo, loja: ativaId, tamanhos, grade: stockMode === "variants" ? matrizQueVaiNoPut() : null, chave: matrixKey, cores, fotos: pendentes });
+      // Só avisa; quem oferece a arte é o Estoque, com o cadastro fechado.
+      if (arte) avisarPecaNova(arte);
       // O Salvar termina aqui. As fotos sobem soltas a partir do ref: fechar
       // ou começar o próximo item não espera o upload nem é atropelado por
       // ele — o fim só avisa por toast (auditoria 10/09).

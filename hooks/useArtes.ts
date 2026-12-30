@@ -1,9 +1,10 @@
 // Dados das artes: quem assina (a loja do produto) e a sugestão do dia.
 import { useQuery } from "@tanstack/react-query";
 import { request } from "@/services/api";
-import { artesApi } from "@/services/artesApi";
+import { artesApi, type SugestoesDeArte } from "@/services/artesApi";
 import { companiesApi } from "@/services/companiesApi";
 import { useAuthStore } from "@/stores/auth";
+import { enderecoDaFoto } from "@/utils/arte/imagens";
 import { montarLojaDaArte } from "@/utils/arte/lojaDaArte";
 import type { LojaDaArte } from "@/utils/arte/tipos";
 
@@ -38,6 +39,9 @@ export function useLojaDaArte(id?: string | null): { loja: LojaDaArte | null; pr
 
 export const CHAVE_DAS_SUGESTOES = "artes-sugestoes";
 
+/** Peça sem foto não vira arte: não entra no aviso do Painel nem em Avisar clientes. */
+const soComFoto = (r: SugestoesDeArte): SugestoesDeArte => ({ ...r, itens: (r.itens || []).filter((i) => enderecoDaFoto(i.imagem)) });
+
 /** A sugestão do dia. O servidor monta uma por dia: não precisa perguntar toda hora. */
 export function useSugestoesDeArte(ligado = true) {
   const { company, consolidatedView, availableCompanies, isDemo } = useAuthStore();
@@ -48,6 +52,7 @@ export function useSugestoesDeArte(ligado = true) {
   const consulta = useQuery({
     queryKey: [CHAVE_DAS_SUGESTOES, loja, todas],
     queryFn: () => artesApi.sugestoes(loja, todas),
+    select: soComFoto,
     enabled: ligado && !!loja && !isDemo,
     staleTime: 10 * 60_000,
     retry: 0,

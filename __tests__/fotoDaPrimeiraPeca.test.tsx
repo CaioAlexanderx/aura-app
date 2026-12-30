@@ -68,6 +68,7 @@ jest.mock("@/components/screens/hub/midiaWeb", () => ({ ...jest.requireActual("@
 import { toast } from "@/components/Toast";
 import { ItemFormModal } from "@/components/screens/estoque/ItemFormModal";
 import { escolherFoto } from "@/components/screens/estoque/item-form/GaleriaDeFotos";
+import { usePecaNova } from "@/stores/pecaNova";
 import { FOTO_VALE_MS, useFotoDaPrimeiraPeca } from "@/stores/fotoDaPrimeiraPeca";
 
 const espera = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -128,6 +129,32 @@ describe("a foto entra no cadastro da primeira peça", () => {
     const t = await montar();
     relogio.mockRestore();
     expect(fotos(t).size).toBe(0);
+  });
+});
+
+describe("salvar com foto abre a arte, e o aviso de cadastro não aparece", () => {
+  const salvar = async (comFoto: boolean) => {
+    mockAddProduct.mockResolvedValue({ id: "p-novo" });
+    usePecaNova.getState().limpar();
+    const t = await montar();
+    if (comFoto) await guardar("AAA");
+    const digitar = (acha: (n: any) => boolean, v: string) => act(() => { t.root.findAll((n: any) => typeof n.props?.onChangeText === "function" && acha(n))[0].props.onChangeText(v); });
+    digitar((n) => n.props.placeholder === "0,00", "5990");
+    digitar((n) => /^Ex\.:/.test(n.props.placeholder || ""), "Vestido floral");
+    act(() => { t.root.findAll((n: any) => typeof n.props?.onEstoque === "function")[0].props.onEstoque("2"); });
+    const texto = (n: any): string => (typeof n === "string" ? n : (n.children || []).map(texto).join(""));
+    await act(async () => { await t.root.findAll((n: any) => typeof n.props?.onPress === "function" && texto(n) === "Salvar produto")[0].props.onPress(); });
+    await espera();
+  };
+  it("com foto: sem o aviso, e a peça vai para a folha", async () => {
+    await salvar(true);
+    expect(mockAddProduct.mock.calls[0][1]).toEqual({ silent: true });
+    expect(usePecaNova.getState().peca).toMatchObject({ loja: "empresa-1", nome: "Vestido floral", foto: "data:image/jpeg;base64,AAA" });
+  });
+  it("sem foto: o aviso de sempre, e nenhuma folha", async () => {
+    await salvar(false);
+    expect(mockAddProduct.mock.calls[0][1]).toEqual({ silent: false });
+    expect(usePecaNova.getState().peca).toBeNull();
   });
 });
 

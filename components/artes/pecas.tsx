@@ -43,10 +43,10 @@ export function Link({ children, d, onPress, desligado, testID, rotulo, peq }: {
 }
 
 /** Interruptor de 50 x 30, com 44 de alvo. */
-export function Chave({ ligada, onMudar, rotulo, testID }: { ligada: boolean; onMudar: (v: boolean) => void; rotulo: string; testID?: string }) {
+export function Chave({ ligada, onMudar, rotulo, testID, desligada }: { ligada: boolean; onMudar: (v: boolean) => void; rotulo: string; testID?: string; /** Aparece, mas não muda (sem permissão, ou gravando). */ desligada?: boolean }) {
   return (
-    <Pressable onPress={() => onMudar(!ligada)} accessibilityRole="switch" accessibilityLabel={rotulo} accessibilityState={{ checked: ligada }} aria-checked={ligada} testID={testID}
-      style={{ minHeight: 44, justifyContent: "center", flexShrink: 0 }}>
+    <Pressable onPress={() => onMudar(!ligada)} disabled={desligada} accessibilityRole="switch" accessibilityLabel={rotulo} accessibilityState={{ checked: ligada, disabled: !!desligada }} aria-checked={ligada} testID={testID}
+      style={{ minHeight: 44, justifyContent: "center", flexShrink: 0, opacity: desligada ? 0.55 : 1 }}>
       <View style={{ width: 50, height: 30, borderRadius: 15, borderWidth: 1, borderColor: ligada ? "transparent" : C.line2, backgroundColor: ligada ? "#7c3aed" : C.line, justifyContent: "center" }}>
         <View style={{ width: 22, height: 22, borderRadius: 11, marginLeft: 3, backgroundColor: ligada ? "#fff" : C.ink3, transform: [{ translateX: ligada ? 20 : 0 }] }} />
       </View>
