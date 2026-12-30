@@ -80,7 +80,7 @@ describe("a lista", () => {
 
   test("a repetida em destaque, a sem nome só com o valor", async () => {
     await montar(tela);
-    expect(um("vendidos-titulo").textContent).toBe("5 vendas sem cadastro");
+    expect(um("vendidos-titulo").textContent).toBe("5 vendas sem cadastro.");
     expect(host.textContent).toContain("Guarde cada uma como produto. Nome e preço você acerta depois.");
     expect(um("vendido-repetido").textContent).toContain("vendida 3 vezes");
     expect(um("vendido-repetido").textContent).toContain("Guardar no estoque");
@@ -94,7 +94,7 @@ describe("a lista", () => {
     await clicar(todos("vendido-guardar")[0]);
     expect(mockGuardar).toHaveBeenCalledWith("loja-a", { item_ids: ["item-1", "item-2", "item-3"], nome: "vestido" });
     expect(mockAtualizar).not.toHaveBeenCalled();
-    expect(um("vendidos-titulo").textContent).toBe("2 vendas sem cadastro");
+    expect(um("vendidos-titulo").textContent).toBe("2 vendas sem cadastro.");
     expect(toast.success).toHaveBeenCalledWith('"vestido" guardado no Estoque.');
   });
 
@@ -136,7 +136,7 @@ describe("a lista", () => {
     await montar(tela);
     await clicar(todos("vendido-guardar")[0]);
     expect(toast.error).toHaveBeenCalledWith("Essa venda já foi guardada em outro produto.");
-    expect(um("vendidos-titulo").textContent).toBe("5 vendas sem cadastro");
+    expect(um("vendidos-titulo").textContent).toBe("5 vendas sem cadastro.");
   });
 
   test("quantidade que falhou: o produto existe, e a pessoa fica sabendo", async () => {
@@ -151,7 +151,7 @@ describe("a lista", () => {
   test("vazia e sem internet", async () => {
     mockListar.mockResolvedValue({ total_vendas: 0, grupos: [] });
     await montar(tela);
-    expect(um("vendidos-titulo").textContent).toBe("Nenhuma venda sem cadastro");
+    expect(um("vendidos-titulo").textContent).toBe("Nenhuma venda sem cadastro.");
     await act(async () => { root.unmount(); }); root = createRoot(host);
     mockListar.mockRejectedValue(new Error("rede"));
     await montar(tela);

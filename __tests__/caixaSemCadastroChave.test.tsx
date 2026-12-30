@@ -37,7 +37,7 @@ jest.mock("@/hooks/useCaixa", () => ({ useCaixa: () => ({ sessaoAtiva: null, isA
 jest.mock("@/hooks/useGlobalBarcodeScanner", () => ({ useGlobalBarcodeScanner: () => {} }));
 jest.mock("@/hooks/useCompanyProfile", () => ({ useCompanyProfile: () => null }));
 jest.mock("@/hooks/useMatconQuote", () => ({ useMatconQuote: () => ({}) }));
-jest.mock("@/hooks/useMatconReferral", () => ({ useMatconReferral: () => ({}) }));
+jest.mock("@/hooks/useMatconReferral", () => ({ useMatconReferral: () => ({ clear: jest.fn() }) }));
 let mockAplicar: any;
 jest.mock("@/hooks/useOrcamentoNoCaixa", () => ({ useOrcamentoNoCaixa: (p: any) => { mockAplicar = p.aplicar; }, chaveDoOrcamento: () => null }));
 jest.mock("@/hooks/useComandaNoCaixa", () => ({ useComandaNoCaixa: () => ({}) }));

@@ -54,7 +54,7 @@ test("sem nome: pede o que foi vendido, sem inventar nada, e só depois o NCM", 
   expect(porId(t, "nota-o-que-foi-vendido")[0].props.value).toBe("");
   expect(porId(t, "nota-o-que-foi-vendido")[0].props.placeholder).toContain("vestido azul");
   expect(travado(t)).toBe(true);
-  await escrever(t, "nota-o-que-foi-vendido", "tênis branco");
+  await escrever(t, "nota-o-que-foi-vendido", "tênis de tecido");
   expect(porId(t, "ncm-campo")[0].props.value).toBe("");
   expect(travado(t)).toBe(true);
   await tocar(t, "ncm-gerar");
@@ -63,7 +63,7 @@ test("sem nome: pede o que foi vendido, sem inventar nada, e só depois o NCM", 
   expect(texto(t.toJSON())).toContain("Salvar e emitir a nota");
   await tocar(t, "nota-pendente-emitir");
   expect(mockSalvar).toHaveBeenCalledTimes(1);
-  expect(mockSalvar).toHaveBeenCalledWith("loja-a", { sale_id: VENDA, nfce_id: "nota-1", itens: [{ item_id: ITEM, nome: "tênis branco", ncm: "64041100", origem: "sugestao" }] });
+  expect(mockSalvar).toHaveBeenCalledWith("loja-a", { sale_id: VENDA, nfce_id: "nota-1", itens: [{ item_id: ITEM, nome: "tênis de tecido", ncm: "64041100", origem: "sugestao" }] });
   expect(onEmitir).toHaveBeenCalledTimes(1);
 });
 
@@ -78,7 +78,7 @@ test("com nome: já vem escrito e dá para corrigir; NCM digitado à mão", asyn
 
 test("mudou o nome depois do 'Gerar': o NCM do nome velho não segue", async () => {
   const { t } = await bloco({}, SEM_NOME);
-  await escrever(t, "nota-o-que-foi-vendido", "tênis");
+  await escrever(t, "nota-o-que-foi-vendido", "tênis de tecido");
   await tocar(t, "ncm-gerar");
   await escrever(t, "nota-o-que-foi-vendido", "vestido");
   expect(porId(t, "ncm-campo")[0].props.value).toBe("");
@@ -104,7 +104,8 @@ test("sem Estoque: emite do mesmo jeito, e a tela diz que fica registrado", asyn
   await escrever(t, "ncm-campo", "61044300");
   const tudo = texto(t.toJSON());
   expect(tudo).toContain("Fica registrado que foi você que preencheu.");
-  expect(tudo).not.toContain("Fica guardado no Estoque");
+  // O produto é criado do mesmo jeito (services/preencherNcm): a linha é verdade.
+  expect(tudo).toContain("Fica guardado no Estoque como produto, com este nome e R$ 129,00.");
   await tocar(t, "nota-pendente-emitir");
   expect(mockSalvar).toHaveBeenCalledTimes(1);
 });
