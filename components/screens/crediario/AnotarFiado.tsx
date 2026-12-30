@@ -19,6 +19,9 @@ import { hojeEmSaoPaulo, ddmm, reais } from "@/components/calendario-financeiro/
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { maskCurrency } from "@/utils/masks";
 import { BotaoCheio, Campo, D, LinkDeFiado, TelaDeFiado } from "./pecas";
+import { textoDoLink } from "@/utils/caderno";
+import { useCaderno } from "./caderno/useCaderno";
+import { ROTA_CADERNO, rotaDeConferirCaderno } from "./links";
 import { diaPorExtenso, fimDoTelefone, lerVencimento, mascararDia, mesmoNome } from "./regras";
 
 const ESPERA_DA_BUSCA_MS = 250;
@@ -40,6 +43,10 @@ export function AnotarFiado() {
   const chave = useRef(novaChave());
   const ocupado = useRef(false);
   const campoQuem = useRef<any>(null);
+  // Caderno por foto: com a chave desligada ou servidor antigo, o link não existe.
+  const caderno = useCaderno(loja).data;
+  const linkDoCaderno = textoDoLink(caderno);
+  const cadernosProntos = (caderno?.lotes || []).filter((l) => l.status === "pronto");
 
   const nome = quem.trim().replace(/\s+/g, " ");
   const hoje = hojeEmSaoPaulo();
@@ -148,6 +155,9 @@ export function AnotarFiado() {
               </>
             ) : null}
           </View>
+          {linkDoCaderno ? (
+            <LinkDeFiado testID="fiado-caderno" onPress={() => router.push((cadernosProntos.length === 1 ? rotaDeConferirCaderno(cadernosProntos[0].id) : ROTA_CADERNO) as any)}>{linkDoCaderno}</LinkDeFiado>
+          ) : null}
         </>
       )}
     </TelaDeFiado>

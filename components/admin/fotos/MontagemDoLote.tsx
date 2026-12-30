@@ -268,7 +268,7 @@ export function MontagemDoLote({ dados, agora, fotosNaFila, onFechar }: {
   );
 }
 
-function Botao({ children, onPress, desligado, cheio, testID }: { children: string; onPress: () => void; desligado?: boolean; cheio?: boolean; testID: string }) {
+export function Botao({ children, onPress, desligado, cheio, testID }: { children: string; onPress: () => void; desligado?: boolean; cheio?: boolean; testID: string }) {
   return (
     <Pressable onPress={onPress} disabled={desligado} accessibilityRole="button" testID={testID}
       style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: cheio ? Colors.violet : Colors.border2, backgroundColor: cheio ? Colors.violet : Colors.bg3, opacity: desligado ? 0.5 : 1 }}>
@@ -277,7 +277,7 @@ function Botao({ children, onPress, desligado, cheio, testID }: { children: stri
   );
 }
 
-function Faixa({ texto, acao, onPress, testID }: { texto: string; acao: string; onPress: () => void; testID: string }) {
+export function Faixa({ texto, acao, onPress, testID }: { texto: string; acao: string; onPress: () => void; testID: string }) {
   return (
     <View testID={testID} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, borderColor: Colors.amber, backgroundColor: Colors.amberD, paddingHorizontal: 14, paddingVertical: 6 }}>
       <Text style={{ flexGrow: 1, flexShrink: 1, fontSize: 13, color: Colors.ink, lineHeight: 19 }}>{texto}</Text>

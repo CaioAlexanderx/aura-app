@@ -107,6 +107,10 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // conhece as chaves; as rotas conferem o plano e a permissao de Vendas.
   'crediario.anotar': 'negocio',
   'crediario.vencem': 'negocio',
+  // 30/12/2026 -- caderno de fiado por foto: mandar e conferir. Sem item no
+  // menu; abrem por "Anotar fiado" e pelo aviso. O servidor ainda decide pela chave.
+  'crediario.caderno': 'negocio',
+  'crediario.conferir_caderno': 'negocio',
   agendamento: 'negocio',
   canal: 'negocio', whatsapp: 'negocio',
   // 16/09/2026 -- Reativacao por WhatsApp (app/clientes/reativacao.tsx) ganha
@@ -341,7 +345,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
   // 25/11/2026 -- a aba Condicionais (vendas.condicionais) tambem.
-  vendas:        ['vendas', 'crediario', 'crediario.config', 'crediario.anotar', 'crediario.vencem', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir'],
+  vendas:        ['vendas', 'crediario', 'crediario.config', 'crediario.anotar', 'crediario.vencem', 'crediario.caderno', 'crediario.conferir_caderno', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir'],
   // 13/10/2026 -- a pagina Black Friday acompanha quem decide a compra
   // (estoque) e quem monta a loja (configuracoes: assento e vale-troca).
   // Nao existe permissao propria no backend; cada secao da pagina checa o
@@ -461,6 +465,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   // 30/12/2026 -- fiado: as telas sao do Crediario; sem ele, somem junto.
   'crediario.anotar': 'crediario',
   'crediario.vencem': 'crediario',
+  'crediario.caderno': 'crediario',
+  'crediario.conferir_caderno': 'crediario',
   // 30/12/2026 -- entrada do ChatGPT: a lista vira produto no Estoque.
   'onboarding.entrada_chatgpt': 'estoque',
   'estoque.colar_lista': 'estoque',

@@ -19,7 +19,7 @@ export type AcoesDaLinha = {
 
 const campoBase: any = { minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg4, color: Colors.ink, paddingHorizontal: 10, fontSize: 14 };
 
-function Marcar({ on, onPress, children, testID, desligado }: { on: boolean; onPress: () => void; children: string; testID: string; desligado?: boolean }) {
+export function Marcar({ on, onPress, children, testID, desligado }: { on: boolean; onPress: () => void; children: string; testID: string; desligado?: boolean }) {
   return (
     <Pressable onPress={onPress} disabled={desligado} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: desligado }} aria-checked={on} testID={testID}
       style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, opacity: desligado ? 0.45 : 1 }}>
