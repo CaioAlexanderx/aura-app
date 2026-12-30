@@ -5,6 +5,8 @@ import React from "react";
 import renderer, { act } from "react-test-renderer";
 import { StyleSheet, Text } from "react-native";
 import { CabecaDoCartao, Cartao } from "@/components/painel-vidro/pecas";
+jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({}) }));
+
 import { cabecaDoCartao, cartaoPrincipal, segundoNivel } from "@/components/painel-vidro/tons";
 import { CartaoHist } from "@/components/historico-produto/pecas";
 import { superficie } from "@/components/screens/configuracoes/casca/cfgVisual";
