@@ -13,7 +13,7 @@ import { comoAssina, dispensarHoje, guardarPreferencias, lerPreferencias, sugest
 import { tituloDasSugestoes } from "@/utils/arte/sugestoes";
 import type { Arte, ArteDeProduto, FormatoDaArte, LojaDaArte } from "@/utils/arte/tipos";
 import { pecaParaArte } from "@/components/artes/avisarPecaNova";
-import { frenteDeModa } from "@/hooks/useFrenteDeModa";
+import { frenteDeModa } from "@/utils/frenteDeModa";
 
 // Letra de mentira, larga de propósito: se cabe com ela, cabe com a de verdade.
 const medir: Medir = (txt, f, esp = 0) => [...txt].length * (f.px * (f.familia === "serif" ? 0.46 : 0.58) + esp);
