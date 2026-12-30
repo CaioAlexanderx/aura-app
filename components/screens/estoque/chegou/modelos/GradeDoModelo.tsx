@@ -17,10 +17,11 @@ import { CamposDoLote } from "../../CamposDoLote";
 import { TM } from "./textosModelos";
 import { C, MONO, t } from "./visualModelos";
 import { Botao, Campo, CampoDinheiro, CampoQuantidade, Olho, Opcao, SoLeitura } from "./pecas";
-import { colunas, custoDoTamanho, daLoja, erroDaCelula, estoqueDaCelula, linhasDeCor, oQueGrava, pecasDe, quem } from "./vistaModelos";
+import { colunas, custoDoTamanho, daLoja, erroDaCelula, estoqueDaCelula, linhasDeCor, oQueGrava, pecasDe, quem, semAgruparEste } from "./vistaModelos";
+import { MAX_CODIGO_INTERNO, TEXTOS_CODIGO } from "@/utils/codigoInterno";
 import { celulaDe, type AcaoDoModelo, type ErroNoModelo, type Modelo } from "./tipos";
 
-export type ModoDaGrade = "quantidade" | "barras" | "lote";
+export type ModoDaGrade = "quantidade" | "barras" | "lote" | "codigo";
 
 /** O que só o cadastro de um produto põe na grade. */
 export type ExtrasDaGrade = {
@@ -49,9 +50,10 @@ type Props = {
   extras?: ExtrasDaGrade;
 };
 
-const largura: Record<ModoDaGrade, number> = { quantidade: 52, barras: 128, lote: 190 };
+const largura: Record<ModoDaGrade, number> = { quantidade: 52, barras: 128, lote: 190, codigo: 128 };
 const grade = (colunasCss: string): any => ({ display: "grid", gridTemplateColumns: colunasCss });
 const so13 = (v: string) => v.replace(/\s/g, "").slice(0, 32);
+const limparCampoDoCodigo = (v: string) => v.slice(0, MAX_CODIGO_INTERNO);
 
 export function GradeDoModelo({ m, estreito, semCusto, comLote, semAgrupar, erros, aoMudar, extras }: Props) {
   const [modo, setModo] = useState<ModoDaGrade>("quantidade");
@@ -64,7 +66,11 @@ export function GradeDoModelo({ m, estreito, semCusto, comLote, semAgrupar, erro
     ["barras", TM.modoBarras],
   ];
   if (comLote) modos.push(["lote", TM.modoLote]);
-  const p = { m, modo: modo === "lote" && !comLote ? ("quantidade" as const) : modo, erros, aoMudar, semCusto, grava, abrindo: grava.corETamanho ? abrindo : null, fecharNovo: () => setAbrindo(null), extras };
+  // 30/12/2026: sem agrupar, cada peça vira um produto novo, com o seu código interno.
+  const porPeca = semAgruparEste(m, semAgrupar);
+  if (porPeca) modos.push(["codigo", TM.modoCodigo]);
+  const modoValido = (modo === "lote" && !comLote) || (modo === "codigo" && !porPeca) ? ("quantidade" as const) : modo;
+  const p = { m, modo: modoValido, erros, aoMudar, semCusto, grava, abrindo: grava.corETamanho ? abrindo : null, fecharNovo: () => setAbrindo(null), extras };
   const daGrade = erros.filter((e) => e.corId !== undefined || e.tamanho !== undefined);
 
   return (
@@ -137,6 +143,16 @@ function Casa({ m, corId, tamanho, modo, grava, erros, aoMudar, altura, tam }: P
   }
   // O lote é das peças que chegaram: sem peça, não vai na entrada.
   if (!(c.quantidade > 0)) return ponto;
+  if (modo === "codigo") {
+    // Só sem agrupar: a peça vira um produto novo, com o código interno da loja.
+    return (
+      <Campo
+        noLugar comErro={comErro} valor={c.codigoInterno || ""} placeholder={TEXTOS_CODIGO.vazio} rotulo={TEXTOS_CODIGO.rotuloDe(nome)} limpar={limparCampoDoCodigo}
+        estilo={[MONO, estilo]} testID={id + "-codigo"}
+        ao={(v) => aoMudar({ tipo: "mudarCodigoInterno", modeloId: m.id, corId, tamanho, codigo: v || null })}
+      />
+    );
+  }
   return (
     <View style={{ width: "100%", paddingHorizontal: 4 }}>
       <CamposDoLote
@@ -215,7 +231,7 @@ function Tabela(p: PropsDaVista) {
               const sub = modo === "quantidade" ? estoqueDaCelula(m, celulaDe(m, cor.id, tam)) : null;
               return (
                 <View key={tam || "-"} {...role("cell")} style={[{ paddingVertical: 6, paddingHorizontal: 2, alignItems: "center", justifyContent: "center", alignSelf: "stretch" }, lado]}>
-                  <Casa m={m} corId={cor.id} tamanho={tam} modo={modo} grava={p.grava} erros={p.erros} aoMudar={aoMudar} altura={30} tam={modo === "barras" ? 12 : 13.5} />
+                  <Casa m={m} corId={cor.id} tamanho={tam} modo={modo} grava={p.grava} erros={p.erros} aoMudar={aoMudar} altura={30} tam={modo === "barras" || modo === "codigo" ? 12 : 13.5} />
                   {extras?.naCasa ? extras.naCasa(cor.id, tam, modo) : null}
                   {sub ? <Text style={[t(10.5, C.ink3), MONO]}>{sub}</Text> : null}
                 </View>

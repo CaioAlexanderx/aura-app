@@ -77,6 +77,10 @@ export function ehCor(k: string): boolean {
   return partes.length > 1 && COR.has(partes[0]) && partes.every((p) => COR.has(p) || COMPLEMENTO.has(p) || COR_SO_NO_LUGAR.has(p));
 }
 
+/** Cores que também são nome (ROSE, CORAL): numa peça de roupa, no fim da descrição, são cor. */
+const COR_DO_FIM_DA_ROUPA = lista("ROSE CORAL TIFFANY CIANO CAMELO GELO AREIA");
+export const ehCorDoFimDaRoupa = (k: string) => COR_DO_FIM_DA_ROUPA.has(k);
+
 /** No lugar da cor (depois do código ou do tamanho), estas também valem. */
 export function ehCorNoLugar(k: string): boolean {
   if (ehCor(k) || COR_SO_NO_LUGAR.has(k) || ehEstampa(k) || ehAbreviada(k)) return true;

@@ -13,10 +13,10 @@ import { TM } from "./textosModelos";
 import { C, MONO, t } from "./visualModelos";
 import { Botao, Elo, Folha, Opcao, Traco } from "./pecas";
 import { brl, daLoja, subtitulo } from "./vistaModelos";
-import { podeLigar } from "./editar";
+import { corETamanhoLidos, podeLigar } from "./editar";
 import type { AcaoDoModelo, Modelo, Papel, Pedaco, ProdutoComGrade } from "./tipos";
 
-export type TipoDePainel = "ler" | "separar" | "juntar" | "ligar";
+export type TipoDePainel = "ler" | "separar" | "juntar" | "ligar" | "cor";
 
 export const COR_DO_PAPEL: Record<Papel, { fundo: string; cor: string; linha: string; tracejado?: boolean }> = {
   nome: { fundo: C.bg4, cor: C.ink, linha: C.line },
@@ -187,6 +187,37 @@ export function PainelDeJuntar({ m, estreito, outros, aoMudar, fechar }: Comum &
           ))}
         </View>
       ) : <Text style={t(12.5, C.ink2, "400", { lineHeight: 18 })}>{TM.juntarVazio}</Text>}
+    </Moldura>
+  );
+}
+
+/** "Dar cor e tamanho" de um item solto (30/12/2026). Começa com o que a Aura leu, se leu algo. */
+export function PainelDeCorETamanho({ m, estreito, aoMudar, fechar }: Comum) {
+  const [lidos] = useState(() => corETamanhoLidos(m));
+  const [cor, setCor] = useState(lidos.cor);
+  const [tamanho, setTamanho] = useState(lidos.tamanho);
+  const vazio = !cor.trim() && !tamanho.trim();
+  const usar = () => { if (!vazio) aoMudar({ tipo: "darCorETamanho", modeloId: m.id, cor: cor.trim() || null, tamanho: tamanho.trim() || null }); fechar(); };
+  const campo = (rotulo: string, valor: string, muda: (v: string) => void, exemplo: string, k: string, largura: number, foco?: boolean) => (
+    <View style={{ gap: 4 }}>
+      <Text style={t(11.5, C.ink3, "600")}>{rotulo}</Text>
+      <TextInput
+        value={valor} onChangeText={muda} autoFocus={foco} placeholder={exemplo} placeholderTextColor={C.ink3} accessibilityLabel={rotulo + ": " + m.nome}
+        onSubmitEditing={usar} testID={"modelo-" + m.id + "-cor-e-tamanho-" + k}
+        style={{ width: largura, height: estreito ? 46 : 38, borderWidth: 1, borderColor: C.line2, borderRadius: 10, paddingHorizontal: 10, color: C.ink, fontSize: 14 } as any}
+      />
+    </View>
+  );
+  return (
+    <Moldura
+      estreito={estreito} titulo={TM.corETamanhoTitulo} apoio={TM.corETamanhoApoio} okTexto={TM.usarCorETamanho} travado={vazio} fechar={fechar} ok={usar}
+      testID={"modelo-" + m.id + "-cor-e-tamanho"}
+    >
+      <Text style={[t(12, C.ink2), MONO]}>{(m.celulas[0] && m.celulas[0].descricao) || m.nome}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        {campo(TM.corRotulo, cor, setCor, TM.corExemplo, "cor", estreito ? 180 : 160, true)}
+        {campo(TM.tamanhoRotulo, tamanho, setTamanho, TM.tamanhoExemplo, "tamanho", 90)}
+      </View>
     </Moldura>
   );
 }

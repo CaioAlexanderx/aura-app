@@ -10,6 +10,7 @@
 // nota e, com o fornecedor já cadastrado, o código dele em cada produto,
 // para a próxima nota achar o produto mesmo com outro nome.
 // ============================================================
+import { limparCodigoInterno } from "@/utils/codigoInterno";
 import type { ItemDaNota } from "../chegou/lerNota";
 import { acharProduto, indexarProdutos, normalizarNome, type ProdutoDaLoja } from "../chegou/chegouRegras";
 import type { EntradaDeItem } from "@/utils/matconPurchaseReceipt";
@@ -57,6 +58,8 @@ export type EdicaoDaLinha = {
   minimo?: number | null;
   ncm?: string;
   categoria?: string;
+  /** 30/12/2026: código interno da loja (SKU) do produto novo. Não é o do fornecedor. */
+  codigo?: string;
   cor?: string;
   lote?: string;
   bitola?: string;
@@ -88,6 +91,8 @@ export type LinhaMatcon = {
   minimo: number | null;
   ncm: string;
   categoria: string;
+  /** Código interno do produto novo ("" = sem). */
+  codigo: string;
   cor: string;
   lote: string;
   bitola: string;
@@ -141,7 +146,7 @@ export function montarLinha(item: ItemDaNota, achado: ProdutoMatcon | null, e: E
     unidade: produto ? produto.unidade : convertida ? conv.medida : unidadeFechada(compra),
     minimo: e.minimo !== undefined ? e.minimo : produto && produto.minimo > 0 ? produto.minimo : null,
     ncm: e.ncm !== undefined ? e.ncm : item.ncm || "",
-    categoria: e.categoria || "", cor: e.cor || "", lote: e.lote !== undefined ? e.lote : item.lote || "", bitola: e.bitola || "",
+    categoria: e.categoria || "", codigo: e.codigo || "", cor: e.cor || "", lote: e.lote !== undefined ? e.lote : item.lote || "", bitola: e.bitola || "",
   };
 }
 
@@ -178,6 +183,7 @@ export function corpoDoNovo(l: LinhaMatcon) {
     ncm: l.ncm || null,
     color: l.cor || null,
     category: l.categoria || null,
+    ...(limparCodigoInterno(l.codigo) ? { sku: limparCodigoInterno(l.codigo) } : {}),
     stock_qty: l.conta.entram || 0,
     unit: l.unidade,
     ...(l.minimo ? { min_stock: l.minimo } : {}),
