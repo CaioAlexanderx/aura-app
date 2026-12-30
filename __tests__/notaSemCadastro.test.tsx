@@ -117,3 +117,13 @@ test("a frase do servidor para o nome que falta também abre o bloco", () => {
   expect(esperaNcm({ status: "pendente", error_message: frase } as any)).toBe(true);
   expect(soOQueFalta(frase)).not.toContain("Preencha e emita a nota");
 });
+
+test.each([
+  // As frases que o servidor grava hoje (Aura-backend, services/ncmDaNota.js).
+  "A nota ficou pendente: faltam o nome e o NCM do que foi vendido. Preencha e emita a nota.",
+  'A nota ficou pendente: falta o NCM de "vestido", e o nome e o NCM do que foi vendido sem descrição. Preencha e emita a nota.',
+  'A nota ficou pendente: falta o NCM de "vestido". Preencha e emita a nota.',
+])("a frase do servidor abre o bloco: %s", (frase) => {
+  expect(esperaNcm({ status: "pendente", error_message: frase })).toBe(true);
+  expect(soOQueFalta(frase)).not.toMatch(/Preencha|^A nota/);
+});

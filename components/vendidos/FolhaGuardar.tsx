@@ -75,11 +75,11 @@ export function FolhaGuardar({ grupo, onGuardar, onFechar }: {
         <Campo rotulo={T.campoNome} valor={nome} escrever={(v: string) => { setFalta(null); setNome(v); }} testID="guardar-nome" maxLength={NOME_MAX}
           autoFocus={!grupo.nome} erro={falta?.campo === "nome" ? falta.texto : null} onSubmitEditing={guardar} />
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flex: 5, minWidth: 0 }}>
             <Campo rotulo={T.campoPreco} valor={preco} escrever={(v: string) => { setFalta(null); setPreco(v.replace(/[^\d.,]/g, "").slice(0, 14)); }} testID="guardar-preco"
               keyboardType="decimal-pad" inputMode="decimal" selectTextOnFocus erro={falta?.campo === "preco" ? falta.texto : null} onSubmitEditing={guardar} />
           </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flex: 7, minWidth: 0 }}>
             <Campo rotulo={T.campoQuantidade} valor={quantidade} escrever={(v: string) => setQuantidade(v.replace(/\D/g, "").slice(0, 6))} testID="guardar-quantidade"
               keyboardType="number-pad" inputMode="numeric" placeholder="0" onSubmitEditing={guardar} />
           </View>

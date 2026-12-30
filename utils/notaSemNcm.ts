@@ -65,7 +65,7 @@ type NotaComMotivo = { status?: string | null; error_message?: string | null } |
 
 /** A nota gravada espera o NCM? (A pendente da troca pode ter outro motivo.) */
 export function esperaNcm(nota: NotaComMotivo): boolean {
-  return !!nota && nota.status === "pendente" && /falta o (nome e o )?NCM|está sem NCM/i.test(nota.error_message || "");
+  return !!nota && nota.status === "pendente" && /faltam? o (nome e o )?NCM|está sem NCM/i.test(nota.error_message || "");
 }
 
 /** Embaixo de "Nota fiscal pendente", a frase começa direto pelo que falta. */
