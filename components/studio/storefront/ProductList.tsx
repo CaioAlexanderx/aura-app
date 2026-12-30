@@ -17,6 +17,7 @@ import { StoreNav } from "./StoreNav";
 import { montarMenu, cabemNaBarra, type ItemMenu } from "./storeNavModel";
 
 import { AncoraWhatsApp } from "./AncoraWhatsApp";
+import { WhatsAppDaBio } from "./WhatsAppDaBio";
 import { BarraDeCookies } from "./ConsentimentoDaVitrine";
 import { RodapeDaVitrine } from "./RodapeDaVitrine";
 import { montarBlocosDaHome } from "./blocosDaHome";
@@ -157,11 +158,15 @@ export function ProductList({ sf }: { sf: StorefrontState }) {
       >
         <FaixaDeAvisos avisos={blocos.avisos} />
 
-        <Hero
-          hero={blocos.hero}
-          sla={store.sla.total_estimate_days}
-          totalProdutos={store.products.length}
-        />
+        {/* Um filho só: o indice da busca grudenta continua 3. */}
+        <>
+          <WhatsAppDaBio numero={(store.site as any).whatsapp} nomeDaLoja={store.site.name} larguraMax={LARGURA_MAX} respiro={14} />
+          <Hero
+            hero={blocos.hero}
+            sla={store.sla.total_estimate_days}
+            totalProdutos={store.products.length}
+          />
+        </>
 
         <ComoFunciona passos={blocos.comoFunciona} />
 
