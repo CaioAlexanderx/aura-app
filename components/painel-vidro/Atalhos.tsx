@@ -3,18 +3,18 @@
 // desenha a lista, para a personalização (entrega 3) reaproveitar.
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Meta } from "@/components/screens/configuracoes/casca/cfgUi";
-import { C, WEB, animaRise, superficie, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, WEB, animaRise, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { marca } from "./movimento";
 import { IconeNoTom, Selo, Traco } from "./pecas";
 import type { AtalhoDoPainel } from "./regras/atalhos";
-import { ICONE } from "./tons";
+import { ICONE, segundoNivel } from "./tons";
 
 function Ladrilho({ a, selo, celular, onPress }: { a: AtalhoDoPainel; selo?: string | null; celular: boolean; onPress: () => void }) {
   const lado = celular ? 36 : 40;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a.nome + ": " + a.abre + (selo ? " " + selo + "." : "")} testID={"atalho-" + a.chave} {...marca("atalho")}
       style={[
-        superficie("dry", 20),
+        segundoNivel(20),
         { minWidth: 0, minHeight: celular ? 108 : 122, padding: celular ? 12 : 16, gap: celular ? 8 : 10, alignItems: "flex-start" },
         // O selo pede mais largura; sem ele, o ladrilho do celular segue no tamanho de sempre.
         celular ? { width: selo ? 168 : 138 } : null,

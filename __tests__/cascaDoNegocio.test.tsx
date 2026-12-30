@@ -93,6 +93,16 @@ describe("estilo", () => {
   test("o topo mantém os 46 px com que o Caixa e o Crediário contam", () => {
     expect(CSS_DA_CASCA).toMatch(/\.casca-topo\{[^}]*height:46px/);
   });
+  test("contraste de seção: barra sólida acima do conteúdo, faixa no topo e nada desfocado atrás", () => {
+    const regra = (nome: string) => CSS_DA_CASCA.match(new RegExp("\\n\\." + nome + "\\{[^}]*\\}"))![0];
+    expect(regra("casca-barra")).toMatch(/z-index:1;.*background:linear-gradient\(180deg,#[0-9a-f]+,#[0-9a-f]+\);box-shadow:/);
+    expect(regra("casca-topo")).toMatch(/background:rgba.*border-bottom:1px solid/);
+    expect(regra("casca-barra") + regra("casca-topo")).not.toMatch(/backdrop-filter|radial-gradient/);
+    expect(CSS_DA_CASCA).toContain(".casca-grupo-nome::after");
+  });
+  test("botões do topo: 36 px no desenho, 44 px no toque, também no celular", () => {
+    expect(CSS_DA_CASCA).toMatch(/\.casca-topo \.casca-botao::after[^{]*\.casca-topo-celular>\[role=button\]::after\{[^}]*inset:-5px/);
+  });
   test("o realce do mouse só existe para mouse", () => {
     const antes = CSS_DA_CASCA.slice(0, CSS_DA_CASCA.indexOf("@media (hover:hover)"));
     expect(antes).not.toContain(":hover");

@@ -8,7 +8,7 @@
 //   acao   violeta    só falta um passo da pessoa
 // A cor nunca vai sozinha: sempre com ícone, seta ou palavra.
 // ============================================================
-import { C, ESCURO, WEB, superficie } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, ESCURO, WEB } from "@/components/screens/configuracoes/casca/cfgVisual";
 
 export type Tom = "bom" | "atenc" | "ruim" | "acao" | "neutro";
 export type CorDoTom = {
@@ -46,14 +46,50 @@ export function cheia(tom: "bom" | "ruim" | "acao"): any {
 }
 
 /**
- * O vidro dos cartões do Painel, sem o desfoque do fundo: atrás deles só há luz
- * macia, onde desfocar não muda nada, mas com qualquer coisa se movendo o
- * navegador refaria a conta em todos os cartões a cada quadro (medido em
- * 29/12/2026: rolar a tela caía de 60 para 32 quadros sem placa de vídeo).
+ * Contraste de seção (aprovado em 29/12/2026): três níveis sobre um fundo mais
+ * calmo. O cartão principal é sólido e tem cabeçalho; o de segundo nível é
+ * discreto, sem sombra e sem cabeçalho. As cores com sentido não mudam.
+ *
+ * Nada aqui desfoca o que está atrás: com o fundo se movendo, o navegador refaria
+ * a conta em todos os cartões a cada quadro (medido em 29/12/2026: rolar a tela
+ * caía de 60 para 32 quadros sem placa de vídeo).
  */
-export function vidroDoPainel(raio: number): any {
-  const { backdropFilter, WebkitBackdropFilter, ...resto } = superficie("glass", raio);
-  return resto;
+export const SECAO = ESCURO
+  ? {
+      pagina: "#05030f",
+      cartao: "linear-gradient(160deg,rgba(43,33,90,.94),rgba(22,16,50,.95))", cartaoChapado: "#20183f", cartaoLinha: "rgba(255,255,255,.14)",
+      cartaoSombra: "0 26px 60px -14px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.14)",
+      cabeca: "rgba(255,255,255,.04)", cabecaLinha: "rgba(255,255,255,.1)",
+      leve: "linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.025))", leveChapado: "rgba(255,255,255,.04)", leveLinha: "rgba(255,255,255,.1)",
+    }
+  : {
+      pagina: "#e7e3f2",
+      cartao: "linear-gradient(160deg,#fff,#fdfcff)", cartaoChapado: "#ffffff", cartaoLinha: "rgba(23,19,43,.09)",
+      cartaoSombra: "0 1px 2px rgba(23,19,43,.05), 0 22px 48px -14px rgba(50,30,120,.24), inset 0 1px 0 #fff",
+      cabeca: "rgba(23,19,43,.03)", cabecaLinha: "rgba(23,19,43,.09)",
+      leve: "linear-gradient(160deg,rgba(255,255,255,.6),rgba(255,255,255,.42))", leveChapado: "rgba(255,255,255,.5)", leveLinha: "rgba(23,19,43,.1)",
+    };
+
+/** Fundo em degradê no navegador, chapado fora dele. */
+const fundo = (degrade: string, chapado: string): any => (WEB ? { backgroundColor: "transparent", backgroundImage: degrade } : { backgroundColor: chapado });
+
+/** "Precisa de você", "Resultado" e "Calendário de contas". */
+export function cartaoPrincipal(raio: number): any {
+  return { borderRadius: raio, borderWidth: 1, borderColor: SECAO.cartaoLinha, ...fundo(SECAO.cartao, SECAO.cartaoChapado), ...(WEB ? { boxShadow: SECAO.cartaoSombra } : {}) };
+}
+
+/** Atalhos, últimas vendas, aniversários, quem mais vendeu e a data do comércio. */
+export function segundoNivel(raio: number): any {
+  return { borderRadius: raio, borderWidth: 1, borderColor: SECAO.leveLinha, ...fundo(SECAO.leve, SECAO.leveChapado) };
+}
+
+/** A linha do título do cartão principal, de borda a borda. `dentro` é o espaço interno do cartão. */
+export function cabecaDoCartao(raio: number, dentro: number, compacto: boolean): any {
+  return {
+    marginTop: -dentro, marginHorizontal: -dentro, paddingHorizontal: dentro, paddingVertical: compacto ? 6 : 12, minHeight: compacto ? 56 : 64,
+    backgroundColor: SECAO.cabeca, borderBottomWidth: 1, borderBottomColor: SECAO.cabecaLinha,
+    borderTopLeftRadius: raio - 1, borderTopRightRadius: raio - 1,
+  };
 }
 
 /** A luz dos avisos: contorno violeta que respira, sem cor de alerta no fundo. */
@@ -63,8 +99,8 @@ export const LUZ = ESCURO
 
 /** As três manchas de luz do fundo. */
 export const MANCHAS = ESCURO
-  ? ["rgba(139,92,246,.46)", "rgba(139,92,246,.3)", "rgba(99,102,241,.22)"]
-  : ["rgba(167,139,250,.42)", "rgba(167,139,250,.28)", "rgba(129,140,248,.2)"];
+  ? ["rgba(139,92,246,.4)", "rgba(139,92,246,.26)", "rgba(99,102,241,.2)"]
+  : ["rgba(167,139,250,.34)", "rgba(167,139,250,.22)", "rgba(129,140,248,.16)"];
 
 export const SETA_SOBE = "M12 19V5 M6 11l6-6 6 6";
 export const SETA_DESCE = "M12 5v14 M6 13l6 6 6-6";

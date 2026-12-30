@@ -146,10 +146,10 @@ export function NotificationBell({ tone = 'default', colors, redondo = false }: 
           display:        'inline-flex',
           alignItems:     'center',
           justifyContent: 'center',
-          width:          redondo ? 40 : 36,
-          height:         redondo ? 40 : 36,
+          width:          36,
+          height:         36,
           boxSizing:      'border-box',
-          borderRadius:   redondo ? 20 : 10,
+          borderRadius:   redondo ? 18 : 10,
           border:         redondo ? undefined : `1px solid ${onDark ? 'rgba(255,255,255,0.30)' : C.border}`,
           background:     redondo ? undefined : onDark ? 'rgba(255,255,255,0.12)' : C.bg3,
           cursor:         'pointer',
@@ -167,7 +167,7 @@ export function NotificationBell({ tone = 'default', colors, redondo = false }: 
       >
         <BellSVG color={redondo ? 'currentColor' : onDark ? '#fff' : glow ? '#7c3aed' : C.ink3} size={redondo ? 17 : 18} />
         {count > 0 && redondo && (
-          <div data-testid="sino-ponto" style={{ position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 8, background: '#7c3aed', boxShadow: `0 0 0 2px ${C.bg}` } as any} />
+          <div data-testid="sino-ponto" style={{ position: 'absolute', top: 7, right: 8, width: 8, height: 8, borderRadius: 8, background: '#7c3aed', boxShadow: `0 0 0 2px ${C.bg}` } as any} />
         )}
         {count > 0 && !redondo && (
           <div style={{
