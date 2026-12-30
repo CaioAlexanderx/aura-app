@@ -92,7 +92,13 @@ import { FaixaDaManha } from "@/components/volta/FaixaDaManha";
 import { BotaoVenderSemCadastro, CaixaSemProdutos, LinhaSemCadastro } from "@/components/screens/pdv/VenderSemCadastro";
 import { usePdvState } from "@/hooks/usePdvState";
 import { useAtalhosDoCaixa, dialogoAbertoNaTela } from "@/hooks/useAtalhosDoCaixa";
-import { criarDoisToques, focoEmCampo, PAGAMENTO_DO_ATALHO } from "@/utils/atalhosDoCaixa";
+import {
+  criarDoisToques, focoEmCampo, PAGAMENTO_DO_ATALHO,
+  moverEscolha, escolhaValida, itemQueEntrou, mudancaDaQuantidade,
+} from "@/utils/atalhosDoCaixa";
+import { useTemTeclado } from "@/hooks/useTemTeclado";
+import { usaCampoDecimal, usaPecasNoMilheiro } from "@/components/screens/pdv/matconQty";
+import { ehTaxaOuCouvert } from "@/utils/comanda";
 import { querAbrirTroca } from "@/utils/devolucaoOuTroca";
 import { productMinCardFor } from "@/hooks/useViewport";
 import type { Product } from "@/components/screens/estoque/types";
@@ -412,6 +418,47 @@ function CaixaScreenInner() {
     const t = setTimeout(() => { doisToques.desarmar(); setRemocaoArmada(null); }, 2000);
     return () => clearTimeout(t);
   }, [remocaoArmada, doisToques]);
+  // 30/12/2026: o item escolhido no carrinho pelo teclado (↑ ↓; + e − do
+  // numérico mudam a quantidade dele). O que acabou de entrar ou ganhou
+  // quantidade fica escolhido sozinho; saiu do carrinho, vale o último.
+  const temTeclado = useTemTeclado();
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const itensAntes = useRef(cartProps.items);
+  useEffect(() => {
+    const entrou = itemQueEntrou(itensAntes.current, cartProps.items);
+    itensAntes.current = cartProps.items;
+    if (entrou) setEscolhido(entrou);
+  }, [cartProps.items]);
+  const idsDoCarrinho = cartProps.items.map(i => i.productId);
+  const escolhidoAgora = escolhaValida(idsDoCarrinho, escolhido);
+  function mudarQuantidadePeloTeclado(passo: 1 | -1) {
+    const id = escolhaValida(cartProps.items.map(i => i.productId), escolhido);
+    const it = id ? cartProps.items.find(i => i.productId === id) : null;
+    if (!it || cartProps.isProcessing) return;
+    const seDigita = usaCampoDecimal(!!st.matconEnabled, (it as any).unit) || usaPecasNoMilheiro(!!st.matconEnabled, (it as any).unit);
+    const mudanca = mudancaDaQuantidade({ passo, qty: it.qty, seDigita, semQuantidade: ehTaxaOuCouvert(it.productId) });
+    if (mudanca === "nada") {
+      if (passo < 0 && !ehTaxaOuCouvert(it.productId)) toast.info("Para tirar o item, aperte F8 duas vezes.");
+      return;
+    }
+    // Metro, m², kg, milheiro: o número se digita. Abre o campo dele.
+    if (mudanca === "digitar" && abrirCampoDaQuantidade(it.productId)) return;
+    if (passo > 0) cartProps.onInc(it.productId);
+    else cartProps.onDec(it.productId);
+  }
+  /** O campo da quantidade da linha, com o número selecionado. false: a
+   *  linha não tem campo (taxa, couvert, peça travada da condicional). */
+  function abrirCampoDaQuantidade(id: string): boolean {
+    const el: any = typeof document !== "undefined"
+      ? Array.from(document.querySelectorAll('[data-testid^="carrinho-qty-"]')).find((n: any) => n.getAttribute("data-testid") === "carrinho-qty-" + id)
+      : null;
+    if (!el || typeof el.focus !== "function" || String(el.tagName || "").toLowerCase() !== "input") return false;
+    el.focus();
+    if (typeof el.select === "function") el.select();
+    if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+    return true;
+  }
+
   // F9 com o cursor na quantidade ou no preço: o campo grava no blur. Sai do
   // campo primeiro e finaliza no tique seguinte, com o carrinho já gravado
   // (o ref aponta para o handleFinalize do render novo).
@@ -427,6 +474,8 @@ function CaixaScreenInner() {
       temItens: !st.nadaNaVenda,
       telaFinalDesde: telaFinalDesde.current,
       temVendaAnterior: !!faixaDaFrente,
+      // 30/12/2026: o Guardar e outros menus andam com ↑ ↓; o carrinho espera.
+      dialogoNaTela: !st.lastSale && dialogoAbertoNaTela(),
     }),
     executar: (acao) => {
       // p-155: qualquer outra tecla do mapa fecha a legenda (ela não segura o Caixa).
@@ -511,6 +560,18 @@ function CaixaScreenInner() {
             if (h && h.fechar()) fechou = true;
           }
           return fechou;
+        }
+        // 30/12/2026: quantidade do carrinho pelo teclado.
+        case "itemAcima":
+        case "itemAbaixo":
+          setEscolhido(moverEscolha(cartProps.items.map(i => i.productId), escolhaValida(cartProps.items.map(i => i.productId), escolhido), acao === "itemAcima" ? -1 : 1));
+          return true;
+        case "maisUm": mudarQuantidadePeloTeclado(1); return true;
+        case "menosUm": mudarQuantidadePeloTeclado(-1); return true;
+        case "digitarQuantidade": {
+          const id = escolhaValida(cartProps.items.map(i => i.productId), escolhido);
+          if (id && !cartProps.isProcessing && !abrirCampoDaQuantidade(id) && st.condicional && st.condicional.ativa) cartProps.onInc(id); // avisa da peça travada
+          return true;
         }
         case "novaVenda": st.newSale(); return true;
         case "imprimir": telaFinalRef.current?.imprimir(); return true;
@@ -871,7 +932,7 @@ function CaixaScreenInner() {
             { width: st.cartWidth },
             IS_WEB && ({ height: "100%" } as any),
           ]}>
-            <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} fill />
+            <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} itemEscolhido={temTeclado ? escolhidoAgora : null} fill />
           </View>
         </View>
 
@@ -1016,7 +1077,7 @@ function CaixaScreenInner() {
         )}
 
         <View style={{ marginTop: cartaoSemProdutos ? 8 : 20 }}>
-          <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} />
+          <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} itemEscolhido={temTeclado ? escolhidoAgora : null} />
         </View>
         </>
         )}

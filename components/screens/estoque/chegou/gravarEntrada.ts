@@ -17,6 +17,7 @@
 //     "ainda gravando") repete com a MESMA chave;
 //   - gravarEntrada: manda as partes em ordem e para na primeira que falha.
 // ============================================================
+import { limparCodigoInterno } from "@/utils/codigoInterno";
 import type { ApiError } from "@/services/api";
 import { normalizarBarras, type LinhaConferida } from "./chegouRegras";
 import { camposDoLote } from "@/utils/loteValidade";
@@ -32,6 +33,8 @@ export type ProdutoNovoDaEntrada = {
   category?: string;
   ncm?: string;
   barcode?: string;
+  /** 30/12/2026: código interno da loja (SKU). Não é o código do fornecedor. */
+  sku?: string;
   unit?: string;
 };
 
@@ -79,6 +82,8 @@ export function itensDaConferencia(linhas: LinhaConferida[], semCusto: boolean, 
       if (l.decisao.categoria && l.decisao.categoria.trim()) novo.category = l.decisao.categoria.trim();
       if (l.item.ncm) novo.ncm = l.item.ncm;
       if (l.item.codigoBarras) novo.barcode = l.item.codigoBarras;
+      const sku = limparCodigoInterno(l.decisao.codigoInterno);
+      if (sku) novo.sku = sku;
       itens.push({ ...base, produtoId: null, novo, variantes: null, codigoDaVariante: null, ...(comLote ? lido(l.lote) : {}) });
       continue;
     }
