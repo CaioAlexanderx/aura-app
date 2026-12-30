@@ -29,7 +29,29 @@
 //     Ctrl+Alt (AltGr+Q é a barra "/").
 //   - Alt compara por e.code (posição da tecla): no Mac ⌥+letra muda o
 //     e.key ("⌥C" chega como "ç").
+//
+// 30/12/2026 (pedido de loja que quer o Caixa inteiro sem mouse; decisão do
+// Caio): a quantidade do carrinho pelo teclado. É a única exceção à regra da
+// tecla solta, e por isso vem cercada:
+//   - ↑ ↓ escolhem o item do carrinho (o último que entrou já vem escolhido);
+//     + e − do TECLADO NUMÉRICO mudam a quantidade dele. Alt+↑ / Alt+↓ (⌥ no
+//     Mac) fazem o mesmo + e − em notebook sem numérico.
+//   - Só fora de campo de texto ou com o cursor na busca VAZIA (com texto, as
+//     setas são da busca: trocam o destaque). Nunca com janela aberta, nunca
+//     com o carrinho vazio.
+//   - O + e o − são os do numérico (NumpadAdd / NumpadSubtract), nunca os da
+//     fileira de cima: leitor de código manda as teclas da fileira de cima.
+//   - E mesmo assim um bipe nunca muda a quantidade: um + ou − colado numa
+//     rajada é ignorado, e o + / − sozinho só vale depois de OCIOSO_MS sem
+//     outra tecla rápida atrás dele (criarEsperaDoLeitor). O leitor recebe a
+//     tecla do mesmo jeito; o código chega inteiro.
+//   - O − para no 1: tirar o item continua sendo F8 duas vezes (ou a lixeira).
+//   - * do numérico (ou Alt+Q) abre o campo da quantidade do item escolhido,
+//     com o número selecionado: digita-se "50" e Enter (50 pregos sem 49
+//     toques no +). Com o cursor no campo, um bipe continua indo para o
+//     carrinho (useLeitorNoCampo no CartPanel), nunca vira quantidade.
 // ============================================================
+import { criarDetector, LIMITE_ENTRE_TECLAS_MS, OCIOSO_MS } from "@/utils/leituraRapida";
 
 export type AcaoDoCaixa =
   | "codigoManual"
@@ -46,7 +68,13 @@ export type AcaoDoCaixa =
   | "fechar"
   | "novaVenda"
   | "imprimir"
-  | "imprimirAnterior";
+  | "imprimirAnterior"
+  // 30/12/2026: quantidade do carrinho pelo teclado.
+  | "itemAcima"
+  | "itemAbaixo"
+  | "maisUm"
+  | "menosUm"
+  | "digitarQuantidade";
 
 /** Uma combinação de teclas. `code` é o KeyboardEvent.code. */
 export type Combinacao =
@@ -76,6 +104,12 @@ export type AtalhoDoCaixa = {
   /** Só com a faixa da venda anterior na tela (p-147). Sem ela, a tecla é
    *  do navegador. */
   comVendaAnterior?: boolean;
+  /** 30/12/2026: só fora de campo de texto (ou na busca vazia), sem janela
+   *  nem menu aberto e com item no carrinho. Fora disso a tecla segue para
+   *  quem estiver com ela (o campo, a janela, a página). */
+  foraDeCampo?: boolean;
+  /** Segurar a tecla repete a ação (andar pelo carrinho com ↓ segurado). */
+  repete?: boolean;
 };
 
 const F = (code: string): Combinacao => ({ tipo: "funcao", code });
@@ -115,6 +149,12 @@ export const ATALHOS_DO_CAIXA: AtalhoDoCaixa[] = [
   ...(CTRL_P_IMPRIME_VENDA_ANTERIOR
     ? [{ acao: "imprimirAnterior" as const, onde: "caixa" as const, comVendaAnterior: true, teclas: [CMD("KeyP")], texto: "Imprimir o cupom da venda anterior" }]
     : []),
+  // 30/12/2026: quantidade do carrinho pelo teclado (regras no topo).
+  { acao: "itemAcima",  onde: "caixa", foraDeCampo: true, repete: true, teclas: [SOLTA("ArrowUp")],   texto: "Escolher o item de cima no carrinho" },
+  { acao: "itemAbaixo", onde: "caixa", foraDeCampo: true, repete: true, teclas: [SOLTA("ArrowDown")], texto: "Escolher o item de baixo no carrinho" },
+  { acao: "maisUm",     onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadAdd"), ALT("ArrowUp")],        texto: "Mais um do item escolhido" },
+  { acao: "menosUm",    onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadSubtract"), ALT("ArrowDown")], texto: "Menos um do item escolhido" },
+  { acao: "digitarQuantidade", onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadMultiply"), ALT("KeyQ")], texto: "Digitar a quantidade do item escolhido" },
 ];
 
 /** A ordem das formas de pagamento no Alt+1…5. */
@@ -139,6 +179,9 @@ export type EstadoDosAtalhos = {
   telaFinalDesde?: number | null;
   /** A faixa da venda anterior está na tela (p-147). */
   temVendaAnterior?: boolean;
+  /** 30/12/2026: um menu ou diálogo da página está aberto (o Guardar, por
+   *  exemplo, anda pelas opções com ↑ ↓). Só as teclas `foraDeCampo` olham. */
+  dialogoNaTela?: boolean;
 };
 
 /** O pedaço do KeyboardEvent que importa (dá para testar sem DOM). */
@@ -154,6 +197,9 @@ export type TeclaDoCaixa = {
   emCampo?: boolean;
   /** O foco está num botão ou link: o Enter é dele (aperta o botão). */
   emBotao?: boolean;
+  /** 30/12/2026: o foco está na busca do Caixa e ela está vazia. Aí as
+   *  setas e o + / − do numérico são do carrinho (com texto, são da busca). */
+  naBuscaVazia?: boolean;
 };
 
 export type DecisaoDoAtalho = {
@@ -163,6 +209,9 @@ export type DecisaoDoAtalho = {
    *  Com `segurar` false e uma ação, quem executa decide (o Esc só é
    *  segurado se fechou alguma coisa). */
   segurar: boolean;
+  /** 30/12/2026: o + / − do numérico. Quem escuta só executa se a tecla não
+   *  for o começo de uma rajada do leitor (criarEsperaDoLeitor). */
+  esperarOLeitor?: boolean;
 };
 
 const NADA: DecisaoDoAtalho = { acao: null, segurar: false };
@@ -255,6 +304,17 @@ export function resolverAtalho(
   const funcao = combinacao.tipo === "funcao";
   const solta = combinacao.tipo === "solta";
 
+  // 30/12/2026: quantidade do carrinho (regras no topo do arquivo).
+  if (atalho.foraDeCampo) {
+    if (t.emCampo && !t.naBuscaVazia) return NADA;
+    if (estado.janelaAberta || estado.dialogoNaTela) return NADA;
+    if (estado.temItens === false) return NADA;
+    if (t.repeat && !atalho.repete) return { acao: null, segurar: true };
+    // + e − do numérico escrevem um caractere: o leitor pode estar por trás.
+    const escreve = solta && (t.key || "").length === 1;
+    return escreve ? { acao: atalho.acao, segurar: true, esperarOLeitor: true } : { acao: atalho.acao, segurar: true };
+  }
+
   if (onde === "telaFinal") {
     // Janela por cima da tela final: a tecla é dela.
     if (estado.janelaAberta) return seguraF;
@@ -285,6 +345,14 @@ export function focoEmCampo(alvo: EventTarget | null | undefined): boolean {
   if (!el || !el.tagName) return false;
   const tag = el.tagName.toLowerCase();
   return tag === "input" || tag === "textarea" || tag === "select" || !!el.isContentEditable;
+}
+
+/** 30/12/2026: o foco está na busca do Caixa, vazia? */
+export function focoNaBuscaVazia(alvo: EventTarget | null | undefined): boolean {
+  const el = alvo as HTMLInputElement | null | undefined;
+  if (!el || !el.tagName || el.tagName.toLowerCase() !== "input") return false;
+  const id = typeof el.getAttribute === "function" ? el.getAttribute("data-testid") : null;
+  return id === "pdv-busca" && String(el.value ?? "").trim() === "";
 }
 
 /** Foco num botão ou link (o Enter aperta ele)? */
@@ -354,6 +422,9 @@ function nomeDaTecla(code: string, so: SistemaDoTeclado, comModificador: boolean
   if (code === "Escape") return "Esc";
   if (code === "ArrowUp") return "↑";
   if (code === "ArrowDown") return "↓";
+  if (code === "NumpadAdd") return "+";
+  if (code === "NumpadSubtract") return "−";
+  if (code === "NumpadMultiply") return "*";
   return code;
 }
 
@@ -396,7 +467,9 @@ export function teclasDaLegenda(
   if (!a) return [];
   const out: string[] = [];
   for (const c of a.teclas) {
-    if (/^Numpad/.test(c.code)) continue;
+    // O 1 e o Enter do numérico repetem os da fileira de cima; o +, o − e o
+    // * do numérico (30/12) são os únicos e ficam.
+    if (/^Numpad([0-9]|Enter)$/.test(c.code)) continue;
     const t = textoDaCombinacao(c, so);
     if (!out.includes(t)) out.push(t);
   }
@@ -409,4 +482,97 @@ export function acaoDoPagamento(key: string): AcaoDoCaixa | null {
   const i = ORDEM_DOS_PAGAMENTOS.indexOf(key);
   if (i < 0) return null;
   return (["pagamento1", "pagamento2", "pagamento3", "pagamento4", "pagamento5"] as AcaoDoCaixa[])[i];
+}
+
+
+// ─── Quantidade do carrinho pelo teclado (30/12/2026) ─────────────────────
+
+/** O item que a tecla move, entre os do carrinho (na ordem da tela). Sem
+ *  escolha (ou com a escolha fora do carrinho) começa pelo último. Não dá a
+ *  volta: no primeiro, ↑ fica no primeiro. */
+export function moverEscolha(ids: string[], atual: string | null | undefined, passo: number): string | null {
+  if (!ids.length) return null;
+  const i = atual != null ? ids.indexOf(atual) : -1;
+  if (i < 0) return ids[ids.length - 1];
+  return ids[Math.max(0, Math.min(ids.length - 1, i + passo))];
+}
+
+/** A escolha que vale agora: a guardada, se o item ainda está no carrinho;
+ *  senão o último item. */
+export function escolhaValida(ids: string[], atual: string | null | undefined): string | null {
+  if (atual != null && ids.includes(atual)) return atual;
+  return ids.length ? ids[ids.length - 1] : null;
+}
+
+/** O item que acabou de entrar ou ganhou quantidade (o bipe, o clique na
+ *  grade, o Enter da busca). Fica escolhido sozinho. Nenhum: null. */
+export function itemQueEntrou(
+  antes: { productId: string; qty: number }[],
+  depois: { productId: string; qty: number }[],
+): string | null {
+  const qtd = new Map(antes.map(i => [i.productId, Number(i.qty) || 0]));
+  let achado: string | null = null;
+  for (const i of depois) {
+    const a = qtd.get(i.productId);
+    if (a === undefined || (Number(i.qty) || 0) > a) achado = i.productId;
+  }
+  return achado;
+}
+
+/** O que o + / − faz no item:
+ *  - "passo": soma ou tira 1 (o stepper de sempre);
+ *  - "digitar": a quantidade se digita (metro, m², kg, milheiro): o + / −
+ *    abre o campo da quantidade com o número selecionado;
+ *  - "nada": a linha não tem quantidade (taxa de serviço, couvert) ou o − já
+ *    está no 1 (tirar é no F8 duas vezes ou na lixeira). */
+export type MudancaDaQuantidade = "passo" | "digitar" | "nada";
+export function mudancaDaQuantidade(p: {
+  passo: 1 | -1;
+  qty: number;
+  /** A linha mostra campo decimal ou peças do milheiro (sem − e +). */
+  seDigita: boolean;
+  /** Taxa de serviço ou couvert da comanda. */
+  semQuantidade?: boolean;
+}): MudancaDaQuantidade {
+  if (p.semQuantidade) return "nada";
+  if (p.seDigita) return "digitar";
+  if (p.passo < 0 && (Number(p.qty) || 0) <= 1) return "nada";
+  return "passo";
+}
+
+/**
+ * A guarda do leitor para o + / − do numérico. O leitor de código "digita"
+ * em rajada (LIMITE_ENTRE_TECLAS_MS entre teclas); uma pessoa, não.
+ *
+ * - `tecla(key, agora)`, em captura, para todo caractere: devolve true se ele
+ *   continua uma rajada (aí o + / − é parte de um código e não vale). Se havia
+ *   um + / − esperando e esta tecla chegou colada nele, ele era o começo de
+ *   uma rajada: cancela. Se chegou depois, era gente: executa já.
+ * - `esperar(executar, agora)`: guarda o + / − por `esperaMs`; sem tecla
+ *   colada atrás dele, executa.
+ */
+export function criarEsperaDoLeitor(esperaMs: number = OCIOSO_MS, limiteMs: number = LIMITE_ENTRE_TECLAS_MS) {
+  const det = criarDetector();
+  let pendente: { executar: () => void; em: number; timer: any } | null = null;
+  function largar(executa: boolean) {
+    const p = pendente;
+    pendente = null;
+    if (!p) return;
+    clearTimeout(p.timer);
+    if (executa) p.executar();
+  }
+  return {
+    tecla(key: string, agora: number): boolean {
+      if (pendente) largar(agora - pendente.em > limiteMs);
+      const continua = det.continua(agora);
+      det.tecla(key, agora);
+      return continua;
+    },
+    esperar(executar: () => void, agora: number) {
+      largar(false);
+      pendente = { executar, em: agora, timer: setTimeout(() => largar(true), esperaMs) };
+    },
+    cancelar() { largar(false); det.reset(); },
+    esperando(): boolean { return !!pendente; },
+  };
 }

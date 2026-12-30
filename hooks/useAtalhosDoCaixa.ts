@@ -12,11 +12,15 @@
 //   recarrega mais a página).
 // - O estado e as ações são lidos na hora da tecla (ref), sem religar o
 //   listener a cada render.
+// - 30/12/2026: o + / − do numérico (quantidade do carrinho) passa pela
+//   guarda do leitor (criarEsperaDoLeitor): um ouvido em captura anota cada
+//   caractere; + / − colado numa rajada não vale, e o + / − sozinho só é
+//   executado se nenhuma tecla rápida vier atrás dele.
 // ============================================================
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import {
-  resolverAtalho, focoEmCampo, focoEmBotao,
+  resolverAtalho, focoEmCampo, focoEmBotao, focoNaBuscaVazia, criarEsperaDoLeitor,
   type AcaoDoCaixa, type EstadoDosAtalhos,
 } from "@/utils/atalhosDoCaixa";
 
@@ -40,6 +44,13 @@ export function useAtalhosDoCaixa(opcoes: OpcoesDosAtalhos) {
 
   useEffect(() => {
     if (!IS_WEB || !ativo || typeof window === "undefined") return;
+    const espera = criarEsperaDoLeitor();
+    // A tecla que o ouvido de captura viu por último e se ela era rajada.
+    let vista: { e: KeyboardEvent; rajada: boolean } | null = null;
+    function anotar(e: KeyboardEvent) {
+      if (e.ctrlKey || e.altKey || e.metaKey || !e.key || e.key.length !== 1) return;
+      vista = { e, rajada: espera.tecla(e.key, e.timeStamp || Date.now()) };
+    }
     function aoTecla(e: KeyboardEvent) {
       if (e.defaultPrevented) return;
       const v = vivo.current;
@@ -50,15 +61,30 @@ export function useAtalhosDoCaixa(opcoes: OpcoesDosAtalhos) {
         repeat: e.repeat,
         emCampo: focoEmCampo(e.target),
         emBotao: focoEmBotao(e.target),
+        naBuscaVazia: focoNaBuscaVazia(e.target),
       }, estado, Date.now());
+      if (decisao.esperarOLeitor && decisao.acao) {
+        // Colado numa rajada: é caractere do código, não do Caixa. A tecla
+        // segue como veio (o leitor já a anotou).
+        if (vista && vista.e === e && vista.rajada) return;
+        e.preventDefault();
+        const acao = decisao.acao;
+        espera.esperar(() => { vivo.current.executar(acao); }, e.timeStamp || Date.now());
+        return;
+      }
       if (decisao.segurar) e.preventDefault();
       if (decisao.acao) {
         const feito = v.executar(decisao.acao);
         if (feito === true && !decisao.segurar) e.preventDefault();
       }
     }
+    window.addEventListener("keydown", anotar, true);
     window.addEventListener("keydown", aoTecla);
-    return () => window.removeEventListener("keydown", aoTecla);
+    return () => {
+      window.removeEventListener("keydown", anotar, true);
+      window.removeEventListener("keydown", aoTecla);
+      espera.cancelar();
+    };
   }, [ativo]);
 }
 

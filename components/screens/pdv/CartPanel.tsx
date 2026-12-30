@@ -325,6 +325,9 @@ type Props = {
   /** 17/11/2026 (p-154): F8 / Alt+X armou a remoção deste item (productId).
    *  A lixeira dele fica no estado de confirmação, como no primeiro clique. */
   remocaoArmada?: string | null;
+  /** 30/12/2026: o item escolhido pelo teclado (↑ ↓; + e − do numérico mudam
+   *  a quantidade dele). Linha destacada. Null: nenhum (no toque, sempre). */
+  itemEscolhido?: string | null;
   /** 29/12/2026: a linha que está saindo no servidor (o couvert da comanda):
    *  esmaecida e sem lixeira até a resposta. */
   linhaSaindo?: string | null;
@@ -352,7 +355,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
     discountConfirm, discountPending,
     emptyCta, headerSubtitle, compact, fill,
     cpfNaNota, onCpfNaNotaChange, tomador, avisoNotas,
-    pricePair, subtotalLabel, remocaoArmada, linhaSaindo, proximaVenda,
+    pricePair, subtotalLabel, remocaoArmada, itemEscolhido, linhaSaindo, proximaVenda,
     splitMode, splitPayments, splitRemaining, splitIsBalanced,
     onToggleSplit, onAddSplitPayment, onUpdateSplitPayment, onRemoveSplitPayment,
     splitNote, splitStatusText,
@@ -592,6 +595,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               onDec={() => onDec(it.productId)}
               onRemove={() => onRemove(it.productId)}
               armadaPorTecla={!!remocaoArmada && remocaoArmada === it.productId}
+              escolhido={!!itemEscolhido && itemEscolhido === it.productId}
               onQtySet={qty => onSetQty?.(it.productId, qty)}
               onPriceChange={onPriceChange ? (price => onPriceChange(it.productId, price)) : undefined}
               onScan={onScan}
@@ -1401,8 +1405,10 @@ function parseCurrencyInput(raw: string): number | null {
 function CartItem({
   item, onInc, onDec, onRemove, onQtySet, onPriceChange, onScan,
   matconEnabled, roundToPackage, defaultWastePct, lotsEnabled, onLotAllocations,
-  armadaPorTecla, travado, saindo,
+  armadaPorTecla, escolhido, travado, saindo,
 }: {
+  /** 30/12/2026: escolhido pelo teclado (↑ ↓ no Caixa). */
+  escolhido?: boolean;
   /** 29/12/2026: o couvert está sendo tirado da comanda no servidor. */
   saindo?: boolean;
   /** C12: peça da condicional — sem + − nem lixeira. */
@@ -1493,6 +1499,21 @@ function CartItem({
     );
   }
 
+  // 30/12/2026: escolhido pelo teclado, a linha aparece na rolagem.
+  const linhaRef = useRef<any>(null);
+  useEffect(() => {
+    const el: any = linhaRef.current;
+    if (escolhido && IS_WEB && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+  }, [escolhido]);
+
+  // 30/12/2026: Enter na quantidade grava e devolve o teclado ao Caixa (o
+  // foco sai do campo): ↑ ↓ e + − voltam a valer sem mouse.
+  function handleSubmitQty() {
+    handleCommit();
+    const el: any = IS_WEB && typeof document !== "undefined" ? document.activeElement : null;
+    if (el && /^carrinho-qty-/.test(String(el.getAttribute?.("data-testid") || "")) && typeof el.blur === "function") el.blur();
+  }
+
   function handleCommit() {
     if (inputVal !== null) {
       if (decimalQty) {
@@ -1569,7 +1590,12 @@ function CartItem({
   });
 
   return (
-    <View style={[s.item, saindo && { opacity: 0.5 }]}>
+    <View
+      ref={linhaRef}
+      testID={escolhido ? "carrinho-item-escolhido" : undefined}
+      accessibilityState={escolhido ? ({ selected: true } as any) : undefined}
+      style={[s.item, escolhido && s.itemEscolhido, saindo && { opacity: 0.5 }]}
+    >
       {/* Linha 1: avatar | nome | total | trash */}
       <View style={s.itemRow1}>
         <View style={[s.itemImg, Platform.OS === "web" ? (imgBg as any) : { backgroundColor: accent + "22", borderWidth: 1, borderColor: accent + "44" }]}>
@@ -1672,7 +1698,7 @@ function CartItem({
               onFocus={handleFocus}
               onChangeText={v => setInputVal(v.replace(/[^\d.,]/g, ""))}
               onBlur={handleCommit}
-              onSubmitEditing={handleCommit}
+              onSubmitEditing={handleSubmitQty}
               keyboardType="decimal-pad"
               selectTextOnFocus
               maxLength={qtyMaxLen}
@@ -1696,7 +1722,7 @@ function CartItem({
               onFocus={handleFocus}
               onChangeText={v => setInputVal(v.replace(/[^\d.,]/g, ""))}
               onBlur={handleCommit}
-              onSubmitEditing={handleCommit}
+              onSubmitEditing={handleSubmitQty}
               keyboardType="number-pad"
               selectTextOnFocus
               maxLength={qtyMaxLen}
@@ -1722,7 +1748,7 @@ function CartItem({
               // era o que fazia "0,5" virar 5.
               onChangeText={v => setInputVal(v.replace(/[^\d.,]/g, ""))}
               onBlur={handleCommit}
-              onSubmitEditing={handleCommit}
+              onSubmitEditing={handleSubmitQty}
               keyboardType="number-pad"
               selectTextOnFocus
               maxLength={qtyMaxLen}
@@ -1855,6 +1881,16 @@ const s = StyleSheet.create({
     paddingVertical: 8,
     borderBottomWidth: 1, borderBottomColor: Glass.lineFaint,
   },
+  // 30/12/2026: linha escolhida pelo teclado. Barra violeta à esquerda e
+  // fundo leve; o padding não muda (nada pula ao andar com ↑ ↓).
+  itemEscolhido: {
+    backgroundColor: Colors.violetD,
+    borderRadius: 8,
+    marginHorizontal: -6,
+    paddingHorizontal: 6,
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.violet,
+  } as any,
   linhaDoVale: { flexDirection: "row", alignItems: "center", gap: ITEM_AVATAR_GAP },
   valeNomeRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
   valeNome: { fontSize: 13, color: Colors.ink, fontWeight: "600" },
