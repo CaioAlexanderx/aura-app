@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View, useWindowDimensions, type TextInput } from "react-native";
 import { Colors } from "@/constants/colors";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { WebPortal } from "@/components/WebPortal";
 import { toast } from "@/components/Toast";
 import { mandaFotoEquipeApi, type FotoDoLote, type LoteDaEquipe } from "@/services/mandaFotoApi";
 import { pluralize } from "@/utils/plural";
@@ -258,8 +259,11 @@ export function MontagemDoLote({ dados, agora, fotosNaFila, onFechar }: {
           {travada ? null : barra}
         </View>
       </View>
+      {/* No body: dentro da casca, que rola e anima, a janela saía cortada. */}
+      <WebPortal active={!!confirma}>
       <ConfirmDialog visible={confirma === "liberar"} title={"Liberar para " + lote.loja.nome + "?"} message={resumoParaLiberar(pecas)} confirmLabel="Liberar" destructive={false} onConfirm={() => { liberar(); }} onCancel={() => setConfirma(null)} />
       <ConfirmDialog visible={confirma === "cancelar"} title="Cancelar este envio?" message="Use só para foto mandada por engano. O envio sai da fila e a loja não recebe aviso." confirmLabel="Cancelar envio" cancelLabel="Voltar" onConfirm={() => { cancelar(); }} onCancel={() => setConfirma(null)} />
+      </WebPortal>
     </View>
   );
 }

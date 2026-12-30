@@ -8,6 +8,8 @@ jest.mock("@/components/Icon", () => ({ Icon: "Icon" }));
 jest.mock("@/components/ListSkeleton", () => ({ ListSkeleton: "ListSkeleton" }));
 const mockToast = { success: jest.fn(), error: jest.fn(), info: jest.fn() };
 jest.mock("@/components/Toast", () => ({ toast: { success: (...a: any[]) => mockToast.success(...a), error: jest.fn(), info: jest.fn() } }));
+// O portal vai para o document.body, que este renderer não mostra.
+jest.mock("@/components/WebPortal", () => ({ WebPortal: ({ active, children }: any) => (active ? children : null) }));
 jest.mock("@/components/QrCode", () => ({ QrCode: "QrCode" }));
 let mockAuth: any;
 jest.mock("@/stores/auth", () => { const f: any = (sel?: any) => (sel ? sel(mockAuth) : mockAuth); f.getState = () => mockAuth; return { useAuthStore: f }; });

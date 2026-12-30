@@ -3,7 +3,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import renderer, { act } from "react-test-renderer";
-import { act as actDom } from "react-dom/test-utils";
+const actDom: (f: () => Promise<void>) => Promise<void> = require("react-dom/test-utils").act;
 import { StyleSheet } from "react-native";
 
 // A largura vem do documento (react-native-web lê clientWidth).
