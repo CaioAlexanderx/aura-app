@@ -58,7 +58,7 @@ export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto
       celular={celular}
       meta={metaDaEstreia({ loja, hoje, celular })}
       saudacao={greeting() + (nome ? ", " + nome : "")}
-      faixa={faixaDaEstreia({ company, trialActive: !!trialActive, isStaff: !!isStaff, temCaixa })}
+      faixa={faixaDaEstreia({ company, trialActive: !!trialActive, isStaff: !!isStaff, temCaixa, hoje })}
       prazo={prazoEmPalavras(foto?.prazo_se_mandar_agora ?? foto?.lote?.prazo, agora)}
       codigo={foto && !celular ? <CodigoDoCelular companyId={company?.id} /> : null}
       acoes={{
@@ -66,7 +66,6 @@ export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto
         fotografarPeca,
         abrirCaixa: temCaixa && vendeSemCadastro ? () => ir(ROTA_CAIXA) : undefined,
         reenviar: user && user.email_verified === false && !isStaff ? reenviar : undefined,
-        ajuda: visiveis.has("suporte") ? () => ir("/suporte") : undefined,
         assinar: () => ir("/planos"),
         verCompleto: onVerCompleto,
       }}

@@ -44,7 +44,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router } from "expo-router";
 import {
-  View, Text, Pressable, ScrollView, StyleSheet,
+  View, Text, Image, Pressable, ScrollView, StyleSheet,
   ActivityIndicator, Platform, Dimensions,
 } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1630,7 +1630,9 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
   // ── E2: "Cadastrar vários" ───────────────────────────────
   // Só no cadastro novo de produto, fora do demo e do consolidado (onde o
   // Estoque nem tem barra), e só quando o pai entrega as ações.
-  const mostraFaixaVarios = !!cadastrarVarios && !modoEdicao && type === "product" && !isDemo && !consolidatedView;
+  // Quem fotografou a primeira peça vê a foto no alto, e só o que falta nela.
+  const primeiraFoto = pendentes.find((f) => String(f.id).startsWith("primeira-"));
+  const mostraFaixaVarios = !primeiraFoto && !!cadastrarVarios && !modoEdicao && type === "product" && !isDemo && !consolidatedView;
   function irParaVarios() {
     // O que já foi digitado se perde na troca: pergunta antes, com o mesmo
     // aviso do fechar.
@@ -2337,9 +2339,14 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
         {/* cabeçalho — escondido (não desmontado) na escolha "Cadastrar vários" */}
         <View style={[s.header, narrow && { flexWrap: "wrap" }, varios && s.oculto]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
-            <View style={s.headerIco}>
-              <Icon name={isProduto ? "package" : "star"} size={16} color={Colors.violet3} />
-            </View>
+            {primeiraFoto ? (
+              <Image testID="item-form-primeira-foto" accessibilityLabel="Foto da peça" source={{ uri: "data:" + primeiraFoto.contentType + ";base64," + primeiraFoto.base64 }}
+                style={{ width: 52, height: 52, borderRadius: 14, borderWidth: 1, borderColor: Colors.border }} />
+            ) : (
+              <View style={s.headerIco}>
+                <Icon name={isProduto ? "package" : "star"} size={16} color={Colors.violet3} />
+              </View>
+            )}
             <View style={{ flex: 1, minWidth: 0 }}>
               {perfil.etiqueta ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

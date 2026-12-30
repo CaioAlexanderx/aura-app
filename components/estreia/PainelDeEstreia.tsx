@@ -97,7 +97,6 @@ export type AcoesDaEstreia = {
   abrirCaixa?: () => void;
   /** Só para quem ainda não confirmou o e-mail. */
   reenviar?: () => Promise<void>;
-  ajuda?: () => void;
   assinar: () => void;
   verCompleto: () => void;
 };
@@ -134,16 +133,17 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
   const abrirCaixa = acoes.abrirCaixa
     ? <PilulaComIcone d={D.carrinho} onPress={acoes.abrirCaixa} testID="estreia-caixa">{T.abrirCaixa}</PilulaComIcone>
     : null;
+  // Sem nada para a coluna da direita, o cartão principal fica do mesmo tamanho
+  // e o link desce para baixo dele.
+  const temColuna = !!abrirCaixa || !!acoes.reenviar;
+  const linkCompleto = <LinkDaEstreia onPress={acoes.verCompleto} testID="estreia-completo" estilo={{ alignSelf: "flex-start", paddingHorizontal: 4, ...(temColuna ? null : { marginTop: 14 }) }}>{T.completo}</LinkDaEstreia>;
   const linkDoEmail = <LinkDaEstreia onPress={reenviar} disabled={reenviando} testID="estreia-reenviar">{T.reenviar}</LinkDaEstreia>;
 
   if (celular) {
     return (
       <Rolagem celular>
         {faixa ? <Faixa faixa={faixa} celular onAssinar={acoes.assinar} /> : null}
-        <View style={{ ...LINHA, gap: 10 }}>
-          <Meta tamanho={11} style={{ flex: 1, minWidth: 0 }} testID="estreia-meta">{meta}</Meta>
-          {acoes.ajuda ? <PilulaComIcone d={D.fone} onPress={acoes.ajuda} testID="estreia-ajuda">{T.ajuda}</PilulaComIcone> : null}
-        </View>
+        <Meta tamanho={11} testID="estreia-meta">{meta}</Meta>
         <View style={[{ gap: 8 }, animaRise(0)]}>
           <TituloCfg tamanho={40} testID="estreia-saudacao">{saudacao}</TituloCfg>
           <Text style={tx(17, C.ink2, "400", { lineHeight: 25 })}>{T.frase}</Text>
@@ -184,7 +184,7 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
         <Text style={tx(19, C.ink2, "400", { lineHeight: 26 })}>{T.frase}</Text>
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
-        <Luz celular={false} forte testID="estreia-principal" style={[{ flexGrow: 3, flexShrink: 1, flexBasis: 520, minWidth: 0, padding: 28, ...LINHA, flexWrap: "wrap", gap: 28 }, animaRise(0.05)]}>
+        <Luz celular={false} forte testID="estreia-principal" style={[{ flexGrow: 3, flexShrink: 1, flexBasis: 520, minWidth: 0, maxWidth: temColuna ? undefined : 652, padding: 28, ...LINHA, flexWrap: "wrap", gap: 28 }, animaRise(0.05)]}>
           <Feixe raio={16} />
           <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: 300, minWidth: 0, gap: 16 }}>
             <Meta tamanho={12}>{T.comece}</Meta>
@@ -194,7 +194,7 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
           </View>
           {comFoto ? codigo : null}
         </Luz>
-        <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: 300, minWidth: 0, gap: 14 }}>
+        {temColuna ? <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: 300, minWidth: 0, gap: 14 }}>
           {abrirCaixa ? (
             <View style={[segundoNivel(20), { padding: 18, gap: 12 }]}>
               <Text style={tx(15.5, C.ink2, "400", { lineHeight: 22 })}>{T.balcao}</Text>
@@ -207,9 +207,10 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
               {linkDoEmail}
             </View>
           ) : null}
-          <LinkDaEstreia onPress={acoes.verCompleto} testID="estreia-completo" estilo={{ alignSelf: "flex-start", paddingHorizontal: 4 }}>{T.completo}</LinkDaEstreia>
-        </View>
+          {linkCompleto}
+        </View> : null}
       </View>
+      {temColuna ? null : linkCompleto}
     </Rolagem>
   );
 }

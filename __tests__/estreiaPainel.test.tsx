@@ -72,7 +72,7 @@ import { usePainelDeEstreia } from "@/stores/painelDeEstreia";
 jest.setTimeout(60000);
 
 const ZERO = { net: 0, revenue: 0, expenses: 0, salesToday: 0, salesCountToday: 0, salesCountMonth: 0, recentSales: [] };
-const LOJA = { id: "A", trade_name: "Loja Centro", plan: "essencial", billing_status: "trial", trial: { mode: "fixo", dias_restantes: 15, started_by_sale_at: null } };
+const LOJA = { id: "A", trade_name: "Loja Centro", plan: "essencial", billing_status: "trial", trial: { mode: "fixo", dias_restantes: 15, ends_at: "2050-01-14T15:00:00Z", started_by_sale_at: null } };
 let produtos: () => Promise<any>;
 let foto: () => Promise<any>;
 const NUNCA = () => new Promise<any>(() => {});
@@ -133,7 +133,7 @@ describe("aparece", () => {
     expect(peca(tree, "AvisoDeAtraso")).toBe(true);
     const t = texto(tree);
     for (const frase of [
-      "O Caixa é seu, sem prazo.", "O restante da Aura você testa grátis por 15 dias.", ", Marina|.", "Sua loja ainda não tem produtos.", "Comece por aqui",
+      "O Caixa é seu, sem prazo.", "O restante da Aura você testa grátis até 14 de janeiro.", ", Marina|.", "Sua loja ainda não tem produtos.", "Comece por aqui",
       "Mande foto das peças ou do seu caderno. A gente cadastra os produtos e você confere.", "pronto até amanhã, ", "Mandar foto",
       "Com cliente no balcão, venda sem cadastrar.", "Abrir o Caixa", "Ver o Painel completo",
     ]) expect(t).toContain(frase);
@@ -338,12 +338,11 @@ describe("botões", () => {
     await apertar(tree, "estreia-reenviar"); await flush(2);
     expect(mockErro).toHaveBeenLastCalledWith("Erro ao enviar código");
   });
-  it("celular: Ajuda abre o suporte, sem o código nem a segunda frase da faixa", async () => {
+  it("celular: sem o código, a segunda frase da faixa nem outra Ajuda além da do topo", async () => {
     mockLargura = 390;
     const { tree } = await montar();
     expect(texto(tree)).not.toContain("O restante da Aura");
     expect(peca(tree, "Codigo")).toBe(false);
-    await apertar(tree, "estreia-ajuda");
-    expect(mockPush).toHaveBeenLastCalledWith("/suporte");
+    expect(tem(tree, "estreia-ajuda")).toBe(false);
   });
 });

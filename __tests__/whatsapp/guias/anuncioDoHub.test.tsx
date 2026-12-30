@@ -95,6 +95,20 @@ describe("anúncio do hub", () => {
     expect(balao()).not.toBeNull();
   });
 
+  it("conta nova, ainda no teste: não é novidade, e não aparece quando ela assina", async () => {
+    mockState = { ...loja("essencial", { liberado: true, fase: "teste" }), trialActive: true };
+    alvo("nav.whatsapp");
+    monta(<GuiaAnuncio />);
+    await espera();
+    expect(balao()).toBeNull();
+    expect(lerVistos("u1").anuncio).toBeTruthy();
+    montados.splice(0).forEach((r) => act(() => r.unmount()));
+    mockState = { ...loja("essencial", { liberado: true, fase: "plano" }), trialActive: false };
+    monta(<GuiaAnuncio />);
+    await espera();
+    expect(balao()).toBeNull();
+  });
+
   it("teste vencido ou Essencial sem os 15 dias (liberado false): não anuncia", async () => {
     for (const fase of ["encerrado", "fechado"]) {
       mockState = loja("essencial", { liberado: false, fase });

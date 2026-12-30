@@ -45,7 +45,7 @@ export function seloNovoWhatsapp(_company?: unknown, _vistos?: Vistos): boolean 
 
 export function GuiaAnuncio() {
   const pathname = usePathname();
-  const { user, company, isDemo, consolidatedView } = useAuthStore();
+  const { user, company, isDemo, consolidatedView, trialActive } = useAuthStore();
   const modulos = useVisibleModules();
   const pendente = usePendingTour((s) => s.pending);
   const carregar = useWaGuias((s) => s.carregar);
@@ -59,7 +59,13 @@ export function GuiaAnuncio() {
 
   const chave = "anuncio" as const;
   const noPainel = normalizarPath(pathname) === "/";
-  const elegivel = WEB && noPainel && !!userId && !!chave && !pendente && !estreando
+  // O WhatsApp chegou em 28/11 e o teste dura 15 dias: quem está no teste criou
+  // a conta depois, e para essa pessoa não é novidade. Conta como visto.
+  const contaNova = trialActive === true;
+  useEffect(() => {
+    if (contaNova && userId && noPainel && !vistos[chave]) marcar(chave);
+  }, [contaNova, userId, noPainel, vistos, marcar, chave]);
+  const elegivel = WEB && !contaNova && noPainel && !!userId && !!chave && !pendente && !estreando
     && podeVerAnuncio({ user, company, consolidado: consolidatedView === true, demo: isDemo === true, modulos, jaVisto: !!vistos[chave] });
 
   const [visivel, setVisivel] = useState(false);

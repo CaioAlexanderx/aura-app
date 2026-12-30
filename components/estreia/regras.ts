@@ -89,22 +89,31 @@ export type FaixaDaEstreia = { tipo: "caixa"; apoio: string } | { tipo: "teste";
  * Uma faixa por vez. "O Caixa é seu, sem prazo." durante o teste; nos últimos
  * dias (os mesmos do aviso de sempre) e para quem não tem o Caixa, a contagem
  * com "Assinar agora". Os dias são os do servidor. Quem assina não vê faixa.
+ * `hoje` = AAAA-MM-DD de São Paulo.
  */
-export function faixaDaEstreia(p: { company: any; trialActive: boolean; isStaff: boolean; temCaixa: boolean }): FaixaDaEstreia {
+export function faixaDaEstreia(p: { company: any; trialActive: boolean; isStaff: boolean; temCaixa: boolean; hoje: string }): FaixaDaEstreia {
   if (p.isStaff || !p.trialActive || p.company?.billing_status === "active") return null;
-  const dias = lerTrial(p.company?.trial)?.dias_restantes ?? null;
+  const trial = lerTrial(p.company?.trial);
+  const dias = trial?.dias_restantes ?? null;
+  const fim = diaEmSaoPaulo(trial?.ends_at);
   const acabando = dias !== null && dias <= DIAS_URGENTE;
-  if (p.temCaixa && !acabando) return { tipo: "caixa", apoio: textoDoResto(dias) };
-  return dias === null ? null : { tipo: "teste", texto: TEXTOS_TRIAL.contador(dias) };
+  if (p.temCaixa && !acabando) return { tipo: "caixa", apoio: textoDoResto(fim) };
+  if (dias === null) return null;
+  return { tipo: "teste", texto: dias <= 0 || (fim !== null && fim <= p.hoje) ? TESTE_TERMINA_HOJE : TEXTOS_TRIAL.contador(dias) };
 }
-const textoDoResto = (dias: number | null) =>
-  dias === null ? "" : "O restante da Aura você testa grátis por " + (dias === 1 ? "1 dia." : dias + " dias.");
+export const TESTE_TERMINA_HOJE = "Teste grátis · termina hoje";
+/** O teste conta do cadastro: a data vale todo dia, "por 15 dias" só no primeiro. */
+const textoDoResto = (fim: string | null) =>
+  !fim ? "" : "O restante da Aura você testa grátis até " + Number(fim.slice(8, 10)) + " de " + NOMES_DOS_MESES[Number(fim.slice(5, 7)) - 1] + ".";
+function diaEmSaoPaulo(instante: string | null | undefined): string | null {
+  const d = instante ? new Date(instante) : null;
+  return d && Number.isFinite(d.getTime()) ? d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) : null;
+}
 
 // ── Textos ──────────────────────────────────────────────────
 export const TEXTOS_ESTREIA = {
   caixaSemPrazo: "O Caixa é seu, sem prazo.",
   assinar: "Assinar agora",
-  ajuda: "Ajuda",
   frase: "Sua loja ainda não tem produtos.",
   comece: "Comece por aqui",
   foto: "Mande foto das peças ou do seu caderno. A gente cadastra os produtos e você confere.",

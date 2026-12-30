@@ -78,12 +78,20 @@ describe("a decisão", () => {
 
 describe("a faixa do alto", () => {
   const faixa = (dias: number | null, muda: any = {}) =>
-    faixaDaEstreia({ company: { ...LOJA, trial: { mode: "fixo", dias_restantes: dias } }, trialActive: true, isStaff: false, temCaixa: true, ...muda });
+    faixaDaEstreia({ company: { ...LOJA, trial: { mode: "fixo", dias_restantes: dias, ends_at: "2027-01-14T13:00:00Z" } }, trialActive: true, isStaff: false, temCaixa: true, hoje: "2026-12-30", ...muda });
   it("no teste: o Caixa sem prazo, com os dias do servidor", () => {
-    expect(faixa(15)).toEqual({ tipo: "caixa", apoio: "O restante da Aura você testa grátis por 15 dias." });
-    expect(faixa(9)).toEqual({ tipo: "caixa", apoio: "O restante da Aura você testa grátis por 9 dias." });
+    expect(faixa(15)).toEqual({ tipo: "caixa", apoio: "O restante da Aura você testa grátis até 14 de janeiro." });
+    expect(faixa(9)).toEqual({ tipo: "caixa", apoio: "O restante da Aura você testa grátis até 14 de janeiro." });
+    // 1h da manhã em Londres ainda é a véspera em São Paulo.
+    const noite = { company: { ...LOJA, trial: { mode: "fixo", dias_restantes: 9, ends_at: "2027-02-01T01:00:00Z" } } };
+    expect(faixa(9, noite)).toEqual({ tipo: "caixa", apoio: "O restante da Aura você testa grátis até 31 de janeiro." });
   });
-  it("servidor sem os dias: só a frase do Caixa", () => { expect(faixa(null)).toEqual({ tipo: "caixa", apoio: "" }); });
+  it("no último dia, termina hoje", () => {
+    expect(faixa(1, { hoje: "2027-01-13" })).toEqual({ tipo: "teste", texto: "Teste grátis · 1 dia restante" });
+    expect(faixa(1, { hoje: "2027-01-14" })).toEqual({ tipo: "teste", texto: "Teste grátis · termina hoje" });
+    expect(faixa(0, { hoje: "2027-01-14" })).toEqual({ tipo: "teste", texto: "Teste grátis · termina hoje" });
+  });
+  it("servidor sem a data do fim: só a frase do Caixa", () => { expect(faixa(null, { company: { ...LOJA, trial: { mode: "fixo" } } })).toEqual({ tipo: "caixa", apoio: "" }); });
   it("nos últimos dias ou sem o Caixa: a contagem", () => {
     expect(faixa(2)).toEqual({ tipo: "teste", texto: "Teste grátis · 2 dias restantes" });
     expect(faixa(15, { temCaixa: false })).toEqual({ tipo: "teste", texto: "Teste grátis · 15 dias restantes" });
@@ -91,7 +99,7 @@ describe("a faixa do alto", () => {
   it("quem assina, quem saiu do teste e a conta da equipe não veem", () => {
     expect(faixa(15, { trialActive: false })).toBeNull();
     expect(faixa(15, { isStaff: true })).toBeNull();
-    expect(faixaDaEstreia({ company: { ...LOJA, billing_status: "active" }, trialActive: true, isStaff: false, temCaixa: true })).toBeNull();
+    expect(faixaDaEstreia({ company: { ...LOJA, billing_status: "active" }, trialActive: true, isStaff: false, temCaixa: true, hoje: "2026-12-30" })).toBeNull();
   });
 });
 

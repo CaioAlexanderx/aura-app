@@ -92,6 +92,17 @@ describe("a foto entra no cadastro da primeira peça", () => {
     expect([...fotos(t)]).toEqual(["data:image/jpeg;base64,AAA"]);
     expect(useFotoDaPrimeiraPeca.getState().foto).toBeNull();
   });
+  it("a foto aparece no alto, e o convite para cadastrar vários sai", async () => {
+    const varios = { onPlanilha: jest.fn(), onLista: jest.fn(), planilhaOcupada: false };
+    const tem = (t: any, id: string) => t.root.findAll((n: any) => n.props?.testID === id).length > 0;
+    const texto = (t: any) => JSON.stringify(t.toJSON());
+    const t = await montar({ cadastrarVarios: varios });
+    expect(tem(t, "item-form-primeira-foto")).toBe(false);
+    expect(texto(t)).toContain("Cadastrar vários");
+    await guardar("AAA");
+    expect(tem(t, "item-form-primeira-foto")).toBe(true);
+    expect(texto(t)).not.toContain("Cadastrar vários");
+  });
   it("a quantidade começa em 1, para a peça aparecer no Caixa; sem foto, segue vazia", async () => {
     const quantidades = (t: any) => t.root.findAll((n: any) => typeof n.props?.onEstoque === "function").map((n: any) => n.props.estoque);
     const t = await montar();
