@@ -15,6 +15,7 @@ import { findTourTarget } from "@/components/onboarding/SpotlightTour";
 import { useAuthStore } from "@/stores/auth";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { usePendingTour, normalizarPath } from "@/stores/pendingTour";
+import { usePainelDeEstreia } from "@/stores/painelDeEstreia";
 import { useWaGuias } from "@/stores/waGuias";
 import type { Vistos } from "@/utils/waGuiasVistos";
 import { empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
@@ -51,12 +52,14 @@ export function GuiaAnuncio() {
   const vistos = useWaGuias((s) => s.vistos);
   const marcar = useWaGuias((s) => s.marcar);
   const userId = (user as any)?.id as string | undefined;
+  // Loja sem produto e sem venda: a novidade espera o Painel de sempre (30/12/2026).
+  const estreando = usePainelDeEstreia((s) => s.naTela);
 
   useEffect(() => { carregar(userId); }, [carregar, userId]);
 
   const chave = "anuncio" as const;
   const noPainel = normalizarPath(pathname) === "/";
-  const elegivel = WEB && noPainel && !!userId && !!chave && !pendente
+  const elegivel = WEB && noPainel && !!userId && !!chave && !pendente && !estreando
     && podeVerAnuncio({ user, company, consolidado: consolidatedView === true, demo: isDemo === true, modulos, jaVisto: !!vistos[chave] });
 
   const [visivel, setVisivel] = useState(false);

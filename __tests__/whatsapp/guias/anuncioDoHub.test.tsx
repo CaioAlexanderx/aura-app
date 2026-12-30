@@ -21,6 +21,7 @@ jest.mock("@/hooks/useVisibleModules", () => {
 });
 
 import { GuiaAnuncio, seloNovoWhatsapp } from "@/components/whatsapp/guias/GuiaAnuncio";
+import { usePainelDeEstreia } from "@/stores/painelDeEstreia";
 import { useWaGuias } from "@/stores/waGuias";
 import { lerVistos } from "@/utils/waGuiasVistos";
 
@@ -79,6 +80,19 @@ describe("anúncio do hub", () => {
     monta(<GuiaAnuncio />);
     await espera();
     expect(balao()).toBeNull();
+  });
+
+  it("no Painel de estreia espera, sem gastar a vez; anuncia quando o Painel de sempre volta", async () => {
+    mockState = loja("essencial", { liberado: true, fase: "teste" });
+    usePainelDeEstreia.setState({ naTela: true });
+    alvo("nav.whatsapp");
+    monta(<GuiaAnuncio />);
+    await espera();
+    expect(balao()).toBeNull();
+    expect(lerVistos("u1").anuncio).toBeFalsy();
+    act(() => { usePainelDeEstreia.setState({ naTela: false }); });
+    await espera();
+    expect(balao()).not.toBeNull();
   });
 
   it("teste vencido ou Essencial sem os 15 dias (liberado false): não anuncia", async () => {

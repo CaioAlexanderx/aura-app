@@ -65,6 +65,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import DashboardScreen from "@/app/(tabs)/index";
 import { TETO_DA_ESPERA_MS } from "@/components/estreia/useEstreia";
 import { useFotoDaPrimeiraPeca } from "@/stores/fotoDaPrimeiraPeca";
+import { usePainelDeEstreia } from "@/stores/painelDeEstreia";
 
 jest.setTimeout(60000);
 
@@ -123,11 +124,13 @@ describe("aparece", () => {
     const { tree } = await montar();
     expect(estreou(tree)).toBe(true);
     for (const outro of ["TrialBanner", "Fila", "AvisoDoLimite", "PrimeirosPassos", "ConfigurarJuntos"]) expect(peca(tree, outro)).toBe(false);
+    // A novidade do WhatsApp também espera (GuiaAnuncio lê daqui).
+    expect(usePainelDeEstreia.getState().naTela).toBe(true);
     // Mensalidade continua avisando.
     expect(peca(tree, "AvisoDeAtraso")).toBe(true);
     const t = texto(tree);
     for (const frase of [
-      "O Caixa é seu, sem prazo.", "O restante da Aura você testa grátis por 15 dias.", ", Marina.", "Sua loja ainda não tem produtos.", "Comece por aqui",
+      "O Caixa é seu, sem prazo.", "O restante da Aura você testa grátis por 15 dias.", ", Marina|.", "Sua loja ainda não tem produtos.", "Comece por aqui",
       "Mande foto das peças ou do seu caderno. A gente cadastra os produtos e você confere.", "pronto até amanhã, ", "Mandar foto",
       "Com cliente no balcão, venda sem cadastrar.", "Abrir o Caixa", "Ver o Painel completo",
     ]) expect(t).toContain(frase);
@@ -229,6 +232,7 @@ describe("sai da estreia", () => {
     const { tree } = await montar();
     await apertar(tree, "estreia-completo");
     expect(painelDeSempre(tree)).toBe(true);
+    expect(usePainelDeEstreia.getState().naTela).toBe(false);
     expect(painelDeSempre((await montar()).tree)).toBe(true);
     mockAuth = { ...mockAuth, user: { ...mockAuth.user, id: "u2" } };
     expect(estreou((await montar()).tree)).toBe(true);

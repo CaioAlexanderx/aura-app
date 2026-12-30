@@ -44,7 +44,7 @@ export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto
     <PainelDeEstreia
       celular={celular}
       meta={metaDaEstreia({ loja, hoje, celular })}
-      saudacao={greeting() + (nome ? ", " + nome : "") + "."}
+      saudacao={greeting() + (nome ? ", " + nome : "")}
       faixa={faixaDaEstreia({ company, trialActive: !!trialActive, isStaff: !!isStaff, temCaixa: visiveis.has("pdv") })}
       prazo={prazoEmPalavras(foto?.prazo_se_mandar_agora ?? foto?.lote?.prazo, agora)}
       codigo={foto && !celular ? <CodigoDoCelular companyId={company?.id} /> : null}
