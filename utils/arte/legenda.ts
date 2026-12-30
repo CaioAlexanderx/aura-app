@@ -1,5 +1,5 @@
-// A legenda da peça, com o que a arte mostra e mais nada: o preço só entra
-// quando está na arte.
+// A legenda da peça acompanha a etiqueta e as chaves: o preço só entra quando
+// está na arte. O endereço da loja vai na linha de baixo.
 import { fmtReais } from "@/utils/precoNoCartao";
 import type { ArteDeProduto } from "./tipos";
 
@@ -11,10 +11,12 @@ export function legendaDaPeca(a: ArteDeProduto): string {
   const selo = (a.selo || "").trim();
   const tams = (a.tamanhos || []).filter(Boolean);
   const preco = a.preco != null && a.preco > 0 ? a.preco : null;
-  return [
-    selo && !/^só /i.test(selo) ? `${selo}: ${nome}.` : `${nome}.`,
-    tams.length === 1 ? `Tamanho ${tams[0]}.` : tams.length ? `Tamanhos ${juntarComE(tams)}.` : "",
+  // "Só 38" e "Só P e M" já dizem os tamanhos.
+  const ultimos = /^só /i.test(selo);
+  const texto = [
+    ultimos ? `Últimos tamanhos: ${nome}.` : selo ? `${selo}: ${nome}.` : `${nome}.`,
+    ultimos ? `${selo}.` : tams.length === 1 ? `Tamanho ${tams[0]}.` : tams.length ? `Tamanhos ${juntarComE(tams)}.` : "",
     preco ? (a.precoDe != null && a.precoDe > preco ? `De ${fmtReais(a.precoDe)} por ${fmtReais(preco)}.` : `${fmtReais(preco)}.`) : "",
-    a.loja.link || a.loja.contato || "",
-  ].filter(Boolean).join("\n");
+  ].filter(Boolean).join(" ");
+  return [texto, a.loja.link || a.loja.contato || ""].filter(Boolean).join("\n");
 }

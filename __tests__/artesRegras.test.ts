@@ -1,7 +1,7 @@
 // Artes da loja (30/12/2026): as regras sem tela. Onde cada coisa cai na
 // imagem (nada cortado, nada sobreposto), cores legíveis, quem assina, a
 // legenda, o compartilhar e o que fica lembrado.
-import { comporArte, quebrar, caber, type Disponivel, type Medir, type Peca } from "@/utils/arte/compor";
+import { AREA_LIVRE_DO_STORIES, comporArte, quebrar, caber, caberPorPalavra, type Disponivel, type Medir, type Peca } from "@/utils/arte/compor";
 import { NEUTRAS, contraste, coresDaArte } from "@/utils/arte/cores";
 import { nomeDoArquivo } from "@/utils/arte/desenhar";
 import { enderecoDaFoto } from "@/utils/arte/imagens";
@@ -12,8 +12,8 @@ import { postarArte } from "@/utils/arte/postar";
 import { comoAssina, dispensarHoje, guardarPreferencias, lerPreferencias, sugestoesDeHoje } from "@/utils/arte/preferencias";
 import { tituloDasSugestoes } from "@/utils/arte/sugestoes";
 import type { Arte, ArteDeProduto, FormatoDaArte, LojaDaArte } from "@/utils/arte/tipos";
-import { avisarPecaNova } from "@/components/artes/avisarPecaNova";
-import { usePecaNova } from "@/stores/pecaNova";
+import { pecaParaArte } from "@/components/artes/avisarPecaNova";
+import { frenteDeModa } from "@/hooks/useFrenteDeModa";
 
 // Letra de mentira, larga de propósito: se cabe com ela, cabe com a de verdade.
 const medir: Medir = (txt, f, esp = 0) => [...txt].length * (f.px * (f.familia === "serif" ? 0.46 : 0.58) + esp);
@@ -33,7 +33,19 @@ function conferir(a: Arte, f: FormatoDaArte, tem = TUDO) {
   const bate = (p: any, q: any) => p.x < q.x + q.w - 1 && q.x < p.x + p.w - 1 && p.y < q.y + q.h - 1 && q.y < p.y + p.h - 1;
   ts.forEach((t, i) => ts.slice(i + 1).forEach((u) => expect([t.txt, u.txt, bate(t.caixa, u.caixa)]).toEqual([t.txt, u.txt, false])));
   const foto = r.pecas.find((p) => p.t === "foto") as any;
+  if (f === "stories") {
+    // As barras do Instagram e do Status: 250 px em cima e embaixo sem nada escrito.
+    for (const p of r.pecas.filter((x) => x.t !== "foto")) {
+      const c = p.t === "texto" ? p.caixa : p;
+      expect([(p as any).txt || p.t, c.y >= AREA_LIVRE_DO_STORIES.topo, c.y + c.h <= AREA_LIVRE_DO_STORIES.base + 0.01]).toEqual([(p as any).txt || p.t, true, true]);
+    }
+    // A assinatura termina na base, com ou sem logotipo.
+    expect(Math.max(...r.pecas.map((p) => (p.t === "texto" ? p.caixa.y + p.caixa.h : p.y + p.h)))).toBeCloseTo(1670, 0);
+  }
   if (foto) {
+    // A etiqueta fica dentro da foto.
+    const etiqueta = ts.find((x) => x.txt === (a as any).selo);
+    if (etiqueta) expect(etiqueta.caixa.y >= foto.y && etiqueta.caixa.y + etiqueta.caixa.h <= foto.y + foto.h).toBe(true);
     expect(foto.h).toBeGreaterThan(f === "stories" ? 700 : 280);
     for (const t of ts.filter((x) => x.txt !== (a as any).selo)) expect([t.txt, bate(t.caixa, foto)]).toEqual([t.txt, false]);
   }
@@ -102,6 +114,13 @@ describe("a peça na imagem", () => {
     expect(ts.find((t) => t.txt.startsWith("Vestido"))!.fonte.px).toBeGreaterThan(com.fonte.px * 1.4);
   });
 
+  test("Stories: a etiqueta em y 270 e a foto ainda no topo; quadrada como era", () => {
+    const s = conferir(peca(), "stories"), q = conferir(peca(), "quadrada");
+    expect([s.ts.find((t) => t.txt === "Chegou novidade")!.caixa.y, s.foto.y]).toEqual([270, 54]);
+    expect([q.ts.find((t) => t.txt === "Chegou novidade")!.caixa.y, q.foto.y]).toEqual([90, 54]);
+    expect(Math.max(...q.ts.map((t) => t.caixa.y + t.caixa.h))).toBeGreaterThan(1000);
+  });
+
   test("sem contato, o pé fica só com o nome; sem logotipo, nada no lugar", () => {
     const { r, ts } = conferir(peca({ loja: { id: "x", nome: "Loja Exemplo" } }), "stories", { foto: true, logo: 0 });
     expect(ts.map((t) => t.txt)).not.toContain("");
@@ -120,7 +139,15 @@ describe("frase e lista", () => {
       const { ts } = conferir({ tipo: "lista", loja, titulo, itens: ["Vestido midi linho", NOME_COMPRIDO, "Blusa", "Saia", "Calça", "Sexta"] }, f);
       expect(ts.map((t) => t.txt)).toEqual(expect.arrayContaining(["1", "2", "3", "4", "5", "Blusa"]));
       expect(ts.map((t) => t.txt)).not.toContain("6");
+      // Nome comprido corta na palavra inteira.
+      const curto = ts.map((t) => t.txt).find((x) => x.startsWith("Vestido longo"))!;
+      expect(curto.endsWith("…")).toBe(true);
+      expect(NOME_COMPRIDO.split(/[ ,]+/)).toContain(curto.slice(0, -1).split(" ").pop());
     }
+  });
+  test("o traço do topo: y 270 no Stories, na margem na quadrada", () => {
+    const traco = (f: FormatoDaArte) => comporta({ tipo: "frase", loja, frase: "Um ano de loja." }, f).pecas[0] as any;
+    expect([traco("stories").y, Math.round(traco("quadrada").y)]).toEqual([270, 88]);
   });
 });
 
@@ -130,6 +157,10 @@ test("quebrar e cortar texto", () => {
   expect(quebrar("abcdefghij", f, 30, medir).join("")).toBe("abcdefghij");
   expect(quebrar("vendas. A gente", f, 55, medir)).toEqual(["vendas.", "A gente"]);
   expect(caber("abcdefghij", f, 30, medir)).toBe("abcd…");
+  expect(caberPorPalavra("um dois três", f, 200, medir)).toBe("um dois três");
+  expect(caberPorPalavra("um dois três", f, 60, medir)).toBe("um dois…");
+  expect(caberPorPalavra("um dois, três", f, 60, medir)).toBe("um dois…");
+  expect(caberPorPalavra("abcdefghij", f, 30, medir)).toBe("abcd…");
 });
 
 describe("cores", () => {
@@ -191,10 +222,12 @@ describe("quem assina", () => {
   });
 });
 
-test("legenda: só o que a arte mostra", () => {
-  expect(legendaDaPeca(peca())).toBe("Chegou novidade: Vestido midi linho.\nTamanhos P, M e G.\nR$ 189,90.\nhttps://loja.getaura.com.br/loja-exemplo");
-  expect(legendaDaPeca(peca({ selo: "Só 38", tamanhos: ["38"], preco: null, loja: { id: "x", nome: "X" } }))).toBe("Vestido midi linho.\nTamanho 38.");
-  expect(legendaDaPeca(peca({ selo: "Voltou", preco: 99.9, precoDe: 189.9 }))).toContain("Voltou: Vestido midi linho.\nTamanhos P, M e G.\nDe R$ 189,90 por R$ 99,90.");
+test("legenda: acompanha a etiqueta e as chaves", () => {
+  expect(legendaDaPeca(peca())).toBe("Chegou novidade: Vestido midi linho. Tamanhos P, M e G. R$ 189,90.\nhttps://loja.getaura.com.br/loja-exemplo");
+  const semContato = { id: "x", nome: "X" };
+  expect(legendaDaPeca(peca({ nome: "Bota cano curto", selo: "Só 38", tamanhos: ["38"], preco: 1249.9, loja: semContato }))).toBe("Últimos tamanhos: Bota cano curto. Só 38. R$ 1.249,90.");
+  expect(legendaDaPeca(peca({ nome: "Rasteira de tiras", selo: "Voltou", tamanhos: ["35", "36", "37"], preco: null, loja: semContato }))).toBe("Voltou: Rasteira de tiras. Tamanhos 35, 36 e 37.");
+  expect(legendaDaPeca(peca({ selo: "Voltou", preco: 99.9, precoDe: 189.9 }))).toContain("Voltou: Vestido midi linho. Tamanhos P, M e G. De R$ 189,90 por R$ 99,90.");
 });
 
 test("nome do arquivo sem acento", () => {
@@ -252,23 +285,34 @@ describe("o que fica lembrado", () => {
 
 describe("a peça que acabou de ser guardada", () => {
   const chave = (h: string | null, t: string | null) => `${h || ""}|${t || ""}`;
-  const base = { produto: { name: " Vestido ", price: 189.9, stock: 0, unit: "un" }, loja: "L1", tamanhos: ["G", "P", "M"], grade: null, chave, cores: [], fotos: [] };
-  beforeEach(() => usePecaNova.getState().limpar());
-  const guardada = () => usePecaNova.getState().peca;
+  const base = { produto: { name: " Vestido ", price: 189.9, stock: 0, unit: "un" }, loja: "L1", tamanhos: ["G", "P", "M"], grade: null, chave, cores: [], fotos: [{ corHex: null, base64: "principal", contentType: "image/jpeg" }] };
+  beforeEach(() => localStorage.clear());
   test("só os tamanhos com peça, na ordem, e a foto do aparelho", () => {
-    avisarPecaNova({ ...base, cores: [{ hex: "#111111" }, { hex: "#222222" }], grade: { "#111111|G": 1, "#222222|P": 2, "#111111|M": 0, "#222222|M": 0 },
-      fotos: [{ corHex: "#111111", base64: "da-cor", contentType: "image/webp" }, { corHex: null, base64: "principal", contentType: "image/jpeg" }] });
-    expect(guardada()).toEqual({ loja: "L1", nome: "Vestido", tamanhos: ["P", "G"], preco: 189.9, foto: "data:image/jpeg;base64,principal" });
+    expect(pecaParaArte({ ...base, cores: [{ hex: "#111111" }, { hex: "#222222" }], grade: { "#111111|G": 1, "#222222|P": 2, "#111111|M": 0, "#222222|M": 0 },
+      fotos: [{ corHex: "#111111", base64: "da-cor", contentType: "image/webp" }, { corHex: null, base64: "principal", contentType: "image/jpeg" }] })).toEqual({ loja: "L1", nome: "Vestido", tamanhos: ["P", "G"], preco: 189.9, foto: "data:image/jpeg;base64,principal" });
   });
   test("serviço, peça sem estoque e sem loja: nada", () => {
-    avisarPecaNova(base);
-    avisarPecaNova({ ...base, produto: { ...base.produto, stock: 3, unit: "srv" } });
-    avisarPecaNova({ ...base, produto: { ...base.produto, stock: 3 }, loja: "" });
-    expect(guardada()).toBeNull();
-    avisarPecaNova({ ...base, produto: { ...base.produto, stock: 3 } });
-    expect(guardada()).toMatchObject({ tamanhos: [], foto: null });
+    expect(pecaParaArte(base)).toBeNull();
+    expect(pecaParaArte({ ...base, produto: { ...base.produto, stock: 3, unit: "srv" } })).toBeNull();
+    expect(pecaParaArte({ ...base, produto: { ...base.produto, stock: 3 }, loja: "" })).toBeNull();
+    expect(pecaParaArte({ ...base, produto: { ...base.produto, stock: 3 } })).toMatchObject({ tamanhos: [] });
+  });
+  test("sem foto, ou com a chave desligada: nada", () => {
+    const comEstoque = { ...base, produto: { ...base.produto, stock: 3 } };
+    expect(pecaParaArte({ ...comEstoque, fotos: [] })).toBeNull();
+    guardarPreferencias("L1", { aoGuardar: false });
+    expect(pecaParaArte(comEstoque)).toBeNull();
+    guardarPreferencias("L1", { aoGuardar: true });
+    expect(pecaParaArte(comEstoque)).not.toBeNull();
   });
   test("um dado estranho não derruba o cadastro", () => {
-    expect(() => avisarPecaNova({ ...base, produto: null as any })).not.toThrow();
+    expect(pecaParaArte({ ...base, produto: null as any })).toBeNull();
   });
+});
+
+test("frente de moda: a loja comum; as outras frentes, não", () => {
+  for (const segment of [null, undefined, "varejo"]) expect([segment, frenteDeModa({ segment })]).toEqual([segment, true]);
+  for (const segment of ["matcon", "otica", "assistencia", "studio", "adega", "perfumaria", "joias", "mecanica"]) expect([segment, frenteDeModa({ segment })]).toEqual([segment, false]);
+  // Conta antiga, sem frente gravada: a chave ligada diz qual é.
+  expect([frenteDeModa({}, { matcon_enabled: true }), frenteDeModa({}, { otica_enabled: true }), frenteDeModa({ vertical_active: "food" })]).toEqual([false, false, false]);
 });

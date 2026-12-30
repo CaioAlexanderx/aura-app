@@ -25,6 +25,12 @@ export type Medir = (txt: string, fonte: Fonte, esp?: number) => number;
 /** O que abriu de verdade. `logo` é a proporção do logotipo (largura ÷ altura); 0, sem logotipo. */
 export type Disponivel = { foto: boolean; logo: number };
 
+/**
+ * O Instagram e o Status cobrem 250 px em cima e embaixo do Stories: nada
+ * escrito fica ali. Só a foto ocupa o topo. A quadrada aparece inteira.
+ */
+export const AREA_LIVRE_DO_STORIES = { topo: 270, base: 1670 };
+
 export const FEITO_NA_AURA = "feito na Aura";
 const limpo = (v: unknown) => String(v == null ? "" : v).replace(/\s+/g, " ").trim();
 
@@ -62,6 +68,17 @@ export function caber(txt: string, fonte: Fonte, largura: number, medir: Medir):
   return txt.slice(0, n).trimEnd() + "…";
 }
 
+/** O mesmo corte, sem partir palavra. Uma palavra só, maior que a linha, corta na letra. */
+export function caberPorPalavra(txt: string, fonte: Fonte, largura: number, medir: Medir): string {
+  if (medir(txt, fonte) <= largura) return txt;
+  const palavras = txt.split(" ");
+  for (let n = palavras.length - 1; n > 0; n -= 1) {
+    const curto = palavras.slice(0, n).join(" ").replace(/[\s,;:.·-]+$/, "") + "…";
+    if (medir(curto, fonte) <= largura) return curto;
+  }
+  return caber(txt, fonte, largura, medir);
+}
+
 /** A maior letra em que o texto cabe em `linhas`. No menor tamanho, a última linha ganha reticências. */
 function ajustar(txt: string, fonte: Fonte, menor: number, largura: number, linhas: number, medir: Medir) {
   const f = { ...fonte };
@@ -79,7 +96,8 @@ function ajustar(txt: string, fonte: Fonte, menor: number, largura: number, linh
   }
 }
 
-type Tela = { k: number; W: number; H: number; cores: CoresDaArte; medir: Medir; pecas: Peca[] };
+/** `teto`: onde começa o primeiro texto; `base`: onde a assinatura termina. Nulos, valem as margens do mockup. */
+type Tela = { k: number; W: number; H: number; teto: number | null; base: number | null; cores: CoresDaArte; medir: Medir; pecas: Peca[] };
 
 function escrever(t: Tela, txt: string, x: number, topo: number, alturaDaLinha: number, fonte: Fonte, cor: string, extra: { esp?: number; riscado?: boolean } = {}): number {
   const w = t.medir(txt, fonte, extra.esp);
@@ -91,8 +109,8 @@ function escrever(t: Tela, txt: string, x: number, topo: number, alturaDaLinha: 
 }
 
 /**
- * O pé da arte: logotipo, nome da loja, contato e "feito na Aura". Cresce de
- * baixo para cima e devolve onde começa.
+ * O pé da arte: logotipo, nome da loja, contato e "feito na Aura". Cresce da
+ * base para cima e devolve onde começa.
  */
 function pe(t: Tela, loja: LojaDaArte, logo: number, m: { lado: number; baixo: number; topo: number; logo: number; nome: number; contato: number; feito: number; vao: number; fio: boolean }): number {
   const { k, W, H, cores, medir } = t;
@@ -120,7 +138,7 @@ function pe(t: Tela, loja: LojaDaArte, logo: number, m: { lado: number; baixo: n
   const hContato = fContato.px * 1.3;
   const texto = hNome + linhas.length * hContato;
   const miolo = Math.max(logo ? m.logo * k : 0, texto);
-  const topo = H - m.baixo * k - miolo - m.topo * k;
+  const topo = (t.base ?? H - m.baixo * k) - miolo - m.topo * k;
   const meio = topo + m.topo * k + miolo / 2;
 
   if (m.fio) t.pecas.push({ t: "caixa", x: 0, y: topo, w: W, h: Math.max(2, k), cor: cores.fio });
@@ -201,6 +219,7 @@ function comporProduto(t: Tela, arte: ArteDeProduto, formato: FormatoDaArte, tem
   const largura = W - 2 * lado;
   const topoDoPe = pe(t, arte.loja, tem.logo, { lado: 22, topo: 10, baixo: 16, logo: 36, nome: 15, contato: 12.5, feito: 10.5, vao: 10, fio: true });
   const oSelo = limpo(arte.selo);
+  const topoDoSelo = t.teto ?? 30 * k;
 
   if (tem.foto) {
     const nomeEm = (linhas: number) => ajustar(arte.nome, { familia: "serif", peso: 400, px: (stories ? 38 : 30) * k }, (stories ? 24 : 20) * k, largura, linhas, medir);
@@ -213,14 +232,14 @@ function comporProduto(t: Tela, arte: ArteDeProduto, formato: FormatoDaArte, tem
     let y = topoDoPe - (stories ? 12 : 10) * k - altura;
     const foto = { x: 18 * k, y: 18 * k, w: W - 36 * k, h: y - (stories ? 18 : 14) * k - 18 * k };
     t.pecas.push({ t: "foto", raio: 20 * k, ...foto });
-    if (oSelo) selo(t, oSelo, 30 * k, 30 * k);
+    if (oSelo) selo(t, oSelo, 30 * k, topoDoSelo);
     for (const l of nome.linhas) { escrever(t, l, lado, y, hNome, nome.fonte, cores.tinta); y += hNome; }
     linha.pintar(y + 4 * k);
     return;
   }
 
   // Sem foto: nome e preço em letra grande, do jeito da arte de frase.
-  let topo = 30 * k;
+  let topo = topoDoSelo;
   if (oSelo) topo += selo(t, oSelo, lado, topo);
   const linha = tamanhosEPreco(t, arte, lado, largura, { tam: stories ? 20 : 17, preco: stories ? 34 : 28, de: stories ? 20 : 17 });
   const baixo = topoDoPe - (stories ? 28 : 18) * k;
@@ -244,9 +263,10 @@ function comporTexto(t: Tela, loja: LojaDaArte, titulo: string, apoio: string, i
   const { k, W, medir, cores } = t;
   const lado = 26 * k;
   const largura = W - 2 * lado;
-  t.pecas.push({ t: "caixa", x: lado, y: lado, w: 34 * k, h: 3 * k, cor: cores.selo });
+  const topoDoTraco = t.teto ?? lado;
+  t.pecas.push({ t: "caixa", x: lado, y: topoDoTraco, w: 34 * k, h: 3 * k, cor: cores.selo });
   const topoDoPe = pe(t, loja, logo, { lado: 26, topo: 18, baixo: 26, logo: 26, nome: 13, contato: 0, feito: 10, vao: 8, fio: false });
-  const teto = lado + 3 * k + 20 * k;
+  const teto = topoDoTraco + 3 * k + 20 * k;
 
   // A lista: um nome por linha, com o número na frente.
   const fItem: Fonte = { familia: "sans", peso: 700, px: (stories ? 19 : 14) * k };
@@ -275,7 +295,7 @@ function comporTexto(t: Tela, loja: LojaDaArte, titulo: string, apoio: string, i
     nomes.forEach((n, i) => {
       t.pecas.push({ t: "caixa", x: lado, y, w: largura, h: Math.max(2, k), cor: cores.fio });
       escrever(t, String(i + 1), lado, y, hItem, fItem, cores.selo);
-      escrever(t, caber(n, fItem, lado + largura - xNome, medir), xNome, y, hItem, fItem, cores.tinta);
+      escrever(t, caberPorPalavra(n, fItem, lado + largura - xNome, medir), xNome, y, hItem, fItem, cores.tinta);
       y += hItem;
     });
   }
@@ -284,8 +304,11 @@ function comporTexto(t: Tela, loja: LojaDaArte, titulo: string, apoio: string, i
 /** A arte inteira: tamanho, fundo e as peças, na ordem de pintar. */
 export function comporArte(arte: Arte, formato: FormatoDaArte, cores: CoresDaArte, tem: Disponivel, medir: Medir): { largura: number; altura: number; fundo: string; pecas: Peca[] } {
   const { largura: W, altura: H } = TAMANHO_DA_ARTE[formato];
-  const t: Tela = { k: W / (arte.tipo === "produto" ? 360 : 320), W, H, cores, medir, pecas: [] };
   const stories = formato === "stories";
+  const t: Tela = {
+    k: W / (arte.tipo === "produto" ? 360 : 320), W, H, cores, medir, pecas: [],
+    teto: stories ? AREA_LIVRE_DO_STORIES.topo : null, base: stories ? AREA_LIVRE_DO_STORIES.base : null,
+  };
   if (arte.tipo === "produto") comporProduto(t, arte, formato, tem);
   else if (arte.tipo === "frase") comporTexto(t, arte.loja, limpo(arte.frase), limpo(arte.apoio), [], arte.letra || letraDaFrase(limpo(arte.frase)), stories, tem.logo);
   else comporTexto(t, arte.loja, limpo(arte.titulo), "", arte.itens || [], arte.itens && arte.itens.length ? 36 : 44, stories, tem.logo);
