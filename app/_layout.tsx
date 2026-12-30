@@ -30,7 +30,8 @@ import { guardarDestino, consumirDestino, limparDestino } from "@/utils/destinoD
 import { versoDoCadastroAberto } from "@/utils/versoDoCadastro";
 import { useEmpresaPeloLink } from "@/hooks/useEmpresaPeloLink";
 import { ehEquipeAura } from "@/utils/equipeAura";
-import { guardarOrigemDaEntrada } from "@/utils/origemDoCadastro";
+import { guardarOrigemDaEntrada, veioDoChatgpt } from "@/utils/origemDoCadastro";
+import { ROTA_ENTRADA_CHATGPT } from "@/constants/entradaChatgpt";
 
 // 16/12/2026: ação (mutation) nunca fica pausada esperando a internet. Com o
 // padrão do React Query ("online"), o evento "offline" do navegador pausava a
@@ -312,7 +313,10 @@ function AuthGuard() {
       return;
     }
     if (token && (emailVerified || isInternalAura) && onVerify) {
-      router.replace(destinoDaEntrada() as any);
+      // 30/12/2026: conta criada por quem veio do ChatGPT começa em "Sua conta
+      // está pronta". Com o envio desligado, a própria tela segue ao Painel.
+      const destino = destinoDaEntrada();
+      router.replace((destino === "/(tabs)" && veioDoChatgpt() ? ROTA_ENTRADA_CHATGPT : destino) as any);
       return;
     }
 
