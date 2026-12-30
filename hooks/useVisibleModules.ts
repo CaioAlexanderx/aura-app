@@ -435,6 +435,8 @@ var PERM_TO_MODULES: Record<string, string[]> = {
 // 14/09/2026 -- "cupons" segue o mesmo caminho: tambem saiu de dentro do pdv
 // e some junto com o Caixa ate ter override proprio gravado no backend.
 var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
+  // 30/12/2026 -- link da bio: a tela e do Canal Digital.
+  'canal.link_da_bio': 'canal',
   os: 'pdv',
   cupons: 'pdv',
   // 30/10/2026 -- mesmo racional: /fornecedores saiu de dentro do estoque.
@@ -445,8 +447,6 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   kits: 'estoque',
   // 28/12/2026 -- historico do produto: a tela e do Estoque.
   'estoque.historico_produto': 'estoque',
-  // 30/12/2026 -- link da bio: a tela e do Canal Digital.
-  'canal.link_da_bio': 'canal',
   // 18/12/2026 -- painel_perfumaria (fase 6): sem o Painel, some junto.
   painel_perfumaria: 'painel',
   // 18/12/2026 -- recomendador_perfumaria (fase 5): mora no Caixa; sem Caixa, some junto.
