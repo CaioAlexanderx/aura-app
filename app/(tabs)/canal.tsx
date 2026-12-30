@@ -11,6 +11,7 @@ import { Icon } from "@/components/Icon";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
+import { LINHA_NAS_RESPOSTAS, LinhaNasRespostas, abrirNasRespostas } from "@/components/screens/canal/LinhaNasRespostas";
 import { WebPortal } from "@/components/WebPortal";
 import { IS_WIDE, TABS } from "@/components/screens/canal/shared";
 import { TabMeuSite } from "@/components/screens/canal/TabMeuSite";
@@ -18,7 +19,6 @@ import { TabDesign } from "@/components/screens/canal/TabDesign";
 import { TabVitrine } from "@/components/screens/canal/TabVitrine";
 import { TabEntrega } from "@/components/screens/canal/TabEntrega";
 import { TabPedidos } from "@/components/screens/canal/TabPedidos";
-import { LINHA_NAS_RESPOSTAS, LinhaNasRespostas, abrirNasRespostas } from "@/components/screens/canal/LinhaNasRespostas";
 
 const STOREFRONT_BASE = 'https://loja.getaura.com.br';
 
