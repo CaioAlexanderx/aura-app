@@ -44,7 +44,11 @@ var mockBilling: any = {
   validateCoupon: jest.fn(), invoices: jest.fn(), checkoutViewed: jest.fn(async () => ({ registrado: true })),
 };
 class MockApiError extends Error { data: any; constructor(m: string, data?: any) { super(m); this.data = data; } }
-jest.mock("@/services/api", () => ({ get billingApi() { return mockBilling; }, get ApiError() { return MockApiError; } }));
+var mockCanal: any = null;
+jest.mock("@/services/api", () => ({
+  get billingApi() { return mockBilling; }, get ApiError() { return MockApiError; },
+  request: async () => { if (!mockCanal) throw new Error("403"); return mockCanal; },
+}));
 jest.mock("@/services/billingApi", () => ({ get billingApi() { return mockBilling; } }));
 
 import CheckoutScreen from "@/app/(tabs)/checkout";
@@ -96,6 +100,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockParams = {};
   mockTrial = false;
+  mockCanal = null;
   mockCompany = { id: "emp-1", plan: "negocio", billing_cycle: "monthly", billing_status: "inactive", cnpj: "", vertical_active: null };
   mockBilling.status.mockResolvedValue({ billing_status: "inactive", needs_cpf_cnpj: false, discount: null });
   mockBilling.quote.mockImplementation(cotacaoReal(0));
@@ -473,6 +478,28 @@ describe("28/12/2026 · assinante em atraso só paga a mensalidade em aberto", (
     expect(abrir).toHaveBeenCalledWith("https://asaas.test/i/p2", "_blank");
     expect(byTestId(tree, "checkout-so-pagar")).toHaveLength(1);
     expect(mockBilling.subscribe).not.toHaveBeenCalled();
+    tree.unmount();
+  });
+
+  it("30/12/2026 · loja online pausada: a linha junto do aviso; sem a informação, nada", async () => {
+    mockBilling.invoices.mockResolvedValue({ total: 2, invoices: [VENCIDA, PAGA] });
+    mockCanal = { exists: true, is_published: true, acesso_pausado: "atraso" };
+    let tree = await mount();
+    expect(byTestId(tree, "checkout-so-pagar")).toHaveLength(1);
+    expect(text(tree)).toContain("Sua loja online continua no ar, mas sem receber pedidos novos até a mensalidade ficar em dia.");
+    tree.unmount();
+    mockCanal = null;
+    tree = await mount();
+    expect(byTestId(tree, "linha-loja-online")).toHaveLength(0);
+    tree.unmount();
+    // Fim do teste: a mesma linha na tela de escolher o plano.
+    mockCompany = { ...mockCompany, billing_status: "trial" };
+    mockBilling.status.mockResolvedValue({ billing_status: "trial", needs_cpf_cnpj: false, discount: null });
+    mockBilling.invoices.mockResolvedValue({ total: 0, invoices: [] });
+    mockCanal = { exists: true, is_published: true, acesso_pausado: "teste" };
+    tree = await mount();
+    expect(byTestId(tree, "checkout")).toHaveLength(1);
+    expect(text(tree)).toContain("Sua loja online continua no ar, mas sem receber pedidos novos até você assinar.");
     tree.unmount();
   });
 
