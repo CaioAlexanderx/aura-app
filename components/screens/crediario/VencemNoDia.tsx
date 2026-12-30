@@ -124,7 +124,7 @@ export function VencemNoDia({ dia, loja }: { dia: string; loja: string | null })
                   <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
                     <Text style={tx(14.5, C.ink, "700", { lineHeight: 19 })} numberOfLines={2}>{f.nome}</Text>
                     <Text style={tx(12.5, C.ink3, "400", { lineHeight: 17 })}>
-                      {m(reais(f.valor)) + " · dia " + Number(f.vencimento.slice(8, 10)) + (f.parcelas > 1 ? " · " + f.parcelas + " parcelas" : "") + (todas && !loja && f.loja ? " · " + f.loja : "")}
+                      {m(reais(f.valor)) + " · dia " + Number(f.vencimento.slice(8, 10)) + (f.parcelas > 1 ? " · " + f.parcelas + "\u00a0parcelas" : "") + (todas && !loja && f.loja ? " · " + f.loja : "")}
                     </Text>
                     {f.confira ? <Selo tom="atenc" peq testID={"vencem-confira-" + f.customer_id} style={{ marginTop: 3 }}>confira no Crediário</Selo> : null}
                   </View>

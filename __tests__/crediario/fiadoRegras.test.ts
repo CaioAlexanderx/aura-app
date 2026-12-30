@@ -1,5 +1,6 @@
 // Fiado (30/12/2026): o vencimento digitado, a mensagem do lembrete, a linha do
 // Painel e as chaves das telas. Nomes, telefones e valores inventados.
+jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({}) }));
 import {
   comoChamar, diaPorExtenso, fimDoTelefone, lerVencimento, mascararDia, mensagemDoLembrete, mesmoNome, modeloDaLoja, quando, tituloDoDia,
 } from "@/components/screens/crediario/regras";

@@ -296,6 +296,7 @@ function Crediario() {
   const switching = useAuthStore((st) => st.switching);
   const params = useLocalSearchParams<{ cliente?: string; filtro?: string; novo?: string; vencimento?: string; parcela?: string; receber?: string; parcelas?: string }>();
   const qc = useQueryClient();
+  const modulos = useVisibleModules();
   const [refreshing, setRefreshing] = useState(false);
   // Fase 2 do Credito Livre (02/08/2026): esta tela nao tinha abas -- era
   // uma coluna unica (hero -> carteira por atraso -> carteira). "Carteira"
