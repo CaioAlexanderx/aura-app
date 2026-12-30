@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { C } from "@/components/screens/configuracoes/casca/cfgVisual";
 
-const LOGO_DA_AURA = "https://cdn.jsdelivr.net/gh/CaioAlexanderx/aura-app@main/assets/Icon.png";
+// Do próprio app (public/), nunca do GitHub: o repositório é privado.
+const LOGO_DA_AURA = "/aura-icone-192.png";
 
 export const AJUSTES = "M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6";
 

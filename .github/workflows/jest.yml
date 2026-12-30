@@ -1,8 +1,8 @@
 name: Testes (jest)
 
 # Roda a suíte jest inteira em todo PR para a main e em todo push na main.
-# Até aqui o único check do repositório era o "no-base64 / parse"; todo
-# "testes passando" vinha do clone de quem escreveu a mudança (tq-37).
+# Antes o único check do repositório era o "no-base64 / parse" (hoje um
+# passo daqui); todo "testes passando" vinha do clone de quem escreveu a mudança (tq-37).
 #
 # O job reprova quando QUALQUER teste falha. Suítes que já falhavam na main
 # quando este workflow nasceu ficam isoladas, uma a uma e com motivo, em
@@ -36,6 +36,14 @@ jobs:
 
       - name: Instalar dependências
         run: npm ci --no-audit --no-fund
+
+      # 30/12/2026: era um workflow à parte (source-integrity.yml). Em
+      # repositório privado cada job conta pelo menos 1 minuto do plano do
+      # GitHub; aqui ele leva segundos. Barra arquivo salvo em base64
+      # (armadilha do MCP GitHub) ou com erro de sintaxe, que já pausou o
+      # build do Cloudflare.
+      - name: Conferir os arquivos (sem base64, sintaxe ok)
+        run: node scripts/check-source-integrity.mjs
 
       - name: Rodar a suíte
         run: npx jest --maxWorkers=2 --ci

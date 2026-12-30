@@ -28,9 +28,10 @@ import { Slot } from "expo-router";
 import { Platform } from "react-native";
 import { useManifestoKarate } from "@/hooks/useManifestoKarate";
 
-const DEFAULT_FAVICON_HREF = "https://cdn.jsdelivr.net/gh/CaioAlexanderx/aura-app@main/assets/Icon.png";
+// Do próprio app (public/), nunca do GitHub: o repositório é privado.
+const DEFAULT_FAVICON_HREF = "/aura-icone-192.png";
 const DEFAULT_FAVICON_TYPE = "image/png";
-const KARATE_FAVICON_HREF = "https://cdn.jsdelivr.net/gh/CaioAlexanderx/aura-app@main/assets/karate/favicon-karate.svg";
+const KARATE_FAVICON_HREF = "/favicon-karate.svg";
 const KARATE_FAVICON_TYPE = "image/svg+xml";
 const KARATE_TITLE = "Aura Karatê";
 
