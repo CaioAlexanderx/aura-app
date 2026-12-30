@@ -289,3 +289,13 @@ export function origemParaOCadastro(agora: Date = new Date()): OrigemDoCadastro 
     return null;
   }
 }
+
+/** A pessoa chegou à Aura pelo ChatGPT (o link de lá traz utm_source=chatgpt.com)? */
+export function veioDoChatgpt(agora: Date = new Date()): boolean {
+  try {
+    const o = lerGuardada();
+    return !!o && origemValida(o, agora) && [o.utm_source, o.referrer].some((v) => /^(?:www\.)?(?:chatgpt(?:\.com)?|chat\.openai\.com)$/i.test(v || ""));
+  } catch {
+    return false;
+  }
+}
