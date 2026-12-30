@@ -30,6 +30,8 @@ import { comClientesDoProduto, paraResolverDoProduto } from "@/utils/comClientes
 import { SeloDaLoja } from "./FiltroDeLoja";
 import { estaNoMinimo } from "./repor/reporRegras";
 import { LinkDoHistorico, SeloQueNaoFecha, type HistoricoDaLista } from "@/components/historico-produto/Encaixes";
+import { podeAvisarChegada } from "@/components/avisar-chegada/podeAvisar";
+import { FOLHA } from "@/components/avisar-chegada/frases";
 
 // 14/11/2026 (CP2b da revisão de cores): a tabela própria desta lista (24
 // hex exatos; o resto saía como o hex cru, "#C3B091") saiu. A cor do
@@ -49,7 +51,7 @@ function isServiceProduct(p: Product) {
 
 export function ProductRow({
   product, onDelete, onEdit, onLink,
-  isSelected, onSelect, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLoja = null, linhaDaPeca = null, noMinimo = null, historico,
+  isSelected, onSelect, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLoja = null, linhaDaPeca = null, noMinimo = null, historico, onAvisarChegada,
 }: {
   product: Product;
   /** 28/12/2026: os produtos no mínimo segundo o servidor (Repor estoque). */
@@ -81,6 +83,8 @@ export function ProductRow({
   linhaDaPeca?: string | null;
   /** 28/12/2026: "Histórico" na linha aberta e "Faltam N" ao lado do estoque. */
   historico?: HistoricoDaLista;
+  /** Avisar quando chegar. Sem isto, sem o botão. */
+  onAvisarChegada?: (p: Product) => void;
 }) {
   const [hovered, setHovered] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -280,6 +284,11 @@ export function ProductRow({
               <LinkDoHistorico href={historico.rota(product.id)} label={"Histórico de " + product.name} testID={"estoque-historico-" + product.id} estilo={s.historicoBtn}>
                 <Text style={s.linkBtnText}>Histórico</Text>
               </LinkDoHistorico>
+            ) : null}
+            {onAvisarChegada && podeAvisarChegada(product) ? (
+              <Pressable onPress={() => onAvisarChegada(product)} accessibilityRole="button" accessibilityLabel={FOLHA.titulo + ": " + product.name} testID={"estoque-avisar-chegada-" + product.id} style={s.historicoBtn}>
+                <Text style={s.linkBtnText}>{FOLHA.titulo}</Text>
+              </Pressable>
             ) : null}
             {showLinkBtn && (
               <Pressable onPress={() => onLink!(product)} style={s.linkBtn}>

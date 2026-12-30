@@ -135,7 +135,7 @@ function getColor(v: any, parentColor?: string): string | null {
 
 export function VariantPickerModal({
   visible, product, onSelect, onClose, blockOutOfStock = false,
-  keyboard = false, preselectVariantId = null, preselectBarcode = null, onScanAgain, aceitaCurto, onTesterBipado,
+  keyboard = false, preselectVariantId = null, preselectBarcode = null, onScanAgain, aceitaCurto, onTesterBipado, onAvisarChegada,
 }: {
   visible: boolean;
   product: { id: string; name: string; price: number; color?: string; size?: string; stock?: number; emPromocao?: boolean; precoEfetivo?: number | null; lojaDonaId?: string | null } | null;
@@ -154,6 +154,8 @@ export function VariantPickerModal({
   aceitaCurto?: (code: string) => boolean;
   /** O bipe caiu num tester (nao vende): o aviso ja saiu; quem usa decide o resto. */
   onTesterBipado?: () => void;
+  /** 30/12/2026: avisar quando chegar. So aparece com algum tamanho sem peca; quem usa fecha o seletor e abre a folha. */
+  onAvisarChegada?: (produto: { id: string }) => void;
 }) {
   var { company, availableCompanies } = useAuthStore();
   var [variants, setVariants] = useState<any[]>([]);
@@ -412,6 +414,11 @@ export function VariantPickerModal({
                  baixar tamanho nenhum. */}
             </ScrollView>
           )}
+          {onAvisarChegada && product && !loading && activeVariants.some(function(v: any) { return (parseInt(v.stock_qty) || 0) <= 0; }) && (
+            <Pressable onPress={function() { onAvisarChegada!({ id: product!.id }); }} accessibilityRole="button" testID="seletor-avisar-chegada" style={s.avisarChegada}>
+              <Text style={s.avisarChegadaText}>Avisar quando chegar</Text>
+            </Pressable>
+          )}
           {isWeb && keyboard && !loading && activeVariants.length > 0 && (
             <View style={s.footer}>
               <Text style={s.footerText}>
@@ -432,6 +439,8 @@ var s = StyleSheet.create({
   title: { fontSize: 17, fontWeight: "700", color: Colors.ink },
   closeBtn: { width: 32, height: 32, borderRadius: 8, backgroundColor: Colors.bg4, alignItems: "center", justifyContent: "center" },
   closeText: { fontSize: 16, color: Colors.ink3, fontWeight: "600" },
+  avisarChegada: { minHeight: 44, marginHorizontal: 20, marginBottom: 14, borderRadius: 22, borderWidth: 1, borderColor: Colors.border2, alignItems: "center", justifyContent: "center" },
+  avisarChegadaText: { fontSize: 13.5, fontWeight: "600", color: Colors.ink },
   productName: { fontSize: 13, color: Colors.ink3, flex: 1 },
   parentDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: "rgba(255,255,255,0.2)" },
   sizeBadge: { fontSize: 9, fontWeight: "700", color: Colors.violet3, backgroundColor: Colors.violetD, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, overflow: "hidden" },
