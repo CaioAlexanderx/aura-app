@@ -32,6 +32,8 @@ type Props = {
   onVerCompras?: () => void;
   // Leva para o Estoque, onde o custo é cadastrado. Ausente no Studio.
   onCadastrarCustos?: () => void;
+  // 30/12/2026: leva para guardar os vendidos. Ausente em Todas as lojas e sem Estoque.
+  onGuardarVendidos?: () => void;
 };
 
 function corDoTom(v: Variacao): string {
@@ -39,7 +41,7 @@ function corDoTom(v: Variacao): string {
   return v.tom === "bom" ? Colors.green : v.tom === "ruim" ? Colors.red : Colors.ink3;
 }
 
-export function ResultadoCards({ resultado: r, period, onVerCompras, onCadastrarCustos }: Props) {
+export function ResultadoCards({ resultado: r, period, onVerCompras, onCadastrarCustos, onGuardarVendidos }: Props) {
   var { width: vw } = useWindowDimensions();
   var quatroColunas = vw > 700;
   var [verProdutos, setVerProdutos] = useState(false);
@@ -63,6 +65,7 @@ export function ResultadoCards({ resultado: r, period, onVerCompras, onCadastrar
   var corCobertura = cob.tipo === "completo" ? Colors.greenD : cob.tipo === "parcial" ? Colors.amberD : Colors.violetD;
   var produtos = r.produtos_sem_custo || [];
   var nSem = r.cobertura.produtos_sem_custo;
+  var semCadastro = cob.tipo !== "completo" && r.sem_cadastro && r.sem_cadastro.vendas > 0 ? r.sem_cadastro : null;
 
   return (
     <View testID="receitas-resultado">
@@ -96,10 +99,14 @@ export function ResultadoCards({ resultado: r, period, onVerCompras, onCadastrar
 
       {cob.tipo !== "sem_venda" ? (
         <View testID="receitas-cobertura" style={[s.faixa, { backgroundColor: corCobertura }]}>
-          <Text style={[s.faixaTexto, { color: Colors.ink }]}>
-            <Text style={{ fontWeight: "700" }}>{cob.titulo}</Text>
-            {" "}{cob.detalhe}
-          </Text>
+          <View style={s.faixaLinha}>
+            <Text style={[s.faixaTexto, { color: Colors.ink, flex: 1, minWidth: 0 }]}>
+              <Text style={{ fontWeight: "700" }}>{cob.titulo}</Text>
+              {" "}{cob.detalhe}
+            </Text>
+            {/* Só quando a faixa inteira é das vendas sem cadastro: aí o valor é o que ficou fora. */}
+            {semCadastro && nSem === 0 ? <Text testID="receitas-sem-cadastro-valor" style={[s.comprasValor, { color: Colors.ink }]}>{valor(semCadastro.valor)}</Text> : null}
+          </View>
           {cob.tipo === "parcial" && produtos.length > 0 ? (
             <Link
               testID="receitas-ver-produtos"
@@ -107,8 +114,11 @@ export function ResultadoCards({ resultado: r, period, onVerCompras, onCadastrar
               onPress={function() { setVerProdutos(!verProdutos); }}
             />
           ) : null}
-          {cob.tipo === "nenhum" && onCadastrarCustos ? (
+          {cob.tipo === "nenhum" && onCadastrarCustos && !(r.sem_cadastro && nSem === 0) ? (
             <Link testID="receitas-cadastrar-custos" texto="Cadastrar custos" onPress={onCadastrarCustos} />
+          ) : null}
+          {semCadastro && onGuardarVendidos ? (
+            <Link testID="receitas-guardar-vendidos" texto="Guardar no estoque" onPress={onGuardarVendidos} />
           ) : null}
         </View>
       ) : null}
@@ -226,6 +236,7 @@ var s = StyleSheet.create({
   cartaoLinha: { fontSize: 11.5, fontWeight: "600", marginTop: 4 },
   cartaoRodape: { fontSize: 11.5, marginTop: 3, lineHeight: 15 },
   faixa: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 10, gap: 6 },
+  faixaLinha: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   faixaTexto: { fontSize: 12.5, lineHeight: 18 },
   link: { fontSize: 12.5, fontWeight: "700" },
   lista: { borderRadius: 12, borderWidth: 1, padding: 12, marginBottom: 10 },

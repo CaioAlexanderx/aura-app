@@ -88,6 +88,37 @@ describe('o que pode ir pela fila', () => {
   });
 });
 
+// 30/12/2026: vender sem cadastrar. A linha não tem produto e vai na mesma fila.
+describe('venda sem cadastro na fila', () => {
+  const linha = (extra: Record<string, any> = {}) => ({ sem_cadastro: true, name: 'vestido azul', quantity: 1, unit_price: 129, item_discount: undefined, ...extra });
+
+  test('pode ir; com campo que a fila não conhece, não', () => {
+    expect(motivoParaNaoIrPelaFila(corpo({ items: [linha(), linha({ name: null })] }))).toBeNull();
+    expect(motivoParaNaoIrPelaFila(corpo({ items: [linha({ product_id: P1 })] }))).toBe('ITEM:product_id');
+  });
+
+  test('vai só com nome, quantidade e preço, junto de um produto, sem mexer em saldo; tocar de novo não duplica', async () => {
+    const db = await lojaPronta();
+    const b = corpo({ items: [linha(), linha({ name: null, quantity: 2, unit_price: 45 }), { product_id: P2, quantity: 1, unit_price: 19.9 }] });
+    const r = await vendaDoCaixaPelaFila(db, b, opts({ totalDaTela: 238.9 }));
+    expect(r.saleId).toBe(CHAVE);
+    expect((await vendaDoCaixaPelaFila(db, b, opts({ totalDaTela: 238.9 }))).gravada.jaEstavaNaFila).toBe(true);
+    const fila = await operacoesNaoConfirmadas(db, 'venda.criar');
+    expect(fila).toHaveLength(1);
+    const p = JSON.parse(fila[0].payload);
+    expect(p.sale_id).toBe(CHAVE);
+    expect(p.itens[0]).toEqual({ sem_cadastro: true, nome: 'vestido azul', quantidade: 1, preco_unit: 129 });
+    expect(p.itens[1]).toEqual({ sem_cadastro: true, nome: null, quantidade: 2, preco_unit: 45 });
+    expect(p.itens[2]).toMatchObject({ product_id: P2, preco_unit: 19.9 });
+    expect(p.pagamentos).toEqual([{ method: 'pix', value: 238.9 }]);
+  });
+
+  test('sem valor não entra', async () => {
+    const db = await lojaPronta();
+    await expect(vendaDoCaixaPelaFila(db, corpo({ items: [linha({ unit_price: 0 })] }), opts({ totalDaTela: 0 }))).rejects.toBeTruthy();
+  });
+});
+
 describe('gravar a venda do Caixa na fila', () => {
   test('vira venda.criar com sale_id = chave do carrinho, promoção marcada e vendedora', async () => {
     const db = await lojaPronta();

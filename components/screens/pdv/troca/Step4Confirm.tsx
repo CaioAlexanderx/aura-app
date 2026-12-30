@@ -52,6 +52,7 @@ import { useState, useMemo, useEffect, type ReactNode } from "react";
 import {
   View, Text, Pressable, StyleSheet, useWindowDimensions,
 } from "react-native";
+import { SEM_DESCRICAO } from "@/utils/vendaSemCadastro";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { ValeNaoUsado, VoltaParaOVale } from "./ValeNaTroca";
@@ -522,7 +523,7 @@ export function Step4Confirm({
               {returnEntries.map((e, i) => (
                 <View key={i} style={s.summaryRow}>
                   <Text style={s.summaryRowLabel} numberOfLines={1}>
-                    {e.returnQty}x {e.item.product_name_snapshot || (e.item as any).product_name}
+                    {e.returnQty}x {e.item.product_name_snapshot || (e.item as any).product_name || SEM_DESCRICAO}
                   </Text>
                   <Text style={s.summaryRowValue}>{fmtBRL(e.returnQty * valorUnitDevolvido(e.item, Number(e.item.unit_price)))}</Text>
                 </View>

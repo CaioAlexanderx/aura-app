@@ -128,7 +128,7 @@ describe("o botao mudou de nome", () => {
 
   test("o convite esta na fila de avisos do Painel e no Caixa, fora do demo", () => {
     expect(ler("app", "(tabs)", "index.tsx")).toContain("{!isDemo && !consolidatedView && <FilaDeAvisos celular={celular} />}");
-    expect(ler("app", "(tabs)", "pdv.tsx")).toMatch(/\{!auth\.isDemo && <ConviteDeAvisos \/>\}/);
+    expect(ler("app", "(tabs)", "pdv.tsx")).toMatch(/\{!auth\.isDemo && !semProdutos && <ConviteDeAvisos \/>\}/);
     expect(TEXTO_DO_CONVITE.titulo).toBe("Saiba de cada venda no celular");
   });
 });

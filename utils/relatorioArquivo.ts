@@ -13,6 +13,8 @@ import {
   type ColunaId, type Tom, type EstadoRelatorio, type LinhaRelatorio, type RespostaRelatorio, type TotaisRelatorio,
 } from "@/utils/relatorioProdutos";
 
+import { nVendas } from "@/utils/vendaSemCadastro";
+
 export var TETO_DO_ARQUIVO = 5000;
 export var AVISO_TRUNCADO = "Mostrando as primeiras 5.000 linhas";
 export var RODAPE_LEGAL = "Documento gerado pela Aura. Não substitui documento fiscal.";
@@ -201,6 +203,7 @@ export function montarDadosDoArquivo(p: {
   var hoje = p.resposta.periodo.hoje;
   var linhas = p.resposta.linhas.slice(0, TETO_DO_ARQUIVO);
   var modelo = nomeDoModelo(p.estado);
+  var sc = p.resposta.vendas_sem_cadastro;
   var de = p.resposta.periodo.de;
   var ate = p.resposta.periodo.ate;
   return {
@@ -209,7 +212,9 @@ export function montarDadosDoArquivo(p: {
     empresa: p.empresa,
     emitidoEm: emitidoEm(p.agora),
     emitidoPor: p.emitidoPor || "—",
-    filtros: textoDosFiltros(p.estado, { de: de, ate: ate, podeVerCusto: veCusto, nomeDaCategoria: p.nomeDaCategoria }),
+    filtros: textoDosFiltros(p.estado, { de: de, ate: ate, podeVerCusto: veCusto, nomeDaCategoria: p.nomeDaCategoria })
+      // 30/12/2026: fora da tabela e do total, então o arquivo diz quanto foi.
+      .concat(sc && sc.vendas > 0 ? ["Fora da tabela: vendas sem cadastro, " + nVendas(sc.vendas) + ", " + brlTexto(sc.valor)] : []),
     periodo: { de: de, ate: ate },
     cabecalho: ["Produto"].concat(cols.map(function(c) { return COLUNAS[c].rotulo; })),
     colunas: cols,
