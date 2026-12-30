@@ -528,8 +528,8 @@ export function TabMeuSite({ config, saveConfig, isSaving, requestDomain, isRequ
             })}
             <Text style={cs.hint}>
               {payOnDeliveryMethods.length
-                ? "A cliente escolhe uma dessas formas no checkout (no dinheiro, diz para quanto é o troco). O pedido chega em Pedidos para você aceitar, com o tempo de preparo, ou recusar. O estoque só baixa quando você aceita, e o valor entra no Financeiro como a receber até você marcar entregue."
-                : "Marque as formas que você recebe para a cliente escolher no checkout e você aceitar cada pedido antes de preparar. Sem nenhuma marcada, o pedido entra já confirmado, como hoje."}
+                ? "O cliente escolhe uma dessas formas no checkout (no dinheiro, diz para quanto é o troco). O pedido chega em Pedidos para você aceitar, com o tempo de preparo, ou recusar. O estoque só baixa quando você aceita, e o valor entra no Financeiro como a receber até você marcar entregue."
+                : "Marque as formas que você recebe para o cliente escolher no checkout e você aceitar cada pedido antes de preparar. Sem nenhuma marcada, o pedido entra já confirmado, como hoje."}
             </Text>
           </View>
         ) : null}
