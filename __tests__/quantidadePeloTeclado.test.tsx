@@ -68,8 +68,10 @@ describe("as teclas da quantidade", () => {
   test("* do numérico ou Alt+Q: digitar a quantidade (o * espera o leitor)", () => {
     expect(resolverAtalho(tecla({ key: "*", code: "NumpadMultiply" }), LIVRE)).toEqual({ acao: "digitarQuantidade", segurar: true, esperarOLeitor: true });
     expect(resolverAtalho(tecla({ key: "q", code: "KeyQ", altKey: true }), LIVRE)).toEqual({ acao: "digitarQuantidade", segurar: true });
-    // o * da fileira de cima (Shift+8) não; AltGr+Q (a barra no ABNT2) não
-    expect(resolverAtalho(tecla({ key: "*", code: "Digit8", shiftKey: true }), LIVRE)).toEqual({ acao: null, segurar: false });
+    // 30/12 (tarde): o * da fileira de cima (Shift+8) também, esperando o leitor
+    expect(resolverAtalho(tecla({ key: "*", code: "Digit8", shiftKey: true }), LIVRE)).toEqual({ acao: "digitarQuantidade", segurar: true, esperarOLeitor: true });
+    // AltGr+Q (a barra no ABNT2) não
+
     expect(atalhoDaTecla(tecla({ key: "/", code: "KeyQ", altKey: true, ctrlKey: true }))).toBeNull();
     // com o cursor já num campo (digitando a quantidade), o * é do campo
     expect(resolverAtalho(tecla({ key: "*", code: "NumpadMultiply", emCampo: true }), LIVRE)).toEqual({ acao: null, segurar: false });
@@ -336,7 +338,7 @@ describe("a legenda", () => {
       "Escolher o item no carrinho",
       "Mais um do item escolhido (+ do numérico)",
       "Menos um do item escolhido (− do numérico)",
-      "Digitar a quantidade do item escolhido (* do numérico)",
+      "Digitar a quantidade do item escolhido",
     ]);
   });
 
