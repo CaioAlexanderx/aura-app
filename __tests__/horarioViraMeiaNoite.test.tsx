@@ -9,6 +9,7 @@
 // (services/horarioDaLoja.js). Montagem igual a lojaSempreAberta.test.tsx.
 // ============================================================
 import React from "react";
+import { TextInput } from "react-native";
 import renderer, { act } from "react-test-renderer";
 
 jest.mock("react-native-svg", () => {
@@ -87,7 +88,7 @@ function montar(business_hours: any) {
     );
   });
   const campos = (dia: number) => r.root
-    .findAll((n: any) => n.props && typeof n.props.onChangeText === "function" && n.props.placeholder === "—")
+    .findAll((n: any) => n.type === TextInput && typeof n.props.onChangeText === "function" && n.props.placeholder === "—")
     .slice(dia * 2, dia * 2 + 2);
   return { r, saveConfig, campos };
 }

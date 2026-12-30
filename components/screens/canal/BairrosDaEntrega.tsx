@@ -9,6 +9,7 @@ import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
 import { Icon } from "@/components/Icon";
 import { useAccent, type AccentTokens } from "@/contexts/AccentTheme";
 import { usePaletaDoCanal, type PaletaDoCanalTokens } from "./paletaDoCanal";
+import { MolduraDoCampo, SEM_CONTORNO } from "./focoDoCampo";
 import { avisosDosBairros, type LinhaDeBairro } from "./entrega";
 
 type Props = { linhas: LinhaDeBairro[]; aoMudar: (linhas: LinhaDeBairro[]) => void };
@@ -34,9 +35,9 @@ export function BairrosDaEntrega({ linhas, aoMudar }: Props) {
         return (
           <View key={i} style={[s.bloco, estreito && s.cartao]} testID={`bairro-${i}`}>
             <View style={s.linha}>
-              <View style={[s.campo, s.campoNome, estreito && s.nomeNoCartao]}>
+              <MolduraDoCampo style={[s.campo, s.campoNome, estreito && s.nomeNoCartao]}>
                 <TextInput
-                  style={s.input}
+                  style={[s.input, SEM_CONTORNO]}
                   value={l.nome}
                   autoFocus={i === nova}
                   onChangeText={(v) => mudar(i, { nome: v })}
@@ -45,11 +46,11 @@ export function BairrosDaEntrega({ linhas, aoMudar }: Props) {
                   accessibilityLabel={`Nome do bairro ${i + 1}`}
                   maxLength={80}
                 />
-              </View>
-              <View style={[s.campo, s.campoTaxa, estreito && s.taxaNoCartao]}>
+              </MolduraDoCampo>
+              <MolduraDoCampo style={[s.campo, s.campoTaxa, estreito && s.taxaNoCartao]}>
                 <Text style={s.prefixo}>R$</Text>
                 <TextInput
-                  style={s.input}
+                  style={[s.input, SEM_CONTORNO]}
                   value={l.taxa}
                   onChangeText={(v) => mudar(i, { taxa: v })}
                   placeholder="0,00"
@@ -57,10 +58,10 @@ export function BairrosDaEntrega({ linhas, aoMudar }: Props) {
                   accessibilityLabel={`Taxa de ${nome}`}
                   keyboardType="decimal-pad"
                 />
-              </View>
-              <View style={[s.campo, s.campoTempo, estreito && s.tempoNoCartao]}>
+              </MolduraDoCampo>
+              <MolduraDoCampo style={[s.campo, s.campoTempo, estreito && s.tempoNoCartao]}>
                 <TextInput
-                  style={s.input}
+                  style={[s.input, SEM_CONTORNO]}
                   value={l.tempo}
                   onChangeText={(v) => mudar(i, { tempo: v })}
                   placeholder="25 a 40 min"
@@ -68,7 +69,7 @@ export function BairrosDaEntrega({ linhas, aoMudar }: Props) {
                   accessibilityLabel={`Tempo de ${nome}`}
                   maxLength={60}
                 />
-              </View>
+              </MolduraDoCampo>
               <Pressable
                 onPress={() => { setNova(-1); aoMudar(linhas.filter((_, k) => k !== i)); }}
                 style={s.remover}
