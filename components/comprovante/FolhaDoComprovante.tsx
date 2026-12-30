@@ -127,7 +127,7 @@ export function FolhaDoComprovante({ loja, temCliente, nome, whatsapp, onNome, o
           <>
             <Text accessibilityRole="header" style={tx(19, C.ink, "800", { letterSpacing: -0.38 })}>{T.titulo}</Text>
             <Campo rotulo={T.campoNome} valor={nome} escrever={onNome} testID="comprovante-nome" maxLength={120} autoCapitalize="words" editable={!mandou} />
-            <Campo rotulo={T.campoWhatsapp} valor={formatarTelefone(whatsapp)} escrever={(v: string) => { setFalta(null); onWhatsapp(v); }} testID="comprovante-whatsapp"
+            <Campo rotulo={T.campoWhatsapp} valor={formatarTelefone(whatsapp)} escrever={(v: string) => { setFalta(null); onWhatsapp(formatarTelefone(v)); }} testID="comprovante-whatsapp"
               keyboardType="phone-pad" inputMode="tel" placeholder={T.exemploWhatsapp} maxLength={TELEFONE_MAX_CARACTERES} erro={falta} editable={!mandou} />
             {vaiSalvar ? <Text testID="comprovante-fica" style={tx(13.5, C.ink2, "400", { lineHeight: 20 })}>{T.ficaSalva(primeiro)}</Text> : null}
             <BotaoCheio d={D.conversa} onPress={mandar} ocupado={mandou} testID="comprovante-mandar">{mandou ? T.preparando : T.mandar}</BotaoCheio>

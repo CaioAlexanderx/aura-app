@@ -175,6 +175,16 @@ describe("mandar", () => {
     t.unmount();
   });
 
+  test("digitado tecla por tecla, o número vai para o servidor como aparece na tela", async () => {
+    const t = await montar(venda(), { pdvSettings: LIGADA });
+    toca(t, "venda-mandar-comprovante"); await passo();
+    escreve(t, "comprovante-nome", "Lívia");
+    for (const k of "11900000000") escreve(t, "comprovante-whatsapp", por(t, "comprovante-whatsapp").props.value + k);
+    toca(t, "comprovante-mandar"); await passo();
+    expect(pedidos()[1][1].body.whatsapp).toBe("(11) 90000-0000");
+    t.unmount();
+  });
+
   test("a venda já tem cliente: vem preenchida, nada é salvo por cima", async () => {
     const t = await montar(venda({ customerId: "c1", customerName: "Rita Teste", customerPhone: "11900000000" }), { pdvSettings: LIGADA });
     toca(t, "venda-mandar-comprovante"); await passo();
