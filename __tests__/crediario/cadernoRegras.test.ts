@@ -1,4 +1,5 @@
 // Caderno de fiado por foto (30/12/2026): regras, módulos e o gravador.
+jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({}) }));
 import { GravadorDoCaderno } from "@/components/screens/crediario/caderno/gravador";
 import { rotaDeConferirCaderno } from "@/components/screens/crediario/links";
 import { computeVisibleModules } from "@/hooks/useVisibleModules";
@@ -72,8 +73,8 @@ test("as telas têm chave própria e somem junto do Crediário", () => {
     expect(computeVisibleModules("negocio", { crediario: false } as any, null).has(mod)).toBe(false);
   }
   // Quem só tem Estoque na Equipe não vê; quem tem Vendas vê.
-  expect(computeVisibleModules("negocio", null, { vendas: true } as any).has("crediario.caderno")).toBe(true);
-  expect(computeVisibleModules("negocio", null, { estoque: true } as any).has("crediario.caderno")).toBe(false);
+  expect(computeVisibleModules("negocio", null, { permissions: { vendas: true } } as any).has("crediario.caderno")).toBe(true);
+  expect(computeVisibleModules("negocio", null, { permissions: { estoque: true } } as any).has("crediario.caderno")).toBe(false);
   expect(rotaDeConferirCaderno("a b")).toBe("/crediario/conferir-caderno?lote=a%20b");
 });
 

@@ -16,7 +16,7 @@ const mockNav = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBac
 let mockParams: any = {};
 jest.mock("expo-router", () => ({ router: mockNav, useRouter: () => mockNav, useLocalSearchParams: () => mockParams, useSegments: () => ["(tabs)"], Redirect: "Redirect" }));
 let mockModulos: Set<string>;
-jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => mockModulos, useVisibleModulesProntos: () => true }));
+jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => mockModulos, useVisibleModulesProntos: () => true, useModulosPorLoja: () => [{ id: "c1", modulos: mockModulos }] }));
 jest.mock("@/components/RequireCompanyScope", () => ({ RequireCompanyScope: ({ children, context }: any) => (mockAuth.consolidatedView ? require("react").createElement("EscolhaDeLoja", { context }) : children) }));
 const mockRequest = jest.fn();
 jest.mock("@/services/api", () => ({ request: (...a: any[]) => mockRequest(...a) }));
@@ -205,6 +205,7 @@ describe("conferir", () => {
     await toca("caderno-pessoa-p1");
     expect(idas("PUT", "/linhas")[0][1].body.linhas[0]).toMatchObject({ id: "a", customer_id: "p1", outra_pessoa: false });
     expect(com("caderno-decidido-1", "children")).toContain("É Joana Prado");
+    resposta["PUT " + RAIZ + "/k1/linhas"] = { linhas: [L({ id: "a", nome: "Joana", parecidos, escolher: true })] };
     await toca("caderno-trocar-1");
     expect(tem("caderno-quem-1")).toBe(true);
     resposta["PUT " + RAIZ + "/k1/linhas"] = { linhas: [L({ id: "a", nome: "Joana", parecidos, outra_pessoa: true })] };
