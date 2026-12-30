@@ -4,6 +4,7 @@
 import { Pressable, Text } from "react-native";
 import { router } from "expo-router";
 import { Colors } from "@/constants/colors";
+import { SETA, Traco } from "@/components/painel-vidro/pecas";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { MOD_NAS_RESPOSTAS, ROTA_NAS_RESPOSTAS, T } from "@/utils/nasRespostas";
 import { cs } from "./shared";
@@ -16,8 +17,9 @@ export function LinhaNasRespostas({ config, onAbrir }: { config: any; onAbrir: (
   const visivel = useVisibleModules().has(MOD_NAS_RESPOSTAS);
   if (!visivel || !config?.is_published || config.nas_respostas === undefined) return null;
   return (
-    <Pressable onPress={onAbrir} style={[cs.card, { paddingVertical: 12, minHeight: 44, justifyContent: "center" }]} accessibilityRole="button" testID="canal-nas-respostas">
-      <Text style={{ color: Colors.ink, fontSize: 13, fontWeight: "600" }}>{T.chave}</Text>
+    <Pressable onPress={onAbrir} style={[cs.card, { paddingVertical: 12, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 }]} accessibilityRole="button" testID="canal-nas-respostas">
+      <Text style={{ color: Colors.ink, fontSize: 13, fontWeight: "600", flex: 1, minWidth: 0 }}>{T.chave}</Text>
+      <Traco d={SETA} tam={16} cor={Colors.ink3} />
     </Pressable>
   );
 }

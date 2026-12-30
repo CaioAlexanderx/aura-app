@@ -107,7 +107,8 @@ export function TelaNasRespostas() {
                       <LinkVioleta onPress={() => ir("/checkout")} testID="nas-respostas-pausada-abrir">{d.pausada === "atraso" ? T.pagar : T.assinar}</LinkVioleta>
                     </View>
                   ) : null}
-                  <View accessibilityLiveRegion="polite">
+                  {/* A região existe antes do texto, para o leitor de tela anunciar; vazia, não ocupa espaço. */}
+                  <View accessibilityLiveRegion="polite" style={recado ? null : { marginTop: -12 }}>
                     {recado ? <Text testID="nas-respostas-recado" style={tx(13.5, C.ink, "600", { lineHeight: 19 })}>{recado}</Text> : null}
                   </View>
                 </CartaoLuz>
