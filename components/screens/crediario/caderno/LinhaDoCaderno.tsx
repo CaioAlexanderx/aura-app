@@ -6,7 +6,7 @@ import { estiloDaLuz, marca } from "@/components/painel-vidro/movimento";
 import { Selo, Traco } from "@/components/painel-vidro/pecas";
 import { C, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
-import type { Parecido } from "@/services/cadernoApi";
+import { deOutraLinha, type Parecido } from "@/services/cadernoApi";
 import { faltaNaLinha, mascararValor, venceParaTexto, type LinhaNaTela } from "@/utils/caderno";
 import { diaPorExtenso, fimDoTelefone, lerVencimento, mascararDia } from "../regras";
 
@@ -41,7 +41,7 @@ export function LinhaDoCaderno({ l, numero, hoje, larga, celular, cobrar, regist
     </View>
   );
   const selo = l.confira ? <Selo tom="acao" testID={"caderno-confira-" + numero}>confira</Selo> : null;
-  const daLinha = l.mesma_da_linha ? l.parecidos.find((p) => p.linha_id === l.mesma_da_linha) : null;
+  const daLinha = l.mesma_da_linha ? l.parecidos.filter(deOutraLinha).find((p) => p.linha_id === l.mesma_da_linha) : null;
   const decidido = l.cliente ? "É " + l.cliente.nome + ", " + fimDoTelefone(l.cliente.telefone)
     : daLinha ? "A mesma pessoa da linha " + daLinha.linha : l.outra_pessoa && l.parecidos.length ? "Entra como cadastro novo" : null;
 
@@ -71,7 +71,7 @@ export function LinhaDoCaderno({ l, numero, hoje, larga, celular, cobrar, regist
             <Pressable key={p.customer_id || p.linha_id} onPress={() => onEscolher(p)} accessibilityRole="button" testID={"caderno-pessoa-" + (p.customer_id || p.linha_id)}
               style={{ minHeight: 44, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: C.line2, backgroundColor: C.d2, flexDirection: "row", alignItems: "center", gap: 10 }}>
               <Text numberOfLines={1} style={tx(14, C.ink, "700", { flex: 1, minWidth: 0 })}>{p.nome}</Text>
-              <Text style={tx(12.5, C.ink3)}>{p.linha_id ? "linha " + p.linha + " deste caderno" : fimDoTelefone(p.telefone)}</Text>
+              <Text style={tx(12.5, C.ink3)}>{deOutraLinha(p) ? "linha " + p.linha + " deste caderno" : fimDoTelefone(p.telefone)}</Text>
             </Pressable>
           ))}
           <Pilula onPress={() => onEscolher("outra")} testID={"caderno-outra-" + numero}>É outra pessoa</Pilula>

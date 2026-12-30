@@ -26,9 +26,10 @@ export type LoteDoCaderno = {
 export type SituacaoDoCaderno = { ligado: boolean; lotes: LoteDoCaderno[]; prazo_se_mandar_agora: string | null };
 
 /** Quem a linha pode ser: alguém do cadastro, ou a pessoa de outra linha deste caderno. */
-export type Parecido =
-  | { customer_id: string; nome: string; telefone: string | null; linha_id?: undefined }
-  | { linha_id: string; linha: number; nome: string; customer_id?: undefined };
+type ParecidoDoCadastro = { customer_id: string; nome: string; telefone: string | null; linha_id?: undefined };
+type ParecidoDeOutraLinha = { linha_id: string; linha: number; nome: string; customer_id?: undefined };
+export type Parecido = ParecidoDoCadastro | ParecidoDeOutraLinha;
+export const deOutraLinha = (p: Parecido): p is ParecidoDeOutraLinha => !!p.linha_id;
 
 export type LinhaDoCaderno = {
   id: string;
