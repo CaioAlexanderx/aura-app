@@ -113,6 +113,7 @@ export const GRUPOS: GrupoDef[] = [
       { id: "contato", nome: "Endereço e contato" },
       { id: "documento", nome: "Documento" },
       { id: "frente", nome: "Frente da loja" },
+      { id: "marcos", nome: "Marcos da loja" },
     ],
   },
   {

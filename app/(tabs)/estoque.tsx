@@ -143,6 +143,7 @@ import { useFiltroDeLoja } from "@/hooks/useFiltroDeLoja";
 import { FiltroDeLoja, SeloDaLoja } from "@/components/screens/estoque/FiltroDeLoja";
 // 28/12/2026: "Repor estoque" (o que chegou ao mínimo, um pedido por
 // fornecedor). Painel dentro do Estoque, sem rota nem módulo próprio.
+import { useMarcoNoEstoque } from "@/components/marcos/MarcoNoEstoque";
 import { useReporNoEstoque } from "@/components/screens/estoque/repor/useReporNoEstoque";
 import { custoDeRepor, estaNoMinimo } from "@/components/screens/estoque/repor/reporRegras";
 import { TR as TEXTOS_REPOR } from "@/components/screens/estoque/repor/textosRepor";
@@ -898,6 +899,9 @@ export default function EstoqueScreen() {
   });
   const temAlertas = !!naoFecham && naoFecham.itens.length > 0;
 
+  // 30/12/2026: o marco dos dez produtos (components/marcos).
+  const marco = useMarcoNoEstoque({ ligado: !isDemo && !consolidatedView && !consulta && !consultaCarregando && !listaDoPc, temDez: products.length >= 10, celular: !isWebWide, temCanal: modulosVisiveis.has("canal") });
+
   function aposSalvarItem() {
     salvouRef.current = true;
     qc.invalidateQueries({ queryKey: ["historico-produto"] }); // "Faltam N": o cadastro muda o estoque
@@ -1196,6 +1200,8 @@ export default function EstoqueScreen() {
             )}
           </View>
         )}
+
+        {marco.cartao}
 
         {(temUltimosReajustes || podeTransferir || !!repor.lista) && (
           <View style={s.linksTopo}>
@@ -1616,6 +1622,7 @@ export default function EstoqueScreen() {
               </View>
             )}
             <Pagination page={page} totalPages={totalPages} total={filteredTotal} pageSize={PAGE_SIZE} onPage={goTo} />
+            {marco.chave}
             </View>
             </View>
           </View>

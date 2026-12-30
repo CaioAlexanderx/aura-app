@@ -28,9 +28,10 @@ describe("registro dos ajustes", () => {
     // 14/12/2026 (ap-33): + PIN do Caixa (Aparelhos, só no app para PC).
     // 18/12/2026 (perfumaria, fase 1): + Controlar lote e validade (Funções da loja).
     // 22/12/2026: + Vale-presente (Caixa).
-    expect(AJUSTES).toHaveLength(42);
+    // 30/12/2026: + "Marcos da loja no Painel".
+    expect(AJUSTES).toHaveLength(43);
     const ids = AJUSTES.map((a) => a.id);
-    expect(new Set(ids).size).toBe(42);
+    expect(new Set(ids).size).toBe(43);
     ids.forEach((id) => expect(id).toMatch(/^[a-z0-9-]+$/));
     // O atalho só aparece quando o WhatsApp aparece para a loja e os papéis existem (ctx.qrNoCupom).
     expect(AJUSTES.filter((a) => a.quando(contextoBase())).map((a) => a.id)).not.toContain("qr-no-cupom");

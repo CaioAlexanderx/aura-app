@@ -63,6 +63,7 @@ import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 import { EstreiaDaLoja } from "@/components/estreia/EstreiaDaLoja";
 import { EsperaDoPainel } from "@/components/estreia/PainelDeEstreia";
 import { useEstreia } from "@/components/estreia/useEstreia";
+import { MarcoNoPainel } from "@/components/marcos/MarcoNoPainel";
 import { usePendencias } from "@/components/painel-vidro/usePendencias";
 
 export default function DashboardScreen() {
@@ -220,6 +221,8 @@ export default function DashboardScreen() {
         />
 
         {!isDemo && !consolidatedView && <FilaDeAvisos celular={celular} />}
+        <MarcoNoPainel ligado={isOnline && !semNumeros} celular={celular} loja={nomeDaLoja} hoje={hoje} vendeuHoje={(d.salesCountToday || 0) > 0} agora={agora} escreveValor={m}
+          visiveis={visibleMods} semMexerNoEstoque={estoque.consulta || estoque.carregando} onAbrir={go} />
 
         <View style={{ gap: 12, marginBottom: celular ? 4 : 22 }}>
           <Atalhos lista={atalhos} selos={{ receber: parcelasDeHoje(pendencias) }} celular={celular} onAbrir={function(a) { abrirAcao(a.nome, a.link, a.mod); }} />

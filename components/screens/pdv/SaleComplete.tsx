@@ -111,6 +111,7 @@ import { marcarCupom } from "@/stores/vendaAnterior";
 import { TEXTOS_DA_TELA_FINAL as TF } from "./textosDaTelaFinal";
 import { AjudaFiscal } from "@/components/nfse/AjudaFiscal";
 import { ehTaxaOuCouvert } from "@/utils/comanda";
+import { MarcoDaVenda } from "@/components/marcos/MarcoDaVenda";
 import {
   caixinhaDaEntrega, encadearPapelA4, gravarFormatoDoPapel, lerFormatoDoPapel, rotaDoCupom, rotaDoPapelA4,
   type FormatoDoPapel,
@@ -512,6 +513,8 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
             )}
           </View>
         )}
+
+        <MarcoDaVenda venda={sale} />
 
         <View style={s.divider} />
 

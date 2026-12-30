@@ -35,7 +35,8 @@ describe("dono do Negócio", () => {
     expect(v).not.toContain("avisos-no-celular");
   });
   test("o índice de cada grupo traz só as seções que existem", () => {
-    expect(secoesVisiveis("loja", c).map((s) => s.id)).toEqual(["logo", "contato", "documento", "frente"]);
+    // 30/12/2026: "Marcos da loja" entrou depois da Frente (Aura-backend, migration 549).
+    expect(secoesVisiveis("loja", c).map((s) => s.id)).toEqual(["logo", "contato", "documento", "frente", "marcos"]);
     // PR B: o índice do quadro Caixa (Em toda venda, No fechamento, Caixa por turno, Cartão, Cupons).
     expect(secoesVisiveis("caixa", c).map((s) => s.id)).toEqual(["venda", "fechamento", "turno", "cartao", "cupons"]);
     expect(secoesVisiveis("impressao", c).map((s) => s.id)).toEqual(["cupom", "etiqueta"]);
