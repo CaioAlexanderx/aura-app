@@ -66,14 +66,13 @@ export const FOLHA = {
   cadastrar: "Cadastrar cliente",
   ninguem: "Nenhum cliente com esse nome.",
   escolhaPessoa: "Escolha quem pediu.",
-  escolhaTamanho: "Escolha o tamanho.",
-  temPeca: "Este tamanho tem peça no estoque.",
-  temPecaSemTamanho: "Tem peça no estoque.",
+  escolha: { Tamanho: "Escolha o tamanho.", Cor: "Escolha a cor.", "Cor e tamanho": "Escolha a cor e o tamanho." } as Record<string, string>,
+  temPeca: "Tem peça no estoque.",
   tirar: "Tirar da lista",
   naoAbriu: "Não deu para abrir agora. Tente de novo.",
   tentar: "Tentar de novo",
   tirou: "Saiu da lista.",
-  jaEsta: (pessoa: string) => pessoa + " já está na lista deste tamanho.",
+  jaEsta: (pessoa: string) => pessoa + " já está na lista.",
   anotou: (pessoa: string) => "Anotado. Quando chegar, a Aura te lembra de chamar " + pessoa + ".",
 };
 

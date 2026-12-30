@@ -110,9 +110,9 @@ describe("5.6 a folha", () => {
     await montar(<Entrada />);
     await toca("abrir");
     await toca("avisar-chegada-pessoa-c2");
-    expect(texto(id("avisar-chegada-frase"))).toBe("Lívia já está na lista deste tamanho.");
+    expect(texto(id("avisar-chegada-frase"))).toBe("Lívia já está na lista.");
     await toca("avisar-chegada-tamanho-v40");
-    expect(texto(id("avisar-chegada-frase"))).toBe("Este tamanho tem peça no estoque.");
+    expect(texto(id("avisar-chegada-frase"))).toBe("Tem peça no estoque.");
     expect((id("avisar-chegada-anotar") as any).getAttribute("aria-disabled")).toBe("true");
     await toca("avisar-chegada-tamanho-v42");
     await toca("avisar-chegada-tirar");

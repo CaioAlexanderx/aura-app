@@ -78,8 +78,8 @@ export function FolhaAvisarChegada({ companyId, produtoId, variacaoId, pessoa: d
   const jaEsta = pessoa && tamanho ? dados?.esperando.find((e) => e.customer_id === pessoa.id && e.variant_id === tamanho.variant_id) : undefined;
   const rotuloDoGrupo = !dados ? "" : dados.tamanhos.every((t) => t.cor && !t.tamanho) ? FOLHA.cor : dados.tamanhos.some((t) => t.cor) ? FOLHA.corETamanho : FOLHA.tamanho;
 
-  const frase = !dados ? "" : !tamanho ? FOLHA.escolhaTamanho
-    : tamanho.tem_peca ? (temVariacao ? FOLHA.temPeca : FOLHA.temPecaSemTamanho)
+  const frase = !dados ? "" : !tamanho ? FOLHA.escolha[rotuloDoGrupo]
+    : tamanho.tem_peca ? FOLHA.temPeca
       : !pessoa ? FOLHA.escolhaPessoa
         : jaEsta ? FOLHA.jaEsta(nome)
           : fraseDeAnotar({ nome: dados.produto.nome, tamanho: tamanho.tamanho, cor: tamanho.cor, rotulo: tamanho.rotulo }, nome);
