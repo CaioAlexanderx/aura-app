@@ -305,6 +305,19 @@ describe("leitor de código com o cursor nos campos", () => {
       });
     }
   }
+  for (const [nome, extra, abrir] of cenas) {
+    test(`${nome}: leitura lenta demais para o detector não vira venda, e o campo se limpa`, async () => {
+      await tela(extra);
+      if (abrir) await clicar("pdv-vender-sem-cadastro");
+      await bipar("sem-cadastro-valor", "78912345", 400);
+      expect(um("sem-cadastro-valor").value).toBe("78912345");
+      await clicar(abrir ? "sem-cadastro-adicionar" : "sem-cadastro-cobrar");
+      expect(cobrar).not.toHaveBeenCalled();
+      expect(adicionar).not.toHaveBeenCalled();
+      expect(um("sem-cadastro-valor").value).toBe("");
+      expect(um("sem-cadastro-falta")).toBeTruthy();
+    });
+  }
   test("gente digitando o valor continua digitando", async () => {
     await tela({ products: [], semCadastro: sc(true) });
     await bipar("sem-cadastro-valor", "129", 180);

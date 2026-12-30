@@ -22,7 +22,7 @@ import { useLeitorNoCampo } from "@/hooks/useLeitorNoCampo";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { abrirMandaFoto } from "@/utils/abrirMandaFoto";
 import { ROTA_NOVO_PRODUTO_E_CAIXA } from "@/utils/checkinDestino";
-import { NOME_MAX, TEXTOS_SEM_CADASTRO as T, nomeDigitado, reais, valorDaVenda } from "@/utils/vendaSemCadastro";
+import { NOME_MAX, TEXTOS_SEM_CADASTRO as T, nomeDigitado, reais, pareceCodigo, valorDaVenda } from "@/utils/vendaSemCadastro";
 
 export type VendaDigitada = { nome: string | null; valor: number };
 
@@ -53,7 +53,7 @@ function useDigitacao(onScan?: (code: string) => void, nomeInicial = "") {
     limpar: () => { setTexto(""); setNome(""); setFalta(false); },
     /** Só com valor. Sem ele, avisa e volta ao campo. */
     pegar: (): VendaDigitada | null => {
-      if (valor === null) { setFalta(true); campoDoValor.current?.focus?.(); return null; }
+      if (valor === null) { if (pareceCodigo(texto)) setTexto(""); setFalta(true); campoDoValor.current?.focus?.(); return null; }
       return { nome: nomeDigitado(nome), valor };
     },
     /** Saiu do campo: "129" vira "129,00". */

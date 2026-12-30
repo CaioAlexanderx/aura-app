@@ -80,6 +80,7 @@ describe("regras", () => {
   });
   test("valor digitado de todo jeito; zero e vazio não valem", () => {
     expect([valorDaVenda("129"), valorDaVenda("129,9"), valorDaVenda("1.290,00"), valorDaVenda("129,")]).toEqual([129, 129.9, 1290, 129]);
+    expect([valorDaVenda("78912345"), valorDaVenda("45789123456789"), valorDaVenda("1234567,89"), valorDaVenda("1.234.567,00")]).toEqual([null, null, 1234567.89, 1234567]);
     expect([valorDaVenda(""), valorDaVenda("0"), valorDaVenda("0,00"), valorDaVenda(",")]).toEqual([null, null, null, null]);
   });
   test("nome: sem espaço sobrando, até 120 letras, vazio = null", () => {

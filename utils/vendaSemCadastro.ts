@@ -36,8 +36,18 @@ export function nomeDigitado(texto: string | null | undefined): string | null {
   return Array.from(limpo).slice(0, NOME_MAX).join("").trim() || null;
 }
 
-/** "129", "129,9" ou "1.290,00" → número; zero, vazio e texto → null. */
+/**
+ * Oito algarismos seguidos (EAN-8 em diante) são código, não valor. A leitura
+ * normal nem chega ao campo; isto segura a do leitor lento ou do computador
+ * ocupado, que passa pelo detector como se fosse digitação.
+ */
+export function pareceCodigo(texto: string): boolean {
+  return /\d{8}/.test(String(texto || ""));
+}
+
+/** "129", "129,9" ou "1.290,00" → número; zero, vazio, texto e código → null. */
 export function valorDaVenda(texto: string): number | null {
+  if (pareceCodigo(texto)) return null;
   const n = lerValorDigitado(String(texto || "").replace(/[.,]+$/, ""));
   return n !== null && n > 0 && n <= VALOR_MAX ? n : null;
 }
