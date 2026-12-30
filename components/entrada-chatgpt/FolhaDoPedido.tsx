@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Meta } from "@/components/screens/configuracoes/casca/cfgUi";
 import { ANIMA, C, ESCURO, WEB, superficie, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
-import { D, IconeQuadrado, LinkVioleta, useTela } from "@/components/manda-foto/pecas";
+import { D, IconeQuadrado, LinkVioleta, ehToque, useTela } from "@/components/manda-foto/pecas";
 import { WebPortal } from "@/components/WebPortal";
 import { CHATGPT_URL, PEDIDO_AO_CHATGPT, TEXTOS_PEDIDO as T } from "@/constants/entradaChatgpt";
 import { BotaoCheioLink, DESENHO } from "./pecas";
@@ -23,7 +23,7 @@ function useFocoNaFolha(caixa: { current: any }, fechar: () => void) {
   useEffect(() => {
     if (!WEB || typeof document === "undefined") return undefined;
     const antes = document.activeElement as HTMLElement | null;
-    const t = setTimeout(() => { caixa.current?.focus?.({ preventScroll: true }); }, 30);
+    const t = setTimeout(() => { (caixa.current?.querySelector?.(FOCAVEIS) || caixa.current)?.focus?.({ preventScroll: true }); }, 30);
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); aoFechar.current(); return; }
       if (e.key !== "Tab" || !caixa.current?.querySelectorAll) return;
@@ -73,15 +73,15 @@ export function FolhaDoPedido({ copiou, onFechar, onAbriuChatgpt }: { copiou: bo
         <Pressable onPress={onFechar} accessible={false} focusable={false} testID="pedido-fundo" {...(WEB ? ({ tabIndex: -1, "aria-hidden": true } as any) : null)}
           style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, backgroundColor: ESCURO ? "rgba(4,2,15,.66)" : "rgba(23,19,43,.44)", ...(WEB ? ({ cursor: "default" } as any) : {}) }} />
         <View ref={caixa} testID="pedido-folha" {...({ role: "dialog", "aria-modal": true, "aria-label": titulo, tabIndex: -1 } as any)}
-          style={[superficie("solid", 24), { backgroundColor: ESCURO ? "#120c2e" : "#ffffff", width: "100%", maxWidth: 520, maxHeight: altura - 16, paddingTop: 10, paddingHorizontal: 18, paddingBottom: 18 },
+          style={[superficie("solid", 24), { backgroundColor: ESCURO ? "#120c2e" : "#ffffff", width: "100%", maxWidth: 520, maxHeight: altura - 16, overflow: "hidden" },
             ANIMA ? ({ animation: "cfg-rise .32s cubic-bezier(.2,.8,.2,1) backwards" } as any) : null]}>
-          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12 }}>
+          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingTop: celular ? 10 : 18, paddingHorizontal: 18, paddingBottom: 18 }}>
             {celular ? <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: C.line2, alignSelf: "center", marginBottom: 4 }} /> : null}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               <IconeQuadrado d={copiou ? D.certo : DESENHO.copiar} tom={copiou ? "bom" : "neutro"} />
               <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={tx(18, C.ink, "800", { lineHeight: 23, letterSpacing: -0.36, flex: 1, minWidth: 0 })}>{titulo}</Text>
             </View>
-            <Text style={tx(14.5, C.ink2, "400", { lineHeight: 21 })}>{copiou ? T.apoio : T.apoioNaoCopiou}</Text>
+            <Text style={tx(14.5, C.ink2, "400", { lineHeight: 21 })}>{copiou ? T.apoio : T.apoioNaoCopiou(ehToque())}</Text>
             <View style={[superficie("dry", 20), { padding: 14, gap: 6 }]}>
               <Meta tamanho={11}>{T.rotulo}</Meta>
               <Text ref={texto} selectable testID="pedido-texto" style={tx(13.5, C.ink, "400", { lineHeight: 20 })}>{PEDIDO_AO_CHATGPT}</Text>

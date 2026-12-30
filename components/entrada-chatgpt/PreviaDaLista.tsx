@@ -7,7 +7,7 @@
 // ============================================================
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { C, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, SANS, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Traco } from "@/components/painel-vidro/pecas";
 import { TOM } from "@/components/painel-vidro/tons";
 import { LinkVioleta, Marca, PilulaComIcone, Risco, TextInput, cartaoDeVidro, estiloDoCampo, letraDoCampo, useTela } from "@/components/manda-foto/pecas";
@@ -40,10 +40,12 @@ export function PreviaDaLista({ texto, lida, onMudar, travada }: Props) {
   return (
     <View testID="previa" style={[cartaoDeVidro, { paddingHorizontal: 16, paddingVertical: 6 }]}>
       <Pressable onPress={() => setAberta(!aberta)} accessibilityRole="button" testID="previa-abrir" {...({ "aria-expanded": aberta } as any)}
-        style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, minHeight: 48 }}>
-        <Text accessibilityLiveRegion="polite" style={tx(15, C.ink, "700", { lineHeight: 20 })}>{T.lidas(lida.pecas)}</Text>
-        {lida.duvidas ? <Marca tom="atenc" testID="previa-duvidas">{T.corrigir(lida.duvidas)}</Marca> : null}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" }}>
+        style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 }}>
+        <View style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 6, paddingVertical: 8 }}>
+          <Text accessibilityLiveRegion="polite" style={tx(15, C.ink, "700", { lineHeight: 20 })}>{T.lidas(lida.pecas)}</Text>
+          {lida.duvidas ? <View><Marca tom="atenc" testID="previa-duvidas">{T.corrigir(lida.duvidas)}</Marca></View> : null}
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
           <Text style={tx(13.5, C.acc, "600")}>{aberta ? T.fechar : T.abrir}</Text>
           <Traco d={aberta ? DESENHO.fecha : DESENHO.abre} tam={16} cor={C.acc} />
         </View>
@@ -121,7 +123,7 @@ function Editor({ item, onPronto, onTirar, onCancelar }: { item: ItemComPeca; on
   return (
     <View testID="previa-editor" style={{ paddingVertical: 12, gap: 10 }}>
       {item.tipo === "duvida" ? <Text style={tx(13, C.ink2, "400", { lineHeight: 19 })}>{item.texto}</Text> : null}
-      <Campo rotulo={T.nome} valor={nome} onMudar={setNome} foco erro={erro?.campo === "nome" ? erro.texto : null} />
+      <Campo rotulo={T.nome} valor={nome} onMudar={setNome} foco inteiro erro={erro?.campo === "nome" ? erro.texto : null} />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
         <Campo rotulo={T.tamanhos} valor={tamanhos} onMudar={setTamanhos} />
         <Campo rotulo={T.cor} valor={cor} onMudar={setCor} />
@@ -139,13 +141,13 @@ function Editor({ item, onPronto, onTirar, onCancelar }: { item: ItemComPeca; on
   );
 }
 
-function Campo({ rotulo, valor, onMudar, teclado, foco, erro }: { rotulo: string; valor: string; onMudar: (v: string) => void; teclado?: "numeric" | "decimal"; foco?: boolean; erro?: string | null }) {
+function Campo({ rotulo, valor, onMudar, teclado, foco, inteiro, erro }: { rotulo: string; valor: string; onMudar: (v: string) => void; teclado?: "numeric" | "decimal"; foco?: boolean; inteiro?: boolean; erro?: string | null }) {
   const { celular } = useTela();
   return (
-    <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 130, minWidth: 0, gap: 4 }}>
+    <View style={[{ minWidth: 0, gap: 4 }, inteiro ? null : { flexGrow: 1, flexShrink: 1, flexBasis: 130 }]}>
       <Text style={tx(13, C.ink2, "700", { lineHeight: 18 })}>{rotulo}</Text>
       <TextInput value={valor} onChangeText={onMudar} accessibilityLabel={rotulo} autoFocus={foco} inputMode={teclado || "text"} testID={"previa-campo-" + rotulo}
-        style={[estiloDoCampo, { fontSize: letraDoCampo(celular, 14.5) }, erro ? { borderColor: TOM.atenc.linha } : null]} />
+        style={[estiloDoCampo, { fontFamily: SANS, fontSize: letraDoCampo(celular, 14.5) }, erro ? { borderColor: TOM.atenc.linha } : null]} />
       {erro ? <Text accessibilityRole="alert" style={tx(13, TOM.atenc.texto, "600", { lineHeight: 18 })}>{erro}</Text> : null}
     </View>
   );

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListSkeleton } from "@/components/ListSkeleton";
-import { C, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, SANS, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { TOM } from "@/components/painel-vidro/tons";
 import { BotaoCheio, D, PilulaComIcone, TelaComVolta, TextInput, cartaoDeVidro, estiloDoCampo, letraDoCampo, useTela } from "@/components/manda-foto/pecas";
 import { Recado } from "@/components/manda-foto/TelaMandarFoto";
@@ -49,7 +49,7 @@ export function AjudaConversa({ companyId, id, onVoltar }: { companyId: string; 
           {ticket?.status === "fechado" ? <Text style={tx(14, C.ink2, "400", { lineHeight: 20 })}>{T.encerrada}</Text> : (
             <View style={[cartaoDeVidro, { padding: 16, gap: 12 }]}>
               <TextInput value={texto} onChangeText={setTexto} accessibilityLabel={T.responder} placeholder={T.responder} multiline testID="ajuda-resposta"
-                style={[estiloDoCampo, { minHeight: 84, paddingVertical: 12, fontSize: letra, lineHeight: 22, fontWeight: "500", textAlignVertical: "top" }]} />
+                style={[estiloDoCampo, { fontFamily: SANS, minHeight: 84, paddingVertical: 12, fontSize: letra, lineHeight: 22, fontWeight: "500", textAlignVertical: "top" }]} />
               {responder.isError ? <Text accessibilityRole="alert" style={tx(13.5, TOM.atenc.texto, "600", { lineHeight: 19 })}>{T.naoFoi}</Text> : null}
               <BotaoCheio d={DESENHO.segue} onPress={() => responder.mutate(texto.trim())} desligado={!texto.trim()} ocupado={responder.isPending} testID="ajuda-responder">{T.enviar}</BotaoCheio>
             </View>

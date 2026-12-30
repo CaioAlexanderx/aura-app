@@ -47,7 +47,7 @@ export const TEXTOS_PEDIDO = {
   copiado: "Pedido copiado",
   naoCopiou: "Copie o pedido",
   apoio: "Cole no ChatGPT e mande as fotos do caderno. Depois, copie a lista que ele devolver e cole aqui na Aura.",
-  apoioNaoCopiou: "Este aparelho não deixou copiar sozinho. Segure o texto abaixo e copie. No ChatGPT, cole e mande as fotos do caderno.",
+  apoioNaoCopiou: (toque: boolean) => "Este aparelho não deixou copiar sozinho. " + (toque ? "Segure o texto abaixo e copie." : "O texto abaixo já está selecionado: é só copiar.") + " No ChatGPT, cole e mande as fotos do caderno.",
   rotulo: "O pedido",
   abrir: "Abrir o ChatGPT",
   agoraNao: "Agora não",

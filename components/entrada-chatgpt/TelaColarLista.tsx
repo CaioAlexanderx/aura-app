@@ -10,7 +10,7 @@ import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { TituloCfg } from "@/components/screens/configuracoes/casca/cfgUi";
-import { C, WEB, animaRise, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, SANS, WEB, animaRise, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { TOM } from "@/components/painel-vidro/tons";
 import { BotaoCheio, CartaoLuz, D, IconeQuadrado, Marca, PilulaComIcone, TelaComVolta, TextInput, cartaoDeVidro, estiloDoCampo, letraDoCampo, useTela } from "@/components/manda-foto/pecas";
 import { comLote } from "@/components/manda-foto/TelaMandarFoto";
@@ -77,7 +77,7 @@ export function TelaColarLista({ companyId, situacao }: { companyId: string; sit
         </View>
         <TextInput ref={campo} value={texto} onChangeText={mudar} multiline editable={!enviando} testID="lista-texto" accessibilityLabel={T.campo}
           {...(WEB ? ({ "aria-invalid": !!aviso, "aria-describedby": aviso ? "lista-aviso" : undefined, spellCheck: false } as any) : null)}
-          style={[estiloDoCampo, { minHeight: 230, height: celular ? 230 : 280, paddingVertical: 12, fontSize: letraDoCampo(celular, 14), lineHeight: letraDoCampo(celular, 14) === 16 ? 23 : 21, fontWeight: "500", textAlignVertical: "top" },
+          style={[estiloDoCampo, { fontFamily: SANS, minHeight: 230, height: celular ? 230 : 280, paddingVertical: 12, fontSize: letraDoCampo(celular, 14), lineHeight: letraDoCampo(celular, 14) === 16 ? 23 : 21, fontWeight: "500", textAlignVertical: "top" },
             aviso ? { borderColor: TOM.atenc.linha } : null]} />
         <Text nativeID="lista-aviso" accessibilityRole="alert" testID="lista-aviso" style={aviso ? tx(13.5, TOM.atenc.texto, "600", { lineHeight: 19 }) : { height: 0 }}>{aviso || ""}</Text>
       </View>

@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { C, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, SANS, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { TOM } from "@/components/painel-vidro/tons";
 import { BotaoCheio, TelaComVolta, TextInput, cartaoDeVidro, estiloDoCampo, letraDoCampo, useTela } from "@/components/manda-foto/pecas";
 import { DESENHO } from "@/components/entrada-chatgpt/pecas";
@@ -52,12 +52,12 @@ export function AjudaEscrever({ companyId, onVoltar, onEnviada }: { companyId: s
         {tipo === "dominio" ? <Text style={tx(14, C.ink2, "400", { lineHeight: 20 })}>{DOMINIO_DA_AJUDA}</Text> : null}
         <View style={{ gap: 6 }}>
           <Text style={rotulo}>{T.assunto}</Text>
-          <TextInput ref={campoAssunto} value={assunto} onChangeText={setAssunto} accessibilityLabel={T.assunto} maxLength={200} testID="ajuda-assunto" style={[estiloDoCampo, { fontSize: letra }]} />
+          <TextInput ref={campoAssunto} value={assunto} onChangeText={setAssunto} accessibilityLabel={T.assunto} maxLength={200} testID="ajuda-assunto" style={[estiloDoCampo, { fontFamily: SANS, fontSize: letra }]} />
         </View>
         <View style={{ gap: 6 }}>
           <Text style={rotulo}>{T.mensagem}</Text>
           <TextInput ref={campoMensagem} value={mensagem} onChangeText={setMensagem} accessibilityLabel={T.mensagem} multiline testID="ajuda-mensagem"
-            style={[estiloDoCampo, { minHeight: 140, paddingVertical: 12, fontSize: letra, lineHeight: 22, fontWeight: "500", textAlignVertical: "top" }]} />
+            style={[estiloDoCampo, { fontFamily: SANS, minHeight: 140, paddingVertical: 12, fontSize: letra, lineHeight: 22, fontWeight: "500", textAlignVertical: "top" }]} />
         </View>
         {aviso ? <Text accessibilityRole="alert" {...(WEB ? ({ "aria-live": "assertive" } as any) : null)} style={tx(13.5, TOM.atenc.texto, "600", { lineHeight: 19 })}>{aviso}</Text> : null}
       </View>
