@@ -65,16 +65,18 @@ export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto,
   const prontos = lotes.filter(esperaALoja);
   const comCodigo = largura > 900 && !ehToque();
   const prazo = prazoEmPalavras(situacao.prazo_se_mandar_agora);
+  // Só divide a largura quando há coluna ao lado; empilhado, isso zerava a altura.
+  const aoLado = comCodigo ? { flexGrow: 3, flexBasis: 0, minWidth: 0 } : null;
 
   const chamada = montando ? (
-    <CartaoLuz testID="estoque-fotos-recebidas" style={{ flexGrow: 3, flexBasis: 0 }}>
+    <CartaoLuz testID="estoque-fotos-recebidas" style={aoLado}>
       <View style={{ flexDirection: comCodigo ? "row" : "column", gap: comCodigo ? 32 : 12, alignItems: comCodigo ? "center" : "stretch" }}>
         <View style={{ gap: 12, flexGrow: 1, flexShrink: 1, flexBasis: comCodigo ? 0 : "auto", minWidth: 0 }}><FotosRecebidas lote={montando} onMandarMais={onMandarFoto} /></View>
         {comCodigo ? <CodigoDoCelular companyId={companyId} /> : null}
       </View>
     </CartaoLuz>
   ) : prontos.length ? null : (
-    <CartaoLuz forte testID="estoque-mandar-foto" dentro={comCodigo ? 28 : 18} style={{ flexGrow: 3, flexBasis: 0 }}>
+    <CartaoLuz forte testID="estoque-mandar-foto" dentro={comCodigo ? 28 : 18} style={aoLado}>
       <View style={{ flexDirection: comCodigo ? "row" : "column", gap: comCodigo ? 32 : 12, alignItems: comCodigo ? "center" : "stretch" }}>
         <View style={{ gap: comCodigo ? 16 : 12, flexGrow: 1, flexShrink: 1, flexBasis: comCodigo ? 0 : "auto", minWidth: 0 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -91,7 +93,7 @@ export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto,
   );
 
   const doSeuJeito = (
-    <View testID="estoque-do-seu-jeito" style={[cartaoDeVidro, { padding: 16, gap: 4 }, animaRise(2)]}>
+    <View testID="estoque-do-seu-jeito" style={[cartaoDeVidro, { padding: 16, gap: 4 }, animaRise(0.1)]}>
       <Meta tamanho={11} style={{ marginBottom: 4 }}>Ou do seu jeito</Meta>
       {onNota ? <><LinhaCaminho d={D.nota} onPress={onNota} testID="estoque-vazio-chegou">Tenho a nota do fornecedor</LinhaCaminho><Risco /></> : null}
       <LinhaCaminho d={D.planilha} onPress={onPlanilha} desligado={planilhaOcupada} testID="estoque-vazio-planilha">Tenho uma planilha</LinhaCaminho>
@@ -101,8 +103,8 @@ export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto,
   );
 
   const caixa = montando && onCaixa ? (
-    <View testID="estoque-abrir-caixa" style={[{ borderRadius: 20, borderWidth: 1, borderColor: C.line2, backgroundColor: C.d2, padding: 14, gap: 12 }, animaRise(1)]}>
-      <Text style={tx(14.5, C.ink, "600", { lineHeight: 20 })}>Com cliente no balcão, venda sem cadastrar.</Text>
+    <View testID="estoque-abrir-caixa" style={[{ borderRadius: 20, borderWidth: 1, borderColor: C.line2, backgroundColor: C.d2, padding: 14, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 }, animaRise(0.05)]}>
+      <Text style={tx(14, C.ink2, "400", { lineHeight: 20, flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0 })}>Com cliente no balcão, venda sem cadastrar.</Text>
       <PilulaComIcone d={D.carrinho} onPress={onCaixa} testID="estoque-ir-ao-caixa">Abrir o Caixa</PilulaComIcone>
     </View>
   ) : null;

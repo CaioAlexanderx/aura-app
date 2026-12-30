@@ -18,11 +18,11 @@ export type RetratoDaFila = {
   foram: number;
   falharam: number;
   podeRepetir: boolean;
-  /** Por que a última falhou. */
+  /** Por que não foram: um motivo por linha, sem repetir. */
   motivo: string | null;
 };
 
-type Item = FotoDaFila & { arquivo: File | null; marca: string; ref: string };
+type Item = FotoDaFila & { motivo?: string; arquivo: File | null; marca: string; ref: string };
 type Enviar = (foto: { image_base64: string; mime: string; ref: string }) => Promise<unknown>;
 
 const novaRef = () => (globalThis as any).crypto?.randomUUID?.() || Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
@@ -34,9 +34,8 @@ export class FilaDeFotos {
   private itens: Item[] = [];
   private ouvintes = new Set<() => void>();
   private rodando = false;
-  private motivo: string | null = null;
   private proximo = 1;
-  private retrato: RetratoDaFila = montar([], false, null);
+  private retrato: RetratoDaFila = montar([], false);
   aoEnviar: ((resposta: unknown) => void) | null = null;
 
   constructor(private enviar: Enviar, private reduzir: (f: File) => Promise<FotoReduzida> = reduzirFoto,
@@ -46,7 +45,7 @@ export class FilaDeFotos {
   ler = () => this.retrato;
 
   private avisar() {
-    this.retrato = montar(this.itens, this.rodando, this.motivo);
+    this.retrato = montar(this.itens, this.rodando);
     this.ouvintes.forEach((fn) => fn());
   }
 
@@ -59,14 +58,12 @@ export class FilaDeFotos {
       if (igual) { if (igual.estado === "falhou") { igual.estado = "espera"; igual.repete = false; igual.arquivo = f; } continue; }
       this.itens.push({ id: "f" + this.proximo++, estado: "espera", miniatura: null, repete: false, arquivo: f, marca, ref: novaRef() });
     }
-    this.motivo = null;
     this.avisar();
     return this.andar();
   }
 
   tentarDeNovo() {
     for (const i of this.itens) if (i.estado === "falhou" && i.repete) i.estado = "espera";
-    this.motivo = null;
     this.avisar();
     return this.andar();
   }
@@ -74,7 +71,6 @@ export class FilaDeFotos {
   /** Tira da lista as que não foram (arquivo que não é foto, por exemplo). */
   esquecerFalhas() {
     this.itens = this.itens.filter((i) => i.estado !== "falhou");
-    this.motivo = null;
     this.avisar();
   }
 
@@ -99,8 +95,8 @@ export class FilaDeFotos {
           const f = falhaDoEnvio(e);
           item.estado = "falhou";
           item.repete = f.repete;
-          this.motivo = f.texto;
-          if (f.paraTudo) for (const i of this.itens) if (i.estado === "espera") { i.estado = "falhou"; i.repete = f.repete; }
+          item.motivo = f.texto;
+          if (f.paraTudo) for (const i of this.itens) if (i.estado === "espera") { i.estado = "falhou"; i.repete = f.repete; i.motivo = f.texto; }
         }
         this.avisar();
       }
@@ -121,7 +117,7 @@ export class FilaDeFotos {
   }
 }
 
-function montar(itens: Item[], enviando: boolean, motivo: string | null): RetratoDaFila {
+function montar(itens: Item[], enviando: boolean): RetratoDaFila {
   const falhas = itens.filter((i) => i.estado === "falhou");
   return {
     fotos: itens.map(({ id, estado, miniatura, repete }) => ({ id, estado, miniatura, repete })),
@@ -129,7 +125,7 @@ function montar(itens: Item[], enviando: boolean, motivo: string | null): Retrat
     foram: itens.filter((i) => i.estado === "foi").length,
     falharam: falhas.length,
     podeRepetir: falhas.some((i) => i.repete),
-    motivo: falhas.length ? motivo : null,
+    motivo: [...new Set(falhas.map((i) => i.motivo).filter(Boolean))].join("\n") || null,
   };
 }
 

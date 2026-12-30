@@ -39,11 +39,11 @@ export function CartaoDaPeca({ peca, indice, origem, celular, erroNoNome, refDoP
 
   const tamanhos = peca.tamanhos || [];
   return (
-    <View testID={"peca-" + peca.id} style={[cartaoDeVidro, { padding: 14, gap: 12 }, animaRise(Math.min(indice, 3))]}>
+    <View testID={"peca-" + peca.id} style={[cartaoDeVidro, { padding: 14, gap: 12 }, animaRise(Math.min(indice, 3) * 0.05)]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Foto url={peca.foto_url} indice={indice} largura={64} altura={80} raio={14} icone={22} rotulo={"Foto de " + nome} />
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-          <Text style={tx(12, C.ink3, "600")}>Nome</Text>
+          <Text style={tx(12, C.ink2, "700")}>Nome</Text>
           <TextInput ref={refDoNome} value={peca.nome} onChangeText={(t) => onMudar({ nome: t })} maxLength={200} accessibilityLabel={"Nome da peça " + (indice + 1)} testID={"peca-nome-" + peca.id}
             style={[estiloDoCampo, { width: "100%", fontSize: letraDoCampo(celular, 14.5) }, erroNoNome && !peca.nome.trim() ? { borderColor: TOM.ruim.linha } : null]} />
           {erroNoNome && !peca.nome.trim() ? <Text accessibilityLiveRegion="polite" style={tx(12.5, TOM.ruim.texto, "600")}>Escreva o nome da peça.</Text> : null}
@@ -51,7 +51,7 @@ export function CartaoDaPeca({ peca, indice, origem, celular, erroNoNome, refDoP
       </View>
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <Text style={tx(13, C.ink, "700")}>Quantas você tem</Text>
+          <Text style={tx(13, C.ink2, "700")}>Quantas você tem</Text>
           {peca.quantidade_na_lista !== null && peca.quantidade_na_lista !== undefined ? <View style={{ marginLeft: "auto" }}><Marca tom="neutro" testID={"peca-na-lista-" + peca.id}>{TEXTOS_CONFERIR.naLista(peca.quantidade_na_lista)}</Marca></View> : null}
           {!tamanhos.length ? (
             <View style={peca.quantidade_na_lista === null || peca.quantidade_na_lista === undefined ? { marginLeft: "auto" } : null}>
@@ -73,7 +73,7 @@ export function CartaoDaPeca({ peca, indice, origem, celular, erroNoNome, refDoP
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         {falta ? <Ponto cor={C.acc} tam={8} /> : null}
-        <Text style={tx(13, C.ink, "700")}>Preço</Text>
+        <Text style={tx(13, C.ink2, "700")}>Preço</Text>
         <TextInput ref={refDoPreco} value={preco} placeholder="R$" placeholderTextColor={C.ink3} inputMode="numeric" keyboardType="number-pad"
           accessibilityLabel={"Preço de " + nome} testID={"peca-preco-" + peca.id} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={onProximo}
           onChangeText={(t) => { const v = lerPreco(t, preco); setPreco(precoParaTexto(v)); onMudar({ preco: v }); }}

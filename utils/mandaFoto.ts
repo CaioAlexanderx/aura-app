@@ -155,12 +155,12 @@ export const TEXTOS_ENVIO = {
   falharam: (qtd: number) => (qtd === 1 ? "1 foto não foi." : qtd + " fotos não foram."),
   foram: (qtd: number) => (qtd === 1 ? "1 foto enviada" : qtd + " fotos enviadas"),
   semConexao: "A internet caiu no meio do envio. As que já foram estão com a gente.",
-  naoAbre: "Este aparelho não conseguiu abrir a foto. Faça um print dela e mande o print, ou mande pelo celular em que ela foi tirada.",
+  naoAbre: "Este aparelho não abre esse tipo de foto. Faça um print da foto e mande o print, ou mande pelo celular em que ela foi tirada.",
   naoEFoto: "Este arquivo não é uma foto.",
   cheio: "Cabem " + FOTOS_POR_VEZ + " fotos de cada vez. As que já foram estão com a gente.",
   desligado: "Não dá para mandar fotos agora. Tente daqui a pouco.",
   vencido: "Este código venceu. Abra a tela de novo no computador e aponte a câmera outra vez.",
-  naoDeu: "A foto não foi. Toque em Tentar de novo.",
+  naoDeu: "Toque em Tentar de novo.",
 } as const;
 
 /** O que dizer quando uma foto não vai, e se adianta tentar de novo. */

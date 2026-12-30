@@ -151,7 +151,7 @@ function Conferir({ companyId, loteId, dados, onVoltar, onRecarregar }: { compan
       {ficam && !segunda ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Ponto cor={C.acc} tam={8} />
-          <Text testID="conferir-ficam" style={tx(13.5, C.ink, "600", { flex: 1, minWidth: 0, lineHeight: 19 })}>{ficam}</Text>
+          <Text testID="conferir-ficam" style={tx(13.5, C.ink2, "400", { flex: 1, minWidth: 0, lineHeight: 19 })}>{ficam}</Text>
         </View>
       ) : null}
       <BotaoCheio d={D.certo} estica ocupado={guardando} onPress={guardar} testID="conferir-guardar">{guardando ? "Guardando" : textoDoGuardar(comPreco.length, ativas.length)}</BotaoCheio>

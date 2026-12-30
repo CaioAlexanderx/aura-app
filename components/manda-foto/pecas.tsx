@@ -5,7 +5,7 @@
 // (cfgVisual e painel-vidro/tons); nada desfoca o que está atrás e nada
 // depende do mouse em cima.
 // ============================================================
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { C, ESCURO, WEB, animaRise, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { GRAD_BTN } from "@/components/whatsapp/waVisual";
@@ -38,11 +38,35 @@ export function useTela(): { celular: boolean; largura: number; altura: number }
   return { celular: width <= LARGURA_CELULAR, largura: width, altura: height };
 }
 
+/**
+ * No celular, pelo navegador, quem rola é a casca do app, e ela não passa a
+ * altura para a tela: o fundo acabava no meio e o rodapé descia junto com a
+ * lista. Aqui a tela mede a área em que está e ocupa toda ela. No computador
+ * a casca já dá a altura (é `flex`), e nada muda.
+ */
+function useAlturaDaArea() {
+  const raiz = useRef<any>(null);
+  const [altura, setAltura] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!WEB || typeof window === "undefined" || typeof ResizeObserver === "undefined") return;
+    let area: HTMLElement | null = raiz.current?.parentElement || null;
+    while (area && !/auto|scroll/.test(getComputedStyle(area).overflowY)) area = area.parentElement;
+    if (!area || area === document.body || getComputedStyle(area).display === "flex") return;
+    const medir = () => setAltura(area!.clientHeight || undefined);
+    medir();
+    const olho = new ResizeObserver(medir);
+    olho.observe(area);
+    return () => olho.disconnect();
+  }, []);
+  return { raiz, altura };
+}
+
 /** O fundo do Painel atrás da tela inteira. */
 export function Fundo({ celular, children }: { celular: boolean; children: ReactNode }) {
   useCfgBase();
+  const { raiz, altura } = useAlturaDaArea();
   return (
-    <View style={{ flex: 1, position: "relative", minHeight: 0 }} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
+    <View ref={raiz} style={[{ flex: 1, position: "relative", minHeight: 0 }, altura ? { flexGrow: 0, flexShrink: 0, flexBasis: altura, height: altura } : null]} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
       <FundoDoPainel celular={celular} />
       <View style={{ flex: 1, minHeight: 0, position: "relative", zIndex: 1 }}>{children}</View>
     </View>

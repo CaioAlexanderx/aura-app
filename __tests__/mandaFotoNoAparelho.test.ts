@@ -34,6 +34,13 @@ test("onde o HEIC não abre, só ele falha, com a frase; as outras vão", async 
   expect(idas).toHaveLength(2);
   expect(idas.every((f) => f.mime === "image/jpeg")).toBe(true);
   expect(fila.ler()).toMatchObject({ foram: 2, falharam: 1, podeRepetir: false, motivo: TEXTOS_ENVIO.naoAbre });
+  // A que caiu por outro motivo vai de novo; a frase da que não abriu continua na tela.
+  const cai = jest.fn().mockRejectedValueOnce(Object.assign(new Error("x"), { status: 502 })).mockResolvedValue({});
+  const mista = new FilaDeFotos(cai, reduzirFoto, async () => {});
+  await mista.adicionar([arquivo(JPG, "a.jpg", "image/jpeg"), arquivo(HEIC, "b.HEIC", "image/heic")]);
+  expect(mista.ler()).toMatchObject({ falharam: 2, podeRepetir: true, motivo: TEXTOS_ENVIO.naoDeu + "\n" + TEXTOS_ENVIO.naoAbre });
+  await mista.tentarDeNovo();
+  expect(mista.ler()).toMatchObject({ foram: 1, falharam: 1, podeRepetir: false, motivo: TEXTOS_ENVIO.naoAbre });
   expect(TEXTOS_ENVIO.naoAbre).not.toMatch(/heic|formato/i);
 });
 
