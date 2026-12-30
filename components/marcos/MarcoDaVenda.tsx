@@ -5,8 +5,8 @@
 // pergunta nada. Quem decide é o servidor (a venda pode ter sido cancelada, a
 // chave pode estar desligada).
 //
-// O lugar do cartão fica reservado enquanto a resposta não chega, para
-// "Nova venda" não andar debaixo do dedo. Nada aqui recebe foco nem toque: o
+// Enquanto a resposta não chega, o mesmo cartão guarda o lugar, invisível, com
+// os dados da venda que está na tela: "Nova venda" não anda debaixo do dedo. Nada aqui recebe foco nem toque: o
 // leitor de código segue começando a próxima venda.
 // ============================================================
 import { useEffect, useState } from "react";
@@ -18,12 +18,12 @@ import { CartaoDoMarco } from "./CartaoDoMarco";
 import { frasePrimeiraVenda } from "./regras";
 import { useLojaDosMarcos } from "./useMarcos";
 
-/** Cabeçalho e três linhas de frase. */
-const ALTURA = 159;
+type Venda = { id: string; saleNumber?: number | null; offline?: boolean; total: number; payment: string; payments?: unknown[] };
 
-export function MarcoDaVenda({ venda }: { venda: { id: string; saleNumber?: number | null; offline?: boolean } }) {
+export function MarcoDaVenda({ venda }: { venda: Venda }) {
   const loja = useLojaDosMarcos();
   const nome = useAuthStore((s) => nomeDaLojaDe(s.company));
+  const [agora] = useState(() => new Date());
   const [dados, setDados] = useState<DadosDaPrimeiraVenda | null>(null);
   const pergunta = venda.saleNumber === 1 && !venda.offline && !!loja;
 
@@ -39,9 +39,14 @@ export function MarcoDaVenda({ venda }: { venda: { id: string; saleNumber?: numb
   }, [pergunta, loja, venda.id]);
 
   if (!pergunta) return null;
+  const daTela: DadosDaPrimeiraVenda = {
+    sale_id: venda.id, origem: "caixa", valor: venda.total, forma: venda.payments?.length ? null : venda.payment, em: agora.toISOString(), sem_hora: false,
+  };
   return (
-    <View pointerEvents="none" testID="venda-marco" style={{ width: "100%", minHeight: ALTURA, marginTop: 12 }} {...({ role: "status", "aria-live": "polite" } as any)}>
-      {dados ? <CartaoDoMarco celular testID="venda-marco-cartao" texto={frasePrimeiraVenda(dados, nome, new Date())} /> : null}
+    <View pointerEvents="none" testID="venda-marco" style={{ width: "100%", marginTop: 12 }} {...({ role: "status", "aria-live": "polite" } as any)}>
+      {dados
+        ? <CartaoDoMarco celular testID="venda-marco-cartao" texto={frasePrimeiraVenda(dados, nome, agora)} />
+        : <View testID="venda-marco-lugar" style={{ opacity: 0 }} {...({ "aria-hidden": true } as any)}><CartaoDoMarco celular texto={frasePrimeiraVenda(daTela, nome, agora)} /></View>}
     </View>
   );
 }

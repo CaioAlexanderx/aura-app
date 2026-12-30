@@ -49,7 +49,7 @@ describe("registro dos ajustes", () => {
 
   test("a contagem por grupo é a do quadro (7, 9, 6, 3, 1, 3, 6), mais o Vale-presente no Caixa (10), com o atalho do QR e as impressoras do app para PC em Impressão (5) e Conexões com IA em Plano e conta (7); Aparelhos com o PIN do Caixa (2, ap-33)", () => {
     const por = (g: string) => AJUSTES.filter((a) => a.grupo === g).length;
-    expect(["loja", "caixa", "funcoes", "impressao", "aparelhos", "equipe", "avisos", "conta"].map(por)).toEqual([7, 10, 7, 5, 2, 1, 3, 7]); // 18/12/2026: + Controlar lote e validade (Funções); 22/12/2026: + Vale-presente (Caixa)
+    expect(["loja", "caixa", "funcoes", "impressao", "aparelhos", "equipe", "avisos", "conta"].map(por)).toEqual([8, 10, 7, 5, 2, 1, 3, 7]); // 18/12/2026: + Controlar lote e validade (Funções); 22/12/2026: + Vale-presente (Caixa); 30/12/2026: + Marcos da loja no Painel (Sua loja)
   });
 
   test("os 8 grupos (Aparelhos entrou em 12/12/2026, ap-35), nas seções Da loja e Seus", () => {

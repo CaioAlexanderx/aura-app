@@ -90,7 +90,7 @@ describe("textos", () => {
 });
 
 describe("Caixa, depois da venda", () => {
-  const venda = (v: any = {}) => <MarcoDaVenda venda={{ id: "v1", saleNumber: 1, ...v }} />;
+  const venda = (v: any = {}) => <MarcoDaVenda venda={{ id: "v1", saleNumber: 1, total: 129, payment: "pix", ...v }} />;
   test("na venda 1 aparece, sem nada que receba toque ou foco, e fica visto", async () => {
     resposta = PRIMEIRA;
     const t = await montar(venda());
@@ -111,7 +111,8 @@ describe("Caixa, depois da venda", () => {
   test("o lugar já está reservado antes da resposta e não encolhe sem ela", async () => {
     resposta = new Error("404");
     const t = await montar(venda());
-    expect(porId(t, "venda-marco").props.style.minHeight).toBeGreaterThan(100);
+    expect(porId(t, "venda-marco-lugar").props).toMatchObject({ style: { opacity: 0 }, "aria-hidden": true });
+    expect(texto(t)).toContain("Primeira venda de Loja Centro na Aura: R$ 129,00 no Pix, às ");
     expect(porId(t, "venda-marco-cartao")).toBeUndefined();
     expect(gravadas()).toEqual([]);
   });
