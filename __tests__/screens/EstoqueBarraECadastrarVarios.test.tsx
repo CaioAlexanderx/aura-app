@@ -112,6 +112,10 @@ jest.mock("@/hooks/useImportProdutos", () => ({
     fase: mockImport.aberto ? "lendo" : "fechado", fechar: jest.fn(),
   }),
 }));
+// 30/12/2026: a loja vazia passou a perguntar pelo Manda foto e espera a
+// resposta. Aqui o servidor é o de antes dele (sem a rota), que mantém estes
+// cartões; a tela nova está em EstoqueMandaFoto.test.tsx.
+jest.mock("@/components/manda-foto/useMandaFoto", () => ({ useMandaFoto: () => ({ data: undefined, isLoading: false }) }));
 jest.mock("@/hooks/useReajusteDisponivel", () => ({ useReajusteDisponivel: () => false }));
 jest.mock("@/hooks/useUltimosReajustes", () => ({ useUltimosReajustes: () => false, ultimosReajustesQueryKey: (id: string) => ["ultimos", id] }));
 jest.mock("@/hooks/useEmiteNfse", () => ({ useEmiteNfse: () => false }));

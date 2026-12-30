@@ -47,6 +47,7 @@ import {
   AVISO_ACESSOS_DEPOIS_DE_ASSINAR, TEXTO_ACESSOS_TRAVADOS, MENSAGEM_WHATSAPP_ACESSOS,
 } from "@/components/billing/textosDoCheckout";
 import { SeletorDeAcessos } from "@/components/billing/SeletorDeAcessos";
+import { LinhaDaLojaOnline } from "@/components/billing/LinhaDaLojaOnline";
 import { lerTrocaPendente, decidirPolling, jaEstavaPaga, TEXTO_PIX_ENCERRADO, TEXTO_CARTAO_EM_ANALISE, type TrocaPendente } from "@/utils/trocaPendente";
 import { waAura } from "@/constants/suporteAura";
 
@@ -278,6 +279,8 @@ export default function CheckoutScreen() {
   var billingStatus = (company as any)?.billing_status;
   var accessCodeUsed = !!(company as any)?.access_code_used;
   var hasActiveBilling = billingStatus === "active" || trialActive || accessCodeUsed || isDemo || isStaff;
+  // Loja online publicada com o acesso pausado: a linha sob o título.
+  var linhaDaLoja = hasActiveBilling ? null : <LinhaDaLojaOnline companyId={company?.id} style={[z.subtitle, { marginTop: 8 }]} />;
 
   var plan = PLANS.find(function (p) { return p.key === selectedPlan; }) || PLANS[1];  // PLANS[1] = negocio
   var isAnnual = cycle === "annual";
@@ -842,6 +845,7 @@ export default function CheckoutScreen() {
           <Text style={[z.mono, { marginBottom: 6 }]}>Assinatura</Text>
           <Text style={z.title} accessibilityRole="header">{TITULO_SO_PAGAR}</Text>
           {atrasada.quantas === 1 && <Text style={z.subtitle}>{SUBTITULO_SO_PAGAR}</Text>}
+          {linhaDaLoja}
         </View>
         {veioDoAssento && (
           <View testID="checkout-aviso-assento" style={z.aviso}><Text style={z.avisoTexto}>{AVISO_ASSENTO_EM_ATRASO}</Text></View>
@@ -874,6 +878,7 @@ export default function CheckoutScreen() {
         <Text style={[z.mono, { marginBottom: 6 }]}>Assinatura</Text>
         <Text style={z.title} accessibilityRole="header">Escolha seu plano</Text>
         <Text style={z.subtitle}>Sem contrato. Cancele quando quiser.</Text>
+        {linhaDaLoja}
       </View>
 
       {/* p-105: veio pelo link do assento sem assinatura em dia. */}

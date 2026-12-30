@@ -23,6 +23,7 @@ import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { ROTA_CHECKOUT, textoDoAviso, type AvisoDeAtraso } from "@/utils/muroDeAssinatura";
 import { linkPedidoDeAjuda } from "@/utils/mensagensDoApp";
+import { LinhaDaLojaOnline } from "@/components/billing/LinhaDaLojaOnline";
 
 type Props = {
   trialEndsAt?: string | null;
@@ -34,10 +35,12 @@ type Props = {
   atraso?: AvisoDeAtraso | null;
   /** temCaixaVivo(company): shell Negócio/varejo, onde o Caixa segue depois do teste. */
   caixaVivo?: boolean;
+  /** Id da loja: com a loja online publicada e sem receber pedidos, a faixa diz (LinhaDaLojaOnline). */
+  lojaOnlineDe?: string | null;
   testID?: string;
 };
 
-export function AvisoAssine({ trialEndsAt, trial, compact = false, atraso = null, caixaVivo = false, testID = "caixa-aviso-assine" }: Props) {
+export function AvisoAssine({ trialEndsAt, trial, compact = false, atraso = null, caixaVivo = false, lojaOnlineDe = null, testID = "caixa-aviso-assine" }: Props) {
   const { titulo, corpo } = textoDoAviso(trialEndsAt, trial, atraso, { caixaVivo });
   const botao = atraso ? "Pagar a mensalidade" : "Assinar agora";
   return (
@@ -48,6 +51,7 @@ export function AvisoAssine({ trialEndsAt, trial, compact = false, atraso = null
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={s.titulo}>{titulo}</Text>
         <Text style={s.corpo}>{corpo}</Text>
+        {lojaOnlineDe && atraso?.fase !== "liberado" ? <LinhaDaLojaOnline companyId={lojaOnlineDe} style={s.corpo} /> : null}
       </View>
       <View style={[s.botoes, compact && s.botoesCompact]}>
         <Pressable

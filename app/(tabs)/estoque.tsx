@@ -1,6 +1,12 @@
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { useState, useRef, useMemo, useEffect } from "react";
 import { tourTarget } from "@/utils/tourTarget";
+import { useMandaFoto, OLHA_O_CELULAR_MS, OLHA_O_LOTE_MS } from "@/components/manda-foto/useMandaFoto";
+import { EstoqueSemProdutos } from "@/components/manda-foto/EstoqueSemProdutos";
+import { LinhaDaEspera } from "@/components/manda-foto/LinhaDaEspera";
+import { abrirConferirPecas, abrirMandaFoto } from "@/utils/abrirMandaFoto";
+import { lotesAbertos } from "@/utils/mandaFoto";
+import { MOD_COLAR_LISTA, ROTA_LISTA_DIGITADA } from "@/constants/entradaChatgpt";
 import { useRouter } from "expo-router";
 import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, Platform, Dimensions } from "react-native";
 import { Colors, useColors, useThemeStore } from "@/constants/colors";
@@ -751,7 +757,7 @@ export default function EstoqueScreen() {
   // ainda vê-lo); sai da URL quando a pessoa fecha o cadastro. O setParams
   // com undefined vira "undefined", que querNovoProduto rejeita.
   // ?importar=planilha: ConvitePlanilha (mesmo cuidado, mais a marca de sessão).
-  const params = useLocalSearchParams<{ novo?: string; depois?: string; importar?: string; aba?: string; chegou?: string; editar?: string; campo?: string }>();
+  const params = useLocalSearchParams<{ novo?: string; depois?: string; importar?: string; aba?: string; chegou?: string; editar?: string; campo?: string; conferir?: string }>();
   const caixaDepoisRef = useRef(false);
   const salvouRef = useRef(false);
   const veioPeloParamRef = useRef(false);
@@ -873,12 +879,15 @@ export default function EstoqueScreen() {
     handleEdit(alvo);
     setNaCategoria(valorDoLink(params.campo) === "categoria");
   }
-  const limparAtalhos = useLimparEndereco("chegou", "novo", "editar", "campo");
+  // 30/12/2026: o aviso "suas peças estão prontas" abre /estoque?conferir=<lote>.
+  const conferirLote = valorDoLink(params.conferir);
+  const limparAtalhos = useLimparEndereco("chegou", "novo", "editar", "campo", "conferir");
   useEffect(() => {
-    if (consolidatedView && (pedeChegou || pedeVarios || produtoDoLink)) limparAtalhos();
-  }, [consolidatedView, pedeChegou, pedeVarios, produtoDoLink, limparAtalhos]);
+    if (consolidatedView && (pedeChegou || pedeVarios || produtoDoLink || conferirLote)) limparAtalhos();
+  }, [consolidatedView, pedeChegou, pedeVarios, produtoDoLink, conferirLote, limparAtalhos]);
   const portasDosAtalhos = (
     <>
+      <AbrePeloLink pedido={conferirLote} limpar={["conferir"]} mod="estoque" pode={podeChegou} abrir={() => abrirConferirPecas({ push: router.replace }, conferirLote!)} />
       <AbrePeloLink pedido={pedeChegou ? "chegou" : null} limpar={["chegou"]} mod="estoque" pode={podeChegou} abrir={abrirChegou} />
       <AbrePeloLink pedido={pedeVarios ? "varios" : null} limpar={["novo"]} mod="estoque" pode={!!acoesCadastrarVarios} abrir={() => abrirCadastro("product", null, true)} />
       <AbrePeloLink pedido={produtoDoLink} limpar={["editar", "campo"]} mod="estoque" pode={!isDemo && !consulta} pronto={!isLoading && !consultaCarregando} abrir={abrirCadastroDoLink} />
@@ -974,7 +983,20 @@ export default function EstoqueScreen() {
     refetchDupGroups();
   }
 
-  if (consultaCarregando) {
+  // ── Manda foto (30/12/2026) ──────────────────────────────
+  // Loja sem produto manda foto das peças ou do caderno (mockups F1). Com
+  // produto, sobra a linha "2 peças esperando o preço". Servidor antigo, envio
+  // desligado ou pessoa sem acesso: a tela fica como sempre foi.
+  const podeMandaFoto = !!company?.id && !isDemo && !consolidatedView && !consulta && !consultaCarregando && !listaDoPc
+    && (company as any)?.vertical_active !== "studio";
+  const estoqueSemProduto = !isLoading && products.length === 0;
+  const mandaFoto = useMandaFoto(company?.id, podeMandaFoto, estoqueSemProduto ? (isWebWide ? OLHA_O_CELULAR_MS : OLHA_O_LOTE_MS) : false);
+  const situacaoFoto = podeMandaFoto ? mandaFoto.data : undefined;
+  const telaDaFoto = podeMandaFoto && estoqueSemProduto && !!situacaoFoto && (situacaoFoto.ligado || lotesAbertos(situacaoFoto).length > 0);
+  // Espera a resposta para a tela de antes não piscar na frente da nova.
+  const esperandoAFoto = podeMandaFoto && estoqueSemProduto && mandaFoto.isLoading;
+
+  if (consultaCarregando || esperandoAFoto) {
     return (
       <ScrollView style={s.screen} contentContainerStyle={s.content}>
         <ListSkeleton rows={4} showCards />
@@ -1143,6 +1165,23 @@ export default function EstoqueScreen() {
 
   return (
     <View style={s.wrapper}>
+      {telaDaFoto && company?.id ? (
+        <EstoqueSemProdutos
+          key={company.id}
+          companyId={company.id}
+          situacao={situacaoFoto!}
+          convite={<ConvitePlanilha importar={params.importar} escondido={importPlanilha.aberto} ocupado={importPlanilha.ocupado} onEscolher={importPlanilha.escolherArquivo} />}
+          onMandarFoto={() => abrirMandaFoto(router, { origem: "estoque" })}
+          onConferir={(lote) => abrirConferirPecas(router, lote)}
+          onNota={podeChegou ? abrirChegou : undefined}
+          onPlanilha={importPlanilha.escolherArquivo}
+          planilhaOcupada={importPlanilha.ocupado}
+          onLista={modulosVisiveis.has(MOD_COLAR_LISTA) ? () => router.push(ROTA_LISTA_DIGITADA as any) : undefined}
+          onMao={() => abrirCadastro("product")}
+          alvoDaMao={tourTarget("estoque.novo_produto")}
+          onCaixa={modulosVisiveis.has("pdv") && (pdvSettings as any)?.venda_sem_cadastro === true ? () => router.push("/pdv" as any) : undefined}
+        />
+      ) : (
       <ScrollView ref={scrollRef} style={s.screen} contentContainerStyle={isWebWide ? s.contentWide : s.content}>
         {isWebWide ? (
           <>
@@ -1225,6 +1264,8 @@ export default function EstoqueScreen() {
             )}
           </View>
         )}
+
+        <LinhaDaEspera situacao={situacaoFoto} onAbrir={(lote) => abrirConferirPecas(router, lote)} />
 
         {/* 19/10/2026 (tq-31): quem respondeu "planilha" no check-in chega
             com ?importar=planilha (components/screens/estoque/ConvitePlanilha). */}
@@ -1644,6 +1685,7 @@ export default function EstoqueScreen() {
         {activeTab === 2 && !consulta && <PrintLabels products={products} selectedIds={labelSelection} onSelectionChange={setLabelSelection} podeMudarDesenho={podeMudarDesenho} marcarAoAbrir={etiquetasDoReajuste} pecaPedida={pecaDaEtiqueta} />}
 
       </ScrollView>
+      )}
 
       {portasDosAtalhos}
       {/* === Modais e overlays — fora do ScrollView para renderizar fixos na viewport === */}

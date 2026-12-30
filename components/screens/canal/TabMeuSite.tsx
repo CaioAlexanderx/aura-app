@@ -16,7 +16,8 @@ import type { AccentTokens } from "@/contexts/AccentTheme";
 import { SPECS, bannerParaPreview } from "./specsDeImagem";
 import { usePaymentGateways } from "@/hooks/usePaymentGateways";
 import {
-  corpoDoMeuSite, formDoMeuSite, formatarPct, meuSiteAlterado, tecladoDaChavePix, dicaDoPublicado,
+  ajudaDos18, corpoDoMeuSite, formDoMeuSite, formatarPct, meuSiteAlterado, tecladoDaChavePix, dicaDoPublicado,
+  escolhaDos18,
   FORMAS_NA_ENTREGA, alternarFormaNaEntrega, lerFormasNaEntrega,
   type FormDoMeuSite, type FormaNaEntrega,
 } from "./meuSite";
@@ -116,6 +117,7 @@ export function TabMeuSite({ config, saveConfig, isSaving, requestDomain, isRequ
 
   // O que está salvo no servidor — a régua de "tem alteração?".
   const [salvo, setSalvo] = useState<FormDoMeuSite>(() => formDoMeuSite(config, nomeDaLojaDe(company)));
+  const [pedir18, setPedir18] = useState(salvo.pedir18);
 
   function aplicar(f: FormDoMeuSite) {
     setSiteName(f.siteName); setTagline(f.tagline);
@@ -134,6 +136,7 @@ export function TabMeuSite({ config, saveConfig, isSaving, requestDomain, isRequ
     setParcelas(f.parcelas);
     setPolitica(f.politica);
     setPixPct(f.pixPct);
+    setPedir18(f.pedir18);
   }
 
   useEffect(() => {
@@ -179,6 +182,8 @@ export function TabMeuSite({ config, saveConfig, isSaving, requestDomain, isRequ
     siteName, tagline, description, phone, whatsapp, instagram, tiktok, facebook, address,
     color, published, pixKey, pixKeyType, pixHolderName, pixHolderCity,
     payOnDelivery, payOnDeliveryMethods, cardEnabled, parcelas, politica, pixPct,
+    pedir18, pedir18DaFrente: salvo.pedir18DaFrente,
+    pedir18Escolhida: salvo.pedir18Escolhida || pedir18 !== salvo.pedir18,
   };
   const alterado = meuSiteAlterado(formAtual, salvo, politicaPadrao);
   useEffect(() => { onAlteracoes?.(alterado); }, [alterado, onAlteracoes]);
@@ -188,7 +193,7 @@ export function TabMeuSite({ config, saveConfig, isSaving, requestDomain, isRequ
   async function handleSave(): Promise<boolean> {
     // Corpo com TODAS as chaves de texto, campo vazio = null (apagar).
     // Ver CHAVES_DE_TEXTO em meuSite.ts.
-    const corpo = corpoDoMeuSite(formAtual, politicaPadrao);
+    const corpo = { ...corpoDoMeuSite(formAtual, politicaPadrao), ...escolhaDos18(formAtual, salvo) };
     let resposta: any;
     try {
       resposta = await saveConfig(corpo);
@@ -523,12 +528,35 @@ export function TabMeuSite({ config, saveConfig, isSaving, requestDomain, isRequ
             })}
             <Text style={cs.hint}>
               {payOnDeliveryMethods.length
-                ? "A cliente escolhe uma dessas formas no checkout (no dinheiro, diz para quanto é o troco). O pedido chega em Pedidos para você aceitar, com o tempo de preparo, ou recusar. O estoque só baixa quando você aceita, e o valor entra no Financeiro como a receber até você marcar entregue."
-                : "Marque as formas que você recebe para a cliente escolher no checkout e você aceitar cada pedido antes de preparar. Sem nenhuma marcada, o pedido entra já confirmado, como hoje."}
+                ? "O cliente escolhe uma dessas formas no checkout (no dinheiro, diz para quanto é o troco). O pedido chega em Pedidos para você aceitar, com o tempo de preparo, ou recusar. O estoque só baixa quando você aceita, e o valor entra no Financeiro como a receber até você marcar entregue."
+                : "Marque as formas que você recebe para o cliente escolher no checkout e você aceitar cada pedido antes de preparar. Sem nenhuma marcada, o pedido entra já confirmado, como hoje."}
             </Text>
           </View>
         ) : null}
-        <View style={cs.divider} />
+        {/* Confirmação de 18 anos: sai ligada na frente Adega e bar; depois
+            que a lojista mexe, vale a escolha dela. A linha de chave já traz
+            a régua de baixo. */}
+        {pedir18 === undefined ? <View style={cs.divider} /> : (
+          <>
+            {payOnDelivery ? <View style={cs.divider} /> : null}
+            <View style={[cs.switchRow, { marginBottom: 14 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={cs.switchLabel}>Pedir confirmação de 18 anos</Text>
+                <Text style={cs.switchHint}>
+                  {ajudaDos18(pedir18, !!formAtual.pedir18Escolhida, !!formAtual.pedir18DaFrente)}
+                </Text>
+              </View>
+              <Switch
+                testID="pedir-18-anos"
+                accessibilityLabel="Pedir confirmação de 18 anos"
+                value={pedir18}
+                onValueChange={setPedir18}
+                trackColor={{ true: p.green, false: p.bg4 }}
+                thumbColor="#fff"
+              />
+            </View>
+          </>
+        )}
 
         {/* Form chave Pix manual */}
         <Text style={[cs.fieldLabel, { marginBottom: 4 }]}>Chave Pix (recebimento online)</Text>

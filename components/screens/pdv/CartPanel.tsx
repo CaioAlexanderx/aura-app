@@ -325,6 +325,9 @@ type Props = {
   /** 17/11/2026 (p-154): F8 / Alt+X armou a remoção deste item (productId).
    *  A lixeira dele fica no estado de confirmação, como no primeiro clique. */
   remocaoArmada?: string | null;
+  /** 29/12/2026: a linha que está saindo no servidor (o couvert da comanda):
+   *  esmaecida e sem lixeira até a resposta. */
+  linhaSaindo?: string | null;
   /** 17/11/2026 (p-147): o que foi lançado com a venda em voo e espera a
    *  próxima (useCart.itensDaProximaVenda). Aparece no aviso "Finalizando a
    *  venda…" em cima dos itens. */
@@ -349,7 +352,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
     discountConfirm, discountPending,
     emptyCta, headerSubtitle, compact, fill,
     cpfNaNota, onCpfNaNotaChange, tomador, avisoNotas,
-    pricePair, subtotalLabel, remocaoArmada, proximaVenda,
+    pricePair, subtotalLabel, remocaoArmada, linhaSaindo, proximaVenda,
     splitMode, splitPayments, splitRemaining, splitIsBalanced,
     onToggleSplit, onAddSplitPayment, onUpdateSplitPayment, onRemoveSplitPayment,
     splitNote, splitStatusText,
@@ -598,6 +601,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               lotsEnabled={matcon.matcon_lots_enabled}
               onLotAllocations={onLotAllocations}
               travado={!!condicional}
+              saindo={!!linhaSaindo && linhaSaindo === it.productId}
             />
           ))
         )}
@@ -1397,8 +1401,10 @@ function parseCurrencyInput(raw: string): number | null {
 function CartItem({
   item, onInc, onDec, onRemove, onQtySet, onPriceChange, onScan,
   matconEnabled, roundToPackage, defaultWastePct, lotsEnabled, onLotAllocations,
-  armadaPorTecla, travado,
+  armadaPorTecla, travado, saindo,
 }: {
+  /** 29/12/2026: o couvert está sendo tirado da comanda no servidor. */
+  saindo?: boolean;
   /** C12: peça da condicional — sem + − nem lixeira. */
   travado?: boolean;
   item: CartDisplayItem;
@@ -1563,7 +1569,7 @@ function CartItem({
   });
 
   return (
-    <View style={s.item}>
+    <View style={[s.item, saindo && { opacity: 0.5 }]}>
       {/* Linha 1: avatar | nome | total | trash */}
       <View style={s.itemRow1}>
         <View style={[s.itemImg, Platform.OS === "web" ? (imgBg as any) : { backgroundColor: accent + "22", borderWidth: 1, borderColor: accent + "44" }]}>
@@ -1578,6 +1584,7 @@ function CartItem({
         {!travado && (
         <Pressable
           onPress={handleDeletePress}
+          disabled={saindo}
           style={[s.itemTrash, (confirmDelete || armadaPorTecla) && s.itemTrashConfirm]}
           testID={armadaPorTecla ? "pdv-remocao-armada" : undefined}
         >
