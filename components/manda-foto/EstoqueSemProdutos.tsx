@@ -14,7 +14,7 @@ import { emMontagem, esperaALoja, lotesAbertos, prazoEmPalavras, textoDaEspera, 
 import { CodigoDoCelular } from "./CodigoDoCelular";
 import { BotaoCheio, CartaoLuz, D, Foto, Fundo, IconeQuadrado, LinhaCaminho, Marca, PilulaComIcone, Risco, cartaoDeVidro, ehToque, useTela } from "./pecas";
 
-const texto15 = tx(15, C.ink2, "400", { lineHeight: 22 });
+const texto15 = tx(15, C.ink, "400", { lineHeight: 22 });
 const h2 = tx(18, C.ink, "800", { lineHeight: 23 });
 
 function FotosRecebidas({ lote, onMandarMais }: { lote: LoteMandaFoto; onMandarMais: () => void }) {

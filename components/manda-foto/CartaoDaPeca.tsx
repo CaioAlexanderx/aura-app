@@ -52,9 +52,9 @@ export function CartaoDaPeca({ peca, indice, origem, celular, erroNoNome, refDoP
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <Text style={tx(13, C.ink, "700")}>Quantas você tem</Text>
-          {peca.quantidade_na_lista !== null && peca.quantidade_na_lista !== undefined ? <Marca tom="neutro" testID={"peca-na-lista-" + peca.id}>{TEXTOS_CONFERIR.naLista(peca.quantidade_na_lista)}</Marca> : null}
+          {peca.quantidade_na_lista !== null && peca.quantidade_na_lista !== undefined ? <View style={{ marginLeft: "auto" }}><Marca tom="neutro" testID={"peca-na-lista-" + peca.id}>{TEXTOS_CONFERIR.naLista(peca.quantidade_na_lista)}</Marca></View> : null}
           {!tamanhos.length ? (
-            <View style={{ marginLeft: "auto" }}>
+            <View style={peca.quantidade_na_lista === null || peca.quantidade_na_lista === undefined ? { marginLeft: "auto" } : null}>
               <CampoQuantidade valor={peca.quantidade} onMudar={(q) => onMudar({ quantidade: q })} rotulo={"Quantidade de " + nome} celular={celular} testID={"peca-qtd-" + peca.id} />
             </View>
           ) : null}
@@ -63,7 +63,7 @@ export function CartaoDaPeca({ peca, indice, origem, celular, erroNoNome, refDoP
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {tamanhos.map((t, i) => (
               <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%" }}>
-                <Marca tom="acao">{t.tamanho}</Marca>
+                <Marca tom="acao" noMeio>{t.tamanho}</Marca>
                 <CampoQuantidade valor={t.quantidade} rotulo={"Quantidade no tamanho " + t.tamanho + ", " + nome} celular={celular} testID={"peca-qtd-" + peca.id + "-" + i}
                   onMudar={(q) => onMudar({ tamanhos: tamanhos.map((x, j) => (j === i ? { ...x, quantidade: q } : x)) })} />
               </View>
@@ -71,17 +71,15 @@ export function CartaoDaPeca({ peca, indice, origem, celular, erroNoNome, refDoP
           </View>
         ) : null}
       </View>
-      <View style={{ gap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, minHeight: 24 }}>
-          {falta ? <Ponto cor={C.acc} tam={8} /> : null}
-          <Text style={tx(13, C.ink, "700")}>Preço</Text>
-          {falta ? <Marca tom="neutro" testID={"peca-sem-preco-" + peca.id}>{TEXTOS_CONFERIR.semPreco(origem)}</Marca>
-            : peca.confira ? <Marca tom="atenc" d={D.etiqueta} testID={"peca-confira-" + peca.id}>confira</Marca> : null}
-        </View>
+      <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+        {falta ? <Ponto cor={C.acc} tam={8} /> : null}
+        <Text style={tx(13, C.ink, "700")}>Preço</Text>
         <TextInput ref={refDoPreco} value={preco} placeholder="R$" placeholderTextColor={C.ink3} inputMode="numeric" keyboardType="number-pad"
           accessibilityLabel={"Preço de " + nome} testID={"peca-preco-" + peca.id} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={onProximo}
           onChangeText={(t) => { const v = lerPreco(t, preco); setPreco(precoParaTexto(v)); onMudar({ preco: v }); }}
-          style={[estiloDoCampo, { width: "100%", fontSize: letraDoCampo(celular, 15) }]} />
+          style={[estiloDoCampo, { flexGrow: 1, flexShrink: 1, flexBasis: 110, fontSize: letraDoCampo(celular, 15) }]} />
+        {falta ? <Marca tom="neutro" noMeio testID={"peca-sem-preco-" + peca.id}>{TEXTOS_CONFERIR.semPreco(origem)}</Marca>
+          : peca.confira ? <Marca tom="atenc" d={D.etiqueta} noMeio testID={"peca-confira-" + peca.id}>confira</Marca> : null}
       </View>
       <Pressable onPress={() => onMudar({ descartada: true })} accessibilityRole="button" accessibilityLabel={"Tirar " + nome + " da lista"} testID={"peca-tirar-" + peca.id}
         style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start", marginVertical: -8 }}>

@@ -37,7 +37,7 @@ export function PaginaDoCelular({ token }: { token: string }) {
   else if (!data) corpo = (
     <Recado titulo="Não deu para abrir agora." apoio="Confira a internet e tente de novo."><PilulaComIcone d={D.denovo} onPress={() => { refetch(); }} testID="manda-foto-recarregar">Tentar de novo</PilulaComIcone></Recado>
   );
-  else if (!data.ligado && !retrato.fotos.length) corpo = <Recado titulo="O envio de fotos está parado agora." apoio="Volte ao computador: dá para cadastrar pela nota, pela planilha ou à mão." />;
+  else if (!data.ligado && !retrato.fotos.length) corpo = <Recado titulo="Não dá para mandar fotos agora." apoio="Tente daqui a pouco." />;
   else corpo = (
     <>
       <View style={[{ gap: 10 }, animaRise(0)]}>

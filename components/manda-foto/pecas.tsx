@@ -111,11 +111,11 @@ export function IconeQuadrado({ d, tom, lado = 40, raio = 14, tam = 18 }: { d: s
 }
 
 /** A etiqueta pequena (.tom). */
-export function Marca({ tom, d, children, testID }: { tom: Tom; d?: string; children: string; testID?: string }) {
+export function Marca({ tom, d, children, testID, noMeio }: { tom: Tom; d?: string; children: string; testID?: string; /** Numa linha com campo: alinha pelo centro. */ noMeio?: boolean }) {
   const c = TOM[tom];
   const cor = tom === "neutro" ? C.ink2 : c.texto;
   return (
-    <View testID={testID} style={[LINHA, { gap: 5, minHeight: 24, paddingHorizontal: 9, borderRadius: 12, flexShrink: 0, maxWidth: "100%", alignSelf: "flex-start", backgroundColor: c.fundo, ...(tom === "atenc" || tom === "bom" ? { borderWidth: 1, borderColor: c.linha } : {}) }]}>
+    <View testID={testID} style={[LINHA, { gap: 5, minHeight: 24, paddingHorizontal: 9, borderRadius: 12, flexShrink: 0, maxWidth: "100%", alignSelf: noMeio ? "center" : "flex-start", backgroundColor: c.fundo, ...(tom === "atenc" || tom === "bom" ? { borderWidth: 1, borderColor: c.linha } : {}) }]}>
       {d ? <Traco d={d} tam={12} cor={cor} traco={2.6} /> : null}
       <Text style={tx(12, cor, "700", { lineHeight: 16, flexShrink: 1, ...(WEB ? { fontVariant: ["tabular-nums"] } : {}) })}>{children}</Text>
     </View>

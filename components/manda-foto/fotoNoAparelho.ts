@@ -5,9 +5,12 @@
 // continua legível e o envio não pesa no 4G. Redesenhar também tira a
 // localização que o celular grava dentro da foto.
 //
-// iPhone (HEIC): com `accept` só de JPG, PNG e WEBP, o próprio iPhone entrega a
-// foto convertida. No computador, um arquivo .heic que o navegador não abre
-// vira a mensagem de mandar pelo celular.
+// Daqui só sai JPG. HEIC, o formato da câmera do iPhone, o servidor não aceita:
+//   - no iPhone, com `accept` só de JPG, PNG e WEBP, o próprio aparelho entrega
+//     a foto da galeria já convertida; se entregar o HEIC, o Safari o abre e o
+//     canvas converte;
+//   - onde o navegador não abre HEIC (Chrome, Windows, Android), aquela foto
+//     falha com uma frase que diz o que fazer, e as outras seguem.
 // ============================================================
 
 export const LADO_MAXIMO = 2000;
@@ -15,7 +18,7 @@ const QUALIDADE = 0.85;
 const LADO_DA_MINIATURA = 160;
 /** O servidor recusa acima disto. */
 const MAX_BYTES = 8 * 1024 * 1024;
-const TIPOS_DO_SERVIDOR = ["image/jpeg", "image/png", "image/webp"];
+const SEM_HEIC = "image/jpeg,image/png,image/webp";
 
 export type FotoReduzida = { image_base64: string; mime: string; miniatura: string | null };
 
@@ -37,7 +40,7 @@ export function escolherFotos(opcoes: { camera?: boolean }): Promise<File[]> {
     if (typeof document === "undefined") { resolve([]); return; }
     const campo = document.createElement("input");
     campo.type = "file";
-    campo.accept = ehIphone() ? TIPOS_DO_SERVIDOR.join(",") : "image/*,.heic,.heif";
+    campo.accept = ehIphone() ? SEM_HEIC : "image/*,.heic,.heif";
     if (opcoes.camera) campo.setAttribute("capture", "environment");
     else campo.multiple = true;
     // Fora da página, alguns navegadores de celular não avisam a escolha.
@@ -113,8 +116,11 @@ export async function reduzirFoto(f: File): Promise<FotoReduzida> {
     }
   } catch { /* sem memória para redesenhar: tenta mandar como está */ }
   finally { d?.solta(); }
-  if (TIPOS_DO_SERVIDOR.includes(f.type) && f.size <= MAX_BYTES) {
-    return { image_base64: await lerInteiro(f), mime: f.type, miniatura: null };
+  // JPG que não coube na memória para redesenhar vai como está. Vale o que há
+  // dentro do arquivo ("/9j/" é o começo de todo JPG), não o nome dele.
+  if (f.size <= MAX_BYTES) {
+    const inteiro = await lerInteiro(f);
+    if (inteiro.startsWith("/9j/")) return { image_base64: inteiro, mime: "image/jpeg", miniatura: null };
   }
   throw erro("NAO_ABRE");
 }

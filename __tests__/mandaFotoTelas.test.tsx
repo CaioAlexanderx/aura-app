@@ -241,7 +241,7 @@ describe("Mandar foto", () => {
   test("envio parado", async () => {
     resposta[SIT] = { ligado: false, lote: null };
     await montar(<MandarFotoScreen />);
-    expect(texto()).toContain("O envio de fotos está parado agora.");
+    expect(texto()).toContain("Não dá para mandar fotos agora.");
   });
 });
 

@@ -60,7 +60,7 @@ export function TelaMandarFoto({ companyId, origem }: { companyId: string; orige
     <Recado titulo="Não deu para abrir agora." apoio="Confira a internet e tente de novo."><PilulaComIcone d={D.denovo} onPress={() => { refetch(); }} testID="manda-foto-recarregar">Tentar de novo</PilulaComIcone></Recado>
   ) : null;
   else if (!data.ligado && !retrato.fotos.length) corpo = (
-    <Recado titulo="O envio de fotos está parado agora." apoio="Dá para cadastrar pela nota, pela planilha ou à mão."><PilulaComIcone onPress={() => router.replace("/estoque" as any)} testID="manda-foto-ir-estoque">Ir para o Estoque</PilulaComIcone></Recado>
+    <Recado titulo="Não dá para mandar fotos agora." apoio="Tente daqui a pouco, ou cadastre pela nota, pela planilha ou à mão."><PilulaComIcone onPress={() => router.replace("/estoque" as any)} testID="manda-foto-ir-estoque">Ir para o Estoque</PilulaComIcone></Recado>
   );
   else corpo = (
     <>
