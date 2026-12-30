@@ -4,7 +4,8 @@
 import { create } from "zustand";
 import type { ArteDeFrase } from "@/utils/arte/tipos";
 
-export type PedidoDeArte = { loja: string; arte: Omit<ArteDeFrase, "loja"> };
+type Frase = Omit<ArteDeFrase, "loja">;
+export type PedidoDeArte = { loja: string; arte: Frase; outras?: Frase[] };
 type Estado = { pedido: PedidoDeArte | null; responde: (ficou: boolean) => void; pedir: (p: PedidoDeArte) => Promise<boolean>; responder: (ficou: boolean) => void };
 
 const ninguem = () => {};

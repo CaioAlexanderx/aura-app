@@ -30,7 +30,7 @@ import { BotaoRedondo, Chave, D, Fileira, Link } from "./pecas";
  * O AppShell põe a tela dentro de uma área que rola e cresce com o conteúdo:
  * sem uma altura, o fundo pararia onde o texto acaba. Aqui a tela mede a área.
  */
-function useAlturaDaArea() {
+export function useAlturaDaArea() {
   const raiz = useRef<any>(null);
   const [altura, setAltura] = useState<number | undefined>(undefined);
   useLayoutEffect(() => {
