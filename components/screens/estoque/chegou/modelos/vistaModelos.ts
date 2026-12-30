@@ -308,6 +308,7 @@ export function textoDaAcao(acao: AcaoDoModelo, antes: ConferenciaPorModelo, dep
     }
     case "juntarDeVolta": return D.juntouDeVolta;
     case "juntar": return TM.juntou;
+    case "darCorETamanho": return d && d.tipo === "novo" ? TM.deuCorETamanho(d.nome) : D.nadaMudou;
     case "separarDeNovo": return D.separouDeNovo;
     case "naoAgrupar": return TM.soltou;
     case "naoAgruparNada": return TM.geralSolto;
