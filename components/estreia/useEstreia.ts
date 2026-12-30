@@ -7,7 +7,7 @@
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
-import { useMandaFoto } from "@/components/manda-foto/useMandaFoto";
+import { OLHA_O_CELULAR_MS, OLHA_O_LOTE_MS, useMandaFoto } from "@/components/manda-foto/useMandaFoto";
 import { useTemProduto } from "@/hooks/useTemProduto";
 import { checkinQueryKey } from "@/services/checkinApi";
 import type { SituacaoMandaFoto } from "@/services/mandaFotoApi";
@@ -27,6 +27,8 @@ export function useEstreia(p: {
   online: boolean;
   visiveis: Set<string>;
   estoque: { consulta: boolean; carregando: boolean };
+  /** Computador: o código do celular está na tela, e as fotos chegam por lá. */
+  comCodigo: boolean;
   /** /dashboard desta loja. */
   painel: Consulta;
   /** As últimas vendas; null = a pessoa não vê Vendas. */
@@ -70,7 +72,7 @@ export function useEstreia(p: {
     : produto.data;
 
   // Servidor sem a rota, sem permissão ou desligado: segue sem o envio de fotos.
-  const foto = useMandaFoto(cid, perguntar && temProduto !== true);
+  const foto = useMandaFoto(cid, perguntar && temProduto !== true, p.comCodigo ? OLHA_O_CELULAR_MS : OLHA_O_LOTE_MS);
 
   const fase = decidirFase({
     pode, viuCompleto, passou, desistiu, falhou, vendeu, temProduto,

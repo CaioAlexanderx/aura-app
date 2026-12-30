@@ -19,6 +19,8 @@ import { AndamentoDoEnvio, EscolherFotos } from "./Envio";
 import { useFilaDeFotos } from "./filaDeFotos";
 import { CartaoLuz, D, IconeQuadrado, Marca, PilulaComIcone, TelaComVolta, cartaoDeVidro, ehToque, useTela } from "./pecas";
 import { OLHA_O_CELULAR_MS, OLHA_O_LOTE_MS, chaveMandaFoto, useMandaFoto } from "./useMandaFoto";
+import { VoltaCombinada } from "@/components/volta/VoltaCombinada";
+import { useOfertaDaVolta } from "@/components/volta/useVolta";
 
 const VOLTA: Record<OrigemMandaFoto, string> = { painel: "/", estoque: "/estoque", ajuda: "/suporte", chatgpt: "/" };
 
@@ -53,6 +55,9 @@ export function TelaMandarFoto({ companyId, origem }: { companyId: string; orige
 
   const voltar = () => { if (router.canGoBack?.()) router.back(); else router.replace((VOLTA[origem || "estoque"] || "/estoque") as any); };
   const sair = () => router.replace((origem === "painel" ? "/" : "/estoque") as any);
+  // Volta combinada: a pergunta vem na saída, uma vez por pessoa.
+  const ofereceVolta = useOfertaDaVolta(recebemos && !retrato.enviando);
+  const [volta, setVolta] = useState(false);
 
   let corpo;
   if (isLoading) corpo = <ListSkeleton rows={3} />;
@@ -60,7 +65,7 @@ export function TelaMandarFoto({ companyId, origem }: { companyId: string; orige
     <Recado titulo="Não deu para abrir agora." apoio="Confira a internet e tente de novo."><PilulaComIcone d={D.denovo} onPress={() => { refetch(); }} testID="manda-foto-recarregar">Tentar de novo</PilulaComIcone></Recado>
   ) : null;
   else if (!data.ligado && !retrato.fotos.length) corpo = (
-    <Recado titulo="Não dá para mandar fotos agora." apoio="Tente daqui a pouco, ou cadastre pela nota, pela planilha ou à mão."><PilulaComIcone onPress={() => router.replace("/estoque" as any)} testID="manda-foto-ir-estoque">Ir para o Estoque</PilulaComIcone></Recado>
+    <Recado titulo="Não dá para mandar fotos agora." apoio="Tente daqui a pouco, ou cadastre pela nota, pela planilha, pela lista ou à mão."><PilulaComIcone onPress={() => router.replace("/estoque" as any)} testID="manda-foto-ir-estoque">Ir para o Estoque</PilulaComIcone></Recado>
   );
   else corpo = (
     <>
@@ -78,14 +83,14 @@ export function TelaMandarFoto({ companyId, origem }: { companyId: string; orige
               <Text style={tx(14, C.ink2, "400", { lineHeight: 20 })}>{textoFicamProntos(lote!)}</Text>
             </View>
           </View>
-          {!retrato.enviando ? <PilulaComIcone onPress={sair} testID="manda-foto-pronto">{origem === "painel" ? "Voltar ao Painel" : "Voltar ao Estoque"}</PilulaComIcone> : null}
+          {!retrato.enviando ? <PilulaComIcone onPress={() => { if (ofereceVolta) setVolta(true); else sair(); }} testID="manda-foto-pronto">{origem === "painel" ? "Voltar ao Painel" : "Voltar ao Estoque"}</PilulaComIcone> : null}
         </CartaoLuz>
       ) : null}
       <AndamentoDoEnvio fila={fila} retrato={retrato} />
       {comCodigo ? (
         <View style={[cartaoDeVidro, { padding: 28, flexDirection: "row", alignItems: "center", gap: 32 }]}>
           <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, gap: 14 }}>
-            <Text style={tx(15, C.ink2, "400", { lineHeight: 22 })}>As fotos estão neste computador? Escolha quantas quiser de uma vez.</Text>
+            <Text style={tx(15, C.ink2, "400", { lineHeight: 22 })}>Se as fotos estão neste computador, escolha quantas quiser de uma vez.</Text>
             <EscolherFotos fila={fila} camera={false} mais={recebemos} />
           </View>
           <CodigoDoCelular companyId={companyId} />
@@ -95,7 +100,7 @@ export function TelaMandarFoto({ companyId, origem }: { companyId: string; orige
       <Text accessibilityLiveRegion="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0 }}>{chegaram}</Text>
     </>
   );
-  return <TelaComVolta titulo="Estoque" onVoltar={voltar} largura={comCodigo ? 860 : 640} testID="tela-mandar-foto">{corpo}</TelaComVolta>;
+  return <TelaComVolta titulo="Estoque" onVoltar={voltar} largura={comCodigo ? 860 : 640} testID="tela-mandar-foto">{corpo}{volta ? <VoltaCombinada momento="fotos" onFechar={sair} /> : null}</TelaComVolta>;
 }
 
 export function Recado({ titulo, apoio, children }: { titulo: string; apoio?: string; children?: ReactNode }) {

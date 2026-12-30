@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Image, Text, View } from "react-native";
 import { C, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
-import { TOM } from "@/components/painel-vidro/tons";
+import { LUZ } from "@/components/painel-vidro/tons";
 import { Traco } from "@/components/painel-vidro/pecas";
 import { TEXTOS_ENVIO } from "@/utils/mandaFoto";
 import { escolherFotos } from "./fotoNoAparelho";
@@ -49,12 +49,12 @@ function Miniatura({ foto, ordem }: { foto: FotoDaFila; ordem: number }) {
   const falhou = foto.estado === "falhou";
   return (
     <View testID={"manda-foto-item-" + foto.estado} accessible accessibilityLabel={"Foto " + ordem + ": " + ESTADO[foto.estado]}
-      style={{ width: 64, height: 64, borderRadius: 14, overflow: "hidden", backgroundColor: C.d2, borderWidth: 1, borderColor: falhou ? TOM.ruim.linha : C.line2, alignItems: "center", justifyContent: "center" }}>
+      style={{ width: 64, height: 64, borderRadius: 14, overflow: "hidden", backgroundColor: C.d2, borderWidth: 1, borderColor: falhou ? LUZ.linha : C.line2, alignItems: "center", justifyContent: "center" }}>
       {foto.miniatura ? <Image source={{ uri: foto.miniatura }} resizeMode="cover" style={{ position: "absolute", left: 0, top: 0, width: 64, height: 64, opacity: foto.estado === "foi" ? 1 : 0.55 }} /> : null}
       {foto.estado === "enviando" ? <ActivityIndicator size="small" color={C.acc} /> : null}
       {foto.estado === "foi" || falhou ? (
-        <View style={{ position: "absolute", right: 4, bottom: 4, width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: falhou ? "#b91c1c" : "#047857" }}>
-          <Traco d={falhou ? "M18 6L6 18 M6 6l12 12" : D.certo} tam={12} cor="#fff" traco={3} />
+        <View style={{ position: "absolute", right: 4, bottom: 4, width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: falhou ? C.ink : "#047857" }}>
+          <Traco d={falhou ? "M18 6L6 18 M6 6l12 12" : D.certo} tam={12} cor={falhou ? C.bg : "#fff"} traco={3} />
         </View>
       ) : null}
     </View>
@@ -70,7 +70,7 @@ export function AndamentoDoEnvio({ fila, retrato }: { fila: FilaDeFotos; retrato
     <View testID="manda-foto-andamento" style={[cartaoDeVidro, { padding: 16, gap: 12, borderRadius: 24 }]}>
       <View accessibilityLiveRegion="polite" style={{ gap: 10 }}>
         <Text testID="manda-foto-progresso" style={tx(15, C.ink, "700")}>
-          {enviando ? TEXTOS_ENVIO.enviando(foram + falharam, fotos.length) : TEXTOS_ENVIO.foram(foram)}
+          {enviando ? TEXTOS_ENVIO.enviando(foram + falharam, fotos.length) : falharam ? TEXTOS_ENVIO.foramDe(foram, fotos.length) : TEXTOS_ENVIO.foram(foram)}
         </Text>
         {enviando ? (
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: parte }} style={{ height: 6, borderRadius: 3, backgroundColor: C.line, overflow: "hidden" }}>

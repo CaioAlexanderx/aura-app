@@ -111,6 +111,8 @@ import { marcarCupom } from "@/stores/vendaAnterior";
 import { TEXTOS_DA_TELA_FINAL as TF } from "./textosDaTelaFinal";
 import { AjudaFiscal } from "@/components/nfse/AjudaFiscal";
 import { ehTaxaOuCouvert } from "@/utils/comanda";
+import { MarcoDaVenda } from "@/components/marcos/MarcoDaVenda";
+import { ConviteDaVolta } from "@/components/volta/ConviteDaVolta";
 import {
   caixinhaDaEntrega, encadearPapelA4, gravarFormatoDoPapel, lerFormatoDoPapel, rotaDoCupom, rotaDoPapelA4,
   type FormatoDoPapel,
@@ -513,6 +515,8 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
           </View>
         )}
 
+        <MarcoDaVenda venda={sale} />
+
         <View style={s.divider} />
 
         <ValeNaTelaFinal
@@ -674,6 +678,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
         </View>
         {/* ap-24 (12/12/2026): só no app para PC, sem impressora de cupom escolhida neste computador. */}
         <AvisoDaImpressoraDoCupom imprimeSozinho={Platform.OS === "web" && imprimeNesteAparelho(pdvSettings as any, company?.id)} />
+        <ConviteDaVolta venda={{ saleNumber: sale.saleNumber, offline }} />
         {/* 17/11/2026 (p-147): bipar aqui começa a venda nova com o item. */}
         <View style={s.bipe} testID="venda-pode-bipar">
           <View style={s.bipePonto} />

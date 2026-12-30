@@ -5,7 +5,8 @@ import { Meta, TituloCfg } from "@/components/screens/configuracoes/casca/cfgUi"
 import { C, WEB, animaRise, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { D, IconeQuadrado, LinkVioleta, Marca, Risco, TelaComVolta, cartaoDeVidro, useTela } from "@/components/manda-foto/pecas";
 import { BotaoCheioLink, DESENHO } from "@/components/entrada-chatgpt/pecas";
-import { ESTADO_DA_CONVERSA, TEXTOS_AJUDA as T, primeiroNome } from "@/constants/ajuda";
+import { ESTADO_DA_CONVERSA, TEXTOS_AJUDA as T } from "@/constants/ajuda";
+import { nomeDoCumprimento } from "@/utils/nomeDoCumprimento";
 import { waAura } from "@/constants/suporteAura";
 import { ajudaApi } from "@/services/ajudaApi";
 import { useAuthStore } from "@/stores/auth";
@@ -16,7 +17,7 @@ export const chaveDasConversas = (companyId: string | null) => ["support-tickets
 
 export function AjudaInicio({ companyId, onVoltar, onEscrever, onConversa }: { companyId: string | null; onVoltar: () => void; onEscrever: () => void; onConversa: (id: string) => void }) {
   const { celular } = useTela();
-  const nome = primeiroNome(useAuthStore((s) => s.user?.name));
+  const nome = nomeDoCumprimento(useAuthStore((s) => s.user?.name));
   const { data } = useQuery({ queryKey: chaveDasConversas(companyId), queryFn: () => ajudaApi.lista(companyId!), enabled: !!companyId, staleTime: 15_000 });
   const conversas = data?.tickets || [];
   return (

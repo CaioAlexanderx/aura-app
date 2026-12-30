@@ -113,6 +113,7 @@ export const GRUPOS: GrupoDef[] = [
       { id: "contato", nome: "Endereço e contato" },
       { id: "documento", nome: "Documento" },
       { id: "frente", nome: "Frente da loja" },
+      { id: "marcos", nome: "Marcos da loja" },
     ],
   },
   {
@@ -201,6 +202,7 @@ export const GRUPOS: GrupoDef[] = [
       { id: "destinos", nome: "Para onde vão" },
       { id: "relatorio", nome: "Relatório da semana" },
       { id: "outros", nome: "Outros e-mails", junto: "destinos" },
+      { id: "manha", nome: "Aviso da manhã" },
       { id: "celular", nome: "Avisos no celular" },
     ],
   },

@@ -101,7 +101,7 @@ export type AcoesDaEstreia = {
   verCompleto: () => void;
 };
 
-export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo, acoes }: {
+export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo, envio, acoes }: {
   celular: boolean;
   meta: string;
   saudacao: string;
@@ -110,6 +110,8 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
   prazo?: string | null;
   /** O código que abre o envio no celular. Só no computador e com o envio ligado. */
   codigo?: ReactNode;
+  /** O que a loja já mandou: entra no lugar do cartão que chama. */
+  envio?: ReactNode;
   acoes: AcoesDaEstreia;
 }) {
   const [reenviando, setReenviando] = useState(false);
@@ -148,7 +150,7 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
           <TituloCfg tamanho={40} testID="estreia-saudacao">{saudacao}</TituloCfg>
           <Text style={tx(17, C.ink2, "400", { lineHeight: 25 })}>{T.frase}</Text>
         </View>
-        <Luz celular forte testID="estreia-principal" style={[{ padding: 18, gap: 12 }, animaRise(0.05)]}>
+        {envio || <Luz celular forte testID="estreia-principal" style={[{ padding: 18, gap: 12 }, animaRise(0.05)]}>
           <Feixe raio={20} />
           <View style={{ ...LINHA, gap: 12 }}>
             <IconeNoTom d={D.camera} tom="acao" lado={44} raio={15} tam={20} />
@@ -157,7 +159,7 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
           <Text style={tx(15.5, C.ink, "400", { lineHeight: 22.5 })}>{texto}</Text>
           {etiqueta}
           {botao}
-        </Luz>
+        </Luz>}
         {abrirCaixa ? (
           <View style={[segundoNivel(20), { padding: 14, ...LINHA, gap: 12 }]}>
             <Text style={tx(14, C.ink2, "400", { lineHeight: 20, flex: 1, minWidth: 0 })}>{T.balcao}</Text>
@@ -184,7 +186,7 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
         <Text style={tx(19, C.ink2, "400", { lineHeight: 26 })}>{T.frase}</Text>
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
-        <Luz celular={false} forte testID="estreia-principal" style={[{ flexGrow: 3, flexShrink: 1, flexBasis: 520, minWidth: 0, maxWidth: temColuna ? undefined : 652, padding: 28, ...LINHA, flexWrap: "wrap", gap: 28 }, animaRise(0.05)]}>
+        {envio ? <View style={{ flexGrow: 3, flexShrink: 1, flexBasis: 520, minWidth: 0, maxWidth: temColuna ? undefined : 652 }}>{envio}</View> : <Luz celular={false} forte testID="estreia-principal" style={[{ flexGrow: 3, flexShrink: 1, flexBasis: 520, minWidth: 0, maxWidth: temColuna ? undefined : 652, padding: 28, ...LINHA, flexWrap: "wrap", gap: 28 }, animaRise(0.05)]}>
           <Feixe raio={16} />
           <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: 300, minWidth: 0, gap: 16 }}>
             <Meta tamanho={12}>{T.comece}</Meta>
@@ -193,7 +195,7 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
             {botao}
           </View>
           {comFoto ? codigo : null}
-        </Luz>
+        </Luz>}
         {temColuna ? <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: 300, minWidth: 0, gap: 14 }}>
           {abrirCaixa ? (
             <View style={[segundoNivel(20), { padding: 18, gap: 12 }]}>

@@ -9,40 +9,14 @@ import type { ReactNode } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { Meta, TituloCfg } from "@/components/screens/configuracoes/casca/cfgUi";
 import { C, animaRise, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
-import type { LoteMandaFoto, SituacaoMandaFoto } from "@/services/mandaFotoApi";
-import { emMontagem, esperaALoja, lotesAbertos, prazoEmPalavras, textoDaEspera, textoFicamProntos, textoRecebemos } from "@/utils/mandaFoto";
+import type { SituacaoMandaFoto } from "@/services/mandaFotoApi";
+import { emMontagem, esperaALoja, lotesAbertos, prazoEmPalavras } from "@/utils/mandaFoto";
+import { CartaoProntas, CartaoRecebemos } from "./CartoesDoEnvio";
 import { CodigoDoCelular } from "./CodigoDoCelular";
-import { BotaoCheio, CartaoLuz, D, Foto, Fundo, IconeQuadrado, LinhaCaminho, Marca, PilulaComIcone, Risco, cartaoDeVidro, ehToque, useTela } from "./pecas";
+import { BotaoCheio, CartaoLuz, D, Fundo, IconeQuadrado, LinhaCaminho, Marca, PilulaComIcone, Risco, cartaoDeVidro, ehToque, useTela } from "./pecas";
 
 const texto15 = tx(15, C.ink, "400", { lineHeight: 22 });
 const h2 = tx(18, C.ink, "800", { lineHeight: 23 });
-
-function FotosRecebidas({ lote, onMandarMais }: { lote: LoteMandaFoto; onMandarMais: () => void }) {
-  const mini = lote.miniaturas || [];
-  const resto = lote.fotos - mini.length;
-  return (
-    <>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <IconeQuadrado d={D.certo} tom="bom" lado={44} raio={15} tam={21} />
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text accessibilityRole="header" style={h2}>{textoRecebemos(lote)}</Text>
-          <Text testID="estoque-fotos-prazo" style={tx(14, C.ink2, "400", { lineHeight: 20 })}>{textoFicamProntos(lote)}</Text>
-        </View>
-      </View>
-      {mini.length ? (
-        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {mini.map((u, i) => <Foto key={i} url={u} indice={i} largura={52} altura={52} raio={12} />)}
-          {resto > 0 ? (
-            <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: C.line, alignItems: "center", justifyContent: "center" }}>
-              <Text style={tx(14, C.ink, "700")}>{"+" + resto}</Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      <PilulaComIcone d={D.camera} onPress={onMandarMais} testID="estoque-mandar-mais">Mandar mais fotos</PilulaComIcone>
-    </>
-  );
-}
 
 export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto, onConferir, onNota, onPlanilha, planilhaOcupada, onLista, onMao, onCaixa, alvoDaMao }: {
   companyId: string;
@@ -71,12 +45,7 @@ export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto,
   const aoLado = comCodigo ? { flexGrow: 3, flexBasis: 0, minWidth: 0 } : null;
 
   const chamada = montando ? (
-    <CartaoLuz testID="estoque-fotos-recebidas" style={aoLado}>
-      <View style={{ flexDirection: comCodigo ? "row" : "column", gap: comCodigo ? 32 : 12, alignItems: comCodigo ? "center" : "stretch" }}>
-        <View style={{ gap: 12, flexGrow: 1, flexShrink: 1, flexBasis: comCodigo ? 0 : "auto", minWidth: 0 }}><FotosRecebidas lote={montando} onMandarMais={onMandarFoto} /></View>
-        {comCodigo ? <CodigoDoCelular companyId={companyId} /> : null}
-      </View>
-    </CartaoLuz>
+    <CartaoRecebemos lote={montando} codigo={comCodigo ? <CodigoDoCelular companyId={companyId} /> : null} onMandarMais={onMandarFoto} style={aoLado} />
   ) : prontos.length ? null : (
     <CartaoLuz forte testID="estoque-mandar-foto" dentro={comCodigo ? 28 : 18} style={aoLado}>
       <View style={{ flexDirection: comCodigo ? "row" : "column", gap: comCodigo ? 32 : 12, alignItems: comCodigo ? "center" : "stretch" }}>
@@ -112,15 +81,7 @@ export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto,
     </View>
   ) : null;
 
-  const paraConferir = prontos.map((l) => (
-    <CartaoLuz key={l.id} forte testID="estoque-pecas-prontas">
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <IconeQuadrado d={D.certo} tom="bom" lado={44} raio={15} tam={21} />
-        <Text accessibilityRole="header" style={[h2, { flex: 1, minWidth: 0 }]}>{textoDaEspera(l)}</Text>
-      </View>
-      <BotaoCheio d={D.certo} estica={!comCodigo} onPress={() => onConferir(l.id)} testID="estoque-conferir">Conferir as peças</BotaoCheio>
-    </CartaoLuz>
-  ));
+  const paraConferir = prontos.map((l) => <CartaoProntas key={l.id} lote={l} estica={!comCodigo} onConferir={onConferir} />);
 
   return (
     <Fundo celular={celular}>
