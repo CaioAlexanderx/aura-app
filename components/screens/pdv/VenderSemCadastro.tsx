@@ -44,7 +44,12 @@ function useDigitacao(onScan?: (code: string) => void, nomeInicial = "") {
   const ligarNoNome = useLeitorNoCampo({ escrever: setNome, onLeitura: onScan });
   return {
     texto, nome, setNome, valor, falta, escreverValor, campoDoValor, ligarNoNome,
-    ligarNoValor: useRef((n: any) => { campoDoValor.current = n; ligarNoValor(n); }).current,
+    ligarNoValor: useRef((n: any) => {
+      campoDoValor.current = n;
+      ligarNoValor(n);
+      // O contorno do foco é da caixa inteira, com o "R$" dentro (CampoDoValor).
+      n?.style?.setProperty?.("outline", "none", "important");
+    }).current,
     limpar: () => { setTexto(""); setNome(""); setFalta(false); },
     /** Só com valor. Sem ele, avisa e volta ao campo. */
     pegar: (): VendaDigitada | null => {
@@ -64,7 +69,7 @@ function CampoDoValor({ d, grande, foco, onEnter }: { d: ReturnType<typeof useDi
       <Text style={tx(13, C.ink2, "700", { lineHeight: 18 })}>{T.valor}</Text>
       <Pressable
         onPress={() => d.campoDoValor.current?.focus?.()} accessible={false} {...(WEB ? ({ tabIndex: -1 } as any) : {})}
-        style={[CAMPO, LINHA, { gap: grande ? 8 : 6, minHeight: grande ? 68 : 52 }, comFoco && { borderColor: C.ring }, d.falta && { borderColor: C.erro }]}
+        style={[CAMPO, LINHA, { gap: grande ? 8 : 6, minHeight: grande ? 68 : 52 }, comFoco && { borderColor: C.ring }, comFoco && WEB && ({ outlineStyle: "solid", outlineWidth: 2, outlineOffset: 2, outlineColor: C.ring } as any), d.falta && { borderColor: C.erro }]}
       >
         <Text style={[letra, !d.texto && { color: C.ink3 }]}>R$</Text>
         <TextInput

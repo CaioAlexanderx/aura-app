@@ -81,7 +81,7 @@ export function TelaDosVendidos({ companyId, loja, item }: { companyId: string; 
   const falhou = !!error && !data;
 
   return (
-    <View style={{ flex: 1, position: "relative" }} {...(WEB ? ({ dataSet: { cfgRoot: "" } } as any) : null)}>
+    <View style={[{ flex: 1, position: "relative" }, celular && WEB ? ({ minHeight: "calc(100dvh - 112px)" } as any) : null]} {...(WEB ? ({ dataSet: { cfgRoot: "" } } as any) : null)}>
       <FundoDoPainel celular={celular} />
       <ScrollView testID="tela-vendidos" style={{ flex: 1, zIndex: 1 }} contentContainerStyle={{ width: "100%", maxWidth: 720, alignSelf: "center", padding: celular ? 16 : 32, paddingBottom: celular ? 20 : 48, gap: 14 }}>
         <Meta tamanho={11}>{dataDeHoje() + (loja ? " · " + loja : "")}</Meta>

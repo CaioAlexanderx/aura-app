@@ -74,7 +74,7 @@ export function FolhaGuardar({ grupo, onGuardar, onFechar }: {
         <Text accessibilityRole="header" style={tx(19, C.ink, "800", { letterSpacing: -0.38 })}>{T.folhaTitulo}</Text>
         <Campo rotulo={T.campoNome} valor={nome} escrever={(v: string) => { setFalta(null); setNome(v); }} testID="guardar-nome" maxLength={NOME_MAX}
           autoFocus={!grupo.nome} erro={falta?.campo === "nome" ? falta.texto : null} onSubmitEditing={guardar} />
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Campo rotulo={T.campoPreco} valor={preco} escrever={(v: string) => { setFalta(null); setPreco(v.replace(/[^\d.,]/g, "").slice(0, 14)); }} testID="guardar-preco"
               keyboardType="decimal-pad" inputMode="decimal" selectTextOnFocus erro={falta?.campo === "preco" ? falta.texto : null} onSubmitEditing={guardar} />
