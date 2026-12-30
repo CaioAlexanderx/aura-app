@@ -54,7 +54,7 @@ export function CartaoDoMarco({ titulo, texto, celular, testID, rodape, children
       {titulo ? (
         <Text accessibilityRole="header" {...(WEB ? ({ "aria-level": 2 } as any) : null)} style={tx(18, C.ink, "800", { lineHeight: 23, letterSpacing: -0.36 })}>{titulo}</Text>
       ) : null}
-      {texto ? <Text style={tx(titulo ? 15 : 15.5, C.ink, "400", { lineHeight: titulo ? 22 : 23 })}>{texto}</Text> : null}
+      {texto ? <Text style={tx(titulo ? 15 : 15.5, C.ink, "400", { lineHeight: titulo ? 22 : 23 })}>{texto.replace("R$ ", "R$\u00a0")}</Text> : null}
       {children ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{children}</View> : null}
       {rodape ? <Text style={tx(13, C.ink3, "400", { lineHeight: 18 })}>{rodape}</Text> : null}
     </View>

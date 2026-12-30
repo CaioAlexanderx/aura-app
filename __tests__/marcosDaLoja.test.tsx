@@ -63,7 +63,7 @@ const texto = (t: any): string => {
   const out: string[] = [];
   const anda = (x: any) => { if (x == null) return; if (typeof x === "string") out.push(x); else if (Array.isArray(x)) x.forEach(anda); else if (x.type !== "style") anda(x.children); };
   anda(t.toJSON());
-  return out.join("|");
+  return out.join("|").replace(/\u00a0/g, " ");
 };
 const lidas = () => mockRequest.mock.calls.filter((c) => !c[1]?.method);
 const gravadas = () => mockRequest.mock.calls.filter((c) => c[1]?.method).map((c) => [c[1].method, c[0], c[1].body]);
