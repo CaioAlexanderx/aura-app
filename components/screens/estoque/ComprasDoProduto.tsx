@@ -17,6 +17,7 @@ import { useAuthStore } from "@/stores/auth";
 import { fornecedoresDoProdutoApi } from "@/services/suppliersApi";
 import { maisBarato } from "@/utils/entradaDeMercadoria";
 import { fmtQty } from "@/utils/matconUnits";
+import { textoDoDetalhe } from "./chegou/custoReal";
 
 const brl = (n: number | null | undefined) =>
   n === null || n === undefined ? "—" : "R$ " + Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -89,17 +90,25 @@ export function ComprasDoProduto({ productId, unit, price, semCusto, onNovaEntra
       </View>
 
       <Text style={s.sec}>Últimas entradas</Text>
-      {data.entradas.slice(0, 6).map((e) => (
-        <View key={e.id} style={s.entrada}>
-          <Text style={s.data}>{dia(e.created_at)}</Text>
-          <Text style={s.quem} numberOfLines={1}>
-            {e.supplier_name || "Sem fornecedor"}
-            {e.notes ? <Text style={s.sub}> · {e.notes}</Text> : null}
-            {variasLojas && e.company_name ? <Text style={s.sub}> · {e.company_name}</Text> : null}
-          </Text>
-          <Text style={s.qtd}>+{fmtQty(e.quantity || 0, unit)}{!semCusto && e.unit_cost ? ` × ${brl(e.unit_cost)}` : ""}</Text>
-        </View>
-      ))}
+      {data.entradas.slice(0, 6).map((e) => {
+        // 30/12/2026 (556): de onde veio o custo real da entrada pela nota.
+        const detalhe = semCusto ? { custo: null, informativo: null } : textoDoDetalhe(e.cost_detail, e.quantity, brl);
+        return (
+          <View key={e.id}>
+            <View style={s.entrada}>
+              <Text style={s.data}>{dia(e.created_at)}</Text>
+              <Text style={s.quem} numberOfLines={1}>
+                {e.supplier_name || "Sem fornecedor"}
+                {e.notes ? <Text style={s.sub}> · {e.notes}</Text> : null}
+                {variasLojas && e.company_name ? <Text style={s.sub}> · {e.company_name}</Text> : null}
+              </Text>
+              <Text style={s.qtd}>+{fmtQty(e.quantity || 0, unit)}{!semCusto && e.unit_cost ? ` × ${brl(e.unit_cost)}` : ""}</Text>
+            </View>
+            {detalhe.custo ? <Text style={s.detalhe} testID={"compras-custo-real-" + e.id}>{detalhe.custo}</Text> : null}
+            {detalhe.informativo ? <Text style={s.detalheInfo} testID={"compras-impostos-" + e.id}>{detalhe.informativo}</Text> : null}
+          </View>
+        );
+      })}
 
       {!semCusto && medio ? (
         <View style={s.rodape}>
@@ -140,6 +149,8 @@ const s = StyleSheet.create({
   quem: { flex: 1, minWidth: 0, color: Colors.ink, fontSize: 13 },
   sub: { color: Colors.ink3, fontSize: 12 },
   qtd: { color: Colors.ink2, fontSize: 12.5 },
+  detalhe: { color: Colors.ink2, fontSize: 12, paddingLeft: 70, paddingRight: 16, marginTop: -2 },
+  detalheInfo: { color: Colors.ink3, fontSize: 11.5, paddingLeft: 70, paddingRight: 16, marginBottom: 2 },
   rodape: { flexDirection: "row", gap: 12, padding: 14, marginTop: 8, borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.bg2 },
   rk: { fontSize: 11.5, color: Colors.ink3 },
   rv: { fontSize: 15, fontWeight: "700", color: Colors.ink, marginTop: 2 },
