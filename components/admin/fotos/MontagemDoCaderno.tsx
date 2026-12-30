@@ -190,7 +190,7 @@ export function MontagemDoCaderno({ dados, agora, fotosNaFila, onFechar }: { dad
         <View style={{ flex: 1 }} />
         {travada ? null : <Botao onPress={() => setConfirma("cancelar")} desligado={!!ocupado} testID="caderno-equipe-cancelar">Cancelar envio</Botao>}
       </View>
-      {novas > 0 ? <Faixa testID="caderno-equipe-novas" texto={"A loja mandou mais " + pluralize(novas, "foto") + "."} acao="Mostrar" onPress={() => { buscadasEm.current = 0; void buscarFotos(); }} /> : null}
+      {novas > 0 ? <Faixa violeta testID="caderno-equipe-novas" texto={"A loja mandou mais " + pluralize(novas, "foto") + "."} acao="Mostrar" onPress={() => { buscadasEm.current = 0; void buscarFotos(); }} /> : null}
       <View style={{ flexDirection: lado ? "row" : "column", gap: 18, alignItems: lado ? "flex-start" : "stretch" }}>
         <View style={lado ? ({ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, position: "sticky", top: 12 } as any) : null}>
           {fotos.length ? <VisorDaFoto fotos={fotos} atual={atual} onAtual={verFoto} onVenceu={buscarFotos} altura={lado ? Math.max(320, Math.min(720, height - 260)) : 340} />

@@ -277,9 +277,9 @@ export function Botao({ children, onPress, desligado, cheio, testID }: { childre
   );
 }
 
-export function Faixa({ texto, acao, onPress, testID }: { texto: string; acao: string; onPress: () => void; testID: string }) {
+export function Faixa({ texto, acao, onPress, testID, violeta }: { texto: string; acao: string; onPress: () => void; testID: string; violeta?: boolean }) {
   return (
-    <View testID={testID} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, borderColor: Colors.amber, backgroundColor: Colors.amberD, paddingHorizontal: 14, paddingVertical: 6 }}>
+    <View testID={testID} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, borderColor: violeta ? Colors.violet2 : Colors.amber, backgroundColor: violeta ? Colors.violetD : Colors.amberD, paddingHorizontal: 14, paddingVertical: 6 }}>
       <Text style={{ flexGrow: 1, flexShrink: 1, fontSize: 13, color: Colors.ink, lineHeight: 19 }}>{texto}</Text>
       <Pressable onPress={onPress} accessibilityRole="button" style={{ minHeight: 40, justifyContent: "center" }}><Text style={{ fontSize: 13, fontWeight: "700", color: Colors.violet3 }}>{acao}</Text></Pressable>
     </View>
