@@ -27,7 +27,7 @@ jest.mock("@/components/screens/pdv/CartPanel", () => {
 jest.mock("@/components/screens/pdv/PdvModals", () => ({ PdvModals: () => null }));
 jest.mock("@/components/screens/pdv/EntregaModal", () => ({ EntregaModal: () => null }));
 jest.mock("@/components/screens/pdv/NovaVendedoraModal", () => ({ NovaVendedoraModal: () => null }));
-jest.mock("@/components/ConviteDeAvisos", () => ({ ConviteDeAvisos: () => null }));
+jest.mock("@/components/ConviteDeAvisos", () => ({ ConviteDeAvisos: () => require("react").createElement("div", { "data-testid": "convite-de-avisos" }) }));
 jest.mock("@/components/volta/FaixaDaManha", () => ({ FaixaDaManha: () => null }));
 jest.mock("@/components/screens/pdv/AvisoAssine", () => ({ AvisoAssine: () => null }));
 jest.mock("@/components/screens/pdv/CaixaBackdrop", () => ({ CaixaBackdrop: () => null }));
@@ -41,11 +41,11 @@ jest.mock("@/components/screens/pdv/CaixaButton", () => {
 });
 jest.mock("@/components/matcon/IndicadoPorChip", () => ({ IndicadoPorChip: () => null, IndicadoPorPontos: () => null }));
 jest.mock("@/components/screens/pdv/AvisoVendaRecuperada", () => ({ AvisoVendaRecuperada: () => null }));
-jest.mock("@/components/screens/pdv/CategoryChips", () => ({ CategoryChips: () => null }));
+jest.mock("@/components/screens/pdv/CategoryChips", () => ({ CategoryChips: () => require("react").createElement("div", { "data-testid": "filtro" }) }));
 jest.mock("@/components/screens/pdv/ActionToolbar", () => {
   const R = jest.requireActual("react");
   const Nada = R.forwardRef(() => null);
-  return { ActBarcode: Nada, ActPerson: Nada, ActCoupon: Nada, ActTroca: () => null, ActMais: Nada };
+  return { ActBarcode: () => require("react").createElement("div", { "data-testid": "digitar-codigo" }), ActPerson: Nada, ActCoupon: Nada, ActTroca: () => null, ActMais: Nada };
 });
 let mockModulos = new Set(["pdv", "estoque"]);
 jest.mock("@/hooks/useVisibleModules", () => ({ useVisibleModules: () => mockModulos }));
@@ -156,15 +156,12 @@ describe("loja sem nenhum produto", () => {
     expect(um("pdv-vender-sem-cadastro")).toBeNull();
   });
 
-  test("computador: sem o filtro e sem \"Digitar código\", que não servem sem produto", async () => {
+  test("computador: sem o convite, o filtro e \"Digitar código\"; com produto, os três continuam", async () => {
+    const pecas = ["convite-de-avisos", "filtro", "digitar-codigo"];
     await tela(vazio);
-    const vazia = host.textContent || "";
-    await tela({ ...vazio, semCadastro: null });
-    const deSempre = host.textContent || "";
-    for (const t of ["Digitar código", "Todos"]) {
-      expect(deSempre).toContain(t);
-      expect(vazia).not.toContain(t);
-    }
+    for (const id of pecas) expect(um(id)).toBeNull();
+    await tela({ products: [P("a")], semCadastro: sc(false) });
+    for (const id of pecas) expect(um(id)).toBeTruthy();
   });
 
   test("cobra com o valor e o nome; sem nome vai null", async () => {
