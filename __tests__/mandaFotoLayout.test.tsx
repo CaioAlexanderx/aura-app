@@ -18,7 +18,7 @@ import { EstoqueSemProdutos } from "@/components/manda-foto/EstoqueSemProdutos";
 import { Fundo } from "@/components/manda-foto/pecas";
 
 const nada = () => {};
-const LOTE: any = { id: "l1", origem: "foto", status: "aberto", fotos: 3, miniaturas: [], prazo: "2026-12-31T13:00:00Z", pecas_prontas: 0, faltam_preco: 0, guardadas: 0 };
+const LOTE: any = { id: "l1", origem: "foto", status: "recebido", fotos: 3, miniaturas: [], prazo: "2026-12-31T13:00:00Z", pecas_prontas: 0, faltam_preco: 0, guardadas: 0 };
 const base = (lotes: any[]) => {
   let t: any;
   act(() => { t = renderer.create(<EstoqueSemProdutos companyId="c1" situacao={{ ligado: true, lote: lotes[0] || null, lotes, prazo_se_mandar_agora: null } as any} onMandarFoto={nada} onConferir={nada} onPlanilha={nada} onMao={nada} />); });
@@ -48,11 +48,13 @@ test("nada fica invisível por segundos: a entrada em sequência acaba em menos 
 
 test("a tela ocupa a área que rola no celular e acompanha a mudança; no computador, a casca manda", async () => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-  let medir: any;
+  // react-native-web também usa o observador: chama todos.
+  let olhos: any[] = [];
+  const medir = () => olhos.forEach((f) => f([]));
   const parou = jest.fn();
-  (globalThis as any).ResizeObserver = class { constructor(f: any) { medir = f; } observe() {} disconnect() { parou(); } };
+  (globalThis as any).ResizeObserver = class { constructor(f: any) { olhos.push(f); } observe() {} unobserve() {} disconnect() { parou(); } };
   const abrir = async (display: string) => {
-    medir = undefined;
+    olhos = [];
     const area = document.createElement("div");
     area.style.overflowY = "auto"; area.style.display = display;
     let alto = 700;
