@@ -11,8 +11,8 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   estoque: 'essencial', configuracoes: 'essencial',
   // 30/12/2026 -- "Meu ano" (/meu-ano): o ano da loja MEI contra o limite, com
   // as vendas e as notas do mes. Chave PROPRIA (regra 3), Essencial, como o
-  // Financeiro. O menu so mostra na loja MEI (`meiToggle`, filtrado no
-  // _layout). O backend (services/modules.js) ainda NAO conhece a chave.
+  // Financeiro. O menu so mostra na loja MEI (soNaLojaMei, em
+  // utils/meuAno). O backend (services/modules.js) ainda NAO conhece a chave.
   meu_ano: 'essencial',
   // 30/10/2026 -- Fornecedores ganha modulo proprio. O item /fornecedores do
   // NAV usava mod "estoque" emprestado (regra 3), e quem so consulta o estoque
