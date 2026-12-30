@@ -234,6 +234,12 @@ export type Modelo = {
    * grade, ou a linha única). Opcional; não é o código do fornecedor.
    */
   codigoInterno?: string | null;
+  /**
+   * 30/12/2026: o markup (em %, sobre o maior custo) que deu o preço do modelo
+   * no "Aplicar". null ou ausente = preço digitado pela lojista, ou sem preço.
+   * Enquanto houver, o preço acompanha o custo e o próximo "Aplicar".
+   */
+  markup?: number | null;
   /** Uso das regras: o nome lido da nota, sem acento, para a próxima nota achar o modelo. */
   chaveDoNome?: string;
   /** Uso das regras: os dois modelos antes de juntar. */
@@ -353,7 +359,11 @@ export type AcaoDoModelo =
   | { tipo: "mudarCodigoInterno"; modeloId: string; corId?: string | null; tamanho?: string | null; codigo: string | null }
   /** Preço só destes tamanhos; null volta ao do modelo. */
   | { tipo: "mudarPrecoDosTamanhos"; modeloId: string; tamanhos: Array<string | null>; preco: number | null }
-  /** Só nos novos que ainda não têm preço, sobre o maior custo do modelo. */
+  /**
+   * "Markup" dos produtos novos, sobre o maior custo do modelo: preenche os que
+   * estão sem preço e refaz os que vieram de um markup. O preço digitado pela
+   * lojista (no modelo ou nos tamanhos) e o dos produtos da loja ficam.
+   */
   | { tipo: "aplicarMargem"; margem: number }
   | { tipo: "mudarMinimo"; modeloId: string; minimo: number | null }
   | { tipo: "mudarMinimoDosTamanhos"; modeloId: string; tamanhos: Array<string | null>; minimo: number | null }
@@ -467,4 +477,14 @@ export function maximoNaCelula(modelo: Pick<Modelo, "celulas" | "distribuicao">,
   if (!d) return null;
   const c = celulaDe(modelo, corId, tamanho);
   return Math.max(0, Math.round((d.faltam + (c ? c.quantidade : 0)) * 1000) / 1000);
+}
+
+/** Produto novo que entra: o único que o "Aplicar" do markup alcança. */
+export function recebeMarkup(m: Pick<Modelo, "foraDaEntrada" | "produtoId" | "tipo">): boolean {
+  return !m.foraDaEntrada && !m.produtoId && m.tipo !== "soltos";
+}
+
+/** Tem preço que a lojista digitou (não veio do markup). */
+export function precoDigitado(m: Pick<Modelo, "preco" | "markup">): boolean {
+  return !!m.preco && (m.markup ?? null) === null;
 }

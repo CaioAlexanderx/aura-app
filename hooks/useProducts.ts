@@ -265,10 +265,11 @@ export function useProducts() {
   }
 
   const addMutation = useMutation({
-    mutationFn: (body: any) => companiesApi.createProduct(companyId!, body),
-    onSuccess: (data: any) => {
+    mutationFn: ({ body }: { body: any; silent?: boolean }) => companiesApi.createProduct(companyId!, body),
+    onSuccess: (data: any, vars) => {
       qc.invalidateQueries({ queryKey: ["products", companyId] });
-      toast.success("Produto cadastrado!");
+      // `silent`: quem chamou já diz na tela que o produto foi guardado.
+      if (!vars?.silent) toast.success("Produto cadastrado!");
       // Se o backend detectou produtos similares sem variantes, expõe a sugestão
       // para que estoque.tsx possa abrir o MergeDuplicatesModal automaticamente.
       if (data?.merge_suggestion) {
@@ -313,12 +314,12 @@ export function useProducts() {
   // onError da mutation ja mostra o toast, entao o catch e silencioso de
   // proposito -- o comportamento visivel para quem nao usa o retorno
   // continua identico ao de antes.
-  async function addProduct(product: Product): Promise<any | null> {
+  async function addProduct(product: Product, opts?: { silent?: boolean }): Promise<any | null> {
     // FIX(9): mensagem clara para conta de funcionario sem empresa associada
     if (!companyId) { toast.error("Sua conta não esta associada a uma empresa. Contate o administrador."); return null; }
     if (isDemo) return null;
     try {
-      return await addMutation.mutateAsync(buildBody(product));
+      return await addMutation.mutateAsync({ body: buildBody(product), silent: opts?.silent });
     } catch (_) {
       return null;
     }

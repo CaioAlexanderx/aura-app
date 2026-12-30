@@ -14,7 +14,10 @@ import React from "react";
 import { View, Text } from "react-native";
 import { router } from "expo-router";
 import type { LucroDoPeriodo } from "@/services/salesApi";
+import { usePodeGuardar } from "@/components/vendidos/useGuardarVendido";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
+import { useAuthStore } from "@/stores/auth";
+import { ROTA_VENDIDOS, TEXTOS_VENDIDOS } from "@/utils/vendidosSemCadastro";
 import { C, WEB, animaRise, superficie, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Interruptor } from "@/components/screens/configuracoes/casca/pecas";
 import { avisoSemCusto, brl, destinoDosCustos, margemTexto } from "@/utils/lucroDaVenda";
@@ -28,9 +31,27 @@ type Props = {
   celular?: boolean;
 };
 
+function LinkDosCustos({ href, peq }: { href: string; peq?: boolean }) {
+  return <LinkAmbar testID="vendas-cadastrar-custos" peq={peq} onPress={() => router.push(href as any)}>Cadastrar custos</LinkAmbar>;
+}
+
+/** 30/12/2026: item vendido sem cadastro não tem onde pôr o custo; antes ele
+ *  vira produto. "Cadastrar custos" fica só se sobra item de produto. */
+function CaminhosDoSemCadastro({ href, soSemCadastro, peq }: { href: string | null; soSemCadastro: boolean; peq?: boolean }) {
+  const { consolidatedView } = useAuthStore();
+  const guardar = usePodeGuardar() && !consolidatedView;
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16 }}>
+      {guardar ? <LinkAmbar testID="vendas-guardar-vendidos" peq={peq} onPress={() => router.push(ROTA_VENDIDOS as any)}>{TEXTOS_VENDIDOS.guardarNoEstoque}</LinkAmbar> : null}
+      {href && !(guardar && soSemCadastro) ? <LinkDosCustos href={href} peq={peq} /> : null}
+    </View>
+  );
+}
+
 export function PlacaDoLucro({ lucro, mostrar, onMostrar, rotuloDoPeriodo, celular }: Props) {
   const visiveis = useVisibleModules();
   const hrefCustos = destinoDosCustos(visiveis);
+  const semCadastro = Number(lucro?.itens_sem_cadastro) || 0;
   const aviso = avisoSemCusto(lucro, celular);
   const v = (n: number | null | undefined) => (lucro && n != null ? brl(n) : "—");
   const interruptor = (
@@ -92,9 +113,9 @@ export function PlacaDoLucro({ lucro, mostrar, onMostrar, rotuloDoPeriodo, celul
               <AvisoAmbar
                 testID="vendas-aviso-sem-custo"
                 compacto={celular}
-                direita={hrefCustos ? (
-                  <LinkAmbar testID="vendas-cadastrar-custos" peq={celular} onPress={() => router.push(hrefCustos as any)}>Cadastrar custos</LinkAmbar>
-                ) : undefined}
+                direita={semCadastro > 0
+                  ? <CaminhosDoSemCadastro href={hrefCustos} soSemCadastro={semCadastro >= Number(lucro?.itens_sem_custo)} peq={celular} />
+                  : hrefCustos ? <LinkDosCustos href={hrefCustos} peq={celular} /> : undefined}
               >
                 {aviso}
               </AvisoAmbar>

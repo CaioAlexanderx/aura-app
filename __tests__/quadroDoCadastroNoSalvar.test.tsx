@@ -209,7 +209,7 @@ test("mudar o nome da cor mantém a identidade dela; nome repetido avisa e não 
 
 test("outro preço para alguns tamanhos: vale em todas as cores e só então o mapa vai", async () => {
   const tree = await montar({ editProduct: PRODUTO });
-  expect(textoDe(porId(tree, "quadro-margem")[0])).toBe("Margem de 150% sobre o custo");
+  expect(textoDe(porId(tree, "quadro-margem")[0])).toBe("Markup de 150% sobre o custo");
   tocar(tree, "modelo-cadastro-outro-preco");
   tocar(tree, "modelo-cadastro-preco-de-M");
   escrever(tree, "modelo-cadastro-preco-destes", "6500");

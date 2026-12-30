@@ -12,6 +12,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { WEB } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { SugestaoDeArte } from "@/components/artes/SugestaoDeArte";
 import { CartaoCalendarioPainel } from "@/components/calendario-financeiro/CartaoCalendarioPainel";
 import { ConsolidatedBreakdownCard } from "@/components/screens/dashboard/ConsolidatedBreakdownCard";
 import { formatTransactionDescription } from "@/components/screens/dashboard/types";
@@ -115,6 +116,7 @@ export function PainelVidro(p: Props) {
           </View>
         )}
       </View>
+      {!isDemo && visiveis.has("estoque.artes") ? <SugestaoDeArte celular={celular} onAbrir={onAbrir} /> : null}
       {!isDemo && !consolidado ? <DataDoComercio podePromocao={p.podePromocao} celular={celular} /> : null}
     </View>
   );

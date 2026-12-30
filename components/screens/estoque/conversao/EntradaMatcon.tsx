@@ -139,7 +139,7 @@ export function EntradaMatcon({ companyId, lojaNome, nota, matcon, categorias, o
       if (preco) { novas[l.n] = { ...novas[l.n], preco }; n++; }
     });
     if (n) setEdicoes(novas);
-    setRecadoDaMargem(TM.margemAplicada(n, fmtQty(margem)));
+    setRecadoDaMargem(TM.markupNosSemPreco(n, fmtQty(margem)));
   }
 
   function aplicarCategoria(categoria: string) {
