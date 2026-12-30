@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { Colors } from "@/constants/colors";
-import { C, WEB, animaRise, superficie, tx, type Variante } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, WEB, animaRise, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import type { SeloDoPainel } from "./regras/comparacao";
-import { SETA_DESCE, SETA_SOBE, TOM, vidroDoPainel, type Tom } from "./tons";
+import { SETA_DESCE, SETA_SOBE, TOM, cabecaDoCartao, cartaoPrincipal, segundoNivel, type Tom } from "./tons";
 
 export const SETA = "M9 18l6-6-6-6";
 
@@ -47,17 +47,24 @@ export function Selo({ tom, seta, children, peq, testID, style }: { tom: Tom; se
   );
 }
 
-/** Cartão de vidro (28) ou seco (20), com o espaço de dentro de cada um. `entra`: a vez dele na cascata (s). */
-export function Cartao({ variante, celular, rotulo, testID, gap = 2, entra, style, children }: {
-  variante: Variante; celular: boolean; rotulo?: string; testID?: string; gap?: number; entra?: number; style?: any; children: ReactNode;
+const dentro = (celular: boolean, principal: boolean) => (celular ? 16 : principal ? 22 : 20);
+
+/** Cartão principal (sólido) ou de segundo nível, com o espaço de dentro de cada um. `entra`: a vez dele na cascata (s). */
+export function Cartao({ nivel, celular, rotulo, testID, gap = 2, entra, style, children }: {
+  nivel: "principal" | "segundo"; celular: boolean; rotulo?: string; testID?: string; gap?: number; entra?: number; style?: any; children: ReactNode;
 }) {
-  const vidro = variante === "glass";
+  const principal = nivel === "principal";
   return (
     <View testID={testID} accessibilityLabel={rotulo} {...(rotulo && WEB ? ({ role: "region" } as any) : null)}
-      style={[vidro ? vidroDoPainel(28) : superficie(variante, 20), { padding: celular ? 16 : vidro ? 22 : 20, gap, minWidth: 0 }, entra == null ? null : animaRise(entra), style]}>
+      style={[principal ? cartaoPrincipal(28) : segundoNivel(20), { padding: dentro(celular, principal), gap, minWidth: 0 }, entra == null ? null : animaRise(entra), style]}>
       {children}
     </View>
   );
+}
+
+/** O cabeçalho do cartão principal: o título e os controles dele, de borda a borda. `mb` soma com o `gap` do cartão. */
+export function CabecaDoCartao({ celular, mb = 0, children }: { celular: boolean; mb?: number; children: ReactNode }) {
+  return <View style={[cabecaDoCartao(28, dentro(celular, true), celular), { justifyContent: "center", marginBottom: mb }]}>{children}</View>;
 }
 
 export function TituloDoCartao({ children, direita, mb = 4 }: { children: string; direita?: ReactNode; mb?: number }) {

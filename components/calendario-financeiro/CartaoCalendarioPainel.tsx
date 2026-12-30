@@ -17,7 +17,7 @@ import { useRouter } from "expo-router";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { C, animaRise } from "@/components/screens/configuracoes/casca/cfgVisual";
-import { TOM, vidroDoPainel } from "@/components/painel-vidro/tons";
+import { TOM, cabecaDoCartao, cartaoPrincipal } from "@/components/painel-vidro/tons";
 import { Feixe, Ponto, estiloDaLuz, marca } from "@/components/painel-vidro/movimento";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { toast } from "@/components/Toast";
@@ -144,11 +144,11 @@ function Cartao() {
 
   return (
     <View
-      style={[vidroDoPainel(28), s.cartao, compacto && s.cartaoCompacto, animaRise(0.2)]}
+      style={[cartaoPrincipal(28), s.cartao, compacto && s.cartaoCompacto, animaRise(0.2)]}
       onLayout={(e) => setLargura(e.nativeEvent.layout.width)}
       role="region" accessibilityLabel="Calendário de contas" testID="painel-calendario"
     >
-      <View style={[s.cabecalho, compacto && { flexWrap: "nowrap" }]}>
+      <View style={[s.cabecalho, cabecaDoCartao(28, compacto ? 16 : 22, compacto), { marginBottom: compacto ? 2 : 4 }, compacto && { flexWrap: "nowrap" }]}>
         <View style={s.selo}><Traco d={CARTEIRA} tam={compacto ? 17 : 18} cor={Colors.violet3} /></View>
         <View style={[s.titulos, compacto && { flexBasis: 0 }]}>
           <Text role="heading" aria-level={2} style={[s.titulo, compacto && { fontSize: 15 }]}>Calendário de contas</Text>
@@ -348,7 +348,7 @@ const s = StyleSheet.create({
   cartaoCompacto: { padding: 16, gap: 10 },
   cabecalho: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
   selo: { width: 36, height: 36, borderRadius: 10, backgroundColor: T.violetaD, alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  titulos: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: 1 },
+  titulos: { flexGrow: 1, flexShrink: 1, flexBasis: 168, minWidth: 0, gap: 1 },
   titulo: { fontSize: 16, fontWeight: "700", color: Colors.ink },
   apoio: { fontSize: 12, color: T.tinta3 },
   semana: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: T.linha, borderRadius: 10 },

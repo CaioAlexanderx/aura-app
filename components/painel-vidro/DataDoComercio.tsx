@@ -9,10 +9,11 @@ import { useAuthStore } from "@/stores/auth";
 import { CHAVE_PROMOCOES } from "@/hooks/usePromocoesDePor";
 import { WebPortal } from "@/components/WebPortal";
 import { CriarPromocaoModal } from "@/components/screens/blackfriday/dePor/CriarPromocaoModal";
-import { C, superficie, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { chaveDaData, proximaData, textoDaData, tituloDaData } from "./regras/dataDoComercio";
 import { adiar, foiAdiado } from "./regras/lembranca";
+import { segundoNivel } from "./tons";
 
 export function DataDoComercio({ podePromocao, celular }: { podePromocao: boolean; celular: boolean }) {
   const { company, consolidatedView } = useAuthStore();
@@ -37,7 +38,7 @@ export function DataDoComercio({ podePromocao, celular }: { podePromocao: boolea
   }
 
   return (
-    <View testID="painel-data" style={[superficie("dry", 20), { flexDirection: "row", alignItems: "center", gap: celular ? 10 : 14, flexWrap: "wrap", paddingVertical: 16, paddingHorizontal: celular ? 16 : 20 }]}>
+    <View testID="painel-data" style={[segundoNivel(20), { flexDirection: "row", alignItems: "center", gap: celular ? 10 : 14, flexWrap: "wrap", paddingVertical: 16, paddingHorizontal: celular ? 16 : 20 }]}>
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, gap: 2 }}>
         <Text style={tx(15, C.ink, "700")}>{tituloDaData(d)}</Text>
         <Text style={tx(13, C.ink2, "400", { lineHeight: 19 })}>{textoDaData(d, podePromocao)}</Text>

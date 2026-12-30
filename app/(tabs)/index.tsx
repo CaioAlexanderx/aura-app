@@ -186,7 +186,7 @@ export default function DashboardScreen() {
         style={{ flex: 1, position: "relative", zIndex: 1 }}
         contentContainerStyle={celular
           ? { padding: 16, paddingBottom: 32, gap: 12, width: "100%" }
-          : { paddingTop: 10, paddingHorizontal: 32, paddingBottom: 44, maxWidth: 1160, alignSelf: "center", width: "100%" }}
+          : { paddingTop: 14, paddingHorizontal: 32, paddingBottom: 44, maxWidth: 1160, alignSelf: "center", width: "100%" }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.violet3} colors={[Colors.violet3]} />}
       >
         <Cabecalho

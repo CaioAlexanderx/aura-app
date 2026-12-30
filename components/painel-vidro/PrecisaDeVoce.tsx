@@ -4,18 +4,18 @@ import { C, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { reais } from "@/components/calendario-financeiro/regras";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
 import { Ponto } from "./movimento";
-import { Cartao, IconeNoTom, Linha, Selo, TituloDoCartao, numero } from "./pecas";
+import { CabecaDoCartao, Cartao, IconeNoTom, Linha, Selo, TituloDoCartao, numero } from "./pecas";
 import { tomMaisGrave, type Pendencia } from "./regras/precisaDeVoce";
 import { ICONE, TOM } from "./tons";
 
 export function PrecisaDeVoce({ lista, celular, entra, onAbrir }: { lista: Pendencia[]; celular: boolean; entra?: number; onAbrir: (rota: string) => void }) {
   const { m } = useValoresOcultos();
   return (
-    <Cartao variante="glass" celular={celular} entra={entra} rotulo="Precisa de você" testID="painel-precisa"
+    <Cartao nivel="principal" celular={celular} entra={entra} rotulo="Precisa de você" testID="painel-precisa"
       style={celular ? null : { flexGrow: 1, flexShrink: 1, flexBasis: 380 }}>
-      <TituloDoCartao mb={6} direita={lista.length ? (
+      <CabecaDoCartao celular={celular} mb={celular ? 4 : 6}><TituloDoCartao mb={0} direita={lista.length ? (
         <Selo tom={tomMaisGrave(lista)} testID="precisa-quantas" style={{ minWidth: 28, minHeight: 28, borderRadius: 14, justifyContent: "center", alignSelf: "center" }}>{String(lista.length)}</Selo>
-      ) : undefined}>Precisa de você</TituloDoCartao>
+      ) : undefined}>Precisa de você</TituloDoCartao></CabecaDoCartao>
       {lista.map((p) => (
         <Linha key={p.chave} altura={60} onPress={() => onAbrir(p.rota)} testID={"precisa-" + p.chave}>
           <View style={{ flexShrink: 0 }}>

@@ -69,7 +69,7 @@ export function TrialBanner({ celular = false }: { celular?: boolean } = {}) {
 }
 
 const s = StyleSheet.create({
-  lugar: { width: "100%", maxWidth: 1160, alignSelf: "center", paddingHorizontal: 32, paddingTop: 12, zIndex: 1 },
+  lugar: { width: "100%", maxWidth: 1160, alignSelf: "center", paddingHorizontal: 32, paddingTop: 20, zIndex: 1 },
   lugarCelular: { paddingHorizontal: 16 },
   banner: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
