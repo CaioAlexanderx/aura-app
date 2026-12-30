@@ -121,6 +121,7 @@ test("a frase do servidor para o nome que falta também abre o bloco", () => {
 test.each([
   // As frases que o servidor grava hoje (Aura-backend, services/ncmDaNota.js).
   "A nota ficou pendente: faltam o nome e o NCM do que foi vendido. Preencha e emita a nota.",
+  "A nota ficou pendente: falta o nome ou o NCM de 2 itens. Preencha e emita a nota.",
   'A nota ficou pendente: falta o NCM de "vestido", e o nome e o NCM do que foi vendido sem descrição. Preencha e emita a nota.',
   'A nota ficou pendente: falta o NCM de "vestido". Preencha e emita a nota.',
 ])("a frase do servidor abre o bloco: %s", (frase) => {

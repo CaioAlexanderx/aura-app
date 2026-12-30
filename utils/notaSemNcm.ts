@@ -23,7 +23,7 @@ export const TEXTOS_NOTA_PENDENTE = {
   faltaUm: "Falta o NCM. Preencha aqui mesmo.",
   faltaDestes: "Falta o NCM destes produtos. Preencha aqui mesmo.",
   faltaNomeUm: "Faltam o nome e o NCM. Preencha aqui mesmo.",
-  faltaNomeDestes: "Faltam nome e NCM destes produtos. Preencha aqui mesmo.",
+  faltaNomeDestes: "Falta o nome ou o NCM destes itens. Preencha aqui mesmo.",
   placeholder: "NCM (8 números)",
   gerar: "Gerar",
   naTabela: "Na tabela oficial:",
@@ -65,7 +65,7 @@ type NotaComMotivo = { status?: string | null; error_message?: string | null } |
 
 /** A nota gravada espera o NCM? (A pendente da troca pode ter outro motivo.) */
 export function esperaNcm(nota: NotaComMotivo): boolean {
-  return !!nota && nota.status === "pendente" && /faltam? o (nome e o )?NCM|está sem NCM/i.test(nota.error_message || "");
+  return !!nota && nota.status === "pendente" && /faltam? o (nome (e|ou) o )?NCM|está sem NCM/i.test(nota.error_message || "");
 }
 
 /** Embaixo de "Nota fiscal pendente", a frase começa direto pelo que falta. */
