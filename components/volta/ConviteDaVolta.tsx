@@ -13,8 +13,13 @@ import { D, VoltaCombinada } from "./VoltaCombinada";
 import { TEXTOS_VOLTA as T } from "./regras";
 import { useOfertaDaVolta } from "./useVolta";
 
+/** Nas outras vendas nada é montado: a tela final não pergunta nada ao servidor. */
 export function ConviteDaVolta({ venda }: { venda: { saleNumber?: number | null; offline?: boolean } }) {
-  const oferecer = useOfertaDaVolta(venda.saleNumber === 1 && !venda.offline);
+  return venda.saleNumber === 1 && !venda.offline ? <Convite /> : null;
+}
+
+function Convite() {
+  const oferecer = useOfertaDaVolta(true);
   const [aberta, setAberta] = useState(false);
   if (!oferecer && !aberta) return null;
   return (
