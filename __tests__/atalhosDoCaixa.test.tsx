@@ -91,7 +91,10 @@ describe("mapa de atalhos do Caixa", () => {
   });
 
   test("nunca tecla solta, nunca Enter sozinho, nunca Tab no Caixa", () => {
-    for (const k of ["c", "v", "m", "k", "1", "+", "Enter", "Tab", " ", "ArrowDown"]) {
+    // 30/12/2026: ↑ ↓ e o + / − do NUMÉRICO viraram a quantidade do carrinho
+    // (__tests__/quantidadePeloTeclado.test.tsx). O + e o − da fileira de
+    // cima (os que o leitor manda) continuam sem fazer nada.
+    for (const k of ["c", "v", "m", "k", "1", "+", "-", "Enter", "Tab", " "]) {
       const d = resolverAtalho(tecla({ key: k, code: k === "Enter" ? "Enter" : undefined }), LIVRE);
       expect(d).toEqual({ acao: null, segurar: false });
     }

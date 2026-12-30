@@ -244,8 +244,8 @@ export const erroDaCelula = (erros: ErroNoModelo[], corId: string | null, tamanh
 export function semOsErrosDaAcao(erros: ErroNoModelo[], acao: AcaoDoModelo): ErroNoModelo[] {
   if (!erros.length) return erros;
   if (acao.tipo === "desfazer" || !("modeloId" in acao)) return [];
-  if ((acao.tipo === "mudarQuantidade" || acao.tipo === "mudarBarras" || acao.tipo === "mudarLote")) {
-    const fica = erros.filter((e) => !(e.modeloId === acao.modeloId && mesmaCelula(e, acao.corId, acao.tamanho)));
+  if ((acao.tipo === "mudarQuantidade" || acao.tipo === "mudarBarras" || acao.tipo === "mudarLote" || (acao.tipo === "mudarCodigoInterno" && (acao.corId !== undefined || acao.tamanho !== undefined)))) {
+    const fica = erros.filter((e) => !(e.modeloId === acao.modeloId && mesmaCelula(e, acao.corId ?? null, acao.tamanho ?? null)));
     return fica.length === erros.length ? erros : fica;
   }
   return erros.filter((e) => e.modeloId !== acao.modeloId);
@@ -283,6 +283,7 @@ export function textoDaAcao(acao: AcaoDoModelo, antes: ConferenciaPorModelo, dep
     case "mudarCusto": return D.custo;
     case "mudarNcm": return D.ncm;
     case "mudarBarras": return D.barras;
+    case "mudarCodigoInterno": return D.codigoInterno;
     case "mudarLote": return D.lote;
     case "mudarPreco":
     case "mudarPrecoDosTamanhos": return D.preco;
@@ -307,6 +308,7 @@ export function textoDaAcao(acao: AcaoDoModelo, antes: ConferenciaPorModelo, dep
     }
     case "juntarDeVolta": return D.juntouDeVolta;
     case "juntar": return TM.juntou;
+    case "darCorETamanho": return d && d.tipo === "novo" ? TM.deuCorETamanho(d.nome) : D.nadaMudou;
     case "separarDeNovo": return D.separouDeNovo;
     case "naoAgrupar": return TM.soltou;
     case "naoAgruparNada": return TM.geralSolto;

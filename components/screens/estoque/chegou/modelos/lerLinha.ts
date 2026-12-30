@@ -17,7 +17,7 @@
 import type { ItemDoModeloNaNota, LugarNaLinha, Papel, Pedaco, RegrasDoFornecedor } from "./tipos";
 import { chaveDoTamanho, maiuscula, tamanhoPossivel, type TamanhoPossivel } from "./tamanhos";
 import {
-  corAbreviada, ehAbreviada, ehCodigo, ehComplemento, ehCor, ehCorNoLugar, ehDoProduto, ehEstampa, ehFeitio, ehMedida, ehRoupa, ehUnidade, naoEhTamanhoDepoisDe, nomeDaCorLida,
+  corAbreviada, ehAbreviada, ehCodigo, ehComplemento, ehCor, ehCorDoFimDaRoupa, ehCorNoLugar, ehDoProduto, ehEstampa, ehFeitio, ehMedida, ehRoupa, ehUnidade, naoEhTamanhoDepoisDe, nomeDaCorLida,
 } from "./palavras";
 
 export type LinhaLida = {
@@ -114,6 +114,8 @@ export function separarPalavras(texto: string): Palavra[] {
     }
     if (k === "OFF" && /^WHIT/.test(k1)) { const p = por(t + " " + brutas[++i]); p.k = "OFF-WHITE"; continue; }
     if (k === "TIE" && k1 === "DYE") { const p = por(t + " " + brutas[++i]); p.k = "TIE-DYE"; continue; }
+    // "TERRA COTA" é uma cor só (a paleta escreve "Terracota").
+    if (k === "TERRA" && k1 === "COTA") { const p = por(t + " " + brutas[++i]); p.k = "TERRACOTA"; continue; }
     if (k === "RECEM" && /^NASCID[OA]$/.test(k1)) { const p = por(t + " " + brutas[++i]); p.tam = tamanhoPossivel("RN"); continue; }
     // "6 A 9 MESES", "3 MESES", "2 ANOS", "6-9 MESES".
     if (/^\d{1,2}([-/]\d{1,2})?$/.test(k)) {
@@ -134,6 +136,14 @@ export function separarPalavras(texto: string): Palavra[] {
       const tam = tamanhoPossivel(m[2]);
       if (tam && (ehCodigo(m[1]) || ehCor(m[1]) || ehEstampa(m[1]) || tam.forca >= 45)) {
         por(t.slice(0, m[1].length));
+        por(t.slice(m[1].length + 1));
+        continue;
+      }
+      // Tudo colado com hífen: "CANELADA-AZUL-P" é nome, cor e tamanho.
+      const h = tam ? /^([A-Z]{2,}(?:-[A-Z]{2,})*)-([A-Z]+(?:-[A-Z]+)?)$/.exec(m[1]) : null;
+      if (h && ehCor(h[2]) && !ehCor(h[1]) && !ehCodigo(h[1])) {
+        por(t.slice(0, h[1].length));
+        por(t.slice(h[1].length + 1, m[1].length));
         por(t.slice(m[1].length + 1));
         continue;
       }
@@ -182,7 +192,8 @@ type Linha = {
   certa: boolean;
 };
 
-const CAPITULO_DE_ROUPA = /^(61|62|64|65|4203|7113|7117|9619)/;
+// 6812.91: "vestuário de amianto" no nome, mas há fornecedor de roupa que usa (30/12/2026).
+const CAPITULO_DE_ROUPA = /^(61|62|64|65|4203|681291|7113|7117|9619)/;
 
 function deRoupa(item: ItemDoModeloNaNota, ps: Palavra[]): boolean {
   const ncm = String(item.ncm || "").replace(/\D/g, "");
@@ -498,6 +509,17 @@ function acharCores(linhas: Linha[]) {
     l.cor = nome.slice(t.de, ate);
     l.nome = nome.slice(0, t.de).concat(nome.slice(ate));
   });
+
+  // 2b. Peça de roupa com tamanho que termina numa cor que só vale no lugar dela
+  //     ("REGATA PONTO TRANÇADO ROSE P"): a última palavra é a cor.
+  for (let n = abertas.length - 1; n >= 0; n--) {
+    const l = abertas[n], { ps, nome } = l;
+    const ultima = nome.length >= 2 ? ps[nome[nome.length - 1]] : null;
+    if (!l.roupa || l.tam < 0 || !ultima || ultima.dito === "nome" || !ehCorDoFimDaRoupa(ultima.k)) continue;
+    l.cor = [nome[nome.length - 1]];
+    l.nome = nome.slice(0, -1);
+    abertas.splice(n, 1);
+  }
 
   // 3. Cor que não está em lista nenhuma ("CANDY", "FLORAL"): o que sobra depois
   //    de um nome que outras linhas já mostraram, com outra cor no lugar.
