@@ -459,9 +459,11 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         <CompanySwitcher variant="casca" />
       </div>
       <nav className="casca-lista" aria-label="Menu">
-        {curto ? curto.map((i, pos) => (
-          <ItemDoMenu key={i.r} ordem={pos} nome={i.l} icone={i.ic} atual={isA(p, i.r)} onAbrir={() => ro.push(i.r as any)} />
-        )) : filteredNav.map((s, g) => (
+        {curto ? (
+          <div className="casca-grupo">
+            {curto.map((i, pos) => <ItemDoMenu key={i.r} ordem={pos} nome={i.l} icone={i.ic} atual={isA(p, i.r)} onAbrir={() => ro.push(i.r as any)} />)}
+          </div>
+        ) : filteredNav.map((s, g) => (
           <div key={s.s} className="casca-grupo">
             <div className="casca-meta casca-grupo-nome casca-rotulo">{s.s}</div>
             {s.i.map((i, pos) => {

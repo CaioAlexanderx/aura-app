@@ -62,7 +62,8 @@ const OUTRA = "22222222-2222-4222-8222-222222222222";
 function resposta(over: any = {}) {
   return {
     company_id: LOJA, regime: "mei", e_mei: true, ano: 2027, hoje: "2027-01-20", atividade: "comercio",
-    numeros: { ano: 2027, limite: 110000, inss: 80, cbs_ibs: 1 }, boleto: null,
+    numeros: { ano: 2027, limite: 110000, inss: null, cbs_ibs: 1 },
+    boleto: { ano: 2027, atividade: "comercio", inss: null, icms: 1, iss: 0, cbs_ibs: 1, parte_conhecida: 2, total: null, boleto_confirmado: false },
     limite: { valor: 110000, anual: 110000, proporcional: false, meses_de_atividade: 12, alertas_pct: [60, 80, 100] },
     faturamento_do_ano: 4860, faturamento_por_mes: [4860, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     situacao: { used_pct: 4.4, alert_level: null, faixa: "dentro_do_limite", mensagem: null },

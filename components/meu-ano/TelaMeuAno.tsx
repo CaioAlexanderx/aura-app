@@ -18,7 +18,7 @@ import { ICONE, TOM, cheia } from "@/components/painel-vidro/tons";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 import { Meta, TituloCfg } from "@/components/screens/configuracoes/casca/cfgUi";
 import { C, WEB, animaRise, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
-import { useMenuCurto } from "@/hooks/useMenuCurto";
+import { useMenuCurto, type MenuCurto } from "@/hooks/useMenuCurto";
 import { useMeuAno } from "@/hooks/useMeuAno";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { useAuthStore } from "@/stores/auth";
@@ -96,8 +96,7 @@ function LinhaDasNotas({ t, onAbrir, celular }: { t: TelaDoAno; onAbrir?: () => 
 }
 
 /** Ligado: a porta de volta, como no mockup. Desligado: como deixar o menu curto. */
-function EscolhaDoMenu({ celular, visiveis }: { celular: boolean; visiveis: Set<string> }) {
-  const menu = useMenuCurto();
+function EscolhaDoMenu({ menu, celular, visiveis }: { menu: MenuCurto; celular: boolean; visiveis: Set<string> }) {
   if (!menu.lojaMei || !visiveis.has("meu_ano")) return null;
   const mudar = async (ligar: boolean) => {
     if (!(await menu.mudar(ligar))) toast.error("Não deu para guardar o menu. Tente de novo.");
@@ -114,6 +113,9 @@ function EscolhaDoMenu({ celular, visiveis }: { celular: boolean; visiveis: Set<
   );
 }
 
+/** No celular o fundo vai até a barra de baixo mesmo com pouco conteúdo (topo 52, barra curta 64, a de sempre 60). */
+const telaCheia = (curto: boolean): any => ({ minHeight: `calc(100dvh - ${curto ? 116 : 112}px)` });
+
 export function TelaMeuAno() {
   const { width } = useWindowDimensions();
   const celular = width <= LARGURA_CELULAR;
@@ -122,18 +124,19 @@ export function TelaMeuAno() {
   const visiveis = useVisibleModules();
   const lojas = useAuthStore((s: any) => s.availableCompanies);
   const { mei, carregando, tentarDeNovo } = useMeuAno();
+  const menu = useMenuCurto();
   const t = telaDoAno(mei, ocultos);
   const verNotas = visiveis.has("nfe") ? () => router.push(ROTA_NOTAS as any) : undefined;
 
   return (
-    <View style={{ flex: 1, position: "relative" }} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
+    <View style={[{ flex: 1, position: "relative" }, celular && WEB ? telaCheia(menu.ligado) : null]} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
       <FundoDoPainel celular={celular} />
       <ScrollView style={{ flex: 1, position: "relative", zIndex: 1 }}
         contentContainerStyle={celular
           ? { padding: 16, paddingBottom: 24, gap: 14, width: "100%" }
           : { paddingTop: 22, paddingHorizontal: 32, paddingBottom: 44, gap: 20, maxWidth: 1160, alignSelf: "center", width: "100%" }}>
         {/* No menu curto não existe o "Mais", onde mora a troca de loja. */}
-        {celular && (lojas?.length || 0) > 1 ? <CompanySwitcher variant="mobile" /> : null}
+        {celular && menu.ligado && (lojas?.length || 0) > 1 ? <CompanySwitcher variant="mobile" /> : null}
         <View style={{ gap: 4 }}>
           <Meta tamanho={11} testID="meu-ano-meta">{t ? t.meta : "MEI"}</Meta>
           <TituloCfg tamanho={celular ? 38 : 46}>Meu ano</TituloCfg>
@@ -143,7 +146,7 @@ export function TelaMeuAno() {
             <CartaoDoAno t={t} ocultos={ocultos} celular={celular} />
             <View style={celular ? { gap: 14 } : { flexGrow: 1, flexShrink: 1, flexBasis: 300, gap: 14, minWidth: 0 }}>
               {verNotas || mei.mesAtual ? <LinhaDasNotas t={t} celular={celular} onAbrir={verNotas} /> : null}
-              <EscolhaDoMenu celular={celular} visiveis={visiveis} />
+              <EscolhaDoMenu menu={menu} celular={celular} visiveis={visiveis} />
             </View>
           </View>
         ) : (
@@ -155,7 +158,7 @@ export function TelaMeuAno() {
               </Cartao>
             )}
             {/* Sem os números, a volta para o menu inteiro continua aqui. */}
-            <EscolhaDoMenu celular={celular} visiveis={visiveis} />
+            <EscolhaDoMenu menu={menu} celular={celular} visiveis={visiveis} />
           </>
         )}
       </ScrollView>
