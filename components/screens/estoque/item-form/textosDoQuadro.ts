@@ -11,7 +11,8 @@ import { TM } from "../chegou/modelos/textosModelos";
 export const TQ = {
   titulo: "Cores e tamanhos",
   comecar: "Começar por uma grade pronta",
-  margemUma: (pct: number) => "Margem de " + pct + "% sobre o custo",
+  // 30/12/2026: "Markup" (era "Margem"): a conta é sobre o custo.
+  margemUma: (pct: number) => "Markup de " + pct + "% sobre o custo",
   margemFaixa: TM.margemFaixa,
 
   // NOVO (fora do mockup): o quadro ainda sem cor nem tamanho.
