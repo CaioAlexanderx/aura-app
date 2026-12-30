@@ -40,7 +40,8 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   'estoque.historico_produto': 'essencial',
   // 30/12/2026 -- Avisar clientes (/estoque/avisar-clientes): as artes do que
   // esta acabando e do que voltou. Chave PROPRIA (regra 3), mesmo plano do
-  // Estoque, sem item no menu: abre pelo aviso do Painel.
+  // Estoque, sem item no menu: abre pela linha do Canal Digital e pelo aviso
+  // do Painel.
   'estoque.artes': 'essencial',
   // 13/10/2026 -- pagina "Black Friday" (/black-friday): funcoes da temporada
   // de fim de ano reunidas (o que vai faltar, assento de temporada, vale-troca

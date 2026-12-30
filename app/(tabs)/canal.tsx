@@ -13,6 +13,8 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
 import { WebPortal } from "@/components/WebPortal";
 import { IS_WIDE, TABS } from "@/components/screens/canal/shared";
+import { LINHA_AVISAR, LinhaAvisarClientes } from "@/components/screens/canal/LinhaAvisarClientes";
+import { ROTA_AVISAR } from "@/utils/arte/sugestoes";
 import { TabMeuSite } from "@/components/screens/canal/TabMeuSite";
 import { TabDesign } from "@/components/screens/canal/TabDesign";
 import { TabVitrine } from "@/components/screens/canal/TabVitrine";
@@ -49,6 +51,7 @@ export default function CanalDigitalScreen() {
 }
 
 function CanalDigital() {
+  const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string; order_id?: string }>();
   const [tab, setTab] = useState(() => abaDoEndereco(params.tab) ?? 0);
   const pedidoDoEndereco = valorDoLink(params.order_id);
@@ -68,9 +71,11 @@ function CanalDigital() {
 
   const irParaAba = useCallback((next: number) => {
     setAbaPendente(null);
+    // Avisar clientes é outra tela, mas sai de Meu Site com a mesma pergunta.
+    if (next === LINHA_AVISAR) { router.push(ROTA_AVISAR as any); return; }
     setAlteracaoNoSite(false);
     setTab(next);
-  }, []);
+  }, [router]);
   // Clique numa aba (ou no aviso/link com a tela já aberta): com Meu Site
   // sujo, pergunta; sem alteração, troca direto.
   const trocarDeAba = useCallback((next: number) => {
@@ -106,7 +111,6 @@ function CanalDigital() {
     else setAbaPendente(null);
   }
   const { company } = useAuthStore();
-  const router = useRouter();
   const {
     config, isLoading,
     saveConfig, isSaving,
@@ -169,6 +173,7 @@ function CanalDigital() {
         ) : undefined}
       />
       <AbrePeloLink pedido={pedidoDoEndereco} limpar={["order_id"]} mod="canal" abrir={() => setPedidoPedido(pedidoDoEndereco)} />
+      <LinhaAvisarClientes onAbrir={() => trocarDeAba(LINHA_AVISAR)} />
       <ScreenTabs
         tabs={TABS.map((t) => ({ key: t, label: t }))}
         active={TABS[tab]}

@@ -1,8 +1,8 @@
 // ============================================================
 // /estoque/avisar-clientes  Avisar clientes (30/12/2026)
 //
-// Sem item no menu: abre pela sugestão de arte do Painel. Módulo próprio
-// (estoque.artes). Refaz o /auth/me ao abrir (armadilha 1 do CLAUDE.md) e só
+// Sem item no menu: abre pela linha "Avisar clientes" do Canal Digital e pela
+// sugestão de arte do Painel. Módulo próprio (estoque.artes). Refaz o /auth/me ao abrir (armadilha 1 do CLAUDE.md) e só
 // decide depois. Vale numa loja e em "Todas as lojas" (cada peça com a sua).
 // ============================================================
 import { Redirect } from "expo-router";
