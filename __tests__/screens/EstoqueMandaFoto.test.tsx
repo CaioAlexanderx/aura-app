@@ -99,7 +99,8 @@ jest.mock("@/hooks/useBannerDeCategoria", () => ({
 }));
 jest.mock("@/hooks/useProductCategories", () => ({ useProductCategories: () => ({ categoryNames: ["Calçados"], categories: [], refetch: jest.fn() }) }));
 jest.mock("@/hooks/useEstoqueConsulta", () => ({ useEstoqueConsulta: () => ({ consulta: mockEstado.consulta, carregando: false, semCusto: false }) }));
-jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: {} }) }));
+jest.mock("@/hooks/usePdvSettings", () => ({ usePdvSettings: () => ({ settings: { venda_sem_cadastro: mockVendeSemCadastro } }) }));
+let mockVendeSemCadastro = true;
 let mockModulos = ["estoque", "configuracoes", "pdv", "estoque.colar_lista"];
 jest.mock("@/hooks/useVisibleModules", () => {
   const actual = jest.requireActual("@/hooks/useVisibleModules");
@@ -188,6 +189,7 @@ beforeEach(() => {
   mockSituacao.mockReset().mockResolvedValue(com());
   mockLink.mockReset().mockResolvedValue({ token: "t", url: "https://app.getaura.com.br/manda-foto/t", vence_em: "" });
   Object.assign(mockEstado, { semProdutos: true, demo: false, consulta: false, offline: false });
+  mockVendeSemCadastro = true;
   mockModulos = ["estoque", "configuracoes", "pdv", "estoque.colar_lista"];
 });
 afterEach(() => { act(() => { r && r.unmount(); }); r = null; });
@@ -230,6 +232,14 @@ test("1.3: recebidas, com as miniaturas, o resto e o Caixa", async () => {
   expect(porId(r, "estoque-mandar-foto")).toHaveLength(0);
   toca("estoque-ir-ao-caixa");
   expect(mockPush).toHaveBeenCalledWith("/pdv");
+});
+
+test("com a venda sem cadastro desligada no servidor, o convite não aparece", async () => {
+  mockVendeSemCadastro = false;
+  mockSituacao.mockResolvedValue(com(lote()));
+  await montar();
+  expect(porId(r, "estoque-fotos-recebidas")).toHaveLength(1);
+  expect(porId(r, "estoque-abrir-caixa")).toHaveLength(0);
 });
 
 test("quem não tem o Caixa não vê o convite para ele", async () => {

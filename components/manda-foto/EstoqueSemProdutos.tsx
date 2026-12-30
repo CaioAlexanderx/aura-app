@@ -57,7 +57,7 @@ export function EstoqueSemProdutos({ companyId, situacao, convite, onMandarFoto,
   /** A lista escrita no celular ou no computador, colada como texto (1.6b). */
   onLista?: () => void;
   onMao: () => void;
-  /** Sem o Caixa, o cartão "Com cliente no balcão" não existe. */
+  /** Sem o Caixa, ou com a venda sem cadastro desligada no servidor, o cartão "Com cliente no balcão" não existe. */
   onCaixa?: () => void;
   alvoDaMao?: any;
 }) {
