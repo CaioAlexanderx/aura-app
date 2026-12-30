@@ -61,7 +61,8 @@ export function TelaAvisarClientes() {
   const lojas = todas ? (availableCompanies || []).map((l) => String(l.id)) : [loja];
   const [, reler] = useState(0);
   const aoGuardar = lojas.some((l) => lerPreferencias(l).aoGuardar);
-  const oferecer = useFrenteDeModa() ? "Oferecer a arte depois de guardar uma peça" : "Oferecer a arte depois de guardar um produto";
+  const moda = useFrenteDeModa();
+  const T = moda ? TEXTOS_DA_MODA : TEXTOS_DAS_OUTRAS;
 
   const itens = data?.itens || [];
   const grade = itens.filter((i) => i.motivo === "grade");
@@ -86,7 +87,7 @@ export function TelaAvisarClientes() {
   const falhou = !data && (isError || !isLoading);
   const titulo = falhou ? "Não deu para abrir as sugestões. Tente de novo" : !data ? ""
     : !data.ativo ? "As sugestões estão desligadas"
-      : itens.length ? tituloDasSugestoes(itens) : "Nenhuma peça para avisar hoje";
+      : itens.length ? tituloDasSugestoes(itens, moda) : T.nada;
   const linha = (i: SugestaoDeArte) => <LinhaDaPeca key={i.chave} item={i} comLoja={todas} onAbrir={() => setAberta(i)} />;
 
   return (
@@ -105,7 +106,7 @@ export function TelaAvisarClientes() {
         ) : null}
         {falhou ? <Link onPress={() => { void refetch(); }} testID="avisar-de-novo">Tentar de novo</Link> : null}
         {data?.ativo && !itens.length ? (
-          <Text style={tx(14.5, C.ink2, "400", { lineHeight: 21 })}>Quando um tamanho acabar ou voltar, a peça aparece aqui no dia seguinte.</Text>
+          <Text style={tx(14.5, C.ink2, "400", { lineHeight: 21 })}>{T.quando}</Text>
         ) : null}
 
         {grade.length ? <Cartao nivel="principal" celular={celular} gap={0} entra={0}>{grade.map(linha)}</Cartao> : null}
@@ -124,12 +125,12 @@ export function TelaAvisarClientes() {
         {data ? (
           <View style={{ marginTop: 4 }}>
             {itens.length ? <Text style={tx(13, C.ink3, "400", { lineHeight: 19 })}>No máximo uma sugestão por dia. Quem posta é você.</Text> : null}
-            <LinhaDaChave texto={oferecer}>
-              <Chave ligada={aoGuardar} rotulo={oferecer} testID="avisar-ao-guardar"
+            <LinhaDaChave texto={T.oferecer}>
+              <Chave ligada={aoGuardar} rotulo={T.oferecer} testID="avisar-ao-guardar"
                 onMudar={(v) => { lojas.forEach((l) => guardarPreferencias(l, { aoGuardar: v })); reler((n) => n + 1); }} />
             </LinhaDaChave>
-            <LinhaDaChave texto={SUGERIR} risco>
-              <Chave ligada={data.ativo} rotulo={SUGERIR} desligada={mudando || !data.pode_mudar} testID="avisar-ligar" onMudar={(v) => { void querer(v); }} />
+            <LinhaDaChave texto={T.sugerir} risco>
+              <Chave ligada={data.ativo} rotulo={T.sugerir} desligada={mudando || !data.pode_mudar} testID="avisar-ligar" onMudar={(v) => { void querer(v); }} />
             </LinhaDaChave>
           </View>
         ) : null}
@@ -142,7 +143,19 @@ export function TelaAvisarClientes() {
   );
 }
 
-const SUGERIR = "Sugerir peças nos últimos tamanhos ou que voltaram";
+// Fora da frente de moda, "produto" no lugar de "peça".
+const TEXTOS_DA_MODA = {
+  nada: "Nenhuma peça para avisar hoje",
+  quando: "Quando um tamanho acabar ou voltar, a peça aparece aqui no dia seguinte.",
+  oferecer: "Oferecer a arte depois de guardar uma peça",
+  sugerir: "Sugerir peças nos últimos tamanhos ou que voltaram",
+};
+const TEXTOS_DAS_OUTRAS: typeof TEXTOS_DA_MODA = {
+  nada: "Nenhum produto para avisar hoje",
+  quando: "Quando um tamanho acabar ou voltar, o produto aparece aqui no dia seguinte.",
+  oferecer: "Oferecer a arte depois de guardar um produto",
+  sugerir: "Sugerir produtos nos últimos tamanhos ou que voltaram",
+};
 
 function LinhaDaChave({ texto, risco, children }: { texto: string; risco?: boolean; children: ReactNode }) {
   return (

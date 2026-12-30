@@ -279,7 +279,9 @@ describe("o que fica lembrado", () => {
   });
   test("título da sugestão", () => {
     const g: any = { motivo: "grade" }, v: any = { motivo: "voltou" };
-    expect([[g, g, v], [g], [v], [v, v]].map(tituloDasSugestoes)).toEqual(["2 peças nos últimos tamanhos", "1 peça nos últimos tamanhos", "1 peça voltou", "2 peças voltaram"]);
+    const casos = [[g, g, v], [g], [v], [v, v]];
+    expect(casos.map((c) => tituloDasSugestoes(c, true))).toEqual(["2 peças nos últimos tamanhos", "1 peça nos últimos tamanhos", "1 peça voltou", "2 peças voltaram"]);
+    expect(casos.map((c) => tituloDasSugestoes(c, false))).toEqual(["2 produtos nos últimos tamanhos", "1 produto nos últimos tamanhos", "1 produto voltou", "2 produtos voltaram"]);
   });
 });
 

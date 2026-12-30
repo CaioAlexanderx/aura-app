@@ -217,11 +217,35 @@ describe("Avisar clientes", () => {
     expect([lerPreferencias("L1").aoGuardar, lerPreferencias("L2").aoGuardar]).toEqual([false, false]);
   });
 
-  test("fora da frente de moda: guardar um produto", async () => {
+  test("fora da frente de moda é produto em tudo: cheia, vazia, desligada, com a folha aberta e no Painel", async () => {
     mockAuth.company.segment = "joias";
+    // O texto e também os nomes que o leitor de tela diz.
+    const confere = (...frases: string[]) => {
+      for (const f of frases) expect(document.body.textContent).toContain(f);
+      expect(document.body.innerHTML).not.toMatch(/pe[çc]a/i);
+    };
+    const chaves = ["Oferecer a arte depois de guardar um produto", "Sugerir produtos nos últimos tamanhos ou que voltaram"];
+    const cheia = sugestoes;
+    for (const [resposta, frases] of [
+      [cheia, ["1 produto nos últimos tamanhos."]],
+      [{ ...cheia, itens: [ITEM, { ...ITEM, chave: "grade:P3:x", product_id: "P3" }] }, ["2 produtos nos últimos tamanhos."]],
+      [{ ...cheia, itens: [VOLTOU] }, ["1 produto voltou."]],
+      [{ ...cheia, itens: [] }, ["Nenhum produto para avisar hoje.", "Quando um tamanho acabar ou voltar, o produto aparece aqui no dia seguinte."]],
+      [{ ...cheia, ativo: false, itens: [] }, ["As sugestões estão desligadas."]],
+    ] as const) {
+      sugestoes = resposta;
+      await montar(<TelaAvisarClientes />);
+      confere(...frases, ...chaves);
+      await act(async () => { root.unmount(); });
+    }
+    sugestoes = cheia;
     await montar(<TelaAvisarClientes />);
-    expect(document.body.textContent).toContain("Oferecer a arte depois de guardar um produto");
-    expect(document.body.textContent).toContain("1 peça nos últimos tamanhos");
+    await tocar("fazer-arte-P1");
+    expect(id("folha-da-arte")).not.toBeNull();
+    confere("A arte para postar já está pronta.");
+    await act(async () => { root.unmount(); });
+    await montar(<SugestaoDeArte celular onAbrir={() => {}} />);
+    confere("1 produto nos últimos tamanhos");
   });
 
   test("nada hoje e servidor antigo", async () => {
