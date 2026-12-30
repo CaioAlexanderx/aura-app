@@ -65,6 +65,10 @@ import { EsperaDoPainel } from "@/components/estreia/PainelDeEstreia";
 import { useEstreia } from "@/components/estreia/useEstreia";
 import { usePendencias } from "@/components/painel-vidro/usePendencias";
 
+// No celular a página só tem a altura do que está nela, e a estreia é curta:
+// ocupa a tela entre o topo (52) e a barra de baixo (60).
+const TELA_CHEIA: any = WEB ? { minHeight: "calc(100dvh - 112px)" } : null;
+
 export default function DashboardScreen() {
   // "Todas as lojas": /me/dashboard no lugar de /companies/:id/dashboard.
   var { user, company, token, isDemo, consolidatedView, companyCount, availableCompanies, loadCompanies, switchCompany } = useAuthStore();
@@ -186,7 +190,7 @@ export default function DashboardScreen() {
   var atalhos = atalhosDoPainel({ visiveis: consolidado ? modulosDeAlgumaLoja(modsPorLoja) : visibleMods, semMexerNoEstoque: estoque.consulta || estoque.carregando });
 
   return (
-    <View style={{ flex: 1, position: "relative" }} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
+    <View style={[{ flex: 1, position: "relative" }, celular && estreia.fase !== "painel" ? TELA_CHEIA : null]} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
       <FundoDoPainel celular={celular} />
       {/* Na estreia a faixa do teste já faz parte da tela. */}
       {estreia.fase === "painel" ? <TrialBanner celular={celular} /> : null}
