@@ -55,7 +55,7 @@ describe("o código em si", () => {
 
 describe("nota por modelo (cores e tamanhos)", () => {
   const LOJA = [produto("s1", "Sacola kraft", { barcode: "7890000000006", code: "SAC-1" })];
-  const conf = () => agruparNota(nota(["BODY LISO BRANCO RN", "BODY LISO BRANCO P", "CONJUNTO MOLETOM CINZA 1T", "SACOLA KRAFT", "PORTA RETRATO MADEIRA"]), LOJA, null);
+  const conf = () => agruparNota(nota(["BODY LISO BRANCO RN", "BODY LISO BRANCO P", "CONJUNTO MOLETOM CINZA", "SACOLA KRAFT", "PORTA RETRATO MADEIRA"]), LOJA, null);
 
   test("o produto novo com grade leva o código; o da loja não leva", () => {
     let c = conf();
@@ -99,13 +99,13 @@ describe("nota por modelo (cores e tamanhos)", () => {
 
   test("repetido na nota ou na loja: aviso no lugar certo e o 'Dar entrada' trava", () => {
     let c = conf();
-    const body = porNome(c, "Body liso"), conjunto = porNome(c, "CONJUNTO MOLETOM CINZA 1T");
+    const body = porNome(c, "Body liso"), conjunto = porNome(c, "CONJUNTO MOLETOM CINZA");
     c = fazer(c,
       { tipo: "mudarCodigoInterno", modeloId: body.id, codigo: "X-1" },
       { tipo: "mudarCodigoInterno", modeloId: conjunto.id, codigo: "x-1" });
     const erros = errosDeCodigoInterno(c, LOJA);
     expect(erros).toEqual([
-      { modeloId: body.id, texto: TEXTOS_CODIGO.naNota("X-1", "CONJUNTO MOLETOM CINZA 1T"), codigoInterno: true },
+      { modeloId: body.id, texto: TEXTOS_CODIGO.naNota("X-1", "CONJUNTO MOLETOM CINZA"), codigoInterno: true },
       { modeloId: conjunto.id, texto: TEXTOS_CODIGO.naNota("x-1", "Body liso"), codigoInterno: true },
     ]);
     expect(travaDosModelos({ ...c, resumo: { ...c.resumo, faltamPrecos: 0, faltamRespostas: 0 } }, false, LOJA)).toBe(TEXTOS_CODIGO.trava(2));

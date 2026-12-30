@@ -384,6 +384,11 @@ export type AcaoDoModelo =
   | { tipo: "responderNova"; modeloId: string; cor?: string | null; hex?: string | null; tamanho?: string | null }
   /** Trocar o produto da loja deste modelo; null = "é produto novo". */
   | { tipo: "ligarAoProduto"; modeloId: string; produtoId: string | null }
+  /**
+   * Item solto (sem cor e tamanho lidos) que a lojista diz qual cor e tamanho
+   * é: vira um modelo de uma peça, que pode ser juntado a outro (30/12/2026).
+   */
+  | { tipo: "darCorETamanho"; modeloId: string; cor: string | null; tamanho: string | null }
   | { tipo: "desfazer" };
 
 // ── Regras guardadas do fornecedor ───────────────────────────
