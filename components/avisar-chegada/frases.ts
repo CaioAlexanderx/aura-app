@@ -137,7 +137,7 @@ export const TELA = {
   // Fora do mockup:
   semAviso: "Quem esperava",
   acabou: "acabou",
-  avisado: "Avisado",
+  avisado: "Avisei",
   estaEm: (loja: string) => "A peça está no estoque de " + loja + ".",
   daLoja: (loja: string) => "Pedido da loja " + loja,
   excluido: "Cadastro excluído",

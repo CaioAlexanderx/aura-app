@@ -189,7 +189,7 @@ describe("5.7 quem esperava", () => {
     expect(abriu).toHaveBeenCalledWith("https://wa.me/5512988887777?text=" + encodeURIComponent("Oi, Lívia! Sua calça chegou."), "_blank", "noopener");
     expect(nomomento).toBe(0); // a janela abre antes de qualquer chamada
     expect(mockChamadas).toContainEqual(["POST", "/companies/L1/avisar-chegada/b/avisado", {}]);
-    expect(texto(id("quem-esperava-avisar-b"))).toBe("Avisado");
+    expect(texto(id("quem-esperava-avisar-b"))).toBe("Avisei");
   });
 
   test("não gravou: a pessoa volta a ficar por chamar", async () => {
