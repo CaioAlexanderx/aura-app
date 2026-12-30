@@ -16,9 +16,9 @@ import { TEXTOS_CHEGOU as T } from "../textosChegou";
 import { TM } from "./textosModelos";
 import { C, MONO, PINTA_SO_NA_TELA, t } from "./visualModelos";
 import { Botao, Campo, CampoDinheiro, CampoQuantidade, Elo, Moldura, Selo, SoLeitura, Traco } from "./pecas";
-import { CampoDeMinimo, CampoDePreco, CamposDeNcm, CorpoDoModelo, type PropsDoCorpo } from "./CorpoDoModelo";
+import { CampoDeMinimo, CampoDePreco, CampoDoCodigoInterno, CamposDeNcm, CorpoDoModelo, type PropsDoCorpo } from "./CorpoDoModelo";
 import { PerguntaQual } from "./PerguntaQual";
-import { PainelDeLigar, type TipoDePainel } from "./PaineisDoModelo";
+import { PainelDeCorETamanho, PainelDeLigar, type TipoDePainel } from "./PaineisDoModelo";
 import {
   avisoDoCartao, brl, custoForaDoComum, daLoja, estoqueDaCelula, oQueGrava, pecasDe, seloDaSituacao, semAgruparEste, subtitulo, textoAchado,
 } from "./vistaModelos";
@@ -243,6 +243,12 @@ export const LinhaUnica = memo(function LinhaUnica(p: PropsDoUnico) {
       <Text style={t(12, C.ink3)}>{sub}</Text>
       {achado ? <Text style={t(11.5, C.greenT, "700")}>{achado}</Text> : null}
       {acima ? <Text style={t(12, C.amberT, "600", { lineHeight: 17 })}>{T.confere("R$ " + brl(acima.custo), "R$ " + brl(acima.costuma))}</Text> : null}
+      {!fora && !jaTem && !m.perguntas.length ? (
+        <Elo
+          texto={TM.darCorETamanho} rotulo={TM.darCorETamanho + ": " + m.nome} ao={() => p.aoPainel(m.id, p.painel === "cor" ? null : "cor")}
+          altura={estreito ? 44 : 24} tam={12} expandido={p.painel === "cor"} estilo={{ alignSelf: "flex-start" }} testID={"modelo-" + m.id + "-dar-cor"}
+        />
+      ) : null}
       {!fora ? (
         <Elo texto={mais ? TM.menosCampos : TM.maisCampos} rotulo={(mais ? TM.menosCampos : TM.maisCampos) + ": " + m.nome} ao={() => setMais(!mais)} altura={estreito ? 44 : 24} tam={12} expandido={mais} estilo={{ alignSelf: "flex-start" }} testID={"modelo-" + m.id + "-mais"} />
       ) : null}
@@ -276,6 +282,11 @@ export const LinhaUnica = memo(function LinhaUnica(p: PropsDoUnico) {
       {erros.map((e, i) => (
         <Text key={i} accessibilityRole="alert" style={t(12.5, C.redT, "600", { lineHeight: 18, paddingHorizontal: 14, paddingBottom: 10 })} testID={"modelo-" + m.id + "-erro"}>{e.texto}</Text>
       ))}
+      {p.painel === "cor" && !fora ? (
+        <View style={{ paddingHorizontal: estreito ? 12 : 14, paddingBottom: 12 }}>
+          <PainelDeCorETamanho m={m} estreito={estreito} aoMudar={aoMudar} fechar={() => p.aoPainel(m.id, null)} />
+        </View>
+      ) : null}
       {!fora ? m.perguntas.length ? <Recados m={m} estreito={estreito} semAgrupar={p.semAgrupar} erros={[]} aoMudar={aoMudar} aoEscolher={p.aoEscolher} /> : null : null}
       {mais && !fora ? (
         <View style={{ borderTopWidth: 1, borderTopColor: C.cel, padding: estreito ? 12 : 14, gap: 10 }} testID={"modelo-" + m.id + "-outros-dados"}>
@@ -285,6 +296,7 @@ export const LinhaUnica = memo(function LinhaUnica(p: PropsDoUnico) {
             {jaTem ? <CampoDePreco m={m} aoMudar={aoMudar} jeito="cartao" estilo={{ alignSelf: "auto", height: h }} /> : null}
             {caixa(TM.modoBarras, jaTem ? <SoLeitura texto={c.barras || TM.semCodigo} estilo={[MONO, { fontSize: 12.5 }]} testID={"modelo-" + m.id + "-barras"} /> : <Campo valor={c.barras || ""} placeholder={TM.semCodigo} rotulo={TM.barrasDe(m.nome)} numerico estilo={[MONO, { width: 120, fontSize: 12.5 }]} testID={"modelo-" + m.id + "-barras"} ao={(v) => aoMudar({ tipo: "mudarBarras", modeloId: m.id, corId: c.corId, tamanho: c.tamanho, barras: v || null })} />)}
             <CamposDeNcm m={m} altura={h} aoMudar={aoMudar} />
+            {!jaTem ? <CampoDoCodigoInterno m={m} altura={h} comErro={erros.some((e) => e.codigoInterno)} aoMudar={aoMudar} /> : null}
             {!jaTem ? caixa(TM.categoria, <Campo valor={m.categoria || ""} placeholder={TM.categoriaExemplo} rotulo={TM.categoria} estilo={{ width: 120, fontSize: 12.5 }} testID={"modelo-" + m.id + "-categoria"} ao={(v) => aoMudar({ tipo: "mudarCategoria", modeloId: m.id, categoria: v || null })} />) : null}
             <CampoDeMinimo m={m} estreito={estreito} aoMudar={aoMudar} />
           </View>

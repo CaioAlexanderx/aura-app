@@ -52,6 +52,7 @@ export async function ligarListaAoFornecedor(
         if (n.cost_price !== undefined) p.cost_price = n.cost_price;
         if (n.category) p.category = n.category;
         if (n.barcode) p.barcode = n.barcode;
+        if (n.sku) p.sku = n.sku;
         return p;
       }));
       const lista = (r && r.created) || [];

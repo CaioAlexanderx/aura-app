@@ -7,6 +7,7 @@
 // guardar 60 deles não pesa.
 // ============================================================
 import { chaveDoNome } from "@/utils/paletaDeCores";
+import { limparCodigoInterno } from "@/utils/codigoInterno";
 import type {
   AcaoDoModelo, Celula, ConferenciaPorModelo, FonteDaConferencia, Modelo, Papel, Pergunta, ProdutoComGrade, VarianteDaLoja,
 } from "./tipos";
@@ -49,6 +50,8 @@ function chaveDoCampo(a: AcaoDoModelo): string | null {
   switch (a.tipo) {
     case "mudarNome": case "mudarCategoria": case "mudarPreco": case "mudarMinimo":
       return a.tipo + "|" + a.modeloId;
+    case "mudarCodigoInterno":
+      return [a.tipo, a.modeloId, String(a.corId), String(a.tamanho)].join("|");
     case "mudarQuantidade": case "mudarBarras": case "mudarLote": case "mudarCusto":
       return [a.tipo, a.modeloId, String(a.corId), String(a.tamanho)].join("|");
     case "mudarNcm": case "mudarPrecoDosTamanhos": case "mudarMinimoDosTamanhos":
@@ -117,6 +120,15 @@ function aplicar(e: Estado, a: AcaoDoModelo): Estado {
       const ncm = ncmValido(a.ncm);
       if (a.ncm && !ncm) return e; // incompleto: a tela segura o texto até ter 8 números
       return nasCelulas(a.modeloId, naLista(a.tamanhos), (c) => ({ ...c, ncm, cest: a.cest === undefined ? (ncm === c.ncm ? c.cest : null) : a.cest || null, ncmOrigem: "manual" }), true);
+    }
+    case "mudarCodigoInterno": {
+      // 30/12/2026: sem corId e tamanho é o do produto novo; com eles, o da
+      // célula que vira produto sozinha ("Não agrupar").
+      const codigo = limparCodigoInterno(a.codigo);
+      if (a.corId === undefined && a.tamanho === undefined) {
+        return no(a.modeloId, (m) => ((m.codigoInterno ?? null) === codigo ? m : { ...m, codigoInterno: codigo }));
+      }
+      return nasCelulas(a.modeloId, (c) => c.corId === (a.corId ?? null) && c.tamanho === (a.tamanho ?? null), (c) => ((c.codigoInterno ?? null) === codigo ? c : { ...c, codigoInterno: codigo }));
     }
     case "mudarBarras":
       return nasCelulas(a.modeloId, (c) => c.corId === a.corId && c.tamanho === a.tamanho, (c) => ({ ...c, barras: String(a.barras || "").trim() || null }));
@@ -191,6 +203,7 @@ function aplicar(e: Estado, a: AcaoDoModelo): Estado {
     case "separarDeNovo": return no(a.modeloId, (m) => (m.juntado && podeSepararDeNovo(m, e.modelos) ? m.partes! : m));
     case "ligarAoProduto": return no(a.modeloId, (m) => ligarAoProduto(m, a.produtoId ? e.fonte.indice.porId.get(a.produtoId) as ProdutoComGrade | undefined : null));
     case "ajustarLeitura": return ajustarLeitura(e, a.modeloId, a.leitura);
+    case "darCorETamanho": return no(a.modeloId, (m) => darCorETamanho(m, a.cor, a.tamanho));
     default: return e;
   }
 }
@@ -414,6 +427,43 @@ function comLeitura(m: Modelo): Modelo {
     ...m, tipo: "novo", cores, tamanhos: tamanho ? [tamanho] : [], celulas: [{ ...m.celulas[0], corId: cores.length ? cores[0].id : null, tamanho }],
     nome: m.nome === m.nomeOriginal && de("nome") ? emFrase(de("nome")) : m.nome,
   };
+}
+
+/** A cor e o tamanho que a Aura leu numa linha única (para começar o "Dar cor e tamanho"). */
+export function corETamanhoLidos(m: Modelo): { cor: string; tamanho: string } {
+  const de = (papel: Papel) => m.leitura.filter((p) => p.papel === papel).map((p) => p.texto).join(" ");
+  return { cor: de("cor") ? nomeDaCorLida(separarPalavras(de("cor"))) : "", tamanho: de("tamanho") };
+}
+
+/** Tira do fim do nome as palavras da cor e do tamanho: "JAQUETA SARJA CINZA 42" → "Jaqueta sarja". */
+function semCorETamanhoNoNome(nome: string, cor: string | null, tamanho: string | null): string {
+  let ps = nome.replace(/\s+/g, " ").trim().split(" ");
+  const tira = (texto: string | null) => {
+    const alvo = chaveDoNome(texto).split(" ").filter(Boolean);
+    if (!alvo.length || alvo.length >= ps.length) return;
+    for (let i = ps.length - alvo.length; i >= 1; i--) {
+      if (alvo.every((w, j) => chaveDoNome(ps[i + j]) === w)) { ps = ps.slice(0, i).concat(ps.slice(i + alvo.length)); return; }
+    }
+  };
+  tira(tamanho);
+  tira(cor);
+  return emFrase(ps.join(" "));
+}
+
+/** "Dar cor e tamanho": a linha única vira um modelo de uma peça. */
+function darCorETamanho(m: Modelo, cor0: string | null, tam0: string | null): Modelo {
+  if (m.tipo !== "unico" || m.produtoId || m.celulas.length !== 1 || esperaResposta(m)) return m;
+  const cor = (cor0 || "").replace(/\s+/g, " ").trim(), tam = (tam0 || "").replace(/\s+/g, " ").trim();
+  if (!cor && !tam) return m;
+  const emFraseCor = cor ? emFrase(cor) : "";
+  const nomeDaCor = emFraseCor.charAt(0).toLocaleUpperCase("pt-BR") + emFraseCor.slice(1);
+  const cores = nomeDaCor ? [{ id: "c:" + chaveDoNome(nomeDaCor).replace(/\s+/g, "-"), nome: nomeDaCor, hex: hexDaCor(nomeDaCor) }] : [];
+  const tamanho = tam ? tamanhoPossivel(maiuscula(tam).replace(/\s+(MES|ANO)/, "$1"))?.texto || tam.toUpperCase() : null;
+  const nome = m.nome === m.nomeOriginal ? semCorETamanhoNoNome(m.nome, cor, tam) || m.nome : m.nome;
+  return arrumarModelo({
+    ...m, tipo: "novo", nome, cores, tamanhos: tamanho ? [tamanho] : [],
+    celulas: [{ ...m.celulas[0], corId: cores.length ? cores[0].id : null, tamanho }],
+  });
 }
 
 /**

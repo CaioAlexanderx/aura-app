@@ -21,6 +21,7 @@
 //     da Entrada de mercadoria de hoje);
 //   - "Preço dos produtos novos": margem do lote.
 // ============================================================
+import { MAX_CODIGO_INTERNO, TEXTOS_CODIGO } from "@/utils/codigoInterno";
 import { useMemo, useState, type ReactNode } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -84,6 +85,8 @@ type Props = {
   soLigar?: { fornecedor: string } | null;
   /** 18/12/2026 (perfumaria, fase 1): controle de lote e validade ligado ("Lote" e "Validade" por linha). */
   comLote?: boolean;
+  /** 30/12/2026: código interno repetido no produto novo (n da linha -> aviso). */
+  codigosRepetidos?: Map<string, string>;
 };
 
 export function Passo3Conferir(p: Props) {
@@ -416,7 +419,7 @@ function LinhaDaConferencia(props: Props & { l: LinhaConferida }) {
       ) : null}
 
       {l.estado === "novo" && l.decisao && l.decisao.tipo === "novo" ? (
-        <PainelNovo l={l} decisao={l.decisao} semCusto={semCusto} estreito={estreito} onDecidir={onDecidir} />
+        <PainelNovo l={l} decisao={l.decisao} semCusto={semCusto} estreito={estreito} onDecidir={onDecidir} codigoRepetido={props.codigosRepetidos ? props.codigosRepetidos.get(String(l.item.n)) || null : null} />
       ) : null}
 
       {ligarAberto ? (
@@ -481,12 +484,14 @@ function LinhaDaConferencia(props: Props & { l: LinhaConferida }) {
 }
 
 // ── Produto novo ─────────────────────────────────────────────
-function PainelNovo({ l, decisao, semCusto, estreito, onDecidir }: {
+function PainelNovo({ l, decisao, semCusto, estreito, onDecidir, codigoRepetido }: {
   l: LinhaConferida;
   decisao: Extract<DecisaoDaLinha, { tipo: "novo" }>;
   semCusto: boolean;
   estreito: boolean;
   onDecidir: (n: number, d: DecisaoDaLinha | null) => void;
+  /** 30/12/2026: o código interno já está em outro produto (null = tudo certo). */
+  codigoRepetido?: string | null;
 }) {
   const n = l.item.n;
   // O campo guarda o que foi digitado; a decisão guarda o número.
@@ -543,7 +548,22 @@ function PainelNovo({ l, decisao, semCusto, estreito, onDecidir }: {
             testID={"chegou-linha-" + n + "-novo-categoria"}
           />
         </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={s.rotulo}>{TEXTOS_CODIGO.rotulo}</Text>
+          <TextInput
+            value={decisao.codigoInterno || ""}
+            onChangeText={(t) => mudar({ codigoInterno: t.slice(0, MAX_CODIGO_INTERNO) })}
+            placeholder={TEXTOS_CODIGO.vazio}
+            placeholderTextColor={Colors.ink3}
+            autoComplete="off"
+            style={[s.input, codigoRepetido ? { borderColor: Colors.red } : null] as any}
+            {...((codigoRepetido ? { "aria-invalid": true } : {}) as any)}
+            accessibilityLabel={TEXTOS_CODIGO.rotuloDe(decisao.nome || l.item.descricao)}
+            testID={"chegou-linha-" + n + "-novo-codigo-interno"}
+          />
+        </View>
       </View>
+      {codigoRepetido ? <Text style={[s.avisoTxt, { color: Colors.red }]} accessibilityRole="alert" testID={"chegou-linha-" + n + "-codigo-repetido"}>{codigoRepetido}</Text> : null}
       {!(Number(decisao.preco) > 0) ? <Text style={s.avisoTxt}>{T.novoPrecoFalta}</Text> : null}
       <Text style={s.apoioPeq}>
         {[
