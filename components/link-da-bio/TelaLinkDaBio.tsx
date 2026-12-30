@@ -5,7 +5,7 @@
 // O endereço só aparece com a loja publicada. O que falta (WhatsApp, a loja
 // sem receber pedidos) é dito aqui, com o caminho para resolver.
 // ============================================================
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Clipboard, Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -18,7 +18,7 @@ import { FundoDoPainel } from "@/components/painel-vidro/FundoDoPainel";
 import { Cartao, Traco } from "@/components/painel-vidro/pecas";
 import { TOM } from "@/components/painel-vidro/tons";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
-import { AvisoAmbar, LinkAmbar, Pilula } from "@/components/screens/vendas/vendasVidro";
+import { AvisoAmbar, Pilula } from "@/components/screens/vendas/vendasVidro";
 import { GRAD_BTN } from "@/components/whatsapp/waVisual";
 import { copyToClipboard } from "@/utils/clipboard";
 import { ROTA_MEU_SITE, enderecoCurto, situacaoDaBio } from "@/utils/linkDaBio";
@@ -98,10 +98,15 @@ export function TelaLinkDaBio() {
           <>
             <Text style={tx(14.5, C.ink2, "400", { lineHeight: 21 })}>Coloque o endereço da sua loja online na bio do Instagram.</Text>
             {pausa ? (
-              <AvisoAmbar testID="bio-pausada" direita={<LinkAmbar onPress={() => ir("/checkout")} testID="bio-pausada-abrir">{pausa === "atraso" ? "Pagar a mensalidade" : "Assinar agora"}</LinkAmbar>}>
+              <AvisoAmbar testID="bio-pausada" direita={<LinkDoAviso onPress={() => ir("/checkout")} testID="bio-pausada-abrir">{pausa === "atraso" ? "Pagar a mensalidade" : "Assinar agora"}</LinkDoAviso>}>
                 {linhaDaLojaOnline(q.data) || ""}
               </AvisoAmbar>
             ) : null}
+            {comWhatsapp ? null : (
+              <AvisoAmbar testID="bio-sem-whatsapp" direita={<LinkDoAviso onPress={() => ir(ROTA_MEU_SITE)} testID="bio-por-whatsapp">Preencher o WhatsApp</LinkDoAviso>}>
+                Falta o WhatsApp da loja. Com ele, quem abre vê o botão Chamar no WhatsApp no topo.
+              </AvisoAmbar>
+            )}
             <Endereco celular={celular} endereco={endereco} />
             <Cartao nivel="principal" celular={celular} gap={4} entra={0.06}>
               <Text style={estiloMeta(11)}>Para colar no Instagram</Text>
@@ -114,13 +119,7 @@ export function TelaLinkDaBio() {
                 </View>
               ))}
             </Cartao>
-            <ComoAparece comWhatsapp={comWhatsapp}>
-              {comWhatsapp ? null : (
-                <AvisoAmbar compacto testID="bio-sem-whatsapp" direita={<LinkAmbar onPress={() => ir(ROTA_MEU_SITE)} testID="bio-por-whatsapp">Preencher o WhatsApp</LinkAmbar>}>
-                  Falta o WhatsApp da loja. Com ele, quem abre vê o botão Chamar no WhatsApp no topo.
-                </AvisoAmbar>
-              )}
-            </ComoAparece>
+            <ComoAparece comWhatsapp={comWhatsapp} />
           </>
         )}
       </ScrollView>
@@ -162,9 +161,11 @@ function Endereco({ celular, endereco }: { celular: boolean; endereco: string })
       <View style={{ minHeight: 48, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, backgroundColor: C.fld, borderWidth: 1, borderColor: C.line2, justifyContent: "center" }}>
         <Text ref={campo} selectable testID="bio-endereco" style={[tx(13.5, C.ink, "400", { fontFamily: MONO, lineHeight: 20 }), WEB ? ({ overflowWrap: "anywhere", userSelect: "all" } as any) : null]}>{curto}</Text>
       </View>
-      <BotaoCheio d={estado === "copiado" ? D.certo : D.copiar} onPress={() => { void copiar(); }} testID="bio-copiar">{estado === "copiado" ? "Copiado" : "Copiar"}</BotaoCheio>
-      <View accessibilityLiveRegion="polite">
-        {estado === "falhou" ? <Text testID="bio-nao-copiou" style={tx(13.5, C.ink2, "400", { lineHeight: 19 })}>Não deu para copiar por aqui. Selecione o endereço acima e copie.</Text> : null}
+      <View>
+        <BotaoCheio d={estado === "copiado" ? D.certo : D.copiar} onPress={() => { void copiar(); }} testID="bio-copiar">{estado === "copiado" ? "Copiado" : "Copiar"}</BotaoCheio>
+        <View accessibilityLiveRegion="polite">
+          {estado === "falhou" ? <Text testID="bio-nao-copiou" style={tx(13.5, C.ink2, "400", { lineHeight: 19, marginTop: 14 })}>Não deu para copiar por aqui. Selecione o endereço acima e copie.</Text> : null}
+        </View>
       </View>
       <Pilula onPress={() => { void Linking.openURL(endereco); }} role="button" testID="bio-abrir">Abrir a loja</Pilula>
     </Cartao>
@@ -184,8 +185,17 @@ function BotaoCheio({ children, d, onPress, testID }: { children: string; d: str
   );
 }
 
+/** O link do aviso, com 44 de alvo. */
+function LinkDoAviso({ children, onPress, testID }: { children: string; onPress: () => void; testID: string }) {
+  return (
+    <Pressable onPress={onPress} testID={testID} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
+      <Text style={tx(14, C.warn, "700", { lineHeight: 18, textDecorationLine: "underline" })}>{children}</Text>
+    </Pressable>
+  );
+}
+
 /** A amostra do topo da loja. É desenho: nada aqui se toca. */
-function ComoAparece({ comWhatsapp, children }: { comWhatsapp: boolean; children: ReactNode }) {
+function ComoAparece({ comWhatsapp }: { comWhatsapp: boolean }) {
   return (
     <View style={[superficie("dry", 20), { padding: 14, gap: 10 }, animaRise(0.12)]}>
       <Text style={estiloMeta(11)}>Como aparece para quem abre</Text>
@@ -203,7 +213,6 @@ function ComoAparece({ comWhatsapp, children }: { comWhatsapp: boolean; children
         ))}
       </View>
       <Text style={tx(12.5, C.ink3, "400", { lineHeight: 18 })}>As peças mais novas aparecem primeiro.</Text>
-      {children}
     </View>
   );
 }
