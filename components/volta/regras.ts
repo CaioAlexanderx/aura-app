@@ -22,7 +22,7 @@ export const TEXTOS_VOLTA = {
   porEmail: "Avisar por e-mail",
   instalar: "Pôr a Aura na tela do celular",
   tresManhas: "O aviso chega por três manhãs.",
-  depois: "Depois, uma vez por semana.",
+  depois: "Depois, o resumo da loja chega uma vez por semana.",
   iphone: "No iPhone, o aviso só chega no celular com a Aura na tela inicial. Por enquanto, ele vai para o seu e-mail.",
   bloqueado: "As notificações da Aura estão bloqueadas neste aparelho. O aviso vai para o seu e-mail.",
   combinado: (hora: number) => "Combinado. Amanhã, " + as(hora) + ".",
@@ -39,14 +39,16 @@ export const TEXTOS_VOLTA = {
   ajusteTitulo: "Avisar por três manhãs",
   ajusteApoio: (restam: number) =>
     (restam === 1 ? "Falta uma manhã." : "Faltam " + (restam === 2 ? "duas" : "três") + " manhãs.") + " Chega como notificação ou, sem ela, no seu e-mail.",
+  ajusteApoioDesligado: "Chega como notificação ou, sem ela, no seu e-mail.",
   ajusteHora: "A que horas a loja abre",
 } as const;
 
 const oi = (nome?: string | null) => (nome ? "Bom dia, " + nome : "Bom dia");
 
-/** O começo da mensagem de amanhã. null: não há o que mostrar sem inventar. */
-export function previaDaMensagem(v: Volta, momento: Momento): string | null {
-  const frase = momento === "fotos" ? v.previas?.fotos?.frase : v.previas?.venda?.frase;
+/** O começo da mensagem de amanhã, na hora escolhida. null: não há o que mostrar sem inventar. */
+export function previaDaMensagem(v: Volta, momento: Momento, hora: number): string | null {
+  const f = v.previas?.fotos;
+  const frase = momento === "venda" ? v.previas?.venda?.frase : f && f.pronta_as !== null ? (hora < f.pronta_as ? f.antes : f.depois) : null;
   return frase ? oi(v.nome) + "! " + frase.replace(/R\$ /g, "R$\u00a0") : null;
 }
 

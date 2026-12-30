@@ -25,7 +25,8 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn(), isLoaded: () => true }));
 const mockErro = jest.fn();
-jest.mock("@/components/Toast", () => ({ toast: { error: (...a: any[]) => mockErro(...a), success: jest.fn(), info: jest.fn() } }));
+const mockLimpa = jest.fn();
+jest.mock("@/components/Toast", () => ({ useToast: { setState: (o: any) => mockLimpa(o) }, toast: { error: (...a: any[]) => mockErro(...a), success: jest.fn(), info: jest.fn() } }));
 const mockEstado = jest.fn();
 const mockAtivar = jest.fn();
 jest.mock("@/services/webPush", () => ({ estadoDoAviso: () => mockEstado(), ativarAviso: (id: string) => mockAtivar(id) }));
@@ -46,7 +47,7 @@ import { useOfertaDaVolta } from "@/components/volta/useVolta";
 
 const OFERTA: any = {
   ligado: true, oferecer: true, combinado: null, hoje: null, nome: "Helena", hora: 9, horas: [5, 6, 7, 8, 9, 10, 11], inicio: "2027-01-01", semanal: true,
-  previas: { fotos: { pronta_as: 10, frase: "Suas peças já estão no Caixa, prontas para vender." }, venda: { frase: "Ontem a loja vendeu R$ 129,00 em 1 venda." } },
+  previas: { fotos: { pronta_as: 10, antes: "Suas peças ficam prontas até as 10h. Até lá, o Caixa vende só com o valor.", depois: "Suas peças estão prontas para conferir." }, venda: { frase: "Ontem a loja vendeu R$ 129,00 em 1 venda." } },
 };
 const COMBINADA = (o: any = {}) => ({ ligado: true, oferecer: false, hoje: null, nome: "Helena", combinado: { hora: 9, ligado: true, inicio: "2027-01-01", restam: 3, ...o } });
 const ANDROID = { instalado: false, podeInstalar: true, ehIphone: false, plataforma: "android" };
@@ -100,13 +101,15 @@ function DepoisDasFotos() {
 
 describe("textos", () => {
   test("a prévia e a pergunta são as aprovadas, e só dizem a hora que o servidor confirmou", () => {
-    expect(previaDaMensagem(OFERTA, "fotos")).toBe("Bom dia, Helena! Suas peças já estão no Caixa, prontas para vender.");
-    expect(previaDaMensagem({ ...OFERTA, nome: null }, "venda")).toBe("Bom dia! Ontem a loja vendeu R$\u00a0129,00 em 1 venda.");
-    expect(previaDaMensagem({ ...OFERTA, previas: { fotos: null, venda: null } }, "venda")).toBeNull();
+    expect(previaDaMensagem(OFERTA, "fotos", 9)).toBe("Bom dia, Helena! Suas peças ficam prontas até as 10h. Até lá, o Caixa vende só com o valor.");
+    expect(previaDaMensagem(OFERTA, "fotos", 10)).toBe("Bom dia, Helena! Suas peças estão prontas para conferir.");
+    expect(previaDaMensagem({ ...OFERTA, previas: { fotos: { pronta_as: null, antes: null, depois: null }, venda: null } }, "fotos", 9)).toBeNull();
+    expect(previaDaMensagem({ ...OFERTA, nome: null }, "venda", 9)).toBe("Bom dia! Ontem a loja vendeu R$\u00a0129,00 em 1 venda.");
+    expect(previaDaMensagem({ ...OFERTA, previas: { fotos: null, venda: null } }, "venda", 9)).toBeNull();
     expect(textoDaPergunta(OFERTA, "fotos")).toBe("Suas peças ficam prontas até as 10h. A que horas a loja abre?");
-    expect(textoDaPergunta({ ...OFERTA, previas: { fotos: { pronta_as: null, frase: "x" }, venda: null } }, "fotos")).toBe("A que horas a loja abre?");
+    expect(textoDaPergunta({ ...OFERTA, previas: { fotos: { pronta_as: null, antes: null, depois: null }, venda: null } }, "fotos")).toBe("A que horas a loja abre?");
     expect(textoDaPergunta(OFERTA, "venda")).toBe("A que horas a loja abre?");
-    expect(textoDoRodape(true)).toBe("O aviso chega por três manhãs. Depois, uma vez por semana.");
+    expect(textoDoRodape(true)).toBe("O aviso chega por três manhãs. Depois, o resumo da loja chega uma vez por semana.");
     expect(textoDoRodape(false)).toBe("O aviso chega por três manhãs.");
   });
   test("a faixa do Caixa, no singular e no plural", () => {
@@ -137,6 +140,7 @@ describe("a tela", () => {
     await tocar(t, "volta-hora-outra");
     await tocar(t, "volta-hora-7");
     expect(texto(t)).toContain("Amanhã, às 7h, você recebe");
+    expect(mockLimpa).toHaveBeenCalledWith({ toasts: [] });
     await tocar(t, "volta-avisar");
     expect(mockAtivar).toHaveBeenCalledWith("A");
     expect(gravadas()).toEqual([["POST", "/companies/A/volta", { hora: 7 }]]);
@@ -256,6 +260,8 @@ describe("Configurações", () => {
     await espera();
     expect(gravadas()).toEqual([["PATCH", "/companies/A/volta", { hora: 8 }], ["PATCH", "/companies/A/volta", { ligado: false }]]);
     expect(porId(t, "volta-hora-8")).toBeUndefined();
+    expect(texto(t)).toContain("Chega como notificação ou, sem ela, no seu e-mail.");
+    expect(texto(t)).not.toContain("Faltam");
     resposta = OFERTA;
     expect((await montar(<BlocoDaVolta />)).toJSON()).toBeNull();
   });

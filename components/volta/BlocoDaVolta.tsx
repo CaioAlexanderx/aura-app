@@ -29,7 +29,7 @@ export function BlocoDaVolta() {
       <LinhaAjuste
         ajuste="aviso-da-manha"
         titulo={T.ajusteTitulo}
-        texto={T.ajusteApoio(c.restam)}
+        texto={c.ligado ? T.ajusteApoio(c.restam) : T.ajusteApoioDesligado}
         salvo={<Salvo visivel={salvo("volta")} />}
         direita={<Interruptor value={c.ligado} onValueChange={(ligado) => mudar({ ligado })} label={T.ajuste} testID="toggle-aviso-da-manha" />}
       >

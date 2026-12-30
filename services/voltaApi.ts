@@ -28,8 +28,11 @@ export type Volta = {
   /** O resumo da semana chega a esta pessoa depois das três manhãs. */
   semanal?: boolean;
   previas?: {
-    /** `pronta_as`: a hora de amanhã em que as peças ficam prontas. null = sem prazo para dizer. */
-    fotos: { pronta_as: number | null; frase: string } | null;
+    /**
+     * `pronta_as`: a hora de amanhã em que as peças ficam prontas. `antes` e `depois`
+     * dela são as frases do aviso. Tudo null = sem prazo para dizer.
+     */
+    fotos: { pronta_as: number | null; antes: string | null; depois: string | null } | null;
     venda: { frase: string } | null;
   };
 };

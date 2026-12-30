@@ -5,7 +5,7 @@
 // combinar devolve a pessoa a `onFechar`. A permissão do navegador só é pedida
 // no toque de "Avisar no meu celular", nunca antes.
 // ============================================================
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { Meta, TituloCfg } from "@/components/screens/configuracoes/casca/cfgUi";
 import { C, WEB, animaRise, superficie, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
@@ -15,6 +15,7 @@ import { SECAO } from "@/components/painel-vidro/tons";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { GRAD_BTN } from "@/components/whatsapp/waVisual";
+import { useToast } from "@/components/Toast";
 import { GuiaInstalarIphone } from "@/components/GuiaInstalarIphone";
 import { useAvisosNoAparelho } from "@/hooks/useAvisosNoAparelho";
 import { useInstalarApp } from "@/hooks/useInstalarApp";
@@ -64,7 +65,7 @@ export function EscolhaDaHora({ hora, horas, onHora, rotulo }: { hora: number; h
       <View style={{ flexDirection: "row", gap: 8 }}>
         {HORAS_A_VISTA.map(pilula)}
         {outras.length ? (
-          <Pilula on={abertas} onPress={() => setAbertas((v) => !v)} testID="volta-hora-outra" extra={WEB ? { "aria-expanded": abertas } : undefined}
+          <Pilula onPress={() => setAbertas((v) => !v)} testID="volta-hora-outra" extra={WEB ? { "aria-expanded": abertas } : undefined}
             estilo={{ flex: 1, minHeight: 46, paddingHorizontal: 0 }}>{T.outra}</Pilula>
         ) : null}
       </View>
@@ -88,9 +89,11 @@ function Conteudo({ volta, loja, momento, guardar, onFechar }: { volta: Volta; l
   /** Já pediu para combinar: fechar com a pergunta do navegador aberta não vira recusa. */
   const pediu = useRef(false);
   useCfgBase();
+  // "Venda registrada!" não fica por cima do X.
+  useEffect(() => { useToast.setState({ toasts: [] }); }, []);
 
   const caminho = caminhoDoAviso({ estado, instalado: app.instalado, podeInstalar: app.podeInstalar, ehIphone: app.ehIphone, computador });
-  const previa = previaDaMensagem(volta, momento);
+  const previa = previaDaMensagem(volta, momento, hora);
 
   const combinar = async () => {
     if (ocupado) return;
