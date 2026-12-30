@@ -99,6 +99,11 @@ export type Celula = {
   totalDaNota: number;
   /** Lote e validade: os da nota, ou os digitados. */
   lote: LoteDigitado | null;
+  /**
+   * 30/12/2026: código interno (SKU) da loja, só quando esta célula vira um
+   * produto novo sozinha ("Não agrupar"). Não é o código do fornecedor.
+   */
+  codigoInterno?: string | null;
   /** Uso das regras: o que a nota trazia antes de a célula casar com a grade da loja. */
   antesDaLoja?: Pick<Celula, "barras" | "ncm" | "cest" | "ncmOrigem">;
 };
@@ -224,6 +229,11 @@ export type Modelo = {
   nomeOriginal: string;
   /** Produto da loja: o que está gravado (para mandar só o que mudou). */
   original: { nome: string; preco: number | null; minimo: number | null } | null;
+  /**
+   * 30/12/2026: código interno (SKU) da loja para o produto novo (o modelo com
+   * grade, ou a linha única). Opcional; não é o código do fornecedor.
+   */
+  codigoInterno?: string | null;
   /** Uso das regras: o nome lido da nota, sem acento, para a próxima nota achar o modelo. */
   chaveDoNome?: string;
   /** Uso das regras: os dois modelos antes de juntar. */
@@ -336,6 +346,11 @@ export type AcaoDoModelo =
   | { tipo: "mudarBarras"; modeloId: string; corId: string | null; tamanho: string | null; barras: string | null }
   | { tipo: "mudarLote"; modeloId: string; corId: string | null; tamanho: string | null; lote: LoteDigitado | null }
   | { tipo: "mudarPreco"; modeloId: string; preco: number | null }
+  /**
+   * Código interno do produto novo. Sem corId e tamanho, é o do modelo; com
+   * eles, o da célula que vira produto sozinha ("Não agrupar").
+   */
+  | { tipo: "mudarCodigoInterno"; modeloId: string; corId?: string | null; tamanho?: string | null; codigo: string | null }
   /** Preço só destes tamanhos; null volta ao do modelo. */
   | { tipo: "mudarPrecoDosTamanhos"; modeloId: string; tamanhos: Array<string | null>; preco: number | null }
   /** Só nos novos que ainda não têm preço, sobre o maior custo do modelo. */
@@ -369,6 +384,11 @@ export type AcaoDoModelo =
   | { tipo: "responderNova"; modeloId: string; cor?: string | null; hex?: string | null; tamanho?: string | null }
   /** Trocar o produto da loja deste modelo; null = "é produto novo". */
   | { tipo: "ligarAoProduto"; modeloId: string; produtoId: string | null }
+  /**
+   * Item solto (sem cor e tamanho lidos) que a lojista diz qual cor e tamanho
+   * é: vira um modelo de uma peça, que pode ser juntado a outro (30/12/2026).
+   */
+  | { tipo: "darCorETamanho"; modeloId: string; cor: string | null; tamanho: string | null }
   | { tipo: "desfazer" };
 
 // ── Regras guardadas do fornecedor ───────────────────────────
@@ -416,7 +436,11 @@ export type ItemDosModelos = ItemDaEntrada & {
 export type ParteDosModelos = ParteDaEntrada & { itens: ItemDosModelos[] };
 
 /** Erro do servidor na célula; corId e tamanho undefined = é do modelo todo. */
-export type ErroNoModelo = { modeloId: string; corId?: string | null; tamanho?: string | null; texto: string };
+export type ErroNoModelo = {
+  modeloId: string; corId?: string | null; tamanho?: string | null; texto: string;
+  /** 30/12/2026: o aviso é do código interno repetido (a tela pinta o campo). */
+  codigoInterno?: boolean;
+};
 
 // ── Leitura guardada (serviço) ───────────────────────────────
 export type LeituraParaGuardar = { cnpj: string; supplier_id?: string | null; regras: RegrasDoFornecedor };
