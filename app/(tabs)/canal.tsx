@@ -18,6 +18,7 @@ import { TabDesign } from "@/components/screens/canal/TabDesign";
 import { TabVitrine } from "@/components/screens/canal/TabVitrine";
 import { TabEntrega } from "@/components/screens/canal/TabEntrega";
 import { TabPedidos } from "@/components/screens/canal/TabPedidos";
+import { LINHA_NAS_RESPOSTAS, LinhaNasRespostas, abrirNasRespostas } from "@/components/screens/canal/LinhaNasRespostas";
 
 const STOREFRONT_BASE = 'https://loja.getaura.com.br';
 
@@ -67,6 +68,8 @@ function CanalDigital() {
   const siteSujo = tab === 0 && alteracaoNoSite;
 
   const irParaAba = useCallback((next: number) => {
+    // Outra tela, com a mesma pergunta ao sair de Meu Site.
+    if (next === LINHA_NAS_RESPOSTAS) { setAbaPendente(null); abrirNasRespostas(); return; }
     setAbaPendente(null);
     setAlteracaoNoSite(false);
     setTab(next);
@@ -168,6 +171,7 @@ function CanalDigital() {
           </Pressable>
         ) : undefined}
       />
+      <LinhaNasRespostas config={config} onAbrir={() => trocarDeAba(LINHA_NAS_RESPOSTAS)} />
       <AbrePeloLink pedido={pedidoDoEndereco} limpar={["order_id"]} mod="canal" abrir={() => setPedidoPedido(pedidoDoEndereco)} />
       <ScreenTabs
         tabs={TABS.map((t) => ({ key: t, label: t }))}

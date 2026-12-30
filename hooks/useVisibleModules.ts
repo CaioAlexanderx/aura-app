@@ -101,6 +101,10 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // passam a abrir dentro do shell. Subtela do modulo, sem item de menu:
   // chave PROPRIA (regra 3), mesmo plano do crediario -- como otica.config.
   'crediario.config': 'negocio',
+  // 30/12/2026 -- Aparecer nas respostas do ChatGPT e do Gemini
+  // (/canal/nas-respostas): subtela do Canal Digital, sem item de menu; chave
+  // PROPRIA (regra 3), mesmo plano do canal.
+  'canal.nas_respostas': 'negocio',
   agendamento: 'negocio',
   canal: 'negocio', whatsapp: 'negocio',
   // 16/09/2026 -- Reativacao por WhatsApp (app/clientes/reativacao.tsx) ganha
@@ -377,7 +381,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // segue mandando (MODULE_PLAN_MAP.hub_social + overrides) -- sem hub_social
   // na empresa, a permissao sozinha nao mostra as Conversas.
   // 19/12/2026 -- "veiculos" (Mecanica, fase 1): a garagem e do cliente.
-  clientes:      ['clientes', 'whatsapp', 'clientes.reativacao', 'canal', 'black_friday.loja_online', 'hub_social', 'veiculos'],
+  clientes:      ['clientes', 'whatsapp', 'clientes.reativacao', 'canal', 'canal.nas_respostas', 'black_friday.loja_online', 'hub_social', 'veiculos'],
   // 13/11/2026 -- a aba Relatorios do Financeiro (p-115a) acompanha quem ve
   // o Financeiro. Quem nao ve custo continua vendo a aba, sem as colunas e
   // os modelos de custo (a tela e o backend cortam).
@@ -475,6 +479,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   bar_cozinha: 'pdv',
   // 16/12/2026 -- noites (fase 3): a noite e da comanda do Caixa.
   noites: 'pdv',
+  // 30/12/2026 -- Aparecer nas respostas: a tela e do Canal Digital.
+  'canal.nas_respostas': 'canal',
 };
 
 /**
