@@ -47,8 +47,15 @@ function useConvite(companyId: string | null | undefined) {
 
 type ItemDaVenda = { semCadastro?: SemCadastro; itemId?: string; price: number; listPrice?: number };
 
-/** Depois da venda. "Nova venda" continua sendo o botão principal. */
-export function GuardarDepoisDaVenda({ companyId, saleId, itens }: { companyId: string | null | undefined; saleId: string; itens: ItemDaVenda[] }) {
+type DepoisDaVenda = { companyId: string | null | undefined; saleId: string; itens: ItemDaVenda[] };
+
+/** Depois da venda. Numa venda só de produtos, nada daqui roda: nem a consulta da permissão. */
+export function GuardarDepoisDaVenda(p: DepoisDaVenda) {
+  return (p.itens || []).some((i) => i.semCadastro && i.itemId) ? <DepoisDaVendaSemCadastro {...p} /> : null;
+}
+
+/** "Nova venda" continua sendo o botão principal. */
+function DepoisDaVendaSemCadastro({ companyId, saleId, itens }: DepoisDaVenda) {
   const pode = usePodeGuardar();
   const c = useConvite(companyId);
   const grupos: GrupoVendido[] = [];
@@ -76,13 +83,19 @@ export function GuardarDepoisDaVenda({ companyId, saleId, itens }: { companyId: 
 }
 
 /** No detalhe da venda, embaixo do item vendido sem cadastro que ainda não virou produto. */
-export function GuardarDoDetalhe({ companyId, saleId, item }: {
+export function GuardarDoDetalhe(p: DoDetalhe) {
+  return p.item.sem_cadastro === true && !p.item.product_id && p.item.id ? <DoDetalheSemCadastro {...p} /> : null;
+}
+
+type DoDetalhe = {
   companyId: string | null | undefined; saleId: string;
   item: { id: string; product_id: string | null; sem_cadastro?: boolean; nome: string | null; preco: number; em: string };
-}) {
+};
+
+function DoDetalheSemCadastro({ companyId, saleId, item }: DoDetalhe) {
   const pode = usePodeGuardar();
   const c = useConvite(companyId);
-  if (!pode || item.sem_cadastro !== true || item.product_id || !item.id || c.foi(item.id)) return null;
+  if (!pode || c.foi(item.id)) return null;
   const g: GrupoVendido = { chave: item.id, nome: item.nome, preco: item.preco, vezes: 1, vendas: [{ sale_id: saleId, item_id: item.id, em: item.em }] };
   return (
     <View style={{ alignSelf: "flex-start", marginTop: 6 }}>

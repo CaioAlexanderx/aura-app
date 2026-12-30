@@ -15,11 +15,14 @@ import { ROTA_VENDIDOS, TEXTOS_VENDIDOS as T } from "@/utils/vendidosSemCadastro
 import { usePodeGuardar } from "./useGuardarVendido";
 
 export function LinhaVendasSemCadastro({ dados }: { dados: VendasSemCadastro | null | undefined }) {
+  return dados && Number(dados.vendas) > 0 ? <Linha dados={dados} /> : null;
+}
+
+function Linha({ dados }: { dados: VendasSemCadastro }) {
   const [aberta, setAberta] = useState(false);
   const { consolidatedView } = useAuthStore();
   const pode = usePodeGuardar() && !consolidatedView;
-  const itens = (dados && dados.itens) || [];
-  if (!dados || !(Number(dados.vendas) > 0)) return null;
+  const itens = dados.itens || [];
   return (
     <View style={s.caixa} testID="relatorio-sem-cadastro">
       <Pressable onPress={() => setAberta((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: aberta }} style={s.linha} testID="relatorio-sem-cadastro-abrir">

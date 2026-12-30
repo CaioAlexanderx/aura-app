@@ -13,10 +13,15 @@ import { ROTA_VENDIDOS, TEXTOS_VENDIDOS as T } from "@/utils/vendidosSemCadastro
 import { chaveDosVendidos, usePodeGuardar } from "./useGuardarVendido";
 
 export function LinkDosVendidos() {
-  const router = useRouter();
-  const { company, consolidatedView } = useAuthStore();
+  const { consolidatedView } = useAuthStore();
   const { settings } = usePdvSettings();
-  const pode = usePodeGuardar() && !consolidatedView && vendaSemCadastroLigada(settings);
+  return !consolidatedView && vendaSemCadastroLigada(settings) ? <Link /> : null;
+}
+
+function Link() {
+  const router = useRouter();
+  const { company } = useAuthStore();
+  const pode = usePodeGuardar();
   const { data } = useQuery({
     queryKey: chaveDosVendidos(company?.id), queryFn: () => semCadastroApi.listar(company!.id), enabled: pode && !!company?.id, staleTime: 60_000, retry: false,
   });
