@@ -22,8 +22,10 @@ export type RetratoDaFila = {
   motivo: string | null;
 };
 
-type Item = FotoDaFila & { arquivo: File | null; marca: string };
-type Enviar = (foto: { image_base64: string; mime: string }) => Promise<unknown>;
+type Item = FotoDaFila & { arquivo: File | null; marca: string; ref: string };
+type Enviar = (foto: { image_base64: string; mime: string; ref: string }) => Promise<unknown>;
+
+const novaRef = () => (globalThis as any).crypto?.randomUUID?.() || Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
 
 /** Limite de chamadas do servidor: espera e tenta a mesma foto. */
 const ESPERAS_DO_429_MS = [4000, 10000, 20000];
@@ -55,7 +57,7 @@ export class FilaDeFotos {
       const marca = [f.name, f.size, f.lastModified].join("|");
       const igual = this.itens.find((i) => i.marca === marca);
       if (igual) { if (igual.estado === "falhou") { igual.estado = "espera"; igual.repete = false; igual.arquivo = f; } continue; }
-      this.itens.push({ id: "f" + this.proximo++, estado: "espera", miniatura: null, repete: false, arquivo: f, marca });
+      this.itens.push({ id: "f" + this.proximo++, estado: "espera", miniatura: null, repete: false, arquivo: f, marca, ref: novaRef() });
     }
     this.motivo = null;
     this.avisar();
@@ -89,7 +91,7 @@ export class FilaDeFotos {
           const foto = await this.reduzir(item.arquivo!);
           item.miniatura = foto.miniatura;
           this.avisar();
-          const resposta = await this.mandar({ image_base64: foto.image_base64, mime: foto.mime });
+          const resposta = await this.mandar({ image_base64: foto.image_base64, mime: foto.mime, ref: item.ref });
           item.estado = "foi";
           item.arquivo = null; // solta a memória
           this.aoEnviar?.(resposta);
@@ -108,7 +110,7 @@ export class FilaDeFotos {
     }
   }
 
-  private async mandar(foto: { image_base64: string; mime: string }): Promise<unknown> {
+  private async mandar(foto: { image_base64: string; mime: string; ref: string }): Promise<unknown> {
     for (let vez = 0; ; vez++) {
       try { return await this.enviar(foto); }
       catch (e: any) {

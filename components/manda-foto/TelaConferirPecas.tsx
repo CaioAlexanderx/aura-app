@@ -33,7 +33,7 @@ export function TelaConferirPecas({ companyId, loteId }: { companyId: string; lo
     queryKey: ["manda-foto-pecas", companyId, loteId], queryFn: () => mandaFotoApi.pecas(companyId, loteId),
     retry: false, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
-  const naoExiste = (error as any)?.status === 404 || (!!data && data.lote.status !== "pronto") || (!!data && !data.pecas.length);
+  const naoExiste = (error as any)?.status === 404 || (error as any)?.data?.code === "LOTE_NAO_PRONTO" || (!!data && data.lote.status !== "pronto") || (!!data && !data.pecas.length);
   useEffect(() => { if (naoExiste) router.replace(sair); }, [naoExiste, router]);
   const voltar = () => { if (router.canGoBack?.()) router.back(); else router.replace(sair); };
 
