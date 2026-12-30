@@ -445,7 +445,7 @@ export const api = {
 // Imports existentes de "@/services/api" continuam funcionando sem alteração.
 // Novos arquivos devem importar direto do domínio (ex: "@/services/salesApi").
 
-export type { VerticalKey, LoginResponse, RegisterBody, CodeValidation, VerificationResponse, SidebarLayoutItem, SidebarLayout, PdvSettings } from "./authApi";
+export type { VerticalKey, LoginResponse, RegisterBody, CodeValidation, VerificationResponse, SidebarLayoutItem, SidebarLayout, MenuCurtoGravado, PdvSettings } from "./authApi";
 export { authApi, sidebarLayoutApi, pdvSettingsApi } from "./authApi";
 
 export type { SaleStatus, SaleDetailsItem, SaleDetails, RemoveSaleItemResult, SalesListItem, SalesStats, SalesListResponse, SaleDetailFull, SalesFilters, UpdateSellerResponse } from "./salesApi";

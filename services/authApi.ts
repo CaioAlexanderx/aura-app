@@ -280,8 +280,15 @@ export var authApi = {
   verifyPhone: function(code: string) { return request<VerificationResponse>("/auth/verify-phone", { method: "POST", body: { code: code }, retry: 0 }); },
 };
 
+/** As lojas MEI da pessoa e em quais ela escolheu o menu curto. */
+export type MenuCurtoGravado = { lojas_mei: string[]; ligado: string[] };
+
 export var sidebarLayoutApi = {
-  get: function() { return request<{ layout: SidebarLayout | null }>("/auth/sidebar-layout", { retry: 1 }); },
+  // 30/12/2026: `menu_curto` (loja MEI) vem junto. Servidor de antes não manda.
+  get: function() { return request<{ layout: SidebarLayout | null; menu_curto?: MenuCurtoGravado | null }>("/auth/sidebar-layout", { retry: 1 }); },
+  saveMenuCurto: function(companyId: string, ligado: boolean) {
+    return request<{ menu_curto: MenuCurtoGravado | null }>("/auth/menu-curto", { method: "PUT", body: { company_id: companyId, ligado: ligado }, retry: 0 });
+  },
   save: function(layout: SidebarLayout | null) {
     return request<{ layout: SidebarLayout | null }>("/auth/sidebar-layout", { method: "PUT", body: { layout: layout }, retry: 0 });
   },
