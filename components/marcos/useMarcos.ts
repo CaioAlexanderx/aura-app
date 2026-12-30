@@ -3,7 +3,8 @@
 //
 // Uma pergunta por visita ao Painel ou ao Estoque, nunca por venda. Não
 // pergunta em "Todas as lojas", no demo, sem internet, com a mensalidade em
-// aberto (o marco espera) nem depois que os três já passaram.
+// aberto (o marco espera) nem depois que todos já passaram. Servidor que ainda
+// não conhece "Cem vendas" e "Um ano de loja" só cala por um dia.
 //
 // O cartão que apareceu fica até a pessoa sair da tela: a resposta só muda com
 // a visita seguinte. Falha é silêncio.
@@ -11,13 +12,14 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { marcosApi, type Marco, type MarcosDaLoja } from "@/services/marcosApi";
+import { hojeEmSaoPaulo } from "@/components/calendario-financeiro/regras";
 import { useAuthStore } from "@/stores/auth";
 import { avisoDeAtraso, estadoDaLoja } from "@/utils/muroDeAssinatura";
 import { arteDoMarco } from "./arteDoMarco";
 
-const CHAVE = (companyId: string) => "aura_marcos_completos_" + companyId;
-const jaPassaram = (id: string): boolean => { try { return localStorage.getItem(CHAVE(id)) === "1"; } catch { return false; } };
-const guardarQuePassaram = (id: string) => { try { localStorage.setItem(CHAVE(id), "1"); } catch { /* pergunta de novo */ } };
+const CHAVE = (companyId: string) => "aura_marcos_todos_" + companyId;
+const jaPassaram = (id: string): boolean => { try { return ["1", hojeEmSaoPaulo(new Date())].includes(localStorage.getItem(CHAVE(id)) || ""); } catch { return false; } };
+const guardarQuePassaram = (id: string, deVez: boolean) => { try { localStorage.setItem(CHAVE(id), deVez ? "1" : hojeEmSaoPaulo(new Date())); } catch { /* pergunta de novo */ } };
 
 /** A loja aberta, quando ela pode ter marco agora. */
 export function useLojaDosMarcos(): string | null {
@@ -48,7 +50,7 @@ export function useMarcos({ ligado, quais, muda }: { ligado: boolean; quais: rea
   // Quem não é dono só recebe a primeira venda, e no Caixa (MarcoDaVenda).
   const marco = data?.mostrar && data.pode_mudar !== false && quais.includes(data.mostrar) && guardado !== loja + data.mostrar ? data.mostrar : null;
 
-  useEffect(() => { if (loja && data?.completo) guardarQuePassaram(loja); }, [loja, data?.completo]);
+  useEffect(() => { if (loja && data?.completo && !data.tem_mais) guardarQuePassaram(loja, data.tem_mais === false); }, [loja, data?.completo, data?.tem_mais]);
   useEffect(() => { if (loja && marco) marcosApi.visto(loja, marco).catch(() => {}); }, [loja, marco]);
 
   if (!loja || !marco || !data) return null;

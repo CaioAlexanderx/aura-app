@@ -14,6 +14,6 @@ export function FolhaDoMarco() {
   if (!pedido) return null;
   return (
     <FolhaDaArte visivel aoFechar={() => responder(ficou.current)} loja={pedido.loja} arte={pedido.arte}
-      titulo={T.meta} apoio="A arte para postar já está pronta." aoPostar={() => { ficou.current = true; }} />
+      titulo={T.meta} apoio="A arte para postar já está pronta." outras={pedido.outras} tituloDasOutras={T.outrasArtes} nota={T.nuncaReais} aoPostar={() => { ficou.current = true; }} />
   );
 }

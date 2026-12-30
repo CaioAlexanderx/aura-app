@@ -16,6 +16,11 @@ export const TEXTOS_MARCOS = {
   resumo: "A partir de hoje, o resumo da loja chega uma vez por semana.",
   dezProdutos: "Dez produtos no estoque",
   montarLoja: "Já dá para montar a sua loja online com eles.",
+  centesimaVenda: "Cem vendas na Aura",
+  umAnoDeLoja: "Um ano de loja",
+  arteDeAgradecer: "A arte para agradecer já está pronta.",
+  outrasArtes: "Outras artes de marco",
+  nuncaReais: "A arte nunca mostra valores em reais.",
   guardar: "Guardar",
   verRascunho: "Ver o rascunho da loja",
   etiquetas: "Folha de etiquetas",
@@ -33,6 +38,9 @@ const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julh
 function as(hora: number, minuto = 0): string {
   return (hora < 2 ? "à " : "às ") + hora + "h" + (minuto ? String(minuto).padStart(2, "0") : "");
 }
+
+/** "das 10h às 11h", "da 1h às 2h" */
+export const faixaDaHora = (h: number): string => (h < 2 ? "da " : "das ") + h + "h " + as((h + 1) % 24);
 
 /** "", "ontem" ou "em 4 de janeiro", no dia de Brasília. */
 function diaDaVenda(em: Date, agora: Date): string {
@@ -62,10 +70,7 @@ export function fraseTerceiroDia(d: DadosDoTerceiroDia): string | null {
     const un = String(mais.unidade || "un").toLowerCase();
     frases.push("Mais vendida até aqui: " + mais.nome + ", " + (un === "un" ? qtdComUnidade(mais.quantidade, "") + " unidades" : qtdComUnidade(mais.quantidade, un)) + ".");
   }
-  if (d.hora_cheia != null) {
-    const h = d.hora_cheia;
-    frases.push("Hora mais cheia: " + (h < 2 ? "da " : "das ") + h + "h " + as((h + 1) % 24) + ".");
-  }
+  if (d.hora_cheia != null) frases.push("Hora mais cheia: " + faixaDaHora(d.hora_cheia) + ".");
   return frases.length ? frases.join(" ") : null;
 }
 

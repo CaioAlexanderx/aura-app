@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Image, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { ResponsiveSheet, SHEET_NARROW_BP } from "@/components/ResponsiveSheet";
 import { toast } from "@/components/Toast";
-import { C, ESCURO, WEB, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, ESCURO, WEB, estiloMeta, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { IconeNoTom } from "@/components/painel-vidro/pecas";
 import { useLojaDaArte } from "@/hooks/useArtes";
@@ -24,6 +24,7 @@ import { baixarArte, postarArte } from "@/utils/arte/postar";
 import { comoAssina, guardarPreferencias, lerPreferencias, type PreferenciasDaArte } from "@/utils/arte/preferencias";
 import type { Arte, ArteDeFrase, ArteDeLista, ArteDeProduto, FormatoDaArte } from "@/utils/arte/tipos";
 import { BotaoCheio, BotaoRedondo, Chave, D, Fileira, Link } from "./pecas";
+import { MiniDaArte } from "./MiniArte";
 import { useArte } from "./useArte";
 
 export type ArteSemLoja = Omit<ArteDeProduto, "loja"> | Omit<ArteDeLista, "loja"> | Omit<ArteDeFrase, "loja">;
@@ -38,6 +39,11 @@ type Props = {
   apoio?: string;
   /** Legenda pronta. Sem ela, a da peça; frase e lista ficam sem "Copiar a legenda". */
   legenda?: string;
+  /** Outras artes que a pessoa pode pôr no lugar da que abriu, em miniatura. */
+  outras?: ArteSemLoja[];
+  tituloDasOutras?: string;
+  /** Uma linha acima de "Postar". */
+  nota?: string;
   /** Chamado quando a pessoa compartilhou ou baixou. */
   aoPostar?: () => void;
 };
@@ -53,11 +59,14 @@ export function FolhaDaArte(p: Props) {
   );
 }
 
-function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, aoPostar }: Props) {
+function Miolo({ aoFechar, loja: lojaDoProduto, arte: principal, titulo, apoio, legenda, outras, tituloDasOutras, nota, aoPostar }: Props) {
   useCfgBase();
   const celular = useWindowDimensions().width < SHEET_NARROW_BP;
   const { availableCompanies } = useAuthStore();
   const [lojaId, setLojaId] = useState(lojaDoProduto);
+  const [qual, setQual] = useState(0);
+  const artes = [principal, ...(outras || [])];
+  const arte = artes[qual] || principal;
   const { loja, pronta: lojaPronta } = useLojaDaArte(lojaId);
   const [prefs, setPrefs] = useState<PreferenciasDaArte>(() => lerPreferencias(lojaDoProduto));
   const [trocando, setTrocando] = useState(false);
@@ -144,6 +153,17 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, ao
         </Fileira>
       ) : null}
 
+      {artes.length > 1 ? (
+        <View style={{ gap: 8, marginTop: 4 }}>
+          <Text style={estiloMeta(12)}>{tituloDasOutras}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            {artes.map((a, i) => (i === qual ? null : (
+              <MiniDaArte key={i} loja={lojaId} arte={a} onPress={() => setQual(i)} testID={`arte-outra-${i}`} estilo={{ flexBasis: 90, maxWidth: 120, borderRadius: 12 }} />
+            )))}
+          </View>
+        </View>
+      ) : null}
+
       <View>
         {ehPeca && temPreco ? (
           <Fileira style={{ minHeight: 48, justifyContent: "space-between" }}>
@@ -171,6 +191,7 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, ao
         ) : null}
       </View>
 
+      {nota ? <Text style={tx(13, C.ink3, "400", { lineHeight: 18, textAlign: "center" })}>{nota}</Text> : null}
       <BotaoCheio d={D.postar} onPress={postar} desligado={!pronta || postando} testID="arte-postar">Postar</BotaoCheio>
       <Fileira style={{ justifyContent: "center", flexWrap: "wrap", columnGap: 22, rowGap: 0 }}>
         <Link d={D.baixar} onPress={baixar} desligado={!pronta} testID="arte-baixar">Baixar a imagem</Link>

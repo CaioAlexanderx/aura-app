@@ -43,6 +43,10 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // Estoque, sem item no menu: abre pela linha do Canal Digital e pelo aviso
   // do Painel.
   'estoque.artes': 'essencial',
+  // 30/12/2026 -- O mes da loja (/mes-da-loja): a hora mais cheia, a novidade e
+  // as mais vendidas do mes que fechou. Chave PROPRIA (regra 3), mesmo plano do
+  // Painel, sem item no menu: abre pelo aviso do Painel, do dia 1 ao dia 7.
+  'painel.mes_da_loja': 'essencial',
   // 30/12/2026 -- Guardar os vendidos (/estoque/vendidos-sem-cadastro): o que
   // saiu so pelo valor vira produto. Chave PROPRIA (regra 3), mesmo plano do
   // Estoque, sem item no menu.
@@ -327,7 +331,7 @@ var PLAN_LEVEL: Record<string, number> = { essencial: 0, negocio: 1, expansao: 2
 // REGRA: toda nova tela/modulo deve ter entrada aqui E em MODULE_PLAN_MAP.
 var PERM_TO_MODULES: Record<string, string[]> = {
   // 18/12/2026 -- o Painel da perfumaria (fase 6) acompanha quem ve o Painel.
-  painel:        ['painel', 'painel_perfumaria'],
+  painel:        ['painel', 'painel_perfumaria', 'painel.mes_da_loja'],
   // 14/09/2026 -- "os" entra na permissao pdv: e exatamente quem via a OS
   // quando ela usava mod "pdv". Permissao granular propria fica pra quando o
   // produto pedir (e exige chave nova em MembersSection + backend).
@@ -476,6 +480,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   'estoque.avisar_chegada': 'estoque',
   // 18/12/2026 -- painel_perfumaria (fase 6): sem o Painel, some junto.
   painel_perfumaria: 'painel',
+  // 30/12/2026 -- o mes da loja: sem o Painel, some junto.
+  'painel.mes_da_loja': 'painel',
   // 18/12/2026 -- recomendador_perfumaria (fase 5): mora no Caixa; sem Caixa, some junto.
   recomendador_perfumaria: 'pdv',
   // 12/12/2026 -- aparelhos (ap-35): sem Caixa nao ha venda offline (o backend

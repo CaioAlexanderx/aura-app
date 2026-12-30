@@ -8,7 +8,7 @@ import { FolhaDoMarco } from "./FolhaDoMarco";
 import { BotoesDosDezProdutos } from "./MarcoNoEstoque";
 import { useMarcos } from "./useMarcos";
 
-const TODOS = ["primeira_venda", "terceiro_dia", "dez_produtos"] as const;
+const TODOS = ["primeira_venda", "terceiro_dia", "dez_produtos", "centesima_venda", "um_ano_de_loja"] as const;
 
 type Props = {
   ligado: boolean;
@@ -41,6 +41,9 @@ function Cartao({ ligado, celular, loja, hoje, vendeuHoje, agora, escreveValor, 
   }
   if (m.mostrar === "terceiro_dia") {
     return comEspaco(<CartaoDoMarco {...comum} titulo={T.terceiroDia} texto={fraseTerceiroDia(m.dados)} rodape={m.dados.resumo_semanal ? T.resumo : null}>{botaoGuardar}</CartaoDoMarco>);
+  }
+  if (m.mostrar === "centesima_venda" || m.mostrar === "um_ano_de_loja") {
+    return comEspaco(<CartaoDoMarco {...comum} titulo={m.mostrar === "centesima_venda" ? T.centesimaVenda : T.umAnoDeLoja} texto={T.arteDeAgradecer}>{botaoGuardar}</CartaoDoMarco>);
   }
   if (m.mostrar !== "dez_produtos") return null;
   const convida = convidaParaLoja(m.dados, visiveis.has("canal"));

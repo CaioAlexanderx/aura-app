@@ -6,7 +6,9 @@ import { request } from "./api";
 // aparece.
 // ============================================================
 
-export type Marco = "primeira_venda" | "terceiro_dia" | "dez_produtos";
+export type Marco = "primeira_venda" | "terceiro_dia" | "dez_produtos" | "centesima_venda" | "um_ano_de_loja";
+/** Artes de marco que a loja também pode postar hoje. "loja_online" não é marco: só arte. */
+export type OutraArteDeMarco = "centesima_venda" | "um_ano_de_loja" | "loja_online";
 
 export type DadosDaPrimeiraVenda = {
   sale_id: string;
@@ -28,13 +30,17 @@ export type DadosDosDezProdutos = { loja_online: "nenhuma" | "rascunho" | "publi
 export type MarcosDaLoja = {
   ligados: boolean;
   pode_mudar?: boolean;
-  /** Os três já passaram: não precisa perguntar de novo. */
+  /** Os três primeiros já passaram. */
   completo?: boolean;
+  /** Ainda pode vir "Cem vendas" ou "Um ano de loja". Servidor antigo não manda. */
+  tem_mais?: boolean;
+  outras?: OutraArteDeMarco[];
 } & (
   | { mostrar: null; dados: null }
   | { mostrar: "primeira_venda"; dados: DadosDaPrimeiraVenda }
   | { mostrar: "terceiro_dia"; dados: DadosDoTerceiroDia }
   | { mostrar: "dez_produtos"; dados: DadosDosDezProdutos }
+  | { mostrar: "centesima_venda" | "um_ano_de_loja"; dados: Record<string, never> }
 );
 
 const base = (companyId: string) => "/companies/" + companyId + "/marcos";
