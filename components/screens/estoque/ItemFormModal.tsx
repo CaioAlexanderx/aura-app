@@ -167,6 +167,7 @@ import {
   coresDoServidor, nomeDaCorParaGravar,
   type CorDoItem, type FotoPendente, type ItemType, type LinhaDeLote, type StockMode,
 } from "./item-form/types";
+import { avisarPecaNova } from "@/components/artes/avisarPecaNova";
 
 // "Salvar e cadastrar outro" no perfil Matcon: o que passa para o próximo
 // produto (decisão do Caio, 22/09/2026). O resto — nome, preço, custo,
@@ -1501,6 +1502,8 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
       }
 
       onSaved?.();
+      // 30/12/2026: a arte da peça nova. Só avisa; quem oferece é o Estoque, com o cadastro fechado.
+      if (!cadastrarOutro) avisarPecaNova({ produto: corpo, loja: ativaId, tamanhos, grade: stockMode === "variants" ? matrizQueVaiNoPut() : null, chave: matrixKey, cores, fotos: pendentes });
       // O Salvar termina aqui. As fotos sobem soltas a partir do ref: fechar
       // ou começar o próximo item não espera o upload nem é atropelado por
       // ele — o fim só avisa por toast (auditoria 10/09).

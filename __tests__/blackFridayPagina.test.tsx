@@ -589,6 +589,7 @@ describe("Estoque", () => {
     // 16/12/2026 (ap-34): e o Para conferir (pendências da venda offline).
     // 18/12/2026 (perfumaria, fase 1): e a tela Validades; (fase 2) e os Kits.
     // 28/12/2026: e o Histórico do produto (/estoque/historico, sem item no menu).
-    expect(PERM_TO_MODULES["estoque"]).toEqual(["estoque", BLACK_FRIDAY_MOD, "fornecedores", "conferencia_estoque", "para_conferir", "validades", "kits", "estoque.historico_produto"]);
+    // 30/12/2026: e Avisar clientes (/estoque/avisar-clientes, sem item no menu).
+    expect(PERM_TO_MODULES["estoque"]).toEqual(["estoque", BLACK_FRIDAY_MOD, "fornecedores", "conferencia_estoque", "para_conferir", "validades", "kits", "estoque.historico_produto", "estoque.artes"]);
   });
 });

@@ -38,6 +38,10 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // Estoque, sem item no menu: abre pela linha do Estoque, pelo cadastro, pela
   // venda e pelo Relatorio. O backend confere a permissao de Estoque.
   'estoque.historico_produto': 'essencial',
+  // 30/12/2026 -- Avisar clientes (/estoque/avisar-clientes): as artes do que
+  // esta acabando e do que voltou. Chave PROPRIA (regra 3), mesmo plano do
+  // Estoque, sem item no menu: abre pelo aviso do Painel.
+  'estoque.artes': 'essencial',
   // 13/10/2026 -- pagina "Black Friday" (/black-friday): funcoes da temporada
   // de fim de ano reunidas (o que vai faltar, assento de temporada, vale-troca
   // no cupom). Chave PROPRIA (regra 3), mesmo plano do Estoque
@@ -344,13 +348,14 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // kits. Estoque so consulta nao entra: a tela mostra custo e margem.
   // 28/12/2026 -- Historico do produto: tambem com o Estoque. Estoque so
   // consulta nao entra: a tela mostra precos, faturamento e clientes.
-  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits', 'estoque.historico_produto'],
+  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits', 'estoque.historico_produto', 'estoque.artes'],
   // 30/10/2026 -- Estoque so consulta: mesma tela, mesmo modulo, sem mod novo
   // porque e variacao da tela (utils/estoqueConsulta.ts). So o modulo estoque:
   // Black Friday e Fornecedores mostram valores e nao entram.
   // 18/12/2026 -- Validades tambem: a lista nao tem custo nem valor e o GET
   // aceita quem so consulta; "Tirar do estoque" some na tela (o backend nega).
-  estoque_consulta: ['estoque', 'validades'],
+  // 30/12/2026 -- Avisar clientes tambem: so ve o que acabou e o que voltou.
+  estoque_consulta: ['estoque', 'validades', 'estoque.artes'],
   // 16/09/2026 -- o grupo "Clientes e WhatsApp" do menu passa a ser a casa das
   // quatro telas de relacionamento. "whatsapp" ja tinha plano em
   // MODULE_PLAN_MAP mas NAO tinha permissao aqui: na pratica, membro nao-dono
@@ -442,6 +447,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   kits: 'estoque',
   // 28/12/2026 -- historico do produto: a tela e do Estoque.
   'estoque.historico_produto': 'estoque',
+  // 30/12/2026 -- Avisar clientes: a tela e do Estoque.
+  'estoque.artes': 'estoque',
   // 18/12/2026 -- painel_perfumaria (fase 6): sem o Painel, some junto.
   painel_perfumaria: 'painel',
   // 18/12/2026 -- recomendador_perfumaria (fase 5): mora no Caixa; sem Caixa, some junto.

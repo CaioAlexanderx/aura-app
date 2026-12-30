@@ -23,6 +23,7 @@ import { ChegouMercadoriaModal } from "@/components/screens/estoque/chegou/Chego
 import { TEXTOS_CHEGOU } from "@/components/screens/estoque/chegou/textosChegou";
 import { BaixarModelo } from "@/components/screens/estoque/BaixarModelo";
 import { WebPortal } from "@/components/WebPortal";
+import { ArteDaPecaNova } from "@/components/artes/ArteDaPecaNova";
 import { ItemFormModal } from "@/components/screens/estoque/ItemFormModal";
 import { ProductRow } from "@/components/screens/estoque/ProductRow";
 import { AlertsList } from "@/components/screens/estoque/AlertsList";
@@ -1779,6 +1780,7 @@ export default function EstoqueScreen() {
         onClose={() => setDefinirFornecedor(false)}
         onFeito={exitBulkMode}
       />
+      <ArteDaPecaNova cadastroAberto={formOpen} />
       <ItemFormModal
         visible={formOpen}
         onClose={fecharCadastro}

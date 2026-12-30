@@ -1,16 +1,18 @@
 // O que fica lembrado neste aparelho, por loja: o preço na arte, o formato, o
 // nome que assina e se a arte aparece depois de guardar a peça. Mais as
 // sugestões já mostradas: cada uma aparece em um dia só.
-import type { FormatoDaArte } from "./tipos";
+import type { FormatoDaArte, LojaDaArte } from "./tipos";
 
 export type PreferenciasDaArte = {
   preco: boolean;
   formato: FormatoDaArte;
   /** Como a loja assina, quando não é o nome do cadastro. */
   assina: string;
+  /** O contato escrito pela loja. null: o da loja online ou o WhatsApp; vazio: nada. */
+  contato: string | null;
   aoGuardar: boolean;
 };
-export const PADRAO_DA_ARTE: PreferenciasDaArte = { preco: true, formato: "stories", assina: "", aoGuardar: true };
+export const PADRAO_DA_ARTE: PreferenciasDaArte = { preco: true, formato: "stories", assina: "", contato: null, aoGuardar: true };
 
 const chave = (loja: string) => `aura:artes:${loja}`;
 const chaveDasSugestoes = (loja: string) => `aura:artes:sugestoes:${loja}`;
@@ -28,6 +30,7 @@ export function lerPreferencias(loja: string): PreferenciasDaArte {
     preco: v.preco !== false,
     formato: v.formato === "quadrada" ? "quadrada" : "stories",
     assina: typeof v.assina === "string" ? v.assina : "",
+    contato: typeof v.contato === "string" ? v.contato : null,
     aoGuardar: v.aoGuardar !== false,
   };
 }
@@ -36,6 +39,12 @@ export function guardarPreferencias(loja: string, mudou: Partial<PreferenciasDaA
   const novo = { ...lerPreferencias(loja), ...mudou };
   gravar(chave(loja), novo);
   return novo;
+}
+
+/** A loja como ela assina neste aparelho. */
+export function comoAssina(loja: LojaDaArte, p: PreferenciasDaArte): LojaDaArte {
+  const contato = p.contato == null ? loja.contato : p.contato.trim() || null;
+  return { ...loja, nome: p.assina.trim() || loja.nome, contato, link: contato === loja.contato ? loja.link : null };
 }
 
 type Memoria = { dia: string; hoje: string[]; antes: string[]; dispensou: string };

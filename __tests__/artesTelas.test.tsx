@@ -1,0 +1,202 @@
+// Artes da loja (30/12/2026): a folha "Peça guardada", a tela Avisar clientes
+// e o aviso do Painel. O desenho é falso aqui (jsdom não tem canvas); ele é
+// conferido no navegador e, nas contas, em artesRegras.test.ts.
+import React from "react";
+const { createRoot } = require("react-dom/client");
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true }) }));
+let mockAuth: any;
+jest.mock("@/stores/auth", () => ({ useAuthStore: (sel: any) => (typeof sel === "function" ? sel(mockAuth) : mockAuth) }));
+let mockResponde: (url: string, o?: any) => any;
+const mockUrls: string[] = [];
+jest.mock("@/services/api", () => ({ request: jest.fn(async (u: string, o?: any) => { mockUrls.push(`${o?.method || "GET"} ${u}`); return mockResponde(u, o); }) }));
+jest.mock("@/services/companiesApi", () => ({ companiesApi: { getProfile: jest.fn(async (id: string) => ({ trade_name: id === "L2" ? "Loja Dois" : "Loja Um", plan: "negocio", logo_url: null })) } }));
+const mockDesenhar = jest.fn(async (..._a: any[]): Promise<any> => ({ arquivo: new Blob(["x"], { type: "image/png" }), nomeDoArquivo: "a.png", largura: 1080, altura: 1920, fotoFalhou: false }));
+jest.mock("@/utils/arte/desenhar", () => ({ desenharArte: (...a: any[]) => mockDesenhar(...a) }));
+const mockPostar = jest.fn(async (..._a: any[]) => "baixou");
+const mockBaixar = jest.fn();
+jest.mock("@/utils/arte/postar", () => ({ postarArte: (...a: any[]) => mockPostar(...a), baixarArte: (...a: any[]) => mockBaixar(...a) }));
+
+import { ArteDaPecaNova } from "@/components/artes/ArteDaPecaNova";
+import { SugestaoDeArte } from "@/components/artes/SugestaoDeArte";
+import { TelaAvisarClientes } from "@/components/artes/TelaAvisarClientes";
+import { usePecaNova } from "@/stores/pecaNova";
+import { guardarPreferencias, lerPreferencias } from "@/utils/arte/preferencias";
+import { MODULE_PLAN_MAP, computeVisibleModules } from "@/hooks/useVisibleModules";
+
+const act = (React as any).act || require("react-dom/test-utils").act;
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+let root: any, host: HTMLElement;
+const espera = async (ms = 180) => { for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, i === 1 ? ms : 5)); }); };
+async function montar(el: any) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+  await act(async () => { root.render(<QueryClientProvider client={qc}>{el}</QueryClientProvider>); });
+  await espera();
+}
+const id = (t: string) => document.querySelector(`[data-testid="${t}"]`) as HTMLElement | null;
+const tocar = async (t: string) => { await act(async () => { id(t)!.click(); }); await espera(); };
+const ultimaArte = () => mockDesenhar.mock.calls[mockDesenhar.mock.calls.length - 1][0] as any;
+
+const ITEM = { chave: "grade:P1:2027-01-09", motivo: "grade", product_id: "P1", nome: "Vestido midi", imagem: null, tamanhos: ["P", "M"], selo: "Só P e M", marca: "Só P e M", preco: 189.9, preco_de: null, loja: { company_id: "L1", nome: "Loja Um" } };
+const VOLTOU = { ...ITEM, chave: "voltou:P2:2027-01-09", motivo: "voltou", product_id: "P2", nome: "Rasteira de tiras", tamanhos: ["35", "36"], selo: "Voltou", marca: "Voltou o 36", loja: { company_id: "L2", nome: "Loja Dois" } };
+let sugestoes: any;
+
+beforeEach(() => {
+  localStorage.clear(); mockUrls.length = 0; mockDesenhar.mockClear(); mockPostar.mockClear(); mockBaixar.mockClear();
+  (URL as any).createObjectURL = () => "blob:x"; (URL as any).revokeObjectURL = () => {};
+  mockAuth = { company: { id: "L1", trade_name: "Loja Um", plan: "negocio" }, availableCompanies: [{ id: "L1", trade_name: "Loja Um", is_primary: true }, { id: "L2", trade_name: "Loja Dois" }], isDemo: false, consolidatedView: false };
+  sugestoes = { ativo: true, pode_mudar: true, dia: "2027-01-10", itens: [ITEM, VOLTOU] };
+  mockResponde = (u, o) => {
+    if (u.includes("/artes/sugestoes")) { if (o?.method === "PUT") { sugestoes = { ...sugestoes, ativo: o.body.ativo, itens: o.body.ativo ? [ITEM] : [] }; return { ativo: o.body.ativo }; } return sugestoes; }
+    return { exists: true, is_published: true, slug: u.includes("L2") ? "loja-dois" : "loja-um", primary_color: "#7c3aed" };
+  };
+});
+afterEach(async () => { if (root) await act(async () => { root.unmount(); }); root = null; if (host) host.remove(); usePecaNova.getState().limpar(); });
+
+describe("Peça guardada", () => {
+  const PECA = { loja: "L1", nome: "Vestido midi", tamanhos: ["P", "M", "G"], preco: 189.9, foto: null };
+  const comPeca = async (cadastroAberto = false) => {
+    await montar(<ArteDaPecaNova cadastroAberto={cadastroAberto} />);
+    await act(async () => { usePecaNova.getState().avisar(PECA); });
+    await espera();
+  };
+
+  test("aparece depois que o cadastro fecha, com os textos do mockup", async () => {
+    await comPeca(true);
+    expect(id("folha-da-arte")).toBeNull();
+    await act(async () => { root.render(<QueryClientProvider client={new QueryClient()}><ArteDaPecaNova cadastroAberto={false} /></QueryClientProvider>); });
+    await act(async () => { usePecaNova.getState().avisar(PECA); });
+    await espera();
+    const t = document.body.textContent || "";
+    for (const x of ["Peça guardada", "A arte para postar já está pronta.", "P · M · G", "Stories", "Quadrada", "Mostrar preço", "Assina como Loja Um", "trocar", "Postar", "Baixar a imagem", "Copiar a legenda"]) expect(t).toContain(x);
+    expect(ultimaArte()).toMatchObject({ tipo: "produto", nome: "Vestido midi", selo: "Chegou novidade", preco: 189.9, loja: { nome: "Loja Um", contato: "loja.getaura.com.br/loja-um" } });
+    expect(mockDesenhar.mock.calls[0][1]).toBe("stories");
+  });
+
+  test("Mostrar preço desligado tira o preço da arte e fica lembrado na loja", async () => {
+    await comPeca();
+    await tocar("arte-preco");
+    expect(ultimaArte().preco).toBeNull();
+    expect(lerPreferencias("L1").preco).toBe(false);
+    expect(lerPreferencias("L2").preco).toBe(true);
+  });
+
+  test("trocar a loja troca quem assina; Postar manda a arte pronta e Fechar encerra", async () => {
+    await comPeca();
+    await tocar("arte-trocar");
+    await tocar("arte-loja-L2");
+    expect(ultimaArte().loja).toMatchObject({ id: "L2", nome: "Loja Dois", contato: "loja.getaura.com.br/loja-dois" });
+    await tocar("arte-formato-quadrada");
+    expect(mockDesenhar.mock.calls[mockDesenhar.mock.calls.length - 1][1]).toBe("quadrada");
+    await tocar("arte-postar");
+    expect(mockPostar).toHaveBeenCalledTimes(1);
+    await tocar("arte-fechar");
+    expect(id("folha-da-arte")).toBeNull();
+  });
+
+  test("a foto não abriu: avisa, deixa postar e tenta de novo", async () => {
+    mockDesenhar.mockResolvedValueOnce({ arquivo: new Blob(["x"]), nomeDoArquivo: "a.png", largura: 1, altura: 1, fotoFalhou: true });
+    await comPeca();
+    expect(id("arte-aviso")!.textContent).toBe("A foto não abriu. A arte saiu só com o texto.");
+    await tocar("arte-de-novo");
+    expect(id("arte-aviso")).toBeNull();
+  });
+
+  test("sem conseguir desenhar, Postar fica parado", async () => {
+    mockDesenhar.mockRejectedValueOnce(new Error("x"));
+    await comPeca();
+    expect(id("arte-aviso")!.textContent).toBe("Não deu para montar a arte agora.");
+    await tocar("arte-postar");
+    expect(mockPostar).not.toHaveBeenCalled();
+  });
+
+  test("quem desligou não vê; o que sobrou de outra tela também não aparece", async () => {
+    guardarPreferencias("L1", { aoGuardar: false });
+    await comPeca();
+    expect(id("folha-da-arte")).toBeNull();
+    guardarPreferencias("L1", { aoGuardar: true });
+    await act(async () => { root.unmount(); });
+    usePecaNova.getState().avisar(PECA);
+    await montar(<ArteDaPecaNova cadastroAberto={false} />);
+    expect(id("folha-da-arte")).toBeNull();
+  });
+});
+
+describe("Avisar clientes", () => {
+  test("as peças, o que voltou, as artes pequenas sem preço e o rodapé", async () => {
+    await montar(<TelaAvisarClientes />);
+    const t = document.body.textContent || "";
+    for (const x of ["Avisar clientes", "1 peça nos últimos tamanhos.", "Só P e M", "Voltou o 36", "Fazer a arte", "No máximo uma sugestão por dia. Quem posta é você."]) expect(t).toContain(x);
+    expect(mockDesenhar).toHaveBeenCalledTimes(2);
+    for (const [arte, formato] of mockDesenhar.mock.calls) { expect(arte.preco).toBeUndefined(); expect(formato).toBe("quadrada"); }
+  });
+
+  test("a arte sai com a loja do produto, também em Todas as lojas", async () => {
+    mockAuth = { ...mockAuth, company: null, consolidatedView: true };
+    await montar(<TelaAvisarClientes />);
+    expect(mockUrls).toContain("GET /companies/L1/artes/sugestoes?escopo=grupo");
+    await tocar("fazer-arte-P2");
+    expect(ultimaArte()).toMatchObject({ nome: "Rasteira de tiras", selo: "Voltou", preco: 189.9, loja: { id: "L2", nome: "Loja Dois" } });
+  });
+
+  test("Não quero sugestões desliga no servidor, e dá para voltar", async () => {
+    await montar(<TelaAvisarClientes />);
+    await tocar("avisar-ligar");
+    expect(mockUrls).toContain("PUT /companies/L1/artes/sugestoes");
+    expect(document.body.textContent).toContain("As sugestões estão desligadas");
+    await tocar("avisar-ligar");
+    expect(document.body.textContent).toContain("1 peça nos últimos tamanhos");
+  });
+
+  test("nada hoje e servidor antigo", async () => {
+    sugestoes = { ...sugestoes, itens: [], pode_mudar: false };
+    await montar(<TelaAvisarClientes />);
+    expect(document.body.textContent).toContain("Nenhuma peça para avisar hoje.");
+    expect(id("avisar-ligar")).toBeNull();
+    await act(async () => { root.unmount(); });
+    mockResponde = () => { throw new Error("404"); };
+    await montar(<TelaAvisarClientes />);
+    expect(document.body.textContent).toContain("Não deu para abrir as sugestões agora.");
+  });
+});
+
+describe("no Painel", () => {
+  const abrir = jest.fn();
+  const doPainel = () => montar(<SugestaoDeArte celular onAbrir={abrir} />);
+  test("aparece e abre a tela; Agora não esconde até amanhã", async () => {
+    await doPainel();
+    expect(id("painel-artes")!.textContent).toContain("1 peça nos últimos tamanhos");
+    await tocar("artes-ver");
+    expect(abrir).toHaveBeenCalledWith("/estoque/avisar-clientes");
+    await tocar("artes-agora-nao");
+    expect(id("painel-artes")).toBeNull();
+    await act(async () => { root.unmount(); });
+    await doPainel();
+    expect(id("painel-artes")).toBeNull();
+  });
+  test("no dia seguinte, só o que é novo", async () => {
+    await doPainel();
+    await act(async () => { root.unmount(); });
+    sugestoes = { ...sugestoes, dia: "2027-01-11" };
+    await doPainel();
+    expect(id("painel-artes")).toBeNull();
+  });
+  test("desligado, vazio ou servidor antigo: nada", async () => {
+    sugestoes = { ...sugestoes, ativo: false };
+    await doPainel();
+    expect(id("painel-artes")).toBeNull();
+    await act(async () => { root.unmount(); });
+    mockResponde = () => { throw new Error("404"); };
+    await doPainel();
+    expect(id("painel-artes")).toBeNull();
+  });
+});
+
+test("módulo próprio, no plano do Estoque e de quem vê o Estoque", () => {
+  expect(MODULE_PLAN_MAP["estoque.artes"]).toBe("essencial");
+  const membro = (permissions: any) => computeVisibleModules("essencial", {}, { is_owner: false, permissions } as any).has("estoque.artes");
+  expect([membro({ estoque: true }), membro({ estoque_consulta: true }), membro({ pdv: true })]).toEqual([true, true, false]);
+  expect(computeVisibleModules("essencial", { estoque: false }, null).has("estoque.artes")).toBe(false);
+});
