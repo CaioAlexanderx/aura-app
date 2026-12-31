@@ -21,7 +21,7 @@ test("subtítulo, selo e margem", () => {
   expect(seloDaSituacao(m("regata"), false).texto).toBe("1 pergunta");
   expect(seloDaSituacao(m("body"), false).texto).toBe(TM.faltaPreco);
   expect(seloDaSituacao(m("calca"), true).texto).toBe(TM.conferir);
-  expect(textoDaMargem(47, m("regata").celulas)).toBe("Margem de 100% sobre o custo da nota");
+  expect(textoDaMargem(47, m("regata").celulas)).toBe("Markup de 100% sobre o custo da nota");
   expect(textoDaMargem(null, m("regata").celulas)).toBeNull();
 });
 

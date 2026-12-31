@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { sidebarLayoutApi, type SidebarLayout, type SidebarLayoutItem } from "@/services/api";
+import { sidebarLayoutApi, type MenuCurtoGravado, type SidebarLayout, type SidebarLayoutItem } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
 
 // ============================================================
@@ -30,11 +30,14 @@ export function useSidebarLayout() {
 
   var saveMutation = useMutation({
     mutationFn: function(layout: SidebarLayout | null) { return sidebarLayoutApi.save(layout); },
-    onSuccess: function(result) { qc.setQueryData(["sidebar-layout"], result); },
+    // O PUT do layout só devolve o layout: o resto da resposta (menu curto do MEI) fica.
+    onSuccess: function(result) { qc.setQueryData(["sidebar-layout"], function(antes: any) { return { ...(antes || {}), ...result }; }); },
   });
 
   return {
     layout: (data?.layout as SidebarLayout | null) || null,
+    // Loja MEI (hooks/useMenuCurto). Servidor de antes nao manda: null.
+    menuCurto: (data?.menu_curto as MenuCurtoGravado | null) || null,
     isLoading: isLoading,
     save: function(layout: SidebarLayout | null) { return saveMutation.mutateAsync(layout); },
     isSaving: saveMutation.isPending,

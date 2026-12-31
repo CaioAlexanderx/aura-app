@@ -153,6 +153,7 @@ import { FiltroDeLoja, SeloDaLoja } from "@/components/screens/estoque/FiltroDeL
 import { useMarcoNoEstoque } from "@/components/marcos/MarcoNoEstoque";
 import { LinkDosVendidos } from "@/components/vendidos/LinkDosVendidos";
 import { useReporNoEstoque } from "@/components/screens/estoque/repor/useReporNoEstoque";
+import { useFolhaAvisar } from "@/components/avisar-chegada/useFolhaAvisar";
 import { custoDeRepor, estaNoMinimo } from "@/components/screens/estoque/repor/reporRegras";
 import { TR as TEXTOS_REPOR } from "@/components/screens/estoque/repor/textosRepor";
 // import { EstoqueRightRail } from "@/components/screens/estoque/EstoqueRightRail"; // Phase 2 — right rail
@@ -902,6 +903,10 @@ export default function EstoqueScreen() {
   const podeHistorico = !isDemo && !consolidatedView && !consulta && !consultaCarregando && !listaDoPc;
   const historico = useHistoricoDaLista(company?.id, paginated.filter((p) => p.unit !== "srv").map((p) => String(p.id)), podeHistorico);
 
+  // ── Avisar quando chegar (30/12/2026) ──
+  // Quem pediu uma peça que acabou. O pedido é da loja aberta, como o histórico.
+  const avisar = useFolhaAvisar(company?.id, !isDemo && !consulta && !consultaCarregando && !listaDoPc && !consolidatedView);
+
   // Alertas › "Estoque que não fecha". Numa loja, só busca com a aba aberta; em
   // "Todas as lojas", a aba Alertas só existe quando há algum (ou pelo link).
   const { dados: naoFecham, carregando: olhandoAlertas } = useNaoFecham({
@@ -1622,6 +1627,7 @@ export default function EstoqueScreen() {
                     nomeDaLojaDe={seloDaLojaDe}
                     linhaDaPecaDe={linhaDaPecaDe}
                     historico={historico}
+                    onAvisarChegada={avisar.abrir}
                   />
                 ) : (
                   <ProductGridWeb
@@ -1637,6 +1643,7 @@ export default function EstoqueScreen() {
                     emiteNfse={emiteNfseEstoque}
                     nomeDaLojaDe={seloDaLojaDe}
                     historico={historico}
+                    onAvisarChegada={avisar.abrir}
                   />
                 )}
               </View>
@@ -1662,6 +1669,7 @@ export default function EstoqueScreen() {
                     nomeDaLoja={seloDaLojaDe ? seloDaLojaDe(p) : null}
                     linhaDaPeca={linhaDaPecaDe ? linhaDaPecaDe(p) : null}
                     historico={historico}
+                    onAvisarChegada={avisar.abrir}
                   />
                 ))}
                 {filtered.length === 0 && <View style={{ alignItems: "center", paddingVertical: 40 }}><Text style={{ fontSize: 13, color: Colors.ink3 }}>Nenhum produto encontrado</Text></View>}
@@ -1740,6 +1748,7 @@ export default function EstoqueScreen() {
         />
       </WebPortal>
       {repor.painel}
+      {avisar.folha}
       <WebPortal active={ultimosAberto && temUltimosReajustes && !!company?.id}>
         <UltimosReajustesModal
           companyId={company?.id || ""}

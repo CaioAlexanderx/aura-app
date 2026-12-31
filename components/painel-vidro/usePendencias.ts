@@ -8,6 +8,7 @@ import { diasDaSemana } from "@/components/calendario-financeiro/semanaDoPainel"
 import { useEstoqueConsulta } from "@/hooks/useEstoqueConsulta";
 import { useNaoFecham } from "@/components/historico-produto/useHistoricoDoProduto";
 import { pendenciaDeQuemNaoFecha } from "@/components/historico-produto/regras/naoFecham";
+import { useVencem } from "@/components/screens/crediario/useVencem";
 import { useRepor } from "@/hooks/useRepor";
 import { useAuthStore } from "@/stores/auth";
 import { useValoresOcultos } from "@/stores/valoresOcultos";
@@ -32,14 +33,18 @@ export function usePendencias({ visiveis, isDemo, consolidado, hoje }: {
   const { consulta, carregando } = useEstoqueConsulta();
   const { dados: naoFecham } = useNaoFecham({ limite: 1, ligado: veMinimo && !consulta && !carregando });
 
+  // Em "Todas as lojas" não há plano de uma loja para olhar: vale a permissão de Vendas.
+  const podeCrediario = visiveis.has("crediario") || (consolidado && visiveis.has("vendas"));
+  // Também corre à parte: loja com o Crediário desligado responde 403 e fica sem a linha.
+  const amanha = useVencem({ dia: "amanha", hoje, ligado: !isDemo && podeCrediario });
+
   const lista = pendenciasDoDia({
     calendario: veCalendario ? cal.data : null,
     notas: veNotas ? notas.data : null,
     minimo: veMinimo ? minimo.lista : null,
     naoFecha: pendenciaDeQuemNaoFecha(naoFecham, consolidado ? null : company?.id || null),
-    consolidado, hoje, m,
-    // Em "Todas as lojas" não há plano de uma loja para olhar: vale a permissão de Vendas.
-    podeCrediario: visiveis.has("crediario") || (consolidado && visiveis.has("vendas")),
+    amanha: amanha.data,
+    consolidado, hoje, m, podeCrediario,
   });
   if (lista.length) return lista;
   const olhouTudo = (!veCalendario || !!cal.data) && (!veNotas || notas.isSuccess) && !minimo.carregando;

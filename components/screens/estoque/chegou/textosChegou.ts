@@ -167,7 +167,8 @@ export const TEXTOS_CHEGOU = {
   novoCategoria: "Categoria",
   // NOVO (fora do mockup): exemplo dentro do campo de categoria.
   novoCategoriaExemplo: "Ex.: Esmaltes",
-  novoMargem: (pct: number) => "Margem de " + pct + "% sobre o custo da nota",
+  // 30/12/2026: "Markup" (era "Margem"): é sobre o custo. A prévia acima ("Margem 84% → 83%") é sobre a venda e segue margem.
+  novoMargem: (pct: number) => "Markup de " + pct + "% sobre o custo da nota",
   novoNcm: (ncm: string) => "NCM da nota: " + ncm,
   novoCelularApoio: "Fotos, cor e o resto você completa no produto depois.",
   // NOVO (fora do mockup): preço vazio de quem não vê custo.
@@ -181,7 +182,7 @@ export const TEXTOS_CHEGOU = {
   ligarCodigo: (cod: string) => "Ligando, a Aura guarda o código " + cod + " deste fornecedor e acha sozinha na próxima nota.",
   trocarProduto: "Trocar produto",
   margemTitulo: "Preço dos produtos novos",
-  margemRotulo: "Margem sobre o custo",
+  margemRotulo: "Markup sobre o custo",
   margemAplicar: "Aplicar",
 
   mostrarOutros: (n: number) => "Mostrar os outros " + n + " " + plural(n, "item", "itens") + ", já " + plural(n, "pronto", "prontos"),
@@ -193,6 +194,11 @@ export const TEXTOS_CHEGOU = {
   resumoFalta: "Falta decidir",
   resumoFora: "Ficam de fora",
   resumoTotal: "Total da compra",
+  // 30/12/2026: custo real (IPI, ICMS-ST, frete… que a nota cobra junto).
+  custoRealTitulo: (valor: string) => "Esta nota cobra " + valor + " além do valor dos produtos",
+  custoRealTexto: (oQue: string) =>
+    oQue.charAt(0).toUpperCase() + oQue.slice(1) + " já entram no custo de cada item, rateados como vieram na nota. O markup é calculado sobre esse custo real.",
+  custoNaNota: (valor: string) => "Na nota " + valor,
   totalBate: (total: string) => "O total bate com o da nota (" + total + ").",
   // NOVO (fora do mockup): quando a soma das linhas não bate.
   totalNaoBate: (itens: string, nota: string) => "A soma dos itens (" + itens + ") não bate com o total da nota (" + nota + "). Confira as linhas.",

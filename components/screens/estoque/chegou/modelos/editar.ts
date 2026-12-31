@@ -19,7 +19,7 @@ import {
   corNaLoja, tamanhoNaLoja, trocarTamanho,
 } from "./agrupar";
 import { chaveDoTamanho, maiuscula, ordenarGrade, tamanhoPossivel } from "./tamanhos";
-import { OPCAO_NOVA } from "./tipos";
+import { OPCAO_NOVA, precoDigitado, recebeMarkup } from "./tipos";
 import { distribuir, perguntaQualChegou, responderQualChegou, revisar, semPerguntaQualChegou, soltarLinha } from "./qualChegou";
 import { esperaResposta, linhasDoModelo, montarConferencia } from "./resumir";
 
@@ -36,7 +36,7 @@ export function editar(c: ConferenciaPorModelo, acao: AcaoDoModelo): Conferencia
     return montarConferencia(antes.modelos, antes.fonte, antes.semAgrupar, { passos: passos.slice(0, -1) });
   }
   const antes: Estado = { modelos: c.modelos, semAgrupar: c.semAgrupar, fonte: c.fonte };
-  const depois = aplicar(antes, acao);
+  const depois = seguirOMarkup(aplicar(antes, acao));
   if (depois === antes || (depois.modelos === antes.modelos && depois.semAgrupar === antes.semAgrupar && depois.fonte === antes.fonte)) return c;
   const chave = chaveDoCampo(acao);
   const ultimo = passos[passos.length - 1];
@@ -56,7 +56,7 @@ function chaveDoCampo(a: AcaoDoModelo): string | null {
       return [a.tipo, a.modeloId, String(a.corId), String(a.tamanho)].join("|");
     case "mudarNcm": case "mudarPrecoDosTamanhos": case "mudarMinimoDosTamanhos":
       return [a.tipo, a.modeloId, (a.tamanhos || ["*"]).join(",")].join("|");
-    case "minimoParaTodos": case "aplicarMargem":
+    case "minimoParaTodos":
       return a.tipo;
     default:
       return null;
@@ -99,7 +99,8 @@ function aplicar(e: Estado, a: AcaoDoModelo): Estado {
   switch (a.tipo) {
     case "mudarNome": return no(a.modeloId, (m) => (a.nome === m.nome ? m : { ...m, nome: a.nome }));
     case "mudarCategoria": return no(a.modeloId, (m) => ((a.categoria || null) === m.categoria ? m : { ...m, categoria: a.categoria || null }));
-    case "mudarPreco": return no(a.modeloId, (m) => (preco(a.preco) === m.preco ? m : { ...m, preco: preco(a.preco) }));
+    // Preço digitado (ou apagado) deixa de seguir o markup.
+    case "mudarPreco": return no(a.modeloId, (m) => (preco(a.preco) === m.preco ? m : { ...m, preco: preco(a.preco), markup: null }));
     case "mudarMinimo": return no(a.modeloId, (m) => (valor(a.minimo, 3) === m.minimo ? m : { ...m, minimo: valor(a.minimo, 3) }));
 
     case "mudarQuantidade": {
@@ -138,14 +139,16 @@ function aplicar(e: Estado, a: AcaoDoModelo): Estado {
     case "mudarMinimoDosTamanhos": return nasCelulas(a.modeloId, naLista(a.tamanhos), (c) => ({ ...c, minimo: valor(a.minimo, 3) }));
 
     case "aplicarMargem": {
-      if (!(Number(a.margem) > 0)) return e;
+      // 30/12/2026: refaz também o que veio de um markup antes; o digitado fica.
+      const pct = Number(a.margem);
+      if (!(pct > 0)) return e;
       let mudou = false;
       const modelos = e.modelos.map((m) => {
-        if (m.foraDaEntrada || m.produtoId || m.tipo === "soltos" || m.preco) return m;
-        const p = preco(maiorCusto(m) * (1 + a.margem / 100));
-        if (!p) return m;
+        if (!recebeMarkup(m) || precoDigitado(m)) return m;
+        const p = preco(maiorCusto(m) * (1 + pct / 100));
+        if (!p || (p === m.preco && m.markup === pct)) return m;
         mudou = true;
-        return { ...m, preco: p };
+        return { ...m, preco: p, markup: pct };
       });
       return mudou ? { ...e, modelos } : e;
     }
@@ -215,6 +218,24 @@ function estampaSemResposta(m: Modelo, resposta: string | null): Modelo {
 }
 
 const maiorCusto = (m: Modelo) => m.celulas.reduce((v, c) => Math.max(v, c.quantidade > 0 || m.celulas.length === 1 ? c.custo || 0 : 0), 0);
+
+/**
+ * O preço que veio do markup acompanha o custo: corrigir o custo (ou a
+ * quantidade, que muda qual é o maior) refaz o preço com o mesmo markup.
+ * Devolve o mesmo estado quando nada muda.
+ */
+function seguirOMarkup(e: Estado): Estado {
+  let mudou = false;
+  const modelos = e.modelos.map((m) => {
+    const pct = m.markup ?? null;
+    if (pct === null || !m.preco || !recebeMarkup(m)) return m;
+    const p = preco(maiorCusto(m) * (1 + pct / 100));
+    if (!p || p === m.preco) return m;
+    mudou = true;
+    return { ...m, preco: p };
+  });
+  return mudou ? { ...e, modelos } : e;
+}
 
 /**
  * Mudar cor e tamanho num modelo com "Qual chegou?". Sem resposta, primeiro ela.
@@ -389,7 +410,7 @@ function separar(m0: Modelo, tamanhos: string[] | undefined, cores: string[] | u
   const nome = m.nome + " " + (valores.length < 2 ? valores.join("") : valores.slice(0, -1).join(", ") + " e " + valores[valores.length - 1]);
   const semLoja = (c: Celula): Celula => ({ ...desligar(m, c), estoqueAtual: null });
   const filho = arrumarModelo(modeloVazio(id, nome, {
-    categoria: m.categoria, preco: m.produtoId ? null : m.preco, minimo: m.minimo, cores: m.cores, celulas: fora.map(semLoja), leitura: m.leitura,
+    categoria: m.categoria, preco: m.produtoId ? null : m.preco, markup: m.produtoId ? null : m.markup ?? null, minimo: m.minimo, cores: m.cores, celulas: fora.map(semLoja), leitura: m.leitura,
     perguntas: perguntasQueValem(m.perguntas, fora), chaveDoNome: undefined,
   }));
   const pai = arrumarModelo({ ...m, celulas: fica, perguntas: perguntasQueValem(m.perguntas, fica), separado: { valores, filhoId: id }, juntado: null });
@@ -503,7 +524,7 @@ function juntarModelos(m0: Modelo, o0: Modelo): Modelo | null {
   const celulas = somarIguais(m.celulas.concat(chegam));
   const ids = new Set(m.perguntas.map((p) => p.id));
   const perguntas = m.perguntas.concat(o.perguntas.filter((p) => !ids.has(p.id) && Array.from(de).every(([x, y]) => x === y)));
-  return arrumarModelo({ ...base, celulas: herdarNcm(celulas, m.grade), perguntas, preco: m.preco ?? o.preco, minimo: m.minimo ?? o.minimo });
+  return arrumarModelo({ ...base, celulas: herdarNcm(celulas, m.grade), perguntas, preco: m.preco ?? o.preco, markup: m.preco !== null ? m.markup ?? null : o.markup ?? null, minimo: m.minimo ?? o.minimo });
 }
 
 // ── Produto da loja ──────────────────────────────────────────
@@ -532,7 +553,7 @@ function ligarAoProduto(m: Modelo, p: ProdutoComGrade | null | undefined, jaEste
     }));
     return arrumarModelo({
       ...m, tipo: m.tipo === "unico" || (!m.cores.length && !m.tamanhos.length) ? "unico" : "novo", produtoId: null, original: null, achadoPor: null, grade: null,
-      preco: null, minimo: null, celulas, perguntas: m.perguntas.filter((x) => x.tipo === "estampa" || x.tipo === "tamanho_nota"),
+      preco: null, markup: null, minimo: null, celulas, perguntas: m.perguntas.filter((x) => x.tipo === "estampa" || x.tipo === "tamanho_nota"),
       nome: (m.tipo === "unico" || (!m.cores.length && !m.tamanhos.length)) && m.celulas[0]?.descricao ? m.celulas[0].descricao! : m.nome,
     });
   }
@@ -540,7 +561,7 @@ function ligarAoProduto(m: Modelo, p: ProdutoComGrade | null | undefined, jaEste
     ...desligar(m, c), estoqueAtual: 0, produtoId: null, preco: null, minimo: null, ...(c.produtoId ? { barras: null } : {}),
   }));
   if (!comCorETamanho(p)) {
-    return { ...m, ...doProduto(p), nome: p.name, tipo: "unico", grade: null, achadoPor: null, celulas: [{ ...semVariante[0], estoqueAtual: Number(p.stock) || 0, barras: p.barcode || semVariante[0].barras }], perguntas: [] };
+    return { ...m, ...doProduto(p), markup: null, nome: p.name, tipo: "unico", grade: null, achadoPor: null, celulas: [{ ...semVariante[0], estoqueAtual: Number(p.stock) || 0, barras: p.barcode || semVariante[0].barras }], perguntas: [] };
   }
   const grade = p.grade || null;
   // As cores e os tamanhos passam a ter o nome que a loja usa.
@@ -554,7 +575,7 @@ function ligarAoProduto(m: Modelo, p: ProdutoComGrade | null | undefined, jaEste
     cores.push(l ? { ...c, ...l } : c);
   }
   const base: Modelo = {
-    ...m, ...doProduto(p), nome: p.name, tipo: "grade", grade, achadoPor: null, naoAgrupado: false, celulas: [], cores,
+    ...m, ...doProduto(p), markup: null, nome: p.name, tipo: "grade", grade, achadoPor: null, naoAgrupado: false, celulas: [], cores,
     perguntas: m.perguntas.filter((x) => x.tipo === "estampa"),
   };
   // A linha não diz a cor nem o tamanho: pergunta qual chegou.
@@ -642,7 +663,7 @@ function ajustarLeitura(e: Estado, modeloId: string, leitura: Modelo["leitura"])
     if (!dono) return { ...y, id };
     return {
       ...y, id, foraDaEntrada: dono.foraDaEntrada, naoAgrupado: x.tipo === "novo" && dono.naoAgrupado, categoria: x.categoria || dono.categoria,
-      preco: x.produtoId ? x.preco : dono.produtoId ? null : dono.preco, minimo: x.minimo ?? (dono.produtoId ? null : dono.minimo),
+      preco: x.produtoId ? x.preco : dono.produtoId ? null : dono.preco, markup: x.produtoId || dono.produtoId ? null : dono.markup ?? null, minimo: x.minimo ?? (dono.produtoId ? null : dono.minimo),
     };
   });
   const primeira = (x: Modelo) => { const ls = linhasDe(x); return ls.length ? Math.min(...ls) : Infinity; };

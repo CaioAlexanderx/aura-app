@@ -40,6 +40,8 @@ import {
 import { ParcelasDeHoje } from "@/components/crediario/ParcelasDeHoje";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
 import { TelaDeUmaLoja } from "@/components/TelaDeUmaLoja";
+import { MOD_ANOTAR, ROTA_ANOTAR } from "@/components/screens/crediario/links";
+import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { valorDoLink } from "@/hooks/useLimparEndereco";
 import { CreditoLivreTab } from "@/components/crediario/CreditoLivreTab";
 import { GlassCard } from "@/components/GlassCard";
@@ -294,6 +296,7 @@ function Crediario() {
   const switching = useAuthStore((st) => st.switching);
   const params = useLocalSearchParams<{ cliente?: string; filtro?: string; novo?: string; vencimento?: string; parcela?: string; receber?: string; parcelas?: string }>();
   const qc = useQueryClient();
+  const modulos = useVisibleModules();
   const [refreshing, setRefreshing] = useState(false);
   // Fase 2 do Credito Livre (02/08/2026): esta tela nao tinha abas -- era
   // uma coluna unica (hero -> carteira por atraso -> carteira). "Carteira"
@@ -844,6 +847,9 @@ function Crediario() {
         actions={
           <>
             <OlhoValores variant="botao" />
+            {modulos.has(MOD_ANOTAR) && (
+              <Button title="Anotar fiado" icon="edit" variant="secondary" onPress={() => router.push(ROTA_ANOTAR as any)} testID="crediario-anotar-fiado" />
+            )}
             <Button
               title="Novo lançamento"
               icon="plus"

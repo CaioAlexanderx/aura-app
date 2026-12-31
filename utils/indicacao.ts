@@ -26,7 +26,7 @@ export const TEXTOS_INDICACAO = {
   copiado: "Convite copiado",
   verifique: "Verifique seu e-mail para liberar as indicações.",
   preparando: "Preparando seu convite",
-  semConvite: "Não foi possível preparar seu convite.",
+  semConvite: "Não deu para preparar o seu convite.",
   falarComEquipe: "Falar com a equipe",
   nenhuma: "Quando uma loja criar a conta pelo seu convite, ela aparece aqui.",
   nenhumaNoFim: "Nenhuma loja criou a conta pelo seu convite.",

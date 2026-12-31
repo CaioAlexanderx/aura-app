@@ -9,6 +9,11 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   painel: 'essencial', financeiro: 'essencial', nfe: 'essencial',
   contabilidade: 'essencial', suporte: 'essencial', pdv: 'essencial',
   estoque: 'essencial', configuracoes: 'essencial',
+  // 30/12/2026 -- "Meu ano" (/meu-ano): o ano da loja MEI contra o limite, com
+  // as vendas e as notas do mes. Chave PROPRIA (regra 3), Essencial, como o
+  // Financeiro. O menu so mostra na loja MEI (soNaLojaMei, em
+  // utils/meuAno). O backend (services/modules.js) ainda NAO conhece a chave.
+  meu_ano: 'essencial',
   // 30/10/2026 -- Fornecedores ganha modulo proprio. O item /fornecedores do
   // NAV usava mod "estoque" emprestado (regra 3), e quem so consulta o estoque
   // herdaria uma tela com custo e escrita. Mesmo plano e mesma permissao do
@@ -51,6 +56,8 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // uma. Chave PROPRIA (regra 3), sem item no menu: abre por Plano e conta. So o
   // dono da conta ve (o backend confere) e so com INDICACAO_TELA_ENABLED la.
   indicacao: 'essencial',
+  // 30/12/2026 -- avisar quando chegar (/estoque/quem-esperava).
+  'estoque.avisar_chegada': 'essencial',
   // 13/10/2026 -- pagina "Black Friday" (/black-friday): funcoes da temporada
   // de fim de ano reunidas (o que vai faltar, assento de temporada, vale-troca
   // no cupom). Chave PROPRIA (regra 3), mesmo plano do Estoque
@@ -110,6 +117,12 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // passam a abrir dentro do shell. Subtela do modulo, sem item de menu:
   // chave PROPRIA (regra 3), mesmo plano do crediario -- como otica.config.
   'crediario.config': 'negocio',
+  // 30/12/2026 -- "Anotar um fiado" (/crediario/anotar) e quem vence no dia
+  // (/crediario/vencem). Sem item de menu; chave PROPRIA (regra 3) para cada
+  // tela, mesmo plano do crediario. O backend (services/modules.js) ainda NAO
+  // conhece as chaves; as rotas conferem o plano e a permissao de Vendas.
+  'crediario.anotar': 'negocio',
+  'crediario.vencem': 'negocio',
   agendamento: 'negocio',
   canal: 'negocio', whatsapp: 'negocio',
   // 30/12/2026 -- a loja online como link da bio: subtela do Canal Digital, sem
@@ -347,7 +360,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
   // 25/11/2026 -- a aba Condicionais (vendas.condicionais) tambem.
-  vendas:        ['vendas', 'crediario', 'crediario.config', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir'],
+  vendas:        ['vendas', 'crediario', 'crediario.config', 'crediario.anotar', 'crediario.vencem', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir'],
   // 13/10/2026 -- a pagina Black Friday acompanha quem decide a compra
   // (estoque) e quem monta a loja (configuracoes: assento e vale-troca).
   // Nao existe permissao propria no backend; cada secao da pagina checa o
@@ -366,7 +379,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // kits. Estoque so consulta nao entra: a tela mostra custo e margem.
   // 28/12/2026 -- Historico do produto: tambem com o Estoque. Estoque so
   // consulta nao entra: a tela mostra precos, faturamento e clientes.
-  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits', 'estoque.historico_produto', 'onboarding.entrada_chatgpt', 'estoque.colar_lista', 'estoque.vendidos_sem_cadastro', 'estoque.artes'],
+  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits', 'estoque.historico_produto', 'onboarding.entrada_chatgpt', 'estoque.colar_lista', 'estoque.vendidos_sem_cadastro', 'estoque.artes', 'estoque.avisar_chegada'],
   // 30/10/2026 -- Estoque so consulta: mesma tela, mesmo modulo, sem mod novo
   // porque e variacao da tela (utils/estoqueConsulta.ts). So o modulo estoque:
   // Black Friday e Fornecedores mostram valores e nao entram.
@@ -394,7 +407,8 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 13/11/2026 -- a aba Relatorios do Financeiro (p-115a) acompanha quem ve
   // o Financeiro. Quem nao ve custo continua vendo a aba, sem as colunas e
   // os modelos de custo (a tela e o backend cortam).
-  financeiro:    ['financeiro', 'nfe', 'financeiro.relatorios', 'financeiro.calendario', 'para_conferir'],
+  // 30/12/2026 -- "Meu ano" do MEI mostra o faturamento: vem com o Financeiro.
+  financeiro:    ['financeiro', 'nfe', 'financeiro.relatorios', 'financeiro.calendario', 'para_conferir', 'meu_ano'],
   relatorios:    ['contabilidade', 'suporte'],
   folha:         ['folha', 'agendamento'],
   // 05/10/2026 -- primeiros passos entram na permissao de configuracoes: quem
@@ -467,6 +481,9 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   kits: 'estoque',
   // 28/12/2026 -- historico do produto: a tela e do Estoque.
   'estoque.historico_produto': 'estoque',
+  // 30/12/2026 -- fiado: as telas sao do Crediario; sem ele, somem junto.
+  'crediario.anotar': 'crediario',
+  'crediario.vencem': 'crediario',
   // 30/12/2026 -- Avisar clientes: a tela e do Estoque.
   'estoque.artes': 'estoque',
   // 30/12/2026 -- entrada do ChatGPT: a lista vira produto no Estoque.
@@ -474,6 +491,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   'estoque.colar_lista': 'estoque',
   // 30/12/2026 -- guardar os vendidos: a tela e do Estoque.
   'estoque.vendidos_sem_cadastro': 'estoque',
+  // 30/12/2026 -- avisar quando chegar: a tela e do Estoque.
+  'estoque.avisar_chegada': 'estoque',
   // 18/12/2026 -- painel_perfumaria (fase 6): sem o Painel, some junto.
   painel_perfumaria: 'painel',
   // 18/12/2026 -- recomendador_perfumaria (fase 5): mora no Caixa; sem Caixa, some junto.
