@@ -50,6 +50,7 @@ import {
 } from "@/utils/precoNoCartao";
 import { idsDasOrdensNaVenda, ordensValidas, registrarOrdem, type OrdensNoCarrinho } from "@/utils/ordensNoCarrinho";
 import { RESERVA_JA_VENDIDA, RESERVA_SEM_INTERNET, avisoDaReserva, reservasValidas, semReserva, soComPeca, type ReservasNoCarrinho } from "@/utils/reservasNoCarrinho";
+import { somarQuantidade } from "@/utils/quantidadeNaBusca";
 import { aoCentavo, mensagemDaConfirmacao, resolverDescontoManual, type DescontoManual } from "@/utils/descontoManual";
 
 // 16/12/2026: quanto o Caixa espera a fila do PC guardar a venda sem internet.
@@ -1121,6 +1122,8 @@ export function useCart(
       notaFiscal?: NotaFiscal | null;
     },
     variant?: { id: string; label: string; price?: number; promoDe?: number | null },
+    // 31/12/2026: quantas entram de uma vez ("3*" na busca). Já no carrinho, soma.
+    quantidade: number = 1,
   ) {
     var cartKey = variant ? product.id + "__" + variant.id : product.id;
     var displayName = variant ? product.name + " (" + variant.label + ")" : product.name;
@@ -1139,9 +1142,9 @@ export function useCart(
 
     function juntar(prev: CartItem[]): CartItem[] {
       var existing = prev.find(function(i) { return i.productId === cartKey; });
-      if (existing) return prev.map(function(i) { return i.productId === cartKey ? { ...i, qty: i.qty + 1 } : i; });
+      if (existing) return prev.map(function(i) { return i.productId === cartKey ? { ...i, qty: somarQuantidade(i.qty, quantidade) } : i; });
       return [...prev, {
-        productId: cartKey, name: displayName, price: effectivePrice, qty: 1, listPrice: effectivePrice,
+        productId: cartKey, name: displayName, price: effectivePrice, qty: quantidade, listPrice: effectivePrice,
         unit: product.unit || undefined,
         purchaseUnit: product.purchaseUnit ?? undefined,
         purchaseFactor: product.purchaseFactor ?? undefined,

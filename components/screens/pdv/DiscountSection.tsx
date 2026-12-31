@@ -1,4 +1,5 @@
 import { View, Text, StyleSheet, Pressable, TextInput } from "react-native";
+import { pedirCursorNaBusca } from "@/hooks/useCursorNaBusca";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -88,7 +89,7 @@ export function DiscountSection({
           value={discountValue}
           onChangeText={setDiscountValue}
           onBlur={() => confirmacao?.aoTerminarDeDigitar?.()}
-          onSubmitEditing={() => confirmacao?.aoTerminarDeDigitar?.()}
+          onSubmitEditing={() => { confirmacao?.aoTerminarDeDigitar?.(); pedirCursorNaBusca(); }}
           placeholder={discountType === "%" ? "0" : "0,00"}
           placeholderTextColor={Colors.ink3}
           keyboardType="decimal-pad"

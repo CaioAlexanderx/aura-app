@@ -60,6 +60,8 @@ export type DetectorDeLeitura = {
   texto: () => string;
   /** Uma tecla chegando `agora` continuaria a rajada atual (colada ou soluço)? */
   continua: (agora: number) => boolean;
+  /** A tecla que chega `agora` veio colada na última (sem soluço)? */
+  colada: (agora: number) => boolean;
   /** Já dá para afirmar que é o leitor: CONFIRMA_CARACTERES colados, sem soluço. */
   confirmada: () => boolean;
 };
@@ -98,6 +100,7 @@ export function criarDetector(opts?: { limiteMs?: number; minimo?: number }): De
       const pausa = agora - ultimo;
       return pausa <= limite || (chars.length >= 2 && pausa <= SOLUCO_MS);
     },
+    colada(agora) { return !!chars && agora - ultimo <= limite; },
     confirmada() { return chars.length >= CONFIRMA_CARACTERES && solucos === 0; },
   };
 }
@@ -139,6 +142,10 @@ export function criarLeitorDeCampo(p: {
   /** Põe o campo num texto. */
   escrever: (v: string) => void;
   onLeitura: (code: string) => void;
+  /** 31/12/2026: rajada curta (MIN_CODIGO_CURTO até antes do mínimo) também é
+   *  leitura? `comEnter` = o Enter do leitor veio colado no fim (o de gente
+   *  não vem). Ausente = nunca. */
+  aceitaCurta?: (code: string, comEnter: boolean) => boolean;
 }): LeitorDeCampo {
   const det = criarDetector();
   let antes = "";
@@ -147,9 +154,16 @@ export function criarLeitorDeCampo(p: {
 
   function pararTimer() { if (timer) { clearTimeout(timer); timer = null; } }
 
-  function fechar(): boolean {
-    pararTimer();
+  function lida(comEnter: boolean): string | null {
     const code = det.leitura();
+    if (code || !p.aceitaCurta) return code;
+    const curta = det.curta();
+    return curta && p.aceitaCurta(curta, comEnter) ? curta : null;
+  }
+
+  function fechar(comEnter = false): boolean {
+    pararTimer();
+    const code = lida(comEnter);
     if (code) {
       det.reset();
       engolindo = false;
@@ -179,11 +193,12 @@ export function criarLeitorDeCampo(p: {
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       const k = e.key;
       if (k === "Enter" || k === "Tab") {
-        if (det.leitura()) {
+        const enterDoLeitor = k === "Enter" && (engolindo || det.colada(e.timeStamp));
+        if (lida(enterDoLeitor)) {
           // Fim da leitura: não é envio da busca nem troca de campo.
           e.preventDefault();
           e.stopPropagation?.();
-          fechar();
+          fechar(enterDoLeitor);
         } else {
           descartar();
         }
@@ -203,7 +218,7 @@ export function criarLeitorDeCampo(p: {
         e.preventDefault();
         if (!engolindo) { engolindo = true; p.escrever(antes); }
       }
-      timer = setTimeout(() => { timer = setTimeout(fechar, CONFIRMA_OCIOSO_MS); }, OCIOSO_MS);
+      timer = setTimeout(() => { timer = setTimeout(() => fechar(), CONFIRMA_OCIOSO_MS); }, OCIOSO_MS);
     },
     cancelar() { pararTimer(); det.reset(); engolindo = false; },
   };
