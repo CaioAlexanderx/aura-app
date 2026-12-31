@@ -21,6 +21,7 @@ import {
 } from "@/utils/mandaFotoEquipe";
 import { apagarCopia, guardarCopia, lerCopia } from "./copiaLocal";
 import { LinhaDaMontagem, type AcoesDaLinha, type CampoDaPeca } from "./LinhaDaMontagem";
+import { useToque } from "./toque";
 import { VisorDaFoto } from "./VisorDaFoto";
 
 const ORDEM: CampoDaPeca[] = ["nome", "cor", "tamanhos", "quantidade", "naLista", "preco"];
@@ -268,7 +269,7 @@ export function MontagemDoLote({ dados, agora, fotosNaFila, onFechar }: {
   );
 }
 
-function Botao({ children, onPress, desligado, cheio, testID }: { children: string; onPress: () => void; desligado?: boolean; cheio?: boolean; testID: string }) {
+export function Botao({ children, onPress, desligado, cheio, testID }: { children: string; onPress: () => void; desligado?: boolean; cheio?: boolean; testID: string }) {
   return (
     <Pressable onPress={onPress} disabled={desligado} accessibilityRole="button" testID={testID}
       style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: cheio ? Colors.violet : Colors.border2, backgroundColor: cheio ? Colors.violet : Colors.bg3, opacity: desligado ? 0.5 : 1 }}>
@@ -277,11 +278,12 @@ function Botao({ children, onPress, desligado, cheio, testID }: { children: stri
   );
 }
 
-function Faixa({ texto, acao, onPress, testID }: { texto: string; acao: string; onPress: () => void; testID: string }) {
+export function Faixa({ texto, acao, onPress, testID, violeta }: { texto: string; acao: string; onPress: () => void; testID: string; violeta?: boolean }) {
+  const { toque } = useToque();
   return (
-    <View testID={testID} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, borderColor: Colors.amber, backgroundColor: Colors.amberD, paddingHorizontal: 14, paddingVertical: 6 }}>
+    <View testID={testID} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, borderColor: violeta ? Colors.violet2 : Colors.amber, backgroundColor: violeta ? Colors.violetD : Colors.amberD, paddingHorizontal: 14, paddingVertical: 6 }}>
       <Text style={{ flexGrow: 1, flexShrink: 1, fontSize: 13, color: Colors.ink, lineHeight: 19 }}>{texto}</Text>
-      <Pressable onPress={onPress} accessibilityRole="button" style={{ minHeight: 40, justifyContent: "center" }}><Text style={{ fontSize: 13, fontWeight: "700", color: Colors.violet3 }}>{acao}</Text></Pressable>
+      <Pressable onPress={onPress} accessibilityRole="button" style={{ minHeight: toque(40), justifyContent: "center" }}><Text style={{ fontSize: 13, fontWeight: "700", color: Colors.violet3 }}>{acao}</Text></Pressable>
     </View>
   );
 }

@@ -7,6 +7,7 @@ import { C, ESCURO, SANS, WEB, tx, useCfgBase } from "@/components/screens/confi
 import { GRAD_BTN } from "@/components/whatsapp/waVisual";
 import { FundoDoPainel } from "@/components/painel-vidro/FundoDoPainel";
 import { Traco } from "@/components/painel-vidro/pecas";
+import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 
 export const D = {
@@ -38,7 +39,7 @@ function useAlturaDaArea() {
 }
 
 /** Fundo, topo com o voltar e a coluna que rola. */
-export function TelaDeFiado({ topo, gap, testID, children }: { topo: ReactNode; gap: number; testID: string; children: (celular: boolean) => ReactNode }) {
+export function TelaDeFiado({ topo, gap, testID, largura = 640, children }: { topo: ReactNode; gap: number; testID: string; largura?: number; children: (celular: boolean) => ReactNode }) {
   useCfgBase();
   const router = useRouter();
   const celular = useWindowDimensions().width <= LARGURA_CELULAR;
@@ -48,7 +49,7 @@ export function TelaDeFiado({ topo, gap, testID, children }: { topo: ReactNode; 
     <View ref={raiz} style={[{ flex: 1, position: "relative", minHeight: 0 }, altura ? { flexGrow: 0, flexShrink: 0, flexBasis: altura, height: altura } : null]} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
       <FundoDoPainel celular={celular} />
       <ScrollView testID={testID} keyboardShouldPersistTaps="handled" style={{ flex: 1, position: "relative", zIndex: 1 }}
-        contentContainerStyle={{ width: "100%", maxWidth: 640, alignSelf: "center", paddingTop: 8, paddingHorizontal: 16, paddingBottom: 32, gap }}>
+        contentContainerStyle={{ width: "100%", maxWidth: largura, alignSelf: "center", paddingTop: 8, paddingHorizontal: 16, paddingBottom: 32, gap }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52 }}>
           <Pressable onPress={voltar} accessibilityRole="button" accessibilityLabel="Voltar" testID="fiado-voltar"
             style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.line2, backgroundColor: C.d2, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -93,6 +94,11 @@ export function BotaoCheio({ children, d, onPress, desligado, testID }: { childr
       </View>
     </Pressable>
   );
+}
+
+/** O nome já existe: diz que é quem está no cadastro. Anotar fiado e o caderno por foto. */
+export function MesmaPessoa({ nome, detalhe, onPress, testID }: { nome: string; detalhe: string; onPress: () => void; testID: string }) {
+  return <Pilula onPress={onPress} label={"É a mesma pessoa: " + nome + ", " + detalhe} testID={testID}>É a mesma pessoa</Pilula>;
 }
 
 export function LinkDeFiado({ children, onPress, testID }: { children: string; onPress: () => void; testID: string }) {

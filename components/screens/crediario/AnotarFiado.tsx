@@ -18,7 +18,10 @@ import { Cartao, IconeNoTom } from "@/components/painel-vidro/pecas";
 import { hojeEmSaoPaulo, ddmm, reais } from "@/components/calendario-financeiro/regras";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { maskCurrency } from "@/utils/masks";
-import { BotaoCheio, Campo, D, LinkDeFiado, TelaDeFiado } from "./pecas";
+import { BotaoCheio, Campo, D, LinkDeFiado, MesmaPessoa, TelaDeFiado } from "./pecas";
+import { textoDoLink } from "@/utils/caderno";
+import { useCaderno } from "./caderno/useCaderno";
+import { ROTA_CADERNO, rotaDeConferirCaderno } from "./links";
 import { diaPorExtenso, fimDoTelefone, lerVencimento, mascararDia, mesmoNome } from "./regras";
 
 const ESPERA_DA_BUSCA_MS = 250;
@@ -40,6 +43,10 @@ export function AnotarFiado() {
   const chave = useRef(novaChave());
   const ocupado = useRef(false);
   const campoQuem = useRef<any>(null);
+  // Caderno por foto: com a chave desligada ou servidor antigo, o link não existe.
+  const caderno = useCaderno(loja).data;
+  const linkDoCaderno = textoDoLink(caderno);
+  const cadernosProntos = (caderno?.lotes || []).filter((l) => l.status === "pronto");
 
   const nome = quem.trim().replace(/\s+/g, " ");
   const hoje = hojeEmSaoPaulo();
@@ -139,11 +146,11 @@ export function AnotarFiado() {
               {iguais.map((c) => (
                 <View key={c.id} style={{ gap: 8 }}>
                   <LinhaDeQuem c={c} onPress={() => eEsta(c)} />
-                  {iguais.length > 1 ? <MesmaPessoa c={c} onPress={() => eEsta(c)} /> : null}
+                  {iguais.length > 1 ? <MesmaPessoa nome={c.name} detalhe={fimDoTelefone(c.phone)} testID={"fiado-mesma-pessoa-" + c.id} onPress={() => eEsta(c)} /> : null}
                 </View>
               ))}
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {iguais.length === 1 ? <MesmaPessoa c={iguais[0]} onPress={() => eEsta(iguais[0])} /> : null}
+                {iguais.length === 1 ? <MesmaPessoa nome={iguais[0].name} detalhe={fimDoTelefone(iguais[0].phone)} testID={"fiado-mesma-pessoa-" + iguais[0].id} onPress={() => eEsta(iguais[0])} /> : null}
                 <Pilula onPress={() => { setIguais([]); void anotar({ cliente: null }); }} testID="fiado-outra-pessoa">É outra pessoa</Pilula>
               </View>
             </Cartao>
@@ -164,14 +171,13 @@ export function AnotarFiado() {
               </>
             ) : null}
           </View>
+          {linkDoCaderno ? (
+            <LinkDeFiado testID="fiado-caderno" onPress={() => router.push((cadernosProntos.length === 1 ? rotaDeConferirCaderno(cadernosProntos[0].id) : ROTA_CADERNO) as any)}>{linkDoCaderno}</LinkDeFiado>
+          ) : null}
         </>
       )}
     </TelaDeFiado>
   );
-}
-
-function MesmaPessoa({ c, onPress }: { c: ClienteDaBusca; onPress: () => void }) {
-  return <Pilula onPress={onPress} label={"É a mesma pessoa: " + c.name + ", " + fimDoTelefone(c.phone)} testID={"fiado-mesma-pessoa-" + c.id}>É a mesma pessoa</Pilula>;
 }
 
 function LinhaDeQuem({ c, onPress }: { c: ClienteDaBusca; onPress: () => void }) {
