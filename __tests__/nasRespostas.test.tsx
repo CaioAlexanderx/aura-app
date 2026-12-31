@@ -76,7 +76,7 @@ describe("a tela", () => {
     expect(ligada()).toBe("false");
     for (const t of ["Canal Digital", "Loja online", "publicada · loja.getaura.com.br/loja-fixture", "Novo",
       "Aparecer nas respostas do ChatGPT e do Gemini",
-      "Quando alguém pergunta onde comprar um vestido de festa no seu bairro, a sua loja pode aparecer com as peças e o endereço.",
+      "Quando alguém no seu bairro pergunta onde comprar roupa, a sua loja pode aparecer com as peças e o endereço.",
       "Dá para desligar quando quiser. Preço e estoque vêm da sua loja online."]) expect(host.textContent).toContain(t);
     expect(um("nas-respostas-chave").getAttribute("role")).toBe("switch");
     expect(um("nas-respostas-chave").getAttribute("aria-label")).toBe(T.chave);
@@ -113,9 +113,9 @@ describe("a tela", () => {
   test("fora da moda diz produtos; sem rua não promete o endereço", async () => {
     mockModa = false;
     await montar();
-    expect(host.textContent).toContain("onde comprar o que você vende no seu bairro, a sua loja pode aparecer com os produtos e o endereço.");
+    expect(host.textContent).toContain("Quando alguém no seu bairro pergunta onde comprar o que você vende, a sua loja pode aparecer com os produtos e o endereço.");
     expect(host.textContent).not.toMatch(/peça|vestido/);
-    expect(T.explica(true, false)).toBe("Quando alguém pergunta onde comprar um vestido de festa, a sua loja pode aparecer com as peças.");
+    expect(T.explica(true, false)).toBe("Quando alguém pergunta onde comprar roupa, a sua loja pode aparecer com as peças.");
   });
 
   test("sem rua: o caminho para colocar", async () => {

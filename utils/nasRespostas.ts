@@ -34,7 +34,7 @@ export const T = {
   novo: "Novo",
   chave: "Aparecer nas respostas do ChatGPT e do Gemini",
   explica: (moda: boolean, comRua: boolean) =>
-    `Quando alguém pergunta onde comprar ${moda ? "um vestido de festa" : "o que você vende"}${comRua ? " no seu bairro" : ""}, a sua loja pode aparecer com ${moda ? "as peças" : "os produtos"}${comRua ? " e o endereço" : ""}.`,
+    `Quando alguém${comRua ? " no seu bairro" : ""} pergunta onde comprar ${moda ? "roupa" : "o que você vende"}, a sua loja pode aparecer com ${moda ? "as peças" : "os produtos"}${comRua ? " e o endereço" : ""}.`,
   porRua: "Colocar o endereço da loja",
   rodape: "Dá para desligar quando quiser. Preço e estoque vêm da sua loja online.",
   ligou: "Ligado. Pode levar alguns dias para as respostas mudarem.",
