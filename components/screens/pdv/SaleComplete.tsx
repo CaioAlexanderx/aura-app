@@ -114,6 +114,7 @@ import { AjudaFiscal } from "@/components/nfse/AjudaFiscal";
 import { ehTaxaOuCouvert } from "@/utils/comanda";
 import { MarcoDaVenda } from "@/components/marcos/MarcoDaVenda";
 import { ConviteDaVolta } from "@/components/volta/ConviteDaVolta";
+import { MandarComprovante } from "@/components/comprovante/MandarComprovante";
 import {
   caixinhaDaEntrega, encadearPapelA4, gravarFormatoDoPapel, lerFormatoDoPapel, rotaDoCupom, rotaDoPapelA4,
   type FormatoDoPapel,
@@ -202,7 +203,7 @@ type Props = {
   referralName?: string | null;
   /** pdv_settings da loja: o vale-troca do cupom lê vale_troca_enabled daqui;
    *  a impressão automática (p-160), auto_print_receipt. */
-  pdvSettings?: (NonNullable<ConfigDoVale> & { auto_print_receipt?: boolean | null; otica_enabled?: boolean | null }) | null;
+  pdvSettings?: (NonNullable<ConfigDoVale> & { auto_print_receipt?: boolean | null; otica_enabled?: boolean | null; comprovante?: boolean }) | null;
   /** 09/11/2026: endereço do cadastro do cliente da venda (venda sem
    *  retrato, ex.: sem frete). null = cliente sem endereço ou sem cliente. */
   enderecoDoCliente?: Endereco | null;
@@ -668,6 +669,8 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
           </View>
         )}
 
+        {/* 30/12/2026 (4B): só com settings.comprovante; desligado, não desenha nada. */}
+        <MandarComprovante companyId={company?.id} loja={nomeDaLojaDe(company)} venda={sale} settings={pdvSettings} onNovaVenda={onNewSale} />
         <View style={[s.actions, { marginTop: 14 }, imprimirPapel && estreito && s.actionsCol]}>
           {!offline && (
           <Pressable onPress={handlePrint} style={[s.secondaryBtn, imprimirPapel && estreito && s.btnCheio]} testID="venda-imprimir">
