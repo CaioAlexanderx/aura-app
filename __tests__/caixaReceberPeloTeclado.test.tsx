@@ -302,13 +302,13 @@ describe("A. o que já valia no Finalizar continua, na mesma ordem", () => {
   test("o vale cobre tudo com o passo aberto: ele fecha", async () => {
     await noPasso(); await mexer(() => mockCarrinho.setValesLidos([VALE(500)]), 300); expect(passo()).toBeNull(); semRegistro();
   });
-  test("sem internet: guarda uma venda só, com a forma escolhida; em erro do servidor o passo fica", async () => {
+  test("erro do servidor e sem internet: uma chamada por Enter, com a forma escolhida; o passo fica", async () => {
     mockServidor = async () => { throw Object.assign(new Error("recusada"), { status: 400 }); };
     await noPasso(); await tecla("2"); await enter(); await espera(400); expect(mockVendas).toHaveLength(1);
     expect(um("venda-concluida")).toBeNull(); expect(marcada()).toBe("pix"); expect(carrinho()).toEqual({ p1: 1 });
     mockServidor = async () => { throw Object.assign(new Error("rede"), { isNetworkError: true, code: "network" }); };
     await enter(); await espera(400); expect(mockVendas).toHaveLength(2); expect(forma()).toEqual(["pix", "pix"]);
-    expect(mockVendas[1].corpo.payment_method).toBe("pix");
+    expect(um("venda-concluida")).toBeNull(); expect(marcada()).toBe("pix"); expect(carrinho()).toEqual({ p1: 1 });
   });
 });
 
