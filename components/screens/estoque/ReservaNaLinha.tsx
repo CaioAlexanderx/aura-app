@@ -7,15 +7,22 @@
 // muda: a peça reservada ainda está na prateleira e a que está com cliente
 // ainda é do estoque. Livres = estoque − com clientes − reservado. Sem reserva
 // e sem peça com cliente, nada aparece (devolve null e a linha fica a de antes).
+// No celular, "X livres" (31/12/2026).
 // ============================================================
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { IS_DARK_MODE, Colors } from "@/constants/colors";
 import { livresParaVender, TEXTOS_DA_RESERVA as T } from "@/utils/reservaDoPedido";
 import { livresDaPeca } from "@/utils/comClientes";
 import { SeloComClientes } from "@/components/screens/pdv/SeloComClientes";
 import { SeloParaResolver } from "@/components/screens/pdv/SeloParaResolver";
 
+/** A mesma medida de celular do Painel. */
+const LARGURA_CELULAR = 768;
+
 export function ReservaNaLinha({ estoque, reservado, comClientes = 0, paraResolver = 0, testID }: { estoque: number; reservado: number; comClientes?: number; paraResolver?: number; testID?: string }) {
+  const { width } = useWindowDimensions();
+  // Largura 0: a janela ainda não foi medida.
+  const celular = width > 0 && width <= LARGURA_CELULAR;
   const temReserva = reservado > 0;
   const temComClientes = comClientes > 0;
   const temParaResolver = paraResolver > 0;
@@ -27,7 +34,7 @@ export function ReservaNaLinha({ estoque, reservado, comClientes = 0, paraResolv
       {temComClientes && <SeloComClientes quantidade={comClientes} testID={testID ? testID.replace("reservado", "com-clientes") : undefined} />}
       {temParaResolver && <SeloParaResolver quantidade={paraResolver} testID={testID ? testID.replace("reservado", "para-resolver") : undefined} />}
       {temReserva && <View style={s.selo}><Text style={s.seloTxt}>{T.selo(reservado)}</Text></View>}
-      <Text style={s.livres}>{T.livres(livres)}</Text>
+      <Text style={s.livres}>{celular ? T.livresCurto(livres) : T.livres(livres)}</Text>
     </View>
   );
 }

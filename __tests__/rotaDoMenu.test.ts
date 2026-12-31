@@ -29,7 +29,7 @@ describe("item aberto no menu", () => {
     for (const [caminho, item] of [
       ["/estoque/avisar-clientes", "/estoque"], ["/conferencia-estoque", "/estoque"], ["/conferencia-estoque/1", "/estoque"],
       ["/clientes/c1", "/clientes"], ["/canal", "/canal"], ["/os/os-1", "/os"], ["/veiculos/v1", "/veiculos"],
-      ["/mes-da-loja", "/"],
+      ["/mes-da-loja", "/"], ["/clientes/cartao-fidelidade", "/clientes"],
     ]) expect([caminho, acesos(caminho)]).toEqual([caminho, [item]]);
   });
 });

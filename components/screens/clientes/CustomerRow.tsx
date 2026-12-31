@@ -24,6 +24,7 @@ import { HistoricoComprasModal } from "./HistoricoComprasModal";
 import { readMatconSettings } from "@/constants/matcon";
 import { MarcarProfissionalModal } from "@/components/matcon/MarcarProfissionalModal";
 import { GaragemDoCliente } from "@/components/screens/veiculos/GaragemDoCliente";
+import { CartaoNaFicha } from "@/components/fidelidade/CartaoNaFicha";
 import { useFrenteMecanica } from "@/hooks/useFrenteMecanica";
 import { TRADE_LABELS, type Professional, type ProfessionalTrade } from "@/services/matconApi";
 // 09/11/2026 — "Endereço para entrega" na ficha (mockup aprovado, seção A).
@@ -255,6 +256,7 @@ export function CustomerRow({
               </Text>
             </View>
           )}
+          <CartaoNaFicha cliente={c.id} nome={c.name} />
           {/* O endereço é do cliente: o PATCH vai para a loja onde ele foi
               cadastrado e vale em todas as lojas do mesmo dono. */}
           <EnderecoNaFicha customerId={c.id} companyId={targetCompanyId} endereco={c.endereco} />

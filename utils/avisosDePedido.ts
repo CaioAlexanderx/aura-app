@@ -11,7 +11,7 @@
 //   - a PRIMEIRA carga só aprende o que já existe: abrir o painel não toca
 //     pelos pedidos de ontem;
 //   - só os três avisos que pedem a lojista agora (pedido novo, comprovante,
-//     pagamento confirmado);
+//     pagamento confirmado), mais a reserva nova do "Quero essa";
 //   - não toca por evento já lido nem mais velho que 2 h.
 // ============================================================
 import type { StoreEvent, NotificationsResponse } from "@/services/notificationsApi";
@@ -22,6 +22,14 @@ export const TIPOS_QUE_TOCAM: readonly string[] = [
   "loja_comprovante_enviado",
   "loja_pedido_pago",
 ];
+
+/**
+ * 31/12/2026: tocam pela consulta do sino, uma vez por aviso. Todas as reservas
+ * da loja chegam com a mesma entidade ("reservas:<loja>"), no sino e no push:
+ * por ela, só a primeira tocaria. Aqui vale o id do aviso. O push não traz esse
+ * id, então não toca: ele faz o sino consultar na hora, e é a consulta que toca.
+ */
+const TOCAM_PELO_ID: readonly string[] = ["loja_reserva_nova"];
 
 const JANELA_MS = 2 * 60 * 60 * 1000;
 const TETO_DE_CHAVES = 500;
@@ -47,11 +55,12 @@ export function avisosNovos(
   const proximos = new Set(conhecidos);
   const novos: StoreEvent[] = [];
   for (const ev of eventos) {
-    const chave = chaveDoAviso(ev.type, ev.entity_id, ev.id);
+    const peloId = TOCAM_PELO_ID.includes(ev.type);
+    const chave = chaveDoAviso(ev.type, peloId ? null : ev.entity_id, ev.id);
     if (proximos.has(chave)) continue;
     proximos.add(chave);
     if (opts.primeiraCarga) continue;
-    if (!TIPOS_QUE_TOCAM.includes(ev.type)) continue;
+    if (!peloId && !TIPOS_QUE_TOCAM.includes(ev.type)) continue;
     if (ev.read_at) continue;
     const quando = new Date(ev.created_at).getTime();
     if (!Number.isFinite(quando) || agora - quando > JANELA_MS) continue;

@@ -167,6 +167,14 @@ test("a folha das reservas aberta segura o leitor e os atalhos", async () => {
   expect([st.scannerListening, st.janelaAberta]).toEqual([false, true]);
 });
 
+test("a confirmação de Entregar o mimo (cartão fidelidade) também", async () => {
+  await montar();
+  await act(async () => { st.aoEntregarMimo(true); });
+  expect([st.scannerListening, st.janelaAberta]).toEqual([false, true]);
+  await act(async () => { st.aoEntregarMimo(false); });
+  expect([st.scannerListening, st.janelaAberta]).toEqual([true, false]);
+});
+
 test("na demonstração e em Todas as lojas não há cartão nem consulta", async () => {
   (globalThis as any).__estadoAuth.isDemo = true; await montar();
   expect(st.reserva).toBeNull();

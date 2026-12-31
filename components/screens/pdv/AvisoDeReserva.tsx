@@ -9,13 +9,19 @@
 // do react-native-web prende overlay fixo no shell). role="dialog" +
 // aria-modal: os atalhos do Caixa param enquanto ele está na tela. Esc =
 // "Não vender".
+// 31/12/2026: a luz violeta dos outros avisos, sem a moldura e o triângulo âmbar.
 // ============================================================
 import { useEffect } from "react";
 import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
 import { Colors } from "@/constants/colors";
-import { Icon } from "@/components/Icon";
 import { WebPortal } from "@/components/WebPortal";
+import { CSS_DO_MOVIMENTO, Feixe, marca } from "@/components/painel-vidro/movimento";
+import { IconeNoTom } from "@/components/painel-vidro/pecas";
+import { LUZ } from "@/components/painel-vidro/tons";
+import { ESCURO, WEB } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { TEXTOS_DA_RESERVA as T } from "@/utils/reservaDoPedido";
+
+const SACOLA = "M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z M3 6h18 M16 10a4 4 0 01-8 0";
 
 export type AvisoDeReservaDados = {
   nome: string;
@@ -46,8 +52,10 @@ export function AvisoDeReserva({ aviso, onNaoVender, onVender }: {
   const conteudo = (
     <View style={s.fundo} testID="aviso-reserva">
       <Pressable style={StyleSheet.absoluteFill} onPress={onNaoVender} accessibilityLabel={T.naoVender} />
-      <View style={s.caixa} {...dialogo} accessibilityRole="alert">
-        <Icon name="alert" size={16} color={Colors.amber} />
+      <View style={s.caixa} {...dialogo} {...marca("luz-forte")} accessibilityRole="alert">
+        {WEB ? <style dangerouslySetInnerHTML={{ __html: CSS_DO_MOVIMENTO }} /> : null}
+        <Feixe raio={16} />
+        <IconeNoTom d={SACOLA} tom="acao" lado={36} raio={12} tam={17} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={s.nome} numberOfLines={1}>{aviso.nome}</Text>
           <Text style={s.txt}>
@@ -76,8 +84,9 @@ const s = StyleSheet.create({
   },
   caixa: {
     width: "100%", maxWidth: 520, flexDirection: "row", gap: 10, alignItems: "flex-start",
-    padding: 14, borderRadius: 12, backgroundColor: Colors.bg3,
-    borderWidth: 1, borderColor: Colors.amber,
+    position: "relative", padding: 16, borderRadius: 16, borderWidth: 1, borderColor: LUZ.linha,
+    // Sólido: a janela flutua sobre a grade.
+    backgroundColor: ESCURO ? "#1b1238" : "#ffffff",
   },
   nome: { fontSize: 12, color: Colors.ink3, fontWeight: "600", marginBottom: 2 },
   txt: { fontSize: 13, color: Colors.ink, lineHeight: 19 },
