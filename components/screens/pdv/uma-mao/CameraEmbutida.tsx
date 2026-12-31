@@ -48,7 +48,7 @@ export function CameraEmbutida({ ligada, procurando, altura, onLeitura, onErro, 
         <View style={{ position: "absolute", top: "14%", bottom: "30%", left: "16%", right: "16%", pointerEvents: "none" } as any}>
           {CANTOS.map((c, i) => <View key={i} style={[{ position: "absolute", width: 26, height: 26, borderColor: "#c4b5fd" }, c]} />)}
         </View>
-      ) : (
+      ) : altura < 104 ? null : (
         <View style={{ marginBottom: 30, width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(9,9,11,.6)" }}>
           <Traco d={CAMERA} tam={24} cor="#e9e3ff" />
         </View>

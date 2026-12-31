@@ -72,6 +72,13 @@ describe("tela final", () => {
     expect(textoDe(t, "venda-pode-bipar")).toBe("Pode bipar o próximo produto: a venda nova começa sozinha.");
   });
 
+  it("no Caixa de uma mão: manda tocar no botão que está na tela", () => {
+    const t = montar({ pelaCamera: true });
+    expect(textoDe(t, "venda-pode-bipar")).toBe("Toque em Nova venda para ler a próxima etiqueta.");
+    expect(t.root.findAll((n) => (n.type as any) === "Text" || typeof n.type === "string").some((n) => n.children.length === 1 && n.children[0] === "Nova venda")).toBe(true);
+    expect(textoDe(montar({ pelaCamera: true, itensEsperando: 1 }), "venda-pode-bipar")).toBe("1 produto já está esperando na próxima venda.");
+  });
+
   it("com itens esperando a próxima venda: quantos (singular e plural)", () => {
     expect(textoDe(montar({ itensEsperando: 1 }), "venda-pode-bipar")).toBe("1 produto já está esperando na próxima venda.");
     expect(textoDe(montar({ itensEsperando: 2 }), "venda-pode-bipar")).toBe("2 produtos já estão esperando na próxima venda.");

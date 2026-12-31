@@ -61,7 +61,7 @@ import { SearchBox, type SearchBoxHandle } from "@/components/screens/pdv/Search
 import { MerchantLogo } from "@/components/screens/pdv/MerchantLogo";
 import { ScannerStatusChip } from "@/components/screens/pdv/ScannerStatusChip";
 import {
-  ActBarcode, ActPerson, ActCoupon, ActTroca, ActVale, ActMais,
+  ActBarcode, ActPerson, ActUmaMao, ActCoupon, ActTroca, ActVale, ActMais,
   type AlternarHandle, type MaisHandle,
 } from "@/components/screens/pdv/ActionToolbar";
 import { CategoryChips } from "@/components/screens/pdv/CategoryChips";
@@ -96,7 +96,7 @@ import { CartaoDaReserva } from "@/components/reservas/CartaoDaReserva";
 import { BotaoVenderSemCadastro, CaixaSemProdutos, LinhaSemCadastro } from "@/components/screens/pdv/VenderSemCadastro";
 // 31/12/2026: o Caixa de uma mão, só no celular. A venda é a mesma.
 import { CaixaDeUmaMao } from "@/components/screens/pdv/uma-mao/CaixaDeUmaMao";
-import { LinhaDaChave } from "@/components/screens/pdv/uma-mao/pecas";
+import { cameraDoCaixaDisponivel } from "@/components/screens/pdv/CameraDoCaixa";
 import { useCaixaDeUmaMao } from "@/hooks/useCaixaDeUmaMao";
 import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
 import { usePdvState } from "@/hooks/usePdvState";
@@ -751,7 +751,7 @@ function CaixaScreenInner() {
         </View>
       );
     }
-    const telaFinal = <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} cartaoFidelidade={cartaoDepoisDaVenda} />;
+    const telaFinal = <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} cartaoFidelidade={cartaoDepoisDaVenda} pelaCamera={umaMao.ligada && cameraDoCaixaDisponivel()} />;
     return avisoNoLugar ? <View style={{ flex: 1 }}>{avisoNoLugar}{telaFinal}</View> : telaFinal;
   }
 
@@ -1016,6 +1016,7 @@ function CaixaScreenInner() {
   }
 
   // ── Layout mobile ──────────────────────────────────────────
+  const botaoUmaMao = umaMao.comChave ? <ActUmaMao onPress={() => umaMao.mudar(true)} /> : null;
   // Em mobile usa grid auto-fit também (2 colunas em <360px, 3 em >360px).
   // Loja sem produto nenhum, vendendo sem cadastro: a tela é a do valor, e o
   // resto (cliente, vendedora, carrinho) entra quando há uma venda ou o que pedir.
@@ -1049,8 +1050,6 @@ function CaixaScreenInner() {
             </Text>
           </View>
         </View>
-
-        {umaMao.comChave ? <LinhaDaChave ligada={false} onMudar={umaMao.mudar} /> : null}
 
         {caixaEnabled && (
           <View style={{ marginBottom: 10 }}>
@@ -1109,6 +1108,7 @@ function CaixaScreenInner() {
             addable={st.podeCadastrarVendedora}
             onAddNew={st.openNewSeller}
           />
+          {vp.width < 380 ? null : botaoUmaMao}
           <IndicadoPorChip referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
           <View style={{ flex: 1, minWidth: 4 }} />
           <ActMais
@@ -1123,6 +1123,8 @@ function CaixaScreenInner() {
             listening={scannerListening}
             lastCode={lastScannedCode}
           />
+          {/* Em tela estreita não cabe ao lado: desce, e o "Mais…" fica onde sempre esteve. */}
+          {vp.width < 380 ? botaoUmaMao : null}
         </View>
         <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
 

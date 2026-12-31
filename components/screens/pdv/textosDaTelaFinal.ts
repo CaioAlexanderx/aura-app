@@ -9,6 +9,9 @@ import { pluralize } from "@/utils/plural";
 export const TEXTOS_DA_TELA_FINAL = {
   // Tela final, embaixo dos botões.
   podeBipar: "Pode bipar o próximo produto: a venda nova começa sozinha.",
+  // No Caixa de uma mão a câmera só liga depois do botão.
+  novaVenda: "Nova venda",
+  proximaEtiqueta: "Toque em Nova venda para ler a próxima etiqueta.",
   esperando: (n: number) =>
     n === 1
       ? "1 produto já está esperando na próxima venda."

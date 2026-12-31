@@ -402,7 +402,7 @@ export function usePdvState() {
     splitStatus,
     vendaRecuperada, dispensarVendaRecuperada,
     itensDaProximaVenda,
-    creditoPedido, setCreditoPedido, creditoUsado, aPagar,
+    creditoPedido, setCreditoPedido, creditoUsado, aPagar, aPagarPorForma,
     vales, adicionarVale, removerVale, mudarValorDoVale, valesVendidos, valeSemPagamento,
     valesLidos, setValesLidos, usadoDeCadaVale, valeUsado, nadaNaVenda, vendaDeOutraOrigem,
   } = useCart(cardCfg, {
@@ -2265,7 +2265,7 @@ export function usePdvState() {
     aoEntregarMimo: setEntregandoMimo,
     aoAbrirFolhaDeUmaMao: setFolhaDeUmaMao,
     // O que falta cobrar e se o dinheiro passa pela janela do troco.
-    aPagar, perguntaTroco: cashTenderEnabled,
+    aPagar, aPagarPorForma, creditoUsado, valeUsado, perguntaTroco: cashTenderEnabled,
     novaVendedora,
     podeCadastrarVendedora: podeCadastrarVendedora(permData),
     openNewSeller:  (nome?: string) => setNovaVendedora(nome || ""),

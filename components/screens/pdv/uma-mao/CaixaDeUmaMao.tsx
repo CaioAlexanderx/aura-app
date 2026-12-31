@@ -26,23 +26,26 @@ import { C, ESTILO_PONTO, WEB, estiloTitulo, tx, useCfgBase } from "@/components
 import { cameraDoCaixaDisponivel } from "@/components/screens/pdv/CameraDoCaixa";
 import { LinhaSemCadastro } from "@/components/screens/pdv/VenderSemCadastro";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
-import type { usePdvState } from "@/hooks/usePdvState";
+import { PAY_METHODS, type usePdvState } from "@/hooks/usePdvState";
 import { itemQueEntrou } from "@/utils/atalhosDoCaixa";
 import {
-  TEXTOS_DE_UMA_MAO as T, partesDaPeca, precoDaLinha, problemaDaCamera, quantas,
+  TEXTOS_DE_UMA_MAO as T, fotoDaPeca, partesDaPeca, precoDaLinha, problemaDaCamera, quantas,
   type FormaDeUmaMao, type Origem, type Problema,
 } from "@/utils/caixaDeUmaMao";
 import { reais } from "@/utils/vendaSemCadastro";
 import { CameraEmbutida } from "./CameraEmbutida";
 import { FolhaDaBusca } from "./FolhaDaBusca";
-import { Folha, Grande, Medio, Recado, Texto48 } from "./pecas";
+import { Folha, Foto, Grande, Medio, Recado, Texto48 } from "./pecas";
 
 const MAIS = "M12 5v14 M5 12h14";
 /** O segundo toque de um toque duplo não confirma nada. */
 export const ESPERA_DO_TOQUE_MS = 350;
 
 /** Rótulo, formas, "Mais uma peça" e os dois links, com os respiros. */
-const ALTURA_DO_PAGAMENTO = 246;
+const ALTURA_DO_PAGAMENTO = 252;
+
+/** Os ícones das formas são os do Caixa. */
+const icone = (forma: string) => PAY_METHODS.find((m) => m.key === forma)?.icon;
 
 type Janela = null | "cartao" | "pagar" | "pecas" | "valor" | "nome";
 type St = ReturnType<typeof usePdvState>;
@@ -182,25 +185,45 @@ export function CaixaDeUmaMao({ st, itens, moda, onDesligar, onCompleto, antes, 
     setJanela(null);
   }
 
-  // O que veio do Caixa completo e muda o que se cobra: fica à vista.
-  const extras = [
-    st.selectedCustomerName ? T.cliente(st.selectedCustomerName) : null,
-    cp.discountAmount > 0.005 ? T.desconto(cp.discountAmount) : null,
-    cp.frete && cp.frete.amount > 0 ? T.frete(cp.frete.amount) : null,
-    cp.vales ? T.vale(cp.vales.total) : null,
-  ].filter(Boolean).join(" · ");
-  const doisPrecos = cp.pricePair && Math.abs(cp.pricePair.cash - cp.pricePair.card) > 0.005 ? cp.pricePair : null;
+  // ── O número grande ───────────────────────────────────────────
+  // É sempre o que se vai cobrar, o mesmo da folha "Receber no Pix" (aPagar). Com
+  // uma peça só e nada mudando a conta, isso é o preço dela. Com um preço para
+  // dinheiro e outro para cartão, são dois números.
+  const cobrar = Math.max(0, st.aPagar);
+  const porForma = st.aPagarPorForma && Math.abs(st.aPagarPorForma.dinheiro - st.aPagarPorForma.cartao) > 0.005 ? st.aPagarPorForma : null;
   const contagem = itens.length ? quantas(itens, moda) : "";
   const varias = itens.length > 1 || (!!peca && peca.qty !== 1);
-  const mostraTotal = varias || !!extras;
+  // O que muda a conta. Com dois preços o valor do desconto depende da forma: só o nome.
+  const mudancas = (comValor: boolean) => [
+    cp.discountAmount > 0.005 ? (comValor ? T.desconto(cp.discountAmount) : T.comDesconto) : null,
+    cp.frete && cp.frete.amount > 0 ? T.frete(cp.frete.amount) : null,
+    cp.vales ? T.vale(cp.vales.total) : null,
+    st.creditoUsado > 0.005 ? (comValor ? T.creditoUsado(st.creditoUsado) : T.comCredito) : null,
+    st.valeUsado > 0.005 ? (comValor ? T.valeUsado(st.valeUsado) : T.comVale) : null,
+  ].filter(Boolean);
+  const quem = st.selectedCustomerName ? T.cliente(st.selectedCustomerName) : null;
+  const naConta = mudancas(!porForma);
+  const extras = [naConta.length && peca && !varias ? T.preco(precoDaLinha(peca)) : null, ...naConta, quem].filter(Boolean).join(" · ");
+  const foto = peca ? fotoDaPeca(peca.productId, st.products, st.company?.id) : null;
+  const grande = porForma ? (
+    <View testID="uma-mao-dois-precos" style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 22, rowGap: 4 }}>
+      {([[T.dinheiroOuPix, porForma.dinheiro], [T.cartao, porForma.cartao]] as const).map(([nome, valor]) => (
+        <View key={nome}>
+          <Text style={tx(13.5, C.ink2, "600", { lineHeight: 18 })}>{nome}</Text>
+          <Text style={numero(23, 29)}>{reais(valor)}</Text>
+        </View>
+      ))}
+    </View>
+  ) : <Text testID="uma-mao-grande" style={numero(varias ? 32 : 28, varias ? 38 : 34)}>{reais(cobrar)}</Text>;
+  const verETirar = <Texto48 onPress={() => abrir("pecas")} desligado={ocupado} aDireita testID="uma-mao-ver">{T.ver}</Texto48>;
   // O pagamento fica preso embaixo, sempre ao alcance do polegar; com o celular
   // deitado não cabe e ele rola junto. A câmera cede o espaço que faltar.
   const area = altura || Math.round(height * 0.82);
   const presoEmbaixo = area >= 440;
   const temPendencia = pendencias.length > 0 && !vazio;
   const recados = (caixaFechado ? 1 : 0) + (problema ? 1 : 0) + (temPendencia ? 1 : 0);
-  const sobra = area - ALTURA_DO_PAGAMENTO - 84 - (peca ? 176 : problema ? 0 : 58) - recados * 112;
-  const alturaDaCamera = Math.max(ligada ? 150 : 104, Math.min(Math.round(area * 0.34), 270, sobra));
+  const sobra = area - ALTURA_DO_PAGAMENTO - 84 - (peca ? 170 + (extras ? 22 : 0) + (porForma ? 22 : 0) : problema ? 0 : 58) - recados * 112;
+  const alturaDaCamera = Math.max(ligada ? 150 : 80, Math.min(Math.round(area * 0.34), 270, sobra));
   const sc = st.semCadastro;
 
   const pagamento = (
@@ -208,9 +231,9 @@ export function CaixaDeUmaMao({ st, itens, moda, onDesligar, onCompleto, antes, 
       {temPendencia ? <Recado texto={T.falta(pendencias[0].label)} testID="uma-mao-pendencia"><Texto48 onPress={onCompleto} testID="uma-mao-pendencia-completo">{T.completo}</Texto48></Recado> : null}
       <Text style={tx(14, C.ink2, "700", { lineHeight: 19 })} accessibilityLiveRegion="polite" testID="uma-mao-rotulo-pagamento">{ocupado ? T.registrando : T.forma}</Text>
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <Grande onPress={() => escolherForma("pix")} desligado={vazio || ocupado} testID="uma-mao-pix">{T.pix}</Grande>
-        <Grande onPress={() => escolherForma("cartao?")} desligado={vazio || ocupado} testID="uma-mao-cartao">{T.cartao}</Grande>
-        <Grande onPress={() => escolherForma("dinheiro")} desligado={vazio || ocupado} testID="uma-mao-dinheiro">{T.dinheiro}</Grande>
+        <Grande alto={74} onPress={() => escolherForma("pix")} desligado={vazio || ocupado} icone={icone("pix")} testID="uma-mao-pix">{T.pix}</Grande>
+        <Grande alto={74} onPress={() => escolherForma("cartao?")} desligado={vazio || ocupado} icone={icone("cartao")} testID="uma-mao-cartao">{T.cartao}</Grande>
+        <Grande alto={74} onPress={() => escolherForma("dinheiro")} desligado={vazio || ocupado} icone={icone("dinheiro")} testID="uma-mao-dinheiro">{T.dinheiro}</Grande>
       </View>
       <View style={{ flexDirection: "row", gap: 10 }}>
         <Medio d={MAIS} onPress={lerOutra} desligado={ligada || procurando || ocupado} testID="uma-mao-mais">{vazio && temCamera ? T.ler : T.mais(moda)}</Medio>
@@ -245,21 +268,46 @@ export function CaixaDeUmaMao({ st, itens, moda, onDesligar, onCompleto, antes, 
         ) : null}
 
         {problema && vazio ? null : <View testID="uma-mao-peca" accessibilityLiveRegion="polite" style={[cartaoPrincipal(24), { paddingHorizontal: 16, paddingVertical: 14, gap: 4 }]}>
-          {peca && partes ? (
+          {peca && partes && varias ? (
             <>
-              <Text numberOfLines={2} style={tx(18, C.ink, "800", { lineHeight: 23, letterSpacing: -0.36 })}>{partes.nome}</Text>
-              {partes.detalhe ? <Text style={tx(14, C.ink2, "500", { lineHeight: 20 })}>{partes.detalhe}</Text> : null}
-              <Text testID="uma-mao-preco" style={numero(28, 34)}>{precoDaLinha(peca)}</Text>
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 4, borderTopWidth: 1, borderTopColor: C.line, marginBottom: -8 }}>
-                <Text testID="uma-mao-total" style={tx(15, C.ink, "700", { lineHeight: 21, flexShrink: 1 })}>{contagem + (mostraTotal && !doisPrecos ? " · " + reais(cp.total) : "")}</Text>
-                <Texto48 onPress={() => abrir("pecas")} desligado={ocupado} testID="uma-mao-ver">{T.ver}</Texto48>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: -8 }}>
+                <Text testID="uma-mao-total" style={tx(15, C.ink2, "700", { lineHeight: 21, flexShrink: 1 })}>{T.totalDe(contagem)}</Text>
+                {verETirar}
               </View>
-              {doisPrecos ? <Text testID="uma-mao-dois-precos" style={tx(13.5, C.ink2, "600", { lineHeight: 19, paddingBottom: 6 })}>{T.doisPrecos(doisPrecos.cash, doisPrecos.card)}</Text> : null}
-              {extras ? <Text testID="uma-mao-extras" style={tx(13.5, C.ink2, "500", { lineHeight: 19, paddingBottom: 6 })}>{extras}</Text> : null}
+              <View style={{ marginTop: -8 }}>{grande}</View>
+              {extras ? <Text testID="uma-mao-extras" style={tx(13.5, C.ink2, "500", { lineHeight: 19 })}>{extras}</Text> : null}
+              <View testID="uma-mao-ultima" style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line }}>
+                <Foto url={foto} tam={40} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={tx(14.5, C.ink, "700", { lineHeight: 19 })}>{partes.nome}</Text>
+                  <Text style={tx(13.5, C.ink2, "500", { lineHeight: 18 })}>{[partes.detalhe, precoDaLinha(peca)].filter(Boolean).join(" · ")}</Text>
+                </View>
+              </View>
+            </>
+          ) : peca && partes ? (
+            <>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+                <Foto url={foto} tam={72} />
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                  <Text numberOfLines={2} style={tx(18, C.ink, "800", { lineHeight: 23, letterSpacing: -0.36 })}>{partes.nome}</Text>
+                  {partes.detalhe ? <Text style={tx(14, C.ink2, "500", { lineHeight: 20 })}>{partes.detalhe}</Text> : null}
+                  {porForma ? null : grande}
+                </View>
+              </View>
+              {porForma ? <View style={{ marginTop: 4 }}>{grande}</View> : null}
+              {extras ? <Text testID="uma-mao-extras" style={tx(13.5, C.ink2, "500", { lineHeight: 19 })}>{extras}</Text> : null}
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 4, borderTopWidth: 1, borderTopColor: C.line, marginBottom: -8 }}>
+                <Text testID="uma-mao-total" style={tx(15, C.ink, "700", { lineHeight: 21, flexShrink: 1 })}>{contagem}</Text>
+                {verETirar}
+              </View>
             </>
           ) : vazio ? <Text style={tx(15, C.ink2, "500", { lineHeight: 22 })}>{T.vazio(moda)}</Text> : (
             // Só vale-presente na venda: não há peça para mostrar.
-            <Text testID="uma-mao-total" style={tx(15, C.ink, "700", { lineHeight: 21 })}>{extras + " · " + reais(cp.total)}</Text>
+            <>
+              <Text testID="uma-mao-total" style={tx(15, C.ink2, "700", { lineHeight: 21 })}>{T.total}</Text>
+              {grande}
+              <Text testID="uma-mao-extras" style={tx(13.5, C.ink2, "500", { lineHeight: 19 })}>{extras}</Text>
+            </>
           )}
         </View>}
 
@@ -280,9 +328,8 @@ export function CaixaDeUmaMao({ st, itens, moda, onDesligar, onCompleto, antes, 
       {janela === "pagar" ? (
         <Folha titulo={T.receber[forma]} onFechar={desistirDoPagamento} testID="uma-mao-folha-pagar">
           <View style={{ gap: 4 }}>
-            <Text testID="uma-mao-a-receber" style={numero(38, 46)}>{reais(Math.max(0, st.aPagar))}</Text>
-            <Text style={tx(14.5, C.ink2, "500", { lineHeight: 21 })}>{[contagem, extras].filter(Boolean).join(" · ")}</Text>
-            {cp.total - st.aPagar > 0.005 ? <Text style={tx(14.5, C.ink2, "500", { lineHeight: 21 })}>{T.jaPago(cp.total)}</Text> : null}
+            <Text testID="uma-mao-a-receber" style={numero(38, 46)}>{reais(cobrar)}</Text>
+            <Text style={tx(14.5, C.ink2, "500", { lineHeight: 21 })}>{[contagem, ...mudancas(true), quem].filter(Boolean).join(" · ")}</Text>
           </View>
           <BotaoCheio d={D.certo} onPress={confirmar} desligado={ocupado || cp.activePay !== forma} testID="uma-mao-confirmar">{T.confirmar}</BotaoCheio>
           <Pilula onPress={desistirDoPagamento} testID="uma-mao-pagar-voltar" estilo={{ minHeight: 50 }}>{T.voltar}</Pilula>
@@ -306,7 +353,12 @@ export function CaixaDeUmaMao({ st, itens, moda, onDesligar, onCompleto, antes, 
             })}
             {itens.length ? null : <Text style={tx(15, C.ink2, "500", { lineHeight: 22 })}>{T.vazio(moda)}</Text>}
           </ScrollView>
-          {itens.length ? <Text style={tx(17, C.ink, "800")}>{contagem + " · " + reais(cp.total)}</Text> : null}
+          {itens.length ? (
+            <View style={{ gap: 2 }}>
+              <Text testID="uma-mao-pecas-total" style={tx(porForma ? 15 : 17, C.ink, "800", { lineHeight: 23 })}>{contagem + " · " + (porForma ? T.doisPrecos(porForma.dinheiro, porForma.cartao) : reais(cobrar))}</Text>
+              {naConta.length ? <Text style={tx(13.5, C.ink2, "500", { lineHeight: 19 })}>{naConta.join(" · ")}</Text> : null}
+            </View>
+          ) : null}
           <Pilula onPress={() => setJanela(null)} testID="uma-mao-pecas-voltar" estilo={{ minHeight: 50 }}>{T.voltar}</Pilula>
         </Folha>
       ) : null}
