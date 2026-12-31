@@ -101,6 +101,15 @@ describe("Peça guardada", () => {
     expect(id("folha-da-arte")).toBeNull();
   });
 
+  test("trocar e escolher a loja têm 44 px de toque", async () => {
+    const medida = (t: string, k: any) => parseFloat(getComputedStyle(id(t)!)[k] as string);
+    await comPeca();
+    expect(medida("arte-trocar", "minWidth")).toBeGreaterThanOrEqual(44);
+    expect(medida("arte-trocar", "minHeight")).toBeGreaterThanOrEqual(44);
+    await tocar("arte-trocar");
+    expect(medida("arte-loja-L2", "minHeight")).toBeGreaterThanOrEqual(44);
+  });
+
   test("a foto não abriu: avisa, deixa postar e tenta de novo", async () => {
     mockDesenhar.mockResolvedValueOnce({ arquivo: new Blob(["x"]), nomeDoArquivo: "a.png", largura: 1, altura: 1, fotoFalhou: true });
     await comPeca();

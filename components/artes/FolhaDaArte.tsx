@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Image, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { ResponsiveSheet, SHEET_NARROW_BP } from "@/components/ResponsiveSheet";
 import { toast } from "@/components/Toast";
-import { C, ESCURO, WEB, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { C, ESCURO, WEB, estiloMeta, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { IconeNoTom } from "@/components/painel-vidro/pecas";
 import { useLojaDaArte } from "@/hooks/useArtes";
@@ -21,9 +21,10 @@ import { copyText, copyToClipboard } from "@/utils/clipboard";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { legendaDaPeca } from "@/utils/arte/legenda";
 import { baixarArte, postarArte } from "@/utils/arte/postar";
-import { comoAssina, guardarPreferencias, lerPreferencias, type PreferenciasDaArte } from "@/utils/arte/preferencias";
+import { guardarPreferencias, lerPreferencias, podeTrocarQuemAssina, quemAssina, type PreferenciasDaArte } from "@/utils/arte/preferencias";
 import type { Arte, ArteDeFrase, ArteDeLista, ArteDeProduto, FormatoDaArte } from "@/utils/arte/tipos";
 import { BotaoCheio, BotaoRedondo, Chave, D, Fileira, Link } from "./pecas";
+import { MiniDaArte } from "./MiniArte";
 import { useArte } from "./useArte";
 
 export type ArteSemLoja = Omit<ArteDeProduto, "loja"> | Omit<ArteDeLista, "loja"> | Omit<ArteDeFrase, "loja">;
@@ -38,6 +39,11 @@ type Props = {
   apoio?: string;
   /** Legenda pronta. Sem ela, a da peça; frase e lista ficam sem "Copiar a legenda". */
   legenda?: string;
+  /** Outras artes que a pessoa pode pôr no lugar da que abriu, em miniatura. */
+  outras?: ArteSemLoja[];
+  tituloDasOutras?: string;
+  /** Uma linha acima de "Postar". */
+  nota?: string;
   /** Chamado quando a pessoa compartilhou ou baixou. */
   aoPostar?: () => void;
 };
@@ -53,11 +59,16 @@ export function FolhaDaArte(p: Props) {
   );
 }
 
-function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, aoPostar }: Props) {
+function Miolo({ aoFechar, loja: lojaDoProduto, arte: principal, titulo, apoio, legenda, outras, tituloDasOutras, nota, aoPostar }: Props) {
   useCfgBase();
   const celular = useWindowDimensions().width < SHEET_NARROW_BP;
   const { availableCompanies } = useAuthStore();
-  const [lojaId, setLojaId] = useState(lojaDoProduto);
+  const [qual, setQual] = useState(0);
+  const artes = [principal, ...(outras || [])];
+  const arte = artes[qual] || principal;
+  const [lojaEscolhida, setLojaId] = useState(lojaDoProduto);
+  const trocavel = podeTrocarQuemAssina(arte);
+  const lojaId = trocavel ? lojaEscolhida : lojaDoProduto;
   const { loja, pronta: lojaPronta } = useLojaDaArte(lojaId);
   const [prefs, setPrefs] = useState<PreferenciasDaArte>(() => lerPreferencias(lojaDoProduto));
   const [trocando, setTrocando] = useState(false);
@@ -68,7 +79,7 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, ao
   const temPreco = arte.tipo === "produto" && arte.preco != null && arte.preco > 0;
   const completa = useMemo<Arte | null>(() => {
     if (!loja || !lojaPronta) return null;
-    const assina = comoAssina(loja, prefs);
+    const assina = quemAssina(arte, loja, prefs);
     if (arte.tipo !== "produto") return { ...arte, loja: assina } as Arte;
     return { ...arte, loja: assina, ...(prefs.preco ? {} : { preco: null, precoDe: null }) };
   }, [arte, JSON.stringify(loja), lojaPronta, prefs]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -77,7 +88,7 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, ao
   const mudar = (m: Partial<PreferenciasDaArte>) => setPrefs(guardarPreferencias(lojaId, m));
   const textoDaLegenda = legenda || (completa && completa.tipo === "produto" ? legendaDaPeca(completa) : "");
   const nomeDaArte = arte.tipo === "produto" ? arte.nome : arte.tipo === "frase" ? arte.frase : arte.titulo;
-  const nomeNaArte = prefs.assina.trim() || loja?.nome || "";
+  const nomeNaArte = loja ? quemAssina(arte, loja, prefs).nome : "";
   const lojas = availableCompanies || [];
 
   async function postar() {
@@ -144,6 +155,17 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, ao
         </Fileira>
       ) : null}
 
+      {artes.length > 1 ? (
+        <View style={{ gap: 8, marginTop: 4 }}>
+          <Text style={estiloMeta(12)}>{tituloDasOutras}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            {artes.map((a, i) => (i === qual ? null : (
+              <MiniDaArte key={i} loja={lojaId} arte={a} onPress={() => setQual(i)} testID={`arte-outra-${i}`} estilo={{ flexBasis: 90, maxWidth: 120, borderRadius: 12 }} />
+            )))}
+          </View>
+        </View>
+      ) : null}
+
       <View>
         {ehPeca && temPreco ? (
           <Fileira style={{ minHeight: 48, justifyContent: "space-between" }}>
@@ -153,14 +175,14 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, ao
         ) : null}
         <Fileira style={{ minHeight: 48, justifyContent: "space-between", borderTopWidth: ehPeca && temPreco ? 1 : 0, borderTopColor: C.line }}>
           <Text style={tx(14, C.ink2, "400", { flex: 1, minWidth: 0, lineHeight: 19 })}>Assina como <Text style={{ color: C.ink, fontWeight: "700" }}>{nomeNaArte}</Text></Text>
-          <Link peq rotulo={trocando ? "Fechar a troca de nome" : "Trocar quem assina"} onPress={() => setTrocando((v) => !v)} testID="arte-trocar">{trocando ? "pronto" : "trocar"}</Link>
+          {trocavel ? <Link peq rotulo={trocando ? "Fechar a troca de nome" : "Trocar quem assina"} onPress={() => setTrocando((v) => !v)} testID="arte-trocar">{trocando ? "pronto" : "trocar"}</Link> : null}
         </Fileira>
-        {trocando ? (
+        {trocavel && trocando ? (
           <View style={{ gap: 10, paddingBottom: 6 }}>
             {lojas.length > 1 ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {lojas.map((l) => (
-                  <Pilula key={l.id} peq on={String(l.id) === lojaId} onPress={() => setLojaId(String(l.id))} testID={`arte-loja-${l.id}`}
+                  <Pilula key={l.id} on={String(l.id) === lojaId} onPress={() => setLojaId(String(l.id))} testID={`arte-loja-${l.id}`}
                     extra={WEB ? { "aria-pressed": String(l.id) === lojaId } : undefined}>{nomeDaLojaDe(l)}</Pilula>
                 ))}
               </View>
@@ -171,6 +193,7 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte, titulo, apoio, legenda, ao
         ) : null}
       </View>
 
+      {nota ? <Text style={tx(13, C.ink3, "400", { lineHeight: 18, textAlign: "center" })}>{nota}</Text> : null}
       <BotaoCheio d={D.postar} onPress={postar} desligado={!pronta || postando} testID="arte-postar">Postar</BotaoCheio>
       <Fileira style={{ justifyContent: "center", flexWrap: "wrap", columnGap: 22, rowGap: 0 }}>
         <Link d={D.baixar} onPress={baixar} desligado={!pronta} testID="arte-baixar">Baixar a imagem</Link>

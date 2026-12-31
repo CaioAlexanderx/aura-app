@@ -35,7 +35,7 @@ export function BotaoCheio({ children, d, onPress, desligado, testID }: { childr
 export function Link({ children, d, onPress, desligado, testID, rotulo, peq }: { children: string; d?: string; onPress: () => void; desligado?: boolean; testID?: string; rotulo?: string; peq?: boolean }) {
   return (
     <Pressable onPress={onPress} disabled={desligado} accessibilityRole="button" accessibilityLabel={rotulo} testID={testID} hitSlop={peq ? 8 : undefined}
-      style={[LINHA, { gap: 7, minHeight: 44, opacity: desligado ? 0.55 : 1 }]}>
+      style={[LINHA, { gap: 7, minHeight: 44, minWidth: 44, opacity: desligado ? 0.55 : 1 }]}>
       {d ? <Traco d={d} tam={16} cor={C.acc} /> : null}
       <Text style={tx(peq ? 13.5 : 14, C.acc, "600")}>{children}</Text>
     </Pressable>

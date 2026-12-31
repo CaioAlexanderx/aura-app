@@ -170,3 +170,81 @@ test("loja nova: cada botão só para quem tem a tela", () => {
   act(() => { t = renderer.create(<EmptyDashboard name="Ana" onPress={jest.fn()} />); });
   expect(texto(t)).toContain("Cadastrar produto");
 });
+
+// ── 30/12/2026: o mês da loja, do dia 1º ao dia 7 ────────────
+describe("o mês da loja", () => {
+  const MES = { mes: "2027-01", mostrar: true, vendas: 12, hora_cheia: null, novidade: null, mais_vendidas: [] };
+  let resposta: any;
+  const relogio = (iso: string) => jest.useFakeTimers({ now: new Date(iso), doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "nextTick", "queueMicrotask", "performance", "requestAnimationFrame", "cancelAnimationFrame"] as any });
+  const perguntas = () => mockPerms.mock.calls.map((c) => String(c[0])).filter((u) => u.includes("mes-da-loja"));
+  beforeEach(() => {
+    mockModulos = new Set(["painel", "configuracoes", "painel.mes_da_loja"]);
+    resposta = MES;
+    mockPerms.mockImplementation(async (u: string) => {
+      if (!String(u).includes("mes-da-loja")) return { is_owner: true };
+      if (resposta instanceof Error) throw resposta;
+      return resposta;
+    });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  test.each([
+    ["1º à 0h01", "2027-02-01T03:01:00Z", true], ["7 às 23h59", "2027-02-08T02:59:00Z", true],
+    ["8 à 0h", "2027-02-08T03:00:00Z", false], ["31 às 23h59", "2027-02-01T02:59:00Z", false],
+  ])("dia %s, em São Paulo", async (_n, agora, aparece) => {
+    relogio(agora);
+    const t = await montar();
+    expect(!!porId(t, "aviso-mes")).toBe(aparece);
+    expect(perguntas()).toEqual(aparece ? ["/companies/A/mes-da-loja?mes=2027-01"] : []);
+  });
+
+  test("em janeiro, o mês é dezembro do ano que passou", async () => {
+    relogio("2027-01-03T15:00:00Z");
+    resposta = { ...MES, mes: "2026-12" };
+    const t = await montar();
+    expect(perguntas()).toEqual(["/companies/A/mes-da-loja?mes=2026-12"]);
+    expect(texto(t)).toContain("O mês de dezembro está pronto, com artes para postar.");
+  });
+
+  test("menos de dez vendas, servidor antigo, sem o módulo e \"Todas as lojas\": nada", async () => {
+    relogio("2027-02-02T15:00:00Z");
+    for (const r of [{ mes: "2027-01", mostrar: false }, Object.assign(new Error("x"), { status: 404 }), Object.assign(new Error("x"), { status: 403 })]) {
+      resposta = r;
+      expect(porId(await montar(), "aviso-mes")).toBeUndefined();
+    }
+    resposta = MES;
+    mockPerms.mockClear();
+    mockModulos = new Set(["painel"]);
+    expect(porId(await montar(), "aviso-mes")).toBeUndefined();
+    mockModulos = new Set(["painel", "painel.mes_da_loja"]);
+    mockAuth = { ...mockAuth, consolidatedView: true };
+    expect(porId(await montar(), "aviso-mes")).toBeUndefined();
+    expect(perguntas()).toEqual([]);
+  });
+
+  test("abre a fila; visto, vai para o fim dela; Agora não cala o mês", async () => {
+    relogio("2027-02-02T15:00:00Z");
+    mockAuth.user.email_verified = false;
+    let t = await montar();
+    expect(porId(t, "aviso-mes")).toBeTruthy();
+    await apertar(t, "aviso-agir");
+    expect(mockPush).toHaveBeenCalledWith("/mes-da-loja");
+    act(() => t.unmount());
+    t = await montar();
+    expect(qual(t)).toBe("email");
+    await apertar(t, "aviso-agora-nao");
+    expect(porId(t, "aviso-mes")).toBeTruthy();
+    await apertar(t, "aviso-agora-nao");
+    expect(porId(t, "aviso-mes")).toBeUndefined();
+    act(() => t.unmount());
+    expect(porId(await montar(), "aviso-mes")).toBeUndefined();
+  });
+
+  test("usa a luz, sem cor de alerta, e o botão tem 44 no celular", async () => {
+    relogio("2027-02-02T15:00:00Z");
+    mockLargura = 390;
+    const t = await montar();
+    expect(porId(t, "aviso-mes").props.dataSet).toEqual({ pv: "luz" });
+    expect(porId(t, "aviso-agir").props.peq).toBe(false);
+  });
+});
