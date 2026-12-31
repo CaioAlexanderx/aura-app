@@ -171,4 +171,15 @@ describe("retoques do Quero essa (31/12/2026)", () => {
       expect(tree.root.findAll((n) => n.props && n.props.dataSet && n.props.dataSet.pv === "luz-forte").length).toBeGreaterThan(0);
     }
   });
+
+  test("os dois botões ficam lado a lado no celular, na largura toda da janela", () => {
+    const { StyleSheet } = require("react-native");
+    for (const w of [360, 390]) naLargura(w, () => {
+      const tree = montar(<AvisoDeReserva aviso={{ nome: "Vestido", estoque: 1, reservado: 1 }} onNaoVender={() => {}} onVender={() => {}} />);
+      const linha = porTestID(tree, "aviso-reserva-acoes")[0];
+      const jeito = StyleSheet.flatten(linha.props.style);
+      expect([jeito.flexDirection, jeito.flexWrap, jeito.marginLeft]).toEqual(["row", undefined, undefined]);
+      expect(linha.findAll((n: any) => /^aviso-reserva-(nao|vender)$/.test(n.props?.testID), { deep: false }).map((n: any) => n.props.testID)).toEqual(["aviso-reserva-nao", "aviso-reserva-vender"]);
+    });
+  });
 });

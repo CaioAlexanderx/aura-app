@@ -78,6 +78,7 @@ export const TEXTOS_DA_FIDELIDADE = {
   completaram: "Quem completou",
   perto: "Quem está perto",
   completo: "Completou",
+  abrirFicha: (nome: string) => `Abrir a ficha de ${nome}`,
   listaVazia: "Ninguém está perto do mimo ainda. As vendas com cliente contam sozinhas.",
   listaMostra: (n: number, total: number) => `Mostrando ${n} de ${total}.`,
   listaFalhou: "Não deu para abrir a lista.",
@@ -92,5 +93,5 @@ export const TEXTOS_DA_FIDELIDADE = {
   agoraNao: "Agora não",
   entregou: "Mimo entregue",
   jaEntregue: "Este mimo já tinha sido entregue agora há pouco",
-  ultima: (premio: string, dia: string) => `Última entrega: ${premio}${dia ? `, em ${dia}` : ""}.`,
+  ultima: (premio: string, dia: string) => `Última entrega${dia ? ` em ${dia}` : ""}: ${premio.replace(/\.$/, "")}.`,
 } as const;

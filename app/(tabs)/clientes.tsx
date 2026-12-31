@@ -370,7 +370,7 @@ export default function ClientesScreen() {
 
         {showCompanyBadge && (
           <View style={s.consolidatedBanner}>
-            <Icon name="users" size={14} color="#a78bfa" />
+            <Icon name="users" size={14} color={Colors.violet3} />
             <View style={{ flex: 1 }}>
               <Text style={s.consolidatedTitle}>
                 {consolidatedView
@@ -378,7 +378,7 @@ export default function ClientesScreen() {
                   : `Lista compartilhada entre suas ${companyCount} empresas`}
               </Text>
               <Text style={s.consolidatedSub}>
-                Os clientes são do dono, não da loja. Cada cliente aparece uma só vez, mesmo que compre em qualquer das suas empresas.
+                Cada cliente aparece uma vez só, mesmo comprando em mais de uma das suas empresas.
               </Text>
             </View>
           </View>
@@ -745,7 +745,7 @@ const s = StyleSheet.create({
     paddingVertical: 12,
     marginBottom: 16,
   },
-  consolidatedTitle: { fontSize: 12.5, fontWeight: "700", color: "#c4b5fd", letterSpacing: 0.2 },
+  consolidatedTitle: { fontSize: 12.5, fontWeight: "700", color: Colors.violet4, letterSpacing: 0.2 },
   consolidatedSub: { fontSize: 11, color: Colors.ink3, marginTop: 2, lineHeight: 14 },
   // PLAN-01: banner near-limit
   nearLimitBanner: {
