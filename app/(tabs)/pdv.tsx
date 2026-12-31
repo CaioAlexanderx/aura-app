@@ -1179,7 +1179,7 @@ function CaixaScreenInner() {
             { width: st.cartWidth },
             IS_WEB && ({ height: "100%" } as any),
           ]}>
-            <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} itemEscolhido={temTeclado ? escolhidoAgora : null} mudandoQuantidade={!!itemMudando} fill />
+            <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} itemEscolhido={temTeclado ? escolhidoAgora : null} mudandoQuantidade={!!itemMudando} estreito={st.cartWidth < 384} fill />
           </View>
         </View>
 
