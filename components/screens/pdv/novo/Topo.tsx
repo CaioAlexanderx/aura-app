@@ -134,7 +134,7 @@ export const Topo = forwardRef<any, {
     <View ref={linhaRef} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, zIndex: 10 }}>
       <SearchBox ref={ref} {...resto} placeholder={vazio} pilula={{
         item: item ? item.nome : null, apagado: C.ink3,
-        caixa: { flexGrow: 1, flexShrink: 1, flexBasis: 300, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12, height: 56, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: C.line2, backgroundColor: C.fld },
+        caixa: { flexGrow: 1, flexShrink: 1, flexBasis: estreito ? 300 : 240, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12, height: 56, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: C.line2, backgroundColor: C.fld },
         texto: { flex: 1, minWidth: 0, height: 54, ...tx(16, C.ink), lineHeight: undefined, ...(WEB ? { outlineStyle: "none" } : null) },
         selo: { ...tx(14, C.chipt, "700", semQuebra), lineHeight: 32, height: 32, maxWidth: "45%", paddingHorizontal: 12, borderRadius: 16, backgroundColor: C.chip, overflow: "hidden", flexShrink: 0 },
       }} />

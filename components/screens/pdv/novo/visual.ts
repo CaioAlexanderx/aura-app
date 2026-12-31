@@ -4,6 +4,7 @@ import { StyleSheet } from "react-native";
 import { ANIMA, C, ESCURO, MONO, SANS, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { LUZ, SECAO, TOM } from "@/components/painel-vidro/tons";
 import { GRAD_BTN } from "@/components/whatsapp/waVisual";
+import { TESTID_DO_SELETOR } from "@/hooks/useCursorNaBusca";
 import { estilosDaLinha, type VisualDaLinha } from "../CartPanel";
 
 /** Marca a peça para o CSS abaixo. */
@@ -14,11 +15,14 @@ export const CSS_DO_CAIXA_NOVO = `
 @keyframes cx-sobe{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 [data-cfg-root] [data-cx="busca"]:focus-within{border-color:${C.selb}!important;box-shadow:0 0 24px ${LUZ.halo}}
 [data-cfg-root] [data-cx="busca"] input:focus-visible,[data-cfg-root] [data-cx="campo"] input:focus-visible,[data-cfg-root] [data-cx="linha"] input:focus-visible{outline:none!important}
+[data-cfg-root] [data-testid="${TESTID_DO_SELETOR}"] input:focus-visible{outline:none!important;border-color:${C.selb}!important}
 [data-cx="total"] .casca-canto{position:absolute!important;box-sizing:border-box;width:20px;height:10px;pointer-events:none;opacity:1;transform:none;color:${C.acc}}
 [data-cx="total"] .casca-canto.a{left:0;top:0;border-top:1.5px solid;border-left:1.5px solid}
 [data-cx="total"] .casca-canto.b{right:0;bottom:0;border-bottom:1.5px solid;border-right:1.5px solid}
 [data-cx="rola"]{scrollbar-width:thin;scrollbar-color:${C.line2} transparent}
 [data-cx="embaixo"]>[data-testid="pdv-previa-regiao"]:not(:empty),[data-cx="embaixo"]>[data-testid="linha-sem-cadastro"]{margin-top:14px;margin-bottom:-12px}
+[data-cx="faixa"]:not(:empty){padding-top:10px}
+[data-cx="faixa"]>*:last-child{margin-bottom:0!important}
 [data-cx="cats"]{scrollbar-width:none}
 [data-cx="cats"]::-webkit-scrollbar{display:none}
 [data-cx="aperta"]{transition:transform .12s ease-out}
@@ -74,8 +78,12 @@ export const linhaDaVenda = (): VisualDaLinha => (pronta = pronta || {
     ...estilosDaLinha(),
     ...StyleSheet.create({
       item: { paddingTop: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line },
-      itemEscolhido: { backgroundColor: C.sel, borderRadius: 14, marginHorizontal: -10, paddingHorizontal: 10, borderBottomColor: "transparent" },
-      itemMudando: { borderBottomColor: "transparent", ...(WEB ? { boxShadow: `inset 0 0 0 1px ${C.selb}` } : { borderWidth: 1, borderColor: C.selb }) } as any,
+      // O fundo entra 3 px em cima e embaixo, sem mexer na altura da linha.
+      itemEscolhido: {
+        backgroundColor: C.sel, borderRadius: 14, marginHorizontal: -10, paddingHorizontal: 10, paddingTop: 9, paddingBottom: 8, borderTopWidth: 3, borderBottomWidth: 3,
+        borderTopColor: "transparent", borderBottomColor: "transparent", ...(WEB ? { backgroundClip: "padding-box" } : null),
+      } as any,
+      itemMudando: { ...(WEB ? { boxShadow: `inset 0 0 0 1px ${C.selb}` } : { borderWidth: 1, borderColor: C.selb }) } as any,
       itemRow1: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
       itemRow2: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
       itemRow3: { flexDirection: "row", alignItems: "center", marginTop: 6 },

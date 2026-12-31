@@ -101,7 +101,7 @@ import { useCaixaDeUmaMao } from "@/hooks/useCaixaDeUmaMao";
 import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
 // 31/12/2026: a organização nova do Caixa no computador (utils/caixaNovo.ts). A venda é a mesma.
 import { CaixaNovo } from "@/components/screens/pdv/novo/CaixaNovo";
-import { VendaRecuperada } from "@/components/screens/pdv/novo/pecas";
+import { FaixaNaVenda, VendaRecuperada } from "@/components/screens/pdv/novo/pecas";
 import type { AjustesHandle } from "@/components/screens/pdv/novo/AjustesDaVenda";
 import { useCaixaNovo } from "@/hooks/useCaixaNovo";
 import { TEXTOS_DO_CAIXA_NOVO } from "@/utils/caixaNovo";
@@ -409,6 +409,9 @@ function CaixaScreenInner() {
   // O vale-troca do cupom lê as políticas do Caixa (as mesmas da tela final).
   const configDoVale = pdvSettingsGarantia as any;
   const cd = st.condicional;
+  const caixaNovo = useCaixaNovo({ largo: wide });
+  // A coluna da venda do Caixa novo é estreita: as faixas usam o arranjo de coluna.
+  const emColuna = !wide || caixaNovo.ligado;
   const faixaDaCondicional = cd && cd.ativa ? (
     <FaixaDaCondicional
       estado={cd.estado}
@@ -419,7 +422,7 @@ function CaixaScreenInner() {
       onVoltar={cd.voltarACondicional}
       onTrocarDeLoja={cd.trocarDeLoja}
       onTentarDeNovo={cd.tentarDeNovo}
-      compact={!wide}
+      compact={emColuna}
     />
   ) : null;
   // "Lançar a venda" do histórico do produto (sem ?mudanca= na URL: nada).
@@ -429,7 +432,7 @@ function CaixaScreenInner() {
       onDesistir={mu.desistir} onTrocarDeLoja={mu.trocarDeLoja} onTentarDeNovo={mu.tentarDeNovo} />
   ) : null;
   const cartaoDaReserva = st.reserva ? (
-    <CartaoDaReserva key={st.reserva.loja} loja={st.reserva.loja} celular={!wide} noCarrinho={st.reserva.noCarrinho} ocupado={!!st.isProcessing}
+    <CartaoDaReserva key={st.reserva.loja} loja={st.reserva.loja} celular={emColuna} noCarrinho={st.reserva.noCarrinho} ocupado={!!st.isProcessing}
       comCondicional={st.reserva.comCondicional} onVender={st.reserva.vender} onCondicional={st.reserva.abrirCondicional} onJanela={st.reserva.aoAbrirFolha} />
   ) : null;
   const vendaNoLugar = st.lastSale && st.lastSale.noLugar ? st.lastSale.noLugar : null;
@@ -781,8 +784,6 @@ function CaixaScreenInner() {
   const definirUmaMao = st.quantidade?.definirUmaMao;
   useEffect(() => { definirUmaMao?.(umaMao.ligada); }, [umaMao.ligada, definirUmaMao]);
 
-  const caixaNovo = useCaixaNovo({ largo: wide });
-
   const modals = (
     <>
     {/* 09/11/2026 — venda com frete sem endereço (utils/entregaDaVenda.ts). */}
@@ -1102,13 +1103,13 @@ function CaixaScreenInner() {
           momento={receber?.ligado ? (momento.tipo === "vazio" ? { ...momento, comCliente: false } : momento) : null}
           atalhos={{ aberta: legendaAberta, alternar: () => setLegendaAberta(v => !v) }}
           estado={{
-            semInternet, lendo: scannerListening, ultimoCodigo: lastScannedCode, notaAutomatica: !!autoEmitNfce,
+            semInternet, lendo: scannerListening || recebendo, ultimoCodigo: lastScannedCode, notaAutomatica: !!autoEmitNfce,
             aberto: caixaEnabled && !caixaLoading ? isAberto : null, abrir: caixaEnabled && !caixaLoading ? st.openCaixaModal : null,
           }}
           venda={{
             cart: doCarrinho, cabecaRef: cartHeadRef, ajustesRef, cliente: seletorDeCliente, vendedora: seletorDeVendedora,
             cupom: { value: couponApplied, onChange: v => { if (v) setCouponApplied(v); else clearCoupon(); }, onValidate: handleValidateCoupon, semInternet },
-            avisos: <>{indicacao}{pontosDaIndicacao}{recuperada ? <VendaRecuperada {...recuperada} /> : null}{cartaoDaReserva}{faixaDaCondicional}</>,
+            avisos: <><FaixaNaVenda>{indicacao}</FaixaNaVenda><FaixaNaVenda>{pontosDaIndicacao}</FaixaNaVenda>{recuperada ? <VendaRecuperada {...recuperada} /> : null}<FaixaNaVenda>{cartaoDaReserva}</FaixaNaVenda><FaixaNaVenda>{faixaDaCondicional}</FaixaNaVenda></>,
             caixaFechado: caixaEnabled && !caixaLoading && !isAberto, onAbrirCaixa: st.openCaixaModal,
           }}
         />

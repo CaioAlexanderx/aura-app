@@ -21,7 +21,7 @@ import { TEXTOS_DA_TELA_FINAL as TF } from "../textosDaTelaFinal";
 import { fmt, fmtCurrency } from "../types";
 import { AjustesDaVenda, type AjustesHandle, type CupomDaVenda } from "./AjustesDaVenda";
 import { tamanhoDoTotal } from "./tamanhoDoTotal";
-import { Aviso, BotaoCheio, Tecla, useSegundoClique } from "./pecas";
+import { Aviso, BotaoCheio, FaixaNaVenda, Tecla, useSegundoClique } from "./pecas";
 import { linhaDaVenda, entra, peca, semQuebra, v } from "./visual";
 
 export type PropsDaVenda = {
@@ -59,6 +59,8 @@ function Pessoa({ b, nome, falta, icone, tecla }: { b: any; nome: string; falta:
   );
 }
 
+const ESCONDIDO: any = { display: "none" };
+
 export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, avisos, caixaFechado, onAbrirCaixa, estreito, baixo }: PropsDaVenda) {
   const { settings } = usePdvSettings();
   const matcon = useMemo(() => readMatconSettings(settings), [settings]);
@@ -75,11 +77,13 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
   const formas = cart.payMethods.filter((m) => !(r.temVales && m.key === "crediario"));
   const mostrarEscolhido = () => {
     if (!WEB || !cart.itemEscolhido || typeof document === "undefined") return;
-    const el = document.querySelector(`[data-testid="carrinho-qty-${cart.itemEscolhido}"]`) as any;
-    el?.scrollIntoView?.({ block: "nearest" });
+    (document.querySelector('[data-testid="carrinho-item-escolhido"]') as any)?.scrollIntoView?.({ block: "nearest" });
   };
   const larguraDaJanela = (estreito ? 372 : 408) - 2 - lados * 2 + (estreito ? -16 : -24);
-  const linhaDeAvisos = { paddingHorizontal: lados, gap: 8 };
+  const naComanda = comanda && !comanda.charging && temItens ? (
+    <Pilula peq testID="cta-adicionar-comanda" onPress={comanda.onAdd} extra={peca("aperta")} estilo={{ minHeight: 42 }}>{T.adicionarAComanda}</Pilula>
+  ) : null;
+  const linhaDeAvisos = { paddingHorizontal: lados };
 
   return (
     <View testID="caixa-novo-venda" {...(WEB ? ({ role: "complementary", "aria-label": T.venda } as any) : null)} style={[cartaoPrincipal(28), { flex: 1, minHeight: 0 }]}>
@@ -129,10 +133,10 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
             </View>
           ))}
           {avisos}
-          <CartoesDoRodape comanda={comanda} matconLigado={!!matcon.matcon_enabled} editingQuote={cart.editingQuote} savedQuote={cart.savedQuote} onGenerateQuote={cart.onGenerateQuote} />
-          {cart.avisoNotas ? <Aviso testID="carrinho-aviso-notas" icone="receipt" tom="acao" titulo={cart.avisoNotas} /> : null}
-          {cart.creditoSlot}
-          {cart.warrantySlot}
+          <FaixaNaVenda><CartoesDoRodape comanda={comanda} matconLigado={!!matcon.matcon_enabled} editingQuote={cart.editingQuote} savedQuote={cart.savedQuote} onGenerateQuote={cart.onGenerateQuote} /></FaixaNaVenda>
+          <FaixaNaVenda>{cart.avisoNotas ? <Aviso testID="carrinho-aviso-notas" icone="receipt" tom="acao" titulo={cart.avisoNotas} /> : null}</FaixaNaVenda>
+          <FaixaNaVenda>{cart.creditoSlot}</FaixaNaVenda>
+          <FaixaNaVenda>{cart.warrantySlot}</FaixaNaVenda>
         </View>
 
         <View style={{ paddingHorizontal: lados, flexGrow: 1 }} {...peca("linha")}>
@@ -172,35 +176,37 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
         </View>
       </ScrollView>
 
-      <View style={{ flexShrink: 0 }}>
+      {/* Tela baixa: primeiro encolhem os itens, depois os ajustes (com rolagem). O total e o Finalizar ficam sempre à vista. */}
+      <ScrollView {...peca("rola")} style={{ flexGrow: 0, flexShrink: 1, minHeight: tem ? 44 : 0 }}>
         <AjustesDaVenda ref={ajustesRef} cart={cart} cupom={cupom} temItens={temItens} soVales={r.soVales} lados={lados} onAbrir={mostrarEscolhido} />
+        {baixo && naComanda ? <View style={{ paddingHorizontal: lados, paddingBottom: 4 }}>{naComanda}</View> : null}
+      </ScrollView>
+
+      <View style={{ flexShrink: 0 }}>
 
         <View style={{ gap: baixo ? 10 : 14, paddingTop: 8, paddingHorizontal: lados, paddingBottom: estreito || baixo ? 16 : 20 }}>
-          {tem ? (
-            <View>
-              <View {...peca("total")} testID="caixa-novo-total" style={{ position: "relative", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 9, paddingHorizontal: 14, paddingBottom: 5 }}>
-                {WEB ? <Cantos /> : null}
-                <Text style={estiloMeta(12)}>{T.total}</Text>
-                <Text numberOfLines={1} accessibilityLabel={"R$ " + grande} style={tx(tamanhoDoTotal(grande, estreito), C.ink, "800", { letterSpacing: -0.045 * tamanhoDoTotal(grande, estreito), lineHeight: 51, ...(WEB ? { fontVariant: ["tabular-nums"], whiteSpace: "nowrap" } : null) })}>{"R$ " + grande}</Text>
-              </View>
-              {cart.pricePair ? (
-                <View testID="carrinho-par-precos" style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-                  {([["cash", rotuloDoLadoDinheiro(cart.activePay, r.splitOn), cart.pricePair.cash], ["card", "Cartão", cart.pricePair.card]] as const).map(([k, rotulo, valor]) => (
-                    <View key={k} style={{ flex: 1, minWidth: 0, borderRadius: 14, borderWidth: 1, borderColor: cart.pricePair!.active === k ? C.selb : C.line, backgroundColor: cart.pricePair!.active === k ? C.sel : "transparent", paddingVertical: 5, paddingHorizontal: 10 }}>
-                      <Text style={tx(12, C.ink3)} numberOfLines={2} testID={k === "cash" ? "carrinho-par-dinheiro" : "carrinho-par-cartao"}>{rotulo}</Text>
-                      <Text style={tx(13.5, C.ink, "700")} numberOfLines={1}>{fmtCurrency(valor)}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
+          {/* Prontos e escondidos com a venda vazia: o primeiro item só mostra (não monta) o pé. */}
+          <View style={tem ? null : ESCONDIDO}>
+            <View {...peca("total")} testID="caixa-novo-total" style={{ position: "relative", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 9, paddingHorizontal: 14, paddingBottom: 5 }}>
+              {WEB ? <Cantos /> : null}
+              <Text style={estiloMeta(12)}>{T.total}</Text>
+              <Text numberOfLines={1} accessibilityLabel={"R$ " + grande} style={tx(tamanhoDoTotal(grande, estreito), C.ink, "800", { letterSpacing: -0.045 * tamanhoDoTotal(grande, estreito), lineHeight: 51, ...(WEB ? { fontVariant: ["tabular-nums"], whiteSpace: "nowrap" } : null) })}>{"R$ " + grande}</Text>
             </View>
-          ) : null}
+            {cart.pricePair ? (
+              <View testID="carrinho-par-precos" style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+                {([["cash", rotuloDoLadoDinheiro(cart.activePay, r.splitOn), cart.pricePair.cash], ["card", "Cartão", cart.pricePair.card]] as const).map(([k, rotulo, valor]) => (
+                  <View key={k} style={{ flex: 1, minWidth: 0, borderRadius: 14, borderWidth: 1, borderColor: cart.pricePair!.active === k ? C.selb : C.line, backgroundColor: cart.pricePair!.active === k ? C.sel : "transparent", paddingVertical: 5, paddingHorizontal: 10 }}>
+                    <Text style={tx(12, C.ink3)} numberOfLines={2} testID={k === "cash" ? "carrinho-par-dinheiro" : "carrinho-par-cartao"}>{rotulo}</Text>
+                    <Text style={tx(13.5, C.ink, "700")} numberOfLines={1}>{fmtCurrency(valor)}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </View>
 
-          {tem ? <Pagamento cart={cart} formas={formas} splitOn={r.splitOn} podeDividir={r.splitAvailable} /> : null}
+          <View style={tem ? null : ESCONDIDO}><Pagamento cart={cart} formas={formas} splitOn={r.splitOn} podeDividir={r.splitAvailable} baixo={baixo} /></View>
 
-          {comanda && !comanda.charging && temItens ? (
-            <Pilula peq testID="cta-adicionar-comanda" onPress={comanda.onAdd} extra={peca("aperta")} estilo={{ minHeight: 42 }}>{T.adicionarAComanda}</Pilula>
-          ) : null}
+          {baixo ? null : naComanda}
 
           <View style={{ flexDirection: "row", gap: estreito ? 8 : 10 }}>
             <BotaoDoMeio cart={cart} r={r} estreito={estreito} temItens={temItens} />
@@ -237,7 +243,7 @@ function BotaoDoMeio({ cart, r, estreito, temItens }: { cart: PropsDoCarrinho; r
 }
 
 /** As formas e o Dividir, num lugar só. */
-function Pagamento({ cart, formas, splitOn, podeDividir }: { cart: PropsDoCarrinho; formas: PropsDoCarrinho["payMethods"]; splitOn: boolean; podeDividir: boolean }) {
+function Pagamento({ cart, formas, splitOn, podeDividir, baixo }: { cart: PropsDoCarrinho; formas: PropsDoCarrinho["payMethods"]; splitOn: boolean; podeDividir: boolean; baixo: boolean }) {
   const cel: any = { minHeight: 42, paddingHorizontal: 4, minWidth: 0 };
   const grade: any = WEB ? { display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 } : { flexDirection: "row", flexWrap: "wrap", gap: 8 };
   const nome = (t: string) => <Text style={tx(13.5, C.ink, "600", semQuebra)} numberOfLines={1}>{t}</Text>;
@@ -256,7 +262,7 @@ function Pagamento({ cart, formas, splitOn, podeDividir }: { cart: PropsDoCarrin
   const tom = certo ? TOM.bom : TOM.atenc;
   return (
     <View style={[entra, { gap: 8 }]} testID="caixa-novo-dividido">
-      <ScrollView {...peca("rola")} style={{ maxHeight: 190, flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
+      <ScrollView {...peca("rola")} style={{ maxHeight: baixo ? 112 : 190, flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
         {(cart.splitPayments || []).map((entry, idx) => (
           <SplitRow key={idx} visual={linhaDaVenda()} entry={entry} methods={cart.payMethods} onChangeMethod={(method) => cart.onUpdateSplitPayment?.(idx, { method })}
             onChangeValue={(value) => cart.onUpdateSplitPayment?.(idx, { value })} onRemove={() => cart.onRemoveSplitPayment?.(idx)} canRemove={(cart.splitPayments?.length || 0) > 1} />

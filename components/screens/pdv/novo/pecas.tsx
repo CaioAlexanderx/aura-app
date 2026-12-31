@@ -95,3 +95,6 @@ export function VendaRecuperada({ itens, conferirValores, onLimpar, onDispensar 
     </View>
   );
 }
+
+/** Uma faixa que já existe, no lugar dos avisos da venda. Vazia, não ocupa nada (ver CSS_DO_CAIXA_NOVO). */
+export const FaixaNaVenda = ({ children }: { children?: React.ReactNode }) => <View {...peca("faixa")}>{children}</View>;
