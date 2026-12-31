@@ -88,6 +88,8 @@ import { CondicionalGuardadaAviso } from "@/components/screens/pdv/CondicionalGu
 import { IndicadoPorChip, IndicadoPorPontos } from "@/components/matcon/IndicadoPorChip";
 
 import { FaixaDaManha } from "@/components/volta/FaixaDaManha";
+// 31/12/2026 (Quero essa): a peça que alguém separou pelo link da arte.
+import { CartaoDaReserva } from "@/components/reservas/CartaoDaReserva";
 // 30/12/2026: vender só com o valor (settings.venda_sem_cadastro; desligada, nada muda aqui).
 import { BotaoVenderSemCadastro, CaixaSemProdutos, LinhaSemCadastro } from "@/components/screens/pdv/VenderSemCadastro";
 import { usePdvState } from "@/hooks/usePdvState";
@@ -398,6 +400,10 @@ function CaixaScreenInner() {
     <FaixaDaVendaNoLugar estado={mu.estado} nome={mu.nome} noCarrinho={mu.noCarrinho} aviso={mu.aviso} ocupado={st.isProcessing}
       onDesistir={mu.desistir} onTrocarDeLoja={mu.trocarDeLoja} onTentarDeNovo={mu.tentarDeNovo} />
   ) : null;
+  const cartaoDaReserva = st.reserva ? (
+    <CartaoDaReserva key={st.reserva.loja} loja={st.reserva.loja} celular={!wide} noCarrinho={st.reserva.noCarrinho} ocupado={!!st.isProcessing}
+      comCondicional={st.reserva.comCondicional} onVender={st.reserva.vender} onCondicional={st.reserva.abrirCondicional} onJanela={st.reserva.aoAbrirFolha} />
+  ) : null;
   const vendaNoLugar = st.lastSale && st.lastSale.noLugar ? st.lastSale.noLugar : null;
   const avisoNoLugar = vendaNoLugar ? (
     <VendaLancadaNoLugar texto={vendaNoLugar.texto} onVoltar={() => { st.newSale(); router.push(rotaDoHistorico({ produto: vendaNoLugar.produto }) as any); }} />
@@ -612,6 +618,7 @@ function CaixaScreenInner() {
     <PdvModals
       showNewCustomer={st.showNewCustomer}
       onCloseNewCustomer={st.closeNewCustomer}
+      inicialDoCadastro={st.inicialDoCadastro}
       onCustomerCreated={c => st.selectCustomer(c.id, c.name, (c as any).phone || null)}
       pendingProduct={st.pendingProduct}
       onVariantSelected={handleVariantSelected}
@@ -668,6 +675,10 @@ function CaixaScreenInner() {
         onCriada={st.condicionalDoCaixa.onCriada}
         doCaixa={st.condicionalDoCaixa.doCaixa}
       />
+    )}
+    {/* 31/12/2026 (Quero essa): a condicional de uma reserva. O carrinho não muda. */}
+    {!!st.condicionalDaReserva && (
+      <NovaCondicionalModal visible onClose={st.condicionalDaReserva.onClose} onCriada={st.condicionalDaReserva.onCriada} doCaixa={st.condicionalDaReserva.doCaixa} />
     )}
     {!!st.condicionalDoCaixa?.guardada && (
       <CondicionalGuardadaAviso guardada={st.condicionalDoCaixa.guardada} onFechar={st.condicionalDoCaixa.fecharAviso} />
@@ -798,6 +809,7 @@ function CaixaScreenInner() {
               )}
               {/* Sem produto nenhum, o valor da venda é a tela: o convite espera. */}
               {!auth.isDemo && !semProdutos && <ConviteDeAvisos />}
+              {cartaoDaReserva}
               <FaixaDaManha />
               {faixaDaCondicional}
               {faixaDaMudanca}
@@ -967,6 +979,7 @@ function CaixaScreenInner() {
             onDispensar={st.dispensarVendaRecuperada}
           />
         )}
+        {cartaoDaReserva}
         <FaixaDaManha />
         {faixaDaCondicional}
         {faixaDaMudanca}

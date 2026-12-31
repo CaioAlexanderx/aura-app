@@ -29,6 +29,8 @@ import type { ClienteDaCondicional } from "./busca";
 type Props = {
   companyId: string;
   busca: string;
+  /** Nome e telefone já conhecidos (reserva do "Quero essa"). */
+  inicial?: { nome: string; tel: string };
   onCancelar: () => void;
   onPronto: (c: ClienteDaCondicional) => void;
 };
@@ -39,9 +41,9 @@ export function telefoneDaCondicionalValido(v: string): boolean {
   return !n.erro && (n.digitos.length === 10 || n.digitos.length === 11);
 }
 
-export function NovoClienteCondicional({ companyId, busca, onCancelar, onPronto }: Props) {
+export function NovoClienteCondicional({ companyId, busca, inicial: conhecido, onCancelar, onPronto }: Props) {
   const qc = useQueryClient();
-  const inicial = camposDaBusca(busca);
+  const inicial = conhecido ? { nome: conhecido.nome, tel: maskPhone(conhecido.tel) } : camposDaBusca(busca);
   const [nome, setNome] = useState(inicial.nome);
   const [tel, setTel] = useState(inicial.tel);
   const [cpf, setCpf] = useState("");

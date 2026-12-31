@@ -137,7 +137,7 @@ export function TelaAvisarClientes() {
       </ScrollView>
       {aberta ? (
         <FolhaDaArte visivel aoFechar={() => setAberta(null)} loja={aberta.loja.company_id} titulo={aberta.marca} apoio="A arte para postar já está pronta."
-          arte={{ tipo: "produto", nome: aberta.nome, foto: aberta.imagem, tamanhos: aberta.tamanhos, preco: aberta.preco, precoDe: aberta.preco_de, selo: aberta.selo }} />
+          arte={{ tipo: "produto", nome: aberta.nome, foto: aberta.imagem, tamanhos: aberta.tamanhos, preco: aberta.preco, precoDe: aberta.preco_de, selo: aberta.selo, produtoId: aberta.product_id }} />
       ) : null}
     </View>
   );

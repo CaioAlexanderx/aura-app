@@ -46,6 +46,8 @@ export interface PdvModalsProps {
   showNewCustomer:    boolean;
   onCloseNewCustomer: () => void;
   onCustomerCreated:  (c: any) => void;
+  /** Quero essa: quem reservou, já preenchido no cadastro rápido. */
+  inicialDoCadastro?: { nome: string; telefone: string } | null;
   // ── Variante de produto
   pendingProduct:        Product | null;
   onVariantSelected:     (v: { id: string; label: string; price: number; stock: number }) => void;
@@ -138,7 +140,7 @@ export interface PdvModalsProps {
 }
 
 export function PdvModals({
-  showNewCustomer, onCloseNewCustomer, onCustomerCreated,
+  showNewCustomer, onCloseNewCustomer, onCustomerCreated, inicialDoCadastro,
   pendingProduct, onVariantSelected, onClosePendingProduct, onAvisandoChegada, pendingBipe, onScanAgain, aceitaCurto,
   escolhaDoCodigo, onEscolherDoCodigo, onFecharEscolha,
   showTroca, valeTroca, companyId, products, onCloseTroca,
@@ -161,6 +163,8 @@ export function PdvModals({
         visible={showNewCustomer}
         onClose={onCloseNewCustomer}
         onCustomerCreated={onCustomerCreated}
+        inicial={inicialDoCadastro}
+        foraDaPagina
       />
       <VariantPickerModal
         visible={!!pendingProduct}

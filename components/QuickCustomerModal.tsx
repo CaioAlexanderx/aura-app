@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { View, Text, StyleSheet, Pressable, TextInput, Platform, Switch, ScrollView, Dimensions } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -24,6 +25,11 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   onCustomerCreated: (customer: { id: string; name: string; phone: string }) => void;
+  /** Abre já preenchido (reserva do "Quero essa"). Nada é salvo até a pessoa tocar em salvar. */
+  inicial?: { nome: string; telefone: string } | null;
+  /** No Caixa: a janela sai da página. A animação de entrada da tela (transform) faz o
+   *  `fixed` valer para a página inteira, e no celular, rolado até o carrinho, ela abria fora da vista. */
+  foraDaPagina?: boolean;
 };
 
 /**
@@ -38,7 +44,7 @@ type Props = {
  *   • "Usar existente" → seleciona o cliente já cadastrado no PDV, sem criar
  *   • "Criar assim mesmo" → ignora aviso e prossegue com o cadastro
  */
-export function QuickCustomerModal({ visible, onClose, onCustomerCreated }: Props) {
+export function QuickCustomerModal({ visible, onClose, onCustomerCreated, inicial, foraDaPagina }: Props) {
   const { company, user } = useAuthStore();
   const qc = useQueryClient();
   const [name, setName] = useState('');
@@ -51,6 +57,16 @@ export function QuickCustomerModal({ visible, onClose, onCustomerCreated }: Prop
 
   // Estado de duplicata detectada
   const [dupWarning, setDupWarning] = useState<{ id: string; name: string; phone: string } | null>(null);
+
+  // Fechou sem salvar: o próximo cadastro não abre com os dados desta pessoa.
+  useEffect(() => {
+    if (!visible || !inicial) return;
+    const limpar = (nome: string, tel: string) => {
+      setName(nome); setPhone(tel); setBirthDate(''); setInstagram(''); setFollowsUs(false); setEndereco(ENDERECO_VAZIO); setDupWarning(null);
+    };
+    limpar(inicial.nome, maskPhone(inicial.telefone));
+    return () => limpar('', '');
+  }, [visible, inicial]);
 
   if (!visible) return null;
 
@@ -251,7 +267,7 @@ export function QuickCustomerModal({ visible, onClose, onCustomerCreated }: Prop
 
   // Web: use div with backdrop-filter for blur effect
   if (Platform.OS === 'web' && typeof document !== 'undefined') {
-    return (
+    const janela = (
       <div style={{
         position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50000,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -263,6 +279,7 @@ export function QuickCustomerModal({ visible, onClose, onCustomerCreated }: Prop
         </div>
       </div>
     );
+    return foraDaPagina ? createPortal(janela, document.body) : janela;
   }
 
   return overlay;

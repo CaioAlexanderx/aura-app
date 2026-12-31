@@ -16,10 +16,11 @@ import { C, ESCURO, WEB, estiloMeta, tx, useCfgBase } from "@/components/screens
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { IconeNoTom } from "@/components/painel-vidro/pecas";
 import { useLojaDaArte } from "@/hooks/useArtes";
+import { useReservas } from "@/hooks/useReservas";
 import { useAuthStore } from "@/stores/auth";
 import { copyText, copyToClipboard } from "@/utils/clipboard";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
-import { legendaDaPeca } from "@/utils/arte/legenda";
+import { legendaDaPeca, linkDaReserva } from "@/utils/arte/legenda";
 import { baixarArte, postarArte } from "@/utils/arte/postar";
 import { guardarPreferencias, lerPreferencias, podeTrocarQuemAssina, quemAssina, type PreferenciasDaArte } from "@/utils/arte/preferencias";
 import type { Arte, ArteDeFrase, ArteDeLista, ArteDeProduto, FormatoDaArte } from "@/utils/arte/tipos";
@@ -86,7 +87,11 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte: principal, titulo, apoio, 
   const { pronta, url, falhou, denovo } = useArte(completa, prefs.formato);
 
   const mudar = (m: Partial<PreferenciasDaArte>) => setPrefs(guardarPreferencias(lojaId, m));
-  const textoDaLegenda = legenda || (completa && completa.tipo === "produto" ? legendaDaPeca(completa) : "");
+  // Quero essa: o link é da loja do produto. Assinada por outra loja, a legenda fica como era.
+  const produtoId = arte.tipo === "produto" && lojaId === lojaDoProduto && loja?.link ? arte.produtoId : undefined;
+  const reservas = useReservas(lojaDoProduto, { ligado: !!produtoId });
+  const reserva = produtoId && loja?.link && reservas.dados ? linkDaReserva(loja.link, produtoId) : null;
+  const textoDaLegenda = legenda || (completa && completa.tipo === "produto" ? legendaDaPeca(completa, reserva) : "");
   const nomeDaArte = arte.tipo === "produto" ? arte.nome : arte.tipo === "frase" ? arte.frase : arte.titulo;
   const nomeNaArte = loja ? quemAssina(arte, loja, prefs).nome : "";
   const lojas = availableCompanies || [];

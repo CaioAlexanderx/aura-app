@@ -49,6 +49,7 @@ import {
   type ConfigDoCartao, type ContaDaVenda, type DescontosDaVenda, type LinhaDoPayload, type PrecosDaLinha, type RegraDoCupom,
 } from "@/utils/precoNoCartao";
 import { idsDasOrdensNaVenda, ordensValidas, registrarOrdem, type OrdensNoCarrinho } from "@/utils/ordensNoCarrinho";
+import { RESERVA_JA_VENDIDA, RESERVA_SEM_INTERNET, avisoDaReserva, reservasValidas, semReserva, soComPeca, type ReservasNoCarrinho } from "@/utils/reservasNoCarrinho";
 import { aoCentavo, mensagemDaConfirmacao, resolverDescontoManual, type DescontoManual } from "@/utils/descontoManual";
 
 // 16/12/2026: quanto o Caixa espera a fila do PC guardar a venda sem internet.
@@ -136,6 +137,8 @@ type VendaGuardada = {
   comanda?: ComandaNoCarrinho | null;
   /** 21/12/2026 (qa-me-01): ordens de serviço no carrinho. Ausente = nenhuma. */
   ordens?: OrdensNoCarrinho;
+  /** 31/12/2026 (Quero essa): reservas no carrinho. Ausente = nenhuma. */
+  reservas?: ReservasNoCarrinho;
   lotAllocations: Record<string, LotAllocation[]>;
   /** 30/10/2026: o frete digitado (texto do campo). Ausente = sem frete. */
   frete?: string;
@@ -316,6 +319,10 @@ export function useCart(
     /** 09/11/2026: o servidor recusou a venda com frete por falta de
      *  endereço (422 DELIVERY_ADDRESS_REQUIRED). Recebe o cliente da venda. */
     aoFaltarEntrega?: (customerId: string | null) => void;
+    /** Quero essa: a venda com reserva saiu (a primeira foi no POST; as outras ainda
+     *  precisam apontar para a venda) ou foi recusada, sem `vendaId`, porque a reserva
+     *  já tem outra venda. */
+    aoVenderReservas?: (vendaId: string | null, reservas: string[]) => void;
     /** 22/12/2026: o servidor recusou a venda por causa de um vale-presente
      *  usado nela (saldo gasto em outra venda, venceu…). A frase já saiu; o
      *  carrinho fica como está e a caixa do vale se atualiza. */
@@ -364,6 +371,14 @@ export function useCart(
   function registrarOrdemNoCarrinho(osId: string, chaves: string[]) {
     setOrdens(function (prev) { return registrarOrdem(prev, osId, chaves); });
   }
+
+  // 31/12/2026 (Quero essa, utils/reservasNoCarrinho): a reserva que virou
+  // linha do carrinho. A primeira vai como reserva_id no POST da venda.
+  const [reservas, setReservas] = useState<ReservasNoCarrinho>({});
+  function registrarReservaNoCarrinho(reservaId: string, linha: string) {
+    setReservas(function (prev) { return { ...prev, [reservaId]: linha }; });
+  }
+  function soltarReserva(reservaId: string) { setReservas(function (prev) { return semReserva(prev, reservaId); }); }
 
   // 30/10/2026 (Frete no Caixa, utils/frete): o valor digitado no campo
   // "Frete / entrega". Vira a linha "Frete" do POST da venda e soma no
@@ -517,6 +532,7 @@ export function useCart(
     splitMode, splitPayments,
     quoteId, comanda, lotAllocations,
     ...(Object.keys(ordens).length ? { ordens } : {}),
+    ...(Object.keys(reservas).length ? { reservas } : {}),
     frete: freteValor,
     ...(vales.length ? { vales } : {}),
     ...(valesLidos.length ? { valesLidos } : {}),
@@ -610,7 +626,7 @@ export function useCart(
   }, [
     cart, payment, selectedCustomerId, selectedCustomerName, selectedCustomerPhone,
     selectedEmployeeId, selectedEmployeeName, sellerName, couponCode, couponApplied, couponRule,
-    discountType, discountValue, cpfNaNota, nomeNaNota, splitMode, splitPayments, quoteId, comanda, ordens, lotAllocations,
+    discountType, discountValue, cpfNaNota, nomeNaNota, splitMode, splitPayments, quoteId, comanda, ordens, reservas, lotAllocations,
     vales, valesLidos, chaveDaVenda, isProcessing, companyId, usuarioId,
   ]);
 
@@ -688,6 +704,7 @@ export function useCart(
     setComanda(v.comanda && v.comanda.id ? v.comanda : null);
     if (v.comanda && v.comanda.id) conferirCouvert(v.comanda);
     setOrdens(ordensValidas(v.ordens));
+    setReservas(reservasValidas(v.reservas));
     setLotAllocationsMap(v.lotAllocations && typeof v.lotAllocations === "object" ? v.lotAllocations : {});
     setFreteValor(typeof v.frete === "string" ? v.frete : "");
     // tq-15: a venda restaurada continua com a chave dela (outra aba pode
@@ -751,6 +768,13 @@ export function useCart(
     if (cart.length === 0 && Object.keys(ordens).length) setOrdens({});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart.length]);
+
+  // Tirou a peça do carrinho (ou diminuiu a quantidade): a reserva dela sai
+  // junto e volta a aparecer no cartão do Caixa.
+  useEffect(() => {
+    const ficam = soComPeca(reservas, cart);
+    if (ficam !== reservas) setReservas(ficam);
+  }, [cart, reservas]);
 
   // 17/11/2026 (p-149): o catálogo é conferido com o servidor uma vez,
   // FOLGA_MS depois da última venda (utils/estoqueAposVenda.ts).
@@ -1494,6 +1518,7 @@ export function useCart(
     // Nada da comanda sobrou no carrinho: a venda não é dela (sem os itens, o
     // servidor entenderia a comanda inteira).
     var comandaDaVenda = daParte && idsDaComanda.length === 0 ? null : comanda;
+    var reservasDaVenda = Object.keys(soComPeca(reservas, cart));
     var saleData: any = {
       items: cartSnapshot.map(function(i, idx) {
         var decomposed = decomposeCartKey(i.productId);
@@ -1553,6 +1578,8 @@ export function useCart(
       comanda_id: comandaDaVenda ? comandaDaVenda.id : undefined,
       // qa-me-01: ordens com linha no carrinho. Nenhuma: campo ausente.
       service_order_ids: idsDasOrdensNaVenda(ordens, cart),
+      // Quero essa: a reserva que esta venda encerra. Nenhuma: campo ausente.
+      reserva_id: reservasDaVenda[0],
       comanda_service_fee_pct: comandaDaVenda && comandaDaVenda.feePct > 0 ? comandaDaVenda.feePct : undefined,
       // tc-04: só estes itens da comanda (sem eles, a comanda inteira).
       comanda_item_ids: comandaDaVenda && idsDaComanda.length > 0 ? idsDaComanda : undefined,
@@ -1751,6 +1778,10 @@ export function useCart(
           // o aviso vem depois, curto.
           var avisoDoEstoque = avisoDeEstoque(res?.avisos_estoque);
           if (avisoDoEstoque) toast.warning(avisoDoEstoque);
+          // Quero essa: reserva_aviso não é erro, a venda está feita.
+          var avisoReserva = avisoDaReserva((res?.sale as any)?.reserva_aviso);
+          if (avisoReserva) toast.warning(avisoReserva);
+          if (reservasDaVenda.length > 0 && opcoes.aoVenderReservas) opcoes.aoVenderReservas(res?.sale?.id ? String(res.sale.id) : null, reservasDaVenda);
         },
         onError: function(err: any) {
           tempos.aoResponder(false, null);
@@ -1807,6 +1838,7 @@ export function useCart(
               concluirVenda(buildLastSale(pelaFila.saleId, null, undefined, undefined, true), "Sem internet: venda guardada no computador. Ela sobe sozinha quando a conexão voltar.");
               // ap-30b: passou do limite do crediário (vende, como online, e avisa).
               (Array.isArray(pelaFila.avisos) ? pelaFila.avisos : []).forEach(function(a: string) { toast.warning(a); });
+              if (reservasDaVenda.length > 0) toast.info(RESERVA_SEM_INTERNET);
             };
             var filaComPrazo = new Promise<any>(function(resolve) {
               prazoDaFila = setTimeout(function() { prazoVenceu = true; motivoDaFila = motivoDaFila || "FILA_SEM_RESPOSTA"; resolve(null); }, PRAZO_DA_FILA_MS);
@@ -1852,7 +1884,7 @@ export function useCart(
       finalizandoRef.current = false;
       apagarGuarda();
       setLastSale(buildLastSale(Date.now().toString(36).toUpperCase().slice(-6)));
-      setCart([]); setQuoteId(null); setComanda(null); setOrdens({}); setReferredProfessionalId(null); clearLotAllocations(); setIsProcessing(false);
+      setCart([]); setQuoteId(null); setComanda(null); setOrdens({}); setReservas({}); setReferredProfessionalId(null); clearLotAllocations(); setIsProcessing(false);
       setVales([]); setValesLidos([]);
       setFreteValor("");
       setEntrega(null);
@@ -1869,7 +1901,7 @@ export function useCart(
       setChaveDaVenda(novaChaveDaVenda());
       finalizandoRef.current = false;
       apagarGuarda();
-      setCart([]); setQuoteId(null); setComanda(null); setOrdens({}); setReferredProfessionalId(null); clearLotAllocations(); toast.success(aviso); setIsProcessing(false); clearCoupon(); clearDiscount();
+      setCart([]); setQuoteId(null); setComanda(null); setOrdens({}); setReservas({}); setReferredProfessionalId(null); clearLotAllocations(); toast.success(aviso); setIsProcessing(false); clearCoupon(); clearDiscount();
       setVales([]); setValesLidos([]);
       setFreteValor("");
       setEntrega(null);
@@ -1920,6 +1952,14 @@ export function useCart(
         // 29/12/2026: outra pessoa tirou o couvert com a linha ainda aqui.
         semCouvertNoCarrinho(comanda.id);
         toast.error("O couvert foi tirado desta comanda. Confira o total e finalize de novo.");
+      } else if (errCode === "RESERVA_RESOLVIDA") {
+        // A reserva já é de outra venda e nada foi gravado. O carrinho fica; o
+        // vínculo sai, e finalizar de novo registra uma venda comum.
+        if (reservasDaVenda[0]) {
+          soltarReserva(reservasDaVenda[0]);
+          if (opcoes.aoVenderReservas) opcoes.aoVenderReservas(null, [reservasDaVenda[0]]);
+        }
+        toast.error(RESERVA_JA_VENDIDA);
       } else if (errCode === "LICENCA_VENCIDA") {
         // ap-33: sem internet e a licença offline deste computador venceu (7 dias).
         toast.error("Sem internet, e o modo sem internet deste computador venceu. Conecte o computador para vender: com internet o Caixa funciona normal.");
@@ -1966,7 +2006,7 @@ export function useCart(
     // 17/11/2026 (p-152): fim do tempo parado na tela final.
     tempos.aoNovaVenda(daEspera.length > 0);
     if (daEspera.length > 0) guardarParaAProximaVenda([]);
-    setLastSale(null); setCart(daEspera); setQuoteId(null); setComanda(null); setOrdens({}); setReferredProfessionalId(null); clearLotAllocations(); setIsProcessing(false);
+    setLastSale(null); setCart(daEspera); setQuoteId(null); setComanda(null); setOrdens({}); setReservas({}); setReferredProfessionalId(null); clearLotAllocations(); setIsProcessing(false);
     // manterVales: os produtos viraram pedido, condicional ou consumo da
     // comanda. O vale à venda não vai junto: continua no carrinho.
     if (!(opts && opts.manterVales === true)) setVales([]);
@@ -1996,6 +2036,8 @@ export function useCart(
     // qa-me-01: usePdvState registra a ordem lançada no carrinho.
     registrarOrdemNoCarrinho,
     ordensNaVenda: idsDasOrdensNaVenda(ordens, cart) || [],
+    // Quero essa: usePdvState registra a reserva que lançou no carrinho.
+    registrarReservaNoCarrinho, reservas,
     // 30/10/2026 (Frete no Caixa): o texto do campo e o valor que vale.
     freteValor, setFreteValor, frete,
     // 09/11/2026 (entrega, parte 2): o que a trava do frete juntou.

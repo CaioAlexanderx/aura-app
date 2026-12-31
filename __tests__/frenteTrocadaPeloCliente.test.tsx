@@ -14,6 +14,8 @@ jest.mock("@/utils/condicionalLiberada", () => {
   const real = jest.requireActual("@/utils/condicionalLiberada");
   return { ...real, condicionalLiberada: (u: unknown, l: boolean = false, s: boolean = false) => real.condicionalLiberada(u, l, s) };
 });
+// 31/12/2026: o prazo das reservas tem consulta própria (queroEssaCartao.test.tsx); aqui conta só a chamada da frente.
+jest.mock("@/components/reservas/LinhaDoPrazoDasReservas", () => ({ LinhaDoPrazoDasReservas: () => null }));
 jest.mock("expo-font", () => ({ useFonts: () => [true, null], loadAsync: jest.fn(), isLoaded: () => true }));
 jest.mock("expo-secure-store", () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn() }));
 jest.mock("@/components/karate/FpktLogo", () => ({ FpktLogo: () => null, default: () => null }));

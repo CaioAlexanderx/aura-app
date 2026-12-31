@@ -293,6 +293,8 @@ export interface VendaDoCaixa {
   notes?: string | null;
   sessaoLocalId?: string | null;
   userId?: string | null;
+  /** Quero essa: a reserva que esta venda atende. */
+  reservaId?: string | null;
 }
 
 export interface LinhaCalculada {
@@ -442,6 +444,7 @@ export function payloadDaVenda(venda: VendaDoCaixa, conta: ContaDaVenda, saleId:
     employee_id: venda.employeeId ?? null,
     ...(venda.sellerName && venda.sellerName.trim() ? { seller_name: venda.sellerName.trim().slice(0, 120) } : {}),
     notes: venda.notes ?? null,
+    ...(venda.reservaId ? { reserva_id: venda.reservaId } : {}),
   };
 }
 
