@@ -78,11 +78,11 @@ export function BarraDeTeclas({ momento, colada }: { momento: MomentoDaBarra; /*
       <View style={s.linha} testID={ID_DO_MOMENTO[momento.tipo]}>
       {pecas.map((p, i) => (
         <View key={p.texto} style={s.peca}>
-          {i > 0 ? <Text style={s.ponto}>·</Text> : null}
           {p.teclas.map((t, k) => (t.palavra
             ? <Text key={k} style={s.txt}>{t.palavra}</Text>
             : <EtiquetaDeTecla key={k} campo={t.campo} acao={t.acao} texto={t.texto} />))}
           <Text style={s.txt}>{p.texto}</Text>
+          {i < pecas.length - 1 ? <Text style={s.ponto}>·</Text> : null}
         </View>
       ))}
       </View>
@@ -102,7 +102,7 @@ const s = StyleSheet.create({
   } as any,
   colada: { ...(Platform.OS === "web" ? { position: "sticky", bottom: 0, zIndex: 40 } : {}), backgroundColor: Colors.bg3 } as any,
   peca: { flexDirection: "row", alignItems: "center", gap: 5 },
-  ponto: { fontSize: 12, color: Colors.ink3, marginRight: 1 },
+  ponto: { fontSize: 12, color: Colors.ink3, marginLeft: 1 },
   txt: { fontSize: 12, color: Colors.ink2 },
 });
 

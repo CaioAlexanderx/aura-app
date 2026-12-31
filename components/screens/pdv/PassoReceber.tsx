@@ -42,7 +42,7 @@ export const PassoReceber = forwardRef<View, Props>(function PassoReceber({ tota
       >
         <Text style={s.rotulo} testID="pdv-receber-total">{T.receber + " " + fmtCurrency(total)}</Text>
         <Text style={s.titulo}>{T.pergunta}</Text>
-        <View style={s.formas}>
+        <View style={[s.formas, WEB && ({ gridTemplateColumns: "repeat(" + formas.length + ", minmax(0, 1fr))" } as any)]}>
           {formas.map((f, i) => {
             const on = f.key === escolhida;
             return (
@@ -84,10 +84,10 @@ const s = StyleSheet.create({
   rotulo: { fontSize: 14, color: Colors.ink2, fontWeight: "600" },
   titulo: { fontSize: 21, color: Colors.ink, fontWeight: "700", letterSpacing: -0.3, marginTop: 2, marginBottom: 14 },
   formas: (WEB
-    ? { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(104px, 1fr))", gap: 10 }
+    ? { display: "grid", gap: 10 }
     : { flexDirection: "row", flexWrap: "wrap", gap: 10 }) as any,
   forma: {
-    minHeight: 104, alignItems: "center", justifyContent: "center", gap: 8, padding: 10, borderRadius: 14,
+    minHeight: 104, alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 10, paddingHorizontal: 2, borderRadius: 14,
     borderWidth: 2, borderColor: Colors.border, backgroundColor: Colors.bg3,
   },
   formaOn: { borderColor: Colors.violet, backgroundColor: Colors.violetD },
