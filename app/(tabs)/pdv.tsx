@@ -616,6 +616,7 @@ function CaixaScreenInner() {
       pendingProduct={st.pendingProduct}
       onVariantSelected={handleVariantSelected}
       onClosePendingProduct={st.closePendingProduct}
+      onAvisandoChegada={st.setAvisandoChegada}
       pendingBipe={st.pendingBipe}
       onScanAgain={handleScan}
       aceitaCurto={st.codigoNaLoja}
