@@ -401,21 +401,8 @@ export default function VendasScreen() {
         {abaAtiva === "condicionais" && <AbaCondicionais abrirId={voltaDoCaixa} onGastouPedido={() => setVoltaDoCaixa(null)} />}
         {abaAtiva === "pedidos" && <AbaPedidos />}
 
-        {/* Ranking depende de um CNPJ especifico (o endpoint e
-            /companies/:id/employees/ranking e o vinculo vendedor->empresa e por
-            CNPJ). Em modo consolidado nao ha company.id — avisa em vez de
-            renderizar um ranking vazio que parece "nenhuma venda". */}
-        {abaAtiva === "ranking" && (consolidatedView || !company?.id ? (
-          <View style={s.consolidatedBanner}>
-            <Icon name="cart" size={14} color="#a78bfa" />
-            <View style={{ flex: 1 }}>
-              <Text style={s.consolidatedTitle}>Ranking disponível por empresa</Text>
-              <Text style={s.consolidatedSub}>
-                O ranking de vendedores é calculado por CNPJ. Escolha uma empresa específica no seletor para ver o pódio.
-              </Text>
-            </View>
-          </View>
-        ) : <SalesRanking />)}
+        {/* Em "Todas as lojas" o ranking vem somado (GET /me/employees/ranking). */}
+        {abaAtiva === "ranking" && <SalesRanking />}
 
         {abaAtiva === "fechamentos" && <FechamentosTab />}
 
@@ -569,21 +556,6 @@ export default function VendasScreen() {
 
 const s = StyleSheet.create({
   content: { width: "100%", maxWidth: 1244, alignSelf: "center", flexGrow: 1 },
-
-  // Aviso do Ranking no consolidado (a aba continua como era).
-  consolidatedBanner: {
-    flexDirection: "row",
-    gap: 10,
-    alignItems: "flex-start",
-    backgroundColor: "rgba(124,58,237,0.10)",
-    borderWidth: 1,
-    borderColor: "rgba(124,58,237,0.28)",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  consolidatedTitle: { fontSize: 12.5, fontWeight: "700", color: "#c4b5fd", letterSpacing: 0.2 },
-  consolidatedSub: { fontSize: 11, color: Colors.ink3, marginTop: 2, lineHeight: 14 },
 
   // LISTA
   loadingBox: { paddingVertical: 60, alignItems: "center", gap: 12 },

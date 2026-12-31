@@ -15,6 +15,8 @@ type RankedEmployee = {
   position: number; id: string; full_name: string; job_role: string;
   total_sales: number; total_revenue: number; avg_ticket: number;
   trend_pct: number; share_pct: number; is_top: boolean; medal: string | null;
+  /** Só em "Todas as lojas": as lojas em que a pessoa vende. */
+  lojas?: string[];
 };
 
 type UnassignedData = {
@@ -64,9 +66,15 @@ var MEDAL_EMOJI: Record<string, string> = { gold: "🥇", silver: "🥈", bronze
 var MEDAL_BG: Record<string, string> = { gold: "#FDE68A", silver: "#E5E7EB", bronze: "#FDBA74" };
 var MEDAL_BORDER: Record<string, string> = { gold: "#F59E0B", silver: "#9CA3AF", bronze: "#F97316" };
 
+// Embaixo do nome: o cargo ou, em "Todas as lojas", a loja (31/12/2026).
+function linhaDoNome(emp: RankedEmployee): string {
+  return emp.lojas && emp.lojas.length > 0 ? emp.lojas.join(" · ") : emp.job_role || "Vendedor";
+}
+
 export function SalesRanking() {
-  var { company } = useAuthStore();
-  var companyId = company?.id;
+  var { company, consolidatedView } = useAuthStore();
+  // "Todas as lojas": o servidor soma, e a mesma pessoa (mesmo CPF) vem numa linha só.
+  var onde = consolidatedView ? "/me" : company?.id ? "/companies/" + company.id : null;
   var [period, setPeriod] = useState("month");
   // Periodo personalizado: BR (dd/mm/aaaa) pro input + ISO (YYYY-MM-DD) pra
   // logica, mesmo par de estados que a listagem de Vendas usa.
@@ -82,7 +90,7 @@ export function SalesRanking() {
   var customIncomplete = isCustom && (!customFromIso || !customToIso);
   // Backend responde 400 em custom sem as duas datas -- so dispara quando
   // o intervalo esta completo e na ordem certa.
-  var canQuery = !!companyId && !customIncomplete && !customInverted;
+  var canQuery = !!onde && !customIncomplete && !customInverted;
 
   var query = isCustom && customFromIso && customToIso
     ? "period=custom"
@@ -91,8 +99,8 @@ export function SalesRanking() {
     : "period=" + period;
 
   var { data, isLoading } = useQuery<RankingData>({
-    queryKey: ["employees-ranking", companyId, period, isCustom ? customFromIso : null, isCustom ? customToIso : null],
-    queryFn: function() { return request<RankingData>("/companies/" + companyId + "/employees/ranking?" + query); },
+    queryKey: ["employees-ranking", onde, period, isCustom ? customFromIso : null, isCustom ? customToIso : null],
+    queryFn: function() { return request<RankingData>(onde + "/employees/ranking?" + query); },
     enabled: canQuery,
     staleTime: 120_000,
     retry: 1,
@@ -197,7 +205,7 @@ export function SalesRanking() {
                       <Text style={s.podiumInitial}>{(emp.full_name || "?")[0].toUpperCase()}</Text>
                     </View>
                     <Text style={s.podiumName} numberOfLines={1}>{emp.full_name}</Text>
-                    <Text style={s.podiumRole}>{emp.job_role || "Vendedor"}</Text>
+                    <Text style={s.podiumRole} numberOfLines={1}>{linhaDoNome(emp)}</Text>
                     <Text style={[s.podiumRevenue, { color: Colors.green }]}>{fmtK(emp.total_revenue)}</Text>
                     <View style={s.podiumStats}>
                       <Text style={s.podiumStat}>{emp.total_sales} vendas</Text>
@@ -224,7 +232,7 @@ export function SalesRanking() {
                   <Text style={s.tablePos}>{emp.position}</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={s.tableName} numberOfLines={1}>{emp.full_name}</Text>
-                    <Text style={s.tableRole}>{emp.job_role || "Vendedor"}</Text>
+                    <Text style={s.tableRole}>{linhaDoNome(emp)}</Text>
                   </View>
                   <View style={s.tableRight}>
                     <Text style={s.tableRevenue}>{fmtK(emp.total_revenue)}</Text>
