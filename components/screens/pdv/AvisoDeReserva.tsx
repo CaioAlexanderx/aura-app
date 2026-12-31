@@ -101,7 +101,7 @@ const s = StyleSheet.create({
   acoes: { flexDirection: "row", gap: 8, marginTop: 12 },
   // Na tela larga, embaixo do texto: os 36 do ícone e os 10 do respiro.
   acoesLargas: { marginLeft: 46, marginTop: 10 },
-  btn: { minHeight: 44, paddingHorizontal: 18, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  btn: { minHeight: 48, paddingHorizontal: 18, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   btnCelular: { flexGrow: 1, flexShrink: 1, paddingHorizontal: 10 },
   btnSec: { backgroundColor: "rgba(255,255,255,0.055)", borderWidth: 1, borderColor: "rgba(120,100,240,0.36)" },
   btnSecTxt: { textAlign: "center", fontSize: 13.5, color: Colors.ink, fontWeight: "500" },

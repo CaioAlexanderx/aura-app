@@ -20,6 +20,8 @@
 // e prende overlay fixo dentro do shell. role="dialog" + aria-modal param os
 // atalhos do Caixa enquanto a câmera está aberta. Esc fecha.
 // Mesmo desenho de câmera do WarrantyScanner (os/WarrantyScanner.tsx).
+// 31/12/2026: o motor (ler, desligar) mora em useLeitorDaCamera, usado também
+// pelo Caixa de uma mão.
 // ============================================================
 import { createElement, useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
@@ -27,10 +29,9 @@ import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Toast";
 import { WebPortal } from "@/components/WebPortal";
+import { useLeitorDaCamera } from "./useLeitorDaCamera";
 
 export const CONSULTA_DO_TOQUE = "(hover: none) and (pointer: coarse)";
-
-const FORMATOS = ["qr_code", "ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e"];
 
 export const TEXTOS_DA_CAMERA = {
   botao: "Ler código com a câmera",
@@ -60,32 +61,6 @@ function mensagemDoErro(e: any): string {
     : name === "NotFoundError" ? "Nenhuma câmera detectada neste dispositivo."
     : name === "NotReadableError" ? "Câmera em uso por outro app. Feche e tente novamente."
     : "Não foi possível acessar a câmera (" + (name || "erro desconhecido") + ").";
-}
-
-/** jsQR só quando o navegador não tem BarcodeDetector (Safari do iPhone):
- *  carregado na hora, para a busca do Caixa não depender dele ao montar. */
-function carregarJsQR(): ((data: Uint8ClampedArray, w: number, h: number, o?: any) => { data: string } | null) | null {
-  try {
-    const m = require("jsqr");
-    return (m && m.default) || m || null;
-  } catch { return null; }
-}
-
-/** BarcodeDetector com os formatos que o navegador suporta; null se não há. */
-async function criarDetector(): Promise<{ detector: any; leBarras: boolean } | null> {
-  const BD = typeof window !== "undefined" ? (window as any).BarcodeDetector : undefined;
-  if (!BD) return null;
-  let formatos = FORMATOS;
-  try {
-    if (typeof BD.getSupportedFormats === "function") {
-      const suportados: string[] = await BD.getSupportedFormats();
-      formatos = FORMATOS.filter((f) => suportados.includes(f));
-    }
-  } catch { /* fica com a lista inteira */ }
-  if (!formatos.length) return null;
-  try {
-    return { detector: new BD({ formats: formatos }), leBarras: formatos.some((f) => f !== "qr_code") };
-  } catch { return null; }
 }
 
 export function CameraDoCaixa({ onScan }: { onScan: (code: string) => void }) {
@@ -120,105 +95,13 @@ export function CameraDoCaixa({ onScan }: { onScan: (code: string) => void }) {
 }
 
 function LeitorDaCamera({ onFechar, onLeitura }: { onFechar: () => void; onLeitura: (code: string) => void }) {
-  const videoRef = useRef<any>(null);
-  const [pronta, setPronta] = useState(false);
-  const [leBarras, setLeBarras] = useState(true);
   const onFecharRef = useRef(onFechar);
-  const onLeituraRef = useRef(onLeitura);
   onFecharRef.current = onFechar;
-  onLeituraRef.current = onLeitura;
-
-  useEffect(() => {
-    let stream: MediaStream | null = null;
-    let raf = 0;
-    let parado = false;
-    let canvas: HTMLCanvasElement | null = null;
-    let ctx: CanvasRenderingContext2D | null = null;
-    let detector: any = null;
-    let jsQR: ReturnType<typeof carregarJsQR> = null;
-
-    // Fechar, ler ou desmontar: sempre para o quadro e desliga a câmera.
-    function desligar() {
-      parado = true;
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
-      if (stream) stream.getTracks().forEach((t) => t.stop());
-      stream = null;
-      const video = videoRef.current;
-      if (video) { try { video.srcObject = null; } catch { /* nada */ } }
-    }
-
-    function achou(raw: string) {
-      const code = String(raw || "").trim();
-      if (parado || !code) return;
-      desligar();
-      try { if (typeof navigator.vibrate === "function") navigator.vibrate(80); } catch { /* nada */ }
-      onLeituraRef.current(code);
-    }
-
-    async function quadro() {
-      if (parado) return;
-      const video = videoRef.current as HTMLVideoElement | null;
-      if (video && video.readyState >= 2 && video.videoWidth > 0) {
-        try {
-          if (detector) {
-            const r = await detector.detect(video);
-            if (r && r.length && r[0].rawValue) { achou(r[0].rawValue); return; }
-          } else {
-            if (!canvas) {
-              jsQR = carregarJsQR();
-              canvas = document.createElement("canvas");
-              ctx = canvas.getContext("2d", { willReadFrequently: true } as any) as CanvasRenderingContext2D | null;
-            }
-            if (ctx && jsQR) {
-              // jsQR roda no processador a cada quadro: até 640 px de largura
-              // basta para o QR e não trava iPhone mais antigo.
-              const escala = Math.min(1, 640 / video.videoWidth);
-              canvas.width = Math.round(video.videoWidth * escala);
-              canvas.height = Math.round(video.videoHeight * escala);
-              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-              const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-              const q = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
-              if (q && q.data) { achou(q.data); return; }
-            }
-          }
-        } catch { /* quadro ruim: tenta o próximo */ }
-      }
-      if (!parado) raf = requestAnimationFrame(quadro);
-    }
-
-    (async () => {
-      try {
-        const d = await criarDetector();
-        if (parado) return;
-        detector = d?.detector ?? null;
-        setLeBarras(!!d?.leBarras);
-        const novo = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false,
-        });
-        if (parado) { novo.getTracks().forEach((t) => t.stop()); return; }
-        stream = novo;
-        const video = videoRef.current as HTMLVideoElement | null;
-        if (!video) { desligar(); return; }
-        video.srcObject = novo;
-        video.setAttribute("playsinline", "true");
-        video.muted = true;
-        await video.play();
-        if (parado) return;
-        setPronta(true);
-        quadro();
-      } catch (e: any) {
-        if (parado) return;
-        console.warn("[CameraDoCaixa] erro ao abrir a câmera:", e?.name, e?.message);
-        desligar();
-        toast.error(mensagemDoErro(e));
-        onFecharRef.current();
-      }
-    })();
-
-    return desligar;
-  }, []);
+  const { videoRef, pronta, leBarras } = useLeitorDaCamera({
+    ligada: true,
+    onLeitura,
+    onErro: (e) => { toast.error(mensagemDoErro(e)); onFecharRef.current(); },
+  });
 
   useEffect(() => {
     if (typeof window === "undefined") return;

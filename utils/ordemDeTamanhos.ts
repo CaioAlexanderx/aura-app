@@ -132,3 +132,8 @@ function estavel<T>(lista: T[], cmp: (a: T, b: T) => number): T[] {
     .sort(function(a, b) { return cmp(a.v, b.v) || a.i - b.i; })
     .map(function(x) { return x.v; });
 }
+
+/** "M", "GG", "38" e "Único" são tamanho; "Azul", "500ml" e "10 anos" não se garante. */
+export function ehTamanhoConhecido(t: string): boolean {
+  return chaveDoTamanho(t).grupo !== 2;
+}

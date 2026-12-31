@@ -140,9 +140,9 @@ export function BotaoCobrar({ children, onPress, disabled, testID, cheio }: { ch
   );
 }
 
-function LinkSimples({ children, onPress, testID }: { children: string; onPress: () => void; testID: string }) {
+function LinkSimples({ children, onPress, testID, alto = 44 }: { children: string; onPress: () => void; testID: string; alto?: number }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={{ minHeight: 44, justifyContent: "center", flexShrink: 1 }}>
+    <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={{ minHeight: alto, minWidth: alto, justifyContent: "center", flexShrink: 1 }}>
       <Text style={tx(14, C.acc, "600")}>{children}</Text>
     </Pressable>
   );
@@ -252,8 +252,10 @@ export function BotaoVenderSemCadastro({ aberta, onPress }: { aberta: boolean; o
   );
 }
 
-export function LinhaSemCadastro({ celular, nomeInicial, onAdicionar, onFechar, onScan }: {
+export function LinhaSemCadastro({ celular, solta, nomeInicial, onAdicionar, onFechar, onScan }: {
   celular: boolean;
+  /** Dentro da folha do Caixa de uma mão: sem o cartão em volta. */
+  solta?: boolean;
   /** O que a pessoa procurou e não achou. */
   nomeInicial?: string;
   onAdicionar: (v: VendaDigitada) => void;
@@ -280,12 +282,12 @@ export function LinhaSemCadastro({ celular, nomeInicial, onAdicionar, onFechar, 
   const adicionar = () => { const v = d.pegar(); if (v) onAdicionar(v); };
   return (
     <View ref={raiz} {...(WEB ? ({ dataSet: { cfgRoot: "" } } as any) : {})} testID="linha-sem-cadastro"
-      style={[superficie("dry", 20), { padding: 14, marginBottom: 12, gap: 12, flexDirection: celular ? "column" : "row", flexWrap: celular ? "nowrap" : "wrap", alignItems: celular ? "stretch" : "flex-end" }]}>
+      style={[solta ? null : [superficie("dry", 20), { padding: 14, marginBottom: 12 }], { gap: 12, flexDirection: celular ? "column" : "row", flexWrap: celular ? "nowrap" : "wrap", alignItems: celular ? "stretch" : "flex-end" }]}>
       <View style={celular ? null : { width: 170 }}><CampoDoValor d={d} foco onEnter={adicionar} /></View>
       <View style={celular ? null : { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 }}><CampoDoNome d={d} onEnter={adicionar} /></View>
       <View style={{ ...LINHA, gap: 10, justifyContent: "space-between" }}>
         <BotaoCobrar onPress={adicionar} testID="sem-cadastro-adicionar">{T.adicionar}</BotaoCobrar>
-        <LinkSimples onPress={onFechar} testID="sem-cadastro-fechar">{T.fechar}</LinkSimples>
+        <LinkSimples onPress={onFechar} testID="sem-cadastro-fechar" alto={solta ? 48 : undefined}>{T.fechar}</LinkSimples>
       </View>
     </View>
   );

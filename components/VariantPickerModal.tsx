@@ -40,6 +40,9 @@
 // sempre desabilitada, com "Tester · não vende", em qualquer uso do seletor.
 // O bipe do codigo de um tester nao marca nada: avisa (toast) e chama
 // `onTesterBipado` (o Caixa fecha o seletor). Variante sem o campo: igual.
+// 31/12/2026 (Caixa de uma mao): `confirmaBipado`. Etiqueta que e de um tamanho
+// so entra sozinha, pelo mesmo onSelect do toque, com o preco que acabou de vir
+// do servidor. Sem um tamanho certo, o seletor abre como sempre.
 // ============================================================
 import { useState, useEffect, useRef } from "react";
 import { View, Text, Modal, Pressable, ScrollView, StyleSheet, ActivityIndicator, Platform } from "react-native";
@@ -135,7 +138,7 @@ function getColor(v: any, parentColor?: string): string | null {
 
 export function VariantPickerModal({
   visible, product, onSelect, onClose, blockOutOfStock = false,
-  keyboard = false, preselectVariantId = null, preselectBarcode = null, onScanAgain, aceitaCurto, onTesterBipado, onAvisarChegada,
+  keyboard = false, preselectVariantId = null, preselectBarcode = null, onScanAgain, aceitaCurto, onTesterBipado, onAvisarChegada, confirmaBipado = false,
 }: {
   visible: boolean;
   product: { id: string; name: string; price: number; color?: string; size?: string; stock?: number; emPromocao?: boolean; precoEfetivo?: number | null; lojaDonaId?: string | null } | null;
@@ -156,6 +159,8 @@ export function VariantPickerModal({
   onTesterBipado?: () => void;
   /** 30/12/2026: avisar quando chegar. So aparece com algum tamanho sem peca; quem usa fecha o seletor e abre a folha. */
   onAvisarChegada?: (produto: { id: string }) => void;
+  /** O tamanho da etiqueta bipada entra sem abrir o seletor. */
+  confirmaBipado?: boolean;
 }) {
   var { company, availableCompanies } = useAuthStore();
   var [variants, setVariants] = useState<any[]>([]);
@@ -171,7 +176,13 @@ export function VariantPickerModal({
   // produto (do cache ou do servidor). A busca de trás, com o cache já na
   // tela, atualiza preço e estoque sem mexer no tamanho marcado.
   var [carga, setCarga] = useState(0);
+  // Com `confirmaBipado`: o produto cuja lista ja veio do servidor (ou a guardada,
+  // sem rede), e se a etiqueta nao decidiu e o seletor tem de aparecer.
+  var [listaDe, setListaDe] = useState<string | null>(null);
+  var [semDecidir, setSemDecidir] = useState(false);
+  var decideSozinho = confirmaBipado && !!(preselectVariantId || preselectBarcode);
   useEffect(function() {
+    setListaDe(null);
     if (!visible || !product || !company?.id) { setVariants([]); return; }
     var companyId = company.id;
     var productId = product.id;
@@ -196,9 +207,12 @@ export function VariantPickerModal({
           setVariants(lista);
           setCarga(function(n) { return n + 1; });
         }
+        setListaDe(productId);
       })
       .catch(function() {
-        if (!ativo || doCache) return; // sem rede: fica o que veio do cache
+        if (!ativo) return;
+        setListaDe(productId);
+        if (doCache) return; // sem rede: fica o que veio do cache
         setVariants([]);
         setCarga(function(n) { return n + 1; });
       })
@@ -253,6 +267,19 @@ export function VariantPickerModal({
     // trás (cache já na tela) não desmarca o tamanho escolhido nas setas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, carga, preselectVariantId, preselectBarcode, product?.id]);
+
+  // Caixa de uma mao: a etiqueta de um tamanho entra sozinha.
+  useEffect(function() {
+    if (!visible || !decideSozinho || !product || listaDe !== product.id) { setSemDecidir(false); return; }
+    var daEtiqueta = activeVariants.filter(function(v: any) {
+      return preselectVariantId ? v.id === preselectVariantId : !!v.barcode && String(v.barcode) === preselectBarcode;
+    });
+    // O tester ja avisou e fechou, no efeito de cima.
+    if (daEtiqueta.length === 1 && varianteNaoVende(daEtiqueta[0])) return;
+    if (daEtiqueta.length === 1 && !bloqueada(daEtiqueta[0])) onSelect(escolhaDe(daEtiqueta[0]));
+    else setSemDecidir(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, decideSozinho, listaDe, product?.id, preselectVariantId, preselectBarcode]);
 
   // A variante marcada fica a vista (lista longa de tamanhos).
   useEffect(function() {
@@ -331,6 +358,7 @@ export function VariantPickerModal({
   }, [keyboard, visible]);
 
   if (!visible || !product) return null;
+  if (decideSozinho && !semDecidir) return null;
   var parentHex = parentColor ? toHex(parentColor) : null;
   // 29/12/2026: "Aro 18" e "Qual aro?" em Joias; a pergunta segue a frente da
   // loja dona do produto. O rótulo que vai para a venda continua o gravado.
