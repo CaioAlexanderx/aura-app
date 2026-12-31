@@ -56,6 +56,8 @@ export interface PdvModalsProps {
   onAvisandoChegada?: (aberta: boolean) => void;
   /** Código bipado que abriu o seletor (e a variante dele, se o servidor disse). */
   pendingBipe?:          { code: string; variantId?: string } | null;
+  /** Caixa de uma mão: a etiqueta de um tamanho entra sem abrir o seletor. */
+  confirmaBipado?:       boolean;
   /** Bipe com o seletor aberto: confirma o tamanho marcado e segue. */
   onScanAgain?:          (code: string) => void;
   /** A loja tem este código curto? (etiqueta própria, "43") */
@@ -141,7 +143,7 @@ export interface PdvModalsProps {
 
 export function PdvModals({
   showNewCustomer, onCloseNewCustomer, onCustomerCreated, inicialDoCadastro,
-  pendingProduct, onVariantSelected, onClosePendingProduct, onAvisandoChegada, pendingBipe, onScanAgain, aceitaCurto,
+  pendingProduct, onVariantSelected, onClosePendingProduct, onAvisandoChegada, pendingBipe, confirmaBipado, onScanAgain, aceitaCurto,
   escolhaDoCodigo, onEscolherDoCodigo, onFecharEscolha,
   showTroca, valeTroca, companyId, products, onCloseTroca,
   showCaixaModal, companyName, companyCnpj, sessaoAtiva, onCloseCaixa, onCaixaSuccess,
@@ -174,6 +176,7 @@ export function PdvModals({
         keyboard
         preselectVariantId={pendingBipe?.variantId || null}
         preselectBarcode={pendingBipe?.code || null}
+        confirmaBipado={confirmaBipado}
         onScanAgain={onScanAgain}
         aceitaCurto={aceitaCurto}
         // Perfumaria (17/12/2026): bipe de tester avisa e o seletor fecha.

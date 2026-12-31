@@ -61,7 +61,7 @@ import { SearchBox, type SearchBoxHandle } from "@/components/screens/pdv/Search
 import { MerchantLogo } from "@/components/screens/pdv/MerchantLogo";
 import { ScannerStatusChip } from "@/components/screens/pdv/ScannerStatusChip";
 import {
-  ActBarcode, ActPerson, ActCoupon, ActTroca, ActVale, ActMais,
+  ActBarcode, ActPerson, ActUmaMao, ActCoupon, ActTroca, ActVale, ActMais,
   type AlternarHandle, type MaisHandle,
 } from "@/components/screens/pdv/ActionToolbar";
 import { CategoryChips } from "@/components/screens/pdv/CategoryChips";
@@ -94,6 +94,11 @@ import { FaixaDaManha } from "@/components/volta/FaixaDaManha";
 import { CartaoDaReserva } from "@/components/reservas/CartaoDaReserva";
 // 30/12/2026: vender só com o valor (settings.venda_sem_cadastro; desligada, nada muda aqui).
 import { BotaoVenderSemCadastro, CaixaSemProdutos, LinhaSemCadastro } from "@/components/screens/pdv/VenderSemCadastro";
+// 31/12/2026: o Caixa de uma mão, só no celular. A venda é a mesma.
+import { CaixaDeUmaMao } from "@/components/screens/pdv/uma-mao/CaixaDeUmaMao";
+import { cameraDoCaixaDisponivel } from "@/components/screens/pdv/CameraDoCaixa";
+import { useCaixaDeUmaMao } from "@/hooks/useCaixaDeUmaMao";
+import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
 import { usePdvState } from "@/hooks/usePdvState";
 import { useAtalhosDoCaixa, dialogoAbertoNaTela } from "@/hooks/useAtalhosDoCaixa";
 import {
@@ -597,6 +602,15 @@ function CaixaScreenInner() {
     },
   });
 
+  // 31/12/2026: o Caixa de uma mão. O que ele não mostra (condicional, venda no lugar,
+  // comanda, pagamento dividido) e a loja sem produto nenhum ficam no Caixa de sempre.
+  const moda = useFrenteDeModa();
+  const umaMao = useCaixaDeUmaMao({
+    largo: wide,
+    impedido: !!(cd && cd.ativa) || !!(mu && mu.ativa) || !!cartProps.comanda?.charging || !!cartProps.splitMode || !!st.semCadastro?.vazio,
+    vendaConcluida: idDaTelaFinal,
+  });
+
   const modals = (
     <>
     {/* 09/11/2026 — venda com frete sem endereço (utils/entregaDaVenda.ts). */}
@@ -632,6 +646,7 @@ function CaixaScreenInner() {
       onClosePendingProduct={st.closePendingProduct}
       onAvisandoChegada={st.setAvisandoChegada}
       pendingBipe={st.pendingBipe}
+      confirmaBipado={umaMao.ligada}
       onScanAgain={handleScan}
       aceitaCurto={st.codigoNaLoja}
       escolhaDoCodigo={st.escolhaDoCodigo}
@@ -736,7 +751,7 @@ function CaixaScreenInner() {
         </View>
       );
     }
-    const telaFinal = <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} cartaoFidelidade={cartaoDepoisDaVenda} />;
+    const telaFinal = <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} cartaoFidelidade={cartaoDepoisDaVenda} pelaCamera={umaMao.ligada && cameraDoCaixaDisponivel()} />;
     return avisoNoLugar ? <View style={{ flex: 1 }}>{avisoNoLugar}{telaFinal}</View> : telaFinal;
   }
 
@@ -966,7 +981,42 @@ function CaixaScreenInner() {
     );
   }
 
+  // Os avisos que abrem o Caixa no celular, no de sempre e no de uma mão.
+  const avisosDoCelular = (
+    <>
+      {mostrarAvisoAssine && <AvisoAssine trialEndsAt={auth.trialEndsAt} trial={(auth.company as any)?.trial} atraso={atraso} caixaVivo={temCaixaVivo(auth.company)} lojaOnlineDe={auth.company?.id} compact />}
+      {st.vendaRecuperada && (
+        <AvisoVendaRecuperada
+          itens={st.vendaRecuperada.itens}
+          conferirValores={st.vendaRecuperada.conferirValores}
+          onLimpar={st.limparVendaRecuperada}
+          onDispensar={st.dispensarVendaRecuperada}
+        />
+      )}
+    </>
+  );
+
+  // ── Caixa de uma mão (celular, quando a pessoa ligou a chave) ─────
+  if (umaMao.ligada) {
+    return (
+      <>
+        <CaixaDesignStyle />
+        <CaixaDeUmaMao
+          st={st}
+          itens={linhasDoCarrinho.items}
+          moda={moda}
+          onDesligar={() => umaMao.mudar(false)}
+          onCompleto={umaMao.abrirCompleto}
+          antes={avisosDoCelular}
+          depois={<>{cartaoDaReserva}{blocoDasFaixas}</>}
+        />
+        {modals}
+      </>
+    );
+  }
+
   // ── Layout mobile ──────────────────────────────────────────
+  const botaoUmaMao = umaMao.comChave ? <ActUmaMao onPress={() => umaMao.mudar(true)} /> : null;
   // Em mobile usa grid auto-fit também (2 colunas em <360px, 3 em >360px).
   // Loja sem produto nenhum, vendendo sem cadastro: a tela é a do valor, e o
   // resto (cliente, vendedora, carrinho) entra quando há uma venda ou o que pedir.
@@ -981,15 +1031,7 @@ function CaixaScreenInner() {
         style={{ flex: 1, backgroundColor: "transparent" }}
         contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
       >
-        {mostrarAvisoAssine && <AvisoAssine trialEndsAt={auth.trialEndsAt} trial={(auth.company as any)?.trial} atraso={atraso} caixaVivo={temCaixaVivo(auth.company)} lojaOnlineDe={auth.company?.id} compact />}
-        {st.vendaRecuperada && (
-          <AvisoVendaRecuperada
-            itens={st.vendaRecuperada.itens}
-            conferirValores={st.vendaRecuperada.conferirValores}
-            onLimpar={st.limparVendaRecuperada}
-            onDispensar={st.dispensarVendaRecuperada}
-          />
-        )}
+        {avisosDoCelular}
         {cartaoDaReserva}
         <FaixaDaManha />
         {faixaDaCondicional}
@@ -1066,6 +1108,7 @@ function CaixaScreenInner() {
             addable={st.podeCadastrarVendedora}
             onAddNew={st.openNewSeller}
           />
+          {vp.width < 380 ? null : botaoUmaMao}
           <IndicadoPorChip referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
           <View style={{ flex: 1, minWidth: 4 }} />
           <ActMais
@@ -1080,6 +1123,8 @@ function CaixaScreenInner() {
             listening={scannerListening}
             lastCode={lastScannedCode}
           />
+          {/* Em tela estreita não cabe ao lado: desce, e o "Mais…" fica onde sempre esteve. */}
+          {vp.width < 380 ? botaoUmaMao : null}
         </View>
         <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
 

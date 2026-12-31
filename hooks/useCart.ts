@@ -940,6 +940,17 @@ export function useCart(
   const usadoDeCadaVale = repartirVales(valesLidos, Math.max(0, totalAfterCoupon + frete - creditoUsado));
   const valeUsado = r2(usadoDeCadaVale.reduce((s, v) => s + v, 0));
   const jaPago = round2(creditoUsado + valeUsado);
+  // 31/12/2026 (Caixa de uma mão): o que se cobra em cada forma, pela mesma
+  // conta (o teto do crédito e do vale muda com o total). null = um preço só.
+  function aCobrarCom(produtos: number): number {
+    const base = Math.max(0, produtos + frete);
+    const credito = selectedCustomerId && creditoPedido > 0 ? round2(Math.min(creditoPedido, base)) : 0;
+    const vale = repartirVales(valesLidos, Math.max(0, base - credito)).reduce((s, v) => s + v, 0);
+    return round2(Math.max(0, produtos + foraDosProdutos - credito - vale));
+  }
+  const aPagarPorForma = precoNoCartao
+    ? { dinheiro: aCobrarCom(precoNoCartao.totalDinheiro), cartao: aCobrarCom(precoNoCartao.totalCartao) }
+    : null;
   // Restante = totalAfterCoupon + frete + vales à venda − crédito − vale usado − soma dos splits.
   // Pode ser negativo (overpay).
   const splitRemainingLegado = useMemo(
@@ -2089,7 +2100,7 @@ export function useCart(
     // INC-2026-11-17-03: crédito da cliente na venda (o pedido e o que vale)
     // e o que falta pagar fora dele.
     creditoPedido, setCreditoPedido, creditoUsado,
-    aPagar: round2(Math.max(0, totalDaVenda - jaPago)),
+    aPagar: round2(Math.max(0, totalDaVenda - jaPago)), aPagarPorForma,
     // 22/12/2026 (vale-presente): os à venda (fora de `cart`) e os lidos para
     // pagar, com quanto cada um cobre. `nadaNaVenda` = nem item, nem vale à venda.
     vales, adicionarVale, removerVale, mudarValorDoVale, valesVendidos, valeSemPagamento,

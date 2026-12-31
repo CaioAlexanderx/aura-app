@@ -5,8 +5,9 @@ const { createRoot } = require("react-dom/client");
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const mockIrPara = jest.fn();
+const mockAbrir = jest.fn();
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true }),
+  useRouter: () => ({ push: mockAbrir, back: jest.fn(), replace: jest.fn(), canGoBack: () => true }),
   Redirect: ({ href }: any) => { mockIrPara(href); return null; },
 }));
 let mockAuth: any;
@@ -41,7 +42,7 @@ jest.mock("@/components/CompanyPickerModal", () => ({ CompanyPickerModal: () => 
 import CartaoFidelidadeScreen from "@/app/(tabs)/clientes/cartao-fidelidade";
 import { CartaoNaFicha } from "@/components/fidelidade/CartaoNaFicha";
 import { MODULE_PLAN_MAP, PERM_TO_MODULES, computeVisibleModules } from "@/hooks/useVisibleModules";
-import { MOD_FIDELIDADE, comprasQueValem, exemploDoCartao, fidelidadeLigada, fraseDoCartao } from "@/utils/fidelidade";
+import { MOD_FIDELIDADE, TEXTOS_DA_FIDELIDADE as T, comprasQueValem, exemploDoCartao, fidelidadeLigada, fraseDoCartao } from "@/utils/fidelidade";
 
 const act = (React as any).act || require("react-dom/test-utils").act;
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -78,7 +79,7 @@ const doCartao = () => mockChamadas.filter((c) => c.rota.includes("/fidelidade")
 const gravou = () => doCartao().filter((c) => c.metodo === "PUT").map((c) => c.corpo);
 
 beforeEach(() => {
-  mockChamadas.length = 0; mockIrPara.mockClear(); Object.values(mockToast).forEach((m) => m.mockClear());
+  mockChamadas.length = 0; mockIrPara.mockClear(); mockAbrir.mockClear(); Object.values(mockToast).forEach((m) => m.mockClear());
   mockSettings = { fidelidade: true };
   mockVisiveis = new Set(["clientes", "vendas", "pdv", "configuracoes", MOD_FIDELIDADE]);
   let regra: any = REGRA;
@@ -107,6 +108,12 @@ describe("textos e contas", () => {
   test("só `true` liga", () => {
     expect([{ fidelidade: true }, { fidelidade: "true" }, {}, null].map((s) => fidelidadeLigada(s as any))).toEqual([true, false, false, false]);
   });
+});
+
+test("a última entrega: a data primeiro, um ponto só, e sem data quando não veio", () => {
+  expect(T.ultima("Uma ecobag da loja", "11/12/2026")).toBe("Última entrega em 11/12/2026: Uma ecobag da loja.");
+  expect(T.ultima("Uma ecobag da loja.", "11/12/2026")).toBe("Última entrega em 11/12/2026: Uma ecobag da loja.");
+  expect(T.ultima("Uma ecobag da loja", "")).toBe("Última entrega: Uma ecobag da loja.");
 });
 
 describe("módulo próprio", () => {
@@ -174,12 +181,24 @@ describe("a tela", () => {
     await montar();
     for (let i = 0; i < 6; i++) await act(async () => { id("compras-menos").click(); });
     expect(id("compras-numero").value).toBe("2");
-    await escrever("compras-numero", "100"); expect(ids("marca-cheia") + ids("marca-vazia")).toBe(100);
+    await escrever("compras-numero", "100"); expect(id("fidelidade-frase").textContent).toBe("Lívia · 98 de 100. Faltam 2 para o mimo.");
     await act(async () => { id("compras-mais").click(); }); expect(id("compras-numero").value).toBe("100");
     await escrever("compras-numero", "0");
     await act(async () => { id("compras-numero").focus(); id("compras-numero").blur(); });
     expect(id("compras-numero").value).toBe("2");
     expect(id("fidelidade-premio").getAttribute("maxlength")).toBe("120");
+  });
+
+  test("até 20 compras, uma bolinha por compra; de 21 em diante, só a frase", async () => {
+    comecaDesligada();
+    await montar();
+    await escrever("compras-numero", "20"); expect(ids("marca-cheia") + ids("marca-vazia")).toBe(20);
+    for (const n of ["21", "100"]) {
+      await escrever("compras-numero", n);
+      expect([ids("cartao-marcas"), ids("marca-cheia"), ids("marca-vazia")]).toEqual([0, 0, 0]);
+      expect(id("fidelidade-frase").textContent).toContain(`de ${n}. Faltam 2 para o mimo.`);
+    }
+    await escrever("compras-numero", "6"); expect(ids("marca-cheia") + ids("marca-vazia")).toBe(6);
   });
 
   test("ligado: Guardar só com mudança; desligar pergunta antes e avisa da contagem", async () => {
@@ -210,9 +229,18 @@ describe("a tela", () => {
     expect(t).toBe("Quem completouLívia Exemplo6 de 6CompletouQuem está pertoDavi Exemplo5 de 6Falta 1Rosa Exemplo4 de 6Faltam 2");
   });
 
+  test("tocar no nome abre a ficha daquela pessoa, pelo link de Clientes", async () => {
+    await montar();
+    await tocar("na-lista-nome-c2");
+    expect(mockAbrir.mock.calls).toEqual([["/clientes?cliente=c2"]]);
+    expect(id("na-lista-nome-c2").getAttribute("aria-label")).toBe("Abrir a ficha de Davi Exemplo");
+  });
+
   test("só Vendas: vê a regra e a lista, sem nada para editar", async () => {
     mockVisiveis = new Set(["vendas", MOD_FIDELIDADE]);
     await montar();
+    // Sem Clientes não há ficha para abrir: o nome é só texto.
+    expect(id("na-lista-nome-c1")).toBeNull(); expect(id("na-lista-c1").textContent).toContain("Lívia Exemplo");
     expect(texto()).toContain("A cada 6 compras"); expect(texto()).toContain(REGRA.premio); expect(id("fidelidade-lista")).not.toBeNull();
     for (const t of ["compras-numero", "fidelidade-premio", "fidelidade-guardar", "fidelidade-desligar"]) expect(id(t)).toBeNull();
   });
@@ -239,7 +267,7 @@ describe("a ficha", () => {
   test("a mesma linha, com a última entrega quando houver", async () => {
     mockServidor = () => ({ ligada: true, customer_id: "c1", cartao: num(4), premio: REGRA.premio, ultima_entrega: { id: "e1", premio: "Uma caneca", entregue_em: "2026-12-30T02:30:00Z", entregue_por: { id: "u1", nome: null } } });
     await montar(ficha);
-    expect(texto()).toBe("Lívia · 4 de 6. Faltam 2 para o mimo.Última entrega: Uma caneca, em 29/12/2026.");
+    expect(texto()).toBe("Lívia · 4 de 6. Faltam 2 para o mimo.Última entrega em 29/12/2026: Uma caneca.");
   });
   test("chave desligada, todas as lojas, ou sem Vendas e sem Caixa: nada e nenhuma chamada", async () => {
     const casos: (() => void)[] = [() => { mockSettings = {}; }, () => { mockSettings = { fidelidade: true }; mockAuth = { ...mockAuth, consolidatedView: true }; }, () => { mockAuth = { ...mockAuth, consolidatedView: false }; mockVisiveis = new Set(["clientes"]); }];

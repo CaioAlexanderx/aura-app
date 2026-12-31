@@ -11,9 +11,12 @@ export const PRESENTE = "M20 12v9H4v-9 M2 7h20v5H2z M12 21V7 M12 7H7.5a2.5 2.5 0
 const MENOS = "M5 12h14";
 const MAIS = "M12 5v14 M5 12h14";
 
-/** Uma marca por compra, cheias primeiro. De 2 a 100 cabem no cartão: elas diminuem. */
+/** Acima disto as marcas viram um borrão: fica só a frase. */
+export const MAX_MARCAS = 20;
+
+/** Uma marca por compra, cheias primeiro. */
 export function Marcas({ de, compras }: { de: number; compras: number }) {
-  const lado = de <= 12 ? 34 : de <= 30 ? 24 : 14;
+  const lado = de <= 12 ? 34 : 24;
   return (
     <View testID="cartao-marcas" {...(WEB ? ({ "aria-hidden": true } as any) : null)} style={{ flexDirection: "row", flexWrap: "wrap", gap: lado > 30 ? 8 : 6 }}>
       {Array.from({ length: de }, (_, i) => {
@@ -21,7 +24,7 @@ export function Marcas({ de, compras }: { de: number; compras: number }) {
         return (
           <View key={i} testID={feita ? "marca-cheia" : "marca-vazia"}
             style={[{ width: lado, height: lado, borderRadius: lado / 2, alignItems: "center", justifyContent: "center" }, feita ? cheia("acao") : { borderWidth: 1.5, borderColor: C.line2, backgroundColor: C.d2 }]}>
-            {feita && lado > 20 ? <Traco d={ICONE.certo} tam={lado * 0.48} cor="#fff" traco={2.8} /> : null}
+            {feita ? <Traco d={ICONE.certo} tam={lado * 0.48} cor="#fff" traco={2.8} /> : null}
           </View>
         );
       })}

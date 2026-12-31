@@ -302,6 +302,18 @@ type ActPersonProps = {
   recentCount?: number;
 };
 
+/** "Uma mão" (31/12/2026): liga o Caixa de uma mão. O desenho é o dos vizinhos (44 px); o toque tem 48. */
+export function ActUmaMao({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="switch" accessibilityState={{ checked: false }} aria-checked={false} accessibilityLabel="Caixa de uma mão" testID="chave-uma-mao"
+      style={[{ minHeight: 48, justifyContent: "center" }, webOnly({ cursor: "pointer" }) as any]}>
+      <View {...(IS_WEB ? ({ className: "caixa-chip" } as any) : {})} style={[s.btn, webOnly({ background: Glass.card, border: "1px solid " + Glass.lineBorderCard, backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", whiteSpace: "nowrap" }) as any]}>
+        <Text style={s.rotulo}>Uma mão</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 export const ActPerson = forwardRef<PersonPickerHandle, ActPersonProps>(function ActPerson({
   kind, shortcut, value, onChange, options,
   onAddNew, fallbackText, searchable, addable, disabled, disabledHint, required, recentCount,

@@ -213,6 +213,8 @@ type Props = {
   /** 17/11/2026 (p-147): produtos lançados durante a espera da venda, que
    *  abrem a próxima (useCart.itensDaProximaVenda). */
   itensEsperando?: number;
+  /** Caixa de uma mão: a próxima etiqueta é pela câmera, depois de "Nova venda". */
+  pelaCamera?: boolean;
   /** 31/12/2026: a linha do cartão fidelidade, já com esta venda. */
   cartaoFidelidade?: ReactNode;
 };
@@ -221,7 +223,7 @@ type Props = {
  *  do listener único da tela do Caixa (hooks/useAtalhosDoCaixa), pelo ref. */
 export type SaleCompleteHandle = { imprimir: () => void };
 
-export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleComplete({ sale, onNewSale, autoEmit, matconDeliveryDays, referralName, pdvSettings, enderecoDoCliente, notaAtiva, itensEsperando, cartaoFidelidade }, handleRef) {
+export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleComplete({ sale, onNewSale, autoEmit, matconDeliveryDays, referralName, pdvSettings, enderecoDoCliente, notaAtiva, itensEsperando, pelaCamera, cartaoFidelidade }, handleRef) {
   const { company, token, companyCount } = useAuthStore();
   // NFS-e automática: opt-in da loja que vendeu (o Caixa é sempre de uma
   // loja — company.id é a empresa da venda, também no grupo multi-CNPJ).
@@ -684,7 +686,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
           </Pressable>
           )}
           <Pressable onPress={onNewSale} style={[s.primaryBtn, imprimirPapel && estreito && s.btnCheio]}>
-            <Text style={s.primaryText}>Nova venda</Text>
+            <Text style={s.primaryText}>{TF.novaVenda}</Text>
             <EtiquetaDeTecla acao="novaVenda" inv />
           </Pressable>
         </View>
@@ -695,7 +697,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
         {/* 17/11/2026 (p-147): bipar aqui começa a venda nova com o item. */}
         <View style={s.bipe} testID="venda-pode-bipar">
           <View style={s.bipePonto} />
-          <Text style={s.bipeTxt}>{itensEsperando && itensEsperando > 0 ? TF.esperando(itensEsperando) : TF.podeBipar}</Text>
+          <Text style={s.bipeTxt}>{itensEsperando && itensEsperando > 0 ? TF.esperando(itensEsperando) : pelaCamera ? TF.proximaEtiqueta : TF.podeBipar}</Text>
         </View>
       </View>
     </View>

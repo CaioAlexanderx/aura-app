@@ -402,7 +402,7 @@ export function usePdvState() {
     splitStatus,
     vendaRecuperada, dispensarVendaRecuperada,
     itensDaProximaVenda,
-    creditoPedido, setCreditoPedido, creditoUsado, aPagar,
+    creditoPedido, setCreditoPedido, creditoUsado, aPagar, aPagarPorForma,
     vales, adicionarVale, removerVale, mudarValorDoVale, valesVendidos, valeSemPagamento,
     valesLidos, setValesLidos, usadoDeCadaVale, valeUsado, nadaNaVenda, vendaDeOutraOrigem,
   } = useCart(cardCfg, {
@@ -1252,6 +1252,8 @@ export function usePdvState() {
   const [folhaDasReservas, setFolhaDasReservas] = useState(false);
   // 31/12/2026: a confirmação de "Entregar o mimo" (cartão fidelidade), do mesmo jeito.
   const [entregandoMimo, setEntregandoMimo] = useState(false);
+  // 31/12/2026: uma folha do Caixa de uma mão (pagamento, peças, valor, busca), do mesmo jeito.
+  const [folhaDeUmaMao, setFolhaDeUmaMao] = useState(false);
   const moda = useFrenteDeModa();
   const reservaNoCaixa = useReservaNoCaixa({
     companyId: company?.id,
@@ -1285,9 +1287,10 @@ export function usePdvState() {
     return leitura;
   }
 
+  // `aoNaoAchar`: quem chama mostra o recado na própria tela, no lugar do aviso.
   // Devolve true quando o código lançou algo (item no carrinho ou seletor de
   // variante aberto); false quando virou busca.
-  async function handleScan(code: string, origem: "leitor" | "busca" = "leitor"): Promise<boolean> {
+  async function handleScan(code: string, origem: "leitor" | "busca" = "leitor", aoNaoAchar?: (motivo: "nada" | "rede") => void): Promise<boolean> {
     const cleaned = (code || "").trim();
     if (!cleaned) return false;
     // 22/12/2026: vale-presente (AURA-VALE:<código> ou "VP-…") — antes de
@@ -1330,6 +1333,7 @@ export function usePdvState() {
         if (leitura !== "nada") return true;
       }
       if (origem === "busca") { setQuery(cleaned); return false; }
+      if (aoNaoAchar) { aoNaoAchar(motivo || "nada"); return false; }
       if (motivo === "rede") toast.error("Não deu para consultar o código " + cleaned + ". Confira a conexão e bipe de novo.");
       else toast.error("Não achei produto com o código " + cleaned + ". Confira o cadastro ou busque pelo nome.");
       return false;
@@ -1825,6 +1829,8 @@ export function usePdvState() {
     !reservaNoCaixa.condicional &&
     // Cartão fidelidade: o Enter do bipe não confirma a entrega do mimo.
     !entregandoMimo &&
+    // Caixa de uma mão: o Enter do bipe não confirma o pagamento.
+    !folhaDeUmaMao &&
     // Número de comanda é digitado: o leitor não pode engolir as teclas.
     !comandas.showAdicionar &&
     !comandas.showFechar &&
@@ -1868,6 +1874,7 @@ export function usePdvState() {
     avisandoChegada ||
     folhaDasReservas ||
     entregandoMimo ||
+    folhaDeUmaMao ||
     !!reservaNoCaixa.condicional ||
     !!escolhaDoCodigo;
 
@@ -2256,6 +2263,9 @@ export function usePdvState() {
       : null,
     condicionalDaReserva: reservaNoCaixa.condicional,
     aoEntregarMimo: setEntregandoMimo,
+    aoAbrirFolhaDeUmaMao: setFolhaDeUmaMao,
+    // O que falta cobrar e se o dinheiro passa pela janela do troco.
+    aPagar, aPagarPorForma, creditoUsado, valeUsado, perguntaTroco: cashTenderEnabled,
     novaVendedora,
     podeCadastrarVendedora: podeCadastrarVendedora(permData),
     openNewSeller:  (nome?: string) => setNovaVendedora(nome || ""),

@@ -7,7 +7,7 @@
 // Configurações; quem tem Vendas vê a regra e a lista.
 // ============================================================
 import { useRef, useState } from "react";
-import { ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ListSkeleton } from "@/components/ListSkeleton";
@@ -25,7 +25,8 @@ import { fidelidadeApi, type NaListaDoCartao, type RegraDoCartao } from "@/servi
 import {
   COMPRAS_DE_PARTIDA, MAX_PREMIO, TEXTOS_DA_FIDELIDADE as T, diaDoCartao, exemploDoCartao, faltam, fraseDoCartao, mudouARegra, premioLimpo,
 } from "@/utils/fidelidade";
-import { Marcas, NumeroDeCompras, Rotulo } from "./pecas";
+import { rotaDoCliente } from "@/components/historico-produto/links";
+import { MAX_MARCAS, Marcas, NumeroDeCompras, Rotulo } from "./pecas";
 
 /** Telas largas: a regra de um lado, a lista do outro. */
 const DUAS_COLUNAS = 1100;
@@ -84,7 +85,7 @@ function ComoAparece({ de, celular }: { de: number; celular: boolean }) {
   return (
     <Cartao nivel="segundo" celular={celular} gap={14} entra={0.06} testID="fidelidade-exemplo">
       <Text accessibilityRole="header" {...(WEB ? ({ "aria-level": 2 } as any) : null)} style={tx(15, C.ink, "700")}>{T.noCaixa}</Text>
-      <Marcas de={de} compras={exemplo.compras} />
+      {de <= MAX_MARCAS ? <Marcas de={de} compras={exemplo.compras} /> : null}
       <Text testID="fidelidade-frase" style={tx(15, C.ink, "600", { lineHeight: 22 })}>{fraseDoCartao("Lívia", exemplo)}</Text>
     </Cartao>
   );
@@ -203,14 +204,22 @@ function Lista({ loja, celular }: { loja: string; celular: boolean }) {
   );
 }
 
+/** O nome abre a ficha em Clientes, para quem tem Clientes; os outros só leem. */
 function Grupo({ titulo, clientes }: { titulo: string; clientes: NaListaDoCartao[] }) {
+  const router = useRouter();
+  const abreFicha = useVisibleModules().has("clientes");
   if (!clientes.length) return null;
   return (
     <View>
       <TituloDoCartao>{titulo}</TituloDoCartao>
       {clientes.map((c, i) => (
         <View key={c.customer_id} testID={`na-lista-${c.customer_id}`} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
-          <Text numberOfLines={2} style={tx(15, C.ink, "600", { lineHeight: 20, flex: 1, minWidth: 0 })}>{c.nome}</Text>
+          {abreFicha ? (
+            <Pressable onPress={() => router.push(rotaDoCliente(c.customer_id) as any)} accessibilityRole="link" accessibilityLabel={T.abrirFicha(c.nome)} testID={`na-lista-nome-${c.customer_id}`}
+              style={{ flex: 1, minWidth: 0, minHeight: 48, marginVertical: -8, justifyContent: "center" }}>
+              <Text numberOfLines={2} style={tx(15, C.acc, "700", { lineHeight: 20 })}>{c.nome}</Text>
+            </Pressable>
+          ) : <Text numberOfLines={2} style={tx(15, C.ink, "600", { lineHeight: 20, flex: 1, minWidth: 0 })}>{c.nome}</Text>}
           <Text style={tx(13.5, C.ink2, "500", { lineHeight: 18 })}>{c.texto}</Text>
           <Selo tom={c.completou ? "bom" : "acao"} style={{ alignSelf: "center" }}>{c.completou ? T.completo : faltam(c.faltam)}</Selo>
         </View>
