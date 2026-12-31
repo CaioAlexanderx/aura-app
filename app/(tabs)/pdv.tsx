@@ -43,7 +43,7 @@
 //     agora 272px, e os cards `dense` deixam dois pares inteiros na dobra.
 // ============================================================
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   View, Text, ScrollView, StyleSheet, Pressable, Platform,
 } from "react-native";
@@ -128,6 +128,9 @@ import { rotaDoHistorico } from "@/components/historico-produto/links";
 // 04/11/2026: convite para ligar os avisos no celular (uma vez por aparelho).
 import { ConviteDeAvisos } from "@/components/ConviteDeAvisos";
 // 17/11/2026 (p-155): botão "Atalhos", dica da busca e a legenda.
+import { PassoReceber } from "@/components/screens/pdv/PassoReceber";
+import { BarraDeTeclas, type MomentoDaBarra } from "@/components/screens/pdv/BarraDeTeclas";
+import { rajadaCurtaEhCodigo } from "@/utils/receberNoCaixa";
 import { BotaoDosAtalhos, DicaDaBusca, LegendaDosAtalhos } from "@/components/screens/pdv/LegendaDosAtalhos";
 // 17/11/2026 (p-147): a faixa da venda anterior.
 import { FaixaDaVendaAnterior, imprimirCupomDaFaixa } from "@/components/screens/pdv/FaixaDaVendaAnterior";
@@ -537,7 +540,7 @@ function CaixaScreenInner() {
     selo: itemMudando ? null : st.quantidade?.selo ?? null,
     rotulo: itemMudando ? TQ.rotuloDoItem(itemMudando.name) : TQ.rotulo,
     mudandoItem: !!itemMudando,
-    onTecla: (key, texto) => {
+    onTecla: (key, texto, e) => {
       const vazio = !texto.trim();
       if (itemMudando) {
         if (key === "ArrowUp" || key === "ArrowDown") { outroItem(key === "ArrowUp" ? -1 : 1); return true; }
@@ -546,14 +549,15 @@ function CaixaScreenInner() {
         return false;
       }
       if (key === "Escape" && vazio && (st.quantidade?.selo || st.quantidade?.previa)) { st.quantidade.tirar(); return true; }
+      // Enter com a busca vazia abre o passo Receber (hooks/useReceber diz quando vale).
+      if (key === "Enter" && vazio && !st.quantidade?.selo) st.receber?.abrirComEnter(e);
       return false;
     },
     // Rajada curta é o leitor. O cursor mora aqui, então o código curto (4680)
     // que antes chegava pelo leitor de fora do campo tem de valer aqui também.
     aceitaCurta: (code, comEnter) => {
       const quantidadeNao = !!itemMudando || code.includes("*"); // nunca vira quantidade
-      if (comEnter) return code.length >= 3 || quantidadeNao || st.codigoNaLoja(code);
-      return code.length >= 4 || (code.length === 3 && (quantidadeNao || st.codigoNaLoja(code)));
+      return rajadaCurtaEhCodigo(code, comEnter, (c) => quantidadeNao || st.codigoNaLoja(c));
     },
   } : undefined;
   const busca = {
@@ -575,14 +579,42 @@ function CaixaScreenInner() {
 
   // O cursor volta para a busca (hooks/useCursorNaBusca): ao abrir, depois de
   // "Nova venda", quando o carrinho muda e quando uma janela fecha.
-  useCursorNaBusca({ ligado: temTeclado, busca: buscaRef, ocupado: () => !!st.lastSale || !!st.janelaAberta });
+  // Com o passo Receber no lugar da busca, o foco descansa nele.
+  const receber = st.receber;
+  const recebendo = !!receber?.aberto;
+  const passoRef = useRef<any>(null);
+  const recebendoRef = useRef(recebendo);
+  recebendoRef.current = recebendo;
+  const ondeFicaOCursor = useMemo(() => ({
+    get current(): SearchBoxHandle | null {
+      if (!recebendoRef.current) return buscaRef.current;
+      const passo = passoRef.current;
+      if (!passo || typeof passo.focus !== "function") return null;
+      return {
+        focar: () => passo.focus(),
+        temFoco: () => typeof document !== "undefined" && passo.contains?.(document.activeElement),
+        soltar: () => {},
+        receberTecla: () => {},
+      } as SearchBoxHandle;
+    },
+  }), []);
+  useEffect(() => {
+    if (!recebendo) return;
+    setLegendaAberta(false);
+    if (mudandoItem) sairDoItem();
+    // O clique no botão deixa o foco nele, e o Enter apertaria o botão de novo.
+    const ativo: any = typeof document !== "undefined" ? document.activeElement : null;
+    if (ativo && ativo !== document.body && typeof ativo.blur === "function") ativo.blur();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recebendo]);
+  useCursorNaBusca({ ligado: temTeclado, busca: ondeFicaOCursor, ocupado: () => !!st.lastSale || !!st.janelaAberta });
   const carrinhoAgora = cartProps.items.map(i => i.productId + ":" + i.qty).join("|");
   // Janela aberta por cima: a busca solta o cursor. Com ele preso ali, o Esc
   // não chegava aos avisos e um bipe lançava por baixo deles.
   useEffect(() => {
     if (temTeclado && st.janelaAberta) buscaRef.current?.soltar?.();
     if (!idDaTelaFinal && !st.janelaAberta) pedirCursorNaBusca();
-  }, [idDaTelaFinal, st.janelaAberta, carrinhoAgora, semCadastroAberto, temTeclado]);
+  }, [idDaTelaFinal, st.janelaAberta, carrinhoAgora, semCadastroAberto, temTeclado, recebendo, receber?.escolhida]);
   useEffect(() => { if (idDaTelaFinal) { setMudandoItem(false); setTextoDoItem(""); setErroDoItem(null); } }, [idDaTelaFinal]);
 
   // F9 com o cursor na quantidade ou no preço: o campo grava no blur. Sai do
@@ -624,7 +656,7 @@ function CaixaScreenInner() {
           maisRef.current?.fechar();
           abrirTroca();
           return true;
-        case "busca": buscaRef.current?.focar(); return true;
+        case "busca": if (recebendo && !cartProps.isProcessing) receber.voltar(); else buscaRef.current?.focar(); return true;
         case "legenda": setLegendaAberta(v => !v); return true;
         case "desconto": {
           // O campo do desconto do carrinho (DiscountSection, testID).
@@ -690,6 +722,7 @@ function CaixaScreenInner() {
           for (const h of [customerPickerRef.current, sellerPickerRef.current, cupomRef.current, valeRef.current, codigoManualRef.current, maisRef.current]) {
             if (h && h.fechar()) fechou = true;
           }
+          if (!fechou && recebendo) { if (!cartProps.isProcessing) receber.voltar(); return true; }
           if (!fechou && itemMudando) { sairDoItem(); return true; }
           if (!fechou && campo?.selo) { st.quantidade.tirar(); return true; }
           return fechou;
@@ -699,14 +732,16 @@ function CaixaScreenInner() {
         // próximo produto, nem ↑ nem + − mexem no que já entrou.
         case "itemAcima":
         case "itemAbaixo":
+          if (recebendo) return true; // no passo Receber, o carrinho espera
           if (itemMudando) { outroItem(acao === "itemAcima" ? -1 : 1); return true; }
           if (campo?.selo) return true;
           if (campo && acao === "itemAcima") { entrarNoItem(); return true; }
           setEscolhido(moverEscolha(cartProps.items.map(i => i.productId), escolhaValida(cartProps.items.map(i => i.productId), escolhido), acao === "itemAcima" ? -1 : 1));
           return true;
-        case "maisUm": if (!campo?.selo) mudarQuantidadePeloTeclado(1); return true;
-        case "menosUm": if (!campo?.selo) mudarQuantidadePeloTeclado(-1); return true;
+        case "maisUm": if (!campo?.selo && !recebendo) mudarQuantidadePeloTeclado(1); return true;
+        case "menosUm": if (!campo?.selo && !recebendo) mudarQuantidadePeloTeclado(-1); return true;
         case "digitarQuantidade": {
+          if (recebendo) return true;
           if (itemMudando) sairDoItem();
           const id = escolhaValida(cartProps.items.map(i => i.productId), escolhido);
           if (id && !cartProps.isProcessing && !abrirCampoDaQuantidade(id) && st.condicional && st.condicional.ativa) cartProps.onInc(id); // avisa da peça travada
@@ -865,18 +900,25 @@ function CaixaScreenInner() {
     const cartaoDepoisDaVenda = lojaDoCartao && st.lastSale.customerId && !st.lastSale.offline ? (
       <CartaoNoCaixa key={"cartao-" + st.lastSale.id} loja={lojaDoCartao} cliente={st.lastSale.customerId} nome={st.lastSale.customerName} venda={st.lastSale.id} onJanela={st.aoEntregarMimo} />
     ) : null;
+    // 31/12/2026: a barra de teclas também na venda concluída. A tela rola
+    // acima dela; sem a barra (toque), fica como sempre foi.
+    const barraDoFim = st.receber?.ligado ? <BarraDeTeclas momento={{ tipo: "concluida" }} colada={!wide} /> : null;
+    const emTela = (tela: any) => (barraDoFim ? <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>{tela}</ScrollView> : tela);
     if (wide) {
       return (
-        <View style={s.root}>
+        <View style={[s.root, barraDoFim ? ({ height: CONTENT_H } as any) : null]}>
           <CaixaDesignStyle />
           <CaixaBackdrop />
+          {emTela(<>
           {avisoNoLugar}
           <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} cartaoFidelidade={cartaoDepoisDaVenda} />
+          </>)}
+          {barraDoFim}
         </View>
       );
     }
     const telaFinal = <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} cartaoFidelidade={cartaoDepoisDaVenda} pelaCamera={umaMao.ligada && cameraDoCaixaDisponivel()} />;
-    return avisoNoLugar ? <View style={{ flex: 1 }}>{avisoNoLugar}{telaFinal}</View> : telaFinal;
+    return avisoNoLugar || barraDoFim ? <View style={{ flex: 1 }}>{avisoNoLugar}{telaFinal}{barraDoFim}</View> : telaFinal;
   }
 
   // 17/11/2026 (p-148): a grade e o "Mostrar zerados" são componentes de
@@ -908,7 +950,7 @@ function CaixaScreenInner() {
     <CaixaSemProdutos
       celular={!wide}
       companyId={company?.id}
-      forma={st.payment}
+      forma={receber?.ligado ? receber.escolhida || "" : st.payment}
       onForma={cartProps.onPay}
       comItens={!st.nadaNaVenda}
       ocupado={!!st.isProcessing}
@@ -933,6 +975,39 @@ function CaixaScreenInner() {
     />
   ) : null;
 
+  // ── Passo Receber e barra de teclas (31/12/2026) ──────────────
+  const passoReceber = recebendo ? (
+    <View ref={linhaDaBuscaRef}>
+      <PassoReceber
+        ref={passoRef}
+        total={st.aPagar}
+        formas={receber.formas}
+        escolhida={receber.escolhida}
+        chamada={receber.chamada}
+        ocupado={!!cartProps.isProcessing}
+        onEscolher={receber.escolher}
+        onVoltar={receber.voltar}
+      />
+    </View>
+  ) : null;
+  const temNaLista = !!termoDaBusca.trim() && paginated.length > 0;
+  const dicaDaBusca = receber?.ligado ? null : <DicaDaBusca visivel={temNaLista} mudandoItem={!!itemMudando} />;
+  const momento: MomentoDaBarra =
+    cartProps.isProcessing ? { tipo: "espera" }
+    : recebendo ? { tipo: "receber", formas: receber.formas.length }
+    : itemMudando ? { tipo: "item" }
+    : semProdutos || query.trim() === "" ? {
+        tipo: "vazio",
+        semBusca: !!semProdutos,
+        comItens: idsQueMudam.length > 0,
+        comSelo: !!campo?.selo,
+        abreComEnter: !semProdutos && !!receber?.cabe,
+        podeFinalizar: !st.nadaNaVenda && !receber?.impedido && !(cartProps.splitMode && !cartProps.splitIsBalanced),
+        comCliente: clientesEnabled,
+      }
+    : { tipo: "texto", comResultado: temNaLista };
+  const barraDeTeclas = receber?.ligado ? <BarraDeTeclas momento={momento} colada={!wide} /> : null;
+
   // ── Layout wide (desktop) ─────────────────────────────────────
   if (wide) {
     return (
@@ -942,6 +1017,7 @@ function CaixaScreenInner() {
 
         <View style={[s.main, IS_WEB && ({ display: "grid", gridTemplateColumns: `1fr ${st.cartWidth}px`, height: CONTENT_H } as any)]}>
 
+          <View style={s.ladoEsquerdo}>
           <ScrollView
             style={[s.catalog, IS_WEB && ({ maxHeight: "100%", overflow: "auto" } as any)]}
             contentContainerStyle={{ padding: vp.sm ? 16 : 28, paddingTop: vp.sm ? 14 : 24, paddingBottom: 48 }}
@@ -1007,6 +1083,8 @@ function CaixaScreenInner() {
 
               {/* Busca + estado do leitor: o lojista já está olhando pra cá
                   quando vai bipar, então o status mora aqui. */}
+              {passoReceber || (
+              <>
               {rotuloDoCampo}
               <View style={[s.searchRow, campo ? s.searchRowDoCampo : null]} ref={linhaDaBuscaRef}>
                 <SearchBox {...busca} maxWidth={560} />
@@ -1015,8 +1093,10 @@ function CaixaScreenInner() {
                 <ScannerStatusChip listening={scannerListening} lastCode={lastScannedCode} />
               </View>
               {previaDoCampo}
-              <DicaDaBusca visivel={!!termoDaBusca.trim() && paginated.length > 0} mudandoItem={!!itemMudando} />
+              {dicaDaBusca}
               {linhaSemCadastro}
+              </>
+              )}
 
               {/* Barra de ações — botões de TEXTO com largura natural. Nada de
                   grid de colunas iguais (era o que truncava os rótulos). */}
@@ -1067,7 +1147,7 @@ function CaixaScreenInner() {
                   linha própria — dentro dela desalinhava os chips (QA 23/09). */}
               <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
 
-              {semProdutos ? null : (
+              {semProdutos || recebendo ? null : (
               <View style={s.catRow}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <CategoryChips items={categories} active={cat} onSelect={setCat} />
@@ -1076,13 +1156,13 @@ function CaixaScreenInner() {
               </View>
               )}
               {/* Perfumaria, fase 4: uma linha de família (só as que têm produto). */}
-              {st.familiasDoCaixa ? (
+              {st.familiasDoCaixa && !recebendo ? (
                 <View testID="caixa-familias">
                   <CategoryChips items={st.familiasDoCaixa} active={st.familia} onSelect={st.setFamilia} />
                 </View>
               ) : null}
 
-              {cartaoSemProdutos || <ProductSection {...gradeProps} columns={st.productCols} minCard={productMinCard} />}
+              {recebendo ? null : cartaoSemProdutos || <ProductSection {...gradeProps} columns={st.productCols} minCard={productMinCard} />}
 
               {isDemo && (
                 <View style={s.demoBanner}>
@@ -1091,6 +1171,8 @@ function CaixaScreenInner() {
               )}
             </View>
           </ScrollView>
+          {barraDeTeclas}
+          </View>
 
           <View style={[
             s.cartWrap,
@@ -1165,7 +1247,7 @@ function CaixaScreenInner() {
         {blocoDasFaixas}
         <FaixaDeConexao />
         {operadorDoCaixa}
-        {cartaoSemProdutos ? <View style={{ marginBottom: soOValor ? 0 : 14 }}>{cartaoSemProdutos}</View> : (
+        {passoReceber || (cartaoSemProdutos ? <View style={{ marginBottom: soOValor ? 0 : 14 }}>{cartaoSemProdutos}</View> : (
         <>
         <View style={s.topRowMobile}>
           <MerchantLogo size={44} />
@@ -1196,11 +1278,11 @@ function CaixaScreenInner() {
           <ScannerStatusChip listening={scannerListening} lastCode={lastScannedCode} compact />
         </View>
         {previaDoCampo}
-        <DicaDaBusca visivel={!!termoDaBusca.trim() && paginated.length > 0} mudandoItem={!!itemMudando} />
+        {dicaDaBusca}
         {botaoSemCadastro ? <View style={{ flexDirection: "row", marginBottom: 12 }}>{botaoSemCadastro}</View> : null}
         {linhaSemCadastro}
         </>
-        )}
+        ))}
 
         {soOValor ? null : (
         <>
@@ -1256,7 +1338,7 @@ function CaixaScreenInner() {
         </View>
         <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
 
-        {cartaoSemProdutos ? null : (
+        {cartaoSemProdutos || recebendo ? null : (
         <>
         <View style={[s.catRow, { marginBottom: 8 }]}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -1280,6 +1362,7 @@ function CaixaScreenInner() {
         </>
         )}
       </ScrollView>
+      {barraDeTeclas}
 
       {modals}
       <LegendaDosAtalhos aberta={legendaAberta} onFechar={() => setLegendaAberta(false)} ancora={linhaDaBuscaRef} />
@@ -1378,6 +1461,8 @@ export default function CaixaScreen() {
 const s = StyleSheet.create({
   root:        { flex: 1 },
   main:        { flex: 1, flexDirection: "row", minWidth: 0 },
+  // A barra de teclas fica embaixo da área que rola: não cobre nada.
+  ladoEsquerdo:{ flex: 1, minWidth: 0, minHeight: 0, ...(IS_WEB ? { height: "100%" } : {}) } as any,
   catalog:     { flex: 1, minWidth: 0 },
   cartWrap:    { overflow: "hidden" },
   topRow:      { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 14 },

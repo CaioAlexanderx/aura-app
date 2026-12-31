@@ -26,7 +26,8 @@ const ABERTOS = '[role="dialog"], [data-testid="' + TESTID_DO_SELETOR + '"]';
  *  a abriu: tenta agora e mais algumas vezes. */
 const TENTATIVAS_MS = [0, 80, 250, 450];
 
-function algoAberto(): boolean {
+/** Há janela, menu ou seletor aberto na tela do Caixa? */
+export function algoAbertoNoCaixa(): boolean {
   return typeof document !== "undefined" && !!document.querySelector(ABERTOS);
 }
 
@@ -47,7 +48,7 @@ export function useCursorNaBusca(p: {
     if (Platform.OS !== "web" || !p.ligado || typeof window === "undefined") return;
     let timers: any[] = [];
     const parar = () => { timers.forEach(clearTimeout); timers = []; };
-    const livre = () => !vivo.current.ocupado() && !algoAberto();
+    const livre = () => !vivo.current.ocupado() && !algoAbertoNoCaixa();
     function tentar() {
       const busca = vivo.current.busca.current;
       if (!busca || !livre()) return;
@@ -68,9 +69,9 @@ export function useCursorNaBusca(p: {
       vivo.current.busca.current?.receberTecla(e);
     }
     // Fechou a última janela ou o último seletor, venha de onde vier.
-    let aberto = algoAberto();
+    let aberto = algoAbertoNoCaixa();
     const olho = typeof MutationObserver === "function" ? new MutationObserver(() => {
-      const agora = algoAberto();
+      const agora = algoAbertoNoCaixa();
       if (aberto && !agora) voltar();
       aberto = agora;
     }) : null;

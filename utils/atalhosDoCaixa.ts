@@ -419,7 +419,7 @@ export function sistemaDoTeclado(nav: any = typeof navigator !== "undefined" ? n
  *  listener do Caixa (resolverAtalho); estão aqui só para a legenda e as
  *  etiquetas lerem do mesmo lugar. */
 export type TeclaDeCampo = "adicionarDestacado" | "trocarDestaque" | "limparBusca" | "confirmarTroco"
-  | "quantidadeDoProximo" | "tirarItem";
+  | "quantidadeDoProximo" | "tirarItem" | "abrirReceber" | "escolherForma" | "confirmarForma";
 export const TECLAS_DE_CAMPO: Record<TeclaDeCampo, Combinacao[]> = {
   // SearchBox (p-156): Enter coloca o destacado; ↑ ↓ trocam; Esc limpa.
   adicionarDestacado: [SOLTA("Enter")],
@@ -428,6 +428,10 @@ export const TECLAS_DE_CAMPO: Record<TeclaDeCampo, Combinacao[]> = {
   // 31/12/2026: a quantidade antes do produto e o Del de quem está mudando um item.
   quantidadeDoProximo: [{ tipo: "caractere", code: "3*" }],
   tirarItem: [SOLTA("Delete")],
+  // hooks/useReceber (31/12/2026): Enter com a busca vazia; no passo, 1 a 5 e Enter.
+  abrirReceber: [SOLTA("Enter")],
+  escolherForma: [{ tipo: "caractere", code: "1 a 5" }],
+  confirmarForma: [SOLTA("Enter")],
   // CashChangeModal (p-154): Enter confirma o troco.
   confirmarTroco: [SOLTA("Enter")],
 };

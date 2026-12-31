@@ -542,7 +542,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
                 "1× SPLIT"). Agora o nome do balcão, e o dividido conta só as
                 linhas com valor. */}
             <Text testID="carrinho-pagamento" style={[s.metaV, { color: "#e9d5ff" }]} numberOfLines={1}>
-              {todaNoVale ? nomeDoPagamento(METODO_VALE) : rotuloDoPagamento(activePay, splitOn, splitPayments)}
+              {todaNoVale ? nomeDoPagamento(METODO_VALE) : rotuloDoPagamento(activePay, splitOn, splitPayments) || "—"}
             </Text>
           </View>
         </View>
