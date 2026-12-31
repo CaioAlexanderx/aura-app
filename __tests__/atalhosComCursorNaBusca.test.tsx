@@ -4,8 +4,7 @@
 // O TextInput do react-native-web para TODA tecla na raiz do React
 // (stopPropagation no onKeyDown, "see #612"). O listener do Caixa ouvia na
 // window, na bolha: com o cursor na busca (ou na quantidade, no preço, no
-// desconto) nenhum atalho chegava. O passo a passo "F6, nome, Enter, *" deixava
-// o * escrito na busca; o F9, o Alt+1 e o Alt+Q também não chegavam.
+// desconto) nenhum atalho chegava: o F9, o Alt+1 e o Alt+Q também não chegavam.
 //
 // Os testes de antes disparavam a tecla na window ou num <input> solto e não
 // viam isso. Aqui é DOM de verdade (react-dom + react-native-web), a busca de
@@ -105,7 +104,7 @@ afterEach(() => {
 });
 
 describe("o passo a passo pelo teclado, com o cursor na busca", () => {
-  test("nome, Enter e * do numérico: abre a quantidade e o * não fica na busca", () => {
+  test("nome, Enter e * do numérico: o * fica na busca e o item que entrou não muda", () => {
     montar();
     act(() => { campo().focus(); });
     digitar("prego");
@@ -117,18 +116,18 @@ describe("o passo a passo pelo teclado, com o cursor na busca", () => {
     esperar(400);
 
     const asterisco = tecla({ key: "*", code: "NumpadMultiply" });
-    expect(asterisco.defaultPrevented).toBe(true); // não vira texto
+    expect(asterisco.defaultPrevented).toBe(false); // 31/12: é a quantidade do próximo
     esperar(OCIOSO_MS);
-    expect(acoes()).toEqual(["digitarQuantidade"]);
+    expect(acoes()).toEqual([]);
   });
 
-  test("o * da fileira de cima (Shift+8, o único de muito notebook) faz o mesmo", () => {
+  test("o * da fileira de cima (Shift+8, o único de muito notebook) também é texto da busca", () => {
     montar();
     act(() => { campo().focus(); });
     const ev = tecla({ key: "*", code: "Digit8", shiftKey: true });
-    expect(ev.defaultPrevented).toBe(true);
+    expect(ev.defaultPrevented).toBe(false);
     esperar(OCIOSO_MS);
-    expect(acoes()).toEqual(["digitarQuantidade"]);
+    expect(acoes()).toEqual([]);
   });
 
   test("Alt+Q também chega com o cursor na busca", () => {
@@ -182,14 +181,14 @@ describe("o passo a passo pelo teclado, com o cursor na busca", () => {
     expect(acoes()).toEqual(["finalizar", "finalizar", "finalizar"]);
   });
 
-  test("com o foco no botão Atalhos (Tab depois da busca), o * também abre a quantidade", () => {
+  test("com o foco no botão Atalhos (Tab depois da busca), o * não mexe em item nenhum", () => {
     montar();
     act(() => { campo("botao-atalhos").focus(); });
     expect(document.activeElement).toBe(campo("botao-atalhos"));
     const ev = tecla({ key: "*", code: "NumpadMultiply" });
-    expect(ev.defaultPrevented).toBe(true);
+    expect(ev.defaultPrevented).toBe(false);
     esperar(OCIOSO_MS);
-    expect(acoes()).toEqual(["digitarQuantidade"]);
+    expect(acoes()).toEqual([]);
   });
 
   test("no campo da quantidade o * é do campo, e o F9 e o Alt+1 chegam", () => {

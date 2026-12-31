@@ -81,6 +81,7 @@
 //   · card do orçamento salvo com os dois totais.
 // Sem essas props o painel é byte a byte o de antes.
 // ============================================================
+import { pedirCursorNaBusca } from "@/hooks/useCursorNaBusca";
 import { Fragment, forwardRef, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView, Platform, ActivityIndicator, TextInput } from "react-native";
 import { Colors, Glass, IS_DARK_MODE } from "@/constants/colors";
@@ -328,6 +329,9 @@ type Props = {
   /** 30/12/2026: o item escolhido pelo teclado (↑ ↓; + e − do numérico mudam
    *  a quantidade dele). Linha destacada. Null: nenhum (no toque, sempre). */
   itemEscolhido?: string | null;
+  /** 31/12/2026 (↑ na busca vazia): o item escolhido está com a quantidade
+   *  sendo mudada no campo da busca. Brilho violeta na linha. */
+  mudandoQuantidade?: boolean;
   /** 29/12/2026: a linha que está saindo no servidor (o couvert da comanda):
    *  esmaecida e sem lixeira até a resposta. */
   linhaSaindo?: string | null;
@@ -355,7 +359,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
     discountConfirm, discountPending,
     emptyCta, headerSubtitle, compact, fill,
     cpfNaNota, onCpfNaNotaChange, tomador, avisoNotas,
-    pricePair, subtotalLabel, remocaoArmada, itemEscolhido, linhaSaindo, proximaVenda,
+    pricePair, subtotalLabel, remocaoArmada, itemEscolhido, mudandoQuantidade, linhaSaindo, proximaVenda,
     splitMode, splitPayments, splitRemaining, splitIsBalanced,
     onToggleSplit, onAddSplitPayment, onUpdateSplitPayment, onRemoveSplitPayment,
     splitNote, splitStatusText,
@@ -596,6 +600,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               onRemove={() => onRemove(it.productId)}
               armadaPorTecla={!!remocaoArmada && remocaoArmada === it.productId}
               escolhido={!!itemEscolhido && itemEscolhido === it.productId}
+              mudando={!!mudandoQuantidade && itemEscolhido === it.productId}
               onQtySet={qty => onSetQty?.(it.productId, qty)}
               onPriceChange={onPriceChange ? (price => onPriceChange(it.productId, price)) : undefined}
               onScan={onScan}
@@ -1405,7 +1410,7 @@ function parseCurrencyInput(raw: string): number | null {
 function CartItem({
   item, onInc, onDec, onRemove, onQtySet, onPriceChange, onScan,
   matconEnabled, roundToPackage, defaultWastePct, lotsEnabled, onLotAllocations,
-  armadaPorTecla, escolhido, travado, saindo,
+  armadaPorTecla, escolhido, mudando, travado, saindo,
 }: {
   /** 30/12/2026: escolhido pelo teclado (↑ ↓ no Caixa). */
   escolhido?: boolean;
@@ -1420,6 +1425,7 @@ function CartItem({
   /** 17/11/2026 (p-154): primeiro F8 / Alt+X. Mesma aparência do primeiro
    *  clique na lixeira; o segundo toque (tecla ou clique) tira o item. */
   armadaPorTecla?: boolean;
+  mudando?: boolean;
   onQtySet: (qty: number) => void;
   onPriceChange?: (price: number) => void;
   /** 17/11/2026 (p-157): bipe com o cursor na quantidade ou no preço. */
@@ -1512,6 +1518,7 @@ function CartItem({
     handleCommit();
     const el: any = IS_WEB && typeof document !== "undefined" ? document.activeElement : null;
     if (el && /^carrinho-qty-/.test(String(el.getAttribute?.("data-testid") || "")) && typeof el.blur === "function") el.blur();
+    pedirCursorNaBusca();
   }
 
   function handleCommit() {
@@ -1594,7 +1601,7 @@ function CartItem({
       ref={linhaRef}
       testID={escolhido ? "carrinho-item-escolhido" : undefined}
       accessibilityState={escolhido ? ({ selected: true } as any) : undefined}
-      style={[s.item, escolhido && s.itemEscolhido, saindo && { opacity: 0.5 }]}
+      style={[s.item, escolhido && s.itemEscolhido, mudando && s.itemMudando, saindo && { opacity: 0.5 }]}
     >
       {/* Linha 1: avatar | nome | total | trash */}
       <View style={s.itemRow1}>
@@ -1637,7 +1644,7 @@ function CartItem({
               value={priceBuf!}
               onChangeText={handlePriceChangeText}
               onBlur={handlePriceCommit}
-              onSubmitEditing={handlePriceCommit}
+              onSubmitEditing={() => { handlePriceCommit(); pedirCursorNaBusca(); }}
               keyboardType="decimal-pad"
               autoFocus
               selectTextOnFocus
@@ -1891,6 +1898,9 @@ const s = StyleSheet.create({
     borderLeftWidth: 3,
     borderLeftColor: Colors.violet,
   } as any,
+  itemMudando: Platform.OS === "web"
+    ? ({ boxShadow: "0 0 0 2px " + Colors.violet + ", 0 0 20px rgba(124,58,237,0.42)", borderLeftColor: "transparent", borderBottomColor: "transparent" } as any)
+    : { borderWidth: 2, borderColor: Colors.violet },
   linhaDoVale: { flexDirection: "row", alignItems: "center", gap: ITEM_AVATAR_GAP },
   valeNomeRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
   valeNome: { fontSize: 13, color: Colors.ink, fontWeight: "600" },

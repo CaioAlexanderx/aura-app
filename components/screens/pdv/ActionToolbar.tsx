@@ -40,6 +40,7 @@
 // pede fn lá), e só com mouse e teclado — no toque some, inclusive as
 // F1–F5 que apareciam antes.
 // ============================================================
+import { TESTID_DO_SELETOR } from "@/hooks/useCursorNaBusca";
 import { useState, useRef, useEffect, forwardRef, useImperativeHandle, Fragment } from "react";
 import { View, Text, Pressable, StyleSheet, Platform, TextInput, ActivityIndicator } from "react-native";
 import { Colors, Glass, IS_DARK_MODE } from "@/constants/colors";
@@ -829,7 +830,7 @@ function PopShell({ children, align = "left" }: { children: React.ReactNode; ali
     animation: "caixaFadeUp 0.2s cubic-bezier(0.4,0,0.2,1) both",
   });
   return (
-    <View style={[
+    <View testID={TESTID_DO_SELETOR} style={[
       popS.pop, align === "right" ? popS.popRight : popS.popLeft,
       Platform.OS === "web" ? (webBox as any) : { backgroundColor: Colors.bg3, borderWidth: 1, borderColor: Colors.border2 },
     ]}>{children}</View>

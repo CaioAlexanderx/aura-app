@@ -46,13 +46,16 @@
 //     outra tecla rápida atrás dele (criarEsperaDoLeitor). O leitor recebe a
 //     tecla do mesmo jeito; o código chega inteiro.
 //   - O − para no 1: tirar o item continua sendo F8 duas vezes (ou a lixeira).
-//   - * do numérico (ou Alt+Q) abre o campo da quantidade do item escolhido,
-//     com o número selecionado: digita-se "50" e Enter (50 pregos sem 49
-//     toques no +). Com o cursor no campo, um bipe continua indo para o
-//     carrinho (useLeitorNoCampo no CartPanel), nunca vira quantidade.
-//   - 30/12/2026 (tarde): o * da fileira de cima (Shift+8) também, porque
-//     muito notebook só tem esse. Passa pela mesma guarda do leitor do + / −:
-//     colado num bipe, é caractere do código.
+//   - Alt+Q abre o campo da quantidade do item escolhido, com o número
+//     selecionado: digita-se "50" e Enter (50 pregos sem 49 toques no +). Com
+//     o cursor no campo, um bipe continua indo para o carrinho
+//     (useLeitorNoCampo no CartPanel), nunca vira quantidade.
+//
+// 31/12/2026: o * NÃO é mais atalho. Ele abria a quantidade do último item, e
+// uma loja que queria três do próximo produto mudou o que já tinha entrado.
+// Agora ele é um caractere da busca: "3*" é a quantidade do próximo produto
+// (utils/quantidadeNaBusca). O item que já entrou se muda com ↑, que diz no
+// campo qual é, com + / − ou com Alt+Q.
 // ============================================================
 import { criarDetector, LIMITE_ENTRE_TECLAS_MS, OCIOSO_MS } from "@/utils/leituraRapida";
 
@@ -123,7 +126,6 @@ const F = (code: string): Combinacao => ({ tipo: "funcao", code });
 const ALT = (code: string): Combinacao => ({ tipo: "alt", code });
 const CMD = (code: string): Combinacao => ({ tipo: "ctrlOuCmd", code });
 const SOLTA = (code: string): Combinacao => ({ tipo: "solta", code });
-const CARACTERE = (ch: string): Combinacao => ({ tipo: "caractere", code: ch });
 
 /**
  * 17/11/2026 (p-147): Ctrl/⌘+P com a faixa da venda anterior na tela imprime
@@ -162,7 +164,7 @@ export const ATALHOS_DO_CAIXA: AtalhoDoCaixa[] = [
   { acao: "itemAbaixo", onde: "caixa", foraDeCampo: true, repete: true, teclas: [SOLTA("ArrowDown")], texto: "Escolher o item de baixo no carrinho" },
   { acao: "maisUm",     onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadAdd"), ALT("ArrowUp")],        texto: "Mais um do item escolhido" },
   { acao: "menosUm",    onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadSubtract"), ALT("ArrowDown")], texto: "Menos um do item escolhido" },
-  { acao: "digitarQuantidade", onde: "caixa", foraDeCampo: true, teclas: [SOLTA("NumpadMultiply"), CARACTERE("*"), ALT("KeyQ")], texto: "Digitar a quantidade do item escolhido" },
+  { acao: "digitarQuantidade", onde: "caixa", foraDeCampo: true, teclas: [ALT("KeyQ")], texto: "Digitar a quantidade do item escolhido" },
 ];
 
 /** A ordem das formas de pagamento no Alt+1…5. */
@@ -321,7 +323,7 @@ export function resolverAtalho(
     if (estado.janelaAberta || estado.dialogoNaTela) return NADA;
     if (estado.temItens === false) return NADA;
     if (t.repeat && !atalho.repete) return { acao: null, segurar: true };
-    // + e − do numérico (e o *) escrevem um caractere: o leitor pode estar por trás.
+    // + e − do numérico escrevem um caractere: o leitor pode estar por trás.
     const escreve = (solta || combinacao.tipo === "caractere") && (t.key || "").length === 1;
     return escreve ? { acao: atalho.acao, segurar: true, esperarOLeitor: true } : { acao: atalho.acao, segurar: true };
   }
@@ -416,12 +418,16 @@ export function sistemaDoTeclado(nav: any = typeof navigator !== "undefined" ? n
 /** Teclas que os campos tratam sozinhos (busca, troco). Não passam pelo
  *  listener do Caixa (resolverAtalho); estão aqui só para a legenda e as
  *  etiquetas lerem do mesmo lugar. */
-export type TeclaDeCampo = "adicionarDestacado" | "trocarDestaque" | "limparBusca" | "confirmarTroco";
+export type TeclaDeCampo = "adicionarDestacado" | "trocarDestaque" | "limparBusca" | "confirmarTroco"
+  | "quantidadeDoProximo" | "tirarItem";
 export const TECLAS_DE_CAMPO: Record<TeclaDeCampo, Combinacao[]> = {
   // SearchBox (p-156): Enter coloca o destacado; ↑ ↓ trocam; Esc limpa.
   adicionarDestacado: [SOLTA("Enter")],
   trocarDestaque: [SOLTA("ArrowUp"), SOLTA("ArrowDown")],
   limparBusca: [SOLTA("Escape")],
+  // 31/12/2026: a quantidade antes do produto e o Del de quem está mudando um item.
+  quantidadeDoProximo: [{ tipo: "caractere", code: "3*" }],
+  tirarItem: [SOLTA("Delete")],
   // CashChangeModal (p-154): Enter confirma o troco.
   confirmarTroco: [SOLTA("Enter")],
 };
@@ -435,7 +441,7 @@ function nomeDaTecla(code: string, so: SistemaDoTeclado, comModificador: boolean
   if (code === "ArrowDown") return "↓";
   if (code === "NumpadAdd") return "+";
   if (code === "NumpadSubtract") return "−";
-  if (code === "NumpadMultiply") return "*";
+  if (code === "Delete") return "Del";
   return code;
 }
 
@@ -479,8 +485,8 @@ export function teclasDaLegenda(
   if (!a) return [];
   const out: string[] = [];
   for (const c of a.teclas) {
-    // O 1 e o Enter do numérico repetem os da fileira de cima; o +, o − e o
-    // * do numérico (30/12) são os únicos e ficam.
+    // O 1 e o Enter do numérico repetem os da fileira de cima; o + e o −
+    // do numérico (30/12) são os únicos e ficam.
     if (/^Numpad([0-9]|Enter)$/.test(c.code)) continue;
     const t = textoDaCombinacao(c, so);
     if (!out.includes(t)) out.push(t);

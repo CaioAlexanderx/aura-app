@@ -170,6 +170,15 @@ import { KIT_QUERY_KEY } from "@/hooks/useKits";
 // 31/12/2026 (Quero essa): a reserva que chegou pelo link da peça.
 import { useReservaNoCaixa, type InicialDoCadastro } from "@/hooks/useReservaNoCaixa";
 import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
+// 31/12/2026: "3*" na busca, a quantidade do próximo produto.
+import { useTemTeclado } from "@/hooks/useTemTeclado";
+import { useSeloDaQuantidade, SEM_QUANTIDADE, type Vez } from "@/hooks/useSeloDaQuantidade";
+import {
+  conferirNumero, conferirQuantidade, escreverNumero, lerBusca, termoDaBusca, tituloDaPrevia,
+  TEXTOS_DA_QUANTIDADE, type LeituraDaBusca,
+} from "@/utils/quantidadeNaBusca";
+import { ehMilheiro } from "@/utils/matconUnits";
+import { OCIOSO_MS } from "@/utils/leituraRapida";
 
 const PAGE_SIZE = 12;
 
@@ -204,6 +213,11 @@ export const PAY_METHODS: PayChip[] = PAYMENTS.map(p => ({
   label: p.label,
   icon:  PAY_ICONS[p.key] || "dollar",
 }));
+
+/** A linha embaixo do campo da busca (components/screens/pdv/CampoDoProximo). */
+export type PreviaDaBusca =
+  | { tipo: "produto"; titulo: string; valor?: number; acao: string }
+  | { tipo: "pergunta" | "erro"; texto: string };
 
 export function usePdvState() {
   const { company, isDemo, token, consolidatedView } = useAuthStore();
@@ -616,7 +630,27 @@ export function usePdvState() {
     return true;
   }
 
+  // ── Quantidade antes do produto (31/12/2026, utils/quantidadeNaBusca) ────
+  // Só com teclado. No toque e no Caixa de uma mão a busca é a de sempre e o
+  // asterisco é um caractere como outro.
+  const temTeclado = useTemTeclado();
+  const [naUmaMao, setNaUmaMao] = useState(false);
+  const quantidadeLigada = temTeclado && !naUmaMao;
+  const selo = useSeloDaQuantidade({ ligado: quantidadeLigada, lojaId: company?.id });
+  /** Nenhuma quantidade fica esperando: nem no selo, nem escrita no campo ("3*"). */
+  function soltarQuantidade() {
+    selo.guardar(null);
+    if (quantidadeLigada) setQuery((q) => (q.indexOf("*") >= 0 ? "" : q));
+  }
+  // Venda concluída, outra loja ou Caixa de uma mão: não passa adiante.
+  useEffect(() => {
+    selo.guardar(null);
+    setQuery((q) => (temTeclado && q.indexOf("*") >= 0 ? "" : q));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!lastSale, company?.id, quantidadeLigada]);
+
   function newSale(opts?: { manterGuarda?: boolean; manterVales?: boolean; novaChave?: boolean }) {
+    soltarQuantidade();
     lastSaleRef.current = null;
     valeNoCaixa.reiniciar();
     matconReferral.clear();
@@ -803,8 +837,8 @@ export function usePdvState() {
   useEffect(function() { limparConferidos(vencidoConferido.current, cart as any, itensDosKits); }, [cart, itensDosKits]);
   /** Lançar mais uma unidade pega lote vencido? Abre o aviso e devolve true
    *  (quem chama para; "A embalagem está no prazo" segue com `vender`). */
-  function perguntarSeVencido(productId: string, variantId: string | null, nome: string, vender: () => void): boolean {
-    return perguntarVencidoPelaChave(chaveDoVencido(String(productId), variantId), nome, 1, vender);
+  function perguntarSeVencido(productId: string, variantId: string | null, nome: string, vender: () => void, entra: number = 1): boolean {
+    return perguntarVencidoPelaChave(chaveDoVencido(String(productId), variantId), nome, entra, vender);
   }
   function perguntarVencidoPelaChave(chave: string, nome: string, entra: number, vender: () => void): boolean {
     if (!loteNoCaixa || mapaVencidos.size === 0 || !(entra > 0)) return false;
@@ -1072,11 +1106,17 @@ export function usePdvState() {
     if (familia !== "all" && !(familiasDoCaixa || []).some((f) => f.id === familia)) setFamilia("all");
   }, [familiasDoCaixa, familia]);
 
+  // 31/12/2026: o que o campo quer dizer ("3*cabo") e a parte que procura ("cabo").
+  const codigoNaLoja = (code: string) => produtosComCodigo(products as any[], code, company?.id).length > 0;
+  const leituraDaBusca: LeituraDaBusca = quantidadeLigada ? lerBusca(query, codigoNaLoja) : { tipo: "produto", texto: query, n: null };
+  const termo = quantidadeLigada ? termoDaBusca(query, leituraDaBusca) : query;
+  const vendeMilheiro = useMemo(() => matcon.matcon_enabled && (products as any[]).some((p) => ehMilheiro(p.unit)), [matcon.matcon_enabled, products]);
+
   // ── Índice de busca ────────────────────────────────────────────────────────────
   // Perfumaria: a família e as notas da ficha entram no texto ("cedro" acha a linha).
   // Mecânica (fase 2): os códigos original e similares também (índice lido
   // uma vez; com 20 mil peças o mapa sobe em ~30 ms no computador, uma vez).
-  const pecasDoCaixa = useIndiceDePecas({ query });
+  const pecasDoCaixa = useIndiceDePecas({ query: termo });
   const indiceDePecas = pecasDoCaixa.ligado ? pecasDoCaixa.indice : null;
   const productIndex = useMemo(() => {
     const idx = new Map<string, string>();
@@ -1100,9 +1140,9 @@ export function usePdvState() {
   );
 
   const filtered = useMemo(() => {
-    const normQuery = normalizeText(query);
+    const normQuery = normalizeText(termo);
     // Busca com carro: uma conta por busca (não por peça). null = a de sempre.
-    const filtro = indiceDePecas ? filtroDaBusca(indiceDePecas, query) : null;
+    const filtro = indiceDePecas ? filtroDaBusca(indiceDePecas, termo) : null;
     return products.filter(p => {
       const haystack = productIndex.get((p as any).id) ?? buildProductHaystack(p);
       const casaBusca = filtro
@@ -1115,20 +1155,71 @@ export function usePdvState() {
         (apareceParaVender(p, { mostrarZerados: showOutOfStock, vendeSemEstoque }) || kitZeradoPorVencido(p, mapaVencidos))
       );
     });
-  }, [products, productIndex, query, catsAceitas, familia, fichasOlfativas, showOutOfStock, vendeSemEstoque, indiceDePecas, mapaVencidos]);
+  }, [products, productIndex, termo, catsAceitas, familia, fichasOlfativas, showOutOfStock, vendeSemEstoque, indiceDePecas, mapaVencidos]);
 
   const { paginated, page, totalPages, total: filteredTotal, goTo } =
-    usePagination(filtered, PAGE_SIZE, query + cat + (showOutOfStock ? "1" : "0") + (familia === "all" ? "" : "|" + familia));
+    usePagination(filtered, PAGE_SIZE, termo + cat + (showOutOfStock ? "1" : "0") + (familia === "all" ? "" : "|" + familia));
 
   // 17/11/2026 (p-156): com texto na busca, o primeiro resultado da página
   // fica destacado; ↑ ↓ trocam; Enter coloca ele na venda.
   const [destaque, setDestaque] = useState(0);
-  useEffect(() => { setDestaque(0); }, [query, cat, familia, page, showOutOfStock]);
-  const idxDestaque = query.trim() ? indiceDoDestaque(destaque, paginated.length) : -1;
-  const destaqueId = idxDestaque >= 0 ? paginated[idxDestaque]?.id ?? null : null;
+  useEffect(() => { setDestaque(0); }, [termo, cat, familia, page, showOutOfStock]);
+  const idxDestaque = termo.trim() ? indiceDoDestaque(destaque, paginated.length) : -1;
+  // O produto que o Enter coloca agora: o do código exato ou o destacado.
+  // null = quem sabe é o servidor (ou o código é de mais de um produto).
+  const doEnter: Product | null = (() => {
+    const t = termo.trim();
+    if (!quantidadeLigada || !t) return null;
+    const exatos = destaque === 0 || (leituraDaBusca.tipo === "produto" && leituraDaBusca.porCodigo) || leituraDaBusca.tipo === "faltaNumero"
+      ? (produtosComCodigo(products as any[], t, company?.id) as Product[]) : [];
+    if (exatos.length) return exatos.length === 1 ? exatos[0] : null;
+    return decisaoDoEnter(t, t, paginated.length) === "adicionar" && idxDestaque >= 0 ? (paginated[idxDestaque] as Product) : null;
+  })();
+  // Com um código exato, o cartão destacado é o dele (o Enter coloca ele).
+  const destaqueId = (doEnter && paginated.some((p) => p.id === doEnter.id) ? doEnter.id : null)
+    ?? (idxDestaque >= 0 ? paginated[idxDestaque]?.id ?? null : null);
   function moverDestaqueDaBusca(passo: number) {
     setDestaque(function(i) { return moverDestaque(i, passo, paginated.length); });
   }
+
+  // "3*" fechado: vira o selo e o campo limpa. Espera o tempo do leitor: se
+  // vier outra tecla colada atrás, é um código com asterisco, não quantidade.
+  const seloPronto = leituraDaBusca.tipo === "quantidade" && leituraDaBusca.pronta && !conferirNumero(leituraDaBusca.n, vendeMilheiro) ? leituraDaBusca.n : null;
+  useEffect(() => {
+    if (seloPronto === null) return;
+    const t = setTimeout(() => { selo.guardar(seloPronto); setQuery(""); }, OCIOSO_MS);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seloPronto, query]);
+
+  /** O que aparece embaixo do campo antes do Enter: a prévia, a pergunta ou o erro. */
+  const previaDaBusca: PreviaDaBusca | null = (() => {
+    if (!quantidadeLigada) return null;
+    if (selo.aviso) return { tipo: "erro", texto: selo.aviso };
+    const l = leituraDaBusca;
+    if (l.tipo === "vazio") return null;
+    if (l.tipo === "faltaNumero") {
+      return { tipo: "pergunta", texto: l.codigo ? TEXTOS_DA_QUANTIDADE.quantasDe(doEnter?.name || l.codigo) : TEXTOS_DA_QUANTIDADE.quantasDoProximo };
+    }
+    if (l.tipo === "quantidade") {
+      const erro = conferirNumero(l.n, vendeMilheiro);
+      return erro ? { tipo: "erro", texto: erro }
+        : { tipo: "produto", titulo: TEXTOS_DA_QUANTIDADE.doProximo(escreverNumero(l.n)), acao: TEXTOS_DA_QUANTIDADE.enterConfirma };
+    }
+    const n = l.n ?? selo.selo;
+    if (!doEnter) {
+      // Sem produto à vista, só o número errado já pode ser dito.
+      const erro = l.n === null ? null : conferirNumero(l.n, vendeMilheiro);
+      return erro ? { tipo: "erro", texto: erro } : null;
+    }
+    const c = n === null ? { ok: true as const, qty: 1 } : conferirQuantidade(n, doEnter, matcon.matcon_enabled);
+    if (!c.ok) return { tipo: "erro", texto: c.erro };
+    const titulo = n === null && ehMilheiro(doEnter.unit) ? doEnter.name : tituloDaPrevia(n ?? 1, doEnter, matcon.matcon_enabled);
+    // Com tamanho ou cor o preço pode mudar: o Enter abre a escolha.
+    if (doEnter.has_variants) return { tipo: "produto", titulo, acao: TEXTOS_DA_QUANTIDADE.enterEscolhe };
+    const preco = promoDoItem(doEnter as any)?.por ?? doEnter.price;
+    return { tipo: "produto", titulo, valor: Math.round(preco * c.qty * 100) / 100, acao: TEXTOS_DA_QUANTIDADE.enterColoca };
+  })();
 
   const qtyById = useMemo(() => {
     const m: Record<string, number> = {};
@@ -1164,11 +1255,38 @@ export function usePdvState() {
 
   // 01/12/2026: código gravado em mais de um produto — a pessoa escolhe.
   const [avisandoChegada, setAvisandoChegada] = useState(false);
-  const [escolhaDoCodigo, setEscolhaDoCodigo] = useState<{ code: string; produtos: Product[] } | null>(null);
-  const codigoNaLoja = (code: string) => produtosComCodigo(products as any[], code, company?.id).length > 0;
-  function lancarDoCodigo(p: Product, code: string) {
-    if (p.has_variants) { setPendingBipe({ code }); setPendingProduct(p); }
-    else handleAddProduct(p);
+  const [escolhaDoCodigo, setEscolhaDoCodigo] = useState<{ code: string; produtos: Product[]; vez: Vez } | null>(null);
+  function lancarDoCodigo(p: Product, code: string, vez: Vez) {
+    if (p.has_variants) abrirEscolha(p, { code }, vez);
+    else handleAddProduct(p, undefined, "grade", vez);
+  }
+  /** Quantas entram deste produto. null = não serve: avisa, devolve e nada entra. */
+  function quantasEntram(p: { name?: string | null; unit?: string | null }, vez: Vez): number | null {
+    if (vez.n === null) return 1;
+    const c = conferirQuantidade(vez.n, p, matcon.matcon_enabled);
+    if (c.ok) return c.qty;
+    vez.devolver();
+    selo.avisar(c.erro);
+    return null;
+  }
+  /** O clique na grade leva o selo ou o que está escrito no campo ("3*cabo"),
+   *  como a prévia diz. */
+  function vezDoClique(): Vez {
+    const vez = selo.pegar();
+    const l = leituraDaBusca;
+    if ((l.tipo !== "produto" && l.tipo !== "quantidade") || l.n === null) return vez;
+    const digitado = query;
+    setQuery("");
+    return selo.daVez(l.n, () => setQuery((q) => q || digitado));
+  }
+  // A quantidade espera junto com a escolha do tamanho ou da cor. Fechar sem
+  // escolher devolve ela ao selo.
+  const vezDaEscolha = useRef<Vez>(SEM_QUANTIDADE);
+  function abrirEscolha(p: Product, bipe: { code: string; variantId?: string } | null, vez: Vez) {
+    if (quantasEntram(p, vez) === null) return;
+    vezDaEscolha.current = vez;
+    setPendingBipe(bipe);
+    setPendingProduct(p);
   }
 
   const scanFeedbackTimerRef = useRef<any>(null);
@@ -1201,11 +1319,12 @@ export function usePdvState() {
     estoque: number,
     vender: () => void,
     propria?: string,
+    entra: number = 1,
   ): boolean {
     if (!produto) return false;
     pecasLancadas.current.set(variantId ? produto.id + "__" + variantId : produto.id, { produto, estoque });
-    if (perguntarSeSeparado(produto, variantId, estoque, vender)) return true;
-    return perguntarSeReservadoPeloLink(produto, variantId, estoque, 1, vender, propria);
+    if (perguntarSeSeparado(produto, variantId, estoque, vender, entra)) return true;
+    return perguntarSeReservadoPeloLink(produto, variantId, estoque, entra, vender, propria);
   }
   /** Livres = estoque − pedido − com clientes − reservas do link de outras vendas. Falta por causa do link: o texto é o dele. */
   function perguntarSeReservadoPeloLink(produto: PecaDoAviso, variantId: string | null, estoque: number, adicionar: number, vender: () => void, propria?: string): boolean {
@@ -1229,7 +1348,7 @@ export function usePdvState() {
     if (!produto || estoque == null) return false;
     return perguntarSeReservadoPeloLink(produto, variantId, estoque, entra, vender);
   }
-  function perguntarSeSeparado(produto: PecaDoAviso, variantId: string | null, estoque: number, vender: () => void): boolean {
+  function perguntarSeSeparado(produto: PecaDoAviso, variantId: string | null, estoque: number, vender: () => void, adicionar: number = 1): boolean {
     const reservado = reservadoDoProduto(produto, reservaLiberada, variantId);
     const comClientes = comClientesDoProduto(produto, comClientesLiberado, variantId);
     if (!(reservado > 0) && !(comClientes > 0)) return false;
@@ -1237,12 +1356,12 @@ export function usePdvState() {
     const noCarrinho = cart.filter(i => i.productId === chave).reduce((t, i) => t + (Number(i.qty) || 0), 0);
     // C13: a peça consta com cliente e não sobra outra livre (provável devolução
     // não registrada). Vem antes do aviso da reserva; nunca trava.
-    if (vendaInvadeComClientes({ estoque, comClientes, reservado, noCarrinho })) {
+    if (vendaInvadeComClientes({ estoque, comClientes, reservado, noCarrinho, adicionar })) {
       setAvisoComClientes({ nome: produto.name || "", estoque, comClientes, vender });
       return true;
     }
     if (!(reservado > 0)) return false;
-    if (!vendaInvadeReserva({ estoque, reservado, noCarrinho })) return false;
+    if (!vendaInvadeReserva({ estoque, reservado, noCarrinho, adicionar })) return false;
     setAvisoReserva({ nome: produto.name || "", estoque, reservado, vender });
     return true;
   }
@@ -1290,7 +1409,7 @@ export function usePdvState() {
   // `aoNaoAchar`: quem chama mostra o recado na própria tela, no lugar do aviso.
   // Devolve true quando o código lançou algo (item no carrinho ou seletor de
   // variante aberto); false quando virou busca.
-  async function handleScan(code: string, origem: "leitor" | "busca" = "leitor", aoNaoAchar?: (motivo: "nada" | "rede") => void): Promise<boolean> {
+  async function handleScan(code: string, origem: "leitor" | "busca" = "leitor", aoNaoAchar?: (motivo: "nada" | "rede") => void, daBusca?: Vez): Promise<boolean> {
     const cleaned = (code || "").trim();
     if (!cleaned) return false;
     // 22/12/2026: vale-presente (AURA-VALE:<código> ou "VP-…") — antes de
@@ -1320,6 +1439,9 @@ export function usePdvState() {
       setShowTroca(true);
       return true;
     }
+    // 31/12/2026: a quantidade é de quem chegou primeiro. Pega já, antes de
+    // esperar o servidor: o bipe seguinte não leva a mesma.
+    const vez = daBusca || selo.pegar();
     if (origem === "leitor") flashScanFeedback(cleaned);
     // 29/09/2026: código LIDO que não existe avisa e não vai para a busca —
     // antes ia, e o bipe seguinte grudava nele até o lojista apagar. Texto
@@ -1332,7 +1454,8 @@ export function usePdvState() {
         const leitura = await usarVale(valePresente.codigo, { seNaoExistir: "calado" });
         if (leitura !== "nada") return true;
       }
-      if (origem === "busca") { setQuery(cleaned); return false; }
+      vez.devolver();
+      if (origem === "busca") { if (vez.n === null || !daBusca) setQuery(cleaned); return false; }
       if (aoNaoAchar) { aoNaoAchar(motivo || "nada"); return false; }
       if (motivo === "rede") toast.error("Não deu para consultar o código " + cleaned + ". Confira a conexão e bipe de novo.");
       else toast.error("Não achei produto com o código " + cleaned + ". Confira o cadastro ou busque pelo nome.");
@@ -1345,8 +1468,8 @@ export function usePdvState() {
     if (locais.length) {
       abrirVendaNova();
       // 01/12/2026: o mesmo código em dois produtos — o bipe não escolhe.
-      if (locais.length > 1) setEscolhaDoCodigo({ code: cleaned, produtos: locais });
-      else lancarDoCodigo(locais[0], cleaned);
+      if (locais.length > 1) setEscolhaDoCodigo({ code: cleaned, produtos: locais, vez });
+      else lancarDoCodigo(locais[0], cleaned, vez);
       return true;
     }
     if (!company?.id || isDemo) return naoAchou();
@@ -1358,6 +1481,7 @@ export function usePdvState() {
         // manda variant_nao_vende (e o aviso); não abre o seletor nem põe
         // nada no carrinho. Backend antigo (sem o campo): segue como antes.
         if ((result as any).variant_nao_vende === true) {
+          vez.devolver();
           toast.error(String((result as any).aviso || "").trim() || MSG_TESTER_NAO_VENDE);
           return false;
         }
@@ -1389,13 +1513,12 @@ export function usePdvState() {
         };
         // Não lança direto: o seletor abre com este tamanho marcado.
         abrirVendaNova();
-        setPendingBipe({ code: cleaned, variantId: result.variant_id });
-        setPendingProduct(parent);
+        abrirEscolha(parent, { code: cleaned, variantId: result.variant_id }, vez);
         return true;
       }
       if (result.match === "exact" && result.product) {
         const full = products.find(p => p.id === result.product.id);
-        if (full) { abrirVendaNova(); handleAddProduct(full); return true; }
+        if (full) { abrirVendaNova(); handleAddProduct(full, undefined, "grade", vez); return true; }
         // De/Por (p-87): com `preco_efetivo` no bipe, o preço normal fica em
         // `price` e o addToCart usa o da promoção (e mostra "de/por").
         // Backend antigo: o bp é o de sempre.
@@ -1414,19 +1537,20 @@ export function usePdvState() {
         // (tamanho com esse código vem marcado; código só do pai, nada).
         if (await temVarianteAtiva(company.id, result.product)) {
           abrirVendaNova();
-          setPendingBipe({ code: cleaned });
-          setPendingProduct(bp);
+          abrirEscolha(bp, { code: cleaned }, vez);
           return true;
         }
         abrirVendaNova();
         // A4: peça separada em pedido pergunta antes (o bipe devolve reserved_qty).
-        const lancarBp = () => { addToCart(bp); toast.success(bp.name); };
+        const qtd = quantasEntram(bp, vez);
+        if (qtd === null) return false;
+        const lancarBp = () => { addToCart(bp, undefined, qtd); toast.success(bp.name); };
         const seguirBp = () => {
-          if (perguntarSeReservado({ ...bp, ...camposDaReserva(cru), ...camposDoLink(cru), ...camposDeComClientes(cru) }, null, parseFloat(cru.stock_qty) || 0, lancarBp)) return;
+          if (perguntarSeReservado({ ...bp, ...camposDaReserva(cru), ...camposDoLink(cru), ...camposDeComClientes(cru) }, null, parseFloat(cru.stock_qty) || 0, lancarBp, undefined, qtd)) return;
           lancarBp();
         };
         // 18/12/2026 (perfumaria, fase 1): lote vencido pergunta antes.
-        if (perguntarSeVencido(bp.id, null, bp.name, seguirBp)) return true;
+        if (perguntarSeVencido(bp.id, null, bp.name, seguirBp, qtd)) return true;
         seguirBp();
         return true;
       }
@@ -1443,26 +1567,53 @@ export function usePdvState() {
   // hora (o bipe seguinte já cai limpo) e, se não era código, handleScan
   // devolve o texto para a busca.
   async function handleSearchSubmit(text: string) {
-    const cleaned = (text || "").trim();
-    if (!cleaned) return;
+    let cleaned = (text || "").trim();
+    // 31/12/2026: Enter com o selo e sem produto.
+    if (!cleaned) { if (selo.selo !== null) selo.avisar(TEXTOS_DA_QUANTIDADE.faltaProduto); return; }
     // 22/12/2026: "VP-…" ou o QR do vale-presente nunca é o item destacado.
     if (valeLigado && (ehQrDoVale(cleaned) || codigoDeValeNoBipe(cleaned)?.certeza === "certo")) {
       setQuery("");
       await handleScan(cleaned, "busca");
       return;
     }
+    // 31/12/2026: "3*", "*3", "3*4681" e "4681*3" (utils/quantidadeNaBusca).
+    let vez: Vez | undefined;
+    let porCodigo = false;
+    if (quantidadeLigada) {
+      const l = lerBusca(cleaned, codigoNaLoja);
+      if (l.tipo === "faltaNumero") return; // a pergunta já está embaixo do campo
+      if (l.tipo === "quantidade") {
+        if (conferirNumero(l.n, vendeMilheiro)) return; // o erro também
+        selo.guardar(l.n);
+        setQuery("");
+        return;
+      }
+      // Não serve para este produto: fica tudo como está, com o motivo embaixo.
+      const n = l.tipo === "produto" ? l.n ?? selo.selo : null;
+      if (l.tipo === "produto" && n !== null && doEnter && l.texto === termo.trim()) {
+        const c = conferirQuantidade(n, doEnter, matcon.matcon_enabled);
+        if (!c.ok) { selo.avisar(c.erro); return; }
+      }
+      if (l.tipo === "produto" && l.n !== null) {
+        const digitado = cleaned;
+        cleaned = l.texto;
+        porCodigo = l.porCodigo === true;
+        // A quantidade escrita vale no lugar do selo; se não servir, o texto volta.
+        vez = selo.daVez(l.n, () => setQuery((q) => q || digitado));
+      }
+    }
     // 17/11/2026 (p-156): nome com resultado na grade = o destacado entra.
     // 01/12/2026: código exato da loja vai pelo caminho do bipe. Quem andou
     // com as setas escolheu: vale o destacado.
-    const codigoExato = destaque === 0 && codigoNaLoja(cleaned);
-    if (decisaoDoEnter(cleaned, query, paginated.length, codigoExato) === "adicionar" && idxDestaque >= 0) {
+    const codigoExato = porCodigo || (destaque === 0 && codigoNaLoja(cleaned));
+    if (decisaoDoEnter(cleaned, termo, paginated.length, codigoExato) === "adicionar" && idxDestaque >= 0) {
       const escolhido = paginated[idxDestaque];
       setQuery("");
-      if (escolhido) handleAddProduct(escolhido as Product, undefined, "busca");
+      if (escolhido) handleAddProduct(escolhido as Product, undefined, "busca", vez);
       return;
     }
     setQuery("");
-    const lancou = await handleScan(cleaned, "busca");
+    const lancou = await handleScan(cleaned, "busca", undefined, vez);
     if (lancou && !lerCodigoDoVale(cleaned) && !codigoDeValeNoBipe(cleaned)) flashScanFeedback(cleaned);
   }
 
@@ -1470,16 +1621,21 @@ export function usePdvState() {
     p: Product,
     evt?: { x: number; y: number; accent: string; letter: string },
     origem: "grade" | "busca" = "grade",
+    daBusca?: Vez,
   ) {
     if (condTravada) { avisarTravada(); return; }
     if (esperandoAMudanca()) return;
     marcarEntrada(origem); // p-152
-    if (p.has_variants) { setPendingBipe(null); setPendingProduct(p); return; }
+    const vez = daBusca || vezDoClique();
+    if (p.has_variants) { abrirEscolha(p, null, vez); return; }
+    const qtd = quantasEntram(p, vez);
+    if (qtd === null) return;
+    const lancar = () => addToCart(p, undefined, qtd);
     // 18/12/2026 (perfumaria, fase 1): lote vencido pergunta antes de tudo.
-    if (perguntarSeVencido(p.id, null, p.name, () => { if (perguntarSeReservado(p, null, p.stock, () => addToCart(p))) return; addToCart(p); })) return;
+    if (perguntarSeVencido(p.id, null, p.name, () => { if (perguntarSeReservado(p, null, p.stock, lancar, undefined, qtd)) return; lancar(); }, qtd)) return;
     // 17/11/2026 (Pedido, A4): peça separada em pedido pergunta antes.
-    if (perguntarSeReservado(p, null, p.stock, () => addToCart(p))) return;
-    addToCart(p);
+    if (perguntarSeReservado(p, null, p.stock, lancar, undefined, qtd)) return;
+    lancar();
     if (evt && cartHeadRef.current && IS_WEB) {
       const target = cartHeadRef.current.getBoundingClientRect?.();
       if (target) {
@@ -1511,14 +1667,16 @@ export function usePdvState() {
     const produto = pendingProduct;
     setPendingProduct(null);
     setPendingBipe(null);
+    const qtd = quantasEntram(produto, vezDaEscolha.current);
+    vezDaEscolha.current = SEM_QUANTIDADE;
+    if (qtd === null) return;
     const lancar = () => {
       // 17/11/2026 (Pedido, A4): o tamanho separado em pedido pergunta antes.
-      if (variant.id && perguntarSeReservado(produto, variant.id, variant.stock, () => addToCart(produto, variant))) return;
-      if (!variant.id) { addToCart(produto); }
-      else             { addToCart(produto, variant); }
+      if (variant.id && perguntarSeReservado(produto, variant.id, variant.stock, () => addToCart(produto, variant, qtd), undefined, qtd)) return;
+      addToCart(produto, variant.id ? variant : undefined, qtd);
     };
     // 18/12/2026 (perfumaria, fase 1): lote vencido do tamanho pergunta antes.
-    if (perguntarSeVencido(produto.id, variant.id || null, produto.name + (variant.label ? " · " + variant.label : ""), lancar)) return;
+    if (perguntarSeVencido(produto.id, variant.id || null, produto.name + (variant.label ? " · " + variant.label : ""), lancar, qtd)) return;
     lancar();
   }
 
@@ -2052,7 +2210,7 @@ export function usePdvState() {
     onLotAllocations:  setLotAllocations,
     onPriceChange:     setUnitPrice,
     onRemove:          (id: string) => { if (condTravada) { avisarTravada(TCOND.travadoPeca); return; } removeItem(id); },
-    onClear:           () => { if (condTravada) { cond.sair(); return; } if (mudanca.ativa) { mudanca.encerrar(); return; } cart.forEach(i => tirarDoCarrinho(i.productId)); vales.forEach(v => removerVale(v.id)); setValesLidos(() => []); valeNoCaixa.reiniciar(); clearCoupon(); },
+    onClear:           () => { soltarQuantidade(); if (condTravada) { cond.sair(); return; } if (mudanca.ativa) { mudanca.encerrar(); return; } cart.forEach(i => tirarDoCarrinho(i.productId)); vales.forEach(v => removerVale(v.id)); setValesLidos(() => []); valeNoCaixa.reiniciar(); clearCoupon(); },
     linhaSaindo,
     onFinalize:        handleFinalize,
     // 17/11/2026 (p-157): bipe com o cursor num campo do carrinho.
@@ -2242,9 +2400,24 @@ export function usePdvState() {
     idsDoCarrinho, perfumeNoCarrinho,
     // 17/11/2026 (p-156): destaque da busca.
     destaqueId, moverDestaqueDaBusca,
+    // 31/12/2026: a quantidade do próximo produto (só com teclado).
+    termoDaBusca: termo,
+    quantidade: {
+      selo: selo.selo === null ? null : escreverNumero(selo.selo) + " ×",
+      previa: previaDaBusca,
+      tirar: () => selo.guardar(null),
+      /** A pessoa voltou a digitar: o recado de antes sai. */
+      aoDigitar: () => selo.avisar(null),
+      definirUmaMao: setNaUmaMao,
+    },
     // Modais (openers/closers nomeados)
     pendingProduct, pendingBipe,
-    closePendingProduct: () => { setPendingProduct(null); setPendingBipe(null); },
+    closePendingProduct: () => {
+      const vez = vezDaEscolha.current;
+      vezDaEscolha.current = SEM_QUANTIDADE;
+      setPendingProduct(null); setPendingBipe(null);
+      vez.voltar();
+    },
     showNewCustomer,
     openNewCustomer:  () => { setInicialDoCadastro(null); setShowNewCustomer(true); },
     closeNewCustomer: () => setShowNewCustomer(false),
@@ -2327,9 +2500,9 @@ export function usePdvState() {
     escolherDoCodigo: (p: Product) => {
       const e = escolhaDoCodigo;
       setEscolhaDoCodigo(null);
-      if (e) lancarDoCodigo(p, e.code);
+      if (e) lancarDoCodigo(p, e.code, e.vez);
     },
-    fecharEscolhaDoCodigo: () => setEscolhaDoCodigo(null),
+    fecharEscolhaDoCodigo: () => { setEscolhaDoCodigo(null); escolhaDoCodigo?.vez.voltar(); },
     avisoReserva,
     naoVenderReservado: () => setAvisoReserva(null),
     venderReservado: () => { const a = avisoReserva; setAvisoReserva(null); a?.vender(); },

@@ -7,7 +7,7 @@ import { View, Text, TextInput, StyleSheet, Platform } from "react-native";
 import { Colors, Glass } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
 import { IS_WEB, webOnly } from "./types";
-import { criarDetector, criarLeitorDeCampo, OCIOSO_MS } from "@/utils/leituraRapida";
+import { criarDetector, criarLeitorDeCampo, OCIOSO_MS, type LeitorDeCampo } from "@/utils/leituraRapida";
 import { EtiquetaDeTecla } from "./EtiquetaDeTecla";
 import { CameraDoCaixa } from "./CameraDoCaixa";
 
@@ -36,18 +36,50 @@ type Props = {
    *  criarLeitorDeCampo). O caminho pelo onChangeText fica só para onde não
    *  há keydown (app nativo). */
   onScan?: (code: string) => void;
+  /** 31/12/2026: o campo do computador. Ausente (toque) = a busca de sempre. */
+  campo?: CampoDaBusca;
+};
+
+export type CampoDaBusca = {
+  /** "3 ×": a quantidade que espera o próximo produto. */
+  selo: string | null;
+  rotulo: string;
+  /** O campo está mudando a quantidade de um item do carrinho. */
+  mudandoItem: boolean;
+  /** Setas, Del e Esc. Devolver true = a tecla já foi usada. */
+  onTecla: (key: string, texto: string) => boolean;
+  /** Uma rajada curta do leitor é um código? (ver criarLeitorDeCampo) */
+  aceitaCurta: (code: string, comEnter: boolean) => boolean;
 };
 
 /** 17/11/2026 (p-153): o Ctrl/⌘+K (e o F6, depois) vem do listener único da
  *  tela do Caixa (hooks/useAtalhosDoCaixa), que chama `focar()` pelo ref. */
-export type SearchBoxHandle = { focar: () => void };
+export type SearchBoxHandle = {
+  focar: (opcoes?: { semRolar?: boolean }) => void;
+  temFoco: () => boolean;
+  /** Uma janela abriu por cima: as teclas e o bipe são dela. */
+  soltar: () => void;
+  /** Tecla que saiu com o foco solto: o cursor vem para cá e o navegador
+   *  escreve o caractere aqui. O leitor a conta como a primeira da rajada. */
+  receberTecla: (e: KeyboardEvent) => void;
+};
 
-export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({ value, onChange, placeholder, maxWidth, onSubmit, onScan, onMoverDestaque }, handleRef) {
+export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({ value, onChange, placeholder, maxWidth, onSubmit, onScan, onMoverDestaque, campo }, handleRef) {
   const ref = useRef<TextInput | null>(null);
   useImperativeHandle(handleRef, () => ({
-    focar: () => {
+    focar: (opcoes) => {
       const el: any = ref.current;
-      if (el && typeof el.focus === "function") el.focus();
+      if (el && typeof el.focus === "function") el.focus(opcoes?.semRolar ? { preventScroll: true } : undefined);
+    },
+    temFoco: () => !!ref.current && typeof document !== "undefined" && document.activeElement === (ref.current as any),
+    soltar: () => { (ref.current as any)?.blur?.(); },
+    receberTecla: (e) => {
+      const el: any = ref.current;
+      if (!el || typeof el.focus !== "function") return;
+      el.focus({ preventScroll: true });
+      const fim = String(el.value ?? "").length;
+      el.setSelectionRange?.(fim, fim);
+      leitorRef.current?.tecla(e);
     },
   }), []);
   const detector = useRef(criarDetector()).current;
@@ -63,6 +95,9 @@ export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({
   const onScanRef = useRef(onScan);
   onChangeRef.current = onChange;
   onScanRef.current = onScan;
+  const campoRef = useRef(campo);
+  campoRef.current = campo;
+  const leitorRef = useRef<LeitorDeCampo | null>(null);
   const temLeitor = !!onScan;
   useEffect(() => {
     const el: any = ref.current;
@@ -71,13 +106,16 @@ export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({
       valor: () => String(el.value ?? ""),
       escrever: (v) => { ultimoValor.current = v; onChangeRef.current(v); },
       onLeitura: (code) => onScanRef.current?.(code),
+      aceitaCurta: (code, comEnter) => !!campoRef.current?.aceitaCurta(code, comEnter),
     });
+    leitorRef.current = leitor;
     const aoTecla = (e: KeyboardEvent) => leitor.tecla(e);
     el.addEventListener("keydown", aoTecla, true);
     tecladoLigado.current = true;
     return () => {
       el.removeEventListener("keydown", aoTecla, true);
       tecladoLigado.current = false;
+      leitorRef.current = null;
       leitor.cancelar();
     };
   }, [temLeitor]);
@@ -93,6 +131,7 @@ export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({
     if (!IS_WEB || !el || typeof el.addEventListener !== "function") return;
     const aoTecla = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (campoRef.current?.onTecla(e.key, String(valorRef.current || ""))) { e.preventDefault(); return; }
       const temTexto = String(valorRef.current || "").trim() !== "";
       if (!temTexto) return;
       if ((e.key === "ArrowDown" || e.key === "ArrowUp") && moverRef.current) {
@@ -152,11 +191,13 @@ export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({
   });
 
   return (
-    <View {...tourTarget("pdv.busca")} style={[s.box, maxWidth ? { maxWidth } : null, Platform.OS === "web" ? (webBox as any) : { backgroundColor: Colors.bg3, borderWidth: 1, borderColor: Colors.border }]}>
+    <View {...tourTarget("pdv.busca")} style={[s.box, maxWidth ? { maxWidth } : null, Platform.OS === "web" ? (webBox as any) : { backgroundColor: Colors.bg3, borderWidth: 1, borderColor: Colors.border }, campo ? s.boxDoCampo : null, campo ? (webOnly(campo.mudandoItem ? BRILHO_DO_ITEM : ANEL_DO_CAMPO) as any) : null]}>
       <Icon name="search" size={15} color={Colors.ink3} />
+      {campo && campo.selo ? <Text style={s.selo} testID="pdv-selo-quantidade">{campo.selo}</Text> : null}
       <TextInput
         ref={ref}
-        style={s.input as any}
+        style={[s.input, campo ? s.inputDoCampo : null] as any}
+        {...(campo ? { accessibilityLabel: campo.selo ? campo.rotulo + ", " + campo.selo : campo.rotulo } : null)}
         value={value}
         onChangeText={aoMudar}
         onSubmitEditing={onSubmit || onScan ? aoEnviar : undefined}
@@ -178,7 +219,16 @@ export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({
   );
 });
 
+const ANEL_DO_CAMPO = { border: "2px solid " + Colors.violet, boxShadow: "0 0 0 3px rgba(124,58,237,0.14)" };
+const BRILHO_DO_ITEM = { border: "2px solid " + Colors.violet, boxShadow: "0 0 0 3px rgba(124,58,237,0.14), 0 0 24px rgba(124,58,237,0.38)" };
+
 const s = StyleSheet.create({
+  boxDoCampo: { minHeight: 52, paddingVertical: 8, flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0 },
+  inputDoCampo: { fontSize: 16, minWidth: 0 },
+  selo: {
+    backgroundColor: Colors.violet, color: "#fff", fontWeight: "700", fontSize: 15, borderRadius: 8,
+    paddingHorizontal: 9, paddingVertical: 4, overflow: "hidden", flexShrink: 0,
+  },
   box: {
     flexDirection: "row",
     alignItems: "center",

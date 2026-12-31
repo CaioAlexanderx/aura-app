@@ -163,10 +163,27 @@ export function BotaoDosAtalhos({ aberta, onPress }: { aberta: boolean; onPress:
   );
 }
 
-/** A linha embaixo da busca, com texto digitado e resultado na grade. */
-export function DicaDaBusca({ visivel }: { visivel: boolean }) {
+/** A linha embaixo da busca, com texto digitado e resultado na grade.
+ *  `mudandoItem`: as teclas de quem está mudando a quantidade de um item (↑). */
+export function DicaDaBusca({ visivel, mudandoItem }: { visivel: boolean; mudandoItem?: boolean }) {
   const teclado = useTemTeclado();
-  if (!teclado || !visivel) return null;
+  if (!teclado || !(visivel || mudandoItem)) return null;
+  if (mudandoItem) return (
+    <View style={s.dica} testID="pdv-dica-do-item">
+      <EtiquetaDeTecla campo="adicionarDestacado" />
+      <Text style={s.dicaTxt}>{T.dicaItemEnter}</Text>
+      <Text style={s.dicaTxt}>·</Text>
+      <EtiquetaDeTecla texto="↑" />
+      <EtiquetaDeTecla texto="↓" />
+      <Text style={s.dicaTxt}>{T.dicaItemSetas}</Text>
+      <Text style={s.dicaTxt}>·</Text>
+      <EtiquetaDeTecla campo="tirarItem" />
+      <Text style={s.dicaTxt}>{T.dicaItemDel}</Text>
+      <Text style={s.dicaTxt}>·</Text>
+      <EtiquetaDeTecla campo="limparBusca" />
+      <Text style={s.dicaTxt}>{T.dicaItemEsc}</Text>
+    </View>
+  );
   return (
     <View style={s.dica} testID="pdv-dica-da-busca">
       <EtiquetaDeTecla campo="adicionarDestacado" />

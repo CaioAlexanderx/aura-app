@@ -8,9 +8,10 @@
 // mockup, mas a tecla ainda não existe no Caixa. Entra aqui quando entrar em
 // ATALHOS_DO_CAIXA.
 // 30/12/2026: a quantidade pelo teclado entrou (↑ ↓ escolhem o item; + e −
-// do numérico, ou Alt+↑ ↓, mudam a quantidade dele; * do numérico, ou
-// Alt+Q, abre o campo para digitar a quantidade). À tarde o * da fileira de
-// cima também: a linha não diz mais "do numérico".
+// do numérico, ou Alt+↑ ↓, mudam a quantidade dele; Alt+Q abre o campo para
+// digitar a quantidade).
+// 31/12/2026: "3*" é a quantidade do próximo produto; o * não mexe mais em
+// item que já entrou. ↑ com a busca vazia muda um item.
 // ============================================================
 import type { AcaoDoCaixa, TeclaDeCampo } from "@/utils/atalhosDoCaixa";
 import { CTRL_P_IMPRIME_VENDA_ANTERIOR } from "@/utils/atalhosDoCaixa";
@@ -36,6 +37,11 @@ export const TEXTOS_DOS_ATALHOS = {
   dicaEnter: "coloca na venda",
   dicaSetas: "trocam o destaque",
   dicaEsc: "limpa a busca",
+  // A mesma linha, enquanto a quantidade de um item é mudada (↑).
+  dicaItemEnter: "confirma",
+  dicaItemSetas: "trocam de item",
+  dicaItemDel: "tira",
+  dicaItemEsc: "volta",
   // Canto do produto destacado.
   adiciona: "adiciona",
   // Legenda.
@@ -52,6 +58,7 @@ export const LEGENDA_DOS_ATALHOS: GrupoDaLegenda[] = [
   {
     numero: "1", titulo: "Achar o produto", linhas: [
       { texto: "Buscar produto", acoes: ["busca"] },
+      { texto: "Quantidade do próximo produto", campo: "quantidadeDoProximo" },
       { texto: "Colocar na venda o produto destacado", campo: "adicionarDestacado" },
       { texto: "Trocar o destaque", campo: "trocarDestaque", juntas: true },
       { texto: "Digitar um código à mão", acoes: ["codigoManual"] },
@@ -60,10 +67,12 @@ export const LEGENDA_DOS_ATALHOS: GrupoDaLegenda[] = [
   },
   {
     numero: "2", titulo: "Ajustar a venda", linhas: [
+      { texto: "Mudar um item", acoes: ["itemAcima"] },
       { texto: "Escolher o item no carrinho", acoes: ["itemAcima", "itemAbaixo"] },
       { texto: "Mais um do item escolhido (+ do numérico)", acoes: ["maisUm"] },
       { texto: "Menos um do item escolhido (− do numérico)", acoes: ["menosUm"] },
       { texto: "Digitar a quantidade do item escolhido", acoes: ["digitarQuantidade"] },
+      { texto: "Tirar o item que está sendo mudado (duas vezes)", campo: "tirarItem" },
       { texto: "Tirar o último item (duas vezes)", acoes: ["removerUltimo"] },
       { texto: "Desconto", acoes: ["desconto"] },
       { texto: "Cliente", acoes: ["cliente"] },

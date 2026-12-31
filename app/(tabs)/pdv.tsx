@@ -57,7 +57,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { SaleComplete, type SaleCompleteHandle } from "@/components/screens/pdv/SaleComplete";
 import { CaixaBackdrop } from "@/components/screens/pdv/CaixaBackdrop";
 import { CaixaDesignStyle, IS_WEB } from "@/components/screens/pdv/types";
-import { SearchBox, type SearchBoxHandle } from "@/components/screens/pdv/SearchBox";
+import { SearchBox, type CampoDaBusca, type SearchBoxHandle } from "@/components/screens/pdv/SearchBox";
 import { MerchantLogo } from "@/components/screens/pdv/MerchantLogo";
 import { ScannerStatusChip } from "@/components/screens/pdv/ScannerStatusChip";
 import {
@@ -106,7 +106,11 @@ import {
   moverEscolha, escolhaValida, itemQueEntrou, mudancaDaQuantidade,
 } from "@/utils/atalhosDoCaixa";
 import { useTemTeclado } from "@/hooks/useTemTeclado";
-import { usaCampoDecimal, usaPecasNoMilheiro } from "@/components/screens/pdv/matconQty";
+// 31/12/2026: a quantidade antes do produto e o cursor sempre na busca (só com teclado).
+import { useCursorNaBusca, pedirCursorNaBusca } from "@/hooks/useCursorNaBusca";
+import { conferirDoItem, escreverNumero, TEXTOS_DA_QUANTIDADE as TQ } from "@/utils/quantidadeNaBusca";
+import { RotuloDoCampo, PreviaDoCampo } from "@/components/screens/pdv/CampoDoProximo";
+import { usaCampoDecimal, usaPecasNoMilheiro, milheiroParaUnidades } from "@/components/screens/pdv/matconQty";
 import { ehTaxaOuCouvert } from "@/utils/comanda";
 import { querAbrirTroca } from "@/utils/devolucaoOuTroca";
 import { productMinCardFor } from "@/hooks/useViewport";
@@ -441,11 +445,19 @@ function CaixaScreenInner() {
   // quantidade fica escolhido sozinho; saiu do carrinho, vale o último.
   const temTeclado = useTemTeclado();
   const [escolhido, setEscolhido] = useState<string | null>(null);
+  // 31/12/2026: ↑ com a busca vazia põe o campo para mudar a quantidade do item escolhido.
+  const [mudandoItem, setMudandoItem] = useState(false);
+  const [textoDoItem, setTextoDoItem] = useState("");
+  const [erroDoItem, setErroDoItem] = useState<string | null>(null);
   const itensAntes = useRef(cartProps.items);
   useEffect(() => {
     const entrou = itemQueEntrou(itensAntes.current, cartProps.items);
     itensAntes.current = cartProps.items;
-    if (entrou) setEscolhido(entrou);
+    if (!entrou) return;
+    setEscolhido(entrou);
+    // Entrou outro produto enquanto a quantidade de um item era mudada: volta ao próximo produto.
+    if (mudandoItem && entrou !== escolhido) sairDoItem();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cartProps.items]);
   const idsDoCarrinho = cartProps.items.map(i => i.productId);
   const escolhidoAgora = escolhaValida(idsDoCarrinho, escolhido);
@@ -476,6 +488,102 @@ function CaixaScreenInner() {
     if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
     return true;
   }
+
+  // ── Mudar um item pelo campo da busca (31/12/2026) ────────────────────
+  // O campo diz de quem é a quantidade; número + Enter muda, ↑ ↓ trocam de
+  // item, Del duas vezes tira, Esc (ou ↓ no último) volta ao próximo produto.
+  // Taxa e couvert não têm quantidade e ficam de fora.
+  const idsQueMudam = cartProps.items.filter(i => !ehTaxaOuCouvert(i.productId)).map(i => i.productId);
+  const itemMudando = mudandoItem && temTeclado ? cartProps.items.find(i => i.productId === escolhido && idsQueMudam.includes(i.productId)) || null : null;
+  useEffect(() => { if (mudandoItem && !itemMudando) sairDoItem(); });
+  function limparOItem() { setTextoDoItem(""); setErroDoItem(null); setRemocaoArmada(null); }
+  function sairDoItem() { setMudandoItem(false); limparOItem(); pedirCursorNaBusca(); }
+  function entrarNoItem() {
+    const id = escolhaValida(idsQueMudam, escolhido);
+    if (!id || cartProps.isProcessing) return;
+    setEscolhido(id); limparOItem(); setMudandoItem(true); pedirCursorNaBusca();
+  }
+  function outroItem(passo: 1 | -1) {
+    if (passo > 0 && escolhido === idsQueMudam[idsQueMudam.length - 1]) { sairDoItem(); return; }
+    setEscolhido(moverEscolha(idsQueMudam, escolhido, passo)); limparOItem();
+  }
+  /** true = o campo ficou livre (mudou, ou não havia número). */
+  function confirmarItem(texto: string): boolean {
+    if (!itemMudando || !texto.trim() || cartProps.isProcessing) { sairDoItem(); return true; }
+    const c = conferirDoItem(texto, itemMudando, !!st.matconEnabled);
+    if (!c.ok) { setErroDoItem(c.erro); return false; }
+    if (c.qty !== itemMudando.qty) cartProps.onSetQty(itemMudando.productId, c.qty);
+    sairDoItem();
+    return true;
+  }
+  function tirarItem() {
+    if (!itemMudando || cartProps.isProcessing) return;
+    if (remocaoArmada !== itemMudando.productId) { setErroDoItem(null); setRemocaoArmada(itemMudando.productId); return; }
+    cartProps.onRemove(itemMudando.productId);
+    sairDoItem();
+  }
+  const numeroDoItem = (qty: number, unit?: string | null) => escreverNumero(usaPecasNoMilheiro(!!st.matconEnabled, unit) ? milheiroParaUnidades(qty) : qty);
+  function previaDoItem() {
+    if (!itemMudando) return null;
+    if (remocaoArmada === itemMudando.productId) return { tipo: "pergunta" as const, texto: TQ.delDeNovo(itemMudando.name) };
+    if (erroDoItem) return { tipo: "erro" as const, texto: erroDoItem };
+    if (!textoDoItem.trim()) return null; // as teclas já estão na linha de baixo
+    const c = conferirDoItem(textoDoItem, itemMudando, !!st.matconEnabled);
+    if (!c.ok) return { tipo: "erro" as const, texto: c.erro };
+    return { tipo: "produto" as const, titulo: itemMudando.name + ": " + TQ.ficaCom(numeroDoItem(c.qty, itemMudando.unit)), acao: TQ.enterConfirma };
+  }
+  // O campo do computador. No toque (undefined) a busca é a de sempre.
+  const campo: CampoDaBusca | undefined = temTeclado ? {
+    selo: itemMudando ? null : st.quantidade?.selo ?? null,
+    rotulo: itemMudando ? TQ.rotuloDoItem(itemMudando.name) : TQ.rotulo,
+    mudandoItem: !!itemMudando,
+    onTecla: (key, texto) => {
+      const vazio = !texto.trim();
+      if (itemMudando) {
+        if (key === "ArrowUp" || key === "ArrowDown") { outroItem(key === "ArrowUp" ? -1 : 1); return true; }
+        if (key === "Delete" && vazio) { tirarItem(); return true; }
+        if (key === "Escape") { sairDoItem(); return true; }
+        return false;
+      }
+      if (key === "Escape" && vazio && (st.quantidade?.selo || st.quantidade?.previa)) { st.quantidade.tirar(); return true; }
+      return false;
+    },
+    // Rajada curta é o leitor. O cursor mora aqui, então o código curto (4680)
+    // que antes chegava pelo leitor de fora do campo tem de valer aqui também.
+    aceitaCurta: (code, comEnter) => {
+      const quantidadeNao = !!itemMudando || code.includes("*"); // nunca vira quantidade
+      if (comEnter) return code.length >= 3 || quantidadeNao || st.codigoNaLoja(code);
+      return code.length >= 4 || (code.length === 3 && (quantidadeNao || st.codigoNaLoja(code)));
+    },
+  } : undefined;
+  const busca = {
+    ref: buscaRef,
+    campo,
+    value: itemMudando ? textoDoItem : query,
+    placeholder: !campo ? undefined : itemMudando ? TQ.vazioDoItem(numeroDoItem(itemMudando.qty, itemMudando.unit)) : campo.selo ? TQ.vazioComSelo : TQ.vazio,
+    onChange: itemMudando
+      ? (v: string) => { setTextoDoItem(v); setErroDoItem(null); setRemocaoArmada(null); }
+      : campo ? (v: string) => { st.quantidade?.aoDigitar(); setQuery(v); } : setQuery,
+    onSubmit: itemMudando ? (v: string) => { confirmarItem(v); } : handleSearchSubmit,
+    // Um bipe é sempre produto, nunca a quantidade do item.
+    onScan: (code: string) => { if (itemMudando) sairDoItem(); handleScan(code); },
+    onMoverDestaque: st.moverDestaqueDaBusca,
+  };
+  const rotuloDoCampo = campo ? <RotuloDoCampo item={itemMudando ? itemMudando.name : null} /> : null;
+  const previaDoCampo = campo ? <PreviaDoCampo previa={itemMudando ? previaDoItem() : st.quantidade?.previa ?? null} /> : null;
+  const termoDaBusca = st.termoDaBusca ?? query;
+
+  // O cursor volta para a busca (hooks/useCursorNaBusca): ao abrir, depois de
+  // "Nova venda", quando o carrinho muda e quando uma janela fecha.
+  useCursorNaBusca({ ligado: temTeclado, busca: buscaRef, ocupado: () => !!st.lastSale || !!st.janelaAberta });
+  const carrinhoAgora = cartProps.items.map(i => i.productId + ":" + i.qty).join("|");
+  // Janela aberta por cima: a busca solta o cursor. Com ele preso ali, o Esc
+  // não chegava aos avisos e um bipe lançava por baixo deles.
+  useEffect(() => {
+    if (temTeclado && st.janelaAberta) buscaRef.current?.soltar?.();
+    if (!idDaTelaFinal && !st.janelaAberta) pedirCursorNaBusca();
+  }, [idDaTelaFinal, st.janelaAberta, carrinhoAgora, semCadastroAberto, temTeclado]);
+  useEffect(() => { if (idDaTelaFinal) { setMudandoItem(false); setTextoDoItem(""); setErroDoItem(null); } }, [idDaTelaFinal]);
 
   // F9 com o cursor na quantidade ou no preço: o campo grava no blur. Sai do
   // campo primeiro e finaliza no tique seguinte, com o carrinho já gravado
@@ -546,6 +654,11 @@ function CaixaScreenInner() {
           // explica, como no clique.
           if (cartProps.isProcessing || st.nadaNaVenda) return true;
           if (cartProps.splitMode && !cartProps.splitIsBalanced) return true;
+          // O número digitado para um item vale antes de cobrar, como no campo da linha.
+          if (itemMudando && textoDoItem.trim()) {
+            if (confirmarItem(textoDoItem)) setTimeout(() => finalizarRef.current(), 0);
+            return true;
+          }
           {
             const ativo: any = typeof document !== "undefined" ? document.activeElement : null;
             if (ativo && focoEmCampo(ativo) && typeof ativo.blur === "function") {
@@ -577,16 +690,24 @@ function CaixaScreenInner() {
           for (const h of [customerPickerRef.current, sellerPickerRef.current, cupomRef.current, valeRef.current, codigoManualRef.current, maisRef.current]) {
             if (h && h.fechar()) fechou = true;
           }
+          if (!fechou && itemMudando) { sairDoItem(); return true; }
+          if (!fechou && campo?.selo) { st.quantidade.tirar(); return true; }
           return fechou;
         }
         // 30/12/2026: quantidade do carrinho pelo teclado.
+        // 31/12/2026: ↑ abre a mudança no campo. Com o selo "3 ×" esperando o
+        // próximo produto, nem ↑ nem + − mexem no que já entrou.
         case "itemAcima":
         case "itemAbaixo":
+          if (itemMudando) { outroItem(acao === "itemAcima" ? -1 : 1); return true; }
+          if (campo?.selo) return true;
+          if (campo && acao === "itemAcima") { entrarNoItem(); return true; }
           setEscolhido(moverEscolha(cartProps.items.map(i => i.productId), escolhaValida(cartProps.items.map(i => i.productId), escolhido), acao === "itemAcima" ? -1 : 1));
           return true;
-        case "maisUm": mudarQuantidadePeloTeclado(1); return true;
-        case "menosUm": mudarQuantidadePeloTeclado(-1); return true;
+        case "maisUm": if (!campo?.selo) mudarQuantidadePeloTeclado(1); return true;
+        case "menosUm": if (!campo?.selo) mudarQuantidadePeloTeclado(-1); return true;
         case "digitarQuantidade": {
+          if (itemMudando) sairDoItem();
           const id = escolhaValida(cartProps.items.map(i => i.productId), escolhido);
           if (id && !cartProps.isProcessing && !abrirCampoDaQuantidade(id) && st.condicional && st.condicional.ativa) cartProps.onInc(id); // avisa da peça travada
           return true;
@@ -610,6 +731,9 @@ function CaixaScreenInner() {
     impedido: !!(cd && cd.ativa) || !!(mu && mu.ativa) || !!cartProps.comanda?.charging || !!cartProps.splitMode || !!st.semCadastro?.vazio,
     vendaConcluida: idDaTelaFinal,
   });
+  // Lá a busca é outra: nenhuma quantidade esperando atravessa.
+  const definirUmaMao = st.quantidade?.definirUmaMao;
+  useEffect(() => { definirUmaMao?.(umaMao.ligada); }, [umaMao.ligada, definirUmaMao]);
 
   const modals = (
     <>
@@ -802,7 +926,7 @@ function CaixaScreenInner() {
   const linhaSemCadastro = sc && !semProdutos && semCadastroAberto ? (
     <LinhaSemCadastro
       celular={!wide}
-      nomeInicial={filteredTotal === 0 && /[a-zà-ú]{2}/i.test(query) ? query.trim() : ""}
+      nomeInicial={filteredTotal === 0 && /[a-zà-ú]{2}/i.test(termoDaBusca) ? termoDaBusca.trim() : ""}
       onAdicionar={(v) => { sc.adicionar(v); setSemCadastroAberto(false); }}
       onFechar={() => setSemCadastroAberto(false)}
       onScan={cartProps.onScan}
@@ -883,13 +1007,15 @@ function CaixaScreenInner() {
 
               {/* Busca + estado do leitor: o lojista já está olhando pra cá
                   quando vai bipar, então o status mora aqui. */}
-              <View style={s.searchRow} ref={linhaDaBuscaRef}>
-                <SearchBox ref={buscaRef} value={query} onChange={setQuery} onSubmit={handleSearchSubmit} onScan={handleScan} onMoverDestaque={st.moverDestaqueDaBusca} maxWidth={560} />
+              {rotuloDoCampo}
+              <View style={[s.searchRow, campo ? s.searchRowDoCampo : null]} ref={linhaDaBuscaRef}>
+                <SearchBox {...busca} maxWidth={560} />
                 {botaoSemCadastro}
                 <BotaoDosAtalhos aberta={legendaAberta} onPress={() => setLegendaAberta(v => !v)} />
                 <ScannerStatusChip listening={scannerListening} lastCode={lastScannedCode} />
               </View>
-              <DicaDaBusca visivel={!!query.trim() && paginated.length > 0} />
+              {previaDoCampo}
+              <DicaDaBusca visivel={!!termoDaBusca.trim() && paginated.length > 0} mudandoItem={!!itemMudando} />
               {linhaSemCadastro}
 
               {/* Barra de ações — botões de TEXTO com largura natural. Nada de
@@ -971,7 +1097,7 @@ function CaixaScreenInner() {
             { width: st.cartWidth },
             IS_WEB && ({ height: "100%" } as any),
           ]}>
-            <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} itemEscolhido={temTeclado ? escolhidoAgora : null} fill />
+            <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} itemEscolhido={temTeclado ? escolhidoAgora : null} mudandoQuantidade={!!itemMudando} fill />
           </View>
         </View>
 
@@ -1063,12 +1189,14 @@ function CaixaScreenInner() {
           </View>
         )}
 
-        <View style={s.searchRow} ref={linhaDaBuscaRef}>
-          <SearchBox ref={buscaRef} value={query} onChange={setQuery} onSubmit={handleSearchSubmit} onScan={handleScan} onMoverDestaque={st.moverDestaqueDaBusca} />
+        {rotuloDoCampo}
+        <View style={[s.searchRow, campo ? s.searchRowDoCampo : null]} ref={linhaDaBuscaRef}>
+          <SearchBox {...busca} />
           <BotaoDosAtalhos aberta={legendaAberta} onPress={() => setLegendaAberta(v => !v)} />
           <ScannerStatusChip listening={scannerListening} lastCode={lastScannedCode} compact />
         </View>
-        <DicaDaBusca visivel={!!query.trim() && paginated.length > 0} />
+        {previaDoCampo}
+        <DicaDaBusca visivel={!!termoDaBusca.trim() && paginated.length > 0} mudandoItem={!!itemMudando} />
         {botaoSemCadastro ? <View style={{ flexDirection: "row", marginBottom: 12 }}>{botaoSemCadastro}</View> : null}
         {linhaSemCadastro}
         </>
@@ -1147,7 +1275,7 @@ function CaixaScreenInner() {
         )}
 
         <View style={{ marginTop: cartaoSemProdutos ? 8 : 20 }}>
-          <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} itemEscolhido={temTeclado ? escolhidoAgora : null} />
+          <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} itemEscolhido={temTeclado ? escolhidoAgora : null} mudandoQuantidade={!!itemMudando} />
         </View>
         </>
         )}
@@ -1260,6 +1388,8 @@ const s = StyleSheet.create({
     fontFamily: Platform.OS === "web" ? ("ui-monospace, monospace" as any) : "monospace",
     fontSize: 11, color: Colors.ink3, letterSpacing: 0.6, textTransform: "uppercase",
   },
+  // Coluna estreita (1024): o campo fica com a linha dele e os botões descem.
+  searchRowDoCampo: { flexWrap: "wrap" },
   searchRow:   { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 },
   actBar:      { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" },
   catRow:      { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 10 },
