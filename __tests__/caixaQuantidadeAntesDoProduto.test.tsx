@@ -141,6 +141,7 @@ const lancar = async (t: string) => { await digitar(t); await enter(); };
 /** Leitor: 5 ms entre as teclas (hora carimbada na tecla: não depende da velocidade da máquina), com Enter no fim ou sem. */
 const bipar = async (code: string, comEnter = true) => { await act(async () => { let t = new Event("x").timeStamp; for (const ch of code) apertar(ch, {}, (t += 5)); if (comEnter) apertar("Enter", {}, (t += 5)); }); await espera(350); };
 
+const fecharTamanho = () => clicar(porTexto("x").parentElement, 600);
 const montar = async (ms = 600) => { await act(async () => { root.render(<CaixaScreen />); }); await espera(ms); };
 const desmontar = async () => { await act(async () => { root.unmount(); }); root = createRoot(host); };
 const comMouse = (sim: boolean) => { (window as any).matchMedia = (q: string) => ({ matches: sim ? /hover: hover|pointer: fine/.test(q) : /hover: none|pointer: coarse/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }); };
@@ -229,6 +230,12 @@ describe("2. as mensagens", () => {
     await tecla("Escape"); expect(busca().value).toBe(""); expect(selo()).toBe("3 ×");
     await tecla("Escape"); expect(selo()).toBeNull();
   });
+  test("o erro brilha uma vez, em violeta; pergunta e prévia não brilham", async () => {
+    await montar(); await digitar("4681"); expect(um("pdv-previa-brilho")).toBeNull(); await tecla("Escape");
+    await lancar("1000*4681"); const caixa = um("pdv-previa-erro"); const luz = um("pdv-previa-brilho");
+    expect(caixa).toBeTruthy(); expect(luz.getAttribute("data-pv")).toBe("brilho"); expect(getComputedStyle(luz).opacity).toBe("0");
+    await enter(); expect(um("pdv-previa-brilho")).toBe(luz); // a mesma mensagem não repete
+  });
   test("código que não existe: a quantidade espera o código certo", async () => {
     await montar(); await digitar("3*"); await espera(); await lancar("9999"); await espera();
     expect(carrinho()).toEqual({}); expect(selo()).toBe("3 ×");
@@ -263,12 +270,42 @@ describe("3. o leitor nunca vira quantidade", () => {
 });
 
 describe("4. cada tipo de produto", () => {
-  test("com tamanho: abre a escolha e entra com a quantidade; fechar descarta", async () => {
+  test("com tamanho: abre a escolha e entra com a quantidade; fechar devolve o selo", async () => {
     await montar(); await digitar("3*"); await espera(); await digitar("4690"); await espera(); expect(mensagem()).toContain("Enter abre a escolha");
     await enter(); await espera(); await tocar("variante-v2"); expect(carrinho()).toEqual({ p3__v2: 3 });
     await digitar("4*"); await espera(); await lancar("4690"); await espera(); expect(um("variante-v1")).toBeTruthy();
-    await clicar(porTexto("x").parentElement, 600); expect(um("variante-v1")).toBeNull(); expect(selo()).toBeNull();
-    await lancar("4681"); expect(carrinho()).toEqual({ p3__v2: 3, p2: 1 });
+    await fecharTamanho(); expect(um("variante-v1")).toBeNull();
+    expect(selo()).toBe("4 ×"); expect(busca().value).toBe(""); expect(carrinho()).toEqual({ p3__v2: 3 });
+    await lancar("4681"); expect(carrinho()).toEqual({ p3__v2: 3, p2: 4 }); expect(selo()).toBeNull();
+    // Escrita junto do código volta igual, como selo; e o Esc tira.
+    await lancar("5*4690"); await espera(); await fecharTamanho(); expect(selo()).toBe("5 ×"); expect(busca().value).toBe("");
+    await tecla("Escape"); expect(selo()).toBeNull();
+    await lancar("4681"); expect(carrinho()).toEqual({ p3__v2: 3, p2: 5 });
+  });
+  test("dois bipes com a escolha fechada no meio: as três entram uma vez só", async () => {
+    await montar(); await digitar("3*"); await espera(); await bipar("4690"); await fecharTamanho(); expect(selo()).toBe("3 ×");
+    await bipar("4681"); expect(carrinho()).toEqual({ p2: 3 }); expect(selo()).toBeNull();
+    await bipar("4681"); expect(carrinho()).toEqual({ p2: 4 });
+  });
+  test("código em dois produtos: fechar devolve o selo; escolher leva a quantidade", async () => {
+    mockProdutos = [TOMADA, INTERRUPTOR, prod("p6", "Interruptor paralelo", 11, { barcode: "4681" })];
+    await montar(); await lancar("3*4681"); expect(um("escolha-do-codigo")).toBeTruthy();
+    await tocar("escolha-do-codigo-fechar", 600); expect(selo()).toBe("3 ×"); expect(busca().value).toBe(""); expect(naBusca()).toBe(true);
+    await lancar("4680"); expect(carrinho()).toEqual({ p1: 3 });
+    await digitar("2*"); await espera(); await lancar("4681"); await tocar("escolha-do-codigo-p6"); expect(carrinho()).toEqual({ p1: 3, p6: 2 }); expect(selo()).toBeNull();
+  });
+  test("a quantidade não volta se outra coisa aconteceu no meio (outra loja)", async () => {
+    await montar(); await digitar("3*"); await espera(); await lancar("4690"); await espera(); expect(um("variante-v1")).toBeTruthy();
+    mockLoja = "co-2"; await montar(); if (um("variante-v1")) await fecharTamanho(); expect(selo()).toBeNull();
+  });
+  test("3*cabo escrito e clique no cartão: entram três, como a prévia diz", async () => {
+    await montar(); for (const ch of "3*cabo") await tecla(ch, {}, 45); await naGrade("Cabo flexível");
+    expect(carrinho()).toEqual({ p4: 3 }); expect(busca().value).toBe(""); expect(selo()).toBeNull();
+  });
+  test("por metro em loja que só vende inteiro: pede sem vírgula, também no item", async () => {
+    await montar(); await lancar("2,5*4700"); expect(mensagem()).toBe("Digite a quantidade sem vírgula."); expect(carrinho()).toEqual({});
+    await tecla("Escape"); await lancar("4700"); await tecla("ArrowUp"); await lancar("2,5"); expect(mensagem()).toBe("Digite a quantidade sem vírgula."); expect(carrinho()).toEqual({ p4: 1 });
+    await tecla("Escape"); await lancar("4680"); await tecla("ArrowUp"); await lancar("2,5"); expect(mensagem()).toBe("Tomada dupla é vendido por unidade.");
   });
   test("por metro e no milheiro (loja de material de construção)", async () => {
     mockConfig = { ...BASE, matcon_enabled: true };
@@ -334,6 +371,12 @@ describe("6. ↑ muda um item", () => {
     await tecla("ArrowUp"); await tecla("Delete"); expect(mensagem()).toBe("Aperte Del de novo para tirar Interruptor simples."); expect(carrinho()).toEqual({ p1: 1, p2: 1 });
     await tecla("Delete"); expect(carrinho()).toEqual({ p1: 1 }); expect(rotulo()).toBe("Próximo produto");
   });
+  test("a linha de teclas do item; o cartão só com número digitado", async () => {
+    await montar(); await lancar("4680"); expect(um("pdv-dica-do-item")).toBeNull();
+    await tecla("ArrowUp"); expect(um("pdv-dica-do-item").textContent).toBe("Enterconfirma·↑↓trocam de item·Deltira·Escvolta"); expect(um("pdv-dica-da-busca")).toBeNull(); expect(mensagem()).toBe("");
+    await digitar("5"); expect(mensagem()).toBe("Tomada dupla: fica com 5Enter confirma"); expect(um("pdv-dica-do-item")).toBeTruthy();
+    await tecla("Escape"); expect(um("pdv-dica-do-item")).toBeNull();
+  });
   test("um bipe no meio é produto, nunca a quantidade do item", async () => {
     await montar(); await lancar("4680"); await tecla("ArrowUp"); await bipar("4681");
     expect(carrinho()).toEqual({ p1: 1, p2: 1 }); expect(rotulo()).toBe("Próximo produto"); expect(busca().value).toBe("");
@@ -370,6 +413,12 @@ describe("7. o cursor", () => {
     await montar(); const d = document.createElement("div"); d.setAttribute("role", "dialog"); d.innerHTML = '<button id="b">x</button>'; document.body.appendChild(d);
     await espera(); await act(async () => { (d.firstChild as any).focus(); }); await digitar("a"); expect(naBusca()).toBe(false); expect(busca().value).toBe("");
     await act(async () => { d.remove(); }); await espera(600); expect(naBusca()).toBe(true);
+  });
+  test("aviso aberto: a busca solta o cursor, o Esc fecha e um bipe não lança por baixo", async () => {
+    mockProdutos = [TOMADA, { ...INTERRUPTOR, stock: 4, linkReservedQty: 2 }];
+    await montar(); await lancar("3*4681"); expect(um("aviso-reserva")).toBeTruthy(); expect(naBusca()).toBe(false);
+    await bipar("4680"); expect(carrinho()).toEqual({}); expect(um("aviso-reserva")).toBeTruthy();
+    await tecla("Escape", {}, 600); expect(um("aviso-reserva")).toBeNull(); expect(naBusca()).toBe(true); expect(selo()).toBeNull();
   });
   test("aparelho de toque: nada muda e nada recebe foco sozinho", async () => {
     comMouse(false); await montar(); expect(naBusca()).toBe(false); expect(rotulo()).toBeNull(); expect(um("pdv-previa-regiao")).toBeNull(); expect(busca().placeholder).toBe("Buscar produto ou código…");

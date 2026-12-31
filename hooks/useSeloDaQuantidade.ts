@@ -8,14 +8,19 @@
 //     dois bipes seguidos não levam a mesma quantidade;
 //   - se o produto não existiu (ou a quantidade não servia), `devolver` põe o
 //     selo de volta, mas só se nada mais aconteceu nesse meio-tempo;
+//   - fechou a escolha de tamanho, cor ou código repetido sem escolher:
+//     `voltar` põe o selo de volta, com a mesma proteção, tenha a quantidade
+//     vindo do selo ou escrita junto do código ("3*4681");
 //   - venda concluída, venda nova, outra loja, tela de toque ou Caixa de uma
 //     mão (`ligado` falso): o selo sai.
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 
-/** A quantidade de UM lançamento. n = null: sem quantidade escrita (entra 1). */
-export type Vez = { n: number | null; devolver: () => void };
-export const SEM_QUANTIDADE: Vez = { n: null, devolver: () => undefined };
+/** A quantidade de UM lançamento. n = null: sem quantidade escrita (entra 1).
+ *  `devolver`: não deu para lançar, volta como estava (o selo, ou o texto).
+ *  `voltar`: a pessoa fechou a escolha, volta como selo. */
+export type Vez = { n: number | null; devolver: () => void; voltar: () => void };
+export const SEM_QUANTIDADE: Vez = { n: null, devolver: () => undefined, voltar: () => undefined };
 
 export function useSeloDaQuantidade({ ligado, lojaId }: { ligado: boolean; lojaId: string | null | undefined }) {
   const [selo, setSelo] = useState<number | null>(null);
@@ -32,14 +37,19 @@ export function useSeloDaQuantidade({ ligado, lojaId }: { ligado: boolean; lojaI
   }
   function pegar(): Vez {
     const n = ligado ? atual.current : null;
+    if (n === null) { guardar(null); return SEM_QUANTIDADE; }
+    return daVez(n);
+  }
+  /** A vez de uma quantidade. `aoDevolver`: ela veio escrita no campo ("3*4681"). */
+  function daVez(n: number, aoDevolver?: () => void): Vez {
     guardar(null);
-    if (n === null) return SEM_QUANTIDADE;
     const meu = passo.current;
-    return { n, devolver: () => { if (passo.current === meu) guardar(n); } };
+    const voltar = () => { if (passo.current === meu) guardar(n); };
+    return { n, voltar, devolver: aoDevolver ?? voltar };
   }
   useEffect(() => { guardar(null); }, [ligado, lojaId]);
 
-  return { selo: ligado ? selo : null, aviso: ligado ? aviso : null, guardar, pegar, avisar: setAviso };
+  return { selo: ligado ? selo : null, aviso: ligado ? aviso : null, guardar, pegar, daVez, avisar: setAviso };
 }
 
 export default useSeloDaQuantidade;

@@ -527,9 +527,10 @@ function CaixaScreenInner() {
     if (!itemMudando) return null;
     if (remocaoArmada === itemMudando.productId) return { tipo: "pergunta" as const, texto: TQ.delDeNovo(itemMudando.name) };
     if (erroDoItem) return { tipo: "erro" as const, texto: erroDoItem };
-    const c = textoDoItem.trim() ? conferirDoItem(textoDoItem, itemMudando, !!st.matconEnabled) : null;
-    if (c && !c.ok) return { tipo: "erro" as const, texto: c.erro };
-    return { tipo: "produto" as const, titulo: itemMudando.name + ": " + TQ.ficaCom(numeroDoItem(c ? c.qty : itemMudando.qty, itemMudando.unit)), acao: TQ.enterConfirma };
+    if (!textoDoItem.trim()) return null; // as teclas já estão na linha de baixo
+    const c = conferirDoItem(textoDoItem, itemMudando, !!st.matconEnabled);
+    if (!c.ok) return { tipo: "erro" as const, texto: c.erro };
+    return { tipo: "produto" as const, titulo: itemMudando.name + ": " + TQ.ficaCom(numeroDoItem(c.qty, itemMudando.unit)), acao: TQ.enterConfirma };
   }
   // O campo do computador. No toque (undefined) a busca é a de sempre.
   const campo: CampoDaBusca | undefined = temTeclado ? {
@@ -576,7 +577,10 @@ function CaixaScreenInner() {
   // "Nova venda", quando o carrinho muda e quando uma janela fecha.
   useCursorNaBusca({ ligado: temTeclado, busca: buscaRef, ocupado: () => !!st.lastSale || !!st.janelaAberta });
   const carrinhoAgora = cartProps.items.map(i => i.productId + ":" + i.qty).join("|");
+  // Janela aberta por cima: a busca solta o cursor. Com ele preso ali, o Esc
+  // não chegava aos avisos e um bipe lançava por baixo deles.
   useEffect(() => {
+    if (temTeclado && st.janelaAberta) buscaRef.current?.soltar?.();
     if (!idDaTelaFinal && !st.janelaAberta) pedirCursorNaBusca();
   }, [idDaTelaFinal, st.janelaAberta, carrinhoAgora, semCadastroAberto, temTeclado]);
   useEffect(() => { if (idDaTelaFinal) { setMudandoItem(false); setTextoDoItem(""); setErroDoItem(null); } }, [idDaTelaFinal]);
@@ -1011,7 +1015,7 @@ function CaixaScreenInner() {
                 <ScannerStatusChip listening={scannerListening} lastCode={lastScannedCode} />
               </View>
               {previaDoCampo}
-              <DicaDaBusca visivel={!!termoDaBusca.trim() && paginated.length > 0} />
+              <DicaDaBusca visivel={!!termoDaBusca.trim() && paginated.length > 0} mudandoItem={!!itemMudando} />
               {linhaSemCadastro}
 
               {/* Barra de ações — botões de TEXTO com largura natural. Nada de
@@ -1192,7 +1196,7 @@ function CaixaScreenInner() {
           <ScannerStatusChip listening={scannerListening} lastCode={lastScannedCode} compact />
         </View>
         {previaDoCampo}
-        <DicaDaBusca visivel={!!termoDaBusca.trim() && paginated.length > 0} />
+        <DicaDaBusca visivel={!!termoDaBusca.trim() && paginated.length > 0} mudandoItem={!!itemMudando} />
         {botaoSemCadastro ? <View style={{ flexDirection: "row", marginBottom: 12 }}>{botaoSemCadastro}</View> : null}
         {linhaSemCadastro}
         </>

@@ -37,6 +37,11 @@ export const TEXTOS_DOS_ATALHOS = {
   dicaEnter: "coloca na venda",
   dicaSetas: "trocam o destaque",
   dicaEsc: "limpa a busca",
+  // A mesma linha, enquanto a quantidade de um item é mudada (↑).
+  dicaItemEnter: "confirma",
+  dicaItemSetas: "trocam de item",
+  dicaItemDel: "tira",
+  dicaItemEsc: "volta",
   // Canto do produto destacado.
   adiciona: "adiciona",
   // Legenda.

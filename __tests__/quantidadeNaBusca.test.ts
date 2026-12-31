@@ -68,6 +68,17 @@ describe("a conferência", () => {
   const tomada = { name: "Tomada", unit: "un" };
   const fio = { name: "Fio", unit: "m" };
   const tijolo = { name: "Tijolo", unit: "mlh" };
+  test("medida em loja que só vende inteiro: sem vírgula; por unidade continua por unidade", () => {
+    for (const unit of ["kg", "m", "m²", "M2", "L", "g", "ton"]) {
+      expect(conferirQuantidade(2.5, { name: "Cabo", unit }, false)).toEqual({ ok: false, erro: "Digite a quantidade sem vírgula." });
+      expect(conferirDoItem("2,5", { name: "Cabo", unit }, false)).toEqual({ ok: false, erro: "Digite a quantidade sem vírgula." });
+      expect(conferirQuantidade(2, { name: "Cabo", unit }, false)).toEqual({ ok: true, qty: 2 });
+      expect(conferirQuantidade(2.5, { name: "Cabo", unit }, true)).toEqual({ ok: true, qty: 2.5 });
+    }
+    for (const unit of ["un", "pç", "par", "cx", "kit", "", null, undefined]) {
+      expect(conferirQuantidade(2.5, { name: "Cabo", unit }, false)).toEqual({ ok: false, erro: "Cabo é vendido por unidade." });
+    }
+  });
   test("por unidade: inteiro até 999", () => {
     expect(conferirQuantidade(3, tomada, false)).toEqual({ ok: true, qty: 3 });
     expect(conferirQuantidade(999, tomada, true)).toEqual({ ok: true, qty: 999 });

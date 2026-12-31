@@ -1269,8 +1269,18 @@ export function usePdvState() {
     selo.avisar(c.erro);
     return null;
   }
+  /** O clique na grade leva o selo ou o que está escrito no campo ("3*cabo"),
+   *  como a prévia diz. */
+  function vezDoClique(): Vez {
+    const vez = selo.pegar();
+    const l = leituraDaBusca;
+    if ((l.tipo !== "produto" && l.tipo !== "quantidade") || l.n === null) return vez;
+    const digitado = query;
+    setQuery("");
+    return selo.daVez(l.n, () => setQuery((q) => q || digitado));
+  }
   // A quantidade espera junto com a escolha do tamanho ou da cor. Fechar sem
-  // escolher descarta.
+  // escolher devolve ela ao selo.
   const vezDaEscolha = useRef<Vez>(SEM_QUANTIDADE);
   function abrirEscolha(p: Product, bipe: { code: string; variantId?: string } | null, vez: Vez) {
     if (quantasEntram(p, vez) === null) return;
@@ -1589,8 +1599,7 @@ export function usePdvState() {
         cleaned = l.texto;
         porCodigo = l.porCodigo === true;
         // A quantidade escrita vale no lugar do selo; se não servir, o texto volta.
-        selo.guardar(null);
-        vez = { n: l.n, devolver: () => setQuery(digitado) };
+        vez = selo.daVez(l.n, () => setQuery((q) => q || digitado));
       }
     }
     // 17/11/2026 (p-156): nome com resultado na grade = o destacado entra.
@@ -1617,7 +1626,7 @@ export function usePdvState() {
     if (condTravada) { avisarTravada(); return; }
     if (esperandoAMudanca()) return;
     marcarEntrada(origem); // p-152
-    const vez = daBusca || selo.pegar();
+    const vez = daBusca || vezDoClique();
     if (p.has_variants) { abrirEscolha(p, null, vez); return; }
     const qtd = quantasEntram(p, vez);
     if (qtd === null) return;
@@ -2403,7 +2412,12 @@ export function usePdvState() {
     },
     // Modais (openers/closers nomeados)
     pendingProduct, pendingBipe,
-    closePendingProduct: () => { vezDaEscolha.current = SEM_QUANTIDADE; setPendingProduct(null); setPendingBipe(null); },
+    closePendingProduct: () => {
+      const vez = vezDaEscolha.current;
+      vezDaEscolha.current = SEM_QUANTIDADE;
+      setPendingProduct(null); setPendingBipe(null);
+      vez.voltar();
+    },
     showNewCustomer,
     openNewCustomer:  () => { setInicialDoCadastro(null); setShowNewCustomer(true); },
     closeNewCustomer: () => setShowNewCustomer(false),
@@ -2488,7 +2502,7 @@ export function usePdvState() {
       setEscolhaDoCodigo(null);
       if (e) lancarDoCodigo(p, e.code, e.vez);
     },
-    fecharEscolhaDoCodigo: () => setEscolhaDoCodigo(null),
+    fecharEscolhaDoCodigo: () => { setEscolhaDoCodigo(null); escolhaDoCodigo?.vez.voltar(); },
     avisoReserva,
     naoVenderReservado: () => setAvisoReserva(null),
     venderReservado: () => { const a = avisoReserva; setAvisoReserva(null); a?.vender(); },

@@ -17,6 +17,7 @@
 // (hooks/usePdvState). O que o leitor de código manda não passa por aqui: a
 // rajada é o código inteiro, mesmo com * no meio (utils/leituraRapida).
 // ============================================================
+import { isFractionalUnit } from "@/utils/matconUnits";
 import { usaCampoDecimal, usaPecasNoMilheiro, unidadesParaMilheiro } from "@/components/screens/pdv/matconQty";
 
 /** Acima disto o número costuma ser um código digitado no lugar errado. */
@@ -36,6 +37,7 @@ export const TEXTOS_DA_QUANTIDADE = {
   quantasDoProximo: "Quantas unidades do próximo? Digite o número e aperte Enter.",
   confira: (n: string) => "Confira a quantidade: " + n + ". Ela vem antes do asterisco.",
   porUnidade: (produto: string) => produto + " é vendido por unidade.",
+  semVirgula: "Digite a quantidade sem vírgula.",
   maiorQueZero: "A quantidade precisa ser maior que zero.",
   faltaProduto: "Falta o produto. Digite o código ou o nome.",
   numeroDoItem: "Digite a quantidade em número, de 1 a 999.",
@@ -123,7 +125,9 @@ export function conferirQuantidade(n: number, produto: ProdutoDaConferencia, mat
   const erro = conferirNumero(n, pecas);
   if (erro) return { ok: false, erro };
   if (!usaCampoDecimal(matcon, produto.unit) && n % 1 !== 0) {
-    return { ok: false, erro: TEXTOS_DA_QUANTIDADE.porUnidade(produto.name || "Este produto") };
+    // Metro, quilo e outras medidas em loja que só vende inteiro: "por unidade"
+    // não seria verdade.
+    return { ok: false, erro: isFractionalUnit(produto.unit) ? TEXTOS_DA_QUANTIDADE.semVirgula : TEXTOS_DA_QUANTIDADE.porUnidade(produto.name || "Este produto") };
   }
   return { ok: true, qty: pecas ? unidadesParaMilheiro(n) : Math.round(n * 1000) / 1000 };
 }

@@ -57,6 +57,8 @@ export type CampoDaBusca = {
 export type SearchBoxHandle = {
   focar: (opcoes?: { semRolar?: boolean }) => void;
   temFoco: () => boolean;
+  /** Uma janela abriu por cima: as teclas e o bipe são dela. */
+  soltar: () => void;
   /** Tecla que saiu com o foco solto: o cursor vem para cá e o navegador
    *  escreve o caractere aqui. O leitor a conta como a primeira da rajada. */
   receberTecla: (e: KeyboardEvent) => void;
@@ -70,6 +72,7 @@ export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({
       if (el && typeof el.focus === "function") el.focus(opcoes?.semRolar ? { preventScroll: true } : undefined);
     },
     temFoco: () => !!ref.current && typeof document !== "undefined" && document.activeElement === (ref.current as any),
+    soltar: () => { (ref.current as any)?.blur?.(); },
     receberTecla: (e) => {
       const el: any = ref.current;
       if (!el || typeof el.focus !== "function") return;
