@@ -163,4 +163,3 @@ export const MOCK_RANKING: RankingItem[] = [
   { empId: "3", name: "Julia Santos", role: "Recepcionista", sales: 22, revenue: 1045, avgTicket: 47.5, topProduct: "Shampoo Anticaspa", trend: "down" },
 ];
 
-export const LOGO_CDN = "https://cdn.jsdelivr.net/gh/CaioAlexanderx/aura-app@main/assets/Aura.jpeg";
