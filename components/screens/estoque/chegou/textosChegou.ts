@@ -194,6 +194,11 @@ export const TEXTOS_CHEGOU = {
   resumoFalta: "Falta decidir",
   resumoFora: "Ficam de fora",
   resumoTotal: "Total da compra",
+  // 30/12/2026: custo real (IPI, ICMS-ST, frete… que a nota cobra junto).
+  custoRealTitulo: (valor: string) => "Esta nota cobra " + valor + " além do valor dos produtos",
+  custoRealTexto: (oQue: string) =>
+    oQue.charAt(0).toUpperCase() + oQue.slice(1) + " já entram no custo de cada item, rateados como vieram na nota. O markup é calculado sobre esse custo real.",
+  custoNaNota: (valor: string) => "Na nota " + valor,
   totalBate: (total: string) => "O total bate com o da nota (" + total + ").",
   // NOVO (fora do mockup): quando a soma das linhas não bate.
   totalNaoBate: (itens: string, nota: string) => "A soma dos itens (" + itens + ") não bate com o total da nota (" + nota + "). Confira as linhas.",

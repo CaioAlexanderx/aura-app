@@ -16,6 +16,7 @@ import { estoqueEntradasApi } from "@/services/estoqueEntradasApi";
 import { usaLote } from "@/utils/matconLots";
 import { frasesDosPedidos, montarEntradaDaNota, registrarEntradaDaNota } from "@/utils/matconPurchaseReceipt";
 import type { NotaLida } from "../chegou/lerNota";
+import { AvisoDoCustoReal } from "../chegou/AvisoDoCustoReal";
 import { fornecedorPeloCnpj, type FornecedorDaLista } from "../chegou/chegouRegras";
 import { TM } from "../chegou/modelos/textosModelos";
 import { Botao, Recado, Traco } from "../chegou/modelos/pecas";
@@ -243,6 +244,7 @@ export function EntradaMatcon({ companyId, lojaNome, nota, matcon, categorias, o
                   ))}
                 </View>
                 {totalMudou ? <Text testID="matcon-total-mudou" style={t(12.5, C.amberT, "600", { lineHeight: 18 })}>{TM.totalMudou(brl(r.total), brl(r.totalDaNota))}</Text> : null}
+                <AvisoDoCustoReal itens={nota.itens} semCusto={false} />
                 <Text style={t(12.5, C.ink2, "400", { lineHeight: 18 })}>{promete ? TC.apoio : TC.apoioSemPromessa}</Text>
               </View>
 

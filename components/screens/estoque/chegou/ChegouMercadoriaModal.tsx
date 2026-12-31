@@ -78,6 +78,7 @@ import type { AcaoDoModelo, ParteDosModelos, ProdutoComGrade } from "./modelos/t
 import { Passo1Fornecedor } from "./Passo1Fornecedor";
 import { Passo2Origem, type PerguntaDoCnpj } from "./Passo2Origem";
 import { Passo3Conferir } from "./Passo3Conferir";
+import { AvisoDoCustoReal } from "./AvisoDoCustoReal";
 // 20/11/2026 (A2, D14, mockup d): os produtos novos também nas outras lojas.
 import { useLojasDoLote } from "@/hooks/useLojasDoLote";
 import { LojasDoChegou } from "../LojasDoLote";
@@ -526,7 +527,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
     if (!conf || gravando || !conf.resumo.podeDarEntrada || travaDosModelos(conf, comLote, products)) return;
     setRecado(null);
     modelos.setErros([]);
-    const itens = itensDosModelos(conf, semCusto, comLote);
+    const itens = itensDosModelos(conf, semCusto, comLote, nota ? nota.itens : null);
     if (!itens.length) return;
     const servidorAntigo = { antigo: true, texto: itens.some((i) => !!i.novo && pedeGrade(i)) ? TM.erroServidorAntigo : TM.erroServidorAntigoNaLoja };
     setGravando({ feitos: 0, total: itens.length });
@@ -956,6 +957,7 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
                 soLigar={soLigar ? { fornecedor: nomeFornecedor || "" } : null}
                 comLote={comLote}
                 codigosRepetidos={codigosRepetidos}
+                avisoDoCusto={ehPlanilha ? null : <AvisoDoCustoReal itens={nota!.itens} semCusto={semCusto} />}
               />
             )}
             {passo === 2 && (
@@ -989,7 +991,12 @@ export function ChegouMercadoriaModal({ visible, companyId, lojaNome, products, 
               estreito={estreito} semCusto={semCusto} comLote={comLote} nota={nota}
               fornecedor={nomeDoFornecedor} guardaOJeito={guardaOJeito}
               produtos={produtosSemKit} erros={errosDosModelosNaTela} aoMudar={mudarModelo} oculto={!!gravando}
-              topo={recado && (recado.antigo || modelos.erros.length > 0) ? <Recado texto={recado.texto} testID="modelos-recado" /> : null}
+              topo={(
+                <>
+                  {recado && (recado.antigo || modelos.erros.length > 0) ? <Recado texto={recado.texto} testID="modelos-recado" /> : null}
+                  <AvisoDoCustoReal itens={nota ? nota.itens : null} semCusto={semCusto} />
+                </>
+              )}
               fim={(
                 <>
                   {novosNaEntrada > 0 ? <LojasDoChegou lojas={lojasDoLote} nNovos={novosNaEntrada} /> : null}

@@ -110,6 +110,9 @@ export type ComprasDoProduto = {
     id: string; created_at: string; quantity: number | null; unit_cost?: number | null; notes: string | null;
     variant_id: string | null; supplier_id: string | null; supplier_name: string | null;
     company_id: string; company_name: string | null;
+    /** 30/12/2026 (Aura-backend, migration 556): de onde vem o custo real da
+     *  entrada pela nota, por unidade (produto, ipi, icms_st, frete…). */
+    cost_detail?: Record<string, number> | null;
   }>;
   product: { id: string; stock_qty: number | null; cost_price?: number | null; avg_cost?: number | null } | null;
   indisponivel?: boolean;
