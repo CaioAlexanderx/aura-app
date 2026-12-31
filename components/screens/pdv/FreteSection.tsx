@@ -39,9 +39,6 @@ export type FreteProps = {
 };
 
 export function FreteSection({ value, onChange, amount, onClear, customerName, onPickCustomer, entregaResumo, faltaEndereco }: FreteProps) {
-  const paraOnde = customerName && entregaResumo
-    ? [resumoDoEndereco(entregaResumo), String(entregaResumo.city || "").trim()].filter(Boolean).join(" · ")
-    : "";
   return (
     <View style={s.container} testID="frete-secao">
       <View style={s.header}>
@@ -70,6 +67,18 @@ export function FreteSection({ value, onChange, amount, onClear, customerName, o
         )}
       </View>
 
+      <ParaOndeVai customerName={customerName} onPickCustomer={onPickCustomer} entregaResumo={entregaResumo} faltaEndereco={faltaEndereco} />
+    </View>
+  );
+}
+
+/** A quem a entrega vai e o endereço (também na tela nova do Caixa). */
+export function ParaOndeVai({ customerName, onPickCustomer, entregaResumo, faltaEndereco }: Pick<FreteProps, "customerName" | "onPickCustomer" | "entregaResumo" | "faltaEndereco">) {
+  const paraOnde = customerName && entregaResumo
+    ? [resumoDoEndereco(entregaResumo), String(entregaResumo.city || "").trim()].filter(Boolean).join(" · ")
+    : "";
+  return (
+    <>
       {onPickCustomer && (
         <Pressable
           onPress={onPickCustomer}
@@ -91,7 +100,7 @@ export function FreteSection({ value, onChange, amount, onClear, customerName, o
       {!!customerName && faltaEndereco && (
         <Text style={s.falta} testID="frete-falta-endereco">Sem endereço ainda: dá para preencher ao concluir</Text>
       )}
-    </View>
+    </>
   );
 }
 

@@ -1413,7 +1413,7 @@ export function SplitRow({
           <Pressable onPress={onRemove} style={e.splitRemove} accessibilityLabel="Tirar este pagamento">
             <Icon name="x" size={12} color={Colors.ink3} />
           </Pressable>
-        ) : (
+        ) : visual ? null : (
           <View style={e.splitRemove} />
         )}
       </View>

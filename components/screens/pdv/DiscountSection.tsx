@@ -115,21 +115,26 @@ export function DiscountSection({
         </Text>
       ) : null}
 
-      {confirmacao ? (
-        <WebPortal active={confirmacao.aberta}>
-          <ConfirmDialog
-            visible={confirmacao.aberta}
-            title={`Desconto acima de ${LIMITE_SEM_CONFIRMACAO_PCT}%`}
-            message={confirmacao.mensagem}
-            confirmLabel="Confirmar desconto"
-            cancelLabel="Voltar"
-            destructive={false}
-            onConfirm={confirmacao.confirmar}
-            onCancel={confirmacao.voltar}
-          />
-        </WebPortal>
-      ) : null}
+      {confirmacao ? <PerguntaDoDesconto confirmacao={confirmacao} /> : null}
     </View>
+  );
+}
+
+/** A janela "Desconto acima de 50%". A tela nova a mostra mesmo com o campo fechado. */
+export function PerguntaDoDesconto({ confirmacao }: { confirmacao: ConfirmacaoDoDesconto }) {
+  return (
+    <WebPortal active={confirmacao.aberta}>
+      <ConfirmDialog
+        visible={confirmacao.aberta}
+        title={`Desconto acima de ${LIMITE_SEM_CONFIRMACAO_PCT}%`}
+        message={confirmacao.mensagem}
+        confirmLabel="Confirmar desconto"
+        cancelLabel="Voltar"
+        destructive={false}
+        onConfirm={confirmacao.confirmar}
+        onCancel={confirmacao.voltar}
+      />
+    </WebPortal>
   );
 }
 

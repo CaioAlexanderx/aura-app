@@ -38,7 +38,11 @@ type Props = {
   onScan?: (code: string) => void;
   /** 31/12/2026: o campo do computador. Ausente (toque) = a busca de sempre. */
   campo?: CampoDaBusca;
+  /** 31/12/2026: a pílula de vidro do Caixa novo. Ausente = a busca de sempre. */
+  pilula?: PilulaDaBusca;
 };
+
+export type PilulaDaBusca = { caixa: any; texto: any; selo: any; apagado: string; /** O item que está sendo mudado (↑). */ item: string | null };
 
 export type CampoDaBusca = {
   /** "3 ×": a quantidade que espera o próximo produto. */
@@ -64,7 +68,7 @@ export type SearchBoxHandle = {
   receberTecla: (e: KeyboardEvent) => void;
 };
 
-export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({ value, onChange, placeholder, maxWidth, onSubmit, onScan, onMoverDestaque, campo }, handleRef) {
+export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({ value, onChange, placeholder, maxWidth, onSubmit, onScan, onMoverDestaque, campo, pilula }, handleRef) {
   const ref = useRef<TextInput | null>(null);
   useImperativeHandle(handleRef, () => ({
     focar: (opcoes) => {
@@ -189,6 +193,30 @@ export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({
     WebkitBackdropFilter: "blur(12px)",
     border: "1px solid " + Glass.lineBorderCard,
   });
+
+  if (pilula) {
+    const selo = pilula.item || campo?.selo || null;
+    return (
+      <View {...tourTarget("pdv.busca")} {...(IS_WEB ? ({ dataSet: { cx: "busca" } } as any) : {})} style={pilula.caixa}>
+        <Icon name="search" size={19} color={pilula.apagado} />
+        {selo ? <Text style={pilula.selo} numberOfLines={1} testID={pilula.item ? "pdv-selo-item" : "pdv-selo-quantidade"}>{selo}</Text> : null}
+        <TextInput
+          ref={ref}
+          style={pilula.texto}
+          accessibilityLabel={campo ? (campo.selo ? campo.rotulo + ", " + campo.selo : campo.rotulo) : placeholder}
+          value={value}
+          onChangeText={aoMudar}
+          onSubmitEditing={onSubmit || onScan ? aoEnviar : undefined}
+          testID="pdv-busca"
+          blurOnSubmit={false}
+          returnKeyType="search"
+          placeholder={placeholder}
+          placeholderTextColor={pilula.apagado}
+        />
+        {onScan ? <CameraDoCaixa onScan={onScan} /> : null}
+      </View>
+    );
+  }
 
   return (
     <View {...tourTarget("pdv.busca")} style={[s.box, maxWidth ? { maxWidth } : null, Platform.OS === "web" ? (webBox as any) : { backgroundColor: Colors.bg3, borderWidth: 1, borderColor: Colors.border }, campo ? s.boxDoCampo : null, campo ? (webOnly(campo.mudandoItem ? BRILHO_DO_ITEM : ANEL_DO_CAMPO) as any) : null]}>

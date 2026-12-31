@@ -83,7 +83,7 @@ import { WarrantyBox } from "@/components/screens/pdv/WarrantyBox";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
 import { useFidelidadeNaLoja } from "@/hooks/useFidelidade";
 import { CartaoNoCaixa } from "@/components/fidelidade/CartaoNoCaixa";
-import { CaixaButton } from "@/components/screens/pdv/CaixaButton";
+import { CaixaButton, fmtSince } from "@/components/screens/pdv/CaixaButton";
 import { PdvModals } from "@/components/screens/pdv/PdvModals";
 import { NovaCondicionalModal } from "@/components/screens/vendas/condicionais/nova/NovaCondicionalModal";
 import { CondicionalGuardadaAviso } from "@/components/screens/pdv/CondicionalGuardadaAviso";
@@ -99,6 +99,13 @@ import { CaixaDeUmaMao } from "@/components/screens/pdv/uma-mao/CaixaDeUmaMao";
 import { cameraDoCaixaDisponivel } from "@/components/screens/pdv/CameraDoCaixa";
 import { useCaixaDeUmaMao } from "@/hooks/useCaixaDeUmaMao";
 import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
+// 31/12/2026: a organização nova do Caixa no computador (utils/caixaNovo.ts). A venda é a mesma.
+import { CaixaNovo } from "@/components/screens/pdv/novo/CaixaNovo";
+import { VendaRecuperada } from "@/components/screens/pdv/novo/pecas";
+import type { AjustesHandle } from "@/components/screens/pdv/novo/AjustesDaVenda";
+import { useCaixaNovo } from "@/hooks/useCaixaNovo";
+import { TEXTOS_DO_CAIXA_NOVO } from "@/utils/caixaNovo";
+import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { usePdvState } from "@/hooks/usePdvState";
 import { useAtalhosDoCaixa, dialogoAbertoNaTela } from "@/hooks/useAtalhosDoCaixa";
 import {
@@ -339,6 +346,8 @@ function CaixaScreenInner() {
   const [legendaAberta, setLegendaAberta] = useState(false);
   const codigoManualRef = useRef<AlternarHandle | null>(null);
   const cupomRef = useRef<AlternarHandle | null>(null);
+  // Caixa novo: Desconto, Cupom, CPF e Frete abrem no mesmo lugar (um ref para os quatro).
+  const ajustesRef = useRef<AjustesHandle | null>(null);
   const maisRef = useRef<MaisHandle | null>(null);
   const [semCadastroAberto, setSemCadastroAberto] = useState(false);
   const valeRef = useRef<AlternarHandle | null>(null);
@@ -650,6 +659,7 @@ function CaixaScreenInner() {
           // ap-32: sem internet o F4 só avisa (o botão já diz "Precisa de internet").
           if (semInternetRef.current && !couponApplied) { toast.info("Cupom de desconto precisa de internet."); return true; }
           if (cupomRef.current) cupomRef.current.alternar();
+          else if (ajustesRef.current) ajustesRef.current.alternar();
           else maisRef.current?.abrir();
           return true;
         case "troca":
@@ -659,6 +669,7 @@ function CaixaScreenInner() {
         case "busca": if (recebendo && !cartProps.isProcessing) receber.voltar(); else buscaRef.current?.focar(); return true;
         case "legenda": setLegendaAberta(v => !v); return true;
         case "desconto": {
+          if (ajustesRef.current) ajustesRef.current.abrirDesconto(); // no Caixa novo o campo abre primeiro
           // O campo do desconto do carrinho (DiscountSection, testID).
           const el: any = typeof document !== "undefined" ? document.querySelector('[data-testid="desconto-campo"]') : null;
           if (el && typeof el.focus === "function") {
@@ -719,7 +730,7 @@ function CaixaScreenInner() {
           if (cartProps.discountConfirm?.aberta) { cartProps.discountConfirm.voltar(); return true; }
           if (st.janelaAberta) return false;
           let fechou = false;
-          for (const h of [customerPickerRef.current, sellerPickerRef.current, cupomRef.current, valeRef.current, codigoManualRef.current, maisRef.current]) {
+          for (const h of [customerPickerRef.current, sellerPickerRef.current, cupomRef.current, ajustesRef.current, valeRef.current, codigoManualRef.current, maisRef.current]) {
             if (h && h.fechar()) fechou = true;
           }
           if (!fechou && recebendo) { if (!cartProps.isProcessing) receber.voltar(); return true; }
@@ -769,6 +780,8 @@ function CaixaScreenInner() {
   // Lá a busca é outra: nenhuma quantidade esperando atravessa.
   const definirUmaMao = st.quantidade?.definirUmaMao;
   useEffect(() => { definirUmaMao?.(umaMao.ligada); }, [umaMao.ligada, definirUmaMao]);
+
+  const caixaNovo = useCaixaNovo({ largo: wide });
 
   const modals = (
     <>
@@ -1009,6 +1022,102 @@ function CaixaScreenInner() {
   const barraDeTeclas = receber?.ligado ? <BarraDeTeclas momento={momento} colada={!wide} /> : null;
 
   // ── Layout wide (desktop) ─────────────────────────────────────
+  // O que as duas telas do computador mostram igual.
+  const avisoDaAssinatura = mostrarAvisoAssine ? <AvisoAssine trialEndsAt={auth.trialEndsAt} trial={(auth.company as any)?.trial} atraso={atraso} caixaVivo={temCaixaVivo(auth.company)} lojaOnlineDe={auth.company?.id} /> : null;
+  const recuperada = st.vendaRecuperada
+    ? { itens: st.vendaRecuperada.itens, conferirValores: st.vendaRecuperada.conferirValores, onLimpar: st.limparVendaRecuperada, onDispensar: st.dispensarVendaRecuperada }
+    : null;
+  const seletorDeCliente = {
+    ref: customerPickerRef,
+    kind: "cliente" as const, shortcut: "F3",
+    value: activeCustomerValue,
+    onChange: pickCustomerWithPhone,
+    options: customerOptions,
+    recentCount: customerRecentCount,
+    required: precisaCliente,
+    searchable: true,
+    addable: clientesEnabled,
+    onAddNew: st.openNewCustomer,
+    disabled: !clientesEnabled,
+    disabledHint: "Disponível no plano Negócio",
+  };
+  const seletorDeVendedora = {
+    ref: sellerPickerRef,
+    kind: "vendedora" as const, shortcut: "F2",
+    value: activeSellerValue,
+    onChange: (v: { id: string; name: string } | null) => {
+      if (!v) { selectEmployee(null, null); setSellerName(""); return; }
+      if (v.id.startsWith("__free__")) { selectEmployee(null, null); setSellerName(v.name); }
+      else void escolhaComPin.escolher({ id: v.id, nome: v.name }, () => { selectEmployee(v.id, v.name); setSellerName(v.name); });
+    },
+    options: employees,
+    required: precisaVendedora,
+    searchable: employees.length > 5,
+    addable: st.podeCadastrarVendedora,
+    onAddNew: st.openNewSeller,
+  };
+  const indicacao = <IndicadoPorChip referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />;
+  const pontosDaIndicacao = <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />;
+  const gradeDeProdutos = <ProductSection {...gradeProps} columns={st.productCols} minCard={productMinCard} />;
+  const doCarrinho = {
+    ...cartProps, ...linhasDoCarrinho, payMethods: pdvPayMethods, warrantySlot, creditoSlot,
+    remocaoArmada, itemEscolhido: temTeclado ? escolhidoAgora : null, mudandoQuantidade: !!itemMudando,
+  };
+
+  if (wide && caixaNovo.ligado) {
+    return (
+      <View style={s.root}>
+        <CaixaDesignStyle />
+        <CaixaNovo
+          altura={CONTENT_H}
+          busca={busca}
+          item={itemMudando ? { nome: itemMudando.name, quantidade: numeroDoItem(itemMudando.qty, itemMudando.unit) } : null}
+          buscaRef={linhaDaBuscaRef}
+          onTroca={abrirTroca}
+          mais={{
+            vale: st.vale || null, semInternet, onScan: handleScan, listening: scannerListening, lastCode: lastScannedCode, semCodigo: !!semProdutos,
+            semCadastro: sc && !semProdutos ? { aberto: semCadastroAberto, alternar: () => setSemCadastroAberto(v => !v) } : null,
+            caixa: caixaEnabled && !caixaLoading ? {
+              aberto: isAberto, alternar: st.openCaixaModal,
+              quem: isAberto ? [sessaoAtiva?.opened_by?.name, sessaoAtiva?.opened_at ? fmtSince(sessaoAtiva.opened_at) : null].filter(Boolean).join(" · ") || null : null,
+            } : null,
+            onTelaDeAntes: caixaNovo.usarAntes,
+            refs: { codigo: codigoManualRef, vale: valeRef, mais: maisRef },
+          }}
+          embaixoDaBusca={<>{previaDoCampo}{dicaDaBusca}{linhaSemCadastro}</>}
+          receber={passoReceber}
+          filtros={semProdutos || recebendo ? null : { categorias: categories, categoria: cat, escolher: setCat, zerados: { quantos: outOfStockCount, mostrando: showOutOfStock, alternar: alternarZerados } }}
+          familias={st.familiasDoCaixa && !recebendo ? { itens: st.familiasDoCaixa, ativa: st.familia, escolher: st.setFamilia } : null}
+          avisosDaLista={<>
+            {avisoDaAssinatura}
+            {!auth.isDemo && !semProdutos && <ConviteDeAvisos />}
+            <FaixaDaManha />
+            {faixaDaMudanca}
+            {blocoDasFaixas}
+            <FaixaDeConexao />
+            {operadorDoCaixa}
+          </>}
+          produtos={cartaoSemProdutos || gradeDeProdutos}
+          demonstracao={!!isDemo}
+          momento={receber?.ligado ? (momento.tipo === "vazio" ? { ...momento, comCliente: false } : momento) : null}
+          atalhos={{ aberta: legendaAberta, alternar: () => setLegendaAberta(v => !v) }}
+          estado={{
+            semInternet, lendo: scannerListening, ultimoCodigo: lastScannedCode, notaAutomatica: !!autoEmitNfce,
+            aberto: caixaEnabled && !caixaLoading ? isAberto : null, abrir: caixaEnabled && !caixaLoading ? st.openCaixaModal : null,
+          }}
+          venda={{
+            cart: doCarrinho, cabecaRef: cartHeadRef, ajustesRef, cliente: seletorDeCliente, vendedora: seletorDeVendedora,
+            cupom: { value: couponApplied, onChange: v => { if (v) setCouponApplied(v); else clearCoupon(); }, onValidate: handleValidateCoupon, semInternet },
+            avisos: <>{indicacao}{pontosDaIndicacao}{recuperada ? <VendaRecuperada {...recuperada} /> : null}{cartaoDaReserva}{faixaDaCondicional}</>,
+            caixaFechado: caixaEnabled && !caixaLoading && !isAberto, onAbrirCaixa: st.openCaixaModal,
+          }}
+        />
+        {modals}
+        <LegendaDosAtalhos aberta={legendaAberta} onFechar={() => setLegendaAberta(false)} ancora={linhaDaBuscaRef} />
+      </View>
+    );
+  }
+
   if (wide) {
     return (
       <View style={s.root}>
@@ -1024,15 +1133,8 @@ function CaixaScreenInner() {
             className={IS_WEB ? "caixa-scrollable" : undefined}
           >
             <View style={IS_WEB && vp.xxl ? ({ maxWidth: 1700, alignSelf: "center", width: "100%" } as any) : null}>
-              {mostrarAvisoAssine && <AvisoAssine trialEndsAt={auth.trialEndsAt} trial={(auth.company as any)?.trial} atraso={atraso} caixaVivo={temCaixaVivo(auth.company)} lojaOnlineDe={auth.company?.id} />}
-              {st.vendaRecuperada && (
-                <AvisoVendaRecuperada
-                  itens={st.vendaRecuperada.itens}
-                  conferirValores={st.vendaRecuperada.conferirValores}
-                  onLimpar={st.limparVendaRecuperada}
-                  onDispensar={st.dispensarVendaRecuperada}
-                />
-              )}
+              {avisoDaAssinatura}
+              {recuperada ? <AvisoVendaRecuperada {...recuperada} /> : null}
               {/* Sem produto nenhum, o valor da venda é a tela: o convite espera. */}
               {!auth.isDemo && !semProdutos && <ConviteDeAvisos />}
               {cartaoDaReserva}
@@ -1070,6 +1172,8 @@ function CaixaScreenInner() {
                   </View>
                 </View>
                 <View style={{ flex: 1, minWidth: 8 }} />
+                {/* Só a loja com a tela nova liberada (utils/caixaNovo.ts). */}
+                {caixaNovo.liberado ? <Pilula peq onPress={caixaNovo.usarNova} testID="caixa-usar-tela-nova">{TEXTOS_DO_CAIXA_NOVO.telaNova}</Pilula> : null}
                 {caixaEnabled && (
                   <CaixaButton
                     isAberto={isAberto}
@@ -1101,36 +1205,9 @@ function CaixaScreenInner() {
               {/* Barra de ações — botões de TEXTO com largura natural. Nada de
                   grid de colunas iguais (era o que truncava os rótulos). */}
               <View style={[s.actBar, IS_WEB && ({ position: "relative", zIndex: 50 } as any)]}>
-                <ActPerson
-                  ref={customerPickerRef}
-                  kind="cliente" shortcut="F3"
-                  value={activeCustomerValue}
-                  onChange={pickCustomerWithPhone}
-                  options={customerOptions}
-                  recentCount={customerRecentCount}
-                  required={precisaCliente}
-                  searchable
-                  addable={clientesEnabled}
-                  onAddNew={st.openNewCustomer}
-                  disabled={!clientesEnabled}
-                  disabledHint="Disponível no plano Negócio"
-                />
-                <ActPerson
-                  ref={sellerPickerRef}
-                  kind="vendedora" shortcut="F2"
-                  value={activeSellerValue}
-                  onChange={v => {
-                    if (!v) { selectEmployee(null, null); setSellerName(""); return; }
-                    if (v.id.startsWith("__free__")) { selectEmployee(null, null); setSellerName(v.name); }
-                    else void escolhaComPin.escolher({ id: v.id, nome: v.name }, () => { selectEmployee(v.id, v.name); setSellerName(v.name); });
-                  }}
-                  options={employees}
-                  required={precisaVendedora}
-                  searchable={employees.length > 5}
-                  addable={st.podeCadastrarVendedora}
-                  onAddNew={st.openNewSeller}
-                />
-                <IndicadoPorChip referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
+                <ActPerson {...seletorDeCliente} />
+                <ActPerson {...seletorDeVendedora} />
+                {indicacao}
                 <ActCoupon
                   ref={cupomRef}
                   value={couponApplied}
@@ -1145,7 +1222,7 @@ function CaixaScreenInner() {
               </View>
               {/* A frase dos pontos da indicação mora abaixo da barra, numa
                   linha própria — dentro dela desalinhava os chips (QA 23/09). */}
-              <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />
+              {pontosDaIndicacao}
 
               {semProdutos || recebendo ? null : (
               <View style={s.catRow}>
@@ -1162,7 +1239,7 @@ function CaixaScreenInner() {
                 </View>
               ) : null}
 
-              {recebendo ? null : cartaoSemProdutos || <ProductSection {...gradeProps} columns={st.productCols} minCard={productMinCard} />}
+              {recebendo ? null : cartaoSemProdutos || gradeDeProdutos}
 
               {isDemo && (
                 <View style={s.demoBanner}>
@@ -1179,7 +1256,7 @@ function CaixaScreenInner() {
             { width: st.cartWidth },
             IS_WEB && ({ height: "100%" } as any),
           ]}>
-            <CartPanel ref={cartHeadRef} {...cartProps} {...linhasDoCarrinho} payMethods={pdvPayMethods} warrantySlot={warrantySlot} creditoSlot={creditoSlot} compact={vp.compact} remocaoArmada={remocaoArmada} itemEscolhido={temTeclado ? escolhidoAgora : null} mudandoQuantidade={!!itemMudando} estreito={st.cartWidth < 384} fill />
+            <CartPanel ref={cartHeadRef} {...doCarrinho} compact={vp.compact} estreito={st.cartWidth < 384} fill />
           </View>
         </View>
 
