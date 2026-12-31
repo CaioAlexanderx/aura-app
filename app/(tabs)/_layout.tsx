@@ -24,6 +24,11 @@ import { painelNaFrente } from "@/utils/painelPerfumaria";
 import { useFrenteMecanica } from "@/hooks/useFrenteMecanica";
 import { abasComSalao } from "@/utils/salao";
 import { useSidebarLayout, applyLayoutToNav } from "@/hooks/useSidebarLayout";
+// 30/12/2026: loja MEI. "Meu ano" e o menu curto (Vender, Minhas notas, Meu ano).
+import { useMenuCurto } from "@/hooks/useMenuCurto";
+import { itensDoMenuCurto, soNaLojaMei } from "@/utils/meuAno";
+import { BarraCurta } from "@/components/meu-ano/BarraCurta";
+import { toast } from "@/components/Toast";
 import { moduloEstaOculto } from "@/constants/modulosOcultos";
 import { linhaDoPlanoNoMenu } from "@/utils/planoDoGrupo";
 import { MODULO_WHATSAPP_OFICIAL, empresaSandbox, whatsappOficialLiberadoPara } from "@/utils/whatsappOficialLiberado";
@@ -105,7 +110,10 @@ const NAV: NavSection[] = [
   // Chave PROPRIA "painel_perfumaria" (regra 3: MODULE_PLAN_MAP como Negocio e
   // PERM_TO_MODULES junto do painel). `perfumariaToggle`: so na frente
   // perfumaria ou com o override true da equipe (utils/painelPerfumaria).
-  { s: "Principal", i: [{ r: "/", l: "Painel", ic: "dashboard", mod: "painel" },{ r: "/black-friday", l: "Black Friday", ic: "tag", mod: "black_friday", temporada: true },{ r: "/painel-perfumaria", l: "Painel da perfumaria", ic: "bar_chart", mod: "painel_perfumaria", perfumariaToggle: true },{ r: "/financeiro", l: "Financeiro", ic: "wallet", mod: "financeiro" },{ r: "/nfe", l: "NF-e", ic: "file_text", mod: "nfe" }]},
+  // 30/12/2026: "Meu ano" (o ano da loja MEI contra o limite). Chave PROPRIA
+  // "meu_ano" (regra 3). So na loja MEI: utils/meuAno.soNaLojaMei tira o item
+  // nas outras, em "Todas as lojas" e com o servidor de antes.
+  { s: "Principal", i: [{ r: "/", l: "Painel", ic: "dashboard", mod: "painel" },{ r: "/black-friday", l: "Black Friday", ic: "tag", mod: "black_friday", temporada: true },{ r: "/painel-perfumaria", l: "Painel da perfumaria", ic: "bar_chart", mod: "painel_perfumaria", perfumariaToggle: true },{ r: "/financeiro", l: "Financeiro", ic: "wallet", mod: "financeiro" },{ r: "/nfe", l: "NF-e", ic: "file_text", mod: "nfe" },{ r: "/meu-ano", l: "Meu ano", ic: "bar_chart", mod: "meu_ano" }]},
   // 26/11/2026 (Caio): a secao "Contabil" (Contabilidade + Seu Analista) saiu
   // da sidebar. As rotas /contabilidade e /suporte seguem existindo; o Suporte
   // virou o botao SuporteButton ao lado do sino (mod "suporte").
@@ -382,6 +390,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   const visibleMods = useVisibleModules();
   const vistosWa = useWaGuias((s) => s.vistos);
   const { layout } = useSidebarLayout();
+  const menuCurto = useMenuCurto();
   const [editorOpen, setEditorOpen] = useState(false);
   const planoAtual = (co?.plan || "essencial") as string;
   const isStaff = (u as any)?.is_staff === true;
@@ -412,8 +421,8 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
   const paraConferirNoMenu = abertasParaConferir > 0 || isA(p || "", "/para-conferir");
   const rawFilteredNav = useMemo(
-    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav, mecanicaNav),
-    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav, mecanicaNav]
+    () => soNaLojaMei(buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav, mecanicaNav), menuCurto.lojaMei),
+    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav, mecanicaNav, menuCurto.lojaMei]
   );
 
   // filteredNav: rawFilteredNav + customizacoes do cliente aplicadas.
@@ -422,6 +431,10 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
     () => applyLayoutToNav(rawFilteredNav, layout),
     [rawFilteredNav, layout]
   );
+
+  // Loja MEI com o menu curto ligado; null e o menu inteiro.
+  const curto = menuCurto.ligado ? itensDoMenuCurto(rawFilteredNav) : null;
+  const verTudo = () => { menuCurto.mudar(false).then((ok) => { if (!ok) toast.error("Não deu para guardar o menu. Tente de novo."); }); };
 
   // ============================================================
   // Native fallback — preserva o sidebar antigo pra mobile native
@@ -446,7 +459,11 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         <CompanySwitcher variant="casca" />
       </div>
       <nav className="casca-lista" aria-label="Menu">
-        {filteredNav.map((s, g) => (
+        {curto ? (
+          <div className="casca-grupo">
+            {curto.map((i, pos) => <ItemDoMenu key={i.r} ordem={pos} nome={i.l} icone={i.ic} atual={isA(p, i.r)} onAbrir={() => ro.push(i.r as any)} />)}
+          </div>
+        ) : filteredNav.map((s, g) => (
           <div key={s.s} className="casca-grupo">
             <div className="casca-meta casca-grupo-nome casca-rotulo">{s.s}</div>
             {s.i.map((i, pos) => {
@@ -457,11 +474,19 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
             })}
           </div>
         ))}
+        {curto ? (
+          <button type="button" className="casca-item casca-personalizar" data-testid="menu-ver-tudo" onClick={verTudo} title="Ver tudo">
+            <Cantos />
+            <span className="casca-ic"><Icon name="grid" size={16} color="currentColor" /></span>
+            <span className="casca-nome casca-rotulo">Ver tudo</span>
+          </button>
+        ) : (
         <button type="button" className="casca-item casca-personalizar" onClick={() => setEditorOpen(true)} title="Personalizar menu">
           <Cantos />
           <span className="casca-ic"><Traco d={AJUSTES} px={16} /></span>
           <span className="casca-nome casca-rotulo">Personalizar menu</span>
         </button>
+        )}
       </nav>
       <SidebarEditor visible={editorOpen} onClose={() => setEditorOpen(false)} baseNav={rawFilteredNav} />
     </div>
@@ -488,6 +513,7 @@ function MBar() {
   const { user: u, company: co, logout } = useAuthStore();
   const visibleMods = useVisibleModules();
   const { layout } = useSidebarLayout();
+  const menuCurto = useMenuCurto();
   const [showMore, setShowMore] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const isStaff = (u as any)?.is_staff === true;
@@ -517,8 +543,8 @@ function MBar() {
   const abertasParaConferir = useAbertasNoMenu(visibleMods.has("para_conferir"));
   const paraConferirNoMenu = abertasParaConferir > 0 || isA(p || "", "/para-conferir");
   const rawFilteredNav = useMemo(
-    () => buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav, mecanicaNav),
-    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav, mecanicaNav]
+    () => soNaLojaMei(buildRawNav(visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav, mecanicaNav), menuCurto.lojaMei),
+    [visibleMods, isStaff, activeVertical, osEnabled, oticaEnabled, matconEnabled, blackFridayOn, personalizadosNoMenu, paraConferirNoMenu, comandaEnabledNav, loteValidadeNav, kitsEnabledNav, painelPerfumariaNav, mecanicaNav, menuCurto.lojaMei]
   );
 
   // filteredNav: aplica layout custom do cliente.
@@ -566,6 +592,10 @@ function MBar() {
   }, [filteredNav, MTABS.map(t => t.r).join()]);
 
   const filteredTabs = MTABS.filter(t => visibleMods.has(t.mod));
+
+  // Loja MEI com o menu curto ligado: so os tres. O "Ver tudo" mora em Meu ano.
+  const curto = menuCurto.ligado ? itensDoMenuCurto(rawFilteredNav) : null;
+  if (curto) return <BarraCurta itens={curto} atual={(r) => isA(p, r)} onAbrir={(r) => ro.push(r as any)} />;
 
   return (
     <View style={{ position: "relative", flexShrink: 0, zIndex: 50 } as any}>

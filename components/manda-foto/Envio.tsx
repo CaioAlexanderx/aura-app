@@ -15,9 +15,11 @@ import { escolherFotos } from "./fotoNoAparelho";
 import type { FilaDeFotos, FotoDaFila, RetratoDaFila } from "./filaDeFotos";
 import { BotaoCheio, D, LinkVioleta, PilulaComIcone, cartaoDeVidro, ehToque } from "./pecas";
 
-/** Os botões. Com `camera`, ela vem na frente; sem, a galeria é o botão cheio. */
-export function EscolherFotos({ fila, camera = ehToque(), mais, testID }: { fila: FilaDeFotos; camera?: boolean; mais?: boolean; testID?: string }) {
+/** Os botões. Com `camera`, ela vem na frente; sem, a galeria é o botão cheio.
+ *  `discreto`: a tela já tem outro botão cheio (um caderno para conferir), e nenhum daqui é. */
+export function EscolherFotos({ fila, camera = ehToque(), mais, discreto, testID }: { fila: FilaDeFotos; camera?: boolean; mais?: boolean; discreto?: boolean; testID?: string }) {
   const [semCamera, setSemCamera] = useState(false);
+  const Primeiro = discreto ? PilulaComIcone : BotaoCheio;
   async function abrir(pelaCamera: boolean) {
     const fotos = await escolherFotos({ camera: pelaCamera });
     if (fotos.length) { setSemCamera(false); fila.adicionar(fotos); }
@@ -26,13 +28,13 @@ export function EscolherFotos({ fila, camera = ehToque(), mais, testID }: { fila
   if (!camera) {
     return (
       <View testID={testID} style={{ gap: 10 }}>
-        <BotaoCheio d={D.galeria} onPress={() => { abrir(false); }} testID="manda-foto-galeria">{mais ? "Escolher mais fotos" : "Escolher fotos"}</BotaoCheio>
+        <Primeiro d={D.galeria} onPress={() => { abrir(false); }} testID="manda-foto-galeria">{mais ? "Escolher mais fotos" : "Escolher fotos"}</Primeiro>
       </View>
     );
   }
   return (
     <View testID={testID} style={{ gap: 10 }}>
-      <BotaoCheio d={D.camera} estica onPress={() => { abrir(true); }} testID="manda-foto-camera">{mais ? "Tirar mais uma foto" : "Tirar foto"}</BotaoCheio>
+      <Primeiro d={D.camera} estica onPress={() => { abrir(true); }} testID="manda-foto-camera">{mais ? "Tirar mais uma foto" : "Tirar foto"}</Primeiro>
       <PilulaComIcone d={D.galeria} estica onPress={() => { abrir(false); }} testID="manda-foto-galeria">Escolher da galeria</PilulaComIcone>
       {semCamera ? (
         <Text testID="manda-foto-sem-camera" accessibilityLiveRegion="polite" style={tx(13.5, C.ink2, "400", { lineHeight: 19 })}>

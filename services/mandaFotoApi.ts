@@ -124,10 +124,13 @@ export type LojaDoLink = { ligado: boolean; loja: string; vence_em?: string | nu
 export type LoteNaFila = {
   id: string;
   loja: { id: string; nome: string };
-  origem: OrigemDoLote;
+  /** "caderno": o caderno de fiado, só para a equipe (services/cadernoApi.ts). */
+  origem: OrigemDoLote | "caderno";
   status: StatusDoLote;
   fotos: number;
   pecas: number;
+  /** Linhas digitadas, só no caderno de fiado. */
+  fiados?: number;
   prazo: string | null;
   criado_em: string;
   /** null = sem prazo. Negativo = passou da hora. */
@@ -160,6 +163,8 @@ export type LoteDaEquipe = {
   texto: string | null;
   fotos: FotoDoLote[];
   pecas: PecaDoRascunho[];
+  /** As linhas, quando o envio é um caderno de fiado. */
+  fiados?: Array<{ id?: string; nome: string | null; valor: number | null; vence: string | null; confira: boolean }>;
 };
 
 // Foto em base64 é corpo grande: 10 s de padrão derruba envio em 4G.

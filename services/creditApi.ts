@@ -461,6 +461,31 @@ export type ManualEntryPayload = {
   new_account?: boolean;
 };
 
+/** 30/12/2026: "Anotar um fiado". Pessoa nova nasce só com o nome; sem juros, uma parcela. */
+export type FiadoPayload = { customer_id?: string; new_customer?: { name: string }; amount: number; first_due_date: string };
+
+export type ClienteDaBusca = { id: string; name: string; phone: string | null; cpf_cnpj?: string | null };
+
+/** GET /credit/vencem: uma linha por pessoa e por loja, com o valor do livro. */
+export type FiadoDoDia = {
+  customer_id: string;
+  company_id: string;
+  loja: string | null;
+  nome: string;
+  telefone: string | null;
+  /** O menor entre as parcelas do dia e o que a pessoa deve. */
+  valor: number;
+  /** AAAA-MM-DD */
+  vencimento: string;
+  parcelas: number;
+  /** "2/5"; null quando há mais de uma no dia. */
+  parcela: string | null;
+  saldo: number;
+  /** As parcelas somam mais que o livro: conferir antes de cobrar. */
+  confira: boolean;
+};
+export type FiadosDoDia = { hoje: string; dia: string; n: number; total: number; clientes: FiadoDoDia[] };
+
 export type ManualEntryResult = {
   customer: { id: string; name: string };
   transaction: { id: string; amount: number; type: string; notes: string; created_at: string };
@@ -811,8 +836,22 @@ export const creditApi = {
     return request<FinancialReceivables>(`/companies/${companyId}/financial/receivables`);
   },
 
-  searchCustomers(companyId: string, q: string): Promise<{ customers: Array<{ id: string; name: string; phone: string | null; cpf_cnpj: string | null }> }> {
-    return request(`${base(companyId)}/customers/search?q=${encodeURIComponent(q)}`);
+  /** `grupo`: procura também nas outras lojas do mesmo dono. */
+  searchCustomers(companyId: string, q: string, opts?: { grupo?: boolean }): Promise<{ customers: Array<{ id: string; name: string; phone: string | null; cpf_cnpj: string | null }> }> {
+    return request(`${base(companyId)}/customers/search?q=${encodeURIComponent(q)}${opts?.grupo ? "&grupo=1" : ""}`);
+  },
+
+  // A mesma chave a cada nova tentativa do mesmo fiado: o servidor devolve o
+  // que já anotou. Parcela, juros e carnê vão escritos para o servidor de antes.
+  anotarFiado(companyId: string, payload: FiadoPayload, chave: string): Promise<ManualEntryResult> {
+    return request(`${base(companyId)}/manual-entry`, {
+      method: "POST", body: { fiado: true, installments: 1, interest_rate: 0, new_account: true, ...payload }, headers: { "Idempotency-Key": chave },
+    });
+  },
+
+  /** `dia`: "amanha", "hoje" ou AAAA-MM-DD. Sem loja: todas as que a pessoa alcança. */
+  vencem(companyId: string | null, dia: string): Promise<FiadosDoDia> {
+    return request<FiadosDoDia>(`${companyId ? base(companyId) : "/me/credit"}/vencem?dia=${dia}`, { retry: 0 });
   },
 
   // 13/08/2026: aceita idempotencyKey opcional (gerada 1x por sessão de
