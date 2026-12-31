@@ -1522,7 +1522,7 @@ export function ItemFormModal({ visible, onClose, initialType = "product", editP
 
       onSaved?.();
       // Só avisa; quem oferece a arte é o Estoque, com o cadastro fechado.
-      if (arte) avisarPecaNova(arte);
+      if (arte) avisarPecaNova({ ...arte, produtoId: String(criado.id) });
       // O Salvar termina aqui. As fotos sobem soltas a partir do ref: fechar
       // ou começar o próximo item não espera o upload nem é atropelado por
       // ele — o fim só avisa por toast (auditoria 10/09).

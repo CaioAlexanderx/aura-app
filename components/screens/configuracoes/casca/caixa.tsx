@@ -25,6 +25,7 @@ import { fmtPct } from "@/utils/precoNoCartao";
 import { useCampoQueSalva, type CampoQueSalva, type Resultado } from "@/hooks/useCampoQueSalva";
 import { ValeTrocaPrazoCampo, type PaletaDoPrazo } from "@/components/screens/configuracoes/ValeTrocaPrazoCampo";
 import { ValePresenteValidadeCampo } from "@/components/screens/configuracoes/ValePresenteValidadeCampo";
+import { LinhaDoPrazoDasReservas } from "@/components/reservas/LinhaDoPrazoDasReservas";
 import { type PctKey } from "@/components/screens/configuracoes/useTaxaDaMaquininha";
 import { TEXTOS_DO_PRECO_NO_CARTAO, usePrecoNoCartao } from "@/components/screens/configuracoes/usePrecoNoCartao";
 import { C, tx } from "./cfgVisual";
@@ -132,6 +133,8 @@ export function BlocoNoFechamento() {
         salvo={<Salvo visivel={salvo("vale_presente_enabled") || salvo("vale_presente_validade_meses")} />}
         direita={<Interruptor value={valePresente} onValueChange={(v) => { gravar("vale_presente_enabled", v); }} label="Vale-presente" testID="toggle-vale-presente" />}
       />
+      {/* 31/12/2026 (Quero essa): só com a função ligada e para quem tem Estoque. */}
+      <LinhaDoPrazoDasReservas />
     </BlocoSolido>
   );
 }

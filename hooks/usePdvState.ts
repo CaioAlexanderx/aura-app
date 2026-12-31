@@ -166,6 +166,9 @@ import { loteValidadeLigado, modoVencidoNoCaixa } from "@/utils/loteValidade";
 import { chaveDaLinha, chaveDoVencido, kitZeradoPorVencido, kitsComVencido, limparConferidos, mapaDoVencido, primeiroVencidoSemConferir, vencidoAoLancar, type AvisoDeVencidoDados } from "@/utils/vencidoNoCaixa";
 import { lerItensDosKits } from "@/services/kitsApi";
 import { KIT_QUERY_KEY } from "@/hooks/useKits";
+// 31/12/2026 (Quero essa): a reserva que chegou pelo link da peça.
+import { useReservaNoCaixa, type InicialDoCadastro } from "@/hooks/useReservaNoCaixa";
+import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
 
 const PAGE_SIZE = 12;
 
@@ -369,6 +372,7 @@ export function usePdvState() {
   const condControle = useRef<ControleDaCondicional | null>(null);
   const mudancaControle = useRef<ControleDaMudanca | null>(null);
   const valeNoCaixaRef = useRef<ReturnType<typeof useValeNoCaixa> | null>(null);
+  const reservaRef = useRef<ReturnType<typeof useReservaNoCaixa> | null>(null);
   const {
     cart, payment, setPayment, lastSale, total: totalRaw, totalAfterCoupon,
     itemCount, isProcessing,
@@ -376,6 +380,7 @@ export function usePdvState() {
     setQuoteId, retomarGuardada, guardarVendaDaTela,
     comanda: comandaNoCarrinho, setComanda,
     registrarOrdemNoCarrinho, ordensNaVenda,
+    registrarReservaNoCarrinho, reservas: reservasNoCarrinho,
     freteValor, setFreteValor, frete,
     entrega, setEntrega,
     entregaDispensada, setEntregaDispensada,
@@ -410,6 +415,8 @@ export function usePdvState() {
     aoRecusarVale: () => { void valeNoCaixaRef.current?.conferirDeNovo(); },
     // ap-37: sem internet, a venda pela fila também exige caixa aberto.
     caixaObrigatorio: caixaEnabled,
+    // Quero essa: a venda com reserva saiu; a lista do cartão se atualiza.
+    aoVenderReservas: (venda, ids) => { void reservaRef.current?.aoVender(venda, ids); },
   });
   // "Alguns itens": o que desta cobrança ainda está no carrinho. Sem nada
   // dela, a venda já não é da comanda e a faixa sai.
@@ -725,6 +732,17 @@ export function usePdvState() {
   const [showCondicional, setShowCondicional] = useState(false);
   const [condicionalGuardada, setCondicionalGuardada] = useState<{ id: string; numero: string; cliente: string | null; companyId: string; pecas: number; due: string | null } | null>(null);
   useEffect(() => { if (!condicionalNoMenu && showCondicional) setShowCondicional(false); }, [condicionalNoMenu, showCondicional]);
+  /** O aviso de que a condicional foi guardada, e as listas que mudaram. */
+  function mostrarCondicionalGuardada(c: any, nome: string | null) {
+    setCondicionalGuardada({
+      id: idDaCondicionalGuardada(c) || "", numero: c?.numero_exibicao || "", cliente: c?.customer_name || nome || null, companyId: company?.id || "",
+      pecas: Array.isArray(c?.items) ? c.items.length : 0, due: c?.due_date || null,
+    });
+    if (company?.id) {
+      qc.invalidateQueries({ queryKey: ["products", company.id] });
+      qc.invalidateQueries({ queryKey: ["condicionais"] });
+    }
+  }
   const [freteAberto, setFreteAberto] = useState(false);
   useEffect(function() { if (cart.length === 0) setFreteAberto(false); }, [cart.length]);
   const freteOpen = freteEnabled && (freteAberto || frete > 0 || freteValor.length > 0);
@@ -991,6 +1009,8 @@ export function usePdvState() {
 
   // ── Estados de modais ────────────────────────────────────────────────────────
   const [showNewCustomer, setShowNewCustomer] = useState(false);
+  // Quero essa: nome e telefone de quem reservou, já no cadastro rápido.
+  const [inicialDoCadastro, setInicialDoCadastro] = useState<InicialDoCadastro | null>(null);
   // 03/11/2026 — Nova vendedora pelo seletor F2 (null = fechado; string =
   // aberto, com o nome já digitado).
   const [novaVendedora, setNovaVendedora] = useState<string | null>(null);
@@ -1191,6 +1211,34 @@ export function usePdvState() {
     setAvisoReserva({ nome: produto.name || "", estoque, reservado, vender });
     return true;
   }
+
+  // ── Quero essa (31/12/2026, hooks/useReservaNoCaixa) ───────────────────
+  // A folha das reservas mora no cartão; aberta, segura o leitor e os atalhos.
+  const [folhaDasReservas, setFolhaDasReservas] = useState(false);
+  const moda = useFrenteDeModa();
+  const reservaNoCaixa = useReservaNoCaixa({
+    companyId: company?.id,
+    barrada: () => {
+      if (condTravada) { avisarTravada(); return true; }
+      if (mudanca.ativa) { toast.info(TEXTOS_DA_MUDANCA.semMistura); return true; }
+      return isProcessing;
+    },
+    produtos: products as any[],
+    clientes: customers as any[],
+    clientesEnabled,
+    clienteDaVenda: { id: selectedCustomerId, nome: selectedCustomerName },
+    moda,
+    selectCustomer, addToCart,
+    registrar: registrarReservaNoCarrinho,
+    perguntar: (produto, v, lancar) => {
+      const separado = () => perguntarSeReservado(produto, v ? v.id : null, v ? v.stock : produto.stock, lancar);
+      return perguntarSeVencido(produto.id, v ? v.id : null, produto.name + (v ? " · " + v.label : ""), () => { if (!separado()) lancar(); }) || separado();
+    },
+    abrirCadastro: (inicial) => { setInicialDoCadastro(inicial); setShowNewCustomer(true); },
+    mostrarCarrinho: rolarAteOCarrinho,
+    aoGuardarCondicional: mostrarCondicionalGuardada,
+  });
+  reservaRef.current = reservaNoCaixa;
 
   // Lê um vale-presente fora do painel. O resultado fica no carrinho; no
   // celular ele está abaixo da grade, então o aviso também sobe.
@@ -1731,6 +1779,9 @@ export function usePdvState() {
     !escolhaDoCodigo &&
     // 31/12/2026: com "Avisar quando chegar" aberto, o bipe não entra na venda por baixo.
     !avisandoChegada &&
+    // Quero essa: a folha das reservas e a condicional aberta por uma delas.
+    !folhaDasReservas &&
+    !reservaNoCaixa.condicional &&
     // Número de comanda é digitado: o leitor não pode engolir as teclas.
     !comandas.showAdicionar &&
     !comandas.showFechar &&
@@ -1772,6 +1823,8 @@ export function usePdvState() {
     !!avisoComClientes ||
     !!avisoVencido ||
     avisandoChegada ||
+    folhaDasReservas ||
+    !!reservaNoCaixa.condicional ||
     !!escolhaDoCodigo;
 
   // ── Dados derivados para renderização ────────────────────────────────────────────
@@ -2139,8 +2192,22 @@ export function usePdvState() {
     pendingProduct, pendingBipe,
     closePendingProduct: () => { setPendingProduct(null); setPendingBipe(null); },
     showNewCustomer,
-    openNewCustomer:  () => setShowNewCustomer(true),
+    openNewCustomer:  () => { setInicialDoCadastro(null); setShowNewCustomer(true); },
     closeNewCustomer: () => setShowNewCustomer(false),
+    inicialDoCadastro,
+    // Quero essa: o cartão no topo do Caixa. null = nada na tela e nenhuma pergunta ao
+    // servidor. Só com uma loja aberta e o catálogo já na tela, para não atrasar a abertura.
+    reserva: company?.id && !isDemo && !consolidatedView && !carregandoProdutos && !vendaPresa
+      ? {
+          loja: company.id,
+          noCarrinho: Object.keys(reservasNoCarrinho),
+          comCondicional: condicionalNoMenu,
+          vender: reservaNoCaixa.vender,
+          abrirCondicional: reservaNoCaixa.abrirCondicional,
+          aoAbrirFolha: setFolhaDasReservas,
+        }
+      : null,
+    condicionalDaReserva: reservaNoCaixa.condicional,
     novaVendedora,
     podeCadastrarVendedora: podeCadastrarVendedora(permData),
     openNewSeller:  (nome?: string) => setNovaVendedora(nome || ""),
@@ -2178,18 +2245,14 @@ export function usePdvState() {
       // Guardou: o carrinho esvazia e aparece o aviso (nada foi cobrado). Só aqui.
       onCriada: (c: any) => {
         setShowCondicional(false);
-        setCondicionalGuardada({
-          id: idDaCondicionalGuardada(c) || "", numero: c?.numero_exibicao || "", cliente: c?.customer_name || selectedCustomerName || null, companyId: company?.id || "",
-          pecas: Array.isArray(c?.items) ? c.items.length : 0, due: c?.due_date || null,
-        });
         // Esvazia o carrinho; se houver linha que ficou fora (por peso, avulsa), só as peças saem dele.
         const foram = cart.filter((i: any) => linhaEhPecaDaCondicional(i, ehIdDeCatalogo));
         if (foram.length === cart.length) newSale({ manterVales: true });
         else foram.forEach((i: any) => removeItem(i.productId));
-        if (company?.id) {
-          qc.invalidateQueries({ queryKey: ["products", company.id] });
-          qc.invalidateQueries({ queryKey: ["condicionais"] });
-        }
+        mostrarCondicionalGuardada(c, selectedCustomerName);
+        // Quero essa: a peça reservada foi junto; a reserva sai da lista.
+        const reservadas = Object.keys(reservasNoCarrinho).filter((id) => foram.some((i: any) => i.productId === reservasNoCarrinho[id]));
+        if (company?.id && reservadas.length) void reservaNoCaixa.virouCondicional(company.id, reservadas);
       },
       guardada: condicionalGuardada,
       fecharAviso: () => setCondicionalGuardada(null),

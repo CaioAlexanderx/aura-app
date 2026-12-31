@@ -76,6 +76,7 @@ export const TEXTOS_DA_NOVA = {
   semLivreBarrada: "Sem unidade livre: não sai em condicional",
   // Vindo do Caixa (Opções › Condicional).
   veioDoCaixa: "Veio do Caixa:",
+  veioDaReserva: "Veio da reserva:",
   veioDoCaixaMudar: "Para mudar, use \"Voltar\".",
   // Linhas por peso/medida ou avulsas não entram na condicional e seguem no carrinho.
   veioDoCaixaFora: (n: number) => n === 1 ? "1 item vendido por peso ou avulso não entra e fica no carrinho." : `${n} itens vendidos por peso ou avulsos não entram e ficam no carrinho.`,
@@ -84,6 +85,7 @@ export const TEXTOS_DA_NOVA = {
   descartarTexto: "A cliente e as peças que você escolheu vão ser perdidas. Nada foi guardado nem cobrado.",
   // Vindo do Caixa: nada se perde, o carrinho do Caixa segue como está.
   descartarTextoCaixa: "As peças e a cliente continuam no carrinho do Caixa. Nada foi guardado nem cobrado.",
+  descartarTextoReserva: "A reserva continua no Caixa. Nada foi guardado nem cobrado.",
   descartarContinuar: "Continuar",
   descartar: "Descartar",
   nComClientes: (n: number) => (n === 1 ? "1 com cliente" : `${n} com clientes`),

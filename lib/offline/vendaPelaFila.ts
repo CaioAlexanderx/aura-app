@@ -42,6 +42,8 @@ const CAMPOS_DA_VENDA = new Set([
   // ap-30b: condição do crediário (o useCart só manda com mais de 1 parcela).
   // credit_account_id (juntar a um carnê aberto) continua só online.
   'installments', 'first_due_date',
+  // Quero essa: a reserva não segura a venda sem internet; vai junto na operação.
+  'reserva_id',
 ]);
 /** Campos de cada item que a venda pela fila sabe levar. */
 const CAMPOS_DO_ITEM = new Set(['product_id', 'variant_id', 'quantity', 'unit_price', 'item_discount', 'product_name_snapshot']);
@@ -187,6 +189,7 @@ export async function vendaDoCaixaPelaFila(
     // Caixa aberto online antes de a internet cair: a venda entra nessa
     // sessão no servidor (contrato §3) e conta no fechamento.
     sessaoLocalId: opts.sessaoLocalId ?? null,
+    reservaId: temValor(body.reserva_id) ? String(body.reserva_id) : null,
   };
   const conta = calcularVenda(base, agora);
   // Igual ao centavo: o que foi cobrado é o que vai para o caixa.

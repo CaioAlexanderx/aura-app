@@ -11,6 +11,8 @@ export type PecaNova = {
   preco: number;
   /** A foto escolhida no aparelho (data:): a arte não espera ela subir. */
   foto: string;
+  /** Só existe depois de guardar: quem avisa preenche. */
+  produtoId?: string;
 };
 
 export const usePecaNova = create<{ peca: PecaNova | null; avisar: (p: PecaNova) => void; limpar: () => void }>((set) => ({

@@ -15,6 +15,6 @@ export function ArteDaPecaNova({ cadastroAberto }: { cadastroAberto: boolean }) 
   if (!peca || cadastroAberto || !lerPreferencias(peca.loja).aoGuardar) return null;
   return (
     <FolhaDaArte visivel aoFechar={limpar} loja={peca.loja} titulo={moda ? "Peça guardada" : "Produto guardado"} apoio="A arte para postar já está pronta."
-      arte={{ tipo: "produto", nome: peca.nome, foto: peca.foto, tamanhos: peca.tamanhos, preco: peca.preco, selo: "Chegou novidade" }} />
+      arte={{ tipo: "produto", nome: peca.nome, foto: peca.foto, tamanhos: peca.tamanhos, preco: peca.preco, selo: "Chegou novidade", produtoId: peca.produtoId }} />
   );
 }

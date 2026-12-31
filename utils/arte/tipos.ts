@@ -41,6 +41,8 @@ export type ArteDeProduto = {
   /** O preço normal, quando a peça está em promoção ("De"). */
   precoDe?: number | null;
   selo?: string | null;
+  /** O produto na loja que abriu a arte: é dele o link de reserva da legenda. */
+  produtoId?: string;
 };
 
 export type ArteDeLista = {

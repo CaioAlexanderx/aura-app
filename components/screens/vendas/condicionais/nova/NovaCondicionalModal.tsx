@@ -51,7 +51,13 @@ export type NovaCondicionalProps = {
    * Veio do Caixa (Opções › Condicional, 29/11/2026): a cliente e as peças do carrinho já vêm
    * preenchidas e a janela abre direto no primeiro passo que falta (Cliente, Peças ou Prazo).
    */
-  doCaixa?: { cliente: ClienteDaCondicional | null; linhas: LinhaDoCaixa[]; foraDaCondicional?: number } | null;
+  doCaixa?: {
+    cliente: ClienteDaCondicional | null; linhas: LinhaDoCaixa[]; foraDaCondicional?: number;
+    /** Aberta por uma reserva do "Quero essa": os textos dizem reserva, e não carrinho. */
+    daReserva?: boolean;
+    /** Sem cadastro: abre no "+ Novo cliente", já preenchido. */
+    novoCliente?: { nome: string; tel: string } | null;
+  } | null;
 };
 
 export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicional, hoje, doCaixa }: NovaCondicionalProps) {
@@ -64,7 +70,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
   const [cliente, setCliente] = useState<ClienteDaCondicional | null>(null);
   const [telefoneAvulso, setTelefoneAvulso] = useState("");
   const [tentouContinuar, setTentouContinuar] = useState(false);
-  const [novoCliente, setNovoCliente] = useState<{ busca: string } | null>(null);
+  const [novoCliente, setNovoCliente] = useState<{ busca: string; inicial?: { nome: string; tel: string } } | null>(null);
   const [pecas, setPecas] = useState<PecaDaCondicional[]>([]);
   const [faltas, setFaltas] = useState<FaltaDaCondicional[] | null>(null);
   // X ou Cancelar com dado já escolhido: pergunta "Descartar esta condicional?" (QA rodada 2).
@@ -133,6 +139,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
         setCliente(doCaixa.cliente);
         setPecas(pecasDoCarrinho(doCaixa.linhas, ehIdDeCatalogo));
         setPasso(primeiroPassoDoCaixa(doCaixa.cliente, false));
+        if (!doCaixa.cliente && doCaixa.novoCliente) setNovoCliente({ busca: "", inicial: doCaixa.novoCliente });
       }
     }
     abertoAntes.current = visible;
@@ -241,6 +248,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
     <NovoClienteCondicional
       companyId={lojaAtiva}
       busca={novoCliente.busca}
+      inicial={novoCliente.inicial}
       onCancelar={() => setNovoCliente(null)}
       onPronto={(c) => { setCliente(c); setTelefoneAvulso(""); setNovoCliente(null); }}
     />
@@ -257,7 +265,7 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
       onFechar={fechar}
       corpo={
         <>
-        {!!doCaixa && <VeioDoCaixa cliente={cliente} pecas={pecas} total={total} fora={doCaixa.foraDaCondicional || 0} />}
+        {!!doCaixa && <VeioDoCaixa cliente={cliente} pecas={pecas} total={total} fora={doCaixa.foraDaCondicional || 0} daReserva={doCaixa.daReserva} />}
         {passo === 1 ? (
           <PassoCliente
             cliente={cliente}
@@ -291,18 +299,18 @@ export function NovaCondicionalModal({ visible, onClose, onCriada, onVerCondicio
   return (
     <>
       {casca}
-      {confirmaDescartar && <Descartar daCaixa={!!doCaixa} onContinuar={() => setConfirmaDescartar(false)} onDescartar={descartar} />}
+      {confirmaDescartar && <Descartar daCaixa={!!doCaixa} daReserva={!!doCaixa?.daReserva} onContinuar={() => setConfirmaDescartar(false)} onDescartar={descartar} />}
     </>
   );
 }
 
 /** O aviso tracejado petróleo no topo: "Veio do Caixa: Marina Duarte e 2 peças (R$ 319,80)". */
-function VeioDoCaixa({ cliente, pecas, total, fora }: { cliente: ClienteDaCondicional | null; pecas: PecaDaCondicional[]; total: number; fora: number }) {
+function VeioDoCaixa({ cliente, pecas, total, fora, daReserva }: { cliente: ClienteDaCondicional | null; pecas: PecaDaCondicional[]; total: number; fora: number; daReserva?: boolean }) {
   return (
     <View style={[e.nota, e.notaCaixa, { marginTop: 0, marginBottom: 14 }]} testID="nova-veio-do-caixa">
       <Icon name="hanger" size={14} color={CC.cdInk} />
       <Text style={e.notaTxt}>
-        {T.veioDoCaixa}{" "}
+        {daReserva ? T.veioDaReserva : T.veioDoCaixa}{" "}
         {!!cliente && <Text style={{ fontWeight: "700", color: Colors.ink }}>{cliente.name}</Text>}
         {!!cliente && " e "}
         <Text style={{ fontWeight: "700", color: Colors.ink }}>{frasePecasDoCaixa(pecas.length)}</Text>
