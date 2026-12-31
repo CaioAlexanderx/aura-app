@@ -49,6 +49,7 @@ import {
   Feed, FeedItem, StoreEvent, EventIcon, AccentToken,
   visualForEvent, rotaDoEvento, seloDoCard, relTime,
 } from '@/components/notificationEventModel';
+import { rotaNaEmpresaAberta } from '@/utils/empresaPeloLink';
 import { NotificationPrefs } from '@/components/NotificationPrefs';
 import { WebPortal } from '@/components/WebPortal';
 import { useRouter } from 'expo-router';
@@ -613,7 +614,7 @@ function useFeedBody(props: InnerProps) {
     props.markEventRead(ev.id);
     const rota = rotaDoEvento(ev);
     if (rota) {
-      try { router?.push(rota as any); } catch (_) { /* rota inválida — não derruba a gaveta */ }
+      try { router?.push(rotaNaEmpresaAberta(rota, props.companyId) as any); } catch (_) { /* rota inválida — não derruba a gaveta */ }
       props.onClose();
     }
   }, [props, router]);

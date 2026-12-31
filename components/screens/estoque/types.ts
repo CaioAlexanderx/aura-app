@@ -110,6 +110,9 @@ export type Product = {
   // Aura-backend#1072). Ausentes = backend sem a trava: nada muda.
   reservedQty?: number;
   reservedByVariant?: Record<string, number>;
+  /** 31/12/2026: reservas do link "Quero essa". Ausentes com a função desligada. */
+  linkReservedQty?: number;
+  linkReservedByVariant?: Record<string, number>;
   /** C13 (Venda condicional): peças com clientes (GET /products, só com a trava ligada). */
   outQty?: number;
   outByVariant?: Record<string, number>;

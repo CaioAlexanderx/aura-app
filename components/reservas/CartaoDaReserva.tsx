@@ -154,6 +154,7 @@ function Frase({ r, moda }: { r: Reserva; moda: boolean }) {
         <Text style={{ fontWeight: "700" }}>{primeiroNome(r.nome)}</Text>{" reservou "}<Text style={{ fontWeight: "700" }}>{pecaDaReserva(r, moda)}</Text>.
       </Text>
       {r.peca_em ? <Text testID="reserva-peca-em" style={[tx(13.5, C.ink2, "400", { lineHeight: 19 }), QUEBRA]}>{T.estaEm(r.peca_em, moda)}</Text> : null}
+      {r.tem_no_estoque === false ? <Text testID="reserva-sem-estoque" style={tx(13.5, C.ink2, "400", { lineHeight: 19 })}>{T.semEstoque}</Text> : null}
     </View>
   );
 }
@@ -242,7 +243,7 @@ function Folha({ lista, loja, agora, moda, podePrazo, comCondicional, preso, onF
                 {comCondicional ? <Pilula onPress={() => onCondicional(r)} disabled={parado} testID={`reserva-condicional-${r.id}`}>{T.condicional}</Pilula> : null}
                 <BotaoChamar nome={nome} onPress={() => onChamar(r)} testID={`reserva-chamar-${r.id}`} />
                 {podePrazo ? <Pilula onPress={() => estender(r)} disabled={parado} testID={`reserva-estender-${r.id}`}>{T.estender}</Pilula> : null}
-                <Pilula onPress={() => setConfirmando(r.id)} disabled={parado} testID={`reserva-cancelar-${r.id}`}>{T.cancelar}</Pilula>
+                <Link peq onPress={() => setConfirmando(r.id)} desligado={parado} testID={`reserva-cancelar-${r.id}`}>{T.cancelar}</Link>
               </View>
             )}
           </View>

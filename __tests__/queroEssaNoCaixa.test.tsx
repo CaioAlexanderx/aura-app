@@ -23,7 +23,7 @@ jest.mock("@/stores/auth", () => {
 jest.mock("@/components/Toast", () => ({ toast: { error: jest.fn(), success: jest.fn(), info: jest.fn(), warning: jest.fn() } }));
 jest.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: undefined, isLoading: false }),
-  useQueryClient: () => ({ invalidateQueries: jest.fn(), setQueryData: jest.fn() }),
+  useQueryClient: () => ({ invalidateQueries: jest.fn(), setQueryData: jest.fn(), getQueryData: () => (globalThis as any).__reservas }),
   useMutation: () => ({ mutate: jest.fn(), mutateAsync: jest.fn() }),
 }));
 jest.mock("expo-router", () => ({
@@ -82,7 +82,7 @@ const vender = async (r: any) => { let ok: any; await act(async () => { ok = awa
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   jest.clearAllMocks(); window.localStorage.clear(); window.sessionStorage.clear();
-  (globalThis as any).__produtos = [VESTIDO, BLUSA]; (globalThis as any).__clientes = []; (globalThis as any).__ajustes = {};
+  (globalThis as any).__produtos = [VESTIDO, BLUSA]; (globalThis as any).__clientes = []; (globalThis as any).__ajustes = {}; (globalThis as any).__reservas = undefined;
   Object.assign((globalThis as any).__estadoAuth, { isDemo: false, consolidatedView: false });
   mockVariantes.mockResolvedValue({ variants: [{ ...VM, id: "vP", size: "P" }, VM] });
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
@@ -172,4 +172,113 @@ test("na demonstração e em Todas as lojas não há cartão nem consulta", asyn
   expect(st.reserva).toBeNull();
   Object.assign((globalThis as any).__estadoAuth, { isDemo: false, consolidatedView: true }); await montar();
   expect(st.reserva).toBeNull();
+});
+
+describe("vender uma peça reservada pelo link", () => {
+  const daqui = 60 * 60_000;
+  const reservas = (...rs: any[]) => { (globalThis as any).__reservas = { prazo_horas: 24, pode_mudar_prazo: true, itens: rs.map(([id, nome, produto, variante]: any[]) => ({ ...RESERVA, id, nome, vence_em: new Date(Date.now() + daqui).toISOString(), produto: { id: produto.id, nome: produto.name, foto: null }, variant_id: variante || null })) }; };
+  const BOLSA = { id: "77777777-7777-4777-8777-777777777777", name: "Bolsa Pequena", price: 99.9, stock: 1, unit: "un", linkReservedQty: 1, linkReservedByVariant: {} };
+  const SAIA = { ...VESTIDO, id: "88888888-8888-4888-8888-888888888888", name: "Saia Plissada", linkReservedQty: 1, linkReservedByVariant: { vM: 1 } };
+  const com = (...p: any[]) => { (globalThis as any).__produtos = p; };
+  const tocarNa = (p: any) => act(async () => { st.handleAddProduct(p); });
+  const frase = () => { const d = (st.avisoReserva as any)?.doLink; return d ? `${d.quem} ${d.estoque}` : null; };
+
+  test("no toque da grade, com o nome, e sem a trava do Pedido", async () => {
+    com(BOLSA); reservas(["r1", "Ana Exemplo", BOLSA]); await montar();
+    expect(st.reservaLiberada).toBe(false);
+    await tocarNa(BOLSA);
+    expect(frase()).toBe("Ana reservou esta peça pelo link. Só tem 1 no estoque.");
+    expect(itens()).toEqual([]); expect([st.scannerListening, st.janelaAberta]).toEqual([false, true]);
+    await act(async () => { st.venderReservado(); });
+    expect(itens()).toEqual([[BOLSA.id, 1]]); expect(st.reserva!.noCarrinho).toEqual([]);
+  });
+
+  test("duas pessoas; e a reserva que não está na lista desta loja, sem nome", async () => {
+    const duas = { ...BOLSA, stock: 2, linkReservedQty: 2 };
+    com(duas); reservas(["r1", "Ana", duas], ["r2", "Bia", duas]); await montar(); await tocarNa(duas);
+    expect(frase()).toBe("2 pessoas reservaram esta peça pelo link. Só tem 2 no estoque.");
+    await act(async () => { st.naoVenderReservado(); });
+    reservas(); await tocarNa({ ...BOLSA });
+    expect(frase()).toBe("Esta peça está reservada pelo link. Só tem 1 no estoque.");
+  });
+
+  test("ainda sobra: entra direto, e pergunta só quando passa do livre", async () => {
+    const tres = { ...BOLSA, stock: 3 };
+    com(tres); reservas(["r1", "Ana", tres]); await montar();
+    await tocarNa(tres); await tocarNa(tres); expect(st.avisoReserva).toBeNull();
+    await tocarNa(tres); expect(frase()).toContain("Só tem 3 no estoque."); expect(itens()).toEqual([[tres.id, 2]]);
+  });
+
+  test("na escolha do tamanho: só no tamanho reservado", async () => {
+    com(SAIA); reservas(["r1", "Ana", SAIA, "vM"]); await montar();
+    await tocarNa(SAIA); await act(async () => { st.handleVariantSelected({ id: "vP", label: "P", price: 10, stock: 1 }); });
+    expect(st.avisoReserva).toBeNull(); expect(itens()).toEqual([[SAIA.id + "__vP", 1]]);
+    await tocarNa(SAIA); await act(async () => { st.handleVariantSelected({ id: "vM", label: "M", price: 10, stock: 1 }); });
+    expect(frase()).toBe("Ana reservou esta peça pelo link. Só tem 1 no estoque.");
+  });
+
+  test("no bipe achado no servidor: produto e etiqueta da variação", async () => {
+    com(); reservas(); await montar();
+    mockScan.mockResolvedValueOnce({ match: "exact", source: "barcode", product: { id: "p-bipe", name: "Cinto", price: 59.9, stock_qty: 1, link_reserved_qty: 1, link_reserved_by_variant: {}, variants: [] } });
+    await act(async () => { await st.handleScan("7891234567890"); });
+    expect(frase()).toBe("Esta peça está reservada pelo link. Só tem 1 no estoque.");
+    await act(async () => { st.naoVenderReservado(); });
+    mockScan.mockResolvedValueOnce({ match: "exact", source: "variant_barcode", variant_id: "vG", variant_link_reserved_qty: 1, effective_price: 10, product: { id: "p-etiqueta", name: "Short", price: 10 } });
+    await act(async () => { await st.handleScan("7891234567891"); });
+    await act(async () => { st.handleVariantSelected({ id: "vG", label: "G", price: 10, stock: 1 }); });
+    expect(st.avisoReserva).toMatchObject({ nome: "Short", estoque: 1, reservado: 1 }); expect(itens()).toEqual([]);
+  });
+
+  test("no + e na quantidade digitada do carrinho", async () => {
+    const duas = { ...BOLSA, stock: 2 };
+    com(duas, SAIA); reservas(["r1", "Ana", duas], ["r2", "Bia", SAIA, "vM"]); await montar();
+    await tocarNa(duas); expect(st.avisoReserva).toBeNull();
+    await act(async () => { st.cartProps.onInc(duas.id); });
+    expect(frase()).toBe("Ana reservou esta peça pelo link. Só tem 2 no estoque."); expect(itens()).toEqual([[duas.id, 1]]);
+    await act(async () => { st.venderReservado(); }); expect(itens()).toEqual([[duas.id, 2]]);
+    await act(async () => { st.cartProps.onDec(duas.id); }); expect(st.avisoReserva).toBeNull();
+    await act(async () => { st.cartProps.onSetQty(duas.id, 2); }); expect(frase()).toContain("Ana");
+    await act(async () => { st.naoVenderReservado(); }); expect(itens()).toEqual([[duas.id, 1]]);
+    // Com tamanho, o estoque é o que o seletor leu.
+    await tocarNa(SAIA); await act(async () => { st.handleVariantSelected({ id: "vM", label: "M", price: 10, stock: 2 }); });
+    expect(st.avisoReserva).toBeNull();
+    await act(async () => { st.cartProps.onInc(SAIA.id + "__vM"); }); expect(frase()).toBe("Bia reservou esta peça pelo link. Só tem 2 no estoque.");
+  });
+
+  test("Virar venda não pergunta pela própria reserva; pergunta quando há outra e falta", async () => {
+    const r = (id: string, nome: string) => ({ ...RESERVA, id, nome, produto: { id: BOLSA.id, nome: BOLSA.name, foto: null }, variant_id: null });
+    com(BOLSA); reservas(["r1", "Ana", BOLSA]); await montar();
+    await vender(r("r1", "Ana")); expect(st.avisoReserva).toBeNull(); expect(itens()).toEqual([[BOLSA.id, 1]]);
+    // A da Ana já está no carrinho e sai da conta: só a da Bia pergunta.
+    const duas = { ...BOLSA, stock: 1, linkReservedQty: 2 };
+    com(duas); reservas(["r1", "Ana", duas], ["r2", "Bia", duas]); await montar();
+    await tocarNa(duas); expect(frase()).toBe("Bia reservou esta peça pelo link. Só tem 1 no estoque.");
+    await act(async () => { st.naoVenderReservado(); });
+    await vender(r("r2", "Bia")); expect(st.avisoReserva).toBeNull(); expect(st.reserva!.noCarrinho).toEqual(["r1", "r2"]);
+  });
+
+  test("Virar venda com outra reserva da mesma peça e uma unidade só: pergunta, e só liga se vender", async () => {
+    const duas = { ...BOLSA, linkReservedQty: 2 };
+    com(duas); reservas(["r1", "Ana", duas], ["r2", "Bia", duas]); await montar();
+    await vender({ ...RESERVA, id: "r2", nome: "Bia", produto: { id: duas.id, nome: duas.name, foto: null }, variant_id: null });
+    expect(frase()).toBe("Ana reservou esta peça pelo link. Só tem 1 no estoque."); expect(st.reserva!.noCarrinho).toEqual([]);
+    await act(async () => { st.venderReservado(); }); expect(st.reserva!.noCarrinho).toEqual(["r2"]);
+  });
+
+  test("pedido e link juntos: soma os dois; só o pedido já faz faltar, o texto dele", async () => {
+    (globalThis as any).__estadoAuth.user = { id: "u-1", is_staff: true };
+    const p = { ...BOLSA, stock: 2, reservedQty: 1, reservedByVariant: {} };
+    com(p, BLUSA); reservas(["r1", "Ana", p]); await montar();
+    await tocarNa(p); expect(frase()).toBe("Ana reservou esta peça pelo link. Só tem 2 no estoque.");
+    await act(async () => { st.naoVenderReservado(); });
+    await tocarNa(BLUSA); expect(st.avisoReserva).toBeTruthy(); expect(frase()).toBeNull();
+    (globalThis as any).__estadoAuth.user = { id: "u-1", is_staff: false };
+  });
+
+  test("função desligada (sem os campos): toque, + e Virar venda de sempre", async () => {
+    const sem = { id: BOLSA.id, name: BOLSA.name, price: 99.9, stock: 1, unit: "un" };
+    com(sem); reservas(["r1", "Ana", sem]); await montar();
+    await tocarNa(sem); await act(async () => { st.cartProps.onInc(sem.id); });
+    expect(st.avisoReserva).toBeNull(); expect(itens()).toEqual([[sem.id, 2]]);
+  });
 });

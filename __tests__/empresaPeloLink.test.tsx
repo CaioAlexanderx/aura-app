@@ -21,7 +21,7 @@ jest.mock("@/stores/auth", () => {
 });
 
 import {
-  CONSOLIDADO, lerEmpresaDoLink, precisaTrocarEmpresa, podeAbrirConsolidado, urlSemEmpresa, avisoSemAcesso,
+  CONSOLIDADO, lerEmpresaDoLink, precisaTrocarEmpresa, podeAbrirConsolidado, urlSemEmpresa, rotaNaEmpresaAberta, avisoSemAcesso,
 } from "@/utils/empresaPeloLink";
 import { useEmpresaPeloLink } from "@/hooks/useEmpresaPeloLink";
 
@@ -62,6 +62,14 @@ describe("funções puras", () => {
     expect(urlSemEmpresa("https://app.getaura.com.br/crediario?filtro=atraso&empresa=abc")).toBe("/crediario?filtro=atraso");
     expect(urlSemEmpresa("https://app.getaura.com.br/crediario?empresa=abc#x")).toBe("/crediario#x");
     expect(urlSemEmpresa("https://app.getaura.com.br/crediario?filtro=atraso")).toBeNull();
+  });
+
+  it("rotaNaEmpresaAberta: tira o parâmetro só quando o link é da loja aberta", () => {
+    expect(rotaNaEmpresaAberta("/pdv?empresa=L1", "L1")).toBe("/pdv");
+    expect(rotaNaEmpresaAberta("/estoque?repor=1&empresa=L1", "L1")).toBe("/estoque?repor=1");
+    expect(rotaNaEmpresaAberta("/pdv?empresa=L2", "L1")).toBe("/pdv?empresa=L2");
+    expect(rotaNaEmpresaAberta("/pdv?empresa=L2", null)).toBe("/pdv?empresa=L2");
+    expect(rotaNaEmpresaAberta("/pdv", "L1")).toBe("/pdv");
   });
 
   it("aviso discreto por motivo", () => {
@@ -166,5 +174,37 @@ describe("useEmpresaPeloLink", () => {
     act(() => { r.update(<Sonda />); });
     act(() => { r.update(<Sonda />); });
     expect(mockSwitch).toHaveBeenCalledTimes(1);
+  });
+
+  // 31/12/2026: a troca tira a tela do lugar e o endereço volta para "/". O
+  // caminho do link fica guardado para o reload cair nele.
+  describe("no web, cai na tela do link depois da troca", () => {
+    const RN = require("react-native");
+    const guardado = () => window.sessionStorage.getItem("aura_post_switch_redirect");
+    beforeEach(() => {
+      RN.Platform.OS = "web"; window.sessionStorage.clear();
+      window.history.replaceState(null, "", "/pdv?aba=1&empresa=outra");
+    });
+    afterEach(() => { RN.Platform.OS = "ios"; window.history.replaceState(null, "", "/"); });
+
+    it("guarda o caminho sem o ?empresa=", async () => {
+      mockParams = { empresa: "outra" };
+      mockSwitch.mockReturnValue(new Promise(() => {}));
+      montar();
+      expect(guardado()).toBe("/pdv?aba=1");
+    });
+    it("sem acesso à loja: esquece o caminho", async () => {
+      mockParams = { empresa: "outra" };
+      mockSwitch.mockRejectedValue({ status: 403 });
+      await act(async () => { renderer.create(<Sonda />); });
+      expect(mockToastInfo).toHaveBeenCalled();
+      expect(guardado()).toBeNull();
+    });
+    it("a loja do link já é a aberta: não guarda nada", () => {
+      mockParams = { empresa: mockState.company.id };
+      montar();
+      expect(mockSwitch).not.toHaveBeenCalled();
+      expect(guardado()).toBeNull();
+    });
   });
 });

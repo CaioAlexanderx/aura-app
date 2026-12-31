@@ -33,7 +33,8 @@ export function ReservaNaLinha({ estoque, reservado, comClientes = 0, paraResolv
 }
 
 const s = StyleSheet.create({
-  linha: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 6, marginTop: 4 },
+  // Estreita: no celular, selo e livres na mesma linha espremiam o nome da peça.
+  linha: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", columnGap: 6, rowGap: 2, marginTop: 4, maxWidth: 128 },
   selo: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 99, backgroundColor: "rgba(37,99,235,0.16)" },
   seloTxt: { fontSize: 11, fontWeight: "700", color: IS_DARK_MODE ? "#93c5fd" : "#1e40af" },
   livres: { fontSize: 12, color: Colors.ink2 },

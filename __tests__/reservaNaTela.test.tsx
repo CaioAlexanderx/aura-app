@@ -11,12 +11,14 @@ jest.mock("@/services/api", () => ({ request: jest.fn(), companiesApi: { variant
 jest.mock("@/stores/auth", () => ({ useAuthStore: () => ({ company: { id: "c1" } }) }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: jest.fn(() => ({ data: undefined, isLoading: false })) }));
 jest.mock("@/components/ProductImageUpload", () => ({ ProductImageUpload: "ProductImageUpload" }));
+jest.mock("@/components/WebPortal", () => ({ WebPortal: ({ children }: any) => children }));
 
 import React from "react";
 import renderer, { act } from "react-test-renderer";
 import { ProductGrid } from "@/components/screens/pdv/ProductGrid";
 import { ProductRow } from "@/components/screens/estoque/ProductRow";
 import { ProductTableWeb } from "@/components/screens/estoque/ProductTableWeb";
+import { AvisoDeReserva } from "@/components/screens/pdv/AvisoDeReserva";
 import { mapApiProduct } from "@/hooks/useProducts";
 import {
   reservadoDoProduto, livresParaVender, vendaInvadeReserva, camposDaReserva, TEXTOS_DA_RESERVA,
@@ -110,5 +112,40 @@ describe("Estoque: reserva na linha", () => {
     expect(flattenText(porTestID(tree, "estoque-reservado-" + VESTIDO.id)[0].children)).toBe("1 reservado3 livres para vender");
     // A linha sem reserva não ganha nada: o texto aparece uma vez só, na do vestido.
     expect(flattenText(tree.toJSON() as any).split("reservado").length - 1).toBe(1);
+  });
+});
+
+describe("reservas do link \"Quero essa\" (31/12/2026)", () => {
+  const { reservedQty: _r, ...SEM_PEDIDO } = VESTIDO;
+  const DO_LINK = { ...SEM_PEDIDO, linkReservedQty: 1, linkReservedByVariant: {} };
+  const AMBOS = { ...VESTIDO, linkReservedQty: 2, linkReservedByVariant: {} };
+  const selo = (t: renderer.ReactTestRenderer, id: string) => (porTestID(t, id).length ? flattenText(t.toJSON()) : null);
+
+  test("o Caixa conta o link sem a trava do Pedido, e soma os dois com ela", () => {
+    const caixa = (p: any, liberada: boolean) => montar(<ProductGrid products={[p]} qtyById={{} as any} onAdd={() => {}} reservaLiberada={liberada} />);
+    expect(selo(caixa(DO_LINK, false), "grid-reservado-" + VESTIDO.id)).toContain("1 reservado");
+    expect(selo(caixa(AMBOS, false), "grid-reservado-" + VESTIDO.id)).toContain("2 reservados");
+    expect(selo(caixa(AMBOS, true), "grid-reservado-" + VESTIDO.id)).toContain("3 reservados");
+    expect(porTestID(caixa(SEM_PEDIDO, true), "grid-reservado-" + VESTIDO.id)).toHaveLength(0);
+  });
+
+  test("o Estoque também, com os livres descontando os dois", () => {
+    const linha = (p: any, liberada: boolean) => flattenText(montar(<ProductRow product={p} reservaLiberada={liberada} />).toJSON());
+    expect(linha(DO_LINK, false)).toContain("1 reservado"); expect(linha(DO_LINK, false)).toContain("3 livres para vender");
+    expect(linha(AMBOS, true)).toContain("3 reservados"); expect(linha(AMBOS, true)).toContain("1 livre para vender");
+    expect(linha(SEM_PEDIDO, true)).not.toContain("reservado");
+    const tabela = flattenText(montar(<ProductTableWeb items={[DO_LINK]} bulkMode={false} bulkSelected={new Set()} onSelect={() => {}} canLink={false} onEdit={() => {}} {...({} as any)} />).toJSON());
+    expect(tabela).toContain("1 reservado");
+  });
+
+  test("sem os campos na resposta, o produto não ganha chave", () => {
+    expect(Object.keys(mapApiProduct({ id: "p", name: "x" }))).not.toContain("linkReservedQty");
+    expect(mapApiProduct({ id: "p", name: "x", link_reserved_qty: 2, link_reserved_by_variant: { v: 2 } })).toMatchObject({ linkReservedQty: 2, linkReservedByVariant: { v: 2 } });
+  });
+
+  test("a janela diz quem reservou, sem a pergunta no texto; a do pedido não muda", () => {
+    const janela = (doLink?: any) => flattenText(montar(<AvisoDeReserva aviso={{ nome: "Vestido", estoque: 1, reservado: 1, doLink }} onNaoVender={() => {}} onVender={() => {}} />).toJSON());
+    expect(janela({ quem: "Ana reservou esta peça pelo link.", estoque: "Só tem 1 no estoque." })).toBe("VestidoAna reservou esta peça pelo link. Só tem 1 no estoque.Não venderVender mesmo assim");
+    expect(janela()).toBe("VestidoEsta peça está reservada em pedido guardado. Só tem 1 no estoque. Vender mesmo assim?Não venderVender mesmo assim");
   });
 });

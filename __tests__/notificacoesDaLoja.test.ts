@@ -7,7 +7,7 @@
 // sumir do feed (o backend vai continuar criando `loja_*` novos).
 // ============================================================
 import {
-  buildFeed, visualForEvent, ordersToEvents, mergePrefs, defaultPrefs, allMuted,
+  buildFeed, visualForEvent, ordersToEvents, mergePrefs, prefsDoServidor, prefVisivel, defaultPrefs, allMuted,
   dayLabel, severityLabel, StoreEvent, rotaDoEvento, PREF_ROWS,
 } from "@/components/notificationEventModel";
 
@@ -336,5 +336,46 @@ describe("módulos da gaveta", () => {
   test("NotificationDrawer e NotificationPrefs carregam", () => {
     expect(typeof require("@/components/NotificationDrawer").NotificationDrawer).toBe("function");
     expect(typeof require("@/components/NotificationPrefs").NotificationPrefs).toBe("function");
+  });
+});
+
+// 31/12/2026 (Quero essa): alguém reservou uma peça pelo link.
+describe("reserva nova", () => {
+  const TIPO = "loja_reserva_nova";
+  const linha = PREF_ROWS.find((r) => r.type === TIPO)!;
+
+  test("sacola violeta em \"Precisa de você\", mesmo com a severidade do servidor", () => {
+    const v = visualForEvent({ type: TIPO, severity: "atencao" });
+    expect(v).toMatchObject({ label: "Reserva nova", icon: "sacola", accent: "violet", requiresAction: true, ctaLabel: "Abrir o Caixa" });
+    expect(visualForEvent({ type: TIPO, severity: "critico" }).accent).toBe("red");
+    // As outras de atenção continuam âmbar.
+    expect(visualForEvent({ type: "loja_estoque_baixo", severity: "atencao" }).accent).toBe("amber");
+    expect(buildFeed([ev({ id: "a", type: TIPO, severity: "atencao" })], AGORA).acoes).toHaveLength(1);
+  });
+
+  test("o toque leva a loja certa; sem link, o Caixa", () => {
+    expect(rotaDoEvento({ type: TIPO, cta_route: "/pdv?empresa=L2" })).toBe("/pdv?empresa=L2");
+    expect(rotaDoEvento({ type: TIPO })).toBe("/pdv");
+  });
+
+  test("a preferência só existe quando o catálogo do servidor traz o tipo", () => {
+    expect(linha).toMatchObject({ nome: "Reserva nova", padrao: true });
+    // Função desligada: `preferences` já traz a chave, o catálogo não.
+    const desligada = prefsDoServidor({ preferences: { ...defaultPrefs(), [TIPO]: true }, catalog: [{ type: "loja_pedido_novo" }] });
+    expect(TIPO in desligada).toBe(false); expect(prefVisivel(linha, desligada)).toBe(false);
+    expect(TIPO in prefsDoServidor(null)).toBe(false);
+    const ligada = prefsDoServidor({ preferences: { [TIPO]: false }, catalog: [{ type: TIPO }] });
+    expect(ligada[TIPO]).toBe(false); expect(prefVisivel(linha, ligada)).toBe(true);
+  });
+
+  test("gravar outra preferência não manda o tipo que o servidor pode não conhecer", () => {
+    expect(TIPO in mergePrefs({ ...prefsDoServidor(null), loja_pedido_novo: false })).toBe(false);
+    expect(mergePrefs({ ...defaultPrefs(), [TIPO]: false })[TIPO]).toBe(false);
+  });
+
+  test("tudo desligado conta a reserva só quando ela existe", () => {
+    const off = Object.fromEntries(PREF_ROWS.filter((r) => r.type !== TIPO).map((r) => [r.type, false]));
+    expect(allMuted(off)).toBe(true);
+    expect(allMuted({ ...off, [TIPO]: true })).toBe(false);
   });
 });

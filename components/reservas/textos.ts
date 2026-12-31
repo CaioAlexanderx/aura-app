@@ -66,6 +66,7 @@ export const T = {
   apoio: (moda: boolean) => (moda ? "Cada peça fica separada até o prazo. Depois, volta para a loja." : "Cada produto fica separado até o prazo. Depois, volta para a loja."),
   ate: (quando: string) => `Até ${quando}`,
   estaEm: (loja: string, moda: boolean) => (moda ? `A peça está em ${loja}.` : `O produto está em ${loja}.`),
+  semEstoque: "Não tem mais no estoque.",
   estender: "Mais 24 horas",
   cancelar: "Cancelar reserva",
   cancelarPergunta: (nome: string, moda: boolean) => `Cancelar a reserva de ${nome}? ${moda ? "A peça" : "O produto"} volta para a loja.`,

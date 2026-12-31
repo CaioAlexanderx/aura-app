@@ -34,7 +34,8 @@ import { promoDoItem } from "@/utils/precoEfetivo";
 import { useTemTeclado } from "@/hooks/useTemTeclado";
 import { EtiquetaDeTecla } from "./EtiquetaDeTecla";
 import { TEXTOS_DOS_ATALHOS } from "./textosDosAtalhos";
-import { reservadoDoProduto, TEXTOS_DA_RESERVA } from "@/utils/reservaDoPedido";
+import { TEXTOS_DA_RESERVA } from "@/utils/reservaDoPedido";
+import { reservadoNoSelo } from "@/utils/reservaPeloLink";
 import { comClientesDoProduto, paraResolverDoProduto } from "@/utils/comClientes";
 import { SeloComClientes } from "@/components/screens/pdv/SeloComClientes";
 import { SeloParaResolver } from "@/components/screens/pdv/SeloParaResolver";
@@ -82,6 +83,8 @@ export type GridProduct = {
   precoEfetivo?: number | null;
   /** 17/11/2026 (Pedido, A4): peças separadas em pedido (GET /products, B2). */
   reservedQty?: number;
+  /** 31/12/2026: reservas do link "Quero essa" (GET /products). */
+  linkReservedQty?: number;
   /** C13 (Venda condicional): peças com clientes (GET /products, só com a trava ligada). */
   outQty?: number;
   outByVariant?: Record<string, number>;
@@ -111,7 +114,7 @@ type Props = {
   /** 22/09/2026 (preço no cartão): preço no cartão do card. Ausente = card de sempre. */
   cardPriceFor?: (p: GridProduct) => number | null;
   /** 17/11/2026 (Pedido, A4): trava do Pedido (utils/pedidoLiberado.ts). Sem ela
-   *  (padrão), o cartão é o de sempre mesmo com reservedQty no produto. */
+   *  (padrão), o selo não conta reservedQty; as reservas do link contam sempre. */
   reservaLiberada?: boolean;
   /** C13: trava da Venda condicional. Desligada (padrão), sem o selo "N com clientes". */
   comClientesLiberado?: boolean;
@@ -160,7 +163,7 @@ export function ProductGrid({ products, qtyById, onAdd, columns = 4, minCard, co
           matconEnabled={matconEnabled}
           cardPrice={cardPriceFor ? cardPriceFor(p) : null}
           destacado={teclado && !!destaqueId && destaqueId === p.id}
-          reservado={reservadoDoProduto(p, reservaLiberada)}
+          reservado={reservadoNoSelo(p, reservaLiberada)}
           comClientes={comClientesDoProduto(p, comClientesLiberado)}
           paraResolver={paraResolverDoProduto(p, comClientesLiberado)}
         />

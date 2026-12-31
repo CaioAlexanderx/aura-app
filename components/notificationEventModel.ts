@@ -43,7 +43,11 @@ export interface EventVisual {
 /** Aba Calendário do Financeiro (28/12/2026). */
 const ROTA_DO_CALENDARIO = '/financeiro?tab=calendario';
 
-type CatalogEntry = Omit<EventVisual, 'severity'> & { severity: NotificationSeverity };
+type CatalogEntry = Omit<EventVisual, 'severity'> & {
+  severity: NotificationSeverity;
+  /** A cor do tipo vale também em 'atencao' (senão, âmbar). Crítico é sempre vermelho. */
+  corPropria?: boolean;
+};
 
 // ── Catálogo ───────────────────────────────────────────────────────────────
 // `requiresAction` é o que decide o corte no topo da gaveta. Só entra aqui o
@@ -178,6 +182,14 @@ const CATALOG: Record<string, CatalogEntry> = {
     accent: 'violet', icon: 'check', glyph: '📋',
     ctaLabel: 'Ver orçamento', fallbackRoute: '/matcon/orcamentos',
   },
+  // 31/12/2026 (Quero essa): alguém reservou pelo link da peça. A sacola e o
+  // violeta são os do cartão da reserva no Caixa. O servidor manda
+  // /pdv?empresa=<id>, que troca de loja antes da tela (useEmpresaPeloLink).
+  loja_reserva_nova: {
+    label: 'Reserva nova', severity: 'atencao', requiresAction: true,
+    accent: 'violet', corPropria: true, icon: 'sacola', glyph: '🛍️',
+    ctaLabel: 'Abrir o Caixa', fallbackRoute: '/pdv',
+  },
   loja_venda_realizada: {
     label: 'Venda realizada', severity: 'info', requiresAction: false,
     accent: 'violet', icon: 'sacola', glyph: '🛒',
@@ -211,7 +223,7 @@ export function visualForEvent(ev: Pick<StoreEvent, 'type' | 'severity'>): Event
     // Crítico sempre pede mão humana, mesmo em tipo que o front ainda não
     // conhece — é o único jeito de um evento novo do backend não passar batido.
     requiresAction: severity === 'critico' ? true : (known ? base.requiresAction : severity !== 'info'),
-    accent:         severity === 'info' ? base.accent : ACCENT_BY_SEVERITY[severity],
+    accent:         severity === 'info' || (severity === 'atencao' && base.corPropria) ? base.accent : ACCENT_BY_SEVERITY[severity],
   };
 }
 
@@ -480,6 +492,8 @@ export interface PrefRow {
   soComCrediario?: boolean;
   /** Só existe com "Avisar quando chegar" no ar nesta loja (o servidor responde). */
   soComAvisarChegada?: boolean;
+  /** Só existe com a função ligada no servidor: o `catalog` das preferências traz o tipo. */
+  soNoCatalogo?: boolean;
 }
 export interface PrefSection { titulo: string; nota?: string; linhas: PrefRow[] }
 
@@ -519,6 +533,7 @@ export const PREF_SECTIONS: PrefSection[] = [
     titulo: 'Pedidos',
     linhas: [
       { type: 'loja_pedido_novo',       nome: 'Pedido novo',       desc: 'Chegou pedido na vitrine.', padrao: true },
+      { type: 'loja_reserva_nova',      nome: 'Reserva nova',      desc: 'Quando alguém reserva pelo link Quero essa.', padrao: true, soNoCatalogo: true },
       { type: 'loja_pedido_saiu_entrega', nome: 'Saiu para entrega', desc: 'Em geral quem marca é você — vem desligado.', padrao: false },
       { type: 'loja_pedido_entregue',   nome: 'Pedido entregue',   desc: 'Fecha o ciclo do pedido.', padrao: false },
       { type: 'loja_pedido_cancelado',  nome: 'Pedido cancelado',  desc: 'Cliente ou você desfez a venda.', padrao: true },
@@ -582,7 +597,9 @@ export const PREF_ROWS: PrefRow[] = PREF_SECTIONS.reduce<PrefRow[]>(
 
 export function defaultPrefs(): Record<string, boolean> {
   const out: Record<string, boolean> = {};
-  PREF_ROWS.forEach(r => { out[r.type] = r.padrao; });
+  // O que só existe com a função ligada fica de fora: mandar um tipo que o
+  // servidor não conhece faz ele recusar a gravação inteira.
+  PREF_ROWS.forEach(r => { if (!r.soNoCatalogo) out[r.type] = r.padrao; });
   return out;
 }
 
@@ -596,10 +613,23 @@ export function mergePrefs(remote?: Record<string, boolean> | null): Record<stri
   return out;
 }
 
+/**
+ * A resposta do GET das preferências. `preferences` traz até o tipo de uma
+ * função desligada no servidor; quem diz o que existe é o `catalog`. A linha que
+ * não existe sai do resultado, e a tela não a mostra (prefVisivel).
+ */
+export function prefsDoServidor(res?: { preferences?: Record<string, boolean>; catalog?: Array<{ type: string }> } | null): Record<string, boolean> {
+  const out = mergePrefs(res?.preferences);
+  const existe = new Set((res?.catalog || []).map(c => c.type));
+  PREF_ROWS.forEach(r => { if (r.soNoCatalogo && !existe.has(r.type)) delete out[r.type]; });
+  return out;
+}
+export const prefVisivel = (r: PrefRow, prefs: Record<string, boolean>): boolean => !r.soNoCatalogo || r.type in prefs;
+
 /** Todos os avisos desligáveis estão off? (dirige o texto do estado vazio.)
  *  Sem crediário, a linha das parcelas não conta: a loja não a vê e não teria
  *  como desligar. */
 export function allMuted(prefs: Record<string, boolean>, temCrediario = true): boolean {
-  const opcionais = PREF_ROWS.filter(r => !r.fixo && !r.soComAvisarChegada && (temCrediario || !r.soComCrediario));
+  const opcionais = PREF_ROWS.filter(r => !r.fixo && !r.soComAvisarChegada && prefVisivel(r, prefs) && (temCrediario || !r.soComCrediario));
   return opcionais.length > 0 && opcionais.every(r => !prefs[r.type]);
 }

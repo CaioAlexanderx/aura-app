@@ -22,6 +22,8 @@ import { reservasApi, type Reserva, type ReservasDaLoja } from "@/services/reser
 import { nomeParaComparar } from "@/utils/clienteRepetido";
 import { precoDaVariante, promoDoItem } from "@/utils/precoEfetivo";
 import { falhaDeConexao } from "@/utils/leituraRapida";
+import { outrasDoLink, type ComLink } from "@/utils/reservaPeloLink";
+import type { ReservasNoCarrinho } from "@/utils/reservasNoCarrinho";
 import { normalizarTelefone } from "@/utils/telefone";
 
 type Cliente = { id: string; name: string; phone?: string | null };
@@ -41,7 +43,7 @@ type Params = {
   addToCart: (p: any, v?: any) => void;
   registrar: (reservaId: string, linha: string) => void;
   /** As duas perguntas de sempre ao lançar (vencido, separado em pedido). true = perguntou. */
-  perguntar: (produto: any, v: Variacao | null, lancar: () => void) => boolean;
+  perguntar: (produto: any, v: Variacao | null, lancar: () => void, reservaId: string) => boolean;
   abrirCadastro: (inicial: InicialDoCadastro) => void;
   /** No celular, desce até o carrinho. */
   mostrarCarrinho: () => void;
@@ -126,7 +128,7 @@ export function useReservaNoCaixa(params: Params) {
       ligarCliente(r);
       p.mostrarCarrinho();
     };
-    if (!agora.current.perguntar(produto, variacao, lancar)) lancar();
+    if (!agora.current.perguntar(produto, variacao, lancar, r.id)) lancar();
     return true;
   }).then((ok) => ok === true);
 
@@ -183,8 +185,15 @@ export function useReservaNoCaixa(params: Params) {
     if (falhou.length) toast.warning(T.naoLigouAVenda);
   }
 
+  /** As reservas do link que são de outra venda. O nome vem da lista que o cartão já buscou: nenhuma consulta nova. */
+  function outras(produto: ComLink & { id: string }, variantId: string | null, linha: string, noCarrinho: ReservasNoCarrinho, propria?: string) {
+    if (produto.linkReservedQty === undefined && produto.linkReservedByVariant === undefined) return null;
+    const lista = qc.getQueryData<ReservasDaLoja | null>(chaveDasReservas(agora.current.companyId))?.itens || [];
+    return outrasDoLink({ produto, variantId, linha, noCarrinho, propria, lista, agora: Date.now() });
+  }
+
   return {
-    vender, abrirCondicional, virouCondicional, aoVender,
+    vender, abrirCondicional, virouCondicional, aoVender, outras,
     /** null = janela fechada. */
     condicional: condicional && condicional.loja === params.companyId ? {
       doCaixa: condicional.doCaixa,

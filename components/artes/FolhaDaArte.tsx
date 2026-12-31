@@ -16,7 +16,7 @@ import { C, ESCURO, WEB, estiloMeta, tx, useCfgBase } from "@/components/screens
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { IconeNoTom } from "@/components/painel-vidro/pecas";
 import { useLojaDaArte } from "@/hooks/useArtes";
-import { useReservas } from "@/hooks/useReservas";
+import { useLinkDeReservaAbre } from "@/hooks/useReservas";
 import { useAuthStore } from "@/stores/auth";
 import { copyText, copyToClipboard } from "@/utils/clipboard";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
@@ -89,8 +89,9 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte: principal, titulo, apoio, 
   const mudar = (m: Partial<PreferenciasDaArte>) => setPrefs(guardarPreferencias(lojaId, m));
   // Quero essa: o link é da loja do produto. Assinada por outra loja, a legenda fica como era.
   const produtoId = arte.tipo === "produto" && lojaId === lojaDoProduto && loja?.link ? arte.produtoId : undefined;
-  const reservas = useReservas(lojaDoProduto, { ligado: !!produtoId });
-  const reserva = produtoId && loja?.link && reservas.dados ? linkDaReserva(loja.link, produtoId) : null;
+  // Sem resposta ainda, com erro ou link que não abre: o endereço da loja, como sempre foi.
+  const abre = useLinkDeReservaAbre(lojaDoProduto, produtoId);
+  const reserva = produtoId && loja?.link && abre ? linkDaReserva(loja.link, produtoId) : null;
   const textoDaLegenda = legenda || (completa && completa.tipo === "produto" ? legendaDaPeca(completa, reserva) : "");
   const nomeDaArte = arte.tipo === "produto" ? arte.nome : arte.tipo === "frase" ? arte.frase : arte.titulo;
   const nomeNaArte = loja ? quemAssina(arte, loja, prefs).nome : "";

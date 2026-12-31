@@ -131,6 +131,7 @@ import { idDaCondicionalGuardada } from "@/utils/condicionalParaAbrir";
 import { useCondicionalAcesso } from "@/hooks/useAbaCondicionais";
 import { pedidoLiberado } from "@/utils/pedidoLiberado";
 import { reservadoDoProduto, vendaInvadeReserva, camposDaReserva } from "@/utils/reservaDoPedido";
+import { avisoDoLink, camposDoLink, type ComLink } from "@/utils/reservaPeloLink";
 import { comClientesDoProduto, vendaInvadeComClientes, camposDeComClientes } from "@/utils/comClientes";
 import { useCondicionalLiberada } from "@/hooks/useCondicionalLiberada";
 // C12: o Caixa aberto pela condicional (só com a trava; sem ela, nada disto roda).
@@ -1188,13 +1189,47 @@ export function usePdvState() {
   // "Não vender / Vender mesmo assim" e devolve true (quem chama para e o
   // aviso lança se ela quiser). Sem reserva devolve false e nada muda. Nunca
   // trava a venda.
+  // 31/12/2026: a reserva feita pelo link "Quero essa" pergunta também, sem
+  // depender da trava do Pedido. `propria` é a reserva que está virando venda.
+  type PecaDoAviso = { id: string; name?: string; reservedQty?: number; reservedByVariant?: Record<string, number>; outQty?: number; outByVariant?: Record<string, number> } & ComLink;
+  // A última leitura de cada peça lançada: o carrinho não guarda o estoque, e o
+  // "+" precisa dele.
+  const pecasLancadas = useRef(new Map<string, { produto: PecaDoAviso; estoque: number }>());
   function perguntarSeReservado(
-    produto: { id: string; name?: string; reservedQty?: number; reservedByVariant?: Record<string, number>; outQty?: number; outByVariant?: Record<string, number> } | null | undefined,
+    produto: PecaDoAviso | null | undefined,
     variantId: string | null,
     estoque: number,
     vender: () => void,
+    propria?: string,
   ): boolean {
     if (!produto) return false;
+    pecasLancadas.current.set(variantId ? produto.id + "__" + variantId : produto.id, { produto, estoque });
+    if (perguntarSeSeparado(produto, variantId, estoque, vender)) return true;
+    return perguntarSeReservadoPeloLink(produto, variantId, estoque, 1, vender, propria);
+  }
+  /** Livres = estoque − pedido − com clientes − reservas do link de outras vendas. Falta por causa do link: o texto é o dele. */
+  function perguntarSeReservadoPeloLink(produto: PecaDoAviso, variantId: string | null, estoque: number, adicionar: number, vender: () => void, propria?: string): boolean {
+    const linha = variantId ? produto.id + "__" + variantId : produto.id;
+    const outras = reservaRef.current?.outras(produto, variantId, linha, reservasNoCarrinho, propria);
+    if (!outras?.total) return false;
+    const separado = reservadoDoProduto(produto, reservaLiberada, variantId) + comClientesDoProduto(produto, comClientesLiberado, variantId);
+    const noCarrinho = cart.filter(i => i.productId === linha).reduce((t, i) => t + (Number(i.qty) || 0), 0);
+    if (!vendaInvadeReserva({ estoque, reservado: separado + outras.total, noCarrinho, adicionar })) return false;
+    setAvisoReserva({ nome: produto.name || "", estoque, reservado: outras.total, doLink: avisoDoLink(outras, estoque, moda), vender });
+    return true;
+  }
+  /** O "+" e a quantidade digitada no carrinho. Peça que não passou por aqui nesta visita (venda recuperada) só pergunta se estiver na lista. */
+  function perguntarDoLinkNaLinha(linha: string, entra: number, vender: () => void): boolean {
+    if (!(entra > 0)) return false;
+    const [produtoId, variantId = null] = linha.split("__");
+    const lancada = pecasLancadas.current.get(linha);
+    const naLista = (products as any[]).find((p) => p.id === produtoId);
+    const produto = naLista || lancada?.produto;
+    const estoque = variantId || !naLista ? lancada?.estoque : naLista.stock;
+    if (!produto || estoque == null) return false;
+    return perguntarSeReservadoPeloLink(produto, variantId, estoque, entra, vender);
+  }
+  function perguntarSeSeparado(produto: PecaDoAviso, variantId: string | null, estoque: number, vender: () => void): boolean {
     const reservado = reservadoDoProduto(produto, reservaLiberada, variantId);
     const comClientes = comClientesDoProduto(produto, comClientesLiberado, variantId);
     if (!(reservado > 0) && !(comClientes > 0)) return false;
@@ -1230,8 +1265,8 @@ export function usePdvState() {
     moda,
     selectCustomer, addToCart,
     registrar: registrarReservaNoCarrinho,
-    perguntar: (produto, v, lancar) => {
-      const separado = () => perguntarSeReservado(produto, v ? v.id : null, v ? v.stock : produto.stock, lancar);
+    perguntar: (produto, v, lancar, reservaId) => {
+      const separado = () => perguntarSeReservado(produto, v ? v.id : null, v ? v.stock : produto.stock, lancar, reservaId);
       return perguntarSeVencido(produto.id, v ? v.id : null, produto.name + (v ? " · " + v.label : ""), () => { if (!separado()) lancar(); }) || separado();
     },
     abrirCadastro: (inicial) => { setInicialDoCadastro(inicial); setShowNewCustomer(true); },
@@ -1337,6 +1372,10 @@ export function usePdvState() {
           ...((result as any).variant_reserved_qty !== undefined
             ? { reservedByVariant: { [result.variant_id]: Number((result as any).variant_reserved_qty) || 0 } }
             : {}),
+          // 31/12/2026: a reserva da variante bipada feita pelo link "Quero essa".
+          ...((result as any).variant_link_reserved_qty !== undefined
+            ? { linkReservedByVariant: { [result.variant_id]: Number((result as any).variant_link_reserved_qty) || 0 } }
+            : {}),
           // C13: peças com cliente da variante bipada (só com a trava da condicional).
           ...((result as any).variant_out_qty !== undefined
             ? { outByVariant: { [result.variant_id]: Number((result as any).variant_out_qty) || 0 } }
@@ -1377,7 +1416,7 @@ export function usePdvState() {
         // A4: peça separada em pedido pergunta antes (o bipe devolve reserved_qty).
         const lancarBp = () => { addToCart(bp); toast.success(bp.name); };
         const seguirBp = () => {
-          if (perguntarSeReservado({ ...bp, ...camposDaReserva(cru), ...camposDeComClientes(cru) }, null, parseFloat(cru.stock_qty) || 0, lancarBp)) return;
+          if (perguntarSeReservado({ ...bp, ...camposDaReserva(cru), ...camposDoLink(cru), ...camposDeComClientes(cru) }, null, parseFloat(cru.stock_qty) || 0, lancarBp)) return;
           lancarBp();
         };
         // 18/12/2026 (perfumaria, fase 1): lote vencido pergunta antes.
@@ -1981,15 +2020,18 @@ export function usePdvState() {
     onPay:             setPayment,
     onInc:             (id: string) => {
       if (condTravada) { avisarTravada(TCOND.travadoPeca); return; }
-      if (perguntarSeVencidoNaLinha(id, 1, () => updateQty(id, 1))) return;
-      updateQty(id, 1);
+      const somar = () => { if (!perguntarDoLinkNaLinha(id, 1, () => updateQty(id, 1))) updateQty(id, 1); };
+      if (perguntarSeVencidoNaLinha(id, 1, somar)) return;
+      somar();
     },
     onDec:             (id: string) => { if (condTravada) { avisarTravada(TCOND.travadoPeca); return; } updateQty(id, -1); },
     onSetQty:          (id: string, qty: number) => {
       if (condTravada) { avisarTravada(TCOND.travadoPeca); return; }
       const atual = Number((cart as any[]).find((i) => i.productId === id)?.qty) || 0;
-      if (perguntarSeVencidoNaLinha(id, (Number(qty) || 0) - atual, () => setQty(id, qty))) return;
-      setQty(id, qty);
+      const entra = (Number(qty) || 0) - atual;
+      const mudar = () => { if (!perguntarDoLinkNaLinha(id, entra, () => setQty(id, qty))) setQty(id, qty); };
+      if (perguntarSeVencidoNaLinha(id, entra, mudar)) return;
+      mudar();
     },
     // 22/09/2026 (Matcon M4): o CartPanel calcula de quais lotes sai cada
     // item (LoteDoItem) e devolve aqui; o useCart guarda e manda como
