@@ -108,6 +108,12 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // passam a abrir dentro do shell. Subtela do modulo, sem item de menu:
   // chave PROPRIA (regra 3), mesmo plano do crediario -- como otica.config.
   'crediario.config': 'negocio',
+  // 30/12/2026 -- "Anotar um fiado" (/crediario/anotar) e quem vence no dia
+  // (/crediario/vencem). Sem item de menu; chave PROPRIA (regra 3) para cada
+  // tela, mesmo plano do crediario. O backend (services/modules.js) ainda NAO
+  // conhece as chaves; as rotas conferem o plano e a permissao de Vendas.
+  'crediario.anotar': 'negocio',
+  'crediario.vencem': 'negocio',
   agendamento: 'negocio',
   canal: 'negocio', whatsapp: 'negocio',
   // 30/12/2026 -- a loja online como link da bio: subtela do Canal Digital, sem
@@ -345,7 +351,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
   // 25/11/2026 -- a aba Condicionais (vendas.condicionais) tambem.
-  vendas:        ['vendas', 'crediario', 'crediario.config', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir'],
+  vendas:        ['vendas', 'crediario', 'crediario.config', 'crediario.anotar', 'crediario.vencem', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir'],
   // 13/10/2026 -- a pagina Black Friday acompanha quem decide a compra
   // (estoque) e quem monta a loja (configuracoes: assento e vale-troca).
   // Nao existe permissao propria no backend; cada secao da pagina checa o
@@ -465,6 +471,9 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   kits: 'estoque',
   // 28/12/2026 -- historico do produto: a tela e do Estoque.
   'estoque.historico_produto': 'estoque',
+  // 30/12/2026 -- fiado: as telas sao do Crediario; sem ele, somem junto.
+  'crediario.anotar': 'crediario',
+  'crediario.vencem': 'crediario',
   // 30/12/2026 -- Avisar clientes: a tela e do Estoque.
   'estoque.artes': 'estoque',
   // 30/12/2026 -- entrada do ChatGPT: a lista vira produto no Estoque.
