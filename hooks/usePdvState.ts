@@ -172,6 +172,8 @@ import { useReservaNoCaixa, type InicialDoCadastro } from "@/hooks/useReservaNoC
 import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
 // 31/12/2026: "3*" na busca, a quantidade do próximo produto.
 import { useTemTeclado } from "@/hooks/useTemTeclado";
+import { useReceber } from "@/hooks/useReceber";
+import { PAGAMENTO_PELO_TECLADO, TEXTOS_DO_RECEBER, rajadaCurtaEhCodigo } from "@/utils/receberNoCaixa";
 import { useSeloDaQuantidade, SEM_QUANTIDADE, type Vez } from "@/hooks/useSeloDaQuantidade";
 import {
   conferirNumero, conferirQuantidade, escreverNumero, lerBusca, termoDaBusca, tituloDaPrevia,
@@ -651,6 +653,7 @@ export function usePdvState() {
 
   function newSale(opts?: { manterGuarda?: boolean; manterVales?: boolean; novaChave?: boolean }) {
     soltarQuantidade();
+    receber.zerar(); // a forma escolhida nunca passa para a venda seguinte
     lastSaleRef.current = null;
     valeNoCaixa.reiniciar();
     matconReferral.clear();
@@ -1409,7 +1412,12 @@ export function usePdvState() {
   // `aoNaoAchar`: quem chama mostra o recado na própria tela, no lugar do aviso.
   // Devolve true quando o código lançou algo (item no carrinho ou seletor de
   // variante aberto); false quando virou busca.
-  async function handleScan(code: string, origem: "leitor" | "busca" = "leitor", aoNaoAchar?: (motivo: "nada" | "rede") => void, daBusca?: Vez): Promise<boolean> {
+  async function handleScan(...p: Parameters<typeof lerCodigo>): Promise<boolean> {
+    const lancou = await lerCodigo(...p);
+    receber.bipeLido();
+    return lancou;
+  }
+  async function lerCodigo(code: string, origem: "leitor" | "busca" = "leitor", aoNaoAchar?: (motivo: "nada" | "rede") => void, daBusca?: Vez): Promise<boolean> {
     const cleaned = (code || "").trim();
     if (!cleaned) return false;
     // 22/12/2026: vale-presente (AURA-VALE:<código> ou "VP-…") — antes de
@@ -1424,6 +1432,7 @@ export function usePdvState() {
     // C12: na condicional o bipe não acrescenta nada.
     if (condTravada) { avisarTravada(); return false; }
     if (esperandoAMudanca()) return false;
+    receber.aoBipar(); // no passo Receber, volta à venda
     marcarEntrada(origem); // p-152
     // 17/11/2026 (p-147): bipe com a tela de venda concluída na frente. A
     // venda nova começa só quando o código lança algo (produto, seletor de
@@ -1688,6 +1697,8 @@ export function usePdvState() {
       return;
     }
     if (esperandoAMudanca()) return;
+    // 31/12/2026: no computador, ninguém escolheu a forma: o passo Receber pergunta.
+    if (receber.falta()) { receber.abrir(); return; }
     if (caixaEnabled && !isAberto) {
       toast.error("Abra o caixa antes de finalizar a venda");
       setShowCaixaModal(true);
@@ -1962,50 +1973,6 @@ export function usePdvState() {
     if (avisoAoAbrir) toast.success(avisoAoAbrir);
   }
 
-  // ── Scanner gate ──────────────────────────────────────────────────────────
-  // 17/11/2026 (p-147): o leitor fica ligado também na tela de venda
-  // concluída — bipar ali começa a venda nova com o item (handleScan). Com
-  // uma janela aberta por cima dela (assistente da NF-e…), o bipe é ignorado.
-  const scannerListening =
-    !pendingProduct &&
-    !showCaixaModal &&
-    !showTroca &&
-    !showChangeModal &&
-    !showNewCustomer &&
-    !showCrediario &&
-    // 17/11/2026 (Pedido, A2): a busca de cliente do Novo pedido é digitada.
-    !showPedido &&
-    !avisoReserva &&
-    !avisoComClientes &&
-    // 18/12/2026: "Produto vencido" aberto segura o leitor (e o Enter do bipe).
-    !avisoVencido &&
-    !escolhaDoCodigo &&
-    // 31/12/2026: com "Avisar quando chegar" aberto, o bipe não entra na venda por baixo.
-    !avisandoChegada &&
-    // Quero essa: a folha das reservas e a condicional aberta por uma delas.
-    !folhaDasReservas &&
-    !reservaNoCaixa.condicional &&
-    // Cartão fidelidade: o Enter do bipe não confirma a entrega do mimo.
-    !entregandoMimo &&
-    // Caixa de uma mão: o Enter do bipe não confirma o pagamento.
-    !folhaDeUmaMao &&
-    // Número de comanda é digitado: o leitor não pode engolir as teclas.
-    !comandas.showAdicionar &&
-    !comandas.showFechar &&
-    // Busca do painel das abertas também é digitada.
-    !comandas.showPainel &&
-    !comandas.pergunta;
-  useGlobalBarcodeScanner({
-    onScan: (code: string) => {
-      if (lastSaleRef.current && dialogoAbertoNaTela()) return;
-      handleScan(code);
-    },
-    enabled: scannerListening,
-    aceitaCurto: codigoNaLoja,
-    // 17/12/2026: com um aviso aberto, o Enter do bipe não aperta o botão dele.
-    seguraEnterDesligado: true,
-  });
-
   // ── Janela por cima do Caixa (17/11/2026, p-153) ────────────────────────
   // Com qualquer uma aberta os atalhos (hooks/useAtalhosDoCaixa) seguram a
   // tecla F e não fazem nada: antes F2/F3/F4 abriam o seletor POR BAIXO da
@@ -2035,6 +2002,76 @@ export function usePdvState() {
     folhaDeUmaMao ||
     !!reservaNoCaixa.condicional ||
     !!escolhaDoCodigo;
+
+  // ── Receber pelo teclado (31/12/2026, hooks/useReceber) ─────────────────
+  const formasDoPasso = PAY_METHODS.filter((m) => m.key !== "crediario" || (crediarioEnabled && vales.length === 0));
+  const receber = useReceber({
+    ligado: PAGAMENTO_PELO_TECLADO && quantidadeLigada,
+    venda: [company?.id || "", comandaNoCarrinho?.id || "", cond.ativa, mudanca.ativa].join("|"),
+    concluida: !!lastSale,
+    vazio: nadaNaVenda,
+    emVoo: !!isProcessing,
+    // O preço do dinheiro: escolher cartão muda o preço da linha, não a venda.
+    carrinho: cart.map((i) => i.productId + ":" + i.qty + ":" + (i.cashPrice ?? i.price)).join("|") + "|" + vales.map((v) => v.id + ":" + v.valor).join("|"),
+    formas: formasDoPasso,
+    forma: payment,
+    mudarForma: setPayment,
+    dividido: !!splitMode,
+    desfazerDivisao: toggleSplitMode,
+    semCobranca: creditoUsado + valeUsado > 0 && !(aPagar > 0.005),
+    impedido: (cond.ativa && !cond.naVenda) || (mudanca.ativa && mudanca.estado !== "pronta"),
+    janela: janelaAberta,
+    registrar: handleFinalize,
+    onBipe: (code) => { void handleScan(code); },
+    avisarDoBipe: () => toast.info(TEXTOS_DO_RECEBER.bipou),
+    codigoCurto: (code, comEnter) => rajadaCurtaEhCodigo(code, comEnter, codigoNaLoja),
+  });
+
+  // ── Scanner gate ──────────────────────────────────────────────────────────
+  // 17/11/2026 (p-147): o leitor fica ligado também na tela de venda
+  // concluída — bipar ali começa a venda nova com o item (handleScan). Com
+  // uma janela aberta por cima dela (assistente da NF-e…), o bipe é ignorado.
+  const scannerListening =
+    !pendingProduct &&
+    !showCaixaModal &&
+    !showTroca &&
+    !showChangeModal &&
+    !showNewCustomer &&
+    !showCrediario &&
+    // 17/11/2026 (Pedido, A2): a busca de cliente do Novo pedido é digitada.
+    !showPedido &&
+    !avisoReserva &&
+    !avisoComClientes &&
+    // 18/12/2026: "Produto vencido" aberto segura o leitor (e o Enter do bipe).
+    !avisoVencido &&
+    !escolhaDoCodigo &&
+    // 31/12/2026: com "Avisar quando chegar" aberto, o bipe não entra na venda por baixo.
+    !avisandoChegada &&
+    // Quero essa: a folha das reservas e a condicional aberta por uma delas.
+    !folhaDasReservas &&
+    !reservaNoCaixa.condicional &&
+    // Cartão fidelidade: o Enter do bipe não confirma a entrega do mimo.
+    !entregandoMimo &&
+    // Caixa de uma mão: o Enter do bipe não confirma o pagamento.
+    !folhaDeUmaMao &&
+    // Passo Receber: quem lê o bipe é o passo (número lá é forma de pagamento).
+    !receber.aberto &&
+    // Número de comanda é digitado: o leitor não pode engolir as teclas.
+    !comandas.showAdicionar &&
+    !comandas.showFechar &&
+    // Busca do painel das abertas também é digitada.
+    !comandas.showPainel &&
+    !comandas.pergunta;
+  useGlobalBarcodeScanner({
+    onScan: (code: string) => {
+      if (lastSaleRef.current && dialogoAbertoNaTela()) return;
+      handleScan(code);
+    },
+    enabled: scannerListening,
+    aceitaCurto: codigoNaLoja,
+    // 17/12/2026: com um aviso aberto, o Enter do bipe não aperta o botão dele.
+    seguraEnterDesligado: true,
+  });
 
   // ── Dados derivados para renderização ────────────────────────────────────────────
   // 22/09/2026 (Matcon M0): unit/purchaseUnit/purchaseFactor descem pro
@@ -2186,8 +2223,9 @@ export function usePdvState() {
     total:             totalFinal,
     itemCount,
     payMethods:        PAY_METHODS,
-    activePay:         payment,
-    onPay:             setPayment,
+    // No computador nada vem marcado: a forma que ninguém escolheu não aparece.
+    activePay:         receber.ligado && !receber.escolhida ? "" : payment,
+    onPay:             receber.escolher,
     onInc:             (id: string) => {
       if (condTravada) { avisarTravada(TCOND.travadoPeca); return; }
       const somar = () => { if (!perguntarDoLinkNaLinha(id, 1, () => updateQty(id, 1))) updateQty(id, 1); };
@@ -2322,10 +2360,10 @@ export function usePdvState() {
     // dinheiro ou PIX, ou R$ Y no cartão" / "Pronto · …"). null = painel
     // de sempre.
     splitStatusText: splitStatus,
-    onToggleSplit:        toggleSplitMode,
-    onAddSplitPayment:    () => addSplitPayment(),
-    onUpdateSplitPayment: updateSplitPayment,
-    onRemoveSplitPayment: removeSplitPayment,
+    onToggleSplit:        () => { receber.aoDividir(); toggleSplitMode(); },
+    onAddSplitPayment:    () => { receber.aoMexerNaDivisao(); addSplitPayment(); },
+    onUpdateSplitPayment: (idx: number, patch: Parameters<typeof updateSplitPayment>[1]) => { receber.aoMexerNaDivisao(); updateSplitPayment(idx, patch); },
+    onRemoveSplitPayment: (idx: number) => { receber.aoMexerNaDivisao(); removeSplitPayment(idx); },
   };
 
   return {
@@ -2349,6 +2387,8 @@ export function usePdvState() {
     lastScannedCode, scannerListening,
     // Atalhos do Caixa: alguma janela aberta por cima (p-153).
     janelaAberta,
+    // Passo Receber (PassoReceber.tsx) e a barra de teclas.
+    receber,
     // Employees / NFC-e
     employees, autoEmitNfce, nfceAtiva,
     // Comandas (modais em PdvModals)

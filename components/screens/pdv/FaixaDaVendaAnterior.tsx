@@ -167,11 +167,13 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
           {pecaNota ? <View style={s.linha}>{pecaNota}</View> : null}
         </>
       ) : (
-        <View style={[s.linha, s.linhaLarga]}>
-          {venda}
-          {pecaCupom}
-          {pecaNota}
-          <View style={{ flex: 1, minWidth: 4 }} />
+        // 31/12/2026: o × fora da parte que quebra. Em 1024 ele caía sozinho na segunda linha.
+        <View style={[s.linha, s.linhaComX]}>
+          <View style={[s.linha, s.linhaLarga]}>
+            {venda}
+            {pecaCupom}
+            {pecaNota}
+          </View>
           {x}
         </View>
       )}
@@ -214,7 +216,8 @@ const s = StyleSheet.create({
   faixaRecusada: { borderColor: Colors.red, backgroundColor: Colors.redD },
   faixaPendente: { borderColor: Colors.amber, backgroundColor: Colors.amberD },
   linha: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
-  linhaLarga: { flexWrap: "wrap", columnGap: 14, rowGap: 6 } as any,
+  linhaLarga: { flexWrap: "wrap", columnGap: 14, rowGap: 6, flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 30 } as any,
+  linhaComX: { alignItems: "flex-start" },
   peca: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0, flexShrink: 1 },
   txt: { fontSize: 12.5, color: Colors.ink2, flexShrink: 1 },
   forte: { color: Colors.ink, fontWeight: "700" },

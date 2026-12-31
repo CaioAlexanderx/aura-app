@@ -46,8 +46,8 @@ export type CampoDaBusca = {
   rotulo: string;
   /** O campo está mudando a quantidade de um item do carrinho. */
   mudandoItem: boolean;
-  /** Setas, Del e Esc. Devolver true = a tecla já foi usada. */
-  onTecla: (key: string, texto: string) => boolean;
+  /** Setas, Del, Esc e Enter. Devolver true = a tecla já foi usada. */
+  onTecla: (key: string, texto: string, e: KeyboardEvent) => boolean;
   /** Uma rajada curta do leitor é um código? (ver criarLeitorDeCampo) */
   aceitaCurta: (code: string, comEnter: boolean) => boolean;
 };
@@ -131,7 +131,7 @@ export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({
     if (!IS_WEB || !el || typeof el.addEventListener !== "function") return;
     const aoTecla = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (campoRef.current?.onTecla(e.key, String(valorRef.current || ""))) { e.preventDefault(); return; }
+      if (campoRef.current?.onTecla(e.key, String(valorRef.current || ""), e)) { e.preventDefault(); return; }
       const temTexto = String(valorRef.current || "").trim() !== "";
       if (!temTexto) return;
       if ((e.key === "ArrowDown" || e.key === "ArrowUp") && moverRef.current) {

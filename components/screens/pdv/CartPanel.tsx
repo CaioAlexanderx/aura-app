@@ -332,6 +332,8 @@ type Props = {
   /** 31/12/2026 (↑ na busca vazia): o item escolhido está com a quantidade
    *  sendo mudada no campo da busca. Brilho violeta na linha. */
   mudandoQuantidade?: boolean;
+  /** 31/12/2026: coluna do carrinho em 1024. O campo da quantidade encolhe para o + caber. */
+  estreito?: boolean;
   /** 29/12/2026: a linha que está saindo no servidor (o couvert da comanda):
    *  esmaecida e sem lixeira até a resposta. */
   linhaSaindo?: string | null;
@@ -359,7 +361,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
     discountConfirm, discountPending,
     emptyCta, headerSubtitle, compact, fill,
     cpfNaNota, onCpfNaNotaChange, tomador, avisoNotas,
-    pricePair, subtotalLabel, remocaoArmada, itemEscolhido, mudandoQuantidade, linhaSaindo, proximaVenda,
+    pricePair, subtotalLabel, remocaoArmada, itemEscolhido, mudandoQuantidade, estreito, linhaSaindo, proximaVenda,
     splitMode, splitPayments, splitRemaining, splitIsBalanced,
     onToggleSplit, onAddSplitPayment, onUpdateSplitPayment, onRemoveSplitPayment,
     splitNote, splitStatusText,
@@ -542,7 +544,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
                 "1× SPLIT"). Agora o nome do balcão, e o dividido conta só as
                 linhas com valor. */}
             <Text testID="carrinho-pagamento" style={[s.metaV, { color: "#e9d5ff" }]} numberOfLines={1}>
-              {todaNoVale ? nomeDoPagamento(METODO_VALE) : rotuloDoPagamento(activePay, splitOn, splitPayments)}
+              {todaNoVale ? nomeDoPagamento(METODO_VALE) : rotuloDoPagamento(activePay, splitOn, splitPayments) || "—"}
             </Text>
           </View>
         </View>
@@ -600,6 +602,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
               onRemove={() => onRemove(it.productId)}
               armadaPorTecla={!!remocaoArmada && remocaoArmada === it.productId}
               escolhido={!!itemEscolhido && itemEscolhido === it.productId}
+              estreito={estreito}
               mudando={!!mudandoQuantidade && itemEscolhido === it.productId}
               onQtySet={qty => onSetQty?.(it.productId, qty)}
               onPriceChange={onPriceChange ? (price => onPriceChange(it.productId, price)) : undefined}
@@ -1410,7 +1413,7 @@ function parseCurrencyInput(raw: string): number | null {
 function CartItem({
   item, onInc, onDec, onRemove, onQtySet, onPriceChange, onScan,
   matconEnabled, roundToPackage, defaultWastePct, lotsEnabled, onLotAllocations,
-  armadaPorTecla, escolhido, mudando, travado, saindo,
+  armadaPorTecla, escolhido, mudando, estreito, travado, saindo,
 }: {
   /** 30/12/2026: escolhido pelo teclado (↑ ↓ no Caixa). */
   escolhido?: boolean;
@@ -1426,6 +1429,7 @@ function CartItem({
    *  clique na lixeira; o segundo toque (tecla ou clique) tira o item. */
   armadaPorTecla?: boolean;
   mudando?: boolean;
+  estreito?: boolean;
   onQtySet: (qty: number) => void;
   onPriceChange?: (price: number) => void;
   /** 17/11/2026 (p-157): bipe com o cursor na quantidade ou no preço. */
@@ -1685,7 +1689,7 @@ function CartItem({
             {" · " + (item.otherLabel || "cartão") + " " + fmtCurrency(item.otherPrice)}
           </Text>
         ) : null}
-        <View style={{ flex: 1 }} />
+        <View style={estreito ? { flex: 1, minWidth: 6 } : { flex: 1 }} />
         {travado ? (
           <Text testID={"carrinho-qty-travada-" + item.productId} style={s.itemMeta} numberOfLines={1}>
             {item.qty === 1 ? "1 peça" : fmtQty(item.qty) + " peças"}
@@ -1737,7 +1741,7 @@ function CartItem({
             <Text style={s.decUnit}>un</Text>
           </View>
         ) : (
-          <View style={s.qtyCtrl}>
+          <View style={estreito ? [s.qtyCtrl, s.encolhe] : s.qtyCtrl}>
             <Pressable testID={"carrinho-dec-" + item.productId} onPress={onDec} style={s.qtyBtn}>
               <Text style={s.qtyBtnTxt}>−</Text>
             </Pressable>
@@ -1745,7 +1749,7 @@ function CartItem({
               ref={ligarLeitorNaQtd}
               testID={"carrinho-qty-" + item.productId}
               style={[
-                s.qtyVal,
+                estreito ? [s.qtyVal, { flexShrink: 1 }] : s.qtyVal,
                 IS_WEB && (webOnly({ outline: "none", cursor: "text" }) as any),
               ]}
               value={isEditing ? inputVal! : String(item.qty)}
@@ -1977,6 +1981,9 @@ const s = StyleSheet.create({
     fontFamily: Platform.OS === "web" ? ("ui-monospace, monospace" as any) : "monospace",
     fontSize: 10, color: Colors.ink3, fontWeight: "600",
   },
+  // 31/12/2026: no carrinho estreito (1024) quem encolhe é o campo do número;
+  // antes o + saía cortado na borda.
+  encolhe: { flexShrink: 1, minWidth: 0 },
   // qtyCtrl tem espaço próprio na linha 2 — sem aperto.
   qtyCtrl: { flexDirection: "row", alignItems: "center", gap: 4, padding: 2, backgroundColor: Glass.lineSoft, borderRadius: 7, flexShrink: 0 },
   qtyBtn: { width: 24, height: 24, borderRadius: 6, backgroundColor: Glass.lineFaint, alignItems: "center", justifyContent: "center" },

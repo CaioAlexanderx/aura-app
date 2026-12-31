@@ -1450,7 +1450,8 @@ export function useCart(
     saleDate?: string,
     crediario?: { installments: number; first_due_date: string; credit_account_id?: string },
   ) {
-    if (nadaNaVenda || isProcessing) return;
+    // finalizandoRef: duas chamadas antes de a tela redesenhar são uma venda só.
+    if (nadaNaVenda || isProcessing || finalizandoRef.current) return;
     // O couvert está saindo da comanda: a venda cobraria o que já não existe.
     if (comanda && tirandoCouvertRef.current === comanda.id) {
       toast.info("O couvert está sendo tirado. Espere um instante e finalize de novo.");

@@ -15,6 +15,7 @@
 // ============================================================
 import type { AcaoDoCaixa, TeclaDeCampo } from "@/utils/atalhosDoCaixa";
 import { CTRL_P_IMPRIME_VENDA_ANTERIOR } from "@/utils/atalhosDoCaixa";
+import { PAGAMENTO_PELO_TECLADO } from "@/utils/receberNoCaixa";
 
 export type LinhaDaLegenda = {
   texto: string;
@@ -50,8 +51,32 @@ export const TEXTOS_DOS_ATALHOS = {
   fechar: "Fechar os atalhos",
   ou: "ou",
   a: "a",
-  rodape:
-    "O Enter sozinho nunca finaliza a venda: é a tecla que o leitor de código de barras manda. Bipar um produto na tela final também começa a próxima venda.",
+  rodape: PAGAMENTO_PELO_TECLADO
+    ? "Com a busca vazia, o Enter abre o pagamento. Ele só registra depois que alguém escolhe a forma, e o Enter do leitor de código de barras não conta. Bipar um produto na tela final também começa a próxima venda."
+    : "O Enter sozinho nunca finaliza a venda: é a tecla que o leitor de código de barras manda. Bipar um produto na tela final também começa a próxima venda.",
+};
+
+/** A barra embaixo do Caixa (BarraDeTeclas): só o que vale agora. */
+export const TEXTOS_DA_BARRA = {
+  quantidade: "quantidade do próximo",
+  receber: "receber",
+  finalizar: "finalizar",
+  mexer: "mexer num item",
+  maisEMenos: "um a mais, um a menos",
+  cliente: "cliente",
+  colocar: "colocar na venda",
+  naLista: "escolher na lista",
+  limpar: "limpar",
+  itemConfirma: "confirma",
+  itemTrocam: "trocam de item",
+  itemTira: "tira",
+  itemVolta: "volta",
+  a: "a",
+  forma: "forma de pagamento",
+  confirmar: "confirmar",
+  voltarAVenda: "voltar à venda",
+  novaVenda: "nova venda",
+  imprimir: "imprimir",
 };
 
 export const LEGENDA_DOS_ATALHOS: GrupoDaLegenda[] = [
@@ -83,6 +108,11 @@ export const LEGENDA_DOS_ATALHOS: GrupoDaLegenda[] = [
   },
   {
     numero: "3", titulo: "Receber", linhas: [
+      ...(PAGAMENTO_PELO_TECLADO ? [
+        { texto: "Abrir o pagamento (busca vazia)", campo: "abrirReceber" as const },
+        { texto: "Escolher a forma, no pagamento", campo: "escolherForma" as const },
+        { texto: "Registrar, com a forma escolhida", campo: "confirmarForma" as const },
+      ] : []),
       { texto: "Dinheiro, Pix, Débito, Crédito, Crediário", faixa: ["pagamento1", "pagamento5"] },
       { texto: "Finalizar a venda", acoes: ["finalizar"] },
       { texto: "Confirmar o troco", campo: "confirmarTroco" },
