@@ -59,7 +59,16 @@ export type MeiResumo = {
   hoje: string | null;
   /** Meses de atividade no ano (12, ou menos no ano da abertura). */
   mesesDeAtividade: number;
+  /** Onde as vendas do ano estão contra o limite (e a margem de 20%). null
+   *  sem servidor. */
+  faixa: MeiFaixa | null;
+  /** Vendas e notas do mês corrente (?mes=atual, tela Meu ano). null quando
+   *  não foi pedido, não veio ou o servidor é o de antes. */
+  mesAtual: MeiMes | null;
 };
+
+export type MeiFaixa = "dentro_do_limite" | "paga_diferenca_em_janeiro" | "sai_do_mei";
+export type MeiMes = { faturamento: number; vendas: number; notas: number; pendentes: number };
 
 export type MeiAlerta = "info" | "warning" | "critical";
 
@@ -88,6 +97,8 @@ export const MEI_PADRAO: MeiResumo = {
   alertLevel: null,
   hoje: null,
   mesesDeAtividade: 12,
+  faixa: null,
+  mesAtual: null,
 };
 
 function numero(v: unknown): number | null {
@@ -105,6 +116,21 @@ function doze(v: unknown): number[] | null {
 
 function alerta(v: unknown): MeiAlerta | null {
   return v === "info" || v === "warning" || v === "critical" ? v : null;
+}
+
+function faixaDe(v: unknown): MeiFaixa | null {
+  return v === "dentro_do_limite" || v === "paga_diferenca_em_janeiro" || v === "sai_do_mei" ? v : null;
+}
+
+/** Só com os quatro números do servidor: nenhum zero inventado. */
+function mesDe(v: any): MeiMes | null {
+  if (!v || typeof v !== "object") return null;
+  const faturamento = numero(v.faturamento);
+  const vendas = numero(v.vendas);
+  const notas = numero(v.notas_autorizadas);
+  const pendentes = numero(v.notas_pendentes);
+  if (faturamento === null || vendas === null || notas === null || pendentes === null) return null;
+  return { faturamento, vendas, notas, pendentes };
 }
 
 /** Resumo a partir da resposta do servidor; sem ela, MEI_PADRAO. */
@@ -150,6 +176,8 @@ export function meiDoServidor(raw: any): MeiResumo {
     alertLevel: alerta(situacao?.alert_level),
     hoje: typeof raw.hoje === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.hoje) ? raw.hoje : null,
     mesesDeAtividade: Math.min(12, Math.max(1, numero(lim?.meses_de_atividade) ?? 12)),
+    faixa: faixaDe(situacao?.faixa),
+    mesAtual: mesDe(raw.mes_atual),
   };
 }
 
