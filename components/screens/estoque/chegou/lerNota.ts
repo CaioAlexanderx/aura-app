@@ -8,7 +8,15 @@
 // O DanfeImportModal não muda (continua sendo o caminho do Matcon).
 //
 // Puro (DOMParser): roda no navegador e no jsdom dos testes.
+//
+// 30/12/2026 (custo real): custoUnitario e total passam a ser o CUSTO REAL
+// do item (com IPI, ICMS-ST, FCP-ST, frete, seguro e outras despesas que a
+// nota cobra junto; ver custoReal.ts). Quando a nota traz algum desses
+// valores, o item ganha `custoDaNota` (só o produto, por unidade) e
+// `impostos` (os valores da linha). Nota sem nenhum deles: o item fica
+// exatamente como antes.
 // ============================================================
+import { lerImpostosDoItem, acrescimoDoItem, custoRealDoItem, temAlgumValor, type ImpostosDoItem } from "./custoReal";
 
 export type ItemDaNota = {
   /** Posição na nota (det nItem), começando em 1. */
@@ -25,10 +33,16 @@ export type ItemDaNota = {
   /** uCom ("UN", "CX", "PCT"…). */
   unidade: string | null;
   quantidade: number;
-  /** Custo de cada um, já com o desconto do item. */
+  /** Custo real de cada um: com o desconto e com o que a nota cobra junto
+   *  (IPI, ICMS-ST, FCP-ST, frete, seguro, outras despesas). */
   custoUnitario: number;
-  /** vProd − vDesc do item. */
+  /** Custo real da linha (vProd − vDesc + acréscimos). */
   total: number;
+  /** Só quando a nota cobra algo além do produto: o valor do produto por
+   *  unidade (vProd − vDesc, dividido pela quantidade). */
+  custoDaNota?: number;
+  /** Só quando a nota traz algum imposto ou despesa no item. */
+  impostos?: ImpostosDoItem;
   /** 18/12/2026 (perfumaria, fase 1): grupo `rastro` do item (o primeiro).
    *  nLote e dVal ("aaaa-mm-dd"); ausentes quando a nota não traz. */
   lote?: string;
@@ -47,8 +61,12 @@ export type NotaLida = {
   /** "aaaa-mm-dd" da emissão, ou null. */
   emitidaEm: string | null;
   emitente: { nome: string; cnpj: string | null; telefone: string | null };
-  /** Soma dos produtos da nota (ICMSTot vProd − vDesc); null se não vier. */
+  /** Custo real dos produtos (ICMSTot vProd − vDesc + vIPI + vST + vFCPST +
+   *  vFrete + vSeg + vOutro + vII); null se não vier. É o que a soma das
+   *  linhas tem que bater. */
   totalDosProdutos: number | null;
+  /** Só quando a nota cobra algo além dos produtos: ICMSTot vProd − vDesc. */
+  totalSoDosProdutos?: number | null;
   /** Valor total da nota (vNF); null se não vier. */
   totalDaNota: number | null;
   itens: ItemDaNota[];
@@ -113,9 +131,16 @@ export function lerNota(xml: string, nomeDoArquivo?: string | null): LeituraDaNo
     const quantidade = num(texto(prod, ["qCom"]));
     const vProd = num(texto(prod, ["vProd"]));
     const vDesc = num(texto(prod, ["vDesc"]));
-    const total = r2(Math.max(0, vProd - vDesc));
+    const doProduto = r2(Math.max(0, vProd - vDesc));
     const vUn = num(texto(prod, ["vUnCom"]));
-    const custoUnitario = quantidade > 0 && vDesc > 0 ? Math.round((total / quantidade) * 10000) / 10000 : vUn;
+    const custoDoProduto = quantidade > 0 && vDesc > 0 ? Math.round((doProduto / quantidade) * 10000) / 10000 : vUn;
+    // Custo real: o que a nota cobra junto do produto, já rateado no item.
+    const impostos = lerImpostosDoItem(det);
+    const acrescimo = acrescimoDoItem(impostos);
+    const total = acrescimo > 0 ? custoRealDoItem(impostos) : doProduto;
+    const custoUnitario = acrescimo > 0 && quantidade > 0 ? Math.round((total / quantidade) * 10000) / 10000 : custoDoProduto;
+    const doCusto = temAlgumValor(impostos)
+      ? { ...(acrescimo > 0 ? { custoDaNota: custoDoProduto } : {}), impostos } : {};
     const nItem = parseInt(det.getAttribute("nItem") || "", 10);
     // Perfumaria, fase 1: lote e validade do fornecedor (rastro), quando vierem.
     const rastro = prod.querySelector("rastro");
@@ -144,6 +169,7 @@ export function lerNota(xml: string, nomeDoArquivo?: string | null): LeituraDaNo
       total,
       ...doRastro,
       ...segunda,
+      ...doCusto,
     });
   });
   if (!itens.length) return { ok: false, motivo: "nao_e_nota" };
@@ -155,6 +181,9 @@ export function lerNota(xml: string, nomeDoArquivo?: string | null): LeituraDaNo
   const vProdTot = texto(doc, ["ICMSTot > vProd"]);
   const vDescTot = texto(doc, ["ICMSTot > vDesc"]);
   const vNF = texto(doc, ["ICMSTot > vNF"]);
+  const doTotal = (campo: string) => num(texto(doc, ["ICMSTot > " + campo]));
+  const acrescimosDoTotal = r2(["vIPI", "vST", "vFCPST", "vFrete", "vSeg", "vOutro", "vII"].reduce((s, c) => s + doTotal(c), 0));
+  const soDosProdutos = vProdTot ? r2(num(vProdTot) - num(vDescTot)) : null;
 
   return {
     ok: true,
@@ -169,7 +198,8 @@ export function lerNota(xml: string, nomeDoArquivo?: string | null): LeituraDaNo
         cnpj: so(texto(doc, ["emit > CNPJ", "emit > CPF"])) || null,
         telefone: so(texto(doc, ["emit > enderEmit > fone"])) || null,
       },
-      totalDosProdutos: vProdTot ? r2(num(vProdTot) - num(vDescTot)) : null,
+      totalDosProdutos: soDosProdutos === null ? null : r2(soDosProdutos + acrescimosDoTotal),
+      ...(acrescimosDoTotal > 0 ? { totalSoDosProdutos: soDosProdutos } : {}),
       totalDaNota: vNF ? r2(num(vNF)) : null,
       itens,
     },

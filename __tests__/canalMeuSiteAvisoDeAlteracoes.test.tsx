@@ -32,17 +32,20 @@ jest.mock("@/stores/auth", () => ({
 }));
 
 let mockParams: any = {};
+const mockPush = jest.fn();
+let mockPublicada = false;
 jest.mock("expo-router", () => ({
   router: { setParams: jest.fn() },
-  useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }),
+  useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
   useLocalSearchParams: () => mockParams,
 }));
+let mockModulos = ["canal", "estoque.artes"];
 jest.mock("@/hooks/useVisibleModules", () => ({
-  useVisibleModules: () => new Set(["canal"]), useVisibleModulesProntos: () => true, useModulosPorLoja: () => [],
+  useVisibleModules: () => new Set(mockModulos), useVisibleModulesProntos: () => true, useModulosPorLoja: () => [],
 }));
 jest.mock("@/hooks/useDigitalChannel", () => ({
   useDigitalChannel: () => ({
-    config: { exists: true, is_published: false, slug: "sheid" }, isLoading: false,
+    config: { exists: true, is_published: mockPublicada, slug: "sheid" }, isLoading: false,
     saveConfig: jest.fn(), isSaving: false, requestDomain: jest.fn(), isRequestingDomain: false,
     uploadImage: jest.fn(), isUploadingImage: false, deleteImage: jest.fn(), setupPix: jest.fn(), isSettingUpPix: false,
   }),
@@ -80,6 +83,9 @@ const PERGUNTA = "Você tem alterações não salvas em Meu Site. Salvar antes d
 
 beforeEach(() => {
   mockParams = {};
+  mockPublicada = false;
+  mockPush.mockReset();
+  mockModulos = ["canal", "estoque.artes"];
   mockSalvar.mockReset();
   mockSessao = { company: { id: "c1", name: "Sheid", plan: "negocio" }, consolidatedView: false };
 });
@@ -158,6 +164,29 @@ describe("Canal Digital: troca de aba com Meu Site editado", () => {
   });
 });
 
+describe("Canal Digital: a linha Avisar clientes", () => {
+  test("abre a tela, com o apoio Artes para postar", () => {
+    render(<Canal />);
+    expect(naTela("Artes para postar")).toBe(true);
+    fireEvent.press(screen.getByText("Avisar clientes"));
+    expect(mockPush).toHaveBeenCalledWith("/estoque/avisar-clientes");
+  });
+  test("com Meu Site editado, pergunta antes de sair", () => {
+    render(<Canal />);
+    fireEvent.press(screen.getByText("editar meu site"));
+    fireEvent.press(screen.getByText("Avisar clientes"));
+    expect(naTela(PERGUNTA)).toBe(true);
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText("Descartar"));
+    expect(mockPush).toHaveBeenCalledWith("/estoque/avisar-clientes");
+  });
+  test("quem não vê o Estoque não vê a linha", () => {
+    mockModulos = ["canal"];
+    render(<Canal />);
+    expect(naTela("Avisar clientes")).toBe(false);
+  });
+});
+
 describe("Canal Digital: links diretos (?tab=&order_id=)", () => {
   test("?tab=pedidos&order_id= abre Pedidos com o pedido, sem perguntar", () => {
     mockParams = { tab: "pedidos", order_id: "o-9" };
@@ -183,5 +212,27 @@ describe("Canal Digital: links diretos (?tab=&order_id=)", () => {
     expect(naTela("conteudo pedidos")).toBe(false);
     fireEvent.press(screen.getByText("Descartar"));
     expect(naTela("conteudo pedidos o-7")).toBe(true);
+  });
+});
+
+describe("Canal Digital: Link da bio (30/12/2026)", () => {
+  test("só com a loja publicada; sem alteração, abre direto", () => {
+    render(<Canal />);
+    expect(naTela("Link da bio")).toBe(false);
+    screen.unmount();
+    mockPublicada = true;
+    render(<Canal />);
+    fireEvent.press(screen.getByText("Link da bio"));
+    expect(mockPush).toHaveBeenCalledWith("/canal/link-da-bio");
+  });
+  test("com alteração não salva, pergunta antes de sair", () => {
+    mockPublicada = true;
+    render(<Canal />);
+    fireEvent.press(screen.getByText("editar meu site"));
+    fireEvent.press(screen.getByText("Link da bio"));
+    expect(naTela(PERGUNTA)).toBe(true);
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText("Descartar"));
+    expect(mockPush).toHaveBeenCalledWith("/canal/link-da-bio");
   });
 });

@@ -9,6 +9,11 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   painel: 'essencial', financeiro: 'essencial', nfe: 'essencial',
   contabilidade: 'essencial', suporte: 'essencial', pdv: 'essencial',
   estoque: 'essencial', configuracoes: 'essencial',
+  // 30/12/2026 -- "Meu ano" (/meu-ano): o ano da loja MEI contra o limite, com
+  // as vendas e as notas do mes. Chave PROPRIA (regra 3), Essencial, como o
+  // Financeiro. O menu so mostra na loja MEI (soNaLojaMei, em
+  // utils/meuAno). O backend (services/modules.js) ainda NAO conhece a chave.
+  meu_ano: 'essencial',
   // 30/10/2026 -- Fornecedores ganha modulo proprio. O item /fornecedores do
   // NAV usava mod "estoque" emprestado (regra 3), e quem so consulta o estoque
   // herdaria uma tela com custo e escrita. Mesmo plano e mesma permissao do
@@ -38,10 +43,17 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // Estoque, sem item no menu: abre pela linha do Estoque, pelo cadastro, pela
   // venda e pelo Relatorio. O backend confere a permissao de Estoque.
   'estoque.historico_produto': 'essencial',
+  // 30/12/2026 -- Avisar clientes (/estoque/avisar-clientes): as artes do que
+  // esta acabando e do que voltou. Chave PROPRIA (regra 3), mesmo plano do
+  // Estoque, sem item no menu: abre pela linha do Canal Digital e pelo aviso
+  // do Painel.
+  'estoque.artes': 'essencial',
   // 30/12/2026 -- Guardar os vendidos (/estoque/vendidos-sem-cadastro): o que
   // saiu so pelo valor vira produto. Chave PROPRIA (regra 3), mesmo plano do
   // Estoque, sem item no menu.
   'estoque.vendidos_sem_cadastro': 'essencial',
+  // 30/12/2026 -- avisar quando chegar (/estoque/quem-esperava).
+  'estoque.avisar_chegada': 'essencial',
   // 13/10/2026 -- pagina "Black Friday" (/black-friday): funcoes da temporada
   // de fim de ano reunidas (o que vai faltar, assento de temporada, vale-troca
   // no cupom). Chave PROPRIA (regra 3), mesmo plano do Estoque
@@ -101,8 +113,17 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // passam a abrir dentro do shell. Subtela do modulo, sem item de menu:
   // chave PROPRIA (regra 3), mesmo plano do crediario -- como otica.config.
   'crediario.config': 'negocio',
+  // 30/12/2026 -- "Anotar um fiado" (/crediario/anotar) e quem vence no dia
+  // (/crediario/vencem). Sem item de menu; chave PROPRIA (regra 3) para cada
+  // tela, mesmo plano do crediario. O backend (services/modules.js) ainda NAO
+  // conhece as chaves; as rotas conferem o plano e a permissao de Vendas.
+  'crediario.anotar': 'negocio',
+  'crediario.vencem': 'negocio',
   agendamento: 'negocio',
   canal: 'negocio', whatsapp: 'negocio',
+  // 30/12/2026 -- a loja online como link da bio: subtela do Canal Digital, sem
+  // item de menu; chave PROPRIA (regra 3), mesmo plano do canal.
+  'canal.link_da_bio': 'negocio',
   // 16/09/2026 -- Reativacao por WhatsApp (app/clientes/reativacao.tsx) ganha
   // chave PROPRIA (regra 3). A tela existia desde a Fase 7 mas era orfa: nao
   // havia item de menu nenhum apontando pra ela, e o unico jeito de chegar era
@@ -335,7 +356,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
   // 25/11/2026 -- a aba Condicionais (vendas.condicionais) tambem.
-  vendas:        ['vendas', 'crediario', 'crediario.config', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir'],
+  vendas:        ['vendas', 'crediario', 'crediario.config', 'crediario.anotar', 'crediario.vencem', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir'],
   // 13/10/2026 -- a pagina Black Friday acompanha quem decide a compra
   // (estoque) e quem monta a loja (configuracoes: assento e vale-troca).
   // Nao existe permissao propria no backend; cada secao da pagina checa o
@@ -354,13 +375,14 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // kits. Estoque so consulta nao entra: a tela mostra custo e margem.
   // 28/12/2026 -- Historico do produto: tambem com o Estoque. Estoque so
   // consulta nao entra: a tela mostra precos, faturamento e clientes.
-  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits', 'estoque.historico_produto', 'onboarding.entrada_chatgpt', 'estoque.colar_lista', 'estoque.vendidos_sem_cadastro'],
+  estoque:       ['estoque', 'black_friday', 'fornecedores', 'conferencia_estoque', 'para_conferir', 'validades', 'kits', 'estoque.historico_produto', 'onboarding.entrada_chatgpt', 'estoque.colar_lista', 'estoque.vendidos_sem_cadastro', 'estoque.artes', 'estoque.avisar_chegada'],
   // 30/10/2026 -- Estoque so consulta: mesma tela, mesmo modulo, sem mod novo
   // porque e variacao da tela (utils/estoqueConsulta.ts). So o modulo estoque:
   // Black Friday e Fornecedores mostram valores e nao entram.
   // 18/12/2026 -- Validades tambem: a lista nao tem custo nem valor e o GET
   // aceita quem so consulta; "Tirar do estoque" some na tela (o backend nega).
-  estoque_consulta: ['estoque', 'validades'],
+  // 30/12/2026 -- Avisar clientes tambem: so ve o que acabou e o que voltou.
+  estoque_consulta: ['estoque', 'validades', 'estoque.artes'],
   // 16/09/2026 -- o grupo "Clientes e WhatsApp" do menu passa a ser a casa das
   // quatro telas de relacionamento. "whatsapp" ja tinha plano em
   // MODULE_PLAN_MAP mas NAO tinha permissao aqui: na pratica, membro nao-dono
@@ -377,11 +399,12 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // segue mandando (MODULE_PLAN_MAP.hub_social + overrides) -- sem hub_social
   // na empresa, a permissao sozinha nao mostra as Conversas.
   // 19/12/2026 -- "veiculos" (Mecanica, fase 1): a garagem e do cliente.
-  clientes:      ['clientes', 'whatsapp', 'clientes.reativacao', 'canal', 'black_friday.loja_online', 'hub_social', 'veiculos'],
+  clientes:      ['clientes', 'whatsapp', 'clientes.reativacao', 'canal', 'canal.link_da_bio', 'black_friday.loja_online', 'hub_social', 'veiculos'],
   // 13/11/2026 -- a aba Relatorios do Financeiro (p-115a) acompanha quem ve
   // o Financeiro. Quem nao ve custo continua vendo a aba, sem as colunas e
   // os modelos de custo (a tela e o backend cortam).
-  financeiro:    ['financeiro', 'nfe', 'financeiro.relatorios', 'financeiro.calendario', 'para_conferir'],
+  // 30/12/2026 -- "Meu ano" do MEI mostra o faturamento: vem com o Financeiro.
+  financeiro:    ['financeiro', 'nfe', 'financeiro.relatorios', 'financeiro.calendario', 'para_conferir', 'meu_ano'],
   relatorios:    ['contabilidade', 'suporte'],
   folha:         ['folha', 'agendamento'],
   // 05/10/2026 -- primeiros passos entram na permissao de configuracoes: quem
@@ -442,6 +465,8 @@ var PERM_TO_MODULES: Record<string, string[]> = {
 // 14/09/2026 -- "cupons" segue o mesmo caminho: tambem saiu de dentro do pdv
 // e some junto com o Caixa ate ter override proprio gravado no backend.
 var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
+  // 30/12/2026 -- link da bio: a tela e do Canal Digital.
+  'canal.link_da_bio': 'canal',
   os: 'pdv',
   cupons: 'pdv',
   // 30/10/2026 -- mesmo racional: /fornecedores saiu de dentro do estoque.
@@ -452,11 +477,18 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   kits: 'estoque',
   // 28/12/2026 -- historico do produto: a tela e do Estoque.
   'estoque.historico_produto': 'estoque',
+  // 30/12/2026 -- fiado: as telas sao do Crediario; sem ele, somem junto.
+  'crediario.anotar': 'crediario',
+  'crediario.vencem': 'crediario',
+  // 30/12/2026 -- Avisar clientes: a tela e do Estoque.
+  'estoque.artes': 'estoque',
   // 30/12/2026 -- entrada do ChatGPT: a lista vira produto no Estoque.
   'onboarding.entrada_chatgpt': 'estoque',
   'estoque.colar_lista': 'estoque',
   // 30/12/2026 -- guardar os vendidos: a tela e do Estoque.
   'estoque.vendidos_sem_cadastro': 'estoque',
+  // 30/12/2026 -- avisar quando chegar: a tela e do Estoque.
+  'estoque.avisar_chegada': 'estoque',
   // 18/12/2026 -- painel_perfumaria (fase 6): sem o Painel, some junto.
   painel_perfumaria: 'painel',
   // 18/12/2026 -- recomendador_perfumaria (fase 5): mora no Caixa; sem Caixa, some junto.

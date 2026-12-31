@@ -14,11 +14,13 @@ import { limparCodigoInterno } from "@/utils/codigoInterno";
 import { MAX_LINHAS_POR_PARTE, chaveDaParte, montarCorpos, type CabecalhoDaEntrada, type CamposDoLoteNoCorpo } from "../gravarEntrada";
 import type { Celula, ConferenciaPorModelo, ErroNoModelo, ItemDosModelos, Modelo, ParteDosModelos, RefDaCelula, VarianteDaLoja } from "./tipos";
 import { esperaResposta, r2, r3 } from "./resumir";
+import { detalheDasLinhas } from "../custoReal";
+import type { ItemDaNota } from "../lerNota";
 
 export const MAX_VARIACOES_POR_PARTE = 1500;
 
 type Corpo = Record<string, unknown>;
-type Opcoes = { semCusto: boolean; comLote: boolean };
+type Opcoes = { semCusto: boolean; comLote: boolean; linhasDaNota?: Map<number, ItemDaNota> };
 
 function lido(l: LoteDigitado | null, comLote: boolean): CamposDoLoteNoCorpo {
   if (!comLote || !l) return {};
@@ -30,9 +32,22 @@ const refDe = (m: Modelo, c: Celula): RefDaCelula => ({ modeloId: m.id, corId: c
 const custoDe = (c: Celula, o: Opcoes) => (o.semCusto || !(Number(c.custo) > 0) ? null : c.custo);
 const nomeDe = (m: Modelo) => m.nome.trim() || m.nomeOriginal;
 
+/**
+ * 30/12/2026 (custo real): o detalhe do custo das linhas da nota que formam
+ * estas células, quando todas levam o mesmo custo e ele é o da nota.
+ */
+function detalheDe(cels: Celula[], o: Opcoes): Record<string, number> | null {
+  if (o.semCusto || !o.linhasDaNota || !cels.length) return null;
+  const custos = cels.map((c) => custoDe(c, o));
+  if (custos.some((c) => c === null || Math.abs(Number(c) - Number(custos[0])) > 0.00005)) return null;
+  const linhas = Array.from(new Set(cels.flatMap((c) => c.linhasDaNota))).map((n) => o.linhasDaNota!.get(n));
+  if (!linhas.length || linhas.some((l) => !l)) return null;
+  return detalheDasLinhas(linhas as ItemDaNota[], custos[0]);
+}
+
 /** Os itens da seção 2 do contrato. semCusto: `unit_cost` não vai em nenhum nível. */
-export function itensDosModelos(c: ConferenciaPorModelo, semCusto: boolean, comLote = false): ItemDosModelos[] {
-  const o: Opcoes = { semCusto, comLote };
+export function itensDosModelos(c: ConferenciaPorModelo, semCusto: boolean, comLote = false, itensDaNota?: ItemDaNota[] | null): ItemDosModelos[] {
+  const o: Opcoes = { semCusto, comLote, linhasDaNota: itensDaNota ? new Map(itensDaNota.map((i) => [i.n, i])) : undefined };
   const itens: ItemDosModelos[] = [];
   for (const m of c.modelos) {
     // A linha que ainda não diz qual chegou fica de fora até a resposta.
@@ -95,6 +110,8 @@ function itemSimples(m: Modelo, c: Celula, o: Opcoes): ItemDosModelos {
   corpo.quantity = r3(c.quantidade);
   Object.assign(corpo, lote);
   if (custo !== null) corpo.unit_cost = custo;
+  const detalhe = custo !== null ? detalheDe([c], o) : null;
+  if (detalhe) corpo.cost_detail = detalhe;
   if (c.codigoFornecedor) corpo.supplier_code = c.codigoFornecedor;
   return {
     ...base(m, [c], o), descricao: novo ? novo.name : c.descricao || nomeDe(m), custo, produtoId, novo, variantes: null, codigoDaVariante: null, ...lote,
@@ -166,6 +183,8 @@ function itemComGrade(m: Modelo, o: Opcoes): ItemDosModelos {
     corpo.new_product = { ...novo, ...(dono && dono.cest ? { cest: dono.cest } : {}), ...(m.minimo ? { stock_min: m.minimo } : {}) };
     corpo.new_variants = novas;
   }
+  const detalhe = detalheDe(entram.filter((c) => c.quantidade > 0), o);
+  if (detalhe) corpo.cost_detail = detalhe;
   return {
     ...b, produtoId: m.produtoId, novo,
     variantes: variants.length ? variants.map((v) => ({ variant_id: String(v.variant_id), quantity: Number(v.quantity) })) : null,

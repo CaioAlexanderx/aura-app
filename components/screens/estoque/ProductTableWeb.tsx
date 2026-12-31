@@ -34,6 +34,9 @@ import { comClientesDoProduto, paraResolverDoProduto } from "@/utils/comClientes
 import { SeloDaLoja } from "./FiltroDeLoja";
 import { estaNoMinimo } from "./repor/reporRegras";
 import { LinkDoHistorico, SeloQueNaoFecha, type HistoricoDaLista } from "@/components/historico-produto/Encaixes";
+import { podeAvisarChegada } from "@/components/avisar-chegada/podeAvisar";
+import { FOLHA, TELA } from "@/components/avisar-chegada/frases";
+import { SINO } from "@/components/avisar-chegada/pecas";
 
 const fmtBRL = (n: number) =>
   "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -70,9 +73,10 @@ type Props = {
   linhaDaPecaDe?: (p: Product) => string | null;
   /** 28/12/2026: "Histórico" e "Faltam N". Ausente: a pessoa não vê ou o servidor ainda não responde. */
   historico?: HistoricoDaLista;
+  onAvisarChegada?: (p: Product) => void;
 };
 
-export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLojaDe, linhaDaPecaDe, noMinimo, historico }: Props) {
+export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, consulta, semCusto, onEntrada, onConferir, emiteNfse, reservaLiberada = false, comClientesLiberado = false, nomeDaLojaDe, linhaDaPecaDe, noMinimo, historico, onAvisarChegada }: Props) {
   const C = useColors();
   const { isDark } = useThemeStore();
   const { m } = useValoresOcultos();
@@ -302,6 +306,18 @@ export function ProductTableWeb({ items, onEdit, onDelete, onLink, bulkMode, bul
                   {!bulkMode && historico && p.unit !== "srv" && (
                     <LinkDoHistorico href={historico.rota(p.id)} label={"Histórico de " + p.name} testID={"estoque-historico-" + p.id}
                       css={{ height: 30, padding: "0 10px", borderRadius: 8, border: "1px solid " + border, marginRight: 4, background: surfaceSolid, color: C.ink2, fontSize: 12, fontWeight: 600, verticalAlign: "middle" } as any}>Histórico</LinkDoHistorico>
+                  )}
+                  {!bulkMode && onAvisarChegada && podeAvisarChegada(p) && (
+                    <button onClick={(e: any) => { e.stopPropagation(); onAvisarChegada(p); }} className="aura-est-pressable"
+                      data-testid={"estoque-avisar-chegada-" + p.id} title={FOLHA.titulo} aria-label={FOLHA.titulo + ": " + p.name}
+                      style={{
+                        height: 30, padding: "0 10px", borderRadius: 8, border: "1px solid " + border, marginRight: 4,
+                        background: surfaceSolid, color: C.ink2, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 5, verticalAlign: "middle",
+                        fontFamily: "inherit", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap",
+                      } as any}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SINO} /></svg>
+                      {TELA.avisar}
+                    </button>
                   )}
                   <div className="aura-est-row-actions" style={{
                     display: "inline-flex", justifyContent: "flex-end", gap: 4, opacity: 0, verticalAlign: "middle",

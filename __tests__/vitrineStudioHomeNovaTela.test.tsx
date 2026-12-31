@@ -334,3 +334,23 @@ describe("a página da categoria", () => {
     expect(naTela("Perguntar no WhatsApp")).toBe(true);
   });
 });
+
+describe("o link da bio (?de=bio)", () => {
+  afterEach(() => { window.history.replaceState({}, "", "/"); });
+  test.each([["nova", true], ["de hoje", false]])("home %s: o botão no topo só com a marca e com número", async (_n, v2) => {
+    const l = (extra: any = {}) => loja({ site: { vitrine_v2: v2, ...extra } });
+    window.history.replaceState({}, "", "/" + SLUG + "?fbclid=x&de=bio");
+    montar({ tipo: "home" }, l());
+    fireEvent.press(await waitFor(() => screen.getByText("Chamar no WhatsApp")));
+    expect((Linking.openURL as jest.Mock).mock.calls[0][0]).toContain("https://wa.me/5512996145447");
+    screen.unmount();
+    montar({ tipo: "home" }, l({ whatsapp: null }));
+    await waitFor(() => { if (!naTela("Caneca")) throw new Error("ainda nao"); });
+    expect(temId("whatsapp-da-bio")).toBe(false);
+    screen.unmount();
+    window.history.replaceState({}, "", "/" + SLUG);
+    montar({ tipo: "home" }, l());
+    await waitFor(() => { if (!naTela("Caneca")) throw new Error("ainda nao"); });
+    expect(temId("whatsapp-da-bio")).toBe(false);
+  });
+});
