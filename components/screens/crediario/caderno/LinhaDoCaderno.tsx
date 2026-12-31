@@ -26,7 +26,7 @@ export type Medidas = { valor: number; vence: number } | null;
 export function medirColunas(antes: Medidas, linhas: Array<Pick<LinhaNaTela, "valor" | "vence">>): Medidas {
   const m = { valor: antes?.valor || 76, vence: antes?.vence || 64 };
   for (const l of linhas) {
-    m.valor = Math.max(m.valor, 15 + Math.ceil(l.valor.length * 9));
+    m.valor = Math.max(m.valor, 15 + Math.ceil(l.valor.length * 9.5));
     // Vazio mostra "dia/mês", que é quase tão largo quanto o dia com o ano.
     if (l.vence.length !== 5) m.vence = 92;
   }

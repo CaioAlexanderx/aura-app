@@ -18,10 +18,10 @@ describe("as colunas de conferir no celular", () => {
     expect(medirColunas(null, [l("60,00", "10/02")])).toEqual({ valor: 76, vence: 64 });
   });
   test("valor grande, dia com o ano e dia em branco cabem inteiros", () => {
-    // Medido no navegador com a DM Sans de 16: "20/02" tem 47 px, "30/08/26" tem 74 e "888.888,88", 88;
+    // Medido no navegador com a DM Sans de 16: "20/02" tem 47 px, "30/08/26" tem 74 e "800.000,00", 94;
     // mais 14 de borda e respiro. Com a fonte reserva os números são menores e a data saía cortada.
     expect(medirColunas(null, [l("60,00", "20/02")])!.vence).toBeGreaterThanOrEqual(61);
-    expect(medirColunas(null, [l("888.888,88", "10/02")])!.valor).toBeGreaterThanOrEqual(102);
+    expect(medirColunas(null, [l("800.000,00", "10/02")])!.valor).toBeGreaterThanOrEqual(108);
     expect(medirColunas(null, [l("12.345,67", "10/02")])!.valor).toBeGreaterThanOrEqual(90);
     expect(medirColunas(null, [l("60,00", "30/08/26")])!.vence).toBeGreaterThanOrEqual(88);
     expect(medirColunas(null, [l("60,00", "")])!.vence).toBeGreaterThanOrEqual(77);
