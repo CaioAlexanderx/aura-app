@@ -163,7 +163,7 @@ function ActBtn({
 }
 
 // ─── Entrada manual de código (botão F1 e "Mais…" do mobile) ──
-function CodigoManualForm({
+export function CodigoManualForm({
   onScan, listening, lastCode, onDone, autoFocus = true,
 }: {
   onScan: (code: string) => void;
@@ -301,6 +301,11 @@ type ActPersonProps = {
   required?: boolean;
   /** Quantos dos primeiros `options` são "recentes" (só vale com busca vazia). */
   recentCount?: number;
+  /** 31/12/2026 (Caixa novo): outro desenho do botão, com o mesmo seletor. Ausente = a barra de sempre. */
+  botao?: (b: { valor: string | null; pendente: boolean; aberto: boolean; disabled: boolean; a11y: string; onPress: () => void }) => React.ReactNode;
+  lado?: "left" | "right";
+  /** Largura da janela do seletor, quando a coluna é mais estreita que ela. */
+  largura?: number;
 };
 
 /** "Uma mão" (31/12/2026): liga o Caixa de uma mão. O desenho é o dos vizinhos (44 px); o toque tem 48. */
@@ -317,7 +322,7 @@ export function ActUmaMao({ onPress }: { onPress: () => void }) {
 
 export const ActPerson = forwardRef<PersonPickerHandle, ActPersonProps>(function ActPerson({
   kind, shortcut, value, onChange, options,
-  onAddNew, fallbackText, searchable, addable, disabled, disabledHint, required, recentCount,
+  onAddNew, fallbackText, searchable, addable, disabled, disabledHint, required, recentCount, botao, lado, largura,
 }, handleRef) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -375,12 +380,16 @@ export const ActPerson = forwardRef<PersonPickerHandle, ActPersonProps>(function
       ).slice(0, 8)
     : options.slice(0, nRecent + 10);
 
-  const wrapStyle: any = { position: "relative", opacity: disabled ? 0.5 : 1, zIndex: open ? 500 : 1 };
+  const wrapStyle: any = { position: "relative", opacity: disabled ? 0.5 : 1, zIndex: open ? 500 : 1, ...(botao ? { flex: 1, minWidth: 0 } : null) };
   const valorNoBotao = disabled ? null : value ? value.name : fallbackText || null;
 
   return (
     <View style={wrapStyle} ref={wrapRef as any}>
-      <ActBtn
+      {botao ? botao({
+        valor: valorNoBotao, pendente: !!required && !value && !disabled, aberto: open, disabled: !!disabled,
+        a11y: a11yDoBotao(disabled ? disabledHint || rot.longo : rot.longo, shortcut, valorNoBotao),
+        onPress: () => { if (disabled) return; setOpen(o => !o); },
+      }) : <ActBtn
         rotulo={rot.curto}
         valor={valorNoBotao}
         pendente={!!required && !value && !disabled}
@@ -389,10 +398,10 @@ export const ActPerson = forwardRef<PersonPickerHandle, ActPersonProps>(function
         disabled={!!disabled}
         onClick={() => { if (disabled) return; setOpen(o => !o); }}
         a11y={a11yDoBotao(disabled ? disabledHint || rot.longo : rot.longo, shortcut, valorNoBotao)}
-      />
+      />}
 
       {open && !disabled && (
-        <PopShell align="left">
+        <PopShell align={lado || "left"} largura={largura}>
           <Text style={popS.title}>{kind === "vendedora" ? "Selecionar vendedora" : "Buscar cliente"}</Text>
 
           {searchable && (
@@ -504,7 +513,7 @@ export const ActPerson = forwardRef<PersonPickerHandle, ActPersonProps>(function
 });
 
 // ─── Formulário do cupom (usado pelo botão Cupom e pelo "Mais…") ──
-type CupomProps = {
+export type CupomProps = {
   value: { code: string; discount: number } | null;
   onChange: (v: { code: string; discount: number } | null) => void;
   onValidate: (code: string) => Promise<{ ok: boolean; code?: string; discount?: number; error?: string }>;
@@ -514,7 +523,10 @@ type CupomProps = {
   semInternet?: boolean;
 };
 
-function CupomForm({ value, onChange, onValidate, loading, onDone, semInternet }: CupomProps) {
+export const CUPOM_SEM_INTERNET = "Sem internet o cupom não é conferido e a venda com cupom não é guardada. Tire o cupom para continuar vendendo.";
+
+/** Conferir e aplicar o cupom: o mesmo na barra, no "Mais…" e na tela nova. */
+export function useCupom({ onChange, onValidate, onDone }: Pick<CupomProps, "onChange" | "onValidate" | "onDone">) {
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -534,18 +546,23 @@ function CupomForm({ value, onChange, onValidate, loading, onDone, semInternet }
       setErr(e?.message || "Erro ao validar cupom");
     } finally { setBusy(false); }
   }
+  return { code, err, busy, apply, escrever: (v: string) => { setCode(v.toUpperCase()); setErr(""); } };
+}
+
+function CupomForm({ value, onChange, onValidate, loading, onDone, semInternet }: CupomProps) {
+  const { code, err, busy, apply, escrever } = useCupom({ onChange, onValidate, onDone });
 
   return (
     <>
       <Text style={popS.title}>{semInternet ? "Cupom precisa de internet" : "Aplicar cupom de desconto"}</Text>
       {semInternet ? (
         <Text testID="cupom-sem-internet" style={popS.hint}>
-          Sem internet o cupom não é conferido e a venda com cupom não é guardada. Tire o cupom para continuar vendendo.
+          {CUPOM_SEM_INTERNET}
         </Text>
       ) : (
       <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
         <TextInput autoFocus value={code}
-          onChangeText={v => { setCode(v.toUpperCase()); setErr(""); }}
+          onChangeText={escrever}
           placeholder="DIGITE O CÓDIGO" placeholderTextColor={Colors.ink3}
           style={[popS.input, { flex: 1, letterSpacing: 1.2 }] as any}
           onSubmitEditing={apply} autoCapitalize="characters" />
@@ -819,7 +836,7 @@ export function ladoDoPopover(botao: any): "left" | "right" {
 }
 
 // ─── Popover container ───────────────────────────────────────
-function PopShell({ children, align = "left" }: { children: React.ReactNode; align?: "left" | "right" }) {
+export function PopShell({ children, align = "left", largura }: { children: React.ReactNode; align?: "left" | "right"; largura?: number }) {
   const webBox = webOnly({
     background: Glass.pop,
     backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
@@ -831,7 +848,7 @@ function PopShell({ children, align = "left" }: { children: React.ReactNode; ali
   });
   return (
     <View testID={TESTID_DO_SELETOR} style={[
-      popS.pop, align === "right" ? popS.popRight : popS.popLeft,
+      popS.pop, align === "right" ? popS.popRight : popS.popLeft, largura ? { width: largura, minWidth: 0 } : null,
       Platform.OS === "web" ? (webBox as any) : { backgroundColor: Colors.bg3, borderWidth: 1, borderColor: Colors.border2 },
     ]}>{children}</View>
   );

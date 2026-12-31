@@ -26,7 +26,7 @@ type Props = {
   onClick: () => void;
 };
 
-function fmtSince(iso: string): string {
+export function fmtSince(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
   if (ms < 0) return "agora";
   const min = Math.floor(ms / 60000);

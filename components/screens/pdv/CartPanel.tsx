@@ -180,7 +180,7 @@ export type RequiredHint = { label: string; onPress?: () => void };
 // `auto` (preço no cartão): a linha "o que falta", que se preenche sozinha.
 export type SplitEntry = { method: string; value: number; change?: number; auto?: boolean };
 
-type Props = {
+export type PropsDoCarrinho = {
   orderNumber?: string | null;
   items: CartDisplayItem[];
   subtotal: number;
@@ -343,10 +343,43 @@ type Props = {
   proximaVenda?: { name: string; qty: number }[];
 };
 
+type Props = PropsDoCarrinho;
+
 const HEAD_INK = "#ffffff";
 const HEAD_INK_SOFT = "rgba(255,255,255,0.9)";
 const HEAD_INK_DIM = "rgba(255,255,255,0.65)";
 const HEAD_INK_DIMMER = "rgba(255,255,255,0.55)";
+
+/** 0 dígitos, menos de 11, válido ou inválido. */
+export function estadoDoCpf(cpf?: string): "empty" | "incomplete" | "valid" | "invalid" {
+  const d = onlyDigits(cpf || "");
+  if (d.length === 0) return "empty";
+  if (d.length < 11) return "incomplete";
+  return validateCpf(d) ? "valid" : "invalid";
+}
+
+/** O que vale para o carrinho de hoje e para a venda da tela nova. */
+export function regrasDoCarrinho(p: Props, matconLigado: boolean) {
+  const splitAvailable = p.onToggleSplit !== undefined; // fica off quando o pai não wireou
+  const splitOn = !!p.splitMode && splitAvailable;
+  const temVales = !!p.vales && p.vales.linhas.length > 0;
+  const finalizeHardBlocked = !!p.isProcessing || (p.items.length === 0 && !temVales) || (splitOn && !p.splitIsBalanced);
+  // Avisos de bloqueio normalizados (aceita string pura por retrocompat).
+  const hints: RequiredHint[] = (p.requiredHints || []).map(h => (typeof h === "string" ? { label: h } : h));
+  // 22/09/2026 (Matcon M1): com matcon_enabled + onSaveQuote o "Orçamento" salva; sem, imprime.
+  const quoteSaveMode = matconLigado && !!p.onSaveQuote;
+  return {
+    splitAvailable, splitOn, temVales,
+    // Só vale-presente: não é venda de produto (sem desconto, frete nem CPF na nota).
+    soVales: temVales && p.items.length === 0,
+    finalizeHardBlocked,
+    finalizeInactive: finalizeHardBlocked || !!p.finalizeDisabled,
+    hints,
+    menuNoRodape: !!p.pedido || !!p.condicionalMenu,
+    quoteSaveMode,
+    acaoDoOrcamento: quoteSaveMode ? (p.onSaveQuote || null) : (p.showOrcamento && p.onGenerateQuote ? p.onGenerateQuote : null),
+  };
+}
 
 export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRef) {
   const {
@@ -384,21 +417,14 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
   // faz como no Matcon — "Comandas (N)" vai para o atalho. Sem o Pedido
   // (pedido nulo) as duas contas são as de antes.
   // 29/11/2026: com "Opções" (condicionalMenu) acontece o mesmo que com o "Guardar".
-  const menuNoRodape = !!pedido || !!condicionalMenu;
+  const { menuNoRodape, splitOn, splitAvailable, temVales, soVales, finalizeHardBlocked, finalizeInactive, hints, quoteSaveMode, acaoDoOrcamento } = regrasDoCarrinho(props, !!matcon.matcon_enabled);
   const comandasNoRodape = !!comanda && !matcon.matcon_enabled && !menuNoRodape;
   const comandasNoAtalho = !!comanda && (matcon.matcon_enabled || menuNoRodape);
   const showCpfInput = onCpfNaNotaChange !== undefined;
-  const splitAvailable = onToggleSplit !== undefined; // fica off quando o pai não wireou
-  const splitOn = !!splitMode && splitAvailable;
 
   // Estado de validação CPF: só avalia quando temos 11 dígitos.
   // Antes disso fica neutro (sem indicador, sem border colorido).
-  const cpfState = useMemo<"empty" | "incomplete" | "valid" | "invalid">(() => {
-    const d = onlyDigits(cpfNaNota || "");
-    if (d.length === 0) return "empty";
-    if (d.length < 11) return "incomplete";
-    return validateCpf(d) ? "valid" : "invalid";
-  }, [cpfNaNota]);
+  const cpfState = useMemo(() => estadoDoCpf(cpfNaNota), [cpfNaNota]);
 
   const cpfBorderColor =
     cpfState === "valid" ? "rgba(34,197,94,0.55)" :
@@ -437,18 +463,6 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
     }, 0);
     return () => clearTimeout(t);
   }, [fill, splitOn]);
-
-  const temVales = !!vales && vales.linhas.length > 0;
-  // Só vale-presente: não é venda de produto (sem desconto, frete nem CPF na nota).
-  const soVales = temVales && items.length === 0;
-  const finalizeHardBlocked = !!isProcessing || (items.length === 0 && !temVales) || (splitOn && !splitIsBalanced);
-  const finalizeInactive = finalizeHardBlocked || !!finalizeDisabled;
-
-  // Avisos de bloqueio normalizados (aceita string pura por retrocompat).
-  const hints: RequiredHint[] = useMemo(
-    () => (requiredHints || []).map(h => (typeof h === "string" ? { label: h } : h)),
-    [requiredHints],
-  );
 
   return (
     <View
@@ -896,74 +910,7 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
         {/* 22/09/2026 (Matcon M1): card "Orçamento #N salvo" — só com o
             toggle ligado e depois de salvar. Fica ACIMA dos hints/CTAs pra
             não sumir atrás do aviso de bloqueio. */}
-        {comanda && comanda.charging && (
-          <View style={s.quoteCard} testID="comanda-cobrando">
-            <View style={s.quoteCardHead}>
-              <Text style={s.quoteCardTitle} numberOfLines={2}>
-                Cobrando a comanda {rotuloDaComanda(comanda.charging.number, comanda.charging.name)}
-              </Text>
-              <Pressable onPress={comanda.charging.onCancel} style={[s.quoteCardGhostBtn, { flexGrow: 0 }]} testID="comanda-cancelar-cobranca">
-                <Text style={s.quoteCardGhostTxt} numberOfLines={1}>Cancelar</Text>
-              </Pressable>
-            </View>
-            <Text style={s.quoteCardSub}>
-              {comanda.charging.parcial
-                ? "Só os itens marcados" + (comanda.charging.feePct > 0 ? ", com a taxa de serviço de " + comanda.charging.feePct + "%" : "") + ". A comanda continua aberta com o resto."
-                : (comanda.charging.feePct > 0
-                  ? "Consumo com a taxa de serviço de " + comanda.charging.feePct + "%. "
-                  : "") + "Ao finalizar a venda a comanda fecha. Cancelar deixa a comanda aberta."}
-            </Text>
-          </View>
-        )}
-        {matcon.matcon_enabled && editingQuote && (
-          <View style={s.quoteCard} testID="matcon-orcamento-editando">
-            <View style={s.quoteCardHead}>
-              <Text style={s.quoteCardTitle} numberOfLines={1}>
-                Editando o orçamento #{editingQuote.number}
-              </Text>
-              <Pressable onPress={editingQuote.onCancel} style={s.quoteCardGhostBtn} testID="matcon-orcamento-cancelar-edicao">
-                <Text style={s.quoteCardGhostTxt} numberOfLines={1}>Cancelar</Text>
-              </Pressable>
-            </View>
-            <Text style={s.quoteCardSub}>
-              Mude os itens e toque em Salvar orçamento. O número e o link do cliente continuam os mesmos.
-            </Text>
-          </View>
-        )}
-        {matcon.matcon_enabled && savedQuote && !editingQuote && (
-          <View style={s.quoteCard} testID="matcon-orcamento-salvo-card">
-            <View style={s.quoteCardHead}>
-              <Text style={s.quoteCardTitle} numberOfLines={1}>
-                Orçamento #{savedQuote.number} {savedQuote.updated ? "atualizado" : "salvo"}.
-              </Text>
-              {savedQuote.onDismiss && (
-                <Pressable onPress={savedQuote.onDismiss} hitSlop={8}>
-                  <Icon name="x" size={13} color={Colors.violet3} />
-                </Pressable>
-              )}
-            </View>
-            <Text style={s.quoteCardSub}>
-              {savedQuote.cardTotal != null
-                ? "Vale até " + savedQuote.validUntilLabel + " · " + fmtCurrency(savedQuote.total) +
-                  " no dinheiro ou PIX · " + fmtCurrency(savedQuote.cardTotal) + " no cartão"
-                : <>Vale até {savedQuote.validUntilLabel} · {fmtCurrency(savedQuote.total)}</>}
-            </Text>
-            <View style={s.quoteCardActs}>
-              <Pressable onPress={savedQuote.onSendWhatsApp} style={s.quoteCardWaBtn}>
-                <Icon name="send" size={12} color="#fff" />
-                <Text style={s.quoteCardWaTxt} numberOfLines={1}>Enviar no WhatsApp</Text>
-              </Pressable>
-              {onGenerateQuote && (
-                <Pressable testID="matcon-orcamento-imprimir" onPress={onGenerateQuote} style={s.quoteCardGhostBtn}>
-                  <Text style={s.quoteCardGhostTxt} numberOfLines={1}>Imprimir</Text>
-                </Pressable>
-              )}
-              <Pressable onPress={savedQuote.onViewEsteira} style={s.quoteCardGhostBtn}>
-                <Text style={s.quoteCardGhostTxt} numberOfLines={1}>Ver orçamentos</Text>
-              </Pressable>
-            </View>
-          </View>
-        )}
+        <CartoesDoRodape comanda={comanda} matconLigado={!!matcon.matcon_enabled} editingQuote={editingQuote} savedQuote={savedQuote} onGenerateQuote={onGenerateQuote} />
 
         {hints.length > 0 && (
           <View style={s.hintsBox}>
@@ -1012,7 +959,6 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
           // savingQuote — spinner no lugar do texto). Sem Matcon, ou sem
           // onSaveQuote, ele continua imprimindo via onGenerateQuote, do
           // jeito que sempre foi.
-          const quoteSaveMode = matcon.matcon_enabled && !!onSaveQuote;
           // 09/10/2026 (Comandas): com a chave ligada, o botão das comandas
           // ocupa o lugar do "Orçamento". Funciona com o carrinho vazio —
           // é por ele que o consumo chega. 17/10 (tc-02): "Comandas (N)"
@@ -1023,7 +969,6 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
           // Orçamento chama a MESMA ação do botão de antes (salvar no Matcon
           // ou imprimir). Editando um orçamento do Matcon o botão continua
           // "Salvar orçamento" direto: ali o carrinho já é o orçamento.
-          const acaoDoOrcamento = quoteSaveMode ? (onSaveQuote || null) : (showOrcamento && onGenerateQuote ? onGenerateQuote : null);
           const quoteBtn = condicional ? null : menuNoRodape && !(quoteSaveMode && editingQuote) ? (
             <GuardarMenu
               onPedido={pedido ? pedido.onNovoPedido : null}
@@ -1159,12 +1104,90 @@ export const CartPanel = forwardRef<any, Props>(function CartPanel(props, headRe
   );
 });
 
+/** Comanda sendo cobrada, orçamento em edição e orçamento salvo. */
+export function CartoesDoRodape({ comanda, matconLigado, editingQuote, savedQuote, onGenerateQuote }: Pick<Props, "comanda" | "editingQuote" | "savedQuote" | "onGenerateQuote"> & { matconLigado: boolean }) {
+  return (
+    <>
+      {comanda && comanda.charging && (
+        <View style={s.quoteCard} testID="comanda-cobrando">
+          <View style={s.quoteCardHead}>
+            <Text style={s.quoteCardTitle} numberOfLines={2}>
+              Cobrando a comanda {rotuloDaComanda(comanda.charging.number, comanda.charging.name)}
+            </Text>
+            <Pressable onPress={comanda.charging.onCancel} style={[s.quoteCardGhostBtn, { flexGrow: 0 }]} testID="comanda-cancelar-cobranca">
+              <Text style={s.quoteCardGhostTxt} numberOfLines={1}>Cancelar</Text>
+            </Pressable>
+          </View>
+          <Text style={s.quoteCardSub}>
+            {comanda.charging.parcial
+              ? "Só os itens marcados" + (comanda.charging.feePct > 0 ? ", com a taxa de serviço de " + comanda.charging.feePct + "%" : "") + ". A comanda continua aberta com o resto."
+              : (comanda.charging.feePct > 0
+                ? "Consumo com a taxa de serviço de " + comanda.charging.feePct + "%. "
+                : "") + "Ao finalizar a venda a comanda fecha. Cancelar deixa a comanda aberta."}
+          </Text>
+        </View>
+      )}
+      {matconLigado && editingQuote && (
+        <View style={s.quoteCard} testID="matcon-orcamento-editando">
+          <View style={s.quoteCardHead}>
+            <Text style={s.quoteCardTitle} numberOfLines={1}>
+              Editando o orçamento #{editingQuote.number}
+            </Text>
+            <Pressable onPress={editingQuote.onCancel} style={s.quoteCardGhostBtn} testID="matcon-orcamento-cancelar-edicao">
+              <Text style={s.quoteCardGhostTxt} numberOfLines={1}>Cancelar</Text>
+            </Pressable>
+          </View>
+          <Text style={s.quoteCardSub}>
+            Mude os itens e toque em Salvar orçamento. O número e o link do cliente continuam os mesmos.
+          </Text>
+        </View>
+      )}
+      {matconLigado && savedQuote && !editingQuote && (
+        <View style={s.quoteCard} testID="matcon-orcamento-salvo-card">
+          <View style={s.quoteCardHead}>
+            <Text style={s.quoteCardTitle} numberOfLines={1}>
+              Orçamento #{savedQuote.number} {savedQuote.updated ? "atualizado" : "salvo"}.
+            </Text>
+            {savedQuote.onDismiss && (
+              <Pressable onPress={savedQuote.onDismiss} hitSlop={8}>
+                <Icon name="x" size={13} color={Colors.violet3} />
+              </Pressable>
+            )}
+          </View>
+          <Text style={s.quoteCardSub}>
+            {savedQuote.cardTotal != null
+              ? "Vale até " + savedQuote.validUntilLabel + " · " + fmtCurrency(savedQuote.total) +
+                " no dinheiro ou PIX · " + fmtCurrency(savedQuote.cardTotal) + " no cartão"
+              : <>Vale até {savedQuote.validUntilLabel} · {fmtCurrency(savedQuote.total)}</>}
+          </Text>
+          <View style={s.quoteCardActs}>
+            <Pressable onPress={savedQuote.onSendWhatsApp} style={s.quoteCardWaBtn}>
+              <Icon name="send" size={12} color="#fff" />
+              <Text style={s.quoteCardWaTxt} numberOfLines={1}>Enviar no WhatsApp</Text>
+            </Pressable>
+            {onGenerateQuote && (
+              <Pressable testID="matcon-orcamento-imprimir" onPress={onGenerateQuote} style={s.quoteCardGhostBtn}>
+                <Text style={s.quoteCardGhostTxt} numberOfLines={1}>Imprimir</Text>
+              </Pressable>
+            )}
+            <Pressable onPress={savedQuote.onViewEsteira} style={s.quoteCardGhostBtn}>
+              <Text style={s.quoteCardGhostTxt} numberOfLines={1}>Ver orçamentos</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+    </>
+  );
+}
+
 // ── Vale-presente à venda (22/12/2026, mockup v3 1c) ────────────
 // Sem quantidade, desconto nem cupom: o que é, o valor (com o lápis e a
 // edição das linhas de produto, a pedido da Nina) e tirar.
-function LinhaDoVale({ detalhe, valor, onRemove, onChange, onScan, travada }: {
+export function LinhaDoVale({ detalhe, valor, onRemove, onChange, onScan, travada, visual }: {
+  visual?: VisualDaLinha;
   detalhe: string; valor: number; onRemove: () => void; onChange: (valor: number) => void; onScan?: (code: string) => void; travada?: boolean;
 }) {
+  const e = visual ? visual.estilos : s;
   const [buf, setBuf] = useState<string | null>(null);
   // O valor de antes de editar: campo vazio ou fora da regra volta a ele.
   const antes = useRef(valor);
@@ -1189,21 +1212,21 @@ function LinhaDoVale({ detalhe, valor, onRemove, onChange, onScan, travada }: {
   const ligarLeitor = useLeitorNoCampo({ escrever: digitar, onLeitura: onScan });
 
   return (
-    <View style={[s.item, s.linhaDoVale]} testID="carrinho-vale-presente">
+    <View style={[e.item, e.linhaDoVale]} testID="carrinho-vale-presente">
       <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={s.valeNomeRow}>
-          <Text style={s.valeNome}>{TEXTOS_DO_VALE.nome}</Text>
-          <Text style={s.valeSelo}>{TEXTOS_DO_VALE.naoEProduto}</Text>
+        <View style={e.valeNomeRow}>
+          <Text style={e.valeNome}>{TEXTOS_DO_VALE.nome}</Text>
+          <Text style={e.valeSelo}>{TEXTOS_DO_VALE.naoEProduto}</Text>
         </View>
-        <Text style={s.valeDetalhe}>{detalhe}</Text>
+        <Text style={e.valeDetalhe}>{detalhe}</Text>
       </View>
       {editando ? (
-        <View style={[s.priceEditRow, s.valeEditando]}>
-          <Text style={s.priceEditPrefix}>R$</Text>
+        <View style={[e.priceEditRow, e.valeEditando]}>
+          <Text style={e.priceEditPrefix}>R$</Text>
           <TextInput
             ref={ligarLeitor}
             testID="carrinho-vale-presente-campo"
-            style={[s.priceEditInput, s.valeCampo]}
+            style={[e.priceEditInput, e.valeCampo]}
             value={buf!}
             onChangeText={digitar}
             onBlur={fechar}
@@ -1218,16 +1241,16 @@ function LinhaDoVale({ detalhe, valor, onRemove, onChange, onScan, travada }: {
         <Pressable
           testID="carrinho-vale-presente-valor" onPress={abrir} disabled={travada}
           accessibilityRole="button" accessibilityLabel={TEXTOS_DO_VALE.valor + " " + fmtCurrency(valor)}
-          style={[s.priceEditableTouch, s.valeValor]}
+          style={[e.priceEditableTouch, e.valeValor]}
         >
-          <Text style={s.itemPrice} numberOfLines={1}>{fmtCurrency(valor)}</Text>
+          <Text style={e.itemPrice} numberOfLines={1}>{fmtCurrency(valor)}</Text>
           <Icon name="edit" size={9} color={Colors.violet3} />
         </Pressable>
       )}
       <Pressable
         testID="carrinho-vale-presente-tirar" onPress={onRemove} disabled={travada}
         accessibilityRole="button" accessibilityLabel="Tirar o vale-presente do carrinho"
-        style={s.valeTirar}
+        style={e.valeTirar}
       >
         <Icon name="trash" size={13} color={Colors.ink3} />
       </Pressable>
@@ -1238,7 +1261,7 @@ function LinhaDoVale({ detalhe, valor, onRemove, onChange, onScan, travada }: {
 // ── Linha do split: chips de método + input valor + remover ─────
 /** "CPF ou CNPJ de quem contratou (opcional)" (tela 3 do mockup da NFS-e
  *  automática). Nunca bloqueia o Finalizar. */
-function DocDeQuemContratou({ valor, onChange, tomador }: {
+export function DocDeQuemContratou({ valor, onChange, tomador }: {
   valor: string; onChange: (v: string) => void; tomador: TomadorDoCaixa;
 }) {
   const est = estadoDoDoc(valor);
@@ -1308,9 +1331,10 @@ function DocDeQuemContratou({ valor, onChange, tomador }: {
   );
 }
 
-function SplitRow({
-  entry, methods, onChangeMethod, onChangeValue, onRemove, canRemove,
+export function SplitRow({
+  entry, methods, onChangeMethod, onChangeValue, onRemove, canRemove, visual,
 }: {
+  visual?: VisualDaLinha;
   entry: SplitEntry;
   methods: PayChip[];
   onChangeMethod: (m: string) => void;
@@ -1318,6 +1342,7 @@ function SplitRow({
   onRemove: () => void;
   canRemove: boolean;
 }) {
+  const e = visual ? visual.estilos : s;
   // Edição de valor com buffer local (evita rerender em cada tecla quando user digita "12,50")
   const [buf, setBuf] = useState<string | null>(null);
   const isEditing = buf !== null;
@@ -1343,8 +1368,8 @@ function SplitRow({
     ? "o que falta" + (entry.method === "cartao" || entry.method === "debito" ? ", com o acréscimo do cartão" : "")
     : null;
   return (
-    <View style={s.splitEntry}>
-      <View style={s.splitChips} testID="carrinho-dividido-metodos">
+    <View style={e.splitEntry}>
+      <View style={e.splitChips} testID="carrinho-dividido-metodos">
         {methods.map(m => {
           const active = entry.method === m.key;
           return (
@@ -1353,26 +1378,26 @@ function SplitRow({
               onPress={() => onChangeMethod(m.key)}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              style={[s.splitChip, active && s.splitChipActive]}
+              style={[e.splitChip, active && e.splitChipActive]}
             >
-              <Text style={[s.splitChipTxt, active && { color: Colors.violet, fontWeight: "700" }]} numberOfLines={1}>{m.label}</Text>
+              <Text style={[e.splitChipTxt, active && { color: Colors.violet, fontWeight: "700" }]} numberOfLines={1}>{m.label}</Text>
             </Pressable>
           );
         })}
       </View>
 
-      <View style={s.splitRow}>
+      <View style={e.splitRow}>
         {autoTag ? (
-          <Text testID="carrinho-dividido-falta" style={s.splitAutoTag} numberOfLines={2}>{autoTag}</Text>
+          <Text testID="carrinho-dividido-falta" style={e.splitAutoTag} numberOfLines={2}>{autoTag}</Text>
         ) : (
           <View style={{ flex: 1 }} />
         )}
 
         {/* Valor */}
-        <View style={entry.auto ? [s.splitValBox, s.splitValBoxAuto] : s.splitValBox}>
-          <Text style={s.splitValPrefix}>R$</Text>
+        <View style={entry.auto ? [e.splitValBox, e.splitValBoxAuto] : e.splitValBox}>
+          <Text style={e.splitValPrefix}>R$</Text>
           <TextInput
-            style={s.splitValInput}
+            style={e.splitValInput}
             value={display}
             onFocus={() => setBuf(entry.value.toFixed(2).replace(".", ","))}
             onChangeText={(v) => setBuf(v.replace(/[^\d,.]/g, ""))}
@@ -1385,11 +1410,11 @@ function SplitRow({
 
         {/* Remover */}
         {canRemove ? (
-          <Pressable onPress={onRemove} style={s.splitRemove} accessibilityLabel="Tirar este pagamento">
+          <Pressable onPress={onRemove} style={e.splitRemove} accessibilityLabel="Tirar este pagamento">
             <Icon name="x" size={12} color={Colors.ink3} />
           </Pressable>
-        ) : (
-          <View style={s.splitRemove} />
+        ) : visual ? null : (
+          <View style={e.splitRemove} />
         )}
       </View>
     </View>
@@ -1410,11 +1435,13 @@ function parseCurrencyInput(raw: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-function CartItem({
+export function CartItem({
   item, onInc, onDec, onRemove, onQtySet, onPriceChange, onScan,
   matconEnabled, roundToPackage, defaultWastePct, lotsEnabled, onLotAllocations,
-  armadaPorTecla, escolhido, mudando, estreito, travado, saindo,
+  armadaPorTecla, escolhido, mudando, estreito, travado, saindo, visual,
 }: {
+  /** 31/12/2026 (Caixa novo): a mesma linha com a folha de estilo da tela nova. */
+  visual?: VisualDaLinha;
   /** 30/12/2026: escolhido pelo teclado (↑ ↓ no Caixa). */
   escolhido?: boolean;
   /** 29/12/2026: o couvert está sendo tirado da comanda no servidor. */
@@ -1447,6 +1474,7 @@ function CartItem({
   lotsEnabled?: boolean;
   onLotAllocations?: (id: string, allocations: LotAllocation[]) => void;
 }) {
+  const e = visual ? visual.estilos : s;
   // Campo decimal só quando toggle on E a unidade é fracionada (§2 do doc).
   const decimalQty = usaCampoDecimal(!!matconEnabled, item.unit);
   const qtyMaxLen = qtyMaxLength(!!matconEnabled, item.unit);
@@ -1600,51 +1628,55 @@ function CartItem({
     border: "1px solid " + accent + "40",
   });
 
+  const semLinha2 = ehTaxaOuCouvert(item.productId);
+  const lixeira = travado ? null : (
+        <Pressable
+          onPress={handleDeletePress}
+          disabled={saindo}
+          style={[e.itemTrash, (confirmDelete || armadaPorTecla) && e.itemTrashConfirm]}
+          testID={armadaPorTecla ? "pdv-remocao-armada" : undefined}
+          {...(visual ? { accessibilityRole: "button" as const, accessibilityLabel: "Tirar " + item.name } : null)}
+        >
+          <Icon
+            name={confirmDelete || armadaPorTecla ? "alert" : visual ? "x" : "trash"}
+            size={visual ? 15 : 13}
+            color={confirmDelete || armadaPorTecla ? (visual ? visual.perigo : "#ef4444") : visual ? visual.apagado : Colors.ink3}
+          />
+        </Pressable>
+  );
+
   return (
     <View
       ref={linhaRef}
       testID={escolhido ? "carrinho-item-escolhido" : undefined}
       accessibilityState={escolhido ? ({ selected: true } as any) : undefined}
-      style={[s.item, escolhido && s.itemEscolhido, mudando && s.itemMudando, saindo && { opacity: 0.5 }]}
+      style={[e.item, escolhido && e.itemEscolhido, mudando && e.itemMudando, saindo && { opacity: 0.5 }]}
     >
       {/* Linha 1: avatar | nome | total | trash */}
-      <View style={s.itemRow1}>
-        <View style={[s.itemImg, Platform.OS === "web" ? (imgBg as any) : { backgroundColor: accent + "22", borderWidth: 1, borderColor: accent + "44" }]}>
-          <Text style={s.itemLetter}>{letter}</Text>
-        </View>
-        <Text numberOfLines={ehTaxaOuCouvert(item.productId) ? 2 : 1} style={s.itemName}>
+      <View style={e.itemRow1}>
+        {visual ? null : <View style={[e.itemImg, Platform.OS === "web" ? (imgBg as any) : { backgroundColor: accent + "22", borderWidth: 1, borderColor: accent + "44" }]}>
+          <Text style={e.itemLetter}>{letter}</Text>
+        </View>}
+        <Text numberOfLines={ehTaxaOuCouvert(item.productId) ? 2 : 1} style={e.itemName}>
           {ehTaxaOuCouvert(item.productId) ? <>{nomeEConta(item.name)[0]}<Text style={{ whiteSpace: "nowrap" } as any}>{nomeEConta(item.name)[1]}</Text></> : item.name}
         </Text>
-        <Text style={s.itemPrice} numberOfLines={1}>
+        <Text style={e.itemPrice} numberOfLines={1}>
           {fmtCurrency(item.price * item.qty)}
         </Text>
-        {!travado && (
-        <Pressable
-          onPress={handleDeletePress}
-          disabled={saindo}
-          style={[s.itemTrash, (confirmDelete || armadaPorTecla) && s.itemTrashConfirm]}
-          testID={armadaPorTecla ? "pdv-remocao-armada" : undefined}
-        >
-          <Icon
-            name={confirmDelete || armadaPorTecla ? "alert" : "trash"}
-            size={13}
-            color={confirmDelete || armadaPorTecla ? "#ef4444" : Colors.ink3}
-          />
-        </Pressable>
-        )}
+        {visual && !semLinha2 ? null : lixeira}
       </View>
 
       {/* Linha 2: indent | preço unitário editável | spacer | qtyCtrl.
           A taxa de serviço e o couvert da comanda não têm: tirar é na lixeira. */}
       {ehTaxaOuCouvert(item.productId) ? null : (
-      <View style={s.itemRow2}>
-        <View style={s.itemIndent} />
+      <View style={e.itemRow2}>
+        <View style={e.itemIndent} />
         {isEditingPrice ? (
-          <View style={s.priceEditRow}>
-            <Text style={s.priceEditPrefix}>R$</Text>
+          <View style={e.priceEditRow}>
+            <Text style={e.priceEditPrefix}>R$</Text>
             <TextInput
               ref={ligarLeitorNoPreco}
-              style={s.priceEditInput}
+              style={e.priceEditInput}
               value={priceBuf!}
               onChangeText={handlePriceChangeText}
               onBlur={handlePriceCommit}
@@ -1655,54 +1687,54 @@ function CartItem({
             />
           </View>
         ) : onPriceChange ? (
-          <Pressable onPress={handlePriceFocus} style={s.priceEditableTouch}>
+          <Pressable onPress={handlePriceFocus} style={e.priceEditableTouch}>
             {hasDiscount && (
-              <Text style={s.itemMetaStrike} numberOfLines={1}>
+              <Text style={e.itemMetaStrike} numberOfLines={1}>
                 {fmtCurrency(item.listPrice as number)}
               </Text>
             )}
             {promoDe != null && (
-              <Text testID={"carrinho-de-" + item.productId} style={s.itemMetaStrike} numberOfLines={1}>
+              <Text testID={"carrinho-de-" + item.productId} style={e.itemMetaStrike} numberOfLines={1}>
                 de {fmtCurrency(promoDe)}
               </Text>
             )}
-            <Text testID={"carrinho-preco-" + item.productId} style={[s.itemMeta, (hasDiscount || promoDe != null) && s.itemMetaDiscounted]} numberOfLines={1}>
+            <Text testID={"carrinho-preco-" + item.productId} style={[e.itemMeta, (hasDiscount || promoDe != null) && e.itemMetaDiscounted]} numberOfLines={1}>
               {promoDe != null ? "por " : ""}{fmtCurrency(item.price)}
             </Text>
             {hasDiscount && (
-              <Text style={s.itemDiscBadge} numberOfLines={1}>−{discPct}%</Text>
+              <Text style={e.itemDiscBadge} numberOfLines={1}>−{discPct}%</Text>
             )}
-            <Icon name="edit" size={9} color={Colors.violet3} />
+            <Icon name="edit" size={visual ? 13 : 9} color={visual ? visual.apagado : Colors.violet3} />
           </Pressable>
         ) : promoDe != null ? (
-          <View style={s.priceEditableTouch}>
-            <Text testID={"carrinho-de-" + item.productId} style={s.itemMetaStrike} numberOfLines={1}>de {fmtCurrency(promoDe)}</Text>
-            <Text testID={"carrinho-preco-" + item.productId} style={[s.itemMeta, s.itemMetaDiscounted]} numberOfLines={1}>por {fmtCurrency(item.price)}</Text>
+          <View style={e.priceEditableTouch}>
+            <Text testID={"carrinho-de-" + item.productId} style={e.itemMetaStrike} numberOfLines={1}>de {fmtCurrency(promoDe)}</Text>
+            <Text testID={"carrinho-preco-" + item.productId} style={[e.itemMeta, e.itemMetaDiscounted]} numberOfLines={1}>por {fmtCurrency(item.price)}</Text>
           </View>
         ) : (
-          <Text style={s.itemMeta} numberOfLines={1}>
+          <Text style={e.itemMeta} numberOfLines={1}>
             {fmtCurrency(item.price)}
           </Text>
         )}
         {item.otherPrice != null ? (
-          <Text testID={"carrinho-outro-preco-" + item.productId} style={s.itemOther} numberOfLines={1}>
+          <Text testID={"carrinho-outro-preco-" + item.productId} style={e.itemOther} numberOfLines={1}>
             {" · " + (item.otherLabel || "cartão") + " " + fmtCurrency(item.otherPrice)}
           </Text>
         ) : null}
         <View style={estreito ? { flex: 1, minWidth: 6 } : { flex: 1 }} />
         {travado ? (
-          <Text testID={"carrinho-qty-travada-" + item.productId} style={s.itemMeta} numberOfLines={1}>
+          <Text testID={"carrinho-qty-travada-" + item.productId} style={e.itemMeta} numberOfLines={1}>
             {item.qty === 1 ? "1 peça" : fmtQty(item.qty) + " peças"}
           </Text>
         ) : decimalQty ? (
           /* Campo decimal: o número se digita, não se clica. Sem − e +,
              com o sufixo da unidade em fonte menor ao lado (mockup .dec). */
-          <View style={s.decCtrl}>
+          <View style={e.decCtrl}>
             <TextInput
               ref={ligarLeitorNaQtd}
               testID={"carrinho-qty-" + item.productId}
               style={[
-                s.decVal,
+                e.decVal,
                 IS_WEB && (webOnly({ outline: "none", cursor: "text" }) as any),
               ]}
               value={isEditing ? inputVal! : fmtQty(item.qty)}
@@ -1714,19 +1746,19 @@ function CartItem({
               selectTextOnFocus
               maxLength={qtyMaxLen}
             />
-            <Text style={s.decUnit}>{item.unit}</Text>
+            <Text style={e.decUnit}>{item.unit}</Text>
           </View>
         ) : pecasMilheiro ? (
           /* Milheiro: só o campo, em peças inteiras, com "un" ao lado. Sem
              − e + — de 1 em 1 ou de 100 em 100 ninguém chega a 3.500
              tijolos clicando; o número se digita, como no campo decimal. */
-          <View style={s.decCtrl}>
+          <View style={e.decCtrl}>
             <TextInput
               ref={ligarLeitorNaQtd}
               testID={"carrinho-qty-" + item.productId}
               accessibilityLabel={"Quantas peças de " + item.name}
               style={[
-                s.decVal,
+                e.decVal,
                 IS_WEB && (webOnly({ outline: "none", cursor: "text" }) as any),
               ]}
               value={isEditing ? inputVal! : fmtQty(milheiroParaUnidades(item.qty))}
@@ -1738,18 +1770,18 @@ function CartItem({
               selectTextOnFocus
               maxLength={qtyMaxLen}
             />
-            <Text style={s.decUnit}>un</Text>
+            <Text style={e.decUnit}>un</Text>
           </View>
         ) : (
-          <View style={estreito ? [s.qtyCtrl, s.encolhe] : s.qtyCtrl}>
-            <Pressable testID={"carrinho-dec-" + item.productId} onPress={onDec} style={s.qtyBtn}>
-              <Text style={s.qtyBtnTxt}>−</Text>
+          <View style={estreito ? [e.qtyCtrl, e.encolhe] : e.qtyCtrl}>
+            <Pressable testID={"carrinho-dec-" + item.productId} onPress={onDec} style={e.qtyBtn}>
+              <Text style={e.qtyBtnTxt}>−</Text>
             </Pressable>
             <TextInput
               ref={ligarLeitorNaQtd}
               testID={"carrinho-qty-" + item.productId}
               style={[
-                estreito ? [s.qtyVal, { flexShrink: 1 }] : s.qtyVal,
+                estreito ? [e.qtyVal, { flexShrink: 1 }] : e.qtyVal,
                 IS_WEB && (webOnly({ outline: "none", cursor: "text" }) as any),
               ]}
               value={isEditing ? inputVal! : String(item.qty)}
@@ -1764,11 +1796,12 @@ function CartItem({
               selectTextOnFocus
               maxLength={qtyMaxLen}
             />
-            <Pressable testID={"carrinho-inc-" + item.productId} onPress={onInc} style={s.qtyBtn}>
-              <Text style={s.qtyBtnTxt}>+</Text>
+            <Pressable testID={"carrinho-inc-" + item.productId} onPress={onInc} style={e.qtyBtn}>
+              <Text style={e.qtyBtnTxt}>+</Text>
             </Pressable>
           </View>
         )}
+        {visual ? lixeira : null}
       </View>
       )}
 
@@ -1778,12 +1811,12 @@ function CartItem({
           No milheiro a mesma linha mostra a conta das peças:
           "500 un = 0,5 mlh · R$ 890,00/mlh → R$ 445,00". */}
       {fraseApoio || temCalculadora ? (
-        <View style={s.itemRow3}>
-          <View style={s.itemIndent} />
+        <View style={e.itemRow3}>
+          <View style={e.itemIndent} />
           {fraseApoio ? (
             <Text
               testID={(fraseMilheiro ? "carrinho-milheiro-" : "carrinho-embalagem-") + item.productId}
-              style={s.pkgHint}
+              style={e.pkgHint}
               numberOfLines={2}
             >
               {fraseApoio}
@@ -1797,11 +1830,11 @@ function CartItem({
             <Pressable
               testID={"carrinho-calcular-" + item.productId}
               onPress={() => setCalcAberta(true)}
-              style={s.calcBtn}
+              style={e.calcBtn}
               accessibilityLabel={"Calcular ambiente de " + item.name}
             >
               <Icon name="calculator" size={11} color={Colors.violet3} />
-              <Text style={s.calcBtnTxt} numberOfLines={1}>calcular ambiente</Text>
+              <Text style={e.calcBtnTxt} numberOfLines={1}>calcular ambiente</Text>
             </Pressable>
           ) : null}
         </View>
@@ -1843,6 +1876,11 @@ function CartItem({
     </View>
   );
 }
+
+/** A folha de estilo de outra tela para as linhas da venda (nomes de `s`). */
+export type VisualDaLinha = { estilos: any; perigo: string; apagado: string };
+/** Os estilos de hoje, para a tela nova trocar só o que muda. */
+export const estilosDaLinha = () => s;
 
 const ITEM_AVATAR = 32;
 const ITEM_AVATAR_GAP = 8;

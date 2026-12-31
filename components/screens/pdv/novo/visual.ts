@@ -1,0 +1,127 @@
+// Caixa novo (31/12/2026): as medidas do desenho aprovado. As cores e os cartões
+// vêm de cfgVisual e tons; aqui só o que é desta tela.
+import { StyleSheet } from "react-native";
+import { ANIMA, C, ESCURO, MONO, SANS, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
+import { LUZ, SECAO, TOM } from "@/components/painel-vidro/tons";
+import { GRAD_BTN } from "@/components/whatsapp/waVisual";
+import { TESTID_DO_SELETOR } from "@/hooks/useCursorNaBusca";
+import { estilosDaLinha, type VisualDaLinha } from "../CartPanel";
+
+/** Marca a peça para o CSS abaixo. */
+export const peca = (nome: string): any => (WEB ? { dataSet: { cx: nome } } : null);
+
+/** O que o React Native não escreve: foco, cantos do total e o que aparece. Só transform e opacity se movem. */
+export const CSS_DO_CAIXA_NOVO = `
+@keyframes cx-sobe{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+[data-cfg-root] [data-cx="busca"]:focus-within{border-color:${C.selb}!important;box-shadow:0 0 24px ${LUZ.halo}}
+[data-cfg-root] [data-cx="busca"] input:focus-visible,[data-cfg-root] [data-cx="campo"] input:focus-visible,[data-cfg-root] [data-cx="linha"] input:focus-visible{outline:none!important}
+[data-cfg-root] [data-testid="${TESTID_DO_SELETOR}"] input:focus-visible{outline:none!important;border-color:${C.selb}!important}
+[data-cx="total"] .casca-canto{position:absolute!important;box-sizing:border-box;width:20px;height:10px;pointer-events:none;opacity:1;transform:none;color:${C.acc}}
+[data-cx="total"] .casca-canto.a{left:0;top:0;border-top:1.5px solid;border-left:1.5px solid}
+[data-cx="total"] .casca-canto.b{right:0;bottom:0;border-bottom:1.5px solid;border-right:1.5px solid}
+[data-cx="rola"]{scrollbar-width:thin;scrollbar-color:${C.line2} transparent}
+[data-cx="embaixo"]>[data-testid="pdv-previa-regiao"]:not(:empty),[data-cx="embaixo"]>[data-testid="linha-sem-cadastro"]{margin-top:14px;margin-bottom:-12px}
+[data-cx="faixa"]:not(:empty){padding-top:10px}
+[data-cx="faixa"]>*:last-child{margin-bottom:0!important}
+[data-cx="cats"]{scrollbar-width:none}
+[data-cx="cats"]::-webkit-scrollbar{display:none}
+[data-cx="aperta"]{transition:transform .12s ease-out}
+[data-cx="aperta"]:active{transform:scale(.98)}
+@media (prefers-reduced-motion:reduce){[data-cx]{animation:none!important;transition:none!important}}
+`;
+
+/** Entra subindo, em paralelo: nada espera por ela. */
+export const entra: any = ANIMA ? { animation: "cx-sobe .24s cubic-bezier(.2,.8,.2,1)" } : null;
+
+export const semQuebra: any = WEB ? { whiteSpace: "nowrap" } : null;
+const numeros: any = WEB ? { fontVariant: ["tabular-nums"], whiteSpace: "nowrap" } : null;
+
+export const v = StyleSheet.create({
+  tecla: {
+    fontFamily: MONO, fontSize: 11.5, lineHeight: 22, height: 24, minWidth: 24, paddingHorizontal: 6, borderRadius: 8, borderWidth: 1, borderBottomWidth: 1,
+    borderColor: C.line2, backgroundColor: C.d2, color: C.ink3, textAlign: "center",
+  },
+  capsula: { minWidth: 34, height: 34, borderRadius: 17, paddingHorizontal: 7, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(9,9,11,.28)" },
+  teclaDaCapsula: {
+    fontFamily: MONO, fontSize: 12, lineHeight: 34, height: 34, minWidth: 34, paddingHorizontal: 7, borderRadius: 17, borderWidth: 0, borderBottomWidth: 0,
+    backgroundColor: "rgba(9,9,11,.28)", color: "#fff", textAlign: "center",
+  },
+  cheio: {
+    flex: 1, minWidth: 0, minHeight: 52, paddingLeft: 22, paddingRight: 9, borderRadius: 999, borderWidth: 1, borderColor: "transparent",
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, backgroundColor: "#7c3aed",
+    ...(WEB ? {
+      backgroundImage: GRAD_BTN, cursor: "pointer",
+      boxShadow: "0 0 0 1.5px rgba(236,228,255,.8), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.25), 0 12px 28px rgba(60,20,140,.45)",
+    } : null),
+  } as any,
+  cheioEstreito: { paddingLeft: 17, paddingRight: 7, gap: 8 },
+  cheioDesligado: { backgroundColor: C.chip, ...(WEB ? { backgroundImage: "none", boxShadow: "none", cursor: "default" } : null) } as any,
+  selo: { minHeight: 22, paddingHorizontal: 9, borderRadius: 11, borderWidth: 1, alignItems: "center", justifyContent: "center", flexDirection: "row", flexShrink: 0 },
+  menu: {
+    position: "absolute", top: "100%", marginTop: 8, padding: 8, borderRadius: 24, borderWidth: 1, borderColor: SECAO.cartaoLinha, zIndex: 999,
+    backgroundColor: ESCURO ? "#20183f" : "#ffffff", ...(WEB ? { boxShadow: SECAO.cartaoSombra } : null), ...entra,
+  } as any,
+  campo: {
+    flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: C.selb, backgroundColor: C.fld,
+    fontFamily: SANS, fontSize: 14, color: C.ink, ...(WEB ? { outlineStyle: "none" } : null),
+  } as any,
+});
+
+export const corDoSelo = (tom: "bom" | "atenc" | "neutro"): any => ({ backgroundColor: TOM[tom].fundo, borderColor: tom === "neutro" ? C.line2 : TOM[tom].linha });
+
+let pronta: VisualDaLinha | null = null;
+/** As linhas da venda: as peças de CartPanel, com esta folha (montada no primeiro uso). */
+export const linhaDaVenda = (): VisualDaLinha => (pronta = pronta || {
+  perigo: TOM.ruim.texto,
+  apagado: C.ink3,
+  estilos: {
+    ...estilosDaLinha(),
+    ...StyleSheet.create({
+      item: { paddingTop: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line },
+      // O fundo entra 3 px em cima e embaixo, sem mexer na altura da linha.
+      itemEscolhido: {
+        backgroundColor: C.sel, borderRadius: 14, marginHorizontal: -10, paddingHorizontal: 10, paddingTop: 9, paddingBottom: 8, borderTopWidth: 3, borderBottomWidth: 3,
+        borderTopColor: "transparent", borderBottomColor: "transparent", ...(WEB ? { backgroundClip: "padding-box" } : null),
+      } as any,
+      itemMudando: { ...(WEB ? { boxShadow: `inset 0 0 0 1px ${C.selb}` } : { borderWidth: 1, borderColor: C.selb }) } as any,
+      itemRow1: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+      itemRow2: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
+      itemRow3: { flexDirection: "row", alignItems: "center", marginTop: 6 },
+      itemIndent: { display: "none" },
+      itemName: { ...tx(14.5, C.ink, "700", { letterSpacing: -0.145 }), flex: 1, minWidth: 0 },
+      itemPrice: { ...tx(14.5, C.ink, "700", { letterSpacing: -0.145 }), ...numeros, flexShrink: 0 },
+      itemMeta: { ...tx(13, C.ink3), ...numeros },
+      itemOther: { ...tx(12, C.ink3), flexShrink: 1, minWidth: 0 },
+      itemMetaStrike: { ...tx(12, C.ink3), ...numeros, textDecorationLine: "line-through" },
+      itemMetaDiscounted: { color: TOM.bom.texto, fontWeight: "700" },
+      itemDiscBadge: { ...tx(11, TOM.bom.texto, "700"), backgroundColor: TOM.bom.fundo, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8, overflow: "hidden" },
+      priceEditableTouch: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34, flexShrink: 1, minWidth: 0 },
+      priceEditRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: C.selb, backgroundColor: C.fld },
+      priceEditPrefix: tx(12, C.ink3, "600"),
+      priceEditInput: { ...tx(13, C.ink, "700"), width: 66, paddingVertical: 0, textAlign: "right" },
+      qtyCtrl: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: C.line2, borderRadius: 999, flexShrink: 0 },
+      qtyBtn: { width: 34, height: 32, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+      qtyBtnTxt: tx(16, C.ink2),
+      qtyVal: { ...tx(14, C.ink, "700"), width: 30, minWidth: 24, height: 32, textAlign: "center", paddingHorizontal: 0, paddingVertical: 0 },
+      decCtrl: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 34, paddingHorizontal: 12, borderWidth: 1, borderColor: C.selb, borderRadius: 999, flexShrink: 0 },
+      decVal: { ...tx(14, C.ink, "700"), width: 58, textAlign: "right", paddingVertical: 0 },
+      decUnit: tx(12, C.ink3, "600"),
+      itemTrash: { width: 30, height: 34, marginRight: -8, borderRadius: 999, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+      itemTrashConfirm: { backgroundColor: TOM.ruim.fundo },
+      valeNome: tx(14.5, C.ink, "700"),
+      valeSelo: { ...tx(11, C.chipt, "700"), backgroundColor: C.chip, borderRadius: 11, paddingHorizontal: 8, paddingVertical: 2, overflow: "hidden" },
+      valeDetalhe: { ...tx(13, C.ink3), marginTop: 2 },
+      valeCampo: { width: 66, minHeight: 34 },
+      valeTirar: { width: 30, height: 44, marginVertical: -8, marginRight: -8, marginLeft: -4, alignItems: "center", justifyContent: "center" },
+      splitChip: { flex: 1, minWidth: 0, minHeight: 34, alignItems: "center", justifyContent: "center", paddingHorizontal: 2, borderRadius: 999, borderWidth: 1, borderColor: "transparent", backgroundColor: C.d2 },
+      splitChipActive: { backgroundColor: C.sel, borderColor: C.selb },
+      splitChipTxt: tx(11.5, C.ink2, "600"),
+      splitValBox: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 34, minWidth: 104, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: C.line2, backgroundColor: C.fld },
+      splitValBoxAuto: { borderStyle: "dashed", borderColor: C.selb },
+      splitValPrefix: tx(12, C.ink3, "600"),
+      splitValInput: { ...tx(13.5, C.ink, "700"), flex: 1, minWidth: 0, textAlign: "right", paddingVertical: 0 },
+      splitAutoTag: { ...tx(12, C.ink3), flex: 1, minWidth: 0 },
+      splitRemove: { width: 30, height: 34, alignItems: "center", justifyContent: "center" },
+    }),
+  },
+});
