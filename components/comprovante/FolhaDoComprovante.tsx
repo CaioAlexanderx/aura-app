@@ -29,6 +29,9 @@ const CAMPO: any = {
   ...tx(16, C.ink, "600", { lineHeight: undefined }), ...(WEB ? { outlineStyle: "none" } : {}),
 };
 
+/** O campo que precisa de atenção acende em violeta: sem vermelho nem âmbar. */
+const COM_LUZ: any = { borderColor: C.ring, ...(WEB ? { boxShadow: "0 0 0 3px rgba(124,58,237,.22), 0 0 18px rgba(124,58,237,.28)" } : {}) };
+
 function Campo({ rotulo, valor, escrever, erro, testID, ...resto }: { rotulo: string; valor: string; escrever: (v: string) => void; erro?: string | null; testID: string } & Record<string, any>) {
   const [foco, setFoco] = useState(false);
   // Um bipe com o cursor aqui não vira texto no campo (com a folha aberta, o Caixa não começa outra venda).
@@ -39,9 +42,9 @@ function Campo({ rotulo, valor, escrever, erro, testID, ...resto }: { rotulo: st
       <TextInput
         ref={ligar} testID={testID} value={valor} onChangeText={escrever} accessibilityLabel={rotulo} autoComplete="off"
         onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} placeholderTextColor={C.ink3}
-        style={[CAMPO, foco && { borderColor: C.ring }, !!erro && { borderColor: C.erro }]} {...resto}
+        style={[CAMPO, foco && { borderColor: C.ring }, !!erro && COM_LUZ]} {...resto}
       />
-      {erro ? <Text testID={testID + "-erro"} accessibilityLiveRegion="polite" style={tx(13, C.erro, "600", { lineHeight: 18 })}>{erro}</Text> : null}
+      {erro ? <Text testID={testID + "-erro"} accessibilityLiveRegion="polite" style={tx(13, C.ink, "600", { lineHeight: 18 })}>{erro}</Text> : null}
     </View>
   );
 }
@@ -96,7 +99,7 @@ export function FolhaDoComprovante({ loja, temCliente, nome, whatsapp, onNome, o
         {pronto || erro ? (
           <>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }} {...({ role: "status" } as any)}>
-              <IconeNoTom d={erro ? D.semRede : D.certo} tom={erro ? "atenc" : "bom"} lado={44} raio={15} tam={21} />
+              <IconeNoTom d={erro ? D.semRede : D.certo} tom={erro ? "acao" : "bom"} lado={44} raio={15} tam={21} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <Text accessibilityRole="header" testID="comprovante-estado" style={tx(19, C.ink, "800", { letterSpacing: -0.38, lineHeight: 24 })}>{erro ? T.erroTitulo : T.pronto}</Text>
                 <Text style={tx(14, C.ink2, "400", { lineHeight: 20 })}>{erro ? pedido.erro : abriu ? T.confira : T.falta}</Text>
