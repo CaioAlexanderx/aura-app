@@ -72,7 +72,7 @@ function OMes({ m, celular, loja }: { m: MesDaLoja; celular: boolean; loja: stri
   const nomes = nomesDasMaisVendidas(m);
   const novidade = m.novidade ? semReais(m.novidade.nome) : "";
   const cartoes = [
-    m.hora_cheia ? <HoraCheia key="hora" m={m} celular={celular} onGuardar={() => setAberta(arteDaHora(m))} /> : null,
+    m.hora_cheia ? <HoraCheia key="hora" m={m} celular={celular} onVerArte={() => setAberta(arteDaHora(m))} /> : null,
     m.novidade && novidade ? <Novidade key="novidade" nome={novidade} imagem={m.novidade.imagem} celular={celular} /> : null,
     nomes.length ? <MaisVendidas key="lista" nomes={nomes} celular={celular} /> : null,
   ].filter(Boolean);
@@ -117,7 +117,7 @@ function OMes({ m, celular, loja }: { m: MesDaLoja; celular: boolean; loja: stri
 
 const larguraDoCartao = (celular: boolean) => (celular ? { width: CARTAO } : { flex: 1, flexBasis: 0 });
 
-function HoraCheia({ m, celular, onGuardar }: { m: MesDaLoja; celular: boolean; onGuardar: () => void }) {
+function HoraCheia({ m, celular, onVerArte }: { m: MesDaLoja; celular: boolean; onVerArte: () => void }) {
   const barras = barrasDaHora(m);
   const muitas = barras.length > 10;
   return (
@@ -139,7 +139,7 @@ function HoraCheia({ m, celular, onGuardar }: { m: MesDaLoja; celular: boolean; 
           ))}
         </View>
       </View>
-      <Fileira><PilulaDoMarco d={ICONE.certo} onPress={onGuardar} testID="mes-guardar">{T.guardar}</PilulaDoMarco></Fileira>
+      <Fileira><PilulaDoMarco d={ICONE.certo} onPress={onVerArte} testID="mes-guardar">{T.verArte}</PilulaDoMarco></Fileira>
     </Cartao>
   );
 }

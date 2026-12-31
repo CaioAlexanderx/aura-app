@@ -39,6 +39,7 @@ import { MOD_MES_DA_LOJA, arteDaHora, artesDoMes, barrasDaHora, fraseDaHoraCheia
 import { ARTES_DE_MARCO } from "@/components/marcos/arteDoMarco";
 import { MODULE_PLAN_MAP, PERM_TO_MODULES, computeVisibleModules } from "@/hooks/useVisibleModules";
 import { comporArte, type Medir } from "@/utils/arte/compor";
+import { guardarPreferencias, lerPreferencias } from "@/utils/arte/preferencias";
 import { coresDaArte } from "@/utils/arte/cores";
 import type { MesDaLoja } from "@/services/mesDaLojaApi";
 
@@ -129,7 +130,7 @@ describe("a tela", () => {
   test("os textos do mockup, e a pergunta é pelo mês que fechou", async () => {
     await montar();
     expect(mockUrls.filter((u) => u.includes("mes-da-loja"))).toEqual(["/companies/L1/mes-da-loja?mes=2027-01"]);
-    for (const x of ["Seg, 1º de fev · Loja Um", "Seu janeiro.", "Hora mais cheia", "das 10h às 11h", "Guardar", "Novidade mais vendida", "Vestido midi linho", "Os 5 mais vendidos", "Para postar", "Postar"]) expect(texto()).toContain(x);
+    for (const x of ["Seg, 1º de fev · Loja Um", "Seu janeiro.", "Hora mais cheia", "das 10h às 11h", "Ver a arte", "Novidade mais vendida", "Vestido midi linho", "Os 5 mais vendidos", "Para postar", "Postar"]) expect(texto()).toContain(x);
     expect(texto()).not.toMatch(/R\$|59,90|189,90/);
     const artes = mockDesenhar.mock.calls.map((c) => c[0]);
     expect(artes.map((a: any) => a.titulo || a.frase).sort()).toEqual(["212 vendas em janeiro", "A gente agradece", "Os 5 mais vendidos de janeiro"]);
@@ -146,7 +147,7 @@ describe("a tela", () => {
     expect(mockDesenhar.mock.calls.some((c: any) => c[0].titulo === "Os 5 mais vendidos de janeiro")).toBe(true);
   });
 
-  test("Postar abre a folha com a lista; as outras entram no lugar dela; Guardar abre a da hora", async () => {
+  test("Postar abre a folha com a lista; as outras entram no lugar dela; Ver a arte abre a da hora", async () => {
     await montar();
     await tocar("mes-postar");
     expect(id("folha-da-arte")!.textContent).toContain("A arte nunca mostra valores em reais.");
@@ -178,15 +179,27 @@ describe("a tela", () => {
     expect(mockUrls.filter((u) => u.includes("mes-da-loja"))).toEqual([]);
   });
 
-  test("na folha, trocar e escolher a loja têm 44 px de toque", async () => {
+  test("com duas lojas, a arte do mês assina sempre a loja do mês, na folha, nas outras artes e nas miniaturas", async () => {
     mockAuth = { ...mockAuth, availableCompanies: [{ id: "L1", trade_name: "Loja Um" }, { id: "L2", trade_name: "Loja Dois" }] };
+    // Numa arte de produto da mesma loja, a pessoa tinha escrito outro nome.
+    guardarPreferencias("L1", { assina: "Loja Dois", contato: "outro endereço" });
     await montar();
     await tocar("mes-postar");
-    const medida = (t: string, k: any) => parseFloat(getComputedStyle(id(t)!)[k] as string);
-    expect(medida("arte-trocar", "minWidth")).toBeGreaterThanOrEqual(44);
-    expect(medida("arte-trocar", "minHeight")).toBeGreaterThanOrEqual(44);
-    await tocar("arte-trocar");
-    expect(medida("arte-loja-L2", "minHeight")).toBeGreaterThanOrEqual(44);
+    expect(id("folha-da-arte")!.textContent).toContain("Assina como Loja Um");
+    expect(id("folha-da-arte")!.textContent).not.toContain("Loja Dois");
+    for (const x of ["arte-trocar", "arte-loja-L1", "arte-loja-L2", "arte-assina", "arte-contato"]) expect(id(x)).toBeNull();
+    await tocar("arte-outra-1");
+    await tocar("arte-formato-quadrada");
+    await tocar("arte-postar");
+    expect(id("arte-trocar")).toBeNull();
+    await tocar("arte-fechar");
+    await tocar("mes-guardar");
+    expect(id("arte-trocar")).toBeNull();
+    const lojas = mockDesenhar.mock.calls.map((c) => c[0].loja);
+    expect(lojas.length).toBeGreaterThan(8);
+    expect(lojas.every((l: any) => l.id === "L1" && l.nome === "Loja Um")).toBe(true);
+    // O que a pessoa escolheu para as artes de produto continua lá.
+    expect(lerPreferencias("L1").assina).toBe("Loja Dois");
   });
 
   test("no celular, o carrossel com um ponto por cartão", async () => {
@@ -201,9 +214,27 @@ describe("a tela", () => {
   test("sem hora, sem novidade e com poucos nomes: sobram as artes que têm o que dizer", async () => {
     mockMes = { ...MES, vendas: 10, hora_cheia: null, novidade: null, mais_vendidas: MES.mais_vendidas.slice(0, 2) };
     await montar();
-    for (const t of ["mes-hora", "mes-novidade", "mes-lista", "mes-arte-2"]) expect(id(t)).toBeNull();
+    for (const t of ["mes-hora", "mes-novidade", "mes-lista", "mes-arte-1"]) expect(id(t)).toBeNull();
+    expect(id("mes-arte-0")).toBeTruthy();
+    expect(mockDesenhar.mock.calls.map((c: any) => c[0].frase).sort()).toEqual(["A gente agradece"]);
+    await tocar("mes-postar");
+    expect(id("folha-da-arte")!.textContent).toContain("A gente agradece");
+    expect(id("folha-da-arte")!.textContent).not.toContain("Outras artes do mês");
+  });
+
+  test("o número de vendas só vira arte a partir de 50", async () => {
+    const titulos = (vendas: number, m = MES) => artesDoMes({ ...m, vendas }).map((a: any) => a.titulo || a.frase);
+    expect(titulos(49)).toEqual(["Os 5 mais vendidos de janeiro", "A gente agradece"]);
+    expect(titulos(50)).toEqual(["Os 5 mais vendidos de janeiro", "50 vendas em janeiro", "A gente agradece"]);
+    expect(titulos(49, { ...MES, mais_vendidas: [] })).toEqual(["A gente agradece"]);
+    expect(titulos(50, { ...MES, mais_vendidas: [] })).toEqual(["50 vendas em janeiro", "A gente agradece"]);
+    mockMes = { ...MES, vendas: 49 };
+    await montar();
     expect(id("mes-arte-1")).toBeTruthy();
-    expect(mockDesenhar.mock.calls.map((c: any) => c[0].frase).sort()).toEqual(["10 vendas em janeiro", "A gente agradece"]);
+    expect(id("mes-arte-2")).toBeNull();
+    await tocar("mes-postar");
+    expect(id("folha-da-arte")!.textContent).toContain("Os 5 mais vendidos de janeiro");
+    expect(mockDesenhar.mock.calls.some((c: any) => /\d vendas/.test(c[0].frase || ""))).toBe(false);
   });
 
   test.each([["menos de dez vendas", { mes: "2027-01", mostrar: false }], ["servidor antigo", erro(404)], ["sem permissão", erro(403)]])("%s: volta para o Painel", async (_n, resposta) => {

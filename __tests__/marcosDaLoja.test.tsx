@@ -159,7 +159,7 @@ describe("Painel", () => {
       expect(texto(t)).toBe("Marco da loja|Dez produtos no estoque|Dá para imprimir as etiquetas de todos numa folha.|Folha de etiquetas");
     }
   });
-  test("com a imagem pronta, Guardar aparece; guardou, o cartão sai", async () => {
+  test("com a imagem pronta, Ver a arte aparece; guardou, o cartão sai", async () => {
     resposta = TERCEIRO;
     mockArte = jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const t = await montar(painel());

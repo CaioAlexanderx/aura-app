@@ -1,4 +1,4 @@
-// "Guardar" no cartão do marco (30/12/2026): abre a folha com a arte daquele
+// "Ver a arte" no cartão do marco (30/12/2026): abre a folha com a arte daquele
 // marco, e o marco só fica guardado se a pessoa ficou com a arte. O desenho é
 // falso aqui (jsdom não tem canvas).
 import React from "react";
@@ -28,6 +28,7 @@ jest.mock("@/utils/arte/postar", () => ({ postarArte: async () => mockResultado,
 import { MarcoNoPainel } from "@/components/marcos/MarcoNoPainel";
 import { arteDoMarco } from "@/components/marcos/arteDoMarco";
 import { useArteDoMarco } from "@/stores/arteDoMarco";
+import { guardarPreferencias } from "@/utils/arte/preferencias";
 
 const act = (React as any).act || require("react-dom/test-utils").act;
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -121,6 +122,7 @@ describe("um ano de loja, cem vendas e as outras artes", () => {
   test("um ano: a arte com o apoio, as outras em miniatura e a frase do mockup", async () => {
     await abrirArte(ANO);
     expect(id("painel-marco")!.textContent).toContain("Um ano de loja");
+    expect(id("marco-guardar")!.textContent).toBe("Ver a arte");
     const folha = id("folha-da-arte")!.textContent;
     for (const x of ["Marco da loja", "Um ano de loja.", "Outras artes de marco", "A arte nunca mostra valores em reais.", "Postar", "Baixar a imagem"]) expect(folha).toContain(x);
     expect(mockDesenhar.mock.calls.some((c) => c[0].frase === "Um ano de loja." && c[0].apoio === "A gente agradece cada visita." && c[0].letra === 54)).toBe(true);
@@ -137,6 +139,18 @@ describe("um ano de loja, cem vendas e as outras artes", () => {
     await tocar("arte-postar");
     await tocar("arte-fechar");
     expect(guardou()).toEqual([["POST", "/companies/L1/marcos/um_ano_de_loja/visto", { guardar: true }]]);
+  });
+
+  test("com duas lojas, só a loja do marco assina, também nas outras artes, mesmo com outro nome guardado", async () => {
+    mockAuth = { ...mockAuth, availableCompanies: [{ id: "L1", trade_name: "Loja Um" }, { id: "L2", trade_name: "Loja Dois" }] };
+    guardarPreferencias("L1", { assina: "Loja Dois" });
+    await abrirArte(ANO);
+    expect(id("folha-da-arte")!.textContent).toContain("Assina como Loja Um");
+    expect(id("arte-trocar")).toBeNull();
+    expect(id("arte-loja-L2")).toBeNull();
+    await tocar("arte-outra-1");
+    expect(id("arte-trocar")).toBeNull();
+    expect(mockDesenhar.mock.calls.map((c) => [c[0].loja.id, c[0].loja.nome]).filter(([l, n]) => l !== "L1" || n !== "Loja Um")).toEqual([]);
   });
 
   test("cem vendas, sem outras artes: sem a fileira", async () => {

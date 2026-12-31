@@ -3,14 +3,14 @@ import { Image, Pressable, View } from "react-native";
 import { C, WEB } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { useLojaDaArte } from "@/hooks/useArtes";
 import type { SugestaoDeArte } from "@/services/artesApi";
-import { comoAssina, lerPreferencias } from "@/utils/arte/preferencias";
+import { lerPreferencias, quemAssina } from "@/utils/arte/preferencias";
 import type { Arte } from "@/utils/arte/tipos";
 import type { ArteSemLoja } from "./FolhaDaArte";
 import { useArte } from "./useArte";
 
 export function MiniDaArte({ loja: lojaId, arte, rotulo, onPress, testID, estilo }: { loja: string; arte: ArteSemLoja; rotulo?: string; onPress: () => void; testID?: string; estilo?: any }) {
   const { loja, pronta } = useLojaDaArte(lojaId);
-  const { url, falhou } = useArte(loja && pronta ? ({ ...arte, loja: comoAssina(loja, lerPreferencias(loja.id)) } as Arte) : null, "quadrada");
+  const { url, falhou } = useArte(loja && pronta ? ({ ...arte, loja: quemAssina(arte, loja, lerPreferencias(loja.id)) } as Arte) : null, "quadrada");
   if (falhou) return null;
   const nome = rotulo || (arte.tipo === "produto" ? arte.nome : arte.tipo === "frase" ? arte.frase : arte.titulo);
   return (

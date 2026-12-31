@@ -21,7 +21,7 @@ export const TEXTOS_MARCOS = {
   arteDeAgradecer: "A arte para agradecer já está pronta.",
   outrasArtes: "Outras artes de marco",
   nuncaReais: "A arte nunca mostra valores em reais.",
-  guardar: "Guardar",
+  verArte: "Ver a arte",
   verRascunho: "Ver o rascunho da loja",
   etiquetas: "Folha de etiquetas",
   imprimirEtiquetas: "Dá para imprimir as etiquetas de todos numa folha.",

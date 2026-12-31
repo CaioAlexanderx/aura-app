@@ -33,7 +33,7 @@ function Cartao({ ligado, celular, loja, hoje, vendeuHoje, agora, escreveValor, 
   const marco = useMarcos({ ligado, quais: TODOS, muda: hoje + (vendeuHoje ? "|vendeu" : "") });
   if (!marco) return null;
   const { m, guardar } = marco;
-  const botaoGuardar = guardar ? <PilulaDoMarco d={ICONES_DO_MARCO.guardar} onPress={() => { void guardar(loja); }} testID="marco-guardar">{T.guardar}</PilulaDoMarco> : null;
+  const botaoGuardar = guardar ? <PilulaDoMarco d={ICONES_DO_MARCO.guardar} onPress={() => { void guardar(loja); }} testID="marco-guardar">{T.verArte}</PilulaDoMarco> : null;
   const comum = { celular, testID: "painel-marco" };
   const comEspaco = (cartao: ReactElement) => <View style={{ marginBottom: celular ? 4 : 20 }}>{cartao}</View>;
   if (m.mostrar === "primeira_venda") {

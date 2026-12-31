@@ -1,7 +1,7 @@
 // O que fica lembrado neste aparelho, por loja: o preço na arte, o formato, o
 // nome que assina e se a arte aparece depois de guardar a peça. Mais as
 // sugestões já mostradas: cada uma aparece em um dia só.
-import type { FormatoDaArte, LojaDaArte } from "./tipos";
+import type { Arte, FormatoDaArte, LojaDaArte } from "./tipos";
 
 export type PreferenciasDaArte = {
   preco: boolean;
@@ -46,6 +46,16 @@ export function comoAssina(loja: LojaDaArte, p: PreferenciasDaArte): LojaDaArte 
   const contato = p.contato == null ? loja.contato : p.contato.trim() || null;
   return { ...loja, nome: p.assina.trim() || loja.nome, contato, link: contato === loja.contato ? loja.link : null };
 }
+
+/**
+ * Frase e lista contam algo da própria loja ("212 vendas em janeiro", "Um ano de
+ * loja."): quem assina é ela, com o nome do cadastro. Só a arte de produto troca.
+ */
+export const podeTrocarQuemAssina = (arte: Pick<Arte, "tipo">): boolean => arte.tipo === "produto";
+
+/** Quem assina esta arte. O nome escrito numa arte de produto não passa para as outras. */
+export const quemAssina = (arte: Pick<Arte, "tipo">, loja: LojaDaArte, p: PreferenciasDaArte): LojaDaArte =>
+  podeTrocarQuemAssina(arte) ? comoAssina(loja, p) : loja;
 
 type Memoria = { dia: string; hoje: string[]; antes: string[]; dispensou: string };
 

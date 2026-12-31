@@ -1,4 +1,4 @@
-// O "Guardar" do marco (30/12/2026): abre a arte para postar ou baixar (ver
+// O "Ver a arte" do marco (30/12/2026): abre a arte para postar ou baixar (ver
 // FolhaDoMarco) e devolve `true` se a pessoa ficou com ela. Só então o marco
 // fica guardado e o cartão se despede. A frase é o título já aprovado do marco,
 // e nunca leva valor em reais.
@@ -9,7 +9,7 @@ import { TEXTOS_MARCOS as T } from "./regras";
 
 export type ArteDoMarco = (m: MarcosDaLoja, loja: { id: string; nome: string }) => Promise<boolean>;
 
-/** Dez produtos não tem "Guardar": o cartão dele leva à loja online e às etiquetas. */
+/** Dez produtos não tem "Ver a arte": o cartão dele leva à loja online e às etiquetas. */
 export const ARTES_DE_MARCO: Partial<Record<Marco | OutraArteDeMarco, Omit<ArteDeFrase, "loja">>> = {
   primeira_venda: { tipo: "frase", frase: T.primeiraVenda + "." },
   terceiro_dia: { tipo: "frase", frase: T.terceiroDia + "." },

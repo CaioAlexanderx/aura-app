@@ -1,5 +1,5 @@
 // A arte do marco, pronta para postar ou baixar. Mora ao lado do cartão, no
-// Painel, e responde a quem tocou em "Guardar" quando fecha.
+// Painel, e responde a quem tocou em "Ver a arte" quando fecha.
 import { useEffect, useRef } from "react";
 import { FolhaDaArte } from "@/components/artes/FolhaDaArte";
 import { useArteDoMarco } from "@/stores/arteDoMarco";

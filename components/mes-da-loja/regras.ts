@@ -16,6 +16,8 @@ export const ROTA_MES_DA_LOJA = "/mes-da-loja";
 export const DIAS_NO_PAINEL = 7;
 /** Com menos nomes que isso, não há lista das mais vendidas. */
 const MINIMO_NA_LISTA = 3;
+/** Abaixo disso, a loja não posta quantas vendas fez: não há arte com o número. */
+export const MINIMO_PARA_O_NUMERO = 50;
 
 export type ArteDoMes = Omit<ArteDeLista, "loja"> | Omit<ArteDeFrase, "loja">;
 
@@ -58,13 +60,13 @@ export const nomesDasMaisVendidas = (m: MesDaLoja): string[] => {
 /** Dos produtos, em qualquer loja: "as mais vendidas" seria das peças de roupa. */
 export const tituloDaLista = (quantas: number): string => `Os ${quantas} mais vendidos`;
 
-/** As artes de "Para postar", na ordem do mockup. */
+/** As artes de "Para postar", na ordem do mockup. "A gente agradece" sempre existe. */
 export function artesDoMes(m: MesDaLoja): ArteDoMes[] {
   const mes = nomeDoMes(m.mes);
   const nomes = nomesDasMaisVendidas(m);
   return [
     ...(nomes.length ? [{ tipo: "lista" as const, titulo: `${tituloDaLista(nomes.length)} de ${mes}`, itens: nomes }] : []),
-    { tipo: "frase", frase: `${m.vendas.toLocaleString("pt-BR")} vendas em ${mes}` },
+    ...(m.vendas >= MINIMO_PARA_O_NUMERO ? [{ tipo: "frase" as const, frase: `${m.vendas.toLocaleString("pt-BR")} vendas em ${mes}` }] : []),
     { tipo: "frase", frase: "A gente agradece", letra: 44 },
   ];
 }
@@ -97,7 +99,7 @@ export function barrasDaHora(m: MesDaLoja): BarraDaHora[] {
 export const TEXTOS_DO_MES = {
   hora: "Hora mais cheia",
   novidade: "Novidade mais vendida",
-  guardar: "Guardar",
+  verArte: "Ver a arte",
   paraPostar: "Para postar",
   postar: "Postar",
   artePronta: "A arte para postar já está pronta.",

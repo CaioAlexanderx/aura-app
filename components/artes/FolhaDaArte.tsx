@@ -21,7 +21,7 @@ import { copyText, copyToClipboard } from "@/utils/clipboard";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { legendaDaPeca } from "@/utils/arte/legenda";
 import { baixarArte, postarArte } from "@/utils/arte/postar";
-import { comoAssina, guardarPreferencias, lerPreferencias, type PreferenciasDaArte } from "@/utils/arte/preferencias";
+import { guardarPreferencias, lerPreferencias, podeTrocarQuemAssina, quemAssina, type PreferenciasDaArte } from "@/utils/arte/preferencias";
 import type { Arte, ArteDeFrase, ArteDeLista, ArteDeProduto, FormatoDaArte } from "@/utils/arte/tipos";
 import { BotaoCheio, BotaoRedondo, Chave, D, Fileira, Link } from "./pecas";
 import { MiniDaArte } from "./MiniArte";
@@ -63,10 +63,12 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte: principal, titulo, apoio, 
   useCfgBase();
   const celular = useWindowDimensions().width < SHEET_NARROW_BP;
   const { availableCompanies } = useAuthStore();
-  const [lojaId, setLojaId] = useState(lojaDoProduto);
   const [qual, setQual] = useState(0);
   const artes = [principal, ...(outras || [])];
   const arte = artes[qual] || principal;
+  const [lojaEscolhida, setLojaId] = useState(lojaDoProduto);
+  const trocavel = podeTrocarQuemAssina(arte);
+  const lojaId = trocavel ? lojaEscolhida : lojaDoProduto;
   const { loja, pronta: lojaPronta } = useLojaDaArte(lojaId);
   const [prefs, setPrefs] = useState<PreferenciasDaArte>(() => lerPreferencias(lojaDoProduto));
   const [trocando, setTrocando] = useState(false);
@@ -77,7 +79,7 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte: principal, titulo, apoio, 
   const temPreco = arte.tipo === "produto" && arte.preco != null && arte.preco > 0;
   const completa = useMemo<Arte | null>(() => {
     if (!loja || !lojaPronta) return null;
-    const assina = comoAssina(loja, prefs);
+    const assina = quemAssina(arte, loja, prefs);
     if (arte.tipo !== "produto") return { ...arte, loja: assina } as Arte;
     return { ...arte, loja: assina, ...(prefs.preco ? {} : { preco: null, precoDe: null }) };
   }, [arte, JSON.stringify(loja), lojaPronta, prefs]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -86,7 +88,7 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte: principal, titulo, apoio, 
   const mudar = (m: Partial<PreferenciasDaArte>) => setPrefs(guardarPreferencias(lojaId, m));
   const textoDaLegenda = legenda || (completa && completa.tipo === "produto" ? legendaDaPeca(completa) : "");
   const nomeDaArte = arte.tipo === "produto" ? arte.nome : arte.tipo === "frase" ? arte.frase : arte.titulo;
-  const nomeNaArte = prefs.assina.trim() || loja?.nome || "";
+  const nomeNaArte = loja ? quemAssina(arte, loja, prefs).nome : "";
   const lojas = availableCompanies || [];
 
   async function postar() {
@@ -173,9 +175,9 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte: principal, titulo, apoio, 
         ) : null}
         <Fileira style={{ minHeight: 48, justifyContent: "space-between", borderTopWidth: ehPeca && temPreco ? 1 : 0, borderTopColor: C.line }}>
           <Text style={tx(14, C.ink2, "400", { flex: 1, minWidth: 0, lineHeight: 19 })}>Assina como <Text style={{ color: C.ink, fontWeight: "700" }}>{nomeNaArte}</Text></Text>
-          <Link peq rotulo={trocando ? "Fechar a troca de nome" : "Trocar quem assina"} onPress={() => setTrocando((v) => !v)} testID="arte-trocar">{trocando ? "pronto" : "trocar"}</Link>
+          {trocavel ? <Link peq rotulo={trocando ? "Fechar a troca de nome" : "Trocar quem assina"} onPress={() => setTrocando((v) => !v)} testID="arte-trocar">{trocando ? "pronto" : "trocar"}</Link> : null}
         </Fileira>
-        {trocando ? (
+        {trocavel && trocando ? (
           <View style={{ gap: 10, paddingBottom: 6 }}>
             {lojas.length > 1 ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
