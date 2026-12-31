@@ -11,6 +11,7 @@ import { Icon } from "@/components/Icon";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
+import { LINHA_NAS_RESPOSTAS, LinhaNasRespostas, abrirNasRespostas } from "@/components/screens/canal/LinhaNasRespostas";
 import { WebPortal } from "@/components/WebPortal";
 import { IS_WIDE, TABS } from "@/components/screens/canal/shared";
 import { LINHA_AVISAR, LinhaAvisarClientes } from "@/components/screens/canal/LinhaAvisarClientes";
@@ -74,6 +75,8 @@ function CanalDigital() {
   const siteSujo = tab === 0 && alteracaoNoSite;
 
   const irParaAba = useCallback((next: number) => {
+    // Outra tela, com a mesma pergunta ao sair de Meu Site.
+    if (next === LINHA_NAS_RESPOSTAS) { setAbaPendente(null); abrirNasRespostas(); return; }
     setAbaPendente(null);
     // Avisar clientes é outra tela, mas sai de Meu Site com a mesma pergunta.
     if (next === LINHA_AVISAR) { router.push(ROTA_AVISAR as any); return; }
@@ -183,6 +186,7 @@ function CanalDigital() {
           </>
         ) : undefined}
       />
+      <LinhaNasRespostas config={config} onAbrir={() => trocarDeAba(LINHA_NAS_RESPOSTAS)} />
       <AbrePeloLink pedido={pedidoDoEndereco} limpar={["order_id"]} mod="canal" abrir={() => setPedidoPedido(pedidoDoEndereco)} />
       <LinhaAvisarClientes onAbrir={() => trocarDeAba(LINHA_AVISAR)} />
       <ScreenTabs
