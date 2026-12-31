@@ -51,6 +51,9 @@ export type VisitaDeTela = {
   apos_login?: number;
 };
 
+// 31/12/2026: a venda de ensaio não deixa registro nenhum, nem este.
+const NAO_CONTAR = ["pdv/ensaio"];
+
 const ehGrupo = (s: string) => /^\(.*\)$/.test(s);
 const ehParametro = (s: string) => /^\[.*\]$/.test(s);
 
@@ -71,6 +74,7 @@ export function nomeDaTela(segments: readonly string[] | null | undefined): stri
     return segments.length === 1 && segments[0] === "(tabs)" ? "painel" : null;
   }
   const nome = partes.join("/").slice(0, MAX_NOME_DA_TELA).replace(/\/+$/, "");
+  if (NAO_CONTAR.includes(nome)) return null;
   return nome || null;
 }
 

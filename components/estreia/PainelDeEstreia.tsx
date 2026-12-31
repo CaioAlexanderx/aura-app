@@ -95,6 +95,8 @@ export type AcoesDaEstreia = {
   fotografarPeca: () => void;
   /** Sem o Caixa, não existe. */
   abrirCaixa?: () => void;
+  /** A venda de ensaio. Sem o Caixa, não existe. */
+  ensaiar?: () => void;
   /** Só para quem ainda não confirmou o e-mail. */
   reenviar?: () => Promise<void>;
   assinar: () => void;
@@ -135,6 +137,8 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
   const abrirCaixa = acoes.abrirCaixa
     ? <PilulaComIcone d={D.carrinho} onPress={acoes.abrirCaixa} testID="estreia-caixa">{T.abrirCaixa}</PilulaComIcone>
     : null;
+  // Junto do Caixa. Loja que não vende sem cadastrar não tem aquele cartão: o link fica solto.
+  const linkDoEnsaio = acoes.ensaiar ? <LinkDaEstreia onPress={acoes.ensaiar} testID="estreia-ensaio" estilo={{ alignSelf: "flex-start", ...(abrirCaixa ? null : { paddingHorizontal: 4 }) }}>{T.ensaio}</LinkDaEstreia> : null;
   // Sem nada para a coluna da direita, o cartão principal fica do mesmo tamanho
   // e o link desce para baixo dele.
   const temColuna = !!abrirCaixa || !!acoes.reenviar;
@@ -161,11 +165,14 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
           {botao}
         </Luz>}
         {abrirCaixa ? (
-          <View style={[segundoNivel(20), { padding: 14, ...LINHA, gap: 12 }]}>
-            <Text style={tx(14, C.ink2, "400", { lineHeight: 20, flex: 1, minWidth: 0 })}>{T.balcao}</Text>
-            {abrirCaixa}
+          <View style={[segundoNivel(20), { padding: 14 }, linkDoEnsaio ? { paddingBottom: 4 } : null]}>
+            <View style={{ ...LINHA, gap: 12 }}>
+              <Text style={tx(14, C.ink2, "400", { lineHeight: 20, flex: 1, minWidth: 0 })}>{T.balcao}</Text>
+              {abrirCaixa}
+            </View>
+            {linkDoEnsaio}
           </View>
-        ) : null}
+        ) : linkDoEnsaio}
         {acoes.reenviar ? (
           <View testID="estreia-email" style={{ ...LINHA, gap: 10, paddingHorizontal: 4 }}>
             <Text style={tx(13, C.ink3, "400", { flex: 1, minWidth: 0 })}>{T.email}</Text>
@@ -201,8 +208,9 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
             <View style={[segundoNivel(20), { padding: 18, gap: 12 }]}>
               <Text style={tx(15.5, C.ink2, "400", { lineHeight: 22 })}>{T.balcao}</Text>
               {abrirCaixa}
+              {linkDoEnsaio}
             </View>
-          ) : null}
+          ) : linkDoEnsaio}
           {acoes.reenviar ? (
             <View testID="estreia-email" style={[segundoNivel(20), { ...LINHA, gap: 12, paddingVertical: 12, paddingHorizontal: 18 }]}>
               <Text style={tx(14, C.ink2, "400", { flex: 1, minWidth: 0 })}>{T.email}</Text>
@@ -212,7 +220,7 @@ export function PainelDeEstreia({ celular, meta, saudacao, faixa, prazo, codigo,
           {linkCompleto}
         </View> : null}
       </View>
-      {temColuna ? null : linkCompleto}
+      {temColuna ? null : <>{linkDoEnsaio ? <View style={{ marginTop: 14 }}>{linkDoEnsaio}</View> : null}{linkCompleto}</>}
     </Rolagem>
   );
 }

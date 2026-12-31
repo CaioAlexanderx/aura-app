@@ -5,16 +5,16 @@ import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { View } from "react-native";
 import { CartaoProntas, CartaoRecebemos } from "@/components/manda-foto/CartoesDoEnvio";
+import { MOD_ENSAIO, ROTA_ENSAIO } from "@/components/ensaio/regras";
 import { CodigoDoCelular } from "@/components/manda-foto/CodigoDoCelular";
-import { escolherFoto } from "@/components/screens/estoque/item-form/GaleriaDeFotos";
 import { greeting } from "@/components/screens/dashboard/types";
 import { toast } from "@/components/Toast";
 import { pdvSettingsApi } from "@/services/api";
 import type { SituacaoMandaFoto } from "@/services/mandaFotoApi";
 import { useAuthStore } from "@/stores/auth";
-import { useFotoDaPrimeiraPeca } from "@/stores/fotoDaPrimeiraPeca";
 import { abrirConferirPecas, abrirMandaFoto } from "@/utils/abrirMandaFoto";
-import { ROTA_CAIXA, ROTA_NOVO_PRODUTO_E_CAIXA } from "@/utils/checkinDestino";
+import { ROTA_CAIXA } from "@/utils/checkinDestino";
+import { fotografarPrimeiraPeca } from "@/utils/fotografarPrimeiraPeca";
 import { emMontagem, esperaALoja, lotesAbertos, prazoEmPalavras } from "@/utils/mandaFoto";
 import { FALHA_AO_REENVIAR, reenviarConfirmacao } from "@/utils/reenviarConfirmacao";
 import { PainelDeEstreia } from "./PainelDeEstreia";
@@ -46,13 +46,6 @@ export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto
   });
   const vendeSemCadastro = (caixa.data?.settings as any)?.venda_sem_cadastro === true;
 
-  const fotografarPeca = () => {
-    const { limpar, guardar } = useFotoDaPrimeiraPeca.getState();
-    limpar();
-    // A câmera primeiro: fora do toque, o navegador do celular não abre.
-    escolherFoto(guardar);
-    ir(ROTA_NOVO_PRODUTO_E_CAIXA);
-  };
   const reenviar = () => reenviarConfirmacao().catch((e: any) => { toast.error(e?.message || FALHA_AO_REENVIAR); });
 
   const mandarFoto = () => abrirMandaFoto(router, { origem: "painel" });
@@ -78,8 +71,9 @@ export function EstreiaDaLoja({ celular, loja, nome, hoje, agora, visiveis, foto
       envio={envio}
       acoes={{
         mandarFoto: foto ? mandarFoto : undefined,
-        fotografarPeca,
+        fotografarPeca: () => fotografarPrimeiraPeca(ir),
         abrirCaixa: temCaixa && vendeSemCadastro ? () => ir(ROTA_CAIXA) : undefined,
+        ensaiar: visiveis.has(MOD_ENSAIO) ? () => ir(ROTA_ENSAIO) : undefined,
         reenviar: user && user.email_verified === false && !isStaff ? reenviar : undefined,
         assinar: () => ir("/planos"),
         verCompleto: onVerCompleto,
