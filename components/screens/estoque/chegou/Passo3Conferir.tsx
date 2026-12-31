@@ -87,6 +87,8 @@ type Props = {
   comLote?: boolean;
   /** 30/12/2026: código interno repetido no produto novo (n da linha -> aviso). */
   codigosRepetidos?: Map<string, string>;
+  /** 30/12/2026: aviso do custo real (a nota cobra IPI, ICMS-ST, frete…). */
+  avisoDoCusto?: ReactNode;
 };
 
 export function Passo3Conferir(p: Props) {
@@ -191,6 +193,7 @@ export function Passo3Conferir(p: Props) {
             {r.bate ? T.totalBate(brl(p.totalEsperado)) : T.totalNaoBate(brl(r.totalDosItens), brl(p.totalEsperado))}
           </Text>
         ) : null}
+        {p.avisoDoCusto || null}
         {!p.semCusto && r.novos > 0 ? (
           <View style={s.margem} testID="chegou-margem-dos-novos">
             <View style={{ flex: 1, minWidth: 160 }}>
@@ -356,6 +359,9 @@ function LinhaDaConferencia(props: Props & { l: LinhaConferida }) {
           <View style={[s.col3, estreito && s.colEstreita]}>
             {estreito ? <Text style={s.colTxt}>{soLigar ? T.colCustoDoFornecedor : T.colCusto}</Text> : null}
             <Text style={s.custo}>{brl(l.custo)}</Text>
+            {l.item.custoDaNota !== undefined && Math.abs(l.custo - l.item.custoUnitario) < 0.00005 ? (
+              <Text style={s.previaPeq} testID={"chegou-linha-" + n + "-custo-da-nota"}>{T.custoNaNota(brl(l.item.custoDaNota))}</Text>
+            ) : null}
             {l.quantidade > 0 ? <Text style={s.previaPeq}>{brl(Math.round(l.quantidade * l.custo * 100) / 100)}</Text> : null}
           </View>
         )}
@@ -526,7 +532,8 @@ function PainelNovo({ l, decisao, semCusto, estreito, onDecidir, codigoRepetido 
               setPrecoTxt(m);
               const v = numeroPositivo(m);
               setUltimoPreco(v);
-              mudar({ preco: v });
+              // Digitado (ou apagado) deixa de seguir o markup.
+              mudar({ preco: v, markup: null });
             }}
             placeholder="0,00"
             placeholderTextColor={Colors.ink3}

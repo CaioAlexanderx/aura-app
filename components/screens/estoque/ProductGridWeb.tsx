@@ -30,6 +30,8 @@ import { DICA_FALTA_NFSE, SELO_FALTA_NFSE } from "./nfseNaLista";
 import { SeloDaLoja } from "./FiltroDeLoja";
 import { estaNoMinimo } from "./repor/reporRegras";
 import { LinkDoHistorico, SeloQueNaoFecha, type HistoricoDaLista } from "@/components/historico-produto/Encaixes";
+import { podeAvisarChegada } from "@/components/avisar-chegada/podeAvisar";
+import { FOLHA } from "@/components/avisar-chegada/frases";
 
 const fmtBRL = (n: number) =>
   "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -51,9 +53,10 @@ type Props = {
   nomeDaLojaDe?: (p: Product) => string | null;
   /** 28/12/2026: "Histórico" e "Faltam N", sempre à vista. */
   historico?: HistoricoDaLista;
+  onAvisarChegada?: (p: Product) => void;
 };
 
-export function ProductGridWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, emiteNfse, nomeDaLojaDe, noMinimo, historico }: Props) {
+export function ProductGridWeb({ items, onEdit, onDelete, onLink, bulkMode, bulkSelected, onSelect, canLink, emiteNfse, nomeDaLojaDe, noMinimo, historico, onAvisarChegada }: Props) {
   const C = useColors();
   const { isDark } = useThemeStore();
   const { m } = useValoresOcultos();
@@ -224,6 +227,10 @@ export function ProductGridWeb({ items, onEdit, onDelete, onLink, bulkMode, bulk
                     css={{ minHeight: 32, color: accent, fontSize: 12, fontWeight: 600 }}>Histórico</LinkDoHistorico>
                   <SeloQueNaoFecha diferenca={historico.diferencas[p.id]} href={historico.rota(p.id)} nome={p.name} testID={"estoque-nao-fecha-" + p.id} />
                 </div>
+              ) : null}
+              {!bulkMode && onAvisarChegada && podeAvisarChegada(p) ? (
+                <button onClick={(e: any) => { e.stopPropagation(); onAvisarChegada(p); }} data-testid={"estoque-avisar-chegada-" + p.id} aria-label={FOLHA.titulo + ": " + p.name}
+                  style={{ minHeight: 32, padding: 0, border: "none", background: "transparent", color: accent, fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "left", cursor: "pointer" } as any}>{FOLHA.titulo}</button>
               ) : null}
             </div>
           </div>

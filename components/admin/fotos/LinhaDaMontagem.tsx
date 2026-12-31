@@ -5,6 +5,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { Colors } from "@/constants/colors";
 import { lerPreco, precoParaTexto } from "@/utils/mandaFoto";
 import { lerTamanhos, type PecaEmMontagem } from "@/utils/mandaFotoEquipe";
+import { useToque } from "./toque";
 
 export type CampoDaPeca = "nome" | "cor" | "tamanhos" | "quantidade" | "naLista" | "preco";
 export type AcoesDaLinha = {
@@ -19,10 +20,11 @@ export type AcoesDaLinha = {
 
 const campoBase: any = { minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg4, color: Colors.ink, paddingHorizontal: 10, fontSize: 14 };
 
-function Marcar({ on, onPress, children, testID, desligado }: { on: boolean; onPress: () => void; children: string; testID: string; desligado?: boolean }) {
+export function Marcar({ on, onPress, children, testID, desligado }: { on: boolean; onPress: () => void; children: string; testID: string; desligado?: boolean }) {
+  const { toque } = useToque();
   return (
     <Pressable onPress={onPress} disabled={desligado} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: desligado }} aria-checked={on} testID={testID}
-      style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, opacity: desligado ? 0.45 : 1 }}>
+      style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: toque(36), opacity: desligado ? 0.45 : 1 }}>
       <View style={{ width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderColor: on ? Colors.violet : Colors.ink3, backgroundColor: on ? Colors.violet : "transparent", alignItems: "center", justifyContent: "center" }}>
         {on ? <Text style={{ color: "#fff", fontSize: 12, fontWeight: "900", lineHeight: 14 }}>{"✓"}</Text> : null}
       </View>

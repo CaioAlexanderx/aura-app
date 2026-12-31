@@ -21,6 +21,7 @@ import { limparCodigoInterno } from "@/utils/codigoInterno";
 import type { ApiError } from "@/services/api";
 import { normalizarBarras, type LinhaConferida } from "./chegouRegras";
 import { camposDoLote } from "@/utils/loteValidade";
+import { detalheDasLinhas } from "./custoReal";
 
 /** Perfumaria, fase 1: lote e validade ("aaaa-mm-dd") de uma linha, ao lado da quantidade. */
 export type CamposDoLoteNoCorpo = { lote?: string; validade?: string };
@@ -55,6 +56,9 @@ export type ItemDaEntrada = {
   /** Perfumaria, fase 1: só com o controle de lote e validade ligado. */
   lote?: string;
   validade?: string;
+  /** 30/12/2026: de onde vem o custo real (por unidade), quando a nota trouxe
+   *  imposto ou despesa e o custo é o dela (Aura-backend, migration 556). */
+  detalheDoCusto?: Record<string, number>;
 };
 
 /** Os campos válidos do lote (o que tem erro já travou o "Dar entrada"). */
@@ -77,6 +81,8 @@ export function itensDaConferencia(linhas: LinhaConferida[], semCusto: boolean, 
       custo: semCusto || !(l.custo > 0) ? null : l.custo,
       codigoFornecedor: l.item.codigoFornecedor || null,
     };
+    const detalhe = semCusto ? null : detalheDasLinhas([l.item], base.custo);
+    if (detalhe) (base as any).detalheDoCusto = detalhe;
     if (l.decisao && l.decisao.tipo === "novo") {
       const novo: ProdutoNovoDaEntrada = { name: l.decisao.nome.trim(), price: Number(l.decisao.preco) };
       if (l.decisao.categoria && l.decisao.categoria.trim()) novo.category = l.decisao.categoria.trim();
@@ -172,7 +178,10 @@ function itemDoCorpo(i: ItemDaEntrada, comFornecedor: boolean): Record<string, u
     if (i.lote) it.lote = i.lote;
     if (i.validade) it.validade = i.validade;
   }
-  if (i.custo !== null && i.custo > 0) it.unit_cost = i.custo;
+  if (i.custo !== null && i.custo > 0) {
+    it.unit_cost = i.custo;
+    if (i.detalheDoCusto) it.cost_detail = i.detalheDoCusto;
+  }
   if (comFornecedor && i.codigoFornecedor) it.supplier_code = i.codigoFornecedor;
   return it;
 }

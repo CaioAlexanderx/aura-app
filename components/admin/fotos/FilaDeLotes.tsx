@@ -26,7 +26,7 @@ export function FilaDeLotes({ lotes, agora, onAbrir }: { lotes: LoteNaFila[]; ag
             <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: 3 }}>
               <Text style={{ fontSize: 15, fontWeight: "700", color: Colors.ink }}>{l.loja.nome}</Text>
               <Text style={{ fontSize: 12.5, color: Colors.ink3 }}>
-                {[l.origem === "lista" ? "Lista colada" : null, l.fotos ? pluralize(l.fotos, "foto") : null, l.pecas ? pluralize(l.pecas, "peça") + " no rascunho" : null].filter(Boolean).join(" · ")}
+                {[l.origem === "lista" ? "Lista colada" : l.origem === "caderno" ? "Caderno de fiado" : null, l.fotos ? pluralize(l.fotos, "foto") : null, l.pecas ? pluralize(l.pecas, "peça") + " no rascunho" : null, l.fiados ? pluralize(l.fiados, "linha") + " no rascunho" : null].filter(Boolean).join(" · ")}
               </Text>
             </View>
             <Text style={{ fontSize: 12, fontWeight: "700", color: Colors.violet3 }}>{l.status === "montando" ? "Em montagem" : "Novo"}</Text>

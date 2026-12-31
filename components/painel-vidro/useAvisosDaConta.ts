@@ -7,6 +7,8 @@
 //
 // "Agora não" fica lembrado neste aparelho por 14 dias. Instalar e ligar
 // avisos seguem a lembrança que já tinham, a mesma do Caixa e de Configurações.
+// O mês da loja (30/12/2026) entra na mesma fila do dia 1º ao dia 7. Abre a
+// fila até a pessoa ver o mês; depois passa para o fim, para não segurar os outros.
 // Cobrança não entra na fila: continua no alto da tela, sem "Agora não".
 // ============================================================
 import { useEffect, useState } from "react";
@@ -17,8 +19,11 @@ import { authApi, companiesApi, request } from "@/services/api";
 import { ativarAviso, estadoDoAviso, type EstadoDoAviso } from "@/services/webPush";
 import { useAuthStore } from "@/stores/auth";
 import { useInstalarApp } from "@/hooks/useInstalarApp";
+import { useMesDaLoja } from "@/hooks/useMesDaLoja";
 import { useVisibleModules } from "@/hooks/useVisibleModules";
 import { toast } from "@/components/Toast";
+import { hojeEmSaoPaulo } from "@/components/calendario-financeiro/regras";
+import { MOD_MES_DA_LOJA, ROTA_MES_DA_LOJA, TEXTOS_DO_MES, mesAnterior, naJanelaDoPainel } from "@/components/mes-da-loja/regras";
 import { TEXTO_DO_CONVITE, conviteDispensado, dispensarConvite, podeVerConvite } from "@/utils/avisosNoCelular";
 import { permissionsQueryKey } from "@/utils/permissionsQueryKey";
 import { FALHA_AO_REENVIAR, reenviarConfirmacao } from "@/utils/reenviarConfirmacao";
@@ -26,7 +31,7 @@ import { TEXTOS_ZAP_NO_PAINEL, handshakeDoMe, linkDoHandshake, type HandshakeDoM
 import { adiar, foiAdiado } from "./regras/lembranca";
 import { faltaNoCadastro, textoDoCadastro } from "./regras/cadastro";
 
-export type ChaveDeAviso = "email" | "whatsapp" | "instalar" | "avisos" | "cadastro";
+export type ChaveDeAviso = "email" | "whatsapp" | "instalar" | "avisos" | "cadastro" | "mes";
 export type AvisoDaConta = {
   chave: ChaveDeAviso;
   texto: string;
@@ -51,7 +56,10 @@ export function useAvisosDaConta(): { fila: AvisoDaConta[]; guiaDoIphone: boolea
   const [guiaDoIphone, setGuia] = useState(false);
   const instalar = useInstalarApp();
   // Completar o cadastro é nas Configurações: sem acesso a elas, sem aviso.
-  const podeCadastro = useVisibleModules().has("configuracoes");
+  const visiveis = useVisibleModules();
+  const podeCadastro = visiveis.has("configuracoes");
+  const hoje = hojeEmSaoPaulo(new Date());
+  const mes = useMesDaLoja(mesAnterior(hoje), ligado && naJanelaDoPainel(hoje) && visiveis.has(MOD_MES_DA_LOJA)).data;
 
   const idDaLembranca = (c: ChaveDeAviso) => c + "." + (c === "email" ? user?.id : cid);
   const calado = (c: ChaveDeAviso) => adiados.includes(idDaLembranca(c)) || foiAdiado(idDaLembranca(c));
@@ -155,6 +163,15 @@ export function useAvisosDaConta(): { fila: AvisoDaConta[]; guiaDoIphone: boolea
     agir: () => router.push("/configuracoes" as any),
     agoraNao: () => calar("cadastro"),
   });
+
+  if (mes?.mostrar && naJanelaDoPainel(hoje)) {
+    const visto = "mes-visto." + cid;
+    fila[foiAdiado(visto) ? "push" : "unshift"]({
+      chave: "mes", texto: TEXTOS_DO_MES.aviso(mes.mes), botao: TEXTOS_DO_MES.verMes,
+      agir: () => { adiar(visto); router.push(ROTA_MES_DA_LOJA as any); },
+      agoraNao: () => calar("mes"),
+    });
+  }
 
   return { fila: fila.filter((a) => !calado(a.chave)).map((a) => ({ ...a, ocupado: ocupado === a.chave })), guiaDoIphone, fecharGuia };
 }

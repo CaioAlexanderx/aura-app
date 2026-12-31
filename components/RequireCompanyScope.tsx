@@ -152,7 +152,7 @@ const s = StyleSheet.create({
   desc: { fontSize: 12.5, color: Colors.ink3, textAlign: "center", lineHeight: 18, maxWidth: 360 },
   cta: {
     marginTop: 8, backgroundColor: Colors.violet,
-    paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10,
+    paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10, minHeight: 44, justifyContent: "center",
   },
   ctaText: { fontSize: 13, color: "#fff", fontWeight: "700" },
 });
