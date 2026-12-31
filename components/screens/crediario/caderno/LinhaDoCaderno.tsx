@@ -8,6 +8,7 @@ import { C, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { deOutraLinha, type Parecido } from "@/services/cadernoApi";
 import { faltaNaLinha, mascararValor, venceParaTexto, type LinhaNaTela } from "@/utils/caderno";
+import { MesmaPessoa } from "../pecas";
 import { diaPorExtenso, fimDoTelefone, lerVencimento, mascararDia } from "../regras";
 
 export type CampoDaLinha = "nome" | "valor" | "vence";
@@ -18,15 +19,16 @@ const PESO: Record<CampoDaLinha, number> = { nome: 1.5, valor: 1, vence: 0.8 };
 export type Medidas = { valor: number; vence: number } | null;
 /**
  * No celular as proporções cortavam "12.345,67" e "15/11/26": valor e dia ficam
- * com o que o texto pede (letra de 16) e o resto é do nome. Só cresce, para a
- * coluna não pular enquanto ela digita.
+ * com o que o texto pede na DM Sans de 16 (medida no navegador: "20/02" tem 47 px
+ * e "30/08/26", 74, mais 14 de borda e respiro) e o resto é do nome. Só cresce,
+ * para a coluna não pular enquanto ela digita.
  */
 export function medirColunas(antes: Medidas, linhas: Array<Pick<LinhaNaTela, "valor" | "vence">>): Medidas {
-  const m = { valor: antes?.valor || 76, vence: antes?.vence || 60 };
+  const m = { valor: antes?.valor || 76, vence: antes?.vence || 64 };
   for (const l of linhas) {
-    m.valor = Math.max(m.valor, 15 + Math.ceil(l.valor.length * 8.6));
+    m.valor = Math.max(m.valor, 15 + Math.ceil(l.valor.length * 9));
     // Vazio mostra "dia/mês", que é quase tão largo quanto o dia com o ano.
-    if (l.vence.length !== 5) m.vence = 80;
+    if (l.vence.length !== 5) m.vence = 92;
   }
   return m;
 }
@@ -69,6 +71,8 @@ export function LinhaDoCaderno({ l, numero, hoje, larga, celular, medidas, cobra
   const decidido = l.cliente ? "É " + l.cliente.nome + ", " + fimDoTelefone(l.cliente.telefone)
     : daLinha ? "A mesma pessoa da linha " + daLinha.linha : l.outra_pessoa && l.parecidos.length ? "Entra como cadastro novo" : null;
 
+  const mesma = (p: Parecido) => <MesmaPessoa nome={p.nome} detalhe={detalheDe(p)} testID={"caderno-mesma-pessoa-" + idDe(p)} onPress={() => onEscolher(p)} />;
+
   return (
     <View testID={"caderno-linha-" + numero} style={{ gap: 6 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: celular ? 6 : 8 }}>
@@ -93,13 +97,19 @@ export function LinhaDoCaderno({ l, numero, hoje, larga, celular, medidas, cobra
         <View testID={"caderno-quem-" + numero} {...marca("luz")} style={[estiloDaLuz, { position: "relative", padding: 12, gap: 8 }]}>
           <Text style={tx(14, C.ink, "700", { lineHeight: 19 })}>{pergunta(l)}</Text>
           {l.parecidos.map((p) => (
-            <Pressable key={p.customer_id || p.linha_id} onPress={() => onEscolher(p)} accessibilityRole="button" testID={"caderno-pessoa-" + (p.customer_id || p.linha_id)}
-              style={{ minHeight: 44, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: C.line2, backgroundColor: C.d2, flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Text style={tx(14, C.ink, "700", { flex: 1, minWidth: 0 })}>{p.nome}</Text>
-              <Text style={tx(12.5, C.ink3)}>{deOutraLinha(p) ? "linha " + p.linha + " deste caderno" : fimDoTelefone(p.telefone)}</Text>
-            </Pressable>
+            <View key={idDe(p)} style={{ gap: 8 }}>
+              <Pressable onPress={() => onEscolher(p)} accessibilityRole="button" testID={"caderno-pessoa-" + idDe(p)}
+                style={{ minHeight: 44, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: C.line2, backgroundColor: C.d2, flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Text style={tx(14, C.ink, "700", { flex: 1, minWidth: 0 })}>{p.nome}</Text>
+                <Text style={tx(12.5, C.ink3)}>{detalheDe(p)}</Text>
+              </Pressable>
+              {l.parecidos.length > 1 ? mesma(p) : null}
+            </View>
           ))}
-          <Pilula onPress={() => onEscolher("outra")} testID={"caderno-outra-" + numero}>É outra pessoa</Pilula>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {l.parecidos.length === 1 ? mesma(l.parecidos[0]) : null}
+            <Pilula onPress={() => onEscolher("outra")} testID={"caderno-outra-" + numero}>É outra pessoa</Pilula>
+          </View>
         </View>
       ) : decidido ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12 }}>
@@ -112,6 +122,9 @@ export function LinhaDoCaderno({ l, numero, hoje, larga, celular, medidas, cobra
     </View>
   );
 }
+
+const idDe = (p: Parecido) => p.customer_id || p.linha_id;
+const detalheDe = (p: Parecido) => (deOutraLinha(p) ? "linha " + p.linha + " deste caderno" : fimDoTelefone(p.telefone));
 
 function pergunta(l: LinhaNaTela): string {
   const [p] = l.parecidos;

@@ -122,7 +122,7 @@ describe("mandar a foto", () => {
   const abre = async (o: any = {}) => { resposta["GET " + RAIZ] = { ligado: true, lotes: [], prazo_se_mandar_agora: null, ...o }; await montar(<MandarCadernoScreen />); };
   test("mostra o exemplo e quem vê a foto; manda pelo caminho do caderno", async () => {
     await abre();
-    for (const f of ["Manda a foto do seu caderno", "No caderno", "Na Aura, para você conferir", "Só veem a foto quem tem acesso ao Crediário e a equipe da Aura"]) expect(texto()).toContain(f);
+    for (const f of ["Manda a foto do seu caderno", "No caderno", "Na Aura, para você conferir", "A foto só é vista por quem tem acesso ao Crediário e pela equipe da Aura que lê o caderno."]) expect(texto()).toContain(f);
     expect(texto()).not.toContain("QrCode");
     resposta["POST " + RAIZ + "/fotos"] = { lote: { ...LOTE, status: "recebido", fotos: 2, linhas: 0 } };
     mockArquivos = [{ name: "a", size: 1, lastModified: 1 }, { name: "b", size: 2, lastModified: 1 }];
@@ -165,7 +165,7 @@ describe("conferir", () => {
     digita("caderno-valor-2", "5000");
     expect(tem("caderno-confira-2")).toBe(false);
     await toca("caderno-tirar-3");
-    expect(texto()).toContain("Marcos não vai ser salvo");
+    expect(texto()).toContain("O fiado de Marcos não vai ser salvo");
     resposta[SALVAR] = { status: "guardado", salvos: 2, total: 110 };
     await toca("caderno-salvar");
     const [[, o]] = idas("POST", "/salvar");
@@ -222,6 +222,15 @@ describe("conferir", () => {
     resposta["PUT " + RAIZ + "/k1/linhas"] = { linhas: [L({ id: "a", nome: "Carla" })] };
     await espera(750);
     expect(idas("PUT", "/linhas").pop()![1].body.linhas[0]).toMatchObject({ nome: "Carla", customer_id: null, outra_pessoa: false });
+  });
+
+  test("o botão É a mesma pessoa: um por parecido, e vale como tocar no nome", async () => {
+    const parecidos = [{ customer_id: "p1", nome: "Joana Prado", telefone: "11900001234" }, { customer_id: "p2", nome: "Joana Lima", telefone: null }];
+    await abre({ linhas: [L({ id: "a", nome: "Joana", parecidos, escolher: true })] });
+    expect([com("caderno-mesma-pessoa-p1", "accessibilityLabel"), com("caderno-mesma-pessoa-p2", "accessibilityLabel")]).toEqual(["É a mesma pessoa: Joana Prado, final 1234", "É a mesma pessoa: Joana Lima, sem telefone"]);
+    expect(tem("caderno-outra-1")).toBe(true);
+    await toca("caderno-mesma-pessoa-p2");
+    expect(idas("PUT", "/linhas")[0][1].body.linhas[0]).toMatchObject({ id: "a", customer_id: "p2", outra_pessoa: false });
   });
 
   test("a mesma pessoa duas vezes no caderno", async () => {

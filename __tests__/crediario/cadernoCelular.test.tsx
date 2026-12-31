@@ -15,12 +15,15 @@ const l = (valor: string, vence: string) => ({ valor, vence });
 
 describe("as colunas de conferir no celular", () => {
   test("valor curto e dia sem o ano deixam o espaço para o nome", () => {
-    expect(medirColunas(null, [l("60,00", "10/02")])).toEqual({ valor: 76, vence: 60 });
+    expect(medirColunas(null, [l("60,00", "10/02")])).toEqual({ valor: 76, vence: 64 });
   });
   test("valor grande, dia com o ano e dia em branco cabem inteiros", () => {
-    // Medido no navegador, letra de 16: "12.345,67" tem 76 px e "15/11/26", 63; mais 14 de borda e respiro.
+    // Medido no navegador com a DM Sans de 16: "20/02" tem 47 px, "30/08/26" tem 74 e "888.888,88", 88;
+    // mais 14 de borda e respiro. Com a fonte reserva os números são menores e a data saía cortada.
+    expect(medirColunas(null, [l("60,00", "20/02")])!.vence).toBeGreaterThanOrEqual(61);
+    expect(medirColunas(null, [l("888.888,88", "10/02")])!.valor).toBeGreaterThanOrEqual(102);
     expect(medirColunas(null, [l("12.345,67", "10/02")])!.valor).toBeGreaterThanOrEqual(90);
-    expect(medirColunas(null, [l("60,00", "15/11/26")])!.vence).toBeGreaterThanOrEqual(77);
+    expect(medirColunas(null, [l("60,00", "30/08/26")])!.vence).toBeGreaterThanOrEqual(88);
     expect(medirColunas(null, [l("60,00", "")])!.vence).toBeGreaterThanOrEqual(77);
   });
   test("a coluna não encolhe enquanto a pessoa digita", () => {

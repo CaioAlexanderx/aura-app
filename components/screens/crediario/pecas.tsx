@@ -7,6 +7,7 @@ import { C, ESCURO, SANS, WEB, tx, useCfgBase } from "@/components/screens/confi
 import { GRAD_BTN } from "@/components/whatsapp/waVisual";
 import { FundoDoPainel } from "@/components/painel-vidro/FundoDoPainel";
 import { Traco } from "@/components/painel-vidro/pecas";
+import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { LARGURA_CELULAR } from "@/components/painel-vidro/useAvisosDaConta";
 
 export const D = {
@@ -93,6 +94,11 @@ export function BotaoCheio({ children, d, onPress, desligado, testID }: { childr
       </View>
     </Pressable>
   );
+}
+
+/** O nome já existe: diz que é quem está no cadastro. Anotar fiado e o caderno por foto. */
+export function MesmaPessoa({ nome, detalhe, onPress, testID }: { nome: string; detalhe: string; onPress: () => void; testID: string }) {
+  return <Pilula onPress={onPress} label={"É a mesma pessoa: " + nome + ", " + detalhe} testID={testID}>É a mesma pessoa</Pilula>;
 }
 
 export function LinkDeFiado({ children, onPress, testID }: { children: string; onPress: () => void; testID: string }) {

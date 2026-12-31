@@ -228,7 +228,7 @@ function Conferir({ companyId, loteId, dados, onFeito, onRecarregar }: {
                         <View key={l.id}>
                           {i ? <RiscoLeve /> : null}
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
-                            <Text numberOfLines={1} style={tx(13.5, C.ink3, "400", { flex: 1, minWidth: 0 })}>{l.nome.trim() ? l.nome.trim() + " não vai ser salvo" : "Linha sem nome não vai ser salva"}</Text>
+                            <Text style={tx(13.5, C.ink3, "400", { flex: 1, minWidth: 0, lineHeight: 19 })}>{l.nome.trim() ? "O fiado de " + l.nome.trim() + " não vai ser salvo" : "Linha sem nome não vai ser salva"}</Text>
                             <LinkDeFiado testID={"caderno-voltar-" + l.id} onPress={() => trocar(l.id, { tirada: false }, true)}>Colocar de volta</LinkDeFiado>
                           </View>
                         </View>
