@@ -23,21 +23,22 @@ import { FolhaDaArte } from "@/components/artes/FolhaDaArte";
 import { MiniDaArte } from "@/components/artes/MiniArte";
 import { useAlturaDaArea } from "@/components/artes/TelaAvisarClientes";
 import { BotaoCheio, D, Fileira, Link } from "@/components/artes/pecas";
-import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
 import { useMesDaLoja } from "@/hooks/useMesDaLoja";
 import type { MesDaLoja } from "@/services/mesDaLojaApi";
 import { useAuthStore } from "@/stores/auth";
 import { enderecoDaFoto } from "@/utils/arte/imagens";
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
-import { TEXTOS_DO_MES as T, arteDaHora, artesDoMes, barrasDaHora, fraseDaHoraCheia, mesAnterior, metaDoMes, nomeDoMes, nomesDasMaisVendidas, tituloDaLista, type ArteDoMes } from "./regras";
+import { TEXTOS_DO_MES as T, arteDaHora, artesDoMes, barrasDaHora, fraseDaHoraCheia, mesAnterior, metaDoMes, nomeDoMes, nomesDasMaisVendidas, semReais, tituloDaLista, type ArteDoMes } from "./regras";
 
 const CARTAO = 300;
 const VAO = 12;
+/** Quanto a sombra do cartão desce: sem esta folga, a fileira a corta em linha reta. */
+const SOMBRA = 88;
 
 export function TelaMesDaLoja() {
   useCfgBase();
   const celular = useWindowDimensions().width <= LARGURA_CELULAR;
-  const { company } = useAuthStore();
+  const { company, isDemo } = useAuthStore();
   // O dia em que a tela abriu: virar a noite com ela aberta não troca o mês.
   const [hoje] = useState(() => hojeEmSaoPaulo(new Date()));
   const mes = mesAnterior(hoje);
@@ -45,7 +46,7 @@ export function TelaMesDaLoja() {
   const { raiz, altura } = useAlturaDaArea();
 
   const status = (error as any)?.status;
-  if (data?.mostrar === false || status === 404 || status === 403) return <Redirect href={"/" as any} />;
+  if (isDemo || data?.mostrar === false || status === 404 || status === 403) return <Redirect href={"/" as any} />;
   return (
     <View ref={raiz} style={[{ flex: 1, position: "relative", minHeight: 0 }, altura ? { flexGrow: 0, flexShrink: 0, flexBasis: altura, height: altura } : null]} {...(WEB ? ({ dataSet: { cfgRoot: "1" } } as any) : null)}>
       <FundoDoPainel celular={celular} />
@@ -56,7 +57,7 @@ export function TelaMesDaLoja() {
           <Text accessibilityRole="header" {...(WEB ? ({ "aria-level": 1 } as any) : null)} style={estiloTitulo(38)}>
             {data || isLoading ? `Seu ${nomeDoMes(mes)}` : T.falhou}<Text style={ESTILO_PONTO}>.</Text>
           </Text>
-          {error ? <Link onPress={() => { void refetch(); }} testID="mes-de-novo">{T.tentar}</Link> : null}
+          {error || (!data && !isLoading) ? <Link onPress={() => { void refetch(); }} testID="mes-de-novo">{T.tentar}</Link> : null}
         </View>
         {data?.mostrar ? <OMes m={data} celular={celular} loja={String(company?.id || "")} /> : isLoading ? <View style={{ paddingHorizontal: 16 }}><ListSkeleton rows={4} /></View> : null}
       </ScrollView>
@@ -65,27 +66,27 @@ export function TelaMesDaLoja() {
 }
 
 function OMes({ m, celular, loja }: { m: MesDaLoja; celular: boolean; loja: string }) {
-  const moda = useFrenteDeModa();
   const [aberta, setAberta] = useState<ArteDoMes | null>(null);
   const [vez, setVez] = useState(0);
-  const artes = artesDoMes(m, moda);
+  const artes = artesDoMes(m);
   const nomes = nomesDasMaisVendidas(m);
+  const novidade = m.novidade ? semReais(m.novidade.nome) : "";
   const cartoes = [
     m.hora_cheia ? <HoraCheia key="hora" m={m} celular={celular} onGuardar={() => setAberta(arteDaHora(m))} /> : null,
-    m.novidade ? <Novidade key="novidade" nome={m.novidade.nome} imagem={m.novidade.imagem} moda={moda} celular={celular} /> : null,
-    nomes.length ? <MaisVendidas key="lista" nomes={nomes} moda={moda} celular={celular} /> : null,
+    m.novidade && novidade ? <Novidade key="novidade" nome={novidade} imagem={m.novidade.imagem} celular={celular} /> : null,
+    nomes.length ? <MaisVendidas key="lista" nomes={nomes} celular={celular} /> : null,
   ].filter(Boolean);
   return (
     <>
       {!cartoes.length ? null : celular ? (
         <View style={{ gap: 12 }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={CARTAO + VAO} decelerationRate="fast" scrollEventThrottle={32} testID="mes-cartoes"
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={CARTAO + VAO} decelerationRate="fast" scrollEventThrottle={32} testID="mes-cartoes" style={{ marginBottom: 4 - SOMBRA }}
             onScroll={(e) => {
               const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
               const noFim = contentOffset.x + layoutMeasurement.width >= contentSize.width - 4;
               setVez(noFim ? cartoes.length - 1 : Math.round(contentOffset.x / (CARTAO + VAO)));
             }}
-            contentContainerStyle={{ gap: VAO, paddingVertical: 4, paddingHorizontal: 16 }}>{cartoes}</ScrollView>
+            contentContainerStyle={{ gap: VAO, paddingTop: 4, paddingBottom: SOMBRA, paddingHorizontal: 16 }}>{cartoes}</ScrollView>
           {cartoes.length > 1 ? (
             <View {...(WEB ? ({ "aria-hidden": true } as any) : null)} style={{ flexDirection: "row", justifyContent: "center", gap: 6 }}>
               {cartoes.map((_, i) => <View key={i} style={{ width: i === vez ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === vez ? C.acc2 : C.line2 }} />)}
@@ -143,7 +144,7 @@ function HoraCheia({ m, celular, onGuardar }: { m: MesDaLoja; celular: boolean; 
   );
 }
 
-function Novidade({ nome, imagem, moda, celular }: { nome: string; imagem: string | null; moda: boolean; celular: boolean }) {
+function Novidade({ nome, imagem, celular }: { nome: string; imagem: string | null; celular: boolean }) {
   const [quebrou, setQuebrou] = useState(false);
   const foto = quebrou ? null : enderecoDaFoto(imagem);
   const altura = celular ? 140 : 168;
@@ -152,17 +153,17 @@ function Novidade({ nome, imagem, moda, celular }: { nome: string; imagem: strin
       <Meta>{T.novidade}</Meta>
       <View style={[{ width: "100%", height: altura, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center" }, WEB ? ({ backgroundImage: "linear-gradient(160deg,#efe6d8,#d6c4a9)" } as any) : { backgroundColor: "#d6c4a9" }]}>
         {foto ? <Image source={{ uri: foto }} accessibilityLabel="" resizeMode="cover" onError={() => setQuebrou(true)} style={{ width: "100%", height: altura }} />
-          : <View testID={moda ? "mes-cabide" : "mes-caixa"}><Traco d={moda ? D.cabide : ICONE.caixa} tam={44} cor="rgba(58,42,34,.6)" traco={1.4} /></View>}
+          : <View testID="mes-caixa"><Traco d={ICONE.caixa} tam={44} cor="rgba(58,42,34,.6)" traco={1.4} /></View>}
       </View>
       <Text style={tx(17, C.ink, "800", { lineHeight: 22 })} numberOfLines={2}>{nome}</Text>
     </Cartao>
   );
 }
 
-function MaisVendidas({ nomes, moda, celular }: { nomes: string[]; moda: boolean; celular: boolean }) {
+function MaisVendidas({ nomes, celular }: { nomes: string[]; celular: boolean }) {
   return (
     <Cartao nivel="principal" celular={celular} gap={8} entra={0.12} testID="mes-lista" style={[{ padding: 18, borderRadius: 24 }, larguraDoCartao(celular)]}>
-      <Meta>{tituloDaLista(nomes.length, moda)}</Meta>
+      <Meta>{tituloDaLista(nomes.length)}</Meta>
       {nomes.map((n, i) => (
         <Fileira key={i} style={{ minHeight: 38, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
           <Text style={tx(14.5, C.acc, "800", { width: 14 })}>{i + 1}</Text>

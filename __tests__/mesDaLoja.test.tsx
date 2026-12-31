@@ -29,8 +29,6 @@ const mockDesenhar = jest.fn(async (..._a: any[]): Promise<any> => ({ arquivo: n
 jest.mock("@/utils/arte/desenhar", () => ({ desenharArte: (...a: any[]) => mockDesenhar(...a) }));
 const mockPostar = jest.fn(async (..._a: any[]) => "baixou");
 jest.mock("@/utils/arte/postar", () => ({ postarArte: (...a: any[]) => mockPostar(...a), baixarArte: jest.fn() }));
-let mockModa = true;
-jest.mock("@/hooks/useFrenteDeModa", () => ({ useFrenteDeModa: () => mockModa }));
 let mockVisiveis = new Set<string>();
 jest.mock("@/hooks/useVisibleModules", () => ({ ...jest.requireActual("@/hooks/useVisibleModules"), useVisibleModules: () => mockVisiveis, useVisibleModulesProntos: () => true }));
 jest.mock("@/components/CompanyPickerModal", () => ({ CompanyPickerModal: () => null, getRememberedCompanyId: () => null }));
@@ -71,7 +69,7 @@ const largura = (w: number) => act(() => { (window as any).innerWidth = w; Objec
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date("2027-02-01T12:00:00Z"), doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "nextTick", "queueMicrotask", "performance", "requestAnimationFrame", "cancelAnimationFrame"] as any });
   localStorage.clear(); mockUrls.length = 0; mockDesenhar.mockClear(); mockPostar.mockClear(); mockIrPara.mockClear();
-  mockMes = MES; mockModa = true; mockVisiveis = new Set(["painel", MOD_MES_DA_LOJA]);
+  mockMes = MES; mockVisiveis = new Set(["painel", MOD_MES_DA_LOJA]);
   (URL as any).createObjectURL = () => "blob:x"; (URL as any).revokeObjectURL = () => {};
   mockAuth = { token: "t", refreshMe: jest.fn(async () => {}), user: { id: "u1" }, company: { id: "L1", trade_name: "Loja Um", plan: "essencial" }, availableCompanies: [], isDemo: false, consolidatedView: false, switchCompany: jest.fn() };
 });
@@ -88,7 +86,9 @@ describe("contas", () => {
   test("dinheiro no nome do produto sai; medida e número do modelo ficam", () => {
     expect(NOMES.map(semReais)).toEqual(["Vestido midi linho", "Blusa canelada", "Saia plissada", "Calça", "Bolsa pequena"]);
     expect(["Camisa - R$59", "Kit 1.299,00", "Caneca 20 reais", "R$ 10"].map(semReais)).toEqual(["Camisa", "Kit", "Caneca", ""]);
-    for (const n of ["Toalha 1,40 m", "Tênis 39", "Suco 1,50L", "Calça 501"]) expect(semReais(n)).toBe(n);
+    // Preço com ponto, entre parênteses, com "reais" depois ou com o cifrão solto.
+    for (const n of ["Blusa 59.90", "Blusa 1.259.90", "Blusa (59.90)", "Blusa 59,90 reais", "Blusa R $ 59.90", "Blusa $59", "59.90 Blusa", "Blusa 59 reais"]) expect(semReais(n)).toBe("Blusa");
+    for (const n of ["Toalha 1.40 m", "Lençol 1,38 x 1,88", "Lençol 1.38x1.88 m", "Tinta 3.60L", "Fita 12.50 metros", "Algodão 99.90%", "Cabo 2.50mm", "Caderno 1.299", "Toalha 1,40 m", "Tênis 39", "Suco 1,50L", "Calça 501"]) expect(semReais(n)).toBe(n);
   });
 
   test("as barras vão da primeira à última hora, com a vazia no lugar dela", () => {
@@ -109,9 +109,9 @@ describe("a arte nunca mostra reais", () => {
   const escrito = (arte: any, formato: any) => comporArte({ ...arte, loja }, formato, coresDaArte(null), { foto: false, logo: 0 }, medir)
     .pecas.flatMap((p) => (p.t === "texto" ? [p.txt] : [])).join(" ");
 
-  test("nas artes do mês, na moda e fora dela, e em todas as de marco, nos dois formatos", () => {
-    const todas = [...artesDoMes(MES, true), ...artesDoMes(MES, false), arteDaHora(MES), ...Object.values(ARTES_DE_MARCO)];
-    expect(todas).toHaveLength(3 + 3 + 1 + 5);
+  test("nas artes do mês e em todas as de marco, nos dois formatos", () => {
+    const todas = [...artesDoMes(MES), arteDaHora(MES), ...Object.values(ARTES_DE_MARCO)];
+    expect(todas).toHaveLength(3 + 1 + 5);
     for (const a of todas) for (const f of ["stories", "quadrada"]) {
       expect(escrito(a, f)).toContain("feito na Aura");
       expect(escrito(a, f)).not.toMatch(DINHEIRO);
@@ -121,7 +121,7 @@ describe("a arte nunca mostra reais", () => {
     expect(escrito({ tipo: "lista", titulo: "x", itens: NOMES }, "quadrada")).toMatch(DINHEIRO);
   });
   test("a frase \"A arte nunca mostra valores em reais.\" não vai para a arte", () => {
-    expect(JSON.stringify([...artesDoMes(MES, true), ...Object.values(ARTES_DE_MARCO)])).not.toContain("nunca mostra");
+    expect(JSON.stringify([...artesDoMes(MES), ...Object.values(ARTES_DE_MARCO)])).not.toContain("nunca mostra");
   });
 });
 
@@ -129,16 +129,14 @@ describe("a tela", () => {
   test("os textos do mockup, e a pergunta é pelo mês que fechou", async () => {
     await montar();
     expect(mockUrls.filter((u) => u.includes("mes-da-loja"))).toEqual(["/companies/L1/mes-da-loja?mes=2027-01"]);
-    for (const x of ["Seg, 1º de fev · Loja Um", "Seu janeiro.", "Hora mais cheia", "das 10h às 11h", "Guardar", "Novidade mais vendida", "Vestido midi linho", "As 5 mais vendidas", "Para postar", "Postar"]) expect(texto()).toContain(x);
+    for (const x of ["Seg, 1º de fev · Loja Um", "Seu janeiro.", "Hora mais cheia", "das 10h às 11h", "Guardar", "Novidade mais vendida", "Vestido midi linho", "Os 5 mais vendidos", "Para postar", "Postar"]) expect(texto()).toContain(x);
     expect(texto()).not.toMatch(/R\$|59,90|189,90/);
-    expect(id("mes-cabide")).toBeTruthy();
     const artes = mockDesenhar.mock.calls.map((c) => c[0]);
-    expect(artes.map((a: any) => a.titulo || a.frase).sort()).toEqual(["212 vendas em janeiro", "A gente agradece", "As 5 mais vendidas de janeiro"]);
+    expect(artes.map((a: any) => a.titulo || a.frase).sort()).toEqual(["212 vendas em janeiro", "A gente agradece", "Os 5 mais vendidos de janeiro"]);
     expect(artes.every((a: any) => a.loja.nome === "Loja Um")).toBe(true);
   });
 
-  test("fora da moda: sem cabide e sem \"peça\"; o título da lista acompanha", async () => {
-    mockModa = false;
+  test("serve a qualquer loja: sem cabide, sem \"peça\" e sem \"as mais vendidas\"", async () => {
     await montar();
     expect(id("mes-cabide")).toBeNull();
     expect(id("mes-caixa")).toBeTruthy();
@@ -161,6 +159,34 @@ describe("a tela", () => {
     await tocar("arte-fechar");
     await tocar("mes-guardar");
     expect(mockDesenhar.mock.calls.some((c: any) => c[0].frase === "Das 10h às 11h" && c[0].apoio === "A hora mais cheia de janeiro.")).toBe(true);
+  });
+
+  test("preço escrito no nome da novidade não aparece na tela; só preço, sem o cartão", async () => {
+    mockMes = { ...MES, novidade: { product_id: "p1", nome: "Caneca 59.90", imagem: null } };
+    await montar();
+    expect(id("mes-novidade")!.textContent).toBe("Novidade mais vendidaCaneca");
+    await act(async () => { root.unmount(); }); host.remove();
+    mockMes = { ...MES, novidade: { product_id: "p1", nome: "R$ 59,90", imagem: null } };
+    await montar();
+    expect(id("mes-novidade")).toBeNull();
+  });
+
+  test("no demo não há mês: volta para o Painel, sem perguntar", async () => {
+    mockAuth = { ...mockAuth, isDemo: true };
+    await montar();
+    expect(mockIrPara).toHaveBeenCalledWith("/");
+    expect(mockUrls.filter((u) => u.includes("mes-da-loja"))).toEqual([]);
+  });
+
+  test("na folha, trocar e escolher a loja têm 44 px de toque", async () => {
+    mockAuth = { ...mockAuth, availableCompanies: [{ id: "L1", trade_name: "Loja Um" }, { id: "L2", trade_name: "Loja Dois" }] };
+    await montar();
+    await tocar("mes-postar");
+    const medida = (t: string, k: any) => parseFloat(getComputedStyle(id(t)!)[k] as string);
+    expect(medida("arte-trocar", "minWidth")).toBeGreaterThanOrEqual(44);
+    expect(medida("arte-trocar", "minHeight")).toBeGreaterThanOrEqual(44);
+    await tocar("arte-trocar");
+    expect(medida("arte-loja-L2", "minHeight")).toBeGreaterThanOrEqual(44);
   });
 
   test("no celular, o carrossel com um ponto por cartão", async () => {

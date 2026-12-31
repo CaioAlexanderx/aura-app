@@ -33,12 +33,20 @@ export function metaDoMes(hoje: string, loja: string): string {
   return [`${DIAS_CURTOS[diaDaSemana(hoje)]}, ${dia === 1 ? "1º" : dia} de ${nomeDoMes(hoje).slice(0, 3)}`, loja].filter(Boolean).join(" · ");
 }
 
-/** Tira do nome o que é dinheiro: "Blusa R$ 59,90" vira "Blusa". Medida fica ("Toalha 1,40 m"). */
+/** Depois do número: medida, porcentagem ou "x" ("1,38 x 1,88"). Aí não é preço. */
+const E_MEDIDA = /^\s*(?:%|"|(?:m|m²|m2|cm|mm|mt|mts|metros?|l|lt|lts|litros?|ml|kg|g|gr|mg|pol|polegadas?|x|×)(?![a-zà-ú]))/i;
+
+/**
+ * Tira do nome o que é dinheiro: "Blusa R$ 59,90", "Blusa 59.90" e "Blusa 59
+ * reais" viram "Blusa". Medida fica ("Toalha 1,40 m").
+ */
 export function semReais(nome: string): string {
   return nome
-    .replace(/R\$\s*\d[\d.,]*|R\$/gi, " ")
-    .replace(/(^|\s)\d{1,3}(\.?\d{3})*,\d{2}(?![\d,])(?!\s*(m|cm|mm|l|ml|kg|g|x)\b)/gi, " ")
-    .replace(/\d+\s+reais\b/gi, " ")
+    .replace(/(?:R\s?|US)?\$\s*\d[\d.,]*|R\$/gi, " ")
+    .replace(/\d[\d.,]*\s*reais(?![a-zà-ú])/gi, " ")
+    .replace(/(^|[\s(])\d{1,3}(?:[.,]?\d{3})*[.,]\d{2}(?![\d]|[.,]\d)/g, (achado, antes: string, onde: number, tudo: string) =>
+      E_MEDIDA.test(tudo.slice(onde + achado.length)) || /\d\s*[x×]\s*$/i.test(tudo.slice(0, onde + antes.length)) ? achado : antes)
+    .replace(/\(\s*\)/g, " ")
     .replace(/\s+/g, " ")
     .replace(/^[\s,;:·-]+|[\s,;:·-]+$/g, "");
 }
@@ -47,15 +55,15 @@ export const nomesDasMaisVendidas = (m: MesDaLoja): string[] => {
   const nomes = m.mais_vendidas.map((p) => semReais(p.nome)).filter(Boolean).slice(0, 5);
   return nomes.length >= MINIMO_NA_LISTA ? nomes : [];
 };
-/** Fora da frente de moda não se diz "peça", e "as mais vendidas" é das peças. */
-export const tituloDaLista = (quantas: number, moda: boolean): string => (moda ? `As ${quantas} mais vendidas` : `Os ${quantas} mais vendidos`);
+/** Dos produtos, em qualquer loja: "as mais vendidas" seria das peças de roupa. */
+export const tituloDaLista = (quantas: number): string => `Os ${quantas} mais vendidos`;
 
 /** As artes de "Para postar", na ordem do mockup. */
-export function artesDoMes(m: MesDaLoja, moda: boolean): ArteDoMes[] {
+export function artesDoMes(m: MesDaLoja): ArteDoMes[] {
   const mes = nomeDoMes(m.mes);
   const nomes = nomesDasMaisVendidas(m);
   return [
-    ...(nomes.length ? [{ tipo: "lista" as const, titulo: `${tituloDaLista(nomes.length, moda)} de ${mes}`, itens: nomes }] : []),
+    ...(nomes.length ? [{ tipo: "lista" as const, titulo: `${tituloDaLista(nomes.length)} de ${mes}`, itens: nomes }] : []),
     { tipo: "frase", frase: `${m.vendas.toLocaleString("pt-BR")} vendas em ${mes}` },
     { tipo: "frase", frase: "A gente agradece", letra: 44 },
   ];

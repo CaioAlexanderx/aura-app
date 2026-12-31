@@ -180,7 +180,7 @@ function Miolo({ aoFechar, loja: lojaDoProduto, arte: principal, titulo, apoio, 
             {lojas.length > 1 ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {lojas.map((l) => (
-                  <Pilula key={l.id} peq on={String(l.id) === lojaId} onPress={() => setLojaId(String(l.id))} testID={`arte-loja-${l.id}`}
+                  <Pilula key={l.id} on={String(l.id) === lojaId} onPress={() => setLojaId(String(l.id))} testID={`arte-loja-${l.id}`}
                     extra={WEB ? { "aria-pressed": String(l.id) === lojaId } : undefined}>{nomeDaLojaDe(l)}</Pilula>
                 ))}
               </View>
