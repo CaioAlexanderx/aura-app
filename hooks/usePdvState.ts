@@ -1142,6 +1142,7 @@ export function usePdvState() {
   }
 
   // 01/12/2026: código gravado em mais de um produto — a pessoa escolhe.
+  const [avisandoChegada, setAvisandoChegada] = useState(false);
   const [escolhaDoCodigo, setEscolhaDoCodigo] = useState<{ code: string; produtos: Product[] } | null>(null);
   const codigoNaLoja = (code: string) => produtosComCodigo(products as any[], code, company?.id).length > 0;
   function lancarDoCodigo(p: Product, code: string) {
@@ -1728,6 +1729,8 @@ export function usePdvState() {
     // 18/12/2026: "Produto vencido" aberto segura o leitor (e o Enter do bipe).
     !avisoVencido &&
     !escolhaDoCodigo &&
+    // 31/12/2026: com "Avisar quando chegar" aberto, o bipe não entra na venda por baixo.
+    !avisandoChegada &&
     // Número de comanda é digitado: o leitor não pode engolir as teclas.
     !comandas.showAdicionar &&
     !comandas.showFechar &&
@@ -1768,6 +1771,7 @@ export function usePdvState() {
     !!avisoReserva ||
     !!avisoComClientes ||
     !!avisoVencido ||
+    avisandoChegada ||
     !!escolhaDoCodigo;
 
   // ── Dados derivados para renderização ────────────────────────────────────────────
@@ -2197,6 +2201,7 @@ export function usePdvState() {
     naoVenderComClientes: () => setAvisoComClientes(null),
     venderComClientes: () => { const a = avisoComClientes; setAvisoComClientes(null); a?.vender(); },
     codigoNaLoja,
+    setAvisandoChegada,
     escolhaDoCodigo,
     escolherDoCodigo: (p: Product) => {
       const e = escolhaDoCodigo;

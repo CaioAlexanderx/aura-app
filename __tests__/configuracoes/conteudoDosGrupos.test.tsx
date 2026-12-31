@@ -51,6 +51,8 @@ jest.mock("@/services/conexoesIaApi", () => ({ conexoesIaApi: { listar: () => mo
 jest.mock("@/components/screens/configuracoes/casca/mensalidade", () => ({ BlocoMensalidadeEmAberto: marca("mensalidade") }));
 // 30/12/2026: os marcos da loja leem o backend (marcosDaLoja.test.tsx); aqui só onde montam.
 jest.mock("@/components/marcos/ChaveDosMarcos", () => ({ BlocoMarcos: marca("marcos") }));
+// 30/12/2026 (6.2): o bloco "Indique e ganhe" pergunta ao backend se a tela de Indicação está ligada (indicacaoTela.test.tsx); aqui, desligada: o cartão de sempre.
+jest.mock("@/hooks/useIndicacao", () => ({ useIndicacao: () => ({ data: null }) }));
 
 let mockProfile: any;
 jest.mock("@/components/screens/configuracoes/useConfigProfile", () => ({ useConfigProfile: () => mockProfile }));

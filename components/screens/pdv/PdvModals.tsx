@@ -17,8 +17,10 @@
 // opcional. usePdvState.handleCrediarioConfirm detecta o campo e, após
 // a venda ser registrada com installments=1, chama creditApi.applyUnify.
 // ============================================================
+import { useEffect } from "react";
 import { QuickCustomerModal } from "@/components/QuickCustomerModal";
 import { VariantPickerModal } from "@/components/VariantPickerModal";
+import { useFolhaAvisar } from "@/components/avisar-chegada/useFolhaAvisar";
 import { TrocaModal } from "@/components/screens/pdv/TrocaModal";
 import { OpenCloseCashModal } from "@/components/screens/pdv/OpenCloseCashModal";
 import { CashChangeModal } from "@/components/screens/pdv/CashChangeModal";
@@ -48,6 +50,8 @@ export interface PdvModalsProps {
   pendingProduct:        Product | null;
   onVariantSelected:     (v: { id: string; label: string; price: number; stock: number }) => void;
   onClosePendingProduct: () => void;
+  /** A folha "Avisar quando chegar" abriu ou fechou: aberta, segura o leitor e os atalhos. */
+  onAvisandoChegada?: (aberta: boolean) => void;
   /** Código bipado que abriu o seletor (e a variante dele, se o servidor disse). */
   pendingBipe?:          { code: string; variantId?: string } | null;
   /** Bipe com o seletor aberto: confirma o tamanho marcado e segue. */
@@ -135,7 +139,7 @@ export interface PdvModalsProps {
 
 export function PdvModals({
   showNewCustomer, onCloseNewCustomer, onCustomerCreated,
-  pendingProduct, onVariantSelected, onClosePendingProduct, pendingBipe, onScanAgain, aceitaCurto,
+  pendingProduct, onVariantSelected, onClosePendingProduct, onAvisandoChegada, pendingBipe, onScanAgain, aceitaCurto,
   escolhaDoCodigo, onEscolherDoCodigo, onFecharEscolha,
   showTroca, valeTroca, companyId, products, onCloseTroca,
   showCaixaModal, companyName, companyCnpj, sessaoAtiva, onCloseCaixa, onCaixaSuccess,
@@ -146,6 +150,11 @@ export function PdvModals({
   avisoComClientes, onNaoVenderComClientes, onVenderComClientes,
   avisoVencido, onNaoVenderVencido, onVenderVencido,
 }: PdvModalsProps) {
+  // Avisar quando chegar (31/12/2026): a entrada só aparece com o recurso no ar.
+  // O seletor fecha antes, para a folha não abrir por baixo dele.
+  const avisar = useFolhaAvisar(companyId, true, customerId && customerName ? { id: customerId, name: customerName } : null);
+  const avisando = !!avisar.folha;
+  useEffect(() => { onAvisandoChegada?.(avisando); }, [avisando, onAvisandoChegada]);
   return (
     <>
       <QuickCustomerModal
@@ -165,7 +174,9 @@ export function PdvModals({
         aceitaCurto={aceitaCurto}
         // Perfumaria (17/12/2026): bipe de tester avisa e o seletor fecha.
         onTesterBipado={onClosePendingProduct}
+        onAvisarChegada={avisar.abrir ? (p) => { onClosePendingProduct(); avisar.abrir!(p); } : undefined}
       />
+      {avisar.folha}
       {escolhaDoCodigo && onEscolherDoCodigo && onFecharEscolha && (
         <EscolhaDoCodigo escolha={escolhaDoCodigo} onEscolher={onEscolherDoCodigo} onFechar={onFecharEscolha} />
       )}

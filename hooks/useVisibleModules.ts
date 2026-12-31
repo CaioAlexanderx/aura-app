@@ -52,6 +52,10 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // saiu so pelo valor vira produto. Chave PROPRIA (regra 3), mesmo plano do
   // Estoque, sem item no menu.
   'estoque.vendidos_sem_cadastro': 'essencial',
+  // 30/12/2026 -- Indicacao (/indicacao, 6.2): o convite e o andamento de cada
+  // uma. Chave PROPRIA (regra 3), sem item no menu: abre por Plano e conta. So o
+  // dono da conta ve (o backend confere) e so com INDICACAO_TELA_ENABLED la.
+  indicacao: 'essencial',
   // 30/12/2026 -- avisar quando chegar (/estoque/quem-esperava).
   'estoque.avisar_chegada': 'essencial',
   // 13/10/2026 -- pagina "Black Friday" (/black-friday): funcoes da temporada
@@ -425,7 +429,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // backend ainda exige dono/admin.
   // 12/12/2026 -- aparelhos (ap-35) acompanha quem monta a loja (dono/admin).
   // Bloquear e so dono ou admin, conferido na tela e no backend (SOMENTE_DONO).
-  configuracoes: ['configuracoes', 'onboarding.primeiros_passos', 'onboarding.checkin', 'onboarding.configurar_juntos', 'black_friday', 'onboarding.trazer_produtos', 'recebe.status', 'aparelhos'],
+  configuracoes: ['configuracoes', 'onboarding.primeiros_passos', 'onboarding.checkin', 'onboarding.configurar_juntos', 'black_friday', 'onboarding.trazer_produtos', 'recebe.status', 'aparelhos', 'indicacao'],
   // 15/05/2026 -- agentes adicionado; sem isso nao-owners nunca veiam mesmo com plano Expansao.
   // 30/08/2026 -- hub_social entra na mesma permissao: quem atende (agentes)
   // ve o hub. Granularidade propria fica pra quando o produto pedir.
