@@ -129,5 +129,5 @@ const detalheDe = (p: Parecido) => (deOutraLinha(p) ? "linha " + p.linha + " des
 function pergunta(l: LinhaNaTela): string {
   const [p] = l.parecidos;
   if (p?.linha_id) return p.nome + " aparece mais de uma vez no caderno. É a mesma pessoa?";
-  return l.parecidos.length > 1 ? "Já existe no cadastro. Qual destas é " + l.nome.trim() + "?" : "Já existe " + (p?.nome || l.nome) + " no cadastro. É a mesma pessoa?";
+  return l.parecidos.length > 1 ? "Já existe no cadastro. Qual cadastro é o de " + l.nome.trim() + "?" : "Já existe " + (p?.nome || l.nome) + " no cadastro. É a mesma pessoa?";
 }

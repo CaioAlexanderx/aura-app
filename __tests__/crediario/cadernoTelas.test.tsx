@@ -30,6 +30,7 @@ import MandarCadernoScreen from "@/app/(tabs)/crediario/caderno";
 import ConferirCadernoScreen from "@/app/(tabs)/crediario/conferir-caderno";
 import GestaoAuraFotosScreen from "@/app/(tabs)/gestao-aura-fotos";
 import { esquecerFilas } from "@/components/manda-foto/filaDeFotos";
+import { BotaoCheio as BotaoDaFoto } from "@/components/manda-foto/pecas";
 import { AnotarFiado } from "@/components/screens/crediario/AnotarFiado";
 
 let t: renderer.ReactTestRenderer;
@@ -139,6 +140,16 @@ describe("mandar a foto", () => {
     await toca("caderno-conferir");
     expect(mockNav.push).toHaveBeenCalledWith("/crediario/conferir-caderno?lote=k1");
   });
+  test("com um caderno lido, o único botão cheio é Conferir; sem, é o da foto", async () => {
+    const cheios = () => t.root.findAllByType(BotaoDaFoto).map((n: any) => n.props.testID);
+    await abre({ lotes: [LOTE] });
+    expect(cheios()).toEqual(["caderno-conferir"]);
+    expect(tem("manda-foto-galeria")).toBe(true);
+    await act(async () => { t.unmount(); });
+    await abre();
+    expect(cheios()).toHaveLength(1);
+    expect(cheios()[0]).toMatch(/^manda-foto-/);
+  });
   test("desligado, servidor antigo e sem internet", async () => {
     await abre({ ligado: false });
     expect(tem("caderno-ir-anotar")).toBe(true);
@@ -229,6 +240,7 @@ describe("conferir", () => {
     await abre({ linhas: [L({ id: "a", nome: "Joana", parecidos, escolher: true })] });
     expect([com("caderno-mesma-pessoa-p1", "accessibilityLabel"), com("caderno-mesma-pessoa-p2", "accessibilityLabel")]).toEqual(["É a mesma pessoa: Joana Prado, final 1234", "É a mesma pessoa: Joana Lima, sem telefone"]);
     expect(tem("caderno-outra-1")).toBe(true);
+    expect(texto()).toContain("Já existe no cadastro. Qual cadastro é o de Joana?");
     await toca("caderno-mesma-pessoa-p2");
     expect(idas("PUT", "/linhas")[0][1].body.linhas[0]).toMatchObject({ id: "a", customer_id: "p2", outra_pessoa: false });
   });

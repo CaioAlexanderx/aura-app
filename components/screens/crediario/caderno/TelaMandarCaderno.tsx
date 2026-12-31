@@ -102,7 +102,7 @@ export function TelaMandarCaderno({ companyId }: { companyId: string }) {
 
       {data?.ligado || retrato.fotos.length ? (
         <>
-          <EscolherFotos fila={fila} mais={fotos > 0} />
+          <EscolherFotos fila={fila} mais={fotos > 0} discreto={prontos.length > 0} />
           <Text style={tx(13, C.ink3, "400", { lineHeight: 19 })}>Uma foto de cada página, com luz e sem sombra. A foto só é vista por quem tem acesso ao Crediário e pela equipe da Aura que lê o caderno.</Text>
         </>
       ) : null}
