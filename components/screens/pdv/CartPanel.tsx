@@ -1685,7 +1685,7 @@ function CartItem({
             {" · " + (item.otherLabel || "cartão") + " " + fmtCurrency(item.otherPrice)}
           </Text>
         ) : null}
-        <View style={{ flex: 1 }} />
+        <View style={{ flex: 1, minWidth: 6 }} />
         {travado ? (
           <Text testID={"carrinho-qty-travada-" + item.productId} style={s.itemMeta} numberOfLines={1}>
             {item.qty === 1 ? "1 peça" : fmtQty(item.qty) + " peças"}
@@ -1977,11 +1977,12 @@ const s = StyleSheet.create({
     fontFamily: Platform.OS === "web" ? ("ui-monospace, monospace" as any) : "monospace",
     fontSize: 10, color: Colors.ink3, fontWeight: "600",
   },
-  // qtyCtrl tem espaço próprio na linha 2 — sem aperto.
-  qtyCtrl: { flexDirection: "row", alignItems: "center", gap: 4, padding: 2, backgroundColor: Glass.lineSoft, borderRadius: 7, flexShrink: 0 },
-  qtyBtn: { width: 24, height: 24, borderRadius: 6, backgroundColor: Glass.lineFaint, alignItems: "center", justifyContent: "center" },
+  // qtyCtrl tem espaço próprio na linha 2. 31/12/2026: no carrinho estreito
+  // (1024) quem encolhe é o campo do número; antes o + saía cortado na borda.
+  qtyCtrl: { flexDirection: "row", alignItems: "center", gap: 4, padding: 2, backgroundColor: Glass.lineSoft, borderRadius: 7, flexShrink: 1, minWidth: 0 },
+  qtyBtn: { width: 24, height: 24, borderRadius: 6, backgroundColor: Glass.lineFaint, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   qtyBtnTxt: { color: Colors.ink, fontWeight: "700", fontSize: 14 },
-  qtyVal: { fontFamily: Platform.OS === "web" ? ("ui-monospace, monospace" as any) : "monospace", fontSize: 13, color: Colors.ink, fontWeight: "700", minWidth: 18, textAlign: "center", paddingHorizontal: 2 },
+  qtyVal: { fontFamily: Platform.OS === "web" ? ("ui-monospace, monospace" as any) : "monospace", fontSize: 13, color: Colors.ink, fontWeight: "700", minWidth: 18, flexShrink: 1, textAlign: "center", paddingHorizontal: 2 },
   // Total à direita da linha 1, sem competir com qtyCtrl.
   itemPrice: { fontFamily: Platform.OS === "web" ? ("ui-monospace, monospace" as any) : "monospace", fontSize: 13, color: Colors.violet3, fontWeight: "700", textAlign: "right", flexShrink: 0 },
   // Lixeira: estado normal e estado de confirm (2o clique deleta)
