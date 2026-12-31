@@ -19,7 +19,7 @@ import { cadernoApi, type CadernoAberto, type CadernoSalvo, type LinhaDoCaderno 
 import { faltaNaLinha, paraServidor, paraTela, textoDoSalvar, textoFalta, textoSalvos, type LinhaNaTela } from "@/utils/caderno";
 import { ROTA_CADERNO } from "../links";
 import { BotaoCheio, D, LinkDeFiado, TelaDeFiado } from "../pecas";
-import { LinhaDoCaderno, coluna, type CampoDaLinha } from "./LinhaDoCaderno";
+import { LinhaDoCaderno, SOBRA_DO_TIRAR, coluna, medirColunas, type CampoDaLinha, type Medidas } from "./LinhaDoCaderno";
 import { GravadorDoCaderno } from "./gravador";
 import { PaginasDoCaderno, RiscoLeve } from "./pecas";
 import { chaveDoCaderno } from "./useCaderno";
@@ -89,6 +89,7 @@ function Conferir({ companyId, loteId, dados, onFeito, onRecarregar }: {
   vivas.current = linhas;
   const campos = useRef<Record<string, TextInput | null>>({});
   const ocupado = useRef(false);
+  const colunas = useRef<Medidas>(null);
 
   /** Do servidor vem quem é a pessoa; o que está digitado na tela fica. */
   const juntar = (lidas: Lida[], esperando: Set<string> = new Set()) => setLinhas((antes) => {
@@ -191,6 +192,8 @@ function Conferir({ companyId, loteId, dados, onFeito, onRecarregar }: {
     <Tela largura={duas ? 1080 : 640}>
       {(celular) => {
         const larga = !celular || width >= 560;
+        if (!larga) colunas.current = medirColunas(colunas.current, ativas);
+        const medidas = larga ? null : colunas.current;
         return (
           <>
             <View style={{ gap: 6 }}>
@@ -208,12 +211,12 @@ function Conferir({ companyId, loteId, dados, onFeito, onRecarregar }: {
                     <Cartao nivel="principal" celular={celular} gap={10} testID="caderno-lido" style={{ padding: 14 }}>
                       <View style={{ flexDirection: "row", gap: celular ? 6 : 8 }}>
                         <Text style={[tx(12.5, C.ink3, "600"), coluna("nome")]}>Quem</Text>
-                        <Text style={[tx(12.5, C.ink3, "600"), coluna("valor")]}>Quanto (R$)</Text>
-                        <Text style={[tx(12.5, C.ink3, "600"), coluna("vence")]}>Vence</Text>
-                        <View style={{ width: larga ? 62 + 44 + 8 : 44 }} />
+                        <Text style={[tx(12.5, C.ink3, "600"), coluna("valor", medidas)]}>Quanto (R$)</Text>
+                        <Text style={[tx(12.5, C.ink3, "600"), coluna("vence", medidas)]}>Vence</Text>
+                        <View style={{ width: larga ? 62 + 44 + 8 : 44 - SOBRA_DO_TIRAR }} />
                       </View>
                       {ativas.map((l, i) => (
-                        <LinhaDoCaderno key={l.id} l={l} numero={i + 1} hoje={hoje} larga={larga} celular={celular} cobrar={cobrar}
+                        <LinhaDoCaderno key={l.id} l={l} numero={i + 1} hoje={hoje} larga={larga} celular={celular} medidas={medidas} cobrar={cobrar}
                           registrar={(c, r) => { campos.current[l.id + c] = r; }} onMudar={(m) => mudar(l.id, m)} onEscolher={(p) => escolher(l, p)}
                           onTirar={() => trocar(l.id, { tirada: true }, true)} onProximo={(c) => proximo(l, c)} />
                       ))}
@@ -225,7 +228,7 @@ function Conferir({ companyId, loteId, dados, onFeito, onRecarregar }: {
                         <View key={l.id}>
                           {i ? <RiscoLeve /> : null}
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
-                            <Text numberOfLines={1} style={tx(13.5, C.ink3, "400", { flex: 1, minWidth: 0 })}>{(l.nome.trim() || "Linha sem nome") + " não vai ser salvo"}</Text>
+                            <Text numberOfLines={1} style={tx(13.5, C.ink3, "400", { flex: 1, minWidth: 0 })}>{l.nome.trim() ? l.nome.trim() + " não vai ser salvo" : "Linha sem nome não vai ser salva"}</Text>
                             <LinkDeFiado testID={"caderno-voltar-" + l.id} onPress={() => trocar(l.id, { tirada: false }, true)}>Colocar de volta</LinkDeFiado>
                           </View>
                         </View>

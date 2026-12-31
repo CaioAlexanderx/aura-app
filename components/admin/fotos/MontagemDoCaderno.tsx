@@ -23,6 +23,7 @@ import { tempoAteOPrazo } from "@/utils/mandaFotoEquipe";
 import { pluralize } from "@/utils/plural";
 import { Botao, Faixa } from "./MontagemDoLote";
 import { Marcar } from "./LinhaDaMontagem";
+import { useToque } from "./toque";
 import { VisorDaFoto } from "./VisorDaFoto";
 
 type Campo = "nome" | "valor" | "vence";
@@ -36,6 +37,7 @@ const ESPACO_ENTRE_BUSCAS_MS = 20_000;
 export function MontagemDoCaderno({ dados, agora, fotosNaFila, onFechar }: { dados: LoteDaEquipe; agora: Date; fotosNaFila: number | null; onFechar: () => void }) {
   const { width, height } = useWindowDimensions();
   const lado = width >= 1100;
+  const { celular, toque } = useToque();
   const { lote } = dados;
   const hoje = hojeEmSaoPaulo();
   const travada = lote.status !== "recebido" && lote.status !== "montando";
@@ -174,7 +176,7 @@ export function MontagemDoCaderno({ dados, agora, fotosNaFila, onFechar }: { dad
       <Text style={{ fontSize: 11, fontWeight: "600", color: Colors.ink3 }}>{rotulo}</Text>
       <TextInput ref={registrar(f.chave + c)} value={f[c]} editable={!travada} accessibilityLabel={rotulo + " da linha " + (i + 1)} testID={"caderno-equipe-" + c + "-" + (i + 1)}
         placeholderTextColor={Colors.ink3} autoComplete="off" autoCorrect={false} blurOnSubmit={false} onSubmitEditing={() => enter(f, c)} {...extra}
-        style={{ minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: erro === f.chave ? Colors.red : Colors.border2, backgroundColor: Colors.bg4, color: Colors.ink, paddingHorizontal: 10, fontSize: 14 }} />
+        style={{ minHeight: toque(40), borderRadius: 10, borderWidth: 1, borderColor: erro === f.chave ? Colors.red : Colors.border2, backgroundColor: Colors.bg4, color: Colors.ink, paddingHorizontal: 10, fontSize: celular ? 16 : 14, ...({ textOverflow: "ellipsis" } as any) }} />
     </View>
   );
   const mudar = (chave: string, m: Partial<FiadoEmMontagem>) => alterar((antes) => antes.map((f) => (f.chave === chave ? { ...f, ...m } : f)));
@@ -213,7 +215,7 @@ export function MontagemDoCaderno({ dados, agora, fotosNaFila, onFechar }: { dad
                   {dia ? <Text style={{ fontSize: 12, color: Colors.ink3 }}>{diaPorExtenso(dia)}</Text> : null}
                   <View style={{ flex: 1 }} />
                   {travada ? null : (
-                    <Pressable onPress={() => alterar((antes) => { const resto = antes.filter((x) => x.chave !== f.chave); return resto.length ? resto : [fiadoNovo()]; })} accessibilityRole="button" accessibilityLabel={"Tirar a linha " + (i + 1)} testID={"caderno-equipe-tirar-" + (i + 1)} style={{ minHeight: 36, justifyContent: "center", paddingHorizontal: 4 }}>
+                    <Pressable onPress={() => alterar((antes) => { const resto = antes.filter((x) => x.chave !== f.chave); return resto.length ? resto : [fiadoNovo()]; })} accessibilityRole="button" accessibilityLabel={"Tirar a linha " + (i + 1)} testID={"caderno-equipe-tirar-" + (i + 1)} style={{ minHeight: toque(36), minWidth: toque(0), alignItems: "flex-end", justifyContent: "center", paddingHorizontal: 4 }}>
                       <Text style={{ fontSize: 12.5, fontWeight: "700", color: Colors.violet3 }}>Tirar</Text>
                     </Pressable>
                   )}

@@ -177,6 +177,12 @@ describe("conferir", () => {
     expect(texto()).toContain("2 fiados no Crediário, R$ 110,00 no total.");
   });
 
+  test("linha sem nome tirada", async () => {
+    await abre({ linhas: [L({ id: "a", nome: null, valor: null, vence: null, confira: true }), L({ id: "b", nome: "Bete" })] });
+    await toca("caderno-tirar-1");
+    expect(texto()).toContain("Linha sem nome não vai ser salva");
+  });
+
   test("linha tirada volta", async () => {
     await abre();
     await toca("caderno-tirar-1");

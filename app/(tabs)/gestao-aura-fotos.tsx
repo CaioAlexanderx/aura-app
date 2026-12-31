@@ -10,6 +10,7 @@ import { ListSkeleton } from "@/components/ListSkeleton";
 import { FilaDeLotes } from "@/components/admin/fotos/FilaDeLotes";
 import { MontagemDoCaderno } from "@/components/admin/fotos/MontagemDoCaderno";
 import { MontagemDoLote } from "@/components/admin/fotos/MontagemDoLote";
+import { useToque } from "@/components/admin/fotos/toque";
 import { IS_WIDE } from "@/constants/helpers";
 import { valorDoLink } from "@/hooks/useLimparEndereco";
 import { mandaFotoEquipeApi } from "@/services/mandaFotoApi";
@@ -25,6 +26,7 @@ export default function GestaoAuraFotosScreen() {
 
 function Fotos() {
   const router = useRouter();
+  const { toque } = useToque();
   const lote = valorDoLink(useLocalSearchParams<{ lote?: string }>().lote) || null;
   const [agora, setAgora] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setAgora(new Date()), 30_000); return () => clearInterval(t); }, []);
@@ -39,7 +41,7 @@ function Fotos() {
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={[s.cnt, { maxWidth: lote ? 1500 : 1100 }]} keyboardShouldPersistTaps="handled">
       <View style={s.header}>
-        <Pressable onPress={() => { if (lote) abrir(null); else router.push("/gestao-aura" as any); }} style={s.backBtn} accessibilityRole="button" testID="fotos-voltar">
+        <Pressable onPress={() => { if (lote) abrir(null); else router.push("/gestao-aura" as any); }} style={[s.backBtn, { minHeight: toque(32) }]} accessibilityRole="button" testID="fotos-voltar">
           <Icon name="chevron_left" size={16} color={Colors.violet3} />
           <Text style={s.backText}>{lote ? "Fotos das lojas" : "Central de Comando"}</Text>
         </Pressable>

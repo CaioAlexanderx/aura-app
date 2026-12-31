@@ -4,14 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { Colors } from "@/constants/colors";
 import type { FotoDoLote } from "@/services/mandaFotoApi";
+import { useToque } from "./toque";
 
 const PASSO = 1.35;
 const MAX = 8;
 
 function Botao({ children, onPress, rotulo, desligado, testID }: { children: string; onPress: () => void; rotulo: string; desligado?: boolean; testID?: string }) {
+  const { toque } = useToque();
   return (
     <Pressable onPress={onPress} disabled={desligado} accessibilityRole="button" accessibilityLabel={rotulo} testID={testID}
-      style={{ minWidth: 40, minHeight: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg4, alignItems: "center", justifyContent: "center", opacity: desligado ? 0.4 : 1 }}>
+      style={{ minWidth: toque(40), minHeight: toque(40), paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: Colors.border2, backgroundColor: Colors.bg4, alignItems: "center", justifyContent: "center", opacity: desligado ? 0.4 : 1 }}>
       <Text style={{ fontSize: 13, fontWeight: "700", color: Colors.ink }}>{children}</Text>
     </Pressable>
   );
