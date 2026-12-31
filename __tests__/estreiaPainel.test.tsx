@@ -346,6 +346,35 @@ describe("botões", () => {
     await apertar(tree, "estreia-assinar");
     expect(mockPush).toHaveBeenLastCalledWith("/planos");
   });
+  // 31/12/2026: a venda de ensaio.
+  describe.each([["celular", 390], ["computador", 1400]])("Fazer uma venda de ensaio, no %s", (_n, w) => {
+    beforeEach(() => { mockLargura = w as number; mockModulos = new Set([...mockModulos, "caixa.ensaio"]); });
+    const ordem = (t: any, ids: string[]) => { const j = JSON.stringify(t.toJSON()).replace(/testID/g, "testid"); return ids.map((i) => j.indexOf(`testid":"${i}"`)); };
+    it("fica junto de Abrir o Caixa, um só, e não tira a loja da estreia", async () => {
+      const { tree } = await montar();
+      expect(texto(tree)).toMatch(/venda sem cadastrar\.\|(\|)?Abrir o Caixa\|Fazer uma venda de ensaio/);
+      expect(texto(tree).split("Fazer uma venda de ensaio")).toHaveLength(2);
+      const antes = JSON.stringify({ ...localStorage });
+      await apertar(tree, "estreia-ensaio");
+      expect(mockPush).toHaveBeenLastCalledWith("/pdv/ensaio");
+      expect(JSON.stringify({ ...localStorage })).toBe(antes);
+      expect(estreou((await montar()).tree)).toBe(true);
+    });
+    it("loja que não vende sem cadastrar: o link fica solto, entre o principal e o Painel completo", async () => {
+      mockCaixa = () => Promise.resolve({ settings: {} });
+      const { tree } = await montar();
+      expect(tem(tree, "estreia-caixa")).toBe(false);
+      const [principal, ensaio, completo] = ordem(tree, ["estreia-principal", "estreia-ensaio", "estreia-completo"]);
+      expect(principal).toBeGreaterThan(-1);
+      expect(ensaio).toBeGreaterThan(principal);
+      expect(completo).toBeGreaterThan(ensaio);
+      expect(texto(tree).split("Fazer uma venda de ensaio")).toHaveLength(2);
+    });
+    it("sem o Caixa, não existe", async () => {
+      mockModulos = new Set(["painel", "estoque"]);
+      expect(tem((await montar()).tree, "estreia-ensaio")).toBe(false);
+    });
+  });
   it("Reenviar só para quem não confirmou o e-mail", async () => {
     expect(tem((await montar()).tree, "estreia-reenviar")).toBe(false);
     mockAuth = { ...mockAuth, user: { ...mockAuth.user, email_verified: false } };

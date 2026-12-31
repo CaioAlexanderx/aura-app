@@ -5,7 +5,7 @@
 // A lista é a sugestão do dia, montada no servidor (só peça que se vende). A
 // arte sai com a loja do produto. Quem posta é a pessoa.
 // ============================================================
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Image, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,27 +25,10 @@ import { tituloDasSugestoes } from "@/utils/arte/sugestoes";
 import { FolhaDaArte } from "./FolhaDaArte";
 import { MiniArte } from "./MiniArte";
 import { BotaoRedondo, Chave, D, Fileira, Link } from "./pecas";
+import { useAlturaDaArea } from "./useAlturaDaArea";
 
-/**
- * O AppShell põe a tela dentro de uma área que rola e cresce com o conteúdo:
- * sem uma altura, o fundo pararia onde o texto acaba. Aqui a tela mede a área.
- */
-export function useAlturaDaArea() {
-  const raiz = useRef<any>(null);
-  const [altura, setAltura] = useState<number | undefined>(undefined);
-  useLayoutEffect(() => {
-    if (!WEB || typeof ResizeObserver === "undefined") return undefined;
-    let area: HTMLElement | null = raiz.current?.parentElement || null;
-    while (area && !/auto|scroll/.test(getComputedStyle(area).overflowY)) area = area.parentElement;
-    if (!area || area === document.body) return undefined;
-    const medir = () => setAltura(area!.clientHeight || undefined);
-    medir();
-    const olho = new ResizeObserver(medir);
-    olho.observe(area);
-    return () => olho.disconnect();
-  }, []);
-  return { raiz, altura };
-}
+/** Mora em useAlturaDaArea.ts; outras telas a pegam daqui. */
+export { useAlturaDaArea };
 
 export function TelaAvisarClientes() {
   useCfgBase();

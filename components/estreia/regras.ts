@@ -122,6 +122,7 @@ export const TEXTOS_ESTREIA = {
   fotografarPeca: "Fotografar a primeira peça",
   balcao: "Com cliente no balcão, venda sem cadastrar.",
   abrirCaixa: "Abrir o Caixa",
+  ensaio: "Fazer uma venda de ensaio",
   email: "Falta confirmar seu e-mail.",
   reenviar: "Reenviar",
   completo: "Ver o Painel completo",

@@ -52,6 +52,10 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // as mais vendidas do mes que fechou. Chave PROPRIA (regra 3), mesmo plano do
   // Painel, sem item no menu: abre pelo aviso do Painel, do dia 1 ao dia 7.
   'painel.mes_da_loja': 'essencial',
+  // 31/12/2026 -- Venda de ensaio (/pdv/ensaio): uma venda de mentira, que nao
+  // grava nada. Chave PROPRIA (regra 3), mesmo plano do Caixa, sem item no menu:
+  // abre pelo Painel de estreia.
+  'caixa.ensaio': 'essencial',
   // 30/12/2026 -- Guardar os vendidos (/estoque/vendidos-sem-cadastro): o que
   // saiu so pelo valor vira produto. Chave PROPRIA (regra 3), mesmo plano do
   // Estoque, sem item no menu.
@@ -371,7 +375,8 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 16/12/2026 -- "noites" (fase 3) acompanha quem usa o Caixa.
   // 18/12/2026 -- "recomendador_perfumaria" (fase 5) mora no Caixa.
   // 19/12/2026 -- "veiculos" (Mecanica, fase 1): quem abre a OS escolhe o carro.
-  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada', 'bar_cozinha', 'noites', 'recomendador_perfumaria', 'veiculos'],
+  // 31/12/2026 -- "caixa.ensaio": quem tem o Caixa pode ensaiar uma venda.
+  pdv:           ['pdv', 'os', 'cupons', 'salao', 'salao.rodada', 'bar_cozinha', 'noites', 'recomendador_perfumaria', 'veiculos', 'caixa.ensaio'],
   // 15/05/2026 -- chave "vendas" controla /vendas + /crediario (nao herda mais do pdv).
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
@@ -519,6 +524,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   'clientes.fidelidade': 'clientes',
   // 30/12/2026 -- o mes da loja: sem o Painel, some junto.
   'painel.mes_da_loja': 'painel',
+  // 31/12/2026 -- venda de ensaio: sem o Caixa, some junto.
+  'caixa.ensaio': 'pdv',
   // 18/12/2026 -- recomendador_perfumaria (fase 5): mora no Caixa; sem Caixa, some junto.
   recomendador_perfumaria: 'pdv',
   // 12/12/2026 -- aparelhos (ap-35): sem Caixa nao ha venda offline (o backend

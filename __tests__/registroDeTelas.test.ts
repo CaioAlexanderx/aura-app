@@ -51,6 +51,11 @@ describe("nomeDaTela — nome da rota", () => {
     expect(nomeDaTela(["(tabs)"])).toBe("painel");
   });
 
+  test("a venda de ensaio não conta (31/12/2026)", () => {
+    expect(nomeDaTela(["(tabs)", "pdv", "ensaio"])).toBeNull();
+    expect(nomeDaTela(["(tabs)", "pdv"])).toBe("pdv");
+  });
+
   test("autenticação, rota não encontrada e só-parâmetro não contam", () => {
     expect(nomeDaTela(["(auth)", "login"])).toBeNull();
     expect(nomeDaTela(["(auth)"])).toBeNull();
