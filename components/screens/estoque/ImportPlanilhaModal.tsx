@@ -31,7 +31,9 @@ import {
   type ResultadoImport,
   type ResumoImport,
 } from "@/utils/importPrevia";
-import type { FaseImport } from "@/hooks/useImportProdutos";
+import type { FaseImport, VariacoesDaImportacao } from "@/hooks/useImportProdutos";
+// 15/12/2026: cor/tamanho escondidos no nome viram variações (só com o toque da lojista).
+import { VariacoesNoNome } from "./VariacoesNoNome";
 import { BaixarModelo } from "./BaixarModelo";
 // 20/11/2026 (A2, D14, mockup d): em quais lojas o lote entra.
 import { EscolhaDeLojasDoLote } from "./LojasDoLote";
@@ -53,9 +55,11 @@ type Props = {
   /** A2: ausente (ou 1 loja só) = o modal de hoje. */
   lojas?: LojasDoLote | null;
   porLoja?: PorLojaDoLote[];
+  /** Grupos do mesmo modelo achados no nome. Ausente/null = o modal de hoje. */
+  variacoes?: VariacoesDaImportacao | null;
 };
 
-export function ImportPlanilhaModal({ fase, resumo, resultado, erro, nomeArquivo, onImportar, onFechar, onBaixarProblemas, lojas, porLoja }: Props) {
+export function ImportPlanilhaModal({ fase, resumo, resultado, erro, nomeArquivo, onImportar, onFechar, onBaixarProblemas, lojas, porLoja, variacoes }: Props) {
   if (fase === "fechado") return null;
 
   const pronto = fase === "pronto" && !!resultado;
@@ -82,11 +86,12 @@ export function ImportPlanilhaModal({ fase, resumo, resultado, erro, nomeArquivo
   if (lendo) rodape = "Conferindo com os produtos da sua loja…";
   else if (pronto) rodape = `${plural(resultado!.gravados, "produto entrou", "produtos entraram")} no estoque`;
   else if (gravando) rodape = `Importando ${plural(resumo!.aImportar, "produto", "produtos")}…`;
+  else if (variacoes && variacoes.pendentes) rodape = "Toque em “Juntar” (ou desmarque) para conferir antes de importar";
   else rodape = "Nada foi gravado ainda";
   // A2: com 2 ou mais lojas, o rodapé e o botão dizem em quantas.
   const nLojas = lojas && lojas.campo.modo === "escolha" ? lojas.escolhidas.length : 0;
   const lojaDoEstoque = nLojas >= 2 ? (lojas!.escolhidas.find((l) => String(l.company_id) === lojas!.estoqueEm) || lojas!.escolhidas[0]).nome : "";
-  const fraseDoLote = nLojas >= 2 && !lendo && !pronto && !gravando && resumo ? rodapeDoLote(resumo.aImportar, nLojas, lojaDoEstoque) : null;
+  const fraseDoLote = nLojas >= 2 && !(variacoes && variacoes.pendentes) && !lendo && !pronto && !gravando && resumo ? rodapeDoLote(resumo.aImportar, nLojas, lojaDoEstoque) : null;
 
   return (
     <View style={s.overlay} testID="import-previa">
@@ -143,7 +148,7 @@ export function ImportPlanilhaModal({ fase, resumo, resultado, erro, nomeArquivo
 
               {!pronto && lojas ? <EscolhaDeLojasDoLote lojas={lojas} quantos={resumo!.aImportar} origem="planilha" /> : null}
 
-              {pronto ? <Resultado resultado={resultado!} /> : <Conferencia resumo={resumo!} />}
+              {pronto ? <Resultado resultado={resultado!} /> : <Conferencia resumo={resumo!} variacoes={variacoes} />}
 
               {pronto && porLoja && porLoja.length > 0 ? (
                 <View style={s.card} testID="import-por-loja">
@@ -228,7 +233,7 @@ export function ImportPlanilhaModal({ fase, resumo, resultado, erro, nomeArquivo
                   <Text style={s.btnSecTxt}>Cancelar</Text>
                 </Pressable>
                 {!lendo && (
-                  <BotaoImportar resumo={resumo!} gravando={gravando} onImportar={onImportar} nLojas={nLojas} />
+                  <BotaoImportar resumo={resumo!} gravando={gravando} onImportar={onImportar} nLojas={nLojas} esperando={!!variacoes && (variacoes.pendentes || variacoes.juntando)} />
                 )}
               </>
             )}
@@ -239,10 +244,11 @@ export function ImportPlanilhaModal({ fase, resumo, resultado, erro, nomeArquivo
   );
 }
 
-function BotaoImportar({ resumo, gravando, onImportar, nLojas = 0 }: { resumo: ResumoImport; gravando: boolean; onImportar: () => void; nLojas?: number }) {
+function BotaoImportar({ resumo, gravando, onImportar, nLojas = 0, esperando = false }: { resumo: ResumoImport; gravando: boolean; onImportar: () => void; nLojas?: number; esperando?: boolean }) {
   const n = resumo.aImportar;
   // Passa do limite de produtos do plano: o servidor recusa a gravação inteira.
-  const pode = n > 0 && !gravando && !resumo.limitePlano;
+  // esperando: há variações marcadas que a prévia ainda não mostra.
+  const pode = n > 0 && !gravando && !resumo.limitePlano && !esperando;
   return (
     <Pressable
       style={[s.btnConfirm, !pode && { opacity: 0.45 }]}
@@ -262,7 +268,7 @@ function BotaoImportar({ resumo, gravando, onImportar, nLojas = 0 }: { resumo: R
   );
 }
 
-function Conferencia({ resumo }: { resumo: ResumoImport }) {
+function Conferencia({ resumo, variacoes }: { resumo: ResumoImport; variacoes?: VariacoesDaImportacao | null }) {
   const origem = resumo.aba
     ? `Lemos a aba “${resumo.aba}”`
     : `Lemos o arquivo${resumo.nomeArquivo ? ` “${resumo.nomeArquivo}”` : ""}`;
@@ -317,6 +323,8 @@ function Conferencia({ resumo }: { resumo: ResumoImport }) {
         <Tile testID="import-n-repetidas" cor="amber" numero={fora} texto={fora === 1 ? "repetida não vai entrar" : "repetidas não vão entrar"} />
         <Tile testID="import-n-problemas" cor="red" numero={resumo.problemas.length} texto={resumo.problemas.length === 1 ? "linha com problema" : "linhas com problema"} />
       </View>
+
+      {variacoes && variacoes.grupos.length > 0 ? <VariacoesNoNome v={variacoes} /> : null}
 
       {resumo.grade && resumo.grade.modelos > 0 && (
         <View style={s.card} testID="import-grade">

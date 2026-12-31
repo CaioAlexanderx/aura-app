@@ -1800,6 +1800,7 @@ export default function EstoqueScreen() {
           onImportar={importPlanilha.importar}
           onFechar={importPlanilha.fechar}
           onBaixarProblemas={importPlanilha.baixarProblemas}
+          variacoes={importPlanilha.variacoes}
           lojas={importPlanilha.lojas}
           porLoja={importPlanilha.porLoja}
         />
