@@ -42,7 +42,7 @@ export const PassoReceber = forwardRef<View, Props>(function PassoReceber({ tota
       >
         <Text style={s.rotulo} testID="pdv-receber-total">{T.receber + " " + fmtCurrency(total)}</Text>
         <Text style={s.titulo}>{T.pergunta}</Text>
-        <View style={[s.formas, WEB && ({ gridTemplateColumns: "repeat(" + formas.length + ", minmax(0, 1fr))" } as any)]}>
+        <View style={[s.formas, WEB && ({ gridTemplateColumns: "repeat(" + formas.length + ", minmax(0, 1fr))" } as any), formas.length > 4 && s.formasCinco]}>
           {formas.map((f, i) => {
             const on = f.key === escolhida;
             return (
@@ -59,7 +59,7 @@ export const PassoReceber = forwardRef<View, Props>(function PassoReceber({ tota
                 {chamada > 0 && !forma ? <View key={chamada} {...marca("brilho")} pointerEvents="none" style={s.brilho} testID="receber-brilho" /> : null}
                 <Text style={[s.numero, on && s.numeroOn]} aria-hidden>{String(i + 1)}</Text>
                 <Icon name={f.icon as any} size={18} color={on ? (IS_DARK_MODE ? "#fff" : Colors.violet) : Colors.ink2} />
-                <Text style={s.nome} numberOfLines={1}>{f.label}</Text>
+                <Text style={[s.nome, formas.length > 4 && s.nomeCinco]} numberOfLines={1}>{f.label}</Text>
               </Pressable>
             );
           })}
@@ -86,6 +86,9 @@ const s = StyleSheet.create({
   formas: (WEB
     ? { display: "grid", gap: 10 }
     : { flexDirection: "row", flexWrap: "wrap", gap: 10 }) as any,
+  // Com o Crediário são cinco: em 1024 o nome só cabe inteiro com menos folga.
+  formasCinco: { gap: 6 },
+  nomeCinco: { fontSize: 13, letterSpacing: -0.2 },
   forma: {
     minHeight: 104, alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 10, paddingHorizontal: 2, borderRadius: 14,
     borderWidth: 2, borderColor: Colors.border, backgroundColor: Colors.bg3,
