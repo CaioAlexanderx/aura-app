@@ -16,6 +16,9 @@
 // - 26/10/2026: ?empresa=todas (ou all) abre o consolidado
 //   (switchCompany("all")), só para quem tem mais de uma empresa. Com uma
 //   empresa só, o parâmetro é ignorado: tira da URL e segue na empresa.
+// - 31/12/2026: durante a troca a tela sai do lugar, o router volta o endereço
+//   para "/" e a página recarregava no Painel. O caminho do link fica guardado
+//   em aura_post_switch_redirect, que o reloadAfterSwitch já lê.
 // ============================================================
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
@@ -26,12 +29,24 @@ import {
   CONSOLIDADO, lerEmpresaDoLink, precisaTrocarEmpresa, podeAbrirConsolidado, urlSemEmpresa, avisoSemAcesso,
 } from "@/utils/empresaPeloLink";
 
-function limparEmpresaDaUrl(): void {
-  if (Platform.OS !== "web" || typeof window === "undefined") return;
+/** Tira o parâmetro e devolve o caminho do link (null: não há o que guardar). */
+function limparEmpresaDaUrl(): string | null {
+  if (Platform.OS !== "web" || typeof window === "undefined") return null;
   try {
     const limpa = urlSemEmpresa(window.location.href);
     if (limpa) window.history.replaceState(window.history.state, "", limpa);
-  } catch { /* URL fica com o parâmetro; nada quebra */ }
+    return limpa;
+  } catch { return null; /* URL fica com o parâmetro; nada quebra */ }
+}
+
+const DEPOIS_DA_TROCA = "aura_post_switch_redirect";
+function guardarDestino(caminho: string | null): void {
+  if (!caminho) return;
+  try { window.sessionStorage.setItem(DEPOIS_DA_TROCA, caminho); } catch { /* recarrega no Painel */ }
+}
+function esquecerDestino(caminho: string | null): void {
+  if (!caminho) return;
+  try { window.sessionStorage.removeItem(DEPOIS_DA_TROCA); } catch { /* sem armazenamento */ }
 }
 
 export function useEmpresaPeloLink(): boolean {
@@ -56,7 +71,7 @@ export function useEmpresaPeloLink(): boolean {
     if (!id || !token || !isHydrated) return;
     if (tratadas.current.has(id)) return;
     tratadas.current.add(id);
-    limparEmpresaDaUrl();
+    const caminho = limparEmpresaDaUrl();
     const st = useAuthStore.getState();
     if (id === CONSOLIDADO && !podeAbrirConsolidado(st.companyCount)) return;
     if (!precisaTrocarEmpresa(id, { companyId: (st.company as any)?.id, consolidatedView: st.consolidatedView })) return;
@@ -64,6 +79,7 @@ export function useEmpresaPeloLink(): boolean {
     let vivo = true;
     let folga: ReturnType<typeof setTimeout> | null = null;
     setTrocando(true);
+    guardarDestino(caminho);
     st.switchCompany(id)
       .then(() => {
         if (Platform.OS !== "web") { if (vivo) setTrocando(false); return; }
@@ -72,6 +88,7 @@ export function useEmpresaPeloLink(): boolean {
         folga = setTimeout(() => { if (vivo) setTrocando(false); }, 4000);
       })
       .catch((err: any) => {
+        esquecerDestino(caminho);
         if (vivo) setTrocando(false);
         toast.info(avisoSemAcesso(err?.status));
       });

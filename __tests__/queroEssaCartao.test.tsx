@@ -59,6 +59,7 @@ beforeEach(() => {
     if (u.includes("digital-channel")) return { exists: true, is_published: true, slug: "loja-exemplo" };
     if (u.endsWith("/reservas")) return servidor;
     if (u.endsWith("/prazo")) return { prazo_horas: o.body.horas };
+    if (u.includes("/reservas/link/")) return { abre: true };
     return { id: "r1", situacao: "ok", vence_em: em(60 * 30) };
   };
 });
@@ -118,6 +119,29 @@ describe("o cartão", () => {
     expect(id("reserva-condicional")).toBeNull();
   });
 
+  test("acabou no estoque: avisa sem travar o Virar venda; sem o campo, nada", async () => {
+    await montar(cartao());
+    expect(id("reserva-sem-estoque")).toBeNull();
+    servidor = { ...servidor, itens: [reserva("r1", "Ana", 60, { tem_no_estoque: false })] };
+    await act(async () => { await qc.invalidateQueries(); }); await respirar();
+    expect(id("reserva-sem-estoque")!.textContent).toBe("Não tem mais no estoque.");
+    await tocar("reserva-vender"); expect(vender).toHaveBeenCalledTimes(1);
+    servidor = { ...servidor, itens: [reserva("r1", "Ana", 60, { tem_no_estoque: true })] };
+    await act(async () => { await qc.invalidateQueries(); }); await respirar();
+    expect(id("reserva-sem-estoque")).toBeNull();
+  });
+
+  test("chegou ou venceu reserva: os produtos são lidos de novo; sem mudança, não", async () => {
+    await montar(cartao());
+    const lidos = jest.spyOn(qc, "invalidateQueries");
+    const deNovo = async () => { lidos.mockClear(); await act(async () => { await qc.refetchQueries({ queryKey: ["reservas-quero-essa", "L1"] }); }); await respirar(); return lidos.mock.calls.map((c: any[]) => c[0]?.queryKey); };
+    expect(await deNovo()).toEqual([]);
+    servidor = { ...servidor, itens: [...servidor.itens, reserva("r2", "Bia", 90)] };
+    expect(await deNovo()).toEqual([["products", "L1"]]);
+    servidor = { ...servidor, itens: [servidor.itens[1]] };
+    expect(await deNovo()).toEqual([["products", "L1"]]);
+  });
+
   test("venda sendo gravada: não lança nada", async () => {
     await montar(cartao({ ocupado: true }));
     await tocar("reserva-vender"); await tocar("reserva-condicional");
@@ -137,6 +161,17 @@ describe("a folha das reservas", () => {
     expect(id("reserva-r1")).not.toBeNull(); expect(id("reserva-r2")).not.toBeNull();
     await tocar("reserva-vender-r2");
     expect(vender.mock.calls[0][0].id).toBe("r2"); expect(janela).toHaveBeenLastCalledWith(false);
+  });
+
+  test("cancelar é um link, com 44 px de alvo; sem estoque aparece só na reserva que ficou sem", async () => {
+    servidor.itens[0].tem_no_estoque = false; servidor.itens[1].tem_no_estoque = true;
+    await montar(cartao()); await tocar("reserva-mais");
+    const link = id("reserva-cancelar-r2")!; const botao = id("reserva-condicional-r2")!;
+    expect(link.textContent).toBe("Cancelar reserva");
+    expect(getComputedStyle(link).minHeight).toBe("44px");
+    expect(getComputedStyle(link).borderTopWidth).not.toBe(getComputedStyle(botao).borderTopWidth);
+    expect(id("reserva-r2")!.textContent).toContain("Não tem mais no estoque.");
+    expect(id("reserva-r1")!.textContent).not.toContain("Não tem mais no estoque.");
   });
 
   test("cancelar pede confirmação e tira só aquela", async () => {
@@ -199,6 +234,22 @@ describe("link na legenda da arte", () => {
     const antes = mockResponde; mockResponde = (u, o) => { if (u.endsWith("/reservas")) throw falha(404, "DESLIGADO"); return antes(u, o); };
     await montar(folha(produto));
     expect(await copiada()).toMatch(/\nhttps:\/\/loja\.getaura\.com\.br\/loja-exemplo$/);
+  });
+  test("desligada: nenhuma pergunta sobre o link da peça", async () => {
+    const antes = mockResponde; mockResponde = (u, o) => { if (u.endsWith("/reservas")) throw falha(404, "DESLIGADO"); return antes(u, o); };
+    await montar(folha(produto));
+    expect(mockUrls.filter((u) => u.includes("/reservas/link/"))).toEqual([]);
+  });
+  test.each([["não abre", () => ({ abre: false })], ["deu erro", () => { throw falha(500, "ERRO"); }], ["ainda não respondeu", () => new Promise(() => {})]])("o link %s: a folha abre e a legenda leva o endereço da loja", async (_n, resposta: any) => {
+    const antes = mockResponde; mockResponde = (u, o) => (u.includes("/reservas/link/") ? resposta() : antes(u, o));
+    await montar(folha(produto));
+    expect(mockUrls).toContain("GET /companies/L1/reservas/link/p1");
+    expect(await copiada()).toMatch(/\nhttps:\/\/loja\.getaura\.com\.br\/loja-exemplo$/);
+  });
+  test("quem só tem o Estoque não vê as reservas, mas a arte leva o link", async () => {
+    const antes = mockResponde; mockResponde = (u, o) => { if (u.endsWith("/reservas")) throw falha(403, "SEM_VENDAS"); return antes(u, o); };
+    await montar(folha(produto));
+    expect(await copiada()).toContain(`\nPara reservar: ${LINK}`);
   });
   test("arte do mês e de marco: nem perguntam", async () => {
     await montar(folha({ tipo: "frase", frase: "212 vendas em janeiro" }));

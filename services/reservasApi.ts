@@ -17,6 +17,8 @@ export type Reserva = {
   rotulo: string | null;
   /** Nome da loja onde a peça está, quando não é a que recebeu a reserva. */
   peca_em: string | null;
+  /** Por ordem de chegada: com 1 no estoque e 2 reservas, a segunda é false. */
+  tem_no_estoque?: boolean;
   mensagem: string;
 };
 /** Em ordem de vencimento. `pode_mudar_prazo`: quem tem Estoque. */
@@ -28,6 +30,8 @@ const post = (loja: string, resto: string, body: object = {}) => request<Mudou>(
 
 export const reservasApi = {
   listar: (loja: string) => request<ReservasDaLoja>(rota(loja), { retry: 0 }),
+  /** O link desta peça abre? Vale para quem tem Vendas, Caixa ou Estoque. */
+  link: (loja: string, produtoId: string) => request<{ abre: boolean }>(rota(loja, `/link/${encodeURIComponent(produtoId)}`), { retry: 0 }),
   cancelar: (loja: string, id: string) => post(loja, `/${id}/cancelar`),
   condicional: (loja: string, id: string) => post(loja, `/${id}/condicional`),
   /** A venda já feita. O caminho comum é `reserva_id` no POST da venda. */

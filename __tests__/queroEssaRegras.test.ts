@@ -99,3 +99,29 @@ test("venda sem internet: a reserva não barra a fila e vai na operação só qu
   expect(payloadDaVenda({ ...venda, reservaId: "r1" }, conta, "s")).toMatchObject({ reserva_id: "r1" });
   expect(payloadDaVenda(venda, conta, "s")).not.toHaveProperty("reserva_id");
 });
+
+describe("peça reservada pelo link", () => {
+  const { avisoDoLink, camposDoLink, outrasDoLink, reservadoNoSelo, reservadoPeloLink } = require("@/utils/reservaPeloLink");
+  test("lê os campos do servidor; sem eles, nada", () => {
+    expect(camposDoLink({ id: "p" })).toEqual({});
+    expect(camposDoLink({ link_reserved_qty: 0, link_reserved_by_variant: {} })).toEqual({ linkReservedQty: 0, linkReservedByVariant: {} });
+    expect(camposDoLink({ link_reserved_qty: 3, link_reserved_by_variant: { a: 2, b: 0 } })).toEqual({ linkReservedQty: 3, linkReservedByVariant: { a: 2 } });
+  });
+  test("o selo soma pedido e link; o do pedido segue com a trava dele", () => {
+    const p = { reservedQty: 2, linkReservedQty: 1, linkReservedByVariant: { a: 1 } };
+    expect([reservadoNoSelo(p, true), reservadoNoSelo(p, false), reservadoNoSelo({}, true), reservadoNoSelo(null, true)]).toEqual([3, 1, 0, 0]);
+    expect([reservadoPeloLink(p, "a"), reservadoPeloLink(p, "b")]).toEqual([1, 0]);
+  });
+  test("a vencida e a de outra variação não contam; a que acabou de chegar, sim", () => {
+    const agora = Date.now(); const r = (id: string, min: number, v: string | null) => ({ id, nome: "Ana Exemplo", produto: { id: "p" }, variant_id: v, vence_em: new Date(agora + min * 60_000).toISOString() });
+    const base = { produto: { id: "p", linkReservedQty: 0, linkReservedByVariant: {} }, variantId: "a", linha: "p__a", noCarrinho: {}, agora };
+    expect(outrasDoLink({ ...base, lista: [r("1", -1, "a"), r("2", 9, "b")] })).toEqual({ total: 0, nome: null });
+    expect(outrasDoLink({ ...base, lista: [r("3", 9, "a")] })).toEqual({ total: 1, nome: "Ana" });
+  });
+  test("os textos fora de moda e sem unidade no estoque", () => {
+    expect(avisoDoLink({ total: 1, nome: "Ana" }, 1, false).quem).toBe("Ana reservou este produto pelo link.");
+    expect(avisoDoLink({ total: 1, nome: null }, 1, false).quem).toBe("Este produto está reservado pelo link.");
+    expect(avisoDoLink({ total: 3, nome: null }, 1, false).quem).toBe("3 pessoas reservaram este produto pelo link.");
+    expect(avisoDoLink({ total: 1, nome: "Ana" }, 0, true).estoque).toBe("Não tem mais no estoque.");
+  });
+});

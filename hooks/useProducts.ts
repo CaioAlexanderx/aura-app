@@ -7,6 +7,7 @@ import { toast } from "@/components/Toast";
 import type { Product } from "@/components/screens/estoque/types";
 import { lerNotaFiscal } from "@/utils/notaDoItem";
 import { camposDaReserva } from "@/utils/reservaDoPedido";
+import { camposDoLink } from "@/utils/reservaPeloLink";
 import { camposDaCompra } from "@/utils/matconUnits";
 import { camposDeComClientes, camposDeParaResolver } from "@/utils/comClientes";
 import { lerValorDasVariacoes } from "@/utils/valorEstoque";
@@ -143,6 +144,8 @@ export function mapApiProduct(p: any): Product {
     // 17/11/2026 (Pedido, A4): reserva do pedido do balcão. Só entra quando o
     // backend mandou (trava ligada); ausente, o objeto é o de antes.
     ...camposDaReserva(p),
+    // 31/12/2026: reservas do link "Quero essa"; ausentes, sem chave nova.
+    ...camposDoLink(p),
     // C13 (Venda condicional): peças com clientes; ausente (trava desligada), sem chave nova.
     ...camposDeComClientes(p),
     // C16: peças para resolver (resolver_qty); ausente, sem chave nova.

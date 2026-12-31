@@ -25,7 +25,7 @@ import { nameToHex } from "@/utils/colorNames";
 import { faltaCodigoNfse } from "@/utils/nfseServico";
 import { SELO_FALTA_NFSE } from "./nfseNaLista";
 import { ReservaNaLinha } from "./ReservaNaLinha";
-import { reservadoDoProduto } from "@/utils/reservaDoPedido";
+import { reservadoNoSelo } from "@/utils/reservaPeloLink";
 import { comClientesDoProduto, paraResolverDoProduto } from "@/utils/comClientes";
 import { SeloDaLoja } from "./FiltroDeLoja";
 import { estaNoMinimo } from "./repor/reporRegras";
@@ -185,7 +185,7 @@ export function ProductRow({
                   <Text style={s.lotesChipSeta}>{lotesAbertos ? "▴" : "▾"}</Text>
                 </Pressable>
               ) : null}
-              <ReservaNaLinha estoque={product.stock} reservado={reservadoDoProduto(product, reservaLiberada)} comClientes={comClientesDoProduto(product, comClientesLiberado)} paraResolver={paraResolverDoProduto(product, comClientesLiberado)} testID={"estoque-reservado-" + product.id} />
+              <ReservaNaLinha estoque={product.stock} reservado={reservadoNoSelo(product, reservaLiberada)} comClientes={comClientesDoProduto(product, comClientesLiberado)} paraResolver={paraResolverDoProduto(product, comClientesLiberado)} testID={"estoque-reservado-" + product.id} />
               {historico && !onSelect ? <SeloQueNaoFecha alto diferenca={historico.diferencas[product.id]} href={historico.rota(product.id)} nome={product.name} testID={"estoque-nao-fecha-" + product.id} /> : null}
             </View>
           )}

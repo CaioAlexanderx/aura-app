@@ -71,6 +71,21 @@ export function urlSemEmpresa(href: string): string | null {
   }
 }
 
+/**
+ * O toque no sino abre a rota dentro do app. Quando a loja do link já é a
+ * aberta, o parâmetro sai antes: o router o deixaria no endereço, e a próxima
+ * troca de loja feita à mão recarregaria a página e voltaria para esta.
+ */
+export function rotaNaEmpresaAberta(rota: string, companyId: string | null | undefined): string {
+  try {
+    const empresa = new URL(rota, "http://aura").searchParams.get("empresa");
+    if (!companyId || empresa !== companyId) return rota;
+    return urlSemEmpresa(new URL(rota, "http://aura").href) || rota;
+  } catch {
+    return rota;
+  }
+}
+
 /** Aviso discreto quando a troca não deu certo. */
 export function avisoSemAcesso(status?: number): string {
   if (status === 403 || status === 404) {

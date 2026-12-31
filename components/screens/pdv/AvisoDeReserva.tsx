@@ -21,6 +21,8 @@ export type AvisoDeReservaDados = {
   nome: string;
   estoque: number;
   reservado: number;
+  /** Reserva pelo link "Quero essa" (utils/reservaPeloLink.ts): o texto dela no lugar do texto do pedido. */
+  doLink?: { quem: string; estoque: string };
 };
 
 export function AvisoDeReserva({ aviso, onNaoVender, onVender }: {
@@ -40,7 +42,7 @@ export function AvisoDeReserva({ aviso, onNaoVender, onVender }: {
   }, [aviso, onNaoVender]);
 
   if (!aviso) return null;
-  const dialogo = Platform.OS === "web" ? ({ role: "dialog", "aria-modal": true, "aria-label": T.avisoTitulo } as any) : {};
+  const dialogo = Platform.OS === "web" ? ({ role: "dialog", "aria-modal": true, "aria-label": aviso.doLink?.quem || T.avisoTitulo } as any) : {};
   const conteudo = (
     <View style={s.fundo} testID="aviso-reserva">
       <Pressable style={StyleSheet.absoluteFill} onPress={onNaoVender} accessibilityLabel={T.naoVender} />
@@ -49,8 +51,8 @@ export function AvisoDeReserva({ aviso, onNaoVender, onVender }: {
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={s.nome} numberOfLines={1}>{aviso.nome}</Text>
           <Text style={s.txt}>
-            <Text style={s.tit}>{T.avisoTitulo}</Text>
-            {T.avisoTexto(aviso.estoque)}
+            <Text style={s.tit}>{aviso.doLink ? aviso.doLink.quem : T.avisoTitulo}</Text>
+            {aviso.doLink ? ` ${aviso.doLink.estoque}` : T.avisoTexto(aviso.estoque)}
           </Text>
           <View style={s.acoes}>
             <Pressable onPress={onNaoVender} style={[s.btn, s.btnSec]} testID="aviso-reserva-nao" accessibilityRole="button">

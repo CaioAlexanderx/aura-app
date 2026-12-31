@@ -76,6 +76,8 @@ export interface NotificationsResponse {
 
 export interface NotificationPrefsResponse {
   preferences: Record<string, boolean>;
+  /** Só os tipos que existem agora: o de uma função desligada não vem. */
+  catalog?: Array<{ type: string }>;
 }
 
 export const notificationsApi = {

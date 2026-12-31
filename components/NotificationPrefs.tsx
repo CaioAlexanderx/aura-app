@@ -19,7 +19,7 @@ import { somLigado, definirSom, tocarAvisoDePedido } from '@/utils/somDePedido';
 import {
   EstadoDoAviso, estadoDoAviso, ativarAviso, desativarAviso, enviarAvisoDeTeste,
 } from '@/services/webPush';
-import { secoesDePreferencia, PrefRow } from '@/components/notificationEventModel';
+import { secoesDePreferencia, prefVisivel, PrefRow } from '@/components/notificationEventModel';
 import { avisarChegadaApi } from '@/services/avisarChegadaApi';
 
 interface Props {
@@ -229,7 +229,7 @@ export function NotificationPrefs({ prefs, onChange, companyId, colors, temCredi
     if (companyId) avisarChegadaApi.situacao(companyId).then((r) => { if (vivo) setAvisaChegada(!!r?.ligado && !!r.ver); }, () => {});
     return () => { vivo = false; };
   }, [companyId]);
-  const secoes = secoesDePreferencia(temCrediario).map(s => ({ ...s, linhas: s.linhas.filter(r => avisaChegada || !r.soComAvisarChegada) }));
+  const secoes = secoesDePreferencia(temCrediario).map(s => ({ ...s, linhas: s.linhas.filter(r => (avisaChegada || !r.soComAvisarChegada) && prefVisivel(r, prefs)) }));
 
   const toggle = (type: string) => {
     onChange({ ...prefs, [type]: !prefs[type] });

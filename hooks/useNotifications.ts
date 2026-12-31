@@ -33,7 +33,7 @@ import {
   StoreEvent,
 } from '@/services/notificationsApi';
 import {
-  ordersToEvents, buildFeed, mergePrefs, defaultPrefs, allMuted, idsQueSomemAoVer,
+  ordersToEvents, buildFeed, mergePrefs, prefsDoServidor, defaultPrefs, allMuted, idsQueSomemAoVer,
 } from '@/components/notificationEventModel';
 import { lojaTemCrediario } from '@/utils/lojaTemCrediario';
 // 10/09/2026 — som de pedido e aviso no computador (Web Push).
@@ -269,7 +269,7 @@ export function useNotifications() {
     prefsFetched.current = true;
     try {
       const res = await notificationsApi.getPreferences(companyId);
-      setPrefs(mergePrefs(res?.preferences));
+      setPrefs(prefsDoServidor(res));
     } catch (_) {
       setPrefs(mergePrefs(null));   // backend ainda sem a rota: usa os defaults
     } finally {
