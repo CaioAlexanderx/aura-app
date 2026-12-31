@@ -212,7 +212,7 @@ describe("a legenda", () => {
     const tudo = texto(porId(t, "legenda-dos-atalhos")[0].children);
     expect(tudo).toContain("Atalhos do Caixa");
     expect(tudo).toContain("na ordem da venda");
-    expect(tudo).toContain("O Enter sozinho nunca finaliza a venda");
+    expect(tudo).toContain("Com a busca vazia, o Enter abre o pagamento. Ele só registra depois que alguém escolhe a forma");
     expect(["1", "2", "3", "4"].map(n => porId(t, "legenda-grupo-" + n).length)).toEqual([1, 1, 1, 1]);
     act(() => { porId(t, "legenda-fechar")[0].props.onPress(); });
     act(() => { porId(t, "legenda-fundo")[0].props.onPress(); });

@@ -35,12 +35,11 @@ export function pecasDaBarra(m: MomentoDaBarra): PecaDaBarra[] {
       if (m.comSelo) out.push({ teclas: [ESC], texto: T.limpar });
       else {
         if (!m.semBusca) out.push({ teclas: [{ campo: "quantidadeDoProximo" }], texto: T.quantidade });
-        if (m.abreComEnter) out.push({ teclas: [ENTER], texto: T.finalizar });
+        if (m.abreComEnter) out.push({ teclas: [ENTER], texto: T.receber });
         else if (m.podeFinalizar) out.push({ teclas: [{ acao: "finalizar" }], texto: T.finalizar });
         if (m.comItens && !m.semBusca) out.push({ teclas: [{ texto: "↑" }], texto: T.mexer }, { teclas: [{ texto: "+" }, { texto: "−" }], texto: T.maisEMenos });
       }
       if (m.comCliente) out.push({ teclas: [{ acao: "cliente" }], texto: T.cliente });
-      if (m.comItens) out.push({ teclas: [{ acao: "desconto" }], texto: T.desconto });
       return out;
     }
     case "texto":

@@ -424,7 +424,7 @@ describe("C. a barra de teclas", () => {
     await montar(); expect(barra()).toMatch(/^3\*quantidade do próximo(·F3cliente)?$/);
     await digitar("tomada"); await espera(); expect(barra()).toBe("Entercolocar na venda·↑↓escolher na lista·Esclimpar"); expect(document.querySelectorAll('[data-testid="pdv-dica-da-busca"]')).toHaveLength(1);
     await enter(); await espera(400);
-    expect(barra()).toMatch(/^3\*quantidade do próximo·Enterfinalizar·↑mexer num item·\+−um a mais, um a menos(·F3cliente)?·F7desconto$/);
+    expect(barra()).toMatch(/^3\*quantidade do próximo·Enterreceber·↑mexer num item·\+−um a mais, um a menos(·F3cliente)?$/);
     await tecla("ArrowUp"); expect(barra()).toBe("Enterconfirma·↑↓trocam de item·Deltira·Escvolta"); await tecla("Escape");
     await digitar("3*"); await espera(); expect(barra()).toMatch(/^Esclimpar/); expect(barra()).not.toContain("Enter"); await tecla("Escape");
     await espera(300); await enter(); expect(barra()).toBe(PASSO_BARRA); await espera(300); await tecla("2"); await enter();

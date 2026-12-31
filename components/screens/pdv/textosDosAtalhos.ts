@@ -52,18 +52,18 @@ export const TEXTOS_DOS_ATALHOS = {
   ou: "ou",
   a: "a",
   rodape: PAGAMENTO_PELO_TECLADO
-    ? "O Enter sozinho nunca finaliza a venda: com a busca vazia ele abre o pagamento, e só registra depois que alguém escolhe a forma. O Enter do leitor de código de barras não conta. Bipar um produto na tela final também começa a próxima venda."
+    ? "Com a busca vazia, o Enter abre o pagamento. Ele só registra depois que alguém escolhe a forma, e o Enter do leitor de código de barras não conta. Bipar um produto na tela final também começa a próxima venda."
     : "O Enter sozinho nunca finaliza a venda: é a tecla que o leitor de código de barras manda. Bipar um produto na tela final também começa a próxima venda.",
 };
 
 /** A barra embaixo do Caixa (BarraDeTeclas): só o que vale agora. */
 export const TEXTOS_DA_BARRA = {
   quantidade: "quantidade do próximo",
+  receber: "receber",
   finalizar: "finalizar",
   mexer: "mexer num item",
   maisEMenos: "um a mais, um a menos",
   cliente: "cliente",
-  desconto: "desconto",
   colocar: "colocar na venda",
   naLista: "escolher na lista",
   limpar: "limpar",
