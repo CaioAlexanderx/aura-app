@@ -9,6 +9,11 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   painel: 'essencial', financeiro: 'essencial', nfe: 'essencial',
   contabilidade: 'essencial', suporte: 'essencial', pdv: 'essencial',
   estoque: 'essencial', configuracoes: 'essencial',
+  // 30/12/2026 -- "Meu ano" (/meu-ano): o ano da loja MEI contra o limite, com
+  // as vendas e as notas do mes. Chave PROPRIA (regra 3), Essencial, como o
+  // Financeiro. O menu so mostra na loja MEI (soNaLojaMei, em
+  // utils/meuAno). O backend (services/modules.js) ainda NAO conhece a chave.
+  meu_ano: 'essencial',
   // 30/10/2026 -- Fornecedores ganha modulo proprio. O item /fornecedores do
   // NAV usava mod "estoque" emprestado (regra 3), e quem so consulta o estoque
   // herdaria uma tela com custo e escrita. Mesmo plano e mesma permissao do
@@ -398,7 +403,8 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 13/11/2026 -- a aba Relatorios do Financeiro (p-115a) acompanha quem ve
   // o Financeiro. Quem nao ve custo continua vendo a aba, sem as colunas e
   // os modelos de custo (a tela e o backend cortam).
-  financeiro:    ['financeiro', 'nfe', 'financeiro.relatorios', 'financeiro.calendario', 'para_conferir'],
+  // 30/12/2026 -- "Meu ano" do MEI mostra o faturamento: vem com o Financeiro.
+  financeiro:    ['financeiro', 'nfe', 'financeiro.relatorios', 'financeiro.calendario', 'para_conferir', 'meu_ano'],
   relatorios:    ['contabilidade', 'suporte'],
   folha:         ['folha', 'agendamento'],
   // 05/10/2026 -- primeiros passos entram na permissao de configuracoes: quem
