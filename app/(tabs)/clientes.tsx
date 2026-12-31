@@ -12,6 +12,8 @@ import { AddCustomerForm } from "@/components/screens/clientes/AddCustomerForm";
 import { AbrePeloLink } from "@/components/AbrePeloLink";
 import { valorDoLink } from "@/hooks/useLimparEndereco";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
+import { useFidelidadeNaLoja } from "@/hooks/useFidelidade";
+import { MOD_FIDELIDADE, ROTA_DA_FIDELIDADE, TEXTOS_DA_FIDELIDADE } from "@/utils/fidelidade";
 // 18/12/2026 (Perfumaria, fase 4): "Perfume que gosta" no Editar cliente.
 import { mapaOlfativoLigado } from "@/utils/olfativo";
 import { CustomerRow } from "@/components/screens/clientes/CustomerRow";
@@ -183,6 +185,8 @@ export default function ClientesScreen() {
   // (Essencial fora do período) a porta fica: ela leva ao "Chamar quem sumiu" pelo wa.me, um toque por cliente.
   const modulosDaLoja = useVisibleModules();
   const temWhatsapp = modulosDaLoja.has("whatsapp");
+  // 31/12/2026: a porta do cartão fidelidade (settings.fidelidade, só com uma loja aberta).
+  const temCartao = !!useFidelidadeNaLoja().loja && modulosDaLoja.has(MOD_FIDELIDADE);
 
   // Formulario de cliente (add e editar) — bottom sheet, mesmo padrao do estoque.
   const formOpen = showAdd || !!editTarget;
@@ -350,9 +354,17 @@ export default function ClientesScreen() {
           title="Clientes"
           subtitle={heroSub}
           actions={
-            <Pressable onPress={abrirNovoCliente} style={s.addBtn} {...tourTarget("clientes.novo")}>
-              <Text style={s.addBtnText}>+ Adicionar cliente</Text>
-            </Pressable>
+            <>
+              <Pressable onPress={abrirNovoCliente} style={s.addBtn} {...tourTarget("clientes.novo")}>
+                <Text style={s.addBtnText}>+ Adicionar cliente</Text>
+              </Pressable>
+              {/* 31/12/2026: ao lado do botão, para não empurrar a lista. */}
+              {temCartao && (
+                <Pressable onPress={() => router.push(ROTA_DA_FIDELIDADE as any)} accessibilityRole="link" style={s.cartaoBtn} testID="clientes-cartao-fidelidade">
+                  <Text style={s.cartaoBtnText}>{TEXTOS_DA_FIDELIDADE.titulo}</Text>
+                </Pressable>
+              )}
+            </>
           }
         />
 
@@ -692,6 +704,8 @@ const s = StyleSheet.create({
   content:          { padding: IS_WIDE ? 32 : 20, paddingBottom: 48, maxWidth: 960, alignSelf: "center", width: "100%" },
   addBtn:           { backgroundColor: Colors.violet, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 },
   addBtnText:       { color: "#fff", fontSize: 13, fontWeight: "700" },
+  cartaoBtn:        { backgroundColor: Colors.violetD, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: Colors.border2 },
+  cartaoBtnText:    { color: Colors.violet3, fontSize: 13, fontWeight: "700" },
   planBlock:        { backgroundColor: Colors.amberD, borderRadius: 12, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: Colors.amber + "44" },
   planBlockText:    { fontSize: 12, color: Colors.amber, fontWeight: "500" },
   // 29/08/2026: cards de resumo e estilos de aba sairam daqui — as metricas

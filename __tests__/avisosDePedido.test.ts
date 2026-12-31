@@ -75,6 +75,27 @@ describe("junção igual à do sino", () => {
   });
 });
 
+describe("reserva nova do Quero essa (31/12/2026)", () => {
+  // Todas as reservas da loja vêm com a mesma entidade, no sino e no push.
+  const reserva = (id: string, over: Partial<StoreEvent> = {}) => ev({ id, type: "loja_reserva_nova", entity_id: "reservas:L1", ...over });
+  test("cada reserva toca uma vez, mesmo com a entidade repetida", () => {
+    const r1 = avisosNovos(new Set(), [reserva("1")], { primeiraCarga: false, agora: AGORA });
+    expect(r1.novos.map((e) => e.id)).toEqual(["1"]);
+    const r2 = avisosNovos(r1.conhecidos, [reserva("2"), reserva("1")], { primeiraCarga: false, agora: AGORA });
+    expect(r2.novos.map((e) => e.id)).toEqual(["2"]);
+    expect(avisosNovos(r2.conhecidos, [reserva("2"), reserva("1")], { primeiraCarga: false, agora: AGORA }).novos).toEqual([]);
+  });
+  test("abrir o painel, já lida ou velha: não toca", () => {
+    expect(avisosNovos(new Set(), [reserva("1")], { primeiraCarga: true, agora: AGORA }).novos).toEqual([]);
+    expect(avisosNovos(new Set(), [reserva("1", { read_at: min(0) }), reserva("2", { created_at: min(3 * 60) })], { primeiraCarga: false, agora: AGORA }).novos).toEqual([]);
+  });
+  test("o push não toca nem cala o sino: quem toca é a consulta que ele provoca", () => {
+    expect(tocaParaPush({ type: "loja_reserva_nova" })).toBe(false);
+    const depoisDoPush = new Set([chaveDoAviso("loja_reserva_nova", "reservas:L1")]);
+    expect(avisosNovos(depoisDoPush, [reserva("9")], { primeiraCarga: false, agora: AGORA }).novos).toHaveLength(1);
+  });
+});
+
 describe("push", () => {
   test("toca só pelos três tipos", () => {
     expect([...TIPOS_QUE_TOCAM].sort()).toEqual(["loja_comprovante_enviado", "loja_pedido_novo", "loja_pedido_pago"]);

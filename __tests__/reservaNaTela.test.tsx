@@ -149,3 +149,26 @@ describe("reservas do link \"Quero essa\" (31/12/2026)", () => {
     expect(janela()).toBe("VestidoEsta peça está reservada em pedido guardado. Só tem 1 no estoque. Vender mesmo assim?Não venderVender mesmo assim");
   });
 });
+
+describe("retoques do Quero essa (31/12/2026)", () => {
+  const naLargura = (w: number, fn: () => void) => {
+    const { Dimensions } = require("react-native");
+    const jeito = jest.spyOn(Dimensions, "get").mockReturnValue({ width: w, height: 800, scale: 2, fontScale: 1 });
+    try { fn(); } finally { jeito.mockRestore(); }
+  };
+  test("no celular, 'N livres'; no computador, a frase inteira", () => {
+    const linha = (p: any) => flattenText(porTestID(montar(<ProductRow product={p} reservaLiberada />), "estoque-reservado-" + VESTIDO.id)[0].children);
+    naLargura(390, () => { expect(linha(VESTIDO)).toBe("1 reservado3 livres"); expect(linha({ ...VESTIDO, reservedQty: 3 })).toBe("3 reservados1 livre"); });
+    naLargura(1440, () => { expect(linha(VESTIDO)).toBe("1 reservado3 livres para vender"); });
+  });
+
+  test("a janela, nos dois casos: sem triângulo nem âmbar, com a luz dos avisos", () => {
+    const { Colors } = require("@/constants/colors");
+    for (const doLink of [undefined, { quem: "Ana reservou esta peça pelo link.", estoque: "Só tem 1 no estoque." }]) {
+      const tree = montar(<AvisoDeReserva aviso={{ nome: "Vestido", estoque: 1, reservado: 1, doLink }} onNaoVender={() => {}} onVender={() => {}} />);
+      expect(tree.root.findAll((n) => n.type === ("Icon" as any))).toHaveLength(0);
+      expect(JSON.stringify(tree.toJSON())).not.toContain(Colors.amber);
+      expect(tree.root.findAll((n) => n.props && n.props.dataSet && n.props.dataSet.pv === "luz-forte").length).toBeGreaterThan(0);
+    }
+  });
+});

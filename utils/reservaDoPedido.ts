@@ -68,6 +68,8 @@ export const TEXTOS_DA_RESERVA = {
   selo: (n: number) => `${n} ${n === 1 ? "reservado" : "reservados"}`,
   // Mockup: "3 livres para vender". FORA DO MOCKUP: o singular.
   livres: (n: number) => `${n} ${n === 1 ? "livre para vender" : "livres para vender"}`,
+  // 31/12/2026: no celular a frase inteira cortava o nome da peça.
+  livresCurto: (n: number) => `${n} ${n === 1 ? "livre" : "livres"}`,
   avisoTitulo: "Esta peça está reservada",
   // FORA DO MOCKUP: o mockup diz "no pedido P-0012 da Marina Duarte, que vem
   // buscar sexta, 20/11". O GET /products e o bipe não trazem o pedido.

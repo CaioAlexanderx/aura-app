@@ -1250,6 +1250,8 @@ export function usePdvState() {
   // ── Quero essa (31/12/2026, hooks/useReservaNoCaixa) ───────────────────
   // A folha das reservas mora no cartão; aberta, segura o leitor e os atalhos.
   const [folhaDasReservas, setFolhaDasReservas] = useState(false);
+  // 31/12/2026: a confirmação de "Entregar o mimo" (cartão fidelidade), do mesmo jeito.
+  const [entregandoMimo, setEntregandoMimo] = useState(false);
   const moda = useFrenteDeModa();
   const reservaNoCaixa = useReservaNoCaixa({
     companyId: company?.id,
@@ -1821,6 +1823,8 @@ export function usePdvState() {
     // Quero essa: a folha das reservas e a condicional aberta por uma delas.
     !folhaDasReservas &&
     !reservaNoCaixa.condicional &&
+    // Cartão fidelidade: o Enter do bipe não confirma a entrega do mimo.
+    !entregandoMimo &&
     // Número de comanda é digitado: o leitor não pode engolir as teclas.
     !comandas.showAdicionar &&
     !comandas.showFechar &&
@@ -1863,6 +1867,7 @@ export function usePdvState() {
     !!avisoVencido ||
     avisandoChegada ||
     folhaDasReservas ||
+    entregandoMimo ||
     !!reservaNoCaixa.condicional ||
     !!escolhaDoCodigo;
 
@@ -2250,6 +2255,7 @@ export function usePdvState() {
         }
       : null,
     condicionalDaReserva: reservaNoCaixa.condicional,
+    aoEntregarMimo: setEntregandoMimo,
     novaVendedora,
     podeCadastrarVendedora: podeCadastrarVendedora(permData),
     openNewSeller:  (nome?: string) => setNovaVendedora(nome || ""),

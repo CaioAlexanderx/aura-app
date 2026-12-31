@@ -66,7 +66,7 @@
 import { nomeDaLojaDe } from "@/utils/nomeDaLoja";
 import { GuardarDepoisDaVenda } from "@/components/vendidos/ConviteDeGuardar";
 import { camposFiscaisDaLinhaAvulsa } from "@/utils/linhaAvulsaNaNota";
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
 import { View, Text, StyleSheet, Pressable, Platform } from "react-native";
 import { Colors } from "@/constants/colors";
 import { useAuthStore } from "@/stores/auth";
@@ -213,13 +213,15 @@ type Props = {
   /** 17/11/2026 (p-147): produtos lançados durante a espera da venda, que
    *  abrem a próxima (useCart.itensDaProximaVenda). */
   itensEsperando?: number;
+  /** 31/12/2026: a linha do cartão fidelidade, já com esta venda. */
+  cartaoFidelidade?: ReactNode;
 };
 
 /** 17/11/2026 (p-154): Ctrl/⌘+P na tela final imprime o cupom. A tecla vem
  *  do listener único da tela do Caixa (hooks/useAtalhosDoCaixa), pelo ref. */
 export type SaleCompleteHandle = { imprimir: () => void };
 
-export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleComplete({ sale, onNewSale, autoEmit, matconDeliveryDays, referralName, pdvSettings, enderecoDoCliente, notaAtiva, itensEsperando }, handleRef) {
+export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleComplete({ sale, onNewSale, autoEmit, matconDeliveryDays, referralName, pdvSettings, enderecoDoCliente, notaAtiva, itensEsperando, cartaoFidelidade }, handleRef) {
   const { company, token, companyCount } = useAuthStore();
   // NFS-e automática: opt-in da loja que vendeu (o Caixa é sempre de uma
   // loja — company.id é a empresa da venda, também no grupo multi-CNPJ).
@@ -668,6 +670,8 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
             </View>
           </View>
         )}
+
+        {cartaoFidelidade ? <View style={{ width: "100%", marginTop: 8 }}>{cartaoFidelidade}</View> : null}
 
         {/* 30/12/2026 (4B): só com settings.comprovante; desligado, não desenha nada. */}
         <MandarComprovante companyId={company?.id} loja={nomeDaLojaDe(company)} venda={sale} settings={pdvSettings} onNovaVenda={onNewSale} />

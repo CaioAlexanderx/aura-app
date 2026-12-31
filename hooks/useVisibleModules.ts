@@ -158,6 +158,10 @@ var MODULE_PLAN_MAP: Record<string, string> = {
   // numero (e a tela so o mostra no Negocio). 'whatsapp' (o canal da Meta)
   // segue 'negocio' e some no Essencial, sem botao desabilitado.
   'clientes.reativacao': 'essencial',
+  // 31/12/2026 -- Cartao fidelidade (/clientes/cartao-fidelidade): a regra da
+  // loja e quem completou. Chave PROPRIA (regra 3), mesmo plano de Clientes, sem
+  // item no menu: abre por dentro de Clientes. So existe com settings.fidelidade.
+  'clientes.fidelidade': 'essencial',
   agentes: 'expansao',
   // 30/08/2026 -- Hub Social (Aurinha): secao "Atendimento" dentro da aba
   // Agentes, com chave PROPRIA (regra da casa) para poder ser vendida como
@@ -372,7 +376,9 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // 10/10/2026 -- crediario.config acompanha o crediario (mesma pessoa).
   // 17/11/2026 -- a aba Pedidos (vendas.pedidos) acompanha quem ve Vendas.
   // 25/11/2026 -- a aba Condicionais (vendas.condicionais) tambem.
-  vendas:        ['vendas', 'crediario', 'crediario.config', 'crediario.anotar', 'crediario.vencem', 'crediario.caderno', 'crediario.conferir_caderno', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir'],
+  // 31/12/2026 -- o cartao fidelidade acompanha Vendas (ve a regra e a lista) e
+  // Configuracoes (muda a regra), como o backend confere.
+  vendas:        ['vendas', 'crediario', 'crediario.config', 'crediario.anotar', 'crediario.vencem', 'crediario.caderno', 'crediario.conferir_caderno', 'vendas.pedidos', 'vendas.condicionais', 'para_conferir', 'clientes.fidelidade'],
   // 13/10/2026 -- a pagina Black Friday acompanha quem decide a compra
   // (estoque) e quem monta a loja (configuracoes: assento e vale-troca).
   // Nao existe permissao propria no backend; cada secao da pagina checa o
@@ -437,7 +443,7 @@ var PERM_TO_MODULES: Record<string, string[]> = {
   // backend ainda exige dono/admin.
   // 12/12/2026 -- aparelhos (ap-35) acompanha quem monta a loja (dono/admin).
   // Bloquear e so dono ou admin, conferido na tela e no backend (SOMENTE_DONO).
-  configuracoes: ['configuracoes', 'onboarding.primeiros_passos', 'onboarding.checkin', 'onboarding.configurar_juntos', 'black_friday', 'onboarding.trazer_produtos', 'recebe.status', 'aparelhos', 'indicacao'],
+  configuracoes: ['configuracoes', 'onboarding.primeiros_passos', 'onboarding.checkin', 'onboarding.configurar_juntos', 'black_friday', 'onboarding.trazer_produtos', 'recebe.status', 'aparelhos', 'indicacao', 'clientes.fidelidade'],
   // 15/05/2026 -- agentes adicionado; sem isso nao-owners nunca veiam mesmo com plano Expansao.
   // 30/08/2026 -- hub_social entra na mesma permissao: quem atende (agentes)
   // ve o hub. Granularidade propria fica pra quando o produto pedir.
@@ -509,6 +515,8 @@ var OVERRIDE_HIDE_FALLBACK: Record<string, string> = {
   'estoque.avisar_chegada': 'estoque',
   // 18/12/2026 -- painel_perfumaria (fase 6): sem o Painel, some junto.
   painel_perfumaria: 'painel',
+  // 31/12/2026 -- cartao fidelidade: a tela e de Clientes.
+  'clientes.fidelidade': 'clientes',
   // 30/12/2026 -- o mes da loja: sem o Painel, some junto.
   'painel.mes_da_loja': 'painel',
   // 18/12/2026 -- recomendador_perfumaria (fase 5): mora no Caixa; sem Caixa, some junto.

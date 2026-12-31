@@ -81,6 +81,8 @@ import { GostoDoClienteBox } from "@/components/screens/pdv/GostoDoClienteBox";
 import { PodeGostarBox } from "@/components/screens/pdv/PodeGostarBox";
 import { WarrantyBox } from "@/components/screens/pdv/WarrantyBox";
 import { usePdvSettings } from "@/hooks/usePdvSettings";
+import { useFidelidadeNaLoja } from "@/hooks/useFidelidade";
+import { CartaoNoCaixa } from "@/components/fidelidade/CartaoNoCaixa";
 import { CaixaButton } from "@/components/screens/pdv/CaixaButton";
 import { PdvModals } from "@/components/screens/pdv/PdvModals";
 import { NovaCondicionalModal } from "@/components/screens/vendas/condicionais/nova/NovaCondicionalModal";
@@ -227,6 +229,7 @@ function CaixaScreenInner() {
   const precisaVendedora = st.requiredHints.some(h => h.label === "Vendedora obrigatória");
   // Garantia de produto: caixa acima das modalidades, só com a OS ligada.
   const { settings: pdvSettingsGarantia } = usePdvSettings();
+  const { loja: lojaDoCartao } = useFidelidadeNaLoja();
   const warrantySlot = pdvSettingsGarantia.os_enabled === true && company?.id && cartProps.items.length > 0 && !(st.condicional && st.condicional.ativa) && !(st.mudanca && st.mudanca.ativa) ? (
     <WarrantyBox
       companyId={company.id}
@@ -295,8 +298,12 @@ function CaixaScreenInner() {
   const valePresente = st.vale && (st.vale.lidos.length > 0 || st.vale.aviso)
     ? <ValePresenteBox vale={st.vale} disabled={st.isProcessing} onScan={cartProps.onScan} />
     : null;
-  const creditoSlot = oticaNoCaixa || carrosNoCaixa || creditoDaCliente || gostoDoCliente || podeGostar || valePresente
-    ? <>{gostoDoCliente}{podeGostar}{oticaNoCaixa}{carrosNoCaixa}{creditoDaCliente}{valePresente}</>
+  // 31/12/2026: o cartão fidelidade de quem está na venda. Sem settings.fidelidade, nenhuma consulta.
+  const cartaoFidelidade = lojaDoCartao && !!st.selectedCustomerId && !(st.condicional && st.condicional.ativa) && !(st.mudanca && st.mudanca.ativa) ? (
+    <CartaoNoCaixa key={"cartao-" + st.selectedCustomerId} loja={lojaDoCartao} cliente={st.selectedCustomerId} nome={st.selectedCustomerName} onJanela={st.aoEntregarMimo} />
+  ) : null;
+  const creditoSlot = cartaoFidelidade || oticaNoCaixa || carrosNoCaixa || creditoDaCliente || gostoDoCliente || podeGostar || valePresente
+    ? <>{cartaoFidelidade}{gostoDoCliente}{podeGostar}{oticaNoCaixa}{carrosNoCaixa}{creditoDaCliente}{valePresente}</>
     : null;
   const pdvPayMethods = crediarioEnabled
     ? cartProps.payMethods
@@ -715,17 +722,21 @@ function CaixaScreenInner() {
   );
 
   if (st.lastSale) {
+    // Lido de novo, já com esta venda. A guardada sem internet ainda não chegou ao servidor.
+    const cartaoDepoisDaVenda = lojaDoCartao && st.lastSale.customerId && !st.lastSale.offline ? (
+      <CartaoNoCaixa key={"cartao-" + st.lastSale.id} loja={lojaDoCartao} cliente={st.lastSale.customerId} nome={st.lastSale.customerName} venda={st.lastSale.id} onJanela={st.aoEntregarMimo} />
+    ) : null;
     if (wide) {
       return (
         <View style={s.root}>
           <CaixaDesignStyle />
           <CaixaBackdrop />
           {avisoNoLugar}
-          <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} />
+          <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} cartaoFidelidade={cartaoDepoisDaVenda} />
         </View>
       );
     }
-    const telaFinal = <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} />;
+    const telaFinal = <SaleComplete ref={telaFinalRef} sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} cartaoFidelidade={cartaoDepoisDaVenda} />;
     return avisoNoLugar ? <View style={{ flex: 1 }}>{avisoNoLugar}{telaFinal}</View> : telaFinal;
   }
 

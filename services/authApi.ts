@@ -177,6 +177,9 @@ export type PdvSettings = {
   // 30/12/2026 (Aura-backend, migration 552): comprovante de compra pelo WhatsApp. Só leitura,
   // quem liga é a Aura. Leitura só por utils/comprovanteDaVenda.comprovanteLigado.
   comprovante?: boolean;
+  // 31/12/2026 (Aura-backend, migration 557): cartão fidelidade. Só leitura, quem liga
+  // é a Aura. Leitura só por utils/fidelidade.fidelidadeLigada.
+  fidelidade?: boolean;
   // 17/11/2026 (p-158/p-159): imprime o cupom não fiscal ao registrar a venda.
   // Default false. Leitura só por utils/impressaoAutomatica.
   auto_print_receipt?: boolean;
