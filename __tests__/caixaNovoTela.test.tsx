@@ -356,7 +356,7 @@ describe("etapa 2: fotos e cartões", () => {
   test("Anterior e Próxima, com acento; a busca destaca o que o Enter coloca", async () => {
     mockProdutos = Array.from({ length: 30 }, (_, i) => prod("x" + i, "Item " + String(i).padStart(2, "0"), 5)); await montar();
     expect(um("caixa-novo-paginas").textContent).toBe("Anterior1-12 de 30Próxima"); expect(texto()).not.toContain("Proxima"); await tocar("pagina-proxima"); expect(um("caixa-novo-paginas").textContent).toContain("13-24 de 30"); await tocar("pagina-anterior");
-    await digitar("item 05"); await espera(400); expect(um("produto-x5").contains(um("grade-enter-adiciona"))).toBe(true); await enter(); expect(carrinho()).toEqual({ x5: 1 });
+    await digitar("item 05"); await espera(400); expect(um("produto-x5").style.outlineWidth).toBe("2px"); expect(um("grade-enter-adiciona")).toBeNull(); await enter(); expect(carrinho()).toEqual({ x5: 1 });
   });
 });
 

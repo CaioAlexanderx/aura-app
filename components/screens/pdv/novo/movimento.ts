@@ -118,8 +118,8 @@ function acender(linha: HTMLElement) {
   solta(el, linha, [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: TEMPO.aceso, easing: "ease-out" });
 }
 
-/** Acompanha a quantidade de cada linha (`data-item`) e mostra o que entrou. */
-export function useProdutoQueEntra(raiz: RefObject<any>, itens: { productId: string; qty: number }[]) {
+/** Acompanha a quantidade de cada linha (`data-item`) e mostra o que entrou. `chegou`: a venda veio pronta, e ninguém fez nada agora. */
+export function useProdutoQueEntra(raiz: RefObject<any>, itens: { productId: string; qty: number }[], chegou: boolean) {
   const antes = useRef<Map<string, number> | null>(null);
   useLayoutEffect(() => {
     const de = antes.current;
@@ -129,7 +129,7 @@ export function useProdutoQueEntra(raiz: RefObject<any>, itens: { productId: str
     if (!subiram.length) return;
     const daqui = origem && Date.now() - origem.quando < VALE_MS ? origem : null;
     origem = null;
-    if (!podeMover()) return;
+    if (chegou || !podeMover()) return;
     const linhas: HTMLElement[] = Array.from(raiz.current.querySelectorAll("[data-item]"));
     for (const i of subiram) {
       const linha = linhas.find((l) => l.getAttribute("data-item") === i.productId);
@@ -162,13 +162,13 @@ export function passarFeixe() {
 
 // ── O total ──────────────────────────────────────────────────────────
 /** O número anda do valor de antes ao de agora. O texto do React é sempre o final, e é ele que fica. */
-export function useTotalQueConta(ref: RefObject<any>, valor: number, escrever: (n: number) => string) {
+export function useTotalQueConta(ref: RefObject<any>, valor: number, escrever: (n: number) => string, quieto = false) {
   const visto = useRef(valor);
   useLayoutEffect(() => {
     const de = visto.current;
     visto.current = valor;
     const no: Text | null = ref.current?.firstChild || null;
-    if (de === valor || !no || no.nodeType !== 3 || !podeMover()) return;
+    if (de === valor || quieto || !no || no.nodeType !== 3 || !podeMover()) return;
     const final = escrever(valor);
     const inicio = performance.now();
     let quadro = 0, acabou = false;

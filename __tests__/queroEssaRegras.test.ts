@@ -1,6 +1,6 @@
 // "Quero essa" (31/12/2026): textos, vínculo com o carrinho, legenda e fila sem internet.
 jest.mock("expo-secure-store", () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn() }));
-import { ateQuando, etiquetaDaOrigem, haQuanto, pecaDaReserva, prazoValido, primeiroNome, reservasNaTela, T, TEXTOS_DO_PRAZO } from "@/components/reservas/textos";
+import { ateQuando, ateQuandoCurto, etiquetaDaOrigem, haQuanto, pecaDaReserva, prazoValido, primeiroNome, reservasNaTela, T, TEXTOS_DO_PRAZO } from "@/components/reservas/textos";
 import { avisoDaReserva, reservasValidas, semReserva, soComPeca } from "@/utils/reservasNoCarrinho";
 import { legendaDaPeca, linkDaReserva } from "@/utils/arte/legenda";
 import { clienteDoTelefone } from "@/hooks/useReservaNoCaixa";
@@ -38,6 +38,9 @@ test("há quanto tempo e até quando, no horário de Brasília", () => {
   expect(ateQuando(em(3 * 24 * 60), AGORA)).toBe("08/01, às 12:00");
   // 22:30 em Brasília já é o dia seguinte em UTC.
   expect(ateQuando("2027-01-06T01:30:00Z", AGORA)).toBe("hoje, às 22:30");
+  // Na linha do Caixa novo: mais curta, e a hora cheia sem os minutos.
+  expect(ateQuandoCurto(em(150), AGORA)).toBe("hoje, 14h30"); expect(ateQuandoCurto(em(24 * 60), AGORA)).toBe("amanhã, 12h"); expect(ateQuandoCurto(em(21 * 60 + 5), AGORA)).toBe("amanhã, 9h05");
+  expect(T.emLinha("Vestido M", "hoje, 14h30", true)).toBe("Vestido M: peça reservada até hoje, 14h30."); expect(T.emLinha("Vestido M", "amanhã, 14h", false)).toBe("Vestido M: produto reservado até amanhã, 14h.");
 });
 
 test("na tela: só as que valem, a que vence primeiro na frente, sem as do carrinho", () => {

@@ -1160,13 +1160,21 @@ export function usePdvState() {
     });
   }, [products, productIndex, termo, catsAceitas, familia, fichasOlfativas, showOutOfStock, vendeSemEstoque, indiceDePecas, mapaVencidos]);
 
-  const { paginated, page, totalPages, total: filteredTotal, goTo } =
-    usePagination(filtered, PAGE_SIZE, termo + cat + (showOutOfStock ? "1" : "0") + (familia === "all" ? "" : "|" + familia));
+  // 31/12/2026: no Caixa novo a página acompanha as colunas (mudarPorPagina). Na tela de hoje, 12.
+  const [porPagina, setPorPagina] = useState(PAGE_SIZE);
+  const { paginated, page, totalPages, total: filteredTotal, goTo, primeiro, irAoItem } =
+    usePagination(filtered, porPagina, termo + cat + (showOutOfStock ? "1" : "0") + (familia === "all" ? "" : "|" + familia));
 
   // 17/11/2026 (p-156): com texto na busca, o primeiro resultado da página
   // fica destacado; ↑ ↓ trocam; Enter coloca ele na venda.
   const [destaque, setDestaque] = useState(0);
-  useEffect(() => { setDestaque(0); }, [termo, cat, familia, page, showOutOfStock]);
+  const mudouSoOTamanho = useRef<string | null>(null);
+  const ondeEstou = termo + "|" + cat + "|" + familia + "|" + showOutOfStock;
+  useEffect(() => {
+    const so = mudouSoOTamanho.current === ondeEstou + "|" + page;
+    mudouSoOTamanho.current = null;
+    if (!so) setDestaque(0);
+  }, [termo, cat, familia, page, showOutOfStock]);
   const idxDestaque = termo.trim() ? indiceDoDestaque(destaque, paginated.length) : -1;
   // O produto que o Enter coloca agora: o do código exato ou o destacado.
   // null = quem sabe é o servidor (ou o código é de mais de um produto).
@@ -1181,6 +1189,18 @@ export function usePdvState() {
   // Com um código exato, o cartão destacado é o dele (o Enter coloca ele).
   const destaqueId = (doEnter && paginated.some((p) => p.id === doEnter.id) ? doEnter.id : null)
     ?? (idxDestaque >= 0 ? paginated[idxDestaque]?.id ?? null : null);
+  /** A página mudou de tamanho: o destaque segue no mesmo produto. Se ele não couber na página que mantém o primeiro à vista, a página vai até ele. null = 12. */
+  function mudarPorPagina(quantos: number | null) {
+    const n = quantos || PAGE_SIZE;
+    if (n === porPagina) return;
+    setPorPagina(n);
+    let pagina = Math.floor(primeiro / n);
+    if (idxDestaque < 0) return;
+    const destacado = (page - 1) * porPagina + idxDestaque;
+    if (Math.floor(destacado / n) !== pagina) { pagina = Math.floor(destacado / n); irAoItem(destacado); }
+    mudouSoOTamanho.current = pagina + 1 === page ? null : ondeEstou + "|" + (pagina + 1);
+    setDestaque(destacado - pagina * n);
+  }
   function moverDestaqueDaBusca(passo: number) {
     setDestaque(function(i) { return moverDestaque(i, passo, paginated.length); });
   }
@@ -2432,7 +2452,7 @@ export function usePdvState() {
     vp, wide, productCols, cartWidth,
     // Produtos / busca
     products, query, setQuery, cat, setCat, showOutOfStock, setShowOutOfStock,
-    categories, outOfStockCount, vendeSemEstoque, paginated, page, totalPages, filteredTotal, goTo, qtyById,
+    categories, outOfStockCount, vendeSemEstoque, paginated, page, totalPages, filteredTotal, goTo, porPagina, mudarPorPagina, qtyById,
     // 18/12/2026 (Perfumaria, fase 4): chips de família (null = sem a linha) e
     // se a caixa "Do que o cliente gosta" aparece.
     familia, setFamilia, familiasDoCaixa, olfativoNoCaixa,

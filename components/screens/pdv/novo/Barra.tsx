@@ -91,6 +91,7 @@ function LeitorECaixa({ e, curto }: { e: EstadoDoCaixa; curto: boolean }) {
 export function teclasDaBarra(m: MomentoDaBarra): PecaDaBarra[] {
   const pecas = pecasDaBarra(m);
   if (m.tipo === "receber") return pecas.map((p) => ({ ...p, texto: p.texto === TEXTOS_DA_BARRA.forma ? T.forma : p.texto === TEXTOS_DA_BARRA.voltarAVenda ? T.voltarBarra : p.texto }));
+  if (m.tipo === "texto" && m.abreEscolha) return pecas.map((p) => (p.texto === TEXTOS_DA_BARRA.colocar ? { ...p, texto: T.abrirAEscolha } : p));
   if (m.tipo !== "vazio" || !m.comItens) return pecas;
   return pecas.filter((p) => p.texto !== TEXTOS_DA_BARRA.maisEMenos).map((p) => (p.texto === TEXTOS_DA_BARRA.quantidade ? { ...p, texto: T.quantidade } : p));
 }

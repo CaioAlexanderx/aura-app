@@ -1014,6 +1014,7 @@ function CaixaScreenInner() {
   ) : null;
   const temNaLista = !!termoDaBusca.trim() && paginated.length > 0;
   const dicaDaBusca = receber?.ligado ? null : <DicaDaBusca visivel={temNaLista} mudandoItem={!!itemMudando} />;
+  const previaAgora = st.quantidade?.previa;
   const momento: MomentoDaBarra =
     cartProps.isProcessing ? { tipo: "espera" }
     : recebendo ? { tipo: "receber", formas: receber.formas.length }
@@ -1027,7 +1028,7 @@ function CaixaScreenInner() {
         podeFinalizar: !st.nadaNaVenda && !receber?.impedido && !(cartProps.splitMode && !cartProps.splitIsBalanced),
         comCliente: clientesEnabled,
       }
-    : { tipo: "texto", comResultado: temNaLista };
+    : { tipo: "texto", comResultado: temNaLista, ...(caixaNovo.ligado && previaAgora?.tipo === "produto" && previaAgora.acao === TQ.enterEscolhe ? { abreEscolha: true } : null) };
   const barraDeTeclas = receber?.ligado ? <BarraDeTeclas momento={momento} colada={!wide} /> : null;
 
   // ── Layout wide (desktop) ─────────────────────────────────────
@@ -1110,7 +1111,7 @@ function CaixaScreenInner() {
             {blocoDasFaixas}
             {operadorDoCaixa}
           </>}
-          produtos={(st.lastSale ? null : cartaoSemProdutos) || <Produtos {...gradeProps} todos={st.products} vendeSemEstoque={st.vendeSemEstoque} porPagina={PAGE_SIZE} estreito={medidasDoCaixaNovo(vp.width, 900).estreito} />}
+          produtos={(st.lastSale ? null : cartaoSemProdutos) || <Produtos {...gradeProps} todos={st.products} vendeSemEstoque={st.vendeSemEstoque} porPagina={st.porPagina} onPorPagina={st.mudarPorPagina} estreito={medidasDoCaixaNovo(vp.width, 900).estreito} />}
           demonstracao={!!isDemo}
           momento={receber?.ligado ? st.lastSale ? { tipo: "concluida" } : (momento.tipo === "vazio" ? { ...momento, comCliente: false } : momento) : null}
           atalhos={{ aberta: legendaAberta, alternar: () => setLegendaAberta(v => !v) }}
@@ -1121,6 +1122,7 @@ function CaixaScreenInner() {
           venda={{
             cart: doCarrinho, cabecaRef: cartHeadRef, ajustesRef, cliente: seletorDeCliente, vendedora: seletorDeVendedora,
             cupom: { value: couponApplied, onChange: v => { if (v) setCouponApplied(v); else clearCoupon(); }, onValidate: handleValidateCoupon, semInternet },
+            recuperada: !!recuperada,
             avisos: <><FaixaNaVenda>{indicacao}</FaixaNaVenda><FaixaNaVenda>{pontosDaIndicacao}</FaixaNaVenda>{recuperada ? <VendaRecuperada {...recuperada} /> : null}<FaixaNaVenda>{cartaoDaReserva}</FaixaNaVenda><FaixaNaVenda>{faixaDaCondicional}</FaixaNaVenda></>,
             receber: recebendo ? {
               passoRef, total: st.aPagar, formas: receber.formas, escolhida: receber.escolhida, chamada: receber.chamada, ocupado: !!cartProps.isProcessing,

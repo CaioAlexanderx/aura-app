@@ -45,6 +45,9 @@ export function ateQuando(iso: string, agora: number): string {
   return `${nome}, às ${HORA.format(d)}`;
 }
 
+/** Na linha do Caixa novo: "hoje, 14h30", "amanhã, 14h". */
+export const ateQuandoCurto = (iso: string, agora: number): string => ateQuando(iso, agora).replace(/às 0?(\d+):(\d\d)$/, (_t, h, m) => h + "h" + (m === "00" ? "" : m));
+
 /** As que valem agora, a que vence primeiro na frente, menos as que já estão no carrinho. */
 export function reservasNaTela(itens: Reserva[] | null | undefined, noCarrinho: string[], agora: number): Reserva[] {
   return (itens || [])
@@ -64,7 +67,7 @@ export const T = {
   outras: (q: number) => (q === 1 ? "Ver mais 1 reserva" : `Ver mais ${q} reservas`),
   titulo: (q: number) => (q === 1 ? "Reserva" : `${q} reservas`),
   /** Caixa novo, com itens na venda: a reserva numa linha. */
-  emLinha: (peca: string, quando: string, moda: boolean) => `${peca}: ${moda ? "uma peça está reservada" : "um produto está reservado"} até ${quando}.`,
+  emLinha: (peca: string, quando: string, moda: boolean) => `${peca}: ${moda ? "peça reservada" : "produto reservado"} até ${quando}.`,
   apoio: (moda: boolean) => (moda ? "Cada peça fica separada até o prazo. Depois, volta para a loja." : "Cada produto fica separado até o prazo. Depois, volta para a loja."),
   ate: (quando: string) => `Até ${quando}`,
   estaEm: (loja: string, moda: boolean) => (moda ? `A peça está em ${loja}.` : `O produto está em ${loja}.`),

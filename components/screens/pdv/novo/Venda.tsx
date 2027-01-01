@@ -21,6 +21,7 @@ import { TEXTOS_DA_TELA_FINAL as TF } from "../textosDaTelaFinal";
 import { fmt, fmtCurrency } from "../types";
 import { Receber, type PropsDoReceber } from "./Receber";
 import { useProdutoQueEntra, useTotalQueConta } from "./movimento";
+import { CalmaDaVenda, useRolagemDaVenda } from "./rolagem";
 import { AjustesDaVenda, type AjustesHandle, type CupomDaVenda } from "./AjustesDaVenda";
 import { Foto } from "./Foto";
 import { tamanhoDoTotal } from "./tamanhoDoTotal";
@@ -36,6 +37,8 @@ export type PropsDaVenda = {
   cupom: CupomDaVenda;
   /** Reserva, venda recuperada, condicional, indicação. */
   avisos: React.ReactNode;
+  /** Há uma venda recuperada, com o aviso ainda à vista. */
+  recuperada: boolean;
   caixaFechado: boolean;
   onAbrirCaixa: () => void;
   /** Os produtos da loja: de onde vem a foto de cada item. */
@@ -70,7 +73,7 @@ function Pessoa({ b, nome, falta, icone, tecla, aoAbrir }: { b: any; nome: strin
 const ESCONDIDO: any = { display: "none" };
 const ITEM: any = { position: "relative" };
 
-export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, avisos, caixaFechado, onAbrirCaixa, produtos, receber, estreito, baixo }: PropsDaVenda) {
+export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, avisos, recuperada, caixaFechado, onAbrirCaixa, produtos, receber, estreito, baixo }: PropsDaVenda) {
   const { settings } = usePdvSettings();
   const matcon = useMemo(() => readMatconSettings(settings), [settings]);
   const r = regrasDoCarrinho(cart, !!matcon.matcon_enabled);
@@ -94,15 +97,17 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
   const [seletor, setSeletor] = useState<string | null>(null);
   const aoAbrir = useCallback((qual: string, aberto: boolean) => setSeletor((a) => (aberto ? qual : a === qual ? null : a)), []);
   const raiz = useRef<any>(null);
-  useProdutoQueEntra(raiz, items);
+  const { calma, chegou } = useRolagemDaVenda(raiz, { itens: items, escolhido: cart.itemEscolhido || null, mudando: !!cart.mudandoQuantidade, armada: cart.remocaoArmada || null, recuperada });
+  useProdutoQueEntra(raiz, items, chegou);
   const trazer = (alvo: string) => { if (WEB) raiz.current?.querySelector?.(alvo)?.scrollIntoView?.({ block: "nearest" }); };
   // Tela baixa: tudo rola junto, e o que abre rola até ficar inteiro. Nas outras, o escolhido continua à vista.
   const mostrar = (campo: boolean) => {
-    if (baixo && campo) trazer('[data-cx="campo"]');
+    if (!campo) return;
+    if (baixo) trazer('[data-cx="campo"]');
     else if (cart.itemEscolhido) trazer('[data-testid="carrinho-item-escolhido"]');
   };
   const partes = r.splitOn && !cart.todaNoVale ? (cart.splitPayments || []).length : 0;
-  useEffect(() => { if (baixo && partes) trazer('[data-testid="dividido-partes"]>*:last-child'); }, [baixo, partes]);
+  useEffect(() => { if (baixo && partes && !chegou) trazer('[data-testid="dividido-partes"]>*:last-child'); }, [baixo, partes]);
   const larguraDaJanela = (estreito ? 372 : 408) - 2 - lados * 2 + (estreito ? -16 : -24);
   const naComanda = comanda && !comanda.charging && temItens ? (
     <Pilula peq testID="cta-adicionar-comanda" onPress={comanda.onAdd} extra={peca("aperta")} estilo={{ minHeight: 42 }}>{T.adicionarAComanda}</Pilula>
@@ -138,6 +143,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
       <ScrollView {...peca("rola esmaece")} testID="caixa-novo-corpo" style={{ flex: 1, minHeight: 60 }} contentContainerStyle={{ flexGrow: 1, paddingTop: 8, paddingBottom: 4 }}>
         {/* O lugar único do que precisa ser visto antes dos itens. */}
         <View style={linhaDeAvisos} {...peca("avisos")} testID="caixa-novo-avisos">
+          <CalmaDaVenda.Provider value={calma}>
           {isProcessing ? (
             <View style={{ paddingTop: 10 }}>
               <Aviso testID="carrinho-finalizando" icone="clock" tom="acao" titulo={TF.avisoFinalizandoTitulo} texto={TF.avisoFinalizando}>
@@ -163,6 +169,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
           <FaixaNaVenda>{cart.avisoNotas ? <Aviso testID="carrinho-aviso-notas" icone="receipt" tom="acao" titulo={cart.avisoNotas} /> : null}</FaixaNaVenda>
           <FaixaNaVenda>{cart.creditoSlot}</FaixaNaVenda>
           <FaixaNaVenda>{cart.warrantySlot}</FaixaNaVenda>
+          </CalmaDaVenda.Provider>
         </View>
 
         <View style={{ paddingHorizontal: lados, flexGrow: 1 }} {...peca("linha")}>
@@ -218,7 +225,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
             <View {...peca("total")} testID="caixa-novo-total" style={{ position: "relative", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 9, paddingHorizontal: 14, paddingBottom: 5 }}>
               {WEB ? <Cantos /> : null}
               <Text style={estiloMeta(12)}>{T.total}</Text>
-              <Total valor={cart.total} estilo={tx(corpoDoTotal, C.ink, "800", { letterSpacing: -0.045 * corpoDoTotal, lineHeight: baixo ? 40 : 51, ...(WEB ? { fontVariant: ["tabular-nums"], whiteSpace: "nowrap" } : null) })} />
+              <Total valor={cart.total} quieto={chegou} estilo={tx(corpoDoTotal, C.ink, "800", { letterSpacing: -0.045 * corpoDoTotal, lineHeight: baixo ? 40 : 51, ...(WEB ? { fontVariant: ["tabular-nums"], whiteSpace: "nowrap" } : null) })} />
             </View>
             {cart.pricePair ? (
               <View testID="carrinho-par-precos" style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
@@ -256,10 +263,10 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
 const semRef = ({ passoRef: _, ...resto }: PropsDoReceber & { passoRef: any }): PropsDoReceber => resto;
 
 /** O total. Na tela ele conta até o valor novo; o leitor de tela só encontra o final. */
-function Total({ valor, estilo }: { valor: number; estilo: any }) {
+function Total({ valor, quieto, estilo }: { valor: number; quieto: boolean; estilo: any }) {
   const ref = useRef<any>(null);
   const texto = (n: number) => "R$ " + fmt(n);
-  useTotalQueConta(ref, valor, texto);
+  useTotalQueConta(ref, valor, texto, quieto);
   return (
     <>
       <Text ref={ref} numberOfLines={1} aria-hidden {...peca("valor", "total")} style={estilo}>{texto(valor)}</Text>
