@@ -63,6 +63,8 @@ export const T = {
   mais: "Prazo e cancelar",
   outras: (q: number) => (q === 1 ? "Ver mais 1 reserva" : `Ver mais ${q} reservas`),
   titulo: (q: number) => (q === 1 ? "Reserva" : `${q} reservas`),
+  /** Caixa novo, com itens na venda: a reserva numa linha. */
+  emLinha: (peca: string, quando: string, moda: boolean) => `${peca}: ${moda ? "uma peça está reservada" : "um produto está reservado"} até ${quando}.`,
   apoio: (moda: boolean) => (moda ? "Cada peça fica separada até o prazo. Depois, volta para a loja." : "Cada produto fica separado até o prazo. Depois, volta para a loja."),
   ate: (quando: string) => `Até ${quando}`,
   estaEm: (loja: string, moda: boolean) => (moda ? `A peça está em ${loja}.` : `O produto está em ${loja}.`),

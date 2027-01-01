@@ -41,6 +41,15 @@ export function medidasDoCaixaNovo(largura: number, altura: number): { estreito:
   return { estreito, baixo: altura < ALTURA_BAIXA, venda: estreito ? 372 : 408 };
 }
 
+const HORA = 3_600_000;
+/** Caixa aberto há mais de 24 horas: em dias ("há 10 dias"). null = até ali vale o texto de sempre. */
+export function haDias(desde: string | null | undefined, agora: number = Date.now()): string | null {
+  const horas = desde ? (agora - Date.parse(desde)) / HORA : NaN;
+  if (!(horas >= 24)) return null;
+  const dias = Math.floor(horas / 24);
+  return `há ${dias} ${dias === 1 ? "dia" : "dias"}`;
+}
+
 export const TEXTOS_DO_CAIXA_NOVO = {
   // Busca
   vazio: "Bipe, digite o código ou o nome",
@@ -91,5 +100,13 @@ export const TEXTOS_DO_CAIXA_NOVO = {
   lendo: "Lendo",
   caixaAberto: "Caixa aberto",
   caixaFechado: "Caixa fechado",
-  semInternet: "Sem internet, vendas guardadas",
+  semInternet: (vendas: number) => "Sem internet, " + (vendas > 0 ? vendas.toLocaleString("pt-BR") + (vendas === 1 ? " venda guardada" : " vendas guardadas") : "pode vender"),
+  // Barra de teclas, com itens na venda
+  quantidade: "quantidade",
+  // Produtos
+  semEstoque: "Sem estoque",
+  restam: (n: number, quanto: string = String(n)) => (n > 1 ? "Restam " : "Resta ") + quanto,
+  anterior: "Anterior",
+  proxima: "Próxima",
+  ver: "Ver",
 } as const;

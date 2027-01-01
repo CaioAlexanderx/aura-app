@@ -13,7 +13,7 @@ import { SearchBox, type SearchBoxHandle } from "../SearchBox";
 import { ValePresentePainel } from "../ValePresentePainel";
 import type { ValeDoCaixa } from "../ValePresenteBox";
 import { Selo, Tecla } from "./pecas";
-import { peca, semQuebra, v } from "./visual";
+import { peca, semQuebra, v, vidro } from "./visual";
 
 type Vista = "menu" | "codigo" | "vale";
 
@@ -84,7 +84,7 @@ function Mais(p: PropsDoMais & { estreito: boolean }) {
   return (
     <View ref={raiz} style={{ position: "relative", zIndex: vista ? 500 : 1 }}>
       <Pilula onPress={() => mudar(vista ? null : "menu")} on={!!vista} testID="caixa-novo-mais" extra={{ "aria-expanded": !!vista, "aria-haspopup": "menu", ...peca("aperta") }}
-        estilo={{ minHeight: 56, paddingHorizontal: p.estreito ? 16 : 20 }}>{T.mais}</Pilula>
+        estilo={[{ minHeight: 56, paddingHorizontal: p.estreito ? 16 : 20 }, vista ? null : vidro]}>{T.mais}</Pilula>
       {vista ? (
         <View testID={TESTID_DO_SELETOR} style={[v.menu, lado === "right" ? { right: 0 } : { left: 0 }, { width: LARGURA[vista], padding: vista === "menu" ? 8 : 16 }]}>
           {vista === "codigo" ? (
@@ -128,7 +128,7 @@ export const Topo = forwardRef<any, {
 }>(function Topo({ busca, item, comandas, onTroca, mais, estreito }, linhaRef) {
   const { ref, ...resto } = busca;
   const vazio = item ? T.mudandoItem(item.quantidade) : busca.campo?.selo ? T.comSelo : T.vazio;
-  const grande = { minHeight: 56, paddingHorizontal: estreito ? 16 : 20 };
+  const grande: any = [{ minHeight: 56, paddingHorizontal: estreito ? 16 : 20 }, vidro];
   return (
     // Lista estreita (menu lateral aberto em 1024): a busca fica com a linha dela e os botões descem.
     <View ref={linhaRef} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, zIndex: 10 }}>
@@ -154,14 +154,14 @@ export const Topo = forwardRef<any, {
 });
 
 type Cat = { id: string; label: string; count: number };
-/** Categorias e famílias em pílulas de 36 px. Não redesenham quando a venda muda. */
+/** Categorias e famílias: só a escolhida em pílula, as outras em texto. Não redesenham quando a venda muda. */
 export const Categorias = memo(function Categorias({ itens, ativa, onSelect, testID }: { itens: Cat[]; ativa: string; onSelect: (id: string) => void; testID?: string }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} testID={testID} {...peca("cats")} style={{ flexGrow: 0, flexShrink: 1, minWidth: 0 }} contentContainerStyle={{ gap: 8, flexDirection: "row" }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} testID={testID} {...peca("cats")} style={{ flexGrow: 0, flexShrink: 1, minWidth: 0 }} contentContainerStyle={{ gap: 6, flexDirection: "row", paddingRight: 40 }}>
       {itens.map((c) => (
-        <Pilula key={c.id} peq on={ativa === c.id} onPress={() => onSelect(c.id)} extra={{ "aria-pressed": ativa === c.id, ...peca("aperta") }} estilo={{ paddingHorizontal: 14 }}>
-          <Text style={tx(13, C.ink, "600", semQuebra)}>{c.label}</Text>
-          <Text style={tx(12, C.ink3, "500")}>{c.count}</Text>
+        <Pilula key={c.id} peq on={ativa === c.id} onPress={() => onSelect(c.id)} extra={{ "aria-pressed": ativa === c.id, ...peca("aperta") }}
+          estilo={{ paddingHorizontal: 14, ...(ativa === c.id ? null : { borderColor: "transparent", backgroundColor: "transparent" }) }}>
+          <Text style={tx(13, ativa === c.id ? C.ink : C.ink3, "600", semQuebra)}>{c.label}</Text>
         </Pilula>
       ))}
     </ScrollView>

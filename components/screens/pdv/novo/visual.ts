@@ -19,16 +19,30 @@ export const CSS_DO_CAIXA_NOVO = `
 [data-cx="total"] .casca-canto{position:absolute!important;box-sizing:border-box;width:20px;height:10px;pointer-events:none;opacity:1;transform:none;color:${C.acc}}
 [data-cx="total"] .casca-canto.a{left:0;top:0;border-top:1.5px solid;border-left:1.5px solid}
 [data-cx="total"] .casca-canto.b{right:0;bottom:0;border-bottom:1.5px solid;border-right:1.5px solid}
-[data-cx="rola"]{scrollbar-width:thin;scrollbar-color:${C.line2} transparent}
+[data-cx~="rola"]{scrollbar-width:thin;scrollbar-color:${C.line2} transparent}
 [data-cx="embaixo"]>[data-testid="pdv-previa-regiao"]:not(:empty),[data-cx="embaixo"]>[data-testid="linha-sem-cadastro"]{margin-top:14px;margin-bottom:-12px}
 [data-cx="faixa"]:not(:empty){padding-top:10px}
+[data-cx="avisos"]:has(>:not(:empty)){padding-bottom:8px}
 [data-cx="faixa"]>*:last-child{margin-bottom:0!important}
-[data-cx="cats"]{scrollbar-width:none}
+[data-cx="cats"]{scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+[data-cx~="esmaece"]{-webkit-mask-image:linear-gradient(transparent,#000 10px);mask-image:linear-gradient(transparent,#000 10px)}
+[data-cx="foto"]::after,[data-cx="letra"]::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid ${C.line2};pointer-events:none}
+[data-cx="foto"] img{transition:opacity .16s}
+${ESCURO ? '[data-cx="foto"]::after{background:rgba(5,3,15,.12)}' : ""}
+[data-cx~="prod"]{transition:transform .16s ease}
+[data-cx~="prod"]:active{transform:scale(.97)}
+@media (hover:hover){[data-cx~="prod"]:hover:not(:active){transform:translateY(-2px);border-color:${C.selb}!important}}
 [data-cx="cats"]::-webkit-scrollbar{display:none}
 [data-cx="aperta"]{transition:transform .12s ease-out}
 [data-cx="aperta"]:active{transform:scale(.98)}
 @media (prefers-reduced-motion:reduce){[data-cx]{animation:none!important;transition:none!important}}
 `;
+
+/** A pílula de vidro claro com sombra (--pil e --pilS do desenho). */
+export const vidro: any = WEB ? {
+  backgroundImage: ESCURO ? "linear-gradient(160deg,rgba(255,255,255,.15),rgba(255,255,255,.045))" : "linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.5))",
+  boxShadow: ESCURO ? "inset 0 1px 0 rgba(255,255,255,.2)" : "inset 0 1px 0 #fff, 0 8px 18px -12px rgba(60,30,140,.32)",
+} : null;
 
 /** Entra subindo, em paralelo: nada espera por ela. */
 export const entra: any = ANIMA ? { animation: "cx-sobe .24s cubic-bezier(.2,.8,.2,1)" } : null;
@@ -67,7 +81,7 @@ export const v = StyleSheet.create({
   } as any,
 });
 
-export const corDoSelo = (tom: "bom" | "atenc" | "neutro"): any => ({ backgroundColor: TOM[tom].fundo, borderColor: tom === "neutro" ? C.line2 : TOM[tom].linha });
+export const corDoSelo = (tom: "bom" | "atenc" | "ruim" | "acao" | "neutro"): any => ({ backgroundColor: TOM[tom].fundo, borderColor: tom === "neutro" ? C.line2 : TOM[tom].linha });
 
 let pronta: VisualDaLinha | null = null;
 /** As linhas da venda: as peças de CartPanel, com esta folha (montada no primeiro uso). */

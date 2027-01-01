@@ -44,7 +44,7 @@ import { SeloParaResolver } from "@/components/screens/pdv/SeloParaResolver";
 // uppercase do estilo. Vira frase — "11 em estoque" — e a unidade só aparece
 // quando NÃO é "un" (que já está implícita na frase): "3 kg em estoque".
 // 16/09/2026 (Fase 0 · I0.3).
-const UNIDADES_IMPLICITAS = ["", "un", "und", "uni", "unid", "unidade", "unidades", "pc", "pç"];
+export const UNIDADES_IMPLICITAS = ["", "un", "und", "uni", "unid", "unidade", "unidades", "pc", "pç"];
 
 // 22/09/2026 (QA Matcon): tijolo em milheiro soma as peças ao lado, que é
 // como o vendedor vai digitar no carrinho. Só com o toggle ligado

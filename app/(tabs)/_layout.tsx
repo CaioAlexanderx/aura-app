@@ -46,6 +46,8 @@ import { useAbertasNoMenu } from "@/hooks/useParaConferir";
 import { CSS_DA_CASCA, LARGURA_DA_BARRA, LARGURA_RECOLHIDA } from "@/components/casca/cssDaCasca";
 import { AJUSTES, Cantos, ItemDoMenu, MarcaDaAura, Traco } from "@/components/casca/pecas";
 import { TopoDaCasca, papelNaConta } from "@/components/casca/TopoDaCasca";
+// 31/12/2026: em tela estreita o Caixa novo recolhe o menu, sem mudar a escolha da pessoa.
+import { useMenuLateral } from "@/hooks/useMenuDoCaixa";
 import { rotaDoGrupo } from "@/components/screens/configuracoes/casca/grupos";
 
 type NavItem = { r: string; l: string; ic: string; soon?: boolean; plan?: string; mod?: string; staff?: boolean; osToggle?: boolean; oticaToggle?: boolean; matconToggle?: boolean; comandaToggle?: boolean; personalizadosToggle?: boolean; temporada?: boolean; soComPendencia?: boolean; loteToggle?: boolean; kitsToggle?: boolean; perfumariaToggle?: boolean; mecanicaToggle?: boolean };
@@ -676,6 +678,7 @@ export default function TabsLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(isNarrow);
 
   useEffect(() => { setSidebarCollapsed(isNarrow); }, [isNarrow]);
+  const menu = useMenuLateral(sidebarCollapsed, setSidebarCollapsed);
 
   const grad = isDark
     ? `radial-gradient(ellipse at 20% 0%,rgba(109,40,217,0.12) 0%,transparent 50%),radial-gradient(ellipse at 80% 100%,rgba(139,92,246,0.08) 0%,transparent 45%),radial-gradient(ellipse at 50% 50%,rgba(91,140,255,0.05) 0%,transparent 60%),${C.bg}`
@@ -702,7 +705,7 @@ export default function TabsLayout() {
   // ── Web wide (desktop) ───────────────────────────────────────
   if (w) return (
     <div style={{ display: "flex", flexDirection: "row", height: "100vh", width: "100%", background: C.bg, position: "relative" } as any}>
-      <Sidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} />
+      <Sidebar collapsed={menu.recolhido} onToggle={menu.alternar} />
       <div key={themeKey} style={{ flex: 1, minHeight: "100%", background: grad, overflow: "auto", position: "relative", minWidth: 0, display: "flex", flexDirection: "column" } as any}>
         {/* Topbar sininho */}
         <TopoDoComputador />

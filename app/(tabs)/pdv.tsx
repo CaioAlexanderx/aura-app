@@ -101,7 +101,10 @@ import { useCaixaDeUmaMao } from "@/hooks/useCaixaDeUmaMao";
 import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
 // 31/12/2026: a organização nova do Caixa no computador (utils/caixaNovo.ts). A venda é a mesma.
 import { CaixaNovo } from "@/components/screens/pdv/novo/CaixaNovo";
-import { FaixaNaVenda, VendaRecuperada } from "@/components/screens/pdv/novo/pecas";
+import { Produtos } from "@/components/screens/pdv/novo/Produtos";
+import { FaixaNaVenda, ReservaEmLinha, VendaRecuperada } from "@/components/screens/pdv/novo/pecas";
+import { useCaixaRecolheOMenu } from "@/hooks/useMenuDoCaixa";
+import { haDias, medidasDoCaixaNovo } from "@/utils/caixaNovo";
 import type { AjustesHandle } from "@/components/screens/pdv/novo/AjustesDaVenda";
 import { useCaixaNovo } from "@/hooks/useCaixaNovo";
 import { TEXTOS_DO_CAIXA_NOVO } from "@/utils/caixaNovo";
@@ -410,6 +413,7 @@ function CaixaScreenInner() {
   const configDoVale = pdvSettingsGarantia as any;
   const cd = st.condicional;
   const caixaNovo = useCaixaNovo({ largo: wide });
+  useCaixaRecolheOMenu(caixaNovo.ligado && medidasDoCaixaNovo(vp.width, 900).estreito);
   // A coluna da venda do Caixa novo é estreita: as faixas usam o arranjo de coluna.
   const emColuna = !wide || caixaNovo.ligado;
   const faixaDaCondicional = cd && cd.ativa ? (
@@ -433,7 +437,8 @@ function CaixaScreenInner() {
   ) : null;
   const cartaoDaReserva = st.reserva ? (
     <CartaoDaReserva key={st.reserva.loja} loja={st.reserva.loja} celular={emColuna} noCarrinho={st.reserva.noCarrinho} ocupado={!!st.isProcessing}
-      comCondicional={st.reserva.comCondicional} onVender={st.reserva.vender} onCondicional={st.reserva.abrirCondicional} onJanela={st.reserva.aoAbrirFolha} />
+      comCondicional={st.reserva.comCondicional} onVender={st.reserva.vender} onCondicional={st.reserva.abrirCondicional} onJanela={st.reserva.aoAbrirFolha}
+      emLinha={caixaNovo.ligado && (!st.nadaNaVenda || (caixaEnabled && !caixaLoading && !isAberto) || !!st.semCadastro?.vazio) ? (p) => <ReservaEmLinha {...p} /> : null} />
   ) : null;
   const vendaNoLugar = st.lastSale && st.lastSale.noLugar ? st.lastSale.noLugar : null;
   const avisoNoLugar = vendaNoLugar ? (
@@ -1080,7 +1085,7 @@ function CaixaScreenInner() {
             semCadastro: sc && !semProdutos ? { aberto: semCadastroAberto, alternar: () => setSemCadastroAberto(v => !v) } : null,
             caixa: caixaEnabled && !caixaLoading ? {
               aberto: isAberto, alternar: st.openCaixaModal,
-              quem: isAberto ? [sessaoAtiva?.opened_by?.name, sessaoAtiva?.opened_at ? fmtSince(sessaoAtiva.opened_at) : null].filter(Boolean).join(" · ") || null : null,
+              quem: isAberto ? [sessaoAtiva?.opened_by?.name, sessaoAtiva?.opened_at ? haDias(sessaoAtiva.opened_at) || fmtSince(sessaoAtiva.opened_at) : null].filter(Boolean).join(" · ") || null : null,
             } : null,
             onTelaDeAntes: caixaNovo.usarAntes,
             refs: { codigo: codigoManualRef, vale: valeRef, mais: maisRef },
@@ -1095,21 +1100,21 @@ function CaixaScreenInner() {
             <FaixaDaManha />
             {faixaDaMudanca}
             {blocoDasFaixas}
-            <FaixaDeConexao />
             {operadorDoCaixa}
           </>}
-          produtos={cartaoSemProdutos || gradeDeProdutos}
+          produtos={cartaoSemProdutos || <Produtos {...gradeProps} todos={st.products} vendeSemEstoque={st.vendeSemEstoque} porPagina={PAGE_SIZE} estreito={medidasDoCaixaNovo(vp.width, 900).estreito} />}
           demonstracao={!!isDemo}
           momento={receber?.ligado ? (momento.tipo === "vazio" ? { ...momento, comCliente: false } : momento) : null}
           atalhos={{ aberta: legendaAberta, alternar: () => setLegendaAberta(v => !v) }}
           estado={{
-            semInternet, lendo: scannerListening || recebendo, ultimoCodigo: lastScannedCode, notaAutomatica: !!autoEmitNfce,
+            conexao, lendo: scannerListening || recebendo, ultimoCodigo: lastScannedCode, notaAutomatica: !!autoEmitNfce,
             aberto: caixaEnabled && !caixaLoading ? isAberto : null, abrir: caixaEnabled && !caixaLoading ? st.openCaixaModal : null,
           }}
           venda={{
             cart: doCarrinho, cabecaRef: cartHeadRef, ajustesRef, cliente: seletorDeCliente, vendedora: seletorDeVendedora,
             cupom: { value: couponApplied, onChange: v => { if (v) setCouponApplied(v); else clearCoupon(); }, onValidate: handleValidateCoupon, semInternet },
             avisos: <><FaixaNaVenda>{indicacao}</FaixaNaVenda><FaixaNaVenda>{pontosDaIndicacao}</FaixaNaVenda>{recuperada ? <VendaRecuperada {...recuperada} /> : null}<FaixaNaVenda>{cartaoDaReserva}</FaixaNaVenda><FaixaNaVenda>{faixaDaCondicional}</FaixaNaVenda></>,
+            produtos: st.products,
             caixaFechado: caixaEnabled && !caixaLoading && !isAberto, onAbrirCaixa: st.openCaixaModal,
           }}
         />
