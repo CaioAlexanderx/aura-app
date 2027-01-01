@@ -7,8 +7,8 @@ import { GRAD_BTN } from "@/components/whatsapp/waVisual";
 import { TESTID_DO_SELETOR } from "@/hooks/useCursorNaBusca";
 import { estilosDaLinha, type VisualDaLinha } from "../CartPanel";
 
-/** Marca a peça para o CSS abaixo. */
-export const peca = (nome: string): any => (WEB ? { dataSet: { cx: nome } } : null);
+/** Marca a peça para o CSS abaixo. `viaja`: a peça que muda de lugar entre os passos (novo/movimento). */
+export const peca = (nome: string, viaja?: string): any => (WEB ? { dataSet: viaja ? { cx: nome, viaja } : { cx: nome } } : null);
 
 /** O que o React Native não escreve: foco, cantos do total e o que aparece. Só transform e opacity se movem. */
 export const CSS_DO_CAIXA_NOVO = `
@@ -35,7 +35,15 @@ ${ESCURO ? '[data-cx="foto"]::after{background:rgba(5,3,15,.12)}' : ""}
 [data-cx="cats"]::-webkit-scrollbar{display:none}
 [data-cx="aperta"]{transition:transform .12s ease-out}
 [data-cx="aperta"]:active{transform:scale(.98)}
-@media (prefers-reduced-motion:reduce){[data-cx]{animation:none!important;transition:none!important}}
+[data-cx~="recuavel"]{transition:opacity .38s ease}
+[data-cx~="recuada"]{opacity:.32}
+[data-cx~="cartao"]::after{content:"";position:absolute;inset:-1px;border-radius:28px;pointer-events:none;opacity:0;box-shadow:0 0 0 1px ${LUZ.acesa},0 0 26px ${LUZ.halo};transition:opacity .4s ease}
+[data-cx~="recebendo"]::after{opacity:1}
+[data-cx="pergunta"]{animation:cx-sobe .35s cubic-bezier(.2,.8,.2,1) .12s backwards}
+[data-cx="chama"]{position:absolute;inset:-1px;border-radius:18px;opacity:0;box-shadow:0 0 0 1.5px ${LUZ.acesa},0 0 18px ${LUZ.halo};background:${C.sel};animation:cx-chama .5s ease-out}
+@keyframes cx-aro{from{opacity:0;transform:scale(.55)}}
+@keyframes cx-chama{0%{opacity:0}40%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){[data-cx],[data-cx]::before,[data-cx]::after{animation:none!important;transition:none!important}[data-cx="chama"]{opacity:.6}}
 `;
 
 /** A pílula de vidro claro com sombra (--pil e --pilS do desenho). */

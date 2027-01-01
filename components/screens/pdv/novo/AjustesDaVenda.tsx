@@ -42,8 +42,8 @@ function Campo({ valor, escrever, vazio, onEnter, onBlur, onScan, testID, numero
   );
 }
 
-export const AjustesDaVenda = forwardRef<AjustesHandle, { cart: PropsDoCarrinho; cupom: CupomDaVenda; temItens: boolean; soVales: boolean; lados: number; /** O campo abriu (true) ou a conta mudou: a venda acerta a rolagem. */ onAbrir?: (campo: boolean) => void }>(
-  function AjustesDaVenda({ cart, cupom, temItens, soVales, lados, onAbrir }, handleRef) {
+export const AjustesDaVenda = forwardRef<AjustesHandle, { cart: PropsDoCarrinho; cupom: CupomDaVenda; temItens: boolean; soVales: boolean; lados: number; /** No passo Receber só a conta fica; as teclas de cada campo continuam abrindo o dele. */ recebendo?: boolean; /** O campo abriu (true) ou a conta mudou: a venda acerta a rolagem. */ onAbrir?: (campo: boolean) => void }>(
+  function AjustesDaVenda({ cart, cupom, temItens, soVales, lados, recebendo, onAbrir }, handleRef) {
     const [qual, setQual] = useState<Qual | null>(null);
     const agora = useRef(qual);
     agora.current = qual;
@@ -71,6 +71,7 @@ export const AjustesDaVenda = forwardRef<AjustesHandle, { cart: PropsDoCarrinho;
     // Venda limpa: nenhum campo fica aberto para a próxima.
     const tinha = useRef(temItens);
     useEffect(() => { if (tinha.current && !temItens) setQual(null); tinha.current = temItens; }, [temItens]);
+    useEffect(() => { if (recebendo) setQual(null); }, [recebendo]);
     useEffect(() => { if (semCupom && agora.current === "cupom") setQual(null); }, [semCupom]);
     const c = useCupom({ onChange: cupom.onChange, onValidate: cupom.onValidate, onDone: () => { setQual(null); pedirCursorNaBusca(); } });
 
@@ -89,7 +90,7 @@ export const AjustesDaVenda = forwardRef<AjustesHandle, { cart: PropsDoCarrinho;
     useEffect(() => { if (qual || temResumo) onAbrir?.(!!qual); }, [qual, temResumo, cart.discountAmount > 0, !!avisoDoDesconto]);
     const pergunta = confirmacao ? <PerguntaDoDesconto confirmacao={confirmacao} /> : null;
     // Venda vazia: pronto e escondido, para o primeiro item só mostrar.
-    const escondido: any = !temItens && !qual && !temResumo && !cupom.value ? { display: "none" } : null;
+    const escondido: any = (!temItens || recebendo) && !qual && !temResumo && !cart.discountPending && !(cupom.value && !recebendo) ? { display: "none" } : null;
 
     const terminarDesconto = () => { confirmacao?.aoTerminarDeDigitar?.(); fechar(); };
     const botao = (q: Qual, texto: string, tem?: boolean, extra?: { desligado?: boolean; ruim?: boolean; testID: string }) => (

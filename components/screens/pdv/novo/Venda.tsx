@@ -19,6 +19,8 @@ import { GuardarMenu } from "../GuardarMenu";
 import { nomeDoPagamento, rotuloDoLadoDinheiro } from "../rotulosDoCaixa";
 import { TEXTOS_DA_TELA_FINAL as TF } from "../textosDaTelaFinal";
 import { fmt, fmtCurrency } from "../types";
+import { Receber, type PropsDoReceber } from "./Receber";
+import { useProdutoQueEntra, useTotalQueConta } from "./movimento";
 import { AjustesDaVenda, type AjustesHandle, type CupomDaVenda } from "./AjustesDaVenda";
 import { Foto } from "./Foto";
 import { tamanhoDoTotal } from "./tamanhoDoTotal";
@@ -38,6 +40,8 @@ export type PropsDaVenda = {
   onAbrirCaixa: () => void;
   /** Os produtos da loja: de onde vem a foto de cada item. */
   produtos: { id: string; image_url?: string | null }[];
+  /** O passo Receber, no lugar das formas e dos botões. null = fora dele. */
+  receber?: (PropsDoReceber & { passoRef: any }) | null;
   estreito: boolean; baixo: boolean;
 };
 
@@ -64,8 +68,9 @@ function Pessoa({ b, nome, falta, icone, tecla, aoAbrir }: { b: any; nome: strin
 }
 
 const ESCONDIDO: any = { display: "none" };
+const ITEM: any = { position: "relative" };
 
-export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, avisos, caixaFechado, onAbrirCaixa, produtos, estreito, baixo }: PropsDaVenda) {
+export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, avisos, caixaFechado, onAbrirCaixa, produtos, receber, estreito, baixo }: PropsDaVenda) {
   const { settings } = usePdvSettings();
   const matcon = useMemo(() => readMatconSettings(settings), [settings]);
   const r = regrasDoCarrinho(cart, !!matcon.matcon_enabled);
@@ -89,6 +94,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
   const [seletor, setSeletor] = useState<string | null>(null);
   const aoAbrir = useCallback((qual: string, aberto: boolean) => setSeletor((a) => (aberto ? qual : a === qual ? null : a)), []);
   const raiz = useRef<any>(null);
+  useProdutoQueEntra(raiz, items);
   const trazer = (alvo: string) => { if (WEB) raiz.current?.querySelector?.(alvo)?.scrollIntoView?.({ block: "nearest" }); };
   // Tela baixa: tudo rola junto, e o que abre rola até ficar inteiro. Nas outras, o escolhido continua à vista.
   const mostrar = (campo: boolean) => {
@@ -102,11 +108,11 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
     <Pilula peq testID="cta-adicionar-comanda" onPress={comanda.onAdd} extra={peca("aperta")} estilo={{ minHeight: 42 }}>{T.adicionarAComanda}</Pilula>
   ) : null;
   const linhaDeAvisos = { paddingHorizontal: lados };
-  const ajustes = <AjustesDaVenda ref={ajustesRef} cart={cart} cupom={cupom} temItens={temItens} soVales={r.soVales} lados={lados} onAbrir={mostrar} />;
+  const ajustes = <AjustesDaVenda ref={ajustesRef} cart={cart} cupom={cupom} temItens={temItens} soVales={r.soVales} lados={lados} recebendo={!!receber} onAbrir={mostrar} />;
   const corpoDoTotal = tamanhoDoTotal(grande, estreito, baixo);
 
   return (
-    <View testID="caixa-novo-venda" {...(WEB ? ({ role: "complementary", "aria-label": T.venda } as any) : null)} ref={raiz} style={[cartaoPrincipal(28), { flex: 1, minHeight: 0 }]}>
+    <View testID="caixa-novo-venda" {...(WEB ? ({ role: "complementary", "aria-label": T.venda } as any) : null)} ref={raiz} {...peca(receber ? "cartao recebendo" : "cartao")} style={[cartaoPrincipal(28), { flex: 1, minHeight: 0 }]}>
       <View ref={cabecaRef} style={{
         flexDirection: "row", alignItems: "center", gap: 10, minHeight: baixo ? 50 : 60, paddingHorizontal: lados, flexShrink: 0,
         backgroundColor: SECAO.cabeca, borderBottomWidth: 1, borderBottomColor: SECAO.cabecaLinha, borderTopLeftRadius: 27, borderTopRightRadius: 27,
@@ -170,8 +176,8 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
             </View>
           )}
           {items.map((it) => (
+            <View key={it.productId} {...(WEB ? ({ dataSet: { item: it.productId } } as any) : null)} style={ITEM}>
             <CartItem
-              key={it.productId}
               visual={linhaDaVenda()}
               miniatura={fotos.size ? <Foto uri={fotos.get(it.productBaseId)} nome={it.name} raio={12} letra={20} testID="carrinho-miniatura" /> : undefined}
               estreito
@@ -193,6 +199,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
               travado={!!condicional}
               saindo={!!cart.linhaSaindo && cart.linhaSaindo === it.productId}
             />
+            </View>
           ))}
         </View>
         {baixo ? ajustes : null}
@@ -201,7 +208,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
       </ScrollView>
 
       {/* Fora da tela baixa os ajustes ficam sempre à vista, embaixo dos itens. */}
-      {baixo ? null : <ScrollView {...peca("rola")} style={{ flexGrow: 0, flexShrink: 1, minHeight: tem ? 44 : 0 }}>{ajustes}</ScrollView>}
+      {baixo ? null : <ScrollView {...peca("rola")} style={{ flexGrow: 0, flexShrink: 1, minHeight: tem && !receber ? 44 : 0 }}>{ajustes}</ScrollView>}
 
       <View style={{ flexShrink: 0 }}>
 
@@ -211,7 +218,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
             <View {...peca("total")} testID="caixa-novo-total" style={{ position: "relative", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 9, paddingHorizontal: 14, paddingBottom: 5 }}>
               {WEB ? <Cantos /> : null}
               <Text style={estiloMeta(12)}>{T.total}</Text>
-              <Text numberOfLines={1} accessibilityLabel={"R$ " + grande} style={tx(corpoDoTotal, C.ink, "800", { letterSpacing: -0.045 * corpoDoTotal, lineHeight: baixo ? 40 : 51, ...(WEB ? { fontVariant: ["tabular-nums"], whiteSpace: "nowrap" } : null) })}>{"R$ " + grande}</Text>
+              <Total valor={cart.total} estilo={tx(corpoDoTotal, C.ink, "800", { letterSpacing: -0.045 * corpoDoTotal, lineHeight: baixo ? 40 : 51, ...(WEB ? { fontVariant: ["tabular-nums"], whiteSpace: "nowrap" } : null) })} />
             </View>
             {cart.pricePair ? (
               <View testID="carrinho-par-precos" style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
@@ -225,6 +232,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
             ) : null}
           </View>
 
+          {receber ? <Receber {...semRef(receber)} ref={receber.passoRef} parte={Math.abs(receber.total - cart.total) > 0.005} baixo={baixo} estreito={estreito} /> : <>
           <View style={tem ? null : ESCONDIDO}><Pagamento cart={cart} formas={formas} splitOn={r.splitOn} podeDividir={r.splitAvailable} baixo={baixo} /></View>
 
           {baixo ? null : naComanda}
@@ -238,11 +246,28 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
                 texto={isProcessing ? TF.botaoFinalizando : condicional ? condicional.textoDoBotao : T.finalizar} />
             )}
           </View>
+          </>}
         </View>
       </View>
     </View>
   );
 }
+
+const semRef = ({ passoRef: _, ...resto }: PropsDoReceber & { passoRef: any }): PropsDoReceber => resto;
+
+/** O total. Na tela ele conta até o valor novo; o leitor de tela só encontra o final. */
+function Total({ valor, estilo }: { valor: number; estilo: any }) {
+  const ref = useRef<any>(null);
+  const texto = (n: number) => "R$ " + fmt(n);
+  useTotalQueConta(ref, valor, texto);
+  return (
+    <>
+      <Text ref={ref} numberOfLines={1} aria-hidden {...peca("valor", "total")} style={estilo}>{texto(valor)}</Text>
+      {WEB ? <Text style={SO_PARA_LER} testID="caixa-novo-total-final">{texto(valor)}</Text> : null}
+    </>
+  );
+}
+const SO_PARA_LER: any = { position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" };
 
 /** Orçamento, Condicional e Pedido, com o nome que a loja já vê. */
 function BotaoDoMeio({ cart, r, estreito, temItens }: { cart: PropsDoCarrinho; r: ReturnType<typeof regrasDoCarrinho>; estreito: boolean; temItens: boolean }) {
@@ -287,9 +312,9 @@ function Pagamento({ cart, formas, splitOn, podeDividir, baixo }: { cart: PropsD
     return (
       <View style={grade} testID="caixa-novo-formas">
         {formas.map((m) => (
-          <Pilula key={m.key} on={cart.activePay === m.key} onPress={() => cart.onPay(m.key)} testID={"pagamento-" + m.key} extra={{ "aria-pressed": cart.activePay === m.key, ...peca("aperta") }} estilo={cel}>{nome(m.label)}</Pilula>
+          <Pilula key={m.key} on={cart.activePay === m.key} onPress={() => cart.onPay(m.key)} testID={"pagamento-" + m.key} extra={{ "aria-pressed": cart.activePay === m.key, ...peca("aperta", m.key) }} estilo={cel}>{nome(m.label)}</Pilula>
         ))}
-        {podeDividir ? <Pilula onPress={cart.onToggleSplit} testID="pagamento-dividir" extra={peca("aperta")} estilo={[cel, WEB ? { gridColumn: `span ${sobra}` } : null]}>{nome(T.dividir)}</Pilula> : null}
+        {podeDividir ? <Pilula onPress={cart.onToggleSplit} testID="pagamento-dividir" extra={peca("aperta", "dividir")} estilo={[cel, WEB ? { gridColumn: `span ${sobra}` } : null]}>{nome(T.dividir)}</Pilula> : null}
       </View>
     );
   }

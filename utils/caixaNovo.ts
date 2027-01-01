@@ -96,6 +96,13 @@ export const TEXTOS_DO_CAIXA_NOVO = {
   orcamento: "Orçamento",
   salvarOrcamento: "Salvar orçamento",
   finalizar: "Finalizar venda",
+  // Receber
+  voltar: "Voltar",
+  registrar: "Registrar venda",
+  // Venda registrada
+  vendaNumero: (n: string) => "Venda " + n,
+  registrada: "Venda registrada",
+  podeBipar: "Pode bipar o próximo produto. A venda nova começa sozinha.",
   // Estado, no fim da barra
   lendo: "Lendo",
   caixaAberto: "Caixa aberto",

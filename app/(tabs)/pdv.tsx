@@ -995,7 +995,8 @@ function CaixaScreenInner() {
   ) : null;
 
   // ── Passo Receber e barra de teclas (31/12/2026) ──────────────
-  const passoReceber = recebendo ? (
+  // No Caixa novo o passo mora no cartão da venda (novo/Receber) e a lista fica.
+  const passoReceber = recebendo && !caixaNovo.ligado ? (
     <View ref={linhaDaBuscaRef}>
       <PassoReceber
         ref={passoRef}
@@ -1091,9 +1092,9 @@ function CaixaScreenInner() {
             refs: { codigo: codigoManualRef, vale: valeRef, mais: maisRef },
           }}
           embaixoDaBusca={<>{previaDoCampo}{dicaDaBusca}{linhaSemCadastro}</>}
-          receber={passoReceber}
-          filtros={semProdutos || recebendo ? null : { categorias: categories, categoria: cat, escolher: setCat, zerados: { quantos: outOfStockCount, mostrando: showOutOfStock, alternar: alternarZerados } }}
-          familias={st.familiasDoCaixa && !recebendo ? { itens: st.familiasDoCaixa, ativa: st.familia, escolher: st.setFamilia } : null}
+          filtros={semProdutos ? null : { categorias: categories, categoria: cat, escolher: setCat, zerados: { quantos: outOfStockCount, mostrando: showOutOfStock, alternar: alternarZerados } }}
+          familias={st.familiasDoCaixa ? { itens: st.familiasDoCaixa, ativa: st.familia, escolher: st.setFamilia } : null}
+          registrada={null}
           avisosDaLista={<>
             {avisoDaAssinatura}
             {!auth.isDemo && !semProdutos && <ConviteDeAvisos />}
@@ -1114,6 +1115,10 @@ function CaixaScreenInner() {
             cart: doCarrinho, cabecaRef: cartHeadRef, ajustesRef, cliente: seletorDeCliente, vendedora: seletorDeVendedora,
             cupom: { value: couponApplied, onChange: v => { if (v) setCouponApplied(v); else clearCoupon(); }, onValidate: handleValidateCoupon, semInternet },
             avisos: <><FaixaNaVenda>{indicacao}</FaixaNaVenda><FaixaNaVenda>{pontosDaIndicacao}</FaixaNaVenda>{recuperada ? <VendaRecuperada {...recuperada} /> : null}<FaixaNaVenda>{cartaoDaReserva}</FaixaNaVenda><FaixaNaVenda>{faixaDaCondicional}</FaixaNaVenda></>,
+            receber: recebendo ? {
+              passoRef, total: st.aPagar, formas: receber.formas, escolhida: receber.escolhida, chamada: receber.chamada, ocupado: !!cartProps.isProcessing,
+              onEscolher: receber.escolher, onVoltar: receber.voltar, onRegistrar: receber.confirmar, onDividir: cartProps.onToggleSplit || null,
+            } : null,
             produtos: st.products,
             caixaFechado: caixaEnabled && !caixaLoading && !isAberto, onAbrirCaixa: st.openCaixaModal,
           }}

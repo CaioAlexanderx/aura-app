@@ -21,8 +21,9 @@ import { UNIDADES_IMPLICITAS, stockLabel, type GridProduct } from "../ProductGri
 import { SeloComClientes } from "../SeloComClientes";
 import { SeloParaResolver } from "../SeloParaResolver";
 import { TEXTOS_DOS_ATALHOS } from "../textosDosAtalhos";
-import { fmtCurrency, productLetter } from "../types";
+import { fmtCurrency } from "../types";
 import { Foto } from "./Foto";
+import { saiuDe } from "./movimento";
 import { Selo } from "./pecas";
 import { peca, semQuebra, v, vidro } from "./visual";
 
@@ -102,7 +103,8 @@ const Cartao = memo(function Cartao({ p, qtd, clicar, comFoto, matcon, vendeSem,
   const lados = comFoto ? 6 : 0;
   const colocar = () => {
     const b = WEB && raiz.current?.getBoundingClientRect ? raiz.current.getBoundingClientRect() : null;
-    clicar(p, b ? { x: b.left + b.width / 2 - 22, y: b.top + b.height / 3, accent: "#8b5cf6", letter: productLetter(p.name) } : undefined);
+    if (b) saiuDe(b.left + b.width / 2, b.top + b.height / 3);
+    clicar(p);
   };
   const selo = e.tipo === "normal" ? null : <Selo tom={sem ? "ruim" : "atenc"} texto={e.texto} testID={"produto-estoque-" + p.id} />;
   return (

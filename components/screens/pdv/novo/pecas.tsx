@@ -22,8 +22,8 @@ export function Selo({ tom, texto, testID, label }: { tom: Tom; texto: string; t
 }
 
 /** O botão cheio da tela: um só por vez. A tecla vai na cápsula; sem teclado, a seta. */
-export function BotaoCheio({ texto, acao, onPress, desligado, inativo, ocupado, estreito, testID }: {
-  texto: string; acao?: AcaoDoCaixa; onPress: () => void;
+export function BotaoCheio({ texto, acao, tecla, onPress, desligado, inativo, ocupado, estreito, testID }: {
+  texto: string; acao?: AcaoDoCaixa; /** A tecla, quando ela não é de uma ação do mapa. */ tecla?: string; onPress: () => void;
   /** Não aperta. */
   desligado?: boolean;
   /** Aperta, e o aviso diz o que falta. */
@@ -40,8 +40,8 @@ export function BotaoCheio({ texto, acao, onPress, desligado, inativo, ocupado, 
       style={[v.cheio, estreito && v.cheioEstreito, apagado && v.cheioDesligado]}
     >
       <Text style={tx(estreito ? 14 : 15, apagado ? C.ink3 : "#fff", "700", semQuebra)} numberOfLines={1}>{texto}</Text>
-      {ocupado ? null : acao && teclado
-        ? <EtiquetaDeTecla acao={acao} style={[v.teclaDaCapsula, apagado && { backgroundColor: C.line, color: C.ink3 }] as any} />
+      {ocupado ? null : (acao || tecla) && teclado
+        ? <EtiquetaDeTecla acao={acao} texto={tecla} style={[v.teclaDaCapsula, apagado && { backgroundColor: C.line, color: C.ink3 }] as any} />
         : <View style={[v.capsula, apagado && { backgroundColor: C.line }]}><IconeSeta size={16} cor={apagado ? C.ink3 : "#fff"} /></View>}
     </Pressable>
   );
