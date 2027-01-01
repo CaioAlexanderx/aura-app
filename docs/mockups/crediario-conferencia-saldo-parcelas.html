@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crediário · quando as parcelas não fecham com o saldo</title>
+<style>
+:root{
+  --bg:#f6f5fb; --card:#ffffff; --ink:#1c1830; --ink2:#4b4662; --ink3:#7a7591; --line:#e7e4f0;
+  --green:#059669; --greenT:#047857; --greenD:rgba(5,150,105,.09);
+  --amber:#d97706; --amberT:#92400e; --amberD:rgba(217,119,6,.10);
+  --red:#dc2626;   --redT:#b91c1c;   --redD:rgba(220,38,38,.08);
+  --violet:#7c3aed; --violetT:#6d28d9; --violetD:rgba(124,58,237,.09);
+  --ease:cubic-bezier(.4,0,.2,1);
+}
+:root[data-t="dark"]{
+  --bg:#0f0c1a; --card:#1a1628; --ink:#f1eff8; --ink2:#c9c4dc; --ink3:#8d87a6; --line:#2c2740;
+  --green:#34d399; --greenT:#34d399; --greenD:rgba(52,211,153,.10);
+  --amber:#fbbf24; --amberT:#fbbf24; --amberD:rgba(251,191,36,.10);
+  --red:#f87171;   --redT:#f87171;   --redD:rgba(248,113,113,.10);
+  --violet:#a78bfa; --violetT:#c4b5fd; --violetD:rgba(167,139,250,.12);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px max(16px,env(safe-area-inset-left)) 56px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+h1{font-size:22px;margin:0}
+h2{font-size:15px;margin:0 0 10px}
+p.lead{color:var(--ink2);margin:6px 0 0;max-width:76ch}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;cursor:pointer}
+button.tg{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:9px 14px;min-height:40px}
+button.tg[aria-pressed="true"]{background:var(--violet);color:#fff;border-color:var(--violet)}
+.cols{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.cols{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.tag{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-bottom:8px}
+.note{font-size:12.5px;color:var(--ink2)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--ink3);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+
+/* a ficha */
+.ficha{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-height:640px;display:flex;flex-direction:column}
+.fh{padding:16px 16px 12px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:var(--violet);flex:none}
+.fh b{display:block;font-size:16px}
+.fh small{color:var(--ink3)}
+.selo{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;border-radius:99px;padding:4px 10px;white-space:nowrap}
+.selo i{width:7px;height:7px;border-radius:50%;display:block}
+.s-ok{background:var(--greenD);color:var(--greenT)}.s-ok i{background:var(--green)}
+.s-rev{background:var(--violetD);color:var(--violetT)}.s-rev i{background:var(--violet)}
+.fatos{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px}
+.fato{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.fato span{display:block;font-size:11.5px;color:var(--ink3)}
+.fato b{font-size:18px;font-variant-numeric:tabular-nums}
+.fato small{display:block;color:var(--ink3);font-size:12px}
+.corpo{padding:0 16px 16px;display:flex;flex-direction:column;gap:12px}
+
+/* o aviso novo */
+.aviso{border:1px solid var(--violet);background:var(--violetD);border-radius:14px;padding:14px}
+.aviso h3{margin:0 0 4px;font-size:15px}
+.aviso p{margin:0;color:var(--ink2)}
+.conta{margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 12px}
+.conta div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.conta div:last-child{border-bottom:0;font-weight:700}
+.conta div:last-child span:last-child{color:var(--violetT)}
+.pergunta{font-weight:700;margin:2px 0 8px}
+.acoes{display:flex;flex-direction:column;gap:8px}
+.bt{display:block;width:100%;text-align:left;border-radius:12px;padding:11px 14px;min-height:48px;border:1px solid var(--violet);background:var(--violet);color:#fff}
+.bt small{display:block;font-weight:400;opacity:.92;font-size:12.5px}
+.bt b{display:block}
+.bt.sec{background:var(--card);color:var(--ink);border-color:var(--line)}
+.bt.sec small{color:var(--ink3);opacity:1}
+.bt:active{transform:scale(.99)}
+.link{background:none;border:0;color:var(--violetT);padding:10px 2px;text-align:left;min-height:40px;text-decoration:underline}
+
+.carne{border:1px solid var(--line);border-radius:14px;padding:12px}
+.carne h4{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.parc{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.parc:last-child{border-bottom:0}
+.circ{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;border:1.5px solid var(--line);color:var(--ink3);flex:none}
+.parc span.d{flex:1;color:var(--ink2)}
+.parc .nova{font-size:11px;font-weight:700;color:var(--violetT);background:var(--violetD);border-radius:99px;padding:2px 8px;margin-left:6px}
+.parc s{color:var(--ink3)}
+.fiado{border:1px dashed var(--line);border-radius:14px;padding:12px}
+.fiado b{display:block}
+.fiado .bt{margin-top:10px}
+
+/* confirmacao (folha de baixo) */
+.veu{position:absolute;inset:0;background:rgba(15,12,26,.45);display:none;align-items:flex-end}
+.veu.on{display:flex}
+.folha{background:var(--card);width:100%;border-radius:18px 18px 0 0;padding:18px 16px 16px;animation:sobe .22s var(--ease)}
+@keyframes sobe{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.folha{animation:none}}
+.folha h3{margin:0 0 6px;font-size:16px}
+.folha p{margin:0 0 10px;color:var(--ink2)}
+.antes-depois{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 14px}
+.antes-depois div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.antes-depois span{display:block;font-size:11.5px;color:var(--ink3)}
+.antes-depois b{font-variant-numeric:tabular-nums}
+.folha .linha{display:flex;gap:8px}
+.folha .linha .bt{text-align:center}
+.pronto{border:1px solid var(--green);background:var(--greenD);color:var(--greenT);border-radius:12px;padding:12px 14px;font-weight:600}
+[hidden]{display:none!important}
+
+/* enquanto a conta nao e acertada */
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+@media (max-width:860px){.duo{grid-template-columns:1fr}}
+.tela{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.tela .topo{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.tela .topo b{font-size:15px}
+.tela .topo span{color:var(--ink3);font-size:12.5px}
+.tela .miolo{padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.formas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.forma{border:1px solid var(--line);border-radius:10px;padding:10px 4px;text-align:center;font-size:12.5px;color:var(--ink2);background:var(--card);min-height:44px}
+.forma.on{border-color:var(--violet);background:var(--violetD);color:var(--violetT);font-weight:700}
+.campo{display:flex;flex-direction:column;gap:4px}
+.campo label{font-size:12px;color:var(--ink3)}
+.campo .cx{border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.campo .cx small{color:var(--ink3)}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.espera{border:1px solid var(--violet);background:var(--violetD);border-radius:14px;padding:14px}
+.espera h3{margin:0 0 4px;font-size:15px}
+.espera p{margin:0 0 10px;color:var(--ink2)}
+.ops{display:flex;flex-direction:column;gap:8px}
+.op{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:48px;background:var(--card);color:var(--ink);text-align:left;width:100%}
+.op b{flex:1}
+.op small{color:var(--ink3);font-size:12px}
+.op.pausa{background:transparent;border-style:dashed;color:var(--ink3)}
+.op.pausa small{color:var(--violetT);font-weight:700}
+.pisca{animation:pisca 1.1s var(--ease) 1}
+@keyframes pisca{0%,100%{box-shadow:0 0 0 0 transparent}40%{box-shadow:0 0 0 4px var(--violetD),0 0 0 5px var(--violet)}}
+@media (prefers-reduced-motion:reduce){.pisca{animation:none;outline:2px solid var(--violet)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div>
+    <h1>Crediário: quando as parcelas não fecham com o saldo</h1>
+    <p class="lead">Mockup para aprovação (06/12/2026). Mostra o aviso na ficha da cliente quando o que falta pagar e a soma das parcelas em aberto são diferentes: o que difere, de quanto, e o que a lojista pode fazer com um toque. Cliente e valores são de exemplo. Toque nos botões da ficha para ver a confirmação e o resultado. Mais abaixo: o que fica em espera enquanto a conta não é acertada, e o vencimento de 30 dias no Caixa.</p>
+  </div>
+
+  <div class="bar" id="casos" role="group" aria-label="Situação da ficha">
+    <button class="tg" data-c="menos" aria-pressed="true">Falta parcela</button>
+    <button class="tg" data-c="mais" aria-pressed="false">Parcela a mais</button>
+    <button class="tg" data-c="credito" aria-pressed="false">Tem crédito e parcela aberta</button>
+    <button class="tg" data-c="fiado" aria-pressed="false">Fiado antigo (sem aviso)</button>
+    <button class="tg" data-c="ok" aria-pressed="false">Tudo certo (sem aviso)</button>
+    <span style="flex:1"></span>
+    <button class="tg" id="tema" aria-pressed="false">Tema escuro</button>
+  </div>
+
+  <div class="bar" id="quem" role="group" aria-label="Quem está usando">
+    <span class="note">Quem está usando:</span>
+    <button class="tg" data-q="dono" aria-pressed="true">Dono ou gerente</button>
+    <button class="tg" data-q="equipe" aria-pressed="false">Caixa ou vendedor</button>
+  </div>
+
+  <div class="cols">
+    <!-- A FICHA -->
+    <div class="ficha" id="ficha">
+      <div class="fh">
+        <div class="av">MA</div>
+        <div><b>Maria Aparecida</b><small>cliente de exemplo</small></div>
+        <span class="selo s-rev" id="selo"><i></i><span id="seloT">Conferir</span></span>
+      </div>
+      <div class="fatos">
+        <div class="fato"><span>Falta pagar</span><b id="fFalta">R$ 2.000,00</b><small id="fFaltaD">em 1 compra</small></div>
+        <div class="fato"><span>O que vem agora</span><b id="fAgora" style="font-size:15px">Conferir as contas</b><small id="fAgoraD">veja o aviso abaixo</small></div>
+      </div>
+      <div class="corpo">
+        <div class="pronto" id="pronto" hidden></div>
+        <div class="aviso" id="aviso"></div>
+        <div id="lista"></div>
+      </div>
+
+      <div class="veu" id="veu" role="dialog" aria-modal="true" aria-labelledby="fT">
+        <div class="folha">
+          <h3 id="fT"></h3>
+          <p id="fP"></p>
+          <div class="antes-depois" id="fAD"></div>
+          <div class="linha">
+            <button class="bt sec" id="fNao"><b>Voltar</b></button>
+            <button class="bt" id="fSim"><b id="fSimT">Confirmar</b></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXPLICACAO -->
+    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div class="panel">
+        <div class="tag">O que se decide aqui</div>
+        <table>
+          <tr><th>Ponto</th><th>Proposta</th></tr>
+          <tr><td>Onde aparece</td><td>No topo da aba de parcelas da ficha, antes dos carnês. Na lista do Crediário a cliente ganha o selo violeta "Conferir", que já existe.</td></tr>
+          <tr><td>Quando aparece</td><td>Só quando há diferença de verdade. O fiado antigo (compra gravada sem data, antes desta mudança) continua como está, sem aviso e sem espera. Diferença de um centavo não conta.</td></tr>
+          <tr><td>Quem acerta</td><td>Só o dono e o gerente. Caixa e vendedor veem o aviso e a conta, sem os botões, com o pedido de chamar um dos dois.</td></tr>
+          <tr><td>Enquanto não acerta</td><td>Para essa cliente ficam em espera: venda nova no crediário, compra lançada pela ficha, renegociar e juntar. Receber, devolver e trocar continuam livres. Veja mais abaixo.</td></tr>
+          <tr><td>O que diz</td><td>A conta em três linhas: quanto falta pagar, quanto as parcelas somam e a diferença. Sem termo técnico.</td></tr>
+          <tr><td>O que oferece</td><td>Uma pergunta: qual dos dois números está certo? Cada resposta é um botão que já diz o valor. O outro número acompanha.</td></tr>
+          <tr><td>Antes de gravar</td><td>Uma confirmação com o antes e o depois. Nada muda sem a lojista confirmar, e é sempre uma cliente por vez.</td></tr>
+          <tr><td>Depois</td><td>Faixa verde na ficha e uma linha "Acerto da conta" no histórico da cliente.</td></tr>
+        </table>
+      </div>
+      <div class="panel">
+        <div class="tag">Textos de cada situação</div>
+        <table id="textos"></table>
+      </div>
+      <div class="panel">
+        <div class="tag">O que muda sozinho, sem tela nova</div>
+        <p class="note" style="margin:0 0 8px">Com a correção do servidor, as situações abaixo deixam de gerar diferença. A lojista só nota pelo resultado:</p>
+        <div class="carne" style="margin-bottom:8px">
+          <h4><span>Recebimento desfeito depois de renegociar</span></h4>
+          <div class="parc"><span class="circ">1</span><span class="d">10/01</span><b>R$ 400,00</b></div>
+          <div class="parc"><span class="circ">2</span><span class="d">10/02</span><b>R$ 400,00</b></div>
+          <div class="parc"><span class="circ">3</span><span class="d">10/01 <span class="nova">Recebimento desfeito</span></span><b>R$ 300,00</b></div>
+        </div>
+        <p class="note" style="margin:0">O valor que voltou a ser devido ganha uma parcela própria no mesmo carnê, com essa marca. Ela nunca nasce atrasada. Cliente com crédito na loja que compra parcelado já vê o crédito descontado das primeiras parcelas.</p>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <h2 style="font-size:18px">Enquanto a conta não é acertada</h2>
+    <p class="lead">Decisão do Caio (06/12): valor solto não pode virar bola de neve. Enquanto as parcelas de uma cliente não fecham, o que aumenta ou reorganiza a dívida dela espera o acerto. Receber nunca espera. E toda venda no crediário passa a ter vencimento: se ninguém escolher, fica para 30 dias.</p>
+  </div>
+
+  <div class="bar" id="cxCasos" role="group" aria-label="Cliente no Caixa">
+    <span class="note">No Caixa, a cliente escolhida:</span>
+    <button class="tg" data-x="certa" aria-pressed="false">Está com a conta certa</button>
+    <button class="tg" data-x="conferir" aria-pressed="true">Tem conta para conferir</button>
+  </div>
+
+  <div class="duo">
+    <!-- CAIXA -->
+    <div class="tela" id="caixa">
+      <div class="topo"><b>Caixa · como vai pagar?</b><span>Maria Aparecida · R$ 180,00</span></div>
+      <div class="miolo">
+        <div class="formas">
+          <div class="forma">Pix</div><div class="forma">Dinheiro</div><div class="forma">Cartão</div><div class="forma on">Crediário</div>
+        </div>
+        <div id="cxCorpo"></div>
+      </div>
+    </div>
+
+    <!-- FICHA: o que espera e o que nao espera -->
+    <div class="tela">
+      <div class="topo"><b>Ficha da Maria · o que dá para fazer</b><span>conta para conferir</span></div>
+      <div class="miolo">
+        <div class="ops">
+          <button class="op"><b>Receber</b><small>continua livre</small></button>
+          <button class="op"><b>Devolução ou troca</b><small>continua livre</small></button>
+          <button class="op pausa" data-ir><b>Lançar compra</b><small>Acerte a conta primeiro</small></button>
+          <button class="op pausa" data-ir><b>Renegociar</b><small>Acerte a conta primeiro</small></button>
+          <button class="op pausa" data-ir><b>Juntar ao carnê</b><small>Acerte a conta primeiro</small></button>
+        </div>
+        <p class="note" style="margin:0">Tocar em qualquer um dos três leva direto ao aviso no topo da ficha, com a conta e os botões de acerto. Depois do acerto, tudo volta a funcionar na hora.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="tag">Textos da espera</div>
+    <table>
+      <tr><th>Onde</th><th>Texto</th></tr>
+      <tr><td>Caixa, crediário</td><td><b>Antes de vender no crediário para a Maria, acerte a conta dela</b><br>As parcelas dela não fecham com o que falta pagar. É rápido: um toque na ficha resolve. Botões: "Acertar a conta agora" e "Receber de outra forma".</td></tr>
+      <tr><td>Caixa, caixa ou vendedor</td><td>Mesmo título. No lugar do botão de acerto: "Só o dono ou o gerente pode acertar a conta. Chame um deles, ou receba de outra forma."</td></tr>
+      <tr><td>Ficha</td><td>Lançar compra, Renegociar e Juntar ao carnê ficam com a marca "Acerte a conta primeiro" e levam ao aviso.</td></tr>
+      <tr><td>Se alguma operação fosse deixar valor solto</td><td>"Não gravamos esta operação: ela deixaria as parcelas diferentes do que o cliente deve. Nada mudou na ficha. Tente de novo e, se o aviso voltar, fale com o suporte da Aura." Nada é gravado.</td></tr>
+      <tr><td>Vencimento no Caixa</td><td>Campo "Vence em" sempre visível no crediário, já preenchido com 30 dias. Dá para trocar a data; não existe mais "sem data".</td></tr>
+    </table>
+  </div>
+</div>
+
+<script>
+const R = (n) => 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const CASOS = {
+  menos: {
+    selo: ['s-rev', 'Conferir'], falta: 2000, faltaD: 'em 2 compras', agora: 'Conferir as contas', agoraD: 'veja o aviso abaixo',
+    titulo: 'As parcelas não fecham com o que falta pagar',
+    texto: 'A Maria deve R$ 2.000,00, mas as parcelas em aberto somam R$ 1.100,00. Ficaram R$ 900,00 sem parcela.',
+    conta: [['Falta pagar', 2000], ['Parcelas em aberto', 1100], ['Sem parcela', 900]],
+    parcelas: [[1, '10/01', 550], [2, '10/02', 550]],
+    acoes: [
+      { id: 'refazer', b: 'Ela deve R$ 2.000,00', s: 'Refazer as parcelas para somar esse valor',
+        t: 'Refazer as parcelas', p: 'Você escolhe em quantas vezes e a data da primeira. O que falta pagar não muda.',
+        ad: [['Parcelas hoje', '2 de R$ 550,00'], ['Parcelas novas', '4 de R$ 500,00']], sim: 'Refazer em 4 vezes',
+        ok: 'Pronto. As parcelas agora somam R$ 2.000,00, igual ao que falta pagar.',
+        depois: { falta: 2000, parcelas: [[1, '10/01', 500], [2, '10/02', 500], [3, '10/03', 500], [4, '10/04', 500]] } },
+      { id: 'baixar', sec: true, b: 'Ela deve R$ 1.100,00', s: 'As parcelas estão certas: tirar R$ 900,00 do que falta pagar',
+        t: 'Acertar o que falta pagar', p: 'As parcelas ficam como estão. Fica registrado no histórico como "Acerto da conta".',
+        ad: [['Falta pagar hoje', 'R$ 2.000,00'], ['Passa a ser', 'R$ 1.100,00']], sim: 'Acertar para R$ 1.100,00',
+        ok: 'Pronto. O que falta pagar agora é R$ 1.100,00, igual às parcelas.',
+        depois: { falta: 1100, parcelas: [[1, '10/01', 550], [2, '10/02', 550]] } },
+    ],
+  },
+  mais: {
+    selo: ['s-rev', 'Conferir'], falta: 450, faltaD: 'em 1 compra', agora: 'Conferir as contas', agoraD: 'veja o aviso abaixo',
+    titulo: 'As parcelas cobram mais do que a Maria deve',
+    texto: 'As parcelas em aberto somam R$ 600,00, mas ela deve R$ 450,00. São R$ 150,00 a mais nas parcelas.',
+    conta: [['Parcelas em aberto', 600], ['Falta pagar', 450], ['A mais nas parcelas', 150]],
+    parcelas: [[1, '10/01', 200], [2, '10/02', 200], [3, '10/03', 200]],
+    acoes: [
+      { id: 'tirar', b: 'Ela deve R$ 450,00', s: 'Tirar R$ 150,00 das parcelas, a começar pela última',
+        t: 'Tirar R$ 150,00 das parcelas', p: 'Sai da última parcela para a primeira. O que falta pagar não muda.',
+        ad: [['Parcela 3 hoje', 'R$ 200,00'], ['Passa a ser', 'R$ 50,00']], sim: 'Tirar das parcelas',
+        ok: 'Pronto. As parcelas agora somam R$ 450,00, igual ao que falta pagar.',
+        depois: { falta: 450, parcelas: [[1, '10/01', 200], [2, '10/02', 200], [3, '10/03', 50]] } },
+      { id: 'somar', sec: true, b: 'Ela deve R$ 600,00', s: 'As parcelas estão certas: somar R$ 150,00 ao que falta pagar',
+        t: 'Acertar o que falta pagar', p: 'As parcelas ficam como estão. Fica registrado no histórico como "Acerto da conta".',
+        ad: [['Falta pagar hoje', 'R$ 450,00'], ['Passa a ser', 'R$ 600,00']], sim: 'Acertar para R$ 600,00',
+        ok: 'Pronto. O que falta pagar agora é R$ 600,00, igual às parcelas.',
+        depois: { falta: 600, parcelas: [[1, '10/01', 200], [2, '10/02', 200], [3, '10/03', 200]] } },
+    ],
+  },
+  credito: {
+    selo: ['s-rev', 'Conferir'], falta: 0, faltaD: 'tem R$ 30,00 de crédito', agora: 'Conferir as contas', agoraD: 'veja o aviso abaixo',
+    titulo: 'A Maria não deve nada, mas ainda há parcela em aberto',
+    texto: 'Ela tem R$ 30,00 de crédito na loja e há R$ 100,00 em parcelas abertas. Essas parcelas não têm o que cobrar.',
+    conta: [['Parcelas em aberto', 100], ['Falta pagar', 0], ['A mais nas parcelas', 100]],
+    parcelas: [[1, '10/01', 100]],
+    acoes: [
+      { id: 'tirar', b: 'Tirar as parcelas em aberto', s: 'Ela não deve nada: a parcela de R$ 100,00 sai',
+        t: 'Tirar a parcela em aberto', p: 'O crédito de R$ 30,00 continua na ficha.',
+        ad: [['Parcelas hoje', 'R$ 100,00'], ['Passam a ser', 'R$ 0,00']], sim: 'Tirar a parcela',
+        ok: 'Pronto. Não há mais parcela em aberto. O crédito de R$ 30,00 continua.',
+        depois: { falta: 0, parcelas: [] } },
+    ],
+    dica: 'Se falta lançar uma compra, lance pela ficha e a parcela passa a valer.',
+  },
+  fiado: {
+    selo: ['s-ok', 'Em dia'], falta: 150, faltaD: 'em 1 compra', agora: 'Sem data combinada', agoraD: 'receba qualquer valor',
+    fiado: 150,
+  },
+  ok: {
+    selo: ['s-ok', 'Em dia'], falta: 600, faltaD: 'em 1 compra', agora: 'R$ 200,00 em 10/01', agoraD: 'próxima parcela',
+    parcelas: [[1, '10/01', 200], [2, '10/02', 200], [3, '10/03', 200]],
+  },
+};
+
+let atual = 'menos';
+let quem = 'dono';
+let cx = 'conferir';
+const $ = (id) => document.getElementById(id);
+
+function listaDe(parcelas, fiado) {
+  if (fiado) {
+    return `<div class="fiado"><b>Saldo em aberto sem parcelas: ${R(fiado)}</b>
+      <span class="note">Compra antiga no fiado, sem data combinada. Receba qualquer valor quando ela vier. As vendas novas já nascem com vencimento.</span>
+      <button class="bt sec"><b>Dividir em parcelas</b></button></div>`;
+  }
+  if (!parcelas || !parcelas.length) return '<div class="fiado"><span class="note">Nenhuma parcela em aberto.</span></div>';
+  const soma = parcelas.reduce((a, p) => a + p[2], 0);
+  return `<div class="carne"><h4><span>Compra de 10/12</span><span>${R(soma)}</span></h4>` +
+    parcelas.map((p) => `<div class="parc"><span class="circ">${p[0]}</span><span class="d">${p[1]}</span><b>${R(p[2])}</b></div>`).join('') +
+    '</div>';
+}
+
+function pinta(c, feito) {
+  $('selo').className = 'selo ' + (feito ? 's-ok' : c.selo[0]);
+  $('seloT').textContent = feito ? 'Em dia' : c.selo[1];
+  const falta = feito ? feito.depois.falta : c.falta;
+  $('fFalta').textContent = R(falta);
+  $('fFaltaD').textContent = c.faltaD;
+  const parcelas = feito ? feito.depois.parcelas : c.parcelas;
+  if (feito || !c.titulo) {
+    const prox = parcelas && parcelas[0];
+    $('fAgora').textContent = prox ? `${R(prox[2])} em ${prox[1]}` : c.agora;
+    $('fAgoraD').textContent = prox ? 'próxima parcela' : c.agoraD;
+  } else { $('fAgora').textContent = c.agora; $('fAgoraD').textContent = c.agoraD; }
+  $('pronto').hidden = !feito;
+  if (feito) $('pronto').textContent = feito.ok;
+  const a = $('aviso');
+  a.hidden = !!feito || !c.titulo;
+  if (!a.hidden) {
+    a.innerHTML = `<h3>${c.titulo}</h3><p>${c.texto}</p>
+      <div class="conta">${c.conta.map((l) => `<div><span>${l[0]}</span><span>${R(l[1])}</span></div>`).join('')}</div>
+      ${quem === 'equipe'
+        ? '<p class="pergunta" style="margin-bottom:0">Só o dono ou o gerente pode acertar a conta.</p><p>Chame um deles para concluir. Você pode continuar recebendo normalmente.</p><div class="acoes"><button class="link">Ver o histórico</button></div>'
+        : `${c.acoes.length > 1 ? '<div class="pergunta">Qual dos dois está certo?</div>' : ''}
+      <div class="acoes">${c.acoes.map((x, i) => `<button class="bt ${x.sec ? 'sec' : ''}" data-a="${i}"><b>${x.b}</b><small>${x.s}</small></button>`).join('')}
+      <button class="link">Ver o histórico antes de decidir</button></div>`}
+      ${c.dica ? `<p class="note" style="margin-top:6px">${c.dica}</p>` : ''}`;
+    a.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => abre(c.acoes[+b.dataset.a])));
+  }
+  $('lista').innerHTML = listaDe(parcelas, c.fiado);
+}
+
+let pendente = null;
+function abre(acao) {
+  pendente = acao;
+  $('fT').textContent = acao.t;
+  $('fP').textContent = acao.p;
+  $('fAD').innerHTML = acao.ad.map((l) => `<div><span>${l[0]}</span><b>${l[1]}</b></div>`).join('');
+  $('fSimT').textContent = acao.sim;
+  $('veu').classList.add('on');
+  $('fSim').focus();
+}
+function fecha() { $('veu').classList.remove('on'); pendente = null; }
+$('fNao').addEventListener('click', fecha);
+$('veu').addEventListener('click', (e) => { if (e.target === $('veu')) fecha(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecha(); });
+$('fSim').addEventListener('click', () => { const a = pendente; fecha(); pinta(CASOS[atual], a); });
+
+document.querySelectorAll('#casos [data-c]').forEach((b) => b.addEventListener('click', () => {
+  atual = b.dataset.c;
+  document.querySelectorAll('#casos [data-c]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  fecha(); pinta(CASOS[atual]);
+}));
+$('tema').addEventListener('click', () => {
+  const escuro = document.documentElement.dataset.t !== 'dark';
+  document.documentElement.dataset.t = escuro ? 'dark' : '';
+  $('tema').setAttribute('aria-pressed', String(escuro));
+});
+
+// ---- Caixa
+function daqui30() {
+  const d = new Date(Date.now() + 30 * 864e5);
+  return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+}
+function pintaCaixa() {
+  const el = $('cxCorpo');
+  if (cx === 'certa') {
+    el.innerHTML = `<div class="dois">
+        <div class="campo"><label>Em quantas vezes</label><div class="cx"><b>1x de R$ 180,00</b><small>trocar</small></div></div>
+        <div class="campo"><label>Vence em</label><div class="cx"><b>${daqui30()}</b><small>30 dias · trocar</small></div></div>
+      </div>
+      <p class="note" style="margin:10px 0">Toda venda no crediário tem vencimento. Se você não escolher, fica para 30 dias.</p>
+      <button class="bt" style="text-align:center"><b>Concluir venda</b></button>`;
+    return;
+  }
+  el.innerHTML = `<div class="espera">
+      <h3>Antes de vender no crediário para a Maria, acerte a conta dela</h3>
+      <p>As parcelas dela não fecham com o que falta pagar. É rápido: um toque na ficha resolve.</p>
+      <div class="acoes">${quem === 'equipe'
+        ? '<p style="margin:0;font-weight:700;color:var(--ink)">Só o dono ou o gerente pode acertar a conta. Chame um deles, ou receba de outra forma.</p>'
+        : '<button class="bt" data-ir><b>Acertar a conta agora</b><small>Abre a ficha da Maria já no aviso</small></button>'}
+      <button class="bt sec"><b>Receber de outra forma</b><small>Pix, dinheiro ou cartão seguem normais</small></button></div>
+    </div>`;
+  ligaIr();
+}
+function irAoAviso() {
+  if (!CASOS[atual].titulo) { atual = 'menos'; document.querySelectorAll('#casos [data-c]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.c === 'menos'))); }
+  pinta(CASOS[atual]);
+  const a = $('aviso');
+  a.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  a.classList.remove('pisca'); void a.offsetWidth; a.classList.add('pisca');
+}
+function ligaIr() {
+  document.querySelectorAll('[data-ir]').forEach((b) => { b.onclick = irAoAviso; });
+}
+document.querySelectorAll('#cxCasos [data-x]').forEach((b) => b.addEventListener('click', () => {
+  cx = b.dataset.x;
+  document.querySelectorAll('#cxCasos [data-x]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  pintaCaixa();
+}));
+document.querySelectorAll('#quem [data-q]').forEach((b) => b.addEventListener('click', () => {
+  quem = b.dataset.q;
+  document.querySelectorAll('#quem [data-q]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  fecha(); pinta(CASOS[atual]); pintaCaixa();
+}));
+
+$('textos').innerHTML = '<tr><th>Situação</th><th>Título e botões</th></tr>' +
+  [['Falta parcela', CASOS.menos], ['Parcela a mais', CASOS.mais], ['Crédito e parcela aberta', CASOS.credito]].map(([n, c]) =>
+    `<tr><td>${n}</td><td><b>${c.titulo}</b><br>${c.texto}<br>` +
+    c.acoes.map((x) => `<span class="note">Botão: ${x.b}. ${x.s}.</span>`).join('<br>') + '</td></tr>').join('') +
+  '<tr><td>Fiado antigo</td><td>Sem aviso e sem espera. O cartão "Saldo em aberto sem parcelas" e o botão "Dividir em parcelas" continuam como hoje. Venda nova não entra mais aqui: nasce com vencimento.</td></tr>';
+
+pinta(CASOS[atual]);
+pintaCaixa();
+ligaIr();
+</script>
+</body>
+</html>
