@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { C, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { TOM, segundoNivel, type Tom } from "@/components/painel-vidro/tons";
@@ -9,21 +9,23 @@ import type { AcaoDoCaixa } from "@/utils/atalhosDoCaixa";
 import { TEXTO_CONFIRA_VALORES, tituloDaVendaRecuperada } from "@/utils/vendaRecuperada";
 import { TEXTOS_DO_CAIXA_NOVO as T } from "@/utils/caixaNovo";
 import { EtiquetaDeTecla } from "../EtiquetaDeTecla";
+import { CalmaDaVenda } from "./rolagem";
 import { corDoSelo, entra, peca, semQuebra, v, vidro } from "./visual";
 
 export const Tecla = ({ acao }: { acao: AcaoDoCaixa }) => <EtiquetaDeTecla acao={acao} style={v.tecla as any} />;
 
-export function Selo({ tom, texto, testID, label }: { tom: Tom; texto: string; testID?: string; label?: string }) {
+export function Selo({ tom, texto, testID, label, icone }: { tom: Tom; texto: string; testID?: string; label?: string; icone?: string }) {
   return (
-    <View style={[v.selo, corDoSelo(tom)]} testID={testID} accessibilityLabel={label}>
+    <View style={[v.selo, corDoSelo(tom), icone ? { flexDirection: "row", alignItems: "center", gap: 4 } : null]} testID={testID} accessibilityLabel={label}>
+      {icone ? <Icon name={icone as any} size={12} color={tom === "neutro" ? C.ink2 : TOM[tom].texto} /> : null}
       <Text style={tx(12, tom === "neutro" ? C.ink2 : TOM[tom].texto, "600", semQuebra)}>{texto}</Text>
     </View>
   );
 }
 
 /** O botão cheio da tela: um só por vez. A tecla vai na cápsula; sem teclado, a seta. */
-export function BotaoCheio({ texto, acao, onPress, desligado, inativo, ocupado, estreito, testID }: {
-  texto: string; acao?: AcaoDoCaixa; onPress: () => void;
+export function BotaoCheio({ texto, acao, tecla, onPress, desligado, inativo, ocupado, estreito, testID }: {
+  texto: string; acao?: AcaoDoCaixa; /** A tecla, quando ela não é de uma ação do mapa. */ tecla?: string; onPress: () => void;
   /** Não aperta. */
   desligado?: boolean;
   /** Aperta, e o aviso diz o que falta. */
@@ -40,8 +42,8 @@ export function BotaoCheio({ texto, acao, onPress, desligado, inativo, ocupado, 
       style={[v.cheio, estreito && v.cheioEstreito, apagado && v.cheioDesligado]}
     >
       <Text style={tx(estreito ? 14 : 15, apagado ? C.ink3 : "#fff", "700", semQuebra)} numberOfLines={1}>{texto}</Text>
-      {ocupado ? null : acao && teclado
-        ? <EtiquetaDeTecla acao={acao} style={[v.teclaDaCapsula, apagado && { backgroundColor: C.line, color: C.ink3 }] as any} />
+      {ocupado ? null : (acao || tecla) && teclado
+        ? <EtiquetaDeTecla acao={acao} texto={tecla} style={[v.teclaDaCapsula, apagado && { backgroundColor: C.line, color: C.ink3 }] as any} />
         : <View style={[v.capsula, apagado && { backgroundColor: C.line }]}><IconeSeta size={16} cor={apagado ? C.ink3 : "#fff"} /></View>}
     </Pressable>
   );
@@ -67,7 +69,27 @@ export function Aviso({ icone, tom, titulo, texto, children, direita, testID }: 
 }
 
 /** A reserva com itens na venda: uma linha, com "Ver" de vidro. Um botão cheio só na tela. */
-export const ReservaEmLinha = ({ texto, mais, ver }: { texto: string; mais: string | null; ver: () => void }) => (
+export function ReservaEmLinha({ texto, mais, quantas, ver }: { texto: string; mais: string | null; quantas: number; ver: () => void }) {
+  const calma = useContext(CalmaDaVenda);
+  const raiz = useRef<any>(null);
+  const [posto, setPosto] = useState(() => (calma?.ocupada() ? null : { texto, mais, quantas }));
+  // Com um campo em uso ou um item sendo mudado, espera a pessoa terminar: a linha não empurra nada.
+  const emDia = !!posto && posto.texto === texto && posto.mais === mais && posto.quantas === quantas;
+  useEffect(() => {
+    if (emDia) return;
+    const por = () => { if (calma?.ocupada()) return false; setPosto({ texto, mais, quantas }); return true; };
+    if (por()) return;
+    const t = setInterval(() => { if (por()) clearInterval(t); }, 300);
+    return () => clearInterval(t);
+  }, [emDia, texto, mais, quantas, calma]);
+  // Reserva que acabou de chegar com a lista rolada: rola até ela.
+  const vistas = useRef(0);
+  const noAr = posto?.quantas || 0;
+  useLayoutEffect(() => { if (noAr > vistas.current) calma?.trazer(raiz.current); vistas.current = noAr; }, [noAr, calma]);
+  if (!posto) return null;
+  return <View ref={raiz}><LinhaDaReserva texto={posto.texto} mais={posto.mais} ver={ver} /></View>;
+}
+const LinhaDaReserva = ({ texto, mais, ver }: { texto: string; mais: string | null; ver: () => void }) => (
   <Aviso testID="reserva-em-linha" icone="bag" tom="acao" titulo={texto} texto={mais} direita={<Pilula peq onPress={ver} testID="reserva-ver" extra={peca("aperta")} estilo={[{ paddingHorizontal: 16 }, vidro]}>{T.ver}</Pilula>} />
 );
 

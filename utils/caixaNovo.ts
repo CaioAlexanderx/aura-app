@@ -41,6 +41,18 @@ export function medidasDoCaixaNovo(largura: number, altura: number): { estreito:
   return { estreito, baixo: altura < ALTURA_BAIXA, venda: estreito ? 372 : 408 };
 }
 
+/** A lista nunca passa disto, por mais larga que a tela seja. */
+export const MAXIMO_DE_COLUNAS = 6;
+/** Quantas colunas cabem, com o cartão no tamanho mínimo de cada loja. */
+export function colunasDaLista(largura: number, comFoto: boolean, folga: number): number {
+  const minimo = comFoto ? 130 : 158;
+  return Math.max(1, Math.min(MAXIMO_DE_COLUNAS, Math.floor((largura + folga) / (minimo + folga))));
+}
+/** Sempre linhas completas. Com foto, no mínimo 12 produtos e 3 linhas; sem nenhuma foto, 6 linhas. */
+export function produtosPorPagina(colunas: number, comFoto: boolean): number {
+  return colunas * (comFoto ? Math.max(3, Math.ceil(12 / colunas)) : 6);
+}
+
 const HORA = 3_600_000;
 /** Caixa aberto há mais de 24 horas: em dias ("há 10 dias"). null = até ali vale o texto de sempre. */
 export function haDias(desde: string | null | undefined, agora: number = Date.now()): string | null {
@@ -96,6 +108,13 @@ export const TEXTOS_DO_CAIXA_NOVO = {
   orcamento: "Orçamento",
   salvarOrcamento: "Salvar orçamento",
   finalizar: "Finalizar venda",
+  // Receber
+  voltar: "Voltar",
+  registrar: "Registrar venda",
+  // Venda registrada
+  vendaNumero: (n: string) => "Venda " + n,
+  registrada: "Venda registrada",
+  podeBipar: "Pode bipar o próximo produto. A venda nova começa sozinha.",
   // Estado, no fim da barra
   lendo: "Lendo",
   caixaAberto: "Caixa aberto",
@@ -103,6 +122,11 @@ export const TEXTOS_DO_CAIXA_NOVO = {
   semInternet: (vendas: number) => "Sem internet, " + (vendas > 0 ? vendas.toLocaleString("pt-BR") + (vendas === 1 ? " venda guardada" : " vendas guardadas") : "pode vender"),
   // Barra de teclas, com itens na venda
   quantidade: "quantidade",
+  // …e no passo Receber: uma linha só
+  forma: "forma",
+  voltarBarra: "voltar",
+  // …com um produto de tamanho ou cor na busca
+  abrirAEscolha: "abrir a escolha",
   // Produtos
   semEstoque: "Sem estoque",
   restam: (n: number, quanto: string = String(n)) => (n > 1 ? "Restam " : "Resta ") + quanto,

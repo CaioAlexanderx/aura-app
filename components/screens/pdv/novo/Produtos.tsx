@@ -1,30 +1,28 @@
 // Caixa novo: a lista de produtos com a foto. As contas (preço do cartão, promoção,
 // reservado, com clientes, unidade) são as mesmas do cartão de hoje (ProductGrid);
 // clicar em qualquer ponto do cartão coloca o produto na venda.
-import { memo, useMemo, useRef } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { C, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { SECAO, TOM } from "@/components/painel-vidro/tons";
 import { Pilula } from "@/components/screens/vendas/vendasVidro";
 import { EmptyState } from "@/components/EmptyState";
 import { useTemTeclado } from "@/hooks/useTemTeclado";
-import { TEXTOS_DO_CAIXA_NOVO as T } from "@/utils/caixaNovo";
-import { comClientesDoProduto, paraResolverDoProduto } from "@/utils/comClientes";
+import { TEXTOS_DO_CAIXA_NOVO as T, colunasDaLista, produtosPorPagina } from "@/utils/caixaNovo";
+import { TEXTOS_COM_CLIENTES, comClientesDoProduto, paraResolverDoProduto } from "@/utils/comClientes";
 import { fmtQty, qtdComUnidade } from "@/utils/matconUnits";
 import { promoDoItem } from "@/utils/precoEfetivo";
 import { TEXTOS_DA_RESERVA } from "@/utils/reservaDoPedido";
 import { reservadoNoSelo } from "@/utils/reservaPeloLink";
 import { produtoTemEstoque } from "@/utils/vendaSemEstoque";
-import { EtiquetaDeTecla } from "../EtiquetaDeTecla";
 import { milheiroParaUnidades, usaPecasNoMilheiro } from "../matconQty";
 import { UNIDADES_IMPLICITAS, stockLabel, type GridProduct } from "../ProductGrid";
-import { SeloComClientes } from "../SeloComClientes";
 import { SeloParaResolver } from "../SeloParaResolver";
-import { TEXTOS_DOS_ATALHOS } from "../textosDosAtalhos";
-import { fmtCurrency, productLetter } from "../types";
+import { fmtCurrency } from "../types";
 import { Foto } from "./Foto";
+import { saiuDe } from "./movimento";
 import { Selo } from "./pecas";
-import { peca, semQuebra, v, vidro } from "./visual";
+import { peca, semQuebra, vidro } from "./visual";
 
 /** Abaixo disto o cartão avisa que está acabando. */
 export const POUCO_ESTOQUE = 10;
@@ -55,6 +53,8 @@ type Props = {
   destaqueId?: string | null;
   reservaLiberada?: boolean; comClientesLiberado?: boolean;
   page: number; totalPages: number; filteredTotal: number; porPagina: number; goTo: (p: number) => void;
+  /** Quantos produtos enchem a página nesta largura. null = a tela saiu. */
+  onPorPagina: (quantos: number | null) => void;
   estreito: boolean;
 };
 
@@ -65,6 +65,30 @@ export function Produtos(p: Props) {
   const ultimo = useRef(p.onAdd);
   ultimo.current = p.onAdd;
   const clicar = useRef<Clicar>((x, e) => ultimo.current(x, e)).current;
+  // As colunas saem da largura de verdade (o menu abre e fecha), e a página acompanha antes de pintar.
+  const folga = comFoto || p.estreito ? 10 : 12;
+  const grade = useRef<any>(null);
+  const avisar = useRef(p.onPorPagina);
+  avisar.current = p.onPorPagina;
+  const [colunas, setColunas] = useState(0);
+  const temLista = p.temProdutos && p.paginated.length > 0;
+  useLayoutEffect(() => {
+    const el = grade.current;
+    if (!WEB || !temLista || !el?.getBoundingClientRect) return;
+    const medir = () => {
+      const largura = el.getBoundingClientRect().width;
+      if (!(largura > 0)) return; // escondida pela venda registrada
+      const n = colunasDaLista(largura, comFoto, folga);
+      setColunas(n);
+      avisar.current(produtosPorPagina(n, comFoto));
+    };
+    medir();
+    if (typeof ResizeObserver === "undefined") return;
+    const o = new ResizeObserver(medir);
+    o.observe(el);
+    return () => o.disconnect();
+  }, [temLista, comFoto, folga]);
+  useLayoutEffect(() => () => avisar.current(null), []);
   if (!p.temProdutos) return <EmptyState icon="package" iconColor={C.acc} title="Nenhum produto cadastrado" subtitle="Cadastre produtos no Estoque para eles aparecerem aqui no Caixa." />;
   if (!p.paginated.length) {
     return (
@@ -73,11 +97,10 @@ export function Produtos(p: Props) {
       </View>
     );
   }
-  const folga = comFoto || p.estreito ? 10 : 12;
   const minimo = comFoto ? 130 : 158;
   return (
     <>
-      <View testID="caixa-novo-produtos" style={WEB ? ({ display: "grid", gridTemplateColumns: `repeat(auto-fill,minmax(min(100%,${minimo}px),1fr))`, gap: folga } as any) : { flexDirection: "row", flexWrap: "wrap", gap: folga }}>
+      <View ref={grade} testID="caixa-novo-produtos" style={WEB ? ({ display: "grid", gridTemplateColumns: colunas ? `repeat(${colunas},minmax(0,1fr))` : `repeat(auto-fill,minmax(min(100%,${minimo}px),1fr))`, gap: folga } as any) : { flexDirection: "row", flexWrap: "wrap", gap: folga }}>
         {p.paginated.map((x) => (
           <Cartao key={x.id} p={x} qtd={p.qtyById[x.id] || 0} clicar={clicar} comFoto={comFoto} matcon={!!p.matconEnabled} vendeSem={p.vendeSemEstoque}
             cartao={p.cardPriceFor ? p.cardPriceFor(x) : null} destacado={teclado && !!p.destaqueId && p.destaqueId === x.id}
@@ -102,7 +125,8 @@ const Cartao = memo(function Cartao({ p, qtd, clicar, comFoto, matcon, vendeSem,
   const lados = comFoto ? 6 : 0;
   const colocar = () => {
     const b = WEB && raiz.current?.getBoundingClientRect ? raiz.current.getBoundingClientRect() : null;
-    clicar(p, b ? { x: b.left + b.width / 2 - 22, y: b.top + b.height / 3, accent: "#8b5cf6", letter: productLetter(p.name) } : undefined);
+    if (b) saiuDe(b.left + b.width / 2, b.top + b.height / 3);
+    clicar(p);
   };
   const selo = e.tipo === "normal" ? null : <Selo tom={sem ? "ruim" : "atenc"} texto={e.texto} testID={"produto-estoque-" + p.id} />;
   return (
@@ -122,20 +146,21 @@ const Cartao = memo(function Cartao({ p, qtd, clicar, comFoto, matcon, vendeSem,
       ) : null}
       {tem ? (
         <View testID={"produto-na-venda-" + p.id} accessibilityLabel={"Na venda"} style={{
-          position: "absolute", right: 12, top: 12, minWidth: 28, height: 24, paddingHorizontal: 7, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#7c3aed", zIndex: 2,
-          ...(comFoto && WEB ? { boxShadow: "0 0 0 2px rgba(255,255,255,.85)" } : null),
+          // Sem foto, o número fica na quina: dentro do cartão ele cortaria a medida no fim do nome.
+          position: "absolute", ...(comFoto ? { right: 12, top: 12 } : { right: -5, top: -6 }), minWidth: 28, height: 24, paddingHorizontal: 7, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#7c3aed", zIndex: 2,
+          ...(WEB ? { boxShadow: "0 0 0 2px " + (comFoto ? "rgba(255,255,255,.85)" : SECAO.cartaoChapado) } : null),
         } as any}>
           <Text style={tx(12.5, "#fff", "700", semQuebra)}>{usaPecasNoMilheiro(matcon, p.unit) ? fmtQty(milheiroParaUnidades(qtd)) : fmtQty(qtd)}</Text>
         </View>
       ) : null}
 
-      <View style={comFoto ? { marginTop: 9, marginHorizontal: lados, marginBottom: 5, minHeight: 35 } : { paddingRight: tem ? 30 : 0 }}>
-        <Text numberOfLines={2} style={tx(comFoto ? 13 : 14, cor, "600", { lineHeight: comFoto ? 17.2 : 18.5 })}>{p.name}</Text>
+      <View style={comFoto ? { marginTop: 9, marginHorizontal: lados, marginBottom: 5, minHeight: 35 } : null}>
+        <Text numberOfLines={3} style={tx(comFoto ? 13 : 14, cor, "600", { lineHeight: comFoto ? 17.2 : 18.5 })}>{p.name}</Text>
         {marca ? <Text testID={"grid-marca-" + p.id} numberOfLines={1} style={tx(12, C.ink3, "500", { lineHeight: 16 })}>{marca}</Text> : null}
       </View>
       {reservado > 0 || comClientes > 0 || paraResolver > 0 ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, marginHorizontal: lados, marginBottom: comFoto ? 6 : 0 }}>
-          {comClientes > 0 ? <SeloComClientes quantidade={comClientes} testID={"grid-com-clientes-" + p.id} /> : null}
+          {comClientes > 0 ? <Selo tom="acao" icone="hanger" texto={TEXTOS_COM_CLIENTES.selo(comClientes)} testID={"grid-com-clientes-" + p.id} /> : null}
           {paraResolver > 0 ? <SeloParaResolver quantidade={paraResolver} testID={"grid-para-resolver-" + p.id} /> : null}
           {reservado > 0 ? <Selo tom="acao" texto={TEXTOS_DA_RESERVA.selo(reservado)} testID={"grid-reservado-" + p.id} /> : null}
         </View>
@@ -148,13 +173,6 @@ const Cartao = memo(function Cartao({ p, qtd, clicar, comFoto, matcon, vendeSem,
         </View>
         {e.tipo === "normal" ? (e.texto ? <Text testID={"produto-estoque-" + p.id} style={tx(comFoto ? 11.5 : 12.5, C.ink3, "400", { lineHeight: 16 })}>{e.texto}</Text> : null) : comFoto ? null : selo}
       </View>
-
-      {destacado ? (
-        <View testID="grade-enter-adiciona" style={{ position: "absolute", right: 12, bottom: -13, flexDirection: "row", alignItems: "center", gap: 6, height: 26, paddingLeft: 3, paddingRight: 9, borderRadius: 13, borderWidth: 1, borderColor: C.selb, backgroundColor: SECAO.cartaoChapado }}>
-          <EtiquetaDeTecla campo="adicionarDestacado" style={[v.tecla, { height: 20, lineHeight: 18 }] as any} />
-          <Text style={tx(12, C.ink, "600", semQuebra)}>{TEXTOS_DOS_ATALHOS.adiciona}</Text>
-        </View>
-      ) : null}
     </Pressable>
   );
 });

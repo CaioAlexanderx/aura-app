@@ -26,7 +26,7 @@ import { chaveDasReservas, useReservas } from "@/hooks/useReservas";
 import { precisaDeInternet } from "@/lib/offline/conexaoDoCaixa";
 import { reservasApi, type Reserva, type ReservasDaLoja } from "@/services/reservasApi";
 import { openWhatsApp } from "@/utils/whatsapp";
-import { T, ateQuando, etiquetaDaOrigem, haQuanto, pecaDaReserva, primeiroNome, reservasNaTela } from "./textos";
+import { T, ateQuando, ateQuandoCurto, etiquetaDaOrigem, haQuanto, pecaDaReserva, primeiroNome, reservasNaTela } from "./textos";
 
 const SACOLA = "M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z M3 6h18 M16 10a4 4 0 01-8 0";
 const QUEBRA: any = WEB ? { overflowWrap: "anywhere" } : null;
@@ -45,7 +45,7 @@ type Props = {
   /** A folha abriu ou fechou: aberta, segura o leitor e os atalhos do Caixa. */
   onJanela: (aberta: boolean) => void;
   /** Caixa novo: já há um botão cheio na tela, e a reserva vira uma linha com "Ver" (abre a folha). */
-  emLinha?: ((p: { texto: string; mais: string | null; ver: () => void }) => ReactNode) | null;
+  emLinha?: ((p: { texto: string; mais: string | null; quantas: number; ver: () => void }) => ReactNode) | null;
 };
 
 export function CartaoDaReserva({ loja, celular, noCarrinho, ocupado, comCondicional, onVender, onCondicional, onJanela, emLinha }: Props) {
@@ -93,7 +93,7 @@ function Conteudo({ dados, loja, celular, noCarrinho, ocupado, comCondicional, o
   );
   return (
     <>
-      {emLinha ? emLinha({ texto: T.emLinha(pecaDaReserva(r, moda), ateQuando(r.vence_em, agora), moda), mais: outras > 0 ? T.titulo(lista.length) : null, ver: () => setFolha(true) }) : (
+      {emLinha ? emLinha({ texto: T.emLinha(pecaDaReserva(r, moda), ateQuandoCurto(r.vence_em, agora), moda), mais: outras > 0 ? T.titulo(lista.length) : null, quantas: lista.length, ver: () => setFolha(true) }) : (
       <View testID="cartao-da-reserva" accessibilityLabel={T.cartao} {...marca("luz-forte")} {...(WEB ? ({ role: "region" } as any) : null)}
         style={[{ position: "relative", borderRadius: 20, borderWidth: 1, borderColor: LUZ.linha, padding: celular ? 16 : 18, marginBottom: 16, gap: 14, ...(WEB ? { backgroundImage: degrade } : { backgroundColor: chapado }) } as any, animaRise(0.05)]}>
         {WEB ? <style dangerouslySetInnerHTML={{ __html: CSS_DO_MOVIMENTO }} /> : null}

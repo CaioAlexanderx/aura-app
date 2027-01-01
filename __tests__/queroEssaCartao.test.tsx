@@ -84,7 +84,7 @@ describe("o cartão", () => {
     const linha = (p: any) => <button data-testid="linha" onClick={p.ver}>{p.texto + "|" + p.mais}</button>;
     await montar(cartao({ emLinha: linha }));
     expect(id("cartao-da-reserva")).toBeNull(); expect(id("reserva-vender")).toBeNull();
-    expect(id("linha")!.textContent).toMatch(/^Vestido Midi Azul\u00a0M: uma peça está reservada até .+, às \d\d:\d\d\.\|2 reservas$/);
+    expect(id("linha")!.textContent).toMatch(/^Vestido Midi Azul\u00a0M: peça reservada até .+, \d{1,2}h(\d\d)?\.\|2 reservas$/);
     await tocar("linha"); expect(id("folha-das-reservas")).toBeTruthy(); expect(janela).toHaveBeenLastCalledWith(true);
     await tocar("reserva-vender-r1"); expect(vender.mock.calls[0][0].id).toBe("r1");
     await de(cartao({ emLinha: null })); expect(id("cartao-da-reserva")).toBeTruthy();

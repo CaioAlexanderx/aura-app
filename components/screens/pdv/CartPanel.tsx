@@ -1543,7 +1543,8 @@ export function CartItem({
   const linhaRef = useRef<any>(null);
   useEffect(() => {
     const el: any = linhaRef.current;
-    if (escolhido && IS_WEB && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+    // No Caixa novo quem rola a lista é novo/rolagem.
+    if (escolhido && !visual && IS_WEB && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
   }, [escolhido]);
 
   // 30/12/2026: Enter na quantidade grava e devolve o teclado ao Caixa (o
@@ -1660,7 +1661,7 @@ export function CartItem({
         {visual ? null : <View style={[e.itemImg, Platform.OS === "web" ? (imgBg as any) : { backgroundColor: accent + "22", borderWidth: 1, borderColor: accent + "44" }]}>
           <Text style={e.itemLetter}>{letter}</Text>
         </View>}
-        <Text numberOfLines={ehTaxaOuCouvert(item.productId) ? 2 : 1} style={e.itemName}>
+        <Text numberOfLines={visual || ehTaxaOuCouvert(item.productId) ? 2 : 1} style={e.itemName}>
           {ehTaxaOuCouvert(item.productId) ? <>{nomeEConta(item.name)[0]}<Text style={{ whiteSpace: "nowrap" } as any}>{nomeEConta(item.name)[1]}</Text></> : item.name}
         </Text>
         <Text style={e.itemPrice} numberOfLines={1}>

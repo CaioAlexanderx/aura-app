@@ -14,7 +14,7 @@ import { TEXTOS_DA_BARRA as T } from "./textosDosAtalhos";
 
 export type MomentoDaBarra =
   | { tipo: "vazio"; /** Loja sem produto nenhum: a tela é a do valor. */ semBusca?: boolean; comItens: boolean; comSelo: boolean; abreComEnter: boolean; podeFinalizar: boolean; comCliente: boolean }
-  | { tipo: "texto"; comResultado: boolean }
+  | { tipo: "texto"; comResultado: boolean; /** O Enter abre o tamanho ou a cor (só o Caixa novo diz). */ abreEscolha?: boolean }
   | { tipo: "item" }
   | { tipo: "receber"; formas: number }
   | { tipo: "concluida" }

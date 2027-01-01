@@ -7,8 +7,17 @@ import { GRAD_BTN } from "@/components/whatsapp/waVisual";
 import { TESTID_DO_SELETOR } from "@/hooks/useCursorNaBusca";
 import { estilosDaLinha, type VisualDaLinha } from "../CartPanel";
 
-/** Marca a peça para o CSS abaixo. */
-export const peca = (nome: string): any => (WEB ? { dataSet: { cx: nome } } : null);
+/** Marca a peça para o CSS abaixo. `viaja`: a peça que muda de lugar entre os passos (novo/movimento). */
+export const peca = (nome: string, viaja?: string): any => (WEB ? { dataSet: viaja ? { cx: nome, viaja } : { cx: nome } } : null);
+
+/** "Nova venda" é o único botão cheio da placa: os cheios dos blocos de hoje ficam de vidro, sem mexer neles. */
+const CHEIOS = [
+  '[data-testid="venda-nota-nfce"]>[tabindex="0"]:first-child', '[data-testid="venda-nfce-alternativa"]>[tabindex="0"]', '[data-testid="venda-emitir-nfe"]', '[data-testid="nota-pendente-emitir"]',
+  '[data-testid="nfse-venda-emitir"]', '[data-testid="nfse-venda-completar"]', '[data-testid="nfse-venda-tentar"]', '[data-testid="convite-nota-fiscal-ligar"]',
+  '[data-testid^="os-entregar-"]', '[data-testid="warranty-print"]', '[data-testid="warranty-retry"]',
+];
+const CHEIOS_DA_PLACA_COM = (dentro: string) => CHEIOS.map((x) => `[data-cx="placa"] ${x}${dentro}`).join(",");
+const CHEIOS_DA_PLACA = CHEIOS_DA_PLACA_COM("");
 
 /** O que o React Native não escreve: foco, cantos do total e o que aparece. Só transform e opacity se movem. */
 export const CSS_DO_CAIXA_NOVO = `
@@ -35,7 +44,35 @@ ${ESCURO ? '[data-cx="foto"]::after{background:rgba(5,3,15,.12)}' : ""}
 [data-cx="cats"]::-webkit-scrollbar{display:none}
 [data-cx="aperta"]{transition:transform .12s ease-out}
 [data-cx="aperta"]:active{transform:scale(.98)}
-@media (prefers-reduced-motion:reduce){[data-cx]{animation:none!important;transition:none!important}}
+[data-cx~="recuavel"]{transition:opacity .38s ease}
+[data-cx~="recuada"]{opacity:.32}
+[data-cx~="cartao"]::after{content:"";position:absolute;inset:-1px;border-radius:28px;pointer-events:none;opacity:0;box-shadow:0 0 0 1px ${LUZ.acesa},0 0 26px ${LUZ.halo};transition:opacity .4s ease}
+[data-cx~="recebendo"]::after{opacity:1}
+[data-cfg-root] [data-testid="pdv-receber"]:focus-visible{outline:none!important}
+[data-cx="pergunta"]{animation:cx-sobe .35s cubic-bezier(.2,.8,.2,1) .12s backwards}
+[data-cx="chama"]{position:absolute;inset:-1px;border-radius:18px;opacity:0;box-shadow:0 0 0 1.5px ${LUZ.acesa},0 0 18px ${LUZ.halo};background:${C.sel};animation:cx-chama .5s ease-out}
+[data-cx~="fim"]{animation:cx-sobe .45s cubic-bezier(.2,.7,.2,1) backwards}
+@keyframes cx-abre-a{from{transform:translate(60px,150px)}}
+@keyframes cx-abre-b{from{transform:translate(-60px,-190px)}}
+[data-cx="quadro"]>.casca-canto{position:absolute!important;box-sizing:border-box;width:34px;height:22px;pointer-events:none;opacity:1;color:${C.acc}}
+[data-cx="quadro"]>.casca-canto.a{left:0;top:0;border-top:1.5px solid;border-left:1.5px solid;animation:cx-abre-a .55s cubic-bezier(.2,.8,.2,1)}
+[data-cx="quadro"]>.casca-canto.b{right:0;bottom:0;border-bottom:1.5px solid;border-right:1.5px solid;animation:cx-abre-b .55s cubic-bezier(.2,.8,.2,1)}
+[data-cx~="acaba"]{-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+[data-cx="placa"] [data-cx~="blocos"]>*{margin-top:0!important;margin-bottom:12px!important}
+[data-cx="placa"] [data-cx~="dois"]{margin-bottom:8px}
+[data-cx="nota"]{display:contents}
+[data-cx="nota"]>*,[data-cx~="dois"]>[data-testid="venda-imprimir"]{grid-column:1/-1}
+[data-cx~="dois"]>[data-testid="venda-imprimir"]{order:-1}
+[data-cx="nota"]>[data-testid="venda-nota-nfce"]:has(>[tabindex="0"]:first-child){display:contents}
+[data-cx="nota"]>[data-testid="venda-nota-nfce"]>[data-testid="venda-precisa-nfe"]{grid-column:1/-1;order:3}
+[data-cx~="dois"]:has([data-cx="nota"]>[data-testid="venda-nota-nfce"]>[tabindex="0"]:first-child)>[data-testid="venda-imprimir"]:not([data-cx~="larga"]){grid-column:auto;order:0}
+[data-cx~="dois"]:has(>[data-cx~="larga"]) [data-testid="venda-nota-nfce"]>[tabindex="0"]:first-child{grid-column:1/-1}
+${CHEIOS_DA_PLACA}{min-height:48px!important;background:${C.d2}!important;border:1px solid ${C.line2}!important;border-radius:999px!important}
+${CHEIOS_DA_PLACA_COM(" *")}{color:${C.ink}!important;stroke:${C.ink}}
+@media (prefers-reduced-motion:reduce){[data-cx="quadro"]>.casca-canto{animation:none!important}}
+@keyframes cx-aro{from{opacity:0;transform:scale(.55)}}
+@keyframes cx-chama{0%{opacity:0}40%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){[data-cx],[data-cx]::before,[data-cx]::after{animation:none!important;transition:none!important}[data-cx="chama"]{opacity:.6}}
 `;
 
 /** A pílula de vidro claro com sombra (--pil e --pilS do desenho). */

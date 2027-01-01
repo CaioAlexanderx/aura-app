@@ -914,11 +914,13 @@ function CaixaScreenInner() {
     </>
   );
 
-  if (st.lastSale) {
-    // Lido de novo, já com esta venda. A guardada sem internet ainda não chegou ao servidor.
-    const cartaoDepoisDaVenda = lojaDoCartao && st.lastSale.customerId && !st.lastSale.offline ? (
-      <CartaoNoCaixa key={"cartao-" + st.lastSale.id} loja={lojaDoCartao} cliente={st.lastSale.customerId} nome={st.lastSale.customerName} venda={st.lastSale.id} onJanela={st.aoEntregarMimo} />
-    ) : null;
+  // Lido de novo, já com esta venda. A guardada sem internet ainda não chegou ao servidor.
+  const cartaoDepoisDaVenda = lojaDoCartao && st.lastSale?.customerId && !st.lastSale.offline ? (
+    <CartaoNoCaixa key={"cartao-" + st.lastSale.id} loja={lojaDoCartao} cliente={st.lastSale.customerId} nome={st.lastSale.customerName} venda={st.lastSale.id} onJanela={st.aoEntregarMimo} />
+  ) : null;
+  // No Caixa novo a venda registrada fica na mesma tela (novo/CaixaNovo), mais abaixo.
+  const naMesmaTela = wide && caixaNovo.ligado;
+  if (st.lastSale && !naMesmaTela) {
     // 31/12/2026: a barra de teclas também na venda concluída. A tela rola
     // acima dela; sem a barra (toque), fica como sempre foi.
     const barraDoFim = st.receber?.ligado ? <BarraDeTeclas momento={{ tipo: "concluida" }} colada={!wide} /> : null;
@@ -995,7 +997,8 @@ function CaixaScreenInner() {
   ) : null;
 
   // ── Passo Receber e barra de teclas (31/12/2026) ──────────────
-  const passoReceber = recebendo ? (
+  // No Caixa novo o passo mora no cartão da venda (novo/Receber) e a lista fica.
+  const passoReceber = recebendo && !caixaNovo.ligado ? (
     <View ref={linhaDaBuscaRef}>
       <PassoReceber
         ref={passoRef}
@@ -1011,6 +1014,7 @@ function CaixaScreenInner() {
   ) : null;
   const temNaLista = !!termoDaBusca.trim() && paginated.length > 0;
   const dicaDaBusca = receber?.ligado ? null : <DicaDaBusca visivel={temNaLista} mudandoItem={!!itemMudando} />;
+  const previaAgora = st.quantidade?.previa;
   const momento: MomentoDaBarra =
     cartProps.isProcessing ? { tipo: "espera" }
     : recebendo ? { tipo: "receber", formas: receber.formas.length }
@@ -1024,7 +1028,7 @@ function CaixaScreenInner() {
         podeFinalizar: !st.nadaNaVenda && !receber?.impedido && !(cartProps.splitMode && !cartProps.splitIsBalanced),
         comCliente: clientesEnabled,
       }
-    : { tipo: "texto", comResultado: temNaLista };
+    : { tipo: "texto", comResultado: temNaLista, ...(caixaNovo.ligado && previaAgora?.tipo === "produto" && previaAgora.acao === TQ.enterEscolhe ? { abreEscolha: true } : null) };
   const barraDeTeclas = receber?.ligado ? <BarraDeTeclas momento={momento} colada={!wide} /> : null;
 
   // ── Layout wide (desktop) ─────────────────────────────────────
@@ -1091,9 +1095,14 @@ function CaixaScreenInner() {
             refs: { codigo: codigoManualRef, vale: valeRef, mais: maisRef },
           }}
           embaixoDaBusca={<>{previaDoCampo}{dicaDaBusca}{linhaSemCadastro}</>}
-          receber={passoReceber}
-          filtros={semProdutos || recebendo ? null : { categorias: categories, categoria: cat, escolher: setCat, zerados: { quantos: outOfStockCount, mostrando: showOutOfStock, alternar: alternarZerados } }}
-          familias={st.familiasDoCaixa && !recebendo ? { itens: st.familiasDoCaixa, ativa: st.familia, escolher: st.setFamilia } : null}
+          filtros={semProdutos ? null : { categorias: categories, categoria: cat, escolher: setCat, zerados: { quantos: outOfStockCount, mostrando: showOutOfStock, alternar: alternarZerados } }}
+          familias={st.familiasDoCaixa ? { itens: st.familiasDoCaixa, ativa: st.familia, escolher: st.setFamilia } : null}
+          registrada={st.lastSale ? (
+            <>
+              {avisoNoLugar}
+              <SaleComplete key={st.lastSale.id} ref={telaFinalRef} placa sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} cartaoFidelidade={cartaoDepoisDaVenda} />
+            </>
+          ) : null}
           avisosDaLista={<>
             {avisoDaAssinatura}
             {!auth.isDemo && !semProdutos && <ConviteDeAvisos />}
@@ -1102,9 +1111,9 @@ function CaixaScreenInner() {
             {blocoDasFaixas}
             {operadorDoCaixa}
           </>}
-          produtos={cartaoSemProdutos || <Produtos {...gradeProps} todos={st.products} vendeSemEstoque={st.vendeSemEstoque} porPagina={PAGE_SIZE} estreito={medidasDoCaixaNovo(vp.width, 900).estreito} />}
+          produtos={(st.lastSale ? null : cartaoSemProdutos) || <Produtos {...gradeProps} todos={st.products} vendeSemEstoque={st.vendeSemEstoque} porPagina={st.porPagina} onPorPagina={st.mudarPorPagina} estreito={medidasDoCaixaNovo(vp.width, 900).estreito} />}
           demonstracao={!!isDemo}
-          momento={receber?.ligado ? (momento.tipo === "vazio" ? { ...momento, comCliente: false } : momento) : null}
+          momento={receber?.ligado ? st.lastSale ? { tipo: "concluida" } : (momento.tipo === "vazio" ? { ...momento, comCliente: false } : momento) : null}
           atalhos={{ aberta: legendaAberta, alternar: () => setLegendaAberta(v => !v) }}
           estado={{
             conexao, lendo: scannerListening || recebendo, ultimoCodigo: lastScannedCode, notaAutomatica: !!autoEmitNfce,
@@ -1113,13 +1122,18 @@ function CaixaScreenInner() {
           venda={{
             cart: doCarrinho, cabecaRef: cartHeadRef, ajustesRef, cliente: seletorDeCliente, vendedora: seletorDeVendedora,
             cupom: { value: couponApplied, onChange: v => { if (v) setCouponApplied(v); else clearCoupon(); }, onValidate: handleValidateCoupon, semInternet },
+            recuperada: !!recuperada,
             avisos: <><FaixaNaVenda>{indicacao}</FaixaNaVenda><FaixaNaVenda>{pontosDaIndicacao}</FaixaNaVenda>{recuperada ? <VendaRecuperada {...recuperada} /> : null}<FaixaNaVenda>{cartaoDaReserva}</FaixaNaVenda><FaixaNaVenda>{faixaDaCondicional}</FaixaNaVenda></>,
+            receber: recebendo ? {
+              passoRef, total: st.aPagar, formas: receber.formas, escolhida: receber.escolhida, chamada: receber.chamada, ocupado: !!cartProps.isProcessing,
+              onEscolher: receber.escolher, onVoltar: receber.voltar, onRegistrar: receber.confirmar, onDividir: cartProps.onToggleSplit || null,
+            } : null,
             produtos: st.products,
             caixaFechado: caixaEnabled && !caixaLoading && !isAberto, onAbrirCaixa: st.openCaixaModal,
           }}
         />
-        {modals}
-        <LegendaDosAtalhos aberta={legendaAberta} onFechar={() => setLegendaAberta(false)} ancora={linhaDaBuscaRef} />
+        {st.lastSale ? null : modals}
+        {st.lastSale ? null : <LegendaDosAtalhos aberta={legendaAberta} onFechar={() => setLegendaAberta(false)} ancora={linhaDaBuscaRef} />}
       </View>
     );
   }

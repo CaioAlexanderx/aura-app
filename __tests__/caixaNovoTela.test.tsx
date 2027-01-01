@@ -203,7 +203,9 @@ describe("a venda e as teclas", () => {
     await montar(); expect(naBusca()).toBe(true); expect(texto()).toContain("Venda vazia");
     await lancar("4680"); expect(naBusca()).toBe(true); await naGrade("Interruptor"); expect(naBusca()).toBe(true);
     expect(carrinho()).toEqual({ p1: 1, p2: 1 }); expect(total()).toContain("R$ 21,50"); expect(marcada()).toBeNull();
-    await espera(400); await f(9); expect(um("pdv-receber")).toBeTruthy(); expect(um("caixa-novo-venda")).toBeTruthy(); expect(busca()).toBeNull();
+    await espera(400); await f(9); expect(um("pdv-receber")).toBeTruthy(); expect(um("caixa-novo-venda")).toBeTruthy();
+    // Etapa 3: a lista fica, apagada, e ninguém chega à busca por ela.
+    expect(busca().closest("[inert]")).toBeTruthy(); expect(naBusca()).toBe(false); expect(um("pdv-receber").closest("[inert]")).toBeNull();
     await espera(350); await tecla("2"); await enter(); expect(mockVendas.map((v) => v.corpo.payment_method)).toEqual(["pix"]); expect(um("venda-concluida")).toBeTruthy();
   });
   test("3* vira o selo dentro da busca e o próximo código leva as três; Esc limpa", async () => {
@@ -354,7 +356,7 @@ describe("etapa 2: fotos e cartões", () => {
   test("Anterior e Próxima, com acento; a busca destaca o que o Enter coloca", async () => {
     mockProdutos = Array.from({ length: 30 }, (_, i) => prod("x" + i, "Item " + String(i).padStart(2, "0"), 5)); await montar();
     expect(um("caixa-novo-paginas").textContent).toBe("Anterior1-12 de 30Próxima"); expect(texto()).not.toContain("Proxima"); await tocar("pagina-proxima"); expect(um("caixa-novo-paginas").textContent).toContain("13-24 de 30"); await tocar("pagina-anterior");
-    await digitar("item 05"); await espera(400); expect(um("produto-x5").contains(um("grade-enter-adiciona"))).toBe(true); await enter(); expect(carrinho()).toEqual({ x5: 1 });
+    await digitar("item 05"); await espera(400); expect(um("produto-x5").style.outlineWidth).toBe("2px"); expect(um("grade-enter-adiciona")).toBeNull(); await enter(); expect(carrinho()).toEqual({ x5: 1 });
   });
 });
 
