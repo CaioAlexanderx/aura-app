@@ -42,7 +42,7 @@ function Campo({ valor, escrever, vazio, onEnter, onBlur, onScan, testID, numero
   );
 }
 
-export const AjustesDaVenda = forwardRef<AjustesHandle, { cart: PropsDoCarrinho; cupom: CupomDaVenda; temItens: boolean; soVales: boolean; lados: number; onAbrir?: () => void }>(
+export const AjustesDaVenda = forwardRef<AjustesHandle, { cart: PropsDoCarrinho; cupom: CupomDaVenda; temItens: boolean; soVales: boolean; lados: number; /** O campo abriu (true) ou a conta mudou: a venda acerta a rolagem. */ onAbrir?: (campo: boolean) => void }>(
   function AjustesDaVenda({ cart, cupom, temItens, soVales, lados, onAbrir }, handleRef) {
     const [qual, setQual] = useState<Qual | null>(null);
     const agora = useRef(qual);
@@ -81,9 +81,12 @@ export const AjustesDaVenda = forwardRef<AjustesHandle, { cart: PropsDoCarrinho;
     const comCpf = !!cart.onCpfNaNotaChange && !soVales;
     const cpf = estadoDoCpf(cart.cpfNaNota);
     const temDoc = !!(cart.cpfNaNota || "").trim();
-    const temResumo = cart.discountAmount > 0 || !!(f && f.amount > 0);
+    // Enquanto se digita, o valor do desconto já está embaixo do campo: a linha dele na conta espera o campo fechar.
+    const digitando = qual === "desconto" && comDesconto && (cart.manualDiscountAmount || 0) > 0 && Math.abs(cart.discountAmount - (cart.manualDiscountAmount || 0)) < 0.005;
+    const linhaDoDesconto = cart.discountAmount > 0 && !digitando;
+    const temResumo = linhaDoDesconto || !!(f && f.amount > 0);
     // O campo e as linhas da conta tiram altura dos itens: o escolhido continua à vista.
-    useEffect(() => { if (qual || temResumo) onAbrir?.(); }, [qual, temResumo, cart.discountAmount > 0, !!avisoDoDesconto]);
+    useEffect(() => { if (qual || temResumo) onAbrir?.(!!qual); }, [qual, temResumo, cart.discountAmount > 0, !!avisoDoDesconto]);
     const pergunta = confirmacao ? <PerguntaDoDesconto confirmacao={confirmacao} /> : null;
     // Venda vazia: pronto e escondido, para o primeiro item só mostrar.
     const escondido: any = !temItens && !qual && !temResumo && !cupom.value ? { display: "none" } : null;
@@ -189,7 +192,7 @@ export const AjustesDaVenda = forwardRef<AjustesHandle, { cart: PropsDoCarrinho;
         {temResumo ? (
           <View style={{ paddingBottom: 4 }}>
             {conta(cart.subtotalLabel || T.subtotal, fmtCurrency(cart.subtotal + (cart.vales ? cart.vales.total : 0)), false, undefined, "resumo-subtotal")}
-            {cart.discountAmount > 0 ? conta(T.desconto + (cart.discountLabel ? " · " + cart.discountLabel : ""), "− " + fmtCurrency(cart.discountAmount), true,
+            {linhaDoDesconto ? conta(T.desconto + (cart.discountLabel ? " · " + cart.discountLabel : ""), "− " + fmtCurrency(cart.discountAmount), true,
               (cart.manualDiscountAmount || 0) > 0 && cart.clearDiscount ? { fazer: cart.clearDiscount, label: T.tirarDesconto, testID: "desconto-tirar" } : undefined, "resumo-desconto") : null}
             {f && f.amount > 0 ? conta(T.frete, fmtCurrency(f.amount), false, { fazer: f.onClear, label: T.tirarFrete, testID: "frete-tirar" }, "resumo-frete") : null}
           </View>

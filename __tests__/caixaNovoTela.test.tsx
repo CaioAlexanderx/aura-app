@@ -68,9 +68,9 @@ jest.mock("@/components/screens/pdv/pedido/PedidoModal", () => ({ PedidoModal: (
 jest.mock("@/components/screens/pdv/EntregaModal", () => { const R = jest.requireActual("react"); return { EntregaModal: (p: any) => (p.pedido ? R.createElement("div", { "data-testid": "janela-da-entrega" }) : null) }; });
 jest.mock("@/components/screens/pdv/NovaVendedoraModal", () => ({ NovaVendedoraModal: () => null }));
 jest.mock("@/components/volta/FaixaDaManha", () => ({ FaixaDaManha: () => jest.requireActual("react").createElement("div", { "data-testid": "faixa-da-manha" }) }));
-jest.mock("@/components/reservas/CartaoDaReserva", () => { const R = jest.requireActual("react"); return { CartaoDaReserva: () => R.createElement("div", { "data-testid": "cartao-da-reserva" }) }; });
-let mockConexao: any = null;
-jest.mock("@/components/desktop/FaixaDeConexao", () => ({ FaixaDeConexao: () => null, useConexaoDoCaixa: () => mockConexao }));
+jest.mock("@/components/reservas/CartaoDaReserva", () => { const R = jest.requireActual("react"); return { CartaoDaReserva: (p: any) => (p.emLinha ? p.emLinha({ texto: "Vestido M: uma peça está reservada até hoje, às 18:00.", mais: null, ver: mockVer }) : R.createElement("div", { "data-testid": "cartao-da-reserva" })) }; });
+let mockConexao: any = null; const mockVer = jest.fn();
+jest.mock("@/components/desktop/FaixaDeConexao", () => ({ FaixaDeConexao: () => jest.requireActual("react").createElement("div", { "data-testid": "faixa-de-conexao" }), FaixaDeConexaoVisual: (p: any) => jest.requireActual("react").createElement("div", { "data-testid": "detalhe-da-conexao" }, p.estado.tipo), useConexaoDoCaixa: () => mockConexao }));
 jest.mock("@/components/desktop/OperadorDoCaixa", () => ({ OperadorDoCaixa: () => jest.requireActual("react").createElement("div", { "data-testid": "operador-do-caixa" }), useEscolhaComPin: () => ({ teclado: null, escolher: jest.fn() }) }));
 jest.mock("@/components/screens/pdv/CaixaBackdrop", () => ({ CaixaBackdrop: () => null }));
 jest.mock("@/components/painel-vidro/FundoDoPainel", () => ({ FundoDoPainel: () => null }));
@@ -296,7 +296,7 @@ describe("cada botão tem lugar", () => {
   });
   test("sem internet: Troca, Vale e Cupom desligados, e a barra diz", async () => {
     mockConexao = { tipo: "offline", vendasGuardadas: 0, operacoesGuardadas: 0, desde: null, enviadas: 0, total: 0, voltou: false }; await comItem();
-    expect(um("caixa-novo-estado").textContent).toBe("Sem internet, vendas guardadas");
+    expect(um("caixa-novo-estado").textContent).toBe("Sem internet, pode vender");
     for (const id of ["caixa-acao-troca", "caixa-acao-cupom"]) expect(um(id).getAttribute("aria-disabled")).toBe("true");
     await tocar("caixa-novo-mais"); expect(um("mais-vale-presente").getAttribute("aria-disabled")).toBe("true");
   });
@@ -315,5 +315,101 @@ describe("cada botão tem lugar", () => {
   test("tela larga de toque: PIX marcado, nada recebe o cursor e só o estado na barra", async () => {
     comMouse(false); await montar(); expect(nova()).toBe(true); expect(naBusca()).toBe(false);
     await mexer(() => mockCarrinho.addToCart(TOMADA), 500); expect(marcada()).toBe("pix"); expect(naBusca()).toBe(false); expect(um("pdv-botao-atalhos")).toBeNull(); expect(um("caixa-novo-estado")).toBeTruthy();
+  });
+});
+
+describe("etapa 2: fotos e cartões", () => {
+  const foto = (n: number) => `https://exemplo.invalid/${n}.jpg`;
+  const carregar = (id: string, w: number, h: number) => mexer(() => { const i = um("produto-foto-" + id).querySelector("img"); Object.defineProperties(i, { naturalWidth: { value: w }, naturalHeight: { value: h } }); i.dispatchEvent(new Event("load")); });
+  const img = (id: string) => um("produto-foto-" + id).querySelector("img") as HTMLImageElement;
+
+  test("o cartão inteiro coloca na venda; a quantidade aparece só com o número, e a linha ganha a miniatura", async () => {
+    mockProdutos = [{ ...TOMADA, image_url: foto(1) }, INTERRUPTOR]; await montar();
+    await tocar("produto-foto-p1"); await tocar("produto-foto-p1"); expect(carrinho()).toEqual({ p1: 2 }); expect(um("produto-na-venda-p1").textContent).toBe("2"); expect(um("produto-na-venda-p2")).toBeNull();
+    expect(um("carrinho-miniatura").querySelector("img").getAttribute("src")).toBe(foto(1)); expect(naBusca()).toBe(true);
+    await tocar("produto-p2"); expect(document.querySelectorAll('[data-testid="carrinho-miniatura"]')).toHaveLength(2);
+  });
+  test("vertical preenche com 14% em cima; deitada fica inteira; quadrada também; quebrada vira a inicial", async () => {
+    mockProdutos = [1, 2, 3, 4].map((n) => prod("f" + n, "Peça " + n, 10, { image_url: foto(n + 10) })); await montar();
+    expect(img("f1").getAttribute("loading")).toBe("lazy"); expect(img("f1").style.opacity).toBe("0");
+    await carregar("f1", 1080, 1440); await carregar("f2", 1600, 1000); await carregar("f3", 1000, 1000);
+    expect([img("f1").style.objectFit, img("f1").style.objectPosition, img("f1").style.opacity]).toEqual(["cover", "50% 14%", "1"]);
+    expect([img("f2").style.objectFit, img("f2").style.objectPosition, img("f2").style.backgroundColor]).toEqual(["contain", "50% 50%", "rgb(255, 255, 255)"]); expect(img("f3").style.objectFit).toBe("cover");
+    await mexer(() => { img("f4").dispatchEvent(new Event("error")); }); expect(img("f4")).toBeNull(); expect(um("produto-foto-f4").textContent).toBe("P");
+    // A venda muda e a foto continua no lugar certo.
+    await tocar("produto-f2"); expect(img("f2").style.objectFit).toBe("contain"); expect(img("f2").style.opacity).toBe("1");
+  });
+  test("loja sem foto nenhuma: cartão sem quadro e linha sem miniatura", async () => {
+    await montar(); await tocar("produto-p1"); expect(carrinho()).toEqual({ p1: 1 });
+    expect(document.querySelector('[data-testid^="produto-foto-"]')).toBeNull(); expect(um("carrinho-miniatura")).toBeNull();
+  });
+  test("Restam N, Sem estoque, preço riscado, no cartão, reservado e tamanhos continuam", async () => {
+    mockConfig = { ...BASE, matcon_enabled: true, card_price_enabled: true, card_price_pct: 10 };
+    mockProdutos = [prod("a", "Pouca", 20, { stock: 3 }), prod("b", "Uma", 20, { stock: 1 }), prod("c", "Muita", 20, { stock: 40, linkReservedQty: 2 }), prod("d", "Promoção", 20, { emPromocao: true, precoEfetivo: 15 }), prod("e", "Zerada", 20, { stock: 0 }), LUVA]; await montar();
+    expect(um("produto-estoque-a").textContent).toBe("Restam 3"); expect(um("produto-estoque-b").textContent).toBe("Resta 1"); expect(um("produto-estoque-c").textContent).toBe("40 un");
+    expect(um("grid-reservado-c").textContent).toBe("2 reservados"); expect(um("grid-de-d").textContent).toContain("20,00"); expect(um("grid-por-d").textContent).toContain("15,00"); expect(um("grid-cartao-c").textContent).toMatch(/^cartão R\$/);
+    expect(um("produto-e")).toBeNull(); await tocar("caixa-novo-zerados"); expect(um("produto-estoque-e").textContent).toBe("Sem estoque");
+    await tocar("produto-p3", 600); expect(texto()).toContain("Luva de proteção"); expect(carrinho()).toEqual({}); await fecharTamanho();
+  });
+  test("Anterior e Próxima, com acento; a busca destaca o que o Enter coloca", async () => {
+    mockProdutos = Array.from({ length: 30 }, (_, i) => prod("x" + i, "Item " + String(i).padStart(2, "0"), 5)); await montar();
+    expect(um("caixa-novo-paginas").textContent).toBe("Anterior1-12 de 30Próxima"); expect(texto()).not.toContain("Proxima"); await tocar("pagina-proxima"); expect(um("caixa-novo-paginas").textContent).toContain("13-24 de 30"); await tocar("pagina-anterior");
+    await digitar("item 05"); await espera(400); expect(um("produto-x5").contains(um("grade-enter-adiciona"))).toBe(true); await enter(); expect(carrinho()).toEqual({ x5: 1 });
+  });
+});
+
+describe("etapa 2: a venda", () => {
+  const comDesconto = async () => { await comItem(); await tocar("ajuste-desconto"); await digitar("10"); await espera(); };
+  test("desconto: vale enquanto se digita, sem aparecer duas vezes; Aplicar fecha, devolve o cursor e mostra a linha", async () => {
+    await comDesconto(); expect(total()).toContain("R$ 10,80"); expect(um("desconto-valor")).toBeTruthy(); expect(um("resumo-desconto")).toBeNull(); expect(um("resumo-subtotal")).toBeNull();
+    await tocar("ajuste-aplicar"); expect(um("desconto-campo")).toBeNull(); expect(naBusca()).toBe(true); expect(um("resumo-desconto").textContent).toContain("1,20"); expect(um("resumo-subtotal").textContent).toContain("12,00"); expect(total()).toContain("R$ 10,80");
+  });
+  test("Aplicar também fecha CPF, frete e cupom", async () => {
+    mockConfig = { ...BASE, frete_enabled: true }; await comItem();
+    for (const [abre, campo, t] of [["ajuste-cpf", "cpf-campo", "52998224725"], ["cta-frete", "frete-valor", "15"]]) { await tocar(abre); await digitar(t); await tocar("ajuste-aplicar"); expect(um(campo)).toBeNull(); expect(naBusca()).toBe(true); }
+    expect(total()).toContain("R$ 27,00");
+  });
+  test("tela baixa: itens, ajustes, conta e partes do pagamento na mesma área; total, aviso da soma e botões fora dela", async () => {
+    const antes = window.innerHeight; Object.defineProperty(window, "innerHeight", { value: 650, configurable: true });
+    try {
+      await montar(); await mexer(() => { window.dispatchEvent(new Event("resize")); }); await lancar("4680"); await espera(400); await tocar("ajuste-desconto"); await digitar("10"); await espera();
+      const corpo = () => um("caixa-novo-corpo"); expect(corpo().contains(um("desconto-campo"))).toBe(true); expect(corpo().contains(um("carrinho-item-escolhido"))).toBe(true);
+      await tocar("ajuste-aplicar"); await tocar("pagamento-dividir"); await tocar("dividido-adicionar");
+      for (const id of ["resumo-desconto", "dividido-partes", "ajuste-desconto"]) expect(corpo().contains(um(id))).toBe(true);
+      for (const id of ["caixa-novo-total", "carrinho-dividido-estado", "dividido-adicionar", "dividido-cancelar", "caixa-novo-finalizar", "caixa-novo-cliente"]) { expect(um(id)).toBeTruthy(); expect(corpo().contains(um(id))).toBe(false); }
+      await tocar("dividido-cancelar"); expect(um("caixa-novo-formas")).toBeTruthy();
+    } finally { Object.defineProperty(window, "innerHeight", { value: antes, configurable: true }); window.dispatchEvent(new Event("resize")); }
+  });
+  test("Dividir ocupa o resto da linha dele", async () => {
+    await comItem(); const n = document.querySelectorAll('[data-testid^="pagamento-"]').length - 1; expect(um("pagamento-dividir").style.gridColumn || um("pagamento-dividir").getAttribute("style") || "").toContain("span " + (3 - (n % 3)));
+  });
+  test("seletor aberto: o destaque do item some e volta; o campo do cliente não grita", async () => {
+    await comItem(); expect(um("carrinho-item-escolhido")).toBeTruthy(); await f(3); expect(um("carrinho-item-escolhido")).toBeNull();
+    const campo = document.querySelector('input[placeholder="Nome ou telefone…"]') as HTMLElement; expect(getComputedStyle(campo).textTransform).toBe("none");
+    await tecla("Escape"); expect(um("carrinho-item-escolhido")).toBeTruthy(); await tecla("+", { code: "NumpadAdd" }); expect(carrinho()).toEqual({ p1: 2 });
+  });
+  test("reserva: o cartão cheio só com a venda vazia e o caixa aberto; com itens, uma linha com Ver", async () => {
+    await montar(); expect(um("cartao-da-reserva")).toBeTruthy(); await lancar("4680"); await espera(400);
+    expect(um("cartao-da-reserva")).toBeNull(); expect(um("reserva-em-linha").textContent).toContain("uma peça está reservada até"); await tocar("reserva-ver"); expect(mockVer).toHaveBeenCalled(); await desmontar(); window.localStorage.clear(); __zerarParaTestes();
+    mockConfig = { ...BASE, caixa_enabled: true }; mockAberto = false; await montar(); expect(um("caixa-novo-abrir")).toBeTruthy(); expect(um("cartao-da-reserva")).toBeNull(); expect(um("reserva-em-linha")).toBeTruthy();
+  });
+});
+
+describe("etapa 2: a barra e as categorias", () => {
+  const barra = () => um("pdv-barra-de-teclas").textContent as string;
+  test("vazia: quantidade do próximo; com itens: quantidade, receber, mexer num item, e a tecla + continua", async () => {
+    await montar(); expect(barra()).toContain("quantidade do próximo"); await lancar("4680"); await espera(400);
+    expect(barra()).toContain("quantidade"); expect(barra()).not.toContain("do próximo"); expect(barra()).toContain("mexer num item"); expect(barra()).not.toContain("um a mais"); await tecla("+", { code: "NumpadAdd" }); expect(carrinho()).toEqual({ p1: 2 });
+    await tecla("a", { altKey: true, code: "KeyA" }); expect(texto()).toContain("Mais um do item escolhido");
+  });
+  test.each([[0, "Sem internet, pode vender"], [1, "Sem internet, 1 venda guardada"], [3, "Sem internet, 3 vendas guardadas"]])("sem internet com %s: o selo diz a verdade, sem faixa, e o toque abre o detalhe", async (n, t) => {
+    mockConfig = { ...BASE, caixa_enabled: true }; mockConexao = { tipo: "offline", vendasGuardadas: n, operacoesGuardadas: n, desde: null, enviadas: 0, total: 0, voltou: false }; await montar();
+    expect(um("caixa-novo-estado").textContent).toBe(t); expect(um("faixa-de-conexao")).toBeNull(); expect(um("detalhe-da-conexao")).toBeNull();
+    await tocar("caixa-novo-estado"); expect(um("detalhe-da-conexao").textContent).toBe("offline"); expect(um("janela-do-caixa")).toBeNull(); await tecla("Escape"); expect(um("detalhe-da-conexao")).toBeNull();
+  });
+  test("categorias: sem contagem, só a escolhida marcada", async () => {
+    mockProdutos = [TOMADA, prod("z", "Vaso", 9, { category: "Casa" })]; await montar(); const cats = Array.from(um("caixa-novo-categorias").querySelectorAll('[role="button"]')) as HTMLElement[];
+    expect(cats.map((c) => c.textContent)).toEqual(["Todos", "Casa", "Elétrica"]); expect(cats.map((c) => c.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
+    await clicar(cats[1]); expect(um("produto-z")).toBeTruthy(); expect(um("produto-p1")).toBeNull();
   });
 });

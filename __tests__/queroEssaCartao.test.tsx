@@ -79,6 +79,17 @@ describe("o cartão", () => {
     expect(mockUrls.filter((u) => !u.startsWith("GET"))).toEqual([]);
   });
 
+  test("em linha (Caixa novo com itens na venda): a frase, sem botão cheio, e Ver abre a folha com tudo", async () => {
+    servidor.itens.push(reserva("r2", "Bia Exemplo", 90));
+    const linha = (p: any) => <button data-testid="linha" onClick={p.ver}>{p.texto + "|" + p.mais}</button>;
+    await montar(cartao({ emLinha: linha }));
+    expect(id("cartao-da-reserva")).toBeNull(); expect(id("reserva-vender")).toBeNull();
+    expect(id("linha")!.textContent).toMatch(/^Vestido Midi Azul\u00a0M: uma peça está reservada até .+, às \d\d:\d\d\.\|2 reservas$/);
+    await tocar("linha"); expect(id("folha-das-reservas")).toBeTruthy(); expect(janela).toHaveBeenLastCalledWith(true);
+    await tocar("reserva-vender-r1"); expect(vender.mock.calls[0][0].id).toBe("r1");
+    await de(cartao({ emLinha: null })); expect(id("cartao-da-reserva")).toBeTruthy();
+  });
+
   test.each([[404, "DESLIGADO"], [403, "SEM_VENDAS"], [503, "SCHEMA_PENDENTE"]])("%s %s: nada na tela, e não pergunta de novo", async (status, code) => {
     mockResponde = () => { throw falha(status as number, code as string); };
     await montar(cartao());

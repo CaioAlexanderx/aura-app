@@ -1380,7 +1380,7 @@ export function SplitRow({
               accessibilityState={{ selected: active }}
               style={[e.splitChip, active && e.splitChipActive]}
             >
-              <Text style={[e.splitChipTxt, active && { color: Colors.violet, fontWeight: "700" }]} numberOfLines={1}>{m.label}</Text>
+              <Text style={[e.splitChipTxt, active && { ...(visual ? null : { color: Colors.violet }), fontWeight: "700" }]} numberOfLines={1}>{m.label}</Text>
             </Pressable>
           );
         })}
@@ -1438,8 +1438,10 @@ function parseCurrencyInput(raw: string): number | null {
 export function CartItem({
   item, onInc, onDec, onRemove, onQtySet, onPriceChange, onScan,
   matconEnabled, roundToPackage, defaultWastePct, lotsEnabled, onLotAllocations,
-  armadaPorTecla, escolhido, mudando, estreito, travado, saindo, visual,
+  armadaPorTecla, escolhido, mudando, estreito, travado, saindo, visual, miniatura,
 }: {
+  /** 31/12/2026 (Caixa novo): a foto de 46 px do lado esquerdo da linha. Só com `visual`. */
+  miniatura?: ReactNode;
   /** 31/12/2026 (Caixa novo): a mesma linha com a folha de estilo da tela nova. */
   visual?: VisualDaLinha;
   /** 30/12/2026: escolhido pelo teclado (↑ ↓ no Caixa). */
@@ -1650,8 +1652,9 @@ export function CartItem({
       ref={linhaRef}
       testID={escolhido ? "carrinho-item-escolhido" : undefined}
       accessibilityState={escolhido ? ({ selected: true } as any) : undefined}
-      style={[e.item, escolhido && e.itemEscolhido, mudando && e.itemMudando, saindo && { opacity: 0.5 }]}
+      style={[e.item, escolhido && e.itemEscolhido, visual && miniatura ? { paddingLeft: escolhido ? 66 : 56 } : null, mudando && e.itemMudando, saindo && { opacity: 0.5 }]}
     >
+      {visual && miniatura ? <View style={{ position: "absolute", left: escolhido ? 10 : 0, top: escolhido ? 10 : 13, width: 46 }}>{miniatura}</View> : null}
       {/* Linha 1: avatar | nome | total | trash */}
       <View style={e.itemRow1}>
         {visual ? null : <View style={[e.itemImg, Platform.OS === "web" ? (imgBg as any) : { backgroundColor: accent + "22", borderWidth: 1, borderColor: accent + "44" }]}>

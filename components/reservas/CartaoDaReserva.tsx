@@ -7,7 +7,7 @@
 //
 // Quem chama a pessoa é a loja, pelo WhatsApp dela: a Aura não envia nada.
 // ============================================================
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Image, ScrollView, Text, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
@@ -44,17 +44,19 @@ type Props = {
   onCondicional: (r: Reserva) => Promise<boolean>;
   /** A folha abriu ou fechou: aberta, segura o leitor e os atalhos do Caixa. */
   onJanela: (aberta: boolean) => void;
+  /** Caixa novo: já há um botão cheio na tela, e a reserva vira uma linha com "Ver" (abre a folha). */
+  emLinha?: ((p: { texto: string; mais: string | null; ver: () => void }) => ReactNode) | null;
 };
 
-export function CartaoDaReserva({ loja, celular, noCarrinho, ocupado, comCondicional, onVender, onCondicional, onJanela }: Props) {
+export function CartaoDaReserva({ loja, celular, noCarrinho, ocupado, comCondicional, onVender, onCondicional, onJanela, emLinha }: Props) {
   const comInternet = useNetworkStatus().isOnline;
   const semInternetNoPc = precisaDeInternet(useConexaoDoCaixa());
   const { dados } = useReservas(loja, { ligado: comInternet && !semInternetNoPc, acompanhar: true });
   if (!dados || !dados.itens.length || !comInternet || semInternetNoPc) return null;
-  return <Conteudo dados={dados} {...{ loja, celular, noCarrinho, ocupado, comCondicional, onVender, onCondicional, onJanela }} />;
+  return <Conteudo dados={dados} {...{ loja, celular, noCarrinho, ocupado, comCondicional, onVender, onCondicional, onJanela, emLinha }} />;
 }
 
-function Conteudo({ dados, loja, celular, noCarrinho, ocupado, comCondicional, onVender, onCondicional, onJanela }: Props & { dados: ReservasDaLoja }) {
+function Conteudo({ dados, loja, celular, noCarrinho, ocupado, comCondicional, onVender, onCondicional, onJanela, emLinha }: Props & { dados: ReservasDaLoja }) {
   useCfgBase();
   const moda = useFrenteDeModa();
   const [agora, setAgora] = useState(() => Date.now());
@@ -91,6 +93,7 @@ function Conteudo({ dados, loja, celular, noCarrinho, ocupado, comCondicional, o
   );
   return (
     <>
+      {emLinha ? emLinha({ texto: T.emLinha(pecaDaReserva(r, moda), ateQuando(r.vence_em, agora), moda), mais: outras > 0 ? T.titulo(lista.length) : null, ver: () => setFolha(true) }) : (
       <View testID="cartao-da-reserva" accessibilityLabel={T.cartao} {...marca("luz-forte")} {...(WEB ? ({ role: "region" } as any) : null)}
         style={[{ position: "relative", borderRadius: 20, borderWidth: 1, borderColor: LUZ.linha, padding: celular ? 16 : 18, marginBottom: 16, gap: 14, ...(WEB ? { backgroundImage: degrade } : { backgroundColor: chapado }) } as any, animaRise(0.05)]}>
         {WEB ? <style dangerouslySetInnerHTML={{ __html: CSS_DO_MOVIMENTO }} /> : null}
@@ -114,6 +117,7 @@ function Conteudo({ dados, loja, celular, noCarrinho, ocupado, comCondicional, o
           </View>
         </View>
       </View>
+      )}
       <ResponsiveSheet visible={aberta} onClose={() => setFolha(false)} maxWidth={520}
         sheetStyle={{ backgroundColor: ESCURO ? "#120c2b" : "#ffffff", borderColor: C.gb, borderTopLeftRadius: 24, borderTopRightRadius: 24 }} dataSet={{ cfgRoot: "1" }}>
         {aberta ? (

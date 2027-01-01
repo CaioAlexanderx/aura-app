@@ -381,6 +381,8 @@ export const ActPerson = forwardRef<PersonPickerHandle, ActPersonProps>(function
     : options.slice(0, nRecent + 10);
 
   const wrapStyle: any = { position: "relative", opacity: disabled ? 0.5 : 1, zIndex: open ? 500 : 1, ...(botao ? { flex: 1, minWidth: 0 } : null) };
+  // No Caixa novo o nome aparece como foi digitado.
+  const semMaiusculas = botao ? { textTransform: "none" as const } : null;
   const valorNoBotao = disabled ? null : value ? value.name : fallbackText || null;
 
   return (
@@ -407,7 +409,7 @@ export const ActPerson = forwardRef<PersonPickerHandle, ActPersonProps>(function
           {searchable && (
             <TextInput autoFocus value={query} onChangeText={setQuery}
               placeholder={kind === "vendedora" ? "Digite o nome…" : "Nome ou telefone…"}
-              placeholderTextColor={Colors.ink3} style={popS.input as any} />
+              placeholderTextColor={Colors.ink3} style={[popS.input, semMaiusculas] as any} />
           )}
 
           <View style={{ maxHeight: 240, overflow: IS_WEB ? ("auto" as any) : ("scroll" as any) }}>
@@ -458,7 +460,7 @@ export const ActPerson = forwardRef<PersonPickerHandle, ActPersonProps>(function
               <View style={{ flexDirection: "row", gap: 6 }}>
                 <TextInput value={freeText} onChangeText={setFreeText}
                   placeholder="Nome da vendedora…" placeholderTextColor={Colors.ink3}
-                  style={[popS.input, { flex: 1 }] as any}
+                  style={[popS.input, { flex: 1 }, semMaiusculas] as any}
                   onSubmitEditing={() => {
                     if (!freeText.trim()) return;
                     onChange({ id: "__free__" + freeText.trim(), name: freeText.trim() });

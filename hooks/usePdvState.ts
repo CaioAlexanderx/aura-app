@@ -2432,7 +2432,7 @@ export function usePdvState() {
     vp, wide, productCols, cartWidth,
     // Produtos / busca
     products, query, setQuery, cat, setCat, showOutOfStock, setShowOutOfStock,
-    categories, outOfStockCount, paginated, page, totalPages, filteredTotal, goTo, qtyById,
+    categories, outOfStockCount, vendeSemEstoque, paginated, page, totalPages, filteredTotal, goTo, qtyById,
     // 18/12/2026 (Perfumaria, fase 4): chips de família (null = sem a linha) e
     // se a caixa "Do que o cliente gosta" aparece.
     familia, setFamilia, familiasDoCaixa, olfativoNoCaixa,

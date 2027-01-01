@@ -9,11 +9,11 @@ import type { AcaoDoCaixa } from "@/utils/atalhosDoCaixa";
 import { TEXTO_CONFIRA_VALORES, tituloDaVendaRecuperada } from "@/utils/vendaRecuperada";
 import { TEXTOS_DO_CAIXA_NOVO as T } from "@/utils/caixaNovo";
 import { EtiquetaDeTecla } from "../EtiquetaDeTecla";
-import { corDoSelo, entra, peca, semQuebra, v } from "./visual";
+import { corDoSelo, entra, peca, semQuebra, v, vidro } from "./visual";
 
 export const Tecla = ({ acao }: { acao: AcaoDoCaixa }) => <EtiquetaDeTecla acao={acao} style={v.tecla as any} />;
 
-export function Selo({ tom, texto, testID, label }: { tom: "bom" | "atenc" | "neutro"; texto: string; testID?: string; label?: string }) {
+export function Selo({ tom, texto, testID, label }: { tom: Tom; texto: string; testID?: string; label?: string }) {
   return (
     <View style={[v.selo, corDoSelo(tom)]} testID={testID} accessibilityLabel={label}>
       <Text style={tx(12, tom === "neutro" ? C.ink2 : TOM[tom].texto, "600", semQuebra)}>{texto}</Text>
@@ -65,6 +65,11 @@ export function Aviso({ icone, tom, titulo, texto, children, direita, testID }: 
     </View>
   );
 }
+
+/** A reserva com itens na venda: uma linha, com "Ver" de vidro. Um botão cheio só na tela. */
+export const ReservaEmLinha = ({ texto, mais, ver }: { texto: string; mais: string | null; ver: () => void }) => (
+  <Aviso testID="reserva-em-linha" icone="bag" tom="acao" titulo={texto} texto={mais} direita={<Pilula peq onPress={ver} testID="reserva-ver" extra={peca("aperta")} estilo={[{ paddingHorizontal: 16 }, vidro]}>{T.ver}</Pilula>} />
+);
 
 /** Dois cliques em sequência. O segundo vale por `ms`. */
 export function useSegundoClique(acao: () => void, ms = 3000) {
