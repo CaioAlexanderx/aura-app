@@ -66,7 +66,7 @@ export function CaixaNovo(p: Props) {
   useLayoutEffect(() => { if (codigo) saiuDaBusca(); }, [codigo]);
   useEffect(() => { if (codigo) passarFeixe(); }, [codigo]);
   const busca = { ...p.busca, onSubmit: (texto: string) => { saiuDaBusca(); p.busca.onSubmit(texto); } };
-  const barra = <Barra momento={p.momento} atalhos={p.atalhos} estado={p.estado} lados={lados} />;
+  const barra = <Barra momento={p.momento} atalhos={registrada ? null : p.atalhos} estado={p.estado} lados={lados} />;
   return (
     <View ref={raiz} testID="caixa-novo" {...(WEB ? ({ dataSet: { cfgRoot: "" } } as any) : null)} style={{ flex: 1, position: "relative" }}>
       <FundoDoPainel celular={false} />

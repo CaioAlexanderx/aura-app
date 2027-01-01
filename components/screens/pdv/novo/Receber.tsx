@@ -72,7 +72,7 @@ export const Receber = forwardRef<any, PropsDoReceber & { parte: boolean; baixo:
             );
           })}
           {onDividir ? (
-            <Pressable testID="receber-dividir" onPress={onDividir} disabled={ocupado} accessibilityRole="button" accessibilityLabel={T.dividir} {...peca("aperta", "dividir")} style={linha(false)}>
+            <Pressable testID="receber-dividir" onPress={onDividir} disabled={ocupado} accessibilityRole="button" accessibilityLabel={T.dividir} {...peca("aperta", "dividir")} style={[linha(false), WEB && formas.length % 2 === 0 ? { gridColumn: "1 / -1" } : null]}>
               <View style={[quadro, { backgroundColor: C.chip }]}><IconeDividir cor={C.chipt} /></View>
               {nome(T.dividir)}
             </Pressable>

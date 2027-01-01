@@ -110,6 +110,8 @@ import { useEmissaoDaNfce } from "@/hooks/useEmissaoDaNfce";
 import { notaNaFaixa } from "@/utils/faixaDaVendaAnterior";
 import { marcarCupom } from "@/stores/vendaAnterior";
 import { TEXTOS_DA_TELA_FINAL as TF } from "./textosDaTelaFinal";
+import { TEXTOS_DO_CAIXA_NOVO } from "@/utils/caixaNovo";
+import { Placa, type LinhaDaConta } from "./novo/Registrada";
 import { AjudaFiscal } from "@/components/nfse/AjudaFiscal";
 import { ehTaxaOuCouvert } from "@/utils/comanda";
 import { MarcoDaVenda } from "@/components/marcos/MarcoDaVenda";
@@ -217,13 +219,15 @@ type Props = {
   pelaCamera?: boolean;
   /** 31/12/2026: a linha do cartão fidelidade, já com esta venda. */
   cartaoFidelidade?: ReactNode;
+  /** 31/12/2026 (Caixa novo): a placa da tela nova. Só o arranjo muda. */
+  placa?: boolean;
 };
 
 /** 17/11/2026 (p-154): Ctrl/⌘+P na tela final imprime o cupom. A tecla vem
  *  do listener único da tela do Caixa (hooks/useAtalhosDoCaixa), pelo ref. */
 export type SaleCompleteHandle = { imprimir: () => void };
 
-export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleComplete({ sale, onNewSale, autoEmit, matconDeliveryDays, referralName, pdvSettings, enderecoDoCliente, notaAtiva, itensEsperando, pelaCamera, cartaoFidelidade }, handleRef) {
+export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleComplete({ sale, onNewSale, autoEmit, matconDeliveryDays, referralName, pdvSettings, enderecoDoCliente, notaAtiva, itensEsperando, pelaCamera, cartaoFidelidade, placa }, handleRef) {
   const { company, token, companyCount } = useAuthStore();
   // NFS-e automática: opt-in da loja que vendeu (o Caixa é sempre de uma
   // loja — company.id é a empresa da venda, também no grupo multi-CNPJ).
@@ -404,6 +408,254 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sale.id]);
 
+  // ── Os blocos da tela ────────────────────────────────────────────────
+  // 31/12/2026 (Caixa novo): os mesmos blocos nos dois arranjos. Aqui só se
+  // desenha; quem calcula e quem emite está acima.
+  const blocoMatcon = (
+    <>
+      {(matconFrases.entrega || matconFrases.pontos) && (
+        <View style={s.matconBox}>
+          {matconFrases.entrega && (
+            <Pressable
+              onPress={() => router.push("/matcon/entregas" as any)}
+              style={s.matconLinha}
+              accessibilityRole="link"
+              testID="venda-matcon-entrega"
+            >
+              <Icon name="truck" size={14} color={Colors.violet3} />
+              <Text style={s.matconTexto}>{matconFrases.entrega}</Text>
+            </Pressable>
+          )}
+          {matconFrases.pontos && (
+            <View style={s.matconLinha} testID="venda-matcon-pontos">
+              <Icon name="tag" size={14} color={Colors.violet3} />
+              <Text style={s.matconTexto}>{matconFrases.pontos}</Text>
+            </View>
+          )}
+        </View>
+      )}
+    </>
+  );
+  const blocoMarco = (
+    <>
+      <MarcoDaVenda venda={sale} />
+    </>
+  );
+  const blocoVale = (
+    <>
+      <ValeNaTelaFinal
+        vales={vales}
+        nomeDaLoja={nomeDaLojaDe(company)}
+        onImprimir={() => { if (company?.id) void imprimirPapelDoVale(company.id, sale.id, token); }}
+      />
+    </>
+  );
+  const blocoNota = (
+    <>
+      {/* 14/11/2026 (NF-e 55, CP4b): a nota dos produtos escolhe NFC-e ou
+          NF-e pelo documento do cliente (CNPJ → NF-e sugerida e a
+          automática da NFC-e espera). Loja sem nota ativa: convite. */}
+      {company?.id && !offline && !duasNotas && !soDeVale && (
+        <NotaDeProdutosDaVenda
+          companyId={company.id}
+          saleId={sale.id}
+          saleNumber={hasSaleNumber ? sale.saleNumber! : null}
+          items={nfceItems}
+          total={sale.total}
+          customerName={sale.customerName}
+          customerCpf={sale.cpfNaNota}
+          customerPhone={sale.customerPhone}
+          paymentMethod={sale.payment}
+          payments={pagamentosDaNota}
+          saleDiscount={hasDiscount ? desconto : undefined}
+          autoEmit={autoEmit}
+          documentoDoCliente={documentoDoCliente}
+          notaAtiva={notaAtiva}
+          otica={oticaLigada}
+          customerId={sale.customerId || null}
+          chave={chaveDaNota}
+        />
+      )}
+
+      {/* 10/11/2026 (tela 4): as duas notas da venda com serviço. A NFC-e
+          recebe a venda inteira (os pagamentos fecham com ela) e o backend
+          deixa os serviços de fora. */}
+      {company?.id && !offline && duasNotas && (
+        <View style={s.notas} testID="venda-duas-notas">
+          {composicao.temProduto && (
+            <View style={s.notaCard} testID="venda-nota-nfce">
+              <View style={s.notaHead}>
+                <View style={s.notaIco}><Icon name="receipt" size={15} color={Colors.violet3} /></View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.notaT}>Cupom fiscal (NFC-e) — produtos</Text>
+                  <Text style={s.notaSub} numberOfLines={2}>{nomes(itensProduto)} · {fmt(somar(itensProduto))}</Text>
+                </View>
+              </View>
+              <NotaDeProdutosDaVenda
+                companyId={company.id}
+                saleId={sale.id}
+                saleNumber={hasSaleNumber ? sale.saleNumber! : null}
+                items={nfceItems}
+                total={sale.total}
+                customerName={sale.customerName}
+                customerCpf={sale.cpfNaNota}
+                customerPhone={sale.customerPhone}
+                paymentMethod={sale.payment}
+                payments={pagamentosDaNota}
+                saleDiscount={hasDiscount ? desconto : undefined}
+                autoEmit={autoEmit}
+                documentoDoCliente={documentoDoCliente}
+                notaAtiva={notaAtiva}
+                otica={oticaLigada}
+                customerId={sale.customerId || null}
+                chave={chaveDaNota}
+              />
+            </View>
+          )}
+          <NfseVendaCard
+            companyId={company.id}
+            saleId={sale.id}
+            servicos={nomes(itensServico)}
+            totalServicos={somar(itensServico)}
+            tomador={sale.tomador || null}
+            customerPhone={sale.customerPhone}
+            nomeDaLoja={nomeDaLoja}
+            automatica={modoNfse === "automatica"}
+          />
+          <AjudaFiscal />
+        </View>
+      )}
+    </>
+  );
+  const blocoSemInternet = (
+    <>
+      {offline && (
+        <View style={s.notaCard} testID="venda-offline">
+          <View style={s.notaHead}>
+            <View style={s.notaIco}><Icon name="cloud-offline" size={15} color="#f0bf9a" /></View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={s.notaT}>Venda guardada no computador</Text>
+              <Text style={s.notaSub} numberOfLines={3}>Sem internet agora. A venda sobe sozinha quando a conexão voltar. Cupom e nota fiscal desta venda ainda não saem do computador.</Text>
+            </View>
+          </View>
+        </View>
+      )}
+    </>
+  );
+  const blocoNotaContinua = (
+    <>
+      {company?.id && notaEnviando && (
+        <Text style={s.notaContinua} testID="venda-nota-continua">{TF.notaContinua}</Text>
+      )}
+    </>
+  );
+  const blocoServicos = (
+    <>
+      {/* 31/08/2026 (OS): fecha o ciclo da OS na tela de sucesso — lista
+          as OS PRONTAS do cliente e entrega vinculando esta venda. Nao
+          renderiza nada sem toggle/cliente/OS pronta. */}
+      {company?.id && !offline && !soDeVale && (
+        <OsActions companyId={company.id} saleId={sale.id} customerId={sale.customerId} />
+      )}
+
+      {/* Garantia de produto (extensão da OS): emite o que foi escolhido
+          no PDV e oferece imprimir. Silencioso sem rascunho. */}
+      {company?.id && !offline && !sale.daCondicional && (
+        <WarrantySaleActions companyId={company.id} saleId={sale.id} saleKeys={(sale.items || []).map((i: any) => i.productId)} />
+      )}
+    </>
+  );
+  const blocoPapel = (
+    <>
+      {caixinha.mostra && (
+        <View style={s.papel} testID="venda-papel-entrega">
+          <Pressable
+            onPress={() => setComPapel((v) => !v)}
+            style={s.papelLinha}
+            testID="venda-papel-caixinha"
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: comPapel }}
+            accessibilityLabel="Imprimir papel de entrega"
+          >
+            <View style={[s.caixa, comPapel && s.caixaOn]}>
+              {comPapel && <Icon name="check" size={13} color="#fff" />}
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={s.papelTitulo}>Imprimir papel de entrega</Text>
+              {!estreito && <Text style={s.papelSub}>Nome, telefone, endereço e itens, para colar no pacote.</Text>}
+            </View>
+          </Pressable>
+          <View style={s.seg}>
+            {(["bobina", "a4"] as const).map((f) => (
+              <Pressable
+                key={f}
+                onPress={() => escolherFormato(f)}
+                style={[s.segItem, formatoDoPapel === f && s.segOn]}
+                testID={`venda-papel-${f}`}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: formatoDoPapel === f }}
+              >
+                <Text style={[s.segTxt, formatoDoPapel === f && s.segTxtOn]}>{f === "a4" ? "A4" : "Bobina"}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+    </>
+  );
+  const blocoCliente = (
+    <>
+      {cartaoFidelidade ? <View style={{ width: "100%", marginTop: 8 }}>{cartaoFidelidade}</View> : null}
+
+      {/* 30/12/2026 (4B): só com settings.comprovante; desligado, não desenha nada. */}
+      <MandarComprovante companyId={company?.id} loja={nomeDaLojaDe(company)} venda={sale} settings={pdvSettings} onNovaVenda={onNewSale} />
+    </>
+  );
+  const blocoDepois = (
+    <>
+      {!offline && <GuardarDepoisDaVenda companyId={company?.id} saleId={sale.id} itens={sale.items} />}
+      {/* ap-24 (12/12/2026): só no app para PC, sem impressora de cupom escolhida neste computador. */}
+      <AvisoDaImpressoraDoCupom imprimeSozinho={Platform.OS === "web" && imprimeNesteAparelho(pdvSettings as any, company?.id)} />
+      <ConviteDaVolta venda={{ saleNumber: sale.saleNumber, offline }} />
+    </>
+  );
+
+  const recadoDoBipe = itensEsperando && itensEsperando > 0 ? TF.esperando(itensEsperando) : pelaCamera ? TF.proximaEtiqueta : null;
+  const contagem = temSemCadastro ? pluralize(totalProdutos, "item", "itens") : pluralize(totalProdutos, "produto");
+
+  if (placa) {
+    const linhas: LinhaDaConta[] = [];
+    if (hasCoupon) linhas.push({ rotulo: "Cupom " + sale.couponCode, valor: "-" + fmt(cupom), testID: "venda-cupom", bom: true });
+    if (hasDiscount || frete > 0) linhas.push({ rotulo: "Subtotal", valor: fmt(subtotalProdutos), testID: "venda-subtotal", riscado: hasDiscount });
+    if (manual > 0) linhas.push({ rotulo: "Desconto", valor: "-" + fmt(manual), testID: "venda-desconto", bom: true });
+    if (frete > 0) linhas.push({ rotulo: "Frete", valor: fmt(frete), testID: "venda-frete" });
+    if (vendidos.length > 0 && !soDeVale) linhas.push({ rotulo: NOME_DO_VALE, valor: fmt(valorDosVales), testID: "venda-vale-vendido" });
+    if (caixinha.mostra) linhas.push({ rotulo: "Entrega", valor: resumoDoEndereco(enderecoDaEntrega), testID: "venda-entrega" });
+    if (duasNotas && sale.tomador) linhas.push({ rotulo: rotuloDoDoc(sale.tomador.doc), valor: mascararDoc(sale.tomador.doc), testID: "venda-doc-tomador" });
+    else if (sale.cpfNaNota) linhas.push({ rotulo: "CPF na nota", valor: sale.cpfNaNota });
+    if (sale.employeeName) linhas.push({ rotulo: "Quem vendeu", valor: sale.employeeName });
+    return (
+      <Placa
+        numero={{ rotulo: saleIdLabel, valor: saleIdValue, temNumero: hasSaleNumber, copiar: handleCopyId }}
+        total={fmt(sale.totalPago ?? sale.total)}
+        selos={[
+          ...(hasSplit
+            ? payments!.map((p) => ({ tom: "bom" as const, texto: paymentLabel(p.method) + " " + fmt(p.value) }))
+            : [{ tom: "bom" as const, texto: paymentLabel(sale.payment), label: "Pagamento: " + paymentLabel(sale.payment) }]),
+          ...(soDeVale ? [] : [{ tom: "neutro" as const, texto: contagem, testID: "venda-produtos" }]),
+          ...(sale.customerName ? [{ tom: "neutro" as const, texto: sale.customerName, label: "Cliente: " + sale.customerName }] : []),
+        ]}
+        linhas={linhas}
+        antes={<>{blocoSemInternet}{blocoVale}{blocoPapel}</>}
+        nota={blocoNota}
+        imprimir={offline ? null : { texto: imprimirPapel ? "Imprimir cupom e entrega" : "Imprimir cupom", fazer: handlePrint, largo: imprimirPapel }}
+        depois={<>{blocoNotaContinua}{blocoMarco}{blocoMatcon}{blocoServicos}{blocoCliente}{blocoDepois}</>}
+        recado={recadoDoBipe || TEXTOS_DO_CAIXA_NOVO.podeBipar}
+        onNovaVenda={onNewSale}
+      />
+    );
+  }
+
   return (
     <View style={s.container}>
       <View style={s.card} onLayout={(e) => setEstreito(e.nativeEvent.layout.width < 400)}>
@@ -470,7 +722,7 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
         {!soDeVale && (
         <View style={s.row}>
           <Text style={s.label}>Itens</Text>
-          <Text testID="venda-produtos" style={s.meta}>{temSemCadastro ? pluralize(totalProdutos, "item", "itens") : pluralize(totalProdutos, "produto")}</Text>
+          <Text testID="venda-produtos" style={s.meta}>{contagem}</Text>
         </View>
         )}
         {sale.customerName && (
@@ -503,180 +755,25 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
           </View>
         )}
 
-        {(matconFrases.entrega || matconFrases.pontos) && (
-          <View style={s.matconBox}>
-            {matconFrases.entrega && (
-              <Pressable
-                onPress={() => router.push("/matcon/entregas" as any)}
-                style={s.matconLinha}
-                accessibilityRole="link"
-                testID="venda-matcon-entrega"
-              >
-                <Icon name="truck" size={14} color={Colors.violet3} />
-                <Text style={s.matconTexto}>{matconFrases.entrega}</Text>
-              </Pressable>
-            )}
-            {matconFrases.pontos && (
-              <View style={s.matconLinha} testID="venda-matcon-pontos">
-                <Icon name="tag" size={14} color={Colors.violet3} />
-                <Text style={s.matconTexto}>{matconFrases.pontos}</Text>
-              </View>
-            )}
-          </View>
-        )}
+        {blocoMatcon}
 
-        <MarcoDaVenda venda={sale} />
+        {blocoMarco}
 
         <View style={s.divider} />
 
-        <ValeNaTelaFinal
-          vales={vales}
-          nomeDaLoja={nomeDaLojaDe(company)}
-          onImprimir={() => { if (company?.id) void imprimirPapelDoVale(company.id, sale.id, token); }}
-        />
+        {blocoVale}
 
-        {/* 14/11/2026 (NF-e 55, CP4b): a nota dos produtos escolhe NFC-e ou
-            NF-e pelo documento do cliente (CNPJ → NF-e sugerida e a
-            automática da NFC-e espera). Loja sem nota ativa: convite. */}
-        {company?.id && !offline && !duasNotas && !soDeVale && (
-          <NotaDeProdutosDaVenda
-            companyId={company.id}
-            saleId={sale.id}
-            saleNumber={hasSaleNumber ? sale.saleNumber! : null}
-            items={nfceItems}
-            total={sale.total}
-            customerName={sale.customerName}
-            customerCpf={sale.cpfNaNota}
-            customerPhone={sale.customerPhone}
-            paymentMethod={sale.payment}
-            payments={pagamentosDaNota}
-            saleDiscount={hasDiscount ? desconto : undefined}
-            autoEmit={autoEmit}
-            documentoDoCliente={documentoDoCliente}
-            notaAtiva={notaAtiva}
-            otica={oticaLigada}
-            customerId={sale.customerId || null}
-            chave={chaveDaNota}
-          />
-        )}
+        {blocoNota}
 
-        {/* 10/11/2026 (tela 4): as duas notas da venda com serviço. A NFC-e
-            recebe a venda inteira (os pagamentos fecham com ela) e o backend
-            deixa os serviços de fora. */}
-        {company?.id && !offline && duasNotas && (
-          <View style={s.notas} testID="venda-duas-notas">
-            {composicao.temProduto && (
-              <View style={s.notaCard} testID="venda-nota-nfce">
-                <View style={s.notaHead}>
-                  <View style={s.notaIco}><Icon name="receipt" size={15} color={Colors.violet3} /></View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.notaT}>Cupom fiscal (NFC-e) — produtos</Text>
-                    <Text style={s.notaSub} numberOfLines={2}>{nomes(itensProduto)} · {fmt(somar(itensProduto))}</Text>
-                  </View>
-                </View>
-                <NotaDeProdutosDaVenda
-                  companyId={company.id}
-                  saleId={sale.id}
-                  saleNumber={hasSaleNumber ? sale.saleNumber! : null}
-                  items={nfceItems}
-                  total={sale.total}
-                  customerName={sale.customerName}
-                  customerCpf={sale.cpfNaNota}
-                  customerPhone={sale.customerPhone}
-                  paymentMethod={sale.payment}
-                  payments={pagamentosDaNota}
-                  saleDiscount={hasDiscount ? desconto : undefined}
-                  autoEmit={autoEmit}
-                  documentoDoCliente={documentoDoCliente}
-                  notaAtiva={notaAtiva}
-                  otica={oticaLigada}
-                  customerId={sale.customerId || null}
-                  chave={chaveDaNota}
-                />
-              </View>
-            )}
-            <NfseVendaCard
-              companyId={company.id}
-              saleId={sale.id}
-              servicos={nomes(itensServico)}
-              totalServicos={somar(itensServico)}
-              tomador={sale.tomador || null}
-              customerPhone={sale.customerPhone}
-              nomeDaLoja={nomeDaLoja}
-              automatica={modoNfse === "automatica"}
-            />
-            <AjudaFiscal />
-          </View>
-        )}
+        {blocoSemInternet}
 
-        {offline && (
-          <View style={s.notaCard} testID="venda-offline">
-            <View style={s.notaHead}>
-              <View style={s.notaIco}><Icon name="cloud-offline" size={15} color="#f0bf9a" /></View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.notaT}>Venda guardada no computador</Text>
-                <Text style={s.notaSub} numberOfLines={3}>Sem internet agora. A venda sobe sozinha quando a conexão voltar. Cupom e nota fiscal desta venda ainda não saem do computador.</Text>
-              </View>
-            </View>
-          </View>
-        )}
+        {blocoNotaContinua}
 
-        {company?.id && notaEnviando && (
-          <Text style={s.notaContinua} testID="venda-nota-continua">{TF.notaContinua}</Text>
-        )}
+        {blocoServicos}
 
-        {/* 31/08/2026 (OS): fecha o ciclo da OS na tela de sucesso — lista
-            as OS PRONTAS do cliente e entrega vinculando esta venda. Nao
-            renderiza nada sem toggle/cliente/OS pronta. */}
-        {company?.id && !offline && !soDeVale && (
-          <OsActions companyId={company.id} saleId={sale.id} customerId={sale.customerId} />
-        )}
+        {blocoPapel}
 
-        {/* Garantia de produto (extensão da OS): emite o que foi escolhido
-            no PDV e oferece imprimir. Silencioso sem rascunho. */}
-        {company?.id && !offline && !sale.daCondicional && (
-          <WarrantySaleActions companyId={company.id} saleId={sale.id} saleKeys={(sale.items || []).map((i: any) => i.productId)} />
-        )}
-
-        {caixinha.mostra && (
-          <View style={s.papel} testID="venda-papel-entrega">
-            <Pressable
-              onPress={() => setComPapel((v) => !v)}
-              style={s.papelLinha}
-              testID="venda-papel-caixinha"
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: comPapel }}
-              accessibilityLabel="Imprimir papel de entrega"
-            >
-              <View style={[s.caixa, comPapel && s.caixaOn]}>
-                {comPapel && <Icon name="check" size={13} color="#fff" />}
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.papelTitulo}>Imprimir papel de entrega</Text>
-                {!estreito && <Text style={s.papelSub}>Nome, telefone, endereço e itens, para colar no pacote.</Text>}
-              </View>
-            </Pressable>
-            <View style={s.seg}>
-              {(["bobina", "a4"] as const).map((f) => (
-                <Pressable
-                  key={f}
-                  onPress={() => escolherFormato(f)}
-                  style={[s.segItem, formatoDoPapel === f && s.segOn]}
-                  testID={`venda-papel-${f}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: formatoDoPapel === f }}
-                >
-                  <Text style={[s.segTxt, formatoDoPapel === f && s.segTxtOn]}>{f === "a4" ? "A4" : "Bobina"}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        )}
-
-        {cartaoFidelidade ? <View style={{ width: "100%", marginTop: 8 }}>{cartaoFidelidade}</View> : null}
-
-        {/* 30/12/2026 (4B): só com settings.comprovante; desligado, não desenha nada. */}
-        <MandarComprovante companyId={company?.id} loja={nomeDaLojaDe(company)} venda={sale} settings={pdvSettings} onNovaVenda={onNewSale} />
+        {blocoCliente}
         <View style={[s.actions, { marginTop: 14 }, imprimirPapel && estreito && s.actionsCol]}>
           {!offline && (
           <Pressable onPress={handlePrint} style={[s.secondaryBtn, imprimirPapel && estreito && s.btnCheio]} testID="venda-imprimir">
@@ -690,14 +787,11 @@ export const SaleComplete = forwardRef<SaleCompleteHandle, Props>(function SaleC
             <EtiquetaDeTecla acao="novaVenda" inv />
           </Pressable>
         </View>
-        {!offline && <GuardarDepoisDaVenda companyId={company?.id} saleId={sale.id} itens={sale.items} />}
-        {/* ap-24 (12/12/2026): só no app para PC, sem impressora de cupom escolhida neste computador. */}
-        <AvisoDaImpressoraDoCupom imprimeSozinho={Platform.OS === "web" && imprimeNesteAparelho(pdvSettings as any, company?.id)} />
-        <ConviteDaVolta venda={{ saleNumber: sale.saleNumber, offline }} />
+        {blocoDepois}
         {/* 17/11/2026 (p-147): bipar aqui começa a venda nova com o item. */}
         <View style={s.bipe} testID="venda-pode-bipar">
           <View style={s.bipePonto} />
-          <Text style={s.bipeTxt}>{itensEsperando && itensEsperando > 0 ? TF.esperando(itensEsperando) : pelaCamera ? TF.proximaEtiqueta : TF.podeBipar}</Text>
+          <Text style={s.bipeTxt}>{recadoDoBipe || TF.podeBipar}</Text>
         </View>
       </View>
     </View>

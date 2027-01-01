@@ -122,12 +122,12 @@ export const AjustesDaVenda = forwardRef<AjustesHandle, { cart: PropsDoCarrinho;
     return (
       <>
       <View style={[{ paddingHorizontal: lados, paddingTop: 4 }, escondido]} testID="caixa-novo-ajustes">
-        <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 4 }}>
+        {recebendo ? null : <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 4 }}>
           {comDesconto ? botao("desconto", T.desconto, false, { testID: "ajuste-desconto" }) : null}
           {botao("cupom", cupom.value ? cupom.value.code : T.cupom, !!cupom.value, { testID: "caixa-acao-cupom", desligado: semCupom })}
           {comCpf ? botao("cpf", T.cpf, temDoc, { testID: "ajuste-cpf", ruim: !cart.tomador && cpf === "invalid" }) : null}
           {f && !soVales ? botao("frete", T.frete, false, { testID: "cta-frete", desligado: !!cart.isProcessing }) : null}
-        </View>
+        </View>}
 
         {qual === "desconto" && comDesconto ? (
           <View style={entra} {...peca("campo")}>

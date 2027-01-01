@@ -110,6 +110,9 @@ export const TEXTOS_DO_CAIXA_NOVO = {
   semInternet: (vendas: number) => "Sem internet, " + (vendas > 0 ? vendas.toLocaleString("pt-BR") + (vendas === 1 ? " venda guardada" : " vendas guardadas") : "pode vender"),
   // Barra de teclas, com itens na venda
   quantidade: "quantidade",
+  // …e no passo Receber: uma linha só
+  forma: "forma",
+  voltarBarra: "voltar",
   // Produtos
   semEstoque: "Sem estoque",
   restam: (n: number, quanto: string = String(n)) => (n > 1 ? "Restam " : "Resta ") + quanto,

@@ -90,11 +90,12 @@ function LeitorECaixa({ e, curto }: { e: EstadoDoCaixa; curto: boolean }) {
 /** As teclas de hoje, em menos palavras: com itens na venda, uma linha só. "+ e −" continuam valendo e estão em Atalhos. */
 export function teclasDaBarra(m: MomentoDaBarra): PecaDaBarra[] {
   const pecas = pecasDaBarra(m);
+  if (m.tipo === "receber") return pecas.map((p) => ({ ...p, texto: p.texto === TEXTOS_DA_BARRA.forma ? T.forma : p.texto === TEXTOS_DA_BARRA.voltarAVenda ? T.voltarBarra : p.texto }));
   if (m.tipo !== "vazio" || !m.comItens) return pecas;
   return pecas.filter((p) => p.texto !== TEXTOS_DA_BARRA.maisEMenos).map((p) => (p.texto === TEXTOS_DA_BARRA.quantidade ? { ...p, texto: T.quantidade } : p));
 }
 
-export function Barra({ momento, atalhos, estado, lados }: { momento: MomentoDaBarra | null; atalhos: { aberta: boolean; alternar: () => void }; estado: EstadoDoCaixa; lados: number }) {
+export function Barra({ momento, atalhos, estado, lados }: { momento: MomentoDaBarra | null; atalhos: { aberta: boolean; alternar: () => void } | null; estado: EstadoDoCaixa; lados: number }) {
   const teclado = useTemTeclado();
   const pecas = teclado && momento ? teclasDaBarra(momento) : [];
   // Lista estreita: folgas menores e "Atalhos" sem a tecla, para caber numa linha.
@@ -114,7 +115,7 @@ export function Barra({ momento, atalhos, estado, lados }: { momento: MomentoDaB
         ))}
       </View>
       <View style={{ marginLeft: "auto", flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: estreita ? 8 : 14, rowGap: 6 } as any}>
-        {teclado ? (
+        {teclado && atalhos ? (
           <Pressable onPress={atalhos.alternar} testID="pdv-botao-atalhos" accessibilityRole="button" accessibilityLabel={TEXTOS_DOS_ATALHOS.botaoA11y} aria-expanded={atalhos.aberta}
             style={{ minHeight: 36, flexDirection: "row", alignItems: "center", gap: 7 }}>
             <Text style={tx(letra, C.ink3, "600")}>{TEXTOS_DOS_ATALHOS.botao}</Text>

@@ -914,11 +914,13 @@ function CaixaScreenInner() {
     </>
   );
 
-  if (st.lastSale) {
-    // Lido de novo, já com esta venda. A guardada sem internet ainda não chegou ao servidor.
-    const cartaoDepoisDaVenda = lojaDoCartao && st.lastSale.customerId && !st.lastSale.offline ? (
-      <CartaoNoCaixa key={"cartao-" + st.lastSale.id} loja={lojaDoCartao} cliente={st.lastSale.customerId} nome={st.lastSale.customerName} venda={st.lastSale.id} onJanela={st.aoEntregarMimo} />
-    ) : null;
+  // Lido de novo, já com esta venda. A guardada sem internet ainda não chegou ao servidor.
+  const cartaoDepoisDaVenda = lojaDoCartao && st.lastSale?.customerId && !st.lastSale.offline ? (
+    <CartaoNoCaixa key={"cartao-" + st.lastSale.id} loja={lojaDoCartao} cliente={st.lastSale.customerId} nome={st.lastSale.customerName} venda={st.lastSale.id} onJanela={st.aoEntregarMimo} />
+  ) : null;
+  // No Caixa novo a venda registrada fica na mesma tela (novo/CaixaNovo), mais abaixo.
+  const naMesmaTela = wide && caixaNovo.ligado;
+  if (st.lastSale && !naMesmaTela) {
     // 31/12/2026: a barra de teclas também na venda concluída. A tela rola
     // acima dela; sem a barra (toque), fica como sempre foi.
     const barraDoFim = st.receber?.ligado ? <BarraDeTeclas momento={{ tipo: "concluida" }} colada={!wide} /> : null;
@@ -1094,7 +1096,12 @@ function CaixaScreenInner() {
           embaixoDaBusca={<>{previaDoCampo}{dicaDaBusca}{linhaSemCadastro}</>}
           filtros={semProdutos ? null : { categorias: categories, categoria: cat, escolher: setCat, zerados: { quantos: outOfStockCount, mostrando: showOutOfStock, alternar: alternarZerados } }}
           familias={st.familiasDoCaixa ? { itens: st.familiasDoCaixa, ativa: st.familia, escolher: st.setFamilia } : null}
-          registrada={null}
+          registrada={st.lastSale ? (
+            <>
+              {avisoNoLugar}
+              <SaleComplete key={st.lastSale.id} ref={telaFinalRef} placa sale={st.lastSale} onNewSale={st.newSale} autoEmit={autoEmitNfce} notaAtiva={st.nfceAtiva} matconEnabled={st.matconEnabled} matconDeliveryDays={st.matconDeliveryDays} referralName={st.referralName} pdvSettings={pdvSettingsGarantia} enderecoDoCliente={enderecoDoClienteDaVenda} itensEsperando={st.itensDaProximaVenda.length} cartaoFidelidade={cartaoDepoisDaVenda} />
+            </>
+          ) : null}
           avisosDaLista={<>
             {avisoDaAssinatura}
             {!auth.isDemo && !semProdutos && <ConviteDeAvisos />}
@@ -1103,9 +1110,9 @@ function CaixaScreenInner() {
             {blocoDasFaixas}
             {operadorDoCaixa}
           </>}
-          produtos={cartaoSemProdutos || <Produtos {...gradeProps} todos={st.products} vendeSemEstoque={st.vendeSemEstoque} porPagina={PAGE_SIZE} estreito={medidasDoCaixaNovo(vp.width, 900).estreito} />}
+          produtos={(st.lastSale ? null : cartaoSemProdutos) || <Produtos {...gradeProps} todos={st.products} vendeSemEstoque={st.vendeSemEstoque} porPagina={PAGE_SIZE} estreito={medidasDoCaixaNovo(vp.width, 900).estreito} />}
           demonstracao={!!isDemo}
-          momento={receber?.ligado ? (momento.tipo === "vazio" ? { ...momento, comCliente: false } : momento) : null}
+          momento={receber?.ligado ? st.lastSale ? { tipo: "concluida" } : (momento.tipo === "vazio" ? { ...momento, comCliente: false } : momento) : null}
           atalhos={{ aberta: legendaAberta, alternar: () => setLegendaAberta(v => !v) }}
           estado={{
             conexao, lendo: scannerListening || recebendo, ultimoCodigo: lastScannedCode, notaAutomatica: !!autoEmitNfce,
@@ -1123,8 +1130,8 @@ function CaixaScreenInner() {
             caixaFechado: caixaEnabled && !caixaLoading && !isAberto, onAbrirCaixa: st.openCaixaModal,
           }}
         />
-        {modals}
-        <LegendaDosAtalhos aberta={legendaAberta} onFechar={() => setLegendaAberta(false)} ancora={linhaDaBuscaRef} />
+        {st.lastSale ? null : modals}
+        {st.lastSale ? null : <LegendaDosAtalhos aberta={legendaAberta} onFechar={() => setLegendaAberta(false)} ancora={linhaDaBuscaRef} />}
       </View>
     );
   }
