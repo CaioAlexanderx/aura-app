@@ -232,6 +232,15 @@ describe("o que se lê", () => {
   });
 });
 
+describe("a lista atrás da venda registrada", () => {
+  test("fica parada e escondida; na venda nova volta em dia, sem a marca da venda que acabou", async () => {
+    await montar(); await bipar("4680"); await espera(400); expect(um("produto-p1").textContent).toContain("1"); const antes = um("produto-p1").outerHTML;
+    await tecla("F9"); await espera(400); await tecla("2"); await espera(100); await enter(); await espera(500); expect(um("caixa-novo-registrada")).toBeTruthy();
+    expect(um("produto-p1").outerHTML).toBe(antes); // ninguém vê: não se redesenha
+    await bipar("4681"); await espera(500); expect(um("caixa-novo-registrada")).toBeNull(); expect(carrinho()).toEqual({ p2: 1 }); expect(um("produto-p1").outerHTML).not.toBe(antes);
+  });
+});
+
 describe("a rolagem da venda", () => {
   const corpoDaVenda = () => um("caixa-novo-corpo") as HTMLElement;
   let rolou: string[] = [];

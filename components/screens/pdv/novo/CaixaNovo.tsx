@@ -5,7 +5,7 @@
 // decide se aparece é hooks/useCaixaNovo. Nenhuma regra mora aqui: tudo chega
 // calculado de pdv.tsx (usePdvState, useReceber, useCursorNaBusca).
 // ============================================================
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { ANIMA, C, WEB, tx, useCfgBase } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { FundoDoPainel } from "@/components/painel-vidro/FundoDoPainel";
@@ -93,7 +93,7 @@ export function CaixaNovo(p: Props) {
           )}
           <ScrollView ref={produtos} {...peca(receber ? "rola recuavel recuada" : "rola recuavel")} testID="caixa-novo-lista" style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingTop: 6, paddingHorizontal: lados, paddingBottom: estreito ? 16 : 22 }}>
             {registrada ? null : p.avisosDaLista}
-            {p.produtos}
+            <Parada parada={registrada}>{p.produtos}</Parada>
             {p.demonstracao ? (
               <View style={{ alignSelf: "center", backgroundColor: C.chip, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8, marginTop: 16 }}>
                 <Text style={tx(12, C.chipt, "600")}>Modo demonstrativo</Text>
@@ -119,6 +119,9 @@ export function CaixaNovo(p: Props) {
     </View>
   );
 }
+
+/** Escondida pela venda registrada, a lista não se redesenha: o bipe seguinte não espera por ela. Volta em dia na venda nova. */
+const Parada = memo(function Parada({ children }: { parada: boolean; children: ReactNode }) { return <>{children}</>; }, (_antes, agora) => agora.parada);
 
 /** O clique na lista apagada volta à venda (o mesmo que "Voltar"). A barra de teclas fica por cima. */
 const VOLTA: any = { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 61, ...(WEB ? { cursor: "pointer", outlineStyle: "none" } : null) };

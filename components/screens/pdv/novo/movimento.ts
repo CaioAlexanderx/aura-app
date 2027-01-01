@@ -59,10 +59,11 @@ export function useViagem(raiz: RefObject<any>, passo: string) {
     antes.current = null;
     pararSoltas();
     if (!de || !raiz.current) return;
-    raiz.current.querySelectorAll("[data-viaja]").forEach((el: HTMLElement) => {
-      const nome = el.getAttribute("data-viaja")!;
-      const a = de.get(nome), b = lugarDe(el);
-      if (!a || !b) return;
+    // Mede tudo antes de mexer em qualquer coisa: o navegador faz a conta uma vez só.
+    const pecas = (Array.from(raiz.current.querySelectorAll("[data-viaja]")) as HTMLElement[]).map((el) => ({ el, nome: el.getAttribute("data-viaja")! }))
+      .filter((x) => de.has(x.nome)).map((x) => ({ ...x, a: de.get(x.nome)!, b: lugarDe(x.el) }));
+    pecas.forEach(({ el, nome, a, b }) => {
+      if (!b) return;
       const dx = a.x + a.l / 2 - (b.x + b.l / 2), dy = a.y + a.a / 2 - (b.y + b.a / 2);
       const escala = Math.min(1.4, Math.max(0.6, nome === "total" ? a.a / b.a : a.l / b.l));
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(escala - 1) < 0.02) return;
@@ -130,17 +131,20 @@ export function useProdutoQueEntra(raiz: RefObject<any>, itens: { productId: str
     const daqui = origem && Date.now() - origem.quando < VALE_MS ? origem : null;
     origem = null;
     if (chegou || !podeMover()) return;
-    const linhas: HTMLElement[] = Array.from(raiz.current.querySelectorAll("[data-item]"));
-    for (const i of subiram) {
-      const linha = linhas.find((l) => l.getAttribute("data-item") === i.productId);
-      if (!linha) continue;
-      const qtd: any = linha.querySelector('[data-testid^="carrinho-qty-"]');
-      qtd?.animate?.([{ transform: "none" }, { transform: "translateY(-3px)" }, { transform: "none" }], { duration: 260, easing: "ease-out" });
-      if (!daqui) continue; // o + da linha não lança nada: só o número responde
-      acender(linha);
-      const alvo = lugarDe(linha);
-      if (alvo) gota(daqui, alvo);
-    }
+    // Primeiro o item aparece; a luz e a gota são montadas logo depois, sem atrasar ninguém.
+    requestAnimationFrame(() => setTimeout(() => {
+      const linhas: HTMLElement[] = Array.from(raiz.current?.querySelectorAll?.("[data-item]") || []);
+      const vistas = subiram.map((i) => linhas.find((l) => l.getAttribute("data-item") === i.productId)).filter(Boolean) as HTMLElement[];
+      const lugares = daqui ? vistas.map(lugarDe) : [];
+      vistas.forEach((linha, n) => {
+        const qtd: any = linha.querySelector('[data-testid^="carrinho-qty-"]');
+        qtd?.animate?.([{ transform: "none" }, { transform: "translateY(-3px)" }, { transform: "none" }], { duration: 260, easing: "ease-out" });
+        if (!daqui) return; // o + da linha não lança nada: só o número responde
+        acender(linha);
+        const alvo = lugares[n];
+        if (alvo) gota(daqui, alvo);
+      });
+    }, 0));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itens]);
 }
