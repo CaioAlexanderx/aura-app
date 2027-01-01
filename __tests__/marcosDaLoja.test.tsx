@@ -112,7 +112,7 @@ describe("Caixa, depois da venda", () => {
     resposta = new Error("404");
     const t = await montar(venda());
     expect(porId(t, "venda-marco-lugar").props).toMatchObject({ style: { opacity: 0 }, "aria-hidden": true });
-    expect(texto(t)).toContain("Loja Centro fez a primeira venda na Aura: R$ 129,00 no Pix, às ");
+    expect(texto(t)).toMatch(/Loja Centro fez a primeira venda na Aura: R\$ 129,00 no Pix, às? \d/); // "à 0h49" entre meia-noite e 2h
     expect(porId(t, "venda-marco-cartao")).toBeUndefined();
     expect(gravadas()).toEqual([]);
   });
