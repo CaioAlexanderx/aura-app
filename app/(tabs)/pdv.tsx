@@ -103,6 +103,10 @@ import { useFrenteDeModa } from "@/hooks/useFrenteDeModa";
 import { CaixaNovo } from "@/components/screens/pdv/novo/CaixaNovo";
 import { Produtos } from "@/components/screens/pdv/novo/Produtos";
 import { FaixaNaVenda, ReservaEmLinha, VendaRecuperada } from "@/components/screens/pdv/novo/pecas";
+import { SomeComOPrimeiroItem, visualDaVendaAnterior } from "@/components/screens/pdv/novo/VendaAnterior";
+import { useAvisosDaTelaNova } from "@/components/screens/pdv/novo/avisosDoApp";
+import { useVendaSemInternet } from "@/hooks/useVendaSemInternet";
+import { peca } from "@/components/screens/pdv/novo/visual";
 import { useCaixaRecolheOMenu } from "@/hooks/useMenuDoCaixa";
 import { haDias, medidasDoCaixaNovo } from "@/utils/caixaNovo";
 import type { AjustesHandle } from "@/components/screens/pdv/novo/AjustesDaVenda";
@@ -413,6 +417,8 @@ function CaixaScreenInner() {
   const configDoVale = pdvSettingsGarantia as any;
   const cd = st.condicional;
   const caixaNovo = useCaixaNovo({ largo: wide });
+  const naoRegistra = useVendaSemInternet(caixaNovo.ligado, conexao);
+  useAvisosDaTelaNova(caixaNovo.ligado);
   useCaixaRecolheOMenu(caixaNovo.ligado && medidasDoCaixaNovo(vp.width, 900).estreito);
   // A coluna da venda do Caixa novo é estreita: as faixas usam o arranjo de coluna.
   const emColuna = !wide || caixaNovo.ligado;
@@ -446,9 +452,13 @@ function CaixaScreenInner() {
   ) : null;
   const blocoDasFaixas = faixas.length > 0 ? (
     <View testID="faixas-venda-anterior">
-      {faixas.map((f, i) => (
+      {faixas.map((f, i) => (caixaNovo.ligado ? (
+        <SomeComOPrimeiroItem key={f.saleId} venda={f.saleId} comItem={!st.nadaNaVenda} presa={notaPrende(f.saleId)}>
+          <FaixaDaVendaAnterior faixa={f} antiga={i > 0} compact={!wide} token={auth.token} config={configDoVale} visual={visualDaVendaAnterior()} />
+        </SomeComOPrimeiroItem>
+      ) : (
         <FaixaDaVendaAnterior key={f.saleId} faixa={f} antiga={i > 0} compact={!wide} token={auth.token} config={configDoVale} />
-      ))}
+      )))}
     </View>
   ) : null;
 
@@ -1066,7 +1076,10 @@ function CaixaScreenInner() {
     addable: st.podeCadastrarVendedora,
     onAddNew: st.openNewSeller,
   };
-  const indicacao = <IndicadoPorChip referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />;
+  const indicacao = (
+    <IndicadoPorChip referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active}
+      convite={caixaNovo.ligado ? (abrir) => <Pilula peq onPress={abrir} testID="indicadopor-abrir" extra={peca("aperta")}>{TEXTOS_DO_CAIXA_NOVO.quemIndicou}</Pilula> : undefined} />
+  );
   const pontosDaIndicacao = <IndicadoPorPontos referral={referral} saleTotal={totalFinal - st.valesVendidos} matconOn={referral.active} />;
   const gradeDeProdutos = <ProductSection {...gradeProps} columns={st.productCols} minCard={productMinCard} />;
   const doCarrinho = {
@@ -1116,7 +1129,7 @@ function CaixaScreenInner() {
           momento={receber?.ligado ? st.lastSale ? { tipo: "concluida" } : (momento.tipo === "vazio" ? { ...momento, comCliente: false } : momento) : null}
           atalhos={{ aberta: legendaAberta, alternar: () => setLegendaAberta(v => !v) }}
           estado={{
-            conexao, lendo: scannerListening || recebendo, ultimoCodigo: lastScannedCode, notaAutomatica: !!autoEmitNfce,
+            conexao, naoRegistra, lendo: scannerListening || recebendo, ultimoCodigo: lastScannedCode, notaAutomatica: !!autoEmitNfce,
             aberto: caixaEnabled && !caixaLoading ? isAberto : null, abrir: caixaEnabled && !caixaLoading ? st.openCaixaModal : null,
           }}
           venda={{

@@ -38,6 +38,12 @@ export function estoqueDoCartao(p: GridProduct, matcon: boolean, vendeSem: boole
   return p.stock > 0 && p.stock < POUCO_ESTOQUE ? { tipo: "pouco", texto: T.restam(p.stock, implicita ? fmtQty(p.stock) : texto) } : { tipo: "normal", texto };
 }
 
+/** Nome cortado na 3ª linha: a dica do mouse traz ele inteiro. Só mede quando o mouse chega. O leitor de tela já lê o texto todo. */
+const NOME: any = WEB ? { onMouseEnter: (ev: any) => {
+  const el = ev.currentTarget as HTMLElement;
+  if (el.scrollHeight > el.clientHeight + 1) el.title = el.textContent || ""; else el.removeAttribute("title");
+} } : null;
+
 type Clicar = (p: GridProduct, evt?: { x: number; y: number; accent: string; letter: string }) => void;
 
 type Props = {
@@ -155,7 +161,7 @@ const Cartao = memo(function Cartao({ p, qtd, clicar, comFoto, matcon, vendeSem,
       ) : null}
 
       <View style={comFoto ? { marginTop: 9, marginHorizontal: lados, marginBottom: 5, minHeight: 35 } : null}>
-        <Text numberOfLines={3} style={tx(comFoto ? 13 : 14, cor, "600", { lineHeight: comFoto ? 17.2 : 18.5 })}>{p.name}</Text>
+        <Text numberOfLines={3} {...NOME} testID={"produto-nome-" + p.id} style={tx(comFoto ? 13 : 14, cor, "600", { lineHeight: comFoto ? 17.2 : 18.5 })}>{p.name}</Text>
         {marca ? <Text testID={"grid-marca-" + p.id} numberOfLines={1} style={tx(12, C.ink3, "500", { lineHeight: 16 })}>{marca}</Text> : null}
       </View>
       {reservado > 0 || comClientes > 0 || paraResolver > 0 ? (

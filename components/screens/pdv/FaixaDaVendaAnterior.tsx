@@ -47,6 +47,13 @@ export function imprimirCupomDaFaixa(f: VendaNaFaixa, token: string | null, conf
     .catch(() => marcarCupom(f.saleId, antes));
 }
 
+/** Outro desenho para a mesma faixa (Caixa novo). Sem ele, a faixa é a de sempre. */
+export type VisualDaFaixa = {
+  titulo: (rotulo: string) => string;
+  cores: { ok: string; ruim: string; espera: string; acao: string; apagado: string };
+  faixa: any; recusada: any; pendente: any; txt: any; forte: any; botao: any; botaoTxt: any; x: any;
+};
+
 type Props = {
   faixa: VendaNaFaixa;
   /** Celular: três linhas. */
@@ -56,9 +63,13 @@ type Props = {
   /** Faixa de uma venda mais antiga que a da frente: só aparece enquanto a
    *  nota prende (enviando, ou recusada sem ninguém ver). */
   antiga?: boolean;
+  visual?: VisualDaFaixa;
 };
 
-export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: Props) {
+export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga, visual }: Props) {
+  const z = visual;
+  const verde = z ? z.cores.ok : Colors.green, violeta = z ? z.cores.acao : Colors.violet3, apagado = z ? z.cores.apagado : Colors.ink3;
+  const vermelho = z ? z.cores.ruim : Colors.red, ambar = z ? z.cores.espera : Colors.amber;
   const chave = chaveDaNotaDaVenda(faixa.saleId);
   const nota = useEmissaoDaNfce(chave);
   const cupom = useVendaAnterior(s => s.cupom[faixa.saleId]) || "imprimir";
@@ -78,10 +89,11 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
 
   const venda = (
     <View style={s.peca}>
-      <Icon name="check" size={14} color={Colors.green} />
-      <Text style={s.txt} numberOfLines={1}>
+      <Icon name="check" size={14} color={verde} />
+      <Text style={[s.txt, z?.txt]} numberOfLines={1}>
+        {z ? <Text style={z.forte}>{z.titulo(faixa.rotulo)}</Text> : <>
         <Text style={s.forte}>{T.faixaVenda(faixa.rotulo)}</Text>
-        {T.faixaRegistrada(fmt(faixa.total))}
+        {T.faixaRegistrada(fmt(faixa.total))}</>}
       </Text>
     </View>
   );
@@ -89,53 +101,53 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
   const pecaCupom = !ehVendaDoServidor(faixa.saleId) ? null
     : cupom === "impresso" ? (
       <View style={s.peca} testID="faixa-cupom-impresso">
-        <Icon name="check" size={14} color={Colors.green} />
-        <Text style={[s.txt, s.ok]}>{T.cupomImpresso}</Text>
+        <Icon name="check" size={14} color={verde} />
+        <Text style={[s.txt, z?.txt, s.ok, z && { color: verde }]}>{T.cupomImpresso}</Text>
       </View>
     ) : cupom === "imprimindo" ? (
       <View style={s.peca} testID="faixa-cupom-imprimindo">
-        <ActivityIndicator size="small" color={Colors.violet3} />
-        <Text style={s.txt}>{T.imprimindoCupom}</Text>
+        <ActivityIndicator size="small" color={violeta} />
+        <Text style={[s.txt, z?.txt]}>{T.imprimindoCupom}</Text>
       </View>
     ) : (
       <Pressable
         onPress={() => imprimirCupomDaFaixa(faixa, token, config)}
-        style={[s.botao, compact && s.botaoToque]}
+        style={[s.botao, z?.botao, compact && s.botaoToque]}
         accessibilityRole="button"
         testID="faixa-imprimir"
       >
-        <Icon name="receipt" size={14} color={Colors.violet3} />
-        <Text style={s.botaoTxt}>{T.imprimirCupom}</Text>
+        <Icon name="receipt" size={14} color={violeta} />
+        <Text style={[s.botaoTxt, z?.botaoTxt]}>{T.imprimirCupom}</Text>
       </Pressable>
     );
 
   const pecaNota = estadoNota === "enviando" ? (
     <View style={s.peca} testID="faixa-nota-enviando">
-      <ActivityIndicator size="small" color={Colors.violet3} />
-      <Text style={s.txt}>{T.notaEnviando}</Text>
+      <ActivityIndicator size="small" color={violeta} />
+      <Text style={[s.txt, z?.txt]}>{T.notaEnviando}</Text>
     </View>
   ) : estadoNota === "autorizada" ? (
     <View style={s.peca} testID="faixa-nota-autorizada">
-      <Icon name="check" size={14} color={Colors.green} />
-      <Text style={[s.txt, s.ok]}>{T.notaAutorizada}</Text>
+      <Icon name="check" size={14} color={verde} />
+      <Text style={[s.txt, z?.txt, s.ok, z && { color: verde }]}>{T.notaAutorizada}</Text>
     </View>
   ) : estadoNota === "processando" ? (
     <View style={s.peca} testID="faixa-nota-processando">
-      <Icon name="clock" size={14} color={Colors.amber} />
-      <Text style={s.txt}>{T.notaProcessando}</Text>
+      <Icon name="clock" size={14} color={ambar} />
+      <Text style={[s.txt, z?.txt]}>{T.notaProcessando}</Text>
     </View>
   ) : recusada ? (
     <View style={s.peca} testID={pendente ? "faixa-nota-pendente" : "faixa-nota-recusada"}>
-      <Icon name="alert" size={14} color={pendente ? Colors.amber : Colors.red} />
-      <Text style={[s.txt, s.ruim, pendente && s.espera]}>{pendente ? TEXTOS_NOTA_PENDENTE.titulo : T.notaRecusada}</Text>
+      <Icon name="alert" size={14} color={pendente ? ambar : vermelho} />
+      <Text style={[s.txt, z?.txt, s.ruim, pendente && s.espera, z && { color: pendente ? ambar : vermelho }]}>{pendente ? TEXTOS_NOTA_PENDENTE.titulo : T.notaRecusada}</Text>
       <Pressable
         onPress={verMotivo}
-        style={[s.botao, s.botaoRecusa, pendente && s.botaoEspera, compact && s.botaoToque]}
+        style={[s.botao, s.botaoRecusa, pendente && s.botaoEspera, z?.botao, compact && s.botaoToque]}
         accessibilityRole="button"
         accessibilityState={{ expanded: motivoAberto }}
         testID="faixa-ver-motivo"
       >
-        <Text style={s.botaoTxt}>{pendente ? TEXTOS_NOTA_PENDENTE.verOQueFalta : T.verMotivo}</Text>
+        <Text style={[s.botaoTxt, z?.botaoTxt]}>{pendente ? TEXTOS_NOTA_PENDENTE.verOQueFalta : T.verMotivo}</Text>
       </Pressable>
     </View>
   ) : null;
@@ -143,12 +155,12 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
   const x = mostraX ? (
     <Pressable
       onPress={() => dispensarVendaAnterior(faixa.saleId)}
-      style={[s.x, compact && s.xToque]}
+      style={[s.x, z?.x, compact && s.xToque]}
       accessibilityRole="button"
       accessibilityLabel={T.dispensar}
       testID="faixa-dispensar"
     >
-      <Icon name="x" size={14} color={Colors.ink3} />
+      <Icon name="x" size={14} color={apagado} />
     </Pressable>
   ) : null;
 
@@ -159,7 +171,7 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
   const detalhe = primeiro?.mensagem || primeiro?.message || primeiro?.descricao;
 
   return (
-    <View style={[s.faixa, recusada && s.faixaRecusada, pendente && s.faixaPendente]} testID="faixa-venda-anterior">
+    <View style={[s.faixa, recusada && s.faixaRecusada, pendente && s.faixaPendente, z?.faixa, z && recusada && (pendente ? z.pendente : z.recusada)]} testID="faixa-venda-anterior">
       {compact ? (
         <>
           <View style={s.linha}>{venda}<View style={{ flex: 1, minWidth: 4 }} />{x}</View>
@@ -190,17 +202,17 @@ export function FaixaDaVendaAnterior({ faixa, compact, token, config, antiga }: 
         </View>
       ) : recusada && motivoAberto ? (
         <View style={s.motivo} testID="faixa-motivo">
-          <Text style={[s.txt, s.forte]}>{T.motivoTitulo}</Text>
-          <Text style={s.txt}>{nota.erro || T.motivoSemTexto}</Text>
-          {campo ? <Text style={[s.txt, s.ruim]}>{T.campo(campo, detalhe)}</Text> : null}
+          <Text style={[s.txt, z?.txt, s.forte, z?.forte]}>{T.motivoTitulo}</Text>
+          <Text style={[s.txt, z?.txt]}>{nota.erro || T.motivoSemTexto}</Text>
+          {campo ? <Text style={[s.txt, z?.txt, s.ruim, z && { color: vermelho }]}>{T.campo(campo, detalhe)}</Text> : null}
           <Pressable
             onPress={() => { setMotivoAberto(false); tentarDeNovo(chave); }}
-            style={[s.botao, { alignSelf: "flex-start" }, compact && s.botaoToque]}
+            style={[s.botao, { alignSelf: "flex-start" }, z?.botao, compact && s.botaoToque]}
             accessibilityRole="button"
             testID="faixa-tentar-de-novo"
           >
-            <Icon name="refresh" size={13} color={Colors.violet3} />
-            <Text style={s.botaoTxt}>{T.tentarDeNovo}</Text>
+            <Icon name="refresh" size={13} color={violeta} />
+            <Text style={[s.botaoTxt, z?.botaoTxt]}>{T.tentarDeNovo}</Text>
           </Pressable>
         </View>
       ) : null}

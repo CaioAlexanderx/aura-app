@@ -54,7 +54,7 @@ ${ESCURO ? '[data-cx="foto"]::after{background:rgba(5,3,15,.12)}' : ""}
 [data-cx~="fim"]{animation:cx-sobe .45s cubic-bezier(.2,.7,.2,1) backwards}
 @keyframes cx-abre-a{from{transform:translate(60px,150px)}}
 @keyframes cx-abre-b{from{transform:translate(-60px,-190px)}}
-[data-cx="quadro"]>.casca-canto{position:absolute!important;box-sizing:border-box;width:34px;height:22px;pointer-events:none;opacity:1;color:${C.acc}}
+[data-cx="quadro"]>.casca-canto{position:absolute!important;box-sizing:border-box;width:35px;height:23px;pointer-events:none;opacity:1;color:${C.acc}}
 [data-cx="quadro"]>.casca-canto.a{left:0;top:0;border-top:1.5px solid;border-left:1.5px solid;animation:cx-abre-a .55s cubic-bezier(.2,.8,.2,1)}
 [data-cx="quadro"]>.casca-canto.b{right:0;bottom:0;border-bottom:1.5px solid;border-right:1.5px solid;animation:cx-abre-b .55s cubic-bezier(.2,.8,.2,1)}
 [data-cx~="acaba"]{-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}

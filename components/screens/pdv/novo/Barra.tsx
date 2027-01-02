@@ -1,6 +1,6 @@
 // Caixa novo: a barra no pé da lista. As teclas são as de hoje (pecasDaBarra); no
 // fim dela, os Atalhos e o estado do leitor, do caixa e da internet.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { C, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { FaixaDeConexaoVisual } from "@/components/desktop/FaixaDeConexao";
@@ -17,6 +17,8 @@ import { semQuebra, v } from "./visual";
 export type EstadoDoCaixa = {
   /** O envio das vendas (só no app para PC). null = nada a dizer. */
   conexao: EstadoDaConexao | null;
+  /** Sem internet e sem os dados da loja no computador: a venda não sai (useVendaSemInternet). */
+  naoRegistra?: boolean;
   lendo: boolean; ultimoCodigo: string | null;
   /** null = a loja não abre nem fecha caixa (ou ainda está carregando). */
   aberto: boolean | null;
@@ -33,14 +35,14 @@ export function textoDaConexao(c: EstadoDaConexao | null): { tom: "atenc" | "neu
   return c.vendasGuardadas > 0 || c.operacoesGuardadas > 0 ? { tom: "neutro", texto: t.detalhe.replace("· ", "") } : null;
 }
 
-export function textoDoEstado(e: Omit<EstadoDoCaixa, "conexao">, codigo: string | null, curto?: boolean): { tom: "bom" | "atenc"; texto: string } {
+export function textoDoEstado(e: Omit<EstadoDoCaixa, "conexao" | "naoRegistra">, codigo: string | null, curto?: boolean): { tom: "bom" | "atenc"; texto: string } {
   if (e.aberto === false) return { tom: "atenc", texto: T.caixaFechado };
   const leitor = codigo || (e.lendo ? T.lendo : leitorStatusText(false));
   return { tom: e.lendo ? "bom" : "atenc", texto: e.aberto && !(curto && codigo) ? leitor + " · " + T.caixaAberto : leitor };
 }
 
-/** O selo da conexão; o toque abre a faixa de hoje, com a hora e a contagem. */
-function Conexao({ c, selo }: { c: EstadoDaConexao; selo: { tom: "atenc" | "neutro"; texto: string } }) {
+/** O selo da conexão; o toque abre a faixa de hoje, com a hora e a contagem, ou por que a venda não sai. */
+function Conexao({ selo, children }: { selo: { tom: "atenc" | "neutro"; texto: string }; children: ReactNode }) {
   const [aberto, setAberto] = useState(false);
   const raiz = useRef<any>(null);
   useEffect(() => {
@@ -58,16 +60,19 @@ function Conexao({ c, selo }: { c: EstadoDaConexao; selo: { tom: "atenc" | "neut
       </Pressable>
       {aberto ? (
         <View testID="caixa-novo-conexao" style={[v.menu, { top: "auto", bottom: "100%", marginTop: 0, marginBottom: 8, right: 0, width: 360, paddingBottom: 0 }]}>
-          <FaixaDeConexaoVisual estado={c} />
+          {children}
         </View>
       ) : null}
     </View>
   );
 }
 
+const NAO_REGISTRA = { tom: "atenc" as const, texto: T.naoRegistraVendas };
+
 function Estado({ e, curto }: { e: EstadoDoCaixa; curto: boolean }) {
+  if (e.naoRegistra) return <Conexao key="nao" selo={NAO_REGISTRA}><Text {...({ role: "status" } as any)} style={[tx(14, C.ink2, "400", { lineHeight: 20 }), { padding: 8, paddingBottom: 16 }]}>{T.porqueNaoRegistra}</Text></Conexao>;
   const conexao = textoDaConexao(e.conexao);
-  return conexao ? <Conexao c={e.conexao!} selo={conexao} /> : <LeitorECaixa e={e} curto={curto} />;
+  return conexao ? <Conexao key="sim" selo={conexao}><FaixaDeConexaoVisual estado={e.conexao!} /></Conexao> : <LeitorECaixa e={e} curto={curto} />;
 }
 
 /** `curto`: na lista estreita o código lido aparece sozinho, para a barra não mudar de altura a cada bipe. */

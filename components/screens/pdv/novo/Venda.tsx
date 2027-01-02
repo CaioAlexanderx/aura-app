@@ -70,6 +70,18 @@ function Pessoa({ b, nome, falta, icone, tecla, aoAbrir }: { b: any; nome: strin
   );
 }
 
+/** O registro comum acaba antes disto: o aviso empurraria os itens só para piscar. */
+export const DEMOROU_MS = 1000;
+function useDemorou(ocupado: boolean): boolean {
+  const [passou, setPassou] = useState(false);
+  useEffect(() => {
+    if (!ocupado) return;
+    const t = setTimeout(() => setPassou(true), DEMOROU_MS);
+    return () => { clearTimeout(t); setPassou(false); };
+  }, [ocupado]);
+  return ocupado && passou;
+}
+
 const ESCONDIDO: any = { display: "none" };
 const ITEM: any = { position: "relative" };
 
@@ -97,6 +109,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
   const [seletor, setSeletor] = useState<string | null>(null);
   const aoAbrir = useCallback((qual: string, aberto: boolean) => setSeletor((a) => (aberto ? qual : a === qual ? null : a)), []);
   const raiz = useRef<any>(null);
+  const demorou = useDemorou(!!isProcessing);
   const { calma, chegou } = useRolagemDaVenda(raiz, { itens: items, escolhido: cart.itemEscolhido || null, mudando: !!cart.mudandoQuantidade, armada: cart.remocaoArmada || null, recuperada });
   useProdutoQueEntra(raiz, items, chegou);
   const trazer = (alvo: string) => { if (WEB) raiz.current?.querySelector?.(alvo)?.scrollIntoView?.({ block: "nearest" }); };
@@ -144,7 +157,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
         {/* O lugar único do que precisa ser visto antes dos itens. */}
         <View style={linhaDeAvisos} {...peca("avisos")} testID="caixa-novo-avisos">
           <CalmaDaVenda.Provider value={calma}>
-          {isProcessing ? (
+          {demorou ? (
             <View style={{ paddingTop: 10 }}>
               <Aviso testID="carrinho-finalizando" icone="clock" tom="acao" titulo={TF.avisoFinalizandoTitulo} texto={TF.avisoFinalizando}>
                 {cart.proximaVenda && cart.proximaVenda.length > 0 ? (

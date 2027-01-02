@@ -120,6 +120,15 @@ export const TEXTOS_DO_CAIXA_NOVO = {
   caixaAberto: "Caixa aberto",
   caixaFechado: "Caixa fechado",
   semInternet: (vendas: number) => "Sem internet, " + (vendas > 0 ? vendas.toLocaleString("pt-BR") + (vendas === 1 ? " venda guardada" : " vendas guardadas") : "pode vender"),
+  naoRegistraVendas: "Sem internet, não registra vendas",
+  porqueNaoRegistra: "Este computador ainda não tem os dados da loja guardados, por isso não registra vendas sem internet. Os itens continuam aqui. Quando a internet voltar, é só finalizar.",
+  naoRegistrou: "Sem internet, a venda não foi registrada. Os itens continuam aqui.",
+  // Convite da nota fiscal, na placa
+  verComo: "Ver como",
+  // Quem indicou a venda
+  quemIndicou: "+ Quem indicou",
+  // Faixa da venda que acabou de sair
+  vendaAnteriorRegistrada: (rotulo: string) => "Venda " + rotulo + " registrada",
   // Barra de teclas, com itens na venda
   quantidade: "quantidade",
   // …e no passo Receber: uma linha só

@@ -1,7 +1,7 @@
 // Caixa novo: a venda registrada, na mesma tela. Só o arranjo: a conta, a nota, a
 // impressão e cada bloco vêm prontos de SaleComplete, os mesmos da tela de antes.
 // O comum fica à vista; o que é de caso rola dentro da placa, e "Nova venda" fica fixa.
-import { type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { C, MONO, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { TOM, cartaoPrincipal, type Tom } from "@/components/painel-vidro/tons";
@@ -9,6 +9,8 @@ import { Cantos } from "@/components/casca/pecas";
 import { TEXTOS_DO_CAIXA_NOVO as T, medidasDoCaixaNovo } from "@/utils/caixaNovo";
 import { EtiquetaDeTecla } from "../EtiquetaDeTecla";
 import { TEXTOS_DA_TELA_FINAL as TF } from "../textosDaTelaFinal";
+import { DesenhoDoConvite } from "@/components/nfe55/ConviteNotaFiscal";
+import { ConviteDaNota } from "./ConviteDaNota";
 import { BotaoCheio, Selo } from "./pecas";
 import { peca, semQuebra, v, vidro } from "./visual";
 
@@ -35,16 +37,31 @@ export const corpoDoValor = (texto: string, baixo: boolean) => Math.min(baixo ? 
 
 const sobe = (atraso: number): any => (WEB ? { animationDelay: atraso + "s" } : null);
 
+/** Com a placa rolando, a barra de rolagem ocupa um pedaço da largura: o pé perde o mesmo, e "Nova venda" termina onde os outros botões terminam. */
+function useMesmaLargura(rola: RefObject<any>, pe: RefObject<any>, lados: number) {
+  useEffect(() => {
+    const el = rola.current, baixo = pe.current;
+    if (!WEB || !el?.firstElementChild || !baixo?.style || typeof ResizeObserver === "undefined") return;
+    // O navegador avisa com a conta já feita: ler a largura aqui não custa nada.
+    const o = new ResizeObserver(() => { baixo.style.paddingRight = lados + Math.max(0, el.offsetWidth - el.clientWidth) + "px"; });
+    o.observe(el);
+    o.observe(el.firstElementChild);
+    return () => o.disconnect();
+  }, [rola, pe, lados]);
+}
+
 export function Placa(p: PropsDaPlaca) {
   const { width, height } = useWindowDimensions();
   const { estreito, baixo } = medidasDoCaixaNovo(width, height);
   const lados = baixo ? 26 : 32;
   const corpo = corpoDoValor(p.total, baixo);
+  const rola = useRef<any>(null), pe = useRef<any>(null);
+  useMesmaLargura(rola, pe, lados);
   return (
     <View {...peca("quadro")} style={{ position: "relative", width: "100%", maxWidth: 440, maxHeight: "100%", minHeight: 0, flexShrink: 1, padding: baixo ? 10 : 14 }}>
       {WEB ? <Cantos /> : null}
       <View testID="venda-placa" {...peca("placa")} {...(WEB ? ({ role: "region", "aria-label": T.registrada } as any) : null)} style={[cartaoPrincipal(28), { flexShrink: 1, minHeight: 0, overflow: "hidden" }]}>
-        <ScrollView {...peca("rola acaba")} testID="venda-placa-rola" style={{ flexGrow: 0, flexShrink: 1, minHeight: 0 }} contentContainerStyle={{ paddingTop: baixo ? 20 : 30, paddingHorizontal: lados, paddingBottom: 14 }}>
+        <ScrollView ref={rola} {...peca("rola acaba")} testID="venda-placa-rola" style={{ flexGrow: 0, flexShrink: 1, minHeight: 0 }} contentContainerStyle={{ paddingTop: baixo ? 20 : 30, paddingHorizontal: lados, paddingBottom: 14 }}>
           <Pressable onPress={p.numero.copiar} testID="venda-numero" accessibilityRole="button" accessibilityLabel={p.numero.rotulo + ": " + p.numero.valor + ". Copiar o código completo"} {...peca("fim")} style={{ alignSelf: "flex-start", minHeight: 24, justifyContent: "center" }}>
             <Text style={{ fontFamily: MONO, fontSize: 13, lineHeight: 20, color: C.ink3, letterSpacing: 0.3 } as any}>{p.numero.temNumero ? T.vendaNumero(p.numero.valor.replace(/^N/, "n")) : p.numero.rotulo + " " + p.numero.valor}</Text>
           </Pressable>
@@ -65,7 +82,7 @@ export function Placa(p: PropsDaPlaca) {
           ) : null}
           <View {...peca("fim blocos")} style={sobe(0.18)}>{p.antes}</View>
           <View {...peca("fim dois")} style={[WEB ? ({ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1.22fr)", gap: 10 } as any) : { gap: 10 }, sobe(0.18)]}>
-            <View {...peca("nota")}>{p.nota}</View>
+            <View {...peca("nota")}><DesenhoDoConvite.Provider value={ConviteDaNota}>{p.nota}</DesenhoDoConvite.Provider></View>
             {p.imprimir ? (
               <Pressable onPress={p.imprimir.fazer} testID="venda-imprimir" accessibilityRole="button" {...peca(p.imprimir.largo ? "aperta larga" : "aperta")}
                 style={{ minHeight: 48, paddingHorizontal: 6, borderRadius: 999, borderWidth: 1, borderColor: C.line2, backgroundColor: C.d2, ...vidro, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 } as any}>
@@ -76,7 +93,7 @@ export function Placa(p: PropsDaPlaca) {
           </View>
           <View {...peca("fim blocos")} style={sobe(0.24)}>{p.depois}</View>
         </ScrollView>
-        <View {...peca("fim")} style={[{ flexShrink: 0, paddingTop: 6, paddingHorizontal: lados, paddingBottom: baixo ? 16 : 24 }, sobe(0.24)]}>
+        <View ref={pe} {...peca("fim")} style={[{ flexShrink: 0, paddingTop: 6, paddingHorizontal: lados, paddingBottom: baixo ? 16 : 24 }, sobe(0.24)]}>
           <View style={{ flexDirection: "row" }}>
             <BotaoCheio testID="venda-nova" texto={TF.novaVenda} tecla="Enter" onPress={p.onNovaVenda} estreito={estreito} />
           </View>

@@ -6,7 +6,7 @@
 // is_active). "Ligar a nota fiscal" leva a Notas ›
 // Emitir NFC-e, onde a própria loja liga a emissão (F1-8, 20/12/2026).
 // ============================================================
-import React, { useState } from "react";
+import React, { createContext, useContext, useState, type ComponentType } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { Colors } from "@/constants/colors";
@@ -19,27 +19,44 @@ export const PASSOS_DA_NOTA = [
   ["3 · Teste", "Uma pergunta rápida à Sefaz, sem emitir nota."],
 ];
 
+export const TEXTOS_DO_CONVITE = {
+  titulo: "Quer emitir nota fiscal pelas suas vendas?",
+  texto: "A venda já está registrada. Se quiser, ligamos a nota fiscal da loja e ela passa a sair daqui, com um toque. Esta venda também pode ganhar a nota depois.",
+  ligar: "Ligar a nota fiscal",
+  agoraNao: "Agora não",
+  servico: "Vende serviço? A nota de serviço (NFS-e) se liga no mesmo lugar.",
+};
+const T = TEXTOS_DO_CONVITE;
+
+export type PropsDoConvite = { testID: string; ligar: () => void; agoraNao: () => void };
+/** Quem mostra o convite pode trazer outro desenho (a placa do Caixa novo). null = o de sempre. */
+export const DesenhoDoConvite = createContext<ComponentType<PropsDoConvite> | null>(null);
+
 export function ConviteNotaFiscal({ testID = "convite-nota-fiscal" }: { testID?: string }) {
   const [fechado, setFechado] = useState(false);
+  const Desenho = useContext(DesenhoDoConvite);
   if (fechado) return null;
+  const ligar = () => router.push("/nfe?tab=nfce" as any);
+  const agoraNao = () => setFechado(true);
+  if (Desenho) return <Desenho testID={testID} ligar={ligar} agoraNao={agoraNao} />;
   return (
     <View style={c.box} testID={testID}>
-      <Text style={c.t}>Quer emitir nota fiscal pelas suas vendas?</Text>
-      <Text style={c.s}>A venda já está registrada. Se quiser, ligamos a nota fiscal da loja e ela passa a sair daqui, com um toque. Esta venda também pode ganhar a nota depois.</Text>
+      <Text style={c.t}>{T.titulo}</Text>
+      <Text style={c.s}>{T.texto}</Text>
       <View style={c.passos}>
         {PASSOS_DA_NOTA.map(([t, s]) => (
           <View key={t} style={c.passo}><Text style={c.passoT}>{t}</Text><Text style={c.passoS}>{s}</Text></View>
         ))}
       </View>
       <View style={c.acoes}>
-        <Pressable style={[c.btn, c.btnPri]} onPress={() => router.push("/nfe?tab=nfce" as any)} accessibilityRole="button" testID={testID + "-ligar"}>
-          <Text style={c.btnPriT}>Ligar a nota fiscal</Text>
+        <Pressable style={[c.btn, c.btnPri]} onPress={ligar} accessibilityRole="button" testID={testID + "-ligar"}>
+          <Text style={c.btnPriT}>{T.ligar}</Text>
         </Pressable>
-        <Pressable style={c.btn} onPress={() => setFechado(true)} accessibilityRole="button" testID={testID + "-agora-nao"}>
-          <Text style={c.btnT}>Agora não</Text>
+        <Pressable style={c.btn} onPress={agoraNao} accessibilityRole="button" testID={testID + "-agora-nao"}>
+          <Text style={c.btnT}>{T.agoraNao}</Text>
         </Pressable>
       </View>
-      <Text style={c.nota}>Vende serviço? A nota de serviço (NFS-e) se liga no mesmo lugar.</Text>
+      <Text style={c.nota}>{T.servico}</Text>
     </View>
   );
 }

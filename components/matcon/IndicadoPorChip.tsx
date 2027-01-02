@@ -36,7 +36,7 @@
 // virou <IndicadoPorPontos>, que o Caixa põe numa linha logo abaixo da
 // barra de chips.
 // ============================================================
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { View, Text, StyleSheet, Pressable, TextInput, ScrollView } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Icon } from "@/components/Icon";
@@ -53,9 +53,11 @@ type Props = {
   referral: ReferralState;
   saleTotal: number;
   matconOn: boolean;
+  /** O botão do convite, com outro desenho (Caixa novo). */
+  convite?: (abrir: () => void) => ReactNode;
 };
 
-export function IndicadoPorChip({ referral, saleTotal, matconOn }: Props) {
+export function IndicadoPorChip({ referral, saleTotal, matconOn, convite }: Props) {
   const [showSheet, setShowSheet] = useState(false);
   const [query, setQuery] = useState("");
   const [showQuickCustomer, setShowQuickCustomer] = useState(false);
@@ -117,7 +119,7 @@ export function IndicadoPorChip({ referral, saleTotal, matconOn }: Props) {
             <Text style={s.chipClose}>×</Text>
           </Pressable>
         </View>
-      ) : (
+      ) : convite ? convite(openSheet) : (
         <Pressable style={s.chipInvite} onPress={openSheet} testID="indicadopor-abrir">
           <Text style={s.chipInviteText}>+ quem indicou?</Text>
         </Pressable>
