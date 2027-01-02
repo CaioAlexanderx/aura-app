@@ -31,6 +31,8 @@ export function useCaixaDeUmaMao({ largo, impedido, vendaConcluida }: {
     /** A chave aparece? */
     comChave: pode,
     ligada,
+    /** O modo que a pessoa usa neste aparelho, mesmo com o completo aberto só nesta venda. */
+    escolhida: pode && escolhida,
     mudar: (v: boolean) => { guardarUmaMao(v); setEscolhida(v); setCompletoAgora(false); },
     abrirCompleto: () => setCompletoAgora(true),
   };

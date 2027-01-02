@@ -1,8 +1,8 @@
 // ============================================================
-// AURA. — Caixa novo no computador (31/12/2026, desenho aprovado)
+// AURA. — Caixa novo (31/12/2026, desenho aprovado)
 //
-// A venda é a mesma (hooks/usePdvState); muda só a organização da tela, e só
-// no layout largo. Aqui moram a trava, a escolha guardada no aparelho e as
+// A venda é a mesma (hooks/usePdvState); muda só a organização da tela, no
+// computador, no tablet e no celular. Aqui moram a trava, a escolha guardada no aparelho e as
 // medidas que dependem do tamanho da janela.
 // ============================================================
 import { empresaSandbox } from "@/utils/whatsappOficialLiberado";
@@ -33,6 +33,8 @@ export function guardarTelaDeAntes(antes: boolean): void {
 
 /** Até aqui a venda fica com 372 px e as folgas encolhem. */
 export const LARGURA_ESTREITA = 1140;
+/** Até aqui é o celular: uma coluna, e a venda numa folha que sobe. */
+export const LARGURA_DO_CELULAR = 720;
 /** Abaixo disto (notebook com a barra do navegador) as folgas da venda encolhem para sobrar lugar aos itens. */
 export const ALTURA_BAIXA = 720;
 
@@ -40,6 +42,11 @@ export function medidasDoCaixaNovo(largura: number, altura: number): { estreito:
   const estreito = largura <= LARGURA_ESTREITA;
   return { estreito, baixo: altura < ALTURA_BAIXA, venda: estreito ? 372 : 408 };
 }
+
+export const ehCelularNoCaixa = (largura: number): boolean => largura <= LARGURA_DO_CELULAR;
+
+/** O app troca para a casca do celular até 768 px. O Caixa novo é de tablet a partir de 721: ali ele fica com o menu recolhido. */
+export const LARGURA_DA_CASCA_DO_CELULAR = 768;
 
 /** A lista nunca passa disto, por mais larga que a tela seja. */
 export const MAXIMO_DE_COLUNAS = 6;
@@ -65,10 +72,13 @@ export function haDias(desde: string | null | undefined, agora: number = Date.no
 export const TEXTOS_DO_CAIXA_NOVO = {
   // Busca
   vazio: "Bipe, digite o código ou o nome",
+  vazioNoCelular: "Produto ou código",
   comSelo: "Agora o código ou o nome",
   mudandoItem: (n: string) => `Agora ${n}. Digite a nova quantidade`,
   // Topo
   troca: "Troca",
+  trocaOuDevolucao: "Troca ou devolução",
+  umaMao: "Caixa de uma mão",
   mais: "Mais",
   comandas: "Comandas",
   vendaSemCadastro: "Venda sem cadastro",
@@ -88,6 +98,10 @@ export const TEXTOS_DO_CAIXA_NOVO = {
   quemVendeu: "Quem vendeu?",
   vazia: "Venda vazia",
   comece: "Bipe um produto ou clique na lista.",
+  comeceNoCelular: "Toque num produto para começar.",
+  verAVenda: "ver a venda",
+  receber: "Receber",
+  voltarAosProdutos: "Voltar aos produtos",
   desconto: "Desconto",
   cupom: "Cupom",
   cpf: "CPF na nota",
@@ -119,6 +133,7 @@ export const TEXTOS_DO_CAIXA_NOVO = {
   lendo: "Lendo",
   caixaAberto: "Caixa aberto",
   caixaFechado: "Caixa fechado",
+  semInternetCurto: "Sem internet",
   semInternet: (vendas: number) => "Sem internet, " + (vendas > 0 ? vendas.toLocaleString("pt-BR") + (vendas === 1 ? " venda guardada" : " vendas guardadas") : "pode vender"),
   naoRegistraVendas: "Sem internet, não registra vendas",
   porqueNaoRegistra: "Este computador ainda não tem os dados da loja guardados, por isso não registra vendas sem internet. Os itens continuam aqui. Quando a internet voltar, é só finalizar.",

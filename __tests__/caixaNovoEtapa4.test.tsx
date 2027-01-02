@@ -96,6 +96,9 @@ let mockLigada = true;
 jest.mock("@/utils/receberNoCaixa", () => { const real = jest.requireActual("@/utils/receberNoCaixa"); return Object.defineProperty({ ...real }, "PAGAMENTO_PELO_TECLADO", { enumerable: true, get: () => mockLigada }); });
 jest.mock("@/hooks/useCondicionalLiberada", () => ({ useCondicionalLiberada: () => true }));
 
+import { corpoDoValor } from "@/components/screens/pdv/novo/Registrada";
+import { useAlturaSemTeclado, useAreaVisivel } from "@/hooks/useAreaVisivel";
+import { useCascaDoCaixaNovo } from "@/hooks/useCaixaNovo";
 import CaixaScreen from "@/app/(tabs)/pdv";
 import { __zerarParaTestes } from "@/utils/vendaGuardada";
 import { esquecerVariacoes } from "@/utils/cacheDeVariacoes";
@@ -282,4 +285,89 @@ describe("convite da nota fiscal na placa", () => {
     await desmontar(); await por(ConviteDaNota); await tocar(ID + "-ver"); await tocar(ID + "-ligar"); expect(require("expo-router").router.push).toHaveBeenCalledWith("/nfe?tab=nfce");
     await tocar(ID + "-agora-nao"); expect(host.textContent).toBe("");
   });
+});
+
+// ── Celular e tablet ──
+describe("Caixa novo no celular", () => {
+  const folha = () => um("caixa-novo-folha"); const aberta = () => folha().getAttribute("data-aberta") === "1";
+  const resumo = () => um("caixa-novo-ver-venda").getAttribute("aria-label");
+  const noCelular = async (mouse = false) => { mockLargo = false; comMouse(mouse); await montar(); };
+  const produto = (nome: string) => clicar(Array.from(um("caixa-novo-produtos").querySelectorAll('[role="button"]')).find((e: any) => e.textContent.includes(nome)));
+  const comVenda = async () => { await noCelular(); await produto("Tomada dupla"); await produto("Interruptor simples"); };
+  const ponteiro = (tipo: string, alvo: EventTarget, y: number) => { const e: any = new MouseEvent(tipo, { bubbles: true, clientY: y }); e.pointerId = 1; alvo.dispatchEvent(e); };
+  const arrastar = (alvo: Element, ate: number) => mexer(() => { ponteiro("pointerdown", alvo, 100); ponteiro("pointermove", window, 100 + ate / 2); ponteiro("pointermove", window, 100 + ate); ponteiro("pointerup", window, 100 + ate); }, 200);
+
+  test("uma coluna: a venda fica embaixo, e tocar num produto só soma", async () => {
+    await noCelular(); expect(nova()).toBe(true); expect(aberta()).toBe(false); expect(resumo()).toBe("R$ 0,00, Venda vazia"); expect(um("caixa-novo-receber").getAttribute("aria-disabled")).toBe("true");
+    expect(um("caixa-novo-colunas").style.gridTemplateColumns).toBe("minmax(0,1fr)"); expect(naBusca()).toBe(false);
+    await produto("Tomada dupla"); await produto("Tomada dupla"); await produto("Interruptor simples");
+    expect(carrinho()).toEqual({ p1: 2, p2: 1 }); expect(aberta()).toBe(false); expect(resumo()).toBe("R$ 33,50, 3 itens, ver a venda");
+  });
+  test("Receber sobe a venda com o PIX marcado; Finalizar registra uma venda só", async () => {
+    await comVenda(); await tocar("caixa-novo-receber"); expect(aberta()).toBe(true); expect(marcada()).toBe("pix"); expect(um("pdv-receber")).toBeNull();
+    await act(async () => { um("caixa-novo-finalizar").click(); um("caixa-novo-finalizar").click(); }); await espera(900);
+    expect(mockVendas.length).toBe(1); expect(placa()).toBeTruthy(); expect(folha()).toBeNull(); expect(placa().textContent).not.toContain("Enter"); expect(placa().querySelector("svg,Svg")).toBeTruthy();
+  });
+  test("a folha fecha com toque fora, com a alça e com o voltar, e a venda continua", async () => {
+    await comVenda(); const endereco = window.location.href;
+    for (const fechar of [() => tocar("caixa-novo-veu"), () => tocar("caixa-novo-alca"), () => mexer(() => window.history.back(), 300)]) {
+      await tocar("caixa-novo-ver-venda", 300); expect(aberta()).toBe(true); await fechar(); await espera(200);
+      expect(aberta()).toBe(false); expect(carrinho()).toEqual({ p1: 1, p2: 1 }); expect(window.location.href).toBe(endereco); expect(JSON.stringify(window.history.state)).not.toContain("venda-do-caixa");
+    }
+  });
+  test("arrastar para baixo fecha; pouco, ou pelos itens, não; e quem arrasta no Limpar não limpa", async () => {
+    await comVenda(); await tocar("caixa-novo-ver-venda", 300); const titulo = um("caixa-novo-venda").querySelector('[data-cx~="arrasta"]');
+    await arrastar(um("caixa-novo-corpo"), 300); expect(aberta()).toBe(true);
+    await arrastar(titulo, 8); expect(aberta()).toBe(true); expect(folha().style.transform).toBe("");
+    await arrastar(um("caixa-novo-limpar"), 180); expect(aberta()).toBe(false); expect(carrinho()).toEqual({ p1: 1, p2: 1 });
+  });
+  test("limpar a venda baixa a folha", async () => {
+    await comVenda(); await tocar("caixa-novo-ver-venda"); await tocar("caixa-novo-limpar"); if (mockCarrinho.cart.length) await tocar("caixa-novo-limpar");
+    await espera(300); expect(carrinho()).toEqual({}); expect(aberta()).toBe(false);
+  });
+  test("com teclado de verdade: bipe, F9 e Esc fazem o mesmo de sempre, na folha", async () => {
+    await noCelular(true); await bipar("4680"); await espera(300); expect(carrinho()).toEqual({ p1: 1 }); expect(aberta()).toBe(false);
+    await f(9); await espera(300); expect(um("pdv-receber")).toBeTruthy(); expect(aberta()).toBe(true);
+    await tecla("Escape"); await espera(300); expect(um("pdv-receber")).toBeNull(); expect(aberta()).toBe(false); expect(carrinho()).toEqual({ p1: 1 });
+    await tocar("caixa-novo-receber", 400); expect(um("pdv-receber")).toBeTruthy(); await tecla("1"); await enter(); await espera(500); expect(mockVendas.length).toBe(1);
+  });
+  test("cliente chamado pela tecla sobe a folha", async () => {
+    await noCelular(true); await bipar("4680"); await espera(300); await f(3); await espera(300); expect(aberta()).toBe(true);
+  });
+  test("nada some: câmera na busca, e no Mais a Troca, o Caixa de uma mão, o caixa e a tela de antes", async () => {
+    mockConfig = { ...BASE, caixa_enabled: true, discount_enabled: true, coupons_enabled: true }; Object.defineProperty(window.navigator, "mediaDevices", { configurable: true, value: { getUserMedia: jest.fn() } }); await comVenda(); delete (window.navigator as any).mediaDevices;
+    expect(um("caixa-camera-botao")).toBeTruthy(); expect(um("caixa-novo-no-topo").textContent).toBe("Caixa aberto");
+    await tocar("caixa-novo-mais"); for (const id of ["mais-troca", "chave-uma-mao", "mais-tela-de-antes"]) expect(um(id)).toBeTruthy();
+    expect(texto()).toContain("Troca ou devolução"); expect(texto()).toContain("Fechar caixa"); expect(texto()).toContain("Digitar código");
+    await tocar("mais-troca"); expect(um("janela-da-troca")).toBeTruthy();
+  });
+  test("o Caixa de uma mão abre a tela dele, com a mesma venda", async () => {
+    await comVenda(); await tocar("caixa-novo-mais"); await tocar("chave-uma-mao", 500); expect(folha()).toBeNull(); expect(nova()).toBe(false); expect(carrinho()).toEqual({ p1: 1, p2: 1 });
+  });
+  test("loja comum: no celular, a tela de hoje", async () => { mockSandbox = false; await noCelular(); expect(nova()).toBe(false); expect(um("caixa-usar-tela-nova")).toBeNull(); expect(folha()).toBeNull(); });
+  test("volta à tela de antes e à nova sem perder a venda", async () => {
+    await comVenda(); await tocar("caixa-novo-mais"); await tocar("mais-tela-de-antes"); expect(nova()).toBe(false);
+    await tocar("caixa-usar-tela-nova"); expect(nova()).toBe(true); expect(carrinho()).toEqual({ p1: 1, p2: 1 });
+  });
+});
+
+describe("o teclado da tela e a casca do tablet", () => {
+  const Ver = ({ ver, usar }: { ver: (x: any) => void; usar: () => any }) => { ver(usar()); return null; };
+  test("teclado aberto só conta com um campo em uso, e a altura da tela não encolhe no meio da digitação", async () => {
+    const vv: any = new EventTarget(); Object.assign(vv, { height: window.innerHeight, offsetTop: 0, scale: 1 }); Object.defineProperty(window, "visualViewport", { configurable: true, value: vv });
+    let visto: any; let altura = window.innerHeight; const desenhar = () => mexer(() => root.render(<><input data-testid="campo" /><Ver ver={(x) => { visto = x; }} usar={() => ({ ...useAreaVisivel(true), sem: useAlturaSemTeclado(true, 390, altura) })} /></>));
+    const mudar = (h: number) => mexer(() => { vv.height = h; vv.dispatchEvent(new Event("resize")); });
+    await desenhar(); await mudar(altura - 300); expect(visto.teclado).toBe(false);
+    um("campo").focus(); await mudar(window.innerHeight - 301); expect(visto).toMatchObject({ teclado: true, topo: 0, altura: window.innerHeight - 301 });
+    const cheia = altura; altura -= 301; await desenhar(); expect(visto.sem).toBe(cheia);
+    await mudar(window.innerHeight - 60); expect(visto.teclado).toBe(false);
+    vv.scale = 2; await mudar(window.innerHeight / 2); expect(visto.teclado).toBe(false);
+    um("campo").blur(); await desenhar(); expect(visto.sem).toBe(altura); delete (window as any).visualViewport;
+  });
+  test("de 721 a 768 o Caixa novo usa o menu recolhido; fora dele, a casca de hoje", async () => {
+    let visto: any; const ver = async (rota: string, largura: number) => { await mexer(() => root.render(<Ver ver={(x) => { visto = x; }} usar={() => useCascaDoCaixaNovo(rota, largura)} />), 20); return visto; };
+    expect([await ver("/pdv", 720), await ver("/pdv", 721), await ver("/pdv", 768), await ver("/pdv", 769), await ver("/estoque", 768)]).toEqual([false, true, true, false, false]);
+    mockSandbox = false; expect(await ver("/pdv", 768)).toBe(false); mockSandbox = true; window.localStorage.setItem("aura:caixa-tela-de-antes", "1"); await desmontar(); expect(await ver("/pdv", 768)).toBe(false);
+  });
+  test("o total da placa no celular: 50 px no comum, menor só quando não cabe", () => { expect(["R$ 89,00", "R$ 1.250,00", "R$ 12.250,00", "R$ 112.250,00"].map((t) => corpoDoValor(t, false, true))).toEqual([50, 42, 42, 36]); });
 });

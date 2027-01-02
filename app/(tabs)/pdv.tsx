@@ -108,7 +108,7 @@ import { useAvisosDaTelaNova } from "@/components/screens/pdv/novo/avisosDoApp";
 import { useVendaSemInternet } from "@/hooks/useVendaSemInternet";
 import { peca } from "@/components/screens/pdv/novo/visual";
 import { useCaixaRecolheOMenu } from "@/hooks/useMenuDoCaixa";
-import { haDias, medidasDoCaixaNovo } from "@/utils/caixaNovo";
+import { ehCelularNoCaixa, haDias, medidasDoCaixaNovo } from "@/utils/caixaNovo";
 import type { AjustesHandle } from "@/components/screens/pdv/novo/AjustesDaVenda";
 import { useCaixaNovo } from "@/hooks/useCaixaNovo";
 import { TEXTOS_DO_CAIXA_NOVO } from "@/utils/caixaNovo";
@@ -422,6 +422,8 @@ function CaixaScreenInner() {
   useCaixaRecolheOMenu(caixaNovo.ligado && medidasDoCaixaNovo(vp.width, 900).estreito);
   // A coluna da venda do Caixa novo é estreita: as faixas usam o arranjo de coluna.
   const emColuna = !wide || caixaNovo.ligado;
+  // Até 720 px o Caixa novo é uma coluna só, com a venda na folha (novo/Folha).
+  const noCelular = ehCelularNoCaixa(vp.width);
   const faixaDaCondicional = cd && cd.ativa ? (
     <FaixaDaCondicional
       estado={cd.estado}
@@ -929,7 +931,12 @@ function CaixaScreenInner() {
     <CartaoNoCaixa key={"cartao-" + st.lastSale.id} loja={lojaDoCartao} cliente={st.lastSale.customerId} nome={st.lastSale.customerName} venda={st.lastSale.id} onJanela={st.aoEntregarMimo} />
   ) : null;
   // No Caixa novo a venda registrada fica na mesma tela (novo/CaixaNovo), mais abaixo.
-  const naMesmaTela = wide && caixaNovo.ligado;
+  // Com o Caixa de uma mão escolhido, a tela final é a dele. Decidido quando a venda
+  // registra e mantido até a próxima: trocar no meio montaria a tela final duas vezes.
+  const placaDaVenda = useRef<{ venda: string; placa: boolean } | null>(null);
+  if (!st.lastSale) placaDaVenda.current = null;
+  else if (placaDaVenda.current?.venda !== st.lastSale.id) placaDaVenda.current = { venda: st.lastSale.id, placa: caixaNovo.ligado && !umaMao.escolhida };
+  const naMesmaTela = !!placaDaVenda.current?.placa;
   if (st.lastSale && !naMesmaTela) {
     // 31/12/2026: a barra de teclas também na venda concluída. A tela rola
     // acima dela; sem a barra (toque), fica como sempre foi.
@@ -988,7 +995,7 @@ function CaixaScreenInner() {
       onCobrar={semProdutos.cobrar}
       onAdicionar={semProdutos.adicionar}
       onScan={cartProps.onScan}
-      antes={!wide && caixaEnabled ? (
+      antes={!wide && caixaEnabled && !caixaNovo.ligado ? (
         <CaixaButton isAberto={isAberto} isLoading={caixaLoading} openedByName={sessaoAtiva?.opened_by?.name || null} openedAtIso={sessaoAtiva?.opened_at || null} onClick={st.openCaixaModal} />
       ) : null}
     />
@@ -1087,7 +1094,9 @@ function CaixaScreenInner() {
     remocaoArmada, itemEscolhido: temTeclado ? escolhidoAgora : null, mudandoQuantidade: !!itemMudando,
   };
 
-  if (wide && caixaNovo.ligado) {
+  // No celular o que chega à venda aparece nos produtos: a folha pode estar embaixo.
+  const chegaNaVenda = <>{recuperada ? <VendaRecuperada {...recuperada} /> : null}<FaixaNaVenda>{cartaoDaReserva}</FaixaNaVenda><FaixaNaVenda>{faixaDaCondicional}</FaixaNaVenda></>;
+  if (caixaNovo.ligado && (st.lastSale ? naMesmaTela : !umaMao.ligada)) {
     return (
       <View style={s.root}>
         <CaixaDesignStyle />
@@ -1105,6 +1114,7 @@ function CaixaScreenInner() {
               quem: isAberto ? [sessaoAtiva?.opened_by?.name, sessaoAtiva?.opened_at ? haDias(sessaoAtiva.opened_at) || fmtSince(sessaoAtiva.opened_at) : null].filter(Boolean).join(" · ") || null : null,
             } : null,
             onTelaDeAntes: caixaNovo.usarAntes,
+            umaMao: umaMao.comChave ? () => umaMao.mudar(true) : null,
             refs: { codigo: codigoManualRef, vale: valeRef, mais: maisRef },
           }}
           embaixoDaBusca={<>{previaDoCampo}{dicaDaBusca}{linhaSemCadastro}</>}
@@ -1118,13 +1128,16 @@ function CaixaScreenInner() {
           ) : null}
           avisosDaLista={<>
             {avisoDaAssinatura}
-            {!auth.isDemo && !semProdutos && <ConviteDeAvisos />}
+            {wide && !auth.isDemo && !semProdutos && <ConviteDeAvisos />}
+            {noCelular ? <View style={{ gap: 2, marginBottom: 10 }}>{chegaNaVenda}</View> : null}
             <FaixaDaManha />
             {faixaDaMudanca}
             {blocoDasFaixas}
             {operadorDoCaixa}
           </>}
-          produtos={(st.lastSale ? null : cartaoSemProdutos) || <Produtos {...gradeProps} todos={st.products} vendeSemEstoque={st.vendeSemEstoque} porPagina={st.porPagina} onPorPagina={st.mudarPorPagina} estreito={medidasDoCaixaNovo(vp.width, 900).estreito} />}
+          produtos={(st.lastSale ? null : cartaoSemProdutos) || <Produtos {...gradeProps} todos={st.products} vendeSemEstoque={st.vendeSemEstoque} porPagina={st.porPagina} onPorPagina={st.mudarPorPagina} estreito={medidasDoCaixaNovo(vp.width, 900).estreito} celular={noCelular} />}
+          celular={noCelular}
+          onReceber={receber?.cabe ? cartProps.onFinalize : null}
           demonstracao={!!isDemo}
           momento={receber?.ligado ? st.lastSale ? { tipo: "concluida" } : (momento.tipo === "vazio" ? { ...momento, comCliente: false } : momento) : null}
           atalhos={{ aberta: legendaAberta, alternar: () => setLegendaAberta(v => !v) }}
@@ -1136,7 +1149,7 @@ function CaixaScreenInner() {
             cart: doCarrinho, cabecaRef: cartHeadRef, ajustesRef, cliente: seletorDeCliente, vendedora: seletorDeVendedora,
             cupom: { value: couponApplied, onChange: v => { if (v) setCouponApplied(v); else clearCoupon(); }, onValidate: handleValidateCoupon, semInternet },
             recuperada: !!recuperada,
-            avisos: <><FaixaNaVenda>{indicacao}</FaixaNaVenda><FaixaNaVenda>{pontosDaIndicacao}</FaixaNaVenda>{recuperada ? <VendaRecuperada {...recuperada} /> : null}<FaixaNaVenda>{cartaoDaReserva}</FaixaNaVenda><FaixaNaVenda>{faixaDaCondicional}</FaixaNaVenda></>,
+            avisos: <><FaixaNaVenda>{indicacao}</FaixaNaVenda><FaixaNaVenda>{pontosDaIndicacao}</FaixaNaVenda>{noCelular ? null : chegaNaVenda}</>,
             receber: recebendo ? {
               passoRef, total: st.aPagar, formas: receber.formas, escolhida: receber.escolhida, chamada: receber.chamada, ocupado: !!cartProps.isProcessing,
               onEscolher: receber.escolher, onVoltar: receber.voltar, onRegistrar: receber.confirmar, onDividir: cartProps.onToggleSplit || null,
@@ -1359,6 +1372,8 @@ function CaixaScreenInner() {
         {operadorDoCaixa}
         {passoReceber || (cartaoSemProdutos ? <View style={{ marginBottom: soOValor ? 0 : 14 }}>{cartaoSemProdutos}</View> : (
         <>
+        {/* Só a loja com a tela nova liberada (utils/caixaNovo.ts). */}
+        {caixaNovo.liberado ? <View style={{ flexDirection: "row", marginBottom: 10 }}><Pilula onPress={caixaNovo.usarNova} testID="caixa-usar-tela-nova">{TEXTOS_DO_CAIXA_NOVO.telaNova}</Pilula></View> : null}
         <View style={s.topRowMobile}>
           <MerchantLogo size={44} />
           <View style={{ flex: 1, minWidth: 0 }}>

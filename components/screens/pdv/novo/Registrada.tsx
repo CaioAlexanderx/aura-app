@@ -6,7 +6,7 @@ import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-na
 import { C, MONO, WEB, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { TOM, cartaoPrincipal, type Tom } from "@/components/painel-vidro/tons";
 import { Cantos } from "@/components/casca/pecas";
-import { TEXTOS_DO_CAIXA_NOVO as T, medidasDoCaixaNovo } from "@/utils/caixaNovo";
+import { TEXTOS_DO_CAIXA_NOVO as T, ehCelularNoCaixa, medidasDoCaixaNovo } from "@/utils/caixaNovo";
 import { EtiquetaDeTecla } from "../EtiquetaDeTecla";
 import { TEXTOS_DA_TELA_FINAL as TF } from "../textosDaTelaFinal";
 import { DesenhoDoConvite } from "@/components/nfe55/ConviteNotaFiscal";
@@ -33,7 +33,7 @@ export type PropsDaPlaca = {
 };
 
 /** Cresce até caber numa linha da placa. */
-export const corpoDoValor = (texto: string, baixo: boolean) => Math.min(baixo ? 48 : 60, texto.length <= 9 ? 60 : texto.length <= 11 ? 52 : texto.length <= 12 ? 46 : texto.length <= 14 ? 40 : 32);
+export const corpoDoValor = (texto: string, baixo: boolean, celular = false) => celular ? (texto.length <= 9 ? 50 : texto.length <= 12 ? 42 : texto.length <= 14 ? 36 : 29) : Math.min(baixo ? 48 : 60, texto.length <= 9 ? 60 : texto.length <= 11 ? 52 : texto.length <= 12 ? 46 : texto.length <= 14 ? 40 : 32);
 
 const sobe = (atraso: number): any => (WEB ? { animationDelay: atraso + "s" } : null);
 
@@ -53,8 +53,9 @@ function useMesmaLargura(rola: RefObject<any>, pe: RefObject<any>, lados: number
 export function Placa(p: PropsDaPlaca) {
   const { width, height } = useWindowDimensions();
   const { estreito, baixo } = medidasDoCaixaNovo(width, height);
-  const lados = baixo ? 26 : 32;
-  const corpo = corpoDoValor(p.total, baixo);
+  const celular = ehCelularNoCaixa(width);
+  const lados = celular ? 20 : baixo ? 26 : 32;
+  const corpo = corpoDoValor(p.total, baixo, celular);
   const rola = useRef<any>(null), pe = useRef<any>(null);
   useMesmaLargura(rola, pe, lados);
   return (
@@ -81,7 +82,7 @@ export function Placa(p: PropsDaPlaca) {
             </View>
           ) : null}
           <View {...peca("fim blocos")} style={sobe(0.18)}>{p.antes}</View>
-          <View {...peca("fim dois")} style={[WEB ? ({ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1.22fr)", gap: 10 } as any) : { gap: 10 }, sobe(0.18)]}>
+          <View {...peca("fim dois")} style={[WEB ? ({ display: "grid", gridTemplateColumns: celular ? "minmax(0,1.06fr) minmax(0,1fr)" : "minmax(0,1fr) minmax(0,1.22fr)", gap: 10 } as any) : { gap: 10 }, sobe(0.18)]}>
             <View {...peca("nota")}><DesenhoDoConvite.Provider value={ConviteDaNota}>{p.nota}</DesenhoDoConvite.Provider></View>
             {p.imprimir ? (
               <Pressable onPress={p.imprimir.fazer} testID="venda-imprimir" accessibilityRole="button" {...peca(p.imprimir.largo ? "aperta larga" : "aperta")}

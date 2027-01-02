@@ -1,6 +1,7 @@
 // Caixa novo: o cartão da venda. As regras são as de CartPanel (regrasDoCarrinho),
 // os itens são as mesmas linhas, com outra folha de estilo.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type LegacyRef } from "react";
+import { TESTID_DO_SELETOR } from "@/hooks/useCursorNaBusca";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { C, WEB, estiloMeta, tx } from "@/components/screens/configuracoes/casca/cfgVisual";
 import { SECAO, TOM, cartaoPrincipal } from "@/components/painel-vidro/tons";
@@ -26,7 +27,7 @@ import { AjustesDaVenda, type AjustesHandle, type CupomDaVenda } from "./Ajustes
 import { Foto } from "./Foto";
 import { tamanhoDoTotal } from "./tamanhoDoTotal";
 import { Aviso, BotaoCheio, FaixaNaVenda, Tecla, useSegundoClique } from "./pecas";
-import { linhaDaVenda, entra, peca, semQuebra, vidro } from "./visual";
+import { linhaDaVenda, linhaDaVendaNoToque, entra, peca, semQuebra, vidro } from "./visual";
 
 export type PropsDaVenda = {
   cart: PropsDoCarrinho;
@@ -46,6 +47,15 @@ export type PropsDaVenda = {
   /** O passo Receber, no lugar das formas e dos botões. null = fora dele. */
   receber?: (PropsDoReceber & { passoRef: any }) | null;
   estreito: boolean; baixo: boolean;
+  /** A venda mora na folha do celular: sem cartão em volta, e nesta largura. */
+  folha?: { largura: number; aberta: boolean } | null;
+  toque?: boolean;
+  /** Celular deitado: a venda inteira rola, para o Finalizar não ficar fora da tela. */
+  tudoRola?: boolean;
+  /** O teclado da tela está aberto: só fica o que cabe acima dele. */
+  teclado?: boolean;
+  /** Alguém chamou algo que mora aqui (cliente, vendedora, desconto): a folha sobe. */
+  onChamou?: () => void;
 };
 
 function Pessoa({ b, nome, falta, icone, tecla, aoAbrir }: { b: any; nome: string; falta: string; icone: string; tecla: "cliente" | "vendedora"; aoAbrir: (qual: string, aberto: boolean) => void }) {
@@ -83,9 +93,13 @@ function useDemorou(ocupado: boolean): boolean {
 }
 
 const ESCONDIDO: any = { display: "none" };
+const NA_FOLHA: any = { flex: 1, minHeight: 0 };
+const CABECA_DA_FOLHA: any = { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, flexShrink: 0, paddingTop: 4, zIndex: 2 };
+/** Com a folha fechada, o produto que entra vai para o total no pé da tela. */
+const NO_RESUMO = () => document.querySelector('[data-testid="caixa-novo-ver-venda"]');
 const ITEM: any = { position: "relative" };
 
-export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, avisos, recuperada, caixaFechado, onAbrirCaixa, produtos, receber, estreito, baixo }: PropsDaVenda) {
+export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, avisos, recuperada, caixaFechado, onAbrirCaixa, produtos, receber, estreito, baixo, folha, toque, teclado, tudoRola, onChamou }: PropsDaVenda) {
   const { settings } = usePdvSettings();
   const matcon = useMemo(() => readMatconSettings(settings), [settings]);
   const r = regrasDoCarrinho(cart, !!matcon.matcon_enabled);
@@ -107,21 +121,40 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
   }, [produtos]);
   // Com o seletor aberto por cima, o destaque do item sairia dos lados dele.
   const [seletor, setSeletor] = useState<string | null>(null);
-  const aoAbrir = useCallback((qual: string, aberto: boolean) => setSeletor((a) => (aberto ? qual : a === qual ? null : a)), []);
+  const chamou = useRef(onChamou);
+  chamou.current = onChamou;
+  const aoAbrir = useCallback((qual: string, aberto: boolean) => { if (aberto) chamou.current?.(); setSeletor((a) => (aberto ? qual : a === qual ? null : a)); }, []);
   const raiz = useRef<any>(null);
   const demorou = useDemorou(!!isProcessing);
   const { calma, chegou } = useRolagemDaVenda(raiz, { itens: items, escolhido: cart.itemEscolhido || null, mudando: !!cart.mudandoQuantidade, armada: cart.remocaoArmada || null, recuperada });
-  useProdutoQueEntra(raiz, items, chegou);
+  useProdutoQueEntra(raiz, items, chegou, folha && !folha.aberta ? NO_RESUMO : undefined);
+  const visual = toque ? linhaDaVendaNoToque() : linhaDaVenda();
   const trazer = (alvo: string) => { if (WEB) raiz.current?.querySelector?.(alvo)?.scrollIntoView?.({ block: "nearest" }); };
   // Tela baixa: tudo rola junto, e o que abre rola até ficar inteiro. Nas outras, o escolhido continua à vista.
   const mostrar = (campo: boolean) => {
     if (!campo) return;
+    onChamou?.();
     if (baixo) trazer('[data-cx="campo"]');
     else if (cart.itemEscolhido) trazer('[data-testid="carrinho-item-escolhido"]');
   };
   const partes = r.splitOn && !cart.todaNoVale ? (cart.splitPayments || []).length : 0;
-  useEffect(() => { if (baixo && partes && !chegou) trazer('[data-testid="dividido-partes"]>*:last-child'); }, [baixo, partes]);
-  const larguraDaJanela = (estreito ? 372 : 408) - 2 - lados * 2 + (estreito ? -16 : -24);
+  // Na folha as partes sempre rolam com os itens: o campo do valor não muda de lugar quando o teclado abre.
+  const partesNoCorpo = baixo || !!folha;
+  useEffect(() => { if (partesNoCorpo && partes && !chegou) trazer('[data-testid="dividido-partes"]>*:last-child'); }, [partesNoCorpo, partes]);
+  const larguraDaJanela = folha ? folha.largura - lados * 2 : (estreito ? 372 : 408) - 2 - lados * 2 + (estreito ? -16 : -24);
+  // O teclado abriu: o campo em uso volta a ficar à vista, já com a altura nova.
+  useEffect(() => {
+    if (!teclado || !WEB) return;
+    const t = setTimeout(() => { const el: any = document.activeElement; if (raiz.current?.contains?.(el)) el.scrollIntoView?.({ block: "center" }); }, 60);
+    return () => clearTimeout(t);
+  }, [teclado]);
+  // Chamado por tecla com a folha embaixo: o campo pediu o cursor quando ainda estava escondido. Com ela em cima, ele ganha.
+  const subiu = !!folha?.aberta;
+  useLayoutEffect(() => {
+    if (!WEB || !subiu || toque || raiz.current?.contains?.(document.activeElement)) return;
+    (seletor ? raiz.current?.querySelector?.(`[data-testid="${TESTID_DO_SELETOR}"] input`) : raiz.current?.querySelector?.('[data-cx="campo"] input'))?.focus?.();
+  }, [subiu]);
+  const semPessoas = !!teclado && !seletor;
   const naComanda = comanda && !comanda.charging && temItens ? (
     <Pilula peq testID="cta-adicionar-comanda" onPress={comanda.onAdd} extra={peca("aperta")} estilo={{ minHeight: 42 }}>{T.adicionarAComanda}</Pilula>
   ) : null;
@@ -130,8 +163,8 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
   const corpoDoTotal = tamanhoDoTotal(grande, estreito, baixo);
 
   return (
-    <View testID="caixa-novo-venda" {...(WEB ? ({ role: "complementary", "aria-label": T.venda } as any) : null)} ref={raiz} {...peca(receber ? "cartao recebendo" : "cartao")} style={[cartaoPrincipal(28), { flex: 1, minHeight: 0 }]}>
-      <View ref={cabecaRef} style={{
+    <View testID="caixa-novo-venda" {...(WEB ? ({ role: "complementary", "aria-label": T.venda } as any) : null)} ref={raiz} {...peca((folha ? "" : receber ? "cartao recebendo" : "cartao") + (tudoRola ? " tudo-rola" : ""))} style={folha ? NA_FOLHA : [cartaoPrincipal(28), { flex: 1, minHeight: 0 }]}>
+      <View ref={cabecaRef} {...(folha ? peca("arrasta") : null)} style={folha ? [CABECA_DA_FOLHA, { paddingHorizontal: lados }] : {
         flexDirection: "row", alignItems: "center", gap: 10, minHeight: baixo ? 50 : 60, paddingHorizontal: lados, flexShrink: 0,
         backgroundColor: SECAO.cabeca, borderBottomWidth: 1, borderBottomColor: SECAO.cabecaLinha, borderTopLeftRadius: 27, borderTopRightRadius: 27,
       }}>
@@ -148,7 +181,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
         ) : null}
       </View>
 
-      <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: lados, paddingTop: baixo ? 10 : 14, paddingBottom: 4, zIndex: 50, flexShrink: 0 }}>
+      <View style={[{ flexDirection: "row", gap: 8, paddingHorizontal: lados, paddingTop: folha ? 4 : baixo ? 10 : 14, paddingBottom: 4, zIndex: 50, flexShrink: 0 }, semPessoas ? ESCONDIDO : null]}>
         <ActPerson {...cliente} largura={larguraDaJanela} botao={(b) => <Pessoa b={b} nome={T.cliente} falta="Cliente obrigatório" icone="user" tecla="cliente" aoAbrir={aoAbrir} />} />
         <ActPerson {...vendedora} lado="right" largura={larguraDaJanela} botao={(b) => <Pessoa b={b} nome={T.vendedora} falta={T.quemVendeu} icone="tag" tecla="vendedora" aoAbrir={aoAbrir} />} />
       </View>
@@ -187,18 +220,18 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
 
         <View style={{ paddingHorizontal: lados, flexGrow: 1 }} {...peca("linha")}>
           {r.temVales ? vales!.linhas.map((x) => (
-            <LinhaDoVale key={x.id} visual={linhaDaVenda()} detalhe={x.detalhe} valor={x.valor} onRemove={() => vales!.onRemove(x.id)} onChange={(valor) => vales!.onChange(x.id, valor)} onScan={cart.onScan} travada={!!isProcessing} />
+            <LinhaDoVale key={x.id} visual={visual} detalhe={x.detalhe} valor={x.valor} onRemove={() => vales!.onRemove(x.id)} onChange={(valor) => vales!.onChange(x.id, valor)} onScan={cart.onScan} travada={!!isProcessing} />
           )) : null}
           {tem ? null : (
             <View style={{ flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 24 }} testID="caixa-novo-vazia">
               <Text style={tx(24, C.ink, "800", { letterSpacing: -0.9 })}>{T.vazia}<Text style={{ color: C.acc2 }}>.</Text></Text>
-              <Text style={tx(14, C.ink3, "400", { textAlign: "center" })}>{T.comece}</Text>
+              <Text style={tx(14, C.ink3, "400", { textAlign: "center" })}>{toque ? T.comeceNoCelular : T.comece}</Text>
             </View>
           )}
           {items.map((it) => (
             <View key={it.productId} {...(WEB ? ({ dataSet: { item: it.productId } } as any) : null)} style={ITEM}>
             <CartItem
-              visual={linhaDaVenda()}
+              visual={visual}
               miniatura={fotos.size ? <Foto uri={fotos.get(it.productBaseId)} nome={it.name} raio={12} letra={20} testID="carrinho-miniatura" /> : undefined}
               estreito
               item={it}
@@ -223,7 +256,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
           ))}
         </View>
         {baixo ? ajustes : null}
-        {baixo && partes ? <View style={{ paddingHorizontal: lados, paddingTop: 4 }}><PartesDoDividido cart={cart} /></View> : null}
+        {partesNoCorpo && partes ? <View style={{ paddingHorizontal: lados, paddingTop: 4 }}><PartesDoDividido cart={cart} toque={toque} /></View> : null}
         {baixo && naComanda ? <View style={{ paddingHorizontal: lados, paddingTop: 4 }}>{naComanda}</View> : null}
       </ScrollView>
 
@@ -232,7 +265,7 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
 
       <View style={{ flexShrink: 0 }}>
 
-        <View style={{ gap: baixo ? 10 : 14, paddingTop: 8, paddingHorizontal: lados, paddingBottom: estreito || baixo ? 16 : 20 }}>
+        <View {...(folha ? peca("pe-da-folha") : null)} style={{ gap: baixo ? 10 : 14, paddingTop: 8, paddingHorizontal: lados, paddingBottom: estreito || baixo ? 16 : 20 }}>
           {/* Prontos e escondidos com a venda vazia: o primeiro item só mostra (não monta) o pé. */}
           <View style={tem ? null : ESCONDIDO}>
             <View {...peca("total")} testID="caixa-novo-total" style={{ position: "relative", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 9, paddingHorizontal: 14, paddingBottom: 5 }}>
@@ -253,9 +286,9 @@ export function Venda({ cart, cabecaRef, ajustesRef, cliente, vendedora, cupom, 
           </View>
 
           {receber ? <Receber {...semRef(receber)} ref={receber.passoRef} parte={Math.abs(receber.total - cart.total) > 0.005} baixo={baixo} estreito={estreito} /> : <>
-          <View style={tem ? null : ESCONDIDO}><Pagamento cart={cart} formas={formas} splitOn={r.splitOn} podeDividir={r.splitAvailable} baixo={baixo} /></View>
+          <View style={tem && !(teclado && !r.splitOn) ? null : ESCONDIDO}><Pagamento cart={cart} formas={formas} splitOn={r.splitOn} podeDividir={r.splitAvailable} semPartes={partesNoCorpo} toque={toque} /></View>
 
-          {baixo ? null : naComanda}
+          {baixo || teclado ? null : naComanda}
 
           <View style={{ flexDirection: "row", gap: estreito ? 8 : 10 }}>
             <BotaoDoMeio cart={cart} r={r} estreito={estreito} temItens={temItens} />
@@ -309,11 +342,11 @@ function BotaoDoMeio({ cart, r, estreito, temItens }: { cart: PropsDoCarrinho; r
 }
 
 /** Cada parte do pagamento dividido: a forma e o valor. */
-function PartesDoDividido({ cart }: { cart: PropsDoCarrinho }) {
+function PartesDoDividido({ cart, toque }: { cart: PropsDoCarrinho; toque?: boolean }) {
   return (
     <View testID="dividido-partes" style={{ gap: 10 }}>
       {(cart.splitPayments || []).map((entry, idx) => (
-        <SplitRow key={idx} visual={linhaDaVenda()} entry={entry} methods={cart.payMethods} onChangeMethod={(method) => cart.onUpdateSplitPayment?.(idx, { method })}
+        <SplitRow key={idx} visual={toque ? linhaDaVendaNoToque() : linhaDaVenda()} entry={entry} methods={cart.payMethods} onChangeMethod={(method) => cart.onUpdateSplitPayment?.(idx, { method })}
           onChangeValue={(value) => cart.onUpdateSplitPayment?.(idx, { value })} onRemove={() => cart.onRemoveSplitPayment?.(idx)} canRemove={(cart.splitPayments?.length || 0) > 1} />
       ))}
     </View>
@@ -321,8 +354,8 @@ function PartesDoDividido({ cart }: { cart: PropsDoCarrinho }) {
 }
 
 /** As formas e o Dividir, num lugar só. */
-function Pagamento({ cart, formas, splitOn, podeDividir, baixo }: { cart: PropsDoCarrinho; formas: PropsDoCarrinho["payMethods"]; splitOn: boolean; podeDividir: boolean; baixo: boolean }) {
-  const cel: any = { minHeight: 42, paddingHorizontal: 4, minWidth: 0 };
+function Pagamento({ cart, formas, splitOn, podeDividir, semPartes, toque }: { cart: PropsDoCarrinho; formas: PropsDoCarrinho["payMethods"]; splitOn: boolean; podeDividir: boolean; /** As partes do dividido estão junto dos itens. */ semPartes: boolean; toque?: boolean }) {
+  const cel: any = { minHeight: toque ? 44 : 42, paddingHorizontal: 4, minWidth: 0 };
   const grade: any = WEB ? { display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 } : { flexDirection: "row", flexWrap: "wrap", gap: 8 };
   // Dividir ocupa o que sobrar na linha dele.
   const sobra = 3 - (formas.length % 3);
@@ -342,7 +375,7 @@ function Pagamento({ cart, formas, splitOn, podeDividir, baixo }: { cart: PropsD
   const tom = certo ? TOM.bom : TOM.atenc;
   return (
     <View style={[entra, { gap: 8 }]} testID="caixa-novo-dividido">
-      {baixo ? null : <ScrollView {...peca("rola")} style={{ maxHeight: 190, flexGrow: 0 }}><PartesDoDividido cart={cart} /></ScrollView>}
+      {semPartes ? null : <ScrollView {...peca("rola")} style={{ maxHeight: 190, flexGrow: 0 }}><PartesDoDividido cart={cart} toque={toque} /></ScrollView>}
       {cart.splitNote && !certo ? <Text testID="carrinho-dividido-conta" style={tx(12.5, C.ink2, "400", { lineHeight: 17 })}>{cart.splitNote}</Text> : null}
       <Text testID="carrinho-dividido-estado" style={[tx(12.5, tom.texto, "600", { lineHeight: 17 }), { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: tom.linha, backgroundColor: tom.fundo, overflow: "hidden" }]}>
         {cart.splitStatusText || (certo ? "Pronto · soma fecha com o total" : falta > 0 ? `Faltam ${fmtCurrency(falta)}` : `Sobrando ${fmtCurrency(Math.abs(falta))}`)}

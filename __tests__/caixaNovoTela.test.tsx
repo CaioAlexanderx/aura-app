@@ -186,9 +186,9 @@ describe("a chave", () => {
     mockSandbox = false; window.localStorage.setItem(DE_ANTES, "1"); await montar();
     expect(nova()).toBe(false); expect(um("caixa-usar-tela-nova")).toBeNull();
   });
-  test("loja de teste: a tela nova; no celular, a de hoje", async () => {
+  test("loja de teste: a tela nova, também no celular (etapa 4)", async () => {
     await montar(); expect(nova()).toBe(true); expect(rotulo()).toBeNull(); await desmontar();
-    mockLargo = false; await montar(); expect(nova()).toBe(false); expect(um("caixa-usar-tela-nova")).toBeNull();
+    mockLargo = false; await montar(); expect(nova()).toBe(true); expect(um("caixa-novo-folha")).toBeTruthy(); expect(um("caixa-usar-tela-nova")).toBeNull();
   });
   test("volta à tela de antes e à nova sem perder a venda, e a escolha fica neste computador", async () => {
     await comItem(); await tocar("caixa-novo-mais"); await tocar("mais-tela-de-antes");

@@ -47,7 +47,8 @@ import { CSS_DA_CASCA, LARGURA_DA_BARRA, LARGURA_RECOLHIDA } from "@/components/
 import { AJUSTES, Cantos, ItemDoMenu, MarcaDaAura, Traco } from "@/components/casca/pecas";
 import { TopoDaCasca, papelNaConta } from "@/components/casca/TopoDaCasca";
 // 31/12/2026: em tela estreita o Caixa novo recolhe o menu, sem mudar a escolha da pessoa.
-import { useMenuLateral } from "@/hooks/useMenuDoCaixa";
+import { useMenuLateral, useTelaOcupada } from "@/hooks/useMenuDoCaixa";
+import { useCascaDoCaixaNovo } from "@/hooks/useCaixaNovo";
 import { rotaDoGrupo } from "@/components/screens/configuracoes/casca/grupos";
 
 type NavItem = { r: string; l: string; ic: string; soon?: boolean; plan?: string; mod?: string; staff?: boolean; osToggle?: boolean; oticaToggle?: boolean; matconToggle?: boolean; comandaToggle?: boolean; personalizadosToggle?: boolean; temporada?: boolean; soComPendencia?: boolean; loteToggle?: boolean; kitsToggle?: boolean; perfumariaToggle?: boolean; mecanicaToggle?: boolean };
@@ -655,6 +656,9 @@ function MBar() {
   );
 }
 
+/** A altura sem a barra do navegador do celular (100dvh), onde existe. */
+const ALTURA_VISIVEL = typeof CSS !== "undefined" && CSS.supports?.("height", "100dvh") ? "100dvh" : "100vh";
+
 export default function TabsLayout() {
   const { activeModules, hasModule, primaryModule } = useModules();
   const verticalTheme = useVerticalTheme();
@@ -674,7 +678,10 @@ export default function TabsLayout() {
   useEffect(() => { if (token) refreshMe().catch(() => {}); }, [token, refreshMe]);
   const screenW = useScreenWidth();
   const w = Platform.OS === "web";
-  const isNarrow = screenW <= 768;
+  // 02/01/2027: o Caixa novo entre 721 e 768 px (tablet em pé) usa o menu recolhido.
+  const caixaNoTablet = useCascaDoCaixaNovo(usePathname(), screenW);
+  const isNarrow = screenW <= 768 && !caixaNoTablet;
+  const telaOcupada = useTelaOcupada();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(isNarrow);
 
   useEffect(() => { setSidebarCollapsed(isNarrow); }, [isNarrow]);
@@ -686,7 +693,7 @@ export default function TabsLayout() {
 
   // ── Web narrow (mobile) ──────────────────────────────────────
   if (w && isNarrow) return (
-    <div key={themeKey} style={{ display: "flex", flexDirection: "column", height: "100vh", width: "100%", background: grad, position: "relative", overflow: "hidden" } as any}>
+    <div key={themeKey} style={{ display: "flex", flexDirection: "column", height: telaOcupada ? ALTURA_VISIVEL : "100vh", width: "100%", background: grad, position: "relative", overflow: "hidden" } as any}>
       {/* Topbar sininho */}
       <div className="casca-topo-celular" style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", padding: "8px 16px", flexShrink: 0 } as any}>
         <SuporteButton compact />
@@ -695,7 +702,7 @@ export default function TabsLayout() {
       <ToastContainer />
       <PendingTourHost />
       <GuiaAnuncio />
-      <div style={{ flex: 1, overflow: "auto", position: "relative", minHeight: 0, minWidth: 0 } as any}>
+      <div style={{ flex: 1, overflow: telaOcupada ? "hidden" : "auto", position: "relative", minHeight: 0, minWidth: 0, ...(telaOcupada ? { display: "flex", flexDirection: "column" } : null) } as any}>
         <PageTransition><Slot /></PageTransition>
       </div>
       <MBar />

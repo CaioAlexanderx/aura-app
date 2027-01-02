@@ -31,6 +31,8 @@ const PATHS: Record<string, string> = {
   chevron_up:     "M18 15l-6-6-6 6",
   chevron_down:   "M6 9l6 6 6-6",
   menu:           "M3 12h18 M3 6h18 M3 18h18",
+  more_horizontal: "M5 12h.01 M12 12h.01 M19 12h.01",
+  smartphone:     "M8 3h8v18H8z M11 18h2",
   grid:           "M10 3H3v7h7V3z M21 3h-7v7h7V3z M21 14h-7v7h7v-7z M10 14H3v7h7v-7z",
   // ── Actions ─────────────────────────────────────────────────h
   plus:           "M12 5v14 M5 12h14",

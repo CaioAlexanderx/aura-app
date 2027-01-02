@@ -62,6 +62,8 @@ type Props = {
   /** Quantos produtos enchem a página nesta largura. null = a tela saiu. */
   onPorPagina: (quantos: number | null) => void;
   estreito: boolean;
+  /** No celular, sempre duas por linha. */
+  celular?: boolean;
 };
 
 export function Produtos(p: Props) {
@@ -84,7 +86,7 @@ export function Produtos(p: Props) {
     const medir = () => {
       const largura = el.getBoundingClientRect().width;
       if (!(largura > 0)) return; // escondida pela venda registrada
-      const n = colunasDaLista(largura, comFoto, folga);
+      const n = p.celular ? 2 : colunasDaLista(largura, comFoto, folga);
       setColunas(n);
       avisar.current(produtosPorPagina(n, comFoto));
     };
@@ -93,7 +95,7 @@ export function Produtos(p: Props) {
     const o = new ResizeObserver(medir);
     o.observe(el);
     return () => o.disconnect();
-  }, [temLista, comFoto, folga]);
+  }, [temLista, comFoto, folga, p.celular]);
   useLayoutEffect(() => () => avisar.current(null), []);
   if (!p.temProdutos) return <EmptyState icon="package" iconColor={C.acc} title="Nenhum produto cadastrado" subtitle="Cadastre produtos no Estoque para eles aparecerem aqui no Caixa." />;
   if (!p.paginated.length) {
@@ -108,7 +110,7 @@ export function Produtos(p: Props) {
     <>
       <View ref={grade} testID="caixa-novo-produtos" style={WEB ? ({ display: "grid", gridTemplateColumns: colunas ? `repeat(${colunas},minmax(0,1fr))` : `repeat(auto-fill,minmax(min(100%,${minimo}px),1fr))`, gap: folga } as any) : { flexDirection: "row", flexWrap: "wrap", gap: folga }}>
         {p.paginated.map((x) => (
-          <Cartao key={x.id} p={x} qtd={p.qtyById[x.id] || 0} clicar={clicar} comFoto={comFoto} matcon={!!p.matconEnabled} vendeSem={p.vendeSemEstoque}
+          <Cartao key={x.id} p={x} qtd={p.qtyById[x.id] || 0} clicar={clicar} comFoto={comFoto} matcon={!!p.matconEnabled} vendeSem={p.vendeSemEstoque} inteiro={!teclado} celular={!!p.celular}
             cartao={p.cardPriceFor ? p.cardPriceFor(x) : null} destacado={teclado && !!p.destaqueId && p.destaqueId === x.id}
             reservado={reservadoNoSelo(x, !!p.reservaLiberada)} comClientes={comClientesDoProduto(x, !!p.comClientesLiberado)} paraResolver={paraResolverDoProduto(x, !!p.comClientesLiberado)} />
         ))}
@@ -118,8 +120,8 @@ export function Produtos(p: Props) {
   );
 }
 
-const Cartao = memo(function Cartao({ p, qtd, clicar, comFoto, matcon, vendeSem, cartao, destacado, reservado, comClientes, paraResolver }: {
-  p: GridProduct; qtd: number; clicar: Clicar; comFoto: boolean; matcon: boolean; vendeSem: boolean; cartao: number | null; destacado: boolean; reservado: number; comClientes: number; paraResolver: number;
+const Cartao = memo(function Cartao({ p, qtd, clicar, comFoto, matcon, vendeSem, inteiro, celular, cartao, destacado, reservado, comClientes, paraResolver }: {
+  p: GridProduct; qtd: number; clicar: Clicar; comFoto: boolean; matcon: boolean; vendeSem: boolean; /** No toque não há dica do mouse: o nome longo aparece todo. */ inteiro: boolean; celular: boolean; cartao: number | null; destacado: boolean; reservado: number; comClientes: number; paraResolver: number;
 }) {
   const raiz = useRef<any>(null);
   const e = estoqueDoCartao(p, matcon, vendeSem);
@@ -161,7 +163,7 @@ const Cartao = memo(function Cartao({ p, qtd, clicar, comFoto, matcon, vendeSem,
       ) : null}
 
       <View style={comFoto ? { marginTop: 9, marginHorizontal: lados, marginBottom: 5, minHeight: 35 } : null}>
-        <Text numberOfLines={3} {...NOME} testID={"produto-nome-" + p.id} style={tx(comFoto ? 13 : 14, cor, "600", { lineHeight: comFoto ? 17.2 : 18.5 })}>{p.name}</Text>
+        <Text numberOfLines={inteiro ? undefined : 3} {...(inteiro ? null : NOME)} testID={"produto-nome-" + p.id} style={tx(comFoto ? 13 : 14, cor, "600", { lineHeight: comFoto ? 17.2 : 18.5 })}>{p.name}</Text>
         {marca ? <Text testID={"grid-marca-" + p.id} numberOfLines={1} style={tx(12, C.ink3, "500", { lineHeight: 16 })}>{marca}</Text> : null}
       </View>
       {reservado > 0 || comClientes > 0 || paraResolver > 0 ? (
@@ -174,7 +176,7 @@ const Cartao = memo(function Cartao({ p, qtd, clicar, comFoto, matcon, vendeSem,
       <View style={{ marginTop: "auto", marginHorizontal: lados, flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", columnGap: 6, rowGap: 2 } as any}>
         <View style={{ minWidth: 0 }}>
           {promo ? <Text testID={"grid-de-" + p.id} numberOfLines={1} style={tx(11.5, C.ink3, "400", { textDecorationLine: "line-through", lineHeight: 15 })}>{fmtCurrency(promo.de)}</Text> : null}
-          <Text testID={promo ? "grid-por-" + p.id : undefined} numberOfLines={1} style={tx(comFoto ? 15 : 17, promo && !sem ? TOM.bom.texto : cor, "800", { letterSpacing: -0.45, ...semQuebra })}>{fmtCurrency(promo ? promo.por : p.price)}</Text>
+          <Text testID={promo ? "grid-por-" + p.id : undefined} numberOfLines={1} style={tx(celular ? 16 : comFoto ? 15 : 17, promo && !sem ? TOM.bom.texto : cor, "800", { letterSpacing: -0.45, ...semQuebra })}>{fmtCurrency(promo ? promo.por : p.price)}</Text>
           {cartao != null ? <Text testID={"grid-cartao-" + p.id} numberOfLines={1} style={tx(11.5, C.ink3, "400", { lineHeight: 15 })}>cartão <Text style={{ color: C.ink2, fontWeight: "700" }}>{fmtCurrency(cartao)}</Text></Text> : null}
         </View>
         {e.tipo === "normal" ? (e.texto ? <Text testID={"produto-estoque-" + p.id} style={tx(comFoto ? 11.5 : 12.5, C.ink3, "400", { lineHeight: 16 })}>{e.texto}</Text> : null) : comFoto ? null : selo}

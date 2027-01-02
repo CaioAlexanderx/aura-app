@@ -19,6 +19,11 @@ const CHEIOS = [
 const CHEIOS_DA_PLACA_COM = (dentro: string) => CHEIOS.map((x) => `[data-cx="placa"] ${x}${dentro}`).join(",");
 const CHEIOS_DA_PLACA = CHEIOS_DA_PLACA_COM("");
 
+/** Os botões que no computador têm menos de 44 px. Só eles crescem no toque: quem já é maior fica como está. */
+const MENOR_QUE_O_DEDO = [30, 32, 34, 36, 40, 42].map((n) => `[data-toque] [role="button"][style*="min-height: ${n}px"]`)
+  .concat(["caixa-acao-cupom", "ajuste-", "cta-frete", "desconto-em-", "venda-anterior", "venda-numero"].map((t) => `[data-toque] [role="button"][data-testid^="${t}"]`))
+  .join(",");
+
 /** O que o React Native não escreve: foco, cantos do total e o que aparece. Só transform e opacity se movem. */
 export const CSS_DO_CAIXA_NOVO = `
 @keyframes cx-sobe{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -70,6 +75,24 @@ ${ESCURO ? '[data-cx="foto"]::after{background:rgba(5,3,15,.12)}' : ""}
 ${CHEIOS_DA_PLACA}{min-height:48px!important;background:${C.d2}!important;border:1px solid ${C.line2}!important;border-radius:999px!important}
 ${CHEIOS_DA_PLACA_COM(" *")}{color:${C.ink}!important;stroke:${C.ink}}
 @media (prefers-reduced-motion:reduce){[data-cx="quadro"]>.casca-canto{animation:none!important}}
+[data-cx="veu"]{opacity:0;pointer-events:none;transition:opacity .24s ease}
+[data-cx="veu"][data-aberta="1"]{opacity:1;pointer-events:auto}
+[data-cx="folha"]{transform:translateY(103%);visibility:hidden;transition:transform .38s cubic-bezier(.2,.8,.2,1),visibility 0s .38s}
+[data-cx="folha"][data-aberta="1"]{transform:none;visibility:visible;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+[data-cx~="arrasta"]{touch-action:none}
+[data-cx="folha"] [data-cx~="rola"],[data-cx~="lista"] [data-cx~="rola"]{overscroll-behavior:contain}
+[data-cx="folha"] [data-testid="${TESTID_DO_SELETOR}"]{max-height:calc(var(--visivel) - 136px);overflow-y:auto}
+[data-cx~="tudo-rola"]{overflow-y:auto!important}
+[data-cx~="tudo-rola"]>*{flex-shrink:0!important}
+[data-cx~="tudo-rola"]>[data-testid="caixa-novo-corpo"]{flex:none!important;overflow:visible!important}
+[data-cx="pe-da-folha"]{padding-bottom:max(16px,env(safe-area-inset-bottom,0px))!important}
+[data-toque] [role="button"],[data-toque] button,[data-toque] [role="menuitem"]{min-width:44px;min-height:44px}
+${MENOR_QUE_O_DEDO}{min-width:44px!important;min-height:44px!important}
+[data-toque] [data-cx~="alca"]{min-width:100%!important}
+[data-toque] [data-testid="${TESTID_DO_SELETOR}"] [tabindex="0"]:not(input){min-height:44px!important}
+[data-toque] input,[data-toque] textarea{font-size:16px!important}
+[data-toque] [data-testid="dividido-partes"] input{outline:none!important;min-height:44px}
+[data-toque] [data-testid="${TESTID_DO_SELETOR}"] input{min-height:44px}
 @keyframes cx-aro{from{opacity:0;transform:scale(.55)}}
 @keyframes cx-chama{0%{opacity:0}40%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){[data-cx],[data-cx]::before,[data-cx]::after{animation:none!important;transition:none!important}[data-cx="chama"]{opacity:.6}}
@@ -120,7 +143,7 @@ export const v = StyleSheet.create({
 
 export const corDoSelo = (tom: "bom" | "atenc" | "ruim" | "acao" | "neutro"): any => ({ backgroundColor: TOM[tom].fundo, borderColor: tom === "neutro" ? C.line2 : TOM[tom].linha });
 
-let pronta: VisualDaLinha | null = null;
+let pronta: VisualDaLinha | null = null, noToque: VisualDaLinha | null = null;
 /** As linhas da venda: as peças de CartPanel, com esta folha (montada no primeiro uso). */
 export const linhaDaVenda = (): VisualDaLinha => (pronta = pronta || {
   perigo: TOM.ruim.texto,
@@ -176,3 +199,21 @@ export const linhaDaVenda = (): VisualDaLinha => (pronta = pronta || {
     }),
   },
 });
+
+/** No toque, os mesmos itens com botões de 44 px. */
+export const linhaDaVendaNoToque = (): VisualDaLinha => {
+  if (noToque) return noToque;
+  const v0 = linhaDaVenda(), e: any = v0.estilos;
+  const t = StyleSheet.create({
+    itemRow2: { marginTop: 2, gap: 2 },
+    priceEditableTouch: { minHeight: 44 }, priceEditRow: { minHeight: 44 }, priceEditInput: { width: 76 },
+    qtyBtn: { width: 44, height: 44 }, qtyVal: { width: 44, minWidth: 44, height: 44 },
+    decCtrl: { minHeight: 44 }, decVal: { width: 66 },
+    itemTrash: { width: 44, height: 44, marginRight: -14 },
+    valeCampo: { minHeight: 44 }, valeTirar: { width: 44, marginVertical: 0, marginRight: -14 },
+    splitChip: { minHeight: 44 }, splitValBox: { minHeight: 44 }, splitRemove: { width: 44, height: 44 },
+  }) as any;
+  const estilos: any = { ...e };
+  for (const k of Object.keys(t)) estilos[k] = StyleSheet.flatten([e[k], t[k]]);
+  return (noToque = { ...v0, estilos });
+};

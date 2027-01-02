@@ -42,7 +42,7 @@ type Props = {
   pilula?: PilulaDaBusca;
 };
 
-export type PilulaDaBusca = { caixa: any; texto: any; selo: any; apagado: string; /** O item que está sendo mudado (↑). */ item: string | null };
+export type PilulaDaBusca = { caixa: any; texto: any; selo: any; apagado: string; /** Sem a lupa, quando falta largura (celular com Comandas). */ semLupa?: boolean; /** O item que está sendo mudado (↑). */ item: string | null };
 
 export type CampoDaBusca = {
   /** "3 ×": a quantidade que espera o próximo produto. */
@@ -198,7 +198,7 @@ export const SearchBox = forwardRef<SearchBoxHandle, Props>(function SearchBox({
     const selo = pilula.item || campo?.selo || null;
     return (
       <View {...tourTarget("pdv.busca")} {...(IS_WEB ? ({ dataSet: { cx: "busca" } } as any) : {})} style={pilula.caixa}>
-        <Icon name="search" size={19} color={pilula.apagado} />
+        {pilula.semLupa ? null : <Icon name="search" size={19} color={pilula.apagado} />}
         {selo ? <Text style={pilula.selo} numberOfLines={1} testID={pilula.item ? "pdv-selo-item" : "pdv-selo-quantidade"}>{selo}</Text> : null}
         <TextInput
           ref={ref}

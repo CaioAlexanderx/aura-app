@@ -42,7 +42,7 @@ export function textoDoEstado(e: Omit<EstadoDoCaixa, "conexao" | "naoRegistra">,
 }
 
 /** O selo da conexão; o toque abre a faixa de hoje, com a hora e a contagem, ou por que a venda não sai. */
-function Conexao({ selo, children }: { selo: { tom: "atenc" | "neutro"; texto: string }; children: ReactNode }) {
+function Conexao({ selo, children, noTopo }: { selo: { tom: "atenc" | "neutro"; texto: string }; children: ReactNode; noTopo?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const raiz = useRef<any>(null);
   useEffect(() => {
@@ -59,7 +59,7 @@ function Conexao({ selo, children }: { selo: { tom: "atenc" | "neutro"; texto: s
         <Selo tom={selo.tom} texto={selo.texto} />
       </Pressable>
       {aberto ? (
-        <View testID="caixa-novo-conexao" style={[v.menu, { top: "auto", bottom: "100%", marginTop: 0, marginBottom: 8, right: 0, width: 360, paddingBottom: 0 }]}>
+        <View testID="caixa-novo-conexao" style={[v.menu, noTopo ? { left: 0, width: "min(360px, calc(100vw - 28px))" as any, paddingBottom: 0 } : { top: "auto", bottom: "100%", marginTop: 0, marginBottom: 8, right: 0, width: 360, paddingBottom: 0 }]}>
           {children}
         </View>
       ) : null}
@@ -69,14 +69,20 @@ function Conexao({ selo, children }: { selo: { tom: "atenc" | "neutro"; texto: s
 
 const NAO_REGISTRA = { tom: "atenc" as const, texto: T.naoRegistraVendas };
 
-function Estado({ e, curto }: { e: EstadoDoCaixa; curto: boolean }) {
-  if (e.naoRegistra) return <Conexao key="nao" selo={NAO_REGISTRA}><Text {...({ role: "status" } as any)} style={[tx(14, C.ink2, "400", { lineHeight: 20 }), { padding: 8, paddingBottom: 16 }]}>{T.porqueNaoRegistra}</Text></Conexao>;
+/** No topo do celular cabe pouco: o caixa (ou o código que acabou de ser lido). */
+function textoCurto(e: EstadoDoCaixa, codigo: string | null): { tom: "bom" | "atenc"; texto: string } {
+  if (e.aberto === false || codigo || e.aberto === null) return textoDoEstado(e, codigo, true);
+  return { tom: "bom", texto: T.caixaAberto };
+}
+
+export function Estado({ e, curto, noTopo }: { e: EstadoDoCaixa; curto: boolean; noTopo?: boolean }) {
+  if (e.naoRegistra) return <Conexao key="nao" selo={NAO_REGISTRA} noTopo={noTopo}><Text {...({ role: "status" } as any)} style={[tx(14, C.ink2, "400", { lineHeight: 20 }), { padding: 8, paddingBottom: 16 }]}>{T.porqueNaoRegistra}</Text></Conexao>;
   const conexao = textoDaConexao(e.conexao);
-  return conexao ? <Conexao key="sim" selo={conexao}><FaixaDeConexaoVisual estado={e.conexao!} /></Conexao> : <LeitorECaixa e={e} curto={curto} />;
+  return conexao ? <Conexao key="sim" selo={noTopo && e.conexao!.tipo === "offline" ? { ...conexao, texto: T.semInternetCurto } : conexao} noTopo={noTopo}><FaixaDeConexaoVisual estado={e.conexao!} /></Conexao> : <LeitorECaixa e={e} curto={curto} noTopo={noTopo} />;
 }
 
 /** `curto`: na lista estreita o código lido aparece sozinho, para a barra não mudar de altura a cada bipe. */
-function LeitorECaixa({ e, curto }: { e: EstadoDoCaixa; curto: boolean }) {
+function LeitorECaixa({ e, curto, noTopo }: { e: EstadoDoCaixa; curto: boolean; noTopo?: boolean }) {
   const [codigo, setCodigo] = useState<string | null>(null);
   useEffect(() => {
     setCodigo(e.ultimoCodigo);
@@ -84,7 +90,7 @@ function LeitorECaixa({ e, curto }: { e: EstadoDoCaixa; curto: boolean }) {
     const t = setTimeout(() => setCodigo(null), CODIGO_VISIVEL_MS);
     return () => clearTimeout(t);
   }, [e.ultimoCodigo]);
-  const { tom, texto } = textoDoEstado(e, codigo, curto);
+  const { tom, texto } = noTopo ? textoCurto(e, codigo) : textoDoEstado(e, codigo, curto);
   const selo = <Selo tom={tom} texto={texto} />;
   const label = texto + ". " + leitorStatusA11y(e.lendo, codigo);
   return e.abrir
@@ -101,7 +107,7 @@ export function teclasDaBarra(m: MomentoDaBarra): PecaDaBarra[] {
   return pecas.filter((p) => p.texto !== TEXTOS_DA_BARRA.maisEMenos).map((p) => (p.texto === TEXTOS_DA_BARRA.quantidade ? { ...p, texto: T.quantidade } : p));
 }
 
-export function Barra({ momento, atalhos, estado, lados }: { momento: MomentoDaBarra | null; atalhos: { aberta: boolean; alternar: () => void } | null; estado: EstadoDoCaixa; lados: number }) {
+export function Barra({ momento, atalhos, estado, lados }: { momento: MomentoDaBarra | null; atalhos: { aberta: boolean; alternar: () => void } | null; /** null = o estado está no topo (celular). */ estado: EstadoDoCaixa | null; lados: number }) {
   const teclado = useTemTeclado();
   const pecas = teclado && momento ? teclasDaBarra(momento) : [];
   // Lista estreita: folgas menores e "Atalhos" sem a tecla, para caber numa linha.
@@ -128,8 +134,8 @@ export function Barra({ momento, atalhos, estado, lados }: { momento: MomentoDaB
             {estreita ? null : <Tecla acao="legenda" />}
           </Pressable>
         ) : null}
-        {estado.notaAutomatica ? <Selo tom="neutro" texto={T.notaAutomatica} /> : null}
-        <Estado e={estado} curto={estreita} />
+        {estado?.notaAutomatica ? <Selo tom="neutro" texto={T.notaAutomatica} /> : null}
+        {estado ? <Estado e={estado} curto={estreita} /> : null}
       </View>
     </View>
   );

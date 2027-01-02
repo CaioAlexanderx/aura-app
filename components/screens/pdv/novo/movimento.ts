@@ -120,7 +120,7 @@ function acender(linha: HTMLElement) {
 }
 
 /** Acompanha a quantidade de cada linha (`data-item`) e mostra o que entrou. `chegou`: a venda veio pronta, e ninguém fez nada agora. */
-export function useProdutoQueEntra(raiz: RefObject<any>, itens: { productId: string; qty: number }[], chegou: boolean) {
+export function useProdutoQueEntra(raiz: RefObject<any>, itens: { productId: string; qty: number }[], chegou: boolean, /** Os itens estão fora da vista: a gota vai para cá. */ fora?: () => Element | null) {
   const antes = useRef<Map<string, number> | null>(null);
   useLayoutEffect(() => {
     const de = antes.current;
@@ -133,6 +133,7 @@ export function useProdutoQueEntra(raiz: RefObject<any>, itens: { productId: str
     if (chegou || !podeMover()) return;
     // Primeiro o item aparece; a luz e a gota são montadas logo depois, sem atrasar ninguém.
     requestAnimationFrame(() => setTimeout(() => {
+      if (fora) { const el = daqui && fora(), l = el && lugarDe(el); if (daqui && l) gota(daqui, l); return; }
       const linhas: HTMLElement[] = Array.from(raiz.current?.querySelectorAll?.("[data-item]") || []);
       const vistas = subiram.map((i) => linhas.find((l) => l.getAttribute("data-item") === i.productId)).filter(Boolean) as HTMLElement[];
       const lugares = daqui ? vistas.map(lugarDe) : [];
